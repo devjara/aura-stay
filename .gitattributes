@@ -1,0 +1,88 @@
+# ─────────────────────────────────────────────────────────────────────────
+# Fin de línea
+#
+# `text=auto` normaliza a LF *dentro del repo* y deja que cada copia de
+# trabajo use lo suyo (CRLF en Windows). Eso es lo que mata los diffs
+# fantasma: el contenido almacenado es el mismo venga de donde venga.
+#
+# A propósito NO se pone `eol=lf`: forzaría LF también en la copia de
+# trabajo, y aquí se desarrolla en Windows. Si algún día el equipo quiere
+# LF en disco en todas las plataformas, se añade aquí y se corre
+# `git add --renormalize .`.
+# ─────────────────────────────────────────────────────────────────────────
+* text=auto
+
+# Scripts que solo corren en Windows: CRLF siempre, o cmd.exe se atraganta.
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+
+# Scripts de shell: LF siempre, o bash no los ejecuta.
+*.sh    text eol=lf
+
+# La solución la reescribe Visual Studio con CRLF; fijarlo evita que cada
+# quien la deje a su manera.
+*.sln   text eol=crlf
+
+# ─────────────────────────────────────────────────────────────────────────
+# Diff legible por lenguaje
+# ─────────────────────────────────────────────────────────────────────────
+*.cs       text diff=csharp
+*.csproj   text
+*.razor    text diff=html
+*.html     text diff=html
+*.css      text diff=css
+*.scss     text diff=css
+*.json     text
+*.md       text
+*.js       text
+*.ts       text
+
+# ─────────────────────────────────────────────────────────────────────────
+# Binarios
+#
+# `-text` para que git no intente convertir finales de línea ni sacar un
+# diff de texto: corrompería la fuente o el PNG.
+# ─────────────────────────────────────────────────────────────────────────
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.ico    binary
+*.webp   binary
+*.woff   binary
+*.woff2  binary
+*.ttf    binary
+*.eot    binary
+*.otf    binary
+*.mp3    binary
+*.mp4    binary
+*.webm   binary
+*.pdf    binary
+*.zip    binary
+*.dll    binary
+*.pdb    binary
+
+# SVG es XML: queda como texto, que su diff sí se lee.
+*.svg    text
+
+# ─────────────────────────────────────────────────────────────────────────
+# Estadísticas de lenguaje
+#
+# 877 de los 1045 ficheros del repo son assets del template Vyzor: sin esto
+# el repositorio parece 90 % SCSS y JavaScript de terceros, y el C# y el
+# Razor que de verdad se escribe aquí desaparece de las estadísticas.
+#
+# `linguist-vendored` solo afecta a ese recuento y al diff por defecto; no
+# cambia nada de lo que se publica ni de lo que compila.
+# ─────────────────────────────────────────────────────────────────────────
+src/AuraStay.Web/wwwroot/assets/**  linguist-vendored
+src/AuraStay.Web/wwwroot/lib/**     linguist-vendored
+
+# Lo nuestro dentro de esas carpetas sí cuenta.
+src/AuraStay.Web/wwwroot/assets/css/aurastay.css  -linguist-vendored
+
+# Ficheros compilados: ni se cuentan ni se diffean.
+*.min.js   linguist-generated
+*.min.css  linguist-generated
+*.map      linguist-generated -diff
