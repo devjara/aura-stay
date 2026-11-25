@@ -1,0 +1,44 @@
+@inherits SanitizedInputBase
+
+@*
+    Número nacional, sin lada: la lada la aporta el selector de país de
+    PhoneInput. Guarda y muestra dígitos pelados mientras se escribe; el
+    formato bonito ("55 1234 5678") lo pone quien lo lee, vía
+    InputSanitizer.FormatPhone. Formatear aquí pelearía con el filtro del
+    navegador, que quita todo lo que no sea dígito en cada pulsación.
+*@
+
+<input @ref="Element"
+       @onchange="HandleChange"
+       @attributes="AdditionalAttributes"
+       type="tel"
+       class="@CssClass"
+       value="@CurrentValue"
+       placeholder="@(Placeholder ?? Country.DigitsHint)"
+       aria-label="@AriaLabel"
+       disabled="@Disabled"
+       inputmode="numeric"
+       autocomplete="tel-national"
+       maxlength="@MaxLength" />
+
+@code {
+    /// <summary>País del número. Fija cuántos dígitos se admiten.</summary>
+    [Parameter]
+    public PhoneCountry Country { get; set; } = PhoneCountries.Default;
+
+    protected override int MaxLength => Country.MaxDigits;
+
+    protected override string GuardKind => "digits";
+
+    protected override string InputType => "tel";
+
+    protected override string? InputMode => "numeric";
+
+    protected override string? AutoComplete => "tel-national";
+
+    protected override string? Sanitize(string? raw)
+    {
+        var digits = InputSanitizer.Phone(raw, Country);
+        return digits.Length == 0 ? null : digits;
+    }
+}

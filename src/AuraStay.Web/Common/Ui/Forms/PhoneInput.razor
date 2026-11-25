@@ -1,0 +1,104 @@
+@using System.Linq.Expressions
+
+@*
+    Teléfono con selector de país.
+
+    En un hotel la mitad de los huéspedes son extranjeros, así que el número no
+    puede estar clavado a 10 dígitos mexicanos. El país se guarda aparte (ISO
+    alfa-2) y el campo solo guarda el número nacional; así el mismo dato sirve
+    para mostrarlo agrupado, para un enlace tel: y para WhatsApp, sin tener que
+    adivinar después dónde acaba la lada.
+
+    Reenvía Value/ValueChanged/ValueExpression a PhoneField para que la
+    validación de EditForm siga apuntando a la propiedad del modelo.
+*@
+
+<div class="input-group @(string.IsNullOrEmpty(Size) ? "" : $"input-group-{Size}")">
+    <select class="form-select flex-grow-0 w-auto"
+            aria-label="País del teléfono"
+            disabled="@Disabled"
+            value="@Country.Iso"
+            @onchange="OnCountryChangedAsync">
+        @foreach (var country in PhoneCountries.All)
+        {
+            <option value="@country.Iso" @key="country.Iso" title="@country.LongLabel">
+                @country.ShortLabel
+            </option>
+        }
+    </select>
+
+    @* Value lleva @ a la fuerza: en un parámetro de tipo string, un valor
+       entrecomillado sin @ es un literal, no una expresión. *@
+    <PhoneField Country="Country"
+                Value="@Value"
+                ValueChanged="ValueChanged"
+                ValueExpression="ValueExpression"
+                AriaLabel="@AriaLabel"
+                Placeholder="@Placeholder"
+                Disabled="Disabled"
+                class="form-control" />
+</div>
+
+@if (ShowPreview && InputSanitizer.IsCompletePhone(Value, Country))
+{
+    <span class="text-muted fs-11">
+        @InputSanitizer.FormatPhoneInternational(Value, Country)
+    </span>
+}
+
+@code {
+    /// <summary>Número nacional, solo dígitos.</summary>
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+
+    /// <summary>Lo rellena Razor con <c>@bind-Value</c>; sin esto no hay validación.</summary>
+    [Parameter]
+    public Expression<Func<string?>>? ValueExpression { get; set; }
+
+    /// <summary>ISO alfa-2 del país ("MX", "US"…).</summary>
+    [Parameter]
+    public string? CountryIso { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> CountryIsoChanged { get; set; }
+
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    [Parameter]
+    public string? AriaLabel { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>Tamaño Bootstrap del grupo: "sm", "lg" o vacío.</summary>
+    [Parameter]
+    public string? Size { get; set; }
+
+    /// <summary>Muestra el número con lada debajo cuando está completo.</summary>
+    [Parameter]
+    public bool ShowPreview { get; set; } = true;
+
+    private PhoneCountry Country => PhoneCountries.Find(CountryIso);
+
+    private async Task OnCountryChangedAsync(ChangeEventArgs e)
+    {
+        var next = PhoneCountries.Find(e.Value?.ToString());
+        if (next.Iso == Country.Iso)
+            return;
+
+        await CountryIsoChanged.InvokeAsync(next.Iso);
+
+        // El número se vuelve a sanear con las reglas del país nuevo: si el
+        // anterior admitía más dígitos, lo que sobra se recorta ahora y no al
+        // guardar, que es cuando el usuario ya no está mirando.
+        var renormalized = InputSanitizer.Phone(Value, next);
+        var cleaned = renormalized.Length == 0 ? null : renormalized;
+
+        if (cleaned != Value)
+            await ValueChanged.InvokeAsync(cleaned);
+    }
+}

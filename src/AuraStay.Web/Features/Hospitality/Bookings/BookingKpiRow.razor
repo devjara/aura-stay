@@ -1,0 +1,71 @@
+@* Tira de 4 mini-KPIs. Puramente presentacional: recibe el record ya calculado. *@
+
+<div class="row g-3 mb-3">
+    @foreach (var card in _cards)
+    {
+        <div class="col-xl-3 col-sm-6" @key="card.Title">
+            <div class="card custom-card h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="lh-1">
+                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
+                                <i class="@card.Icon fs-5"></i>
+                            </span>
+                        </div>
+                        <div class="flex-fill">
+                            <span class="text-muted fs-12 d-block">@card.Title</span>
+                            <h5 class="fw-semibold mb-0">@card.Value</h5>
+                        </div>
+                    </div>
+                    <span class="text-muted fs-11 d-block mt-2">@card.Caption</span>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public BookingKpis Kpis { get; set; } = BookingKpis.Empty;
+
+    /// <summary>Etiqueta del rango activo, para dejar claro de qué periodo habla cada cifra.</summary>
+    [Parameter]
+    public string RangeLabel { get; set; } = "";
+
+    private sealed record KpiCard(string Title, string Value, string Caption, string Icon, string AvatarClass);
+
+    private IReadOnlyList<KpiCard> _cards = [];
+
+    // Se recalcula solo cuando cambian los parámetros, no en cada render.
+    protected override void OnParametersSet()
+    {
+        _cards =
+        [
+            new("Check-ins hoy",
+                Kpis.CheckInsToday.ToString(),
+                "Llegadas previstas para hoy",
+                "ti ti-login",
+                "bg-primary"),
+
+            new("Confirmadas",
+                Kpis.Confirmed.ToString(),
+                $"Reservas activas · {RangeLabel}",
+                "ti ti-circle-check",
+                "bg-success"),
+
+            new("Pendientes de pago",
+                Kpis.PendingPayment.ToString(),
+                $"Con saldo abierto · {RangeLabel}",
+                "ti ti-clock-dollar",
+                "bg-warning"),
+
+            new("Saldo por cobrar",
+                Kpis.OutstandingBalance.ToString("C0", Culture),
+                $"Total pendiente · {RangeLabel}",
+                "ti ti-coins",
+                "bg-danger")
+        ];
+    }
+
+    private static readonly System.Globalization.CultureInfo Culture = new("es-MX");
+}

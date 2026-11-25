@@ -1,0 +1,21 @@
+<!-- Footer Start -->
+<footer class="footer mt-auto py-3 text-center">
+    <div class="container">
+        <span class="text-muted">
+            Copyright © @currentYear <a href="javascript:void(0);" class="text-dark fw-medium">AuraStay</a>.
+            Tema <a href="https://spruko.com/" target="_blank"><span class="fw-medium text-primary">Vyzor</span></a>
+            por Spruko.
+        </span>
+    </div>
+</footer>
+<!-- Footer End -->
+
+@code {
+    private int currentYear;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        currentYear = DateTime.Now.Year;
+    }
+}

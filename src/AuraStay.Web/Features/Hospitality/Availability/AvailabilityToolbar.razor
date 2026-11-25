@@ -1,0 +1,137 @@
+@*
+    Barra de control temporal.
+
+    Izquierda: dónde estoy. Centro: moverme. Derecha: filtrar y actuar.
+    Todo en una fila para no gastar alto vertical, que es lo que necesita
+    el calendario.
+*@
+
+<div class="card custom-card mb-2">
+    <div class="card-body p-2">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+
+            <!-- ── Dónde estoy ── -->
+            <div class="d-flex align-items-center gap-2">
+                <span class="avatar avatar-sm bg-primary-transparent">
+                    <i class="ti ti-calendar-stats fs-16"></i>
+                </span>
+                <div class="lh-1">
+                    <div class="fw-semibold fs-14">@Filter.MonthCaption(Money.Culture)</div>
+                    <span class="text-muted fs-11">@Filter.Caption(Money.Culture)</span>
+                </div>
+            </div>
+
+            <!-- ── Navegación ── -->
+            <div class="d-flex align-items-center gap-2">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Navegar fechas">
+                    <button type="button" class="btn btn-outline-light"
+                            aria-label="Ventana anterior"
+                            @onclick="() => ShiftAsync(-1)">
+                        <i class="ti ti-chevron-left"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-light fw-medium @(IsOnToday ? "active" : "")"
+                            @onclick="GoTodayAsync">
+                        Hoy
+                    </button>
+                    <button type="button" class="btn btn-outline-light"
+                            aria-label="Ventana siguiente"
+                            @onclick="() => ShiftAsync(1)">
+                        <i class="ti ti-chevron-right"></i>
+                    </button>
+                </div>
+
+                <div class="btn-group btn-group-sm" role="group" aria-label="Días visibles">
+                    @foreach (var size in Sizes)
+                    {
+                        <button type="button"
+                                class="btn @(Filter.Size == size ? "btn-primary" : "btn-outline-light")"
+                                @key="size"
+                                @onclick="() => SetSizeAsync(size)">
+                            @((int)size) días
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <!-- ── Filtrar y actuar ── -->
+            <div class="d-flex align-items-center gap-2">
+                <select class="form-select form-select-sm w-auto"
+                        aria-label="Filtrar por categoría"
+                        value="@(Filter.Family?.ToString() ?? "")"
+                        @onchange="OnFamilyChangedAsync">
+                    <option value="">Todas las categorías</option>
+                    @foreach (var family in Families)
+                    {
+                        <option value="@family" @key="family">@family.Label()</option>
+                    }
+                </select>
+
+                <button type="button" class="btn btn-sm btn-outline-light" @onclick="OnQuickBlock">
+                    <i class="ti ti-tool me-1"></i>Bloqueo rápido
+                </button>
+
+                <button type="button" class="btn btn-sm btn-primary" @onclick="OnNewBooking">
+                    <i class="ti ti-plus me-1"></i>Nueva reserva
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private static readonly WindowSize[] Sizes =
+        [WindowSize.Week, WindowSize.Fortnight, WindowSize.Month];
+
+    [Parameter, EditorRequired]
+    public AvailabilityFilter Filter { get; set; } = new();
+
+    [Parameter]
+    public EventCallback<AvailabilityFilter> FilterChanged { get; set; }
+
+    /// <summary>Familias que existen de verdad en el inventario.</summary>
+    [Parameter]
+    public IReadOnlyList<UnitFamily> Families { get; set; } = [];
+
+    [Parameter]
+    public DateOnly Today { get; set; }
+
+    [Parameter]
+    public EventCallback OnNewBooking { get; set; }
+
+    [Parameter]
+    public EventCallback OnQuickBlock { get; set; }
+
+    /// <summary>La ventana ya arranca hoy: el botón "Hoy" no haría nada.</summary>
+    private bool IsOnToday => Filter.Anchor == Today;
+
+    private Task ShiftAsync(int windows) => FilterChanged.InvokeAsync(Filter.Shift(windows));
+
+    private Task GoTodayAsync() => FilterChanged.InvokeAsync(Filter with { Anchor = Today });
+
+    /// <summary>
+    /// Al cambiar de tamaño se reancla en hoy si hoy entraba en la ventana
+    /// anterior. Pasar de 7 a 30 días manteniendo el ancla dejaría la columna
+    /// de hoy pegada al borde izquierdo, que no es lo que se espera.
+    /// </summary>
+    private Task SetSizeAsync(WindowSize size)
+    {
+        if (size == Filter.Size)
+            return Task.CompletedTask;
+
+        var next = Filter with { Size = size };
+
+        if (Today >= Filter.Anchor && Today <= Filter.LastDay)
+            next = next with { Anchor = Today };
+
+        return FilterChanged.InvokeAsync(next);
+    }
+
+    private Task OnFamilyChangedAsync(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString();
+
+        var family = Enum.TryParse<UnitFamily>(raw, out var parsed) ? parsed : (UnitFamily?)null;
+
+        return FilterChanged.InvokeAsync(Filter with { Family = family });
+    }
+}

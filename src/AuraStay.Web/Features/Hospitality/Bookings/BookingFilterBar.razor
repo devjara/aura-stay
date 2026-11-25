@@ -1,0 +1,235 @@
+@using FlatpickrBlazor
+@using FlatpickrBlazor.Components
+
+@* Barra de filtros. No guarda estado propio: lee el filtro del padre y emite uno nuevo. *@
+
+<div class="card custom-card mb-3">
+    <div class="card-body py-3">
+        <div class="row g-2 align-items-center">
+
+            <!-- Buscador -->
+            <div class="col-xl-3 col-lg-4 col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-transparent border-end-0">
+                        <i class="ti ti-search text-muted"></i>
+                    </span>
+                    @* InputBase exige ValueExpression cuando no se usa @bind-Value. *@
+                    <TextField class="form-control border-start-0 ps-0" MaxChars="80"
+                               Type="search"
+                               Placeholder="Código, huésped o correo"
+                               AriaLabel="Buscar reservas"
+                               Value="@Filter.Search"
+                               ValueChanged="OnSearchChanged"
+                               ValueExpression="() => Filter.Search" />
+                </div>
+            </div>
+
+            <!-- Rango de fechas -->
+            <div class="col-xl-2 col-lg-3 col-md-6">
+                <select class="form-select" aria-label="Rango de fechas"
+                        value="@Filter.Preset"
+                        @onchange="OnPresetChanged">
+                    @foreach (var preset in Presets)
+                    {
+                        <option value="@preset" @key="preset">@preset.Label()</option>
+                    }
+                </select>
+            </div>
+
+            @if (Filter.Preset == DateRangePreset.Custom)
+            {
+                @* Un solo control de rango: el tema ya trae Flatpickr y evita
+                   el datepicker nativo, que cambia de aspecto en cada navegador. *@
+                <div class="col-xl-3 col-lg-4 col-md-6">
+                    <div class="input-group">
+                        <span class="input-group-text bg-transparent text-muted">
+                            <i class="ti ti-calendar"></i>
+                        </span>
+                        <Flatpickr class="form-control" placeholder="Elige el rango"
+                                   aria-label="Rango de fechas personalizado"
+                                   Options="_rangeOptions"
+                                   OnChange="OnCustomRangeChanged" />
+                    </div>
+                </div>
+            }
+
+            <!-- Estado -->
+            <div class="col-xl-2 col-lg-3 col-md-6">
+                <select class="form-select" aria-label="Estado"
+                        value="@(Filter.Status?.ToString() ?? AllValue)"
+                        @onchange="OnStatusChanged">
+                    <option value="@AllValue">Todos los estados</option>
+                    @foreach (var status in Statuses)
+                    {
+                        <option value="@status" @key="status">@status.Label()</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Origen -->
+            <div class="col-xl-2 col-lg-3 col-md-6">
+                <select class="form-select" aria-label="Origen"
+                        value="@(Filter.Source?.ToString() ?? AllValue)"
+                        @onchange="OnSourceChanged">
+                    <option value="@AllValue">Todos los orígenes</option>
+                    @foreach (var source in Sources)
+                    {
+                        <option value="@source" @key="source">@source.Label()</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Unidad -->
+            <div class="col-xl-2 col-lg-3 col-md-6">
+                <select class="form-select" aria-label="Unidad"
+                        value="@(Filter.UnitName ?? AllValue)"
+                        @onchange="OnUnitChanged">
+                    <option value="@AllValue">Todas las unidades</option>
+                    @foreach (var unit in Units)
+                    {
+                        <option value="@unit.Name" @key="unit.Name">@unit.Name</option>
+                    }
+                </select>
+            </div>
+
+            @if (Filter.HasAnyFilter)
+            {
+                <div class="col-auto">
+                    <button type="button" class="btn btn-icon btn-light" title="Limpiar filtros"
+                            @onclick="ClearAsync">
+                        <i class="ti ti-filter-off"></i>
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private const string AllValue = "__all__";
+
+    private static readonly DateRangePreset[] Presets = Enum.GetValues<DateRangePreset>();
+    private static readonly BookingStatus[] Statuses = Enum.GetValues<BookingStatus>();
+    private static readonly BookingSource[] Sources = Enum.GetValues<BookingSource>();
+
+    [Parameter, EditorRequired]
+    public BookingFilter Filter { get; set; } = new();
+
+    /// <summary>Permite usar el componente como <c>@bind-Filter</c>.</summary>
+    [Parameter]
+    public EventCallback<BookingFilter> FilterChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Unit> Units { get; set; } = [];
+
+    private FlatpickrOptions? _rangeOptions;
+    private bool _wasCustom;
+
+    protected override void OnParametersSet()
+    {
+        var isCustom = Filter.Preset == DateRangePreset.Custom;
+
+        // Las opciones se arman solo al entrar en "Personalizado". Flatpickr las
+        // lee al inicializarse, así que rehacerlas en cada render no cambiaría
+        // nada en pantalla y sí generaría diffs de parámetros inútiles.
+        if (isCustom && !_wasCustom)
+        {
+            _rangeOptions = new FlatpickrOptions
+            {
+                Mode = FlatpickrOptionsMode.Range,
+                DateFormat = "Y-m-d",
+                Locale = "es",
+                EnableTime = false,
+                DefaultDate = BuildDefaultRange()
+            };
+        }
+
+        _wasCustom = isCustom;
+    }
+
+    private List<string> BuildDefaultRange()
+    {
+        var dates = new List<string>();
+        if (Filter.CustomFrom is { } from)
+            dates.Add(from.ToString("yyyy-MM-dd"));
+        if (Filter.CustomTo is { } to)
+            dates.Add(to.ToString("yyyy-MM-dd"));
+
+        return dates;
+    }
+
+    private Task EmitAsync(BookingFilter next) => FilterChanged.InvokeAsync(next);
+
+    // El campo ya entrega el texto saneado; aquí solo se propaga el filtro.
+    private Task OnSearchChanged(string? search) =>
+        EmitAsync(Filter with { Search = search });
+
+    private Task OnPresetChanged(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<DateRangePreset>(e.Value?.ToString(), out var preset))
+            return Task.CompletedTask;
+
+        // Al entrar en "Personalizado" se precargan unas fechas razonables
+        // para que la tabla no quede vacía mientras el usuario elige.
+        var next = Filter with { Preset = preset };
+        if (preset == DateRangePreset.Custom && Filter.CustomFrom is null && Filter.CustomTo is null)
+        {
+            next = next with
+            {
+                CustomFrom = Today,
+                CustomTo = Today.AddDays(30)
+            };
+        }
+
+        return EmitAsync(next);
+    }
+
+    /// <summary>
+    /// Flatpickr en modo rango avisa con una fecha al abrir el rango y con dos
+    /// al cerrarlo. Solo emitimos cuando están las dos: con una sola, la tabla
+    /// se vaciaría a mitad de la selección.
+    /// </summary>
+    private void OnCustomRangeChanged(List<DateTimeOffset> dates)
+    {
+        if (dates.Count < 2)
+            return;
+
+        var next = Filter with
+        {
+            CustomFrom = DateOnly.FromDateTime(dates[0].Date),
+            CustomTo = DateOnly.FromDateTime(dates[1].Date)
+        };
+
+        // OnChange es un Action, no un EventCallback: hay que volver al
+        // contexto del circuito a mano para emitir y redibujar.
+        _ = InvokeAsync(async () =>
+        {
+            await EmitAsync(next);
+            StateHasChanged();
+        });
+    }
+
+    private Task OnStatusChanged(ChangeEventArgs e) =>
+        EmitAsync(Filter with { Status = ParseEnum<BookingStatus>(e.Value) });
+
+    private Task OnSourceChanged(ChangeEventArgs e) =>
+        EmitAsync(Filter with { Source = ParseEnum<BookingSource>(e.Value) });
+
+    private Task OnUnitChanged(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString();
+        return EmitAsync(Filter with { UnitName = raw == AllValue ? null : raw });
+    }
+
+    private Task ClearAsync() => EmitAsync(new BookingFilter());
+
+    private static TEnum? ParseEnum<TEnum>(object? value) where TEnum : struct, Enum
+    {
+        var raw = value?.ToString();
+        return raw is null or AllValue ? null
+             : Enum.TryParse<TEnum>(raw, out var parsed) ? parsed
+             : null;
+    }
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+}

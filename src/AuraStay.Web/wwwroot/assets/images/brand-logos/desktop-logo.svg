@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 35" width="150" height="35" role="img" aria-label="AuraStay">
+  <!-- Marca: sol con aura sobre la ola -->
+  <circle cx="15" cy="17.5" r="13.5" fill="#0F766E"/>
+  <path d="M8.7 15a6.3 6.3 0 0 1 12.6 0" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+  <circle cx="15" cy="17.2" r="2.9" fill="#ffffff"/>
+  <path d="M7.4 22.9c1.9 0 1.9 1.7 3.8 1.7s1.9-1.7 3.8-1.7 1.9 1.7 3.8 1.7 1.9-1.7 3.8-1.7" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+  <!-- Logotipo -->
+  <text x="37" y="23.5" font-family="'Segoe UI',system-ui,-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif" font-size="19" letter-spacing="-.2">
+    <tspan fill="#0F766E" font-weight="700">Aura</tspan><tspan fill="#334155" font-weight="400">Stay</tspan>
+  </text>
+</svg>

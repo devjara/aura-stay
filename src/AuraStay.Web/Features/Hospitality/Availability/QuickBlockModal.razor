@@ -1,0 +1,305 @@
+@using System.ComponentModel.DataAnnotations
+@using AuraStay.Web.Common.Ui
+@using FlatpickrBlazor
+@using FlatpickrBlazor.Components
+
+@*
+    Bloqueo rápido: saca una unidad de venta sin crear una reserva.
+
+    Mismo patrón de overlay que NewBookingModal (clases de Bootstrap movidas
+    desde C# y OverlayAnimator secuenciando las fases), para que las dos
+    ventanas de la app se abran igual.
+
+    No cotiza ni cobra: un bloqueo no tiene folio. Lo único que valida es que
+    el rango esté libre, y eso lo contesta el servicio, no el formulario.
+*@
+
+@if (_overlay.IsMounted)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="Bloqueo rápido">
+        <div class="modal-dialog modal-dialog-centered modal-md">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h6 class="modal-title">
+                        <i class="ti ti-tool me-1 text-muted"></i>Bloqueo rápido
+                    </h6>
+                    <button type="button" class="btn-close" aria-label="Cerrar"
+                            @onclick="OnClose"></button>
+                </div>
+
+                <EditForm Model="_draft" OnValidSubmit="SubmitAsync">
+                    <DataAnnotationsValidator />
+
+                    <div class="modal-body">
+                        <p class="text-muted fs-12 mb-3">
+                            Saca la unidad de venta por mantenimiento o uso interno.
+                            No genera folio ni cobra nada.
+                        </p>
+
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label fs-12" for="qb-unit">Unidad</label>
+                                <InputSelect id="qb-unit" class="form-select" @bind-Value="_draft.UnitName">
+                                    <option value="">Elige una unidad…</option>
+                                    @foreach (var unit in Units)
+                                    {
+                                        <option value="@unit.Name" @key="unit.Name">
+                                            @unit.Name — @unit.Category
+                                        </option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="() => _draft.UnitName" class="text-danger fs-11" />
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fs-12" for="qb-range">Fechas</label>
+                                <Flatpickr id="qb-range" class="form-control"
+                                           placeholder="Elige inicio y fin"
+                                           Options="_rangeOptions" OnChange="OnRangeChanged" />
+                                <ValidationMessage For="() => _draft.From" class="text-danger fs-11" />
+                                <ValidationMessage For="() => _draft.To" class="text-danger fs-11" />
+
+                                @if (_draft.Nights > 0)
+                                {
+                                    <span class="text-muted fs-11">
+                                        @_draft.Nights @(_draft.Nights == 1 ? "noche" : "noches")
+                                        · libera el @_draft.To!.Value.ToString("dd MMM", Money.Culture)
+                                    </span>
+                                }
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fs-12">Motivo</label>
+                                <div class="d-flex flex-wrap gap-3">
+                                    @foreach (var kind in Kinds)
+                                    {
+                                        <div class="form-check" @key="kind">
+                                            <input class="form-check-input" type="radio"
+                                                   id="qb-kind-@kind"
+                                                   name="qb-kind"
+                                                   checked="@(_draft.Kind == kind)"
+                                                   @onchange="() => _draft.Kind = kind" />
+                                            <label class="form-check-label fs-12" for="qb-kind-@kind">
+                                                <i class="@kind.Icon() me-1 text-muted"></i>@kind.Label()
+                                            </label>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fs-12" for="qb-note">Nota</label>
+                                <TextAreaField id="qb-note" class="form-control" Rows="2" MaxChars="240"
+                                               Placeholder="Qué se está haciendo y quién lo pidió"
+                                               AriaLabel="Nota del bloqueo"
+                                               @bind-Value="_draft.Note" />
+                                <ValidationMessage For="() => _draft.Note" class="text-danger fs-11" />
+                            </div>
+                        </div>
+
+                        @if (_conflicts.Count > 0)
+                        {
+                            <div class="alert alert-danger mt-3 mb-0 py-2" role="alert">
+                                <strong class="fs-12 d-block mb-1">
+                                    <i class="ti ti-alert-triangle me-1"></i>Esas fechas no están libres
+                                </strong>
+                                <ul class="mb-0 ps-3 fs-11">
+                                    @foreach (var reason in _conflicts)
+                                    {
+                                        <li>@reason</li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-light" @onclick="OnClose">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="btn btn-sm btn-primary" disabled="@_saving">
+                            @if (_saving)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                            }
+                            Bloquear
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly BlockKind[] Kinds =
+        [BlockKind.Maintenance, BlockKind.OwnerUse, BlockKind.Internal];
+
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Unit> Units { get; set; } = [];
+
+    /// <summary>Unidad y fechas precargadas desde una celda del calendario.</summary>
+    [Parameter]
+    public BlockPreset? Preset { get; set; }
+
+    [Parameter]
+    public DateOnly Today { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>
+    /// Entrega el bloqueo a la página. Devuelve los conflictos si el servicio
+    /// lo rechaza, que es la única forma de saber que no se pudo: validar aquí
+    /// contra una copia de los datos sería adivinar.
+    /// </summary>
+    [Parameter]
+    public Func<BlockRequest, Task<IReadOnlyList<string>>>? OnSubmit { get; set; }
+
+    /// <summary>Lo que hay que crear.</summary>
+    public sealed record BlockRequest(string UnitName, DateOnly From, DateOnly To, BlockKind Kind, string? Note);
+
+    /// <summary>Valores con los que abrir el modal ya rellenado.</summary>
+    public sealed record BlockPreset(string? UnitName, DateOnly? From, DateOnly? To);
+
+    private BlockDraft _draft = new();
+    private FlatpickrOptions _rangeOptions = new();
+    private IReadOnlyList<string> _conflicts = [];
+    private bool _saving;
+
+    private OverlayAnimator _overlay = null!;
+
+    protected override void OnInitialized() =>
+        _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            if (!_overlay.IsMounted)
+            {
+                ResetDraft();
+                _overlay.RequestOpen();
+            }
+        }
+        else if (_overlay.IsMounted)
+        {
+            await _overlay.LeaveAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    private void ResetDraft()
+    {
+        var from = Preset?.From ?? Today;
+        var to = Preset?.To ?? from.AddDays(1);
+
+        _draft = new BlockDraft
+        {
+            UnitName = Preset?.UnitName,
+            From = from,
+            To = to,
+            Kind = BlockKind.Maintenance
+        };
+
+        _conflicts = [];
+        _saving = false;
+
+        _rangeOptions = new FlatpickrOptions
+        {
+            Mode = FlatpickrOptionsMode.Range,
+            DateFormat = "Y-m-d",
+            Locale = "es",
+            EnableTime = false,
+
+            // Un bloqueo de mantenimiento puede empezar ayer (ya se empezó la
+            // obra), así que el mínimo cede ante el preset.
+            MinDate = new DateTimeOffset((from < Today ? from : Today).ToDateTime(TimeOnly.MinValue)),
+            DefaultDate = [from.ToString("yyyy-MM-dd"), to.ToString("yyyy-MM-dd")]
+        };
+    }
+
+    private void OnRangeChanged(List<DateTimeOffset> dates)
+    {
+        _draft.From = dates.Count > 0 ? DateOnly.FromDateTime(dates[0].Date) : null;
+        _draft.To = dates.Count > 1 ? DateOnly.FromDateTime(dates[1].Date) : null;
+
+        // Un conflicto calculado con las fechas anteriores ya no dice nada.
+        _conflicts = [];
+
+        // OnChange de Flatpickr es un Action, no un EventCallback: hay que
+        // pedir el re-render a mano.
+        StateHasChanged();
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (OnSubmit is null || _draft.UnitName is null || _draft.From is null || _draft.To is null)
+            return;
+
+        _saving = true;
+        _conflicts = [];
+
+        try
+        {
+            _conflicts = await OnSubmit(new BlockRequest(
+                _draft.UnitName,
+                _draft.From.Value,
+                _draft.To.Value,
+                _draft.Kind,
+                InputSanitizer.MultilineText(_draft.Note, 240)));
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private sealed class BlockDraft : IValidatableObject
+    {
+        [Required(ErrorMessage = "Elige la unidad a bloquear.")]
+        public string? UnitName { get; set; }
+
+        [Required(ErrorMessage = "Indica cuándo empieza el bloqueo.")]
+        public DateOnly? From { get; set; }
+
+        [Required(ErrorMessage = "Indica cuándo se libera.")]
+        public DateOnly? To { get; set; }
+
+        public BlockKind Kind { get; set; } = BlockKind.Maintenance;
+
+        [StringLength(240, ErrorMessage = "La nota no puede pasar de 240 caracteres.")]
+        public string? Note { get; set; }
+
+        public int Nights => From is { } from && To is { } to
+            ? Math.Max(0, to.DayNumber - from.DayNumber)
+            : 0;
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext context)
+        {
+            if (From is { } from && To is { } to && to <= from)
+            {
+                yield return new ValidationResult(
+                    "La fecha de liberación debe ser posterior al inicio.",
+                    [nameof(To)]);
+            }
+
+            // 90 noches es ya una baja de inventario, no un bloqueo operativo:
+            // a partir de ahí lo normal es retirar la unidad del catálogo.
+            if (Nights > 90)
+            {
+                yield return new ValidationResult(
+                    "Un bloqueo de más de 90 noches debería gestionarse dando de baja la unidad.",
+                    [nameof(To)]);
+            }
+        }
+    }
+}

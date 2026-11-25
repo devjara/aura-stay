@@ -1,0 +1,413 @@
+@page "/hospitality/availability"
+@inject AvailabilityMockService Store
+@inject BookingMockService Bookings
+
+@*
+    Vista de Disponibilidad (Features/Hospitality/Availability).
+
+    Calendario maestro tipo tape chart: qué está libre, qué entra y sale hoy,
+    y dónde quedan huecos por vender.
+
+    Igual que en Reservaciones, esta página es el único punto que habla con
+    los stores; los componentes hijos son presentacionales y avisan hacia
+    arriba con EventCallback.
+
+    El panel de detalle y el modal de nueva reserva se reutilizan tal cual del
+    slice de Reservaciones: es la misma reserva, así que debe abrirse igual
+    desde los dos sitios. Lo propio de aquí es solo el bloqueo manual.
+*@
+
+<PageTitle>Disponibilidad · AuraStay</PageTitle>
+
+<!-- Start::page-header -->
+<div class="page-header-breadcrumb mb-3">
+    <div class="d-flex align-center justify-content-between flex-wrap gap-2">
+        <div>
+            <h1 class="page-title fw-medium fs-18 mb-0">Disponibilidad</h1>
+            <span class="text-muted fs-12">@_filter.MonthCaption(Money.Culture)</span>
+        </div>
+        <ol class="breadcrumb mb-0">
+            <li class="breadcrumb-item"><a href="javascript:void(0);">Hospitality</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Disponibilidad</li>
+        </ol>
+    </div>
+</div>
+<!-- End::page-header -->
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind alert-dismissible fade show py-2" role="alert">
+        <i class="@banner.Icon me-2"></i>@banner.Message
+        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => _banner = null"></button>
+    </div>
+}
+
+<AvailabilityToolbar Filter="_filter"
+                     FilterChanged="OnFilterChangedAsync"
+                     Families="Store.Families"
+                     Today="Store.Today"
+                     OnNewBooking="OpenNewBooking"
+                     OnQuickBlock="OpenQuickBlock" />
+
+<AvailabilityLegend Summary="_data.Summary" />
+
+@if (_loading)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando disponibilidad…</span>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    @* La key fuerza un componente nuevo al cambiar la ventana: el ancho de
+       columna y el número de celdas cambian, y con ellos lo que el JS tiene
+       enganchado. Es más honesto remontar que parchear el estado del DOM. *@
+    <TapeChart @key="_chartKey"
+               Data="_data"
+               OnBookingSelected="OpenDetailAsync"
+               OnBlockSelected="OpenBlockDetailAsync"
+               OnCreateHere="OnCreateHereAsync"
+               OnBlockHere="OnBlockHereAsync"
+               ConflictProbe="ProbeConflictsAsync" />
+
+    <p class="text-muted fs-11 mt-2 mb-0">
+        <i class="ti ti-info-circle me-1"></i>
+        Pincha una barra para ver la reserva, o arrastra sobre los días libres
+        de una unidad para crear o bloquear.
+    </p>
+}
+
+@* ── Reutilizados del slice de Reservaciones ── *@
+
+<BookingDetailPanel Booking="_selected"
+                    OnClose="CloseDetail"
+                    OnTransition="ApplyTransitionAsync"
+                    OnRegisterPayment="RegisterPaymentAsync"
+                    WhatsAppEnabled="WhatsAppEnabled" />
+
+<NewBookingModal IsOpen="_showNewBooking"
+                 Units="Bookings.Units"
+                 AvailableAddons="Bookings.AvailableAddons"
+                 Preset="_bookingPreset"
+                 OnClose="CloseNewBooking"
+                 OnCreate="CreateBookingAsync" />
+
+@* ── Propio de esta vista ── *@
+
+<QuickBlockModal IsOpen="_showQuickBlock"
+                 Units="Store.Units"
+                 Preset="_blockPreset"
+                 Today="Store.Today"
+                 OnClose="CloseQuickBlock"
+                 OnSubmit="CreateBlockAsync" />
+
+@if (_blockDetail is { } block)
+{
+    <div class="modal-backdrop fade show" @onclick="() => _blockDetail = null"></div>
+    <div class="modal fade show" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="Detalle del bloqueo">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title">
+                        <i class="@block.Kind.Icon() me-1 text-muted"></i>@block.Kind.Label()
+                    </h6>
+                    <button type="button" class="btn-close" aria-label="Cerrar"
+                            @onclick="() => _blockDetail = null"></button>
+                </div>
+                <div class="modal-body">
+                    <dl class="row mb-0 fs-12">
+                        <dt class="col-5 text-muted fw-normal">Unidad</dt>
+                        <dd class="col-7 fw-semibold">@block.UnitName</dd>
+
+                        <dt class="col-5 text-muted fw-normal">Desde</dt>
+                        <dd class="col-7">@block.From.ToString("ddd dd MMM yyyy", Money.Culture)</dd>
+
+                        <dt class="col-5 text-muted fw-normal">Libera</dt>
+                        <dd class="col-7">@block.To.ToString("ddd dd MMM yyyy", Money.Culture)</dd>
+
+                        <dt class="col-5 text-muted fw-normal">Noches</dt>
+                        <dd class="col-7">@block.Nights</dd>
+
+                        <dt class="col-5 text-muted fw-normal">Creado</dt>
+                        <dd class="col-7">@block.CreatedOn.ToString("dd MMM yyyy", Money.Culture)</dd>
+                    </dl>
+
+                    @if (!string.IsNullOrWhiteSpace(block.Note))
+                    {
+                        <p class="bg-light rounded p-2 mt-3 mb-0 fs-12">@block.Note</p>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-light"
+                            @onclick="() => _blockDetail = null">
+                        Cerrar
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                            @onclick="() => ReleaseBlockAsync(block)">
+                        <i class="ti ti-lock-open me-1"></i>Liberar fechas
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>Switch <c>whatsapp_enabled</c>, igual que en Reservaciones.</summary>
+    private const bool WhatsAppEnabled = true;
+
+    private AvailabilityFilter _filter = new();
+    private TapeChartData _data = TapeChartData.Empty;
+    private bool _loading = true;
+
+    private Booking? _selected;
+    private ManualBlock? _blockDetail;
+
+    private bool _showNewBooking;
+    private bool _showQuickBlock;
+    private NewBookingModal.BookingPreset? _bookingPreset;
+    private QuickBlockModal.BlockPreset? _blockPreset;
+
+    private Banner? _banner;
+
+    /// <summary>
+    /// Cambia cuando cambia la forma de la rejilla, para remontar TapeChart.
+    /// La familia entra en la clave porque filtrar quita filas.
+    /// </summary>
+    private string _chartKey = "";
+
+    private sealed record Banner(string Message, string Kind, string Icon);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _filter = new AvailabilityFilter
+        {
+            Anchor = Store.Today,
+            Size = WindowSize.Fortnight
+        };
+
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+
+        _data = await Store.BuildChartAsync(_filter);
+        _chartKey = $"{_filter.Anchor:yyyyMMdd}|{(int)_filter.Size}|{_filter.Family}";
+
+        _loading = false;
+    }
+
+    private async Task OnFilterChangedAsync(AvailabilityFilter filter)
+    {
+        _filter = filter;
+        await ReloadAsync();
+    }
+
+    // ── Overlays. Son excluyentes: dos backdrops apilados dejan a recepción
+    //    sin saber cuál está respondiendo. ──
+
+    private async Task OpenDetailAsync(Guid bookingId)
+    {
+        CloseAllOverlays();
+        _selected = Bookings.FindById(bookingId);
+
+        // Abrir el detalle de algo que ya no está sería peor que no abrir nada.
+        if (_selected is null)
+        {
+            _banner = new Banner("Esa reserva ya no existe. Se recargó el calendario.",
+                "warning", "ti ti-alert-triangle");
+            await ReloadAsync();
+        }
+    }
+
+    private void CloseDetail() => _selected = null;
+
+    private Task OpenBlockDetailAsync(Guid blockId)
+    {
+        CloseAllOverlays();
+        _blockDetail = Store.FindBlock(blockId);
+        return Task.CompletedTask;
+    }
+
+    private void OpenNewBooking()
+    {
+        CloseAllOverlays();
+        _bookingPreset = null;
+        _showNewBooking = true;
+    }
+
+    private void CloseNewBooking()
+    {
+        _showNewBooking = false;
+        _bookingPreset = null;
+    }
+
+    private void OpenQuickBlock()
+    {
+        CloseAllOverlays();
+        _blockPreset = null;
+        _showQuickBlock = true;
+    }
+
+    private void CloseQuickBlock()
+    {
+        _showQuickBlock = false;
+        _blockPreset = null;
+    }
+
+    private void CloseAllOverlays()
+    {
+        _selected = null;
+        _blockDetail = null;
+        _showNewBooking = false;
+        _showQuickBlock = false;
+    }
+
+    // ── Celda vacía del calendario ──
+
+    /// <summary>Lo consulta TapeChart al soltar el arrastre, antes de ofrecer nada.</summary>
+    private Task<IReadOnlyList<string>> ProbeConflictsAsync(string unitName, DateOnly from, DateOnly to) =>
+        Store.FindConflictsAsync(unitName, from, to);
+
+    private void OnCreateHereAsync((string UnitName, DateOnly From, DateOnly To) cell)
+    {
+        CloseAllOverlays();
+        _bookingPreset = new NewBookingModal.BookingPreset(cell.UnitName, cell.From, cell.To);
+        _showNewBooking = true;
+    }
+
+    private void OnBlockHereAsync((string UnitName, DateOnly From, DateOnly To) cell)
+    {
+        CloseAllOverlays();
+        _blockPreset = new QuickBlockModal.BlockPreset(cell.UnitName, cell.From, cell.To);
+        _showQuickBlock = true;
+    }
+
+    // ── Comandos ──
+
+    /// <summary>
+    /// Devuelve los conflictos si no se pudo crear. Lista vacía = hecho, y
+    /// entonces la página cierra el modal y recarga.
+    /// </summary>
+    /// <remarks>
+    /// Llama a <c>StateHasChanged</c> a mano. Blazor lo hace solo tras un
+    /// <c>EventCallback</c>, pero esto entra como <c>Func&lt;,&gt;</c> —hace
+    /// falta para poder devolver los conflictos, y un EventCallback no
+    /// devuelve nada—, así que el renderer no se entera de que la página
+    /// cambió: el modal se quedaba abierto y la cinta sin redibujar aunque el
+    /// bloqueo ya estuviera creado.
+    /// </remarks>
+    private async Task<IReadOnlyList<string>> CreateBlockAsync(QuickBlockModal.BlockRequest request)
+    {
+        var block = await Store.CreateBlockAsync(
+            request.UnitName, request.From, request.To, request.Kind, request.Note);
+
+        if (block is null)
+        {
+            var conflicts = await Store.FindConflictsAsync(request.UnitName, request.From, request.To);
+
+            // Sin conflictos y sin bloqueo, el rango estaba mal formado.
+            return conflicts.Count > 0
+                ? conflicts
+                : ["El rango de fechas no es válido."];
+        }
+
+        CloseQuickBlock();
+
+        _banner = new Banner(
+            $"{block.UnitName} bloqueada del {block.From.ToString("dd MMM", Money.Culture)} "
+            + $"al {block.To.ToString("dd MMM", Money.Culture)} · {block.Kind.Label()}.",
+            "success", "ti ti-circle-check");
+
+        await ReloadAsync();
+        StateHasChanged();
+
+        return [];
+    }
+
+    private async Task ReleaseBlockAsync(ManualBlock block)
+    {
+        _blockDetail = null;
+
+        if (!await Store.ReleaseBlockAsync(block.Id))
+            return;
+
+        _banner = new Banner(
+            $"{block.UnitName} vuelve a estar disponible desde el "
+            + $"{block.From.ToString("dd MMM", Money.Culture)}.",
+            "success", "ti ti-lock-open");
+
+        await ReloadAsync();
+    }
+
+    private async Task ApplyTransitionAsync((Booking Booking, BookingStatus Target) args)
+    {
+        var updated = await Bookings.TransitionAsync(args.Booking.Id, args.Target);
+        if (updated is null)
+            return;
+
+        if (_selected?.Id == updated.Id)
+            _selected = updated;
+
+        _banner = new Banner($"{updated.Code} · {args.Target.Label()}.",
+            args.Target == BookingStatus.Cancelled ? "danger" : "success",
+            args.Target.Icon());
+
+        // Una cancelación libera la unidad: el calendario tiene que reflejarlo.
+        await ReloadAsync();
+    }
+
+    private async Task RegisterPaymentAsync(
+        (Booking Booking, decimal Amount, PaymentMethod Method, string? Reference) args)
+    {
+        var updated = await Bookings.RegisterPaymentAsync(
+            args.Booking.Id, args.Amount, args.Method, args.Reference);
+
+        if (updated is null)
+            return;
+
+        if (_selected?.Id == updated.Id)
+            _selected = updated;
+
+        _banner = new Banner(
+            $"Pago de {Money.FormatExact(args.Amount)} registrado en {updated.Code}.",
+            "success", "ti ti-cash");
+
+        // El punto de saldo pendiente de la barra puede haberse apagado.
+        await ReloadAsync();
+    }
+
+    private async Task CreateBookingAsync(NewBookingModal.NewBookingResult result)
+    {
+        var created = await Bookings.CreateAsync(result.Booking);
+
+        if (result.Deposit is { } deposit)
+        {
+            created = await Bookings.RegisterPaymentAsync(
+                created.Id, deposit.Amount, deposit.Method, reference: null) ?? created;
+        }
+
+        CloseNewBooking();
+
+        _banner = new Banner(
+            $"Reserva {created.Code} creada en {created.UnitName} para {created.GuestName}.",
+            "success", "ti ti-circle-check");
+
+        await ReloadAsync();
+
+        // Si cae fuera de la ventana visible, se mueve la ventana hasta ella:
+        // crear algo y no verlo aparecer deja dudando de si se guardó.
+        if (created.CheckIn > _filter.LastDay || created.CheckOut < _filter.Anchor)
+        {
+            _filter = _filter with { Anchor = created.CheckIn };
+            await ReloadAsync();
+        }
+    }
+}

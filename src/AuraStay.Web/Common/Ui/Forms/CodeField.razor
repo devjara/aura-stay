@@ -1,0 +1,27 @@
+@inherits SanitizedInputBase
+
+@* Código alfanumérico en mayúsculas: cupones, referencias de pago. *@
+
+<input @ref="Element"
+       @onchange="HandleChange"
+       @attributes="AdditionalAttributes"
+       type="text"
+       class="@CssClass"
+       value="@CurrentValue"
+       placeholder="@Placeholder"
+       aria-label="@AriaLabel"
+       disabled="@Disabled"
+       maxlength="@MaxLength"
+       autocapitalize="characters"
+       spellcheck="false" />
+
+@code {
+    [Parameter]
+    public int MaxChars { get; set; } = 32;
+
+    protected override int MaxLength => MaxChars;
+
+    protected override string GuardKind => "code";
+
+    protected override string? Sanitize(string? raw) => InputSanitizer.Code(raw, MaxChars);
+}

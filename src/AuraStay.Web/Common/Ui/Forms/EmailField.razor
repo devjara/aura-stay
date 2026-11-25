@@ -1,0 +1,31 @@
+@inherits SanitizedInputBase
+
+@* Correo: sin espacios y en minúsculas. *@
+
+<input @ref="Element"
+       @onchange="HandleChange"
+       @attributes="AdditionalAttributes"
+       type="email"
+       class="@CssClass"
+       value="@CurrentValue"
+       placeholder="@Placeholder"
+       aria-label="@AriaLabel"
+       disabled="@Disabled"
+       inputmode="email"
+       autocomplete="email"
+       maxlength="@MaxLength"
+       spellcheck="false" />
+
+@code {
+    protected override int MaxLength => InputSanitizer.EmailMaxLength;
+
+    protected override string GuardKind => "email";
+
+    protected override string InputType => "email";
+
+    protected override string? InputMode => "email";
+
+    protected override string? AutoComplete => "email";
+
+    protected override string? Sanitize(string? raw) => InputSanitizer.Email(raw);
+}

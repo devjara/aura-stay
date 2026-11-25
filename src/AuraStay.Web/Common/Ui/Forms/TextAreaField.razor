@@ -1,0 +1,27 @@
+@inherits SanitizedInputBase
+
+@* Texto multilínea saneado: conserva los saltos de línea, quita controles. *@
+
+<textarea @ref="Element"
+          @onchange="HandleChange"
+          @attributes="AdditionalAttributes"
+          class="@CssClass"
+          rows="@Rows"
+          placeholder="@Placeholder"
+          aria-label="@AriaLabel"
+          disabled="@Disabled"
+          maxlength="@MaxLength">@CurrentValue</textarea>
+
+@code {
+    [Parameter]
+    public int Rows { get; set; } = 2;
+
+    [Parameter]
+    public int MaxChars { get; set; } = 500;
+
+    protected override int MaxLength => MaxChars;
+
+    protected override string GuardKind => "text";
+
+    protected override string? Sanitize(string? raw) => InputSanitizer.MultilineText(raw, MaxChars);
+}

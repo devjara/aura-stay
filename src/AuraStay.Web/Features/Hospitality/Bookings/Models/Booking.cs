@@ -1,0 +1,164 @@
+using AuraStay.Web.Common.Input;
+
+namespace AuraStay.Web.Features.Hospitality.Bookings.Models;
+
+/// <summary>Servicio extra contratado sobre la reserva.</summary>
+public sealed record BookingAddon(string Name, decimal UnitPrice, int Quantity)
+{
+    public decimal Total => UnitPrice * Quantity;
+}
+
+/// <summary>Cobro aplicado al folio de la reserva.</summary>
+public sealed record BookingPayment(
+    Guid Id,
+    DateOnly Date,
+    decimal Amount,
+    PaymentMethod Method,
+    string? Reference);
+
+/// <summary>Unidad alojable (suite / cabaña / villa).</summary>
+/// <param name="MaxAdults">Capacidad en adultos. Es el tope de venta, no la ocupación.</param>
+/// <param name="MaxChildren">Plazas extra para menores (sofá cama, cuna).</param>
+public sealed record Unit(
+    string Name,
+    string Category,
+    decimal BaseRate,
+    int MaxAdults = 2,
+    int MaxChildren = 0);
+
+/// <summary>
+/// Persona alojada distinta del titular. El titular (<c>GuestName</c>) nunca
+/// aparece aquí: la lista es solo quién más entra a la unidad, que es lo que
+/// recepción necesita en el check-in.
+/// </summary>
+public sealed record BookingGuest(string Name, bool IsChild)
+{
+    public string KindLabel => IsChild ? "Menor" : "Adulto";
+
+    public string Initials
+    {
+        get
+        {
+            var parts = Name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return parts.Length switch
+            {
+                0 => "?",
+                1 => parts[0][..1].ToUpperInvariant(),
+                _ => $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant()
+            };
+        }
+    }
+}
+
+/// <summary>
+/// Reserva. Inmutable a propósito: las transiciones de estado y los cobros
+/// producen una instancia nueva con <c>with</c>, y el store reemplaza el
+/// elemento en la lista. Así ningún componente puede mutar datos por accidente.
+/// </summary>
+public sealed record Booking
+{
+    public required Guid Id { get; init; }
+    public required string Code { get; init; }
+    public required BookingStatus Status { get; init; }
+    public required BookingSource Source { get; init; }
+
+    // Huésped
+    public required string GuestName { get; init; }
+    public required string GuestEmail { get; init; }
+    public required string GuestPhone { get; init; }
+
+    /// <summary>País del teléfono (ISO alfa-2). Fija la lada y cuántos dígitos tiene.</summary>
+    public string GuestPhoneCountry { get; init; } = PhoneCountries.DefaultIso;
+    public string? GuestNotes { get; init; }
+    public required int Adults { get; init; }
+    public int Children { get; init; }
+
+    /// <summary>
+    /// Acompañantes con nombre, sin contar al titular. Puede estar incompleta:
+    /// recepción captura los nombres cuando los tiene, pero la ocupación que
+    /// manda para tarifa y capacidad es <see cref="Adults"/> + <see cref="Children"/>.
+    /// </summary>
+    public IReadOnlyList<BookingGuest> Companions { get; init; } = [];
+
+    // Unidad y estancia
+    public required string UnitName { get; init; }
+    public required string UnitCategory { get; init; }
+    public required DateOnly CheckIn { get; init; }
+    public required DateOnly CheckOut { get; init; }
+
+    // Importes
+    public required decimal RatePerNight { get; init; }
+    public IReadOnlyList<BookingAddon> Addons { get; init; } = [];
+    public string? CouponCode { get; init; }
+    public decimal CouponPercent { get; init; }
+    public decimal TaxRate { get; init; } = 0.16m;
+    public IReadOnlyList<BookingPayment> Payments { get; init; } = [];
+
+    public DateOnly CreatedOn { get; init; }
+
+    // ─────────────────── Calculados ───────────────────
+
+    public int Nights => Math.Max(0, CheckOut.DayNumber - CheckIn.DayNumber);
+
+    public int GuestCount => Adults + Children;
+
+    /// <summary>"2 ad · 1 ni" para el subtexto de la tabla.</summary>
+    public string OccupancyLabel => Children > 0
+        ? $"{Adults} ad · {Children} ni"
+        : $"{Adults} ad";
+
+    /// <summary>País del teléfono, ya resuelto del catálogo.</summary>
+    public PhoneCountry PhoneCountry => PhoneCountries.Find(GuestPhoneCountry);
+
+    /// <summary>Teléfono agrupado y con lada: "+52 55 1234 5678".</summary>
+    public string PhoneDisplay => InputSanitizer.FormatPhoneInternational(GuestPhone, PhoneCountry);
+
+    /// <summary>El número sirve para llamar o escribir por WhatsApp.</summary>
+    public bool HasReachablePhone =>
+        InputSanitizer.PhoneForWhatsApp(GuestPhone, PhoneCountry).Length > 0;
+
+    /// <summary>Titular más los acompañantes ya capturados.</summary>
+    public int RegisteredGuests => 1 + Companions.Count;
+
+    /// <summary>Cuántos nombres faltan para completar la lista de alojados.</summary>
+    public int MissingGuestNames => Math.Max(0, GuestCount - RegisteredGuests);
+
+    /// <summary>Hay nombre de todos los que se alojan.</summary>
+    public bool HasFullRoster => MissingGuestNames == 0;
+
+    /// <summary>Más de una persona: la vista muestra la lista de alojados.</summary>
+    public bool IsGroup => GuestCount > 1;
+    public decimal RoomSubtotal => RatePerNight * Nights;
+
+    public decimal AddonsTotal => Addons.Sum(a => a.Total);
+
+    public decimal DiscountAmount => Math.Round(RoomSubtotal * (CouponPercent / 100m), 2);
+
+    public decimal TaxableBase => RoomSubtotal - DiscountAmount + AddonsTotal;
+
+    public decimal Taxes => Math.Round(TaxableBase * TaxRate, 2);
+
+    public decimal Total => TaxableBase + Taxes;
+
+    public decimal Paid => Payments.Sum(p => p.Amount);
+
+    public decimal Balance => Total - Paid;
+
+    public bool IsFullyPaid => Balance <= 0.004m;
+
+    /// <summary>Reservas que siguen vivas (cuentan para KPIs y saldo por cobrar).</summary>
+    public bool IsActive => Status is BookingStatus.Pending or BookingStatus.Confirmed or BookingStatus.CheckedIn;
+
+    /// <summary>Porcentaje cobrado, acotado a 0-100 para la micro-barra de la tabla.</summary>
+    public int PaidPercent => Total <= 0
+        ? 0
+        : (int)Math.Clamp(Math.Round(Paid / Total * 100m), 0, 100);
+
+    /// <summary>True si la estancia solapa el rango [from, to].</summary>
+    public bool OverlapsRange(DateOnly from, DateOnly to) => CheckIn <= to && from <= CheckOut;
+
+    public bool MatchesSearch(string term) =>
+        Code.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+        GuestName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+        GuestEmail.Contains(term, StringComparison.OrdinalIgnoreCase);
+}

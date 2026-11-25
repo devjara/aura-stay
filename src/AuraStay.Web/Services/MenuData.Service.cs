@@ -1,0 +1,232 @@
+/// <summary>
+/// Menú lateral de AuraStay. Refleja 1:1 los módulos y vertical slices del SPEC.
+///
+/// Convención de <c>type</c> en este proyecto:
+///   "sub"   -> agrupador desplegable (usa Children)
+///   "link"  -> vista ya implementada; navega a Path
+///   "empty" -> vista todavía no construida; se muestra pero no navega
+///
+/// Al construir una vista: cambiar su type de "empty" a "link". El Path ya está
+/// definido, así que no hay que tocar nada más.
+///
+/// Pendiente del SPEC: el sidebar debe filtrarse por `enabled_modules`
+/// (ver Common/Modules/EnabledModulesGuard). Hoy se muestran todos los módulos.
+/// </summary>
+public class MenuDataService
+{
+    private List<MainMenuItems> MenuData = new List<MainMenuItems>()
+    {
+        // ─────────────────────────────── PRINCIPAL ───────────────────────────────
+        new MainMenuItems(menuTitle: "Principal"),
+
+        new MainMenuItems(
+            type: "link",
+            title: "Dashboard",
+            path: "/index",
+            icon: "ti ti-smart-home"
+        ),
+
+        // ──────────────── HOSPITALITY · módulo core, siempre activo ───────────────
+        new MainMenuItems(menuTitle: "Hospitality"),
+
+        new MainMenuItems(
+            type: "sub",
+            title: "Reservas",
+            icon: "ti ti-calendar-check",
+            children: new MainMenuItems[]
+            {
+                // Features/Hospitality/Bookings · BookingLifecycleService
+                new MainMenuItems(
+                    type: "link",
+                    title: "Reservas",
+                    path: "/hospitality/bookings",
+                    icon: "ti ti-calendar-event"
+                ),
+                // Features/Hospitality/Availability · AvailabilityService (sp_getapplock)
+                new MainMenuItems(
+                    type: "link",
+                    title: "Disponibilidad",
+                    path: "/hospitality/availability",
+                    icon: "ti ti-calendar-stats"
+                ),
+                // Features/Hospitality/ManualBlocks
+                new MainMenuItems(
+                    type: "empty",
+                    title: "Bloqueos manuales",
+                    path: "/hospitality/manual-blocks",
+                    icon: "ti ti-lock-open"
+                )
+            }
+        ),
+
+        new MainMenuItems(
+            type: "sub",
+            title: "Tarifas",
+            icon: "ti ti-tag",
+            children: new MainMenuItems[]
+            {
+                // Features/Hospitality/RateRules
+                new MainMenuItems(
+                    type: "empty",
+                    title: "Reglas de tarifa",
+                    path: "/hospitality/rate-rules",
+                    icon: "ti ti-percentage"
+                ),
+                // Features/Hospitality/Pricing · PricingEngine
+                new MainMenuItems(
+                    type: "empty",
+                    title: "Motor de precios",
+                    path: "/hospitality/pricing",
+                    icon: "ti ti-report-money"
+                ),
+                // Features/Hospitality/PromoCodes
+                new MainMenuItems(
+                    type: "empty",
+                    title: "Cupones",
+                    path: "/hospitality/promo-codes",
+                    icon: "ti ti-discount-2"
+                ),
+                // Features/Hospitality/Addons
+                new MainMenuItems(
+                    type: "empty",
+                    title: "Servicios premium",
+                    path: "/hospitality/addons",
+                    icon: "ti ti-armchair"
+                )
+            }
+        ),
+
+        new MainMenuItems(
+            type: "sub",
+            title: "Inventario",
+            icon: "ti ti-building-community",
+            children: new MainMenuItems[]
+            {
+                // Features/Hospitality/Properties
+                new MainMenuItems(
+                    type: "empty",
+                    title: "Propiedades",
+                    path: "/hospitality/properties",
+                    icon: "ti ti-building-community"
+                ),
+                // Features/Hospitality/Units
+                new MainMenuItems(
+                    type: "empty",
+                    title: "Unidades",
+                    path: "/hospitality/units",
+                    icon: "ti ti-bed"
+                )
+            }
+        ),
+
+        // ── Siguen siendo slices de Features/Hospitality, pero no cuelgan de ningún
+        //    agrupador, así que llevan su propio subtítulo para no quedar sueltos.
+        new MainMenuItems(menuTitle: "Operación"),
+
+        // Features/Hospitality/Payments · PaymentService + Webhooks
+        new MainMenuItems(
+            type: "empty",
+            title: "Pagos",
+            path: "/hospitality/payments",
+            icon: "ti ti-credit-card"
+        ),
+
+        // Features/Hospitality/IcalSync · IcalSyncService + BackgroundService
+        new MainMenuItems(
+            type: "empty",
+            title: "Sincronización iCal",
+            path: "/hospitality/ical-sync",
+            icon: "ti ti-refresh"
+        ),
+
+        // Features/Hospitality/Reporting · ReportingService + PDF Llegadas
+        new MainMenuItems(
+            type: "empty",
+            title: "Reportes",
+            path: "/hospitality/reporting",
+            icon: "ti ti-file-analytics"
+        ),
+
+        // ──────────────────── MÓDULOS ACTIVABLES (enabled_modules) ────────────────
+        new MainMenuItems(menuTitle: "Módulos"),
+
+        // Features/Cms
+        new MainMenuItems(
+            type: "sub",
+            title: "CMS",
+            icon: "ti ti-layout-board",
+            children: new MainMenuItems[]
+            {
+                new MainMenuItems(
+                    type: "empty",
+                    title: "Secciones",
+                    path: "/cms/sections",
+                    icon: "ti ti-layout-board"
+                ),
+                new MainMenuItems(
+                    type: "empty",
+                    title: "Multimedia",
+                    path: "/cms/media",
+                    icon: "ti ti-photo"
+                )
+            }
+        ),
+
+        // Features/Events
+        new MainMenuItems(
+            type: "sub",
+            title: "Eventos",
+            icon: "ti ti-confetti",
+            children: new MainMenuItems[]
+            {
+                new MainMenuItems(
+                    type: "empty",
+                    title: "Agenda del resort",
+                    path: "/events/agenda",
+                    icon: "ti ti-calendar-event"
+                ),
+                new MainMenuItems(
+                    type: "empty",
+                    title: "Solicitudes privadas",
+                    path: "/events/leads",
+                    icon: "ti ti-users"
+                )
+            }
+        ),
+
+        // Features/Restaurant
+        new MainMenuItems(
+            type: "sub",
+            title: "Restaurante",
+            icon: "ti ti-tools-kitchen-2",
+            children: new MainMenuItems[]
+            {
+                new MainMenuItems(
+                    type: "empty",
+                    title: "Restaurantes y menús",
+                    path: "/restaurant/menus",
+                    icon: "ti ti-tools-kitchen-2"
+                ),
+                new MainMenuItems(
+                    type: "empty",
+                    title: "Reservas de mesa",
+                    path: "/restaurant/table-bookings",
+                    icon: "ti ti-armchair"
+                )
+            }
+        ),
+
+        // Features/Notifications · NotificationService + SignalR Hub
+        new MainMenuItems(
+            type: "empty",
+            title: "Notificaciones",
+            path: "/notifications",
+            icon: "ti ti-bell"
+        )
+    };
+
+    public List<MainMenuItems> GetMenuData()
+    {
+        return MenuData;
+    }
+}

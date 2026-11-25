@@ -1,0 +1,77 @@
+# ─────────────────────────────────────────────────────────────────────────
+# Salida de compilación
+# ─────────────────────────────────────────────────────────────────────────
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.dll
+*.pdb
+
+# ─────────────────────────────────────────────────────────────────────────
+# Editores e IDE
+# ─────────────────────────────────────────────────────────────────────────
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.swp
+*~
+
+# ─────────────────────────────────────────────────────────────────────────
+# Pruebas
+# ─────────────────────────────────────────────────────────────────────────
+TestResults/
+*.trx
+coverage*.json
+coverage*.xml
+
+# ─────────────────────────────────────────────────────────────────────────
+# Node — pipeline de assets del tema Vyzor
+# ─────────────────────────────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+.sass-cache/
+
+# ─────────────────────────────────────────────────────────────────────────
+# Secretos y datos locales
+#
+# Nada con credenciales entra al repo. Las cadenas de conexión reales van
+# en user-secrets o en variables de entorno, nunca en appsettings.json.
+# ─────────────────────────────────────────────────────────────────────────
+appsettings.*.local.json
+appsettings.Production.json
+secrets.json
+.env
+.env.*
+*.db
+*.db-shm
+*.db-wal
+*.mdf
+*.ldf
+
+# ─────────────────────────────────────────────────────────────────────────
+# Assets del tema que la aplicación no carga
+#
+# Vyzor trae más de 30 librerías de terceros y la app solo usa tres. Varias
+# de las demás vienen como el repositorio de origen completo —intl-tel-input
+# son 107 MB con su propio node_modules, .github y screenshots dentro—, así
+# que meterlas aquí serían ~260 MB de archivos que nadie carga.
+#
+# Siguen en el disco, y los templates originales están en
+# D:\aurabeach\vyzor-blazor\{final,staterkit}: si más adelante hace falta
+# echarts para un dashboard, se quita su línea de aquí y entra al repo.
+#
+# Ojo con la forma: hay que excluir `libs/*` (los hijos) y no `libs/`
+# (la carpeta). Git no puede volver a incluir algo cuya carpeta padre está
+# excluida, y las tres negaciones de abajo no harían nada.
+# ─────────────────────────────────────────────────────────────────────────
+src/AuraStay.Web/wwwroot/assets/libs/*
+!src/AuraStay.Web/wwwroot/assets/libs/bootstrap/
+!src/AuraStay.Web/wwwroot/assets/libs/node-waves/
+!src/AuraStay.Web/wwwroot/assets/libs/simplebar/
+
+# Medios de demostración del template (un mp3 de 14 MB y vídeos de muestra).
+src/AuraStay.Web/wwwroot/assets/audio/
+src/AuraStay.Web/wwwroot/assets/video/

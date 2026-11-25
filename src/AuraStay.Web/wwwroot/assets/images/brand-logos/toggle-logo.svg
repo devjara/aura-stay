@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 41" width="36" height="41" role="img" aria-label="AuraStay">
+  <circle cx="18" cy="20.5" r="15" fill="#0F766E"/>
+  <path d="M11 17.6a7 7 0 0 1 14 0" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>
+  <circle cx="18" cy="20.1" r="3.2" fill="#ffffff"/>
+  <path d="M9.6 26.4c2.1 0 2.1 1.9 4.2 1.9s2.1-1.9 4.2-1.9 2.1 1.9 4.2 1.9 2.1-1.9 4.2-1.9" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,724 @@
+@using System.ComponentModel.DataAnnotations
+@using AuraStay.Web.Common.Ui
+@using FlatpickrBlazor
+@using FlatpickrBlazor.Components
+@inject PricingEngineMock Pricing
+
+@*
+    Alta asistida en recepción, en 2 columnas.
+
+    La columna derecha nunca es editable: el total lo calcula PricingEngineMock,
+    igual que haría la web pública. Recepción elige qué vender, no cuánto cuesta.
+
+    Las fechas usan el calendario del tema (Flatpickr) en modo rango: en un hotel
+    se piensa en estancias, no en dos fechas sueltas.
+*@
+
+@if (_overlay.IsMounted)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display:block;" tabindex="-1" role="dialog"
+         aria-modal="true" aria-label="Nueva reserva">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h6 class="modal-title fw-semibold">Nueva reserva</h6>
+                    <button type="button" class="btn-close" aria-label="Cerrar" @onclick="CloseAsync"></button>
+                </div>
+
+                <EditForm Model="_draft" OnValidSubmit="SubmitAsync" FormName="new-booking">
+                    <DataAnnotationsValidator />
+
+                    <div class="modal-body">
+                        <div class="row g-4">
+
+                            @* ─────────────── Columna izquierda: qué se vende ─────────────── *@
+                            <div class="col-lg-7">
+
+                                <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-3">Estancia</h6>
+                                <div class="row g-3 mb-4">
+                                    <div class="col-sm-12">
+                                        <label class="form-label" for="nb-stay">Fechas de la estancia</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text bg-transparent text-muted">
+                                                <i class="ti ti-calendar"></i>
+                                            </span>
+                                            <Flatpickr id="nb-stay" class="form-control"
+                                                       placeholder="Elige entrada y salida"
+                                                       Options="_stayOptions"
+                                                       OnChange="OnStayRangeChanged" />
+                                        </div>
+
+                                        @* Las noches salen de las fechas (_draft.Nights), no de la
+                                           cotización: el resumen aún no existe si falta la unidad. *@
+                                        @if (_draft.CheckIn is { } inDate && _draft.CheckOut is { } outDate)
+                                        {
+                                            <span class="text-muted fs-11 d-block mt-1">
+                                                Entrada @inDate.ToString("ddd dd MMM", Money.Culture)
+                                                · Salida @outDate.ToString("ddd dd MMM", Money.Culture)
+                                                · @_draft.Nights @(_draft.Nights == 1 ? "noche" : "noches")
+                                            </span>
+                                        }
+                                        <ValidationMessage For="() => _draft.CheckIn" class="text-danger fs-11" />
+                                        <ValidationMessage For="() => _draft.CheckOut" class="text-danger fs-11" />
+                                    </div>
+
+                                    <div class="col-sm-6">
+                                        <label class="form-label" for="nb-unit">Unidad</label>
+                                        <InputSelect id="nb-unit" class="form-select"
+                                                     @bind-Value="_draft.UnitName" @bind-Value:after="Recalculate">
+                                            <option value="">Selecciona una unidad…</option>
+                                            @foreach (var unit in Units)
+                                            {
+                                                <option value="@unit.Name" @key="unit.Name">
+                                                    @unit.Name — @Money.Format(unit.BaseRate)/noche
+                                                </option>
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => _draft.UnitName" class="text-danger fs-11" />
+                                    </div>
+
+                                    <div class="col-sm-3">
+                                        <label class="form-label" for="nb-adults">Adultos</label>
+                                        <InputNumber id="nb-adults" class="form-control" min="1" max="10" step="1"
+                                                     @bind-Value="_draft.Adults" @bind-Value:after="OnOccupancyChanged" />
+                                        <ValidationMessage For="() => _draft.Adults" class="text-danger fs-11" />
+                                    </div>
+                                    <div class="col-sm-3">
+                                        <label class="form-label" for="nb-children">Niños</label>
+                                        <InputNumber id="nb-children" class="form-control" min="0" max="10" step="1"
+                                                     @bind-Value="_draft.Children" @bind-Value:after="OnOccupancyChanged" />
+                                        <ValidationMessage For="() => _draft.Children" class="text-danger fs-11" />
+                                    </div>
+                                </div>
+
+                                @* ── Acompañantes: quién más entra, aparte del titular ── *@
+                                @if (_draft.GuestCount > 1)
+                                {
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-0">
+                                            Acompañantes
+                                        </h6>
+                                        <span class="badge bg-light text-default fs-10 fw-normal">
+                                            @(_draft.Companions.Count + 1) de @_draft.GuestCount
+                                        </span>
+                                    </div>
+
+                                    <p class="text-muted fs-11">
+                                        El titular ya cuenta como uno. Puedes dejarlo en blanco y
+                                        pedir los nombres en el check-in.
+                                    </p>
+
+                                    <div class="mb-4">
+                                        @foreach (var companion in _draft.Companions)
+                                        {
+                                            <div class="input-group input-group-sm mb-2" @key="companion.Key">
+                                                @* Mismo saneado que el nombre del titular. *@
+                                                <TextField class="form-control" IsPersonName="true" MaxChars="80"
+                                                           Placeholder="Nombre del acompañante"
+                                                           AriaLabel="Nombre del acompañante"
+                                                           @bind-Value="companion.Name" />
+
+                                                <select class="form-select" style="max-width: 7.5rem;"
+                                                        aria-label="Tipo de acompañante"
+                                                        value="@(companion.IsChild ? ChildValue : AdultValue)"
+                                                        @onchange="e => SetCompanionKind(companion, e)">
+                                                    <option value="@AdultValue">Adulto</option>
+                                                    <option value="@ChildValue">Menor</option>
+                                                </select>
+
+                                                <button type="button" class="btn btn-light"
+                                                        aria-label="Quitar acompañante"
+                                                        @onclick="() => RemoveCompanion(companion)">
+                                                    <i class="ti ti-trash"></i>
+                                                </button>
+                                            </div>
+                                        }
+
+                                        <button type="button" class="btn btn-sm btn-primary-light"
+                                                disabled="@(!CanAddCompanion)"
+                                                @onclick="AddCompanion">
+                                            <i class="ti ti-user-plus me-1"></i>Añadir acompañante
+                                        </button>
+
+                                        @if (!CanAddCompanion)
+                                        {
+                                            <span class="text-muted fs-11 ms-2">
+                                                Sube adultos o niños para añadir más.
+                                            </span>
+                                        }
+                                    </div>
+                                }
+
+                                <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-3">Extras</h6>
+                                <div class="row g-2 mb-4">
+                                    @foreach (var option in _addonOptions)
+                                    {
+                                        <div class="col-sm-6" @key="option.Name">
+                                            <div class="form-check d-flex align-items-center gap-2 border rounded p-2 m-0">
+                                                <input class="form-check-input mt-0" type="checkbox"
+                                                       id="@($"addon-{option.Slug}")"
+                                                       checked="@option.Selected"
+                                                       @onchange="e => ToggleAddon(option, e)" />
+                                                <label class="form-check-label flex-fill fs-12" for="@($"addon-{option.Slug}")">
+                                                    @option.Name
+                                                    <span class="d-block text-muted fs-11">
+                                                        @Money.Format(option.UnitPrice)
+                                                    </span>
+                                                </label>
+                                                @if (option.Selected)
+                                                {
+                                                    <input type="number" class="form-control form-control-sm"
+                                                           style="width: 4.5rem;" min="1" max="9"
+                                                           aria-label="Cantidad de @option.Name"
+                                                           value="@option.Quantity"
+                                                           @onchange="e => ChangeAddonQuantity(option, e)" />
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+
+                                <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-3">Cupón</h6>
+                                <div class="row g-3">
+                                    <div class="col-sm-6">
+                                        <CodeField class="form-control" MaxChars="24"
+                                                   Placeholder="Código de cupón"
+                                                   AriaLabel="Código de cupón"
+                                                   @bind-Value="_draft.CouponCode" @bind-Value:after="Recalculate" />
+                                        @if (!string.IsNullOrWhiteSpace(_draft.CouponCode))
+                                        {
+                                            @if (Pricing.IsKnownCoupon(_draft.CouponCode))
+                                            {
+                                                <span class="text-success fs-11">
+                                                    <i class="ti ti-circle-check me-1"></i>Cupón válido
+                                                    (−@Pricing.DiscountPercentFor(_draft.CouponCode).ToString("0.#")%)
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-danger fs-11">
+                                                    <i class="ti ti-alert-circle me-1"></i>Cupón no reconocido
+                                                </span>
+                                            }
+                                        }
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <InputSelect class="form-select" aria-label="Origen de la reserva"
+                                                     @bind-Value="_draft.Source">
+                                            @foreach (var source in Sources)
+                                            {
+                                                <option value="@source" @key="source">@source.Label()</option>
+                                            }
+                                        </InputSelect>
+                                    </div>
+                                </div>
+                            </div>
+
+                            @* ─────────────── Columna derecha: resumen en vivo ─────────────── *@
+                            <div class="col-lg-5">
+                                <div class="card custom-card shadow-none border bg-light-transparent mb-3">
+                                    <div class="card-header">
+                                        <div class="card-title fs-13">
+                                            Resumen
+                                            <span class="badge bg-primary-transparent ms-2 fs-10 fw-normal">
+                                                calculado
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="card-body">
+                                        @if (!_quote.IsValid)
+                                        {
+                                            <p class="text-muted fs-12 mb-0">
+                                                Elige unidad y fechas para ver la cotización.
+                                            </p>
+                                        }
+                                        else
+                                        {
+                                            <ul class="list-unstyled fs-12 mb-0">
+                                                <li class="d-flex justify-content-between mb-2">
+                                                    <span class="text-muted">
+                                                        @_quote.Nights × @Money.Format(_quote.RatePerNight)
+                                                    </span>
+                                                    <span>@Money.FormatExact(_quote.RoomSubtotal)</span>
+                                                </li>
+                                                @if (_quote.AddonsTotal > 0)
+                                                {
+                                                    <li class="d-flex justify-content-between mb-2">
+                                                        <span class="text-muted">Extras</span>
+                                                        <span>@Money.FormatExact(_quote.AddonsTotal)</span>
+                                                    </li>
+                                                }
+                                                @if (_quote.Discount > 0)
+                                                {
+                                                    <li class="d-flex justify-content-between mb-2 text-success">
+                                                        <span>Descuentos</span>
+                                                        <span>−@Money.FormatExact(_quote.Discount)</span>
+                                                    </li>
+                                                }
+                                                <li class="d-flex justify-content-between mb-2">
+                                                    <span class="text-muted">Impuestos</span>
+                                                    <span>@Money.FormatExact(_quote.Taxes)</span>
+                                                </li>
+                                                <li><hr class="my-2" /></li>
+                                                <li class="d-flex justify-content-between fw-semibold fs-15">
+                                                    <span>Total</span>
+                                                    <span>@Money.FormatExact(_quote.Total)</span>
+                                                </li>
+                                            </ul>
+                                        }
+                                    </div>
+                                </div>
+
+                                <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2">Datos del huésped</h6>
+                                <div class="mb-2">
+                                    <TextField class="form-control" IsPersonName="true" MaxChars="80"
+                                               Placeholder="Nombre completo"
+                                               AriaLabel="Nombre del huésped" @bind-Value="_draft.GuestName" />
+                                    <ValidationMessage For="() => _draft.GuestName" class="text-danger fs-11" />
+                                </div>
+                                <div class="mb-2">
+                                    <EmailField class="form-control" Placeholder="Correo electrónico"
+                                                AriaLabel="Correo del huésped" @bind-Value="_draft.GuestEmail" />
+                                    <ValidationMessage For="() => _draft.GuestEmail" class="text-danger fs-11" />
+                                </div>
+                                <div class="mb-2">
+                                    <PhoneInput @bind-Value="_draft.GuestPhone"
+                                                @bind-CountryIso="_draft.GuestPhoneCountry"
+                                                AriaLabel="Teléfono del huésped" />
+                                    <ValidationMessage For="() => _draft.GuestPhone" class="text-danger fs-11" />
+                                </div>
+                                <div class="mb-3">
+                                    <TextAreaField class="form-control" Rows="2" MaxChars="500"
+                                                   Placeholder="Notas especiales"
+                                                   AriaLabel="Notas" @bind-Value="_draft.Notes" />
+                                    <ValidationMessage For="() => _draft.Notes" class="text-danger fs-11" />
+                                </div>
+
+                                <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2">Pago</h6>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="radio" id="pay-later"
+                                           name="paymode" checked="@(!_draft.RegisterDeposit)"
+                                           @onchange="() => SetDepositMode(false)" />
+                                    <label class="form-check-label fs-12" for="pay-later">
+                                        Dejar pendiente de pago
+                                    </label>
+                                </div>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="radio" id="pay-now"
+                                           name="paymode" checked="@_draft.RegisterDeposit"
+                                           @onchange="() => SetDepositMode(true)" />
+                                    <label class="form-check-label fs-12" for="pay-now">
+                                        Registrar anticipo ahora
+                                    </label>
+                                </div>
+
+                                @if (_draft.RegisterDeposit)
+                                {
+                                    <div class="row g-2 mt-1">
+                                        <div class="col-7">
+                                            <InputNumber class="form-control form-control-sm" step="0.01" min="0"
+                                                         aria-label="Importe del anticipo"
+                                                         @bind-Value="_draft.DepositAmount" />
+                                            <ValidationMessage For="() => _draft.DepositAmount" class="text-danger fs-11" />
+                                        </div>
+                                        <div class="col-5">
+                                            <InputSelect class="form-select form-select-sm"
+                                                         aria-label="Método de pago"
+                                                         @bind-Value="_draft.DepositMethod">
+                                                @foreach (var method in Methods)
+                                                {
+                                                    <option value="@method" @key="method">@method.Label()</option>
+                                                }
+                                            </InputSelect>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" @onclick="CloseAsync">Cancelar</button>
+                        <button type="submit" class="btn btn-primary" disabled="@(!_quote.IsValid)">
+                            <i class="ti ti-calendar-plus me-1"></i>Crear reserva
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private const string AdultValue = "adult";
+    private const string ChildValue = "child";
+
+    private static readonly BookingSource[] Sources = Enum.GetValues<BookingSource>();
+    private static readonly PaymentMethod[] Methods = Enum.GetValues<PaymentMethod>();
+
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Unit> Units { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<BookingAddon> AvailableAddons { get; set; } = [];
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Entrega la reserva lista; la página la manda al store.</summary>
+    [Parameter]
+    public EventCallback<NewBookingResult> OnCreate { get; set; }
+
+    /// <summary>
+    /// Valores ya puestos al abrir. Lo usa el calendario de Disponibilidad
+    /// cuando se pincha una celda libre: la unidad y las fechas son las de la
+    /// celda, y recepción solo escribe el huésped.
+    /// </summary>
+    [Parameter]
+    public BookingPreset? Preset { get; set; }
+
+    private NewBookingDraft _draft = new();
+    private List<AddonOption> _addonOptions = [];
+    private PricingQuote _quote = PricingQuote.Empty;
+    private FlatpickrOptions _stayOptions = new();
+
+    private OverlayAnimator _overlay = null!;
+
+    /// <summary>Número de acompañantes que caben todavía (el titular ocupa un sitio).</summary>
+    private bool CanAddCompanion => _draft.Companions.Count < _draft.GuestCount - 1;
+
+    protected override void OnInitialized() =>
+        _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            // Cada apertura empieza de cero: un modal que recuerda el intento
+            // anterior es una fuente clásica de reservas duplicadas.
+            if (!_overlay.IsMounted)
+            {
+                ResetDraft();
+                _overlay.RequestOpen();
+            }
+        }
+        else if (_overlay.IsMounted)
+        {
+            await _overlay.LeaveAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    private void ResetDraft()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        // Si viene preset, manda; si no, dos noches desde hoy.
+        var checkIn = Preset?.CheckIn ?? today;
+        var checkOut = Preset?.CheckOut ?? checkIn.AddDays(2);
+
+        _draft = new NewBookingDraft
+        {
+            CheckIn = checkIn,
+            CheckOut = checkOut,
+            UnitName = Preset?.UnitName,
+            Adults = 2,
+            Source = BookingSource.Manual
+        };
+
+        // El calendario se monta con estas opciones; como el modal se desmonta
+        // al cerrarse, cada apertura crea una instancia limpia de Flatpickr.
+        _stayOptions = new FlatpickrOptions
+        {
+            Mode = FlatpickrOptionsMode.Range,
+            DateFormat = "Y-m-d",
+            Locale = "es",
+            EnableTime = false,
+            // El mínimo es hoy salvo que el preset apunte antes: bloquear la
+            // fecha que la propia vista acaba de ofrecer sería absurdo.
+            MinDate = new DateTimeOffset((checkIn < today ? checkIn : today).ToDateTime(TimeOnly.MinValue)),
+            DefaultDate =
+            [
+                checkIn.ToString("yyyy-MM-dd"),
+                checkOut.ToString("yyyy-MM-dd")
+            ]
+        };
+
+        _addonOptions = AvailableAddons
+            .Select(a => new AddonOption(a.Name, a.UnitPrice))
+            .ToList();
+
+        Recalculate();
+    }
+
+    /// <summary>
+    /// Flatpickr en modo rango entrega una fecha mientras se elige y dos al
+    /// cerrar el rango. Con una sola dejamos la salida en blanco para que la
+    /// cotización no mienta con una estancia a medio definir.
+    /// </summary>
+    private void OnStayRangeChanged(List<DateTimeOffset> dates)
+    {
+        _draft.CheckIn = dates.Count > 0 ? DateOnly.FromDateTime(dates[0].Date) : null;
+        _draft.CheckOut = dates.Count > 1 ? DateOnly.FromDateTime(dates[1].Date) : null;
+
+        Recalculate();
+
+        // OnChange es un Action, no un EventCallback: Blazor no redibuja solo.
+        StateHasChanged();
+    }
+
+    /// <summary>Al bajar la ocupación se recortan los acompañantes que ya no caben.</summary>
+    private void OnOccupancyChanged()
+    {
+        var allowed = Math.Max(0, _draft.GuestCount - 1);
+        if (_draft.Companions.Count > allowed)
+            _draft.Companions.RemoveRange(allowed, _draft.Companions.Count - allowed);
+    }
+
+    private void AddCompanion()
+    {
+        if (CanAddCompanion)
+            _draft.Companions.Add(new CompanionDraft());
+    }
+
+    private static void SetCompanionKind(CompanionDraft companion, ChangeEventArgs e) =>
+        companion.IsChild = e.Value?.ToString() == ChildValue;
+
+    private void RemoveCompanion(CompanionDraft companion) => _draft.Companions.Remove(companion);
+
+    private void Recalculate()
+    {
+        var unit = Units.FirstOrDefault(u => u.Name == _draft.UnitName);
+
+        _quote = Pricing.Quote(
+            unit,
+            _draft.CheckIn,
+            _draft.CheckOut,
+            SelectedAddons(),
+            _draft.CouponCode);
+
+        // El anticipo sugerido es el 30% del total recalculado.
+        if (_draft.RegisterDeposit && _quote.IsValid)
+            _draft.DepositAmount = Math.Round(_quote.Total * 0.3m, 2);
+    }
+
+    private IReadOnlyList<BookingAddon> SelectedAddons() =>
+        _addonOptions
+            .Where(o => o.Selected)
+            .Select(o => new BookingAddon(o.Name, o.UnitPrice, o.Quantity))
+            .ToList();
+
+    private void ToggleAddon(AddonOption option, ChangeEventArgs e)
+    {
+        option.Selected = e.Value is true;
+        if (option.Selected && option.Quantity < 1)
+            option.Quantity = 1;
+
+        Recalculate();
+    }
+
+    private void ChangeAddonQuantity(AddonOption option, ChangeEventArgs e)
+    {
+        option.Quantity = int.TryParse(e.Value?.ToString(), out var qty)
+            ? Math.Clamp(qty, 1, 9)
+            : 1;
+
+        Recalculate();
+    }
+
+    private void SetDepositMode(bool enabled)
+    {
+        _draft.RegisterDeposit = enabled;
+        _draft.DepositAmount = enabled && _quote.IsValid
+            ? Math.Round(_quote.Total * 0.3m, 2)
+            : 0m;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (!_quote.IsValid)
+            return;
+
+        var unit = Units.FirstOrDefault(u => u.Name == _draft.UnitName);
+        if (unit is null)
+            return;
+
+        var booking = new Booking
+        {
+            Id = Guid.Empty,                 // lo asigna el store
+            Code = string.Empty,             // idem
+            Status = BookingStatus.Pending,
+            Source = _draft.Source,
+            // Último saneado antes de persistir. Los campos ya limpian al perder
+            // el foco, pero esto no depende de que el usuario pase por ellos:
+            // un valor restaurado, pegado o inyectado llega igual de limpio.
+            GuestName = InputSanitizer.PersonName(_draft.GuestName, 80)!,
+            GuestEmail = InputSanitizer.Email(_draft.GuestEmail)!,
+            GuestPhone = InputSanitizer.Phone(_draft.GuestPhone, PhoneCountries.Find(_draft.GuestPhoneCountry)),
+            GuestPhoneCountry = PhoneCountries.Find(_draft.GuestPhoneCountry).Iso,
+            GuestNotes = InputSanitizer.MultilineText(_draft.Notes, 500),
+            Adults = _draft.Adults,
+            Children = _draft.Children,
+            Companions = _draft.NamedCompanions(),
+            UnitName = unit.Name,
+            UnitCategory = unit.Category,
+            CheckIn = _draft.CheckIn!.Value,
+            CheckOut = _draft.CheckOut!.Value,
+            RatePerNight = _quote.RatePerNight,
+            Addons = SelectedAddons(),
+            CouponCode = Pricing.IsKnownCoupon(_draft.CouponCode)
+                ? InputSanitizer.Code(_draft.CouponCode, 24)
+                : null,
+            CouponPercent = Pricing.DiscountPercentFor(_draft.CouponCode)
+        };
+
+        var deposit = _draft.RegisterDeposit && _draft.DepositAmount > 0
+            ? (_draft.DepositAmount, _draft.DepositMethod)
+            : ((decimal, PaymentMethod)?)null;
+
+        await OnCreate.InvokeAsync(new NewBookingResult(booking, deposit));
+    }
+
+    private async Task CloseAsync()
+    {
+        await _overlay.LeaveAsync();
+        await OnClose.InvokeAsync();
+    }
+
+    /// <summary>Fila de acompañante en el formulario. Mutable porque se edita en vivo.</summary>
+    private sealed class CompanionDraft
+    {
+        /// <summary>Clave estable para <c>@key</c>: el nombre cambia mientras se teclea.</summary>
+        public Guid Key { get; } = Guid.NewGuid();
+
+        public string? Name { get; set; }
+
+        public bool IsChild { get; set; }
+    }
+
+    /// <summary>Reserva recién compuesta más el anticipo opcional a registrar.</summary>
+    public sealed record NewBookingResult(Booking Booking, (decimal Amount, PaymentMethod Method)? Deposit);
+
+    /// <summary>Unidad y fechas con las que abrir el modal ya rellenado.</summary>
+    public sealed record BookingPreset(string? UnitName, DateOnly? CheckIn, DateOnly? CheckOut);
+
+    /// <summary>Extra en pantalla, con su selección y cantidad.</summary>
+    private sealed class AddonOption(string name, decimal unitPrice)
+    {
+        public string Name { get; } = name;
+        public decimal UnitPrice { get; } = unitPrice;
+        public bool Selected { get; set; }
+        public int Quantity { get; set; } = 1;
+        public string Slug => Name.Replace(' ', '-').ToLowerInvariant();
+    }
+
+    /// <summary>Formulario de alta. Valida fechas y datos mínimos de contacto.</summary>
+    private sealed class NewBookingDraft : IValidatableObject
+    {
+        [Required(ErrorMessage = "Indica la fecha de entrada.")]
+        public DateOnly? CheckIn { get; set; }
+
+        [Required(ErrorMessage = "Indica la fecha de salida.")]
+        public DateOnly? CheckOut { get; set; }
+
+        [Required(ErrorMessage = "Selecciona una unidad.")]
+        public string? UnitName { get; set; }
+
+        [Range(1, 10, ErrorMessage = "Entre 1 y 10 adultos.")]
+        public int Adults { get; set; } = 2;
+
+        [Range(0, 10, ErrorMessage = "Entre 0 y 10 niños.")]
+        public int Children { get; set; }
+
+        /// <summary>Acompañantes, sin el titular.</summary>
+        public List<CompanionDraft> Companions { get; } = [];
+
+        public int GuestCount => Adults + Children;
+
+        /// <summary>Noches según las fechas elegidas, independiente de la cotización.</summary>
+        public int Nights => CheckIn is { } from && CheckOut is { } to
+            ? Math.Max(0, to.DayNumber - from.DayNumber)
+            : 0;
+
+        /// <summary>
+        /// Solo los acompañantes con nombre. Las filas en blanco se descartan:
+        /// recepción puede abrirlas y no llegar a rellenarlas.
+        /// </summary>
+        public IReadOnlyList<BookingGuest> NamedCompanions() =>
+            Companions
+                .Select(c => (Name: InputSanitizer.PersonName(c.Name, 80), c.IsChild))
+                .Where(c => c.Name is not null)
+                .Select(c => new BookingGuest(c.Name!, c.IsChild))
+                .ToList();
+
+        public string? CouponCode { get; set; }
+
+        public BookingSource Source { get; set; } = BookingSource.Manual;
+
+        [Required(ErrorMessage = "El nombre es obligatorio.")]
+        [PersonName(MinLength = 3, MaxLength = 80)]
+        public string? GuestName { get; set; }
+
+        [Required(ErrorMessage = "El correo es obligatorio.")]
+        [Email]
+        public string? GuestEmail { get; set; }
+
+        [Required(ErrorMessage = "El teléfono es obligatorio.")]
+        [PhoneNumber(CountryProperty = nameof(GuestPhoneCountry))]
+        public string? GuestPhone { get; set; }
+
+        /// <summary>ISO alfa-2 del país del teléfono.</summary>
+        public string? GuestPhoneCountry { get; set; } = PhoneCountries.DefaultIso;
+
+        [StringLength(500, ErrorMessage = "Las notas no pueden pasar de 500 caracteres.")]
+        public string? Notes { get; set; }
+
+        public bool RegisterDeposit { get; set; }
+
+        [Range(0, 1_000_000)]
+        public decimal DepositAmount { get; set; }
+
+        public PaymentMethod DepositMethod { get; set; } = PaymentMethod.CardTerminal;
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext context)
+        {
+            if (CheckIn is { } from && CheckOut is { } to && to <= from)
+            {
+                yield return new ValidationResult(
+                    "La salida debe ser posterior a la entrada.",
+                    [nameof(CheckOut)]);
+            }
+
+            if (RegisterDeposit && DepositAmount <= 0)
+            {
+                yield return new ValidationResult(
+                    "Indica el importe del anticipo.",
+                    [nameof(DepositAmount)]);
+            }
+
+            // El titular ocupa una plaza, así que los acompañantes nunca pueden
+            // ser tantos como la ocupación declarada.
+            if (Companions.Count > GuestCount - 1)
+            {
+                yield return new ValidationResult(
+                    $"Has declarado {GuestCount} personas: caben {GuestCount - 1} acompañantes además del titular.",
+                    [nameof(Adults)]);
+            }
+
+            var children = Companions.Count(c => c.IsChild && !string.IsNullOrWhiteSpace(c.Name));
+            if (children > Children)
+            {
+                yield return new ValidationResult(
+                    $"Has marcado {children} menores pero declaraste {Children}.",
+                    [nameof(Children)]);
+            }
+        }
+    }
+}

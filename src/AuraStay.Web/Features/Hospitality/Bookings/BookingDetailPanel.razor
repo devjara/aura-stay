@@ -1,0 +1,469 @@
+@using System.ComponentModel.DataAnnotations
+
+@using AuraStay.Web.Common.Ui
+
+@*
+    Panel lateral de detalle.
+
+    Se abre y cierra manipulando las clases de Bootstrap desde C#, sin llamar al
+    JS de Bootstrap: su offcanvas mueve nodos y añade backdrops por su cuenta,
+    y eso pelea con el diffing de Blazor. Con clases el control es del renderer.
+
+    Quien secuencia la animación es OverlayAnimator: pinta primero el estado
+    cerrado y solo entonces añade .show, que es lo que hace que la transición
+    tenga de dónde partir. Por eso el panel se dibuja desde _rendered y no
+    desde el parámetro Booking: al cerrar hay que seguir mostrando el contenido
+    hasta que termine de salir.
+*@
+
+@if (_rendered is { } booking)
+{
+    <div class="offcanvas-backdrop fade @_overlay.BackdropClass" @onclick="CloseAsync"></div>
+
+    <div class="offcanvas offcanvas-end @_overlay.OffcanvasClass" tabindex="-1" style="width: min(30rem, 100%);"
+         aria-modal="true" role="dialog" aria-label="Detalle de la reserva @booking.Code">
+
+        <div class="offcanvas-header border-bottom">
+            <div>
+                <h6 class="offcanvas-title fw-semibold mb-1">@booking.Code</h6>
+                <div class="d-flex align-items-center gap-2">
+                    <BookingStatusPill Status="booking.Status" />
+                    <BookingSourceBadge Source="booking.Source" />
+                </div>
+            </div>
+            <button type="button" class="btn-close" aria-label="Cerrar" @onclick="CloseAsync"></button>
+        </div>
+
+        <div class="offcanvas-body">
+
+            @* ── Barra de estado: solo transiciones que la máquina de estados permite ── *@
+            <div class="mb-4">
+                @if (_transitions.Count == 0)
+                {
+                    <div class="alert alert-light d-flex align-items-center mb-0 py-2" role="status">
+                        <i class="ti ti-lock me-2"></i>
+                        <span class="fs-12">
+                            Reserva en estado final (@booking.Status.Label()). No admite más cambios.
+                        </span>
+                    </div>
+                }
+                else
+                {
+                    <div class="btn-list">
+                        @foreach (var transition in _transitions)
+                        {
+                            <button type="button" class="btn btn-sm @transition.ButtonClass" @key="transition.Target"
+                                    @onclick="() => OnTransition.InvokeAsync((booking, transition.Target))">
+                                <i class="@transition.Icon me-1"></i>@transition.Label
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+
+            @* ── Ficha del huésped ── *@
+            <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2">Huésped</h6>
+            <div class="card custom-card shadow-none border mb-4">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <span class="avatar avatar-md avatar-rounded bg-primary-transparent fw-semibold">
+                            @Initials(booking.GuestName)
+                        </span>
+                        <div class="flex-fill">
+                            <span class="d-block fw-medium">@booking.GuestName</span>
+                            <span class="d-block text-muted fs-12">@booking.GuestEmail</span>
+                            <span class="d-block text-muted fs-12">@booking.PhoneDisplay</span>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 fs-12 mb-3">
+                        <div class="col-6">
+                            <span class="text-muted d-block">Ocupación</span>
+                            <span class="fw-medium">@booking.OccupancyLabel</span>
+                        </div>
+                        <div class="col-6">
+                            <span class="text-muted d-block">Reservó el</span>
+                            <span class="fw-medium">@booking.CreatedOn.ToString("dd MMM yyyy", Money.Culture)</span>
+                        </div>
+                    </div>
+
+                    @* ── Quién se aloja. Solo tiene sentido si viaja más de uno. ── *@
+                    @if (booking.IsGroup)
+                    {
+                        <div class="border-top pt-3 mb-3">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="text-muted fs-11 text-uppercase fw-semibold">
+                                    Alojados
+                                </span>
+                                <span class="badge bg-light text-default fs-10 fw-normal">
+                                    @booking.RegisteredGuests de @booking.GuestCount
+                                </span>
+                            </div>
+
+                            <ul class="list-unstyled mb-0">
+                                <li class="d-flex align-items-center gap-2 mb-2">
+                                    <span class="avatar avatar-xs avatar-rounded bg-primary-transparent fs-10 fw-semibold">
+                                        @Initials(booking.GuestName)
+                                    </span>
+                                    <span class="fs-12 flex-fill">@booking.GuestName</span>
+                                    <span class="badge bg-primary-transparent fs-10 fw-normal">Titular</span>
+                                </li>
+
+                                @foreach (var companion in booking.Companions)
+                                {
+                                    <li class="d-flex align-items-center gap-2 mb-2" @key="companion">
+                                        <span class="avatar avatar-xs avatar-rounded bg-light text-default fs-10 fw-semibold">
+                                            @companion.Initials
+                                        </span>
+                                        <span class="fs-12 flex-fill">@companion.Name</span>
+                                        <span class="badge bg-light text-muted fs-10 fw-normal">
+                                            @companion.KindLabel
+                                        </span>
+                                    </li>
+                                }
+                            </ul>
+
+                            @if (!booking.HasFullRoster)
+                            {
+                                <span class="text-muted fs-11">
+                                    <i class="ti ti-user-question me-1"></i>
+                                    @* Dato operativo: en el check-in hay que pedir estos nombres. *@
+                                    @(booking.MissingGuestNames == 1
+                                        ? "Falta 1 nombre por registrar."
+                                        : $"Faltan {booking.MissingGuestNames} nombres por registrar.")
+                                </span>
+                            }
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(booking.GuestNotes))
+                    {
+                        <div class="alert alert-warning py-2 mb-3" role="note">
+                            <i class="ti ti-alert-triangle me-1"></i>
+                            <span class="fs-12">@booking.GuestNotes</span>
+                        </div>
+                    }
+
+                    @if (WhatsAppEnabled && booking.HasReachablePhone)
+                    {
+                        <a class="btn btn-sm btn-success-light w-100"
+                           href="@WhatsAppLink(booking)" target="_blank" rel="noopener noreferrer">
+                            <i class="ti ti-brand-whatsapp me-1"></i>Escribir por WhatsApp
+                        </a>
+                    }
+                    else if (WhatsAppEnabled)
+                    {
+                        @* Sin 10 dígitos el enlace wa.me no lleva a ningún sitio. *@
+                        <button type="button" class="btn btn-sm btn-light w-100" disabled
+                                title="El teléfono de la reserva está incompleto">
+                            <i class="ti ti-brand-whatsapp me-1"></i>Teléfono incompleto
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-sm btn-light w-100" disabled
+                                title="Desactivado en la configuración de la propiedad">
+                            <i class="ti ti-brand-whatsapp me-1"></i>WhatsApp desactivado
+                        </button>
+                    }
+                </div>
+            </div>
+
+            @* ── Estancia ── *@
+            <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2">Estancia</h6>
+            <div class="card custom-card shadow-none border mb-4">
+                <div class="card-body">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <div>
+                            <span class="text-muted fs-11 d-block">Entrada</span>
+                            <span class="fw-medium">@booking.CheckIn.ToString("ddd dd MMM", Money.Culture)</span>
+                        </div>
+                        <i class="ti ti-arrow-narrow-right text-muted fs-5"></i>
+                        <div class="text-end">
+                            <span class="text-muted fs-11 d-block">Salida</span>
+                            <span class="fw-medium">@booking.CheckOut.ToString("ddd dd MMM", Money.Culture)</span>
+                        </div>
+                    </div>
+                    <hr class="my-2" />
+                    <div class="d-flex justify-content-between fs-12">
+                        <span class="text-muted">@booking.UnitName · @booking.UnitCategory</span>
+                        <span class="fw-medium">@booking.Nights @(booking.Nights == 1 ? "noche" : "noches")</span>
+                    </div>
+                </div>
+            </div>
+
+            @* ── Desglose financiero ── *@
+            <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2">Desglose</h6>
+            <div class="card custom-card shadow-none border mb-4">
+                <div class="card-body">
+                    <ul class="list-unstyled fs-12 mb-0">
+                        <li class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">
+                                @booking.Nights × @Money.Format(booking.RatePerNight)
+                            </span>
+                            <span>@Money.FormatExact(booking.RoomSubtotal)</span>
+                        </li>
+
+                        @foreach (var addon in booking.Addons)
+                        {
+                            <li class="d-flex justify-content-between mb-2" @key="addon.Name">
+                                <span class="text-muted">
+                                    @addon.Name @(addon.Quantity > 1 ? $"× {addon.Quantity}" : "")
+                                </span>
+                                <span>@Money.FormatExact(addon.Total)</span>
+                            </li>
+                        }
+
+                        @if (booking.DiscountAmount > 0)
+                        {
+                            <li class="d-flex justify-content-between mb-2 text-success">
+                                <span>
+                                    Cupón @booking.CouponCode (−@booking.CouponPercent.ToString("0.#")%)
+                                </span>
+                                <span>−@Money.FormatExact(booking.DiscountAmount)</span>
+                            </li>
+                        }
+
+                        <li class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">Impuestos (@((booking.TaxRate * 100).ToString("0.#"))%)</span>
+                            <span>@Money.FormatExact(booking.Taxes)</span>
+                        </li>
+
+                        <li><hr class="my-2" /></li>
+
+                        <li class="d-flex justify-content-between fw-semibold fs-14">
+                            <span>Total</span>
+                            <span>@Money.FormatExact(booking.Total)</span>
+                        </li>
+                        <li class="d-flex justify-content-between mt-1">
+                            <span class="text-muted">Cobrado</span>
+                            <span class="text-success">@Money.FormatExact(booking.Paid)</span>
+                        </li>
+                        <li class="d-flex justify-content-between fw-semibold">
+                            <span>Saldo</span>
+                            <span class="@(booking.IsFullyPaid ? "text-success" : "text-danger")">
+                                @Money.FormatExact(booking.Balance)
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            @* ── Pagos ── *@
+            <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2">Pagos</h6>
+            <div class="card custom-card shadow-none border">
+                <div class="card-body">
+                    @if (booking.Payments.Count == 0)
+                    {
+                        <p class="text-muted fs-12 mb-3">Sin pagos registrados.</p>
+                    }
+                    else
+                    {
+                        <ul class="list-unstyled mb-3">
+                            @foreach (var payment in booking.Payments)
+                            {
+                                <li class="d-flex align-items-center gap-2 mb-2" @key="payment.Id">
+                                    <span class="avatar avatar-sm bg-light avatar-rounded">
+                                        <i class="@payment.Method.Icon()"></i>
+                                    </span>
+                                    <div class="flex-fill">
+                                        <span class="d-block fs-12 fw-medium">@payment.Method.Label()</span>
+                                        <span class="text-muted fs-11">
+                                            @payment.Date.ToString("dd MMM yyyy", Money.Culture)
+                                            @if (!string.IsNullOrWhiteSpace(payment.Reference))
+                                            {
+                                                <span>· @payment.Reference</span>
+                                            }
+                                        </span>
+                                    </div>
+                                    <span class="fw-semibold fs-12">@Money.FormatExact(payment.Amount)</span>
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                    @if (booking.IsFullyPaid)
+                    {
+                        <div class="alert alert-success py-2 mb-0 fs-12" role="status">
+                            <i class="ti ti-circle-check me-1"></i>Folio liquidado.
+                        </div>
+                    }
+                    else if (!_showPaymentForm)
+                    {
+                        <button type="button" class="btn btn-sm btn-primary-light w-100"
+                                @onclick="OpenPaymentForm">
+                            <i class="ti ti-plus me-1"></i>Registrar pago en recepción
+                        </button>
+                    }
+                    else
+                    {
+                        <EditForm Model="_paymentDraft" OnValidSubmit="SubmitPaymentAsync" FormName="register-payment">
+                            <DataAnnotationsValidator />
+
+                            <div class="mb-2">
+                                <label class="form-label fs-12" for="payment-amount">Importe</label>
+                                <InputNumber id="payment-amount" class="form-control form-control-sm"
+                                             @bind-Value="_paymentDraft.Amount" step="0.01" min="0.01" />
+                                <ValidationMessage For="() => _paymentDraft.Amount" class="text-danger fs-11" />
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label fs-12" for="payment-method">Método</label>
+                                <InputSelect id="payment-method" class="form-select form-select-sm"
+                                             @bind-Value="_paymentDraft.Method">
+                                    @foreach (var method in Methods)
+                                    {
+                                        <option value="@method" @key="method">@method.Label()</option>
+                                    }
+                                </InputSelect>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fs-12" for="payment-reference">Referencia (opcional)</label>
+                                <CodeField id="payment-reference" class="form-control form-control-sm" MaxChars="60"
+                                           AriaLabel="Referencia del pago"
+                                           @bind-Value="_paymentDraft.Reference" />
+                            </div>
+
+                            <div class="btn-list">
+                                <button type="submit" class="btn btn-sm btn-primary">Guardar pago</button>
+                                <button type="button" class="btn btn-sm btn-light" @onclick="CancelPaymentForm">
+                                    Cancelar
+                                </button>
+                            </div>
+                        </EditForm>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly PaymentMethod[] Methods = Enum.GetValues<PaymentMethod>();
+
+    /// <summary>Reserva mostrada. <c>null</c> cierra el panel.</summary>
+    [Parameter]
+    public Booking? Booking { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback<(Booking Booking, BookingStatus Target)> OnTransition { get; set; }
+
+    [Parameter]
+    public EventCallback<(Booking Booking, decimal Amount, PaymentMethod Method, string? Reference)> OnRegisterPayment { get; set; }
+
+    /// <summary>Switch <c>whatsapp_enabled</c> de la propiedad (vendrá del CMS).</summary>
+    [Parameter]
+    public bool WhatsAppEnabled { get; set; } = true;
+
+    private IReadOnlyList<BookingTransition> _transitions = [];
+    private bool _showPaymentForm;
+    private PaymentDraft _paymentDraft = new();
+    private Guid _lastBookingId;
+
+    /// <summary>Lo que se está pintando. Sobrevive al cierre hasta que acaba la animación.</summary>
+    private Booking? _rendered;
+
+    private OverlayAnimator _overlay = null!;
+
+    protected override void OnInitialized() =>
+        _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Booking is { } booking)
+        {
+            _rendered = booking;
+            _transitions = BookingLifecycle.AllowedFrom(booking.Status);
+            _overlay.RequestOpen();
+
+            // Al cambiar de reserva se descarta cualquier formulario a medio llenar.
+            if (booking.Id != _lastBookingId)
+            {
+                _lastBookingId = booking.Id;
+                _showPaymentForm = false;
+                _paymentDraft = new PaymentDraft();
+            }
+        }
+        else if (_rendered is not null)
+        {
+            // El padre cerró el panel por su cuenta (p. ej. al abrir el modal).
+            await HideAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    private async Task HideAsync()
+    {
+        await _overlay.LeaveAsync();
+
+        _rendered = null;
+        _transitions = [];
+        _lastBookingId = Guid.Empty;
+        _showPaymentForm = false;
+    }
+
+    private void OpenPaymentForm()
+    {
+        // Se precarga el saldo pendiente: en recepción lo normal es liquidar.
+        _paymentDraft = new PaymentDraft { Amount = Math.Round(Booking?.Balance ?? 0m, 2) };
+        _showPaymentForm = true;
+    }
+
+    private void CancelPaymentForm() => _showPaymentForm = false;
+
+    private async Task SubmitPaymentAsync()
+    {
+        if (Booking is null)
+            return;
+
+        await OnRegisterPayment.InvokeAsync(
+            (Booking, _paymentDraft.Amount, _paymentDraft.Method, _paymentDraft.Reference));
+
+        _showPaymentForm = false;
+    }
+
+    private async Task CloseAsync()
+    {
+        // Primero la animación de salida; el padre solo pone Booking a null
+        // cuando el panel ya está fuera de pantalla.
+        await HideAsync();
+        await OnClose.InvokeAsync();
+    }
+
+    /// <summary>Enlace wa.me con un mensaje prellenado para recepción.</summary>
+    private static string WhatsAppLink(Booking booking)
+    {
+        var digits = InputSanitizer.PhoneForWhatsApp(booking.GuestPhone, booking.PhoneCountry);
+        var message = $"Hola {booking.GuestName}, le escribimos de AuraStay sobre su reserva {booking.Code} " +
+                      $"({booking.CheckIn:dd/MM} al {booking.CheckOut:dd/MM}).";
+        return $"https://wa.me/{digits}?text={Uri.EscapeDataString(message)}";
+    }
+
+    private static string Initials(string fullName)
+    {
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => parts[0][..1].ToUpperInvariant(),
+            _ => $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant()
+        };
+    }
+
+    /// <summary>Modelo del formulario de cobro, con validación de anotaciones.</summary>
+    private sealed class PaymentDraft
+    {
+        [Range(0.01, 1_000_000, ErrorMessage = "El importe debe ser mayor que cero.")]
+        public decimal Amount { get; set; }
+
+        public PaymentMethod Method { get; set; } = PaymentMethod.CardTerminal;
+
+        [StringLength(60, ErrorMessage = "Máximo 60 caracteres.")]
+        public string? Reference { get; set; }
+    }
+}

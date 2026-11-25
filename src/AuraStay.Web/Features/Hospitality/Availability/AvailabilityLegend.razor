@@ -1,0 +1,63 @@
+@*
+    Tira de leyenda + resumen, en una sola línea.
+
+    Deliberadamente no son cuatro tarjetas de KPI: el alto vertical es lo que
+    más escasea en esta pantalla y el calendario se lo merece todo. Los tres
+    datos del periodo caben a la derecha de la leyenda sin robar una fila.
+*@
+
+<div class="tape-legend">
+    <div class="tape-legend__keys">
+        @foreach (var key in Keys)
+        {
+            <span class="tape-legend__key" @key="key.Label">
+                <span class="tape-legend__swatch @key.Css"></span>
+                @key.Label
+            </span>
+        }
+    </div>
+
+    <div class="tape-legend__stats">
+        <span>
+            <span class="text-muted">Ocupación:</span>
+            <strong class="@OccupancyClass">@Summary.OccupancyPercent%</strong>
+        </span>
+        <span class="tape-legend__sep">·</span>
+        <span>
+            <span class="text-muted">Libres hoy:</span>
+            <strong>@Summary.FreeToday @(Summary.FreeToday == 1 ? "unidad" : "unidades")</strong>
+        </span>
+        <span class="tape-legend__sep">·</span>
+        <span>
+            <span class="text-muted">Bloqueos:</span>
+            <strong>@Summary.ActiveBlocks</strong>
+        </span>
+    </div>
+</div>
+
+@code {
+    private sealed record LegendKey(string Css, string Label);
+
+    private static readonly LegendKey[] Keys =
+    [
+        new("tape-legend__swatch--web", "Web Directa"),
+        new("tape-legend__swatch--booking", "Booking"),
+        new("tape-legend__swatch--airbnb", "Airbnb"),
+        new("tape-legend__swatch--block", "Bloqueo manual"),
+        new("tape-legend__swatch--hold", "Checkout en proceso")
+    ];
+
+    [Parameter, EditorRequired]
+    public AvailabilitySummary Summary { get; set; } = AvailabilitySummary.Empty;
+
+    /// <summary>
+    /// Lleno es la meta, no una alarma: el verde es para 100% y el rojo no
+    /// aparece. Un hotel vacío se ve en el número, no hace falta pintarlo mal.
+    /// </summary>
+    private string OccupancyClass => Summary.OccupancyPercent switch
+    {
+        >= 90 => "text-success",
+        >= 60 => "text-primary",
+        _ => "text-default"
+    };
+}

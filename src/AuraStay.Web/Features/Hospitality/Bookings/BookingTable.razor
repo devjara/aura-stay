@@ -1,0 +1,228 @@
+@* Tabla principal de reservaciones. Presentacional + paginación local. *@
+
+<div class="card custom-card">
+    <div class="card-header justify-content-between">
+        <div class="card-title">
+            Reservaciones
+            <span class="badge bg-light text-default ms-2 fw-normal">@Bookings.Count</span>
+        </div>
+        @if (Bookings.Count > PageSize)
+        {
+            <span class="text-muted fs-12">
+                @(FirstIndex + 1)–@(FirstIndex + _page.Count) de @Bookings.Count
+            </span>
+        }
+    </div>
+
+    <div class="card-body p-0">
+        @if (Bookings.Count == 0)
+        {
+            <div class="text-center py-5">
+                <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
+                    <i class="ti ti-calendar-off fs-3 text-muted"></i>
+                </span>
+                <h6 class="fw-semibold mb-1">Sin reservaciones</h6>
+                <p class="text-muted fs-12 mb-0">Ninguna reserva coincide con los filtros activos.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-nowrap table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Código / Origen</th>
+                            <th scope="col">Huésped</th>
+                            <th scope="col">Unidad</th>
+                            <th scope="col">Estancia</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col">Pago</th>
+                            <th scope="col" class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var booking in _page)
+                        {
+                            <tr @key="booking.Id" class="cursor-pointer" @onclick="() => OnSelect.InvokeAsync(booking)">
+
+                                <td>
+                                    <span class="d-block fw-semibold">@booking.Code</span>
+                                    <BookingSourceBadge Source="booking.Source" />
+                                </td>
+
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="avatar avatar-sm avatar-rounded bg-primary-transparent fw-semibold">
+                                            @Initials(booking.GuestName)
+                                        </span>
+                                        <div>
+                                            <span class="d-block fw-medium">@booking.GuestName</span>
+                                            <span class="d-block text-muted fs-11">
+                                                @booking.PhoneDisplay · @booking.OccupancyLabel
+                                            </span>
+                                        </div>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <span class="d-block">@booking.UnitName</span>
+                                    <span class="text-muted fs-11">@booking.UnitCategory</span>
+                                </td>
+
+                                <td>
+                                    <span class="d-block">
+                                        @FormatDay(booking.CheckIn)
+                                        <i class="ti ti-arrow-narrow-right text-muted mx-1"></i>
+                                        @FormatDay(booking.CheckOut)
+                                    </span>
+                                    <span class="badge bg-light text-default fs-10 fw-normal mt-1">
+                                        @booking.Nights @(booking.Nights == 1 ? "noche" : "noches")
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <BookingStatusPill Status="booking.Status" />
+                                </td>
+
+                                <td style="min-width: 10rem;">
+                                    <span class="d-block fs-12">
+                                        <span class="fw-semibold">@Money.Format(booking.Paid)</span>
+                                        <span class="text-muted">/ @Money.Format(booking.Total)</span>
+                                    </span>
+                                    <div class="progress progress-xs mt-1" role="progressbar"
+                                         aria-label="Porcentaje cobrado"
+                                         aria-valuenow="@booking.PaidPercent" aria-valuemin="0" aria-valuemax="100">
+                                        <div class="progress-bar @(booking.IsFullyPaid ? "bg-success" : "bg-warning")"
+                                             style="width: @(booking.PaidPercent)%"></div>
+                                    </div>
+                                    @if (!booking.IsFullyPaid && booking.IsActive)
+                                    {
+                                        <span class="text-danger fs-10">
+                                            Saldo @Money.Format(booking.Balance)
+                                        </span>
+                                    }
+                                </td>
+
+                                <td class="text-end" @onclick:stopPropagation="true">
+                                    <div class="btn-list d-inline-flex align-items-center">
+                                        <button type="button" class="btn btn-sm btn-primary-light"
+                                                @onclick="() => OnSelect.InvokeAsync(booking)">
+                                            Ver detalle
+                                        </button>
+
+                                        @{
+                                            var next = BookingLifecycle.NextSuggested(booking.Status);
+                                        }
+                                        @if (next is not null)
+                                        {
+                                            <div class="dropdown">
+                                                <button class="btn btn-sm btn-icon btn-light" type="button"
+                                                        data-bs-toggle="dropdown" aria-expanded="false"
+                                                        aria-label="Acciones rápidas">
+                                                    <i class="ti ti-dots-vertical"></i>
+                                                </button>
+                                                <ul class="dropdown-menu dropdown-menu-end">
+                                                    @foreach (var transition in BookingLifecycle.AllowedFrom(booking.Status))
+                                                    {
+                                                        <li @key="transition.Target">
+                                                            <button class="dropdown-item" type="button"
+                                                                    @onclick="() => OnTransition.InvokeAsync((booking, transition.Target))">
+                                                                <i class="@transition.Icon me-2"></i>@transition.Label
+                                                            </button>
+                                                        </li>
+                                                    }
+                                                </ul>
+                                            </div>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    @if (TotalPages > 1)
+    {
+        <div class="card-footer d-flex justify-content-end">
+            <nav aria-label="Paginación de reservaciones">
+                <ul class="pagination mb-0">
+                    <li class="page-item @(CurrentPage == 1 ? "disabled" : "")">
+                        <button class="page-link" type="button" @onclick="() => GoTo(CurrentPage - 1)">Anterior</button>
+                    </li>
+                    @foreach (var pageNumber in Enumerable.Range(1, TotalPages))
+                    {
+                        <li class="page-item @(pageNumber == CurrentPage ? "active" : "")" @key="pageNumber">
+                            <button class="page-link" type="button" @onclick="() => GoTo(pageNumber)">@pageNumber</button>
+                        </li>
+                    }
+                    <li class="page-item @(CurrentPage == TotalPages ? "disabled" : "")">
+                        <button class="page-link" type="button" @onclick="() => GoTo(CurrentPage + 1)">Siguiente</button>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
+</div>
+
+@code {
+    private const int PageSize = 8;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Booking> Bookings { get; set; } = [];
+
+    /// <summary>Fila pulsada: el padre abre el panel de detalle.</summary>
+    [Parameter]
+    public EventCallback<Booking> OnSelect { get; set; }
+
+    /// <summary>Transición disparada desde el menú rápido.</summary>
+    [Parameter]
+    public EventCallback<(Booking Booking, BookingStatus Target)> OnTransition { get; set; }
+
+    private int CurrentPage { get; set; } = 1;
+
+    private IReadOnlyList<Booking> _page = [];
+    private int _lastSignature;
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(Bookings.Count / (double)PageSize));
+    private int FirstIndex => (CurrentPage - 1) * PageSize;
+
+    protected override void OnParametersSet()
+    {
+        // Si cambió el resultado del filtro, volvemos a la primera página:
+        // quedarse en la 4 de un listado que ahora tiene 1 confunde al usuario.
+        var signature = HashCode.Combine(Bookings.Count, Bookings.Count > 0 ? Bookings[0].Id : Guid.Empty);
+        if (signature != _lastSignature)
+        {
+            _lastSignature = signature;
+            CurrentPage = 1;
+        }
+
+        if (CurrentPage > TotalPages)
+            CurrentPage = TotalPages;
+
+        _page = Bookings.Skip(FirstIndex).Take(PageSize).ToList();
+    }
+
+    private void GoTo(int page)
+    {
+        CurrentPage = Math.Clamp(page, 1, TotalPages);
+        _page = Bookings.Skip(FirstIndex).Take(PageSize).ToList();
+    }
+
+    private static string FormatDay(DateOnly date) =>
+        date.ToString("dd MMM", Money.Culture);
+
+    private static string Initials(string fullName)
+    {
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => parts[0][..1].ToUpperInvariant(),
+            _ => $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant()
+        };
+    }
+}

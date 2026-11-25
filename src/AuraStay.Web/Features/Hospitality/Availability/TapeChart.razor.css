@@ -1,0 +1,412 @@
+/*
+ * Tape chart. CSS aislado: todo lo de aquí vive dentro del componente.
+ *
+ * Dos medidas lo gobiernan todo, y vienen del marcado:
+ *   --tape-day-w  ancho de una columna de día
+ *   --tape-days   cuántos días hay
+ *
+ * Las barras se colocan con --tape-off (desplazamiento en días, con medias
+ * celdas) y --tape-w (ancho en días). Al ser las mismas unidades que usa
+ * TapeSegment.Place, la aritmética del servidor y la del CSS no pueden
+ * desincronizarse.
+ */
+
+.tape {
+    --tape-unit-w: 184px;
+    --tape-row-h: 46px;
+
+    overflow: auto;
+    max-height: calc(100vh - 20rem);
+    min-height: 18rem;
+}
+
+/* ── Encabezado ───────────────────────────────────────────────────────── */
+
+.tape-head {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--custom-white);
+    border-bottom: 1px solid var(--default-border);
+}
+
+.tape-corner {
+    flex: 0 0 var(--tape-unit-w);
+    position: sticky;
+    left: 0;
+    z-index: 4;
+    display: flex;
+    align-items: flex-end;
+    padding: 0.5rem 0.75rem;
+    background: var(--custom-white);
+    border-inline-end: 1px solid var(--default-border);
+}
+
+.tape-day {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--tape-i) / var(--tape-days) * 100%);
+    width: calc(100% / var(--tape-days));
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    padding-block: 0.35rem;
+    border-inline-end: 1px solid var(--default-border);
+}
+
+.tape-day__dow {
+    font-size: 0.58rem;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.tape-day__num {
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--default-text-color);
+}
+
+/* Micro-dato de ocupación. Lleno no es alarma: el color sube de intensidad. */
+.tape-day__occ {
+    font-size: 0.56rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    padding: 1px 3px;
+    border-radius: 3px;
+}
+
+.tape-occ-low { color: var(--text-muted); }
+.tape-occ-mid { color: rgb(var(--info-rgb)); background: rgba(var(--info-rgb), 0.08); }
+.tape-occ-high { color: rgb(var(--warning-rgb)); background: rgba(var(--warning-rgb), 0.1); }
+.tape-occ-full { color: rgb(var(--success-rgb)); background: rgba(var(--success-rgb), 0.12); font-weight: 600; }
+
+/* Primer día del mes: una etiqueta pequeña para no perder el hilo al scrollear. */
+.tape-day__month {
+    position: absolute;
+    top: 1px;
+    inset-inline-start: 2px;
+    font-size: 0.5rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: rgb(var(--primary-rgb));
+}
+
+/* ── Filas ────────────────────────────────────────────────────────────── */
+
+.tape-row {
+    display: flex;
+    border-bottom: 1px solid var(--default-border);
+}
+
+.tape-row:last-child {
+    border-bottom: 0;
+}
+
+.tape-unit {
+    flex: 0 0 var(--tape-unit-w);
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    padding: 0.4rem 0.75rem;
+    background: var(--custom-white);
+    border-inline-end: 1px solid var(--default-border);
+}
+
+.tape-unit__name {
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--default-text-color);
+}
+
+.tape-unit__meta {
+    font-size: 0.65rem;
+    line-height: 1.2;
+    color: var(--text-muted);
+}
+
+/* Punto rojo de mantenimiento: discreto, no una insignia. */
+.tape-dot-maint {
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgb(var(--danger-rgb));
+}
+
+/* ── Pista de días ────────────────────────────────────────────────────── */
+
+.tape-track {
+    position: relative;
+
+    /* Crece para llenar el ancho sobrante, pero nunca encoge por debajo de
+       --tape-day-w por día: así una semana ocupa toda la tarjeta en pantalla
+       grande y un mes sigue teniendo scroll cuando no cabe. Las posiciones
+       van en porcentaje para seguir al ancho real, sea el que sea. */
+    flex: 1 0 calc(var(--tape-days) * var(--tape-day-w));
+    height: var(--tape-row-h);
+}
+
+.tape-head .tape-track {
+    height: 3.25rem;
+}
+
+.tape-cell {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--tape-i) / var(--tape-days) * 100%);
+    width: calc(100% / var(--tape-days));
+    border-inline-end: 1px solid var(--default-border);
+    cursor: cell;
+}
+
+.tape-cell:hover {
+    background: rgba(var(--primary-rgb), 0.05);
+}
+
+/* Fin de semana: fondo tenue para ubicar el pico de demanda de un vistazo.
+   El tinte se saca de --dark-rgb y no de --light-rgb: lo "light" del tema es
+   casi blanco y sobre la tarjeta no se veía nada. */
+.tape-cell.is-weekend,
+.tape-day.is-weekend {
+    background: rgba(var(--dark-rgb), 0.045);
+}
+
+.tape-cell.is-weekend-edge,
+.tape-day.is-weekend-edge {
+    background: rgba(var(--dark-rgb), 0.022);
+}
+
+.tape-cell.is-past {
+    background-image: linear-gradient(
+        rgba(var(--dark-rgb), 0.025),
+        rgba(var(--dark-rgb), 0.025)
+    );
+}
+
+/* Hoy: tono teal suave y borde superior de 2px. */
+.tape-cell.is-today,
+.tape-day.is-today {
+    background: rgba(var(--primary-rgb), 0.07);
+    box-shadow: inset 0 2px 0 rgb(var(--primary-rgb));
+}
+
+.tape-cell--selected {
+    background: rgba(var(--primary-rgb), 0.2);
+    box-shadow: inset 0 0 0 1px rgb(var(--primary-rgb));
+}
+
+/* ── Barras de estancia ───────────────────────────────────────────────── */
+
+.tape-bar {
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    left: calc(var(--tape-off) / var(--tape-days) * 100%);
+    width: calc(var(--tape-w) / var(--tape-days) * 100%);
+
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    overflow: hidden;
+    padding-inline: 0.4rem;
+
+    border: 0;
+    border-radius: 0.3rem;
+    font-size: 0.68rem;
+    font-weight: 500;
+    line-height: 1;
+    text-align: start;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: filter 0.12s ease, box-shadow 0.12s ease;
+}
+
+.tape-bar:hover {
+    filter: brightness(0.94);
+    box-shadow: 0 1px 6px rgba(var(--dark-rgb), 0.18);
+    z-index: 1;
+}
+
+.tape-bar:focus-visible {
+    outline: 2px solid rgb(var(--primary-rgb));
+    outline-offset: 1px;
+    z-index: 1;
+}
+
+.tape-bar__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tape-bar__icon,
+.tape-bar__clip {
+    flex: 0 0 auto;
+    font-size: 0.72rem;
+    opacity: 0.8;
+}
+
+/* Punto de aviso: saldo pendiente, o retención a punto de soltarse. */
+.tape-bar__flag {
+    flex: 0 0 auto;
+    margin-inline-start: auto;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgb(var(--warning-rgb));
+    box-shadow: 0 0 0 1.5px var(--custom-white);
+}
+
+/* Si cruza el borde de la ventana, ese lado va recto: la barra sigue. */
+.tape-bar--clip-start {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+}
+
+.tape-bar--clip-end {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+}
+
+/* Colores por origen. Los mismos que las insignias de Reservaciones. */
+.tape-web {
+    background: rgba(var(--primary-rgb), 0.16);
+    color: rgb(var(--primary-rgb));
+    box-shadow: inset 3px 0 0 rgb(var(--primary-rgb));
+}
+
+.tape-booking {
+    background: rgba(var(--info-rgb), 0.16);
+    color: rgb(var(--info-rgb));
+    box-shadow: inset 3px 0 0 rgb(var(--info-rgb));
+}
+
+.tape-airbnb {
+    background: rgba(var(--pink-rgb), 0.16);
+    color: rgb(var(--pink-rgb));
+    box-shadow: inset 3px 0 0 rgb(var(--pink-rgb));
+}
+
+.tape-manual {
+    background: rgba(var(--secondary-rgb), 0.16);
+    color: rgb(var(--secondary-rgb));
+    box-shadow: inset 3px 0 0 rgb(var(--secondary-rgb));
+}
+
+/* Bloqueo manual: gris con rayado diagonal, para que no se confunda nunca
+   con una reserva aunque alguien imprima la pantalla en blanco y negro. */
+.tape-block {
+    color: var(--text-muted);
+    background-color: rgba(var(--dark-rgb), 0.06);
+    background-image: repeating-linear-gradient(
+        45deg,
+        rgba(var(--dark-rgb), 0.12) 0,
+        rgba(var(--dark-rgb), 0.12) 3px,
+        transparent 3px,
+        transparent 7px
+    );
+    box-shadow: inset 3px 0 0 rgba(var(--dark-rgb), 0.35);
+}
+
+/* Retención del motor web: amarillo punteado, porque todavía no es nada. */
+.tape-hold {
+    color: rgb(var(--warning-rgb));
+    background: rgba(var(--warning-rgb), 0.12);
+    border: 1px dashed rgb(var(--warning-rgb));
+    cursor: default;
+}
+
+.tape-hold:hover {
+    filter: none;
+    box-shadow: none;
+}
+
+/* ── Popover de celda vacía ───────────────────────────────────────────── */
+
+.tape-pop {
+    position: absolute;
+    top: calc(var(--tape-row-h) - 2px);
+    left: var(--tape-pop-x);
+    z-index: 5;
+
+    min-width: 13.5rem;
+    max-width: 17rem;
+    padding: 0.6rem;
+    border: 1px solid var(--default-border);
+    border-radius: 0.4rem;
+    background: var(--custom-white);
+    box-shadow: 0 6px 24px rgba(var(--dark-rgb), 0.18);
+}
+
+.tape-pop__head {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin-bottom: 0.45rem;
+    padding-inline-end: 1.1rem;
+}
+
+.tape-pop__action {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    width: 100%;
+    padding: 0.35rem 0.45rem;
+    border: 0;
+    border-radius: 0.3rem;
+    background: transparent;
+    font-size: 0.75rem;
+    text-align: start;
+    color: var(--default-text-color);
+    cursor: pointer;
+}
+
+.tape-pop__action:hover {
+    background: rgba(var(--primary-rgb), 0.1);
+    color: rgb(var(--primary-rgb));
+}
+
+.tape-pop__warn {
+    font-size: 0.68rem;
+    line-height: 1.35;
+    color: rgb(var(--danger-rgb));
+}
+
+.tape-pop__close {
+    position: absolute;
+    top: 0.3rem;
+    inset-inline-end: 0.3rem;
+    padding: 0.1rem;
+    border: 0;
+    background: transparent;
+    font-size: 0.8rem;
+    line-height: 1;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+/* ── Móvil ────────────────────────────────────────────────────────────── */
+
+@media (max-width: 575.98px) {
+    .tape {
+        --tape-unit-w: 128px;
+        max-height: calc(100vh - 16rem);
+    }
+
+    .tape-unit__meta {
+        font-size: 0.6rem;
+    }
+}

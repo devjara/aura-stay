@@ -1,0 +1,43 @@
+/*
+ * Ajustes propios de AuraStay sobre el tema Vyzor.
+ * Se carga al final, después de styles.css, para ganar por orden sin !important.
+ *
+ * Solo va aquí lo que no se puede resolver con CSS aislado de componente
+ * (.razor.css), es decir: nodos que los plugins montan fuera del componente.
+ */
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * Flatpickr con los colores de marca
+ *
+ * El apilado sobre el modal no hace falta tocarlo: el tema ya trae
+ * `.flatpickr-calendar.open { z-index: 105 !important }`, el mismo nivel que
+ * `.modal`, y el calendario se monta después en el <body>, así que gana por
+ * orden de pintado.
+ * ────────────────────────────────────────────────────────────────────────── */
+.flatpickr-day.selected,
+.flatpickr-day.startRange,
+.flatpickr-day.endRange,
+.flatpickr-day.selected:hover,
+.flatpickr-day.startRange:hover,
+.flatpickr-day.endRange:hover {
+    background: rgb(var(--primary-rgb));
+    border-color: rgb(var(--primary-rgb));
+}
+
+.flatpickr-day.inRange {
+    background: rgba(var(--primary-rgb), 0.12);
+    border-color: rgba(var(--primary-rgb), 0.12);
+    box-shadow: -5px 0 0 rgba(var(--primary-rgb), 0.12),
+                 5px 0 0 rgba(var(--primary-rgb), 0.12);
+}
+
+.flatpickr-day.today:not(.selected) {
+    border-color: rgb(var(--primary-rgb));
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * Filas pulsables (tabla de reservaciones). El tema no trae esta utilidad.
+ * ────────────────────────────────────────────────────────────────────────── */
+.cursor-pointer {
+    cursor: pointer;
+}

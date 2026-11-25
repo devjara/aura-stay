@@ -1,0 +1,44 @@
+@inherits SanitizedInputBase
+
+@* Texto libre saneado: sin caracteres de control ni invisibles. *@
+
+<input @ref="Element"
+       @onchange="HandleChange"
+       @attributes="AdditionalAttributes"
+       type="@(Type ?? InputType)"
+       class="@CssClass"
+       value="@CurrentValue"
+       placeholder="@Placeholder"
+       aria-label="@AriaLabel"
+       disabled="@Disabled"
+       maxlength="@(MaxLength > 0 ? MaxLength : null)" />
+
+@code {
+    /// <summary>
+    /// Tipo HTML del input, si hace falta otro que "text" (p. ej. "search", que
+    /// añade la "x" de limpiar del navegador). Hay que pasarlo por parámetro
+    /// porque el atributo explícito del marcado gana al splat de
+    /// AdditionalAttributes, así que un type="search" puesto desde fuera se
+    /// perdía sin avisar.
+    /// </summary>
+    [Parameter]
+    public string? Type { get; set; }
+
+    /// <summary>Tope de caracteres. Por defecto, el de un campo de texto corto.</summary>
+    [Parameter]
+    public int MaxChars { get; set; } = 120;
+
+    /// <summary>Restringe a nombre de persona: letras, espacios, guion y apóstrofo.</summary>
+    [Parameter]
+    public bool IsPersonName { get; set; }
+
+    protected override int MaxLength => MaxChars;
+
+    protected override string GuardKind => IsPersonName ? "name" : "text";
+
+    protected override string? AutoComplete => IsPersonName ? "name" : null;
+
+    protected override string? Sanitize(string? raw) => IsPersonName
+        ? InputSanitizer.PersonName(raw, MaxChars)
+        : InputSanitizer.Text(raw, MaxChars);
+}

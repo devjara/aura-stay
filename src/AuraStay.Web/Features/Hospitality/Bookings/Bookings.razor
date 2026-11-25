@@ -1,0 +1,194 @@
+@page "/hospitality/bookings"
+@inject BookingMockService Store
+
+@*
+    Vista de Reservaciones (Features/Hospitality/Bookings).
+
+    Esta página es el único punto que habla con el store; los componentes hijos
+    son presentacionales y se comunican hacia arriba con EventCallback. Así el
+    día que BookingMockService se cambie por el repositorio real, solo cambia
+    este archivo.
+*@
+
+<PageTitle>Reservaciones · AuraStay</PageTitle>
+
+<!-- Start::page-header -->
+<div class="page-header-breadcrumb mb-3">
+    <div class="d-flex align-center justify-content-between flex-wrap gap-2">
+        <div>
+            <h1 class="page-title fw-medium fs-18 mb-0">Reservaciones</h1>
+            <span class="text-muted fs-12">@_rangeCaption</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Hospitality</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Reservaciones</li>
+            </ol>
+            <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNewBooking">
+                <i class="ti ti-plus me-1"></i>Nueva reserva
+            </button>
+        </div>
+    </div>
+</div>
+<!-- End::page-header -->
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
+        <i class="ti ti-circle-check me-2"></i>@banner.Message
+        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => _banner = null"></button>
+    </div>
+}
+
+<BookingKpiRow Kpis="_kpis" RangeLabel="@_filter.Preset.Label()" />
+
+<BookingFilterBar Filter="_filter"
+                  FilterChanged="OnFilterChangedAsync"
+                  Units="Store.Units" />
+
+@if (_loading)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando reservaciones…</span>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <BookingTable Bookings="_bookings"
+                  OnSelect="OpenDetail"
+                  OnTransition="ApplyTransitionAsync" />
+}
+
+<BookingDetailPanel Booking="_selected"
+                    OnClose="CloseDetail"
+                    OnTransition="ApplyTransitionAsync"
+                    OnRegisterPayment="RegisterPaymentAsync"
+                    WhatsAppEnabled="WhatsAppEnabled" />
+
+<NewBookingModal IsOpen="_showNewBooking"
+                 Units="Store.Units"
+                 AvailableAddons="Store.AvailableAddons"
+                 OnClose="CloseNewBooking"
+                 OnCreate="CreateBookingAsync" />
+
+@code {
+    /// <summary>
+    /// Switch <c>whatsapp_enabled</c>. Hardcodeado mientras el módulo CMS no
+    /// exponga la configuración de la propiedad.
+    /// </summary>
+    private const bool WhatsAppEnabled = true;
+
+    private BookingFilter _filter = new();
+    private IReadOnlyList<Booking> _bookings = [];
+    private BookingKpis _kpis = BookingKpis.Empty;
+    private Booking? _selected;
+    private bool _showNewBooking;
+    private bool _loading = true;
+    private string _rangeCaption = "";
+
+    private Banner? _banner;
+
+    private sealed record Banner(string Message, string Kind);
+
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+
+        _bookings = await Store.QueryAsync(_filter);
+        _kpis = Store.CalculateKpis(_bookings);
+
+        var (from, to) = _filter.ResolveRange(Store.Today);
+        _rangeCaption = from == to
+            ? from.ToString("dd MMM yyyy", Money.Culture)
+            : $"{from.ToString("dd MMM", Money.Culture)} – {to.ToString("dd MMM yyyy", Money.Culture)}";
+
+        // Si la reserva abierta ya no entra en el filtro, se mantiene abierta:
+        // cerrarla de golpe mientras recepción la está leyendo sería peor.
+        _loading = false;
+    }
+
+    private async Task OnFilterChangedAsync(BookingFilter filter)
+    {
+        _filter = filter;
+        await ReloadAsync();
+    }
+
+    // El panel y el modal son excluyentes: dos overlays a la vez dejan dos
+    // backdrops apilados y recepción no sabe cuál está respondiendo.
+    private void OpenDetail(Booking booking)
+    {
+        _showNewBooking = false;
+        _selected = booking;
+    }
+
+    private void CloseDetail() => _selected = null;
+
+    private void OpenNewBooking()
+    {
+        _selected = null;
+        _showNewBooking = true;
+    }
+
+    private void CloseNewBooking() => _showNewBooking = false;
+
+    private async Task ApplyTransitionAsync((Booking Booking, BookingStatus Target) args)
+    {
+        var updated = await Store.TransitionAsync(args.Booking.Id, args.Target);
+        if (updated is null)
+            return;
+
+        // El panel abierto debe reflejar el nuevo estado, no el que tenía al abrirse.
+        if (_selected?.Id == updated.Id)
+            _selected = updated;
+
+        _banner = new Banner(
+            $"{updated.Code} · {args.Target.Label()}.",
+            args.Target == BookingStatus.Cancelled ? "danger" : "success");
+
+        await ReloadAsync();
+    }
+
+    private async Task RegisterPaymentAsync(
+        (Booking Booking, decimal Amount, PaymentMethod Method, string? Reference) args)
+    {
+        var updated = await Store.RegisterPaymentAsync(
+            args.Booking.Id, args.Amount, args.Method, args.Reference);
+
+        if (updated is null)
+            return;
+
+        if (_selected?.Id == updated.Id)
+            _selected = updated;
+
+        _banner = new Banner(
+            $"Pago de {Money.FormatExact(args.Amount)} registrado en {updated.Code}.",
+            "success");
+
+        await ReloadAsync();
+    }
+
+    private async Task CreateBookingAsync(NewBookingModal.NewBookingResult result)
+    {
+        var created = await Store.CreateAsync(result.Booking);
+
+        if (result.Deposit is { } deposit)
+        {
+            created = await Store.RegisterPaymentAsync(
+                created.Id, deposit.Amount, deposit.Method, reference: null) ?? created;
+        }
+
+        _showNewBooking = false;
+        _banner = new Banner($"Reserva {created.Code} creada para {created.GuestName}.", "success");
+
+        await ReloadAsync();
+
+        // Se abre el detalle de lo recién creado: es lo siguiente que recepción mira.
+        _selected = Store.FindById(created.Id);
+    }
+}

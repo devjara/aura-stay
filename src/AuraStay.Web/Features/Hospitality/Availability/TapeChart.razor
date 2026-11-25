@@ -1,0 +1,364 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@*
+    Calendario maestro (tape chart).
+
+    Geometría: la rejilla es un track de ancho fijo por día
+    (--tape-day-w) para que 30 días scrolleen en vez de aplastarse, y la
+    primera columna va sticky. Las barras se colocan en absoluto sobre la
+    fila con aritmética en días, que es lo que ya calculó TapeSegment.Place.
+
+    El arrastre lo lleva js/tape-chart.js: con un handler por celda, cada
+    movimiento del ratón sería una ida y vuelta por el circuito. Aquí solo
+    llega el rango ya resuelto, una vez, al soltar.
+*@
+
+<div class="card custom-card overflow-hidden">
+    <div class="tape" style="--tape-day-w: @(DayWidth)px; --tape-days: @Data.Days.Count"
+         @ref="_grid">
+
+        <!-- ───────── Encabezado: días ───────── -->
+        <div class="tape-head">
+            <div class="tape-corner">
+                <span class="fs-11 text-muted">@Data.Rows.Count unidades</span>
+            </div>
+
+            <div class="tape-track">
+                @foreach (var (day, index) in Data.Days.Select((d, i) => (d, i)))
+                {
+                    <div class="tape-day @DayClass(day)"
+                         style="--tape-i: @index"
+                         data-today="@(day.IsToday ? "true" : null)"
+                         title="@day.Date.ToString("dddd d 'de' MMMM", Money.Culture)">
+
+                        <span class="tape-day__dow">@day.DowLabel(Money.Culture)</span>
+                        <span class="tape-day__num">@day.DayLabel</span>
+
+                        @* Micro-dato de ocupación: deja ver qué días se están llenando. *@
+                        <span class="tape-day__occ @day.OccupancyClass">@day.OccupancyLabel</span>
+
+                        @if (day.StartsMonth)
+                        {
+                            <span class="tape-day__month">@day.MonthLabel(Money.Culture)</span>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- ───────── Filas: una por unidad ───────── -->
+        @if (Data.Rows.Count == 0)
+        {
+            <div class="p-5 text-center text-muted">
+                <i class="ti ti-mood-empty fs-24 d-block mb-2"></i>
+                No hay unidades en esta categoría.
+            </div>
+        }
+        else
+        {
+            @foreach (var row in Data.Rows)
+            {
+                <div class="tape-row" @key="row.Unit.Name">
+
+                    <!-- Columna fija: la unidad -->
+                    <div class="tape-unit">
+                        <div class="d-flex align-items-center gap-1">
+                            @if (row.UnderMaintenance)
+                            {
+                                <span class="tape-dot-maint"
+                                      title="En mantenimiento hoy"
+                                      aria-label="En mantenimiento hoy"></span>
+                            }
+                            <span class="tape-unit__name">@row.Unit.Name</span>
+                        </div>
+                        <span class="tape-unit__meta">
+                            @row.Unit.Category · @row.CapacityLabel
+                        </span>
+                    </div>
+
+                    <!-- Pista: celdas de fondo + barras -->
+                    <div class="tape-track">
+                        @foreach (var (day, index) in Data.Days.Select((d, i) => (d, i)))
+                        {
+                            <div class="tape-cell @DayClass(day)"
+                                 style="--tape-i: @index"
+                                 data-unit="@row.Unit.Name"
+                                 data-day="@index"></div>
+                        }
+
+                        @foreach (var segment in row.Segments)
+                        {
+                            <button type="button"
+                                    class="tape-bar @segment.ToneClass @BarEdgeClass(segment)"
+                                    style="--tape-off: @Css(segment.Offset); --tape-w: @Css(segment.Width)"
+                                    data-segment="@segment.Kind"
+                                    title="@segment.Tooltip"
+                                    aria-label="@segment.Tooltip"
+                                    @key="segment.SourceId"
+                                    @onclick="() => OnSegmentClick(segment)">
+
+                                @if (segment.ClippedStart)
+                                {
+                                    <i class="ti ti-chevron-left tape-bar__clip"></i>
+                                }
+
+                                @if (segment.Icon is { } icon && segment.IsRoomy)
+                                {
+                                    <i class="@icon tape-bar__icon"></i>
+                                }
+
+                                <span class="tape-bar__label">@segment.Label</span>
+
+                                @if (segment.Flagged)
+                                {
+                                    <span class="tape-bar__flag" aria-hidden="true"></span>
+                                }
+
+                                @if (segment.ClippedEnd)
+                                {
+                                    <i class="ti ti-chevron-right tape-bar__clip"></i>
+                                }
+                            </button>
+                        }
+
+                        @* Popover de la celda vacía: se ancla a la selección. *@
+                        @if (_pending is { } pending && pending.UnitName == row.Unit.Name)
+                        {
+                            <div class="tape-pop" style="--tape-pop-x: @Css(pending.Left)px; --tape-pop-w: @Css(pending.Width)px">
+                                <div class="tape-pop__head">
+                                    <strong class="fs-12">@pending.RangeCaption</strong>
+                                    <span class="fs-11 text-muted">@pending.NightsCaption</span>
+                                </div>
+
+                                @if (pending.Conflicts.Count > 0)
+                                {
+                                    <div class="tape-pop__warn">
+                                        <i class="ti ti-alert-triangle me-1"></i>No está libre:
+                                        <ul class="mb-0 ps-3">
+                                            @foreach (var reason in pending.Conflicts)
+                                            {
+                                                <li>@reason</li>
+                                            }
+                                        </ul>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <button type="button" class="tape-pop__action"
+                                            @onclick="() => RaiseCreateAsync(pending)">
+                                        <i class="ti ti-calendar-plus"></i>Crear reserva aquí
+                                    </button>
+                                    <button type="button" class="tape-pop__action"
+                                            @onclick="() => RaiseBlockAsync(pending)">
+                                        <i class="ti ti-tool"></i>Bloquear fechas
+                                    </button>
+                                }
+
+                                <button type="button" class="tape-pop__close"
+                                        aria-label="Cerrar" @onclick="DismissAsync">
+                                    <i class="ti ti-x"></i>
+                                </button>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>Rango que el usuario acaba de marcar, con su veredicto ya resuelto.</summary>
+    public sealed record PendingRange(
+        string UnitName,
+        DateOnly From,
+        DateOnly To,
+        IReadOnlyList<string> Conflicts,
+        double Left,
+        double Width)
+    {
+        public int Nights => Math.Max(1, To.DayNumber - From.DayNumber);
+
+        public string RangeCaption => Nights == 1
+            ? From.ToString("ddd dd MMM", Money.Culture)
+            : $"{From.ToString("dd MMM", Money.Culture)} – {To.ToString("dd MMM", Money.Culture)}";
+
+        public string NightsCaption => Nights == 1 ? "1 noche" : $"{Nights} noches";
+    }
+
+    [Parameter, EditorRequired]
+    public TapeChartData Data { get; set; } = TapeChartData.Empty;
+
+    /// <summary>Clic en una barra de reserva: abre el panel de detalle.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnBookingSelected { get; set; }
+
+    /// <summary>Clic en una barra de bloqueo manual.</summary>
+    [Parameter]
+    public EventCallback<Guid> OnBlockSelected { get; set; }
+
+    /// <summary>"Crear reserva aquí" con la unidad y las fechas precargadas.</summary>
+    [Parameter]
+    public EventCallback<(string UnitName, DateOnly From, DateOnly To)> OnCreateHere { get; set; }
+
+    /// <summary>"Bloquear fechas" con la unidad y las fechas precargadas.</summary>
+    [Parameter]
+    public EventCallback<(string UnitName, DateOnly From, DateOnly To)> OnBlockHere { get; set; }
+
+    /// <summary>Resuelve si el rango marcado está libre. Lo contesta la página.</summary>
+    [Parameter]
+    public Func<string, DateOnly, DateOnly, Task<IReadOnlyList<string>>>? ConflictProbe { get; set; }
+
+    private ElementReference _grid;
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<TapeChart>? _self;
+    private PendingRange? _pending;
+    private bool _attached;
+
+    /// <summary>
+    /// Ancho de columna por tamaño de ventana. Una semana puede permitirse
+    /// columnas anchas; un mes necesita apretarlas o el scroll se hace eterno.
+    /// </summary>
+    private int DayWidth => Data.Days.Count switch
+    {
+        <= 7 => 112,
+        <= 14 => 72,
+        _ => 46
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_attached)
+            return;
+
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/tape-chart.js");
+            _self ??= DotNetObjectReference.Create(this);
+
+            await _module.InvokeVoidAsync("attach", _grid, _self);
+            await _module.InvokeVoidAsync("scrollToToday", _grid);
+            _attached = true;
+        }
+        catch (JSDisconnectedException)
+        {
+            // El circuito se cerró mientras montábamos. Nada que deshacer.
+        }
+    }
+
+    /// <summary>Lo llama tape-chart.js al soltar el ratón, una sola vez.</summary>
+    [JSInvokable]
+    public async Task OnRangeSelected(RangeSelection selection)
+    {
+        if (Data.Days.Count == 0)
+            return;
+
+        var lo = Math.Clamp(selection.StartIndex, 0, Data.Days.Count - 1);
+        var hi = Math.Clamp(selection.EndIndex, 0, Data.Days.Count - 1);
+
+        var from = Data.Days[lo].Date;
+
+        // El último día marcado es una noche, así que el check-out es el siguiente.
+        var to = Data.Days[hi].Date.AddDays(1);
+
+        var conflicts = ConflictProbe is null
+            ? []
+            : await ConflictProbe(selection.UnitName, from, to);
+
+        _pending = new PendingRange(
+            selection.UnitName, from, to, conflicts, selection.Left, selection.Width);
+
+        StateHasChanged();
+    }
+
+    /// <summary>Lo que manda el JS al soltar. Nombres en camelCase como vienen.</summary>
+    public sealed record RangeSelection(
+        string UnitName,
+        int StartIndex,
+        int EndIndex,
+        bool Dragged,
+        double Left,
+        double Top,
+        double Width,
+        double Height);
+
+    private Task OnSegmentClick(TapeSegment segment) => segment.Kind switch
+    {
+        SegmentKind.Booking => OnBookingSelected.InvokeAsync(segment.SourceId),
+        SegmentKind.Block => OnBlockSelected.InvokeAsync(segment.SourceId),
+
+        // Una retención no se puede abrir: no hay reserva todavía, y tocarla
+        // por detrás del cliente que está pagando sería justo lo que no hay
+        // que hacer. El tooltip ya dice lo que se sabe.
+        _ => Task.CompletedTask
+    };
+
+    private async Task RaiseCreateAsync(PendingRange pending)
+    {
+        await DismissAsync();
+        await OnCreateHere.InvokeAsync((pending.UnitName, pending.From, pending.To));
+    }
+
+    private async Task RaiseBlockAsync(PendingRange pending)
+    {
+        await DismissAsync();
+        await OnBlockHere.InvokeAsync((pending.UnitName, pending.From, pending.To));
+    }
+
+    private async Task DismissAsync()
+    {
+        _pending = null;
+
+        if (_module is null)
+            return;
+
+        try
+        {
+            await _module.InvokeVoidAsync("clearSelection", _grid);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    /// <summary>Hoy, pasado y fin de semana. El orden importa: hoy gana.</summary>
+    private static string DayClass(DayColumn day)
+    {
+        if (day.IsToday)
+            return "is-today";
+
+        var weekend = day.IsWeekend ? " is-weekend" : day.IsWeekendEdge ? " is-weekend-edge" : "";
+        var past = day.IsPast ? " is-past" : "";
+
+        return $"{weekend}{past}".TrimStart();
+    }
+
+    private static string BarEdgeClass(TapeSegment segment) =>
+        (segment.ClippedStart ? "tape-bar--clip-start " : "") +
+        (segment.ClippedEnd ? "tape-bar--clip-end" : "");
+
+    /// <summary>
+    /// Número con punto decimal. Sin esto, en es-MX saldría "2,5" y el CSS
+    /// descartaría la declaración entera sin decir nada.
+    /// </summary>
+    private static string Css(double value) =>
+        value.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.InvokeVoidAsync("detach", _grid);
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+
+        _self?.Dispose();
+    }
+}
