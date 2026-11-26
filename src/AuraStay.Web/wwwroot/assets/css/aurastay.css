@@ -70,12 +70,25 @@
     }
 }
 
+/*
+    /logout no trae columna de atmósfera, así que su única columna se
+    quedaba en el 45% y la otra mitad era un hueco gris. Con `:only-child`
+    la página de una sola columna ocupa el ancho completo sin tocar el
+    marcado ni inventar una clase modificadora.
+*/
+.auth-split > .auth-pane:only-child {
+    grid-column: 1 / -1;
+}
+
 /* ── Columna del formulario ── */
 
 .auth-pane {
     display: flex;
     align-items: center;
     justify-content: center;
+
+    /* Ancla del pie, que se posiciona respecto a la columna entera. */
+    position: relative;
 
     /* `--custom-white` ya es blanco en claro y la superficie del tema en
        oscuro, así que no hace falta una regla por modo. */
@@ -92,7 +105,6 @@
     max-width: 400px;
     display: flex;
     flex-direction: column;
-    min-height: min(640px, 100%);
 }
 
 .auth-brand {
@@ -168,10 +180,21 @@
     color: rgb(var(--text-muted));
 }
 
-/* El pie se ancla abajo sin sacar el formulario del centro óptico. */
+/*
+    El pie se ancla al fondo de la columna, fuera del flujo.
+
+    Sacarlo del flujo es lo que deja el formulario centrado ópticamente sin
+    depender de cuántos elementos tenga la página: /login lleva pie y
+    /logout no, y con márgenes automáticos la página sin pie empujaba todo
+    su contenido al fondo.
+*/
 .auth-foot {
-    margin-top: auto;
-    padding-top: 2rem;
+    position: absolute;
+    bottom: 1.75rem;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(400px, calc(100% - 3rem));
+
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -290,28 +313,48 @@
     position: absolute;
     inset: 0;
     background:
-        radial-gradient(130% 100% at 50% 40%, transparent 35%, rgba(4, 28, 25, .55) 100%),
+        radial-gradient(130% 100% at 50% 40%, transparent 40%, rgba(4, 28, 25, .42) 100%),
         linear-gradient(to bottom,
-            rgba(11, 59, 54, .42) 0%,
-            rgba(11, 59, 54, .58) 45%,
+            rgba(11, 59, 54, .28) 0%,
+            rgba(11, 59, 54, .48) 45%,
             rgba(11, 59, 54, .90) 100%);
 }
 
+/*
+    El bloque de cristal se funde con la foto en vez de cortarla.
+
+    Con `backdrop-filter` el desenfoque termina en el borde de la caja, así
+    que un fondo degradado no basta: la costura la deja el propio filtro. La
+    máscara difumina el elemento ENTERO, filtro incluido, y por eso
+    desaparece la línea horizontal que cruzaba la fotografía. El relleno
+    superior es generoso para que el texto no caiga en la zona que se va.
+*/
 .auth-aside-copy {
     position: absolute;
     inset-inline: 0;
     bottom: 0;
-    padding: 2.5rem;
+    padding: 5rem 2.5rem 2.5rem;
     color: #fff;
 
-    /* Glassmorphism sutil, no un panel opaco. */
-    background: rgba(255, 255, 255, .06);
-    backdrop-filter: blur(10px);
-    border-top: 1px solid rgba(255, 255, 255, .12);
+    background: linear-gradient(to bottom,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(255, 255, 255, .07) 45%,
+        rgba(255, 255, 255, .10) 100%);
+    backdrop-filter: blur(8px);
+
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 42%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 42%);
 }
 
 .auth-aside-title {
-    font-size: 1.5rem;
+    /*
+        Blanco explícito: el tema colorea los encabezados con
+        `--default-text-color` (azul marino), y una regla sobre el propio h2
+        gana a lo que herede del padre. Sin esto el titular salía casi
+        ilegible sobre el teal.
+    */
+    color: #fff;
+    font-size: clamp(1.5rem, 1.6vw, 2rem);
     font-weight: 600;
     line-height: 1.3;
     max-width: 22ch;
@@ -349,6 +392,9 @@
 @media (prefers-reduced-transparency: reduce) {
     .auth-aside-copy {
         backdrop-filter: none;
-        background: rgba(7, 42, 38, .82);
+        background: linear-gradient(to bottom,
+            rgba(7, 42, 38, 0) 0%,
+            rgba(7, 42, 38, .72) 45%,
+            rgba(7, 42, 38, .88) 100%);
     }
 }

@@ -286,6 +286,18 @@
     {
         Problem = null;
 
+        // La contraseña se saca del formulario y se borra de él antes de
+        // cualquier otra cosa.
+        //
+        // Blazor rellena `Form` desde el POST, así que al repintar el
+        // formulario con el error volvería a escribirla en el `value` del
+        // input: la contraseña acabaría en el HTML de la respuesta y en el
+        // DOM, y el navegador pinta encima un bloque gris sobre el campo ya
+        // relleno. El correo sí se conserva, que es lo que la persona espera
+        // al reintentar.
+        var password = Form.Password ?? string.Empty;
+        Form.Password = null;
+
         // Validación de correo con la misma lista blanca que el resto de la
         // aplicación. La contraseña NO se sanea: limpiarla la cambiaría en
         // silencio y la persona no podría entrar nunca con lo que teclea.
@@ -296,7 +308,7 @@
         }
 
         var result = await Auth.SignInAsync(
-            HttpContext, Form.Email!, Form.Password!, Form.StaySignedIn, HttpContext.RequestAborted);
+            HttpContext, Form.Email!, password, Form.StaySignedIn, HttpContext.RequestAborted);
 
         Problem = result.Outcome switch
         {
