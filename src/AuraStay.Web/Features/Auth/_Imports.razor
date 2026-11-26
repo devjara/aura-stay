@@ -1,0 +1,16 @@
+@* Las carpetas fuera de Components/ no heredan su _Imports.razor. Sin esto,
+   directivas como @onchange se renderizan como atributos HTML literales, sin
+   error ni warning. Está documentado en el README como trampa de Razor. *@
+
+@using System.Net.Http
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.JSInterop
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+
+@using AuraStay.Web
+@using AuraStay.Web.Common.Validation
+@using AuraStay.Web.Features.Auth
+@using AuraStay.Web.Features.Auth.Services

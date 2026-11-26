@@ -1,0 +1,22 @@
+@inject NavigationManager Nav
+
+@*
+    Manda al login conservando a dónde se quería ir.
+
+    `forceLoad` es necesario: /login corre en renderizado estático para poder
+    escribir la cookie, así que hace falta una petición HTTP de verdad y no una
+    navegación dentro del circuito.
+*@
+
+@code {
+    protected override void OnInitialized()
+    {
+        var target = Nav.ToBaseRelativePath(Nav.Uri);
+
+        var url = string.IsNullOrEmpty(target)
+            ? "/login"
+            : $"/login?ReturnUrl={Uri.EscapeDataString("/" + target)}";
+
+        Nav.NavigateTo(url, forceLoad: true);
+    }
+}

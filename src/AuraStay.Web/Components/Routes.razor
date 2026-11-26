@@ -1,6 +1,44 @@
-﻿<Router AppAssembly="typeof(Program).Assembly">
+﻿@using Microsoft.AspNetCore.Components.Authorization
+
+<Router AppAssembly="typeof(Program).Assembly">
     <Found Context="routeData">
-        <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
+        @*
+            AuthorizeRouteView y no RouteView: el panel entero exige sesión por
+            la política de respaldo de Program.cs, así que cada ruta se
+            comprueba aquí. Las excepciones llevan [AllowAnonymous] (el login).
+        *@
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+            <NotAuthorized>
+                @*
+                    Sin sesión se vuelve al login llevando a dónde se quería ir,
+                    para no perder el destino. Login.razor solo acepta rutas
+                    locales en ese parámetro.
+
+                    Con sesión pero sin permiso, el mensaje se queda aquí: no
+                    tiene sentido mandar a iniciar sesión a quien ya la tiene.
+                *@
+                @if (context.User.Identity?.IsAuthenticated != true)
+                {
+                    <RedirectToLogin />
+                }
+                else
+                {
+                    <div class="container-fluid py-5 text-center">
+                        <i class="ri-lock-2-line fs-32 text-muted"></i>
+                        <h1 class="fs-18 fw-semibold mt-2">No tienes acceso a esta sección</h1>
+                        <p class="text-muted fs-13">
+                            Tu rol no incluye esta vista. Pide acceso al administrador de la propiedad.
+                        </p>
+                        <a href="/" class="btn btn-primary btn-sm">Volver al panel</a>
+                    </div>
+                }
+            </NotAuthorized>
+            <Authorizing>
+                <div class="container-fluid py-5 text-center text-muted fs-13">
+                    Comprobando sesión…
+                </div>
+            </Authorizing>
+        </AuthorizeRouteView>
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
 </Router>

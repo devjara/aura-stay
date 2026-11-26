@@ -1,0 +1,357 @@
+@page "/login"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Endpoints
+@using AuraStay.Web.Common.Security
+@using AuraStay.Web.Features.Auth.Services
+
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+@*
+    Renderizado ESTÁTICO a propósito (`[ExcludeFromInteractiveRouting]`).
+
+    Una cookie HttpOnly se escribe en la respuesta HTTP, y dentro de un
+    circuito interactivo de Blazor esa respuesta ya se envió: no hay dónde
+    poner la cabecera. Por eso el formulario es un POST de verdad, con token
+    antiforgery, y el resto de la aplicación sigue siendo interactiva.
+*@
+
+<PageTitle>Iniciar sesión · AuraStay</PageTitle>
+
+<div class="auth-split">
+
+    <!-- ───────────────── Columna izquierda: formulario ───────────────── -->
+    <section class="auth-pane">
+        <div class="auth-form-wrap">
+
+            <header class="auth-brand">
+                <span class="auth-logo" aria-hidden="true">
+                    <i class="ri-moon-clear-line"></i>
+                </span>
+                <span class="auth-brand-name">AuraStay</span>
+                <span class="auth-badge">Panel operativo</span>
+            </header>
+
+            <div id="auth-signin" class="auth-stage @(ShowRecovery ? "d-none" : "")">
+                <h1 class="auth-title">Iniciar sesión</h1>
+                <p class="auth-subtitle">
+                    Accede a la gestión de reservas y operación de tu propiedad.
+                </p>
+
+                @if (SessionExpired && Problem is null)
+                {
+                    <div class="alert alert-warning auth-alert" role="status">
+                        <i class="ri-time-line me-2"></i>
+                        Tu sesión cerró por inactividad. Vuelve a ingresar para continuar.
+                    </div>
+                }
+
+                <EditForm Model="Form" OnValidSubmit="SignInAsync" FormName="signin" method="post">
+                    <DataAnnotationsValidator />
+
+                    @* El token antiforgery lo inyecta el propio EditForm en un
+                       formulario estático; `UseAntiforgery` lo valida antes de
+                       que este código llegue a ejecutarse. *@
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Correo electrónico</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="ri-mail-line"></i></span>
+                            <InputText @bind-Value="Form.Email"
+                                       id="email"
+                                       type="email"
+                                       class="form-control"
+                                       placeholder="nombre@hotel.com"
+                                       autocomplete="username"
+                                       inputmode="email"
+                                       maxlength="150"
+                                       autofocus
+                                       required />
+                        </div>
+                        <ValidationMessage For="() => Form.Email" class="text-danger fs-12" />
+                    </div>
+
+                    <div class="mb-2">
+                        <label for="password" class="form-label">Contraseña</label>
+                        <div class="input-group" data-auth-reveal>
+                            <span class="input-group-text"><i class="ri-lock-line"></i></span>
+                            <InputText @bind-Value="Form.Password"
+                                       id="password"
+                                       type="password"
+                                       class="form-control"
+                                       autocomplete="current-password"
+                                       maxlength="256"
+                                       required />
+                            <button class="btn btn-outline-light auth-reveal-btn"
+                                    type="button"
+                                    data-auth-reveal-toggle
+                                    aria-label="Mostrar u ocultar la contraseña">
+                                <i class="ri-eye-line" data-auth-reveal-icon></i>
+                            </button>
+                        </div>
+                        <ValidationMessage For="() => Form.Password" class="text-danger fs-12" />
+                    </div>
+
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                        <div class="form-check mb-0">
+                            <InputCheckbox @bind-Value="Form.StaySignedIn"
+                                           id="stay"
+                                           class="form-check-input" />
+                            <label class="form-check-label fs-13" for="stay">
+                                Mantener sesión iniciada
+                            </label>
+                        </div>
+
+                        <a href="/login?modo=recuperar"
+                           class="fs-13 auth-link"
+                           data-auth-show="recover">¿Olvidaste tu contraseña?</a>
+                    </div>
+
+                    @if (Problem is not null)
+                    {
+                        <div class="alert alert-danger auth-alert" role="alert">
+                            <i class="ri-error-warning-line me-2"></i>@Problem
+                        </div>
+                    }
+
+                    <button type="submit" class="btn btn-primary w-100 auth-submit" data-auth-submit>
+                        <span data-auth-submit-idle>Ingresar al panel</span>
+                        <span data-auth-submit-busy class="d-none">
+                            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                            Verificando credenciales…
+                        </span>
+                    </button>
+                </EditForm>
+            </div>
+
+            <!-- ────────── Recuperación, en el mismo DOM ────────── -->
+            @*
+                Las dos vistas se renderizan juntas y un script de 20 líneas
+                alterna cuál se ve, así que el cambio es inmediato y sin
+                recargar, como pedía el diseño. El enlace lleva además
+                `?modo=recuperar` para que funcione igual sin JavaScript.
+            *@
+            <div id="auth-recover" class="auth-stage @(ShowRecovery ? "" : "d-none")">
+                <h1 class="auth-title">Recuperar acceso</h1>
+                <p class="auth-subtitle">
+                    Escribe tu correo y te enviaremos instrucciones para restablecer la contraseña.
+                </p>
+
+                @if (ResetRequested)
+                {
+                    <div class="alert alert-info auth-alert" role="status">
+                        <i class="ri-mail-send-line me-2"></i>
+                        Si el correo existe, recibirás instrucciones en breve.
+                    </div>
+                }
+
+                <EditForm Model="Recover" OnValidSubmit="RequestResetAsync" FormName="recover" method="post">
+                    <DataAnnotationsValidator />
+
+                    @* Delata que el envío vino de aquí, para que la respuesta
+                       siga mostrando esta etapa. Sin esto, el POST vuelve sin
+                       `?modo=recuperar` y la página pinta el formulario de
+                       acceso con la confirmación escondida en el panel
+                       colapsado. *@
+                    <input type="hidden" name="Recover.Submitted" value="true" />
+
+                    <div class="mb-3">
+                        <label for="recover-email" class="form-label">Correo electrónico</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="ri-mail-line"></i></span>
+                            <InputText @bind-Value="Recover.Email"
+                                       id="recover-email"
+                                       type="email"
+                                       class="form-control"
+                                       placeholder="nombre@hotel.com"
+                                       autocomplete="username"
+                                       maxlength="150"
+                                       required />
+                        </div>
+                        <ValidationMessage For="() => Recover.Email" class="text-danger fs-12" />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 auth-submit">
+                        Enviar enlace de recuperación
+                    </button>
+                </EditForm>
+
+                <a href="/login" class="auth-link d-inline-block mt-3 fs-13" data-auth-show="signin">
+                    <i class="ri-arrow-left-line me-1"></i>Volver a iniciar sesión
+                </a>
+            </div>
+
+            <footer class="auth-foot">
+                <span class="text-muted fs-12">© 2026 AuraStay · v1.0</span>
+
+                @*
+                    Selector de idioma: ES activo, EN desactivado con el motivo
+                    en el tooltip. La localización no está construida, y un
+                    botón que no cambia nada parecería un fallo.
+                *@
+                <span class="auth-lang" role="group" aria-label="Idioma">
+                    <button type="button" class="auth-lang-btn is-active" aria-current="true">ES</button>
+                    <span class="auth-lang-sep">|</span>
+                    <button type="button"
+                            class="auth-lang-btn"
+                            disabled
+                            title="La localización llega con el módulo CMS, que es el dueño de los textos multi-idioma.">EN</button>
+                </span>
+            </footer>
+        </div>
+    </section>
+
+    <!-- ───────────── Columna derecha: atmósfera (oculta < lg) ───────────── -->
+    <aside class="auth-aside" aria-hidden="true">
+        <div class="auth-aside-veil"></div>
+
+        <div class="auth-aside-copy">
+            <h2 class="auth-aside-title">
+                Operación hotelera clara, directa y en tiempo real.
+            </h2>
+            <p class="auth-aside-text">
+                Controla disponibilidad, reservas directas, sincronización iCal y finanzas
+                desde un solo lugar.
+            </p>
+            <div class="auth-pills">
+                <span class="auth-pill">Sin sobreventas</span>
+                <span class="auth-pill">Multi-propiedad</span>
+                <span class="auth-pill">Respaldo operativo</span>
+            </div>
+        </div>
+    </aside>
+</div>
+
+<script src="js/auth-login.js"></script>
+
+@code {
+    /// <summary>
+    /// El <c>HttpContext</c> de la petición. Existe porque la página corre en
+    /// renderizado estático: es lo que permite escribir la cookie.
+    /// </summary>
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "signin")]
+    private LoginForm Form { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "recover")]
+    private RecoverForm Recover { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "expired")]
+    private bool SessionExpired { get; set; }
+
+    [SupplyParameterFromQuery(Name = "modo")]
+    private string? Mode { get; set; }
+
+    [SupplyParameterFromQuery(Name = "ReturnUrl")]
+    private string? ReturnUrl { get; set; }
+
+    /// <summary>
+    /// Qué etapa se pinta.
+    /// </summary>
+    /// <remarks>
+    /// Tres caminos llevan a la de recuperación: el enlace con
+    /// <c>?modo=recuperar</c> (que es el camino sin JavaScript), el envío del
+    /// propio formulario de recuperación —que vuelve sin ese parámetro— y el
+    /// envío fallido por validación, porque <c>Recover</c> solo se rellena
+    /// cuando el POST venía de ese formulario.
+    /// </remarks>
+    private bool ShowRecovery =>
+        string.Equals(Mode, "recuperar", StringComparison.OrdinalIgnoreCase)
+        || Recover.Submitted;
+
+    private string? Problem { get; set; }
+    private bool ResetRequested { get; set; }
+
+    protected override void OnInitialized()
+    {
+        // Las dos propiedades vienen del POST cuando hay envío; en un GET
+        // llegan nulas y hay que crearlas aqui, no en el inicializador, o el
+        // enlace del formulario las machacaria.
+        Form ??= new LoginForm();
+        Recover ??= new RecoverForm();
+
+        // Quien ya tiene sesión no ve el formulario.
+        if (HttpContext.User.Identity?.IsAuthenticated == true)
+            Nav.NavigateTo(SafeReturnUrl(), forceLoad: true);
+    }
+
+    private async Task SignInAsync()
+    {
+        Problem = null;
+
+        // Validación de correo con la misma lista blanca que el resto de la
+        // aplicación. La contraseña NO se sanea: limpiarla la cambiaría en
+        // silencio y la persona no podría entrar nunca con lo que teclea.
+        if (!AuthService.LooksLikeEmail(Form.Email))
+        {
+            Problem = "Correo o contraseña incorrectos.";
+            return;
+        }
+
+        var result = await Auth.SignInAsync(
+            HttpContext, Form.Email!, Form.Password!, Form.StaySignedIn, HttpContext.RequestAborted);
+
+        Problem = result.Outcome switch
+        {
+            LoginOutcome.Success => null,
+            LoginOutcome.InvalidCredentials => "Correo o contraseña incorrectos.",
+            LoginOutcome.Inactive => "Tu usuario está desactivado. Contacta al administrador.",
+            LoginOutcome.Throttled => "Demasiados intentos fallidos. Espera un minuto antes de volver a intentar.",
+            _ => "No se pudo iniciar sesión."
+        };
+
+        if (result.Succeeded)
+            Nav.NavigateTo(SafeReturnUrl(), forceLoad: true);
+    }
+
+    private async Task RequestResetAsync()
+    {
+        // El mismo mensaje salga lo que salga, incluso si el correo no pasa la
+        // validación: cualquier diferencia convertiría esto en un comprobador
+        // de qué correos existen.
+        if (AuthService.LooksLikeEmail(Recover.Email))
+            await Auth.RequestPasswordResetAsync(Recover.Email!, HttpContext.RequestAborted);
+
+        ResetRequested = true;
+    }
+
+    /// <summary>
+    /// A dónde ir tras autenticar. Solo rutas locales: ver
+    /// <see cref="LocalUrl"/> para por qué, y para la lista de formas de
+    /// intentar salir del sitio que están probadas.
+    /// </summary>
+    private string SafeReturnUrl() => LocalUrl.SafeOrRoot(ReturnUrl);
+
+    public sealed class LoginForm
+    {
+        [Required(ErrorMessage = "Escribe tu correo.")]
+        [Email]
+        public string? Email { get; set; }
+
+        [Required(ErrorMessage = "Escribe tu contraseña.")]
+        public string? Password { get; set; }
+
+        public bool StaySignedIn { get; set; }
+    }
+
+    public sealed class RecoverForm
+    {
+        [Required(ErrorMessage = "Escribe tu correo.")]
+        [Email]
+        public string? Email { get; set; }
+
+        /// <summary>
+        /// Verdadero solo cuando el POST vino del formulario de recuperación:
+        /// esta propiedad se rellena únicamente para el formulario con nombre
+        /// <c>recover</c>.
+        /// </summary>
+        public bool Submitted { get; set; }
+    }
+}

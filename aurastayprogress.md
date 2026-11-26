@@ -428,6 +428,61 @@ de precios, no de esta. El servicio ya expone lo que hará falta:
 
 ---
 
+## 10. Autenticación — `/login`
+
+Cookie `HttpOnly` y **no JWT en el navegador**, que es lo que pedía el brief.
+En Blazor Server el estado vive en el circuito del servidor: un token
+accesible desde JavaScript quedaría expuesto a cualquier XSS, y dentro del
+circuito SignalR no hay respuesta HTTP donde escribir ni rotar una cookie. Los
+JWT y `auth.RefreshTokens` siguen en pie para las Minimal APIs públicas de las
+cuatro pieles, que no tienen circuito. Es la única desviación del diseño
+entregado, y es deliberada.
+
+**El login corre en renderizado estático** (`[ExcludeFromInteractiveRouting]`,
+y `App.razor` elige el modo por petición). Una cookie se escribe en la
+respuesta HTTP, y en un circuito interactivo esa respuesta ya se envió. El
+resto de la aplicación sigue siendo `InteractiveServer`: verificado contando
+los marcadores `<!--Blazor:{"type":"server"-->`, 0 en `/login` y 2 en
+`/hospitality/bookings`.
+
+| Defensa | Dónde | Qué evita |
+|---|---|---|
+| PBKDF2-SHA256, 600.000 iteraciones, sal por fila | `Common/Security/PasswordHasher.cs` | Probar contraseñas en masa; el coste por intento es el freno |
+| Algoritmo e iteraciones **dentro** del hash | mismo | Subir el coste después sin invalidar las contraseñas guardadas |
+| `FixedTimeEquals` | mismo | Un `==` sale en el primer byte distinto y filtra cuánto se acertó |
+| Hash señuelo cuando el correo no existe | `AuthService` | Enumerar cuentas por tiempo de respuesta. Medido: 86/99 ms con correo real, 86/82 ms con uno inventado |
+| Un solo mensaje para correo y contraseña | `Login.razor` | Que el formulario sea un comprobador de qué correos existen |
+| "Cuenta inactiva" **después** de verificar la contraseña | `AuthService` | El mensaje que pedía el brief sin convertirlo en oráculo de existencia |
+| Freno por cuenta (5) y por IP (30) | `Common/Security/LoginThrottle.cs` | Fuerza bruta. Límites distintos **a propósito**: todo el personal sale por una IP, y con el mismo límite una recepcionista que falla tres veces dejaría fuera a gerencia |
+| Tope de entradas y poda en el freno | mismo | Que el propio freno sea el vector: un millón de correos inventados llenaría el diccionario |
+| Token antiforgery | `EditForm method="post"` | CSRF. Verificado: POST sin token → **400** |
+| Cerrar sesión por POST, nunca GET | `Logout.razor` | Un `<img src="/logout">` ajeno echando a recepción a mitad de un check-in |
+| `ReturnUrl` solo local | `Common/Security/LocalUrl.cs` | Redirector abierto: enlace que empieza en el dominio real y acaba en una copia del panel. Cubre `//`, `/\`, esquema explícito y CRLF en la cabecera |
+| `HttpOnly; Secure; SameSite=Lax` | `Program.cs` | Lectura por XSS y envío en POST de otros dominios. Lax y no Strict para no romper la llegada desde un enlace externo |
+| `nosniff`, `DENY`, `no-referrer`, `Permissions-Policy` | `Program.cs` | Sniffing de tipo, clickjacking sobre el formulario, y que las URLs con identificadores de huéspedes viajen a sitios externos |
+| `no-store` en `/login` y `/logout` | `Program.cs` | Que el botón "atrás" repinte el formulario en el equipo compartido de recepción |
+| Contraseñas **rechazadas**, no saneadas | `PasswordHasher.IsAcceptable` | Limpiar una contraseña la cambia en silencio y la persona no vuelve a entrar. Es la diferencia con los campos de texto, donde sanear es lo correcto |
+| Ninguna contraseña por defecto en el repositorio | `--set-password` | La semilla deja un centinela que no verifica nunca; la primera credencial real la pone quien administra, por consola |
+
+**Verificado por HTTP, no afirmado:** raíz sin sesión → `302` a
+`/login?ReturnUrl=%2F`; ruta protegida conserva el destino; cookie inválida
+añade `&expired=true` (se detecta porque el navegador *mandó* cookie, que es
+lo que distingue "se cerró tu sesión" de "nunca entraste"); acceso correcto →
+`302` + cookie `httponly; secure; samesite=lax` **sin `expires`**; con
+"mantener sesión" → `expires` a 14 días exactos; con sesión, `/login`
+devuelve a `/`; `ReturnUrl=https://aurastay-falso.test/` acaba en `/`; sexto
+intento fallido → "Demasiados intentos fallidos".
+
+**Desviaciones del brief, además del JWT:** el selector `ES | EN` se pinta con
+`EN` desactivado y el motivo en el tooltip, porque la localización no existe
+todavía y un botón que no cambia nada parece un fallo. La columna derecha
+lleva degradado y no fotografía: no hay archivo de imagen en el proyecto y
+elegir una sería adivinar la marca; el hueco está preparado en
+`Login.razor.css`. Y **la recuperación no envía ningún correo**: sin módulo de
+notificaciones no hay por dónde, así que responde el mensaje genérico y lo
+deja en el log. Fingir el envío dejaría al personal esperando un mensaje que
+no existe.
+
 ## Fallos encontrados y corregidos
 
 Los que costaron tiempo y conviene no repetir:
@@ -543,9 +598,12 @@ su lógica, **no en su pintado**: queda pendiente la pasada de navegador.
 | **Enchufar las reglas de tarifa al motor** | `PricingEngineMock` sigue con su `+25%` de viernes y sábado hardcodeado y no consulta `RateRuleMockService`. El servicio ya expone `Resolve` y `RateFor`; hacerlo cambia la cotización del modal de alta, así que va con la vista de Motor de precios y sus tests |
 | Vistas de los módulos restantes | Restaurant, Events, CMS y Notifications siguen en `type: "empty"`: **7** entradas, de **15** inertes en total contando las 8 de Hospitality |
 | Minimal APIs de las 4 pieles | — |
-| Wiring en `Program.cs` | EF, MediatR, FluentValidation, SignalR. De paso: `AddSession()` se llama **dos veces** (suelta y con opciones), herencia del template. Inofensivo hoy, pero está en el fichero que hay que tocar |
+| Wiring en `Program.cs` | EF, MediatR, FluentValidation, SignalR. EF ya está; faltan MediatR, FluentValidation y SignalR. El `AddSession()` duplicado se quitó al cablear la autenticación: la llamada suelta no configuraba nada y la de abajo es la que manda |
 | Pasada de navegador de Bloqueos manuales | Modal, multi-unidad, banner de conflicto y liberar, con clics |
 | Pasada de navegador de Reglas de tarifa | Modal, chips de día, atajos, aviso de traslape, switch en fila, duplicar y borrado en dos pasos |
+| **`ITenantContext` sigue fijo a la propiedad de la semilla** | `DevTenantContext` devuelve `SeedIds.Property` pase quien pase por el login, así que los filtros globales aíslan por una propiedad constante y no por la del usuario. Es el hueco de seguridad que deja esta sesión: el claim `property_id` ya viaja en la cookie, pero leerlo desde el circuito no es trivial (en un circuito ya no hay `HttpContext`, y los filtros consumen el contexto de forma síncrona). Hasta resolverlo, el aislamiento multi-propiedad no está activo de verdad |
+| Recuperación de contraseña sin envío | Responde el mensaje genérico y escribe en el log; no hay módulo de notificaciones por donde mandar el correo |
+| Roles sin usar | La cookie lleva `ClaimTypes.Role`, pero ninguna vista exige rol todavía: `AuthorizeRouteView` ya tiene el mensaje de "no tienes acceso" preparado para cuando se declaren |
 | Tests de `OverlayAnimator`, `Money` y `PricingEngineMock` | Es lógica pura en C# y hoy no tiene ni un test; la cotización en vivo del modal de alta no se valida en ninguna parte |
 
 Tres cosas hardcodeadas a propósito, a la espera de otros módulos:
@@ -554,7 +612,7 @@ Tres cosas hardcodeadas a propósito, a la espera de otros módulos:
 |---|---|---|
 | `whatsapp_enabled = true` | Módulo CMS | `Bookings.razor`, `Availability.razor` |
 | Cultura monetaria `es-MX` | Multi-moneda del CMS | `Money.Culture` **y una copia suelta** en `BookingKpiRow.razor:70` (`new CultureInfo("es-MX")`): dos fuentes de verdad en el dato que esta fila existe para vigilar. Unificar en `Money.Culture` es una línea |
-| `CurrentStaff = "Recepción"` / `"Gerencia"` | Autenticación | `ManualBlocks.razor`, `Availability.razor`, `RateRules.razor` |
+| `CurrentStaff = "Recepción"` / `"Gerencia"` | **Ya no espera a nada**: la autenticación existe y el claim `ClaimTypes.Name` lleva el nombre. Cambiarlo es la primera tarea que la sesión habilita | `ManualBlocks.razor`, `Availability.razor`, `RateRules.razor` |
 
 **Nota de arquitectura (1): el dueño de los bloqueos.** Los bloqueos viven en
 `Availability/Models` y su dueño

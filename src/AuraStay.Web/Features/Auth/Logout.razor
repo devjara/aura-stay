@@ -1,0 +1,61 @@
+@page "/logout"
+@layout AuthLayout
+@attribute [ExcludeFromInteractiveRouting]
+
+@using Microsoft.AspNetCore.Components.Endpoints
+@using AuraStay.Web.Features.Auth.Services
+
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+@*
+    Cerrar sesión es un POST con token antiforgery, nunca un GET.
+
+    Con un GET, bastaría que alguien incrustara <img src="/logout"> en
+    cualquier página para echar al personal de recepción a mitad de un
+    check-in. El coste es un clic de confirmación, que además sirve para no
+    cerrar sesión por un enlace pulsado sin querer.
+*@
+
+<PageTitle>Cerrar sesión · AuraStay</PageTitle>
+
+<div class="auth-split">
+    <section class="auth-pane">
+        <div class="auth-form-wrap justify-content-center">
+
+            <header class="auth-brand">
+                <span class="auth-logo" aria-hidden="true"><i class="ri-moon-clear-line"></i></span>
+                <span class="auth-brand-name">AuraStay</span>
+            </header>
+
+            <h1 class="auth-title">¿Cerrar sesión?</h1>
+            <p class="auth-subtitle">
+                Se cerrará la sesión de <strong>@Who</strong> en este navegador.
+            </p>
+
+            <EditForm Model="this" OnValidSubmit="SignOutAsync" FormName="logout" method="post">
+                <button type="submit" class="btn btn-primary w-100 auth-submit mb-2">
+                    Cerrar sesión
+                </button>
+            </EditForm>
+
+            <a href="/" class="btn btn-light w-100">Volver al panel</a>
+        </div>
+    </section>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    private string Who => HttpContext.User.Identity?.Name is { Length: > 0 } name
+        ? name
+        : "tu usuario";
+
+    private async Task SignOutAsync()
+    {
+        await Auth.SignOutAsync(HttpContext);
+
+        Nav.NavigateTo("/login", forceLoad: true);
+    }
+}

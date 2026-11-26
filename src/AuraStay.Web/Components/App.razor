@@ -2,6 +2,7 @@
 @inject Microsoft.AspNetCore.Components.NavigationManager NavigationManager
 @inject StateService stateService
 @using System.Text.Json;
+@using Microsoft.AspNetCore.Components.Endpoints
 @inject IHttpContextAccessor HttpContextAccessor
 @{ 
     var appState = stateService.GetAppState();
@@ -20,7 +21,7 @@
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["AuraStay.Web.styles.css"]" />
     <ImportMap />
-    <HeadOutlet @rendermode="InteractiveServer" />
+    <HeadOutlet @rendermode="PageRenderMode" />
 
     <!-- TITLE -->
     <title>AuraStay · Panel operativo</title>
@@ -61,7 +62,7 @@
 </head>
 
 <body>
-    <Routes @rendermode="InteractiveServer" />
+    <Routes @rendermode="PageRenderMode" />
 
     <!-- Bootstrap JS -->
     <script src="@Assets["assets/libs/bootstrap/js/bootstrap.bundle.min.js"]"></script>
@@ -92,7 +93,24 @@
     <script src="js/resizeInterop.js"></script>
 
     @code {
-        private AppState? appState; 
+        /// <summary>
+        /// Modo de render de la página: interactivo salvo en las rutas
+        /// marcadas con <c>[ExcludeFromInteractiveRouting]</c>.
+        /// </summary>
+        /// <remarks>
+        /// El login y el cierre de sesión tienen que correr en renderizado
+        /// estático porque escriben la cookie de autenticación, y una cookie
+        /// se escribe en la respuesta HTTP: dentro de un circuito interactivo
+        /// esa respuesta ya se envió y no hay dónde poner la cabecera.
+        ///
+        /// El resto de la aplicación no cambia: sigue siendo InteractiveServer.
+        /// </remarks>
+        private Microsoft.AspNetCore.Components.IComponentRenderMode? PageRenderMode =>
+            HttpContextAccessor.HttpContext?.AcceptsInteractiveRouting() == true
+                ? InteractiveServer
+                : null;
+
+        private AppState? appState;
         private bool isStateInitialized = false;
 
         protected override void OnInitialized()
