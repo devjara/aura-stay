@@ -1,0 +1,216 @@
+namespace AuraStay.Web.Common.Domain;
+
+// Enums canónicos del dominio, compartidos por todos los módulos.
+//
+// Viven aquí y no dentro de un slice porque los cruzan: la misma lista de
+// estados la usan Reservaciones, Reportes, Notificaciones y las APIs públicas.
+//
+// Se persisten como CADENA, nunca como entero. El mapa está en
+// Common/Persistence/EnumMaps.cs y es la única fuente de verdad; la sección 9
+// de staydatabase.md documenta esas mismas cadenas. Por eso los valores
+// numéricos de estos enums no significan nada: renumerarlos no reinterpreta
+// datos guardados. Lo que no se puede cambiar sin migración de datos son las
+// cadenas.
+
+/// <summary>Estado de una reserva.</summary>
+public enum BookingStatus
+{
+    Pending,
+    Confirmed,
+    CheckedIn,
+    CheckedOut,
+    Cancelled
+}
+
+/// <summary>Canal por el que entró la reserva.</summary>
+public enum BookingSource
+{
+    WebDirect,
+    BookingIcal,
+    AirbnbIcal,
+    Manual
+}
+
+/// <summary>
+/// Motivo de un bloqueo manual.
+/// </summary>
+/// <remarks>
+/// <see cref="Internal"/> es el que da sentido a <c>ExportToIcal = false</c>:
+/// cortesías, staff e inventario son bloqueos solo contables, y publicarlos en
+/// las OTAs regalaría disponibilidad que sí existe.
+/// </remarks>
+public enum BlockKind
+{
+    Maintenance,
+    DeepCleaning,
+    OwnerUse,
+    Internal,
+    PrivateEvent,
+    SeasonalClose
+}
+
+/// <summary>Con quién se cobró.</summary>
+public enum PaymentProvider
+{
+    Stripe,
+    MercadoPago,
+    Transfer,
+    Cash,
+    PosTerminal
+}
+
+/// <summary>Qué parte del folio cubre el movimiento.</summary>
+public enum PaymentType
+{
+    Deposit,
+    Full,
+    Balance,
+    Refund
+}
+
+public enum PaymentStatus
+{
+    Pending,
+    Succeeded,
+    Failed,
+    Refunded
+}
+
+/// <summary>Cómo se multiplica el precio de un servicio premium.</summary>
+public enum AddonPricingType
+{
+    PerStay,
+    PerNight,
+    PerGuest
+}
+
+public enum DiscountType
+{
+    Percentage,
+    Fixed
+}
+
+public enum UnitStatus
+{
+    Active,
+    Maintenance,
+    Inactive
+}
+
+/// <summary>
+/// Rol en el panel. Único enum que se persiste en PascalCase: estas cadenas
+/// viajan en el JWT, no en SQL de negocio.
+/// </summary>
+public enum UserRole
+{
+    SuperAdmin,
+    Admin,
+    Staff
+}
+
+public enum IcalPlatform
+{
+    Booking,
+    Airbnb,
+    Expedia,
+    Other
+}
+
+public enum SyncStatus
+{
+    Ok,
+    Error
+}
+
+public enum PrivateEventType
+{
+    Wedding,
+    Honeymoon,
+    PrivateDinner,
+    Corporate
+}
+
+public enum InquiryStatus
+{
+    New,
+    InReview,
+    Confirmed,
+    Discarded
+}
+
+public enum MealPeriod
+{
+    Breakfast,
+    Lunch,
+    Dinner
+}
+
+public enum TableStatus
+{
+    Pending,
+    Confirmed,
+    Seated,
+    Cancelled,
+    NoShow
+}
+
+public enum NotifyChannel
+{
+    Email,
+    WhatsApp,
+    InApp
+}
+
+public enum NotifyStatus
+{
+    Pending,
+    Sent,
+    Failed
+}
+
+/// <summary>
+/// Días de la semana de una regla de tarifa, como máscara de bits.
+/// </summary>
+/// <remarks>
+/// <b>Lunes es el bit 0.</b> Nunca convertir desde <see cref="DayOfWeek"/> con
+/// un desplazamiento directo: en .NET <c>Sunday = 0</c>, así que
+/// <c>1 &lt;&lt; (int)dow</c> rota la máscara un día entero y cobra la tarifa
+/// del día equivocado sin fallar nada. Para eso está <see cref="RuleDaysMask.Of"/>.
+/// </remarks>
+[Flags]
+public enum RuleDaysMask : byte
+{
+    None = 0,
+
+    Monday = 1 << 0,
+    Tuesday = 1 << 1,
+    Wednesday = 1 << 2,
+    Thursday = 1 << 3,
+    Friday = 1 << 4,
+    Saturday = 1 << 5,
+    Sunday = 1 << 6,
+
+    All = Monday | Tuesday | Wednesday | Thursday | Friday | Saturday | Sunday
+}
+
+public static class RuleDaysMaskExtensions
+{
+    /// <summary>
+    /// Bit que corresponde a un día de .NET, con el desplazamiento corregido.
+    /// </summary>
+    public static RuleDaysMask Of(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Monday => RuleDaysMask.Monday,
+        DayOfWeek.Tuesday => RuleDaysMask.Tuesday,
+        DayOfWeek.Wednesday => RuleDaysMask.Wednesday,
+        DayOfWeek.Thursday => RuleDaysMask.Thursday,
+        DayOfWeek.Friday => RuleDaysMask.Friday,
+        DayOfWeek.Saturday => RuleDaysMask.Saturday,
+        DayOfWeek.Sunday => RuleDaysMask.Sunday,
+        _ => RuleDaysMask.None
+    };
+
+    /// <summary>La máscara cubre ese día de la semana.</summary>
+    public static bool Includes(this RuleDaysMask mask, DayOfWeek day) =>
+        (mask & Of(day)) != RuleDaysMask.None;
+}

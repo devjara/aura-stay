@@ -1,0 +1,163 @@
+using AuraStay.Web.Common.Persistence.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace AuraStay.Web.Common.Persistence;
+
+/// <summary>
+/// Quién está mirando. Lo consumen los filtros globales del
+/// <see cref="AppDbContext"/>.
+/// </summary>
+/// <remarks>
+/// Existe antes que la autenticación a propósito: los filtros globales se
+/// escriben una sola vez, al crear el modelo, y añadirlos después obligaría a
+/// revisar cada consulta ya escrita para ver si se colaba datos de otra
+/// propiedad. La implementación de desarrollo devuelve la propiedad semilla;
+/// cuando entre el JWT, se cambia esta clase y no las consultas.
+/// </remarks>
+public interface ITenantContext
+{
+    /// <summary>Propiedad activa. <c>null</c> cuando es un SuperAdmin.</summary>
+    Guid? PropertyId { get; }
+
+    /// <summary>Ve todas las propiedades: los filtros no aplican.</summary>
+    bool IsSuperAdmin { get; }
+}
+
+/// <summary>
+/// Contexto de datos de AuraStay. Multi-esquema: <c>auth</c>, <c>core</c>,
+/// <c>cms</c>, <c>events</c>, <c>restaurant</c> y <c>notify</c>.
+/// </summary>
+public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant)
+    : DbContext(options)
+{
+    private readonly ITenantContext _tenant = tenant;
+
+    // auth
+    public DbSet<User> Users => Set<User>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    // core
+    public DbSet<Property> Properties => Set<Property>();
+    public DbSet<PropertyModule> PropertyModules => Set<PropertyModule>();
+    public DbSet<UnitCategory> UnitCategories => Set<UnitCategory>();
+    public DbSet<Unit> Units => Set<Unit>();
+    public DbSet<UnitImage> UnitImages => Set<UnitImage>();
+    public DbSet<Amenity> Amenities => Set<Amenity>();
+    public DbSet<UnitAmenity> UnitAmenities => Set<UnitAmenity>();
+    public DbSet<RateRule> RateRules => Set<RateRule>();
+    public DbSet<Addon> Addons => Set<Addon>();
+    public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
+    public DbSet<Guest> Guests => Set<Guest>();
+    public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<BookingGuest> BookingGuests => Set<BookingGuest>();
+    public DbSet<BookingNightlyRate> BookingNightlyRates => Set<BookingNightlyRate>();
+    public DbSet<BookingAddon> BookingAddons => Set<BookingAddon>();
+    public DbSet<BookingStatusHistory> BookingStatusHistory => Set<BookingStatusHistory>();
+    public DbSet<BookingLock> BookingLocks => Set<BookingLock>();
+    public DbSet<ManualBlock> ManualBlocks => Set<ManualBlock>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<IcalFeed> IcalFeeds => Set<IcalFeed>();
+
+    // cms
+    public DbSet<CmsSection> CmsSections => Set<CmsSection>();
+    public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
+
+    // events
+    public DbSet<ResortActivity> ResortActivities => Set<ResortActivity>();
+    public DbSet<PrivateEventInquiry> PrivateEventInquiries => Set<PrivateEventInquiry>();
+
+    // restaurant
+    public DbSet<Restaurant> Restaurants => Set<Restaurant>();
+    public DbSet<RestaurantSchedule> RestaurantSchedules => Set<RestaurantSchedule>();
+    public DbSet<RestaurantReservation> RestaurantReservations => Set<RestaurantReservation>();
+
+    // notify
+    public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        ApplyGlobalFilters(modelBuilder);
+    }
+
+    /// <summary>
+    /// Aislamiento multi-propiedad y soft delete.
+    /// </summary>
+    /// <remarks>
+    /// La lista es <b>explícita y no por reflexión</b>: así se lee de un
+    /// vistazo qué tablas están aisladas y qué tablas no, que es exactamente
+    /// la pregunta que hay que poder contestar sin dudar en un sistema
+    /// multi-cliente.
+    ///
+    /// Un filtro global solo se pone en entidades con columna
+    /// <c>PropertyId</c> propia. Uno que navegara
+    /// (<c>r =&gt; r.Unit.PropertyId == …</c>) metería un JOIN en cada
+    /// consulta de esa tabla y no se podría indexar; por eso
+    /// <see cref="RateRule"/>, <see cref="IcalFeed"/> y
+    /// <see cref="BookingLock"/> llevan la columna denormalizada.
+    ///
+    /// Las hijas que solo se leen a través de su padre —acompañantes, noches,
+    /// extras, bitácora, imágenes, horarios— <b>no</b> llevan filtro: el padre
+    /// ya está filtrado, y darles la columna sería mantener un dato redundante
+    /// para nada.
+    /// </remarks>
+    private void ApplyGlobalFilters(ModelBuilder b)
+    {
+        // Catálogos e inventario: propiedad + soft delete.
+        b.Entity<UnitCategory>().HasQueryFilter(x => (_tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId) && !x.IsDeleted);
+        b.Entity<Unit>().HasQueryFilter(x => (_tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId) && !x.IsDeleted);
+        b.Entity<Amenity>().HasQueryFilter(x => (_tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId) && !x.IsDeleted);
+        b.Entity<Addon>().HasQueryFilter(x => (_tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId) && !x.IsDeleted);
+        b.Entity<PromoCode>().HasQueryFilter(x => (_tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId) && !x.IsDeleted);
+        b.Entity<Restaurant>().HasQueryFilter(x => (_tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId) && !x.IsDeleted);
+
+        // Operativas e historial: solo propiedad. Nada de soft delete en
+        // reservas, pagos ni bitácoras.
+        b.Entity<RateRule>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<Guest>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<Booking>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<BookingLock>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<ManualBlock>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<Payment>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<IcalFeed>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<CmsSection>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<MediaAsset>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<ResortActivity>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<PrivateEventInquiry>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<NotificationTemplate>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<Notification>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+
+        // La tabla de unión sí lleva filtro, navegando a sus dos padres.
+        //
+        // Es la excepción a la regla de no navegar, y tiene motivo: se lee
+        // siempre junto con Unit y Amenity, así que el JOIN ya está ahí y el
+        // filtro no añade coste. Sin él, una amenidad dada de baja dejaría
+        // filas de unión apuntando a un padre que la consulta ya descartó, y
+        // la navegación requerida vendría en null.
+        b.Entity<UnitAmenity>().HasQueryFilter(x =>
+            (_tenant.IsSuperAdmin || x.Unit!.PropertyId == _tenant.PropertyId)
+            && !x.Unit!.IsDeleted
+            && !x.Amenity!.IsDeleted);
+
+        // ── Sin filtro global, a propósito ──
+        //
+        // `auth.Users`: el login busca por correo **antes** de saber de qué
+        // propiedad es el usuario, así que un filtro por PropertyId no
+        // encontraría a nadie; y un SuperAdmin, que tiene PropertyId null,
+        // sería invisible para siempre. El listado de usuarios del panel
+        // filtra explícitamente en su propia consulta, que es donde el
+        // alcance se conoce. Esto quita además el aviso EF10622 sobre
+        // RefreshTokens, que son el extremo requerido de esa relación.
+        //
+        // `Properties` y `PropertyModules`: son la raíz, y el selector de
+        // propiedad del SuperAdmin tiene que verlas todas.
+        //
+        // Las demás hijas (acompañantes, noches, extras, bitácora, imágenes,
+        // horarios, tokens): solo se leen a través de su padre, que ya está
+        // filtrado.
+    }
+}

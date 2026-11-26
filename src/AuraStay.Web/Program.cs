@@ -1,5 +1,7 @@
+using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Components;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
+using Microsoft.EntityFrameworkCore;
 using AuraStay.Web.Features.Hospitality.Availability.Services;
 using AuraStay.Web.Features.Hospitality.ManualBlocks.Services;
 using AuraStay.Web.Features.Hospitality.RateRules.Services;
@@ -27,6 +29,16 @@ namespace AuraStay.Web
             builder.Services.AddSession();
             builder.Services.AddScoped<SessionService>();
             builder.Services.AddScoped<ScriptLoaderService>();
+            // ── Persistencia ──
+            // El ITenantContext va antes del DbContext porque los filtros
+            // globales del modelo lo consumen.
+            builder.Services.AddScoped<ITenantContext, DevTenantContext>();
+
+            builder.Services.AddDbContext<AppDbContext>(options =>
+                options.UseSqlServer(
+                    builder.Configuration.GetConnectionString("AuraStay"),
+                    sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", "core")));
+
             // ── Slices de dominio ──
             builder.Services.AddSingleton<PricingEngineMock>();      // sin estado
             builder.Services.AddScoped<BookingMockService>();        // una copia por circuito
