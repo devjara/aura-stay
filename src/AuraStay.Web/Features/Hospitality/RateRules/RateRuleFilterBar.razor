@@ -1,0 +1,113 @@
+@* Barra de filtros en una línea. No guarda estado propio: lee el filtro del
+   padre y emite uno nuevo, igual que las de Reservaciones y Bloqueos. *@
+
+<div class="card custom-card mb-3">
+    <div class="card-body py-3">
+        <div class="row g-2 align-items-center">
+
+            <!-- Buscador -->
+            <div class="col-xl-4 col-lg-5 col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-transparent border-end-0">
+                        <i class="ti ti-search text-muted"></i>
+                    </span>
+                    <TextField class="form-control border-start-0 ps-0" MaxChars="80"
+                               Type="search"
+                               Placeholder="Nombre de la regla o unidad"
+                               AriaLabel="Buscar reglas de tarifa"
+                               Value="@Filter.Search"
+                               ValueChanged="OnSearchChanged"
+                               ValueExpression="() => Filter.Search" />
+                </div>
+            </div>
+
+            <!-- Unidad -->
+            <div class="col-xl-3 col-lg-3 col-md-6">
+                <select class="form-select" aria-label="Unidad"
+                        value="@(Filter.UnitName ?? AllValue)"
+                        @onchange="OnUnitChanged">
+                    <option value="@AllValue">Todas las unidades</option>
+                    @foreach (var unit in Units)
+                    {
+                        <option value="@unit.Name" @key="unit.Name">@unit.Name</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Estado -->
+            <div class="col-xl-2 col-lg-2 col-md-6">
+                <select class="form-select" aria-label="Estado de la regla"
+                        value="@Filter.Scope"
+                        @onchange="OnScopeChanged">
+                    @foreach (var scope in Scopes)
+                    {
+                        <option value="@scope" @key="scope">@scope.Label()</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Días -->
+            <div class="col-xl-3 col-lg-2 col-md-6">
+                <select class="form-select" aria-label="Días aplicables"
+                        value="@Filter.Days"
+                        @onchange="OnDaysChanged">
+                    @foreach (var days in DayFilters)
+                    {
+                        <option value="@days" @key="days">@days.Label()</option>
+                    }
+                </select>
+            </div>
+
+            @if (Filter.HasAnyFilter)
+            {
+                <div class="col-auto">
+                    <button type="button" class="btn btn-icon btn-light" title="Limpiar filtros"
+                            @onclick="ClearAsync">
+                        <i class="ti ti-filter-off"></i>
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private const string AllValue = "__all__";
+
+    private static readonly RuleListScope[] Scopes = Enum.GetValues<RuleListScope>();
+    private static readonly RuleDaysFilter[] DayFilters = Enum.GetValues<RuleDaysFilter>();
+
+    [Parameter, EditorRequired]
+    public RateRuleFilter Filter { get; set; } = new();
+
+    /// <summary>Permite usar el componente como <c>@bind-Filter</c>.</summary>
+    [Parameter]
+    public EventCallback<RateRuleFilter> FilterChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Unit> Units { get; set; } = [];
+
+    private Task EmitAsync(RateRuleFilter next) => FilterChanged.InvokeAsync(next);
+
+    // El campo ya entrega el texto saneado; aquí solo se propaga.
+    private Task OnSearchChanged(string? search) =>
+        EmitAsync(Filter with { Search = search });
+
+    private Task OnScopeChanged(ChangeEventArgs e) =>
+        Enum.TryParse<RuleListScope>(e.Value?.ToString(), out var scope)
+            ? EmitAsync(Filter with { Scope = scope })
+            : Task.CompletedTask;
+
+    private Task OnDaysChanged(ChangeEventArgs e) =>
+        Enum.TryParse<RuleDaysFilter>(e.Value?.ToString(), out var days)
+            ? EmitAsync(Filter with { Days = days })
+            : Task.CompletedTask;
+
+    private Task OnUnitChanged(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString();
+        return EmitAsync(Filter with { UnitName = raw == AllValue ? null : raw });
+    }
+
+    private Task ClearAsync() => EmitAsync(new RateRuleFilter());
+}

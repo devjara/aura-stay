@@ -1,11 +1,16 @@
 # AuraStay — Progreso
 
-**Fecha:** 24 de noviembre de 2026
-**Estado al cierre:** compila con 0 errores y 0 warnings · 150/150 tests en verde · aplicación detenida
+**Última sesión:** 25 de noviembre de 2026
+**Estado al cierre:** compila con 0 errores y 0 warnings · 261/261 tests en verde
 
-Resumen de todo lo construido hoy, en el orden en que se hizo. Para el detalle
+Bitácora por sesiones, en el orden en que se hizo cada cosa. Para el detalle
 técnico de cada pieza, el [`README.md`](README.md) es la referencia; esto es la
 bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
+
+| Sesión | Secciones | Commit al cierre |
+|---|---|---|
+| 24 de noviembre de 2026 | 1 – 7 | `92c6cf2` |
+| 25 de noviembre de 2026 | 8 – 9 | — |
 
 ---
 
@@ -41,7 +46,9 @@ de lo escrito hasta ahora.
 
 Las entradas de menú de las vistas que aún no existen quedan como `type:
 "empty"` (visibles pero inertes) y se pasan a `"link"` al implementarlas.
-Hoy están activas **Reservas** y **Disponibilidad**.
+Al cierre del 25 de noviembre están activas **Reservas**,
+**Disponibilidad**, **Bloqueos manuales** y **Reglas de tarifa**; las otras 18
+siguen inertes.
 
 ## 3. Vista de Reservaciones — `/hospitality/bookings`
 
@@ -196,6 +203,215 @@ deducido de los bloqueos activos hoy; micro-dato de ocupación por día.
 
 ---
 
+## 8. Vista de Bloqueos manuales — `/hospitality/manual-blocks`
+_Sesión del 25 de noviembre_
+
+La cara de tabla de lo que el tape chart enseña en forma de cinta.
+`Features/Hospitality/ManualBlocks/`: página, tira de KPIs, barra de filtros,
+tabla, dos badges y el servicio de lectura.
+
+| Pieza | Qué hace |
+|---|---|
+| `ManualBlocks.razor` | Página; único punto que habla con el servicio |
+| `ManualBlockKpiRow` | Unidades bloqueadas hoy · programados a 30 días · noches fuera de venta del mes · en mantenimiento |
+| `ManualBlockFilterBar` | Buscador, alcance temporal, motivo, unidad y limpiar |
+| `ManualBlockTable` | Unidad, motivo, periodo, notas, OTAs, autor y acciones |
+| `ManualBlockKindBadge` · `ManualBlockPhasePill` | Badges semánticos, para que tabla y avisos no dupliquen markup |
+| `ManualBlockMockService` | Filtro, orden y KPIs. **No guarda nada** |
+
+**El dueño de los bloqueos sigue siendo `AvailabilityMockService`**, igual que
+el de las reservas es `BookingMockService`. El servicio nuevo filtra, ordena y
+mide, y delega cada mutación. Con dos copias, liberar un bloqueo desde la lista
+no se vería en la cinta y nadie sabría cuál de las dos miente.
+
+### El modelo creció para que la pantalla tuviera algo que enseñar
+
+`BlockKind` pasó de 3 motivos a 6: se añadieron **Limpieza profunda**,
+**Evento privado** y **Cierre de temporada**, que son los que pedía el diseño.
+Los valores numéricos de los tres originales se dejaron quietos para que el día
+de la migración no haya que reinterpretar datos ya guardados.
+
+`ManualBlock` ganó cuatro cosas:
+
+- `CreatedBy` — recepción pregunta quién lo puso antes que nada.
+- `ExportToIcal` — decisión **por bloqueo**, no ajuste global: una unidad en
+  obra tampoco se vende por Booking, pero una cortesía interna sí que debe
+  seguir ofreciéndose en las OTAs. Publicarla regalaría disponibilidad que
+  existe.
+- `Phase(today)` — se deduce, no se guarda. Guardarla obligaría a recorrer la
+  tabla cada medianoche para pasar los *Próximo* a *En curso*, y una fase
+  guardada mal miente hasta que alguien la toca.
+- `NightsWithin(from, to)` — noches recortadas a una ventana, que es lo que
+  necesita el KPI del mes.
+
+### Liberar hace dos cosas distintas, y eso no estaba en el diseño
+
+El diseño decía «quita o acorta el bloqueo a hoy». Son dos operaciones y la
+que toca depende de la fase:
+
+| Fase | Qué pasa | Por qué |
+|---|---|---|
+| No ha empezado | Se borra | Nunca quitó nada de venta; un bloqueo de cero noches es basura en la tabla |
+| En curso | Se **acorta**: `To = hoy` | Esas noches estuvieron fuera de venta de verdad y el KPI de inventario perdido tiene que seguir contándolas. Borrarlas falsearía la cifra que usa gerencia |
+| Finalizado | Se borra, y el botón dice **Quitar** | No hay nada que devolver a la venta; lo que se pide es quitar el registro |
+
+Con `To` exclusivo, `To = hoy` deja la unidad vendible **esa misma noche**, que
+es lo que pide recepción cuando la obra acaba antes de lo previsto.
+
+### El alta en lote es todo o nada
+
+Una fumigación de cuatro cabañas en la que entran tres y falla una deja la
+cuarta vendiéndose sin que nadie se dé cuenta. Por eso se comprueban todas
+antes de escribir ninguna, y los conflictos vuelven con el nombre de la unidad
+delante: con varias seleccionadas, `AUR-2026-0087 del 27 al 29` no dice en cuál
+está el problema.
+
+La regla vive en el servicio dueño (`CreateBlocksAsync`) y no en la pantalla,
+porque el calendario también crea bloqueos y tiene que aceptar lo mismo.
+
+### El modal es el del calendario, extendido
+
+No se clonó. `QuickBlockModal` ganó tres cosas y ahora sirve a las dos
+pantallas en alta y en edición:
+
+- **Alcance** *Una unidad | Varias unidades*, con lista de casillas y scroll
+  propio: sin tope de alto, un hotel de treinta unidades estira el modal hasta
+  sacar el botón de guardar fuera de la pantalla.
+- **Switch de iCal**, encendido por defecto, con el texto de abajo cambiando
+  para decir qué implica cada posición.
+- **Modo edición**: la unidad queda fija. Mover un bloqueo de unidad es liberar
+  una y bloquear otra, y quien lo haga debería ver antes los conflictos de la
+  destino.
+
+El botón de guardar queda **deshabilitado mientras haya conflictos**: pintar el
+aviso y dejar el botón activo invita a reintentar lo mismo, y el servicio lo
+rechazaría igual. Cualquier cambio en fechas o unidades los limpia.
+
+Editar obligó a un parámetro nuevo en `FindConflictsAsync`: `ignoreBlockId`. Un
+bloqueo siempre solapa consigo mismo, y sin excluirlo no se podría alargar un
+día una obra ya registrada, que es exactamente lo que pasa cuando el técnico
+dice que necesita una jornada más.
+
+### Lo que se ve
+
+Badges suaves por motivo: ámbar mantenimiento, azul limpieza, morado uso del
+dueño, teal evento privado, gris cierre e interno. **En la cinta no**: ahí
+todos los bloqueos siguen en el mismo gris rayado, porque lo que el ojo tiene
+que distinguir en un tape chart es «esto no es una reserva», no de qué tipo es.
+Seis colores más la volverían ilegible.
+
+---
+
+## 9. Vista de Reglas de tarifa — `/hospitality/rate-rules`
+_Sesión del 25 de noviembre_
+
+`Features/Hospitality/RateRules/`: página, KPIs, filtros, tabla, chips de día,
+pill de prioridad, modal y servicio. Es el primer slice que **no reutiliza el
+modal de otra pantalla**: una regla no se parece a un bloqueo en nada salvo en
+tener fechas.
+
+| Pieza | Qué hace |
+|---|---|
+| `RateRules.razor` | Página; único punto que habla con el servicio |
+| `RateRuleKpiRow` | Activas · vigentes hoy · próxima temporada · unidades cubiertas |
+| `RateRuleFilterBar` | Buscador, unidad, estado (5) y días (4) |
+| `RateRuleTable` | Las 8 columnas, switch en fila y borrado en dos pasos |
+| `RateRuleDayChips` | Los 7 días; en la tabla son datos, en el modal son controles |
+| `RateRulePriorityPill` | P1 / P5 / P10 con color por escalón |
+| `RateRuleModal` | Alta en lote, edición y duplicado, con aviso de traslape |
+| `RateRuleMockService` | **Dueño** de las reglas: las guarda, las resuelve y las mide |
+
+### `Through` en vez de `To`, y es lo más importante del slice
+
+La vigencia de una regla es **inclusiva por los dos extremos**. En reservas y
+bloqueos el extremo final es exclusivo porque marca una salida: quien se va el
+12 no durmió el 12. Una temporada no es una estancia: «del 18 de diciembre al 5
+de enero» incluye la noche del 5, y así lo dicta gerencia y así se lee en la
+tabla.
+
+Mantener el nombre `To` con el otro significado habría sido la forma más rápida
+de cobrar una noche de más o de menos sin que nadie lo notara, así que el
+segundo extremo se llama `Through`. El nombre distinto obliga a pensar en el
+punto de uso, que es justo lo que hace falta cuando los dos convenios conviven
+en el mismo dominio. El formulario además lo dice en voz alta: «las dos fechas
+están incluidas».
+
+### Quién gana un traslape
+
+`Resolve(unidad, noche)` contesta la pregunta que da sentido a la pantalla:
+**mayor prioridad** y, a igual prioridad, **la más reciente**.
+
+El desempate por fecha de alta no es un adorno. Sin él, dos reglas iguales
+dejarían el precio a merced del orden de la lista, que cambia al editar
+cualquiera de las dos: el mismo hotel cobraría distinto antes y después de
+corregir una errata. Que gane la última registrada coincide además con la
+intención de quien la añade.
+
+Por eso `CreatedOn` **no se refresca al editar**: hacerlo daría ventaja a una
+regla solo por haberla retocado.
+
+### El aviso de traslape no bloquea, y dice quién gana
+
+A diferencia del modal de bloqueos, aquí el cruce no impide guardar: dos
+temporadas que se pisan son normales y la prioridad existe para eso. Lo
+contrario obligaría a borrar la regla de fin de semana para poder poner un
+festivo encima.
+
+Lo que sí hace falta es que quien guarda sepa qué se va a cobrar, así que el
+aviso trae el veredicto redactado: *«Fin de Semana» (P5) · 3 noches compartidas
+· con P10, esta regla tendrá preferencia.* Ámbar cuando la regla que se edita
+**pierde** —lo que acaba de configurar no se notará— y azul cuando gana.
+
+El veredicto lo calcula el servicio con **la misma comparación** que resuelve
+el precio. Si lo redactara la página, el aviso y el cobro podrían discrepar, y
+el aviso es exactamente lo que la gente usa para decidir qué prioridad poner.
+Hay un test que ata las dos cosas.
+
+### El traslape mira días, no solo fechas
+
+Dos reglas se pisan si los rangos se cruzan **y** las máscaras de días
+comparten algún bit. Comparar solo fechas daría un falso positivo diario entre
+una regla de viernes a domingo y otra de lunes a jueves sobre el mismo
+trimestre, y un aviso que salta siempre deja de leerse: entonces el traslape
+que sí importa pasa desapercibido.
+
+Los dos atajos del formulario llevan el rango en el nombre
+(`FridayToSunday`, `MondayToThursday`) en vez de llamarse «fin de semana» y
+«entre semana»: dónde empieza el fin de semana cambia por hotel, y el motor de
+precios de la demo encarece viernes y sábado pero no domingo.
+
+### Decisiones menores que cambian el uso
+
+- **Chips en vez de texto.** Siete cuadros `L M X J V S D` se escanean
+  comparando filas; «viernes, sábado y domingo» hay que leerlo. El mismo
+  componente sirve de dato en la tabla y de control en el modal, así que las
+  dos no pueden pintar semanas distintas.
+- **Borrado en dos pasos en la propia fila.** El diseño pedía un botón suelto,
+  pero eliminar una temporada de un clic al lado de «duplicar» es un error de
+  un píxel de distancia y no hay deshacer. Un overlay sería demasiado.
+- **Al borrar se dice qué queda cobrando**: «esas noches pasan a "Fin de
+  Semana" (P5)» o «vuelven a la tarifa base». Se pregunta por la primera noche
+  que la regla borrada cobraba de verdad, no por su fecha de inicio: una regla
+  de solo viernes puede empezar un lunes.
+- **Duplicar abre el alta sin unidades marcadas.** Precargar la de origen
+  crearía dos reglas idénticas pisándose en la misma unidad, que no es nunca lo
+  que se busca al duplicar.
+- **Al apagar desde la fila se avisa si la regla se sale del filtro activo**,
+  porque si no la fila desaparece y parece que se ha borrado.
+- **«Probar en motor» queda desactivado**, con el porqué en el tooltip: el
+  motor de precios es la siguiente vista y todavía no existe. Un enlace a una
+  ruta inerte llevaría a una página en blanco y parecería un fallo.
+
+### Lo que el motor todavía no sabe
+
+`PricingEngineMock` sigue con su `+25%` de viernes y sábado **hardcodeado**: no
+consulta estas reglas. Enchufarlo cambia la cotización del modal de alta de
+Reservaciones y pide sus propios tests, así que es trabajo de la vista de Motor
+de precios, no de esta. El servicio ya expone lo que hará falta:
+`Resolve(unidad, noche)` y `RateFor(unidad, noche)`.
+
+---
+
 ## Fallos encontrados y corregidos
 
 Los que costaron tiempo y conviene no repetir:
@@ -210,6 +426,10 @@ Los que costaron tiempo y conviene no repetir:
 | El seed colocaba bloqueos encima de reservas | Fechas fijas contra un seed de reservas que ocupa las unidades a su aire. Lo cazó el test `Dentro_de_una_fila_ninguna_barra_se_encima_con_otra`; ahora cada bloqueo busca un hueco real | README, sección de Disponibilidad |
 | Regla CSS muerta: `.flatpickr-calendar { z-index: 1060 }` | El tema ya trae `.flatpickr-calendar.open { z-index: 105 !important }`. Se quitó en vez de dejarla sin efecto | — |
 | Sombreado de fin de semana invisible | Usaba `--light-rgb`, que en el tema es casi blanco. Se cambió a un tinte sobre `--dark-rgb` | — |
+| El modal de edición cambiaba de título a mitad del cierre | La página soltaba el bloqueo editado en `CloseModal`, pero el título y el botón se leen del parámetro y el modal sigue pintándose durante la animación de salida. Se suelta al abrir el siguiente. **Es el mismo fallo que el panel de detalle ya tenía documentado**, cometido otra vez en sitio nuevo | Comentario en `ManualBlocks.razor` |
+| Ids del multi-select hechos con `GetHashCode()` | Dos unidades pueden colisionar y emparejar una etiqueta con la casilla de otra. Se pasó a índice del bucle | Comentario en `QuickBlockModal.razor` |
+| La pill de prioridad salía literalmente como `P@Priority`, **sin error ni warning** | Razor ve el patrón de una dirección de correo —palabra, `@`, palabra— y deja el `@` tal cual para no obligar a escapar los correos en el marcado. Hace falta `P@(Priority)`. Solo se vio al mirar el HTML; un `-@` delante (como en `id="rr-active-@rule.Id"`) sí funciona, porque el guion no es carácter de palabra | Comentario en `RateRulePriorityPill.razor` |
+| `RateRuleKpis` se comparaba por referencia | Un `record` con un miembro `IReadOnlyList<>` usa el comparador por defecto de ese miembro, que para una lista es igualdad de referencia: dos cálculos del mismo estado salían distintos. Un record que promete semántica de valor y no la cumple es peor que una clase que no la promete. Lo cazó el test `Los_kpis_no_cambian_al_filtrar`; se escribieron `Equals` y `GetHashCode` a mano | Comentario en `RateRuleKpis.cs` |
 
 **Dos falsas alarmas propias**, corregidas en su momento: se afirmó que el
 backdrop del panel no atenuaba (la inspección del DOM probó que sí) y que los
@@ -223,26 +443,53 @@ veces).
   proceso antes de cada build.
 - **El `README.md` se vació** por un `perl -0pi` mal construido (manipular
   `@ARGV` dentro de una edición in-place). Se recuperó íntegro del fichero
-  temporal donde había acabado el contenido. **El repositorio no tiene git**,
-  así que no había red de seguridad: conviene inicializarlo.
+  temporal donde había acabado el contenido. Entonces el repositorio no tenía
+  git y no había red de seguridad; **ya está inicializado** (`fea44a3`,
+  `92c6cf2`). Desde la sesión del 25 las ediciones in-place quedan prohibidas:
+  se escribe a un temporal, se compara el tamaño y se mueve encima.
+
+- **La aplicación corriendo también bloquea el `.dll`, no solo el `.exe`.**
+  `dotnet build -t:Compile` sirve para iterar con la app levantada —compila
+  Razor y C# sin copiar nada a `bin/`—, pero `dotnet test` no: necesita el
+  `.dll` en su sitio. Para cerrar una sesión con build y tests limpios hay que
+  detener el proceso antes.
 
 ---
 
 ## Estado de las pruebas
 
-**150 tests, todos en verde.**
+**261 tests, todos en verde.**
 
 | Área | Tests | Qué cubren |
 |---|---|---|
 | `tests/.../Common/` | 101 | Saneado y validación: teléfonos (incluidos los internacionales: longitud por país, lada pegada dentro del número, agrupación, enlaces, país comodín), nombres, correos (con el string exacto de basura que se colaba), códigos, invisibles |
 | `tests/.../Availability/` | 39 | 15 de geometría de medias celdas (con un barrido que comprueba que ningún tramo pinta fuera de la ventana en 7, 14 o 30 días) y 24 del servicio |
+| `tests/.../ManualBlocks/` | 42 | 9 de fases y recorte de noches, 13 del filtro, 20 del servicio: las tres ramas de liberar, todo-o-nada del lote, editar sin chocar consigo mismo, KPIs estables al filtrar e invariantes del seed |
+| `tests/.../RateRules/` | 69 | 20 de modelo (vigencia inclusiva, máscara de días, traslape que mira días, porcentaje contra la base), 16 del filtro (los 5 estados y los 4 grupos de días) y 33 del servicio: resolución por prioridad y desempate, que el veredicto del aviso coincida con quien cobra, alta en lote, edición que no refresca la fecha de alta, apagado, borrado y KPIs |
 | `tests/.../Bookings/` | 10 | El seed: canales, estados, volumen, doble ocupación imposible, importes, alojados, teléfonos |
 
-Además de los tests, las dos vistas se verificaron en el navegador: apertura
-del detalle, alta de punta a punta con huésped extranjero
+Además de los tests, Reservaciones y Disponibilidad se verificaron en el
+navegador: apertura del detalle, alta de punta a punta con huésped extranjero
 (`AUR-2026-0169 · Mary O'Connor · +1 305 555 0123`), arrastre y creación de
 bloqueos, filtros, navegación de fechas, columna fija al hacer scroll, y modo
 oscuro.
+
+**Bloqueos manuales y Reglas de tarifa están verificadas solo en render, no con
+clics.** La extensión del navegador no estaba conectada, así que se comprobaron
+pidiendo las páginas por HTTP.
+
+- *Bloqueos manuales*: las 7 columnas, los 4 KPIs (1 unidad bloqueada hoy ·
+  5 programados · 12 noches en noviembre · 1 en mantenimiento), 7 filas con 6
+  «Sincronizado» y 1 «Solo interno», badges de 5 motivos y autores con fecha de
+  alta.
+- *Reglas de tarifa*: las 8 columnas, los 4 KPIs (14 activas · 3 vigentes hoy ·
+  «Puente de Noviembre» · 5 de 8 unidades cubiertas), 10 filas con sus 70 chips
+  (41 encendidos), 8 «Vigente» y 2 «Próxima», pills P1/P5/P10, los cuatro
+  deltas contra base incluido el −10% en azul, y el aviso de cobertura en ámbar.
+  **Aquí apareció el fallo del `P@Priority`**, que solo se veía en el HTML.
+
+En las dos, los modales, los toggles y los avisos están cubiertos por tests en
+su lógica, **no en su pintado**: queda pendiente la pasada de navegador.
 
 ---
 
@@ -251,11 +498,26 @@ oscuro.
 | Pendiente | Nota |
 |---|---|
 | `AppDbContext`, esquemas y migraciones | Los servicios mock ya tienen firma `async` para que el cambio no toque los componentes |
-| 7 vistas operativas restantes del panel | Tarifas, cupones, unidades, pagos, iCal, reportes, bloqueos manuales |
+| 8 vistas de Hospitality restantes | Motor de precios, cupones, extras, propiedades, unidades, pagos, iCal, reportes |
+| **Enchufar las reglas de tarifa al motor** | `PricingEngineMock` sigue con su `+25%` de viernes y sábado hardcodeado y no consulta `RateRuleMockService`. El servicio ya expone `Resolve` y `RateFor`; hacerlo cambia la cotización del modal de alta, así que va con la vista de Motor de precios y sus tests |
+| Vistas de los otros tres módulos | Restaurant, Events, CMS y Notifications siguen en `type: "empty"`: 19 entradas de menú inertes en total |
 | Minimal APIs de las 4 pieles | — |
 | Wiring en `Program.cs` | EF, MediatR, FluentValidation, SignalR |
-| **Inicializar git** | Hoy no hay historial ni forma de deshacer |
+| Pasada de navegador de Bloqueos manuales | Modal, multi-unidad, banner de conflicto y liberar, con clics |
+| Pasada de navegador de Reglas de tarifa | Modal, chips de día, atajos, aviso de traslape, switch en fila, duplicar y borrado en dos pasos |
+| Tests de `OverlayAnimator`, `Money` y `PricingEngineMock` | Es lógica pura en C# y hoy no tiene ni un test; la cotización en vivo del modal de alta no se valida en ninguna parte |
 
-Dos cosas hardcodeadas a propósito, a la espera del módulo CMS:
-el switch `whatsapp_enabled` y la cultura monetaria (`es-MX`, centralizada en
-`Money.cs` para cuando haya multi-moneda).
+Dos cosas hardcodeadas a propósito, a la espera de otros módulos:
+
+| Hardcodeado | Espera a | Dónde |
+|---|---|---|
+| `whatsapp_enabled = true` | Módulo CMS | `Bookings.razor`, `Availability.razor` |
+| Cultura monetaria `es-MX` | Multi-moneda del CMS | `Money.cs`, centralizado |
+| `CurrentStaff = "Recepción"` / `"Gerencia"` | Autenticación | `ManualBlocks.razor`, `Availability.razor`, `RateRules.razor` |
+
+**Nota de arquitectura.** Los bloqueos viven en `Availability/Models` y su dueño
+es `AvailabilityMockService`, decidido cuando Disponibilidad era la única vista
+que los tocaba. Ahora que existe el slice `ManualBlocks`, el nombre del dueño ya
+no describe lo que guarda. El invariante que importa —un solo dueño— se
+mantiene, así que no es urgente; si se renombra, el momento natural es al
+entrar EF Core.

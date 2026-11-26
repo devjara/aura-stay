@@ -90,6 +90,19 @@ public sealed class AvailabilityMockService
 
     public ManualBlock? FindBlock(Guid id) => _blocks.FirstOrDefault(b => b.Id == id);
 
+    /// <summary>
+    /// Todos los bloqueos, sin filtrar ni ordenar.
+    /// </summary>
+    /// <remarks>
+    /// Este servicio es el <b>dueño</b> de los bloqueos: el calendario los
+    /// pinta y la pantalla de Bloqueos manuales los lista, pero los dos leen
+    /// de aquí. Con una copia en cada vista, liberar un bloqueo desde la lista
+    /// no se vería en la cinta y nadie sabría cuál de las dos miente, que es
+    /// el mismo motivo por el que las reservas se le piden a
+    /// <see cref="BookingMockService"/> en vez de duplicarlas.
+    /// </remarks>
+    public IReadOnlyList<ManualBlock> Blocks => _blocks;
+
     public AvailabilityHold? FindHold(Guid id) => _holds.FirstOrDefault(h => h.Id == id);
 
     /// <summary>
@@ -100,11 +113,17 @@ public sealed class AvailabilityMockService
     /// SQL con <c>sp_getapplock</c>; aquí se resuelve en memoria pero con el
     /// mismo criterio de solape, que es lo que importa que sea correcto.
     /// </remarks>
+    /// <param name="ignoreBlockId">
+    /// Bloqueo que no cuenta como conflicto. Lo necesita la edición: un
+    /// bloqueo siempre choca consigo mismo, y sin excluirlo no se podría
+    /// alargar un día una obra ya registrada.
+    /// </param>
     public async Task<IReadOnlyList<string>> FindConflictsAsync(
         string unitName,
         DateOnly from,
         DateOnly to,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Guid? ignoreBlockId = null)
     {
         var now = DateTime.Now;
         var reasons = new List<string>();
@@ -129,7 +148,10 @@ public sealed class AvailabilityMockService
             reasons.Add($"{booking.Code} · {booking.GuestName} ({booking.CheckIn:dd MMM}–{booking.CheckOut:dd MMM})");
         }
 
-        foreach (var block in _blocks.Where(b => b.UnitName == unitName && b.From < to && from < b.To))
+        foreach (var block in _blocks.Where(b =>
+                     b.UnitName == unitName &&
+                     b.Id != ignoreBlockId &&
+                     b.From < to && from < b.To))
             reasons.Add($"{block.Kind.Label()} ({block.From:dd MMM}–{block.To:dd MMM})");
 
         foreach (var hold in _holds.Where(h =>
@@ -150,7 +172,9 @@ public sealed class AvailabilityMockService
         DateOnly to,
         BlockKind kind,
         string? note,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool exportToIcal = true,
+        string? createdBy = null)
     {
         if (to <= from)
             return null;
@@ -167,20 +191,149 @@ public sealed class AvailabilityMockService
             To = to,
             Kind = kind,
             Note = note,
-            CreatedOn = Today
+            CreatedOn = Today,
+            CreatedBy = createdBy ?? "",
+            ExportToIcal = exportToIcal
         };
 
         _blocks.Add(block);
         return block;
     }
 
+    /// <summary>
+    /// Crea el mismo bloqueo en una o varias unidades.
+    /// </summary>
+    /// <remarks>
+    /// Es <b>todo o nada</b>: si alguna unidad choca, no se crea ninguna. Una
+    /// fumigación de cuatro cabañas en la que entran tres y falla una deja el
+    /// trabajo a medias sin que nadie se dé cuenta, y la cuarta se seguiría
+    /// vendiendo. Por eso se comprueban todas antes de escribir ninguna.
+    ///
+    /// Vive aquí, con los datos, y no en la pantalla de Bloqueos manuales:
+    /// el calendario crea bloqueos también, y la regla de todo-o-nada tiene
+    /// que ser la misma vista desde donde se cree.
+    /// </remarks>
+    public async Task<BlockBatchResult> CreateBlocksAsync(
+        IReadOnlyList<string> unitNames,
+        DateOnly from,
+        DateOnly to,
+        BlockKind kind,
+        string? note,
+        bool exportToIcal,
+        string createdBy,
+        CancellationToken ct = default)
+    {
+        if (unitNames.Count == 0)
+            return new BlockBatchResult([], ["Elige al menos una unidad."]);
+
+        if (to <= from)
+            return new BlockBatchResult([], ["El rango de fechas no es válido."]);
+
+        var conflicts = new List<string>();
+
+        foreach (var unitName in unitNames)
+        {
+            var reasons = await FindConflictsAsync(unitName, from, to, ct);
+
+            // El nombre de la unidad delante: con varias seleccionadas,
+            // "AUR-2026-0087 del 27 al 29" no dice en cuál está el problema.
+            conflicts.AddRange(reasons.Select(r => $"{unitName} · {r}"));
+        }
+
+        if (conflicts.Count > 0)
+            return new BlockBatchResult([], conflicts);
+
+        var created = new List<ManualBlock>(unitNames.Count);
+
+        foreach (var unitName in unitNames)
+        {
+            var block = await CreateBlockAsync(
+                unitName, from, to, kind, note, ct, exportToIcal, createdBy);
+
+            if (block is not null)
+                created.Add(block);
+        }
+
+        return new BlockBatchResult(created, []);
+    }
+
+    /// <summary>
+    /// Cambia fechas, motivo, nota o exportación de un bloqueo existente.
+    /// Devuelve null si no existe, si el rango es inválido o si choca.
+    /// </summary>
+    /// <remarks>
+    /// La unidad no se puede cambiar. Mover un bloqueo de unidad es, en la
+    /// práctica, liberar una y bloquear otra: dos decisiones operativas
+    /// distintas, y quien lo haga debería ver los conflictos de la unidad
+    /// destino antes de soltar la de origen.
+    /// </remarks>
+    public async Task<ManualBlock?> UpdateBlockAsync(
+        Guid id,
+        DateOnly from,
+        DateOnly to,
+        BlockKind kind,
+        string? note,
+        bool exportToIcal,
+        CancellationToken ct = default)
+    {
+        if (to <= from)
+            return null;
+
+        var index = _blocks.FindIndex(b => b.Id == id);
+        if (index < 0)
+            return null;
+
+        var current = _blocks[index];
+
+        var conflicts = await FindConflictsAsync(current.UnitName, from, to, ct, ignoreBlockId: id);
+        if (conflicts.Count > 0)
+            return null;
+
+        var updated = current with
+        {
+            From = from,
+            To = to,
+            Kind = kind,
+            Note = note,
+            ExportToIcal = exportToIcal
+        };
+
+        _blocks[index] = updated;
+        return updated;
+    }
+
+    /// <summary>
+    /// Devuelve la unidad a la venta: borra el bloqueo o lo corta en hoy.
+    /// </summary>
+    /// <remarks>
+    /// Las dos cosas son "liberar", y cuál toca depende de la fase:
+    ///
+    /// <list type="bullet">
+    /// <item>Si todavía no ha empezado, se borra: nunca quitó nada de venta y
+    /// dejar un bloqueo de cero noches sería basura en la tabla.</item>
+    /// <item>Si está en curso, se <b>acorta</b> poniendo <c>To</c> en hoy. Las
+    /// noches ya transcurridas pasaron de verdad fuera de venta y el KPI del
+    /// mes tiene que seguir contándolas; borrarlas falsearía el inventario
+    /// perdido. Con <c>To</c> exclusivo, <c>To = hoy</c> deja la unidad
+    /// vendible esta misma noche, que es lo que pide recepción cuando la obra
+    /// acaba antes de lo previsto.</item>
+    /// <item>Si ya terminó, se borra: no hay nada que liberar y lo que se
+    /// está pidiendo es quitar el registro.</item>
+    /// </list>
+    /// </remarks>
     public Task<bool> ReleaseBlockAsync(Guid id, CancellationToken ct = default)
     {
         var index = _blocks.FindIndex(b => b.Id == id);
         if (index < 0)
             return Task.FromResult(false);
 
-        _blocks.RemoveAt(index);
+        var block = _blocks[index];
+
+        if (block.Phase(Today) is BlockPhase.InProgress && block.From < Today)
+            _blocks[index] = block with { To = Today };
+        else
+            _blocks.RemoveAt(index);
+
         return Task.FromResult(true);
     }
 
@@ -426,7 +579,14 @@ public sealed class AvailabilityMockService
 
         /// Coloca un bloqueo en la primera unidad y fecha libres, buscando a
         /// partir del desplazamiento pedido. Si no hay sitio, no inventa nada.
-        void Place(int startOffset, int nights, BlockKind kind, string note, int daysCreatedAgo)
+        void Place(
+            int startOffset,
+            int nights,
+            BlockKind kind,
+            string note,
+            int daysCreatedAgo,
+            string createdBy,
+            bool exportToIcal = true)
         {
             for (var slide = 0; slide < 45; slide++)
             {
@@ -446,7 +606,54 @@ public sealed class AvailabilityMockService
                         To = to,
                         Kind = kind,
                         Note = note,
-                        CreatedOn = today.AddDays(-daysCreatedAgo)
+                        CreatedOn = today.AddDays(-daysCreatedAgo),
+                        CreatedBy = createdBy,
+                        ExportToIcal = exportToIcal
+                    });
+
+                    return;
+                }
+            }
+        }
+
+        /// Igual que Place pero deslizando hacia atrás, para sembrar historial.
+        /// Si slidease hacia delante acabaría pisando el presente y el bloqueo
+        /// dejaría de estar finalizado, que es justo lo que se quiere probar.
+        void PlaceInPast(
+            int startOffset,
+            int nights,
+            BlockKind kind,
+            string note,
+            int daysCreatedAgo,
+            string createdBy,
+            bool exportToIcal = true)
+        {
+            for (var slide = 0; slide < 40; slide++)
+            {
+                var from = today.AddDays(startOffset - slide);
+                var to = from.AddDays(nights);
+
+                // Tiene que haber terminado de verdad: To exclusivo, así que
+                // To == today ya cuenta como liberado.
+                if (to > today)
+                    continue;
+
+                foreach (var unit in units)
+                {
+                    if (!IsFree(unit.Name, from, to))
+                        continue;
+
+                    blocks.Add(new ManualBlock
+                    {
+                        Id = Guid.NewGuid(),
+                        UnitName = unit.Name,
+                        From = from,
+                        To = to,
+                        Kind = kind,
+                        Note = note,
+                        CreatedOn = today.AddDays(-daysCreatedAgo),
+                        CreatedBy = createdBy,
+                        ExportToIcal = exportToIcal
                     });
 
                     return;
@@ -458,7 +665,7 @@ public sealed class AvailabilityMockService
         /// deslizar hacia delante dejaría de cubrirlo, y entonces el punto
         /// rojo de mantenimiento no se vería en la demo. Prueba rangos cada
         /// vez más cortos, todos conteniendo hoy.
-        void PlaceCoveringToday(BlockKind kind, string note, int daysCreatedAgo)
+        void PlaceCoveringToday(BlockKind kind, string note, int daysCreatedAgo, string createdBy)
         {
             (int Start, int Nights)[] candidates =
             [
@@ -483,7 +690,9 @@ public sealed class AvailabilityMockService
                         To = to,
                         Kind = kind,
                         Note = note,
-                        CreatedOn = today.AddDays(-daysCreatedAgo)
+                        CreatedOn = today.AddDays(-daysCreatedAgo),
+                        CreatedBy = createdBy,
+                        ExportToIcal = true
                     });
 
                     return;
@@ -492,13 +701,31 @@ public sealed class AvailabilityMockService
         }
 
         // Activo hoy: enciende el punto rojo de mantenimiento.
-        PlaceCoveringToday(BlockKind.Maintenance, "Repintado de terraza y cambio de mosquiteros.", 6);
+        PlaceCoveringToday(
+            BlockKind.Maintenance,
+            "Repintado de terraza y cambio de mosquiteros.",
+            6,
+            "Marco Ibarra");
 
         // Empieza antes de la ventana por defecto: prueba el recorte izquierdo.
-        Place(-4, 5, BlockKind.Maintenance, "Fuga en el baño principal.", 9);
+        Place(-4, 5, BlockKind.Maintenance, "Fuga en el baño principal.", 9, "Marco Ibarra");
 
-        Place(4, 2, BlockKind.Internal, "Cortesía de prensa.", 2);
-        Place(9, 5, BlockKind.OwnerUse, "Estancia de los propietarios.", 20);
+        // Interno y sin exportar: una cortesía no debe quitar disponibilidad
+        // en Booking ni Airbnb, así que es el caso de "Solo interno".
+        Place(4, 2, BlockKind.Internal, "Cortesía de prensa.", 2, "Lucía Herrera", exportToIcal: false);
+
+        Place(9, 5, BlockKind.OwnerUse, "Estancia de los propietarios.", 20, "Daniel Ortega");
+
+        Place(14, 2, BlockKind.DeepCleaning, "Lavado de alfombras y colchones.", 3, "Sofía Naranjo");
+
+        // Varias noches y fuera de venta en todos los canales: una boda toma
+        // la unidad entera.
+        Place(21, 3, BlockKind.PrivateEvent, "Boda Rivas-Luna, terraza y suite.", 11, "Daniel Ortega");
+
+        Place(40, 10, BlockKind.SeasonalClosure, "Cierre por temporada baja.", 25, "Daniel Ortega");
+
+        // Historial, para que el filtro "Finalizados" tenga algo que enseñar.
+        PlaceInPast(-6, 3, BlockKind.Maintenance, "Cambio de minisplit.", 14, "Marco Ibarra");
 
         return blocks;
     }

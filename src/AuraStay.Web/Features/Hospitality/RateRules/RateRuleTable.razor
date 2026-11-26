@@ -1,0 +1,288 @@
+@* Tabla principal de reglas. Presentacional + paginación local, igual que las
+   de Reservaciones y Bloqueos.
+
+   El orden lo decide el servicio, no este componente: es el mismo con el que
+   se resuelve el precio, así que en un traslape la fila de arriba es la que
+   gana y la tabla enseña la jerarquía en vez de obligar a reconstruirla. *@
+
+<div class="card custom-card">
+    <div class="card-header justify-content-between">
+        <div class="card-title">
+            Reglas
+            <span class="badge bg-light text-default ms-2 fw-normal">@Rules.Count</span>
+        </div>
+        @if (Rules.Count > PageSize)
+        {
+            <span class="text-muted fs-12">
+                @(FirstIndex + 1)–@(FirstIndex + _page.Count) de @Rules.Count
+            </span>
+        }
+    </div>
+
+    <div class="card-body p-0">
+        @if (Rules.Count == 0)
+        {
+            <div class="text-center py-5">
+                <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
+                    <i class="ti ti-tag fs-3 text-muted"></i>
+                </span>
+                <h6 class="fw-semibold mb-1">Sin reglas</h6>
+                <p class="text-muted fs-12 mb-0">
+                    Ninguna regla coincide con los filtros activos.
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-nowrap table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Regla / Prioridad</th>
+                            <th scope="col">Unidad</th>
+                            <th scope="col">Vigencia</th>
+                            <th scope="col">Días aplicables</th>
+                            <th scope="col">Tarifa / noche</th>
+                            <th scope="col">Mín. noches</th>
+                            <th scope="col">Activa</th>
+                            <th scope="col" class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var rule in _page)
+                        {
+                            var phase = rule.Phase(Today);
+                            var baseRate = Units.BaseRateOf(rule.UnitName);
+                            var delta = rule.PercentVsBase(baseRate);
+                            var confirming = _pendingDelete == rule.Id;
+
+                            @* Una regla apagada se atenúa entera: si no cobra,
+                               no debe competir por la atención con las que sí. *@
+                            <tr @key="rule.Id" class="cursor-pointer @(rule.IsActive ? "" : "opacity-50")"
+                                @onclick="() => OnEdit.InvokeAsync(rule)">
+
+                                <td>
+                                    <span class="d-block fw-semibold">@rule.Name</span>
+                                    <span class="d-inline-flex align-items-center gap-1 mt-1">
+                                        <RateRulePriorityPill Priority="rule.Priority" />
+                                        <span class="text-muted fs-10">@rule.Priority.PriorityHint()</span>
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <span class="d-block">@rule.UnitName</span>
+                                    <span class="text-muted fs-11">@CategoryOf(rule.UnitName)</span>
+                                </td>
+
+                                <td>
+                                    <span class="d-block">
+                                        @FormatDay(rule.From)
+                                        <i class="ti ti-arrow-narrow-right text-muted mx-1"></i>
+                                        @FormatDay(rule.Through)
+                                    </span>
+                                    <span class="badge @phase.PillClass() fs-10 fw-normal mt-1">
+                                        <i class="@phase.Icon() me-1"></i>@phase.Label()
+                                    </span>
+                                </td>
+
+                                <td @onclick:stopPropagation="true">
+                                    <RateRuleDayChips Days="rule.Days" />
+                                    <span class="d-block text-muted fs-10 mt-1">
+                                        @rule.CoveredNights @(rule.CoveredNights == 1 ? "noche" : "noches")
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <span class="d-block fw-semibold">
+                                        @Money.Format(rule.RatePerNight)
+                                    </span>
+                                    @if (delta is { } percent)
+                                    {
+                                        <span class="fs-10 @RateRuleDisplay.DeltaClass(percent)">
+                                            @RateRuleDisplay.DeltaLabel(percent)
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted fs-10">sin base con la que comparar</span>
+                                    }
+                                </td>
+
+                                <td>
+                                    <span class="badge bg-light text-default fs-10 fw-normal">
+                                        @(rule.MinNights == 1 ? "1 noche" : $"Mín. {rule.MinNights} noches")
+                                    </span>
+                                </td>
+
+                                <td @onclick:stopPropagation="true">
+                                    @*
+                                        Switch directo en la fila, como pide el diseño: apagar
+                                        una temporada es la acción más frecuente y no merece
+                                        abrir un formulario.
+                                    *@
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input" type="checkbox" role="switch"
+                                               id="rr-active-@rule.Id"
+                                               checked="@rule.IsActive"
+                                               aria-label="@(rule.IsActive ? "Apagar" : "Encender") @rule.Name"
+                                               @onchange="e => OnToggleActive.InvokeAsync((rule, e.Value is true))" />
+                                    </div>
+                                </td>
+
+                                <td class="text-end" @onclick:stopPropagation="true">
+                                    @if (confirming)
+                                    {
+                                        @*
+                                            Borrar en dos pasos, en la propia fila. El diseño pedía
+                                            un botón suelto, pero eliminar una temporada de un clic
+                                            junto a "duplicar" es un error de un píxel de distancia,
+                                            y no hay deshacer. Un overlay sería demasiado para esto.
+                                        *@
+                                        <div class="btn-list d-inline-flex align-items-center">
+                                            <span class="text-danger fs-11 me-1">¿Eliminar?</span>
+                                            <button type="button" class="btn btn-sm btn-danger"
+                                                    @onclick="() => ConfirmDeleteAsync(rule)">
+                                                <i class="ti ti-check me-1"></i>Sí
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-light"
+                                                    @onclick="() => _pendingDelete = null">
+                                                No
+                                            </button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="btn-list d-inline-flex align-items-center">
+                                            <button type="button" class="btn btn-sm btn-primary-light"
+                                                    @onclick="() => OnEdit.InvokeAsync(rule)">
+                                                <i class="ti ti-pencil me-1"></i>Editar
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                    title="Duplicar en otras unidades"
+                                                    @onclick="() => OnDuplicate.InvokeAsync(rule)">
+                                                <i class="ti ti-copy"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                    title="Eliminar"
+                                                    @onclick="() => _pendingDelete = rule.Id">
+                                                <i class="ti ti-trash"></i>
+                                            </button>
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    @if (TotalPages > 1)
+    {
+        <div class="card-footer d-flex justify-content-end">
+            <nav aria-label="Paginación de reglas">
+                <ul class="pagination mb-0">
+                    <li class="page-item @(CurrentPage == 1 ? "disabled" : "")">
+                        <button class="page-link" type="button"
+                                @onclick="() => GoTo(CurrentPage - 1)">Anterior</button>
+                    </li>
+                    @foreach (var pageNumber in Enumerable.Range(1, TotalPages))
+                    {
+                        <li class="page-item @(pageNumber == CurrentPage ? "active" : "")"
+                            @key="pageNumber">
+                            <button class="page-link" type="button"
+                                    @onclick="() => GoTo(pageNumber)">@pageNumber</button>
+                        </li>
+                    }
+                    <li class="page-item @(CurrentPage == TotalPages ? "disabled" : "")">
+                        <button class="page-link" type="button"
+                                @onclick="() => GoTo(CurrentPage + 1)">Siguiente</button>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
+</div>
+
+@code {
+    private const int PageSize = 10;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<RateRule> Rules { get; set; } = [];
+
+    /// <summary>Para la categoría y la tarifa base: la regla solo guarda el nombre.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Unit> Units { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    [Parameter]
+    public EventCallback<RateRule> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<RateRule> OnDuplicate { get; set; }
+
+    [Parameter]
+    public EventCallback<RateRule> OnDelete { get; set; }
+
+    [Parameter]
+    public EventCallback<(RateRule Rule, bool IsActive)> OnToggleActive { get; set; }
+
+    private int CurrentPage { get; set; } = 1;
+
+    private IReadOnlyList<RateRule> _page = [];
+    private Dictionary<string, string> _categories = new(StringComparer.Ordinal);
+    private int _lastSignature;
+
+    /// <summary>Fila esperando confirmación de borrado. Solo una a la vez.</summary>
+    private Guid? _pendingDelete;
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(Rules.Count / (double)PageSize));
+    private int FirstIndex => (CurrentPage - 1) * PageSize;
+
+    protected override void OnParametersSet()
+    {
+        _categories = Units.ToDictionary(u => u.Name, u => u.Category, StringComparer.Ordinal);
+
+        var signature = HashCode.Combine(
+            Rules.Count,
+            Rules.Count > 0 ? Rules[0].Id : Guid.Empty);
+
+        if (signature != _lastSignature)
+        {
+            _lastSignature = signature;
+            CurrentPage = 1;
+
+            // La confirmación pendiente se cancela al cambiar el listado: el
+            // "¿Eliminar?" quedaría sobre otra regla distinta de la que se
+            // pulsó, y se borraría la equivocada.
+            _pendingDelete = null;
+        }
+
+        if (CurrentPage > TotalPages)
+            CurrentPage = TotalPages;
+
+        _page = Rules.Skip(FirstIndex).Take(PageSize).ToList();
+    }
+
+    private void GoTo(int page)
+    {
+        CurrentPage = Math.Clamp(page, 1, TotalPages);
+        _pendingDelete = null;
+        _page = Rules.Skip(FirstIndex).Take(PageSize).ToList();
+    }
+
+    private async Task ConfirmDeleteAsync(RateRule rule)
+    {
+        _pendingDelete = null;
+        await OnDelete.InvokeAsync(rule);
+    }
+
+    private string CategoryOf(string unitName) =>
+        _categories.TryGetValue(unitName, out var category) ? category : "—";
+
+    private static string FormatDay(DateOnly date) =>
+        date.ToString("dd MMM", Money.Culture);
+}

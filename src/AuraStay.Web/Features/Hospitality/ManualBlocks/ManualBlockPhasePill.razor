@@ -1,0 +1,21 @@
+@* Pill de fase: En curso · Próximo · Finalizado.
+
+   La fase se deduce de las fechas contra "hoy", así que el componente recibe
+   el bloqueo y el día, no un estado ya resuelto: así no hay forma de pintar
+   una pill que contradiga el periodo que está justo al lado. *@
+
+<span class="badge @_phase.PillClass() fs-10 fw-normal">
+    <i class="@_phase.Icon() me-1"></i>@_phase.Label()
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public ManualBlock Block { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    private BlockPhase _phase;
+
+    protected override void OnParametersSet() => _phase = Block.Phase(Today);
+}

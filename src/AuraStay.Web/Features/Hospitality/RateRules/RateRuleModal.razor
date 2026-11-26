@@ -1,0 +1,697 @@
+@using System.ComponentModel.DataAnnotations
+@using AuraStay.Web.Common.Ui
+@using FlatpickrBlazor
+@using FlatpickrBlazor.Components
+
+@*
+    Alta, edición y duplicado de una regla de tarifa.
+
+    Mismo patrón de overlay que el resto de la app (clases de Bootstrap movidas
+    desde C# y OverlayAnimator secuenciando las fases).
+
+    Lo que distingue a este formulario del de bloqueos: el traslape **no
+    bloquea**. Dos temporadas que se pisan son normales y para eso está la
+    prioridad; lo que hace falta es que quien guarda sepa qué va a cobrarse en
+    las noches compartidas. Por eso el aviso es informativo, se recalcula al
+    cambiar fechas, días, unidades o prioridad, y dice quién gana.
+*@
+
+@if (_overlay.IsMounted)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="@Title">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h6 class="modal-title">
+                        <i class="@TitleIcon me-1 text-muted"></i>@Title
+                    </h6>
+                    <button type="button" class="btn-close" aria-label="Cerrar"
+                            @onclick="OnClose"></button>
+                </div>
+
+                <EditForm Model="_draft" OnValidSubmit="SubmitAsync">
+                    <DataAnnotationsValidator />
+
+                    <div class="modal-body">
+                        @if (Duplicating is not null)
+                        {
+                            <div class="alert alert-info py-2 fs-12 mb-3" role="alert">
+                                <i class="ti ti-copy me-1"></i>
+                                Copia de <strong>@Duplicating.Name</strong>
+                                (@Duplicating.UnitName). Elige las unidades a las que
+                                aplicarla.
+                            </div>
+                        }
+
+                        <div class="row g-3">
+
+                            <!-- Nombre -->
+                            <div class="col-12">
+                                <label class="form-label fs-12" for="rr-name">Nombre de la regla</label>
+                                <TextField id="rr-name" class="form-control" MaxChars="60"
+                                           Placeholder="Puente Revolución, Fines de Semana Nov–Dic…"
+                                           AriaLabel="Nombre de la regla"
+                                           @bind-Value="_draft.Name" />
+                                <ValidationMessage For="() => _draft.Name" class="text-danger fs-11" />
+                            </div>
+
+                            <!-- Unidades -->
+                            <div class="col-12">
+                                @if (IsEditing)
+                                {
+                                    <label class="form-label fs-12">Unidad</label>
+                                    <div class="form-control bg-light d-flex align-items-center gap-2">
+                                        <i class="ti ti-lock text-muted fs-12"></i>
+                                        <span class="fw-semibold">@_draft.LockedUnit</span>
+                                    </div>
+                                    <span class="text-muted fs-11">
+                                        Para llevar esta regla a otra unidad, usa el botón de
+                                        duplicar: así quedan las dos a la vista.
+                                    </span>
+                                }
+                                else
+                                {
+                                    <label class="form-label fs-12">
+                                        Unidades
+                                        <span class="text-muted fw-normal">
+                                            · @_draft.UnitNames.Count seleccionada@(_draft.UnitNames.Count == 1 ? "" : "s")
+                                        </span>
+                                        <button type="button"
+                                                class="btn btn-link btn-sm p-0 ms-2 fs-11 align-baseline"
+                                                @onclick="ToggleAllUnitsAsync">
+                                            @(_draft.UnitNames.Count == Units.Count ? "Ninguna" : "Todas")
+                                        </button>
+                                    </label>
+                                    <div class="unit-picker border rounded p-2">
+                                        @for (var i = 0; i < Units.Count; i++)
+                                        {
+                                            var unit = Units[i];
+                                            var id = $"rr-unit-{i}";
+
+                                            <div class="form-check mb-1" @key="unit.Name">
+                                                <input class="form-check-input" type="checkbox"
+                                                       id="@id"
+                                                       checked="@_draft.UnitNames.Contains(unit.Name)"
+                                                       @onchange="e => ToggleUnitAsync(unit.Name, e)" />
+                                                <label class="form-check-label fs-12" for="@id">
+                                                    @unit.Name
+                                                    <span class="text-muted">
+                                                        — @unit.Category · base @Money.Format(unit.BaseRate)
+                                                    </span>
+                                                </label>
+                                            </div>
+                                        }
+                                    </div>
+                                    <ValidationMessage For="() => _draft.UnitNames" class="text-danger fs-11" />
+                                }
+                            </div>
+
+                            <!-- Vigencia -->
+                            <div class="col-12">
+                                <label class="form-label fs-12" for="rr-range">Vigencia</label>
+                                <Flatpickr id="rr-range" class="form-control"
+                                           placeholder="Primera y última noche"
+                                           Options="_rangeOptions" OnChange="OnRangeChanged" />
+                                <ValidationMessage For="() => _draft.From" class="text-danger fs-11" />
+                                <ValidationMessage For="() => _draft.Through" class="text-danger fs-11" />
+                                <span class="text-muted fs-11 d-block">
+                                    @*
+                                        Se dice explícitamente que la última noche entra: es la
+                                        diferencia con el resto del dominio, donde la fecha final
+                                        es la salida y no se duerme.
+                                    *@
+                                    Las dos fechas están incluidas.
+                                    @if (_draft.SpanNights > 0)
+                                    {
+                                        <text>
+                                            @_draft.SpanNights @(_draft.SpanNights == 1 ? "noche" : "noches")
+                                            de calendario, @_coveredNights con los días elegidos.
+                                        </text>
+                                    }
+                                </span>
+                            </div>
+
+                            <!-- Días de la semana -->
+                            <div class="col-12">
+                                <div class="d-flex align-items-center justify-content-between mb-1">
+                                    <label class="form-label fs-12 mb-0">Días de la semana</label>
+                                    <div class="d-flex gap-2 fs-11">
+                                        <button type="button" class="btn btn-link btn-sm p-0 fs-11"
+                                                @onclick="() => SetDaysAsync(RuleDays.All)">Todos</button>
+                                        <span class="text-muted">·</span>
+                                        <button type="button" class="btn btn-link btn-sm p-0 fs-11"
+                                                @onclick="() => SetDaysAsync(RuleDays.FridayToSunday)">Vie–Dom</button>
+                                        <span class="text-muted">·</span>
+                                        <button type="button" class="btn btn-link btn-sm p-0 fs-11"
+                                                @onclick="() => SetDaysAsync(RuleDays.MondayToThursday)">Lun–Jue</button>
+                                    </div>
+                                </div>
+                                <RateRuleDayChips Days="_draft.Days" Interactive="true"
+                                                  OnToggle="ToggleDayAsync" />
+                                <ValidationMessage For="() => _draft.Days" class="text-danger fs-11" />
+                            </div>
+
+                            <!-- Precio y estancia -->
+                            <div class="col-md-6">
+                                <label class="form-label fs-12" for="rr-rate">
+                                    Tarifa por noche (override)
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text">$</span>
+                                    <InputNumber id="rr-rate" class="form-control" step="10"
+                                                 min="1" max="500000"
+                                                 @bind-Value="_draft.RatePerNight" />
+                                </div>
+                                <ValidationMessage For="() => _draft.RatePerNight" class="text-danger fs-11" />
+                                <span class="text-muted fs-11 d-block">@BaseRateHint</span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fs-12" for="rr-min">Mínimo de noches</label>
+                                <InputNumber id="rr-min" class="form-control" min="1" max="30"
+                                             @bind-Value="_draft.MinNights" />
+                                <ValidationMessage For="() => _draft.MinNights" class="text-danger fs-11" />
+                                <span class="text-muted fs-11 d-block">
+                                    Estancia mínima para poder reservar estas fechas.
+                                </span>
+                            </div>
+
+                            <!-- Prioridad y estado -->
+                            <div class="col-md-6">
+                                <label class="form-label fs-12" for="rr-priority">Prioridad</label>
+                                <InputNumber id="rr-priority" class="form-control" min="1" max="100"
+                                             @bind-Value="_draft.Priority"
+                                             @onchange="RefreshOverlapsAsync" />
+                                <ValidationMessage For="() => _draft.Priority" class="text-danger fs-11" />
+                                <span class="text-muted fs-11 d-block">
+                                    1 = Normal · 5 = Fin de semana · 10 = Festivo / Temporada alta.
+                                    Gana la más alta.
+                                </span>
+                            </div>
+
+                            <div class="col-md-6 d-flex align-items-end">
+                                <div class="w-100">
+                                    <div class="form-check form-switch mb-1">
+                                        <input class="form-check-input" type="checkbox" role="switch"
+                                               id="rr-active"
+                                               checked="@_draft.IsActive"
+                                               @onchange="e => _draft.IsActive = e.Value is true" />
+                                        <label class="form-check-label fs-12" for="rr-active">
+                                            Regla activa
+                                        </label>
+                                    </div>
+                                    <span class="text-muted fs-11 d-block">
+                                        @if (_draft.IsActive)
+                                        {
+                                            <text>Cobrará en cuanto llegue su vigencia.</text>
+                                        }
+                                        else
+                                        {
+                                            <text>
+                                                Queda guardada sin cobrar: útil para dejar una
+                                                temporada preparada.
+                                            </text>
+                                        }
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        @if (_overlaps.Count > 0)
+                        {
+                            @*
+                                Informativo, no bloqueante. Ámbar cuando esta regla pierde,
+                                azul cuando gana: si pierde, lo que acaba de configurar no se
+                                va a notar en esas noches, y eso merece más atención que un
+                                traslape que resuelve a su favor.
+                            *@
+                            <div class="alert @(_anyLost ? "alert-warning" : "alert-info") mt-3 mb-0 py-2"
+                                 role="status">
+                                <strong class="fs-12 d-block mb-1">
+                                    <i class="ti ti-info-circle me-1"></i>
+                                    @(_overlaps.Count == 1
+                                        ? "Se cruza con otra regla activa"
+                                        : $"Se cruza con {_overlaps.Count} reglas activas")
+                                </strong>
+                                <ul class="mb-0 ps-3 fs-11">
+                                    @foreach (var notice in _overlaps)
+                                    {
+                                        <li @key="notice.Message">@notice.Message</li>
+                                    }
+                                </ul>
+                                <span class="d-block fs-11 mt-1">
+                                    No impide guardar: en las noches traslapadas cobra la regla
+                                    activa de mayor prioridad.
+                                </span>
+                            </div>
+                        }
+
+                        @if (_errors.Count > 0)
+                        {
+                            <div class="alert alert-danger mt-3 mb-0 py-2" role="alert">
+                                <ul class="mb-0 ps-3 fs-11">
+                                    @foreach (var error in _errors)
+                                    {
+                                        <li @key="error">@error</li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-light" @onclick="OnClose">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="btn btn-sm btn-primary" disabled="@_saving">
+                            @if (_saving)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                            }
+                            @SubmitLabel
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Unit> Units { get; set; } = [];
+
+    /// <summary>Regla que se está editando. Null = alta.</summary>
+    [Parameter]
+    public RateRule? Editing { get; set; }
+
+    /// <summary>
+    /// Regla de la que se copian los valores en un duplicado.
+    /// </summary>
+    /// <remarks>
+    /// El duplicado es un alta, no una edición: trae todo relleno pero
+    /// <b>sin unidades marcadas</b>. Precargar la unidad de origen crearía dos
+    /// reglas idénticas pisándose en la misma unidad, que no es nunca lo que
+    /// se quiere al duplicar; lo que se quiere es llevarla a otras.
+    /// </remarks>
+    [Parameter]
+    public RateRule? Duplicating { get; set; }
+
+    [Parameter]
+    public DateOnly Today { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>
+    /// Entrega la regla a la página. Devuelve los errores que impiden guardar;
+    /// lista vacía = hecho.
+    /// </summary>
+    [Parameter]
+    public Func<RuleRequest, Task<IReadOnlyList<string>>>? OnSubmit { get; set; }
+
+    /// <summary>
+    /// Pregunta a la página con qué reglas activas se cruza el borrador.
+    /// </summary>
+    /// <remarks>
+    /// Lo contesta el servicio y no el formulario: comparar aquí contra una
+    /// copia de las reglas daría avisos que no coinciden con lo que acabará
+    /// cobrando el motor.
+    /// </remarks>
+    [Parameter]
+    public Func<OverlapRequest, Task<IReadOnlyList<OverlapNotice>>>? OnCheckOverlaps { get; set; }
+
+    /// <summary>Lo que hay que crear o guardar.</summary>
+    public sealed record RuleRequest(
+        Guid? EditingId,
+        IReadOnlyList<string> UnitNames,
+        string Name,
+        DateOnly From,
+        DateOnly Through,
+        RuleDays Days,
+        decimal RatePerNight,
+        int MinNights,
+        int Priority,
+        bool IsActive);
+
+    /// <summary>Borrador sobre el que preguntar por traslapes.</summary>
+    public sealed record OverlapRequest(
+        Guid? EditingId,
+        IReadOnlyList<string> UnitNames,
+        DateOnly From,
+        DateOnly Through,
+        RuleDays Days,
+        int Priority);
+
+    /// <summary>Un traslape ya redactado, con quién gana resuelto.</summary>
+    public sealed record OverlapNotice(string Message, bool ThisWins);
+
+    private RuleDraft _draft = new();
+    private FlatpickrOptions _rangeOptions = new();
+    private IReadOnlyList<OverlapNotice> _overlaps = [];
+    private IReadOnlyList<string> _errors = [];
+    private int _coveredNights;
+    private bool _anyLost;
+    private bool _saving;
+
+    private OverlayAnimator _overlay = null!;
+
+    private bool IsEditing => Editing is not null;
+
+    private string Title => IsEditing
+        ? "Editar regla de tarifa"
+        : Duplicating is not null ? "Duplicar regla de tarifa" : "Nueva regla de tarifa";
+
+    private string TitleIcon => IsEditing
+        ? "ti ti-pencil"
+        : Duplicating is not null ? "ti ti-copy" : "ti ti-tag";
+
+    private string SubmitLabel => IsEditing
+        ? "Guardar cambios"
+        : _draft.UnitNames.Count > 1
+            ? $"Crear en {_draft.UnitNames.Count} unidades"
+            : "Crear regla";
+
+    /// <summary>
+    /// Tarifa base contra la que se compara. Con varias unidades seleccionadas
+    /// se muestra el rango: una misma tarifa override sobre bases distintas
+    /// significa subidas distintas, y conviene verlo antes de guardar.
+    /// </summary>
+    private string BaseRateHint
+    {
+        get
+        {
+            var selected = Units
+                .Where(u => _draft.EffectiveUnits.Contains(u.Name))
+                .Select(u => u.BaseRate)
+                .ToList();
+
+            if (selected.Count == 0)
+                return "Elige la unidad para ver su tarifa base.";
+
+            var min = selected.Min();
+            var max = selected.Max();
+
+            return min == max
+                ? $"Tarifa base actual: {Money.Format(min)}"
+                : $"Tarifas base: {Money.Format(min)} – {Money.Format(max)}";
+        }
+    }
+
+    protected override void OnInitialized() =>
+        _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            if (!_overlay.IsMounted)
+            {
+                ResetDraft();
+                _overlay.RequestOpen();
+                await RefreshOverlapsAsync();
+            }
+        }
+        else if (_overlay.IsMounted)
+        {
+            await _overlay.LeaveAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    private void ResetDraft()
+    {
+        // La fuente de los valores: la regla editada, la duplicada, o nada.
+        var source = Editing ?? Duplicating;
+
+        if (source is { } rule)
+        {
+            _draft = new RuleDraft
+            {
+                Name = IsEditing ? rule.Name : $"{rule.Name} (copia)",
+                LockedUnit = IsEditing ? rule.UnitName : null,
+
+                // En duplicado no se marca ninguna: ver el comentario de Duplicating.
+                UnitNames = IsEditing ? [rule.UnitName] : [],
+
+                From = rule.From,
+                Through = rule.Through,
+                Days = rule.Days,
+                RatePerNight = rule.RatePerNight,
+                MinNights = rule.MinNights,
+                Priority = rule.Priority,
+                IsActive = rule.IsActive
+            };
+        }
+        else
+        {
+            _draft = new RuleDraft
+            {
+                From = Today,
+                Through = Today.AddDays(2),
+                Days = RuleDays.All,
+                RatePerNight = Units.Count > 0 ? Units[0].BaseRate : 1000m,
+                MinNights = 1,
+                Priority = 1,
+                IsActive = true
+            };
+        }
+
+        _overlaps = [];
+        _errors = [];
+        _anyLost = false;
+        _saving = false;
+
+        RecountNights();
+        BuildRangeOptions();
+    }
+
+    private void BuildRangeOptions()
+    {
+        var from = _draft.From ?? Today;
+        var through = _draft.Through ?? from.AddDays(2);
+
+        _rangeOptions = new FlatpickrOptions
+        {
+            Mode = FlatpickrOptionsMode.Range,
+            DateFormat = "Y-m-d",
+            Locale = "es",
+            EnableTime = false,
+
+            // Sin MinDate: una temporada pasada se corrige igual que una
+            // futura, y el seed trae reglas expiradas que hay que poder tocar.
+            DefaultDate = [from.ToString("yyyy-MM-dd"), through.ToString("yyyy-MM-dd")]
+        };
+    }
+
+    /// <summary>Noches que de verdad cobra el borrador, para el pie de vigencia.</summary>
+    private void RecountNights()
+    {
+        _coveredNights = 0;
+
+        if (_draft.From is not { } from || _draft.Through is not { } through || through < from)
+            return;
+
+        for (var day = from; day <= through; day = day.AddDays(1))
+        {
+            if (_draft.Days.Includes(day.DayOfWeek))
+                _coveredNights++;
+        }
+    }
+
+    private void OnRangeChanged(List<DateTimeOffset> dates)
+    {
+        _draft.From = dates.Count > 0 ? DateOnly.FromDateTime(dates[0].Date) : null;
+        _draft.Through = dates.Count > 1 ? DateOnly.FromDateTime(dates[1].Date) : null;
+
+        RecountNights();
+
+        // OnChange de Flatpickr es un Action, no un EventCallback: hay que
+        // volver al contexto del circuito a mano para recalcular y redibujar.
+        _ = InvokeAsync(async () =>
+        {
+            await RefreshOverlapsAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task ToggleDayAsync(RuleDays flag)
+    {
+        _draft.Days = _draft.Days.Toggle(flag);
+        RecountNights();
+        await RefreshOverlapsAsync();
+    }
+
+    private async Task SetDaysAsync(RuleDays days)
+    {
+        _draft.Days = days;
+        RecountNights();
+        await RefreshOverlapsAsync();
+    }
+
+    private async Task ToggleUnitAsync(string unitName, ChangeEventArgs e)
+    {
+        if (e.Value is true)
+        {
+            if (!_draft.UnitNames.Contains(unitName))
+                _draft.UnitNames.Add(unitName);
+        }
+        else
+        {
+            _draft.UnitNames.Remove(unitName);
+        }
+
+        await RefreshOverlapsAsync();
+    }
+
+    private async Task ToggleAllUnitsAsync()
+    {
+        _draft.UnitNames = _draft.UnitNames.Count == Units.Count
+            ? []
+            : Units.Select(u => u.Name).ToList();
+
+        await RefreshOverlapsAsync();
+    }
+
+    private async Task RefreshOverlapsAsync()
+    {
+        if (OnCheckOverlaps is null
+            || _draft.From is not { } from
+            || _draft.Through is not { } through
+            || through < from
+            || _draft.Days == RuleDays.None
+            || _draft.EffectiveUnits.Count == 0)
+        {
+            _overlaps = [];
+            _anyLost = false;
+            return;
+        }
+
+        _overlaps = await OnCheckOverlaps(new OverlapRequest(
+            Editing?.Id,
+            _draft.EffectiveUnits,
+            from,
+            through,
+            _draft.Days,
+            _draft.Priority));
+
+        _anyLost = _overlaps.Any(o => !o.ThisWins);
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (OnSubmit is null || _draft.From is not { } from || _draft.Through is not { } through)
+            return;
+
+        var units = _draft.EffectiveUnits;
+        if (units.Count == 0)
+            return;
+
+        _saving = true;
+        _errors = [];
+
+        try
+        {
+            _errors = await OnSubmit(new RuleRequest(
+                Editing?.Id,
+                units,
+                InputSanitizer.Text(_draft.Name, 60) ?? "",
+                from,
+                through,
+                _draft.Days,
+                _draft.RatePerNight,
+                _draft.MinNights,
+                _draft.Priority,
+                _draft.IsActive));
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private sealed class RuleDraft : IValidatableObject
+    {
+        [Required(ErrorMessage = "Ponle nombre a la regla.")]
+        [StringLength(60, MinimumLength = 3,
+            ErrorMessage = "El nombre debe tener entre 3 y 60 caracteres.")]
+        public string? Name { get; set; }
+
+        /// <summary>Unidad fija en edición. Null en alta y en duplicado.</summary>
+        public string? LockedUnit { get; set; }
+
+        public List<string> UnitNames { get; set; } = [];
+
+        [Required(ErrorMessage = "Indica la primera noche de la vigencia.")]
+        public DateOnly? From { get; set; }
+
+        [Required(ErrorMessage = "Indica la última noche de la vigencia.")]
+        public DateOnly? Through { get; set; }
+
+        public RuleDays Days { get; set; } = RuleDays.All;
+
+        [Range(1, 500000, ErrorMessage = "La tarifa debe estar entre 1 y 500,000.")]
+        public decimal RatePerNight { get; set; }
+
+        [Range(1, 30, ErrorMessage = "El mínimo de noches va de 1 a 30.")]
+        public int MinNights { get; set; } = 1;
+
+        [Range(1, 100, ErrorMessage = "La prioridad va de 1 a 100.")]
+        public int Priority { get; set; } = 1;
+
+        public bool IsActive { get; set; } = true;
+
+        public int SpanNights => From is { } from && Through is { } through && through >= from
+            ? through.DayNumber - from.DayNumber + 1
+            : 0;
+
+        /// <summary>
+        /// Las unidades que de verdad se van a usar. En edición es la fija; en
+        /// alta y duplicado, las marcadas. Un solo sitio donde se resuelve,
+        /// para que el botón de enviar y la petición no cuenten distinto.
+        /// </summary>
+        public IReadOnlyList<string> EffectiveUnits =>
+            LockedUnit is { } locked ? [locked] : UnitNames;
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext context)
+        {
+            if (LockedUnit is null && UnitNames.Count == 0)
+            {
+                yield return new ValidationResult(
+                    "Marca al menos una unidad.",
+                    [nameof(UnitNames)]);
+            }
+
+            if (Days == RuleDays.None)
+            {
+                yield return new ValidationResult(
+                    "Marca al menos un día de la semana: una regla sin días no cobra nunca.",
+                    [nameof(Days)]);
+            }
+
+            if (From is { } from && Through is { } through && through < from)
+            {
+                yield return new ValidationResult(
+                    "La última noche no puede ser anterior a la primera.",
+                    [nameof(Through)]);
+            }
+
+            // Dos años es ya una tarifa de catálogo, no una temporada. Más allá
+            // de eso lo normal es cambiar la tarifa base de la unidad.
+            if (SpanNights > 730)
+            {
+                yield return new ValidationResult(
+                    "Una vigencia de más de dos años debería ser la tarifa base de la unidad.",
+                    [nameof(Through)]);
+            }
+        }
+    }
+}

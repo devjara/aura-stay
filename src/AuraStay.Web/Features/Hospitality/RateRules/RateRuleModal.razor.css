@@ -1,0 +1,9 @@
+/*
+    Lista de unidades del alta en lote. Mismo tope y scroll que la del modal de
+    bloqueos: sin él, un hotel de treinta unidades estira el modal hasta sacar
+    el botón de guardar fuera de la pantalla.
+*/
+.unit-picker {
+    max-height: 10rem;
+    overflow-y: auto;
+}

@@ -12,7 +12,37 @@ public enum BlockKind
     OwnerUse = 1,
 
     /// <summary>Cortesía, staff, inventario: interno y no vendible.</summary>
-    Internal = 2
+    Internal = 2,
+
+    /// <summary>Limpieza profunda: lavado de alfombras, colchones, cisterna.</summary>
+    DeepCleaning = 3,
+
+    /// <summary>Evento privado o boda que toma la unidad entera.</summary>
+    PrivateEvent = 4,
+
+    /// <summary>Cierre de temporada: la unidad sale del inventario unas semanas.</summary>
+    SeasonalClosure = 5
+}
+
+/// <summary>
+/// En qué momento de su vida está un bloqueo respecto de hoy.
+/// </summary>
+/// <remarks>
+/// No se guarda en el bloqueo: se deduce de sus fechas con
+/// <see cref="ManualBlock.Phase"/>. Guardarlo obligaría a recorrer la tabla
+/// cada medianoche para pasar los "Próximo" a "En curso", y un bloqueo
+/// guardado con la fase equivocada mentiría hasta que alguien lo tocara.
+/// </remarks>
+public enum BlockPhase
+{
+    /// <summary>Empieza en el futuro: todavía no quita nada de venta.</summary>
+    Upcoming = 0,
+
+    /// <summary>Cubre la noche de hoy: la unidad está fuera de venta ahora.</summary>
+    InProgress = 1,
+
+    /// <summary>Ya se liberó: queda como historial.</summary>
+    Finished = 2
 }
 
 /// <summary>
@@ -35,6 +65,21 @@ public sealed record ManualBlock
     public string? Note { get; init; }
     public DateOnly CreatedOn { get; init; }
 
+    /// <summary>Quién lo dio de alta. Recepción pregunta esto antes que nada.</summary>
+    public string CreatedBy { get; init; } = "";
+
+    /// <summary>
+    /// Si el bloqueo sale también en el <c>.ics</c> que exportamos a las OTAs.
+    /// </summary>
+    /// <remarks>
+    /// Casi siempre sí: una unidad en obra tampoco se puede vender por
+    /// Booking o Airbnb. Pero hay bloqueos que son solo contables —cortesías,
+    /// inventario, una unidad que se guarda para recepción— y publicarlos en
+    /// las OTAs regalaría disponibilidad que sí existe. Por eso es una
+    /// decisión por bloqueo y no un ajuste global.
+    /// </remarks>
+    public bool ExportToIcal { get; init; } = true;
+
     public int Nights => Math.Max(0, To.DayNumber - From.DayNumber);
 
     /// <summary>True si el bloqueo solapa el rango [from, to].</summary>
@@ -42,6 +87,37 @@ public sealed record ManualBlock
 
     /// <summary>La unidad está bloqueada esa noche.</summary>
     public bool CoversNight(DateOnly night) => From <= night && night < To;
+
+    /// <summary>
+    /// Dónde cae el bloqueo respecto de <paramref name="today"/>.
+    /// </summary>
+    /// <remarks>
+    /// Con <see cref="To"/> exclusivo, un bloqueo que libera hoy ya está
+    /// terminado: la unidad se puede vender esta noche. De ahí que el corte
+    /// sea <c>To &lt;= today</c> y no <c>To &lt; today</c>.
+    /// </remarks>
+    public BlockPhase Phase(DateOnly today) =>
+        To <= today ? BlockPhase.Finished
+      : From > today ? BlockPhase.Upcoming
+      : BlockPhase.InProgress;
+
+    /// <summary>
+    /// Noches del bloqueo que caen dentro de [from, to), recortando lo que
+    /// sobresale por los bordes.
+    /// </summary>
+    /// <remarks>
+    /// Es lo que necesita el KPI de noches fuera de venta del mes: un bloqueo
+    /// del 28 de octubre al 3 de noviembre aporta 2 noches a noviembre, no 6.
+    /// Contarlo entero en los dos meses sería inflar la cifra que gerencia usa
+    /// para medir inventario perdido.
+    /// </remarks>
+    public int NightsWithin(DateOnly from, DateOnly to)
+    {
+        var start = From > from ? From : from;
+        var end = To < to ? To : to;
+
+        return Math.Max(0, end.DayNumber - start.DayNumber);
+    }
 }
 
 /// <summary>
@@ -101,6 +177,9 @@ public static class AvailabilityDisplay
         BlockKind.Maintenance => "Mantenimiento",
         BlockKind.OwnerUse => "Uso del dueño",
         BlockKind.Internal => "Interno",
+        BlockKind.DeepCleaning => "Limpieza profunda",
+        BlockKind.PrivateEvent => "Evento privado",
+        BlockKind.SeasonalClosure => "Cierre de temporada",
         _ => kind.ToString()
     };
 
@@ -109,7 +188,51 @@ public static class AvailabilityDisplay
         BlockKind.Maintenance => "ti ti-tool",
         BlockKind.OwnerUse => "ti ti-home-heart",
         BlockKind.Internal => "ti ti-lock",
+        BlockKind.DeepCleaning => "ti ti-spray",
+        BlockKind.PrivateEvent => "ti ti-confetti",
+        BlockKind.SeasonalClosure => "ti ti-calendar-off",
         _ => "ti ti-point"
+    };
+
+    /// <summary>
+    /// Badge suave del motivo, para la tabla de bloqueos.
+    /// </summary>
+    /// <remarks>
+    /// Solo la tabla usa estos colores. En el tape chart todos los bloqueos
+    /// comparten el gris rayado a propósito: ahí lo que el ojo tiene que
+    /// distinguir es "esto no es una reserva", no de qué tipo de bloqueo se
+    /// trata. Seis colores más en la cinta la volverían ilegible.
+    /// </remarks>
+    public static string BadgeClass(this BlockKind kind) => kind switch
+    {
+        BlockKind.Maintenance => "bg-warning-transparent text-warning",
+        BlockKind.DeepCleaning => "bg-info-transparent text-info",
+        BlockKind.OwnerUse => "bg-purple-transparent text-purple",
+        BlockKind.PrivateEvent => "bg-primary-transparent text-primary",
+        BlockKind.SeasonalClosure => "bg-secondary-transparent text-secondary",
+        _ => "bg-light text-default"
+    };
+
+    public static string Label(this BlockPhase phase) => phase switch
+    {
+        BlockPhase.InProgress => "En curso",
+        BlockPhase.Upcoming => "Próximo",
+        BlockPhase.Finished => "Finalizado",
+        _ => phase.ToString()
+    };
+
+    public static string PillClass(this BlockPhase phase) => phase switch
+    {
+        BlockPhase.InProgress => "bg-danger-transparent text-danger",
+        BlockPhase.Upcoming => "bg-info-transparent text-info",
+        _ => "bg-light text-muted"
+    };
+
+    public static string Icon(this BlockPhase phase) => phase switch
+    {
+        BlockPhase.InProgress => "ti ti-player-record",
+        BlockPhase.Upcoming => "ti ti-clock",
+        _ => "ti ti-check"
     };
 
     public static string Label(this UnitFamily family) => family switch
@@ -139,4 +262,20 @@ public static class AvailabilityDisplay
 
         return UnitFamily.Other;
     }
+}
+
+/// <summary>
+/// Resultado de un alta en lote o de una edición: lo que se escribió, o por
+/// qué no se pudo.
+/// </summary>
+/// <remarks>
+/// Las dos listas no se llenan nunca a la vez. Devolver los conflictos como
+/// datos y no como excepción es lo que permite al modal pintarlos dentro del
+/// formulario sin perder lo que el usuario ya escribió.
+/// </remarks>
+public sealed record BlockBatchResult(
+    IReadOnlyList<ManualBlock> Created,
+    IReadOnlyList<string> Conflicts)
+{
+    public bool Succeeded => Conflicts.Count == 0 && Created.Count > 0;
 }

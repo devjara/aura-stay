@@ -1,0 +1,70 @@
+@* Tira de 4 mini-KPIs, mismo molde que la de Reservaciones. Presentacional:
+   recibe el record ya calculado y no sabe de dónde salió. *@
+
+<div class="row g-3 mb-3">
+    @foreach (var card in _cards)
+    {
+        <div class="col-xl-3 col-sm-6" @key="card.Title">
+            <div class="card custom-card h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="lh-1">
+                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
+                                <i class="@card.Icon fs-5"></i>
+                            </span>
+                        </div>
+                        <div class="flex-fill">
+                            <span class="text-muted fs-12 d-block">@card.Title</span>
+                            <h5 class="fw-semibold mb-0">@card.Value</h5>
+                        </div>
+                    </div>
+                    <span class="text-muted fs-11 d-block mt-2">@card.Caption</span>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public ManualBlockKpis Kpis { get; set; } = ManualBlockKpis.Empty;
+
+    /// <summary>Mes en curso, para que la cifra de noches diga de cuándo habla.</summary>
+    [Parameter]
+    public string MonthLabel { get; set; } = "";
+
+    private sealed record KpiCard(
+        string Title, string Value, string Caption, string Icon, string AvatarClass);
+
+    private IReadOnlyList<KpiCard> _cards = [];
+
+    protected override void OnParametersSet()
+    {
+        _cards =
+        [
+            new("Unidades bloqueadas hoy",
+                Kpis.BlockedUnitsToday.ToString(),
+                Kpis.BlockedUnitsToday == 1 ? "1 unidad fuera de venta" : "Fuera de venta esta noche",
+                "ti ti-bed-off",
+                "bg-danger"),
+
+            new("Bloqueos programados",
+                Kpis.ScheduledNext30.ToString(),
+                "Empiezan en los próximos 30 días",
+                "ti ti-calendar-event",
+                "bg-info"),
+
+            new("Noches fuera de venta",
+                Kpis.NightsOffSaleThisMonth.ToString(),
+                $"Inventario perdido · {MonthLabel}",
+                "ti ti-moon-off",
+                "bg-warning"),
+
+            new("En mantenimiento",
+                Kpis.UnderMaintenanceToday.ToString(),
+                "Bloqueos activos por obra o reparación",
+                "ti ti-tool",
+                "bg-secondary")
+        ];
+    }
+}

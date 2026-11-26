@@ -1,6 +1,8 @@
 using AuraStay.Web.Components;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using AuraStay.Web.Features.Hospitality.Availability.Services;
+using AuraStay.Web.Features.Hospitality.ManualBlocks.Services;
+using AuraStay.Web.Features.Hospitality.RateRules.Services;
 using BlazorColorPicker;
 
 namespace AuraStay.Web
@@ -29,6 +31,8 @@ namespace AuraStay.Web
             builder.Services.AddSingleton<PricingEngineMock>();      // sin estado
             builder.Services.AddScoped<BookingMockService>();        // una copia por circuito
             builder.Services.AddScoped<AvailabilityMockService>();   // depende del de reservas
+            builder.Services.AddScoped<ManualBlockMockService>();    // lee los bloqueos del de disponibilidad
+            builder.Services.AddScoped<RateRuleMockService>();       // dueño de las reglas de tarifa
 
             builder.Services.AddHttpContextAccessor();    
             builder.Services.AddDistributedMemoryCache();  

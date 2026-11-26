@@ -1,0 +1,93 @@
+@* Tira de 4 mini-KPIs, mismo molde que Reservaciones y Bloqueos manuales.
+
+   La cuarta tarjeta cambia de tono cuando falta cobertura: es el aviso sutil
+   del diseño. No es un error —una unidad puede vivir de su tarifa base a
+   propósito— y por eso avisa en ámbar y no en rojo. *@
+
+<div class="row g-3 mb-3">
+    @foreach (var card in _cards)
+    {
+        <div class="col-xl-3 col-sm-6" @key="card.Title">
+            <div class="card custom-card h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="lh-1">
+                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
+                                <i class="@card.Icon fs-5"></i>
+                            </span>
+                        </div>
+                        <div class="flex-fill">
+                            <span class="text-muted fs-12 d-block">@card.Title</span>
+                            <h5 class="fw-semibold mb-0">@card.Value</h5>
+                        </div>
+                    </div>
+                    <span class="@card.CaptionClass fs-11 d-block mt-2">@card.Caption</span>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public RateRuleKpis Kpis { get; set; } = RateRuleKpis.Empty;
+
+    private sealed record KpiCard(
+        string Title, string Value, string Caption,
+        string Icon, string AvatarClass, string CaptionClass);
+
+    private IReadOnlyList<KpiCard> _cards = [];
+
+    protected override void OnParametersSet()
+    {
+        _cards =
+        [
+            new("Reglas activas",
+                Kpis.ActiveRules.ToString(),
+                "Encendidas, vigentes o no",
+                "ti ti-tag",
+                "bg-primary",
+                "text-muted"),
+
+            new("Vigentes hoy",
+                Kpis.CurrentToday.ToString(),
+                "Fijan el precio de esta noche",
+                "ti ti-bolt",
+                "bg-success",
+                "text-muted"),
+
+            new("Próxima temporada",
+                NextSeasonValue,
+                NextSeasonCaption,
+                "ti ti-calendar-event",
+                "bg-info",
+                "text-muted"),
+
+            new("Unidades cubiertas",
+                $"{Kpis.CoveredUnits} / {Kpis.TotalUnits}",
+                CoverageCaption,
+                "ti ti-stack-2",
+                Kpis.FullyCovered ? "bg-secondary" : "bg-warning",
+                Kpis.FullyCovered ? "text-muted" : "text-warning")
+        ];
+    }
+
+    /// <summary>
+    /// El nombre de la temporada es el valor, no la fecha: "Navidad" dice más
+    /// que "18 dic", y la fecha va justo debajo.
+    /// </summary>
+    private string NextSeasonValue => Kpis.NextSeason is { } next
+        ? next.Name
+        : "—";
+
+    private string NextSeasonCaption => Kpis.NextSeason is { } next
+        ? $"Empieza el {next.From.ToString("dd MMM", Money.Culture)} · {next.UnitName}"
+        : "Ninguna regla futura programada";
+
+    private string CoverageCaption => Kpis.UncoveredUnits.Count switch
+    {
+        0 => "Todas tienen al menos una regla",
+        1 => $"{Kpis.UncoveredUnits[0]} solo usa su tarifa base",
+        var n => $"{n} unidades solo usan su tarifa base"
+    };
+}

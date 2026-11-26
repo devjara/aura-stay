@@ -1,0 +1,11 @@
+/*
+    La nota se corta a una línea con el texto completo en el tooltip.
+
+    `text-truncate` de Bootstrap necesita un ancho del que cortar: sin tope,
+    la celda crece y empuja las columnas de la derecha fuera de la tarjeta.
+    El tope va en rem y no en píxeles para que acompañe al tamaño de fuente
+    del tema.
+*/
+.note-cell {
+    max-width: 18rem;
+}

@@ -1,0 +1,51 @@
+/*
+    Chips de día. Cuadrados, no pills: en fila de siete, el cuadrado deja la
+    rejilla alineada y la inicial centrada sin pelearse con el ancho de la "X"
+    y la "J".
+
+    Los colores salen de las variables del tema (`--primary-rgb`, `--dark-rgb`)
+    y no de hex fijos, para que el modo oscuro funcione sin una segunda regla.
+    El tinte sobre `--dark-rgb` es el mismo truco que se usó en el sombreado de
+    fin de semana del tape chart: `--light-rgb` es casi blanco en este tema y
+    el chip apagado quedaba invisible.
+*/
+
+.day-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 0;
+    border-radius: 0.25rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1;
+    padding: 0;
+}
+
+.day-chip-on {
+    background-color: rgba(var(--primary-rgb), 0.15);
+    color: rgb(var(--primary-rgb));
+}
+
+.day-chip-off {
+    background-color: rgba(var(--dark-rgb), 0.06);
+    color: rgba(var(--dark-rgb), 0.35);
+}
+
+/* Solo los interactivos reaccionan: en la tabla son datos, no controles. */
+button.day-chip {
+    cursor: pointer;
+    transition: background-color 0.15s ease-in-out, color 0.15s ease-in-out;
+}
+
+button.day-chip:hover {
+    background-color: rgba(var(--primary-rgb), 0.3);
+    color: rgb(var(--primary-rgb));
+}
+
+button.day-chip:focus-visible {
+    outline: 2px solid rgb(var(--primary-rgb));
+    outline-offset: 1px;
+}

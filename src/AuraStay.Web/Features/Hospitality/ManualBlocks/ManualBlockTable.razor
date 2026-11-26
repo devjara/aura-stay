@@ -1,0 +1,259 @@
+@* Tabla principal de bloqueos. Presentacional + paginación local, igual que
+   la de Reservaciones.
+
+   La fase se calcula aquí a partir de Today y no se recibe hecha: así la pill
+   de estado y el periodo que tiene al lado no pueden contradecirse. *@
+
+<div class="card custom-card">
+    <div class="card-header justify-content-between">
+        <div class="card-title">
+            Bloqueos
+            <span class="badge bg-light text-default ms-2 fw-normal">@Blocks.Count</span>
+        </div>
+        @if (Blocks.Count > PageSize)
+        {
+            <span class="text-muted fs-12">
+                @(FirstIndex + 1)–@(FirstIndex + _page.Count) de @Blocks.Count
+            </span>
+        }
+    </div>
+
+    <div class="card-body p-0">
+        @if (Blocks.Count == 0)
+        {
+            <div class="text-center py-5">
+                <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
+                    <i class="ti ti-lock-open fs-3 text-muted"></i>
+                </span>
+                <h6 class="fw-semibold mb-1">Sin bloqueos</h6>
+                <p class="text-muted fs-12 mb-0">
+                    Ningún bloqueo coincide con los filtros activos.
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-nowrap table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Unidad</th>
+                            <th scope="col">Motivo</th>
+                            <th scope="col">Periodo</th>
+                            <th scope="col">Notas</th>
+                            <th scope="col">OTAs</th>
+                            <th scope="col">Creado por</th>
+                            <th scope="col" class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var block in _page)
+                        {
+                            var phase = block.Phase(Today);
+
+                            <tr @key="block.Id" class="cursor-pointer"
+                                @onclick="() => OnEdit.InvokeAsync(block)">
+
+                                <td>
+                                    <span class="d-block fw-semibold">@block.UnitName</span>
+                                    <span class="text-muted fs-11">@CategoryOf(block.UnitName)</span>
+                                </td>
+
+                                <td>
+                                    <ManualBlockKindBadge Kind="block.Kind" />
+                                </td>
+
+                                <td>
+                                    <span class="d-block">
+                                        @FormatDay(block.From)
+                                        <i class="ti ti-arrow-narrow-right text-muted mx-1"></i>
+                                        @FormatDay(block.To)
+                                    </span>
+                                    <span class="d-inline-flex align-items-center gap-1 mt-1">
+                                        <span class="badge bg-light text-default fs-10 fw-normal">
+                                            @block.Nights @(block.Nights == 1 ? "noche" : "noches")
+                                        </span>
+                                        <ManualBlockPhasePill Block="block" Today="Today" />
+                                    </span>
+                                </td>
+
+                                <td>
+                                    @if (string.IsNullOrWhiteSpace(block.Note))
+                                    {
+                                        <span class="text-muted fs-12">—</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="d-block text-truncate note-cell fs-12"
+                                              title="@block.Note">@block.Note</span>
+                                    }
+                                </td>
+
+                                <td>
+                                    @if (block.ExportToIcal)
+                                    {
+                                        <span class="badge bg-success-transparent text-success fs-10 fw-medium">
+                                            <i class="ti ti-cloud-check me-1"></i>Sincronizado
+                                        </span>
+                                        <span class="d-block text-muted fs-10 mt-1">
+                                            Booking · Airbnb
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-light text-muted fs-10 fw-medium">
+                                            <i class="ti ti-cloud-off me-1"></i>Solo interno
+                                        </span>
+                                        <span class="d-block text-muted fs-10 mt-1">
+                                            No se exporta
+                                        </span>
+                                    }
+                                </td>
+
+                                <td>
+                                    <span class="d-block fs-12">@CreatorOf(block)</span>
+                                    <span class="text-muted fs-11">
+                                        Alta @FormatDay(block.CreatedOn)
+                                    </span>
+                                </td>
+
+                                <td class="text-end" @onclick:stopPropagation="true">
+                                    <div class="btn-list d-inline-flex align-items-center">
+                                        <button type="button" class="btn btn-sm btn-primary-light"
+                                                @onclick="() => OnEdit.InvokeAsync(block)">
+                                            <i class="ti ti-pencil me-1"></i>Editar
+                                        </button>
+
+                                        @if (phase is BlockPhase.Finished)
+                                        {
+                                            @* Ya terminó: no hay nada que devolver a la venta,
+                                               lo que se pide es quitar el registro. *@
+                                            <button type="button" class="btn btn-sm btn-light"
+                                                    title="Quitar del historial"
+                                                    @onclick="() => OnRelease.InvokeAsync(block)">
+                                                <i class="ti ti-trash me-1"></i>Quitar
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                                    title="@ReleaseHint(block, phase)"
+                                                    @onclick="() => OnRelease.InvokeAsync(block)">
+                                                <i class="ti ti-lock-open me-1"></i>Liberar
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    @if (TotalPages > 1)
+    {
+        <div class="card-footer d-flex justify-content-end">
+            <nav aria-label="Paginación de bloqueos">
+                <ul class="pagination mb-0">
+                    <li class="page-item @(CurrentPage == 1 ? "disabled" : "")">
+                        <button class="page-link" type="button"
+                                @onclick="() => GoTo(CurrentPage - 1)">Anterior</button>
+                    </li>
+                    @foreach (var pageNumber in Enumerable.Range(1, TotalPages))
+                    {
+                        <li class="page-item @(pageNumber == CurrentPage ? "active" : "")"
+                            @key="pageNumber">
+                            <button class="page-link" type="button"
+                                    @onclick="() => GoTo(pageNumber)">@pageNumber</button>
+                        </li>
+                    }
+                    <li class="page-item @(CurrentPage == TotalPages ? "disabled" : "")">
+                        <button class="page-link" type="button"
+                                @onclick="() => GoTo(CurrentPage + 1)">Siguiente</button>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
+</div>
+
+@code {
+    private const int PageSize = 10;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ManualBlock> Blocks { get; set; } = [];
+
+    /// <summary>Para la categoría de la unidad: el bloqueo solo guarda el nombre.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Unit> Units { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    [Parameter]
+    public EventCallback<ManualBlock> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<ManualBlock> OnRelease { get; set; }
+
+    private int CurrentPage { get; set; } = 1;
+
+    private IReadOnlyList<ManualBlock> _page = [];
+    private Dictionary<string, string> _categories = new(StringComparer.Ordinal);
+    private int _lastSignature;
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(Blocks.Count / (double)PageSize));
+    private int FirstIndex => (CurrentPage - 1) * PageSize;
+
+    protected override void OnParametersSet()
+    {
+        _categories = Units.ToDictionary(u => u.Name, u => u.Category, StringComparer.Ordinal);
+
+        // Si cambió el resultado del filtro, se vuelve a la primera página:
+        // quedarse en la 3 de un listado que ahora tiene 1 desconcierta.
+        var signature = HashCode.Combine(
+            Blocks.Count,
+            Blocks.Count > 0 ? Blocks[0].Id : Guid.Empty);
+
+        if (signature != _lastSignature)
+        {
+            _lastSignature = signature;
+            CurrentPage = 1;
+        }
+
+        if (CurrentPage > TotalPages)
+            CurrentPage = TotalPages;
+
+        _page = Blocks.Skip(FirstIndex).Take(PageSize).ToList();
+    }
+
+    private void GoTo(int page)
+    {
+        CurrentPage = Math.Clamp(page, 1, TotalPages);
+        _page = Blocks.Skip(FirstIndex).Take(PageSize).ToList();
+    }
+
+    private string CategoryOf(string unitName) =>
+        _categories.TryGetValue(unitName, out var category) ? category : "—";
+
+    /// <summary>
+    /// El autor puede faltar en bloqueos antiguos o creados por un proceso,
+    /// así que la celda nunca queda vacía.
+    /// </summary>
+    private static string CreatorOf(ManualBlock block) =>
+        string.IsNullOrWhiteSpace(block.CreatedBy) ? "Sistema" : block.CreatedBy;
+
+    /// <summary>
+    /// Avisa de lo que va a pasar antes de pulsar: liberar un bloqueo en curso
+    /// lo acorta a hoy y liberar uno que no ha empezado lo borra.
+    /// </summary>
+    private static string ReleaseHint(ManualBlock block, BlockPhase phase) =>
+        phase is BlockPhase.InProgress && block.From < block.To
+            ? "Corta el bloqueo hoy y devuelve la unidad a la venta esta noche"
+            : "Quita el bloqueo: todavía no ha empezado";
+
+    private static string FormatDay(DateOnly date) =>
+        date.ToString("dd MMM", Money.Culture);
+}

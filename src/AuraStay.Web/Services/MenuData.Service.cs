@@ -51,7 +51,7 @@ public class MenuDataService
                 ),
                 // Features/Hospitality/ManualBlocks
                 new MainMenuItems(
-                    type: "empty",
+                    type: "link",
                     title: "Bloqueos manuales",
                     path: "/hospitality/manual-blocks",
                     icon: "ti ti-lock-open"
@@ -67,7 +67,7 @@ public class MenuDataService
             {
                 // Features/Hospitality/RateRules
                 new MainMenuItems(
-                    type: "empty",
+                    type: "link",
                     title: "Reglas de tarifa",
                     path: "/hospitality/rate-rules",
                     icon: "ti ti-percentage"

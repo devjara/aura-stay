@@ -161,6 +161,12 @@ else
     /// <summary>Switch <c>whatsapp_enabled</c>, igual que en Reservaciones.</summary>
     private const bool WhatsAppEnabled = true;
 
+    /// <summary>
+    /// Quién firma los bloqueos creados desde aquí. Hardcodeado mientras no
+    /// haya autenticación: en cuanto la haya, sale del usuario de la sesión.
+    /// </summary>
+    private const string CurrentStaff = "Recepción";
+
     private AvailabilityFilter _filter = new();
     private TapeChartData _data = TapeChartData.Empty;
     private bool _loading = true;
@@ -306,24 +312,35 @@ else
     /// </remarks>
     private async Task<IReadOnlyList<string>> CreateBlockAsync(QuickBlockModal.BlockRequest request)
     {
-        var block = await Store.CreateBlockAsync(
-            request.UnitName, request.From, request.To, request.Kind, request.Note);
+        // Mismo alta en lote que usa la pantalla de Bloqueos manuales: la
+        // regla de todo-o-nada vive en el servicio, no en cada página.
+        var result = await Store.CreateBlocksAsync(
+            request.UnitNames,
+            request.From,
+            request.To,
+            request.Kind,
+            request.Note,
+            request.ExportToIcal,
+            CurrentStaff);
 
-        if (block is null)
+        if (!result.Succeeded)
         {
-            var conflicts = await Store.FindConflictsAsync(request.UnitName, request.From, request.To);
-
-            // Sin conflictos y sin bloqueo, el rango estaba mal formado.
-            return conflicts.Count > 0
-                ? conflicts
-                : ["El rango de fechas no es válido."];
+            return result.Conflicts.Count > 0
+                ? result.Conflicts
+                : ["No se pudo crear el bloqueo."];
         }
 
         CloseQuickBlock();
 
+        var first = result.Created[0];
+
+        var what = result.Created.Count == 1
+            ? $"{first.UnitName} bloqueada"
+            : $"{result.Created.Count} unidades bloqueadas";
+
         _banner = new Banner(
-            $"{block.UnitName} bloqueada del {block.From.ToString("dd MMM", Money.Culture)} "
-            + $"al {block.To.ToString("dd MMM", Money.Culture)} · {block.Kind.Label()}.",
+            $"{what} del {first.From.ToString("dd MMM", Money.Culture)} "
+            + $"al {first.To.ToString("dd MMM", Money.Culture)} · {first.Kind.Label()}.",
             "success", "ti ti-circle-check");
 
         await ReloadAsync();

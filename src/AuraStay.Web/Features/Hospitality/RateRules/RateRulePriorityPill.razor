@@ -1,0 +1,17 @@
+@* Pill de prioridad: P10, P5, P1. El color agrupa por escalón, no por
+   número, porque lo que hay que ver de un vistazo es si un festivo está por
+   encima de un fin de semana.
+
+   Los paréntesis de @(Priority) son obligatorios, no estilo: escrito
+   `P@Priority`, Razor ve el patrón de una dirección de correo —palabra, @,
+   palabra— y lo deja tal cual para no obligar a escapar los correos en el
+   marcado. La pill salía literalmente como "P@Priority", sin error ni
+   warning, y solo se vio al mirar el HTML. *@
+
+<span class="badge @Priority.PriorityClass() fs-10 fw-semibold"
+      title="P@(Priority) · @Priority.PriorityHint()">P@(Priority)</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public int Priority { get; set; }
+}

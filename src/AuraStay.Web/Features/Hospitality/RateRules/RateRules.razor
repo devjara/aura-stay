@@ -1,0 +1,340 @@
+@page "/hospitality/rate-rules"
+@inject RateRuleMockService Store
+
+@*
+    Vista de Reglas de tarifa (Features/Hospitality/RateRules).
+
+    La pantalla existe para contestar una pregunta: con dos temporadas
+    traslapadas, qué se cobra. De ahí que el orden de la tabla sea el mismo con
+    el que se resuelve el precio y que el formulario avise de los cruces
+    diciendo quién gana, en vez de limitarse a señalarlos.
+
+    Igual que en las otras vistas, esta página es el único punto que habla con
+    el servicio y los hijos son presentacionales.
+*@
+
+<PageTitle>Reglas de tarifa · AuraStay</PageTitle>
+
+<!-- Start::page-header -->
+<div class="page-header-breadcrumb mb-3">
+    <div class="d-flex align-center justify-content-between flex-wrap gap-2">
+        <div>
+            <h1 class="page-title fw-medium fs-18 mb-0">Reglas de tarifa</h1>
+            <span class="text-muted fs-12">
+                En traslapes de fechas, aplica la regla activa de mayor prioridad.
+            </span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Hospitality</a></li>
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Tarifas</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Reglas de tarifa</li>
+            </ol>
+            @*
+                El motor de precios es la siguiente vista del slice y todavía no
+                existe. Se deja el botón en su sitio, desactivado y diciendo por
+                qué: un enlace a una ruta inerte llevaría a una página en blanco
+                y parecería un fallo.
+            *@
+            <button type="button" class="btn btn-light btn-sm" disabled
+                    title="El motor de precios es la siguiente vista; aún no está construida">
+                <i class="ti ti-flask me-1"></i>Probar en motor
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNewRule">
+                <i class="ti ti-plus me-1"></i>Nueva regla
+            </button>
+        </div>
+    </div>
+</div>
+<!-- End::page-header -->
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
+        <i class="@banner.Icon me-2"></i>@banner.Message
+        <button type="button" class="btn-close" aria-label="Cerrar"
+                @onclick="() => _banner = null"></button>
+    </div>
+}
+
+<RateRuleKpiRow Kpis="_kpis" />
+
+<RateRuleFilterBar Filter="_filter"
+                   FilterChanged="OnFilterChangedAsync"
+                   Units="Store.Units" />
+
+@if (_loading)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando reglas…</span>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <RateRuleTable Rules="_rules"
+                   Units="Store.Units"
+                   Today="Store.Today"
+                   OnEdit="OpenEdit"
+                   OnDuplicate="OpenDuplicate"
+                   OnDelete="DeleteAsync"
+                   OnToggleActive="ToggleActiveAsync" />
+}
+
+<RateRuleModal IsOpen="_showModal"
+               Units="Store.Units"
+               Editing="_editing"
+               Duplicating="_duplicating"
+               Today="Store.Today"
+               OnClose="CloseModal"
+               OnSubmit="SubmitRuleAsync"
+               OnCheckOverlaps="CheckOverlapsAsync" />
+
+@code {
+    /// <summary>
+    /// Quién firma las reglas creadas aquí. Hardcodeado mientras no haya
+    /// autenticación, igual que en Bloqueos manuales.
+    /// </summary>
+    private const string CurrentStaff = "Gerencia";
+
+    private RateRuleFilter _filter = new();
+    private IReadOnlyList<RateRule> _rules = [];
+    private RateRuleKpis _kpis = RateRuleKpis.Empty;
+    private bool _loading = true;
+
+    private bool _showModal;
+    private RateRule? _editing;
+    private RateRule? _duplicating;
+
+    private Banner? _banner;
+
+    private sealed record Banner(string Message, string Kind, string Icon);
+
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+
+        _rules = await Store.QueryAsync(_filter);
+
+        // Los KPIs se piden al servicio y no se calculan sobre _rules: hablan
+        // del total, no de lo que el filtro deja ver.
+        _kpis = Store.CalculateKpis();
+
+        _loading = false;
+    }
+
+    private async Task OnFilterChangedAsync(RateRuleFilter filter)
+    {
+        _filter = filter;
+        await ReloadAsync();
+    }
+
+    // ── Modal ──
+
+    private void OpenNewRule()
+    {
+        _editing = null;
+        _duplicating = null;
+        _showModal = true;
+    }
+
+    private void OpenEdit(RateRule rule)
+    {
+        _editing = rule;
+        _duplicating = null;
+        _showModal = true;
+    }
+
+    private void OpenDuplicate(RateRule rule)
+    {
+        _editing = null;
+        _duplicating = rule;
+        _showModal = true;
+    }
+
+    /// <summary>
+    /// Cierra el modal sin soltar la regla de origen.
+    /// </summary>
+    /// <remarks>
+    /// El título y el botón se leen de los parámetros y el modal sigue
+    /// pintándose durante la animación de salida: anularlos aquí cambiaría el
+    /// encabezado a mitad del cierre, a la vista. Se sueltan al abrir el
+    /// siguiente, que es cuando ya no estorban.
+    /// </remarks>
+    private void CloseModal() => _showModal = false;
+
+    // ── Comandos ──
+
+    /// <summary>
+    /// Traduce los traslapes que devuelve el servicio al texto del aviso.
+    /// </summary>
+    /// <remarks>
+    /// El veredicto viene resuelto por el servicio, con el mismo criterio con
+    /// el que se calcula el precio. Si el texto lo decidiera esta página, el
+    /// aviso y el cobro podrían discrepar, y el aviso es justo lo que la gente
+    /// usa para decidir qué prioridad poner.
+    /// </remarks>
+    private async Task<IReadOnlyList<RateRuleModal.OverlapNotice>> CheckOverlapsAsync(
+        RateRuleModal.OverlapRequest request)
+    {
+        var notices = new List<RateRuleModal.OverlapNotice>();
+        var several = request.UnitNames.Count > 1;
+
+        foreach (var unitName in request.UnitNames)
+        {
+            var overlaps = await Store.FindOverlapsAsync(
+                unitName,
+                request.From,
+                request.Through,
+                request.Days,
+                request.Priority,
+                excludeId: request.EditingId,
+                createdOn: _editing?.CreatedOn);
+
+            foreach (var overlap in overlaps)
+            {
+                var wins = overlap.Verdict == OverlapVerdict.ThisWins;
+
+                // Con varias unidades seleccionadas hay que decir en cuál: el
+                // mismo nombre de regla existe en varias y el aviso no se
+                // podría ubicar.
+                var where = several ? $"{unitName}: " : "";
+
+                var nights = overlap.SharedNights == 1
+                    ? "1 noche compartida"
+                    : $"{overlap.SharedNights} noches compartidas";
+
+                var verdict = wins
+                    ? $"con P{request.Priority}, esta regla tendrá preferencia"
+                    : $"con P{overlap.Other.Priority}, «{overlap.Other.Name}» tendrá preferencia";
+
+                notices.Add(new RateRuleModal.OverlapNotice(
+                    $"{where}«{overlap.Other.Name}» (P{overlap.Other.Priority}) · "
+                    + $"{nights} · {verdict}.",
+                    wins));
+            }
+        }
+
+        return notices;
+    }
+
+    /// <summary>
+    /// Alta, duplicado o edición. Devuelve los errores que impiden guardar.
+    /// </summary>
+    /// <remarks>
+    /// Llama a <c>StateHasChanged</c> a mano por lo mismo que las otras
+    /// pantallas: <c>OnSubmit</c> es un <c>Func&lt;,&gt;</c> —hace falta para
+    /// devolver los errores— y Blazor no re-renderiza al volver de uno.
+    /// </remarks>
+    private async Task<IReadOnlyList<string>> SubmitRuleAsync(RateRuleModal.RuleRequest request)
+    {
+        if (request.EditingId is { } id)
+        {
+            var updated = await Store.UpdateAsync(
+                id, request.Name, request.From, request.Through, request.Days,
+                request.RatePerNight, request.MinNights, request.Priority, request.IsActive);
+
+            if (updated is null)
+                return ["No se pudo guardar la regla: revisa fechas, días y tarifa."];
+
+            _banner = new Banner(
+                $"Regla «{updated.Name}» actualizada en {updated.UnitName}.",
+                "success", "ti ti-circle-check");
+        }
+        else
+        {
+            var created = await Store.CreateManyAsync(
+                request.UnitNames, request.Name, request.From, request.Through, request.Days,
+                request.RatePerNight, request.MinNights, request.Priority, request.IsActive,
+                CurrentStaff);
+
+            if (created.Count == 0)
+                return ["No se pudo crear la regla: revisa fechas, días y tarifa."];
+
+            _banner = new Banner(
+                created.Count == 1
+                    ? $"Regla «{created[0].Name}» creada en {created[0].UnitName}."
+                    : $"Regla «{created[0].Name}» creada en {created.Count} unidades.",
+                "success", "ti ti-circle-check");
+        }
+
+        CloseModal();
+
+        await ReloadAsync();
+        StateHasChanged();
+
+        return [];
+    }
+
+    /// <summary>
+    /// Prende o apaga desde la fila. Si la regla desaparece del filtro activo
+    /// al apagarse, se avisa: la fila se va de la tabla y sin explicación
+    /// parecería que se ha borrado.
+    /// </summary>
+    private async Task ToggleActiveAsync((RateRule Rule, bool IsActive) args)
+    {
+        var updated = await Store.SetActiveAsync(args.Rule.Id, args.IsActive);
+        if (updated is null)
+            return;
+
+        var leavesList = !_filter.Matches(updated, Store.Today);
+
+        var what = updated.IsActive
+            ? $"Regla «{updated.Name}» encendida en {updated.UnitName}."
+            : $"Regla «{updated.Name}» apagada en {updated.UnitName}: deja de cobrar.";
+
+        _banner = new Banner(
+            leavesList ? $"{what} Ya no entra en el filtro activo." : what,
+            updated.IsActive ? "success" : "warning",
+            updated.IsActive ? "ti ti-bolt" : "ti ti-toggle-left");
+
+        await ReloadAsync();
+    }
+
+    private async Task DeleteAsync(RateRule rule)
+    {
+        if (!await Store.DeleteAsync(rule.Id))
+            return;
+
+        // Se dice qué queda cobrando en su lugar: borrar una temporada alta
+        // devuelve esas noches a otra regla o a la tarifa base, y quien la
+        // borra necesita saber a cuál.
+        //
+        // Se pregunta por la primera noche que la regla borrada **cobraba de
+        // verdad**, no por su fecha de inicio: una regla de solo viernes puede
+        // empezar un lunes, y resolver ese lunes contestaría por una noche que
+        // la regla no tocaba.
+        var fallback = Store.Resolve(rule.UnitName, FirstCoveredNight(rule));
+
+        var now = fallback is { } next
+            ? $"Esas noches pasan a «{next.Name}» (P{next.Priority})."
+            : $"Esas noches vuelven a la tarifa base de {rule.UnitName}.";
+
+        _banner = new Banner(
+            $"Regla «{rule.Name}» eliminada. {now}",
+            "success", "ti ti-trash");
+
+        await ReloadAsync();
+    }
+
+    /// <summary>
+    /// Primera noche de la vigencia cuyo día de la semana la regla cubría. Si
+    /// no hubiera ninguna, devuelve el inicio: una regla sin días no se puede
+    /// crear por el formulario, pero el fallback evita suponerlo.
+    /// </summary>
+    private static DateOnly FirstCoveredNight(RateRule rule)
+    {
+        for (var day = rule.From; day <= rule.Through; day = day.AddDays(1))
+        {
+            if (rule.Days.Includes(day.DayOfWeek))
+                return day;
+        }
+
+        return rule.From;
+    }
+}

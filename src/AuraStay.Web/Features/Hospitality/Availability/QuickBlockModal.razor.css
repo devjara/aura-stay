@@ -1,0 +1,11 @@
+/*
+    Lista de unidades del alcance múltiple.
+
+    Con tope de alto y scroll propio: sin él, un hotel de treinta unidades
+    estira el modal hasta sacar el pie de página fuera de la pantalla, y el
+    botón de guardar deja de verse justo cuando hace falta.
+*/
+.unit-picker {
+    max-height: 11rem;
+    overflow-y: auto;
+}

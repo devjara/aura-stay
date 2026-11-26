@@ -1,0 +1,252 @@
+@page "/hospitality/manual-blocks"
+@inject ManualBlockMockService Store
+
+@*
+    Vista de Bloqueos manuales (Features/Hospitality/ManualBlocks).
+
+    Es la cara de tabla de lo que el tape chart enseña en forma de cinta: los
+    mismos bloqueos, leídos del mismo dueño (AvailabilityMockService). Aquí se
+    busca, se filtra por motivo y se mide el inventario perdido; allí se ve
+    cómo queda el calendario. Ninguna de las dos guarda una copia.
+
+    Igual que en Reservaciones, esta página es el único punto que habla con el
+    servicio y los hijos son presentacionales.
+*@
+
+<PageTitle>Bloqueos manuales · AuraStay</PageTitle>
+
+<!-- Start::page-header -->
+<div class="page-header-breadcrumb mb-3">
+    <div class="d-flex align-center justify-content-between flex-wrap gap-2">
+        <div>
+            <h1 class="page-title fw-medium fs-18 mb-0">Bloqueos manuales</h1>
+            <span class="text-muted fs-12">@_countCaption</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Hospitality</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Bloqueos manuales</li>
+            </ol>
+            <a class="btn btn-light btn-sm" href="/hospitality/availability">
+                <i class="ti ti-calendar-search me-1"></i>Ver en calendario
+            </a>
+            <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNewBlock">
+                <i class="ti ti-plus me-1"></i>Nuevo bloqueo
+            </button>
+        </div>
+    </div>
+</div>
+<!-- End::page-header -->
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
+        <i class="@banner.Icon me-2"></i>@banner.Message
+        <button type="button" class="btn-close" aria-label="Cerrar"
+                @onclick="() => _banner = null"></button>
+    </div>
+}
+
+<ManualBlockKpiRow Kpis="_kpis" MonthLabel="@Store.MonthLabel" />
+
+<ManualBlockFilterBar Filter="_filter"
+                      FilterChanged="OnFilterChangedAsync"
+                      Units="Store.Units" />
+
+@if (_loading)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando bloqueos…</span>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <ManualBlockTable Blocks="_blocks"
+                      Units="Store.Units"
+                      Today="Store.Today"
+                      OnEdit="OpenEdit"
+                      OnRelease="ReleaseAsync" />
+}
+
+@*
+    El mismo modal del calendario, en alta y en edición. Editing null = alta.
+*@
+<QuickBlockModal IsOpen="_showModal"
+                 Units="Store.Units"
+                 Editing="_editing"
+                 Today="Store.Today"
+                 OnClose="CloseModal"
+                 OnSubmit="SubmitBlockAsync" />
+
+@code {
+    /// <summary>
+    /// Quién firma los bloqueos creados aquí. Hardcodeado mientras no haya
+    /// autenticación: en cuanto la haya, sale del usuario de la sesión.
+    /// </summary>
+    private const string CurrentStaff = "Recepción";
+
+    private ManualBlockFilter _filter = new();
+    private IReadOnlyList<ManualBlock> _blocks = [];
+    private ManualBlockKpis _kpis = ManualBlockKpis.Empty;
+    private bool _loading = true;
+    private string _countCaption = "";
+
+    private bool _showModal;
+    private ManualBlock? _editing;
+
+    private Banner? _banner;
+
+    private sealed record Banner(string Message, string Kind, string Icon);
+
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+
+        _blocks = await Store.QueryAsync(_filter);
+
+        // Los KPIs se piden al servicio y no se calculan sobre _blocks: tienen
+        // que hablar del total, no de lo que el filtro deja ver.
+        _kpis = Store.CalculateKpis();
+
+        _countCaption = BuildCaption();
+
+        _loading = false;
+    }
+
+    private string BuildCaption()
+    {
+        var active = _kpis.BlockedUnitsToday;
+        var scheduled = _kpis.ScheduledNext30;
+
+        var activePart = active == 1
+            ? "1 unidad bloqueada hoy"
+            : $"{active} unidades bloqueadas hoy";
+
+        var scheduledPart = scheduled == 1
+            ? "1 bloqueo programado"
+            : $"{scheduled} bloqueos programados";
+
+        return $"{activePart} · {scheduledPart}";
+    }
+
+    private async Task OnFilterChangedAsync(ManualBlockFilter filter)
+    {
+        _filter = filter;
+        await ReloadAsync();
+    }
+
+    // ── Modal ──
+
+    private void OpenNewBlock()
+    {
+        _editing = null;
+        _showModal = true;
+    }
+
+    private void OpenEdit(ManualBlock block)
+    {
+        _editing = block;
+        _showModal = true;
+    }
+
+    /// <summary>
+    /// Cierra el modal pero <b>no</b> suelta el bloqueo que se estaba
+    /// editando.
+    /// </summary>
+    /// <remarks>
+    /// El título y el botón del modal se leen del parámetro <c>Editing</c>, y
+    /// el modal sigue pintándose durante la animación de salida. Si se
+    /// anulara aquí, el encabezado cambiaría de "Editar bloqueo" a "Nuevo
+    /// bloqueo" a mitad del cierre, a la vista. Se suelta al abrir el
+    /// siguiente, que es cuando ya no estorba.
+    /// </remarks>
+    private void CloseModal() => _showModal = false;
+
+    // ── Comandos ──
+
+    /// <summary>
+    /// Alta o edición según traiga <c>EditingId</c>. Devuelve los conflictos
+    /// si no se pudo; lista vacía = hecho y la página cierra y recarga.
+    /// </summary>
+    /// <remarks>
+    /// Llama a <c>StateHasChanged</c> a mano por lo mismo que el calendario:
+    /// <c>OnSubmit</c> es un <c>Func&lt;,&gt;</c> —hace falta para devolver
+    /// los conflictos, y un <c>EventCallback</c> no devuelve nada—, así que
+    /// Blazor no re-renderiza al volver y el modal se quedaría abierto con la
+    /// tabla sin actualizar aunque el bloqueo ya estuviera guardado.
+    /// </remarks>
+    private async Task<IReadOnlyList<string>> SubmitBlockAsync(QuickBlockModal.BlockRequest request)
+    {
+        var result = request.EditingId is { } id
+            ? await Store.UpdateAsync(
+                id, request.From, request.To, request.Kind, request.Note, request.ExportToIcal)
+            : await Store.CreateManyAsync(
+                request.UnitNames, request.From, request.To, request.Kind,
+                request.Note, request.ExportToIcal, CurrentStaff);
+
+        if (!result.Succeeded)
+        {
+            return result.Conflicts.Count > 0
+                ? result.Conflicts
+                : ["No se pudo guardar el bloqueo."];
+        }
+
+        var wasEditing = request.EditingId is not null;
+        var first = result.Created[0];
+
+        CloseModal();
+
+        var period = $"{first.From.ToString("dd MMM", Money.Culture)} – "
+                   + $"{first.To.ToString("dd MMM", Money.Culture)}";
+
+        _banner = wasEditing
+            ? new Banner(
+                $"Bloqueo de {first.UnitName} actualizado · {period} · {first.Kind.Label()}.",
+                "success", "ti ti-circle-check")
+            : new Banner(
+                result.Created.Count == 1
+                    ? $"{first.UnitName} bloqueada · {period} · {first.Kind.Label()}."
+                    : $"{result.Created.Count} unidades bloqueadas · {period} · {first.Kind.Label()}.",
+                "success", "ti ti-circle-check");
+
+        await ReloadAsync();
+        StateHasChanged();
+
+        return [];
+    }
+
+    /// <summary>
+    /// Libera el bloqueo. La fase se lee <b>antes</b> de llamar al servicio:
+    /// después de acortarlo ya está finalizado y el aviso diría otra cosa.
+    /// </summary>
+    private async Task ReleaseAsync(ManualBlock block)
+    {
+        var phase = block.Phase(Store.Today);
+        var shortened = phase is BlockPhase.InProgress && block.From < Store.Today;
+
+        if (!await Store.ReleaseAsync(block.Id))
+            return;
+
+        _banner = shortened
+            ? new Banner(
+                $"{block.UnitName} vuelve a la venta desde hoy. "
+                + $"Las {block.NightsWithin(block.From, Store.Today)} noches ya transcurridas "
+                + "siguen contando como inventario perdido.",
+                "success", "ti ti-lock-open")
+            : phase is BlockPhase.Finished
+                ? new Banner($"Bloqueo de {block.UnitName} quitado del historial.",
+                    "success", "ti ti-trash")
+                : new Banner(
+                    $"{block.UnitName} vuelve a estar disponible desde el "
+                    + $"{block.From.ToString("dd MMM", Money.Culture)}.",
+                    "success", "ti ti-lock-open");
+
+        await ReloadAsync();
+    }
+}

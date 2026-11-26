@@ -1,0 +1,50 @@
+@*
+    Los siete días en fila: L M X J V S D, los activos resaltados.
+
+    Siete chips y no texto corrido ("viernes, sábado y domingo") porque la
+    columna se escanea de arriba abajo comparando reglas: con chips, la forma
+    de la semana se ve sin leer, y dos reglas que difieren en un día saltan a
+    la vista. En texto hay que leer las dos y compararlas palabra por palabra.
+
+    Sirve también como control: con Interactive, cada chip es un botón que
+    emite el día pulsado. Un solo componente para la tabla y el formulario
+    evita que la fila y el modal pinten semanas distintas.
+*@
+
+<div class="d-inline-flex gap-1 @CssClass" role="@(Interactive ? "group" : "img")"
+     aria-label="@Days.Label()">
+    @foreach (var (flag, _, initial, name) in RuleDaysExtensions.Week)
+    {
+        var on = (Days & flag) != RuleDays.None;
+
+        @if (Interactive)
+        {
+            <button type="button"
+                    class="day-chip @(on ? "day-chip-on" : "day-chip-off")"
+                    aria-pressed="@(on ? "true" : "false")"
+                    title="@name"
+                    @key="flag"
+                    @onclick="() => OnToggle.InvokeAsync(flag)">@initial</button>
+        }
+        else
+        {
+            <span class="day-chip @(on ? "day-chip-on" : "day-chip-off")"
+                  title="@name" @key="flag">@initial</span>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public RuleDays Days { get; set; }
+
+    /// <summary>True en el formulario: cada chip se puede pulsar.</summary>
+    [Parameter]
+    public bool Interactive { get; set; }
+
+    [Parameter]
+    public EventCallback<RuleDays> OnToggle { get; set; }
+
+    [Parameter]
+    public string? CssClass { get; set; }
+}

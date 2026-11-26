@@ -1,0 +1,11 @@
+@* Badge del motivo del bloqueo. Componente propio para que la tabla, el
+   modal y los avisos no dupliquen el markup ni se desincronicen de color. *@
+
+<span class="badge @Kind.BadgeClass() fs-10 fw-medium">
+    <i class="@Kind.Icon() me-1"></i>@Kind.Label()
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public BlockKind Kind { get; set; }
+}

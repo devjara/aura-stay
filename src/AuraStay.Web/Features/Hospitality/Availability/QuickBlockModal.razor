@@ -4,14 +4,21 @@
 @using FlatpickrBlazor.Components
 
 @*
-    Bloqueo rápido: saca una unidad de venta sin crear una reserva.
+    Bloqueo manual: saca una o varias unidades de venta sin crear una reserva.
+
+    Es el mismo componente que se abre desde el calendario (+ Bloqueo rápido,
+    o arrastrando sobre una fila) y desde la pantalla de Bloqueos manuales, en
+    alta y en edición. Un segundo modal "igual pero para la lista" acabaría
+    divergiendo: dos validaciones distintas de la misma regla, y la fecha en
+    la que alguien descubre que una de las dos se quedó atrás es la fecha en
+    la que se vende una unidad en obra.
 
     Mismo patrón de overlay que NewBookingModal (clases de Bootstrap movidas
-    desde C# y OverlayAnimator secuenciando las fases), para que las dos
+    desde C# y OverlayAnimator secuenciando las fases), para que todas las
     ventanas de la app se abran igual.
 
-    No cotiza ni cobra: un bloqueo no tiene folio. Lo único que valida es que
-    el rango esté libre, y eso lo contesta el servicio, no el formulario.
+    No cotiza ni cobra: un bloqueo no tiene folio. Lo único que valida contra
+    los datos es que el rango esté libre, y eso lo contesta el servicio.
 *@
 
 @if (_overlay.IsMounted)
@@ -19,13 +26,13 @@
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
 
     <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
-         aria-modal="true" role="dialog" aria-label="Bloqueo rápido">
+         aria-modal="true" role="dialog" aria-label="@Title">
         <div class="modal-dialog modal-dialog-centered modal-md">
             <div class="modal-content">
 
                 <div class="modal-header">
                     <h6 class="modal-title">
-                        <i class="ti ti-tool me-1 text-muted"></i>Bloqueo rápido
+                        <i class="@TitleIcon me-1 text-muted"></i>@Title
                     </h6>
                     <button type="button" class="btn-close" aria-label="Cerrar"
                             @onclick="OnClose"></button>
@@ -35,24 +42,106 @@
                     <DataAnnotationsValidator />
 
                     <div class="modal-body">
-                        <p class="text-muted fs-12 mb-3">
-                            Saca la unidad de venta por mantenimiento o uso interno.
-                            No genera folio ni cobra nada.
-                        </p>
+                        @if (IsEditing)
+                        {
+                            <p class="text-muted fs-12 mb-3">
+                                Ajusta fechas, motivo o nota.
+                                La unidad no se cambia: mover un bloqueo de unidad es
+                                liberar una y bloquear otra, y conviene ver antes los
+                                conflictos de la unidad destino.
+                            </p>
+                        }
+                        else
+                        {
+                            <p class="text-muted fs-12 mb-3">
+                                Saca la unidad de venta por mantenimiento, limpieza o uso
+                                interno. No genera folio ni cobra nada.
+                            </p>
+                        }
 
                         <div class="row g-3">
+
+                            @if (!IsEditing)
+                            {
+                                <div class="col-12">
+                                    <label class="form-label fs-12">Alcance</label>
+                                    <div class="btn-group w-100" role="group" aria-label="Alcance del bloqueo">
+                                        <input type="radio" class="btn-check" name="qb-scope"
+                                               id="qb-scope-one" autocomplete="off"
+                                               checked="@(!_draft.MultipleUnits)"
+                                               @onchange="() => SetScope(false)" />
+                                        <label class="btn btn-sm btn-outline-light" for="qb-scope-one">
+                                            <i class="ti ti-door me-1"></i>Una unidad
+                                        </label>
+
+                                        <input type="radio" class="btn-check" name="qb-scope"
+                                               id="qb-scope-many" autocomplete="off"
+                                               checked="@_draft.MultipleUnits"
+                                               @onchange="() => SetScope(true)" />
+                                        <label class="btn btn-sm btn-outline-light" for="qb-scope-many">
+                                            <i class="ti ti-building-community me-1"></i>Varias unidades
+                                        </label>
+                                    </div>
+                                </div>
+                            }
+
                             <div class="col-12">
-                                <label class="form-label fs-12" for="qb-unit">Unidad</label>
-                                <InputSelect id="qb-unit" class="form-select" @bind-Value="_draft.UnitName">
-                                    <option value="">Elige una unidad…</option>
-                                    @foreach (var unit in Units)
-                                    {
-                                        <option value="@unit.Name" @key="unit.Name">
-                                            @unit.Name — @unit.Category
-                                        </option>
-                                    }
-                                </InputSelect>
-                                <ValidationMessage For="() => _draft.UnitName" class="text-danger fs-11" />
+                                @if (IsEditing)
+                                {
+                                    <label class="form-label fs-12">Unidad</label>
+                                    <div class="form-control bg-light d-flex align-items-center gap-2">
+                                        <i class="ti ti-lock text-muted fs-12"></i>
+                                        <span class="fw-semibold">@_draft.UnitName</span>
+                                    </div>
+                                }
+                                else if (_draft.MultipleUnits)
+                                {
+                                    <label class="form-label fs-12">
+                                        Unidades
+                                        <span class="text-muted fw-normal">
+                                            · @_draft.UnitNames.Count seleccionada@(_draft.UnitNames.Count == 1 ? "" : "s")
+                                        </span>
+                                    </label>
+                                    <div class="unit-picker border rounded p-2">
+                                        @*
+                                            El id sale del índice y no del nombre de la unidad:
+                                            un nombre con espacios o acentos haría ids frágiles,
+                                            y un hash podría repetirse y emparejar una etiqueta
+                                            con la casilla de otra unidad.
+                                        *@
+                                        @for (var i = 0; i < Units.Count; i++)
+                                        {
+                                            var unit = Units[i];
+                                            var id = $"qb-unit-{i}";
+
+                                            <div class="form-check mb-1" @key="unit.Name">
+                                                <input class="form-check-input" type="checkbox"
+                                                       id="@id"
+                                                       checked="@_draft.UnitNames.Contains(unit.Name)"
+                                                       @onchange="e => ToggleUnit(unit.Name, e)" />
+                                                <label class="form-check-label fs-12" for="@id">
+                                                    @unit.Name
+                                                    <span class="text-muted">— @unit.Category</span>
+                                                </label>
+                                            </div>
+                                        }
+                                    </div>
+                                    <ValidationMessage For="() => _draft.UnitNames" class="text-danger fs-11" />
+                                }
+                                else
+                                {
+                                    <label class="form-label fs-12" for="qb-unit">Unidad</label>
+                                    <InputSelect id="qb-unit" class="form-select" @bind-Value="_draft.UnitName">
+                                        <option value="">Elige una unidad…</option>
+                                        @foreach (var unit in Units)
+                                        {
+                                            <option value="@unit.Name" @key="unit.Name">
+                                                @unit.Name — @unit.Category
+                                            </option>
+                                        }
+                                    </InputSelect>
+                                    <ValidationMessage For="() => _draft.UnitName" class="text-danger fs-11" />
+                                }
                             </div>
 
                             <div class="col-12">
@@ -92,12 +181,37 @@
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label fs-12" for="qb-note">Nota</label>
+                                <label class="form-label fs-12" for="qb-note">Notas internas</label>
                                 <TextAreaField id="qb-note" class="form-control" Rows="2" MaxChars="240"
                                                Placeholder="Qué se está haciendo y quién lo pidió"
                                                AriaLabel="Nota del bloqueo"
                                                @bind-Value="_draft.Note" />
                                 <ValidationMessage For="() => _draft.Note" class="text-danger fs-11" />
+                            </div>
+
+                            <div class="col-12">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch"
+                                           id="qb-ical"
+                                           checked="@_draft.ExportToIcal"
+                                           @onchange="e => _draft.ExportToIcal = e.Value is true" />
+                                    <label class="form-check-label fs-12" for="qb-ical">
+                                        Bloquear también en OTAs
+                                        <span class="text-muted">(exportar en iCal)</span>
+                                    </label>
+                                </div>
+                                <span class="text-muted fs-11 d-block ms-4 ps-1">
+                                    @if (_draft.ExportToIcal)
+                                    {
+                                        <text>Booking y Airbnb dejarán de ofrecer estas fechas.</text>
+                                    }
+                                    else
+                                    {
+                                        <text>
+                                            Solo interno: las OTAs seguirán vendiendo estas fechas.
+                                        </text>
+                                    }
+                                </span>
                             </div>
                         </div>
 
@@ -113,6 +227,9 @@
                                         <li>@reason</li>
                                     }
                                 </ul>
+                                <span class="d-block fs-11 mt-1">
+                                    Ajusta las fechas o quita las unidades en conflicto.
+                                </span>
                             </div>
                         }
                     </div>
@@ -121,12 +238,19 @@
                         <button type="button" class="btn btn-sm btn-light" @onclick="OnClose">
                             Cancelar
                         </button>
-                        <button type="submit" class="btn btn-sm btn-primary" disabled="@_saving">
+                        @*
+                            Deshabilitado mientras haya conflictos, como pide el diseño.
+                            No basta con pintar el aviso: el botón activo invita a
+                            reintentar lo mismo, y el servicio lo rechazaría igual.
+                            Cualquier cambio en fechas o unidades los limpia.
+                        *@
+                        <button type="submit" class="btn btn-sm btn-primary"
+                                disabled="@(_saving || _conflicts.Count > 0)">
                             @if (_saving)
                             {
                                 <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
                             }
-                            Bloquear
+                            @SubmitLabel
                         </button>
                     </div>
                 </EditForm>
@@ -136,8 +260,7 @@
 }
 
 @code {
-    private static readonly BlockKind[] Kinds =
-        [BlockKind.Maintenance, BlockKind.OwnerUse, BlockKind.Internal];
+    private static readonly BlockKind[] Kinds = Enum.GetValues<BlockKind>();
 
     [Parameter]
     public bool IsOpen { get; set; }
@@ -149,6 +272,17 @@
     [Parameter]
     public BlockPreset? Preset { get; set; }
 
+    /// <summary>
+    /// Bloqueo que se está editando. Null = alta.
+    /// </summary>
+    /// <remarks>
+    /// En edición la unidad queda fija y el alcance múltiple desaparece: un
+    /// bloqueo es de una unidad, y "editar varios a la vez" sería otra
+    /// operación con otras reglas.
+    /// </remarks>
+    [Parameter]
+    public ManualBlock? Editing { get; set; }
+
     [Parameter]
     public DateOnly Today { get; set; }
 
@@ -156,15 +290,29 @@
     public EventCallback OnClose { get; set; }
 
     /// <summary>
-    /// Entrega el bloqueo a la página. Devuelve los conflictos si el servicio
-    /// lo rechaza, que es la única forma de saber que no se pudo: validar aquí
+    /// Entrega la petición a la página. Devuelve los conflictos si el servicio
+    /// la rechaza, que es la única forma de saber que no se pudo: validar aquí
     /// contra una copia de los datos sería adivinar.
     /// </summary>
     [Parameter]
     public Func<BlockRequest, Task<IReadOnlyList<string>>>? OnSubmit { get; set; }
 
-    /// <summary>Lo que hay que crear.</summary>
-    public sealed record BlockRequest(string UnitName, DateOnly From, DateOnly To, BlockKind Kind, string? Note);
+    /// <summary>
+    /// Lo que hay que crear o guardar.
+    /// </summary>
+    /// <remarks>
+    /// <c>UnitNames</c> es una lista incluso con una sola unidad: así la
+    /// página tiene un único camino y no dos ramas que mantener. En edición
+    /// trae exactamente una, la del bloqueo.
+    /// </remarks>
+    public sealed record BlockRequest(
+        Guid? EditingId,
+        IReadOnlyList<string> UnitNames,
+        DateOnly From,
+        DateOnly To,
+        BlockKind Kind,
+        string? Note,
+        bool ExportToIcal);
 
     /// <summary>Valores con los que abrir el modal ya rellenado.</summary>
     public sealed record BlockPreset(string? UnitName, DateOnly? From, DateOnly? To);
@@ -175,6 +323,18 @@
     private bool _saving;
 
     private OverlayAnimator _overlay = null!;
+
+    private bool IsEditing => Editing is not null;
+
+    private string Title => IsEditing ? "Editar bloqueo" : "Nuevo bloqueo";
+
+    private string TitleIcon => IsEditing ? "ti ti-pencil" : "ti ti-tool";
+
+    private string SubmitLabel => IsEditing
+        ? "Guardar cambios"
+        : _draft.MultipleUnits && _draft.UnitNames.Count > 1
+            ? $"Bloquear {_draft.UnitNames.Count} unidades"
+            : "Bloquear";
 
     protected override void OnInitialized() =>
         _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
@@ -199,19 +359,45 @@
 
     private void ResetDraft()
     {
-        var from = Preset?.From ?? Today;
-        var to = Preset?.To ?? from.AddDays(1);
-
-        _draft = new BlockDraft
+        if (Editing is { } block)
         {
-            UnitName = Preset?.UnitName,
-            From = from,
-            To = to,
-            Kind = BlockKind.Maintenance
-        };
+            _draft = new BlockDraft
+            {
+                UnitName = block.UnitName,
+                UnitNames = [block.UnitName],
+                From = block.From,
+                To = block.To,
+                Kind = block.Kind,
+                Note = block.Note,
+                ExportToIcal = block.ExportToIcal
+            };
+        }
+        else
+        {
+            var from = Preset?.From ?? Today;
+            var to = Preset?.To ?? from.AddDays(1);
+
+            _draft = new BlockDraft
+            {
+                UnitName = Preset?.UnitName,
+                UnitNames = Preset?.UnitName is { } preset ? [preset] : [],
+                From = from,
+                To = to,
+                Kind = BlockKind.Maintenance,
+                ExportToIcal = true
+            };
+        }
 
         _conflicts = [];
         _saving = false;
+
+        BuildRangeOptions();
+    }
+
+    private void BuildRangeOptions()
+    {
+        var from = _draft.From ?? Today;
+        var to = _draft.To ?? from.AddDays(1);
 
         _rangeOptions = new FlatpickrOptions
         {
@@ -221,10 +407,46 @@
             EnableTime = false,
 
             // Un bloqueo de mantenimiento puede empezar ayer (ya se empezó la
-            // obra), así que el mínimo cede ante el preset.
+            // obra), así que el mínimo cede ante el preset y ante el bloqueo
+            // que se está editando.
             MinDate = new DateTimeOffset((from < Today ? from : Today).ToDateTime(TimeOnly.MinValue)),
             DefaultDate = [from.ToString("yyyy-MM-dd"), to.ToString("yyyy-MM-dd")]
         };
+    }
+
+    private void SetScope(bool multiple)
+    {
+        _draft.MultipleUnits = multiple;
+
+        // Lo ya elegido se conserva en los dos sentidos: quien marca tres
+        // cabañas y toca "Una unidad" por error no debería perderlas.
+        if (multiple)
+        {
+            if (_draft.UnitName is { } single && !_draft.UnitNames.Contains(single))
+                _draft.UnitNames.Add(single);
+        }
+        else if (_draft.UnitName is null && _draft.UnitNames.Count > 0)
+        {
+            _draft.UnitName = _draft.UnitNames[0];
+        }
+
+        _conflicts = [];
+    }
+
+    private void ToggleUnit(string unitName, ChangeEventArgs e)
+    {
+        if (e.Value is true)
+        {
+            if (!_draft.UnitNames.Contains(unitName))
+                _draft.UnitNames.Add(unitName);
+        }
+        else
+        {
+            _draft.UnitNames.Remove(unitName);
+        }
+
+        // Los conflictos se calcularon con otra selección: ya no dicen nada.
+        _conflicts = [];
     }
 
     private void OnRangeChanged(List<DateTimeOffset> dates)
@@ -242,7 +464,11 @@
 
     private async Task SubmitAsync()
     {
-        if (OnSubmit is null || _draft.UnitName is null || _draft.From is null || _draft.To is null)
+        if (OnSubmit is null || _draft.From is null || _draft.To is null)
+            return;
+
+        var units = _draft.EffectiveUnits;
+        if (units.Count == 0)
             return;
 
         _saving = true;
@@ -251,11 +477,13 @@
         try
         {
             _conflicts = await OnSubmit(new BlockRequest(
-                _draft.UnitName,
+                Editing?.Id,
+                units,
                 _draft.From.Value,
                 _draft.To.Value,
                 _draft.Kind,
-                InputSanitizer.MultilineText(_draft.Note, 240)));
+                InputSanitizer.MultilineText(_draft.Note, 240),
+                _draft.ExportToIcal));
         }
         finally
         {
@@ -265,8 +493,13 @@
 
     private sealed class BlockDraft : IValidatableObject
     {
-        [Required(ErrorMessage = "Elige la unidad a bloquear.")]
+        /// <summary>Unidad elegida en modo "Una unidad".</summary>
         public string? UnitName { get; set; }
+
+        /// <summary>Unidades marcadas en modo "Varias unidades".</summary>
+        public List<string> UnitNames { get; set; } = [];
+
+        public bool MultipleUnits { get; set; }
 
         [Required(ErrorMessage = "Indica cuándo empieza el bloqueo.")]
         public DateOnly? From { get; set; }
@@ -279,12 +512,39 @@
         [StringLength(240, ErrorMessage = "La nota no puede pasar de 240 caracteres.")]
         public string? Note { get; set; }
 
+        public bool ExportToIcal { get; set; } = true;
+
         public int Nights => From is { } from && To is { } to
             ? Math.Max(0, to.DayNumber - from.DayNumber)
             : 0;
 
+        /// <summary>
+        /// Las unidades que de verdad se van a bloquear, según el alcance.
+        /// </summary>
+        /// <remarks>
+        /// Un solo sitio donde se resuelve, para que el botón de enviar y la
+        /// petición nunca cuenten distinto.
+        /// </remarks>
+        public IReadOnlyList<string> EffectiveUnits => MultipleUnits
+            ? UnitNames
+            : UnitName is { } single ? [single] : [];
+
         public IEnumerable<ValidationResult> Validate(ValidationContext context)
         {
+            if (!MultipleUnits && string.IsNullOrWhiteSpace(UnitName))
+            {
+                yield return new ValidationResult(
+                    "Elige la unidad a bloquear.",
+                    [nameof(UnitName)]);
+            }
+
+            if (MultipleUnits && UnitNames.Count == 0)
+            {
+                yield return new ValidationResult(
+                    "Marca al menos una unidad.",
+                    [nameof(UnitNames)]);
+            }
+
             if (From is { } from && To is { } to && to <= from)
             {
                 yield return new ValidationResult(
