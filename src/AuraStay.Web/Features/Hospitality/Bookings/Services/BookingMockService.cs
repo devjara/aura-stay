@@ -434,9 +434,7 @@ public sealed class BookingMockService
             string fullName;
             do
             {
-
                 fullName = $"{firstNames[rng.Next(firstNames.Length)]} {lastName}";
-                Console.WriteLine("Imprimiendo" + fullName);
             } while (!usedName.Add(fullName));
 
             companions.Add(new BookingGuest($"{firstName} {lastName}", isChild));

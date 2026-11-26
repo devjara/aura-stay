@@ -57,6 +57,19 @@ namespace AuraStay.Web
 
             var app = builder.Build();
 
+            // `dotnet run -- --seed` siembra y termina, sin levantar Kestrel.
+            //
+            // Un interruptor y no una siembra automática al arrancar: así se
+            // ve cuándo se tocan los datos, se puede repetir sin servidor, y
+            // la aplicación no queda corriendo bloqueando el .dll para la
+            // compilación siguiente.
+            if (args.Contains("--seed"))
+            {
+                using var scope = app.Services.CreateScope();
+                Common.Persistence.Seed.DatabaseSeeder.RunAsync(scope.ServiceProvider).GetAwaiter().GetResult();
+                return;
+            }
+
             // Configure the HTTP request pipeline.
             if (!app.Environment.IsDevelopment())
             {

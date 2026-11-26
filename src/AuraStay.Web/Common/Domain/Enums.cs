@@ -46,7 +46,7 @@ public enum BlockKind
     OwnerUse,
     Internal,
     PrivateEvent,
-    SeasonalClose
+    SeasonalClosure
 }
 
 /// <summary>Con quién se cobró.</summary>

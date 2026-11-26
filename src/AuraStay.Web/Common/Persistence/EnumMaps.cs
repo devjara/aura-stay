@@ -40,7 +40,7 @@ public static class EnumMaps
         (Domain.BlockKind.OwnerUse, "owner_use"),
         (Domain.BlockKind.Internal, "internal"),
         (Domain.BlockKind.PrivateEvent, "private_event"),
-        (Domain.BlockKind.SeasonalClose, "seasonal_close"));
+        (Domain.BlockKind.SeasonalClosure, "seasonal_close"));
 
     public static readonly ValueConverter<PaymentProvider, string> PaymentProvider = For(
         (Domain.PaymentProvider.Stripe, "stripe"),
