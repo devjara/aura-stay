@@ -75,3 +75,6 @@ src/AuraStay.Web/wwwroot/assets/libs/*
 # Medios de demostración del template (un mp3 de 14 MB y vídeos de muestra).
 src/AuraStay.Web/wwwroot/assets/audio/
 src/AuraStay.Web/wwwroot/assets/video/
+
+# Notas locales de desarrollo (credenciales de prueba de esta maquina).
+*.local.md
