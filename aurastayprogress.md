@@ -2,15 +2,23 @@
 
 **Última sesión:** 25 de noviembre de 2026
 **Estado al cierre:** compila con 0 errores y 0 warnings · 261/261 tests en verde
+**Rama:** `bloqueos-manuales-y-reglas-de-tarifa`, 1 commit por delante de
+`main`, sin fusionar · **sin remoto configurado**
 
 Bitácora por sesiones, en el orden en que se hizo cada cosa. Para el detalle
 técnico de cada pieza, el [`README.md`](README.md) es la referencia; esto es la
 bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 
+> **Revisado el 26 de noviembre de 2026** contra el repositorio: build y tests
+> reproducidos, cada decisión descrita comprobada en el código, y corregidos
+> tres datos desfasados —el commit de cierre, el número de entradas de menú
+> inertes y la supuesta centralización de la cultura monetaria— más cuatro
+> hallazgos que no estaban anotados.
+
 | Sesión | Secciones | Commit al cierre |
 |---|---|---|
 | 24 de noviembre de 2026 | 1 – 7 | `92c6cf2` |
-| 25 de noviembre de 2026 | 8 – 9 | — |
+| 25 de noviembre de 2026 | 8 – 9 | `e6e301d` |
 
 ---
 
@@ -47,8 +55,8 @@ de lo escrito hasta ahora.
 Las entradas de menú de las vistas que aún no existen quedan como `type:
 "empty"` (visibles pero inertes) y se pasan a `"link"` al implementarlas.
 Al cierre del 25 de noviembre están activas **Reservas**,
-**Disponibilidad**, **Bloqueos manuales** y **Reglas de tarifa**; las otras 18
-siguen inertes.
+**Disponibilidad**, **Bloqueos manuales** y **Reglas de tarifa**; las otras
+**15** siguen inertes: 8 de Hospitality y 7 de los demás módulos.
 
 ## 3. Vista de Reservaciones — `/hospitality/bookings`
 
@@ -230,6 +238,14 @@ no se vería en la cinta y nadie sabría cuál de las dos miente.
 **Evento privado** y **Cierre de temporada**, que son los que pedía el diseño.
 Los valores numéricos de los tres originales se dejaron quietos para que el día
 de la migración no haya que reinterpretar datos ya guardados.
+
+> **Corregido el 26 de noviembre:** ese cuidado resultó innecesario. El modelo
+> relacional ([`staydatabase.md`](staydatabase.md)) persiste los enums **como
+> cadena** (`HasConversion<string>()`), así que renumerar un enum en C# no
+> reinterpreta nada. Lo que no se puede romper son las cadenas del mapa
+> canónico de la sección 9 de ese documento, donde `BlockKind` son los seis
+> motivos: `maintenance`, `deep_clean`, `owner_use`, `internal`,
+> `private_event`, `seasonal_close`.
 
 `ManualBlock` ganó cuatro cosas:
 
@@ -448,6 +464,13 @@ veces).
   `92c6cf2`). Desde la sesión del 25 las ediciones in-place quedan prohibidas:
   se escribe a un temporal, se compara el tamaño y se mueve encima.
 
+- **La red de seguridad es local y nada más.** `git remote -v` sale vacío: no
+  hay copia fuera de este disco, que es justo lo que faltaba el día que se
+  vació el `README.md`. Y el trabajo del 25 vive en la rama
+  `bloqueos-manuales-y-reglas-de-tarifa`, 1 commit por delante de `main` y sin
+  fusionar. Poner un remoto y empujar va **antes** del mapeo de base: escribir
+  migraciones sobre un repositorio sin copia es el mismo riesgo otra vez.
+
 - **La aplicación corriendo también bloquea el `.dll`, no solo el `.exe`.**
   `dotnet build -t:Compile` sirve para iterar con la app levantada —compila
   Razor y C# sin copiar nada a `bin/`—, pero `dotnet test` no: necesita el
@@ -467,6 +490,23 @@ veces).
 | `tests/.../ManualBlocks/` | 42 | 9 de fases y recorte de noches, 13 del filtro, 20 del servicio: las tres ramas de liberar, todo-o-nada del lote, editar sin chocar consigo mismo, KPIs estables al filtrar e invariantes del seed |
 | `tests/.../RateRules/` | 69 | 20 de modelo (vigencia inclusiva, máscara de días, traslape que mira días, porcentaje contra la base), 16 del filtro (los 5 estados y los 4 grupos de días) y 33 del servicio: resolución por prioridad y desempate, que el veredicto del aviso coincida con quien cobra, alta en lote, edición que no refresca la fecha de alta, apagado, borrado y KPIs |
 | `tests/.../Bookings/` | 10 | El seed: canales, estados, volumen, doble ocupación imposible, importes, alojados, teléfonos |
+
+### La cobertura está invertida respecto al riesgo
+
+El reparto de arriba no sigue al tamaño del código:
+
+| Slice | Código | Tests |
+|---|---|---|
+| `Availability` | 3.391 líneas | 504 líneas · 39 tests |
+| **`Bookings`** | **2.932 líneas** | **205 líneas · 10 tests, solo el seed** |
+| `RateRules` | 2.694 líneas | 1.148 líneas · 69 tests |
+| `ManualBlocks` | 1.066 líneas | 779 líneas · 42 tests |
+
+Bookings es el segundo slice más grande y el peor probado, y es el que guarda
+los tipos que usan todos (`Unit`, `Money`, `Booking`) y `PricingEngineMock`,
+que **no tiene ni una referencia en tests**. La cotización del modal de alta es
+el único número que se le enseña al usuario sin validar en ninguna parte. Hoy
+eso está en la última fila de «lo que queda» y debería encabezarla.
 
 Además de los tests, Reservaciones y Disponibilidad se verificaron en el
 navegador: apertura del detalle, alta de punta a punta con huésped extranjero
@@ -497,27 +537,48 @@ su lógica, **no en su pintado**: queda pendiente la pasada de navegador.
 
 | Pendiente | Nota |
 |---|---|
-| `AppDbContext`, esquemas y migraciones | Los servicios mock ya tienen firma `async` para que el cambio no toque los componentes |
+| `AppDbContext`, esquemas y migraciones | Modelo relacional ya definido y revisado en [`staydatabase.md`](staydatabase.md): 6 esquemas, 31 tablas, `DeleteBehavior` por relación y las reglas de mapeo. Los servicios mock ya tienen firma `async` para que el cambio no toque los componentes. El orden de trabajo y lo que el código actual tiene que cambiar están en su sección 10 |
+| **`Unit` no tiene `Id`: la clave es el nombre** | `UnitName` se usa en 180 sitios de 27 ficheros y 36 veces en los tests, y todas las FKs del esquema apuntan a `Units.Id`. Es el primer trabajo del mapeo, y va junto con mover `Unit` y `Money` fuera del slice de Bookings |
 | 8 vistas de Hospitality restantes | Motor de precios, cupones, extras, propiedades, unidades, pagos, iCal, reportes |
 | **Enchufar las reglas de tarifa al motor** | `PricingEngineMock` sigue con su `+25%` de viernes y sábado hardcodeado y no consulta `RateRuleMockService`. El servicio ya expone `Resolve` y `RateFor`; hacerlo cambia la cotización del modal de alta, así que va con la vista de Motor de precios y sus tests |
-| Vistas de los otros tres módulos | Restaurant, Events, CMS y Notifications siguen en `type: "empty"`: 19 entradas de menú inertes en total |
+| Vistas de los módulos restantes | Restaurant, Events, CMS y Notifications siguen en `type: "empty"`: **7** entradas, de **15** inertes en total contando las 8 de Hospitality |
 | Minimal APIs de las 4 pieles | — |
-| Wiring en `Program.cs` | EF, MediatR, FluentValidation, SignalR |
+| Wiring en `Program.cs` | EF, MediatR, FluentValidation, SignalR. De paso: `AddSession()` se llama **dos veces** (suelta y con opciones), herencia del template. Inofensivo hoy, pero está en el fichero que hay que tocar |
 | Pasada de navegador de Bloqueos manuales | Modal, multi-unidad, banner de conflicto y liberar, con clics |
 | Pasada de navegador de Reglas de tarifa | Modal, chips de día, atajos, aviso de traslape, switch en fila, duplicar y borrado en dos pasos |
 | Tests de `OverlayAnimator`, `Money` y `PricingEngineMock` | Es lógica pura en C# y hoy no tiene ni un test; la cotización en vivo del modal de alta no se valida en ninguna parte |
 
-Dos cosas hardcodeadas a propósito, a la espera de otros módulos:
+Tres cosas hardcodeadas a propósito, a la espera de otros módulos:
 
 | Hardcodeado | Espera a | Dónde |
 |---|---|---|
 | `whatsapp_enabled = true` | Módulo CMS | `Bookings.razor`, `Availability.razor` |
-| Cultura monetaria `es-MX` | Multi-moneda del CMS | `Money.cs`, centralizado |
+| Cultura monetaria `es-MX` | Multi-moneda del CMS | `Money.Culture` **y una copia suelta** en `BookingKpiRow.razor:70` (`new CultureInfo("es-MX")`): dos fuentes de verdad en el dato que esta fila existe para vigilar. Unificar en `Money.Culture` es una línea |
 | `CurrentStaff = "Recepción"` / `"Gerencia"` | Autenticación | `ManualBlocks.razor`, `Availability.razor`, `RateRules.razor` |
 
-**Nota de arquitectura.** Los bloqueos viven en `Availability/Models` y su dueño
+**Nota de arquitectura (1): el dueño de los bloqueos.** Los bloqueos viven en
+`Availability/Models` y su dueño
 es `AvailabilityMockService`, decidido cuando Disponibilidad era la única vista
 que los tocaba. Ahora que existe el slice `ManualBlocks`, el nombre del dueño ya
 no describe lo que guarda. El invariante que importa —un solo dueño— se
 mantiene, así que no es urgente; si se renombra, el momento natural es al
 entrar EF Core.
+
+**Nota de arquitectura (2): `Bookings` se volvió el núcleo compartido, y nadie
+lo decidió.** Los tres slices restantes importan `Bookings.Models` —por `Unit`,
+`Money` y `Booking`— y dos de ellos importan además `Bookings.Services`:
+
+| Slice | Importa de `Bookings` |
+|---|---|
+| `Availability` | `Models` y `Services` |
+| `RateRules` | `Models` y `Services` |
+| `ManualBlocks` | `Models` |
+
+Un tipo que cruza slices no debería vivir dentro de uno de ellos: `Unit` y
+`Money` no son de Reservaciones, solo nacieron ahí. Y el proyecto que existe
+para esto, **`AuraStay.Modules.Contracts`, tiene 0 ficheros `.cs`**.
+
+El momento de moverlos es **antes del mapeo de base**, no después: el
+`AppDbContext` y sus migraciones van a fijar los tipos en el sitio donde estén,
+y Motor de precios añade el cuarto consumidor. Moverlos luego cuesta una
+migración de más.

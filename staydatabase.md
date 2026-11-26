@@ -1,0 +1,590 @@
+# Modelo Relacional de Base de Datos — AuraStay V1 (SQL Server + EF Core)
+
+Este documento define el esquema relacional **normalizado en 3FN** para **SQL Server + Entity Framework Core**, alineado al alcance de la **V1 (El Cerebro)** y a la arquitectura **Vertical Slice** multi-esquema (`auth`, `core`, `cms`, `events`, `restaurant`, `notify`).
+
+### Decisiones Clave de Normalización
+1. **`core.Guests` separado de `core.Bookings`:** Evita duplicar información de huéspedes recurrentes y habilita historial.
+2. **`core.ManualBlocks` separado de `core.Bookings`:** Elimina columnas financieras nulas en bloqueos de mantenimiento/uso interno y simplifica reportes.
+3. **`core.BookingNightlyRates` y `core.BookingAddons` como tablas hijas:** Persisten *snapshots* históricos de tarifas y extras en columnas relacionales, permitiendo reportes exactos en SQL puro sin depender de JSONs opacos.
+4. **`events.ResortActivities` separado de `events.PrivateEventInquiries`:** Desacopla la agenda pública del resort de los leads de bodas y eventos privados.
+
+---
+
+## Convenciones Globales
+* **PKs:** `Guid` (`UNIQUEIDENTIFIER`) generado en aplicación con `Guid.CreateVersion7()` (.NET 9) o `NEWSEQUENTIALID()` en SQL Server para evitar fragmentación de índices.
+* **Fechas de estancia / calendario:** `DateOnly` (`DATE`) — nunca `DateTime` para noches o fechas operativas.
+* **Auditoría / Timestamps:** `DateTime` en UTC (`DATETIME2(3)` con `SYSUTCDATETIME()`).
+* **Dinero:** `decimal(12, 2)`.
+* **Soft Delete:** `IsDeleted` (`BIT`) con *Global Query Filter*, **solo en las tablas listadas**: `core.Units`, `core.UnitCategories`, `core.Amenities`, `core.Addons`, `core.PromoCodes` y `restaurant.Restaurants`. Nunca en `Bookings`, `Payments`, `BookingNightlyRates`, `BookingAddons`, `BookingStatusHistory` ni `notify.Notifications`: son historial contable o bitácora. La lista es cerrada a propósito — «catálogos y entidades operativas» se interpreta distinto cada vez que alguien añade una tabla.
+* **Extremos de rango (hay dos convenios y conviven; esto es explícito):**
+  * **Exclusivo** cuando el extremo marca una salida: `Bookings.CheckOut`, `BookingLocks.CheckOut`, `ManualBlocks.EndDate`. Quien se va el 12 no durmió el 12, y `EndDate = hoy` deja la unidad vendible **esa misma noche**.
+  * **Inclusivo** cuando el extremo es la última noche cubierta: `RateRules.ThroughDate`, `PromoCodes.ValidTo`. «Del 18 de diciembre al 5 de enero» incluye la noche del 5.
+  * Por eso la columna inclusiva **no se llama `EndDate`**: el nombre distinto obliga a pensar en el punto de uso. Reutilizar el nombre con los dos significados es la forma más rápida de cobrar una noche de más sin que nadie lo note.
+* **Semana y bitmask:** `RateRules.DaysOfWeekMask` es `Monday = 1`, `Tuesday = 2`, `Wednesday = 4`, `Thursday = 8`, `Friday = 16`, `Saturday = 32`, `Sunday = 64` — lunes en el bit 0. **Nunca convertir desde `System.DayOfWeek` con un desplazamiento directo:** en .NET `Sunday = 0`, así que `1 << (int)dow` rota la máscara un día entero y cobra la tarifa del día equivocado sin fallar nada. `restaurant.RestaurantSchedules.DayOfWeek` sí usa el convenio de .NET (`0` = domingo) porque guarda un día suelto y no una máscara; son dos convenios deliberados y por eso se escriben aquí.
+* **Enums:** se persisten como **cadena** (`HasConversion<string>()`), no como entero: el valor se lee en SQL sin diccionario y renumerar el enum en C# no reinterpreta datos ya guardados. El mapa canónico está en la **sección 9** y es la única fuente de verdad; las cadenas van en `snake_case` (`checked_in`, no `CheckedIn`).
+* **Columnas derivadas (denormalización deliberada, no 3FN):** `Bookings.SubtotalAmount`, `AddonsAmount`, `DiscountAmount`, `TaxAmount`, `TotalAmount`, `PaidAmount` y `PromoCodes.CurrentUses` son agregados que mantiene la aplicación, para que el folio y los reportes no recalculen en cada lectura. **Se escriben en la misma transacción que la fila que los mueve** —el `Payment` que suma a `PaidAmount`, el `BookingAddon` que suma a `AddonsAmount`— con el `RowVersion` del agregado como testigo. Si se dejan a dos caminos distintos, el primer bug es un `PaidAmount` que no cuadra con la suma de sus pagos.
+* **`PropertyId` denormalizado en tablas hijas:** `RateRules`, `IcalFeeds` y `BookingLocks` lo llevan aunque sea alcanzable por `Unit`. El motivo está en la sección 8.3.
+
+---
+
+## 1. Esquema `auth` (Seguridad y JWT)
+
+### `auth.Users`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador del usuario |
+| `PropertyId` | `Guid?` | **FK** → `core.Properties` | `NULL` solo para `SuperAdmin` |
+| `FullName` | `string(150)` | NOT NULL | Nombre completo |
+| `Email` | `string(150)` | **UNIQUE**, NOT NULL | Correo de acceso |
+| `PasswordHash` | `string(255)` | NOT NULL | Hash PBKDF2 / Argon2 |
+| `Role` | `string(20)` | NOT NULL | `SuperAdmin`, `Admin`, `Staff` |
+| `IsActive` | `bool` | NOT NULL | Permite desactivar acceso |
+| `LastLoginAtUtc` | `DateTime?` | NULL | Último inicio de sesión |
+| `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de alta |
+
+### `auth.RefreshTokens`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador del token |
+| `UserId` | `Guid` | **FK** → `auth.Users` | Usuario dueño del token |
+| `TokenHash` | `string(255)` | **UNIQUE**, NOT NULL | Hash del refresh token |
+| `ExpiresAtUtc` | `DateTime` | NOT NULL | Expiración (7–14 días) |
+| `RevokedAtUtc` | `DateTime?` | NULL | Fecha de revocación/logout |
+| `ReplacedByTokenId` | `Guid?` | **FK** → `auth.RefreshTokens` | Trazabilidad de rotación |
+| `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de emisión |
+
+---
+
+## 2. Esquema `core` (Hospitality, Inventario, Tarifas, Reservas y Pagos)
+
+### `core.Properties`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador de la propiedad |
+| `Name` | `string(150)` | NOT NULL | Nombre comercial del hotel/resort |
+| `Slug` | `string(100)` | **UNIQUE**, NOT NULL | Identificador URL/API |
+| `ThemeKey` | `string(50)` | NOT NULL | `aura-cabanas`, `auralps-beach`, `aurea`, `coastal-almanac` |
+| `DefaultCurrency` | `char(3)` | NOT NULL | `MXN`, `USD`, `EUR` |
+| `DefaultLanguage` | `char(2)` | NOT NULL | `es`, `en` |
+| `TaxRatePercent` | `decimal(5,2)` | NOT NULL | Impuesto por defecto (ej. `16.00`) |
+| `DepositPercent` | `decimal(5,2)` | NOT NULL | Anticipo requerido (ej. `30.00`) |
+| `WhatsAppEnabled` | `bool` | NOT NULL | Switch MX / Europa |
+| `WhatsAppNumber` | `string(30)?` | NULL | Número de concierge |
+| `CheckInTime` | `TimeOnly` | NOT NULL | Ej. `15:00` |
+| `CheckOutTime` | `TimeOnly` | NOT NULL | Ej. `12:00` |
+| `IsActive` | `bool` | NOT NULL | Estado de la propiedad |
+
+### `core.PropertyModules` *(Feature flags normalizados por cliente)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `PropertyId` | `Guid` | **PK, FK** → `core.Properties` | Propiedad |
+| `ModuleKey` | `string(40)` | **PK** | `hospitality`, `cms`, `events`, `restaurant`, `notifications` |
+| `IsEnabled` | `bool` | NOT NULL | Activa/oculta módulo en Vyzor y API |
+
+### `core.UnitCategories` *(Catálogo de tipos de habitación)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `Name` | `string(80)` | NOT NULL | Ej. `Suite`, `Cabaña`, `Villa`, `Loft` |
+| `SortOrder` | `int` | NOT NULL | Orden en filtros y web |
+
+### `core.Units` *(Habitaciones / Suites / Cabañas)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador de la unidad |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `UnitCategoryId` | `Guid` | **FK** → `core.UnitCategories` | Categoría |
+| `Name` | `string(150)` | NOT NULL | Ej. `Suite Aura`, `Cabaña Coral` |
+| `Slug` | `string(150)` | **UNIQUE (PropertyId, Slug)** | URL pública |
+| `Description` | `string(1500)?` | NULL | Descripción corta |
+| `BasePrice` | `decimal(12,2)` | NOT NULL | Tarifa base por noche |
+| `MaxAdults` | `int` | NOT NULL | Capacidad máxima adultos |
+| `MaxChildren` | `int` | NOT NULL | Capacidad máxima niños |
+| `AreaSqm` | `int?` | NULL | Superficie en $m^2$ |
+| `Status` | `string(20)` | NOT NULL | `active`, `maintenance`, `inactive` |
+| `IsDeleted` | `bool` | NOT NULL | Soft delete |
+| `RowVersion` | `byte[]` | **ConcurrencyToken** | Control optimista EF Core |
+
+### `core.UnitImages` *(Galería ordenada)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `UnitId` | `Guid` | **FK** → `core.Units` | Unidad |
+| `ImageUrl` | `string(500)` | NOT NULL | URL en Storage/CDN |
+| `AltText` | `string(150)?` | NULL | Texto SEO/accesibilidad |
+| `IsCover` | `bool` | NOT NULL | Foto principal |
+| `SortOrder` | `int` | NOT NULL | Posición en galería |
+
+### `core.Amenities`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `Name` | `string(80)` | NOT NULL | Nombre de la amenidad |
+| `IconKey` | `string(50)?` | NULL | Clave de ícono en UI |
+
+### `core.UnitAmenities` *(Relación N:M)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `UnitId` | `Guid` | **PK, FK** → `core.Units` | Unidad |
+| `AmenityId` | `Guid` | **PK, FK** → `core.Amenities` | Amenidad |
+
+### `core.RateRules` *(Reglas de Tarifa)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad (denormalizado: sección 8.3) |
+| `UnitId` | `Guid` | **FK** → `core.Units` | Unidad a la que aplica |
+| `Name` | `string(120)` | NOT NULL | Ej. `Temporada Alta Invierno` |
+| `StartDate` | `DateOnly` | NOT NULL | Primera noche cubierta |
+| `ThroughDate` | `DateOnly` | NOT NULL | **Última noche cubierta, incluida** (`>= StartDate`) |
+| `PriceOverride` | `decimal(12,2)` | NOT NULL | Tarifa por noche que sustituye a `Units.BasePrice` |
+| `MinNights` | `int` | NOT NULL | Estancia mínima |
+| `DaysOfWeekMask` | `byte` | NOT NULL | Bitmask `1..127`, lunes en el bit 0 (ver Convenciones) |
+| `Priority` | `int` | NOT NULL | Mayor prioridad gana en traslapes |
+| `IsActive` | `bool` | NOT NULL | Switch activo/inactivo |
+| `CreatedByUserId` | `Guid` | **FK** → `auth.Users` | Quién la dio de alta; la tabla de la vista lo muestra |
+| `CreatedAtUtc` | `DateTime` | NOT NULL | **Desempata traslapes a igual prioridad** |
+
+**`ThroughDate` es inclusiva y por eso no se llama `EndDate`.** En `Bookings` y `ManualBlocks` el extremo final es exclusivo porque marca una salida; una temporada no es una estancia. Tres columnas de aspecto gemelo con dos convenios es justo el escenario en el que se cobra una noche de más, así que el nombre distinto es deliberado.
+
+**`CreatedAtUtc` es regla de negocio, no auditoría.** El traslape se resuelve por **mayor `Priority`** y, a igual prioridad, **por la más reciente**. Sin esa columna el precio queda a merced del orden que devuelva el servidor, y ese orden cambia al editar cualquiera de las dos reglas: el mismo hotel cobraría distinto antes y después de corregir una errata. Dos consecuencias obligatorias al mapear:
+
+* **`CreatedAtUtc` no se refresca al editar.** Hacerlo daría ventaja a una regla solo por haberla retocado.
+* El orden de resolución es `Priority DESC, CreatedAtUtc DESC`, y tiene que ser **el mismo** que redacta el aviso de traslape del formulario. Si el aviso lo calcula otro camino, aviso y cobro pueden discrepar — y el aviso es exactamente lo que la gente usa para decidir qué prioridad poner.
+
+**Una temporada que cubre N unidades son N filas** y nada las ata: no hay `RateRuleGroupId`. Es coherente con la pantalla, que ya trata cada fila como independiente, pero gerencia pedirá «cambia la temporada alta» y serán N ediciones. Si eso estorba, el grupo se añade después sin tocar la resolución de precio.
+
+### `core.Addons` *(Servicios Premium)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `Name` | `string(150)` | NOT NULL | Ej. `Traslado Privado`, `Cena en Playa` |
+| `Description` | `string(500)?` | NULL | Detalle del servicio |
+| `Price` | `decimal(12,2)` | NOT NULL | Precio vigente |
+| `PricingType` | `string(20)` | NOT NULL | `per_stay`, `per_night`, `per_guest` |
+| `IsActive` | `bool` | NOT NULL | Disponible para venta |
+
+### `core.PromoCodes` *(Cupones)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `Code` | `string(50)` | **UNIQUE (PropertyId, Code)** | Código en mayúsculas |
+| `DiscountType` | `string(20)` | NOT NULL | `percentage`, `fixed` |
+| `DiscountValue` | `decimal(12,2)` | NOT NULL | Valor del descuento |
+| `MinNights` | `int` | NOT NULL | Mínimo de noches |
+| `ValidFrom` | `DateOnly` | NOT NULL | Inicio de vigencia |
+| `ValidTo` | `DateOnly` | NOT NULL | Fin de vigencia |
+| `MaxUses` | `int?` | NULL | Límite de usos (`NULL` = ilimitado) |
+| `CurrentUses` | `int` | NOT NULL | Contador actual |
+| `IsActive` | `bool` | NOT NULL | Activo/inactivo |
+| `RowVersion` | `byte[]` | **ConcurrencyToken** | Evita exceder `MaxUses` |
+
+### `core.Guests` *(Huéspedes)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `FirstName` | `string(100)` | NOT NULL | Nombre |
+| `LastName` | `string(100)` | NOT NULL | Apellidos |
+| `Email` | `string(150)` | **INDEX (PropertyId, Email)** | Correo de contacto |
+| `PhoneNational` | `string(20)?` | NULL | **Número nacional pelado**, sin lada ni separadores (`5512345678`) |
+| `PhoneCountryCode` | `char(2)?` | NULL | ISO-2 del **país del teléfono** (`MX`, `ES`, `US`): fija la lada, cuántos dígitos son válidos y cómo se agrupa al mostrarlo |
+| `NationalityCode` | `char(2)?` | NULL | ISO-2 de la **nacionalidad del huésped**. Dato distinto del anterior: un mexicano puede traer número de EE. UU. |
+| `Notes` | `string(500)?` | NULL | Preferencias / VIP / alergias |
+| `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de registro |
+
+### `core.Bookings` *(Reservaciones)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `UnitId` | `Guid` | **FK** → `core.Units` | Unidad reservada |
+| `GuestId` | `Guid?` | **FK** → `core.Guests` | `NULL` solo si vino por iCal sin datos |
+| `PromoCodeId` | `Guid?` | **FK** → `core.PromoCodes` | Cupón aplicado (opcional) |
+| `BookingCode` | `string(20)` | **UNIQUE (PropertyId, BookingCode)**, NOT NULL | Ej. `AUR-2026-0042`. Único **por propiedad**, como el resto del esquema: dos resorts generando la misma serie chocarían con un único global |
+| `Source` | `string(30)` | NOT NULL | `web`, `booking_ical`, `airbnb_ical`, `manual` |
+| `ExternalUid` | `string(255)?` | **UNIQUE (UnitId, ExternalUid)** | UID de evento iCal (índice filtrado) |
+| `IcalLastSeenAtUtc` | `DateTime?` | NULL | Última pasada de sincronización que **vio** este evento en el feed. `NULL` si no vino por iCal |
+| `CheckIn` | `DateOnly` | NOT NULL | Fecha de llegada |
+| `CheckOut` | `DateOnly` | NOT NULL | Fecha de salida (`> CheckIn`) |
+| `Adults` | `int` | NOT NULL | Número de adultos |
+| `Children` | `int` | NOT NULL | Número de niños |
+| `Status` | `string(20)` | NOT NULL | `pending`, `confirmed`, `checked_in`, `checked_out`, `cancelled` |
+| `Currency` | `char(3)` | NOT NULL | Moneda de la operación |
+| `SubtotalAmount` | `decimal(12,2)` | NOT NULL | Suma de hospedaje |
+| `AddonsAmount` | `decimal(12,2)` | NOT NULL | Suma de extras |
+| `DiscountAmount` | `decimal(12,2)` | NOT NULL | Descuento aplicado |
+| `TaxAmount` | `decimal(12,2)` | NOT NULL | Impuestos |
+| `TotalAmount` | `decimal(12,2)` | NOT NULL | Total final |
+| `PaidAmount` | `decimal(12,2)` | NOT NULL | Total cobrado (actualizado con `Payments`) |
+| `SpecialRequests` | `string(1000)?` | NULL | Notas de la estancia |
+| `CreatedByUserId` | `Guid?` | **FK** → `auth.Users` | `NULL` si fue web/iCal |
+| `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de creación |
+| `UpdatedAtUtc` | `DateTime` | NOT NULL | Última modificación |
+| `RowVersion` | `byte[]` | **ConcurrencyToken** | Protege transiciones de estado |
+
+### `core.BookingGuests` *(Acompañantes con nombre)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `BookingId` | `Guid` | **FK** → `core.Bookings` | Reserva |
+| `Name` | `string(150)` | NOT NULL | Nombre de la persona alojada |
+| `IsChild` | `bool` | NOT NULL | Menor de edad |
+| `SortOrder` | `int` | NOT NULL | Orden de captura |
+
+El titular **nunca** aparece aquí: vive en `core.Guests` a través de `Bookings.GuestId`, y esta tabla es solo quién más entra a la unidad, que es lo que recepción necesita en el check-in.
+
+La lista puede estar **incompleta** a propósito: los nombres se capturan cuando se tienen, y la ocupación que manda para tarifa y capacidad sigue siendo `Bookings.Adults + Children`. De ahí sale el aviso de «faltan N nombres» de la vista, que es `Adults + Children - (1 + COUNT(*))`. Por eso **no** hay `CHECK` que ate el número de filas a la ocupación: rompería el caso normal.
+
+### `core.BookingNightlyRates` *(Snapshot noche por noche)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `BookingId` | `Guid` | **FK** → `core.Bookings` | Reserva |
+| `StayDate` | `DateOnly` | **UNIQUE (BookingId, StayDate)** | Fecha de esa noche |
+| `RateAmount` | `decimal(12,2)` | NOT NULL | Tarifa cobrada esa noche |
+| `AppliedRuleName` | `string(120)` | NOT NULL | `Tarifa Base` o nombre de la `RateRule` |
+
+### `core.BookingAddons` *(Extras contratados en la reserva — N:M con snapshot)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `BookingId` | `Guid` | **FK** → `core.Bookings` | Reserva |
+| `AddonId` | `Guid` | **FK** → `core.Addons` | Servicio del catálogo |
+| `AddonNameSnapshot` | `string(150)` | NOT NULL | Nombre al momento de compra |
+| `UnitPriceSnapshot` | `decimal(12,2)` | NOT NULL | Precio unitario histórico |
+| `Quantity` | `int` | NOT NULL | Cantidad (noches, personas o 1) |
+| `LineTotal` | `decimal(12,2)` | NOT NULL | Total de la línea |
+
+### `core.BookingStatusHistory` *(Bitácora de transiciones)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `BookingId` | `Guid` | **FK** → `core.Bookings` | Reserva |
+| `FromStatus` | `string(20)?` | NULL | Estado anterior. `NULL` en el alta |
+| `ToStatus` | `string(20)` | NOT NULL | Estado nuevo |
+| `ChangedByUserId` | `Guid?` | **FK** → `auth.Users` | `NULL` si fue web, webhook o iCal |
+| `Reason` | `string(300)?` | NULL | Motivo de cancelación o nota de la transición |
+| `ChangedAtUtc` | `DateTime` | **INDEX (BookingId, ChangedAtUtc)** | Cuándo ocurrió |
+
+`Bookings.RowVersion` protege la **carrera** entre dos transiciones simultáneas, pero no deja rastro de ninguna: sin esta tabla nadie sabe quién hizo el check-in, cuándo, ni por qué se canceló. En recepción esa pregunta se hace a diario, y el SPEC pide tests de estados sobre `BookingLifecycleService`. Es append-only: una fila no se actualiza ni se borra nunca.
+
+### `core.BookingLocks` *(Concurrencia en Checkout)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad (denormalizado: sección 8.3) |
+| `UnitId` | `Guid` | **FK** → `core.Units` | Unidad bloqueada |
+| `BookingId` | `Guid?` | **FK** → `core.Bookings` | Reserva `pending` asociada |
+| `SessionId` | `string(120)` | NOT NULL | Sesión de checkout |
+| `CheckIn` | `DateOnly` | NOT NULL | Inicio |
+| `CheckOut` | `DateOnly` | NOT NULL | Fin (`> CheckIn`) |
+| `ExpiresAtUtc` | `DateTime` | **INDEX**, NOT NULL | Expira en 10–15 min |
+| `CreatedAtUtc` | `DateTime` | NOT NULL | Creación |
+
+### `core.ManualBlocks` *(Bloqueos Manuales)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `UnitId` | `Guid` | **FK** → `core.Units` | Unidad bloqueada |
+| `StartDate` | `DateOnly` | NOT NULL | Inicio del bloqueo |
+| `EndDate` | `DateOnly` | NOT NULL | Fin del bloqueo (`> StartDate`) |
+| `Reason` | `string(30)` | NOT NULL | `maintenance`, `deep_clean`, `owner_use`, `internal`, `private_event`, `seasonal_close` — **seis**, ver abajo |
+| `Notes` | `string(500)?` | NULL | Detalle operativo |
+| `ExportToIcal` | `bool` | NOT NULL | Si el bloqueo sale también en el `.ics` que exportamos a las OTAs |
+| `CreatedByUserId` | `Guid` | **FK** → `auth.Users` | Staff que creó el bloqueo |
+| `ReleasedAtUtc` | `DateTime?` | NULL | **Solo auditoría**: se liberó antes de lo previsto. Ninguna consulta de disponibilidad lo lee |
+| `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de creación |
+
+**`internal` es el sexto motivo, y es el que da sentido a `ExportToIcal`.** Casi siempre el bloqueo sí se publica —una unidad en obra tampoco se vende por Booking o Airbnb—, pero las cortesías, el staff y el inventario que se guarda para recepción son bloqueos solo contables: publicarlos regalaría disponibilidad que sí existe. Sin `internal` en la lista, `ExportToIcal = false` se queda sin caso de uso.
+
+**Liberar reescribe `EndDate`; `ReleasedAtUtc` solo cuenta que pasó.** Son dos operaciones distintas y la que toca depende de la fase:
+
+| Fase del bloqueo | Qué se escribe | Por qué |
+|---|---|---|
+| No ha empezado (`StartDate > hoy`) | Se **borra la fila** | Nunca quitó nada de venta; un bloqueo de cero noches es basura en la tabla |
+| En curso | `EndDate = hoy` **y** `ReleasedAtUtc` | Esas noches estuvieron fuera de venta de verdad y el KPI de inventario perdido tiene que seguir contándolas. Borrarlas falsearía la cifra que usa gerencia |
+| Finalizado | Se **borra la fila** | No hay nada que devolver a la venta; lo que se pide es quitar el registro |
+
+Con `EndDate` exclusivo, `EndDate = hoy` deja la unidad vendible **esa misma noche**, que es lo que pide recepción cuando la obra acaba antes. La alternativa —dejar `EndDate` intacto y restar `ReleasedAtUtc` al consultar— obligaría a que disponibilidad, el tape chart, el exportador de iCal y los KPIs repitieran la misma resta, y el día que uno se olvide venderá una noche bloqueada. De ahí que `ReleasedAtUtc` **no entre en ninguna cláusula `WHERE` de disponibilidad**.
+
+### `core.Payments` *(Pagos e Idempotencia de Webhooks)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad (acelera cortes) |
+| `BookingId` | `Guid` | **FK** → `core.Bookings` | Reserva pagada |
+| `Provider` | `string(30)` | NOT NULL | `stripe`, `mercadopago`, `transfer`, `cash`, `pos_terminal` |
+| `ProviderEventId` | `string(150)?` | **UNIQUE (Provider, ProviderEventId)** | Idempotencia webhook (filtrado) |
+| `ProviderPaymentRef` | `string(150)?` | NULL | ID de cargo/transacción |
+| `PaymentType` | `string(20)` | NOT NULL | `deposit`, `full`, `balance`, `refund` |
+| `Amount` | `decimal(12,2)` | NOT NULL | Monto del movimiento |
+| `Currency` | `char(3)` | NOT NULL | Moneda |
+| `Status` | `string(20)` | NOT NULL | `pending`, `succeeded`, `failed`, `refunded` |
+| `RecordedByUserId` | `Guid?` | **FK** → `auth.Users` | `NULL` si fue webhook; staff si fue en recepción |
+| `PaidAtUtc` | `DateTime` | NOT NULL | Fecha efectiva del pago |
+
+### `core.IcalFeeds` *(Sincronización OTAs)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `UnitId` | `Guid` | **FK** → `core.Units` | Unidad sincronizada |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad (denormalizado: sección 8.3) |
+| `Platform` | `string(30)` | NOT NULL | `booking`, `airbnb`, `expedia`, `other` |
+| `ImportUrl` | `string(1000)?` | NULL | URL `.ics` de la OTA |
+| `ExportToken` | `string(64)` | **UNIQUE**, NOT NULL | Token para `/api/ical/{unitId}/{token}.ics` |
+| `LastSyncedAtUtc` | `DateTime?` | NULL | Última ejecución exitosa |
+| `LastSyncStatus` | `string(20)?` | NULL | `ok`, `error` |
+| `LastSyncError` | `string(500)?` | NULL | Último error si falló |
+| `IsActive` | `bool` | NOT NULL | Activo/pausado |
+
+**Cómo se detecta una baja en la OTA.** Cada pasada escribe `Bookings.IcalLastSeenAtUtc` en las reservas que encontró en el feed. Una reserva de ese feed cuyo `IcalLastSeenAtUtc` quedó por detrás de `LastSyncedAtUtc` **desapareció del feed**, que es como las OTAs comunican una cancelación. Sin esa marca no hay forma de distinguir «se canceló» de «nunca estuvo», y la unidad se queda bloqueada para siempre por una reserva que ya no existe.
+
+La baja **no se aplica si la última pasada falló** (`LastSyncStatus = 'error'`): un feed caído cancelaría de golpe todas las reservas de esa OTA.
+
+---
+
+## 3. Esquema `cms` (Contenido Web y Medios)
+
+### `cms.CmsSections`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `PageSlug` | `string(80)` | **UNIQUE (PropertyId, PageSlug, SectionKey, LanguageCode)** | `home`, `suites`, `dining`, `romance` |
+| `SectionKey` | `string(80)` | *(parte del UNIQUE)* | `hero`, `manifesto`, `offers` |
+| `LanguageCode` | `char(2)` | *(parte del UNIQUE)* | `es`, `en` |
+| `ContentJson` | `string(max)` | `CHECK (ISJSON = 1)` | Contenido flexible del bloque |
+| `SortOrder` | `int` | NOT NULL | Orden en página |
+| `IsPublished` | `bool` | NOT NULL | Visible en web |
+| `UpdatedAtUtc` | `DateTime` | NOT NULL | Última edición |
+
+### `cms.MediaAssets` *(Biblioteca de imágenes/PDFs)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `FileName` | `string(200)` | NOT NULL | Nombre original |
+| `Url` | `string(500)` | NOT NULL | URL optimizada/WebP o PDF |
+| `MimeType` | `string(60)` | NOT NULL | `image/webp`, `application/pdf` |
+| `SizeBytes` | `long` | NOT NULL | Peso del archivo |
+| `UploadedByUserId` | `Guid?` | **FK** → `auth.Users` | Quién lo subió |
+| `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de subida |
+
+---
+
+## 4. Esquema `events` (Agenda del Resort y Bodas/Privados)
+
+### `events.ResortActivities` *(Agenda pública del hotel)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `Title` | `string(150)` | NOT NULL | Ej. `Yoga frente al mar`, `Sunset DJ` |
+| `Description` | `string(1000)?` | NULL | Descripción corta |
+| `ActivityDate` | `DateOnly` | **INDEX**, NOT NULL | Fecha |
+| `StartTime` | `TimeOnly` | NOT NULL | Hora inicio |
+| `EndTime` | `TimeOnly?` | NULL | Hora fin |
+| `Location` | `string(120)?` | NULL | Ej. `Terraza Océano` |
+| `Capacity` | `int?` | NULL | Cupo máximo (opcional) |
+| `IsPublished` | `bool` | NOT NULL | Visible en web |
+
+### `events.PrivateEventInquiries` *(Solicitudes de Bodas y Eventos Privados)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `EventType` | `string(30)` | NOT NULL | `wedding`, `honeymoon`, `private_dinner`, `corporate` |
+| `Title` | `string(180)` | NOT NULL | Ej. `Boda Sofía & Marc` |
+| `DesiredDate` | `DateOnly` | **INDEX**, NOT NULL | Fecha solicitada |
+| `EstimatedGuests` | `int` | NOT NULL | Número de invitados |
+| `ClientName` | `string(150)` | NOT NULL | Nombre del solicitante |
+| `ClientEmail` | `string(150)` | NOT NULL | Correo |
+| `ClientPhone` | `string(40)?` | NULL | Teléfono / WhatsApp |
+| `Notes` | `string(1500)?` | NULL | Comentarios del cliente |
+| `BlocksWeddingDate` | `bool` | NOT NULL | Regla de 1 boda confirmada por día |
+| `Status` | `string(20)` | NOT NULL | `new`, `in_review`, `confirmed`, `discarded` |
+| `AssignedToUserId` | `Guid?` | **FK** → `auth.Users` | Coordinador asignado |
+| `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de solicitud |
+
+---
+
+## 5. Esquema `restaurant` (Centros de Consumo y Mesas)
+
+### `restaurant.Restaurants`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `Name` | `string(120)` | NOT NULL | Ej. `Brasa & Mar`, `Olivo` |
+| `CuisineType` | `string(80)` | NOT NULL | Ej. `Parrilla y Mar`, `Mediterránea` |
+| `DressCode` | `string(80)?` | NULL | Ej. `Resort Elegante` |
+| `MaxCapacityPerSlot` | `int` | NOT NULL | Comensales máximos por turno |
+| `MenuPdfUrl` | `string(500)?` | NULL | Enlace al menú en PDF |
+| `IsActive` | `bool` | NOT NULL | Activo/inactivo |
+
+### `restaurant.RestaurantSchedules` *(Horarios normalizados)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `RestaurantId` | `Guid` | **FK** → `restaurant.Restaurants` | Restaurante |
+| `DayOfWeek` | `byte` | NOT NULL | `0` (Dom) a `6` (Sáb) |
+| `MealPeriod` | `string(20)` | NOT NULL | `breakfast`, `lunch`, `dinner` |
+| `OpenTime` | `TimeOnly` | NOT NULL | Hora apertura |
+| `CloseTime` | `TimeOnly` | NOT NULL | Hora cierre |
+
+### `restaurant.RestaurantReservations`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `RestaurantId` | `Guid` | **FK** → `restaurant.Restaurants` | Restaurante |
+| `BookingId` | `Guid?` | **FK** → `core.Bookings` | Opcional: si es huésped hospedado |
+| `ReservationDate` | `DateOnly` | **INDEX**, NOT NULL | Fecha de la cena/comida |
+| `TimeSlot` | `TimeOnly` | **INDEX**, NOT NULL | Horario reservado |
+| `PartySize` | `int` | NOT NULL | Número de comensales |
+| `GuestName` | `string(150)` | NOT NULL | Nombre |
+| `GuestEmail` | `string(150)?` | NULL | Correo |
+| `GuestPhone` | `string(40)?` | NULL | Teléfono |
+| `DietaryNotes` | `string(500)?` | NULL | Alergias / sin gluten / vegano |
+| `Status` | `string(20)` | NOT NULL | `pending`, `confirmed`, `seated`, `cancelled`, `no_show` |
+| `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de registro |
+
+---
+
+## 6. Esquema `notify` (Alertas, Plantillas y Bitácora)
+
+### `notify.NotificationTemplates`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `EventType` | `string(60)` | **UNIQUE (PropertyId, EventType, Channel, LanguageCode)** | `booking.confirmed`, `booking.cancelled`, etc. |
+| `Channel` | `string(20)` | *(parte del UNIQUE)* | `email`, `whatsapp`, `in_app` |
+| `LanguageCode` | `char(2)` | *(parte del UNIQUE)* | `es`, `en` |
+| `Subject` | `string(200)?` | NULL | Asunto (para email) |
+| `BodyTemplate` | `string(max)` | NOT NULL | Texto con variables `{{GuestName}}`, `{{BookingCode}}` |
+| `IsActive` | `bool` | NOT NULL | Activo/inactivo |
+
+### `notify.Notifications`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
+| `TargetUserId` | `Guid?` | **FK** → `auth.Users` | Usuario destino si es `in_app` |
+| `Channel` | `string(20)` | NOT NULL | `in_app`, `email`, `whatsapp` |
+| `EventType` | `string(60)` | NOT NULL | Tipo de evento disparador |
+| `Recipient` | `string(200)` | NOT NULL | Email, teléfono o rol |
+| `Title` | `string(200)` | NOT NULL | Título de alerta o asunto |
+| `MessageBody` | `string(2000)` | NOT NULL | Contenido renderizado |
+| `RelatedEntityId` | `Guid?` | NULL | ID de Booking / Event / Reservation para navegar al clic |
+| `Status` | `string(20)` | NOT NULL | `pending`, `sent`, `failed` |
+| `ErrorMessage` | `string(500)?` | NULL | Detalle si falló el envío |
+| `ReadAtUtc` | `DateTime?` | NULL | Cuándo se leyó en la campana de Vyzor |
+| `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de creación |
+
+---
+
+## 7. Mapa de Relaciones y Reglas de Eliminación (`DeleteBehavior`)
+
+| Relación | Cardinalidad | `DeleteBehavior` en EF Core | Motivo |
+|---|---|---|---|
+| `Properties` → `Users`, `UnitCategories`, `Units`, `Addons`, `PromoCodes`, `Guests`, `Bookings`, `Payments`, `ManualBlocks`, `CmsSections`, `MediaAssets`, `ResortActivities`, `PrivateEventInquiries`, `Restaurants`, `NotificationTemplates`, `Notifications` | `1 : N` | **`Restrict`** | Evita múltiples rutas de cascada en SQL Server (*multiple cascade paths*) y protege datos históricos. |
+| `Properties` → `PropertyModules` | `1 : N` | `Cascade` | Configuración hija directa. |
+| `Users` → `RefreshTokens` | `1 : N` | `Cascade` | Al borrar usuario, mueren sus tokens. |
+| `UnitCategories` → `Units` | `1 : N` | `Restrict` | No borrar categoría si tiene unidades. |
+| `Units` → `UnitImages`, `UnitAmenities`, `RateRules`, `IcalFeeds`, `BookingLocks` | `1 : N` / `N : M` | `Cascade` | Hijos directos de la unidad. |
+| `Units` → `Bookings`, `ManualBlocks` | `1 : N` | `Restrict` | Una unidad con historial usa Soft Delete (`IsDeleted = true`). |
+| `Guests` → `Bookings` | `1 : N` *(opcional)* | `Restrict` | Preserva el historial contable de la reserva. |
+| `PromoCodes` → `Bookings` | `1 : N` *(opcional)* | `Restrict` | No borrar cupones ya redimidos. |
+| `Bookings` → `BookingNightlyRates`, `BookingAddons`, `BookingGuests` | `1 : N` | `Cascade` | Detalle dependiente de la reserva: sin la reserva no significan nada. |
+| `Bookings` → `BookingStatusHistory` | `1 : N` | `Restrict` | Bitácora: no se borra en cascada, igual que los pagos. Una reserva con historial no se elimina, se cancela. |
+| `Bookings` → `Payments` | `1 : N` | `Restrict` | Los registros de pago jamás se eliminan en cascada. |
+| `Bookings` → `BookingLocks` | `1 : 0..1` | **`Cascade`** | El lock es efímero y solo existe mientras el checkout está en curso: al confirmar o cancelar la reserva desaparece. `SetNull` dejaría locks huérfanos reteniendo inventario hasta que expiren. |
+| `Bookings` → `RestaurantReservations` | `1 : N` *(opcional)* | `SetNull` | Si se desvincula la habitación, la reserva de mesa puede mantenerse. |
+| `Addons` → `BookingAddons` | `1 : N` | `Restrict` | Mantiene integridad referencial histórica. |
+| `Restaurants` → `RestaurantSchedules` | `1 : N` | `Cascade` | Horarios hijos del restaurante. |
+| `Restaurants` → `RestaurantReservations` | `1 : N` | `Restrict` | Preserva historial de mesas. |
+
+---
+
+## 8. Reglas Clave al Mapear en EF Core (`IEntityTypeConfiguration<T>`)
+
+1. **Índices filtrados obligatorios en SQL Server:**
+   * `Bookings(UnitId, CheckIn, CheckOut)` con `.HasFilter("[Status] IN ('pending', 'confirmed', 'checked_in')")` para que `AvailabilityService` sea instantáneo.
+   * **`ManualBlocks(UnitId, StartDate, EndDate)`** — sin él el índice anterior sirve de poco: toda consulta de disponibilidad lee **las dos** tablas por unidad y ventana, y el tape chart las lee para 7, 14 o 30 días de golpe.
+   * `Bookings(UnitId, ExternalUid)` único con `.HasFilter("[ExternalUid] IS NOT NULL")`.
+   * **`Bookings(PropertyId, BookingCode)`** único, en lugar de un único global sobre `BookingCode`.
+   * `Payments(Provider, ProviderEventId)` único con `.HasFilter("[ProviderEventId] IS NOT NULL")` para idempotencia estricta de webhooks.
+   * `Notifications(PropertyId, Channel, CreatedAtUtc)` con `.HasFilter("[ReadAtUtc] IS NULL")` para la campana de Vyzor.
+   * **`PrivateEventInquiries(PropertyId, DesiredDate)`** único con `.HasFilter("[BlocksWeddingDate] = 1 AND [Status] = 'confirmed'")`. La regla de «una boda confirmada por día» estaba escrita como columna (`BlocksWeddingDate`) y nada la hacía cumplir: dos coordinadores confirmando la misma fecha a la vez pasaban los dos.
+   * `RateRules(UnitId, StartDate, ThroughDate)` incluyendo `Priority` y `CreatedAtUtc`, que es por donde entra la resolución de precio.
+2. **Constraints de integridad a nivel BD (`HasCheckConstraint`):**
+   * `Bookings`: `[CheckOut] > [CheckIn]`
+   * `BookingLocks`: `[CheckOut] > [CheckIn]`
+   * `ManualBlocks`: `[EndDate] > [StartDate]`
+   * `RateRules`: `[ThroughDate] >= [StartDate]` — el `>=` es correcto y no un descuido: la vigencia es inclusiva, así que una regla de un solo día tiene los dos extremos iguales.
+   * `RateRules`: `[DaysOfWeekMask] BETWEEN 1 AND 127` — una máscara en cero es una regla que no cobra ninguna noche.
+   * `Bookings`: `[Adults] >= 1` y `[Children] >= 0`.
+3. **Aislamiento multi-propiedad (`PropertyId` denormalizado donde hace falta):**
+   * Aplicar *Global Query Filters* en `AppDbContext` por `PropertyId` (excepto `SuperAdmin`) y por `IsDeleted == false` en las entidades con soft delete.
+   * **Un filtro global solo se pone en entidades que tienen columna `PropertyId` propia.** Un filtro que navega (`r => r.Unit.PropertyId == _tenant`) mete un JOIN en **cada** consulta de esa tabla, no se puede indexar, y se enreda cuando el principal ya está filtrado. Por eso `RateRules`, `IcalFeeds` y `BookingLocks` llevan `PropertyId` propio: son las hijas que se consultan directo, sin pasar por su padre.
+   * Las demás hijas (`UnitImages`, `UnitAmenities`, `BookingNightlyRates`, `BookingAddons`, `BookingGuests`, `BookingStatusHistory`, `RefreshTokens`, `RestaurantSchedules`) **no** llevan filtro global: solo se leen a través de su padre, que ya está filtrado. Darles la columna sería mantener un dato redundante para nada.
+   * `restaurant.RestaurantReservations` llevará `PropertyId` el día que alguna vista la consulte sin pasar por el restaurante; mientras la única entrada sea `Restaurants`, no.
+4. **Conversiones de enum:** todas las columnas de la sección 9 con `.HasConversion<string>()`. El `string(20)`/`string(30)` de cada una tiene que caber su cadena más larga (`seasonal_close` son 14, `pos_terminal` 12).
+5. **`Guid` secuenciales:** `Guid.CreateVersion7()` en la aplicación, no `Guid.NewGuid()`. Un `Guid` aleatorio como PK agrupada fragmenta el índice, y en `Bookings`, `Payments` y `Notifications` el insert es constante.
+
+---
+
+## 9. Mapa canónico de enums (C# ↔ cadena en BD)
+
+Única fuente de verdad. Estas cadenas viajan a la BD y a las APIs públicas: cambiarlas es una migración de datos, no un refactor.
+
+| Enum en C# | Columna | Valores |
+|---|---|---|
+| `BookingStatus` | `Bookings.Status`, `BookingStatusHistory.FromStatus`/`ToStatus` | `pending`, `confirmed`, `checked_in`, `checked_out`, `cancelled` |
+| `BookingSource` | `Bookings.Source` | `web`, `booking_ical`, `airbnb_ical`, `manual` |
+| `BlockKind` | `ManualBlocks.Reason` | `maintenance`, `deep_clean`, `owner_use`, `internal`, `private_event`, `seasonal_close` |
+| `PaymentProvider` | `Payments.Provider` | `stripe`, `mercadopago`, `transfer`, `cash`, `pos_terminal` |
+| `PaymentType` | `Payments.PaymentType` | `deposit`, `full`, `balance`, `refund` |
+| `PaymentStatus` | `Payments.Status` | `pending`, `succeeded`, `failed`, `refunded` |
+| `AddonPricingType` | `Addons.PricingType` | `per_stay`, `per_night`, `per_guest` |
+| `DiscountType` | `PromoCodes.DiscountType` | `percentage`, `fixed` |
+| `UnitStatus` | `Units.Status` | `active`, `maintenance`, `inactive` |
+| `UserRole` | `Users.Role` | `SuperAdmin`, `Admin`, `Staff` *(PascalCase: viajan en el JWT, no en SQL de negocio)* |
+| `IcalPlatform` | `IcalFeeds.Platform` | `booking`, `airbnb`, `expedia`, `other` |
+| `SyncStatus` | `IcalFeeds.LastSyncStatus` | `ok`, `error` |
+| `EventType` | `PrivateEventInquiries.EventType` | `wedding`, `honeymoon`, `private_dinner`, `corporate` |
+| `InquiryStatus` | `PrivateEventInquiries.Status` | `new`, `in_review`, `confirmed`, `discarded` |
+| `MealPeriod` | `RestaurantSchedules.MealPeriod` | `breakfast`, `lunch`, `dinner` |
+| `TableStatus` | `RestaurantReservations.Status` | `pending`, `confirmed`, `seated`, `cancelled`, `no_show` |
+| `NotifyChannel` | `Notifications.Channel`, `NotificationTemplates.Channel` | `email`, `whatsapp`, `in_app` |
+| `NotifyStatus` | `Notifications.Status` | `pending`, `sent`, `failed` |
+
+**Los valores numéricos de los enums en C# dejan de importar.** Al persistir como cadena, renumerar un enum ya no reinterpreta datos guardados — que era el motivo por el que los tres `BlockKind` originales tenían sus números congelados. Lo que ahora no se puede romper son **estas cadenas**.
+
+El `PaymentMethod` del código (`Cash`, `Transfer`, `CardTerminal`, `OnlineGateway`) describe *cómo* se cobró y el `Provider` del esquema describe *con quién*: `CardTerminal` es `pos_terminal` y `OnlineGateway` se resuelve en `stripe` o `mercadopago` al mapear. No son el mismo enum con otro nombre.
+
+---
+
+## 10. Qué tiene que cambiar en el código actual
+
+El mock de las cuatro vistas ya implementadas no es neutral respecto a este esquema. Lo que el mapeo arrastra, por orden de coste:
+
+| Cambio | Alcance | Por qué |
+|---|---|---|
+| **`Unit` necesita `Id`** | `record Unit` no tiene identificador: la clave es `Name`, y los slices referencian unidades por `UnitName` — **180 usos en 27 ficheros, más 36 en tests** | Todas las FKs del esquema apuntan a `Units.Id`. Es el trabajo real del mapeo y conviene dimensionarlo antes de empezar |
+| **`Unit` y `Money` salen del slice de Bookings** | Los tres slices restantes importan `Bookings.Models`; `AuraStay.Modules.Contracts` está vacío | Un tipo que cruza slices no vive dentro de uno de ellos. Las migraciones fijan los tipos donde estén: moverlos después cuesta una migración de más |
+| **`RateRule.Through` ↔ `ThroughDate`** | El nombre en C# ya es correcto; solo el mapeo | Es el único nombre del dominio que no se puede traducir a `EndDate` sin reintroducir el error que evita |
+| **`BlockKind` son seis y `Reason` también** | Ya coinciden al añadir `internal` | — |
+| **`TaxRate` sale de la propiedad** | `Booking.TaxRate = 0.16m` y `PricingEngineMock(taxRate: 0.16m)` están clavados | `Properties.TaxRatePercent` es la fuente; el `TaxAmount` de la reserva sigue siendo snapshot |
+| **`Money.Culture` pasa a ser por propiedad** | Hoy `es-MX` fijo en `Money.cs` **y una copia suelta** en `BookingKpiRow.razor:70` | `Properties.DefaultCurrency` + `Bookings.Currency` ya resuelven multi-moneda. Unificar las dos fuentes **antes** de mapear |
+| **`CreatedBy` pasa de texto a FK** | `ManualBlocks`, `RateRules` y `Availability` guardan `"Recepción"` / `"Gerencia"` como cadena | `CreatedByUserId` es NOT NULL: el seed no puede crear bloqueos ni reglas sin una fila en `auth.Users`. Hace falta un usuario de sistema sembrado antes de cualquier dato operativo |
+| **`PricingEngineMock` consulta `RateRules`** | Sigue con `+25%` de viernes y sábado hardcodeado | `BookingNightlyRates.AppliedRuleName` exige saber qué regla ganó cada noche, que es justo lo que devuelve `Resolve(unidad, noche)` |
+| **El seed deja de ser aleatorio** | Hoy los mocks siembran en memoria con ocupación secuencial y ciclo de canales | Con BD, el seed es un script determinista o Testcontainers. Los tests del seed que hoy pasan atan invariantes que la BD tendrá que seguir cumpliendo |
+
+**Orden recomendado:** remoto y push → `Unit.Id` y mover `Unit`/`Money` a `Common` o `Contracts` → unificar `Money.Culture` → `AppDbContext` con los seis esquemas y los filtros globales → configuraciones por entidad → primera migración → sustituir servicio por servicio, empezando por el dueño de cada dato (`Bookings`, luego `Availability`, luego `ManualBlocks` y `RateRules`).
