@@ -473,15 +473,45 @@ lo que distingue "se cerró tu sesión" de "nunca entraste"); acceso correcto �
 devuelve a `/`; `ReturnUrl=https://aurastay-falso.test/` acaba en `/`; sexto
 intento fallido → "Demasiados intentos fallidos".
 
+**La columna de atmósfera.** Fotografía real de Unsplash
+(`photo-1757924382007-7b3228526d09`, alberca al atardecer), **guardada en el
+repositorio** y no enlazada al CDN: la pantalla de acceso no debería depender
+de un tercero ni enseñarle quién la abre. WebP de 348 KB, servida como fondo
+de un pseudo-elemento y **no como `<img>`**, porque un `<img>` dentro de un
+contenedor `display: none` lo descarga el navegador igual y en móvil, donde
+esa columna no se ve, serían 348 KB tirados; un fondo CSS de un elemento que
+no genera caja no se pide nunca. El degradado sigue debajo como red de
+seguridad, así que si la foto no carga el panel es un teal intencionado y no
+un hueco blanco — por eso tampoco hay JPEG de reserva. Velo teal de 0,42
+arriba a 0,90 abajo más viñeta radial: deja ver los faroles y el agua, y
+mantiene el texto blanco por encima de 9:1 de contraste sobre la zona más
+clara. Deriva lenta tipo Ken Burns sobre `transform`, compuesta por la GPU y
+apagada con `prefers-reduced-motion`.
+
 **Desviaciones del brief, además del JWT:** el selector `ES | EN` se pinta con
 `EN` desactivado y el motivo en el tooltip, porque la localización no existe
-todavía y un botón que no cambia nada parece un fallo. La columna derecha
-lleva degradado y no fotografía: no hay archivo de imagen en el proyecto y
-elegir una sería adivinar la marca; el hueco está preparado en
-`Login.razor.css`. Y **la recuperación no envía ningún correo**: sin módulo de
-notificaciones no hay por dónde, así que responde el mensaje genérico y lo
-deja en el log. Fingir el envío dejaría al personal esperando un mensaje que
-no existe.
+todavía y un botón que no cambia nada parece un fallo. Y **la recuperación no
+envía ningún correo**: sin módulo de notificaciones no hay por dónde, así que
+responde el mensaje genérico y lo deja en el log. Fingir el envío dejaría al
+personal esperando un mensaje que no existe.
+
+**Dos fallos de CSS que salieron al poner la foto**, los dos del mismo
+malentendido sobre el CSS aislado:
+
+1. `::deep .auth-split` compila a `[b-ámbito] .auth-split`, que exige un
+   **ancestro** con el atributo de ámbito. `.auth-split` es la raíz del
+   componente, así que su padre es el layout y **la regla no casaba nunca**:
+   el split 45/55 no se estaba aplicando y el login se pintaba apilado. La
+   forma sin `::deep` compila a `.auth-split[b-ámbito]`, que sí casa, porque
+   Blazor pone el atributo en todos los elementos del componente. La regla de
+   modo oscuro tenía el mismo defecto apuntando a `<html data-theme-mode>`,
+   que el ámbito no puede alcanzar; se resolvió usando `--custom-white`, que
+   ya cambia sola con el tema.
+2. `Logout.razor` usa las mismas clases, pero el CSS aislado es **por
+   componente**: se estaba pintando sin estilos.
+
+Las dos cosas se arreglan igual, moviendo el armazón a `assets/css/aurastay.css`,
+que es justo el caso que ese archivo dice cubrir.
 
 ## Fallos encontrados y corregidos
 
