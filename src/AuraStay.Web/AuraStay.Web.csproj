@@ -26,6 +26,14 @@
     </PackageReference>
   </ItemGroup>
 
+  <!-- Identity entra como biblioteca detras de nuestra propia pantalla de
+       acceso: hasheo, bloqueo persistido, sello de seguridad que cierra
+       sesiones abiertas y proveedores de token. No se usa su interfaz
+       generada ni sus tablas de roles. -->
+  <ItemGroup Label="Autenticacion (ASP.NET Core Identity)">
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
+  </ItemGroup>
+
   <ItemGroup Label="Vertical Slice (MediatR + FluentValidation)">
     <PackageReference Include="MediatR" Version="12.4.1" />
     <PackageReference Include="FluentValidation" Version="11.11.0" />

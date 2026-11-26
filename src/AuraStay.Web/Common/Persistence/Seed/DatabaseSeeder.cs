@@ -115,48 +115,66 @@ public static class DatabaseSeeder
     /// NOT NULL en bloqueos y reglas de tarifa: sin estas filas no se puede
     /// insertar ni un bloqueo.
     ///
-    /// <b>Ninguno puede iniciar sesión.</b> El hash es un centinela que no
-    /// produce ninguna función de hash, así que no son credenciales: son el
-    /// destino de las claves ajenas hasta que exista autenticación de verdad.
+    /// <b>Ninguno puede iniciar sesión.</b> Se siembran <b>sin contraseña</b>,
+    /// que es como ASP.NET Core Identity representa una cuenta que no puede
+    /// entrar: no son credenciales, son el destino de las claves ajenas. La
+    /// primera contraseña real la pone <c>--set-password</c>, de modo que no
+    /// hay ninguna escrita en el repositorio ni en el historial de Git.
     /// </remarks>
     private static StaffIds SeedUsers(AppDbContext db)
     {
-        const string noLogin = "NO-LOGIN::semilla-de-desarrollo";
-
-        var management = new E.User
+        // Las filas se construyen a mano y no con UserManager.CreateAsync:
+        // la semilla necesita ids FIJOS para que la base se pueda recrear sin
+        // que cambien, y CreateAsync no deja elegirlos. A cambio hay que
+        // rellenar lo que normalmente rellena Identity, que es lo que hace
+        // este ayudante.
+        static E.User Staff(Guid id, string fullName, string email, UserRole role, bool active)
         {
-            Id = SeedIds.Management,
-            PropertyId = SeedIds.Property,
-            FullName = "Gerencia",
-            Email = "gerencia@aura-cabanas.test",
-            PasswordHash = noLogin,
-            Role = UserRole.Admin,
-            IsActive = true
-        };
+            // Identity busca por la version normalizada, no por el correo tal
+            // cual: sin esto, FindByEmailAsync no encontraria a nadie.
+            var normalized = email.ToUpperInvariant();
 
-        var reception = new E.User
-        {
-            Id = SeedIds.Reception,
-            PropertyId = SeedIds.Property,
-            FullName = "Recepción",
-            Email = "recepcion@aura-cabanas.test",
-            PasswordHash = noLogin,
-            Role = UserRole.Staff,
-            IsActive = true
-        };
+            return new E.User
+            {
+                Id = id,
+                PropertyId = role == UserRole.SuperAdmin ? null : SeedIds.Property,
+                FullName = fullName,
+
+                // El correo es tambien el nombre de usuario: el panel no tiene
+                // alias, y dos identificadores para la misma persona solo
+                // crean la pregunta de cual manda.
+                UserName = email,
+                NormalizedUserName = normalized,
+                Email = email,
+                NormalizedEmail = normalized,
+                EmailConfirmed = true,
+
+                // Sin contrasena. Identity lo entiende como que esta cuenta no
+                // puede entrar.
+                PasswordHash = null,
+
+                Role = role,
+                IsActive = active,
+                LockoutEnabled = true,
+
+                // Derivados del id y no aleatorios, por la misma razon que los
+                // ids: sembrar dos veces tiene que dar la misma base. Los dos
+                // sellos solo necesitan ser estables y opacos.
+                SecurityStamp = id.ToString("N").ToUpperInvariant(),
+                ConcurrencyStamp = id.ToString()
+            };
+        }
+
+        var management = Staff(
+            SeedIds.Management, "Gerencia", "gerencia@aura-cabanas.test", UserRole.Admin, active: true);
+
+        var reception = Staff(
+            SeedIds.Reception, "Recepción", "recepcion@aura-cabanas.test", UserRole.Staff, active: true);
 
         // No es una persona: es el autor de lo que entra por web, iCal o
         // webhook y necesita un responsable en la tabla.
-        var system = new E.User
-        {
-            Id = SeedIds.SystemUser,
-            PropertyId = SeedIds.Property,
-            FullName = "Sistema",
-            Email = "sistema@aura-cabanas.test",
-            PasswordHash = noLogin,
-            Role = UserRole.Staff,
-            IsActive = false
-        };
+        var system = Staff(
+            SeedIds.SystemUser, "Sistema", "sistema@aura-cabanas.test", UserRole.Staff, active: false);
 
         db.Users.AddRange(management, reception, system);
 

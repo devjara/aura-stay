@@ -581,6 +581,161 @@ necesitarán portador. El paquete entra con la primera de esas APIs, no antes:
 añadir un esquema de autenticación que nadie usa es superficie de ataque sin
 contrapartida.
 
+---
+
+## 12. ASP.NET Core Identity, como biblioteca
+
+El panel ya no tiene autenticación propia: tiene **Identity por debajo de
+nuestra pantalla**. No entra su interfaz generada, ni sus páginas Razor, ni sus
+tablas de roles. Entra lo que de verdad aporta.
+
+### Por qué, si el hasheo ya estaba bien
+
+Lo estaba, y mejor de lo que suele asumirse: el hasher propio iba a **600 000
+iteraciones** frente a las 100 000 que Identity trae de serie. El motivo de
+migrar no era el hasheo.
+
+Era **el hueco de la sesión**. `IsActive` solo se miraba al entrar, y la cookie
+es deslizante: en el equipo de recepción, que nunca cierra el navegador, una
+sesión podía durar indefinidamente. Desactivabas a alguien y seguía dentro.
+Cambiarle la contraseña tampoco lo echaba.
+
+Eso en Identity es el **sello de seguridad**, y detrás vienen tres cosas más que
+son exactamente donde la autenticación hecha a mano se rompe: bloqueo
+persistido, tokens de restablecimiento firmados y con caducidad, y segundo
+factor.
+
+| Pieza | Antes | Ahora |
+|---|---|---|
+| Invalidar sesiones abiertas | no existía | sello de seguridad, recomprobado cada 5 min |
+| Bloqueo por intentos | en memoria, se borraba al reiniciar | `auth.Users.LockoutEnd`, sobrevive al reinicio |
+| Tokens de restablecimiento | no existían | proveedores de token de Identity |
+| Segundo factor | no existía | columnas y tablas listas, sin usar |
+
+### Lo que se conservó porque Identity no lo trae
+
+- **El freno por dirección IP.** Identity bloquea por cuenta, no por origen. Los
+  dos límites son distintos a propósito: 5 por cuenta y 30 por IP, porque el
+  personal del hotel comparte una dirección pública y con un límite único se
+  bloquearían entre ellos.
+- **El hash señuelo**, para que el formulario no delate qué correos existen.
+  Identity no tiene nada equivalente —`CheckPasswordAsync` necesita un usuario—
+  así que `LoginDecoy` construye el señuelo con **el mismo `IPasswordHasher`**
+  que las cuentas reales, y lo calcula **una vez por proceso**: hacerlo en cada
+  intento costaría dos pasadas de PBKDF2 en vez de una y un correo inexistente
+  tardaría el doble que uno real, que es el mismo oráculo al revés.
+- **Las 600 000 iteraciones**, puestas explícitamente. De paso se gana el PRF:
+  Identity v3 usa **HMAC-SHA512** y el hasher propio era SHA256. Verificado
+  decodificando la cabecera del hash guardado: `v1, prf=2 (HMACSHA512),
+  600000 iteraciones, sal de 16 B, subclave de 32 B`.
+
+### Los puntos de extensión, que es donde está el trabajo
+
+**`AuraStayClaimsFactory`** no es un adorno: es **obligatoria**. El validador
+del sello no solo comprueba el sello —cuando coincide, **regenera el principal**
+con esta fábrica y reemplaza la cookie. Con los claims añadidos a mano al
+iniciar sesión, como estaban antes, la primera revalidación los borraría y a los
+cinco minutos `SessionTenantContext` se quedaría sin propiedad: **el panel se
+vaciaría solo, sin ningún error**. Aquí los pone la fábrica, así que cada
+regeneración los vuelve a escribir.
+
+**`SecurityStampInterceptor`** rota el sello cuando cambia `IsActive`, `Role`,
+`PropertyId` o `PasswordHash`. Va en un interceptor y no en los sitios que
+escriben porque que una pantalla de administración futura se acuerde de rotarlo
+es justo lo que no hay que confiar a la memoria de nadie: el día que se olvide,
+el despido no tendrá efecto y no habrá ningún error que lo delate.
+
+Tiene un detalle que hundía la primera versión: el almacén de Identity actualiza
+con `Context.Update(user)`, que marca la entidad **entera** como modificada.
+Mirando solo `IsModified`, cada intento fallido de contraseña —que únicamente
+incrementa el contador— parecería un cambio de rol, de propiedad y de estado a
+la vez, y le cerraría al usuario sus otras sesiones por equivocarse al teclear.
+Se compara **valor original contra valor actual**, y hay un test dedicado a ese
+caso.
+
+**`AuraStaySignInManager`** añade `IsActive` a `CanSignInAsync`, pero **el login
+del panel no pasa por `PasswordSignInAsync`**, y es deliberado:
+`PreSignInCheck` corre *antes* de verificar la contraseña, así que responde «no
+permitido» a quien solo acertó el correo de una cuenta desactivada —un oráculo
+de enumeración—. `AuthService` compone los primitivos de `UserManager` en el
+orden que no filtra nada: freno, bloqueo, contraseña y **solo entonces**
+`IsActive`. Es lo que hace `CheckPasswordSignInAsync` por dentro, con los pasos
+en otro orden.
+
+**`AuraStayPasswordValidator`** conecta la regla del proyecto —tres clases de
+cuatro— al punto de extensión de Identity, cuyos interruptores son «mayúscula Y
+dígito Y símbolo». Los de Identity quedan apagados y la longitud mínima se deja
+en los dos sitios, para que siga habiendo un suelo si algún día se quita el
+validador.
+
+**Un detalle del cableado que es una trampa:** `AddIdentityCookies()` engancha
+el validador del sello asignando `options.Events = new CookieAuthenticationEvents
+{ … }`. Nuestra configuración de la cookie asigna **la propiedad**
+`options.Events.OnRedirectToLogin` y no el objeto entero; sustituirlo borraría
+el validador en silencio y la sesión dejaría de revalidarse sin que nada lo
+delatara. Está comentado en `Program.cs`.
+
+### El modelo
+
+`User` hereda de `IdentityUser<Guid>` y se mapea a **`auth.Users`**, así que las
+claves ajenas desde bloqueos, reglas y reservas **no se tocaron**. El contexto
+hereda de `IdentityUserContext` y no de `IdentityDbContext`: nada de
+`AspNetRoles` ni `AspNetUserRoles`, que serían dos tablas y un JOIN para guardar
+un enum de tres valores. Las auxiliares se renombran a `auth.UserClaims`,
+`auth.UserLogins` y `auth.UserTokens`.
+
+Decisión tomada: **una cuenta por persona, correo único global**, con la
+propiedad en el claim. Los dos índices son únicos **en la base** y no solo en
+código: `RequireUniqueEmail` lo valida el `UserValidator` en memoria y antes de
+insertar, así que dos altas simultáneas pasan las dos.
+
+El centinela `NO-LOGIN::…` desapareció: la semilla deja `PasswordHash` en
+**NULL**, que Identity ya entiende como que esa cuenta no puede entrar. Un
+estado menos que inventar.
+
+### La migración lleva SQL escrito a mano, y hacía falta
+
+`20261126210208_IdentityEnAuthUsers` rellena las filas existentes antes de crear
+los índices únicos. Dos motivos:
+
+1. `UserName`, `NormalizedUserName` y `NormalizedEmail` entran como NOT NULL con
+   `""` por defecto: tres usuarios con el mismo valor vacío y el índice único
+   falla.
+2. `PasswordHash` se pone a **NULL**. El formato anterior era propio
+   (`pbkdf2-sha256$…`) y el hasher de Identity espera base64: no es que no
+   verifique, es que `VerifyHashedPassword` lanzaría `FormatException`. Dejar el
+   hash viejo convertiría cada intento de acceso en un error 500.
+
+### Verificado corriendo, no solo compilado
+
+- Migración aplicada sobre la base de desarrollo **con datos**; las tres filas
+  quedaron con su `UserName`, su correo normalizado, su sello y `LockoutEnabled`.
+- `--set-password` fija la contraseña por el token de restablecimiento, rechaza
+  una de dos clases con el mensaje de la política y falla con código 1 si el
+  correo no existe.
+- Acceso correcto desde el navegador: entra al panel con el shell de Vyzor
+  intacto.
+- **El sello cierra la sesión abierta.** Con el intervalo de revalidación puesto
+  temporalmente a cero, se rotó el `SecurityStamp` en la base con la sesión
+  viva: la siguiente petición acabó en
+  `/login?ReturnUrl=%2Fhospitality%2Fbookings&expired=true`, con el aviso ámbar y
+  el destino conservado. Luego se restauró a 5 minutos.
+- **El bloqueo sobrevive al reinicio.** Cinco fallos dejaron `LockoutEnd` en la
+  base; se reinició la aplicación —lo que vacía el freno en memoria— y el acceso
+  con la contraseña **correcta** siguió rechazado, con `Cuenta bloqueada por
+  intentos` en el log, que es la rama de Identity y no la nuestra. Al vencer el
+  minuto, entró.
+- 340 pruebas en verde, 0 avisos. Las nuevas cubren la política, su traducción a
+  `IdentityResult`, los claims del dominio, que el aislamiento multi-propiedad
+  lee lo que la fábrica escribe, y las seis ramas del interceptor.
+
+### Lo que no se probó con tests
+
+`AuraStaySignInManager.CanSignInAsync` y la clase base de la fábrica necesitan
+un `UserManager` con su almacén y una base detrás. La parte propia de la fábrica
+se extrajo a `DomainClaims`, que es pura y sí se prueba; el resto es código del
+framework y se comprobó en el navegador.
+
 ## Fallos encontrados y corregidos
 
 Los que costaron tiempo y conviene no repetir:
@@ -634,11 +789,11 @@ veces).
 
 ## Estado de las pruebas
 
-**335 tests, todos en verde.**
+**340 tests, todos en verde.**
 
 | Área | Tests | Qué cubren |
 |---|---|---|
-| `tests/.../Common/` | 175 | Saneado y validación (101): teléfonos (incluidos los internacionales: longitud por país, lada pegada dentro del número, agrupación, enlaces, país comodín), nombres, correos (con el string exacto de basura que se colaba), códigos, invisibles. Autenticación (51): hasheo, freno de intentos, redirección local. Aislamiento multi-propiedad (23): la claim de propiedad y el SQL que sale de ella |
+| `tests/.../Common/` | 175 | Saneado y validación (101): teléfonos (incluidos los internacionales: longitud por país, lada pegada dentro del número, agrupación, enlaces, país comodín), nombres, correos (con el string exacto de basura que se colaba), códigos, invisibles. Autenticación (31): política de contraseña y su traducción a `IdentityResult`, freno de intentos, redirección local. Identity (21): los claims del dominio, que el aislamiento lee lo que la fábrica escribe, y las seis ramas del interceptor del sello. Aislamiento multi-propiedad (23): la claim de propiedad y el SQL que sale de ella |
 | `tests/.../Availability/` | 39 | 15 de geometría de medias celdas (con un barrido que comprueba que ningún tramo pinta fuera de la ventana en 7, 14 o 30 días) y 24 del servicio |
 | `tests/.../ManualBlocks/` | 42 | 9 de fases y recorte de noches, 13 del filtro, 20 del servicio: las tres ramas de liberar, todo-o-nada del lote, editar sin chocar consigo mismo, KPIs estables al filtrar e invariantes del seed |
 | `tests/.../RateRules/` | 69 | 20 de modelo (vigencia inclusiva, máscara de días, traslape que mira días, porcentaje contra la base), 16 del filtro (los 5 estados y los 4 grupos de días) y 33 del servicio: resolución por prioridad y desempate, que el veredicto del aviso coincida con quien cobra, alta en lote, edición que no refresca la fecha de alta, apagado, borrado y KPIs |
@@ -701,7 +856,10 @@ su lógica, **no en su pintado**: queda pendiente la pasada de navegador.
 | Pasada de navegador de Reglas de tarifa | Modal, chips de día, atajos, aviso de traslape, switch en fila, duplicar y borrado en dos pasos |
 | Aislamiento multi-propiedad **sin prueba en vivo** | `ITenantContext` ya lee la claim `property_id` de la sesión (apartado 11), con 23 tests, el SQL generado comprobado y el camino HTTP verificado en el navegador. Lo que no se puede comprobar todavía es el extremo: **ninguna vista consulta EF**, todas siguen con los mocks, así que no hay pantalla donde ver el filtro actuar sobre datos reales. El primer servicio con EF es esa prueba |
 | Segunda propiedad para probar el aislamiento | La semilla trae **una sola** propiedad y sus tres usuarios, así que no existe el escenario donde el filtro tiene algo que ocultar. Hace falta una segunda propiedad con su usuario para ver que no se cruzan |
-| Recuperación de contraseña sin envío | Responde el mensaje genérico y escribe en el log; no hay módulo de notificaciones por donde mandar el correo |
+| Recuperación de contraseña sin envío | Responde el mensaje genérico y escribe en el log; no hay módulo de notificaciones por donde mandar el correo. El token ya se puede generar: los proveedores de Identity están registrados y `auth.UserTokens` existe |
+| **Sin pantalla de usuarios** | El interceptor del sello está probado y cableado, pero **nada en la interfaz cambia `IsActive`, el rol ni la propiedad todavía**: hoy solo se puede hacer por SQL, y por SQL el interceptor no se dispara. La pantalla de administración es lo que cierra el círculo |
+| `ExecuteUpdate` no dispara el interceptor | Es la contrapartida de usar el rastreador de cambios como fuente de verdad. `--set-password` ya se pasó a `UserManager` por eso; quien escriba en lote sobre `auth.Users` tiene que rotar el sello a mano |
+| Segundo factor sin activar | Las columnas (`TwoFactorEnabled`) y los proveedores de token están, pero nada lo ofrece ni lo exige. Entra con la segunda etapa, junto al envío de correo |
 | Roles sin usar | La cookie lleva `ClaimTypes.Role`, pero ninguna vista exige rol todavía: `AuthorizeRouteView` ya tiene el mensaje de "no tienes acceso" preparado para cuando se declaren |
 | Tests de `OverlayAnimator`, `Money` y `PricingEngineMock` | Es lógica pura en C# y hoy no tiene ni un test; la cotización en vivo del modal de alta no se valida en ninguna parte |
 

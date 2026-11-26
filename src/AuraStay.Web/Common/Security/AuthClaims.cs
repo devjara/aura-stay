@@ -26,4 +26,15 @@ public static class AuthClaims
     /// rol.
     /// </remarks>
     public const string PropertyId = "property_id";
+
+    /// <summary>
+    /// Nombre para mostrar: «Gerencia», «Recepción».
+    /// </summary>
+    /// <remarks>
+    /// Propio y no <c>ClaimTypes.Name</c>, que Identity reserva para
+    /// <c>UserName</c> —aquí el correo— al construir el principal. Son dos
+    /// cosas distintas: con qué entras y cómo te llamas. Es el claim que
+    /// sustituirá a los <c>CurrentStaff</c> clavados en las vistas.
+    /// </remarks>
+    public const string FullName = "full_name";
 }

@@ -1,4 +1,5 @@
 using AuraStay.Web.Common.Persistence.Entities;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace AuraStay.Web.Common.Persistence;
@@ -28,13 +29,30 @@ public interface ITenantContext
 /// Contexto de datos de AuraStay. Multi-esquema: <c>auth</c>, <c>core</c>,
 /// <c>cms</c>, <c>events</c>, <c>restaurant</c> y <c>notify</c>.
 /// </summary>
+/// <remarks>
+/// <para>
+/// Hereda de <see cref="IdentityUserContext{TUser, TKey}"/> y <b>no</b> de
+/// <c>IdentityDbContext</c>: la segunda añadiría <c>AspNetRoles</c> y
+/// <c>AspNetUserRoles</c>, dos tablas y un JOIN para guardar un enum de tres
+/// valores del dominio. El rol vive como columna en <c>auth.Users</c> y viaja
+/// en la sesión como <c>ClaimTypes.Role</c>, así que
+/// <c>[Authorize(Roles = …)]</c> funciona igual.
+/// </para>
+/// <para>
+/// Las tablas que sí entran —usuarios, claims, inicios de sesión externos y
+/// tokens— se renombran y se mueven al esquema <c>auth</c> en
+/// <c>AuthConfigurations</c>.
+/// </para>
+/// </remarks>
 public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant)
-    : DbContext(options)
+    : IdentityUserContext<User, Guid>(options)
 {
     private readonly ITenantContext _tenant = tenant;
 
     // auth
-    public DbSet<User> Users => Set<User>();
+    //
+    // `Users` la declara IdentityUserContext, junto con UserClaims,
+    // UserLogins y UserTokens.
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     // core

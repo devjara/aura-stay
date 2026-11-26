@@ -1,11 +1,11 @@
 using System.Security.Claims;
 using AuraStay.Web.Common.Input;
-using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Persistence.Entities;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Common.Validation;
+using AuraStay.Web.Features.Auth.Identity;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 
 namespace AuraStay.Web.Features.Auth.Services;
 
@@ -43,18 +43,39 @@ public readonly record struct LoginResult(LoginOutcome Outcome, TimeSpan RetryAf
 }
 
 /// <summary>
-/// Autenticación del panel con cookie <c>HttpOnly</c>.
+/// Autenticación del panel: ASP.NET Core Identity con cookie <c>HttpOnly</c>.
 /// </summary>
 /// <remarks>
+/// <para>
+/// <b>Identity como biblioteca, no como producto.</b> La pantalla de acceso es
+/// nuestra —diseño, renderizado estático, recuperación en línea— y por debajo
+/// están los primitivos de Identity: el hasheo, el bloqueo por intentos
+/// persistido, el sello de seguridad que cierra sesiones abiertas y los
+/// proveedores de token. No entra su interfaz generada ni sus tablas de roles.
+/// </para>
+/// <para>
 /// <b>Cookie y no JWT en el navegador.</b> En Blazor Server el estado vive en
 /// el circuito del servidor; un token accesible desde JavaScript quedaría
 /// expuesto a cualquier XSS, y dentro del circuito SignalR no hay respuesta
 /// HTTP donde escribir cabeceras, así que no habría forma de rotarlo de modo
 /// seguro. Los JWT y <c>auth.RefreshTokens</c> son para las Minimal APIs
 /// públicas de las cuatro pieles, que no tienen circuito.
+/// </para>
+/// <para>
+/// <b>Por qué no se llama a <c>PasswordSignInAsync</c>.</b> Ese método corre
+/// <c>PreSignInCheck</c> antes de verificar la contraseña, así que responde
+/// «no permitido» a quien solo acertó el correo de una cuenta desactivada: un
+/// oráculo de enumeración. Aquí se componen los primitivos de
+/// <c>UserManager</c> en el orden que no filtra nada —freno, bloqueo,
+/// contraseña y solo entonces <c>IsActive</c>— que es exactamente lo que hace
+/// <c>CheckPasswordSignInAsync</c> por dentro, con los pasos puestos en otro
+/// orden.
+/// </para>
 /// </remarks>
 public sealed class AuthService(
-    AppDbContext db,
+    UserManager<User> users,
+    SignInManager<User> signIn,
+    LoginDecoy decoy,
     LoginThrottle throttle,
     ILogger<AuthService> log)
 {
@@ -72,8 +93,13 @@ public sealed class AuthService(
     {
         var address = http.Connection.RemoteIpAddress?.ToString();
 
-        // El freno va primero: así un ataque no llega ni a la base de datos ni
-        // a gastar 600.000 iteraciones de PBKDF2 por intento.
+        // El freno por dirección va primero: así un ataque no llega ni a la
+        // base de datos ni a gastar las iteraciones de PBKDF2 de un intento.
+        //
+        // Complementa el bloqueo de Identity y no lo sustituye: el de Identity
+        // es por cuenta y persiste en la base; este es por origen y vive en
+        // memoria. El personal del hotel comparte una IP pública, así que los
+        // dos límites son distintos a propósito.
         var verdict = throttle.Check(email, address);
 
         if (verdict.Blocked)
@@ -83,58 +109,54 @@ public sealed class AuthService(
         }
 
         var normalized = email.Trim().ToLowerInvariant();
+        var user = await users.FindByEmailAsync(normalized);
 
-        var user = await db.Users
-            .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Email == normalized, ct);
-
-        // Se verifica siempre, incluso sin usuario, contra un hash señuelo:
-        // responder rápido cuando el correo no existe delata qué cuentas hay.
-        var hash = user?.PasswordHash ?? PasswordHasher.DecoyHash;
-        var valid = PasswordHasher.Verify(hash, password);
-
-        if (user is null || !valid)
+        if (user is null)
         {
+            // Se gasta el tiempo igual, contra un hash señuelo: responder
+            // rápido cuando el correo no existe delata qué cuentas hay.
+            decoy.Spend(password);
             throttle.RegisterFailure(email, address);
             log.LogInformation("Credenciales incorrectas para {Email} desde {Address}.", normalized, address);
 
             return new LoginResult(LoginOutcome.InvalidCredentials);
         }
 
-        if (!user.IsActive)
+        if (await users.IsLockedOutAsync(user))
         {
-            // No cuenta como fallo del freno: la contraseña era correcta, y
-            // castigar a quien acierta no frena ningún ataque.
-            log.LogInformation("Usuario desactivado intentó entrar: {Email}.", normalized);
-            return new LoginResult(LoginOutcome.Inactive);
+            log.LogWarning("Cuenta bloqueada por intentos: {Email}.", normalized);
+            return new LoginResult(LoginOutcome.Throttled, RemainingLockout(user));
+        }
+
+        if (!await users.CheckPasswordAsync(user, password))
+        {
+            // Identity cuenta el fallo y bloquea la cuenta al llegar al tope.
+            await users.AccessFailedAsync(user);
+            throttle.RegisterFailure(email, address);
+
+            log.LogInformation("Credenciales incorrectas para {Email} desde {Address}.", normalized, address);
+
+            // Si este intento fue el que colmó el vaso, el mensaje honesto es
+            // el del freno y no el de credenciales.
+            return await users.IsLockedOutAsync(user)
+                ? new LoginResult(LoginOutcome.Throttled, RemainingLockout(user))
+                : new LoginResult(LoginOutcome.InvalidCredentials);
+        }
+
+        if (user.AccessFailedCount > 0)
+        {
+            await users.ResetAccessFailedCountAsync(user);
         }
 
         throttle.RegisterSuccess(email);
 
-        var claims = new List<Claim>(5)
+        if (!user.IsActive)
         {
-            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new(ClaimTypes.Name, user.FullName),
-            new(ClaimTypes.Email, user.Email),
-            new(ClaimTypes.Role, user.Role.ToString())
-        };
-
-        // La claim de propiedad se OMITE cuando el usuario no tiene ninguna,
-        // en vez de ir vacía.
-        //
-        // Solo un SuperAdmin está en ese caso, y quien decide el acceso total
-        // es el rol. `SessionTenantContext` exige exactamente una claim y que
-        // sea un Guid, así que una cadena vacía no valdría de nada: no se
-        // distingue de un valor corrupto. El resultado es que una sesión sin
-        // claim de propiedad y sin rol SuperAdmin no ve ninguna fila, que es
-        // la dirección correcta del fallo.
-        if (user.PropertyId is { } propertyId)
-        {
-            claims.Add(new Claim(AuthClaims.PropertyId, propertyId.ToString()));
+            // No cuenta como fallo de ningún freno: la contraseña era
+            // correcta, y castigar a quien acierta no frena ningún ataque.
+            log.LogInformation("Usuario desactivado intentó entrar: {Email}.", normalized);
+            return new LoginResult(LoginOutcome.Inactive);
         }
-
-        var identity = new ClaimsIdentity(
-            claims, CookieAuthenticationDefaults.AuthenticationScheme);
 
         var properties = new AuthenticationProperties
         {
@@ -147,15 +169,14 @@ public sealed class AuthService(
             AllowRefresh = true
         };
 
-        await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
-            new ClaimsPrincipal(identity), properties);
+        // Los claims no se construyen aquí: los pone AuraStayClaimsFactory,
+        // que es también la que usa el validador del sello al regenerar la
+        // cookie. Montarlos a mano en este punto haría que la primera
+        // revalidación los borrase.
+        await signIn.SignInAsync(user, properties);
 
-        // La marca de último acceso se escribe aparte del AsNoTracking de
-        // arriba: la consulta de login no debe arrastrar una entidad
-        // rastreada solo para esto.
-        await db.Users
-            .Where(u => u.Id == user.Id)
-            .ExecuteUpdateAsync(set => set.SetProperty(u => u.LastLoginAtUtc, DateTime.UtcNow), ct);
+        user.LastLoginAtUtc = DateTime.UtcNow;
+        await users.UpdateAsync(user);
 
         log.LogInformation("Sesión iniciada: {Email} ({Role}), persistente={Persistent}.",
             user.Email, user.Role, staySignedIn);
@@ -163,11 +184,21 @@ public sealed class AuthService(
         return new LoginResult(LoginOutcome.Success);
     }
 
+    private static TimeSpan RemainingLockout(User user)
+    {
+        var left = (user.LockoutEnd ?? DateTimeOffset.UtcNow) - DateTimeOffset.UtcNow;
+
+        return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+    }
+
     public async Task SignOutAsync(HttpContext http)
     {
         var who = http.User.FindFirst(ClaimTypes.Email)?.Value;
 
-        await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        // El de Identity y no `http.SignOutAsync`: borra también las cookies
+        // auxiliares de acceso externo y de segundo factor, que es lo que
+        // hace falta el día que alguna de las dos se use.
+        await signIn.SignOutAsync();
 
         log.LogInformation("Sesión cerrada: {Email}.", who ?? "(anónimo)");
     }
@@ -183,18 +214,19 @@ public sealed class AuthService(
     /// Todavía <b>no envía nada</b>: no hay módulo de notificaciones, así que
     /// no hay por dónde mandar el correo. Queda registrado en el log y nada
     /// más. Es deliberado y no un olvido: fingir el envío dejaría al personal
-    /// esperando un mensaje que no existe.
+    /// esperando un mensaje que no existe. Cuando exista, el token sale de
+    /// <c>GeneratePasswordResetTokenAsync</c>, que ya está disponible porque
+    /// los proveedores de token de Identity están registrados.
     /// </remarks>
     public async Task RequestPasswordResetAsync(string email, CancellationToken ct = default)
     {
         var normalized = email.Trim().ToLowerInvariant();
-
-        var exists = await db.Users.AnyAsync(u => u.Email == normalized && u.IsActive, ct);
+        var user = await users.FindByEmailAsync(normalized);
 
         log.LogWarning(
             "Recuperación de contraseña solicitada para {Email} (existe={Exists}). " +
             "No se envió correo: el módulo de notificaciones no está construido.",
-            normalized, exists);
+            normalized, user is { IsActive: true });
     }
 
     /// <summary>
@@ -202,28 +234,41 @@ public sealed class AuthService(
     /// <c>--set-password</c>, nunca una ruta web.
     /// </summary>
     /// <remarks>
-    /// No hay contraseñas por defecto en el repositorio. La semilla deja un
-    /// centinela que no verifica nunca, y la primera contraseña real la pone
-    /// quien administra la instalación desde la consola, de modo que nunca
-    /// llega a estar escrita en el código.
+    /// <para>
+    /// No hay contraseñas por defecto en el repositorio. La semilla deja las
+    /// cuentas <b>sin hash</b>, que Identity ya entiende como que no pueden
+    /// entrar, y la primera contraseña real la pone quien administra la
+    /// instalación desde la consola, de modo que nunca llega a estar escrita
+    /// en el código.
+    /// </para>
+    /// <para>
+    /// Va por el token de restablecimiento de Identity y no escribiendo el
+    /// hash: así corre la validación de contraseña, se rota el sello de
+    /// seguridad —y por tanto se cierran las sesiones abiertas de esa
+    /// persona— y queda una sola ruta para cambiar una contraseña.
+    /// </para>
     /// </remarks>
     public async Task<bool> SetPasswordAsync(string email, string password, CancellationToken ct = default)
     {
-        if (!PasswordHasher.IsAcceptable(password, out var problem))
+        var normalized = email.Trim().ToLowerInvariant();
+        var user = await users.FindByEmailAsync(normalized);
+
+        if (user is null)
         {
-            log.LogError("Contraseña rechazada: {Problem}", problem);
+            log.LogError("No existe ningún usuario con el correo {Email}.", normalized);
             return false;
         }
 
-        var normalized = email.Trim().ToLowerInvariant();
+        var token = await users.GeneratePasswordResetTokenAsync(user);
+        var result = await users.ResetPasswordAsync(user, token, password);
 
-        var changed = await db.Users
-            .Where(u => u.Email == normalized)
-            .ExecuteUpdateAsync(set => set.SetProperty(u => u.PasswordHash, PasswordHasher.Hash(password)), ct);
-
-        if (changed == 0)
+        if (!result.Succeeded)
         {
-            log.LogError("No existe ningún usuario con el correo {Email}.", normalized);
+            foreach (var error in result.Errors)
+            {
+                log.LogError("Contraseña rechazada ({Code}): {Description}", error.Code, error.Description);
+            }
+
             return false;
         }
 

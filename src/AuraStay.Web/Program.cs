@@ -1,7 +1,11 @@
 using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Persistence.Entities;
+using AuraStay.Web.Common.Persistence.Interceptors;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Components;
+using AuraStay.Web.Features.Auth.Identity;
 using AuraStay.Web.Features.Auth.Services;
+using Microsoft.AspNetCore.Identity;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -56,21 +60,41 @@ namespace AuraStay.Web
                 builder.Services.AddScoped<ITenantContext, SessionTenantContext>();
             }
 
-            builder.Services.AddDbContext<AppDbContext>(options =>
-                options.UseSqlServer(
-                    builder.Configuration.GetConnectionString("AuraStay"),
-                    sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", "core")));
+            // Sin estado, asi que singleton. Lo resuelve el AddDbContext de
+            // abajo por la sobrecarga que recibe el proveedor de servicios.
+            builder.Services.AddSingleton<SecurityStampInterceptor>();
 
-            // ── Autenticacion ──
+            builder.Services.AddDbContext<AppDbContext>((services, options) =>
+                options
+                    .UseSqlServer(
+                        builder.Configuration.GetConnectionString("AuraStay"),
+                        sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", "core"))
+
+                    // Rota el sello de seguridad cuando cambia algo que debe
+                    // cerrar las sesiones abiertas de ese usuario: IsActive,
+                    // rol, propiedad o contrasena. Va aqui y no en los sitios
+                    // que escriben, para que no dependa de que nadie se
+                    // acuerde el dia que exista la pantalla de usuarios.
+                    .AddInterceptors(services.GetRequiredService<SecurityStampInterceptor>()));
+
+            // ── Autenticacion: ASP.NET Core Identity con cookie HttpOnly ──
             //
-            // Cookie HttpOnly y no JWT en el navegador: en Blazor Server el
-            // estado vive en el circuito, un token accesible desde JavaScript
-            // quedaria expuesto a cualquier XSS, y dentro del circuito SignalR
-            // no hay respuesta HTTP donde rotarlo. Los JWT y auth.RefreshTokens
-            // son para las Minimal APIs publicas de las cuatro pieles.
+            // Cookie y no JWT en el navegador: en Blazor Server el estado vive
+            // en el circuito, un token accesible desde JavaScript quedaria
+            // expuesto a cualquier XSS, y dentro del circuito SignalR no hay
+            // respuesta HTTP donde rotarlo. Los JWT y auth.RefreshTokens son
+            // para las Minimal APIs publicas de las cuatro pieles.
+            //
+            // AddIdentityCookies registra los tres esquemas de Identity -el de
+            // aplicacion, el externo y el de segundo factor- y, sobre todo,
+            // engancha SecurityStampValidator al evento OnValidatePrincipal de
+            // la cookie de aplicacion. Ese enganche es lo que hace que
+            // desactivar a alguien le cierre la sesion abierta.
             builder.Services
-                .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-                .AddCookie(options =>
+                .AddAuthentication(IdentityConstants.ApplicationScheme)
+                .AddIdentityCookies();
+
+            builder.Services.ConfigureApplicationCookie(options =>
                 {
                     options.Cookie.Name = AuthService.CookieName;
 
@@ -100,6 +124,11 @@ namespace AuraStay.Web
                     options.ExpireTimeSpan = TimeSpan.FromHours(8);
                     options.SlidingExpiration = true;
 
+                    // OJO: se asigna la PROPIEDAD del evento y no el objeto
+                    // Events entero. AddIdentityCookies ya puso ahi el
+                    // validador del sello de seguridad, y sustituir el objeto
+                    // lo borraria en silencio: la sesion dejaria de
+                    // revalidarse y nada lo delataria.
                     options.Events.OnRedirectToLogin = context =>
                     {
                         // Si el navegador mando la cookie y aun asi estamos
@@ -121,6 +150,71 @@ namespace AuraStay.Web
                     };
                 });
 
+            // AddIdentityCore y no AddIdentity: la segunda monta tambien sus
+            // esquemas de cookie por su cuenta, y los suyos ya los puso
+            // AddIdentityCookies arriba con nuestras opciones. Identity entra
+            // aqui como biblioteca -hasheo, bloqueo persistido, sello de
+            // seguridad y proveedores de token- detras de nuestra pantalla.
+            builder.Services
+                .AddIdentityCore<User>(options =>
+                {
+                    options.User.RequireUniqueEmail = true;
+
+                    // Nada de confirmar correo: no hay modulo de
+                    // notificaciones por donde mandar el mensaje, y exigirlo
+                    // dejaria a todo el personal fuera.
+                    options.SignIn.RequireConfirmedAccount = false;
+                    options.SignIn.RequireConfirmedEmail = false;
+                    options.SignIn.RequireConfirmedPhoneNumber = false;
+
+                    // Los interruptores de clase de caracter quedan apagados
+                    // porque la regla del proyecto es "tres clases de cuatro"
+                    // y no "todas": la impone AuraStayPasswordValidator, que
+                    // se suma al validador de serie. La longitud minima se
+                    // deja tambien aqui, para que siga habiendo un suelo si
+                    // algun dia se quita ese validador.
+                    options.Password.RequiredLength = PasswordPolicy.MinLength;
+                    options.Password.RequiredUniqueChars = 1;
+                    options.Password.RequireLowercase = false;
+                    options.Password.RequireUppercase = false;
+                    options.Password.RequireDigit = false;
+                    options.Password.RequireNonAlphanumeric = false;
+
+                    // El bloqueo por cuenta, que ahora persiste en la base y
+                    // sobrevive a un reinicio. El freno por direccion sigue
+                    // siendo LoginThrottle, con limites mas holgados: el
+                    // personal del hotel comparte una IP publica.
+                    options.Lockout.MaxFailedAccessAttempts = 5;
+                    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(1);
+                    options.Lockout.AllowedForNewUsers = true;
+                })
+                .AddEntityFrameworkStores<AppDbContext>()
+                .AddSignInManager<AuraStaySignInManager>()
+                .AddClaimsPrincipalFactory<AuraStayClaimsFactory>()
+                .AddPasswordValidator<AuraStayPasswordValidator>()
+
+                // Proveedores de token: los necesita el restablecimiento de
+                // contrasena y, el dia que entre, el segundo factor.
+                .AddDefaultTokenProviders();
+
+            // 600.000 iteraciones y no las 100.000 que trae Identity de serie.
+            // Es el valor que ya usaba el hasher propio que esto sustituye, y
+            // bajarlo al migrar seria debilitar el sistema mientras se le llama
+            // blindarlo.
+            builder.Services.Configure<PasswordHasherOptions>(options =>
+            {
+                options.IterationCount = 600_000;
+            });
+
+            // Cada cuanto se recomprueba el sello contra la base. Media hora
+            // es el valor de serie y es demasiado para un panel de hotel:
+            // despedir a alguien tiene que surtir efecto en minutos. Cinco
+            // minutos cuestan una consulta por sesion y por ventana.
+            builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+            {
+                options.ValidationInterval = TimeSpan.FromMinutes(5);
+            });
+
             builder.Services.AddAuthorization();
 
             // Hace llegar el usuario autenticado a AuthorizeRouteView y
@@ -131,6 +225,7 @@ namespace AuraStay.Web
             // para toda la aplicacion. Si fuera scoped, cada circuito
             // empezaria de cero y el freno no frenaria nada.
             builder.Services.AddSingleton<LoginThrottle>();
+            builder.Services.AddScoped<LoginDecoy>();
             builder.Services.AddScoped<AuthService>();
 
             // ── Slices de dominio ──
