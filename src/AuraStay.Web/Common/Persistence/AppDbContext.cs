@@ -11,8 +11,9 @@ namespace AuraStay.Web.Common.Persistence;
 /// Existe antes que la autenticación a propósito: los filtros globales se
 /// escriben una sola vez, al crear el modelo, y añadirlos después obligaría a
 /// revisar cada consulta ya escrita para ver si se colaba datos de otra
-/// propiedad. La implementación de desarrollo devuelve la propiedad semilla;
-/// cuando entre el JWT, se cambia esta clase y no las consultas.
+/// propiedad. Lo implementa <see cref="SessionTenantContext"/>, que lee la
+/// claim de propiedad de la sesión, y las consultas no han tenido que
+/// cambiar al llegar la autenticación.
 /// </remarks>
 public interface ITenantContext
 {

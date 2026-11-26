@@ -33,9 +33,28 @@ namespace AuraStay.Web
             builder.Services.AddScoped<SessionService>();
             builder.Services.AddScoped<ScriptLoaderService>();
             // ── Persistencia ──
+            //
             // El ITenantContext va antes del DbContext porque los filtros
             // globales del modelo lo consumen.
-            builder.Services.AddScoped<ITenantContext, DevTenantContext>();
+            //
+            // Dos implementaciones, y la elige el modo de arranque y no la
+            // configuracion. Las herramientas de consola corren sin peticion y
+            // sin sesion, asi que con el contexto de sesion no verian ninguna
+            // fila y no podrian sembrar; y a la inversa, un interruptor de
+            // "ver todo" que se pudiera activar en caliente, por configuracion
+            // o por una cabecera, seria la forma mas silenciosa de anular el
+            // aislamiento multi-propiedad.
+            var herramientaDeConsola =
+                args.Contains("--seed") || args.Contains("--set-password");
+
+            if (herramientaDeConsola)
+            {
+                builder.Services.AddScoped<ITenantContext, SystemTenantContext>();
+            }
+            else
+            {
+                builder.Services.AddScoped<ITenantContext, SessionTenantContext>();
+            }
 
             builder.Services.AddDbContext<AppDbContext>(options =>
                 options.UseSqlServer(

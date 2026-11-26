@@ -61,9 +61,6 @@ public sealed class AuthService(
     /// <summary>Nombre de la cookie. Sin versión ni marca del framework.</summary>
     public const string CookieName = "AuraStay.Auth";
 
-    /// <summary>Claim con la propiedad activa, para el aislamiento multi-propiedad.</summary>
-    public const string PropertyClaim = "property_id";
-
     private static readonly TimeSpan PersistentLifetime = TimeSpan.FromDays(14);
 
     public async Task<LoginResult> SignInAsync(
@@ -114,15 +111,30 @@ public sealed class AuthService(
 
         throttle.RegisterSuccess(email);
 
+        var claims = new List<Claim>(5)
+        {
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Name, user.FullName),
+            new(ClaimTypes.Email, user.Email),
+            new(ClaimTypes.Role, user.Role.ToString())
+        };
+
+        // La claim de propiedad se OMITE cuando el usuario no tiene ninguna,
+        // en vez de ir vacía.
+        //
+        // Solo un SuperAdmin está en ese caso, y quien decide el acceso total
+        // es el rol. `SessionTenantContext` exige exactamente una claim y que
+        // sea un Guid, así que una cadena vacía no valdría de nada: no se
+        // distingue de un valor corrupto. El resultado es que una sesión sin
+        // claim de propiedad y sin rol SuperAdmin no ve ninguna fila, que es
+        // la dirección correcta del fallo.
+        if (user.PropertyId is { } propertyId)
+        {
+            claims.Add(new Claim(AuthClaims.PropertyId, propertyId.ToString()));
+        }
+
         var identity = new ClaimsIdentity(
-            [
-                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                new Claim(ClaimTypes.Name, user.FullName),
-                new Claim(ClaimTypes.Email, user.Email),
-                new Claim(ClaimTypes.Role, user.Role.ToString()),
-                new Claim(PropertyClaim, user.PropertyId?.ToString() ?? "")
-            ],
-            CookieAuthenticationDefaults.AuthenticationScheme);
+            claims, CookieAuthenticationDefaults.AuthenticationScheme);
 
         var properties = new AuthenticationProperties
         {

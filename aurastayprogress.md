@@ -513,6 +513,74 @@ malentendido sobre el CSS aislado:
 Las dos cosas se arreglan igual, moviendo el armazón a `assets/css/aurastay.css`,
 que es justo el caso que ese archivo dice cubrir.
 
+---
+
+## 11. Aislamiento multi-propiedad — `ITenantContext`
+
+El relleno de desarrollo devolvía `SeedIds.Property` pasara quien pasara por el
+login, así que los filtros globales aislaban por una **constante** y no por la
+sesión. Ya no: `SessionTenantContext` lee la claim `property_id`.
+
+**Ninguna consulta cambió.** Era justo la apuesta de poner los filtros globales
+antes de la autenticación: solo cambió de dónde sale el valor que consumen.
+
+### Dos orígenes, porque hay dos mundos
+
+| Dónde | De dónde sale el principal |
+|---|---|
+| Petición HTTP (`/login`, `/logout`, futuras Minimal APIs) | `IHttpContextAccessor.HttpContext.User` |
+| Circuito de Blazor Server | `AuthenticationStateProvider`, que el circuito rellena desde la cookie al arrancar |
+
+En un circuito **no hay `HttpContext`**: la petición que lo abrió terminó hace
+rato. Y la propiedad la consumen los filtros de EF Core, que son **síncronos**,
+así que no se puede esperar la tarea del proveedor de estado: bloquear en el
+hilo del circuito es como se cuelga una aplicación Blazor. Se lee solo si la
+tarea ya está completada, que es el caso en la práctica porque el renderizador
+fija el estado de autenticación antes de renderizar el componente raíz.
+
+El alcance **se fija una sola vez por ámbito**. El de un circuito dura lo que el
+circuito y la sesión no cambia por debajo: cerrar sesión navega con recarga y
+tira el circuito entero.
+
+### Todo lo dudoso cae en «no ve nada»
+
+Claim ausente, vacía, basura, `Guid.Empty` o repetida dos veces: `TenantScope.None`.
+Nunca «ve todo». El acceso total lo decide **el rol** `SuperAdmin`, no la
+ausencia de la claim, porque una claim que falta por un error de programación no
+debe poder leerse como permiso.
+
+Comprobado en el SQL generado, que es donde se ve de verdad: sin alcance, el
+procesador de nulos de EF Core borra `PropertyId = NULL` del predicado y deja
+`WHERE @ef_filter__IsSuperAdmin = 1` con el parámetro **declarado en 0**. Un
+WHERE que no puede casar. El fallo deja la pantalla vacía, no abierta.
+
+Por eso la claim **se omite** en vez de ir vacía cuando el usuario es
+`SuperAdmin`: una cadena vacía no se distingue de un valor corrupto, y el
+alcance de los datos no es sitio para una ambigüedad.
+
+### Las herramientas de consola
+
+`--seed` y `--set-password` corren sin petición y sin sesión, así que con el
+contexto de sesión no verían ninguna fila y no podrían sembrar. Usan
+`SystemTenantContext`, que lo ve todo, y **lo decide el modo de arranque**:
+`Program.cs` lee los argumentos antes de construir el contenedor. Un interruptor
+de «ver todo» activable en caliente —por configuración o por una cabecera— sería
+la forma más silenciosa de anular el aislamiento.
+
+### Dónde está el JWT (en ningún sitio, y es correcto)
+
+**No hay ningún paquete de JWT en el repositorio**, ni
+`Microsoft.AspNetCore.Authentication.JwtBearer` ni nada que firme o valide
+tokens. El panel entero va con la cookie `HttpOnly`, y es la decisión del
+apartado 10.
+
+`auth.RefreshTokens` existe como **tabla y configuración de EF, y nada más**:
+ningún código emite, hashea, rota ni valida un token. Es el esqueleto reservado
+para las Minimal APIs públicas de las cuatro pieles, que no tienen circuito y sí
+necesitarán portador. El paquete entra con la primera de esas APIs, no antes:
+añadir un esquema de autenticación que nadie usa es superficie de ataque sin
+contrapartida.
+
 ## Fallos encontrados y corregidos
 
 Los que costaron tiempo y conviene no repetir:
@@ -566,11 +634,11 @@ veces).
 
 ## Estado de las pruebas
 
-**261 tests, todos en verde.**
+**335 tests, todos en verde.**
 
 | Área | Tests | Qué cubren |
 |---|---|---|
-| `tests/.../Common/` | 101 | Saneado y validación: teléfonos (incluidos los internacionales: longitud por país, lada pegada dentro del número, agrupación, enlaces, país comodín), nombres, correos (con el string exacto de basura que se colaba), códigos, invisibles |
+| `tests/.../Common/` | 175 | Saneado y validación (101): teléfonos (incluidos los internacionales: longitud por país, lada pegada dentro del número, agrupación, enlaces, país comodín), nombres, correos (con el string exacto de basura que se colaba), códigos, invisibles. Autenticación (51): hasheo, freno de intentos, redirección local. Aislamiento multi-propiedad (23): la claim de propiedad y el SQL que sale de ella |
 | `tests/.../Availability/` | 39 | 15 de geometría de medias celdas (con un barrido que comprueba que ningún tramo pinta fuera de la ventana en 7, 14 o 30 días) y 24 del servicio |
 | `tests/.../ManualBlocks/` | 42 | 9 de fases y recorte de noches, 13 del filtro, 20 del servicio: las tres ramas de liberar, todo-o-nada del lote, editar sin chocar consigo mismo, KPIs estables al filtrar e invariantes del seed |
 | `tests/.../RateRules/` | 69 | 20 de modelo (vigencia inclusiva, máscara de días, traslape que mira días, porcentaje contra la base), 16 del filtro (los 5 estados y los 4 grupos de días) y 33 del servicio: resolución por prioridad y desempate, que el veredicto del aviso coincida con quien cobra, alta en lote, edición que no refresca la fecha de alta, apagado, borrado y KPIs |
@@ -631,7 +699,8 @@ su lógica, **no en su pintado**: queda pendiente la pasada de navegador.
 | Wiring en `Program.cs` | EF, MediatR, FluentValidation, SignalR. EF ya está; faltan MediatR, FluentValidation y SignalR. El `AddSession()` duplicado se quitó al cablear la autenticación: la llamada suelta no configuraba nada y la de abajo es la que manda |
 | Pasada de navegador de Bloqueos manuales | Modal, multi-unidad, banner de conflicto y liberar, con clics |
 | Pasada de navegador de Reglas de tarifa | Modal, chips de día, atajos, aviso de traslape, switch en fila, duplicar y borrado en dos pasos |
-| **`ITenantContext` sigue fijo a la propiedad de la semilla** | `DevTenantContext` devuelve `SeedIds.Property` pase quien pase por el login, así que los filtros globales aíslan por una propiedad constante y no por la del usuario. Es el hueco de seguridad que deja esta sesión: el claim `property_id` ya viaja en la cookie, pero leerlo desde el circuito no es trivial (en un circuito ya no hay `HttpContext`, y los filtros consumen el contexto de forma síncrona). Hasta resolverlo, el aislamiento multi-propiedad no está activo de verdad |
+| Aislamiento multi-propiedad **sin prueba en vivo** | `ITenantContext` ya lee la claim `property_id` de la sesión (apartado 11), con 23 tests, el SQL generado comprobado y el camino HTTP verificado en el navegador. Lo que no se puede comprobar todavía es el extremo: **ninguna vista consulta EF**, todas siguen con los mocks, así que no hay pantalla donde ver el filtro actuar sobre datos reales. El primer servicio con EF es esa prueba |
+| Segunda propiedad para probar el aislamiento | La semilla trae **una sola** propiedad y sus tres usuarios, así que no existe el escenario donde el filtro tiene algo que ocultar. Hace falta una segunda propiedad con su usuario para ver que no se cruzan |
 | Recuperación de contraseña sin envío | Responde el mensaje genérico y escribe en el log; no hay módulo de notificaciones por donde mandar el correo |
 | Roles sin usar | La cookie lleva `ClaimTypes.Role`, pero ninguna vista exige rol todavía: `AuthorizeRouteView` ya tiene el mensaje de "no tienes acceso" preparado para cuando se declaren |
 | Tests de `OverlayAnimator`, `Money` y `PricingEngineMock` | Es lógica pura en C# y hoy no tiene ni un test; la cotización en vivo del modal de alta no se valida en ninguna parte |

@@ -1,0 +1,350 @@
+using System.Security.Claims;
+using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Security;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace AuraStay.Tests.Common;
+
+/// <summary>
+/// El alcance de datos de una sesión.
+/// </summary>
+/// <remarks>
+/// Estas pruebas son el aislamiento multi-propiedad: si <c>ReadScope</c> se
+/// equivoca, un hotel ve las reservas de otro. Por eso cada caso dudoso
+/// —claim ausente, vacía, basura, repetida— tiene su propio caso y todos
+/// esperan <b>no ver nada</b>, nunca «ver todo».
+/// </remarks>
+public class SessionTenantContextTests
+{
+    private static readonly Guid Hotel = new("0199c0de-0000-7000-8000-000000000001");
+    private static readonly Guid OtroHotel = new("0199c0de-0000-7000-8000-0000000000ff");
+
+    /// <summary>Construye el principal igual que lo hace <c>AuthService</c>.</summary>
+    private static ClaimsPrincipal Sesion(UserRole role, params string[] propertyClaims)
+    {
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+            new(ClaimTypes.Name, "Gerencia"),
+            new(ClaimTypes.Email, "gerencia@aura-cabanas.test"),
+            new(ClaimTypes.Role, role.ToString())
+        };
+
+        claims.AddRange(propertyClaims.Select(v => new Claim(AuthClaims.PropertyId, v)));
+
+        return new ClaimsPrincipal(
+            new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
+    }
+
+    // ── La regla ──
+
+    [Fact]
+    public void Un_Admin_con_su_propiedad_ve_esa_propiedad()
+    {
+        var scope = SessionTenantContext.ReadScope(Sesion(UserRole.Admin, Hotel.ToString()));
+
+        Assert.Equal(Hotel, scope.PropertyId);
+        Assert.False(scope.IsSuperAdmin);
+    }
+
+    [Fact]
+    public void Un_Staff_tambien_queda_atado_a_su_propiedad()
+    {
+        var scope = SessionTenantContext.ReadScope(Sesion(UserRole.Staff, OtroHotel.ToString()));
+
+        Assert.Equal(OtroHotel, scope.PropertyId);
+        Assert.False(scope.IsSuperAdmin);
+    }
+
+    [Fact]
+    public void El_SuperAdmin_lo_ve_todo_y_sin_propiedad()
+    {
+        var scope = SessionTenantContext.ReadScope(Sesion(UserRole.SuperAdmin));
+
+        Assert.True(scope.IsSuperAdmin);
+        Assert.Null(scope.PropertyId);
+    }
+
+    /// <summary>
+    /// El rol manda sobre la claim: si por lo que sea llegan las dos cosas, el
+    /// SuperAdmin sigue viéndolo todo y no queda encerrado en un hotel.
+    /// </summary>
+    [Fact]
+    public void El_rol_SuperAdmin_gana_a_la_claim_de_propiedad()
+    {
+        var scope = SessionTenantContext.ReadScope(
+            Sesion(UserRole.SuperAdmin, Hotel.ToString()));
+
+        Assert.True(scope.IsSuperAdmin);
+    }
+
+    // ── Todo lo dudoso cae en «no ve nada» ──
+
+    [Fact]
+    public void Sin_principal_no_ve_nada()
+    {
+        Assert.Equal(TenantScope.None, SessionTenantContext.ReadScope(null));
+    }
+
+    [Fact]
+    public void Sin_autenticar_no_ve_nada()
+    {
+        // Una identidad sin tipo de autenticación es anónima, aunque traiga
+        // claims: así las construye el middleware cuando no hay cookie.
+        var anonimo = new ClaimsPrincipal(
+            new ClaimsIdentity([new Claim(AuthClaims.PropertyId, Hotel.ToString())]));
+
+        Assert.False(anonimo.Identity!.IsAuthenticated);
+        Assert.Equal(TenantScope.None, SessionTenantContext.ReadScope(anonimo));
+    }
+
+    /// <summary>
+    /// El caso que motiva omitir la claim en vez de mandarla vacía: un Admin
+    /// sin propiedad no es un SuperAdmin, es una sesión mal construida.
+    /// </summary>
+    [Fact]
+    public void Un_Admin_sin_claim_de_propiedad_NO_se_convierte_en_SuperAdmin()
+    {
+        var scope = SessionTenantContext.ReadScope(Sesion(UserRole.Admin));
+
+        Assert.Equal(TenantScope.None, scope);
+        Assert.False(scope.IsSuperAdmin);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("no-soy-un-guid")]
+    [InlineData("0199c0de-0000-7000-8000-00000000000")]       // un dígito de menos
+    [InlineData("00000000-0000-0000-0000-000000000000")]      // Guid.Empty
+    [InlineData("' OR 1=1 --")]
+    public void Una_claim_de_propiedad_que_no_es_un_Guid_no_ve_nada(string valor)
+    {
+        Assert.Equal(
+            TenantScope.None,
+            SessionTenantContext.ReadScope(Sesion(UserRole.Admin, valor)));
+    }
+
+    /// <summary>
+    /// Dos propiedades en la misma sesión no es un caso de uso: no se elige
+    /// una, ni la primera ni la última.
+    /// </summary>
+    [Fact]
+    public void Dos_claims_de_propiedad_no_ven_nada()
+    {
+        var scope = SessionTenantContext.ReadScope(
+            Sesion(UserRole.Admin, Hotel.ToString(), OtroHotel.ToString()));
+
+        Assert.Equal(TenantScope.None, scope);
+    }
+
+    [Fact]
+    public void La_misma_propiedad_repetida_tampoco_vale()
+    {
+        var scope = SessionTenantContext.ReadScope(
+            Sesion(UserRole.Admin, Hotel.ToString(), Hotel.ToString()));
+
+        Assert.Equal(TenantScope.None, scope);
+    }
+
+    // ── De dónde sale el principal ──
+
+    [Fact]
+    public void En_una_peticion_HTTP_el_alcance_sale_del_HttpContext()
+    {
+        var tenant = Contexto(
+            http: new DefaultHttpContext { User = Sesion(UserRole.Admin, Hotel.ToString()) });
+
+        Assert.Equal(Hotel, tenant.PropertyId);
+        Assert.False(tenant.IsSuperAdmin);
+    }
+
+    /// <summary>
+    /// Dentro de un circuito no hay <c>HttpContext</c>, y el principal lo
+    /// tiene el <c>AuthenticationStateProvider</c>.
+    /// </summary>
+    [Fact]
+    public void En_un_circuito_el_alcance_sale_del_estado_de_autenticacion()
+    {
+        var tenant = Contexto(
+            http: null,
+            estado: new EstadoFijo(Sesion(UserRole.Admin, Hotel.ToString())));
+
+        Assert.Equal(Hotel, tenant.PropertyId);
+    }
+
+    /// <summary>
+    /// Si el estado del circuito todavía no está disponible, no se bloquea el
+    /// hilo esperándolo: se resuelve sin alcance. La pantalla sale vacía, que
+    /// es preferible a colgar el circuito o a enseñar otro hotel.
+    /// </summary>
+    [Fact]
+    public void Un_estado_de_autenticacion_sin_completar_no_ve_nada()
+    {
+        var pendiente = new TaskCompletionSource<AuthenticationState>();
+
+        var tenant = Contexto(http: null, estado: new EstadoPendiente(pendiente.Task));
+
+        Assert.Null(tenant.PropertyId);
+        Assert.False(tenant.IsSuperAdmin);
+    }
+
+    [Fact]
+    public void Sin_HttpContext_y_sin_proveedor_de_estado_no_ve_nada()
+    {
+        var tenant = Contexto(http: null, estado: null);
+
+        Assert.Null(tenant.PropertyId);
+        Assert.False(tenant.IsSuperAdmin);
+    }
+
+    /// <summary>
+    /// El alcance se fija una sola vez por ámbito: cambiar el principal por
+    /// debajo no reabre la sesión a otra propiedad a media pantalla.
+    /// </summary>
+    [Fact]
+    public void El_alcance_se_fija_una_sola_vez()
+    {
+        var context = new DefaultHttpContext { User = Sesion(UserRole.Admin, Hotel.ToString()) };
+        var tenant = Contexto(http: context);
+
+        Assert.Equal(Hotel, tenant.PropertyId);
+
+        context.User = Sesion(UserRole.Admin, OtroHotel.ToString());
+
+        Assert.Equal(Hotel, tenant.PropertyId);
+    }
+
+    // ── Las herramientas de consola ──
+
+    [Fact]
+    public void El_contexto_de_consola_lo_ve_todo()
+    {
+        var consola = new SystemTenantContext();
+
+        Assert.True(consola.IsSuperAdmin);
+        Assert.Null(consola.PropertyId);
+    }
+
+    // ── Lo que de verdad importa: que los filtros de EF lo consuman ──
+
+    /// <summary>
+    /// La sesión llega hasta el SQL.
+    /// </summary>
+    /// <remarks>
+    /// Las pruebas de arriba comprueban la regla; esta comprueba el cable. Se
+    /// genera el SQL sin conectar a ninguna base: basta el modelo, y así la
+    /// prueba corre en cualquier máquina. Si alguien quitara un filtro global,
+    /// el id dejaría de aparecer y esto fallaría.
+    /// </remarks>
+    [Fact]
+    public void El_SQL_generado_filtra_por_la_propiedad_de_la_sesion()
+    {
+        using var db = Base(new AlcanceFijo(Hotel, false));
+
+        var sql = db.Bookings.ToQueryString();
+
+        // Se mira el WHERE y no todo el SQL: `PropertyId` aparece siempre en
+        // la lista de columnas del SELECT, así que buscarlo en el texto
+        // completo pasaría la prueba aunque no hubiera filtro.
+        Assert.Contains("[PropertyId]", Where(sql), StringComparison.Ordinal);
+        Assert.Contains(Hotel.ToString(), sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(OtroHotel.ToString(), sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Sin alcance no sale ninguna fila.
+    /// </summary>
+    /// <remarks>
+    /// El filtro compara la columna contra <c>NULL</c>, y el procesador de
+    /// nulos de EF Core sabe que eso nunca es cierto: borra esa mitad del
+    /// predicado y deja <c>WHERE @ef_filter__IsSuperAdmin = 1</c> con el
+    /// parámetro declarado en <c>0</c>. El resultado es un WHERE que no puede
+    /// casar, y que además <b>ya no menciona la columna</b>: por eso no basta
+    /// con comprobar que no aparece el id del hotel.
+    ///
+    /// Es la red de seguridad del aislamiento: si la sesión no se puede leer,
+    /// la pantalla sale vacía en vez de abrirse.
+    /// </remarks>
+    [Fact]
+    public void Sin_alcance_el_SQL_no_puede_devolver_filas()
+    {
+        using var db = Base(new AlcanceFijo(null, false));
+
+        var sql = db.Bookings.ToQueryString();
+        var where = Where(sql);
+
+        Assert.DoesNotContain(Hotel.ToString(), sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("[PropertyId]", where, StringComparison.Ordinal);
+
+        // Lo único que queda en el WHERE es el acceso total, y llega en false.
+        Assert.Contains("IsSuperAdmin", where, StringComparison.Ordinal);
+        Assert.Contains("= CAST(0 AS bit)", sql, StringComparison.Ordinal);
+    }
+
+    /// <summary>Recorta el SQL a partir de su WHERE.</summary>
+    private static string Where(string sql)
+    {
+        var at = sql.IndexOf("WHERE", StringComparison.Ordinal);
+
+        Assert.True(at >= 0, $"El SQL no trae WHERE, asi que no hay filtro global:\n{sql}");
+
+        return sql[at..];
+    }
+
+    // ── Andamios ──
+
+    private static SessionTenantContext Contexto(
+        HttpContext? http,
+        AuthenticationStateProvider? estado = null)
+    {
+        var servicios = new ServiceCollection();
+
+        if (estado is not null)
+        {
+            servicios.AddSingleton(estado);
+        }
+
+        return new SessionTenantContext(
+            new HttpContextAccessor { HttpContext = http },
+            servicios.BuildServiceProvider(),
+            NullLogger<SessionTenantContext>.Instance);
+    }
+
+    private static AppDbContext Base(ITenantContext tenant)
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            // Cadena de conexión inerte: `ToQueryString` solo necesita el
+            // modelo y el traductor del proveedor, no abre ninguna conexión.
+            .UseSqlServer("Server=no-se-usa;Database=no-se-usa;Trusted_Connection=True")
+            .Options;
+
+        return new AppDbContext(options, tenant);
+    }
+
+    private sealed class AlcanceFijo(Guid? propertyId, bool isSuperAdmin) : ITenantContext
+    {
+        public Guid? PropertyId => propertyId;
+
+        public bool IsSuperAdmin => isSuperAdmin;
+    }
+
+    private sealed class EstadoFijo(ClaimsPrincipal user) : AuthenticationStateProvider
+    {
+        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
+            Task.FromResult(new AuthenticationState(user));
+    }
+
+    private sealed class EstadoPendiente(Task<AuthenticationState> pendiente)
+        : AuthenticationStateProvider
+    {
+        public override Task<AuthenticationState> GetAuthenticationStateAsync() => pendiente;
+    }
+}

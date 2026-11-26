@@ -30,24 +30,3 @@ public static class SeedIds
     /// <summary>El <c>CurrentStaff = "Gerencia"</c> de Reglas de tarifa.</summary>
     public static readonly Guid Management = new("0199c0de-0000-7000-8000-000000000004");
 }
-
-/// <summary>
-/// <see cref="ITenantContext"/> de desarrollo: siempre la propiedad semilla.
-/// </summary>
-/// <remarks>
-/// Es el relleno de <c>CurrentStaff = "Recepción"</c> que hoy está clavado en
-/// las vistas. Cuando entre el JWT, se sustituye esta clase por una que lea
-/// las claims y <b>no hay que tocar ninguna consulta</b>: los filtros globales
-/// ya están puestos.
-/// </remarks>
-public sealed class DevTenantContext : ITenantContext
-{
-    public Guid? PropertyId => SeedIds.Property;
-
-    /// <summary>
-    /// <c>false</c> a propósito. Con <c>true</c> los filtros globales no
-    /// filtrarían nada y el aislamiento multi-propiedad quedaría sin probar
-    /// hasta producción, que es donde no se quiere descubrir que falla.
-    /// </summary>
-    public bool IsSuperAdmin => false;
-}
