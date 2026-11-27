@@ -262,6 +262,22 @@ public class Booking
     /// <summary>Día de salida, <b>exclusivo</b>: quien se va el 12 no durmió el 12.</summary>
     public DateOnly CheckOut { get; set; }
 
+    /// <summary>
+    /// Hora de llegada <b>pactada</b> con este huésped. <c>null</c> es el caso
+    /// normal y quiere decir «sin acuerdo especial»: vale la hora de la casa,
+    /// <see cref="Property.CheckInTime"/>.
+    /// </summary>
+    /// <remarks>
+    /// No se guarda una copia de la hora estándar, y es deliberado: copiarla
+    /// haría indistinguible un check-in temprano negociado de uno heredado, y
+    /// el día que la propiedad cambiara su política las reservas sin pacto
+    /// seguirían prometiendo la hora vieja.
+    /// </remarks>
+    public TimeOnly? CheckInTime { get; set; }
+
+    /// <summary>Hora de salida pactada. <c>null</c> = la de la casa, <see cref="Property.CheckOutTime"/>.</summary>
+    public TimeOnly? CheckOutTime { get; set; }
+
     public int Adults { get; set; }
     public int Children { get; set; }
     public BookingStatus Status { get; set; }

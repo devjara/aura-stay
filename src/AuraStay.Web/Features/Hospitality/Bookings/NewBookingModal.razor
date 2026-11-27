@@ -1,4 +1,6 @@
 @using System.ComponentModel.DataAnnotations
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Forms
 @using AuraStay.Web.Common.Ui
 @using FlatpickrBlazor
 @using FlatpickrBlazor.Components
@@ -45,7 +47,11 @@
                                             <span class="input-group-text bg-transparent text-muted">
                                                 <i class="ti ti-calendar"></i>
                                             </span>
+                                            @* La clave cambia al limpiar: Flatpickr guarda su rango
+                                               por dentro y sin remontar seguiría enseñando el de la
+                                               reserva anterior. *@
                                             <Flatpickr id="nb-stay" class="form-control"
+                                                       @key="_formGeneration"
                                                        placeholder="Elige entrada y salida"
                                                        Options="_stayOptions"
                                                        OnChange="OnStayRangeChanged" />
@@ -65,6 +71,45 @@
                                         <ValidationMessage For="() => _draft.CheckOut" class="text-danger fs-11" />
                                     </div>
 
+                                    @* Las horas arrancan con las de la casa y solo se guardan si se
+                                       cambian: una copia de la hora estándar en cada fila haría
+                                       indistinguible un check-in temprano negociado de uno heredado. *@
+                                    <div class="col-sm-3">
+                                        <label class="form-label" for="nb-time-in">Hora de entrada</label>
+                                        <input type="time" id="nb-time-in" class="form-control"
+                                               value="@StayTimes.Format(_draft.CheckInTime ?? HouseTimes.CheckIn)"
+                                               @onchange="SetCheckInTime" />
+                                        @if (_draft.CheckInTime is null)
+                                        {
+                                            <span class="text-muted fs-11">Horario de la casa</span>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-link btn-sm p-0 fs-11 text-decoration-none"
+                                                    @onclick="() => _draft.CheckInTime = null">
+                                                Pactada · volver a @StayTimes.Format(HouseTimes.CheckIn)
+                                            </button>
+                                        }
+                                    </div>
+
+                                    <div class="col-sm-3">
+                                        <label class="form-label" for="nb-time-out">Hora de salida</label>
+                                        <input type="time" id="nb-time-out" class="form-control"
+                                               value="@StayTimes.Format(_draft.CheckOutTime ?? HouseTimes.CheckOut)"
+                                               @onchange="SetCheckOutTime" />
+                                        @if (_draft.CheckOutTime is null)
+                                        {
+                                            <span class="text-muted fs-11">Horario de la casa</span>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-link btn-sm p-0 fs-11 text-decoration-none"
+                                                    @onclick="() => _draft.CheckOutTime = null">
+                                                Pactada · volver a @StayTimes.Format(HouseTimes.CheckOut)
+                                            </button>
+                                        }
+                                    </div>
+
                                     <div class="col-sm-6">
                                         <label class="form-label" for="nb-unit">Unidad</label>
                                         <InputSelect id="nb-unit" class="form-select"
@@ -80,18 +125,39 @@
                                         <ValidationMessage For="() => _draft.UnitName" class="text-danger fs-11" />
                                     </div>
 
+                                    @* No son InputNumber: el max del HTML no frena nada al teclear
+                                       -se podía escribir 2343298792- y solo saltaba al enviar. Aquí
+                                       el recorte ocurre en la tecla, y la clave cambia para que el
+                                       campo se repinte cuando lo que vale no es lo que se tecleó. *@
                                     <div class="col-sm-3">
                                         <label class="form-label" for="nb-adults">Adultos</label>
-                                        <InputNumber id="nb-adults" class="form-control" min="1" max="10" step="1"
-                                                     @bind-Value="_draft.Adults" @bind-Value:after="OnOccupancyChanged" />
+                                        <input type="number" id="nb-adults" class="form-control"
+                                               min="1" max="@MaxOccupancy" step="1" inputmode="numeric"
+                                               @key="@($"nb-adults-{_occupancyGeneration}")"
+                                               value="@_draft.Adults"
+                                               @oninput="e => TypeOccupancy(e, adults: true)"
+                                               @onchange="() => SettleOccupancy(adults: true)" />
                                         <ValidationMessage For="() => _draft.Adults" class="text-danger fs-11" />
                                     </div>
                                     <div class="col-sm-3">
                                         <label class="form-label" for="nb-children">Niños</label>
-                                        <InputNumber id="nb-children" class="form-control" min="0" max="10" step="1"
-                                                     @bind-Value="_draft.Children" @bind-Value:after="OnOccupancyChanged" />
+                                        <input type="number" id="nb-children" class="form-control"
+                                               min="0" max="@MaxOccupancy" step="1" inputmode="numeric"
+                                               @key="@($"nb-children-{_occupancyGeneration}")"
+                                               value="@_draft.Children"
+                                               @oninput="e => TypeOccupancy(e, adults: false)"
+                                               @onchange="() => SettleOccupancy(adults: false)" />
                                         <ValidationMessage For="() => _draft.Children" class="text-danger fs-11" />
                                     </div>
+
+                                    @if (_occupancyNotice is { } notice)
+                                    {
+                                        <div class="col-sm-12">
+                                            <span class="text-warning fs-11">
+                                                <i class="ti ti-alert-triangle me-1"></i>@notice
+                                            </span>
+                                        </div>
+                                    }
                                 </div>
 
                                 @* ── Acompañantes: quién más entra, aparte del titular ── *@
@@ -107,11 +173,22 @@
                                     </div>
 
                                     <p class="text-muted fs-11">
-                                        El titular ya cuenta como uno. Puedes dejarlo en blanco y
-                                        pedir los nombres en el check-in.
+                                        @if (IsBulkGroup)
+                                        {
+                                            @:Son demasiados para teclearlos de uno en uno: sube la lista en Excel o CSV.
+                                        }
+                                        else
+                                        {
+                                            @:El titular ya cuenta como uno. Puedes dejarlo en blanco y
+                                            @:pedir los nombres en el check-in.
+                                        }
                                     </p>
 
                                     <div class="mb-4">
+                                        @* La lista crece con cada acompañante; sin un alto máximo,
+                                           el modal se estira y los botones se van de la pantalla. *@
+                                        <div class="@(_draft.Companions.Count > 4 ? "overflow-y-auto pe-1 mb-2" : "mb-2")"
+                                             style="@(_draft.Companions.Count > 4 ? "max-height: 14rem;" : null)">
                                         @foreach (var companion in _draft.Companions)
                                         {
                                             <div class="input-group input-group-sm mb-2" @key="companion.Key">
@@ -136,18 +213,64 @@
                                                 </button>
                                             </div>
                                         }
+                                        </div>
 
-                                        <button type="button" class="btn btn-sm btn-primary-light"
-                                                disabled="@(!CanAddCompanion)"
-                                                @onclick="AddCompanion">
-                                            <i class="ti ti-user-plus me-1"></i>Añadir acompañante
-                                        </button>
-
-                                        @if (!CanAddCompanion)
+                                        @if (IsBulkGroup)
                                         {
+                                            @* A partir de tres dígitos de ocupación, añadir de uno en
+                                               uno deja de ser una opción razonable: el botón se cambia
+                                               por la subida, no se ponen los dos. *@
+                                            <InputFile id="nb-companion-sheet" class="d-none"
+                                                       accept=".xlsx,.csv,.txt"
+                                                       OnChange="LoadCompanionSheetAsync" />
+                                            <label for="nb-companion-sheet"
+                                                   class="btn btn-sm btn-primary-light mb-0 @(_sheetBusy ? "disabled" : null)">
+                                                @if (_sheetBusy)
+                                                {
+                                                    <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                                                    <span>Leyendo…</span>
+                                                }
+                                                else
+                                                {
+                                                    <i class="ti ti-file-spreadsheet me-1"></i>
+                                                    <span>Subir Excel</span>
+                                                }
+                                            </label>
+
+                                            @if (_draft.Companions.Count > 0)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-light ms-2"
+                                                        @onclick="ClearCompanions">
+                                                    <i class="ti ti-eraser me-1"></i>Vaciar lista
+                                                </button>
+                                            }
+
                                             <span class="text-muted fs-11 ms-2">
-                                                Sube adultos o niños para añadir más.
+                                                El nombre en la primera columna y, si quieres,
+                                                «adulto» o «menor» en la segunda.
                                             </span>
+
+                                            @if (_sheetNotice is { } sheetNotice)
+                                            {
+                                                <span class="d-block fs-11 mt-1 @(sheetNotice.Ok ? "text-success" : "text-danger")">
+                                                    <i class="ti @(sheetNotice.Ok ? "ti-circle-check" : "ti-alert-circle") me-1"></i>@sheetNotice.Message
+                                                </span>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-sm btn-primary-light"
+                                                    disabled="@(!CanAddCompanion)"
+                                                    @onclick="AddCompanion">
+                                                <i class="ti ti-user-plus me-1"></i>Añadir acompañante
+                                            </button>
+
+                                            @if (!CanAddCompanion)
+                                            {
+                                                <span class="text-muted fs-11 ms-2">
+                                                    Sube adultos o niños para añadir más.
+                                                </span>
+                                            }
                                         }
                                     </div>
                                 }
@@ -190,11 +313,21 @@
                                                    @bind-Value="_draft.CouponCode" @bind-Value:after="Recalculate" />
                                         @if (!string.IsNullOrWhiteSpace(_draft.CouponCode))
                                         {
-                                            @if (Pricing.IsKnownCoupon(_draft.CouponCode))
+                                            @* El catálogo llega del store ya filtrado por vigencia y
+                                               usos, así que lo que aquí se acepta es exactamente lo
+                                               que el alta va a admitir. *@
+                                            @if (ResolvedCoupon is { } coupon)
                                             {
                                                 <span class="text-success fs-11">
                                                     <i class="ti ti-circle-check me-1"></i>Cupón válido
-                                                    (−@Pricing.DiscountPercentFor(_draft.CouponCode).ToString("0.#")%)
+                                                    (−@coupon.Percent.ToString("0.#", Money.Culture)%)
+                                                </span>
+                                            }
+                                            else if (MatchedCoupon is { } tooShort)
+                                            {
+                                                <span class="text-warning fs-11">
+                                                    <i class="ti ti-alert-triangle me-1"></i>
+                                                    @tooShort.Code pide @tooShort.MinNights noches y la estancia tiene @_draft.Nights.
                                                 </span>
                                             }
                                             else
@@ -322,6 +455,10 @@
                                             <InputNumber class="form-control form-control-sm" step="0.01" min="0"
                                                          aria-label="Importe del anticipo"
                                                          @bind-Value="_draft.DepositAmount" />
+                                            @* El propio InputNumber rechaza lo que no es un número y
+                                               ese mensaje lo pone Blazor en inglés; se traduce aquí
+                                               porque es lo que ve recepción. *@
+                                            <ValidationMessage For="() => _draft.DepositAmount" class="text-danger fs-11" />
                                             <ValidationMessage For="() => _draft.DepositAmount" class="text-danger fs-11" />
                                         </div>
                                         <div class="col-5">
@@ -336,12 +473,34 @@
                                         </div>
                                     </div>
                                 }
+
+                                @* El hueco que queda bajo el pago. El mensaje vive aquí y no en la
+                                   cinta de la página porque el modal se queda abierto: una cinta
+                                   detrás del backdrop no la lee nadie. *@
+                                @if (_outcome is { } outcome)
+                                {
+                                    <div class="alert @(outcome.Ok ? "alert-success" : "alert-danger") d-flex align-items-start gap-2 mt-3 mb-0 py-2 px-3"
+                                         role="status" aria-live="polite">
+                                        <i class="ti @(outcome.Ok ? "ti-circle-check" : "ti-alert-circle") mt-1"></i>
+                                        <div class="fs-12">
+                                            @outcome.Message
+                                            @if (outcome.Ok)
+                                            {
+                                                <span class="d-block text-muted fs-11 mt-1">
+                                                    El formulario quedó limpio para la siguiente.
+                                                </span>
+                                            }
+                                        </div>
+                                    </div>
+                                }
                             </div>
                         </div>
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-light" @onclick="CloseAsync">Cancelar</button>
+                        <button type="button" class="btn btn-light" @onclick="CloseAsync">
+                            @(_outcome?.Ok == true ? "Cerrar" : "Cancelar")
+                        </button>
                         <button type="submit" class="btn btn-primary" disabled="@(!_quote.IsValid)">
                             <i class="ti ti-calendar-plus me-1"></i>Crear reserva
                         </button>
@@ -356,6 +515,20 @@
     private const string AdultValue = "adult";
     private const string ChildValue = "child";
 
+    /// <summary>Tope de ocupación por campo: tres dígitos.</summary>
+    private const int MaxOccupancy = 999;
+
+    private const int MaxOccupancyDigits = 3;
+
+    /// <summary>
+    /// A partir de aquí la captura uno a uno deja de tener sentido y se pide
+    /// la lista en un fichero.
+    /// </summary>
+    private const int BulkGroupThreshold = 100;
+
+    /// <summary>Techo de la subida. Una lista de nombres no pesa más que esto.</summary>
+    private const long MaxSheetBytes = 2 * 1024 * 1024;
+
     private static readonly BookingSource[] Sources = Enum.GetValues<BookingSource>();
     private static readonly PaymentMethod[] Methods = Enum.GetValues<PaymentMethod>();
 
@@ -368,12 +541,37 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<BookingAddon> AvailableAddons { get; set; } = [];
 
+    /// <summary>
+    /// Horario estándar de la propiedad: lo que proponen los dos campos de
+    /// hora mientras nadie pacte otra cosa.
+    /// </summary>
+    [Parameter]
+    public StayTimes HouseTimes { get; set; } = StayTimes.Fallback;
+
+    /// <summary>
+    /// Cupones aplicables hoy, ya filtrados por el store. El modal no decide
+    /// cuáles valen: solo busca el que se escribió dentro de esta lista.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<Coupon> Coupons { get; set; } = [];
+
     [Parameter]
     public EventCallback OnClose { get; set; }
 
-    /// <summary>Entrega la reserva lista; la página la manda al store.</summary>
+    /// <summary>
+    /// Entrega la reserva lista; la página la manda al store y <b>devuelve</b>
+    /// cómo fue.
+    /// </summary>
+    /// <remarks>
+    /// Es un <c>Func&lt;&gt;</c> y no un <c>EventCallback</c> precisamente por
+    /// eso: un EventCallback no devuelve nada, y el modal necesita saber si la
+    /// reserva entró para enseñar el mensaje y limpiarse. A cambio, Blazor no
+    /// redibuja solo después de invocarlo —el mismo detalle que ya mordió en
+    /// <c>Availability.razor</c>—, así que quien lo llama hace su propio
+    /// <c>StateHasChanged</c>.
+    /// </remarks>
     [Parameter]
-    public EventCallback<NewBookingResult> OnCreate { get; set; }
+    public Func<NewBookingResult, Task<CreateOutcome>>? OnCreate { get; set; }
 
     /// <summary>
     /// Valores ya puestos al abrir. Lo usa el calendario de Disponibilidad
@@ -388,10 +586,51 @@
     private PricingQuote _quote = PricingQuote.Empty;
     private FlatpickrOptions _stayOptions = new();
 
+    /// <summary>Cómo fue el último intento de alta. Se enseña dentro del modal.</summary>
+    private CreateOutcome? _outcome;
+
+    /// <summary>Resultado de la última subida de acompañantes.</summary>
+    private CreateOutcome? _sheetNotice;
+
+    private bool _sheetBusy;
+
+    /// <summary>Aviso del recorte de ocupación, si lo hubo.</summary>
+    private string? _occupancyNotice;
+
+    /// <summary>
+    /// Sube cada vez que el valor que vale no es el que se tecleó, para que
+    /// Blazor vuelva a pintar el campo. Sin esto el DOM se queda con los diez
+    /// dígitos escritos aunque el modelo tenga tres.
+    /// </summary>
+    private int _occupancyGeneration;
+
+    /// <summary>Sube al limpiar el formulario; remonta el calendario.</summary>
+    private int _formGeneration;
+
     private OverlayAnimator _overlay = null!;
 
     /// <summary>Número de acompañantes que caben todavía (el titular ocupa un sitio).</summary>
     private bool CanAddCompanion => _draft.Companions.Count < _draft.GuestCount - 1;
+
+    /// <summary>Plazas libres para acompañantes, sin contar al titular.</summary>
+    private int CompanionCapacity => Math.Max(0, _draft.GuestCount - 1 - _draft.Companions.Count);
+
+    /// <summary>Grupo de tres dígitos: la lista se sube en vez de teclearse.</summary>
+    private bool IsBulkGroup => _draft.GuestCount >= BulkGroupThreshold;
+
+    /// <summary>El cupón escrito, exista o no; sin mirar las noches mínimas.</summary>
+    private Coupon? MatchedCoupon =>
+        string.IsNullOrWhiteSpace(_draft.CouponCode)
+            ? null
+            : Coupons.FirstOrDefault(c =>
+                string.Equals(c.Code, _draft.CouponCode.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// El cupón que de verdad se aplica: el escrito, si además la estancia
+    /// alcanza sus noches mínimas.
+    /// </summary>
+    private Coupon? ResolvedCoupon =>
+        MatchedCoupon is { } coupon && coupon.AppliesTo(_draft.Nights) ? coupon : null;
 
     protected override void OnInitialized() =>
         _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
@@ -416,19 +655,30 @@
 
     protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
 
-    private void ResetDraft()
+    /// <summary>
+    /// Deja el formulario como recién abierto. <paramref name="keepPreset"/>
+    /// es falso después de crear: el preset venía de la celda que se pinchó en
+    /// Disponibilidad y vale para la primera reserva, no para la siguiente.
+    /// </summary>
+    private void ResetDraft(bool keepPreset = true)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
 
+        var preset = keepPreset ? Preset : null;
+
+        _occupancyNotice = null;
+        _sheetNotice = null;
+        _formGeneration++;
+
         // Si viene preset, manda; si no, dos noches desde hoy.
-        var checkIn = Preset?.CheckIn ?? today;
-        var checkOut = Preset?.CheckOut ?? checkIn.AddDays(2);
+        var checkIn = preset?.CheckIn ?? today;
+        var checkOut = preset?.CheckOut ?? checkIn.AddDays(2);
 
         _draft = new NewBookingDraft
         {
             CheckIn = checkIn,
             CheckOut = checkOut,
-            UnitName = Preset?.UnitName,
+            UnitName = preset?.UnitName,
             Adults = 2,
             Source = BookingSource.Manual
         };
@@ -482,10 +732,221 @@
             _draft.Companions.RemoveRange(allowed, _draft.Companions.Count - allowed);
     }
 
+    // ───────────────────────── Horas de la estancia ─────────────────────────
+
+    private void SetCheckInTime(ChangeEventArgs e) =>
+        _draft.CheckInTime = ReadAgreedTime(e, HouseTimes.CheckIn);
+
+    private void SetCheckOutTime(ChangeEventArgs e) =>
+        _draft.CheckOutTime = ReadAgreedTime(e, HouseTimes.CheckOut);
+
+    /// <summary>
+    /// La hora que se guarda, o <c>null</c> si no hay nada que guardar.
+    /// </summary>
+    /// <remarks>
+    /// Volver a poner la hora de la casa equivale a no pactar ninguna, así que
+    /// devuelve <c>null</c> en vez de una copia: la fila solo debe decir
+    /// «pactado» cuando de verdad se pactó algo.
+    /// </remarks>
+    private static TimeOnly? ReadAgreedTime(ChangeEventArgs e, TimeOnly house)
+    {
+        var raw = e.Value?.ToString();
+
+        if (string.IsNullOrWhiteSpace(raw) ||
+            !TimeOnly.TryParse(raw, CultureInfo.InvariantCulture, out var time))
+        {
+            return null;
+        }
+
+        return time == house ? null : time;
+    }
+
+    // ───────────────────────────── Ocupación ─────────────────────────────
+
+    /// <summary>
+    /// Recorta mientras se teclea: como mucho tres dígitos y nunca por encima
+    /// del tope.
+    /// </summary>
+    /// <remarks>
+    /// El suelo no se aplica aquí a propósito. Subir un 0 a 1 en mitad de la
+    /// escritura impediría teclear «05»; de eso se encarga
+    /// <see cref="SettleOccupancy"/> al salir del campo.
+    /// </remarks>
+    private void TypeOccupancy(ChangeEventArgs e, bool adults)
+    {
+        var raw = e.Value?.ToString() ?? "";
+        var digits = new string([.. raw.Where(char.IsAsciiDigit)]);
+
+        if (digits.Length == 0)
+        {
+            // Campo vacío a media edición: no se toca el modelo, y al salir se
+            // repinta con lo que había.
+            return;
+        }
+
+        var clipped = digits.Length > MaxOccupancyDigits;
+
+        if (clipped)
+        {
+            digits = digits[..MaxOccupancyDigits];
+        }
+
+        var typed = int.Parse(digits, CultureInfo.InvariantCulture);
+        var value = Math.Min(typed, MaxOccupancy);
+        var corrected = clipped || value != typed || digits.Length != raw.Length;
+
+        if (adults)
+        {
+            _draft.Adults = value;
+        }
+        else
+        {
+            _draft.Children = value;
+        }
+
+        _occupancyNotice = corrected
+            ? $"Como mucho {MaxOccupancy} {(adults ? "adultos" : "niños")}: tres dígitos."
+            : null;
+
+        if (corrected)
+        {
+            _occupancyGeneration++;
+        }
+
+        OnOccupancyChanged();
+    }
+
+    /// <summary>Al salir del campo: un vacío o un cero vuelven al mínimo legal.</summary>
+    private void SettleOccupancy(bool adults)
+    {
+        if (adults && _draft.Adults < 1)
+        {
+            _draft.Adults = 1;
+            _occupancyNotice = "Al menos un adulto: el titular.";
+            _occupancyGeneration++;
+        }
+
+        // El campo pudo quedarse vacío sin que el modelo cambiara; repintarlo
+        // es lo que devuelve el número a la vista.
+        _occupancyGeneration++;
+
+        OnOccupancyChanged();
+    }
+
+    // ───────────────────────────── Acompañantes ─────────────────────────────
+
     private void AddCompanion()
     {
         if (CanAddCompanion)
             _draft.Companions.Add(new CompanionDraft());
+    }
+
+    private void ClearCompanions()
+    {
+        _draft.Companions.Clear();
+        _sheetNotice = null;
+    }
+
+    /// <summary>
+    /// Carga la lista de acompañantes desde un Excel o un CSV.
+    /// </summary>
+    /// <remarks>
+    /// Sustituye la lista en vez de añadirse a ella: subir dos veces el mismo
+    /// fichero por no estar seguro de que entró es lo normal, y duplicar a
+    /// ciento treinta personas por eso sería peor que volver a subirlo.
+    /// </remarks>
+    private async Task LoadCompanionSheetAsync(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+
+        if (file is null)
+        {
+            return;
+        }
+
+        _sheetBusy = true;
+        _sheetNotice = null;
+
+        try
+        {
+            if (file.Size > MaxSheetBytes)
+            {
+                _sheetNotice = CreateOutcome.Failed(
+                    $"El fichero pesa {file.Size / 1024 / 1024} MB y el tope son 2 MB. Una lista de nombres no debería acercarse.");
+                return;
+            }
+
+            var buffer = new MemoryStream();
+
+            await using (var source = file.OpenReadStream(MaxSheetBytes))
+            {
+                await source.CopyToAsync(buffer);
+            }
+
+            // Se vacía antes de leer: la capacidad que se pasa al lector tiene
+            // que ser la de la reserva entera, no la que quede tras la subida
+            // anterior.
+            _draft.Companions.Clear();
+
+            var capacity = Math.Max(0, _draft.GuestCount - 1);
+            var result = CompanionSheet.Read(buffer.ToArray(), file.Name, capacity);
+
+            foreach (var companion in result.Companions)
+            {
+                _draft.Companions.Add(new CompanionDraft
+                {
+                    Name = companion.Name,
+                    IsChild = companion.IsChild
+                });
+            }
+
+            _sheetNotice = DescribeSheet(result, capacity);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Lo que el lector no pudo entender, con su mensaje ya en español.
+            _sheetNotice = CreateOutcome.Failed(ex.Message);
+        }
+        catch (IOException ex)
+        {
+            _sheetNotice = CreateOutcome.Failed($"No se pudo leer el fichero: {ex.Message}");
+        }
+        finally
+        {
+            _sheetBusy = false;
+        }
+    }
+
+    private static CreateOutcome DescribeSheet(CompanionSheet.Result result, int capacity)
+    {
+        if (result.Companions.Count == 0)
+        {
+            return CreateOutcome.Failed(
+                result.Read == 0
+                    ? "El fichero no tenía ninguna fila con nombre en la primera columna."
+                    : $"Ninguno de los {result.Read} nombres del fichero es un nombre válido.");
+        }
+
+        var parts = new List<string>
+        {
+            result.Companions.Count == 1
+                ? "1 acompañante cargado"
+                : $"{result.Companions.Count} acompañantes cargados"
+        };
+
+        if (result.Rejected > 0)
+        {
+            parts.Add(result.Rejected == 1
+                ? "1 fila descartada por no ser un nombre"
+                : $"{result.Rejected} filas descartadas por no ser un nombre");
+        }
+
+        if (result.Truncated)
+        {
+            parts.Add($"el fichero traía más de los {capacity} que caben en esta reserva");
+        }
+
+        return CreateOutcome.Succeeded(string.Join("; ", parts) + ".");
     }
 
     private static void SetCompanionKind(CompanionDraft companion, ChangeEventArgs e) =>
@@ -502,7 +963,7 @@
             _draft.CheckIn,
             _draft.CheckOut,
             SelectedAddons(),
-            _draft.CouponCode);
+            ResolvedCoupon?.Percent ?? 0m);
 
         // El anticipo sugerido es el 30% del total recalculado.
         if (_draft.RegisterDeposit && _quote.IsValid)
@@ -571,19 +1032,43 @@
             UnitCategory = unit.Category,
             CheckIn = _draft.CheckIn!.Value,
             CheckOut = _draft.CheckOut!.Value,
-            RatePerNight = _quote.RatePerNight,
-            Addons = SelectedAddons(),
-            CouponCode = Pricing.IsKnownCoupon(_draft.CouponCode)
-                ? InputSanitizer.Code(_draft.CouponCode, 24)
-                : null,
-            CouponPercent = Pricing.DiscountPercentFor(_draft.CouponCode)
-        };
+            CheckInTime = _draft.CheckInTime,
+            CheckOutTime = _draft.CheckOutTime,
+            HouseTimes = HouseTimes,
+            Addons = SelectedAddons()
+        }
+
+        // Todo el dinero lo pone WithQuote, de una vez y en un solo sitio.
+        // Repartirlo entre varias asignaciones aquí es como se perdió el
+        // descuento por estancia larga: el campo que falta no da error.
+        .WithQuote(_quote, ResolvedCoupon);
 
         var deposit = _draft.RegisterDeposit && _draft.DepositAmount > 0
             ? (_draft.DepositAmount, _draft.DepositMethod)
             : ((decimal, PaymentMethod)?)null;
 
-        await OnCreate.InvokeAsync(new NewBookingResult(booking, deposit));
+        if (OnCreate is null)
+        {
+            return;
+        }
+
+        _outcome = null;
+
+        var outcome = await OnCreate(new NewBookingResult(booking, deposit));
+
+        if (outcome.Ok)
+        {
+            // Limpio para la siguiente: recepción da de alta un grupo entero
+            // sin cerrar y volver a abrir. El preset no se conserva porque
+            // valía para la reserva que ya entró.
+            ResetDraft(keepPreset: false);
+        }
+
+        _outcome = outcome;
+
+        // OnCreate es un Func<>, no un EventCallback: nadie redibuja por
+        // nosotros.
+        StateHasChanged();
     }
 
     private async Task CloseAsync()
@@ -605,6 +1090,19 @@
 
     /// <summary>Reserva recién compuesta más el anticipo opcional a registrar.</summary>
     public sealed record NewBookingResult(Booking Booking, (decimal Amount, PaymentMethod Method)? Deposit);
+
+    /// <summary>
+    /// Cómo fue una operación que el modal enseña sin cerrarse: el alta y la
+    /// subida de acompañantes.
+    /// </summary>
+    /// <param name="Ok">Cierto si salió bien; decide color e icono.</param>
+    /// <param name="Message">Texto ya en español, listo para pintar.</param>
+    public sealed record CreateOutcome(bool Ok, string Message)
+    {
+        public static CreateOutcome Succeeded(string message) => new(true, message);
+
+        public static CreateOutcome Failed(string message) => new(false, message);
+    }
 
     /// <summary>Unidad y fechas con las que abrir el modal ya rellenado.</summary>
     public sealed record BookingPreset(string? UnitName, DateOnly? CheckIn, DateOnly? CheckOut);
@@ -628,13 +1126,19 @@
         [Required(ErrorMessage = "Indica la fecha de salida.")]
         public DateOnly? CheckOut { get; set; }
 
+        /// <summary>Hora de entrada pactada, o <c>null</c> si vale la de la casa.</summary>
+        public TimeOnly? CheckInTime { get; set; }
+
+        /// <summary>Hora de salida pactada, o <c>null</c> si vale la de la casa.</summary>
+        public TimeOnly? CheckOutTime { get; set; }
+
         [Required(ErrorMessage = "Selecciona una unidad.")]
         public string? UnitName { get; set; }
 
-        [Range(1, 10, ErrorMessage = "Entre 1 y 10 adultos.")]
+        [Range(1, 999, ErrorMessage = "Entre 1 y 999 adultos.")]
         public int Adults { get; set; } = 2;
 
-        [Range(0, 10, ErrorMessage = "Entre 0 y 10 niños.")]
+        [Range(0, 999, ErrorMessage = "Entre 0 y 999 niños.")]
         public int Children { get; set; }
 
         /// <summary>Acompañantes, sin el titular.</summary>
@@ -682,7 +1186,7 @@
 
         public bool RegisterDeposit { get; set; }
 
-        [Range(0, 1_000_000)]
+        [Range(0, 1_000_000, ErrorMessage = "El anticipo va entre 0 y 1,000,000.")]
         public decimal DepositAmount { get; set; }
 
         public PaymentMethod DepositMethod { get; set; } = PaymentMethod.CardTerminal;
@@ -704,7 +1208,8 @@
             }
 
             // El titular ocupa una plaza, así que los acompañantes nunca pueden
-            // ser tantos como la ocupación declarada.
+            // ser tantos como la ocupación declarada. Al revés sí: la lista
+            // puede estar incompleta y pedirse en el check-in.
             if (Companions.Count > GuestCount - 1)
             {
                 yield return new ValidationResult(

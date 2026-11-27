@@ -4,15 +4,31 @@ using AuraStay.Web.Features.Hospitality.Bookings.Models;
 namespace AuraStay.Web.Features.Hospitality.Bookings.Services;
 
 /// <summary>
-/// Datos de prueba en memoria. Sustituye al repositorio real mientras
-/// Common/Persistence no existe; la firma de los métodos ya es async para que
-/// cambiar a EF Core no toque los componentes.
-///
-/// Scoped = una copia por circuito de Blazor, así lo que un usuario toca en la
-/// demo no se filtra a otra sesión. El seed usa una semilla fija, de modo que
-/// todos arrancan viendo exactamente los mismos datos.
+/// Datos de prueba en memoria.
 /// </summary>
-public sealed class BookingMockService
+/// <remarks>
+/// <para>
+/// <b>Ya no es lo que consume Reservaciones</b>: esa pantalla pasó a
+/// <see cref="BookingService"/> y a la base. Esto sigue aquí porque es el
+/// <b>generador de la semilla</b> —<c>DatabaseSeeder</c> construye uno y
+/// escribe sus filas— y porque Disponibilidad y Reglas de tarifa le piden las
+/// unidades y la lista de reservas mientras no tengan su propio servicio con
+/// EF Core.
+/// </para>
+/// <para>
+/// Mientras las dos cosas convivan, <b>lo que se vea en Reservaciones y lo que
+/// se vea en Disponibilidad se irá separando</b>: esto regenera las fechas
+/// relativas a hoy en cada arranque y pierde los cambios al cerrar el
+/// circuito; la base guarda lo que de verdad pasó. Coinciden el día que se
+/// sembró y empiezan a diferir al siguiente.
+/// </para>
+/// <para>
+/// Scoped = una copia por circuito de Blazor, así lo que un usuario toca en la
+/// demo no se filtra a otra sesión. La semilla es fija, de modo que todos
+/// arrancan viendo exactamente los mismos datos.
+/// </para>
+/// </remarks>
+public sealed class BookingMockService : IBookingStore
 {
     private readonly List<Booking> _bookings;
     private readonly List<Unit> _units;
@@ -36,6 +52,47 @@ public sealed class BookingMockService
         new("Cena romántica", 1800m, 1),
         new("Cuna para bebé", 0m, 1)
     ];
+
+    // ───────────────── IBookingStore ─────────────────
+    //
+    // Los catálogos y los KPIs son asíncronos en el contrato porque leerlos de
+    // la base lo es. Aquí ya están en memoria, así que son envoltorios de una
+    // línea: la forma la paga quien no la necesita, y es barata.
+
+    public Task<IReadOnlyList<Unit>> GetUnitsAsync(CancellationToken ct = default) =>
+        Task.FromResult(Units);
+
+    /// <summary>
+    /// Los tres cupones de la semilla.
+    /// </summary>
+    /// <remarks>
+    /// Viven aquí porque este servicio <b>es</b> el generador de la semilla:
+    /// de aquí salen los que <c>DatabaseSeeder</c> escribe en
+    /// <c>core.PromoCodes</c>. Quien consulta de verdad es
+    /// <see cref="BookingService"/>, contra la base.
+    /// </remarks>
+    public Task<IReadOnlyList<Coupon>> GetCouponsAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Coupon>>(
+        [
+            new Coupon("AURA10", 10m),
+            new Coupon("VERANO15", 15m),
+            new Coupon("RESIDENTE20", 20m)
+        ]);
+
+    /// <summary>El horario de referencia del sector; el mock no tiene propiedad que leer.</summary>
+    public Task<StayTimes> GetStayTimesAsync(CancellationToken ct = default) =>
+        Task.FromResult(StayTimes.Fallback);
+
+    public Task<IReadOnlyList<BookingAddon>> GetAddonsAsync(CancellationToken ct = default) =>
+        Task.FromResult(AvailableAddons);
+
+    public Task<BookingKpis> CalculateKpisAsync(
+        IReadOnlyList<Booking> scope,
+        CancellationToken ct = default) =>
+        Task.FromResult(CalculateKpis(scope));
+
+    public Task<Booking?> FindByIdAsync(Guid id, CancellationToken ct = default) =>
+        Task.FromResult(FindById(id));
 
     // ───────────────────────── Consultas ─────────────────────────
 

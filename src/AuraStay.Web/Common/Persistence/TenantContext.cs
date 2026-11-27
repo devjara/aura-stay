@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Security;
-using Microsoft.AspNetCore.Components.Authorization;
 
 namespace AuraStay.Web.Common.Persistence;
 
@@ -42,13 +41,11 @@ public readonly record struct TenantScope(Guid? PropertyId, bool IsSuperAdmin)
 /// puestos y solo ha cambiado de dónde sale el valor que consumen.
 /// </para>
 /// <para>
-/// <b>Dos orígenes, porque hay dos mundos.</b> En una petición HTTP —el
-/// renderizado estático de <c>/login</c> y <c>/logout</c>, y las futuras
-/// Minimal APIs— el principal está en el <c>HttpContext</c>. Dentro de un
-/// circuito de Blazor Server <b>no hay <c>HttpContext</c></b>: la petición que
-/// lo abrió terminó hace rato, y pedirlo devuelve <c>null</c>. Ahí el
-/// principal lo tiene el <c>AuthenticationStateProvider</c>, que el circuito
-/// rellena al arrancar desde la cookie.
+/// <b>De dónde sale el principal</b> lo resuelve
+/// <see cref="PrincipalAccessor"/>: hay dos orígenes —<c>HttpContext</c> en
+/// una petición y <c>AuthenticationStateProvider</c> dentro de un circuito— y
+/// esa lógica la comparte con <see cref="SessionUser"/>, que la necesita para
+/// la bitácora de reservas.
 /// </para>
 /// <para>
 /// <b>El valor se fija una sola vez por ámbito</b> (<i>latch</i>). El ámbito
@@ -60,22 +57,12 @@ public readonly record struct TenantScope(Guid? PropertyId, bool IsSuperAdmin)
 /// </remarks>
 public sealed class SessionTenantContext : ITenantContext
 {
-    private readonly IHttpContextAccessor _http;
-    private readonly IServiceProvider _services;
-    private readonly ILogger<SessionTenantContext> _log;
+    private readonly PrincipalAccessor _principal;
 
     private bool _resolved;
     private TenantScope _scope = TenantScope.None;
 
-    public SessionTenantContext(
-        IHttpContextAccessor http,
-        IServiceProvider services,
-        ILogger<SessionTenantContext> log)
-    {
-        _http = http;
-        _services = services;
-        _log = log;
-    }
+    public SessionTenantContext(PrincipalAccessor principal) => _principal = principal;
 
     public Guid? PropertyId => Scope.PropertyId;
 
@@ -94,7 +81,7 @@ public sealed class SessionTenantContext : ITenantContext
             // fallo es uno y queda en el log una vez, en vez de repetirse en
             // cada consulta de la pantalla.
             _resolved = true;
-            _scope = ReadScope(CurrentPrincipal());
+            _scope = ReadScope(_principal.Current);
 
             return _scope;
         }
@@ -138,52 +125,6 @@ public sealed class SessionTenantContext : ITenantContext
         return Guid.TryParse(claims[0].Value, out var propertyId) && propertyId != Guid.Empty
             ? new TenantScope(propertyId, false)
             : TenantScope.None;
-    }
-
-    private ClaimsPrincipal? CurrentPrincipal()
-    {
-        // Petición HTTP: renderizado estático y APIs.
-        if (_http.HttpContext is { } context)
-        {
-            return context.User;
-        }
-
-        // Circuito de Blazor Server.
-        var provider = _services.GetService<AuthenticationStateProvider>();
-
-        if (provider is null)
-        {
-            _log.LogWarning(
-                "Sin HttpContext y sin AuthenticationStateProvider: la sesion queda sin alcance y las consultas no devolveran filas.");
-            return null;
-        }
-
-        try
-        {
-            var state = provider.GetAuthenticationStateAsync();
-
-            // No se espera la tarea: esta propiedad la consumen los filtros
-            // globales de EF Core, que son sincronos, y bloquear aqui en el
-            // hilo del circuito es como se cuelga una aplicacion Blazor. En
-            // la practica ya esta completada: el renderizador fija el estado
-            // de autenticacion antes de renderizar el componente raiz, asi
-            // que cualquier consulta de una pantalla llega despues.
-            if (!state.IsCompletedSuccessfully)
-            {
-                _log.LogWarning(
-                    "El estado de autenticacion del circuito aun no esta disponible: la consulta se resuelve sin alcance.");
-                return null;
-            }
-
-            return state.Result.User;
-        }
-        catch (InvalidOperationException ex)
-        {
-            // ServerAuthenticationStateProvider lanza esto si nadie fijo el
-            // estado todavia.
-            _log.LogWarning(ex, "No se pudo leer el estado de autenticacion del circuito.");
-            return null;
-        }
     }
 }
 

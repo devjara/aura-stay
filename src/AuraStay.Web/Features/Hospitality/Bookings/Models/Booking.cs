@@ -86,11 +86,60 @@ public sealed record Booking
     public required DateOnly CheckIn { get; init; }
     public required DateOnly CheckOut { get; init; }
 
+    /// <summary>
+    /// Hora de llegada <b>pactada</b>. <c>null</c> —el caso normal— significa
+    /// «la de la casa»: <see cref="StayTimes"/> la resuelve.
+    /// </summary>
+    public TimeOnly? CheckInTime { get; init; }
+
+    /// <summary>Hora de salida pactada. <c>null</c> = la de la casa.</summary>
+    public TimeOnly? CheckOutTime { get; init; }
+
+    /// <summary>
+    /// Horario estándar de la propiedad, para poder enseñar una hora concreta
+    /// aunque no se haya pactado ninguna.
+    /// </summary>
+    /// <remarks>
+    /// Viaja con la reserva en vez de leerse donde se pinta: la fila sabe de
+    /// qué propiedad es y la vista no, y una pantalla que tuviera que ir a
+    /// buscarlo acabaría con una hora inventada por defecto en cada sitio que
+    /// se olvidara.
+    /// </remarks>
+    public StayTimes HouseTimes { get; init; } = StayTimes.Fallback;
+
+    /// <summary>Hora de llegada que vale: la pactada si la hay, si no la de la casa.</summary>
+    public TimeOnly EffectiveCheckInTime => CheckInTime ?? HouseTimes.CheckIn;
+
+    /// <summary>Hora de salida que vale.</summary>
+    public TimeOnly EffectiveCheckOutTime => CheckOutTime ?? HouseTimes.CheckOut;
+
+    /// <summary>Cierto si esta reserva negoció un horario distinto al de la casa.</summary>
+    public bool HasAgreedTimes => CheckInTime is not null || CheckOutTime is not null;
+
     // Importes
-    public required decimal RatePerNight { get; init; }
+    //
+    // Ninguno es `required`, y es deliberado: los pone todos de una vez
+    // BookingPricing.WithQuote, que es el único traslado de una cotización a
+    // una reserva. Exigir uno solo en el inicializador invitaría justo a lo
+    // contrario -repartir el dinero entre varias asignaciones sueltas-, que es
+    // como se perdió el descuento por estancia larga.
+    public decimal RatePerNight { get; init; }
     public IReadOnlyList<BookingAddon> Addons { get; init; } = [];
     public string? CouponCode { get; init; }
     public decimal CouponPercent { get; init; }
+
+    /// <summary>
+    /// Descuento que NO viene del cupón, en porcentaje sobre el alojamiento.
+    /// </summary>
+    /// <remarks>
+    /// Hoy es el 8 % por estancia de 7 noches o más que aplica
+    /// <c>PricingEngineMock</c>. Está aparte de <see cref="CouponPercent"/>
+    /// porque la etiqueta de la vista nombra el cupón y este descuento no
+    /// tiene cupón que nombrar; y existe porque sin él el modal cotizaba un
+    /// total y la reserva guardaba otro: el borrador solo llevaba el
+    /// porcentaje del cupón y el de estancia larga se perdía por el camino.
+    /// </remarks>
+    public decimal LongStayPercent { get; init; }
     public decimal TaxRate { get; init; } = 0.16m;
     public IReadOnlyList<BookingPayment> Payments { get; init; } = [];
 
@@ -128,11 +177,42 @@ public sealed record Booking
 
     /// <summary>Más de una persona: la vista muestra la lista de alojados.</summary>
     public bool IsGroup => GuestCount > 1;
-    public decimal RoomSubtotal => RatePerNight * Nights;
+    /// <summary>
+    /// Lo que cuesta el alojamiento, sin extras, descuento ni impuesto.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Se puede fijar, y si no se fija se deriva</b> de tarifa x noches.
+    /// La derivación es la que había y sigue valiendo para el caso plano; lo
+    /// que no puede es representar un subtotal que no sea múltiplo exacto de
+    /// una tarifa de dos decimales. Siete noches de 12.750,00 con recargo de
+    /// fin de semana dan 1.821,43 por noche, y multiplicar otra vez devuelve
+    /// 12.750,01.
+    /// </para>
+    /// <para>
+    /// Ese céntimo importa desde que esto se escribe en <c>core.Bookings</c>:
+    /// el modal cotizaba una cifra y la reserva guardaba otra. Quien conoce el
+    /// subtotal de verdad lo pone —el motor de tarifas al cotizar, la fila al
+    /// leerla— y <see cref="RatePerNight"/> queda como lo que es, el promedio
+    /// que se enseña.
+    /// </para>
+    /// </remarks>
+    public decimal RoomSubtotal
+    {
+        get => _roomSubtotal ?? RatePerNight * Nights;
+        init => _roomSubtotal = value;
+    }
+
+    private readonly decimal? _roomSubtotal;
 
     public decimal AddonsTotal => Addons.Sum(a => a.Total);
 
-    public decimal DiscountAmount => Math.Round(RoomSubtotal * (CouponPercent / 100m), 2);
+    /// <summary>Cupón y estancia larga se suman sobre el alojamiento, como en el motor de tarifas.</summary>
+    public decimal DiscountAmount =>
+        Math.Round(RoomSubtotal * ((CouponPercent + LongStayPercent) / 100m), 2);
+
+    /// <summary>Hay descuento que no se puede atribuir al cupón.</summary>
+    public bool HasNonCouponDiscount => LongStayPercent > 0m;
 
     public decimal TaxableBase => RoomSubtotal - DiscountAmount + AddonsTotal;
 

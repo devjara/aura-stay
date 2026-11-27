@@ -1,13 +1,17 @@
 @page "/hospitality/bookings"
-@inject BookingMockService Store
+@inject IBookingStore Store
 
 @*
     Vista de Reservaciones (Features/Hospitality/Bookings).
 
     Esta página es el único punto que habla con el store; los componentes hijos
-    son presentacionales y se comunican hacia arriba con EventCallback. Así el
-    día que BookingMockService se cambie por el repositorio real, solo cambia
-    este archivo.
+    son presentacionales y se comunican hacia arriba con EventCallback. Por eso
+    pasar del mock a la base de datos solo cambió este archivo: se inyecta
+    IBookingStore y detrás está BookingService, que lee y escribe en SQL Server.
+
+    Lo que sí cambió de forma: los catálogos (unidades y extras) ya no son
+    propiedades del store, porque leerlos es una consulta. Se cargan una vez al
+    entrar y se guardan en campos.
 *@
 
 <PageTitle>Reservaciones · AuraStay</PageTitle>
@@ -44,7 +48,7 @@
 
 <BookingFilterBar Filter="_filter"
                   FilterChanged="OnFilterChangedAsync"
-                  Units="Store.Units" />
+                  Units="_units" />
 
 @if (_loading)
 {
@@ -70,8 +74,11 @@ else
                     WhatsAppEnabled="WhatsAppEnabled" />
 
 <NewBookingModal IsOpen="_showNewBooking"
-                 Units="Store.Units"
-                 AvailableAddons="Store.AvailableAddons"
+                 Preset="_preset"
+                 Units="_units"
+                 AvailableAddons="_addons"
+                 HouseTimes="_houseTimes"
+                 Coupons="_coupons"
                  OnClose="CloseNewBooking"
                  OnCreate="CreateBookingAsync" />
 
@@ -84,6 +91,38 @@ else
 
     private BookingFilter _filter = new();
     private IReadOnlyList<Booking> _bookings = [];
+
+    // Catálogos: se leen una vez al entrar. No cambian mientras la pantalla
+    // está abierta, y volver a consultarlos en cada recarga de la tabla serían
+    // dos consultas más por cada cambio de filtro.
+    private IReadOnlyList<Unit> _units = [];
+    private IReadOnlyList<BookingAddon> _addons = [];
+
+    /// <summary>Horario estandar de la propiedad, para las horas del modal de alta.</summary>
+    private StayTimes _houseTimes = StayTimes.Fallback;
+
+    /// <summary>Cupones aplicables hoy, ya filtrados por el store.</summary>
+    private IReadOnlyList<Coupon> _coupons = [];
+
+    /// <summary>Unidad y fechas con las que abrir el alta ya rellenada.</summary>
+    private NewBookingModal.BookingPreset? _preset;
+
+    // Lo que manda el motor de precios al pulsar «Crear reserva con esta
+    // cotizacion». Son parametros de consulta y no estado compartido: la
+    // pantalla sigue funcionando igual si se llega a ella sin ninguno, y el
+    // enlace se puede pegar en un chat.
+    [SupplyParameterFromQuery(Name = "nueva")]
+    private string? OpenNewFromQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "unidad")]
+    private string? UnitFromQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "entrada")]
+    private string? CheckInFromQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "salida")]
+    private string? CheckOutFromQuery { get; set; }
+
     private BookingKpis _kpis = BookingKpis.Empty;
     private Booking? _selected;
     private bool _showNewBooking;
@@ -94,14 +133,55 @@ else
 
     private sealed record Banner(string Message, string Kind);
 
-    protected override Task OnInitializedAsync() => ReloadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        _units = await Store.GetUnitsAsync();
+        _addons = await Store.GetAddonsAsync();
+        _houseTimes = await Store.GetStayTimesAsync();
+        _coupons = await Store.GetCouponsAsync();
+
+        ApplyQueryPreset();
+
+        await ReloadAsync();
+    }
+
+    /// <summary>
+    /// Abre el alta ya rellenada si se llego desde el motor de precios.
+    /// </summary>
+    /// <remarks>
+    /// Solo se hace caso a la unidad si existe en el catalogo, y a las fechas
+    /// si las dos se entienden y la salida es posterior. Un enlace viejo o
+    /// manipulado abre el modal con los valores por defecto en vez de con una
+    /// estancia imposible.
+    /// </remarks>
+    private void ApplyQueryPreset()
+    {
+        if (OpenNewFromQuery != "1")
+        {
+            return;
+        }
+
+        var unit = _units.FirstOrDefault(u => u.Name == UnitFromQuery)?.Name;
+
+        DateOnly? from = DateOnly.TryParse(CheckInFromQuery, out var parsedIn) ? parsedIn : null;
+        DateOnly? to = DateOnly.TryParse(CheckOutFromQuery, out var parsedOut) ? parsedOut : null;
+
+        if (from is null || to is null || to <= from)
+        {
+            from = null;
+            to = null;
+        }
+
+        _preset = new NewBookingModal.BookingPreset(unit, from, to);
+        _showNewBooking = true;
+    }
 
     private async Task ReloadAsync()
     {
         _loading = true;
 
         _bookings = await Store.QueryAsync(_filter);
-        _kpis = Store.CalculateKpis(_bookings);
+        _kpis = await Store.CalculateKpisAsync(_bookings);
 
         var (from, to) = _filter.ResolveRange(Store.Today);
         _rangeCaption = from == to
@@ -139,17 +219,42 @@ else
 
     private async Task ApplyTransitionAsync((Booking Booking, BookingStatus Target) args)
     {
-        var updated = await Store.TransitionAsync(args.Booking.Id, args.Target);
-        if (updated is null)
+        Booking? updated;
+
+        try
+        {
+            updated = await Store.TransitionAsync(args.Booking.Id, args.Target);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _banner = new Banner(ex.Message, "danger");
             return;
+        }
+
+        if (updated is null)
+        {
+            // Desapareció entre que se pintó la tabla y se pulsó el botón.
+            _banner = new Banner("Esa reserva ya no existe.", "warning");
+            _selected = null;
+
+            await ReloadAsync();
+            return;
+        }
 
         // El panel abierto debe reflejar el nuevo estado, no el que tenía al abrirse.
         if (_selected?.Id == updated.Id)
             _selected = updated;
 
-        _banner = new Banner(
-            $"{updated.Code} · {args.Target.Label()}.",
-            args.Target == BookingStatus.Cancelled ? "danger" : "success");
+        // El store devuelve la reserva SIN CAMBIOS cuando la máquina de estados
+        // no permite la transición, o cuando otra sesión se adelantó. Anunciar
+        // el estado nuevo en ese caso sería mentir sobre lo que está guardado.
+        _banner = updated.Status == args.Target
+            ? new Banner(
+                $"{updated.Code} · {args.Target.Label()}.",
+                args.Target == BookingStatus.Cancelled ? "danger" : "success")
+            : new Banner(
+                $"{updated.Code} sigue en {updated.Status.Label()}: ese cambio ya no era posible.",
+                "warning");
 
         await ReloadAsync();
     }
@@ -157,11 +262,27 @@ else
     private async Task RegisterPaymentAsync(
         (Booking Booking, decimal Amount, PaymentMethod Method, string? Reference) args)
     {
-        var updated = await Store.RegisterPaymentAsync(
-            args.Booking.Id, args.Amount, args.Method, args.Reference);
+        Booking? updated;
+
+        try
+        {
+            updated = await Store.RegisterPaymentAsync(
+                args.Booking.Id, args.Amount, args.Method, args.Reference);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _banner = new Banner(ex.Message, "danger");
+            return;
+        }
 
         if (updated is null)
+        {
+            _banner = new Banner("Esa reserva ya no existe.", "warning");
+            _selected = null;
+
+            await ReloadAsync();
             return;
+        }
 
         if (_selected?.Id == updated.Id)
             _selected = updated;
@@ -173,22 +294,43 @@ else
         await ReloadAsync();
     }
 
-    private async Task CreateBookingAsync(NewBookingModal.NewBookingResult result)
+    /// <summary>
+    /// Da de alta la reserva y <b>devuelve</b> cómo fue, sin cerrar el modal.
+    /// </summary>
+    /// <remarks>
+    /// El modal se queda abierto a propósito, bien o mal: en recepción se dan
+    /// de alta varias reservas seguidas, y si falla hay que corregir lo
+    /// escrito, no volver a escribirlo. Por eso el mensaje se devuelve en vez
+    /// de ponerse en la cinta de la página: la cinta queda detrás del backdrop
+    /// y no la lee nadie.
+    /// </remarks>
+    private async Task<NewBookingModal.CreateOutcome> CreateBookingAsync(
+        NewBookingModal.NewBookingResult result)
     {
-        var created = await Store.CreateAsync(result.Booking);
+        Booking created;
 
-        if (result.Deposit is { } deposit)
+        try
         {
-            created = await Store.RegisterPaymentAsync(
-                created.Id, deposit.Amount, deposit.Method, reference: null) ?? created;
+            created = await Store.CreateAsync(result.Booking);
+
+            if (result.Deposit is { } deposit)
+            {
+                created = await Store.RegisterPaymentAsync(
+                    created.Id, deposit.Amount, deposit.Method, reference: null) ?? created;
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Aquí caen las negativas del servicio: unidad ocupada o bloqueada,
+            // sesión sin propiedad, folio duplicado.
+            return NewBookingModal.CreateOutcome.Failed(ex.Message);
         }
 
-        _showNewBooking = false;
-        _banner = new Banner($"Reserva {created.Code} creada para {created.GuestName}.", "success");
-
+        // La tabla de detrás se refresca aunque el modal siga encima: al
+        // cerrarlo, lo recién creado ya está en su sitio.
         await ReloadAsync();
 
-        // Se abre el detalle de lo recién creado: es lo siguiente que recepción mira.
-        _selected = Store.FindById(created.Id);
+        return NewBookingModal.CreateOutcome.Succeeded(
+            $"Reserva {created.Code} creada para {created.GuestName}.");
     }
 }

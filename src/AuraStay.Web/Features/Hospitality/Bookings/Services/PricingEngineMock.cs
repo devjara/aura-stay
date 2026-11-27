@@ -27,27 +27,29 @@ public sealed record PricingQuote(
 /// </summary>
 public sealed class PricingEngineMock
 {
-    private static readonly Dictionary<string, decimal> Coupons = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["AURA10"] = 10m,
-        ["VERANO15"] = 15m,
-        ["RESIDENTE20"] = 20m
-    };
+    // La tabla de cupones que vivía aquí se fue a core.PromoCodes. Coincidía
+    // con la sembrada porque la semilla salió de este mismo fichero, pero no
+    // tenía vigencia, ni usos máximos, ni forma de desactivar uno: el modal
+    // aceptaba un cupón caducado y el alta guardaba el descuento sin cupón al
+    // que apuntar. El porcentaje llega ahora resuelto desde el store.
 
-    public static IReadOnlyCollection<string> KnownCoupons => Coupons.Keys;
-
-    public bool IsKnownCoupon(string? code) =>
-        !string.IsNullOrWhiteSpace(code) && Coupons.ContainsKey(code);
-
-    public decimal DiscountPercentFor(string? code) =>
-        !string.IsNullOrWhiteSpace(code) && Coupons.TryGetValue(code, out var pct) ? pct : 0m;
+    /// <summary>
+    /// El descuento por estancia larga que corresponde a esas noches.
+    /// </summary>
+    /// <remarks>
+    /// Pública porque el modal de alta tiene que poder guardarlo en la reserva.
+    /// Antes la regla vivía solo dentro de <see cref="Quote"/>, así que el
+    /// borrador se quedaba sin ella y la reserva valía un 8 % más de lo que se
+    /// había cotizado en pantalla.
+    /// </remarks>
+    public static decimal LongStayPercentFor(int nights) => nights >= 7 ? 8m : 0m;
 
     public PricingQuote Quote(
         Unit? unit,
         DateOnly? checkIn,
         DateOnly? checkOut,
         IReadOnlyList<BookingAddon> addons,
-        string? couponCode,
+        decimal couponPercent = 0m,
         decimal taxRate = 0.16m)
     {
         if (unit is null || checkIn is null || checkOut is null)
@@ -70,8 +72,7 @@ public sealed class PricingEngineMock
         var roomSubtotal = Math.Round(accumulated, 2);
 
         // Estancia larga: 7+ noches, 8% sobre alojamiento.
-        var longStayPercent = nights >= 7 ? 8m : 0m;
-        var couponPercent = DiscountPercentFor(couponCode);
+        var longStayPercent = LongStayPercentFor(nights);
         var discount = Math.Round(roomSubtotal * ((longStayPercent + couponPercent) / 100m), 2);
 
         var addonsTotal = addons.Sum(a => a.Total);

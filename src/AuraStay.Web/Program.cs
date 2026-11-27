@@ -228,8 +228,28 @@ namespace AuraStay.Web
             builder.Services.AddScoped<LoginDecoy>();
             builder.Services.AddScoped<AuthService>();
 
+            // Quien esta operando. PrincipalAccessor resuelve el principal una
+            // sola vez por ambito -del HttpContext en una peticion, del
+            // AuthenticationStateProvider dentro de un circuito- y de ahi beben
+            // los dos que lo necesitan: SessionTenantContext para el alcance de
+            // datos y SessionUser para el id que firma la bitacora de reservas
+            // y los cobros.
+            builder.Services.AddScoped<PrincipalAccessor>();
+            builder.Services.AddScoped<SessionUser>();
+
             // ── Slices de dominio ──
             builder.Services.AddSingleton<PricingEngineMock>();      // sin estado
+
+            // Reservaciones ya no lee del mock: lee y escribe en SQL Server. La
+            // vista inyecta IBookingStore, asi que pasar de uno a otro es esta
+            // linea y nada mas.
+            builder.Services.AddScoped<IBookingStore, BookingService>();
+
+            // El mock sigue registrado porque no es solo datos de prueba: es el
+            // GENERADOR de la semilla, y Disponibilidad y Reglas de tarifa le
+            // piden las unidades y la lista de reservas mientras no tengan su
+            // propio servicio con EF Core. Las dos pantallas iran mostrando
+            // datos distintos hasta que se pasen tambien.
             builder.Services.AddScoped<BookingMockService>();        // una copia por circuito
             builder.Services.AddScoped<AvailabilityMockService>();   // depende del de reservas
             builder.Services.AddScoped<ManualBlockMockService>();    // lee los bloqueos del de disponibilidad

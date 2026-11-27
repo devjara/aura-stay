@@ -401,7 +401,16 @@ else
         await ReloadAsync();
     }
 
-    private async Task CreateBookingAsync(NewBookingModal.NewBookingResult result)
+    /// <summary>
+    /// Aqui el modal si se cierra al crear, al reves que en Reservaciones.
+    /// </summary>
+    /// <remarks>
+    /// El alta nace de pinchar una celda libre del calendario, asi que es una
+    /// reserva concreta y lo siguiente que se mira es esa celda ya ocupada. En
+    /// Reservaciones se encadenan altas y por eso alli se queda abierto.
+    /// </remarks>
+    private async Task<NewBookingModal.CreateOutcome> CreateBookingAsync(
+        NewBookingModal.NewBookingResult result)
     {
         var created = await Bookings.CreateAsync(result.Booking);
 
@@ -426,5 +435,11 @@ else
             _filter = _filter with { Anchor = created.CheckIn };
             await ReloadAsync();
         }
+
+        // El modal ya se cerro, asi que este mensaje no llega a verse: la
+        // cinta de la pagina es la que lo cuenta. Se devuelve igual porque el
+        // contrato lo pide y mentir con un fallo seria peor.
+        return NewBookingModal.CreateOutcome.Succeeded(
+            $"Reserva {created.Code} creada.");
     }
 }

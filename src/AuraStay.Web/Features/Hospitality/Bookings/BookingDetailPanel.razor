@@ -177,11 +177,28 @@
                         <div>
                             <span class="text-muted fs-11 d-block">Entrada</span>
                             <span class="fw-medium">@booking.CheckIn.ToString("ddd dd MMM", Money.Culture)</span>
+                            @* La hora siempre sale, se haya pactado o no: a
+                               recepción le sirve la que vale, no si está
+                               escrita. Lo pactado se distingue en negrita. *@
+                            <span class="d-block fs-11 @(booking.CheckInTime is null ? "text-muted" : "fw-medium text-primary")">
+                                @StayTimes.Format(booking.EffectiveCheckInTime)
+                                @if (booking.CheckInTime is not null)
+                                {
+                                    <span class="badge bg-primary-transparent fs-10 fw-normal ms-1">pactada</span>
+                                }
+                            </span>
                         </div>
                         <i class="ti ti-arrow-narrow-right text-muted fs-5"></i>
                         <div class="text-end">
                             <span class="text-muted fs-11 d-block">Salida</span>
                             <span class="fw-medium">@booking.CheckOut.ToString("ddd dd MMM", Money.Culture)</span>
+                            <span class="d-block fs-11 @(booking.CheckOutTime is null ? "text-muted" : "fw-medium text-primary")">
+                                @StayTimes.Format(booking.EffectiveCheckOutTime)
+                                @if (booking.CheckOutTime is not null)
+                                {
+                                    <span class="badge bg-primary-transparent fs-10 fw-normal ms-1">pactada</span>
+                                }
+                            </span>
                         </div>
                     </div>
                     <hr class="my-2" />
@@ -214,12 +231,15 @@
                             </li>
                         }
 
+                        @*
+                            El descuento puede no venir de un cupón: la estancia
+                            larga descuenta sola. Sin esto la línea decía
+                            "Cupón  (−0%)" con un importe debajo.
+                        *@
                         @if (booking.DiscountAmount > 0)
                         {
                             <li class="d-flex justify-content-between mb-2 text-success">
-                                <span>
-                                    Cupón @booking.CouponCode (−@booking.CouponPercent.ToString("0.#")%)
-                                </span>
+                                <span>@DiscountLabel(booking)</span>
                                 <span>−@Money.FormatExact(booking.DiscountAmount)</span>
                             </li>
                         }
@@ -465,5 +485,28 @@
 
         [StringLength(60, ErrorMessage = "Máximo 60 caracteres.")]
         public string? Reference { get; set; }
+    }
+
+    /// <summary>
+    /// Qué poner en la línea de descuento: el cupón, la estancia larga, o los
+    /// dos.
+    /// </summary>
+    private static string DiscountLabel(Booking booking)
+    {
+        var coupon = booking.CouponCode is { Length: > 0 } code && booking.CouponPercent > 0m
+            ? $"Cupón {code} (−{booking.CouponPercent.ToString("0.#", Money.Culture)}%)"
+            : null;
+
+        var longStay = booking.HasNonCouponDiscount
+            ? $"Estancia larga (−{booking.LongStayPercent.ToString("0.#", Money.Culture)}%)"
+            : null;
+
+        return (coupon, longStay) switch
+        {
+            (not null, not null) => $"{coupon} + {longStay}",
+            (not null, null) => coupon!,
+            (null, not null) => longStay!,
+            _ => "Descuento"
+        };
     }
 }

@@ -303,6 +303,20 @@ public class SessionTenantContextTests
 
     private static SessionTenantContext Contexto(
         HttpContext? http,
+        AuthenticationStateProvider? estado = null) =>
+        new(Accesor(http, estado));
+
+    /// <summary>
+    /// El accesor con los dos orígenes del principal.
+    /// </summary>
+    /// <remarks>
+    /// La lectura del principal salió de <c>SessionTenantContext</c> a
+    /// <c>PrincipalAccessor</c> cuando el servicio de reservas necesitó el id
+    /// del usuario para la bitácora. Los casos que prueban los dos orígenes
+    /// siguen siendo los mismos; lo que cambió es a quién se los montas.
+    /// </remarks>
+    private static PrincipalAccessor Accesor(
+        HttpContext? http,
         AuthenticationStateProvider? estado = null)
     {
         var servicios = new ServiceCollection();
@@ -312,10 +326,10 @@ public class SessionTenantContextTests
             servicios.AddSingleton(estado);
         }
 
-        return new SessionTenantContext(
+        return new PrincipalAccessor(
             new HttpContextAccessor { HttpContext = http },
             servicios.BuildServiceProvider(),
-            NullLogger<SessionTenantContext>.Instance);
+            NullLogger<PrincipalAccessor>.Instance);
     }
 
     private static AppDbContext Base(ITenantContext tenant)

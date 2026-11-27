@@ -108,8 +108,14 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<DateOnly>("CheckIn")
                         .HasColumnType("date");
 
+                    b.Property<TimeOnly?>("CheckInTime")
+                        .HasColumnType("time");
+
                     b.Property<DateOnly>("CheckOut")
                         .HasColumnType("date");
+
+                    b.Property<TimeOnly?>("CheckOutTime")
+                        .HasColumnType("time");
 
                     b.Property<int>("Children")
                         .HasColumnType("int");
