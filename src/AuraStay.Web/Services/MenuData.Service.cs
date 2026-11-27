@@ -74,7 +74,7 @@ public class MenuDataService
                 ),
                 // Features/Hospitality/Pricing · PricingEngine
                 new MainMenuItems(
-                    type: "empty",
+                    type: "link",
                     title: "Motor de precios",
                     path: "/hospitality/pricing",
                     icon: "ti ti-report-money"

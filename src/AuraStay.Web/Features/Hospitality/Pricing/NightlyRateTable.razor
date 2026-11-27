@@ -1,0 +1,120 @@
+@* Desglose noche por noche: la pieza que justifica que esta pantalla exista.
+
+   Un total se puede creer o no; una tabla que dice qué regla fijó cada noche
+   se puede auditar. Por eso la columna que importa no es la tarifa final sino
+   la del medio, y por eso una noche que ganó un traslape lo dice. *@
+
+<div class="card custom-card mb-3">
+    <div class="card-header justify-content-between">
+        <div class="card-title fs-13">
+            Noche por noche
+            <span class="badge bg-primary-transparent ms-2 fs-10 fw-normal">
+                @Lines.Count @(Lines.Count == 1 ? "noche" : "noches")
+            </span>
+        </div>
+        @if (RuledNights > 0)
+        {
+            <span class="text-muted fs-11">
+                @RuledNights con regla · @(Lines.Count - RuledNights) a tarifa base
+            </span>
+        }
+        else
+        {
+            @* «No fija precio» y no «no toca estas fechas»: una regla puede
+               cubrir el rango y aun así quedarse fuera por su mínimo de
+               noches, y entonces la segunda frase seria falsa. *@
+            <span class="text-muted fs-11">Ninguna regla fija precio aquí</span>
+        }
+    </div>
+
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table text-nowrap table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col" class="fs-11 text-muted fw-medium">Noche</th>
+                        <th scope="col" class="fs-11 text-muted fw-medium text-end">Base</th>
+                        <th scope="col" class="fs-11 text-muted fw-medium">Regla aplicada</th>
+                        <th scope="col" class="fs-11 text-muted fw-medium text-end">Tarifa final</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in Lines)
+                    {
+                        <tr @key="line.Night">
+                            <td>
+                                <span class="fw-medium">
+                                    @line.Night.ToString("ddd dd MMM", Money.Culture)
+                                </span>
+                                @if (line.IsWeekend)
+                                {
+                                    <span class="badge bg-light text-muted fs-10 fw-normal ms-1">finde</span>
+                                }
+                            </td>
+
+                            <td class="text-end text-muted">@Money.Format(line.BaseRate)</td>
+
+                            <td>
+                                @if (line.IsBaseRate)
+                                {
+                                    <span class="badge bg-light text-muted fs-11 fw-normal">Tarifa base</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-primary-transparent fs-11 fw-normal">
+                                        P@(line.Rule!.Priority) @line.Rule.Name
+                                    </span>
+
+                                    @if (line.RunnerUp is { } loser)
+                                    {
+                                        @* El traslape es exactamente lo que gerencia viene a
+                                           comprobar, así que se nombra al perdedor en vez de
+                                           dejar un icono que haya que descubrir. *@
+                                        <span class="d-block text-muted fs-11 mt-1">
+                                            <i class="ti ti-arrow-badge-right me-1"></i>ganó a
+                                            P@(loser.Priority) @loser.Name
+                                        </span>
+                                    }
+                                }
+                            </td>
+
+                            <td class="text-end">
+                                <span class="fw-semibold">@Money.Format(line.FinalRate)</span>
+                                @if (!line.IsBaseRate && line.PercentVsBase is { } percent && percent != 0)
+                                {
+                                    <span class="d-block fs-11 @(percent > 0 ? "text-warning" : "text-success")">
+                                        @(percent > 0 ? "+" : "")@percent%
+                                    </span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="border-top">
+                        <td colspan="3" class="fw-medium">
+                            Hospedaje
+                            <span class="text-muted fs-11 ms-1">
+                                media @Money.Format(Average)/noche
+                            </span>
+                        </td>
+                        <td class="text-end fw-semibold">@Money.FormatExact(Lodging)</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<NightLine> Lines { get; set; } = [];
+
+    [Parameter]
+    public decimal Lodging { get; set; }
+
+    [Parameter]
+    public decimal Average { get; set; }
+
+    private int RuledNights => Lines.Count(l => !l.IsBaseRate);
+}

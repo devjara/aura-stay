@@ -1,0 +1,622 @@
+@page "/hospitality/pricing"
+@inject RateRuleMockService Rates
+@inject AvailabilityMockService Availability
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+
+@*
+    Vista de Motor de precios (Features/Hospitality/Pricing).
+
+    Contesta una pregunta que las otras vistas dejan abierta: con estas reglas,
+    estas fechas y estos extras, qué se cobra exactamente y por qué. De ahí que
+    la mitad derecha no sea un total sino una auditoría -la tabla noche a noche
+    nombra la regla que ganó cada día y, si hubo traslape, a quién le ganó.
+
+    Igual que en el resto del slice, esta página es el único punto que habla
+    con los servicios y los hijos son presentacionales.
+
+    Lo que todavía no es real: los extras y los cupones salen de
+    PricingCatalog, con el tipo de cobro y la vigencia que sus tablas aún no
+    guardan. Las reglas y las unidades sí son las de verdad.
+*@
+
+<PageTitle>Motor de precios · AuraStay</PageTitle>
+
+<!-- Start::page-header -->
+<div class="page-header-breadcrumb mb-3">
+    <div class="d-flex align-center justify-content-between flex-wrap gap-2">
+        <div>
+            <h1 class="page-title fw-medium fs-18 mb-0">Motor de precios</h1>
+            <span class="text-muted fs-12">
+                Simulación noche por noche con las reglas, extras e impuestos vigentes.
+            </span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Hospitality</a></li>
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Tarifas</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Motor de precios</li>
+            </ol>
+            <a class="btn btn-light btn-sm" href="/hospitality/rate-rules">
+                <i class="ti ti-percentage me-1"></i>Reglas de tarifa
+            </a>
+            <button type="button" class="btn btn-primary btn-sm" @onclick="() => _showSettings = true">
+                <i class="ti ti-adjustments me-1"></i>Parámetros del motor
+            </button>
+        </div>
+    </div>
+</div>
+<!-- End::page-header -->
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
+        <i class="@banner.Icon me-2"></i>@banner.Message
+        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => _banner = null"></button>
+    </div>
+}
+
+<PricingKpiRow Settings="_settings" RulesInPlay="RulesInPlay" />
+
+<div class="row g-3">
+
+    @* ─────────────── Izquierda (40%): qué se simula ─────────────── *@
+    <div class="col-xl-5">
+        <div class="card custom-card">
+            <div class="card-header">
+                <div class="card-title fs-13">Parámetros de la simulación</div>
+            </div>
+            <div class="card-body">
+
+                <div class="mb-3">
+                    <label class="form-label" for="pe-unit">Unidad</label>
+                    <select id="pe-unit" class="form-select" value="@_unitName"
+                            @onchange="OnUnitChanged">
+                        <option value="">Selecciona una unidad…</option>
+                        @foreach (var unit in Rates.Units)
+                        {
+                            <option value="@unit.Name" @key="unit.Name">
+                                @unit.Name — @unit.Category
+                            </option>
+                        }
+                    </select>
+                    @if (SelectedUnit is { } selected)
+                    {
+                        <span class="text-muted fs-11 d-block mt-1">
+                            Base @Money.Format(selected.BaseRate)/noche ·
+                            Máx. @selected.MaxAdults ad, @selected.MaxChildren ni
+                        </span>
+                    }
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label" for="pe-in">Check-in</label>
+                        <input type="date" id="pe-in" class="form-control"
+                               value="@_checkIn.ToString("yyyy-MM-dd")"
+                               @onchange="OnCheckInChanged" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" for="pe-out">Check-out</label>
+                        <input type="date" id="pe-out" class="form-control"
+                               value="@_checkOut.ToString("yyyy-MM-dd")"
+                               @onchange="OnCheckOutChanged" />
+                    </div>
+                    <div class="col-12">
+                        @if (Nights > 0)
+                        {
+                            <span class="badge bg-primary-transparent fs-11 fw-normal">
+                                <i class="ti ti-moon me-1"></i>@Nights @(Nights == 1 ? "noche" : "noches")
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="text-danger fs-11">
+                                <i class="ti ti-alert-circle me-1"></i>La salida debe ser posterior a la entrada.
+                            </span>
+                        }
+                    </div>
+                </div>
+
+                <label class="form-label">Huéspedes</label>
+                <div class="d-flex flex-wrap gap-4 mb-1">
+                    <div>
+                        <span class="text-muted fs-11 d-block mb-1">Adultos</span>
+                        <div class="input-group input-group-sm" style="width: 8.5rem;">
+                            <button type="button" class="btn btn-light" aria-label="Menos adultos"
+                                    @onclick="() => StepAdults(-1)">
+                                <i class="ti ti-minus"></i>
+                            </button>
+                            <span class="form-control text-center fw-medium">@_adults</span>
+                            <button type="button" class="btn btn-light" aria-label="Más adultos"
+                                    @onclick="() => StepAdults(1)">
+                                <i class="ti ti-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="text-muted fs-11 d-block mb-1">Niños</span>
+                        <div class="input-group input-group-sm" style="width: 8.5rem;">
+                            <button type="button" class="btn btn-light" aria-label="Menos niños"
+                                    @onclick="() => StepChildren(-1)">
+                                <i class="ti ti-minus"></i>
+                            </button>
+                            <span class="form-control text-center fw-medium">@_children</span>
+                            <button type="button" class="btn btn-light" aria-label="Más niños"
+                                    @onclick="() => StepChildren(1)">
+                                <i class="ti ti-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                @if (OverCapacity)
+                {
+                    <span class="text-warning fs-11 d-block mb-3">
+                        <i class="ti ti-alert-triangle me-1"></i>
+                        @SelectedUnit!.Name admite @SelectedUnit.MaxAdults ad y
+                        @SelectedUnit.MaxChildren ni; se simulan @Guests personas.
+                    </span>
+                }
+                else if (Guests > EventThreshold)
+                {
+                    <span class="text-info fs-11 d-block mb-3">
+                        <i class="ti ti-users-group me-1"></i>
+                        Más de @EventThreshold personas: esto se cotiza como evento, no como estancia.
+                    </span>
+                }
+                else
+                {
+                    <span class="text-muted fs-11 d-block mb-3">
+                        Los extras por huésped se multiplican por @Guests.
+                    </span>
+                }
+
+                <label class="form-label">Servicios premium</label>
+                <div class="mb-3">
+                    @foreach (var addon in PricingCatalog.Addons)
+                    {
+                        @* Sin la clase form-check en el contenedor: lleva un
+                           padding izquierdo que la casilla compensa con margen
+                           negativo, y dentro de una caja con borde eso la deja
+                           pintada encima del borde, medio fuera. *@
+                        <div class="d-flex align-items-center gap-2 border rounded p-2 mb-2"
+                             @key="addon.Name">
+                            <input class="form-check-input mt-0 flex-shrink-0" type="checkbox"
+                                   id="@($"pe-addon-{addon.Slug}")"
+                                   checked="@_selectedAddons.Contains(addon.Name)"
+                                   @onchange="e => ToggleAddon(addon, e)" />
+                            <label class="flex-fill fs-12 mb-0" for="@($"pe-addon-{addon.Slug}")">
+                                @addon.Name
+                                <span class="d-block text-muted fs-11">
+                                    @Money.Format(addon.Price) @addon.ChargeLabel
+                                </span>
+                            </label>
+                        </div>
+                    }
+                </div>
+
+                <label class="form-label" for="pe-coupon">Código promocional</label>
+                <div class="input-group input-group-sm mb-1">
+                    <input type="text" id="pe-coupon" class="form-control text-uppercase"
+                           placeholder="AURA10" maxlength="24"
+                           value="@_couponDraft"
+                           @oninput="e => _couponDraft = e.Value?.ToString()"
+                           @onkeydown="OnCouponKey" />
+                    <button type="button" class="btn btn-primary-light" @onclick="ApplyCoupon">
+                        Aplicar
+                    </button>
+                </div>
+
+                @switch (_quote.Verdict)
+                {
+                    case CouponVerdict.Applied when _quote.Coupon is { } ok:
+                        <span class="text-success fs-11">
+                            <i class="ti ti-circle-check me-1"></i>
+                            @ok.Code aplicado: −@ok.Percent.ToString("0.#", Money.Culture)%
+                        </span>
+                        break;
+
+                    case CouponVerdict.TooFewNights when _quote.Coupon is { } shortStay:
+                        <span class="text-warning fs-11">
+                            <i class="ti ti-alert-triangle me-1"></i>
+                            @shortStay.Code requiere mínimo @shortStay.MinNights noches.
+                        </span>
+                        break;
+
+                    case CouponVerdict.Expired when _quote.Coupon is { } old:
+                        <span class="text-danger fs-11">
+                            <i class="ti ti-alert-circle me-1"></i>
+                            @old.Code expiró el @old.ExpiresOn.ToString("dd MMM yyyy", Money.Culture).
+                        </span>
+                        break;
+
+                    case CouponVerdict.Unknown:
+                        <span class="text-danger fs-11">
+                            <i class="ti ti-alert-circle me-1"></i>Cupón no reconocido.
+                        </span>
+                        break;
+                }
+            </div>
+        </div>
+    </div>
+
+    @* ─────────────── Derecha (60%): auditoría del cálculo ─────────────── *@
+    <div class="col-xl-7">
+
+        @if (!_quote.IsValid)
+        {
+            <div class="card custom-card">
+                <div class="card-body text-center py-5">
+                    <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
+                        <i class="ti ti-report-money fs-3 text-muted"></i>
+                    </span>
+                    <h6 class="fw-semibold mb-1">Sin cotización todavía</h6>
+                    <p class="text-muted fs-12 mb-0">
+                        Elige una unidad y un rango de fechas válido para ver el desglose.
+                    </p>
+                </div>
+            </div>
+        }
+        else
+        {
+            @* Los avisos informan y no bloquean: el precio de unas fechas
+               ocupadas sigue siendo una respuesta útil cuando se está
+               negociando por teléfono. *@
+            @if (_quote.UnmetMinimums.Count > 0)
+            {
+                <div class="alert alert-warning d-flex align-items-start gap-2" role="alert">
+                    <i class="ti ti-alert-triangle mt-1"></i>
+                    <div class="fs-12">
+                        <span class="fw-medium">
+                            @_quote.UnmetMinimums.Count
+                            @(_quote.UnmetMinimums.Count == 1 ? "regla no aplica" : "reglas no aplican")
+                            por mínimo de noches.
+                        </span>
+                        @foreach (var rule in _quote.UnmetMinimums)
+                        {
+                            <span class="d-block" @key="rule.Id">
+                                P@(rule.Priority) @rule.Name pide @rule.MinNights noches
+                                y la estancia tiene @Nights.
+                            </span>
+                        }
+                    </div>
+                </div>
+            }
+
+            @if (_conflicts.Count > 0)
+            {
+                <div class="alert alert-info d-flex align-items-start gap-2" role="alert">
+                    <i class="ti ti-info-circle mt-1"></i>
+                    <div class="fs-12">
+                        <span class="fw-medium">La unidad no está libre en esas fechas.</span>
+                        @foreach (var conflict in _conflicts)
+                        {
+                            <span class="d-block" @key="conflict">@conflict</span>
+                        }
+                        <span class="d-block text-muted mt-1">
+                            El precio se calcula igual: esto es una simulación, no una reserva.
+                        </span>
+                    </div>
+                </div>
+            }
+
+            <NightlyRateTable Lines="_quote.Nights"
+                              Lodging="_quote.Lodging"
+                              Average="_quote.AverageRate" />
+
+            <QuoteTicket Quote="_quote"
+                         Settings="_settings"
+                         OnCopy="CopyForWhatsAppAsync"
+                         OnCreate="GoToNewBooking" />
+        }
+    </div>
+</div>
+
+@if (_showSettings)
+{
+    <div class="modal-backdrop fade show" @onclick="() => _showSettings = false"></div>
+    <div class="modal fade show" style="display:block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="Parámetros del motor">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title fw-semibold">Parámetros del motor</h6>
+                    <button type="button" class="btn-close" aria-label="Cerrar"
+                            @onclick="() => _showSettings = false"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="pe-tax">Impuesto (%)</label>
+                        <input type="number" id="pe-tax" class="form-control" min="0" max="50" step="0.5"
+                               value="@_settings.TaxPercent"
+                               @onchange="e => SetTax(e)" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="pe-deposit">Anticipo (%)</label>
+                        <input type="number" id="pe-deposit" class="form-control" min="0" max="100" step="5"
+                               value="@_settings.DepositPercent"
+                               @onchange="e => SetDeposit(e)" />
+                    </div>
+                    <div>
+                        <label class="form-label" for="pe-currency">Moneda base</label>
+                        <select id="pe-currency" class="form-select" value="@_settings.Currency"
+                                @onchange="e => SetCurrency(e)">
+                            <option value="MXN">MXN</option>
+                            <option value="USD">USD</option>
+                            <option value="EUR">EUR</option>
+                        </select>
+                    </div>
+
+                    @* Se dice en voz alta: un parámetro que parece guardarse y
+                       no se guarda es peor que uno que avisa de que no. *@
+                    <p class="text-muted fs-11 mb-0 mt-3">
+                        Cambiarlos afecta solo a esta simulación. La configuración
+                        de la propiedad se edita en su propia pantalla, que aún no existe.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light btn-sm" @onclick="ResetSettings">
+                        Volver a los de la casa
+                    </button>
+                    <button type="button" class="btn btn-primary btn-sm" @onclick="() => _showSettings = false">
+                        Listo
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>A partir de aquí deja de ser una estancia y es un evento.</summary>
+    private const int EventThreshold = 20;
+
+    private sealed record Banner(string Message, string Kind, string Icon);
+
+    private EngineSettings _settings = EngineSettings.Current;
+
+    private string? _unitName;
+    private DateOnly _checkIn;
+    private DateOnly _checkOut;
+    private int _adults = 2;
+    private int _children;
+
+    private readonly HashSet<string> _selectedAddons = [];
+
+    /// <summary>Lo que se está tecleando; el cupón no se juzga hasta Aplicar.</summary>
+    private string? _couponDraft;
+
+    /// <summary>El que de verdad entra en la cotización.</summary>
+    private string? _couponApplied;
+
+    private QuoteBreakdown _quote = QuoteBreakdown.Empty;
+    private IReadOnlyList<string> _conflicts = [];
+    private Banner? _banner;
+    private bool _showSettings;
+
+    private Unit? SelectedUnit => Rates.Units.FirstOrDefault(u => u.Name == _unitName);
+
+    private int Nights => Math.Max(0, _checkOut.DayNumber - _checkIn.DayNumber);
+
+    private int Guests => _adults + _children;
+
+    private bool OverCapacity => SelectedUnit is { } unit
+        && (_adults > unit.MaxAdults || _children > unit.MaxChildren);
+
+    /// <summary>Reglas activas de la unidad elegida, para el cuarto KPI.</summary>
+    private int RulesInPlay => _unitName is null
+        ? 0
+        : Rates.Rules.Count(r => r.UnitName == _unitName && r.IsActive);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _checkIn = Rates.Today.AddDays(1);
+        _checkOut = _checkIn.AddDays(3);
+
+        // Se arranca con una unidad puesta: una pantalla que abre vacía no
+        // enseña para qué sirve, y aquí lo que hay que ver es el desglose.
+        _unitName = Rates.Units.FirstOrDefault()?.Name;
+
+        await RecalculateAsync();
+    }
+
+    // ───────────────────────── Entradas ─────────────────────────
+
+    private async Task OnUnitChanged(ChangeEventArgs e)
+    {
+        _unitName = e.Value?.ToString() is { Length: > 0 } name ? name : null;
+        await RecalculateAsync();
+    }
+
+    private async Task OnCheckInChanged(ChangeEventArgs e)
+    {
+        if (!TryReadDate(e, out var date))
+        {
+            return;
+        }
+
+        _checkIn = date;
+
+        // Mover la entrada por delante de la salida dejaría una estancia de
+        // noches negativas; se empuja la salida en vez de rechazar el cambio.
+        if (_checkOut <= _checkIn)
+        {
+            _checkOut = _checkIn.AddDays(1);
+        }
+
+        await RecalculateAsync();
+    }
+
+    private async Task OnCheckOutChanged(ChangeEventArgs e)
+    {
+        if (!TryReadDate(e, out var date))
+        {
+            return;
+        }
+
+        _checkOut = date;
+        await RecalculateAsync();
+    }
+
+    private static bool TryReadDate(ChangeEventArgs e, out DateOnly date) =>
+        DateOnly.TryParse(e.Value?.ToString(), out date);
+
+    private Task StepAdults(int delta)
+    {
+        _adults = Math.Clamp(_adults + delta, 1, 99);
+        return RecalculateAsync();
+    }
+
+    private Task StepChildren(int delta)
+    {
+        _children = Math.Clamp(_children + delta, 0, 99);
+        return RecalculateAsync();
+    }
+
+    private Task ToggleAddon(PremiumAddon addon, ChangeEventArgs e)
+    {
+        if (e.Value is true)
+        {
+            _selectedAddons.Add(addon.Name);
+        }
+        else
+        {
+            _selectedAddons.Remove(addon.Name);
+        }
+
+        return RecalculateAsync();
+    }
+
+    private Task OnCouponKey(KeyboardEventArgs e) =>
+        e.Key == "Enter" ? ApplyCoupon() : Task.CompletedTask;
+
+    private Task ApplyCoupon()
+    {
+        _couponApplied = InputSanitizer.Code(_couponDraft, 24);
+        return RecalculateAsync();
+    }
+
+    private Task SetTax(ChangeEventArgs e) =>
+        ReadPercent(e, 0m, 50m) is { } value
+            ? Apply(_settings with { TaxPercent = value })
+            : Task.CompletedTask;
+
+    private Task SetDeposit(ChangeEventArgs e) =>
+        ReadPercent(e, 0m, 100m) is { } value
+            ? Apply(_settings with { DepositPercent = value })
+            : Task.CompletedTask;
+
+    private Task SetCurrency(ChangeEventArgs e) =>
+        e.Value?.ToString() is { Length: 3 } currency
+            ? Apply(_settings with { Currency = currency })
+            : Task.CompletedTask;
+
+    private Task ResetSettings() => Apply(EngineSettings.Current);
+
+    private Task Apply(EngineSettings settings)
+    {
+        _settings = settings;
+        return RecalculateAsync();
+    }
+
+    private static decimal? ReadPercent(ChangeEventArgs e, decimal min, decimal max) =>
+        decimal.TryParse(e.Value?.ToString(), out var value)
+            ? Math.Clamp(value, min, max)
+            : null;
+
+    // ───────────────────────── Cálculo ─────────────────────────
+
+    private async Task RecalculateAsync()
+    {
+        _quote = PricingSimulator.Simulate(
+            Rates.Rules,
+            _unitName,
+            SelectedUnit?.BaseRate ?? 0m,
+            _checkIn,
+            _checkOut,
+            Guests,
+            [.. PricingCatalog.Addons.Where(a => _selectedAddons.Contains(a.Name))],
+            _couponApplied,
+            Rates.Today,
+            _settings);
+
+        _conflicts = _quote.IsValid && _unitName is { } unit
+            ? await Availability.FindConflictsAsync(unit, _checkIn, _checkOut)
+            : [];
+    }
+
+    // ───────────────────────── Acciones ─────────────────────────
+
+    /// <summary>
+    /// Copia la cotización en texto plano, lista para pegar en un chat.
+    /// </summary>
+    /// <remarks>
+    /// El portapapeles solo existe en contexto seguro y el usuario puede
+    /// negarlo, así que el fallo se cuenta en vez de dejar un botón que no
+    /// hizo nada.
+    /// </remarks>
+    private async Task CopyForWhatsAppAsync()
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", QuoteAsText());
+
+            _banner = new Banner(
+                "Cotización copiada: ya se puede pegar en el chat.",
+                "success",
+                "ti ti-circle-check");
+        }
+        catch (JSException)
+        {
+            _banner = new Banner(
+                "El navegador no dejó usar el portapapeles. Copia el resumen a mano.",
+                "warning",
+                "ti ti-alert-triangle");
+        }
+    }
+
+    private string QuoteAsText()
+    {
+        var lines = new List<string>
+        {
+            $"*{_unitName}* · {SelectedUnit?.Category}",
+            $"Entrada {_checkIn:dd MMM yyyy} · Salida {_checkOut:dd MMM yyyy} · {Nights} noches",
+            $"{_adults} adultos" + (_children > 0 ? $", {_children} niños" : ""),
+            "",
+            $"Hospedaje: {Money.FormatExact(_quote.Lodging)}"
+        };
+
+        foreach (var addon in _quote.Addons)
+        {
+            lines.Add($"{addon.Addon.Name}: {Money.FormatExact(addon.Total)}");
+        }
+
+        if (_quote.Discount > 0m && _quote.Coupon is { } coupon)
+        {
+            lines.Add($"Descuento {coupon.Code}: -{Money.FormatExact(_quote.Discount)}");
+        }
+
+        lines.Add($"Impuestos: {Money.FormatExact(_quote.Taxes)}");
+        lines.Add("");
+        lines.Add($"*Total: {Money.FormatExact(_quote.Total)}*");
+        lines.Add($"Anticipo para reservar: {Money.FormatExact(_quote.Deposit)}");
+        lines.Add($"Saldo al llegar: {Money.FormatExact(_quote.Balance)}");
+
+        return string.Join('\n', lines);
+    }
+
+    /// <summary>
+    /// Lleva la simulación al alta de Reservaciones.
+    /// </summary>
+    /// <remarks>
+    /// Van unidad y fechas, que es lo que el modal sabe precargar. Los extras
+    /// y el cupón se vuelven a elegir allí: el alta los resuelve contra la
+    /// base y arrastrar hasta el modal unos que salen de este catálogo de
+    /// diseño sería prometer que ya están conectados.
+    /// </remarks>
+    private void GoToNewBooking() =>
+        Nav.NavigateTo(
+            $"/hospitality/bookings?nueva=1&unidad={Uri.EscapeDataString(_unitName ?? "")}" +
+            $"&entrada={_checkIn:yyyy-MM-dd}&salida={_checkOut:yyyy-MM-dd}");
+}

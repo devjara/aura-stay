@@ -30,16 +30,10 @@
                 <li class="breadcrumb-item"><a href="javascript:void(0);">Tarifas</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Reglas de tarifa</li>
             </ol>
-            @*
-                El motor de precios es la siguiente vista del slice y todavía no
-                existe. Se deja el botón en su sitio, desactivado y diciendo por
-                qué: un enlace a una ruta inerte llevaría a una página en blanco
-                y parecería un fallo.
-            *@
-            <button type="button" class="btn btn-light btn-sm" disabled
-                    title="El motor de precios es la siguiente vista; aún no está construida">
+            <a class="btn btn-light btn-sm" href="/hospitality/pricing"
+               title="Simula una estancia y comprueba qué regla gana cada noche">
                 <i class="ti ti-flask me-1"></i>Probar en motor
-            </button>
+            </a>
             <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNewRule">
                 <i class="ti ti-plus me-1"></i>Nueva regla
             </button>

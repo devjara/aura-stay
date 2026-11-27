@@ -1,0 +1,74 @@
+@* Tira de 4 mini-KPIs, mismo molde que Reservaciones, Bloqueos y Reglas.
+
+   Aquí no son métricas sino los parámetros con los que el motor está
+   calculando. Van arriba por lo mismo que un contrato lleva las condiciones
+   antes de las cifras: cualquier número de abajo se lee distinto si el
+   impuesto o el anticipo no son los que uno supone. *@
+
+<div class="row g-3 mb-3">
+    @foreach (var card in _cards)
+    {
+        <div class="col-xl-3 col-sm-6" @key="card.Title">
+            <div class="card custom-card h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="lh-1">
+                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
+                                <i class="@card.Icon fs-5"></i>
+                            </span>
+                        </div>
+                        <div class="flex-fill">
+                            <span class="text-muted fs-12 d-block">@card.Title</span>
+                            <h5 class="fw-semibold mb-0">@card.Value</h5>
+                        </div>
+                    </div>
+                    <span class="text-muted fs-11 d-block mt-2">@card.Caption</span>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public EngineSettings Settings { get; set; } = EngineSettings.Current;
+
+    /// <summary>Reglas activas de la unidad simulada, para el pie del cuarto KPI.</summary>
+    [Parameter]
+    public int RulesInPlay { get; set; }
+
+    private sealed record KpiCard(
+        string Title, string Value, string Caption, string Icon, string AvatarClass);
+
+    private IReadOnlyList<KpiCard> _cards = [];
+
+    protected override void OnParametersSet() =>
+        _cards =
+        [
+            new("Impuestos aplicados",
+                $"{Settings.TaxPercent.ToString("0.#", Money.Culture)}%",
+                "IVA sobre hospedaje y extras, ya con el descuento restado",
+                "ti ti-receipt-tax",
+                "bg-primary"),
+
+            new("Anticipo al reservar",
+                $"{Settings.DepositPercent.ToString("0.#", Money.Culture)}%",
+                $"El {Settings.BalancePercent.ToString("0.#", Money.Culture)}% restante se cobra en el check-in",
+                "ti ti-cash",
+                "bg-success"),
+
+            new("Moneda base",
+                Settings.Currency,
+                "Todas las reglas y extras se cotizan en esta moneda",
+                "ti ti-coin",
+                "bg-info"),
+
+            new("Criterio de traslape",
+                "Mayor prioridad",
+                RulesInPlay > 0
+                    ? $"{RulesInPlay} {(RulesInPlay == 1 ? "regla compite" : "reglas compiten")} por esta unidad"
+                    : "A igual prioridad gana la regla más reciente",
+                "ti ti-stack-2",
+                "bg-warning")
+        ];
+}
