@@ -1,8 +1,8 @@
 # AuraStay — Progreso
 
-**Última sesión:** 25 de noviembre de 2026
-**Estado al cierre:** compila con 0 errores y 0 warnings · 261/261 tests en verde
-**Rama:** `bloqueos-manuales-y-reglas-de-tarifa`, 1 commit por delante de
+**Última sesión:** 26 de noviembre de 2026
+**Estado al cierre:** compila con 0 errores y 0 warnings · 422/422 tests en verde
+**Rama:** `bloqueos-manuales-y-reglas-de-tarifa`, 14 commits por delante de
 `main`, sin fusionar · **sin remoto configurado**
 
 Bitácora por sesiones, en el orden en que se hizo cada cosa. Para el detalle
@@ -19,6 +19,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 |---|---|---|
 | 24 de noviembre de 2026 | 1 – 7 | `92c6cf2` |
 | 25 de noviembre de 2026 | 8 – 9 | `e6e301d` |
+| 26 de noviembre de 2026 | 10 – 16 | `8969d74` |
 
 ---
 
@@ -736,6 +737,510 @@ un `UserManager` con su almacén y una base detrás. La parte propia de la fábr
 se extrajo a `DomainClaims`, que es pura y sí se prueba; el resto es código del
 framework y se comprobó en el navegador.
 
+---
+
+## 13. Reservaciones contra la base de datos
+
+La primera pantalla que deja de leer un mock. `/hospitality/bookings` consulta
+y escribe en SQL Server; el resto siguen en memoria.
+
+### Lo que cambió en la vista: casi nada, y es el punto
+
+`Bookings.razor` inyecta **`IBookingStore`** en vez de `BookingMockService`. El
+contrato lo implementan los dos, así que cambiar de uno a otro es una línea en
+`Program.cs`. Lo único que cambió de forma son los catálogos: unidades y extras
+eran propiedades del mock —ya estaban en memoria— y leerlos de la base es una
+consulta. Una propiedad que abre una conexión por dentro es la forma de
+bloquear el hilo del circuito, así que son `GetUnitsAsync` y `GetAddonsAsync`,
+y la página los guarda en campos al entrar.
+
+Los KPIs también: tres salen del conjunto que la pantalla ya tiene, pero
+«Check-ins hoy» mira el día de hoy aunque se esté filtrando otro rango, así que
+es su propia consulta.
+
+### El aislamiento no está en el servicio
+
+`core.Bookings`, `core.Payments`, `core.Guests` y el inventario ya llevan filtro
+global por propiedad, así que **ninguna consulta de `BookingService` nombra el
+`PropertyId` al leer**. Si lo nombrara, el día que se olvide en una consulta
+nueva se verían los datos de otro hotel. Al escribir sí hace falta, y sale de
+`ITenantContext`.
+
+La contrapartida: las hijas —acompañantes, extras, noches, bitácora— no llevan
+filtro porque se leen a través del padre. Eso obliga a que **toda** lectura pase
+por el mismo `Include`, que está en un solo sitio y es `AsSplitQuery`: con tres
+colecciones, una sola consulta repetiría la fila de la reserva por cada
+acompañante × extra × cobro.
+
+### Lo que el mock no podía tener
+
+- **Bitácora con autor.** Cada transición y cada cobro escriben su fila con
+  quién lo hizo, en la misma transacción que el cambio. `ChangedByUserId` es
+  anulable con un significado concreto —`null` quiere decir «no fue una
+  persona»—, así que escribir `null` por no saberlo convertiría la única tabla
+  que existe para saber qué pasó en ruido.
+- **`SessionUser`.** De ahí sale ese id. La lectura del principal —`HttpContext`
+  en una petición, `AuthenticationStateProvider` dentro de un circuito— salió
+  de `SessionTenantContext` a **`PrincipalAccessor`**, que ahora comparten los
+  dos: dos copias serían dos sitios que arreglar, y la que se olvidara seguiría
+  compilando.
+- **Concurrencia.** Dos transiciones a la vez las resuelve el `RowVersion` de la
+  reserva. No se reintenta —el estado al que iba puede no ser legal desde el
+  nuevo— y la pantalla muestra lo que hay escrito, con un aviso ámbar.
+- **El alta rechaza solapes.** Ni reservas vivas ni bloqueos sin liberar. No lo
+  impide la base, porque una cancelada o una salida sí pueden solapar con la
+  siguiente entrada; lo que hay es el índice filtrado por los tres estados que
+  ocupan inventario, que es justo el que sirve esa consulta.
+- **Una sola excepción hacia la vista.** Los fallos de EF se traducen a
+  `InvalidOperationException` con mensaje legible: una pantalla no tiene por qué
+  saber que detrás hay EF Core, pero sí tiene que poder decirle a recepción qué
+  pasó.
+
+### La conciliación, que es lo que da confianza en los números
+
+El modelo de la pantalla **recalcula** el folio; la fila lo tiene ya sumado, y
+es la fila la que vale. Mientras coincidan, da igual cuál se mire. Así que cada
+lectura compara las dos cuentas al céntimo y **avisa en el log cuando dejan de
+coincidir**, con el código de la reserva. Avisa y no lanza: un céntimo no es
+motivo para dejar a recepción sin pantalla, pero sí para que quede escrito.
+
+En la verificación con las 46 reservas de la base, **cero avisos**.
+
+### Dos fallos de dinero que esto destapó
+
+Vivían en el mock desde antes y no se notaban porque los datos se perdían al
+cerrar el circuito. Al empezar a escribirlos en `core.Bookings` dejan de ser
+cosméticos.
+
+1. **El descuento por estancia larga se perdía al guardar.** El motor cotiza un
+   8 % a partir de siete noches, pero el borrador solo llevaba el porcentaje del
+   cupón: el modal enseñaba un total y la reserva valía otro, un 8 % más.
+2. **El alojamiento se derivaba de tarifa × noches**, y eso no puede representar
+   un subtotal que no sea múltiplo exacto de una tarifa de dos decimales. Siete
+   noches de 12.750,00 con recargo de fin de semana dan 1.821,43 por noche, y
+   multiplicar devuelve 12.750,01.
+
+Los dos se arreglaron en el mismo sitio: **`BookingPricing.WithQuote`** es ahora
+el único traslado de una cotización a una reserva, `RoomSubtotal` se puede fijar
+—y si no se fija se deriva, como antes— y ningún importe es `required`, para que
+no invite a repartir el dinero entre asignaciones sueltas. La prueba llama a
+**esa misma función**: comprobarlo con una copia del constructor del modal no
+probaría nada, porque el día que al modal se le olvide un campo la copia seguiría
+en verde.
+
+### Lo que convive y se va a separar
+
+`BookingMockService` sigue registrado porque **no es solo datos de prueba**: es
+el generador de la semilla, y Disponibilidad y Reglas de tarifa le piden las
+unidades y las reservas. Mientras tanto, Reservaciones y Disponibilidad irán
+mostrando datos distintos: el mock regenera fechas relativas a hoy en cada
+arranque y pierde los cambios al cerrar el circuito; la base guarda lo que pasó.
+Coincidían el día que se sembró.
+
+### Verificado corriendo, no solo compilado
+
+Contra la base de desarrollo con sus 45 reservas sembradas:
+
+- La tabla, los filtros (rango, estado, origen, unidad) y la búsqueda por
+  código, nombre y correo salen de SQL. Los KPIs se recalculan sobre lo
+  filtrado.
+- El detalle cuadra con la fila al céntimo: `AUR-2026-0157`, 7 × $1.557 =
+  $10.900,12, cupón `RESIDENTE20` −$2.180,02, impuestos $2.163,22, total
+  $15.683,32.
+- **Un cobro de $5.000 persistió**: tras recargar, la reserva sigue en
+  $5.000 / $15.683. En la tabla quedó `pos_terminal`, `deposit`, `succeeded`,
+  cobrado por `gerencia@aura-cabanas.test`.
+- **La transición quedó firmada**: `pending → confirmed` en
+  `core.BookingStatusHistory`, con el correo del usuario de la sesión.
+- **El alta rechaza por reserva viva y por bloqueo**, con el modal abierto y lo
+  escrito intacto: «Loft Salina ya tiene una reserva viva entre el 26/11 y el
+  28/11» y «Suite Poniente está bloqueada entre el 26/11 y el 28/11».
+- **El alta completa escribe todo el grafo**: `AUR-2026-0164` con su huésped
+  nuevo (nombre partido igual que en la semilla, nacionalidad en `null` porque
+  el formulario no la captura), dos filas de noche y su fila de bitácora.
+- **El descuento por estancia larga llega a la base**: `AUR-2026-0165`, ocho
+  noches, subtotal 52.700,00, descuento 4.216,00, total 56.241,44 — las mismas
+  cifras que el modal mostró antes de aceptar.
+- 385 pruebas, 0 avisos.
+
+### Lo que no se probó en el navegador
+
+La etiqueta «Estancia larga (−8 %)» del desglose: el importe sí se vio en
+pantalla y en la base, pero la atribución al cubo que no es del cupón solo está
+cubierta por prueba unitaria. El selector de año del rango personalizado no
+acepta un valor fijado por script y vuelve a 2026, así que no se pudo filtrar a
+marzo de 2027 para abrir esa reserva.
+
+---
+
+## 14. Hora de la estancia, captura en grupo y cupones de verdad
+
+### La hora se guarda solo si se pactó
+
+`core.Properties` ya tenía el horario de la casa; `core.Bookings` solo tenía
+los días. Ahora tiene `CheckInTime` y `CheckOutTime`, **anulables**, y el
+`null` significa algo concreto: «sin acuerdo especial, vale la de la casa».
+
+Guardar una copia de la hora estándar en cada fila habría sido más cómodo de
+leer y habría perdido dos respuestas:
+
+- si alguien **negoció** una entrada a las 11:30 o simplemente heredó las 15:00;
+- qué pasa con las reservas vivas el día que la propiedad cambie su política
+  —las que no pactaron nada se mueven con ella, que es lo correcto; las
+  pactadas no.
+
+La pantalla nunca enseña un hueco: `EffectiveCheckInTime` resuelve contra el
+horario de la casa, que viaja dentro del modelo (`HouseTimes`) en vez de
+leerse allí donde se pinta. Si cada vista tuviera que ir a buscarlo, la que se
+olvidara enseñaría las 00:00.
+
+En el modal los dos campos arrancan con la hora de la casa y, en cuanto se
+cambian, aparece un enlace para volver a ella. Volver a poner la hora estándar
+guarda `null`, no una copia: la fila solo dice «pactado» cuando lo hubo.
+
+De paso, las tres consultas de una columna que `BookingService` hacía a
+`core.Properties` —impuesto, moneda y ahora horario— se unificaron en una
+sola lectura cacheada por ámbito. Eran campos de la misma fila pedidos en el
+mismo render.
+
+### Ocupación: el tope estaba escrito donde no frena nada
+
+El campo de adultos aceptaba `2343298792`. El `max` del HTML es una sugerencia
+y el `[Range]` solo salta al enviar, así que entre una cosa y otra se podía
+teclear un número de diez dígitos y no enterarse hasta el final.
+
+Ahora el recorte ocurre **en la tecla**: tres dígitos como mucho, con aviso. Lo
+que lo hace funcionar de verdad es un detalle: cambiar el modelo no basta,
+porque el DOM ya tiene escritos los diez dígitos y Blazor no repinta un valor
+que para él no cambió. Hace falta que cambie la `@key` del campo. Esa es la
+razón de `_occupancyGeneration`.
+
+El suelo no se aplica mientras se escribe, a propósito: subir un `0` a `1` en
+mitad de la escritura impediría teclear «05». Eso se arregla al salir del
+campo.
+
+### Cien personas no se teclean de una en una
+
+A partir de tres dígitos de ocupación el botón «Añadir acompañante» deja de
+tener sentido y se cambia por **«Subir Excel»**. No se ponen los dos: el de
+uno en uno queda deshabilitado, porque ofrecer las dos vías para capturar a
+ciento treinta personas es ofrecer una que nadie debería tomar.
+
+El lector —`CompanionSheet`— entiende `.xlsx` y `.csv` **sin ninguna
+librería**: un `.xlsx` es un ZIP con XML dentro y .NET trae las dos cosas, así
+que meter una dependencia para leer dos columnas de texto no se pagaba sola. A
+cambio entiende el subconjunto que importa (cadenas compartidas, cadenas en
+línea y números) y lo que no sabe leer lo deja en blanco en vez de adivinar.
+
+Tres decisiones que no son obvias:
+
+- **La columna sale de la referencia de celda (`B7`), no del orden.** Excel se
+  salta las celdas vacías en vez de escribirlas, así que contar posiciones
+  corre todos los nombres una columna a la izquierda. Hay una prueba
+  exactamente para eso.
+- **La cabecera se salta solo si lo parece.** Hay listas que empiezan
+  directamente con un nombre, y saltar siempre la primera fila perdería a una
+  persona sin decir nada.
+- **La subida sustituye la lista, no se suma a ella.** Subir dos veces el mismo
+  fichero por no estar seguro de que entró es lo normal; duplicar a ciento
+  treinta personas por eso sería peor que volver a subirlo.
+
+Lo que no cabe se descarta **y se dice**: «5 acompañantes cargados; 1 fila
+descartada por no ser un nombre». Recortar en silencio dejaría a recepción
+creyendo que entró la lista entera. Los nombres pasan por el mismo saneado que
+los tecleados a mano, que es justo donde aparecen los invisibles de una lista
+traída de fuera.
+
+La lista, además, tiene alto máximo y scroll a partir de cinco filas: sin eso
+el modal se estira hasta que los botones se van de la pantalla.
+
+### El modal se queda abierto y se limpia
+
+En recepción se dan de alta varias reservas seguidas. Ahora el alta no cierra
+el modal: enseña el resultado **dentro**, en el hueco que quedaba bajo el
+pago, y si salió bien deja el formulario limpio para la siguiente.
+
+Eso obligó a que `OnCreate` sea un `Func<>` y no un `EventCallback`: el modal
+necesita saber si la reserva entró. Es el mismo motivo —y la misma
+contrapartida, que Blazor no redibuja solo— que ya tenía `Availability.razor`.
+
+El mensaje vive en el modal y no en la cinta de la página por una razón
+práctica: **la cinta queda detrás del backdrop y no la lee nadie**. Eso ya
+pasaba con los errores de alta, que se escribían en una cinta tapada.
+
+Disponibilidad sigue cerrando el modal al crear, y es correcto: allí el alta
+nace de pinchar una celda concreta y lo siguiente que se mira es esa celda ya
+ocupada.
+
+Al limpiar, el calendario se remonta cambiando su `@key`: Flatpickr guarda el
+rango por dentro y sin eso seguiría enseñando el de la reserva anterior. El
+preset tampoco se conserva, porque valía para la reserva que ya entró.
+
+### Los cupones salen de la base
+
+`PricingEngineMock` tenía su propia tabla de tres cupones. Coincidía con
+`core.PromoCodes` **porque la semilla salió de ese mismo fichero**, pero no
+tenía vigencia, ni usos máximos, ni forma de desactivar uno. Dos consecuencias
+reales:
+
+1. El modal aceptaba un cupón caducado o desactivado en la base.
+2. Peor: el alta lo detectaba, **lo avisaba en el log y seguía**. La reserva se
+   guardaba con el descuento aplicado y con `PromoCodeId` en `null`: dinero
+   descontado sin nada a lo que apuntar.
+
+Ahora el catálogo lo sirve el store ya filtrado —activo, vigente, con usos
+disponibles y de porcentaje—, así que lo que el modal acepta es exactamente lo
+que el alta admite. Y si aun así el código no resuelve, **el alta falla** con
+mensaje en vez de guardar el descuento huérfano.
+
+Los de importe fijo no se ofrecen: la cotización aplica porcentajes sobre el
+alojamiento, y enseñar un cupón que se cotizaría a cero sería prometer un
+descuento que no se descuenta.
+
+### Verificado corriendo
+
+- **La hora llega a la base tal y como se diseñó.** `AUR-2026-0167`:
+  `CheckInTime = 11:30` (pactada), `CheckOutTime = NULL` (la de la casa). El
+  detalle enseña «15:00» y «12:00» para las reservas sembradas, que es el
+  horario real de `core.Properties`, no un valor por defecto del código.
+- **El recorte de ocupación**: tecleado `2343298792`, el campo quedó en `234`,
+  salió «Como mucho 999 adultos: tres dígitos.» y la botonera cambió a «Subir
+  Excel» con el contador en «1 de 234».
+- **La subida**: un CSV de 6 filas dejó 5 acompañantes con su tipo correcto,
+  descartó `!!!` y lo dijo; «Castro, Elena» entró entera en vez de partirse en
+  dos columnas.
+- **El anticipo negativo** ya avisa en español.
+- **El error de alta** se ve dentro del modal con todo lo escrito intacto:
+  «Suite Amanecer ya tiene una reserva viva entre el 26/11 y el 28/11».
+- **El alta correcta** dejó el mensaje dentro y el formulario limpio, con los
+  dos acompañantes y el anticipo de $2,088 escritos.
+- 422 pruebas, 0 avisos, y cero avisos de conciliación en toda la sesión.
+
+## 15. Vista de Motor de precios — `/hospitality/pricing`
+
+Sexta vista del módulo y la que cierra el slice de Tarifas. **Solo diseño**: no
+toca la base, no guarda nada y no cotiza ninguna reserva de verdad.
+
+Contesta la pregunta que Reglas de tarifa deja abierta. Allí se ven las reglas
+una a una; aquí se ve **qué hacen juntas** sobre una estancia concreta. Por eso
+la mitad derecha no es un total sino una auditoría: la tabla noche por noche
+nombra la regla que fijó cada precio y, cuando hubo traslape, a quién le ganó.
+
+### Lo que la compone
+
+| Pieza | Fichero | Qué resuelve |
+|---|---|---|
+| Página | `PricingEngine.razor` | Único punto que habla con los servicios; los hijos son presentacionales |
+| Tira de KPIs | `PricingKpiRow.razor` | Impuesto, anticipo, moneda y criterio de traslape **antes** de las cifras: cualquier número de abajo se lee distinto si esos cuatro no son los que uno supone |
+| Tabla noche a noche | `NightlyRateTable.razor` | Noche · base · regla aplicada · tarifa final, con la nota «ganó a P5 …» |
+| Ticket | `QuoteTicket.razor` | Desglose, total, y las dos cajas de anticipo y saldo |
+| Simulación | `Models/PricingSimulation.cs` | `EngineSettings`, `AddonCharge`, `PremiumAddon`, `PromoCoupon`, `NightLine`, `QuoteBreakdown` |
+| Cálculo | `Services/PricingSimulator.cs` | Estático y puro: recibe las reglas, devuelve el desglose |
+| Catálogo | `Services/PricingCatalog.cs` | Los datos falsos, todos juntos en un sitio |
+
+### Datos falsos: los mínimos, y aislados
+
+Las unidades y las reglas son las de `RateRuleMockService`; los conflictos de
+disponibilidad, los de `AvailabilityMockService`. Lo único inventado vive en
+`PricingCatalog`, y es lo que las tablas todavía no guardan:
+
+- **El tipo de cobro de los cinco extras** (`por estancia` / `por noche` /
+  `por huésped`). No es decorativo: un desayuno cobrado por huésped y noche
+  frente a una sola vez son dos facturas distintas, y `core.Addons` no tiene
+  la columna. Sin el tipo, la simulación se equivoca en silencio.
+- **Cuatro cupones con vigencia y mínimo de noches**, uno de ellos caducado a
+  propósito. Una pantalla que solo sabe enseñar el caso bueno no deja ver cómo
+  avisa del malo, y «cupón expirado» es la respuesta que recepción más
+  necesita entender.
+
+### La decisión de fondo: el mínimo de noches
+
+`RateRuleMockService.Resolve` resuelve **una noche suelta**, así que no puede
+comprobar `MinNights`: le pondría la tarifa de una temporada alta de tres
+noches mínimo a quien se queda una. El simulador sí tiene la estancia entera,
+de modo que descarta esas reglas y deja ganar a la siguiente.
+
+Esto no era un adorno. Sin ello la pantalla se contradecía: el aviso ámbar
+decía «P10 no aplica por mínimo de noches» mientras la tabla de al lado la
+estaba aplicando. Ahora el aviso nombra exactamente las reglas que el
+resolutor acaba de descartar, que es lo que explica su ausencia de la tabla.
+
+### Lo que avisa pero no bloquea
+
+Dos cintas, y ninguna impide ver el precio: el precio de unas fechas ocupadas
+sigue siendo una respuesta útil cuando se está negociando por teléfono.
+
+- **Ámbar**: reglas que cubren el rango pero piden más noches de las que hay.
+- **Azul**: la unidad ya tiene reserva o bloqueo en esas fechas, con el código
+  y el nombre, y la coletilla de que esto es una simulación y no una reserva.
+
+### Verificado en el navegador
+
+- **Traslape real.** Cabaña Marea, 18–21 dic 2026: las tres noches con
+  `P10 Temporada Alta Invierno`, +45 %, y debajo «ganó a P5 Fin de Semana».
+  $3.480 × 3 = $10.440, IVA $1.670,40, total **$12.110,40**.
+- **Mínimo de noches.** La misma unidad 18–19 dic (una noche) cae a tarifa
+  base $2.400 y la cinta ámbar nombra las dos reglas descartadas con su
+  mínimo.
+- **Tipos de cobro.** 3 noches, 2 huéspedes: desayuno $320 × 2 = **$640**,
+  limpieza $180 × 3 = **$540**. Los dos multiplicadores correctos a la vez.
+- **Cupón caducado.** `INVIERNO25` avisa en rojo con su fecha y **no**
+  descuenta.
+- **Parámetros del motor.** Subir el anticipo al 50 % se propaga al KPI, al
+  pie «El 50% restante…» y a las dos cajas, que pasan a $5.011,20 cada una.
+- **Copiar para WhatsApp** deja la cotización en el portapapeles y lo confirma
+  con una cinta verde.
+- **Crear reserva con esta cotización** abre el alta con Cabaña Marea y las
+  fechas puestas.
+
+### Lo que se destapó al enchufar el botón
+
+Para la misma estancia, **el motor cotiza $8.640 y el modal de alta $8.400**.
+No es un fallo de esta vista: `PricingEngineMock` lleva un `+25 %` de fin de
+semana escrito a mano y **no consulta las reglas**, mientras que el simulador
+resuelve contra ellas. La divergencia ya existía; lo nuevo es que ahora se ve.
+
+Mientras siga así, cambiar una regla de tarifa no cambia lo que se cobra al
+crear una reserva. Es el siguiente trabajo del slice, y la razón por la que el
+botón solo arrastra **unidad y fechas**: llevar también extras y cupón, que
+salen de un catálogo de diseño, sería prometer que ya están conectados.
+
+### Enganches
+
+`MenuData.Service.cs` pasa la entrada de `type: "empty"` a `"link"`, y el botón
+«Probar en motor» de Reglas de tarifa deja de estar desactivado. Reservaciones
+acepta `?nueva=1&unidad=…&entrada=…&salida=…`, validando que la unidad exista y
+que las fechas se entiendan y vayan en orden: un enlace viejo abre el modal con
+los valores por defecto en vez de con una estancia imposible.
+
+## 16. Vista de Cupones — `/hospitality/promo-codes`
+
+Séptima vista del módulo. Administra lo que el alta de reservas y el motor de
+precios solo consumían.
+
+**Es la primera vista que nace contra SQL Server**, sin pasar por un mock. No
+es incoherencia con Reglas de tarifa o Disponibilidad: aquellas manejan datos
+que el modelo relacional no tenía, mientras que `core.PromoCodes` existe entera
+—tipo, valor, mínimo de noches, vigencia, límite y contador de usos, activo,
+borrado lógico y `RowVersion`— desde la migración inicial. Un mock habría sido
+un almacén paralelo de algo ya guardado, y luego habría que migrarlo.
+
+Lo que la pantalla tiene que dejar claro de un vistazo no es cuántos cupones
+hay, sino **cuáles se pueden canjear hoy**: un cupón encendido puede estar
+agotado, caducado o aún sin empezar, y las tres cosas se ven igual en una lista
+que solo pinte el interruptor.
+
+### Lo que la compone
+
+| Pieza | Fichero | Qué resuelve |
+|---|---|---|
+| Página | `Coupons.razor` | Único punto que habla con el servicio |
+| Tira de KPIs | `CouponKpiRow.razor` | Activos, canjes, en riesgo y ahorro del mes |
+| Filtros | `CouponFilterBar.razor` | Buscador, seis estados y tipo de descuento |
+| Tabla | `CouponTable.razor` | Código copiable, pill de descuento, barra de usos, interruptor y acciones |
+| Modal | `CouponModal.razor` | Alta, edición y duplicado, con resumen en vivo |
+| Modelo | `Models/PromoCode.cs`, `Models/CouponFilter.cs` | Estados derivados y predicados del filtro |
+| Servicio | `Services/CouponService.cs` | EF Core: lectura, KPIs, alta, edición, interruptor y borrado lógico |
+
+### Por qué hay dos tipos llamados casi igual
+
+`Bookings.Models.Coupon` ya existía y **no se reutiliza**. Aquel es lo que la
+cotización necesita de un cupón *ya filtrado* —código, porcentaje y mínimo de
+noches— y por eso ni siquiera tiene fechas. El nuevo `Coupons.Models.PromoCode`
+administra el cupón entero, incluido justo lo que lo deja fuera de aquel
+catálogo: la vigencia, el límite y el interruptor.
+
+Darle los dos papeles a un solo tipo obligaría a que la cotización cargara con
+campos que no debe mirar, y el día que alguien los mirara estaría cobrando con
+un cupón caducado.
+
+### Reglas que la pantalla hace cumplir
+
+- **El código no se edita.** Está impreso en anuncios y pegado en
+  conversaciones; renombrarlo rompería los que circulan sin dejar rastro. El
+  campo sale deshabilitado diciéndolo, y para cambiarlo está duplicar y apagar
+  el viejo.
+- **Un cupón redimido no se borra.** El botón sale deshabilitado con el motivo
+  en el tooltip, y el servicio lo vuelve a comprobar: un botón deshabilitado no
+  es una garantía. Borrarlo dejaría un descuento cobrado sin nada a lo que
+  apuntar, que es el mismo fallo que el alta tuvo con `PromoCodeId` en `null`.
+- **El límite no puede bajar de lo canjeado.** Lo exige
+  `CK_PromoCodes_Uses`, y llegar hasta la base para que lo rechace daría un
+  error ilegible. Se recorta en el campo y se repite en el servicio.
+- **Aviso al pasar del 50 %.** Un 70 % casi siempre es un 7 % con un dedo de
+  más. No bloquea —hay campañas así— pero pregunta.
+- **El borrado es lógico** y en dos pasos en la propia fila, como en Reglas de
+  tarifa. El filtro global de `AppDbContext` ya esconde `IsDeleted`, así que
+  desaparece de todas las consultas sin que ninguna tenga que acordarse.
+
+### El filtrado se hace en memoria, a propósito
+
+Los predicados de estado —canjeable, agotado, por vencer— son los derivados de
+`PromoCode`. Traducirlos a SQL significaría escribirlos dos veces, y el día que
+discreparan la tabla y el aviso de «ya no entra en el filtro» dirían cosas
+distintas de la misma fila. Un catálogo de cupones son decenas de filas; cuando
+deje de serlo, la vuelta es paginar, no duplicar las reglas.
+
+### La semilla tenía que cambiar
+
+Los tres cupones sembrados eran **idénticos**: todos porcentaje, sin mínimo,
+sin límite y con `CurrentUses` en cero. Con eso los seis filtros y los cuatro
+indicadores salían vacíos. `SeedPromoCodes` pasó de 3 cupones a 8, uno por
+estado, y los tres originales conservan código y porcentaje porque
+`BookingMockService` los reparte entre las reservas y varias pruebas los
+nombran.
+
+**`CurrentUses` sale ahora de las reservas**, no de un número inventado. Es un
+contador derivado: estaba en 0 mientras 74 reservas apuntaban a esos tres
+cupones, así que la barra de usos habría mentido desde el primer arranque. Los
+cinco cupones nuevos son la excepción declarada —ninguna reserva los nombra—, y
+sin ellos los estados «agotado» y «no se puede borrar» no se podrían ver nunca.
+
+El servicio no tenía nada que arreglar: `BookingService.CreateAsync` ya suma al
+contador al redimir. El cero venía de que la semilla escribe las reservas
+directamente en la tabla, sin pasar por el servicio.
+
+El sembrador solo corre con la base vacía, así que la base de desarrollo ya
+existente se puso al día con un script aparte, con las mismas ids deterministas
+y las mismas fechas relativas. Quedó así:
+
+| Código | Qué estado enseña |
+|---|---|
+| `AURA10` | Sin mínimo, ilimitado, 23 canjes reales |
+| `VERANO15` | Mín. 3 noches, 26/66 |
+| `RESIDENTE20` | 25/26 → barra ámbar, «por agotarse» |
+| `BIENVENIDA500` | **Monto fijo** $500, vence en 5 días → «por vencer» |
+| `NAVIDAD25` | Programado: su vigencia aún no empieza |
+| `TIKTOK10` | 25/25 → barra roja, «agotado», y no se deja borrar |
+| `SEMANASANTA12` | Expirado |
+| `PRENSA30` | Apagado, sin canjes: el único que sí se puede borrar |
+
+### Verificado en el navegador
+
+- **Los ocho estados** se distinguen a la vez con el filtro en «Todos».
+- **KPIs**: 4 activos, 120 canjes, 2 en riesgo, $10.705 de ahorro del mes.
+  Los 120 son la suma de los encendidos; los 2 son `RESIDENTE20` al 96 % y
+  `BIENVENIDA500` a cinco días.
+- **Alta completa**: «Generar» dio `AURA-Q5PN`, el 70 % disparó el aviso ámbar,
+  desmarcar «Usos ilimitados» habilitó el campo con 50, y el resumen en vivo
+  siguió los seis campos frase a frase.
+- **Código repetido**: escribir `tiktok 10` quedó en `TIKTOK10` por el saneador
+  y el servicio lo rechazó **dentro del modal**, no detrás del backdrop.
+- **Borrado en dos pasos** del cupón de prueba, y los cuatro redimidos con el
+  botón deshabilitado y su motivo.
+- **Edición** de `RESIDENTE20`: código bloqueado con su explicación y el aviso
+  «ya se canjeó 25 veces: el límite no puede bajar de ahí».
+- **Interruptor**: encender `PRENSA30` con el filtro en «Inactivos» lo sacó de
+  la lista y lo dijo; se devolvió a apagado y la base quedó como estaba.
+
+### Enganches
+
+`MenuData.Service.cs` pasa la entrada de `type: "empty"` a `"link"`. Se respeta
+la ruta que el menú ya reservaba, `/hospitality/promo-codes`, con el nombre de
+la tabla, aunque el slice lleve el de la vista como `RateRules` o
+`ManualBlocks`. El botón «Probar en motor» lleva al motor de precios, igual que
+desde Reglas de tarifa.
+
 ## Fallos encontrados y corregidos
 
 Los que costaron tiempo y conviene no repetir:
@@ -753,12 +1258,55 @@ Los que costaron tiempo y conviene no repetir:
 | El modal de edición cambiaba de título a mitad del cierre | La página soltaba el bloqueo editado en `CloseModal`, pero el título y el botón se leen del parámetro y el modal sigue pintándose durante la animación de salida. Se suelta al abrir el siguiente. **Es el mismo fallo que el panel de detalle ya tenía documentado**, cometido otra vez en sitio nuevo | Comentario en `ManualBlocks.razor` |
 | Ids del multi-select hechos con `GetHashCode()` | Dos unidades pueden colisionar y emparejar una etiqueta con la casilla de otra. Se pasó a índice del bucle | Comentario en `QuickBlockModal.razor` |
 | La pill de prioridad salía literalmente como `P@Priority`, **sin error ni warning** | Razor ve el patrón de una dirección de correo —palabra, `@`, palabra— y deja el `@` tal cual para no obligar a escapar los correos en el marcado. Hace falta `P@(Priority)`. Solo se vio al mirar el HTML; un `-@` delante (como en `id="rr-active-@rule.Id"`) sí funciona, porque el guion no es carácter de palabra | Comentario en `RateRulePriorityPill.razor` |
+| El alta guardaba el descuento de un cupón que no existía | `ResolvePromoAsync` avisaba en el log y seguía: la reserva quedaba con el importe descontado y `PromoCodeId` en `null`. El origen estaba antes, en que el modal validaba contra la tabla de cupones del motor y el alta contra `core.PromoCodes`. Ahora el catálogo sale del store ya filtrado y, si aun así no resuelve, el alta falla | Apartado 14 |
+| El campo de adultos aceptaba diez dígitos | El `max` del HTML no frena nada y el `[Range]` solo salta al enviar. Lo que no es obvio del arreglo: recortar el modelo no repinta el campo, porque para Blazor el valor no cambió respecto a lo que él cree que hay. Hace falta cambiar la `@key` | Apartado 14, comentario en `NewBookingModal.razor` |
+| El mensaje de error del alta se escribía detrás del backdrop | La cinta vive en la página y el modal se queda abierto encima, así que el aviso de «unidad ocupada» no lo leía nadie. El modal pasó a tener su propio hueco de mensajes, lo que obligó a que `OnCreate` devuelva el resultado | Apartado 14 |
+| El descuento por estancia larga se cotizaba y **no se guardaba** | El modal llevaba el porcentaje del cupón al borrador, pero no el 8 % de las siete noches: el total en pantalla y el que se escribía diferían en un 8 %. Invisible mientras los datos vivían en memoria; un error de facturación al pasar a SQL. El arreglo no fue añadir el campo que faltaba, sino que **haya un único traslado** de cotización a reserva (`BookingPricing.WithQuote`) al que llamen el modal y la prueba | Apartado 13, comentario en `Booking.cs` |
+| El subtotal de alojamiento se derivaba de `tarifa × noches` | Con recargo de fin de semana la tarifa media tiene decimales que no reparten: 7 noches de $12.750,00 dan $1.821,43 y multiplicar devuelve $12.750,01. Un derivado no puede representar un dato; `RoomSubtotal` pasó a fijarse, conservando la derivación como respaldo. Lo cazó la prueba de cotización al comparar contra el motor | Apartado 13 |
+| `CurrentUses` llevaba en cero con 74 reservas apuntando a esos cupones | **No es el servicio**: `BookingService.CreateAsync` sí incrementa el contador al redimir. Es la semilla, que escribe las reservas directamente en la tabla —sin pasar por el servicio, que es lo suyo— y ponía el contador a 0 a mano. Nadie lo notó porque ninguna pantalla lo enseñaba; la barra de usos de Cupones lo habría enseñado mintiendo. La semilla ahora lo deriva de las propias reservas que siembra, y la base existente se cuadró con el script | Apartado 16 |
+| El aviso de mínimo de noches contradecía la tabla de al lado | `Resolve` mira una noche suelta y no puede comprobar `MinNights`, así que aplicaba una tarifa de tres noches mínimo a una estancia de una. La cinta decía «P10 no aplica» con P10 pintada en la fila. El simulador sí conoce la estancia entera y ahora la descarta | Apartado 15, comentario en `PricingSimulator.Contenders` |
+| La insignia «finde» no coincidía con la regla de su propia fila | Se escribió viernes-sábado por costumbre, pero el resto de la aplicación define el fin de semana como `RuleDays.FridayToSunday`. El domingo salía con la regla «Fin de Semana» y sin insignia, y la tabla se leía como si el motor se hubiera equivocado | Comentario en `NightLine.IsWeekend` |
+| Las casillas de los extras se pintaban medio fuera de su caja | `form-check` en el contenedor trae un `padding-left` que la casilla compensa con margen negativo; dentro de una caja con borde, eso la saca. Se quitó la clase del contenedor y se dejó solo en el `input` | Comentario en `PricingEngine.razor` |
 | `RateRuleKpis` se comparaba por referencia | Un `record` con un miembro `IReadOnlyList<>` usa el comparador por defecto de ese miembro, que para una lista es igualdad de referencia: dos cálculos del mismo estado salían distintos. Un record que promete semántica de valor y no la cumple es peor que una clase que no la promete. Lo cazó el test `Los_kpis_no_cambian_al_filtrar`; se escribieron `Equals` y `GetHashCode` a mano | Comentario en `RateRuleKpis.cs` |
 
 **Dos falsas alarmas propias**, corregidas en su momento: se afirmó que el
 backdrop del panel no atenuaba (la inspección del DOM probó que sí) y que los
 checkboxes de extras estaban rotos (un script propio los había pulsado dos
 veces).
+
+## Datos de desarrollo que dejó la verificación
+
+Probar contra la base real deja rastro, y la semilla **no lo limpia**: solo
+siembra si la base está vacía, así que volver a arrancar no deshace nada.
+
+| Qué | Dónde | Cómo se quita |
+|---|---|---|
+| Cobro de $5.000 y paso a `confirmed` | `AUR-2026-0157` | Borrar la fila de `core.Payments`, la de `core.BookingStatusHistory`, y devolver `PaidAmount` a 0 y `Status` a `pending` |
+| Reserva «Prueba Solape», Cabaña Coral, 26–28 nov | `AUR-2026-0164` | Borrar la reserva y su huésped nuevo |
+| Reserva «Prueba Estancia Larga», Villa Arena, 8–16 mar 2027 | `AUR-2026-0165` | Igual |
+| Reserva «Grupo Pereda Olvera», Cabaña Marea, 27–29 nov, con dos acompañantes, anticipo de $2.088 y entrada pactada a las 11:30 | `AUR-2026-0167` | Igual |
+
+`AUR-2026-0166` **no** es de estas pruebas: la creó el usuario probando la
+aplicación. No se toca.
+
+Las dos reservas de prueba ocupan inventario, así que el guardia de solapes las
+tendrá en cuenta hasta que se borren.
+
+### El catálogo de cupones se tocó a mano
+
+La semilla enriquecida del apartado 16 solo corre con la base vacía, así que a
+esta base —ya sembrada— se le aplicó un script equivalente: mismas ids
+deterministas, mismas fechas relativas a hoy. Lo que cambió:
+
+| Qué | Por qué | Cómo se deshace |
+|---|---|---|
+| `CurrentUses` de los tres cupones originales, de 0 a 23, 26 y 25 | Es un contador derivado y había 74 reservas apuntando a esos códigos: era un dato falso, no un dato de prueba | No hace falta deshacerlo. Lo que había antes era el error |
+| `VERANO15` pide 3 noches y `RESIDENTE20` pide 2, y las dos tienen límite de usos | Tres cupones idénticos dejaban los seis filtros y los cuatro indicadores vacíos. Ahora la base dice lo que `PricingCatalog` ya suponía | `UPDATE core.PromoCodes SET MinNights = 1, MaxUses = NULL` sobre esos dos códigos. **Es el cambio que puede sorprender**: el alta de reservas los sigue ofreciendo en cualquier estancia, mientras el motor ya los descarta en las cortas |
+| Cinco cupones nuevos: `BIENVENIDA500`, `NAVIDAD25`, `TIKTOK10`, `SEMANASANTA12` y `PRENSA30` | Uno por estado, para que cada filtro de la pantalla tuviera algo que enseñar. Sus usos no tienen reservas detrás, y la semilla dice por qué en cada uno | Borrarlos. Sus ids van de `0199C0DE-0004-7000-8000-000000000003` a `...007` |
+
+Lo que dejó la verificación de la pantalla **ya se deshizo**: el cupón
+`AURA-Q5PN` que se creó para probar el generador está borrado, y `PRENSA30`
+volvió a quedar apagado.
 
 ## Incidencias de la sesión
 
@@ -789,15 +1337,15 @@ veces).
 
 ## Estado de las pruebas
 
-**340 tests, todos en verde.**
+**422 tests, todos en verde.**
 
 | Área | Tests | Qué cubren |
 |---|---|---|
-| `tests/.../Common/` | 175 | Saneado y validación (101): teléfonos (incluidos los internacionales: longitud por país, lada pegada dentro del número, agrupación, enlaces, país comodín), nombres, correos (con el string exacto de basura que se colaba), códigos, invisibles. Autenticación (31): política de contraseña y su traducción a `IdentityResult`, freno de intentos, redirección local. Identity (21): los claims del dominio, que el aislamiento lee lo que la fábrica escribe, y las seis ramas del interceptor del sello. Aislamiento multi-propiedad (23): la claim de propiedad y el SQL que sale de ella |
+| `tests/.../Common/` | 184 | Saneado y validación (101): teléfonos (incluidos los internacionales: longitud por país, lada pegada dentro del número, agrupación, enlaces, país comodín), nombres, correos (con el string exacto de basura que se colaba), códigos, invisibles. Autenticación (31): política de contraseña y su traducción a `IdentityResult`, freno de intentos, redirección local. Identity (21): los claims del dominio, que el aislamiento lee lo que la fábrica escribe, y las seis ramas del interceptor del sello. Aislamiento multi-propiedad (23): la claim de propiedad y el SQL que sale de ella. Usuario de la sesión (9): el id que firma la bitácora, y que ante la duda salga `null` en vez de un GUID inventado |
 | `tests/.../Availability/` | 39 | 15 de geometría de medias celdas (con un barrido que comprueba que ningún tramo pinta fuera de la ventana en 7, 14 o 30 días) y 24 del servicio |
 | `tests/.../ManualBlocks/` | 42 | 9 de fases y recorte de noches, 13 del filtro, 20 del servicio: las tres ramas de liberar, todo-o-nada del lote, editar sin chocar consigo mismo, KPIs estables al filtrar e invariantes del seed |
 | `tests/.../RateRules/` | 69 | 20 de modelo (vigencia inclusiva, máscara de días, traslape que mira días, porcentaje contra la base), 16 del filtro (los 5 estados y los 4 grupos de días) y 33 del servicio: resolución por prioridad y desempate, que el veredicto del aviso coincida con quien cobra, alta en lote, edición que no refresca la fecha de alta, apagado, borrado y KPIs |
-| `tests/.../Bookings/` | 10 | El seed: canales, estados, volumen, doble ocupación imposible, importes, alojados, teléfonos |
+| `tests/.../Bookings/` | 51 | El seed (10): canales, estados, volumen, doble ocupación imposible, importes, alojados, teléfonos. Traducción fila ↔ modelo (31): los enums en los dos sentidos, que la cuenta que se pinta sea la que está escrita, reembolsos y cobros fallidos fuera del cobrado, reserva sin huésped, los `Include` que faltan, el folio siguiente. Cotización contra borrador (10): que la reserva guarde lo mismo que el modal enseñó, llamando a la misma función que llama el modal |
 
 ### La cobertura está invertida respecto al riesgo
 
@@ -806,15 +1354,15 @@ El reparto de arriba no sigue al tamaño del código:
 | Slice | Código | Tests |
 |---|---|---|
 | `Availability` | 3.391 líneas | 504 líneas · 39 tests |
-| **`Bookings`** | **2.932 líneas** | **205 líneas · 10 tests, solo el seed** |
+| **`Bookings`** | **3.400 líneas** | **810 líneas · 51 tests** |
 | `RateRules` | 2.694 líneas | 1.148 líneas · 69 tests |
 | `ManualBlocks` | 1.066 líneas | 779 líneas · 42 tests |
 
-Bookings es el segundo slice más grande y el peor probado, y es el que guarda
-los tipos que usan todos (`Unit`, `Money`, `Booking`) y `PricingEngineMock`,
-que **no tiene ni una referencia en tests**. La cotización del modal de alta es
-el único número que se le enseña al usuario sin validar en ninguna parte. Hoy
-eso está en la última fila de «lo que queda» y debería encabezarla.
+**Esto ya se corrigió**, y no por prolijidad: al pasar Reservaciones a la base,
+`PricingEngineMock` dejó de ser «el número que se le enseña al usuario» para ser
+el número que se guarda. Las dos pruebas nuevas —traducción y cotización— son
+las que destaparon los dos fallos de dinero de la sección 13. Sigue sin cubrirse
+`OverlayAnimator`, y `Money` solo de refilón.
 
 Además de los tests, Reservaciones y Disponibilidad se verificaron en el
 navegador: apertura del detalle, alta de punta a punta con huésped extranjero
@@ -841,27 +1389,63 @@ su lógica, **no en su pintado**: queda pendiente la pasada de navegador.
 
 ---
 
+## Por dónde seguir — sesión del 27
+
+Lo de hoy quedó en cuatro commits: `d288c90` las reservas contra SQL Server,
+`8ee3541` el motor de precios, `8969d74` los cupones, y el de esta bitácora.
+El árbol está limpio. En orden, y el primero no es de código:
+
+1. **Poner un remoto y empujar.** Son 14 commits que existen en un solo disco,
+   y lo que viene después son migraciones. Por qué esto va primero está en las
+   incidencias, desde el día que se vació el `README.md`.
+2. **Enchufar el alta de reservas al motor.** `PricingEngineMock` cobra un
+   `+25 %` fijo de fin de semana y no consulta las reglas: $8.640 contra $8.400
+   para la misma estancia. El simulador de `/hospitality/pricing` ya resuelve
+   bien, con el mínimo de noches incluido; el trabajo es que el modal llame a
+   eso en vez de a su tabla de recargos. Cae con ello el mínimo de noches del
+   cupón, que el alta tampoco mira.
+3. **Que el motor lea los cupones de la base.** Inyectar `CouponService` en vez
+   de la lista escrita a mano de `PricingCatalog`. Es una línea, y mientras no
+   se haga hay dos verdades sobre los mismos códigos.
+4. **Disponibilidad a EF Core.** Es la pantalla que más se separa de
+   Reservaciones cada día que pasa, porque su mock regenera las fechas
+   relativas a hoy en cada arranque.
+
+Y antes de enseñarle la aplicación a alguien: las cuatro reservas de prueba del
+apartado anterior siguen en la base, y dos de ellas ocupan inventario.
+
+---
+
 ## Lo que queda
 
 | Pendiente | Nota |
 |---|---|
 | `AppDbContext`, esquemas y migraciones | Modelo relacional ya definido y revisado en [`staydatabase.md`](staydatabase.md): 6 esquemas, 31 tablas, `DeleteBehavior` por relación y las reglas de mapeo. Los servicios mock ya tienen firma `async` para que el cambio no toque los componentes. El orden de trabajo y lo que el código actual tiene que cambiar están en su sección 10 |
 | **`Unit` no tiene `Id`: la clave es el nombre** | `UnitName` se usa en 180 sitios de 27 ficheros y 36 veces en los tests, y todas las FKs del esquema apuntan a `Units.Id`. Es el primer trabajo del mapeo, y va junto con mover `Unit` y `Money` fuera del slice de Bookings |
-| 8 vistas de Hospitality restantes | Motor de precios, cupones, extras, propiedades, unidades, pagos, iCal, reportes |
-| **Enchufar las reglas de tarifa al motor** | `PricingEngineMock` sigue con su `+25%` de viernes y sábado hardcodeado y no consulta `RateRuleMockService`. El servicio ya expone `Resolve` y `RateFor`; hacerlo cambia la cotización del modal de alta, así que va con la vista de Motor de precios y sus tests |
-| Vistas de los módulos restantes | Restaurant, Events, CMS y Notifications siguen en `type: "empty"`: **7** entradas, de **15** inertes en total contando las 8 de Hospitality |
+| **Disponibilidad y Reglas de tarifa siguen en mocks** | Reservaciones ya lee de SQL Server; las otras dos leen de `BookingMockService`, que regenera fechas relativas a hoy en cada arranque. Desde hoy las dos pantallas enseñan calendarios distintos, y la diferencia crece cada día. Mover Disponibilidad es lo siguiente |
+| 6 vistas de Hospitality restantes | Extras, propiedades, unidades, pagos, iCal, reportes. Motor de precios y Cupones **salieron de esta fila**: apartados 15 y 16 |
+| **Enchufar las reglas de tarifa al motor** | `PricingEngineMock` sigue con su `+25%` de viernes y sábado hardcodeado y no consulta `RateRuleMockService`. **Ya no es una sospecha: para la misma estancia el motor cotiza $8.640 y el modal de alta $8.400** (apartado 15). Mientras siga así, cambiar una regla no cambia lo que se cobra. El simulador de `/hospitality/pricing` ya hace la resolución bien, con el mínimo de noches incluido; el trabajo es que el alta llame a eso en vez de a su tabla de recargos |
+| **El catálogo de extras no guarda cómo se cobra** | `core.Addons` tiene el precio pero no si es por estancia, por noche o por huésped, y la diferencia en una estancia larga es un factor de veinte. Hoy el reparto vive en `PricingCatalog`, que es dato de diseño. Entra con la pantalla de extras, y hasta entonces el alta no puede multiplicar bien |
+| **El alta de reservas no respeta el mínimo de noches del cupón** | Ya no es por falta de datos: `core.PromoCodes.MinNights` está poblado de verdad desde el apartado 16 —`VERANO15` pide 3 noches y `RESIDENTE20` pide 2—, y `GetCouponsAsync` lo trae en el modelo. Quien no lo mira es el modal de alta, que ofrece el cupón sea cual sea la estancia. El simulador del motor sí lo comprueba, así que las dos pantallas discrepan |
+| **El motor de precios y Cupones leen cupones de sitios distintos** | `PricingCatalog` lleva su propia lista con vigencias escritas a mano, mientras Cupones lee `core.PromoCodes`. Coinciden hoy porque se escribieron para coincidir, no porque nada lo garantice. Es una línea: el motor debe inyectar `CouponService` |
+| **La pantalla de cupones no ofrece los de importe fijo al alta** | `BIENVENIDA500` ya existe en la base y se administra bien, pero `GetCouponsAsync` filtra por `DiscountType.Percentage` porque la cotización solo sabe de porcentajes. Ahora hay un cupón fijo de verdad con el que probarlo, que es lo que faltaba |
+| **Los parámetros del motor no se guardan** | El modal de `/hospitality/pricing` cambia impuesto, anticipo y moneda solo para esa simulación, y lo dice en voz alta. Los tres viven en `core.Properties`; falta la pantalla de configuración de la propiedad que los edite de verdad |
+| Tests del simulador de precios | `PricingSimulator` es estático y puro —se le pasan las reglas, devuelve el desglose—, así que se prueba sin montar nada. Los casos que importan ya están identificados por haberlos verificado a mano: traslape por prioridad, descarte por mínimo de noches, los tres tipos de cobro y los cuatro veredictos de cupón |
+| Vistas de los módulos restantes | Restaurant, Events, CMS y Notifications siguen en `type: "empty"`: **7** entradas, de **14** inertes en total contando las 7 de Hospitality |
 | Minimal APIs de las 4 pieles | — |
 | Wiring en `Program.cs` | EF, MediatR, FluentValidation, SignalR. EF ya está; faltan MediatR, FluentValidation y SignalR. El `AddSession()` duplicado se quitó al cablear la autenticación: la llamada suelta no configuraba nada y la de abajo es la que manda |
 | Pasada de navegador de Bloqueos manuales | Modal, multi-unidad, banner de conflicto y liberar, con clics |
 | Pasada de navegador de Reglas de tarifa | Modal, chips de día, atajos, aviso de traslape, switch en fila, duplicar y borrado en dos pasos |
-| Aislamiento multi-propiedad **sin prueba en vivo** | `ITenantContext` ya lee la claim `property_id` de la sesión (apartado 11), con 23 tests, el SQL generado comprobado y el camino HTTP verificado en el navegador. Lo que no se puede comprobar todavía es el extremo: **ninguna vista consulta EF**, todas siguen con los mocks, así que no hay pantalla donde ver el filtro actuar sobre datos reales. El primer servicio con EF es esa prueba |
+| Aislamiento multi-propiedad: falta el caso negativo | Ya hay una vista contra EF —Reservaciones, apartado 13— y el filtro global actúa sobre datos reales. Lo que sigue sin probarse es lo único que importa de un filtro: que **oculte** algo. Para eso hace falta la fila de abajo |
 | Segunda propiedad para probar el aislamiento | La semilla trae **una sola** propiedad y sus tres usuarios, así que no existe el escenario donde el filtro tiene algo que ocultar. Hace falta una segunda propiedad con su usuario para ver que no se cruzan |
 | Recuperación de contraseña sin envío | Responde el mensaje genérico y escribe en el log; no hay módulo de notificaciones por donde mandar el correo. El token ya se puede generar: los proveedores de Identity están registrados y `auth.UserTokens` existe |
 | **Sin pantalla de usuarios** | El interceptor del sello está probado y cableado, pero **nada en la interfaz cambia `IsActive`, el rol ni la propiedad todavía**: hoy solo se puede hacer por SQL, y por SQL el interceptor no se dispara. La pantalla de administración es lo que cierra el círculo |
 | `ExecuteUpdate` no dispara el interceptor | Es la contrapartida de usar el rastreador de cambios como fuente de verdad. `--set-password` ya se pasó a `UserManager` por eso; quien escriba en lote sobre `auth.Users` tiene que rotar el sello a mano |
 | Segundo factor sin activar | Las columnas (`TwoFactorEnabled`) y los proveedores de token están, pero nada lo ofrece ni lo exige. Entra con la segunda etapa, junto al envío de correo |
 | Roles sin usar | La cookie lleva `ClaimTypes.Role`, pero ninguna vista exige rol todavía: `AuthorizeRouteView` ya tiene el mensaje de "no tienes acceso" preparado para cuando se declaren |
-| Tests de `OverlayAnimator`, `Money` y `PricingEngineMock` | Es lógica pura en C# y hoy no tiene ni un test; la cotización en vivo del modal de alta no se valida en ninguna parte |
+| **Importe fijo en cupones, sin cotizar** | La base admite `DiscountType.Fixed` y la cotización solo sabe de porcentajes, así que esos cupones no se ofrecen en el alta. Mientras no haya ninguno sembrado no se nota; en cuanto se cree uno desde la pantalla de cupones, habrá que enseñarlo o decir por qué no está |
+| **La hora pactada no se puede cambiar después del alta** | `core.Bookings` ya guarda `CheckInTime`/`CheckOutTime` y el modal de alta las escribe, pero el panel de detalle solo las muestra. Un check-in temprano que se negocia por teléfono al día siguiente hoy no se puede registrar |
+| Tests de `OverlayAnimator` y `Money` | Lógica pura sin cubrir. `PricingEngineMock` **ya salió de esta fila**: sus 10 pruebas de cotización son las que destaparon el descuento por estancia larga que se perdía al guardar |
 
 Tres cosas hardcodeadas a propósito, a la espera de otros módulos:
 
@@ -869,7 +1453,7 @@ Tres cosas hardcodeadas a propósito, a la espera de otros módulos:
 |---|---|---|
 | `whatsapp_enabled = true` | Módulo CMS | `Bookings.razor`, `Availability.razor` |
 | Cultura monetaria `es-MX` | Multi-moneda del CMS | `Money.Culture` **y una copia suelta** en `BookingKpiRow.razor:70` (`new CultureInfo("es-MX")`): dos fuentes de verdad en el dato que esta fila existe para vigilar. Unificar en `Money.Culture` es una línea |
-| `CurrentStaff = "Recepción"` / `"Gerencia"` | **Ya no espera a nada**: la autenticación existe y el claim `ClaimTypes.Name` lleva el nombre. Cambiarlo es la primera tarea que la sesión habilita | `ManualBlocks.razor`, `Availability.razor`, `RateRules.razor` |
+| `CurrentStaff = "Recepción"` / `"Gerencia"` | **Ya no espera a nada, y ahora hay de dónde sacarlo**: `SessionUser.FullName` (apartado 13) devuelve el nombre de quien opera, y es lo que firma la bitácora de Reservaciones. Estas tres vistas siguen firmando con una constante | `ManualBlocks.razor`, `Availability.razor`, `RateRules.razor` |
 
 **Nota de arquitectura (1): el dueño de los bloqueos.** Los bloqueos viven en
 `Availability/Models` y su dueño
@@ -888,12 +1472,15 @@ lo decidió.** Los tres slices restantes importan `Bookings.Models` —por `Unit
 | `Availability` | `Models` y `Services` |
 | `RateRules` | `Models` y `Services` |
 | `ManualBlocks` | `Models` |
+| `Pricing` | `Models` |
 
 Un tipo que cruza slices no debería vivir dentro de uno de ellos: `Unit` y
 `Money` no son de Reservaciones, solo nacieron ahí. Y el proyecto que existe
 para esto, **`AuraStay.Modules.Contracts`, tiene 0 ficheros `.cs`**.
 
 El momento de moverlos es **antes del mapeo de base**, no después: el
-`AppDbContext` y sus migraciones van a fijar los tipos en el sitio donde estén,
-y Motor de precios añade el cuarto consumidor. Moverlos luego cuesta una
-migración de más.
+`AppDbContext` y sus migraciones van a fijar los tipos en el sitio donde estén.
+Motor de precios ya entró como cuarto consumidor —se avisó aquí de que lo haría
+y se hizo igual, porque la alternativa era mover `Unit` y `Money` a mitad de
+una vista—, así que la deuda no ha crecido en forma, solo en número. Moverlos
+luego cuesta una migración de más.
