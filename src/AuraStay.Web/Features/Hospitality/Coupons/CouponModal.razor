@@ -1,0 +1,538 @@
+@using System.ComponentModel.DataAnnotations
+@using AuraStay.Web.Common.Ui
+@using D = AuraStay.Web.Common.Domain
+
+@*
+    Alta, edición y duplicado de un cupón.
+
+    Mismo patrón de overlay que el resto de la app: clases de Bootstrap movidas
+    desde C# y OverlayAnimator secuenciando las fases.
+
+    Lo que distingue a este formulario: casi todo lo que se configura aquí es
+    dinero que se regala, y los errores son de dedo, no de concepto. De ahí el
+    aviso al pasar del 50 %, que el código se bloquee al editar, y el resumen
+    en una frase al pie —que es la única forma de ver si la combinación de seis
+    campos dice lo que uno creía.
+*@
+
+@if (_overlay.IsMounted)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="@Title">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h6 class="modal-title">
+                        <i class="@TitleIcon me-1 text-muted"></i>@Title
+                    </h6>
+                    <button type="button" class="btn-close" aria-label="Cerrar"
+                            @onclick="OnClose"></button>
+                </div>
+
+                <EditForm Model="_draft" OnValidSubmit="SubmitAsync">
+                    <DataAnnotationsValidator />
+
+                    <div class="modal-body">
+
+                        @if (Duplicating is not null)
+                        {
+                            <div class="alert alert-info py-2 fs-12 mb-3" role="alert">
+                                <i class="ti ti-copy me-1"></i>
+                                Copia de <strong>@Duplicating.Code</strong>. Ponle un
+                                código propio: dos campañas no pueden compartirlo.
+                            </div>
+                        }
+
+                        @if (_error is { } error)
+                        {
+                            <div class="alert alert-danger py-2 fs-12 mb-3" role="alert">
+                                <i class="ti ti-alert-circle me-1"></i>@error
+                            </div>
+                        }
+
+                        <div class="row g-3">
+
+                            <!-- Código -->
+                            <div class="col-12">
+                                <label class="form-label fs-12" for="cp-code">Código promocional</label>
+
+                                @if (IsEditing)
+                                {
+                                    @* El código no se edita, y se dice por qué en vez
+                                       de dejar un campo gris sin explicación: ya está
+                                       impreso en anuncios y pegado en conversaciones. *@
+                                    <input type="text" id="cp-code" class="form-control font-monospace"
+                                           value="@_draft.Code" disabled />
+                                    <span class="text-muted fs-11">
+                                        El código no se cambia: ya puede estar circulando.
+                                        Para otro, duplica este y apaga el viejo.
+                                    </span>
+                                }
+                                else
+                                {
+                                    <div class="input-group">
+                                        <input type="text" id="cp-code"
+                                               class="form-control font-monospace text-uppercase"
+                                               placeholder="VERANO26" maxlength="24"
+                                               aria-label="Código promocional"
+                                               value="@_draft.Code"
+                                               @oninput="OnCodeInput" />
+                                        <button type="button" class="btn btn-light"
+                                                title="Genera un código único, útil para invitaciones privadas"
+                                                @onclick="GenerateCode">
+                                            <i class="ti ti-dice-3 me-1"></i>Generar
+                                        </button>
+                                    </div>
+                                    <ValidationMessage For="() => _draft.Code" class="text-danger fs-11" />
+                                }
+                            </div>
+
+                            <!-- Descuento -->
+                            <div class="col-6">
+                                <label class="form-label fs-12" for="cp-type">Tipo</label>
+                                <select id="cp-type" class="form-select" value="@_draft.Type"
+                                        @onchange="OnTypeChanged">
+                                    <option value="@D.DiscountType.Percentage">Porcentaje (%)</option>
+                                    <option value="@D.DiscountType.Fixed">Monto fijo ($)</option>
+                                </select>
+                            </div>
+
+                            <div class="col-6">
+                                <label class="form-label fs-12" for="cp-value">Valor</label>
+                                <div class="input-group">
+                                    @if (!IsPercentage)
+                                    {
+                                        <span class="input-group-text">$</span>
+                                    }
+                                    <input type="number" id="cp-value" class="form-control"
+                                           min="1" max="@(IsPercentage ? "100" : "1000000")" step="1"
+                                           aria-label="Valor del descuento"
+                                           value="@_draft.Value"
+                                           @onchange="OnValueChanged" />
+                                    @if (IsPercentage)
+                                    {
+                                        <span class="input-group-text">%</span>
+                                    }
+                                </div>
+                                <ValidationMessage For="() => _draft.Value" class="text-danger fs-11" />
+                            </div>
+
+                            @if (IsPercentage && _draft.Value > 50m)
+                            {
+                                @* Un 70 % casi siempre es un 7 % con un dedo de más.
+                                   No se bloquea —hay campañas así— pero se pregunta. *@
+                                <div class="col-12">
+                                    <div class="alert alert-warning py-2 fs-11 mb-0" role="alert">
+                                        <i class="ti ti-alert-triangle me-1"></i>
+                                        @_draft.Value.ToString("0.#", Money.Culture)% es más de
+                                        medio precio. Compruébalo antes de guardar.
+                                    </div>
+                                </div>
+                            }
+
+                            <!-- Vigencia -->
+                            <div class="col-6">
+                                <label class="form-label fs-12" for="cp-from">Válido desde</label>
+                                <input type="date" id="cp-from" class="form-control"
+                                       value="@_draft.ValidFrom.ToString("yyyy-MM-dd")"
+                                       @onchange="OnFromChanged" />
+                            </div>
+
+                            <div class="col-6">
+                                <label class="form-label fs-12" for="cp-to">Válido hasta</label>
+                                <input type="date" id="cp-to" class="form-control"
+                                       value="@_draft.ValidTo.ToString("yyyy-MM-dd")"
+                                       @onchange="OnToChanged" />
+                                @if (_draft.ValidTo < _draft.ValidFrom)
+                                {
+                                    <span class="text-danger fs-11">
+                                        La fecha final no puede ser anterior a la inicial.
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted fs-11">Último día incluido.</span>
+                                }
+                            </div>
+
+                            <!-- Reglas de uso -->
+                            <div class="col-6">
+                                <label class="form-label fs-12" for="cp-nights">Mínimo de noches</label>
+                                <input type="number" id="cp-nights" class="form-control"
+                                       min="1" max="365" step="1"
+                                       value="@_draft.MinNights"
+                                       @onchange="OnMinNightsChanged" />
+                            </div>
+
+                            <div class="col-6">
+                                <label class="form-label fs-12" for="cp-uses">Límite de usos</label>
+                                <input type="number" id="cp-uses" class="form-control"
+                                       min="@MinAllowedUses" max="100000" step="1"
+                                       disabled="@_draft.Unlimited"
+                                       placeholder="@(_draft.Unlimited ? "Sin límite" : "50")"
+                                       value="@(_draft.Unlimited ? null : _draft.MaxUses?.ToString())"
+                                       @onchange="OnMaxUsesChanged" />
+
+                                <div class="form-check mt-1">
+                                    <input class="form-check-input" type="checkbox" id="cp-unlimited"
+                                           checked="@_draft.Unlimited"
+                                           @onchange="OnUnlimitedChanged" />
+                                    <label class="form-check-label fs-11" for="cp-unlimited">
+                                        Usos ilimitados
+                                    </label>
+                                </div>
+
+                                @if (RedeemedSoFar > 0 && !_draft.Unlimited)
+                                {
+                                    <span class="text-muted fs-11 d-block">
+                                        Ya se canjeó @RedeemedSoFar
+                                        @(RedeemedSoFar == 1 ? "vez" : "veces"): el límite no puede bajar de ahí.
+                                    </span>
+                                }
+                            </div>
+
+                            <!-- Activo -->
+                            <div class="col-12">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch"
+                                           id="cp-active"
+                                           checked="@_draft.IsActive"
+                                           @onchange="e => _draft.IsActive = e.Value is true" />
+                                    <label class="form-check-label fs-12" for="cp-active">
+                                        Cupón activo
+                                    </label>
+                                </div>
+                                <span class="text-muted fs-11">
+                                    Apagado se guarda igual, pero nadie lo puede canjear.
+                                </span>
+                            </div>
+
+                            <!-- Resumen en vivo -->
+                            <div class="col-12">
+                                @* Seis campos sueltos no se revisan; una frase sí. Es
+                                   lo último que se lee antes de guardar y donde se ve
+                                   que «mínimo 1 noche» y «hasta ayer» no era lo que
+                                   se quería decir. *@
+                                <div class="p-3 rounded bg-light">
+                                    <span class="text-muted fs-11 d-block mb-1">Quedará así</span>
+                                    <span class="fs-12">@Summary</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="btn btn-primary btn-sm" disabled="@_saving">
+                            @if (_saving)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                            }
+                            else
+                            {
+                                <i class="ti ti-device-floppy me-1"></i>
+                            }
+                            @(IsEditing ? "Guardar cambios" : "Crear cupón")
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>Caracteres del código generado. Sin I, O, 0 ni 1.</summary>
+    /// <remarks>
+    /// Un código de invitación se dicta por teléfono y se teclea a mano, así
+    /// que las parejas que se confunden al leerlas no entran en el alfabeto.
+    /// </remarks>
+    private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public PromoCode? Editing { get; set; }
+
+    [Parameter]
+    public PromoCode? Duplicating { get; set; }
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>
+    /// Guarda y devuelve el error si lo hubo.
+    /// </summary>
+    /// <remarks>
+    /// Es un <c>Func&lt;,&gt;</c> y no un <c>EventCallback</c> porque tiene que
+    /// devolver algo: el código duplicado solo se descubre en la base, y el
+    /// aviso va dentro del modal, no detrás del backdrop. La contrapartida
+    /// conocida es que Blazor no re-renderiza al volver, así que la página
+    /// llama a <c>StateHasChanged</c> a mano.
+    /// </remarks>
+    [Parameter]
+    public Func<CouponDraft, Task<string?>>? OnSubmit { get; set; }
+
+    private OverlayAnimator _overlay = null!;
+    private CouponForm _draft = new();
+    private string? _error;
+    private bool _saving;
+
+    private bool IsEditing => Editing is not null;
+
+    private bool IsPercentage => _draft.Type == D.DiscountType.Percentage;
+
+    private string Title => IsEditing ? "Editar cupón" : "Nuevo cupón";
+
+    private string TitleIcon => IsEditing ? "ti ti-pencil" : "ti ti-ticket";
+
+    /// <summary>Canjes del cupón editado. Un alta o una copia arrancan de cero.</summary>
+    private int RedeemedSoFar => Editing?.CurrentUses ?? 0;
+
+    private int MinAllowedUses => Math.Max(1, RedeemedSoFar);
+
+    protected override void OnInitialized() =>
+        _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            if (!_overlay.IsMounted)
+            {
+                ResetDraft();
+                _overlay.RequestOpen();
+            }
+        }
+        else if (_overlay.IsMounted)
+        {
+            await _overlay.LeaveAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    private void ResetDraft()
+    {
+        _error = null;
+        _saving = false;
+
+        // La fuente de los valores: el cupón editado, el duplicado, o nada.
+        var source = Editing ?? Duplicating;
+
+        if (source is { } coupon)
+        {
+            _draft = new CouponForm
+            {
+                // Una copia nace sin código: el del original ya está ocupado
+                // por el índice único, y sugerir «VERANO26-COPIA» invitaría a
+                // dejarlo puesto.
+                Code = IsEditing ? coupon.Code : "",
+                Type = coupon.Type,
+                Value = coupon.Value,
+                MinNights = coupon.MinNights,
+                ValidFrom = coupon.ValidFrom,
+                ValidTo = coupon.ValidTo,
+                MaxUses = coupon.MaxUses,
+                Unlimited = coupon.MaxUses is null,
+                IsActive = coupon.IsActive
+            };
+
+            return;
+        }
+
+        _draft = new CouponForm
+        {
+            ValidFrom = Today,
+
+            // Un mes de vigencia por defecto. Es lo que dura una campaña
+            // normal, y obliga a alargarla a propósito en vez de dejar un
+            // cupón abierto para siempre por no tocar el campo.
+            ValidTo = Today.AddMonths(1)
+        };
+    }
+
+    // ───────────────────────── Entradas ─────────────────────────
+
+    private void OnCodeInput(ChangeEventArgs e) =>
+        _draft.Code = InputSanitizer.Code(e.Value?.ToString(), 24) ?? "";
+
+    private void OnTypeChanged(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<D.DiscountType>(e.Value?.ToString(), out var type))
+            return;
+
+        _draft.Type = type;
+
+        // Pasar de $500 a «500 %» sería absurdo, y de 15 % a «$15» también.
+        // Se recorta el porcentaje y se deja el importe como está.
+        if (type == D.DiscountType.Percentage && _draft.Value > 100m)
+            _draft.Value = 100m;
+    }
+
+    private void OnValueChanged(ChangeEventArgs e)
+    {
+        if (!decimal.TryParse(e.Value?.ToString(), out var value))
+            return;
+
+        var top = IsPercentage ? 100m : 1_000_000m;
+        _draft.Value = Math.Clamp(Math.Round(value, 2), 0m, top);
+    }
+
+    private void OnFromChanged(ChangeEventArgs e)
+    {
+        if (!DateOnly.TryParse(e.Value?.ToString(), out var date))
+            return;
+
+        _draft.ValidFrom = date;
+
+        // Mover el inicio por delante del final dejaría una vigencia vacía; se
+        // empuja el final en vez de rechazar el cambio.
+        if (_draft.ValidTo < _draft.ValidFrom)
+            _draft.ValidTo = _draft.ValidFrom;
+    }
+
+    private void OnToChanged(ChangeEventArgs e)
+    {
+        if (DateOnly.TryParse(e.Value?.ToString(), out var date))
+            _draft.ValidTo = date;
+    }
+
+    private void OnMinNightsChanged(ChangeEventArgs e) =>
+        _draft.MinNights = int.TryParse(e.Value?.ToString(), out var nights)
+            ? Math.Clamp(nights, 1, 365)
+            : 1;
+
+    private void OnMaxUsesChanged(ChangeEventArgs e) =>
+        _draft.MaxUses = int.TryParse(e.Value?.ToString(), out var uses)
+            ? Math.Clamp(uses, MinAllowedUses, 100_000)
+            : null;
+
+    private void OnUnlimitedChanged(ChangeEventArgs e)
+    {
+        _draft.Unlimited = e.Value is true;
+
+        // Al desmarcarlo hace falta un número con el que empezar: dejarlo
+        // vacío daría un campo obligatorio en blanco recién habilitado.
+        if (!_draft.Unlimited && _draft.MaxUses is null)
+            _draft.MaxUses = Math.Max(50, MinAllowedUses);
+    }
+
+    /// <summary>
+    /// Código de invitación del tipo <c>AURA-7K2P</c>.
+    /// </summary>
+    /// <remarks>
+    /// <c>Random.Shared</c> y no un generador criptográfico: esto no es un
+    /// secreto, es una etiqueta corta que alguien dicta por teléfono. Si
+    /// algún día hiciera falta que fuera imposible de adivinar, el cambio es
+    /// la fuente de azar, no el formato.
+    /// </remarks>
+    private void GenerateCode()
+    {
+        var suffix = new char[4];
+
+        for (var i = 0; i < suffix.Length; i++)
+            suffix[i] = CodeAlphabet[Random.Shared.Next(CodeAlphabet.Length)];
+
+        _draft.Code = $"AURA-{new string(suffix)}";
+    }
+
+    // ───────────────────────── Resumen ─────────────────────────
+
+    /// <summary>La configuración entera traducida a una frase.</summary>
+    private string Summary
+    {
+        get
+        {
+            var code = string.IsNullOrWhiteSpace(_draft.Code) ? "El cupón" : _draft.Code;
+
+            var discount = IsPercentage
+                ? $"{_draft.Value.ToString("0.#", Money.Culture)}% de descuento"
+                : $"{Money.Format(_draft.Value)} de descuento";
+
+            var nights = _draft.MinNights <= 1
+                ? "en cualquier estancia"
+                : $"en estancias de mínimo {_draft.MinNights} noches";
+
+            var span = $"del {_draft.ValidFrom.ToString("dd MMM", Money.Culture)} "
+                     + $"al {_draft.ValidTo.ToString("dd MMM yyyy", Money.Culture)}";
+
+            var limit = _draft.Unlimited
+                ? "sin límite de usos"
+                : $"límite: {_draft.MaxUses?.ToString("N0", Money.Culture) ?? "—"} usos";
+
+            var state = _draft.IsActive ? "" : " Se guardará apagado, así que nadie podrá canjearlo.";
+
+            return $"{code} aplicará {discount} {nights}, {span} ({limit}).{state}";
+        }
+    }
+
+    // ───────────────────────── Guardar ─────────────────────────
+
+    private async Task SubmitAsync()
+    {
+        if (OnSubmit is null || _saving)
+            return;
+
+        _error = null;
+        _saving = true;
+
+        var draft = new CouponDraft(
+            Code: _draft.Code.Trim(),
+            Type: _draft.Type,
+            Value: _draft.Value,
+            MinNights: _draft.MinNights,
+            ValidFrom: _draft.ValidFrom,
+            ValidTo: _draft.ValidTo,
+            MaxUses: _draft.Unlimited ? null : _draft.MaxUses,
+            IsActive: _draft.IsActive);
+
+        _error = await OnSubmit(draft);
+        _saving = false;
+
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// El formulario. Mutable y con anotaciones, al revés que el registro que
+    /// sale hacia el servicio.
+    /// </summary>
+    /// <remarks>
+    /// <c>Unlimited</c> no existe en el dominio: allí es <c>MaxUses</c> en
+    /// <c>null</c>. Vive aquí porque una casilla y un número que se apagan
+    /// entre sí necesitan dos campos mientras se edita, y colapsarlos al
+    /// guardar es justo lo que hace <see cref="SubmitAsync"/>.
+    /// </remarks>
+    private sealed class CouponForm
+    {
+        [Required(ErrorMessage = "El código es obligatorio.")]
+        [MinLength(3, ErrorMessage = "El código necesita al menos 3 caracteres.")]
+        public string Code { get; set; } = "";
+
+        public D.DiscountType Type { get; set; } = D.DiscountType.Percentage;
+
+        [Range(1, 1_000_000, ErrorMessage = "El descuento va entre 1 y 1,000,000.")]
+        public decimal Value { get; set; } = 10m;
+
+        public int MinNights { get; set; } = 1;
+
+        public DateOnly ValidFrom { get; set; }
+
+        public DateOnly ValidTo { get; set; }
+
+        public int? MaxUses { get; set; }
+
+        public bool Unlimited { get; set; } = true;
+
+        public bool IsActive { get; set; } = true;
+    }
+}

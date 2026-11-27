@@ -79,9 +79,9 @@ public class MenuDataService
                     path: "/hospitality/pricing",
                     icon: "ti ti-report-money"
                 ),
-                // Features/Hospitality/PromoCodes
+                // Features/Hospitality/Coupons · Coupons
                 new MainMenuItems(
-                    type: "empty",
+                    type: "link",
                     title: "Cupones",
                     path: "/hospitality/promo-codes",
                     icon: "ti ti-discount-2"

@@ -50,7 +50,7 @@ public static class DatabaseSeeder
         var users = SeedUsers(db);
         var units = SeedInventory(db, mockBookings);
         var addons = SeedAddons(db, mockBookings);
-        var promos = SeedPromoCodes(db);
+        var promos = SeedPromoCodes(db, mockBookings);
 
         var guests = SeedGuests(db, mockBookings);
         SeedBookings(db, mockBookings, units, addons, promos, guests, users, property);
@@ -275,42 +275,141 @@ public static class DatabaseSeeder
         return byName;
     }
 
-    /// <summary>Los tres cupones que conoce <c>PricingEngineMock</c>.</summary>
-    private static Dictionary<string, Guid> SeedPromoCodes(AppDbContext db)
+    /// <summary>
+    /// El catálogo de cupones: los tres que redimen las reservas sembradas,
+    /// más cinco que existen para que la pantalla tenga los demás estados.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Los tres primeros —<c>AURA10</c>, <c>VERANO15</c> y
+    /// <c>RESIDENTE20</c>— no se pueden tocar de código ni de porcentaje:
+    /// <see cref="BookingMockService"/> los reparte entre las reservas que
+    /// esta misma semilla escribe, y <c>PricingCatalog</c> y varias pruebas
+    /// los nombran. Lo que sí se les da aquí es <b>forma distinta</b>, porque
+    /// tres cupones idénticos dejaban la pantalla de Cupones con los seis
+    /// filtros y los cuatro indicadores vacíos.
+    /// </para>
+    /// <para>
+    /// <b><c>CurrentUses</c> sale de las reservas</b>, no de un número
+    /// inventado. Es un contador derivado: si dijera siete y hubiera seis
+    /// reservas apuntando al cupón, la barra de usos mentiría desde el primer
+    /// arranque. Los cinco cupones nuevos son la excepción, y se dice por qué
+    /// en cada uno.
+    /// </para>
+    /// <para>
+    /// Las fechas de calendario (Navidad, Semana Santa) van en su fecha de
+    /// verdad y el resto es relativo a hoy, igual que en las reglas de tarifa.
+    /// </para>
+    /// </remarks>
+    private static Dictionary<string, Guid> SeedPromoCodes(AppDbContext db, BookingMockService mock)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
 
-        (string Code, decimal Percent)[] source =
-        [
-            ("AURA10", 10m),
-            ("VERANO15", 15m),
-            ("RESIDENTE20", 20m)
-        ];
+        // Cuántas veces redime cada código el lote de reservas que se siembra
+        // a continuación. Es la fuente de CurrentUses.
+        var redeemed = mock.Snapshot
+            .Where(b => !string.IsNullOrEmpty(b.CouponCode))
+            .GroupBy(b => b.CouponCode!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+
+        int UsesOf(string code) => redeemed.TryGetValue(code, out var count) ? count : 0;
 
         var byCode = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+        var index = 0;
 
-        var promos = source.Select((c, index) =>
+        E.PromoCode Add(
+            string code,
+            DiscountType type,
+            decimal value,
+            int minNights,
+            DateOnly from,
+            DateOnly through,
+            int? maxUses,
+            int currentUses,
+            bool isActive)
         {
-            var id = DeterministicId(4, index);
-            byCode[c.Code] = id;
+            var id = DeterministicId(4, index++);
+            byCode[code] = id;
 
             return new E.PromoCode
             {
                 Id = id,
                 PropertyId = SeedIds.Property,
-                Code = c.Code,
-                DiscountType = DiscountType.Percentage,
-                DiscountValue = c.Percent,
-                MinNights = 1,
-                ValidFrom = today.AddMonths(-6),
+                Code = code,
+                DiscountType = type,
+                DiscountValue = value,
+                MinNights = minNights,
+                ValidFrom = from,
 
                 // ValidTo es inclusiva, como ThroughDate.
-                ValidTo = today.AddMonths(6),
-                MaxUses = null,
-                CurrentUses = 0,
-                IsActive = true
+                ValidTo = through,
+                MaxUses = maxUses,
+                CurrentUses = currentUses,
+                IsActive = isActive
             };
-        }).ToList();
+        }
+
+        var residenteUses = UsesOf("RESIDENTE20");
+
+        List<E.PromoCode> promos =
+        [
+            // ── Los tres que las reservas redimen ──
+
+            // El de siempre: sin mínimo y sin límite.
+            Add("AURA10", DiscountType.Percentage, 10m, 1,
+                today.AddMonths(-6), today.AddMonths(6),
+                maxUses: null, currentUses: UsesOf("AURA10"), isActive: true),
+
+            // Con mínimo de noches y un límite holgado.
+            Add("VERANO15", DiscountType.Percentage, 15m, 3,
+                today.AddMonths(-6), today.AddMonths(6),
+                maxUses: UsesOf("VERANO15") + 40, currentUses: UsesOf("VERANO15"), isActive: true),
+
+            // Un uso por encima de lo canjeado, para que quede por encima del
+            // 80 % y encienda el indicador de «por agotarse». Se calcula a
+            // partir del recuento real en vez de fijar un número: el lote de
+            // reservas cambia con la fecha de arranque, y un 7 escrito a mano
+            // podría quedar por debajo de los canjes y romper la restricción
+            // CK_PromoCodes_Uses.
+            Add("RESIDENTE20", DiscountType.Percentage, 20m, 2,
+                today.AddMonths(-6), today.AddMonths(6),
+                maxUses: residenteUses + 1, currentUses: residenteUses, isActive: true),
+
+            // ── Los cinco que existen para los demás estados ──
+            //
+            // Ninguna reserva sembrada los nombra, así que su CurrentUses no
+            // tiene reservas detrás. Es deliberado y es la única forma de que
+            // «agotado» y el bloqueo de borrado se puedan ver: el generador de
+            // reservas solo reparte los tres códigos de arriba.
+
+            // Monto fijo, para que la columna de descuento tenga los dos
+            // colores. Vence en cinco días: enciende «por vencer».
+            Add("BIENVENIDA500", DiscountType.Fixed, 500m, 2,
+                today.AddMonths(-1), today.AddDays(5),
+                maxUses: null, currentUses: 3, isActive: true),
+
+            // Programado: su vigencia todavía no empieza.
+            Add("NAVIDAD25", DiscountType.Percentage, 25m, 3,
+                new DateOnly(today.Year, 12, 18), new DateOnly(today.Year + 1, 1, 5),
+                maxUses: 30, currentUses: 0, isActive: true),
+
+            // Agotado: sin usos libres aunque esté encendido y vigente. Es
+            // también el que no se deja borrar.
+            Add("TIKTOK10", DiscountType.Percentage, 10m, 1,
+                today.AddMonths(-2), today.AddMonths(2),
+                maxUses: 25, currentUses: 25, isActive: true),
+
+            // Expirado: Semana Santa del año pasado.
+            Add("SEMANASANTA12", DiscountType.Percentage, 12m, 4,
+                new DateOnly(today.Year - 1, 3, 28), new DateOnly(today.Year - 1, 4, 6),
+                maxUses: 40, currentUses: 18, isActive: true),
+
+            // Apagado: preparado y sin encender, para el filtro «Inactivos».
+            // Sin canjes, así que además es el que sí se puede borrar.
+            Add("PRENSA30", DiscountType.Percentage, 30m, 1,
+                today, today.AddMonths(3),
+                maxUses: 10, currentUses: 0, isActive: false)
+        ];
 
         db.PromoCodes.AddRange(promos);
 

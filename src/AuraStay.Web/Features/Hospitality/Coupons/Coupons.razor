@@ -1,0 +1,251 @@
+@* La ruta la reservaba el menú desde el principio con el nombre de la tabla,
+   core.PromoCodes; el slice lleva el de la vista, como RateRules o
+   ManualBlocks. Se respeta la ruta escrita en vez de cambiarla por gusto. *@
+@page "/hospitality/promo-codes"
+@inject CouponService Store
+
+@*
+    Vista de Cupones (Features/Hospitality/Coupons).
+
+    Administra lo que el alta de reservas y el motor de precios solo consumen.
+    Lo que la pantalla tiene que dejar claro de un vistazo no es cuántos
+    cupones hay, sino cuáles se pueden canjear hoy: un cupón encendido puede
+    estar agotado, caducado o aún sin empezar, y las tres cosas se ven igual
+    en una lista que solo pinte el interruptor.
+
+    Va contra SQL Server desde el primer día, al revés que Reglas de tarifa o
+    Disponibilidad: la tabla core.PromoCodes existe con todas sus columnas
+    desde la migración inicial, así que un mock sería un almacén paralelo de
+    algo que ya está guardado.
+
+    Igual que en las otras vistas, esta página es el único punto que habla con
+    el servicio y los hijos son presentacionales.
+*@
+
+<PageTitle>Cupones · AuraStay</PageTitle>
+
+<!-- Start::page-header -->
+<div class="page-header-breadcrumb mb-3">
+    <div class="d-flex align-center justify-content-between flex-wrap gap-2">
+        <div>
+            <h1 class="page-title fw-medium fs-18 mb-0">Cupones y códigos</h1>
+            <span class="text-muted fs-12">
+                Códigos promocionales para web, campañas e invitaciones privadas.
+            </span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Hospitality</a></li>
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Tarifas</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Cupones</li>
+            </ol>
+            <a class="btn btn-light btn-sm" href="/hospitality/pricing"
+               title="Simula una estancia y comprueba cómo queda el cupón">
+                <i class="ti ti-flask me-1"></i>Probar en motor
+            </a>
+            <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNew">
+                <i class="ti ti-plus me-1"></i>Nuevo cupón
+            </button>
+        </div>
+    </div>
+</div>
+<!-- End::page-header -->
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
+        <i class="@banner.Icon me-2"></i>@banner.Message
+        <button type="button" class="btn-close" aria-label="Cerrar"
+                @onclick="() => _banner = null"></button>
+    </div>
+}
+
+<CouponKpiRow Kpis="_kpis" />
+
+<CouponFilterBar Filter="_filter" FilterChanged="OnFilterChangedAsync" />
+
+@if (_loading)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando cupones…</span>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <CouponTable Coupons="_coupons"
+                 Today="Store.Today"
+                 OnEdit="OpenEdit"
+                 OnDuplicate="OpenDuplicate"
+                 OnDelete="DeleteAsync"
+                 OnToggleActive="ToggleActiveAsync" />
+}
+
+<CouponModal IsOpen="_showModal"
+             Editing="_editing"
+             Duplicating="_duplicating"
+             Today="Store.Today"
+             OnClose="CloseModal"
+             OnSubmit="SubmitAsync" />
+
+@code {
+    private CouponFilter _filter = new();
+    private IReadOnlyList<PromoCode> _coupons = [];
+    private CouponKpis _kpis = CouponKpis.Empty;
+    private bool _loading = true;
+
+    private bool _showModal;
+    private PromoCode? _editing;
+    private PromoCode? _duplicating;
+
+    private Banner? _banner;
+
+    private sealed record Banner(string Message, string Kind, string Icon);
+
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+
+        _coupons = await Store.QueryAsync(_filter);
+
+        // Los KPIs se piden al servicio y no se calculan sobre _coupons:
+        // hablan del catálogo entero, no de lo que el filtro deja ver.
+        _kpis = await Store.CalculateKpisAsync();
+
+        _loading = false;
+    }
+
+    private async Task OnFilterChangedAsync(CouponFilter filter)
+    {
+        _filter = filter;
+        await ReloadAsync();
+    }
+
+    // ── Modal ──
+
+    private void OpenNew()
+    {
+        _editing = null;
+        _duplicating = null;
+        _showModal = true;
+    }
+
+    private void OpenEdit(PromoCode coupon)
+    {
+        _editing = coupon;
+        _duplicating = null;
+        _showModal = true;
+    }
+
+    private void OpenDuplicate(PromoCode coupon)
+    {
+        _editing = null;
+        _duplicating = coupon;
+        _showModal = true;
+    }
+
+    /// <summary>
+    /// Cierra el modal sin soltar el cupón de origen.
+    /// </summary>
+    /// <remarks>
+    /// El título y el botón se leen de los parámetros y el modal sigue
+    /// pintándose durante la animación de salida: anularlos aquí cambiaría el
+    /// encabezado a mitad del cierre, a la vista. Es el mismo fallo que ya
+    /// tuvieron el panel de detalle y Bloqueos manuales; se sueltan al abrir
+    /// el siguiente, que es cuando ya no estorban.
+    /// </remarks>
+    private void CloseModal() => _showModal = false;
+
+    // ── Comandos ──
+
+    /// <summary>
+    /// Alta o edición. Devuelve el error que impide guardar, o <c>null</c>.
+    /// </summary>
+    /// <remarks>
+    /// Llama a <c>StateHasChanged</c> a mano por lo mismo que las otras
+    /// pantallas: <c>OnSubmit</c> es un <c>Func&lt;,&gt;</c> —hace falta para
+    /// devolver el error dentro del modal— y Blazor no re-renderiza al volver
+    /// de uno.
+    /// </remarks>
+    private async Task<string?> SubmitAsync(CouponDraft draft)
+    {
+        var result = _editing is { } editing
+            ? await Store.UpdateAsync(editing.Id, draft)
+            : await Store.CreateAsync(draft);
+
+        if (!result.Ok)
+            return result.Error;
+
+        var saved = result.Coupon!;
+
+        _banner = new Banner(
+            _editing is null
+                ? $"Cupón {saved.Code} creado: {Describe(saved)}."
+                : $"Cupón {saved.Code} actualizado: {Describe(saved)}.",
+            "success", "ti ti-circle-check");
+
+        CloseModal();
+
+        await ReloadAsync();
+        StateHasChanged();
+
+        return null;
+    }
+
+    /// <summary>
+    /// Prende o apaga desde la fila.
+    /// </summary>
+    /// <remarks>
+    /// Si el cupón se sale del filtro activo al cambiar, se avisa: la fila
+    /// desaparece de la tabla y sin explicación parecería que se ha borrado.
+    /// </remarks>
+    private async Task ToggleActiveAsync((PromoCode Coupon, bool IsActive) args)
+    {
+        var updated = await Store.SetActiveAsync(args.Coupon.Id, args.IsActive);
+
+        if (updated is null)
+            return;
+
+        var leavesList = !_filter.Matches(updated, Store.Today);
+
+        var what = updated.IsActive
+            ? $"Cupón {updated.Code} encendido: ya se puede canjear."
+            : $"Cupón {updated.Code} apagado: deja de poder canjearse.";
+
+        _banner = new Banner(
+            leavesList ? $"{what} Ya no entra en el filtro activo." : what,
+            updated.IsActive ? "success" : "warning",
+            updated.IsActive ? "ti ti-bolt" : "ti ti-toggle-left");
+
+        await ReloadAsync();
+    }
+
+    private async Task DeleteAsync(PromoCode coupon)
+    {
+        var result = await Store.DeleteAsync(coupon.Id);
+
+        _banner = result.Ok
+            ? new Banner($"Cupón {coupon.Code} eliminado.", "success", "ti ti-trash")
+            : new Banner(result.Error!, "warning", "ti ti-alert-triangle");
+
+        await ReloadAsync();
+    }
+
+    /// <summary>
+    /// Lo esencial del cupón guardado, para la cinta.
+    /// </summary>
+    /// <remarks>
+    /// Se repite el descuento y la vigencia en vez de un «guardado» a secas
+    /// porque es el acuse de que lo que se tecleó es lo que quedó: el campo
+    /// que se cambió por error se ve aquí, no al volver a abrir la fila.
+    /// </remarks>
+    private static string Describe(PromoCode coupon) =>
+        $"{coupon.DiscountLabel}, "
+        + $"{coupon.MinNightsLabel.ToLowerInvariant()}, "
+        + $"hasta el {coupon.ValidTo.ToString("dd MMM yyyy", Money.Culture)}";
+}

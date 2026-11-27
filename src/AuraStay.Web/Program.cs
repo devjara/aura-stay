@@ -13,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 using AuraStay.Web.Features.Hospitality.Availability.Services;
 using AuraStay.Web.Features.Hospitality.ManualBlocks.Services;
 using AuraStay.Web.Features.Hospitality.RateRules.Services;
+using AuraStay.Web.Features.Hospitality.Coupons.Services;
 using BlazorColorPicker;
 
 namespace AuraStay.Web
@@ -244,6 +245,11 @@ namespace AuraStay.Web
             // vista inyecta IBookingStore, asi que pasar de uno a otro es esta
             // linea y nada mas.
             builder.Services.AddScoped<IBookingStore, BookingService>();
+
+            // Cupones nace ya contra SQL y no pasa por un mock: core.PromoCodes
+            // existe entera desde la migracion inicial, asi que no hay nada que
+            // simular ni que migrar despues.
+            builder.Services.AddScoped<CouponService>();
 
             // El mock sigue registrado porque no es solo datos de prueba: es el
             // GENERADOR de la semilla, y Disponibilidad y Reglas de tarifa le

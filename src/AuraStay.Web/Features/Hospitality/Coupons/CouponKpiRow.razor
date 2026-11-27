@@ -1,0 +1,70 @@
+@* Tira de 4 mini-KPIs, mismo molde que Reservaciones, Bloqueos, Reglas y Motor.
+
+   Hablan del catálogo entero, no de lo que el filtro deja ver: un indicador
+   que cambiara al teclear en el buscador sería un recuento de la tabla. *@
+
+<div class="row g-3 mb-3">
+    @foreach (var card in _cards)
+    {
+        <div class="col-xl-3 col-sm-6" @key="card.Title">
+            <div class="card custom-card h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="lh-1">
+                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
+                                <i class="@card.Icon fs-5"></i>
+                            </span>
+                        </div>
+                        <div class="flex-fill">
+                            <span class="text-muted fs-12 d-block">@card.Title</span>
+                            <h5 class="fw-semibold mb-0">@card.Value</h5>
+                        </div>
+                    </div>
+                    <span class="text-muted fs-11 d-block mt-2">@card.Caption</span>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public CouponKpis Kpis { get; set; } = CouponKpis.Empty;
+
+    private sealed record KpiCard(
+        string Title, string Value, string Caption, string Icon, string AvatarClass);
+
+    private IReadOnlyList<KpiCard> _cards = [];
+
+    protected override void OnParametersSet() =>
+        _cards =
+        [
+            new("Cupones activos",
+                Kpis.ActiveCount.ToString("N0", Money.Culture),
+                "Encendidos, vigentes y con usos libres: canjeables hoy",
+                "ti ti-ticket",
+                "bg-primary"),
+
+            new("Canjes realizados",
+                Kpis.Redemptions.ToString("N0", Money.Culture),
+                "Acumulado de los cupones encendidos",
+                "ti ti-discount-check",
+                "bg-success"),
+
+            // En ámbar solo cuando hay algo: una tarjeta de alerta siempre
+            // encendida deja de leerse como alerta.
+            new("Por agotarse o vencer",
+                Kpis.AtRisk.ToString("N0", Money.Culture),
+                Kpis.AtRisk == 0
+                    ? "Ninguna campaña al límite ahora mismo"
+                    : "Más del 80% de usos, o menos de 7 días de vigencia",
+                "ti ti-alert-triangle",
+                Kpis.AtRisk > 0 ? "bg-warning" : "bg-light text-muted"),
+
+            new("Ahorro otorgado (mes)",
+                Money.Format(Kpis.SavingsThisMonth),
+                "Descuento con cupón en reservas confirmadas de este mes",
+                "ti ti-cash-banknote",
+                "bg-info")
+        ];
+}

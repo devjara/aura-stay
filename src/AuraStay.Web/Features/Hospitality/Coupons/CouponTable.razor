@@ -1,0 +1,305 @@
+@inject IJSRuntime Js
+
+@* Tabla de cupones. Presentacional: todo lo que cambia datos sube por
+   EventCallback y lo resuelve la página.
+
+   El único estado propio son dos cosas de interfaz que no son del dominio:
+   qué fila está confirmando el borrado y cuál acaba de copiarse. *@
+
+<div class="card custom-card">
+    <div class="card-header justify-content-between">
+        <div class="card-title fs-13">
+            Cupones
+            <span class="badge bg-primary-transparent ms-2 fs-10 fw-normal">@Coupons.Count</span>
+        </div>
+    </div>
+
+    <div class="card-body p-0">
+        @if (Coupons.Count == 0)
+        {
+            <div class="text-center py-5">
+                <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
+                    <i class="ti ti-ticket-off fs-3 text-muted"></i>
+                </span>
+                <h6 class="fw-semibold mb-1">Sin cupones que mostrar</h6>
+                <p class="text-muted fs-12 mb-0">
+                    Prueba con otro estado en el filtro, o crea uno nuevo.
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-nowrap table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Código</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Descuento</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Mín. noches</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Vigencia</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Usos</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium text-center">Activo</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var coupon in Coupons)
+                        {
+                            var phase = coupon.Phase(Today);
+                            var confirming = _pendingDelete == coupon.Id;
+                            var copied = _justCopied == coupon.Id;
+
+                            @* Un cupón apagado se atenúa entero: si no se puede
+                               canjear, no compite por la atención con los que sí. *@
+                            <tr @key="coupon.Id" class="cursor-pointer @(coupon.IsActive ? "" : "opacity-50")"
+                                @onclick="() => OnEdit.InvokeAsync(coupon)">
+
+                                <!-- Código -->
+                                <td @onclick:stopPropagation="true">
+                                    <div class="d-inline-flex align-items-center gap-2">
+                                        <span class="fw-semibold font-monospace">@coupon.Code</span>
+                                        <button type="button"
+                                                class="btn btn-sm btn-icon btn-light"
+                                                title="Copiar el código"
+                                                aria-label="@($"Copiar el código {coupon.Code}")"
+                                                @onclick="() => CopyAsync(coupon)">
+                                            <i class="@(copied ? "ti ti-check text-success" : "ti ti-copy")"></i>
+                                        </button>
+                                        @if (copied)
+                                        {
+                                            <span class="text-success fs-11">Copiado</span>
+                                        }
+                                    </div>
+                                </td>
+
+                                <!-- Descuento -->
+                                <td>
+                                    @* Dos colores porque son dos cosas que se leen
+                                       distinto: un 15% escala con la estancia y
+                                       $500 no. Confundirlos de un vistazo es el
+                                       error que esta columna evita. *@
+                                    <span class="badge @(coupon.IsPercentage
+                                                         ? "bg-success-transparent"
+                                                         : "bg-info-transparent") fs-11">
+                                        @coupon.DiscountLabel
+                                    </span>
+                                    <span class="d-block text-muted fs-11 mt-1">@coupon.TypeLabel</span>
+                                </td>
+
+                                <!-- Mínimo de noches -->
+                                <td>
+                                    <span class="fs-12 @(coupon.MinNights > 1 ? "" : "text-muted")">
+                                        @coupon.MinNightsLabel
+                                    </span>
+                                </td>
+
+                                <!-- Vigencia -->
+                                <td>
+                                    <span class="d-block fs-12">
+                                        @coupon.ValidFrom.ToString("dd MMM", Money.Culture)
+                                        <i class="ti ti-arrow-narrow-right text-muted mx-1"></i>
+                                        @coupon.ValidTo.ToString("dd MMM yyyy", Money.Culture)
+                                    </span>
+                                    <span class="badge @phase.BadgeClass() fs-10 fw-normal mt-1">
+                                        @phase.Label()
+                                    </span>
+                                    @if (coupon.IsExpiringSoon(Today))
+                                    {
+                                        <span class="text-warning fs-10 ms-1">
+                                            @DaysLeftLabel(coupon)
+                                        </span>
+                                    }
+                                </td>
+
+                                <!-- Usos -->
+                                <td style="min-width: 9rem;">
+                                    @if (coupon.IsUnlimited)
+                                    {
+                                        @* Sin barra, porque no hay un todo del que
+                                           sea una parte: pintar una al 0% diría que
+                                           quedan muchos usos y lo cierto es que no
+                                           hay cuenta que llevar. *@
+                                        <span class="d-block fs-12">
+                                            <span class="fw-semibold">@coupon.CurrentUses</span>
+                                            <span class="text-muted"> usos</span>
+                                        </span>
+                                        <span class="text-muted fs-10">
+                                            <i class="ti ti-infinity me-1"></i>Ilimitado
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="d-block fs-12">
+                                            <span class="fw-semibold">@coupon.CurrentUses</span>
+                                            <span class="text-muted">/ @coupon.MaxUses usos</span>
+                                        </span>
+                                        <div class="progress progress-xs mt-1" role="progressbar"
+                                             aria-label="Porcentaje de usos consumidos"
+                                             aria-valuenow="@coupon.UsagePercent"
+                                             aria-valuemin="0" aria-valuemax="100">
+                                            <div class="progress-bar @UsageBarClass(coupon)"
+                                                 style="width: @(coupon.UsagePercent)%"></div>
+                                        </div>
+                                        @if (coupon.IsExhausted)
+                                        {
+                                            <span class="text-danger fs-10">Agotado</span>
+                                        }
+                                        else if (coupon.IsRunningOut)
+                                        {
+                                            <span class="text-warning fs-10">Por agotarse</span>
+                                        }
+                                    }
+                                </td>
+
+                                <!-- Activo -->
+                                <td class="text-center" @onclick:stopPropagation="true">
+                                    <div class="form-check form-switch d-inline-block m-0">
+                                        <input class="form-check-input" type="checkbox" role="switch"
+                                               id="@($"cp-active-{coupon.Id}")"
+                                               aria-label="@($"Activar el cupón {coupon.Code}")"
+                                               checked="@coupon.IsActive"
+                                               @onchange="e => ToggleAsync(coupon, e)" />
+                                    </div>
+                                </td>
+
+                                <!-- Acciones -->
+                                <td class="text-end" @onclick:stopPropagation="true">
+                                    @if (confirming)
+                                    {
+                                        @* En dos pasos y en la propia fila, igual que
+                                           en Reglas de tarifa: el botón de borrar está
+                                           a un píxel del de duplicar y no hay deshacer. *@
+                                        <div class="btn-list d-inline-flex align-items-center">
+                                            <span class="text-danger fs-11 me-1">¿Eliminar?</span>
+                                            <button type="button" class="btn btn-sm btn-danger"
+                                                    @onclick="() => ConfirmDeleteAsync(coupon)">
+                                                <i class="ti ti-check me-1"></i>Sí
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-light"
+                                                    @onclick="() => _pendingDelete = null">
+                                                No
+                                            </button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="btn-list d-inline-flex align-items-center">
+                                            <button type="button" class="btn btn-sm btn-primary-light"
+                                                    @onclick="() => OnEdit.InvokeAsync(coupon)">
+                                                <i class="ti ti-pencil me-1"></i>Editar
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                    title="Duplicar"
+                                                    @onclick="() => OnDuplicate.InvokeAsync(coupon)">
+                                                <i class="ti ti-copy"></i>
+                                            </button>
+
+                                            @if (coupon.CanDelete)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                        title="Eliminar"
+                                                        @onclick="() => _pendingDelete = coupon.Id">
+                                                    <i class="ti ti-trash"></i>
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                @* Deshabilitado y diciendo por qué, no
+                                                   escondido: un botón que desaparece en
+                                                   unas filas y no en otras parece un
+                                                   fallo de pintado. *@
+                                                <button type="button" class="btn btn-sm btn-icon btn-light" disabled
+                                                        title="Ya fue redimido; desactívalo en su lugar">
+                                                    <i class="ti ti-trash"></i>
+                                                </button>
+                                            }
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PromoCode> Coupons { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    [Parameter]
+    public EventCallback<PromoCode> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<PromoCode> OnDuplicate { get; set; }
+
+    [Parameter]
+    public EventCallback<PromoCode> OnDelete { get; set; }
+
+    [Parameter]
+    public EventCallback<(PromoCode Coupon, bool IsActive)> OnToggleActive { get; set; }
+
+    private Guid? _pendingDelete;
+    private Guid? _justCopied;
+
+    /// <summary>
+    /// Suelta la confirmación pendiente cuando cambia la lista.
+    /// </summary>
+    /// <remarks>
+    /// Sin esto, un filtro que reordene las filas dejaría el «¿Eliminar?»
+    /// colgado de la fila que ahora ocupa ese sitio, que es otro cupón.
+    /// </remarks>
+    protected override void OnParametersSet()
+    {
+        if (_pendingDelete is { } id && Coupons.All(c => c.Id != id))
+            _pendingDelete = null;
+    }
+
+    private static string UsageBarClass(PromoCode coupon) =>
+        coupon.IsExhausted ? "bg-danger"
+      : coupon.IsRunningOut ? "bg-warning"
+      : "bg-success";
+
+    private string DaysLeftLabel(PromoCode coupon) => coupon.DaysToExpiry(Today) switch
+    {
+        <= 0 => "último día",
+        1 => "queda 1 día",
+        var days => $"quedan {days} días"
+    };
+
+    /// <summary>
+    /// Copia el código al portapapeles.
+    /// </summary>
+    /// <remarks>
+    /// El portapapeles solo existe en contexto seguro y el usuario puede
+    /// negarlo. Si falla se deja el icono como estaba en vez de poner la
+    /// palomita: un acuse en falso es peor que ninguno, porque se pega otra
+    /// cosa sin mirar.
+    /// </remarks>
+    private async Task CopyAsync(PromoCode coupon)
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", coupon.Code);
+            _justCopied = coupon.Id;
+        }
+        catch (JSException)
+        {
+            _justCopied = null;
+        }
+    }
+
+    private Task ToggleAsync(PromoCode coupon, ChangeEventArgs e) =>
+        OnToggleActive.InvokeAsync((coupon, e.Value is true));
+
+    private async Task ConfirmDeleteAsync(PromoCode coupon)
+    {
+        _pendingDelete = null;
+        await OnDelete.InvokeAsync(coupon);
+    }
+}
