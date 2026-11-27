@@ -1,8 +1,8 @@
 # AuraStay — Progreso
 
-**Última sesión:** 26 de noviembre de 2026
-**Estado al cierre:** compila con 0 errores y 0 warnings · 422/422 tests en verde
-**Rama:** `bloqueos-manuales-y-reglas-de-tarifa`, 14 commits por delante de
+**Última sesión:** 27 de noviembre de 2026
+**Estado al cierre:** compila con 0 errores y 0 warnings · 505/505 tests en verde
+**Rama:** `bloqueos-manuales-y-reglas-de-tarifa`, 16 commits por delante de
 `main`, sin fusionar · **sin remoto configurado**
 
 Bitácora por sesiones, en el orden en que se hizo cada cosa. Para el detalle
@@ -14,12 +14,19 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 > tres datos desfasados —el commit de cierre, el número de entradas de menú
 > inertes y la supuesta centralización de la cultura monetaria— más cuatro
 > hallazgos que no estaban anotados.
+>
+> **Corregido el 27 de noviembre de 2026**, esta vez porque el trabajo del día
+> desmintió lo escrito: «`core.Addons` no guarda cómo se cobra» era falso —la
+> columna estaba desde la migración inicial— y los dos ajustes que figuraban
+> como hardcodeados a la espera de otros módulos ya no lo están. Apartados 17 y
+> 18.
 
 | Sesión | Secciones | Commit al cierre |
 |---|---|---|
 | 24 de noviembre de 2026 | 1 – 7 | `92c6cf2` |
 | 25 de noviembre de 2026 | 8 – 9 | `e6e301d` |
 | 26 de noviembre de 2026 | 10 – 16 | `8969d74` |
+| 27 de noviembre de 2026 | 17 – 18 | `cb48b1e` |
 
 ---
 
@@ -1241,6 +1248,185 @@ la tabla, aunque el slice lleve el de la vista como `RateRules` o
 `ManualBlocks`. El botón «Probar en motor» lleva al motor de precios, igual que
 desde Reglas de tarifa.
 
+## 17. Vista de Servicios premium — `/hospitality/addons`
+
+Octava vista. Administra el catálogo de extras que el alta de reservas y el
+motor de precios ya ofrecían sin que nadie pudiera editarlo.
+
+**Nace contra SQL Server**, como Cupones y por el mismo motivo: `core.Addons`
+está entera desde la migración inicial.
+
+### Esta bitácora decía que faltaba una columna, y la columna estaba
+
+La fila «El catálogo de extras no guarda cómo se cobra» afirmaba que
+`core.Addons` tenía el precio pero no si se cobra por estancia, por noche o por
+huésped. **Es falso**: `PricingType` existe desde la migración inicial, con su
+enum y su configuración. Lo que faltaba eran dos cosas mucho más pequeñas:
+
+| Qué fallaba de verdad | Dónde |
+|---|---|
+| La semilla escribía los seis extras **sin** tipo de cobro ni descripción | `DatabaseSeeder.SeedAddons` |
+| La traducción fila → modelo **tiraba** el tipo de cobro | `BookingMapping.ToModel` |
+
+Es la diferencia entre «falta una migración» y «faltan cuatro líneas», y la
+bitácora apuntaba a la primera. El reparto por estancia/noche/huésped vivía en
+`PricingCatalog`, que es dato de diseño, y por eso parecía que no había otro
+sitio donde estuviera.
+
+### Un solo sitio donde se multiplica
+
+La regla de dinero —`PerNight` × noches, `PerGuest` × huéspedes, `PerStay` tal
+cual— ya existía en `PremiumAddon.TotalFor`, del motor de precios. El catálogo
+necesitaba la misma cuenta para su simulador, y copiarla habría creado una
+segunda verdad que coincide hoy y no mañana. Se escribió
+`AddonPricingType.TotalFor` y **una prueba la ata a la del motor** para los tres
+tipos sobre cuatro estancias: `El_catalogo_y_el_motor_multiplican_igual`. El día
+que una de las dos cambie, la prueba lo dice.
+
+### Decisiones
+
+| Decisión | Por qué |
+|---|---|
+| El simulador del modal usa un ejemplo **fijo**, «3 noches · 2 adultos» | El tipo de cobro es invisible en el precio: $320 por huésped y $320 por estancia se escriben igual. Con una estancia concreta delante, $1.920 y $320 no |
+| Precio **0 permitido**: es cortesía, no un error | «Cuna para bebé» cuesta $0 y tiene que seguir apareciendo en el alta. La etiqueta pasa a «Gratis» |
+| Borrar solo si **nunca se vendió** | `BookingAddons` tiene `DeleteBehavior.Restrict`: la base lo impediría de todos modos, pero con una violación de FK en vez de una frase. El botón sale deshabilitado con su motivo |
+| El buscador mira nombre **y** descripción | Las descripciones son comerciales —«Traslado privado desde el aeropuerto»— y es por donde se busca cuando no se recuerda el nombre |
+| El modal recibe el catálogo **sin filtrar** | El aviso de nombre repetido tiene que ver los extras que el filtro esconde. Si no, guardar un duplicado parece correcto hasta que se quita el filtro |
+| El `_Imports` **no** importa `Common.Domain` | `BookingStatus` y `BookingSource` existen en los dos sitios. Se usa el alias `D =` dentro del modal, como en Cupones |
+
+### Verificado en el navegador, y una medición propia mal hecha
+
+- **KPIs**: 6 activos, 19 contratados este mes, $32.610 de ingresos por extras,
+  «Traslado aeropuerto» como más vendido.
+- Primero se reportaron **50 ventas y $82.180**, de una consulta exploratoria
+  con `LEFT JOIN` que contaba también extras de reservas canceladas y de otros
+  meses. La cifra buena sale del `INNER JOIN` con agregación condicional que es
+  lo que hace el servicio. **El error estuvo en la consulta de comprobación, no
+  en la pantalla**: la pantalla decía 19 desde el principio.
+- Alta, edición, interruptor y borrado en dos pasos; los cinco extras vendidos
+  con el borrado deshabilitado y su motivo.
+
+### Enganches
+
+`MenuData.Service.cs` pasa «Servicios premium» de `"empty"` a `"link"`. La
+semilla gana un sexto extra, «Limpieza diaria» ($180, por noche), que es el que
+hace visible la diferencia entre los tres tipos de cobro en una estancia larga.
+
+---
+
+## 18. Vista de Propiedad — `/hospitality/properties`
+
+Novena vista, y la primera que **no administra una lista**: es una sola fila de
+`core.Properties`, la de la sesión. Por eso no hay tabla, ni filtros, ni KPIs
+—no hay nada que contar— y el formulario es la pantalla entera: 60 % los
+campos, 40 % un resumen de cómo queda.
+
+Tampoco hay alta ni borrado. Crear una propiedad es montar un hotel entero
+—semilla, usuarios, unidades, piel pública— y no un formulario de ajustes;
+ponerlo aquí dejaría el botón de borrar el negocio al lado del de cambiar la
+hora de salida.
+
+### Esta pantalla es la que faltaba para que tres ajustes dejaran de ser decorado
+
+Las filas «Los parámetros del motor no se guardan» y «`whatsapp_enabled = true`,
+espera al módulo CMS» describían lo mismo: columnas pobladas en la base que
+ningún código leía.
+
+| Ajuste | Antes | Ahora |
+|---|---|---|
+| `DepositPercent` | `* 0.3m` escrito a mano **en dos sitios** del modal de alta | Llega por parámetro desde `core.Properties` |
+| `WhatsAppEnabled` | `private const bool WhatsAppEnabled = true` en Reservaciones y en Disponibilidad | La columna real |
+| `TaxRatePercent`, horario, moneda | Ya se leían | Ya se leían, y ahora se pueden cambiar sin SQL |
+
+El `0.3m` y el `30.00` de la base **coincidían por casualidad**, no porque nada
+los atara; igual que el `const true` y el `1` de la columna. Mientras
+coincidieran, el fallo era invisible: cambiar el porcentaje en la base no
+cambiaba el anticipo que se le propone a recepción, y no había ningún error que
+lo delatara.
+
+### La caché de la propiedad dura el circuito entero
+
+`BookingService` cachea impuesto, moneda y horario en un campo —son columnas de
+la misma fila, pedirlas por separado eran tres viajes— y el servicio es
+*scoped*, que en Blazor Server significa **el circuito entero**. Sin hacer nada
+más, cambiar el impuesto en esta pantalla y volver a Reservaciones seguiría
+cotizando con el valor viejo hasta cerrar el navegador, **con las cifras bien
+formadas y mal**.
+
+El remedio es `InvalidatePolicy()`, que la pantalla llama al guardar. Lo que no
+es obvio es el registro que hace falta para que funcione:
+
+```csharp
+builder.Services.AddScoped<BookingService>();
+builder.Services.AddScoped<IBookingStore>(sp => sp.GetRequiredService<BookingService>());
+```
+
+Dos líneas y no una, porque hay **dos formas de pedirlo** —Reservaciones pide el
+contrato, Propiedad pide la clase— y tienen que dar la misma instancia. Con dos
+`AddScoped` independientes serían dos objetos por circuito y se invalidaría la
+caché del que no cotiza: otro fallo silencioso, del mismo tipo que el que se
+estaba arreglando.
+
+### El resumen dice qué está conectado y qué no
+
+La columna derecha lleva una lista de ocho ajustes con su estado real: **en
+uso**, **parcial** o **se guarda, aún sin efecto**. No es un adorno. En esta
+pantalla conviven ajustes que mueven dinero con otros que todavía no los lee
+nadie —plantilla web, idioma— y en un formulario **se ven exactamente igual**.
+Un ajuste guardado e inerte es peor que uno ausente: el ausente se nota.
+
+La moneda está en «parcial» por un motivo concreto: viaja en la reserva, pero
+`Money.Culture` sigue fijado a `es-MX`, así que cambiarla a EUR guarda el código
+y sigue pintando pesos.
+
+**Dos pruebas vigilan esa lista** y fallan a propósito el día que algo se
+conecte o se desconecte sin actualizarla.
+
+### Una trampa de Razor nueva: `@code` como nombre de variable
+
+```razor
+@foreach (var (code, label) in PropertyCurrencies.All)
+{
+    <option value="@code">@label</option>   <!-- rompe el fichero entero -->
+}
+```
+
+`@code` en posición de valor se lee como **la directiva `@code`**. Tres errores
+—`RZ9979`, `RZ2005`, `RZ1017`— que señalan a la columna del `<option>` y hablan
+de bloques de código delimitados, que es lo último que uno está escribiendo
+ahí. Es de la misma familia que el `P@Priority` del apartado 9: Razor
+interpretando como sintaxis algo que iba literal. Se renombró la variable.
+
+### Decisiones
+
+| Decisión | Por qué |
+|---|---|
+| Sin propiedad en la sesión, **no se inventan valores por defecto** | Es lo contrario de lo que hace `BookingService`, y a propósito: allí un impuesto supuesto deja la pantalla andando con un aviso en el log; aquí se enseñaría **dentro de un formulario**, y guardarlo escribiría el dato inventado encima del real |
+| Apagar el switch **no borra** el número de WhatsApp | Lo normal es apagar el concierge una temporada, no cambiar de teléfono |
+| El botón de guardar compara el formulario entero contra lo guardado | Con una bandera en cada `@onchange`, teclear 17 y volver a dejar 16 seguiría ofreciendo guardar algo que ya no cambia nada |
+| El resumen lleva un ejemplo con cifras: «$10.000 → $11.600, anticipo $3.480» | Dos porcentajes sueltos se leen igual de plausibles. Un 1,6 % tecleado como 16 solo se delata con el importe delante |
+| Se avisa, y **no se impide**, que la entrada vaya por delante de la salida | El hotel puede querer eso; el inventario sigue cuadrando porque las medias celdas cuentan noches y no horas. Lo que no puede es pasar desapercibido |
+| El slug quita acentos por descomposición Unicode | «Cabañas» tiene que dar `cabanas`. Una tabla de reemplazos escrita a mano se queda corta en cuanto aparece una diéresis |
+| El menú pasa a **«Propiedad»**, en singular | «Propiedades» prometía un listado que la pantalla no tiene. La ruta `/hospitality/properties` se respeta como estaba, igual que con `/hospitality/promo-codes` |
+
+### Verificado en el navegador, contra la base real
+
+- Anticipo al **40 %** → guardar → el alta propuso **$1.972** sobre $4.930. Con
+  el 30 % de antes, $1.479.
+- Concierge **apagado** → navegando por el menú (mismo circuito, sin recargar)
+  el botón de WhatsApp del panel de detalle salió deshabilitado **con su
+  motivo**. Es la prueba de que `InvalidatePolicy()` hace lo que dice.
+- El botón de guardar nace deshabilitado y se apaga al descartar los cambios.
+- La fila quedó **exactamente como estaba**: 16,00 · 30,00 · 1 · 15:00 · 12:00.
+
+**Durante esa comprobación el anticipo salió $1.479 en vez de $1.972**: había un
+segundo `* 0.3m` en `SetDepositMode` que el primer barrido no vio. Lo cazó el
+navegador, no el compilador ni las pruebas —las dos cuentas eran válidas, solo
+que una usaba la constante vieja— y es el motivo por el que esta pasada no se
+podía saltar.
+
+---
+
 ## Fallos encontrados y corregidos
 
 Los que costaron tiempo y conviene no repetir:
@@ -1267,6 +1453,8 @@ Los que costaron tiempo y conviene no repetir:
 | El aviso de mínimo de noches contradecía la tabla de al lado | `Resolve` mira una noche suelta y no puede comprobar `MinNights`, así que aplicaba una tarifa de tres noches mínimo a una estancia de una. La cinta decía «P10 no aplica» con P10 pintada en la fila. El simulador sí conoce la estancia entera y ahora la descarta | Apartado 15, comentario en `PricingSimulator.Contenders` |
 | La insignia «finde» no coincidía con la regla de su propia fila | Se escribió viernes-sábado por costumbre, pero el resto de la aplicación define el fin de semana como `RuleDays.FridayToSunday`. El domingo salía con la regla «Fin de Semana» y sin insignia, y la tabla se leía como si el motor se hubiera equivocado | Comentario en `NightLine.IsWeekend` |
 | Las casillas de los extras se pintaban medio fuera de su caja | `form-check` en el contenedor trae un `padding-left` que la casilla compensa con margen negativo; dentro de una caja con borde, eso la saca. Se quitó la clase del contenedor y se dejó solo en el `input` | Comentario en `PricingEngine.razor` |
+| El fichero `.razor` entero no compilaba por llamar `code` a una variable de bucle | `value="@code"` se lee como **la directiva `@code`**. Tres errores —`RZ9979`, `RZ2005`, `RZ1017`— que señalan a la columna del `<option>` y hablan de bloques de código delimitados. Misma familia que el `P@Priority`: Razor interpretando como sintaxis algo que iba literal | Apartado 18, comentario en `Properties.razor` |
+| El anticipo seguía saliendo al 30 % con la propiedad puesta al 40 % | Había **dos** `* 0.3m` en el modal de alta y el primer barrido solo cambió uno: el de `Recalculate`, no el de `SetDepositMode`. Ni el compilador ni las pruebas lo ven, porque las dos cuentas son válidas; solo una usa el dato bueno. Lo cazó la pasada de navegador | Apartado 18 |
 | `RateRuleKpis` se comparaba por referencia | Un `record` con un miembro `IReadOnlyList<>` usa el comparador por defecto de ese miembro, que para una lista es igualdad de referencia: dos cálculos del mismo estado salían distintos. Un record que promete semántica de valor y no la cumple es peor que una clase que no la promete. Lo cazó el test `Los_kpis_no_cambian_al_filtrar`; se escribieron `Equals` y `GetHashCode` a mano | Comentario en `RateRuleKpis.cs` |
 
 **Dos falsas alarmas propias**, corregidas en su momento: se afirmó que el
@@ -1308,6 +1496,24 @@ Lo que dejó la verificación de la pantalla **ya se deshizo**: el cupón
 `AURA-Q5PN` que se creó para probar el generador está borrado, y `PRENSA30`
 volvió a quedar apagado.
 
+### El catálogo de extras también se tocó a mano, y por el mismo motivo
+
+La semilla del apartado 17 —tipo de cobro, descripciones y el sexto extra— solo
+corre con la base vacía. A esta base se le aplicó el script equivalente: los
+seis extras tienen ya su `PricingType` y su descripción, y existe «Limpieza
+diaria» ($180, por noche). No hace falta deshacerlo: el reparto escrito es el
+mismo que `PricingCatalog` ya suponía, y antes la columna estaba en su valor
+por defecto para todos.
+
+> El script hay que correrlo con `sqlcmd -f 65001`. **No es opcional**: sin
+> eso, sqlcmd lee el fichero como ANSI y los acentos entran mal —«dÃ­as»—, y
+> como el `IF NOT EXISTS` ya no vuelve a tocar la fila, el texto malo se queda.
+
+**Los apartados 17 y 18 no dejaron ningún otro rastro.** La fila de
+`core.Properties` se cambió dos veces durante la verificación (anticipo al 40 %,
+concierge apagado) y se devolvió a sus valores originales; se comprobó leyendo
+la tabla, no la pantalla.
+
 ## Incidencias de la sesión
 
 - **Bloqueo de `AuraStay.Web.exe`.** Dejar la aplicación corriendo bloquea el
@@ -1331,13 +1537,25 @@ volvió a quedar apagado.
   `dotnet build -t:Compile` sirve para iterar con la app levantada —compila
   Razor y C# sin copiar nada a `bin/`—, pero `dotnet test` no: necesita el
   `.dll` en su sitio. Para cerrar una sesión con build y tests limpios hay que
-  detener el proceso antes.
+  detener el proceso antes. El error que lo anuncia es
+  `Failed to bind to address http://127.0.0.1:5152: address already in use`, y
+  se despeja con `taskkill /IM AuraStay.Web.exe /F`, que libera el puerto y el
+  binario de una vez.
+
+- **Una medición de comprobación mal hecha, reportada como dato.** Al verificar
+  los KPIs de Servicios premium se dijeron 50 ventas y $82.180 a partir de una
+  consulta exploratoria con `LEFT JOIN`, que contaba extras de reservas
+  canceladas y de otros meses. Lo bueno son 19 y $32.610, que es lo que la
+  pantalla decía desde el principio. La consulta de comprobación tiene que
+  reproducir la del servicio —`INNER JOIN` y agregación condicional—, no
+  parecerse a ella.
 
 ---
 
 ## Estado de las pruebas
 
-**422 tests, todos en verde.**
+**505 tests, todos en verde.** Eran 422; las 83 nuevas son de los apartados 17
+y 18.
 
 | Área | Tests | Qué cubren |
 |---|---|---|
@@ -1345,6 +1563,8 @@ volvió a quedar apagado.
 | `tests/.../Availability/` | 39 | 15 de geometría de medias celdas (con un barrido que comprueba que ningún tramo pinta fuera de la ventana en 7, 14 o 30 días) y 24 del servicio |
 | `tests/.../ManualBlocks/` | 42 | 9 de fases y recorte de noches, 13 del filtro, 20 del servicio: las tres ramas de liberar, todo-o-nada del lote, editar sin chocar consigo mismo, KPIs estables al filtrar e invariantes del seed |
 | `tests/.../RateRules/` | 69 | 20 de modelo (vigencia inclusiva, máscara de días, traslape que mira días, porcentaje contra la base), 16 del filtro (los 5 estados y los 4 grupos de días) y 33 del servicio: resolución por prioridad y desempate, que el veredicto del aviso coincida con quien cobra, alta en lote, edición que no refresca la fecha de alta, apagado, borrado y KPIs |
+| `tests/.../Addons/` | 44 | 22 de modelo (la etiqueta «Gratis» del precio 0, el ticket medio, cuándo se puede borrar, y **la prueba que ata `AddonPricingType.TotalFor` a `PremiumAddon.TotalFor`** para los tres tipos sobre cuatro estancias) y 22 de filtro (los tres ámbitos, los cuatro tipos de cobro, el buscador sobre nombre y descripción, y los KPIs) |
+| `tests/.../Properties/` | 39 | Porcentajes (el 16 se guarda como 16 y se usa como 0,16; el anticipo redondeado a céntimos), ventana de limpieza en sus tres casos, el enlace de WhatsApp —incluido que un número a medio teclear **no** produzca uno roto—, los catálogos cerrados con sus longitudes de columna, y **dos pruebas que vigilan el cartel de «qué usa el panel hoy»**: fallan a propósito el día que un ajuste se conecte o se desconecte sin actualizarlo |
 | `tests/.../Bookings/` | 51 | El seed (10): canales, estados, volumen, doble ocupación imposible, importes, alojados, teléfonos. Traducción fila ↔ modelo (31): los enums en los dos sentidos, que la cuenta que se pinta sea la que está escrita, reembolsos y cobros fallidos fuera del cobrado, reserva sin huésped, los `Include` que faltan, el folio siguiente. Cotización contra borrador (10): que la reserva guarde lo mismo que el modal enseñó, llamando a la misma función que llama el modal |
 
 ### La cobertura está invertida respecto al riesgo
@@ -1356,6 +1576,8 @@ El reparto de arriba no sigue al tamaño del código:
 | `Availability` | 3.391 líneas | 504 líneas · 39 tests |
 | **`Bookings`** | **3.400 líneas** | **810 líneas · 51 tests** |
 | `RateRules` | 2.694 líneas | 1.148 líneas · 69 tests |
+| `Addons` | 1.936 líneas | 436 líneas · 44 tests |
+| `Properties` | 1.312 líneas | 293 líneas · 39 tests |
 | `ManualBlocks` | 1.066 líneas | 779 líneas · 42 tests |
 
 **Esto ya se corrigió**, y no por prolijidad: al pasar Reservaciones a la base,
@@ -1369,6 +1591,14 @@ navegador: apertura del detalle, alta de punta a punta con huésped extranjero
 (`AUR-2026-0169 · Mary O'Connor · +1 305 555 0123`), arrastre y creación de
 bloqueos, filtros, navegación de fechas, columna fija al hacer scroll, y modo
 oscuro.
+
+Cupones, Servicios premium y Propiedad también se verificaron con clics, contra
+SQL Server: alta, edición, interruptor y borrado en dos pasos en las dos
+primeras, y en la tercera el recorrido completo de guardar un ajuste y
+comprobar su efecto en otra pantalla del mismo circuito. En Propiedad **esa
+pasada encontró un fallo que ni el compilador ni las 505 pruebas veían**, el
+segundo `* 0.3m`, porque las dos cuentas eran válidas y solo una usaba el dato
+bueno.
 
 **Bloqueos manuales y Reglas de tarifa están verificadas solo en render, no con
 clics.** La extensión del navegador no estaba conectada, así que se comprobaron
@@ -1389,13 +1619,12 @@ su lógica, **no en su pintado**: queda pendiente la pasada de navegador.
 
 ---
 
-## Por dónde seguir — sesión del 27
+## Por dónde seguir — sesión del 28
 
-Lo de hoy quedó en cuatro commits: `d288c90` las reservas contra SQL Server,
-`8ee3541` el motor de precios, `8969d74` los cupones, y el de esta bitácora.
-El árbol está limpio. En orden, y el primero no es de código:
+Lo de hoy son dos vistas, apartados 17 y 18, en `cb48b1e`, más esta
+bitácora. En orden, y el primero sigue sin ser de código:
 
-1. **Poner un remoto y empujar.** Son 14 commits que existen en un solo disco,
+1. **Poner un remoto y empujar.** Son 16 commits que existen en un solo disco,
    y lo que viene después son migraciones. Por qué esto va primero está en las
    incidencias, desde el día que se vació el `README.md`.
 2. **Enchufar el alta de reservas al motor.** `PricingEngineMock` cobra un
@@ -1403,16 +1632,32 @@ El árbol está limpio. En orden, y el primero no es de código:
    para la misma estancia. El simulador de `/hospitality/pricing` ya resuelve
    bien, con el mínimo de noches incluido; el trabajo es que el modal llame a
    eso en vez de a su tabla de recargos. Cae con ello el mínimo de noches del
-   cupón, que el alta tampoco mira.
+   cupón, que el alta tampoco mira. **Y ahora cae también el tipo de cobro de
+   los extras**: el apartado 17 lo puso en el modelo, así que el alta ya puede
+   multiplicar bien.
 3. **Que el motor lea los cupones de la base.** Inyectar `CouponService` en vez
    de la lista escrita a mano de `PricingCatalog`. Es una línea, y mientras no
    se haga hay dos verdades sobre los mismos códigos.
 4. **Disponibilidad a EF Core.** Es la pantalla que más se separa de
    Reservaciones cada día que pasa, porque su mock regenera las fechas
-   relativas a hoy en cada arranque.
+   relativas a hoy en cada arranque. **Ya tiene un pie en SQL**: desde el
+   apartado 18 lee el switch de WhatsApp de `PropertyService`, porque el mock
+   no tiene propiedad que leer.
 
-Y antes de enseñarle la aplicación a alguien: las cuatro reservas de prueba del
-apartado anterior siguen en la base, y dos de ellas ocupan inventario.
+Antes de las dos vistas que quedan de inventario —Unidades— conviene mirar la
+fila de `Unit` sin `Id`: Unidades es justo la pantalla que la haría insostenible.
+
+Y antes de enseñarle la aplicación a alguien: las cuatro reservas de prueba de
+«Datos de desarrollo» siguen en la base, y dos de ellas ocupan inventario. Las
+pruebas de hoy **no** dejaron rastro: la fila de `core.Properties` se devolvió
+a sus valores originales y se comprobó en SQL.
+
+### Lo que este par de vistas deja dicho para las próximas
+
+Dos filas de «Lo que queda» resultaron **falsas al ir a tocarlas**: el tipo de
+cobro de los extras y el switch de WhatsApp figuraban como datos que faltaban o
+que esperaban a otro módulo, y los dos estaban en la base desde la migración
+inicial. Antes de dar por pendiente algo de esa lista, conviene abrir la tabla.
 
 ---
 
@@ -1423,15 +1668,15 @@ apartado anterior siguen en la base, y dos de ellas ocupan inventario.
 | `AppDbContext`, esquemas y migraciones | Modelo relacional ya definido y revisado en [`staydatabase.md`](staydatabase.md): 6 esquemas, 31 tablas, `DeleteBehavior` por relación y las reglas de mapeo. Los servicios mock ya tienen firma `async` para que el cambio no toque los componentes. El orden de trabajo y lo que el código actual tiene que cambiar están en su sección 10 |
 | **`Unit` no tiene `Id`: la clave es el nombre** | `UnitName` se usa en 180 sitios de 27 ficheros y 36 veces en los tests, y todas las FKs del esquema apuntan a `Units.Id`. Es el primer trabajo del mapeo, y va junto con mover `Unit` y `Money` fuera del slice de Bookings |
 | **Disponibilidad y Reglas de tarifa siguen en mocks** | Reservaciones ya lee de SQL Server; las otras dos leen de `BookingMockService`, que regenera fechas relativas a hoy en cada arranque. Desde hoy las dos pantallas enseñan calendarios distintos, y la diferencia crece cada día. Mover Disponibilidad es lo siguiente |
-| 6 vistas de Hospitality restantes | Extras, propiedades, unidades, pagos, iCal, reportes. Motor de precios y Cupones **salieron de esta fila**: apartados 15 y 16 |
+| 4 vistas de Hospitality restantes | Unidades, pagos, iCal, reportes. Motor de precios y Cupones salieron en los apartados 15 y 16; **Servicios premium y Propiedad, en los apartados 17 y 18** |
 | **Enchufar las reglas de tarifa al motor** | `PricingEngineMock` sigue con su `+25%` de viernes y sábado hardcodeado y no consulta `RateRuleMockService`. **Ya no es una sospecha: para la misma estancia el motor cotiza $8.640 y el modal de alta $8.400** (apartado 15). Mientras siga así, cambiar una regla no cambia lo que se cobra. El simulador de `/hospitality/pricing` ya hace la resolución bien, con el mínimo de noches incluido; el trabajo es que el alta llame a eso en vez de a su tabla de recargos |
-| **El catálogo de extras no guarda cómo se cobra** | `core.Addons` tiene el precio pero no si es por estancia, por noche o por huésped, y la diferencia en una estancia larga es un factor de veinte. Hoy el reparto vive en `PricingCatalog`, que es dato de diseño. Entra con la pantalla de extras, y hasta entonces el alta no puede multiplicar bien |
+| ~~El catálogo de extras no guarda cómo se cobra~~ | **Era falso y está resuelto.** `core.Addons.PricingType` existía desde la migración inicial; lo que faltaba era que la semilla lo escribiera y que la traducción fila → modelo dejara de tirarlo. Apartado 17 |
 | **El alta de reservas no respeta el mínimo de noches del cupón** | Ya no es por falta de datos: `core.PromoCodes.MinNights` está poblado de verdad desde el apartado 16 —`VERANO15` pide 3 noches y `RESIDENTE20` pide 2—, y `GetCouponsAsync` lo trae en el modelo. Quien no lo mira es el modal de alta, que ofrece el cupón sea cual sea la estancia. El simulador del motor sí lo comprueba, así que las dos pantallas discrepan |
 | **El motor de precios y Cupones leen cupones de sitios distintos** | `PricingCatalog` lleva su propia lista con vigencias escritas a mano, mientras Cupones lee `core.PromoCodes`. Coinciden hoy porque se escribieron para coincidir, no porque nada lo garantice. Es una línea: el motor debe inyectar `CouponService` |
 | **La pantalla de cupones no ofrece los de importe fijo al alta** | `BIENVENIDA500` ya existe en la base y se administra bien, pero `GetCouponsAsync` filtra por `DiscountType.Percentage` porque la cotización solo sabe de porcentajes. Ahora hay un cupón fijo de verdad con el que probarlo, que es lo que faltaba |
-| **Los parámetros del motor no se guardan** | El modal de `/hospitality/pricing` cambia impuesto, anticipo y moneda solo para esa simulación, y lo dice en voz alta. Los tres viven en `core.Properties`; falta la pantalla de configuración de la propiedad que los edite de verdad |
+| ~~Los parámetros del motor no se guardan~~ | **Resuelto**: la pantalla de Propiedad los edita y los guarda (apartado 18). El modal de `/hospitality/pricing` sigue dejándolos cambiar solo para esa simulación, que es lo correcto para un simulador; ahora hay un sitio donde el cambio es de verdad, y el botón «Probar en motor» va de uno al otro |
 | Tests del simulador de precios | `PricingSimulator` es estático y puro —se le pasan las reglas, devuelve el desglose—, así que se prueba sin montar nada. Los casos que importan ya están identificados por haberlos verificado a mano: traslape por prioridad, descarte por mínimo de noches, los tres tipos de cobro y los cuatro veredictos de cupón |
-| Vistas de los módulos restantes | Restaurant, Events, CMS y Notifications siguen en `type: "empty"`: **7** entradas, de **14** inertes en total contando las 7 de Hospitality |
+| Vistas de los módulos restantes | Restaurant, Events, CMS y Notifications siguen en `type: "empty"`: **7** entradas, de **11** inertes en total contando las 4 de Hospitality y Operación (eran 14; Cupones, Servicios premium y Propiedad las dejaron) |
 | Minimal APIs de las 4 pieles | — |
 | Wiring en `Program.cs` | EF, MediatR, FluentValidation, SignalR. EF ya está; faltan MediatR, FluentValidation y SignalR. El `AddSession()` duplicado se quitó al cablear la autenticación: la llamada suelta no configuraba nada y la de abajo es la que manda |
 | Pasada de navegador de Bloqueos manuales | Modal, multi-unidad, banner de conflicto y liberar, con clics |
@@ -1447,13 +1692,19 @@ apartado anterior siguen en la base, y dos de ellas ocupan inventario.
 | **La hora pactada no se puede cambiar después del alta** | `core.Bookings` ya guarda `CheckInTime`/`CheckOutTime` y el modal de alta las escribe, pero el panel de detalle solo las muestra. Un check-in temprano que se negocia por teléfono al día siguiente hoy no se puede registrar |
 | Tests de `OverlayAnimator` y `Money` | Lógica pura sin cubrir. `PricingEngineMock` **ya salió de esta fila**: sus 10 pruebas de cotización son las que destaparon el descuento por estancia larga que se perdía al guardar |
 
-Tres cosas hardcodeadas a propósito, a la espera de otros módulos:
+Dos cosas hardcodeadas a propósito, a la espera de otros módulos:
 
 | Hardcodeado | Espera a | Dónde |
 |---|---|---|
-| `whatsapp_enabled = true` | Módulo CMS | `Bookings.razor`, `Availability.razor` |
-| Cultura monetaria `es-MX` | Multi-moneda del CMS | `Money.Culture` **y una copia suelta** en `BookingKpiRow.razor:70` (`new CultureInfo("es-MX")`): dos fuentes de verdad en el dato que esta fila existe para vigilar. Unificar en `Money.Culture` es una línea |
+| Cultura monetaria `es-MX` | Multi-moneda del CMS | `Money.Culture` **y una copia suelta** en `BookingKpiRow.razor:70` (`new CultureInfo("es-MX")`): dos fuentes de verdad en el dato que esta fila existe para vigilar. Unificar en `Money.Culture` es una línea. **Es lo que mantiene la moneda en “parcial”** en el resumen de la pantalla de Propiedad: se puede guardar EUR y los importes siguen saliendo en pesos |
 | `CurrentStaff = "Recepción"` / `"Gerencia"` | **Ya no espera a nada, y ahora hay de dónde sacarlo**: `SessionUser.FullName` (apartado 13) devuelve el nombre de quien opera, y es lo que firma la bitácora de Reservaciones. Estas tres vistas siguen firmando con una constante | `ManualBlocks.razor`, `Availability.razor`, `RateRules.razor` |
+
+`whatsapp_enabled = true` **salió de esta tabla** en el apartado 18. No esperaba
+al módulo CMS: la columna llevaba poblada desde la migración inicial y lo que
+faltaba era una pantalla que la escribiera. Conviene leerlo como advertencia
+sobre el resto de la tabla —«espera a otro módulo» puede significar «nadie ha
+mirado si ya está»— y es el mismo descubrimiento que el apartado 17 hizo con
+`core.Addons.PricingType`.
 
 **Nota de arquitectura (1): el dueño de los bloqueos.** Los bloqueos viven en
 `Availability/Models` y su dueño
