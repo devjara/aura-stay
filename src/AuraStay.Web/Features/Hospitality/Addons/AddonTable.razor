@@ -1,0 +1,255 @@
+@* Tabla de servicios premium. Presentacional: todo lo que cambia datos sube
+   por EventCallback y lo resuelve la página.
+
+   El único estado propio es de interfaz y no del dominio: qué fila está
+   confirmando el borrado. *@
+
+<div class="card custom-card">
+    <div class="card-header justify-content-between">
+        <div class="card-title fs-13">
+            Servicios premium
+            <span class="badge bg-primary-transparent ms-2 fs-10 fw-normal">@Addons.Count</span>
+        </div>
+    </div>
+
+    <div class="card-body p-0">
+        @if (Addons.Count == 0)
+        {
+            <div class="text-center py-5">
+                <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
+                    <i class="ti ti-armchair-off fs-3 text-muted"></i>
+                </span>
+                <h6 class="fw-semibold mb-1">Sin servicios que mostrar</h6>
+                <p class="text-muted fs-12 mb-0">
+                    Prueba con otro estado en el filtro, o crea uno nuevo.
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-nowrap table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Servicio</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Tipo de cobro</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium text-end">Precio</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Ventas (mes)</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium text-center">Activo</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var addon in Addons)
+                        {
+                            var confirming = _pendingDelete == addon.Id;
+
+                            @* Un servicio apagado se atenúa entero: si no se
+                               puede contratar, no compite por la atención con
+                               los que sí. *@
+                            <tr @key="addon.Id" class="cursor-pointer @(addon.IsActive ? "" : "opacity-50")"
+                                @onclick="() => OnEdit.InvokeAsync(addon)">
+
+                                <!-- Servicio -->
+                                <td>
+                                    <span class="d-block fw-semibold">@addon.Name</span>
+
+                                    @if (!string.IsNullOrWhiteSpace(addon.Description))
+                                    {
+                                        @* Truncada a una línea con el texto
+                                           completo en el title: una descripción
+                                           de tres renglones desalinea la fila
+                                           contra todas las demás. *@
+                                        <span class="d-block text-muted fs-11 text-truncate"
+                                              style="max-width: 22rem;"
+                                              title="@addon.Description">
+                                            @addon.Description
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="d-block text-muted fs-11 fst-italic">
+                                            Sin descripción
+                                        </span>
+                                    }
+                                </td>
+
+                                <!-- Tipo de cobro -->
+                                <td>
+                                    @* Tres colores porque son tres facturas
+                                       distintas: lo que escala con las noches,
+                                       lo que escala con las personas y lo que
+                                       no escala. Confundirlos de un vistazo es
+                                       el error que esta columna evita. *@
+                                    <span class="badge @addon.PricingType.BadgeClass() fs-11">
+                                        <i class="@addon.PricingType.Icon() me-1"></i>@addon.PricingLabel
+                                    </span>
+                                    <span class="d-block text-muted fs-11 mt-1">@addon.PricingCaption</span>
+                                </td>
+
+                                <!-- Precio -->
+                                <td class="text-end">
+                                    <span class="d-block fw-semibold @(addon.IsComplimentary ? "text-success" : "")">
+                                        @addon.PriceLabel
+                                    </span>
+                                    <span class="text-muted fs-11">@CurrencyCode</span>
+                                </td>
+
+                                <!-- Ventas del mes -->
+                                <td style="min-width: 8rem;">
+                                    @if (addon.SalesThisMonth == 0)
+                                    {
+                                        <span class="text-muted fs-12">Sin ventas</span>
+                                        @if (addon.SalesEver > 0)
+                                        {
+                                            @* Distingue «nunca se vendió» de «este
+                                               mes no»: lo primero cuestiona la
+                                               ficha, lo segundo solo el mes. *@
+                                            <span class="d-block text-muted fs-10">
+                                                @addon.SalesEver en total
+                                            </span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="d-block fs-12">
+                                            <span class="fw-semibold">@addon.SalesThisMonth</span>
+                                            <span class="text-muted">
+                                                @(addon.SalesThisMonth == 1 ? "venta" : "ventas")
+                                            </span>
+                                        </span>
+                                        <span class="d-block text-muted fs-11">
+                                            @Money.Format(addon.RevenueThisMonth)
+                                        </span>
+                                    }
+                                </td>
+
+                                <!-- Activo -->
+                                <td class="text-center" @onclick:stopPropagation="true">
+                                    <div class="form-check form-switch d-inline-block m-0">
+                                        <input class="form-check-input" type="checkbox" role="switch"
+                                               id="@($"ad-active-{addon.Id}")"
+                                               aria-label="@($"Activar el servicio {addon.Name}")"
+                                               checked="@addon.IsActive"
+                                               @onchange="e => ToggleAsync(addon, e)" />
+                                    </div>
+                                </td>
+
+                                <!-- Acciones -->
+                                <td class="text-end" @onclick:stopPropagation="true">
+                                    @if (confirming)
+                                    {
+                                        @* En dos pasos y en la propia fila, igual
+                                           que en Reglas de tarifa y Cupones: el
+                                           botón de borrar está a un píxel del de
+                                           duplicar y no hay deshacer. *@
+                                        <div class="btn-list d-inline-flex align-items-center">
+                                            <span class="text-danger fs-11 me-1">¿Eliminar?</span>
+                                            <button type="button" class="btn btn-sm btn-danger"
+                                                    @onclick="() => ConfirmDeleteAsync(addon)">
+                                                <i class="ti ti-check me-1"></i>Sí
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-light"
+                                                    @onclick="() => _pendingDelete = null">
+                                                No
+                                            </button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="btn-list d-inline-flex align-items-center">
+                                            <button type="button" class="btn btn-sm btn-primary-light"
+                                                    @onclick="() => OnEdit.InvokeAsync(addon)">
+                                                <i class="ti ti-pencil me-1"></i>Editar
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                    title="Duplicar"
+                                                    @onclick="() => OnDuplicate.InvokeAsync(addon)">
+                                                <i class="ti ti-copy"></i>
+                                            </button>
+
+                                            @if (addon.CanDelete)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                        title="Eliminar"
+                                                        @onclick="() => _pendingDelete = addon.Id">
+                                                    <i class="ti ti-trash"></i>
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                @* Deshabilitado y diciendo por qué,
+                                                   no escondido: un botón que
+                                                   desaparece en unas filas y no en
+                                                   otras parece un fallo de pintado. *@
+                                                <button type="button" class="btn btn-sm btn-icon btn-light" disabled
+                                                        title="Ya fue contratado en reservas; desactívalo en su lugar">
+                                                    <i class="ti ti-trash"></i>
+                                                </button>
+                                            }
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>
+    /// Moneda de la propiedad.
+    /// </summary>
+    /// <remarks>
+    /// Escrita aquí mientras <c>Money</c> sigue fijado a <c>es-MX</c> y la
+    /// pantalla de configuración de la propiedad no existe. Es el mismo
+    /// pendiente que arrastran las otras vistas, y el sitio de cambiarlo
+    /// cuando el CMS exponga multi-moneda es <c>Money.Culture</c>, no esta
+    /// constante.
+    /// </remarks>
+    private const string CurrencyCode = "MXN";
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Addon> Addons { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<Addon> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<Addon> OnDuplicate { get; set; }
+
+    [Parameter]
+    public EventCallback<Addon> OnDelete { get; set; }
+
+    [Parameter]
+    public EventCallback<(Addon Addon, bool IsActive)> OnToggleActive { get; set; }
+
+    private Guid? _pendingDelete;
+
+    /// <summary>
+    /// Suelta la confirmación pendiente cuando cambia la lista.
+    /// </summary>
+    /// <remarks>
+    /// Sin esto, un filtro que reordene las filas dejaría el «¿Eliminar?»
+    /// colgado de la fila que ahora ocupa ese sitio, que es otro servicio. Y
+    /// aquí reordenan solas: la lista va por dinero del mes, así que una venta
+    /// nueva cambia el orden sin que nadie toque el filtro.
+    /// </remarks>
+    protected override void OnParametersSet()
+    {
+        if (_pendingDelete is { } id && Addons.All(a => a.Id != id))
+            _pendingDelete = null;
+    }
+
+    private Task ToggleAsync(Addon addon, ChangeEventArgs e) =>
+        OnToggleActive.InvokeAsync((addon, e.Value is true));
+
+    private async Task ConfirmDeleteAsync(Addon addon)
+    {
+        _pendingDelete = null;
+        await OnDelete.InvokeAsync(addon);
+    }
+}

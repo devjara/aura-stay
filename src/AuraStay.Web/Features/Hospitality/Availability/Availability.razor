@@ -1,6 +1,8 @@
 @page "/hospitality/availability"
+@using AuraStay.Web.Features.Hospitality.Properties.Services
 @inject AvailabilityMockService Store
 @inject BookingMockService Bookings
+@inject PropertyService Property
 
 @*
     Vista de Disponibilidad (Features/Hospitality/Availability).
@@ -158,8 +160,16 @@ else
 }
 
 @code {
-    /// <summary>Switch <c>whatsapp_enabled</c>, igual que en Reservaciones.</summary>
-    private const bool WhatsAppEnabled = true;
+    /// <summary>
+    /// Switch <c>whatsapp_enabled</c> de la propiedad, igual que en Reservaciones.
+    /// </summary>
+    /// <remarks>
+    /// Sale de <c>PropertyService</c> y no del mock que sirve a esta pantalla:
+    /// el ajuste vive en <c>core.Properties</c>, que ya está en SQL, aunque
+    /// las reservas y los bloqueos de esta vista sigan en memoria. Leerlo del
+    /// mock obligaría a inventarle una propiedad que no tiene.
+    /// </remarks>
+    private bool WhatsAppEnabled { get; set; } = true;
 
     /// <summary>
     /// Quién firma los bloqueos creados desde aquí. Hardcodeado mientras no
@@ -196,6 +206,11 @@ else
             Anchor = Store.Today,
             Size = WindowSize.Fortnight
         };
+
+        // Sin propiedad en la sesión se deja encendido, que es como venía
+        // hardcodeado: esconder el botón por no poder leer el ajuste sería
+        // quitarle a recepción una herramienta por un fallo de sesión.
+        WhatsAppEnabled = (await Property.GetAsync())?.WhatsAppEnabled ?? true;
 
         await ReloadAsync();
     }

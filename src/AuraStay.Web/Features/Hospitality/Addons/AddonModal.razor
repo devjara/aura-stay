@@ -1,0 +1,445 @@
+@using System.ComponentModel.DataAnnotations
+@using AuraStay.Web.Common.Ui
+@using D = AuraStay.Web.Common.Domain
+
+@*
+    Alta, edición y duplicado de un servicio premium.
+
+    Mismo patrón de overlay que el resto de la app: clases de Bootstrap movidas
+    desde C# y OverlayAnimator secuenciando las fases.
+
+    Lo que distingue a este formulario: el campo que más daño hace es el que
+    menos lo parece. Un precio equivocado se ve; un tipo de cobro equivocado
+    cobra bien en la demo de tres noches y se desvía en la estancia larga,
+    porque la diferencia entre «por estancia» y «por noche» en dos semanas es
+    un factor de catorce. De ahí el simulador del pie, que no es un adorno:
+    es la única forma de ver, antes de guardar, qué va a sumar de verdad.
+*@
+
+@if (_overlay.IsMounted)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="@Title">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h6 class="modal-title">
+                        <i class="@TitleIcon me-1 text-muted"></i>@Title
+                    </h6>
+                    <button type="button" class="btn-close" aria-label="Cerrar"
+                            @onclick="OnClose"></button>
+                </div>
+
+                <EditForm Model="_draft" OnValidSubmit="SubmitAsync">
+                    <DataAnnotationsValidator />
+
+                    <div class="modal-body">
+
+                        @if (Duplicating is not null)
+                        {
+                            <div class="alert alert-info py-2 fs-12 mb-3" role="alert">
+                                <i class="ti ti-copy me-1"></i>
+                                Copia de <strong>@Duplicating.Name</strong>. Las ventas no
+                                se copian: la ficha nueva empieza de cero.
+                            </div>
+                        }
+
+                        @if (_error is { } error)
+                        {
+                            <div class="alert alert-danger py-2 fs-12 mb-3" role="alert">
+                                <i class="ti ti-alert-circle me-1"></i>@error
+                            </div>
+                        }
+
+                        <div class="row g-3">
+
+                            <!-- Nombre -->
+                            <div class="col-12">
+                                <label class="form-label fs-12" for="ad-name">
+                                    Nombre del servicio
+                                </label>
+                                <TextField id="ad-name" class="form-control" MaxChars="150"
+                                           Placeholder="Traslado aeropuerto"
+                                           AriaLabel="Nombre del servicio"
+                                           Value="@_draft.Name"
+                                           ValueChanged="OnNameChanged"
+                                           ValueExpression="() => _draft.Name" />
+                                <ValidationMessage For="() => _draft.Name" class="text-danger fs-11" />
+                                <span class="text-muted fs-11">
+                                    Es el nombre que verá el huésped en la web y en su confirmación.
+                                </span>
+
+                                @if (SimilarName is { } similar)
+                                {
+                                    @* Avisa pero no bloquea: «Masaje» de 50 minutos
+                                       y «Masaje» de 80 son dos fichas legítimas, y
+                                       la base no exige nombres únicos. Lo que hace
+                                       daño es crear el duplicado sin verlo. *@
+                                    <div class="alert alert-warning py-2 fs-11 mt-2 mb-0" role="alert">
+                                        <i class="ti ti-alert-triangle me-1"></i>
+                                        Ya existe <strong>@similar</strong>. Si no es el mismo
+                                        servicio, dale un nombre que los distinga.
+                                    </div>
+                                }
+                            </div>
+
+                            <!-- Descripción -->
+                            <div class="col-12">
+                                <label class="form-label fs-12" for="ad-description">
+                                    Descripción
+                                </label>
+                                <TextAreaField id="ad-description" class="form-control" MaxChars="500"
+                                               Rows="2"
+                                               Placeholder="Qué incluye: vehículo privado, hasta 4 personas, ida y vuelta."
+                                               AriaLabel="Descripción del servicio"
+                                               Value="@_draft.Description"
+                                               ValueChanged="OnDescriptionChanged"
+                                               ValueExpression="() => _draft.Description" />
+                                <span class="text-muted fs-11">
+                                    Dos o tres líneas. Opcional, pero es lo que decide la venta.
+                                </span>
+                            </div>
+
+                            <!-- Precio -->
+                            <div class="col-6">
+                                <label class="form-label fs-12" for="ad-price">Precio</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">$</span>
+                                    <input type="number" id="ad-price" class="form-control"
+                                           min="0" max="1000000" step="0.01"
+                                           aria-label="Precio del servicio"
+                                           value="@_draft.Price"
+                                           @onchange="OnPriceChanged" />
+                                </div>
+                                <ValidationMessage For="() => _draft.Price" class="text-danger fs-11" />
+
+                                @if (_draft.Price <= 0m)
+                                {
+                                    @* El cero es legítimo —la cuna del bebé— pero
+                                       también es lo que queda si alguien no teclea
+                                       nada, así que se nombra en voz alta en vez de
+                                       dejarlo pasar en silencio. *@
+                                    <span class="text-success fs-11">
+                                        <i class="ti ti-gift me-1"></i>Cortesía: se ofrece sin cargo.
+                                    </span>
+                                }
+                            </div>
+
+                            <!-- Tipo de cobro -->
+                            <div class="col-6">
+                                <label class="form-label fs-12" for="ad-pricing">Tipo de cobro</label>
+                                <select id="ad-pricing" class="form-select" value="@_draft.PricingType"
+                                        @onchange="OnPricingChanged">
+                                    @foreach (var type in PricingTypes)
+                                    {
+                                        <option value="@type" @key="type">@type.Label()</option>
+                                    }
+                                </select>
+                                <span class="text-muted fs-11">@_draft.PricingType.Caption()</span>
+                            </div>
+
+                            <!-- Activo -->
+                            <div class="col-12">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch"
+                                           id="ad-active"
+                                           checked="@_draft.IsActive"
+                                           @onchange="e => _draft.IsActive = e.Value is true" />
+                                    <label class="form-check-label fs-12" for="ad-active">
+                                        Servicio activo
+                                    </label>
+                                </div>
+                                <span class="text-muted fs-11">
+                                    Apagado se guarda igual, pero no se ofrece en la web ni en recepción.
+                                </span>
+                            </div>
+
+                            <!-- Simulador en vivo -->
+                            <div class="col-12">
+                                @* El tipo de cobro es la única decisión de este
+                                   formulario que no se puede comprobar leyéndola:
+                                   «por huésped» y «por noche» suenan igual de
+                                   razonables hasta que se ven multiplicados. El
+                                   ejemplo es fijo a propósito —3 noches, 2
+                                   adultos— porque lo que tiene que quedar claro es
+                                   el multiplicador, y un ejemplo que cambiara
+                                   obligaría a comparar dos cosas a la vez. *@
+                                <div class="p-3 rounded bg-light">
+                                    <span class="text-muted fs-11 d-block mb-1">
+                                        <i class="ti ti-flask-2 me-1"></i>Ejemplo:
+                                        @ExampleNights noches, @ExampleGuests adultos
+                                    </span>
+                                    <span class="fs-12">@Simulation</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="btn btn-primary btn-sm" disabled="@_saving">
+                            @if (_saving)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                            }
+                            else
+                            {
+                                <i class="ti ti-device-floppy me-1"></i>
+                            }
+                            @(IsEditing ? "Guardar cambios" : "Crear servicio")
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>La estancia del ejemplo del pie. Fija, y la misma siempre.</summary>
+    private const int ExampleNights = 3;
+    private const int ExampleGuests = 2;
+
+    private static readonly D.AddonPricingType[] PricingTypes =
+        Enum.GetValues<D.AddonPricingType>();
+
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public Addon? Editing { get; set; }
+
+    [Parameter]
+    public Addon? Duplicating { get; set; }
+
+    /// <summary>
+    /// El catálogo, para avisar de nombres repetidos.
+    /// </summary>
+    /// <remarks>
+    /// Llega ya cargado en vez de consultarse: la página lo tiene en la mano y
+    /// una consulta por tecleo sería un viaje a la base por carácter.
+    /// </remarks>
+    [Parameter]
+    public IReadOnlyList<Addon> Existing { get; set; } = [];
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>
+    /// Guarda y devuelve el error si lo hubo.
+    /// </summary>
+    /// <remarks>
+    /// Es un <c>Func&lt;,&gt;</c> y no un <c>EventCallback</c> porque tiene que
+    /// devolver algo: el aviso va dentro del modal, no detrás del backdrop,
+    /// que es donde nadie lo lee. La contrapartida conocida es que Blazor no
+    /// re-renderiza al volver de uno, así que la página llama a
+    /// <c>StateHasChanged</c> a mano.
+    /// </remarks>
+    [Parameter]
+    public Func<AddonDraft, Task<string?>>? OnSubmit { get; set; }
+
+    private OverlayAnimator _overlay = null!;
+    private AddonForm _draft = new();
+    private string? _error;
+    private bool _saving;
+
+    private bool IsEditing => Editing is not null;
+
+    private string Title => IsEditing ? "Editar servicio premium" : "Nuevo servicio premium";
+
+    private string TitleIcon => IsEditing ? "ti ti-pencil" : "ti ti-armchair";
+
+    protected override void OnInitialized() =>
+        _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            if (!_overlay.IsMounted)
+            {
+                ResetDraft();
+                _overlay.RequestOpen();
+            }
+        }
+        else if (_overlay.IsMounted)
+        {
+            await _overlay.LeaveAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    private void ResetDraft()
+    {
+        _error = null;
+        _saving = false;
+
+        // La fuente de los valores: el servicio editado, el duplicado, o nada.
+        var source = Editing ?? Duplicating;
+
+        if (source is { } addon)
+        {
+            _draft = new AddonForm
+            {
+                // Una copia nace diciendo que lo es. Nada en la base obliga a
+                // que el nombre sea único, así que dejarlo idéntico crearía dos
+                // fichas indistinguibles en la tabla y en el checkout.
+                Name = IsEditing ? addon.Name : $"{addon.Name} (copia)",
+                Description = addon.Description,
+                Price = addon.Price,
+                PricingType = addon.PricingType,
+                IsActive = addon.IsActive
+            };
+
+            return;
+        }
+
+        _draft = new AddonForm();
+    }
+
+    // ───────────────────────── Entradas ─────────────────────────
+
+    // Los campos ya entregan el texto saneado; aquí solo se guarda.
+    private void OnNameChanged(string? name) => _draft.Name = name ?? "";
+
+    private void OnDescriptionChanged(string? description) => _draft.Description = description;
+
+    private void OnPriceChanged(ChangeEventArgs e)
+    {
+        if (!decimal.TryParse(e.Value?.ToString(), out var price))
+            return;
+
+        // Se recorta en vez de rechazarse: un precio negativo tecleado por
+        // error no debe dejar el campo en un estado que el servicio luego
+        // niegue sin que se vea por qué.
+        _draft.Price = Math.Clamp(Math.Round(price, 2), 0m, 1_000_000m);
+    }
+
+    private void OnPricingChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<D.AddonPricingType>(e.Value?.ToString(), out var type))
+            _draft.PricingType = type;
+    }
+
+    // ───────────────────────── Avisos y simulación ─────────────────────────
+
+    /// <summary>
+    /// Un servicio del catálogo que se llama casi igual, si lo hay.
+    /// </summary>
+    /// <remarks>
+    /// Compara sin distinguir mayúsculas ni espacios de sobra, que es por donde
+    /// se cuelan los duplicados de verdad: «Traslado Aeropuerto» frente a
+    /// «traslado aeropuerto ». Se excluye el que se está editando, porque una
+    /// ficha siempre coincide consigo misma.
+    /// </remarks>
+    private string? SimilarName
+    {
+        get
+        {
+            var typed = _draft.Name?.Trim();
+
+            if (string.IsNullOrWhiteSpace(typed) || typed.Length < 3)
+                return null;
+
+            return Existing
+                .Where(a => a.Id != Editing?.Id)
+                .FirstOrDefault(a => string.Equals(
+                    a.Name.Trim(), typed, StringComparison.CurrentCultureIgnoreCase))
+                ?.Name;
+        }
+    }
+
+    /// <summary>
+    /// Lo que el servicio sumaría a una reserva de ejemplo.
+    /// </summary>
+    /// <remarks>
+    /// El multiplicador sale de <c>AddonPricingText.TotalFor</c>, que es la
+    /// misma función que el resto del slice usa para el dinero. Si la frase lo
+    /// calculara por su cuenta, el ejemplo y el cobro podrían discrepar, y el
+    /// ejemplo es exactamente lo que la gente usa para elegir el tipo de cobro.
+    /// </remarks>
+    private string Simulation
+    {
+        get
+        {
+            var name = string.IsNullOrWhiteSpace(_draft.Name)
+                ? "Este servicio"
+                : $"«{_draft.Name.Trim()}»";
+
+            if (_draft.Price <= 0m)
+            {
+                return $"{name} es una cortesía: no sumará nada a la reserva, "
+                     + "pero aparecerá en la confirmación del huésped.";
+            }
+
+            var total = _draft.PricingType.TotalFor(_draft.Price, ExampleNights, ExampleGuests);
+
+            var how = _draft.PricingType switch
+            {
+                D.AddonPricingType.PerNight =>
+                    $"{Money.FormatExact(_draft.Price)} × {ExampleNights} noches",
+
+                D.AddonPricingType.PerGuest =>
+                    $"{Money.FormatExact(_draft.Price)} × {ExampleGuests} huéspedes",
+
+                _ => $"{Money.FormatExact(_draft.Price)} una sola vez"
+            };
+
+            return $"{name} con cobro «{_draft.PricingType.Label().ToLowerInvariant()}» "
+                 + $"sumará {how} = {Money.FormatExact(total)} a la reserva.";
+        }
+    }
+
+    // ───────────────────────── Guardar ─────────────────────────
+
+    private async Task SubmitAsync()
+    {
+        if (OnSubmit is null || _saving)
+            return;
+
+        _error = null;
+        _saving = true;
+
+        var description = string.IsNullOrWhiteSpace(_draft.Description)
+            ? null
+            : _draft.Description.Trim();
+
+        var draft = new AddonDraft(
+            Name: _draft.Name.Trim(),
+            Description: description,
+            Price: _draft.Price,
+            PricingType: _draft.PricingType,
+            IsActive: _draft.IsActive);
+
+        _error = await OnSubmit(draft);
+        _saving = false;
+
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// El formulario. Mutable y con anotaciones, al revés que el registro que
+    /// sale hacia el servicio.
+    /// </summary>
+    private sealed class AddonForm
+    {
+        [Required(ErrorMessage = "El nombre del servicio es obligatorio.")]
+        [MinLength(3, ErrorMessage = "El nombre necesita al menos 3 caracteres.")]
+        public string Name { get; set; } = "";
+
+        public string? Description { get; set; }
+
+        [Range(0, 1_000_000, ErrorMessage = "El precio va entre 0 y 1,000,000.")]
+        public decimal Price { get; set; }
+
+        public D.AddonPricingType PricingType { get; set; } = D.AddonPricingType.PerStay;
+
+        public bool IsActive { get; set; } = true;
+    }
+}

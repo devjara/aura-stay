@@ -629,9 +629,11 @@ public sealed class BookingService : IBookingStore
             .Select(p => new
             {
                 p.TaxRatePercent,
+                p.DepositPercent,
                 p.DefaultCurrency,
                 p.CheckInTime,
-                p.CheckOutTime
+                p.CheckOutTime,
+                p.WhatsAppEnabled
             })
             .FirstOrDefaultAsync(ct);
 
@@ -646,12 +648,49 @@ public sealed class BookingService : IBookingStore
 
         return _policy = new PropertyPolicy(
             row.TaxRatePercent / 100m,
-            string.IsNullOrWhiteSpace(row.DefaultCurrency) ? "MXN" : row.DefaultCurrency,
-            new StayTimes(row.CheckInTime, row.CheckOutTime));
+            row.DepositPercent / 100m,
+            string.IsNullOrWhiteSpace(row.DefaultCurrency) ? "MXN" : row.DefaultCurrency.Trim(),
+            new StayTimes(row.CheckInTime, row.CheckOutTime),
+            row.WhatsAppEnabled);
     }
+
+    /// <summary>
+    /// Olvida lo cacheado de la propiedad.
+    /// </summary>
+    /// <remarks>
+    /// La caché dura lo que el ámbito, y en Blazor Server eso es el circuito
+    /// entero. Sin esto, cambiar el impuesto en la pantalla de Propiedad y
+    /// volver a Reservaciones en la misma sesión seguiría cotizando con el
+    /// valor viejo hasta cerrar el navegador, <b>y no habría ningún error que
+    /// lo delatara</b>: las cifras saldrían bien formadas y mal.
+    ///
+    /// Lo llama la pantalla que escribe, que por eso inyecta este servicio en
+    /// concreto y no <c>IBookingStore</c>: invalidar una caché no es algo que
+    /// el contrato deba pedirle a un mock que no cachea nada.
+    /// </remarks>
+    public void InvalidatePolicy() => _policy = null;
 
     public async Task<StayTimes> GetStayTimesAsync(CancellationToken ct = default) =>
         (await PolicyAsync(ct)).Times;
+
+    /// <summary>El anticipo sugerido, en tanto por uno.</summary>
+    /// <remarks>
+    /// Lo pide el modal de alta, que hasta ahora llevaba un <c>0.3m</c>
+    /// escrito a mano. Coincidía con el <c>30.00</c> de la base, pero por
+    /// casualidad: nada lo ataba, y cambiar el porcentaje en la pantalla de
+    /// Propiedad no habría cambiado el anticipo que se le propone a nadie.
+    /// </remarks>
+    public async Task<decimal> GetDepositRateAsync(CancellationToken ct = default) =>
+        (await PolicyAsync(ct)).DepositRate;
+
+    /// <summary>Si la propiedad ofrece concierge por WhatsApp.</summary>
+    /// <remarks>
+    /// Era un <c>const bool ... = true</c> en Reservaciones y en
+    /// Disponibilidad, a la espera del módulo CMS. Ya no hace falta esperarlo:
+    /// la columna existe y ahora hay una pantalla que la escribe.
+    /// </remarks>
+    public async Task<bool> GetWhatsAppEnabledAsync(CancellationToken ct = default) =>
+        (await PolicyAsync(ct)).WhatsAppEnabled;
 
     public async Task<IReadOnlyList<Coupon>> GetCouponsAsync(CancellationToken ct = default)
     {
@@ -671,9 +710,15 @@ public sealed class BookingService : IBookingStore
     }
 
     /// <summary>Lo que la propiedad aporta a cada reserva que se pinta o se escribe.</summary>
-    private sealed record PropertyPolicy(decimal TaxRate, string Currency, StayTimes Times)
+    private sealed record PropertyPolicy(
+        decimal TaxRate,
+        decimal DepositRate,
+        string Currency,
+        StayTimes Times,
+        bool WhatsAppEnabled)
     {
-        public static readonly PropertyPolicy Default = new(0.16m, "MXN", StayTimes.Fallback);
+        public static readonly PropertyPolicy Default =
+            new(0.16m, 0.30m, "MXN", StayTimes.Fallback, WhatsAppEnabled: true);
     }
 
     /// <summary>

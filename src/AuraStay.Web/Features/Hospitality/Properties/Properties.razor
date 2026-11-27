@@ -1,0 +1,618 @@
+@page "/hospitality/properties"
+@using System.ComponentModel.DataAnnotations
+@using System.Globalization
+@using System.Text
+@using AuraStay.Web.Features.Hospitality.Bookings.Services
+@inject PropertyService Store
+@inject BookingService Bookings
+
+@*
+    Vista de Propiedad (Features/Hospitality/Properties).
+
+    Novena vista del módulo, y la primera que no administra una lista: es la
+    única fila de core.Properties, la de la sesión. Por eso no hay tabla, ni
+    filtros, ni KPIs —no hay nada que contar— y el formulario es la pantalla
+    entera, en dos columnas: 60% los campos, 40% el resumen de cómo queda.
+
+    Lo que esta pantalla cierra es un pendiente concreto: el impuesto, el
+    anticipo y el horario de la casa ya los leía el código de core.Properties,
+    pero no había ningún sitio donde cambiarlos salvo SQL a mano. El motor de
+    precios los dejaba tocar «solo para esa simulación» y lo decía en voz alta,
+    justo porque esta pantalla no existía.
+
+    Igual que en las otras vistas, esta página es el único punto que habla con
+    el servicio y el resumen es presentacional.
+*@
+
+<PageTitle>Propiedad · AuraStay</PageTitle>
+
+<!-- Start::page-header -->
+<div class="page-header-breadcrumb mb-3">
+    <div class="d-flex align-center justify-content-between flex-wrap gap-2">
+        <div>
+            <h1 class="page-title fw-medium fs-18 mb-0">Propiedad</h1>
+            <span class="text-muted fs-12">
+                Datos maestros del hotel: identidad, operación y contacto.
+            </span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Hospitality</a></li>
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Inventario</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Propiedad</li>
+            </ol>
+            <a class="btn btn-light btn-sm" href="/hospitality/pricing"
+               title="Comprueba cómo quedan el impuesto y el anticipo en una cotización">
+                <i class="ti ti-flask me-1"></i>Probar en motor
+            </a>
+        </div>
+    </div>
+</div>
+<!-- End::page-header -->
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
+        <i class="@banner.Icon me-2"></i>@banner.Message
+        <button type="button" class="btn-close" aria-label="Cerrar"
+                @onclick="() => _banner = null"></button>
+    </div>
+}
+
+@if (_loading)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando los ajustes de la propiedad…</span>
+            </div>
+        </div>
+    </div>
+}
+else if (_form is null)
+{
+    @* Sin propiedad en la sesión no se inventan valores por defecto: se
+       enseñarían dentro de un formulario, y guardarlos escribiría un dato
+       inventado encima del real. *@
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
+                <i class="ti ti-building-off fs-3 text-muted"></i>
+            </span>
+            <h6 class="fw-semibold mb-1">No hay una propiedad en esta sesión</h6>
+            <p class="text-muted fs-12 mb-0">
+                La cuenta con la que entraste no tiene propiedad asignada, así que
+                no hay ajustes que mostrar.
+            </p>
+        </div>
+    </div>
+}
+else
+{
+    <EditForm Model="_form" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+
+        <div class="row g-3">
+
+            <!-- ───────────── Columna izquierda: el formulario ───────────── -->
+            <div class="col-xl-7">
+
+                <!-- Identidad -->
+                <div class="card custom-card">
+                    <div class="card-header">
+                        <div class="card-title fs-13">
+                            <i class="ti ti-id-badge-2 me-1 text-muted"></i>Identidad
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+
+                            <div class="col-md-6">
+                                <label class="form-label fs-12" for="pr-name">Nombre</label>
+                                <TextField id="pr-name" class="form-control" MaxChars="150"
+                                           Placeholder="Aura Cabañas"
+                                           AriaLabel="Nombre de la propiedad"
+                                           Value="@_form.Name"
+                                           ValueChanged="OnNameChanged"
+                                           ValueExpression="() => _form.Name" />
+                                <ValidationMessage For="() => _form.Name" class="text-danger fs-11" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fs-12" for="pr-slug">Identificador en URL</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">/</span>
+                                    <input type="text" id="pr-slug" class="form-control font-monospace"
+                                           maxlength="100" placeholder="aura-cabanas"
+                                           aria-label="Identificador en URL"
+                                           value="@_form.Slug"
+                                           @onchange="OnSlugChanged" />
+                                    <button type="button" class="btn btn-light"
+                                            title="Lo deriva del nombre"
+                                            @onclick="SlugFromName">
+                                        <i class="ti ti-wand"></i>
+                                    </button>
+                                </div>
+                                <ValidationMessage For="() => _form.Slug" class="text-danger fs-11" />
+                                <span class="text-muted fs-11">
+                                    Es único en la base y lo usarán las pieles públicas en sus URLs.
+                                </span>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label fs-12" for="pr-theme">Plantilla web</label>
+                                <select id="pr-theme" class="form-select" value="@_form.ThemeKey"
+                                        @onchange="e => _form.ThemeKey = e.Value?.ToString() ?? _form.ThemeKey">
+                                    @foreach (var theme in PropertyThemes.All)
+                                    {
+                                        <option value="@theme.Key" @key="theme.Key">@theme.Label</option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label fs-12" for="pr-currency">Moneda base</label>
+                                @* La variable NO se puede llamar `code`: en
+                                   `value="@code"` Razor lo lee como la directiva
+                                   @code y rompe el fichero entero con tres
+                                   errores que señalan a otra parte. Misma familia
+                                   que el `P@Priority` de la pill de prioridad. *@
+                                <select id="pr-currency" class="form-select" value="@_form.Currency"
+                                        @onchange="e => _form.Currency = e.Value?.ToString() ?? _form.Currency">
+                                    @foreach (var currency in PropertyCurrencies.All)
+                                    {
+                                        <option value="@currency.Code" @key="currency.Code">
+                                            @currency.Label
+                                        </option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label fs-12" for="pr-language">Idioma principal</label>
+                                <select id="pr-language" class="form-select" value="@_form.Language"
+                                        @onchange="e => _form.Language = e.Value?.ToString() ?? _form.Language">
+                                    @foreach (var language in PropertyLanguages.All)
+                                    {
+                                        <option value="@language.Code" @key="language.Code">
+                                            @language.Label
+                                        </option>
+                                    }
+                                </select>
+                            </div>
+
+                            @* Los tres de arriba se guardan y todavía no los lee
+                               nadie. Se dice aquí, pegado a los campos, además de
+                               en el resumen: quien los cambia está mirando esto,
+                               no la columna de al lado. *@
+                            <div class="col-12">
+                                <span class="text-muted fs-11">
+                                    <i class="ti ti-info-circle me-1"></i>
+                                    Plantilla e idioma quedan guardados pero aún no cambian nada:
+                                    las pieles públicas y la localización no existen todavía. La
+                                    moneda sí viaja en la reserva, aunque los importes se siguen
+                                    pintando en formato mexicano.
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Operación -->
+                <div class="card custom-card mt-3">
+                    <div class="card-header">
+                        <div class="card-title fs-13">
+                            <i class="ti ti-clock-hour-4 me-1 text-muted"></i>Operación
+                        </div>
+                        <span class="badge @AppliedFields.BadgeClass(AppliedFields.TaxState) fs-10 fw-normal">
+                            @AppliedFields.Label(AppliedFields.TaxState)
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+
+                            <div class="col-md-3 col-6">
+                                <label class="form-label fs-12" for="pr-checkin">Hora de entrada</label>
+                                <input type="time" id="pr-checkin" class="form-control"
+                                       value="@_form.CheckInTime.ToString("HH:mm")"
+                                       @onchange="OnCheckInChanged" />
+                            </div>
+
+                            <div class="col-md-3 col-6">
+                                <label class="form-label fs-12" for="pr-checkout">Hora de salida</label>
+                                <input type="time" id="pr-checkout" class="form-control"
+                                       value="@_form.CheckOutTime.ToString("HH:mm")"
+                                       @onchange="OnCheckOutChanged" />
+                            </div>
+
+                            <div class="col-md-3 col-6">
+                                <label class="form-label fs-12" for="pr-tax">Impuesto</label>
+                                <div class="input-group">
+                                    <input type="number" id="pr-tax" class="form-control"
+                                           min="0" max="100" step="0.01"
+                                           aria-label="Porcentaje de impuesto"
+                                           value="@_form.TaxRatePercent"
+                                           @onchange="OnTaxChanged" />
+                                    <span class="input-group-text">%</span>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3 col-6">
+                                <label class="form-label fs-12" for="pr-deposit">Anticipo</label>
+                                <div class="input-group">
+                                    <input type="number" id="pr-deposit" class="form-control"
+                                           min="0" max="100" step="0.01"
+                                           aria-label="Porcentaje de anticipo"
+                                           value="@_form.DepositPercent"
+                                           @onchange="OnDepositChanged" />
+                                    <span class="input-group-text">%</span>
+                                </div>
+                            </div>
+
+                            <div class="col-12">
+                                <span class="text-muted fs-11">
+                                    <i class="ti ti-info-circle me-1"></i>
+                                    El horario rige las reservas que <strong>no</strong> pactaron
+                                    hora: esas se mueven con el cambio, y las pactadas se quedan
+                                    como están. El impuesto y el anticipo valen para las
+                                    cotizaciones nuevas; lo ya cobrado no se recalcula.
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Contacto -->
+                <div class="card custom-card mt-3">
+                    <div class="card-header">
+                        <div class="card-title fs-13">
+                            <i class="ti ti-brand-whatsapp me-1 text-muted"></i>Contacto
+                        </div>
+                        <span class="badge @AppliedFields.BadgeClass(AppliedFields.WhatsAppState) fs-10 fw-normal">
+                            @AppliedFields.Label(AppliedFields.WhatsAppState)
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+
+                            <div class="col-12">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch"
+                                           id="pr-wa"
+                                           checked="@_form.WhatsAppEnabled"
+                                           @onchange="e => _form.WhatsAppEnabled = e.Value is true" />
+                                    <label class="form-check-label fs-12" for="pr-wa">
+                                        Concierge por WhatsApp activo
+                                    </label>
+                                </div>
+                                <span class="text-muted fs-11">
+                                    Apagado esconde el botón de WhatsApp del panel de reservas.
+                                </span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fs-12" for="pr-wa-number">Número de WhatsApp</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">+</span>
+                                    <input type="text" id="pr-wa-number" class="form-control font-monospace"
+                                           maxlength="30" placeholder="5215512345678"
+                                           inputmode="numeric"
+                                           aria-label="Número de WhatsApp de la propiedad"
+                                           value="@_form.WhatsAppNumber"
+                                           @onchange="OnWhatsAppNumberChanged" />
+                                </div>
+                                @* Solo dígitos y con el código de país delante: el
+                                   formato que wa.me exige. Guardar «+52 55 1234
+                                   5678» daría un enlace roto en las cuatro pieles,
+                                   que es donde nadie lo vería fallar. *@
+                                <span class="text-muted fs-11">
+                                    Con código de país y solo dígitos, como lo pide
+                                    <span class="font-monospace">wa.me</span>. México: 52 ·
+                                    España: 34.
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Guardar -->
+                <div class="d-flex justify-content-end gap-2 mt-3">
+                    <button type="button" class="btn btn-light btn-sm"
+                            disabled="@(!IsDirty || _saving)"
+                            @onclick="Revert">
+                        Descartar cambios
+                    </button>
+                    <button type="submit" class="btn btn-primary btn-sm" disabled="@(!IsDirty || _saving)">
+                        @if (_saving)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                        }
+                        else
+                        {
+                            <i class="ti ti-device-floppy me-1"></i>
+                        }
+                        Guardar ajustes
+                    </button>
+                </div>
+            </div>
+
+            <!-- ───────────── Columna derecha: el resumen ───────────── -->
+            <div class="col-xl-5">
+                <PropertySummaryCard Draft="_form.ToSettings(_saved!.Id)" />
+            </div>
+        </div>
+    </EditForm>
+}
+
+@code {
+    private PropertyForm? _form;
+
+    /// <summary>Lo último que se leyó de la base. Es contra esto que se compara.</summary>
+    private PropertySettings? _saved;
+
+    private bool _loading = true;
+    private bool _saving;
+
+    private Banner? _banner;
+
+    private sealed record Banner(string Message, string Kind, string Icon);
+
+    /// <summary>
+    /// Hay algo sin guardar.
+    /// </summary>
+    /// <remarks>
+    /// Se compara el formulario entero contra lo guardado en vez de levantar
+    /// una bandera en cada <c>@onchange</c>: así, teclear un 17 y volver a
+    /// dejar el 16 apaga el botón, que es lo honesto. Con una bandera, la
+    /// pantalla seguiría ofreciendo guardar algo que ya no cambia nada.
+    /// </remarks>
+    private bool IsDirty => _saved is { } saved && _form is { } form && !form.Matches(saved);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _saved = await Store.GetAsync();
+        _form = _saved is null ? null : PropertyForm.From(_saved);
+        _loading = false;
+    }
+
+    // ───────────────────────── Entradas ─────────────────────────
+
+    private void OnNameChanged(string? name) => _form!.Name = name ?? "";
+
+    private void OnSlugChanged(ChangeEventArgs e) =>
+        _form!.Slug = Slugify(e.Value?.ToString());
+
+    private void SlugFromName() => _form!.Slug = Slugify(_form.Name);
+
+    private void OnCheckInChanged(ChangeEventArgs e)
+    {
+        if (TimeOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var time))
+            _form!.CheckInTime = time;
+    }
+
+    private void OnCheckOutChanged(ChangeEventArgs e)
+    {
+        if (TimeOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var time))
+            _form!.CheckOutTime = time;
+    }
+
+    private void OnTaxChanged(ChangeEventArgs e) =>
+        _form!.TaxRatePercent = ClampPercent(e.Value?.ToString(), _form.TaxRatePercent);
+
+    private void OnDepositChanged(ChangeEventArgs e) =>
+        _form!.DepositPercent = ClampPercent(e.Value?.ToString(), _form.DepositPercent);
+
+    /// <summary>
+    /// Deja solo dígitos.
+    /// </summary>
+    /// <remarks>
+    /// Se recorta al teclear y no al guardar porque el campo es el que enseña
+    /// el formato que <c>wa.me</c> necesita: pegar «+52 55 1234 5678» y verlo
+    /// quedar en <c>525512345678</c> explica la regla sin un párrafo.
+    /// </remarks>
+    private void OnWhatsAppNumberChanged(ChangeEventArgs e) =>
+        _form!.WhatsAppNumber = InputSanitizer.Digits(e.Value?.ToString(), 30);
+
+    /// <summary>
+    /// Un porcentaje válido, o el que había.
+    /// </summary>
+    /// <remarks>
+    /// La columna es <c>decimal(5,2)</c>, así que tres dígitos enteros la
+    /// desbordan. Se recorta en vez de rechazarse para que un 1600 tecleado de
+    /// más no deje el campo en un estado que el servicio luego niegue sin que
+    /// se vea por qué.
+    /// </remarks>
+    private static decimal ClampPercent(string? raw, decimal fallback) =>
+        decimal.TryParse(raw, NumberStyles.Number, CultureInfo.InvariantCulture, out var value)
+            ? Math.Clamp(Math.Round(value, 2), 0m, 100m)
+            : fallback;
+
+    /// <summary>
+    /// Pasa un texto a identificador de URL.
+    /// </summary>
+    /// <remarks>
+    /// Quita los acentos por descomposición Unicode en vez de con una tabla de
+    /// reemplazos: «Cabañas» tiene que dar <c>cabanas</c>, y una tabla escrita
+    /// a mano se queda corta en cuanto aparece una diéresis o una cedilla. La
+    /// eñe se descompone en <c>n</c> + tilde, y la tilde es una marca sin
+    /// espaciado, que es justo lo que se descarta.
+    /// </remarks>
+    private static string Slugify(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return "";
+
+        var normalized = raw.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(normalized.Length);
+        var lastWasDash = false;
+
+        foreach (var ch in normalized)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark)
+                continue;
+
+            if (char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch))
+            {
+                builder.Append(ch);
+                lastWasDash = false;
+            }
+            else if (!lastWasDash && builder.Length > 0)
+            {
+                // Un solo guion por tanda de separadores, y ninguno al principio.
+                builder.Append('-');
+                lastWasDash = true;
+            }
+        }
+
+        var slug = builder.ToString().TrimEnd('-');
+
+        // El recorte va después del trim y vuelve a recortar: cortar a 100
+        // puede dejar un guion suelto al final, y «aura-cabanas-» no es el
+        // mismo identificador que el que se tecleó.
+        return slug.Length <= 100 ? slug : slug[..100].TrimEnd('-');
+    }
+
+    // ───────────────────────── Comandos ─────────────────────────
+
+    private void Revert()
+    {
+        _form = PropertyForm.From(_saved!);
+        _banner = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saving || _form is null)
+            return;
+
+        _saving = true;
+
+        var result = await Store.SaveAsync(_form.ToDraft());
+
+        _saving = false;
+
+        if (!result.Ok)
+        {
+            _banner = new Banner(result.Error!, "danger", "ti ti-alert-circle");
+            return;
+        }
+
+        _saved = result.Settings!;
+        _form = PropertyForm.From(_saved);
+
+        // El impuesto, la moneda y el horario los cachea BookingService una
+        // vez por circuito. Sin esto, cambiarlos aquí y volver a Reservaciones
+        // en la misma sesión seguiría cotizando con los valores viejos hasta
+        // cerrar el navegador, y no habría ningún error que lo delatara.
+        Bookings.InvalidatePolicy();
+
+        _banner = new Banner(
+            $"Ajustes guardados: {Describe(_saved)}.", "success", "ti ti-circle-check");
+    }
+
+    /// <summary>
+    /// Lo esencial de lo guardado, para la cinta.
+    /// </summary>
+    /// <remarks>
+    /// Se repiten las cuatro cifras que cambian dinero y operación en vez de
+    /// un «guardado» a secas: es el acuse de que lo que se tecleó es lo que
+    /// quedó, y el campo que se cambió por error se ve aquí y no en la
+    /// siguiente reserva.
+    /// </remarks>
+    private static string Describe(PropertySettings s) =>
+        $"entrada {s.CheckInLabel}, salida {s.CheckOutLabel}, "
+        + $"impuesto {s.TaxRatePercent.ToString("0.##", Money.Culture)}%, "
+        + $"anticipo {s.DepositPercent.ToString("0.##", Money.Culture)}%";
+
+    /// <summary>
+    /// El formulario. Mutable y con anotaciones, al revés que el registro que
+    /// sale hacia el servicio.
+    /// </summary>
+    private sealed class PropertyForm
+    {
+        [Required(ErrorMessage = "El nombre es obligatorio.")]
+        [MaxLength(150, ErrorMessage = "El nombre no puede pasar de 150 caracteres.")]
+        public string Name { get; set; } = "";
+
+        [Required(ErrorMessage = "El identificador en URL es obligatorio.")]
+        [MaxLength(100, ErrorMessage = "El identificador no puede pasar de 100 caracteres.")]
+        public string Slug { get; set; } = "";
+
+        public string ThemeKey { get; set; } = "";
+
+        public string Currency { get; set; } = "MXN";
+
+        public string Language { get; set; } = "es";
+
+        public TimeOnly CheckInTime { get; set; }
+
+        public TimeOnly CheckOutTime { get; set; }
+
+        public decimal TaxRatePercent { get; set; }
+
+        public decimal DepositPercent { get; set; }
+
+        public bool WhatsAppEnabled { get; set; }
+
+        public string? WhatsAppNumber { get; set; }
+
+        public static PropertyForm From(PropertySettings s) => new()
+        {
+            Name = s.Name,
+            Slug = s.Slug,
+            ThemeKey = s.ThemeKey,
+            Currency = s.Currency,
+            Language = s.Language,
+            CheckInTime = s.CheckInTime,
+            CheckOutTime = s.CheckOutTime,
+            TaxRatePercent = s.TaxRatePercent,
+            DepositPercent = s.DepositPercent,
+            WhatsAppEnabled = s.WhatsAppEnabled,
+            WhatsAppNumber = s.WhatsAppNumber
+        };
+
+        public PropertyDraft ToDraft() => new(
+            Name: Name.Trim(),
+            Slug: Slug.Trim(),
+            ThemeKey: ThemeKey,
+            Currency: Currency,
+            Language: Language,
+            CheckInTime: CheckInTime,
+            CheckOutTime: CheckOutTime,
+            TaxRatePercent: TaxRatePercent,
+            DepositPercent: DepositPercent,
+            WhatsAppEnabled: WhatsAppEnabled,
+            WhatsAppNumber: string.IsNullOrWhiteSpace(WhatsAppNumber) ? null : WhatsAppNumber);
+
+        /// <summary>Lo que el resumen de la derecha pinta mientras se teclea.</summary>
+        public PropertySettings ToSettings(Guid id) => new()
+        {
+            Id = id,
+            Name = Name,
+            Slug = Slug,
+            ThemeKey = ThemeKey,
+            Currency = Currency,
+            Language = Language,
+            CheckInTime = CheckInTime,
+            CheckOutTime = CheckOutTime,
+            TaxRatePercent = TaxRatePercent,
+            DepositPercent = DepositPercent,
+            WhatsAppEnabled = WhatsAppEnabled,
+            WhatsAppNumber = WhatsAppNumber
+        };
+
+        /// <summary>El formulario dice lo mismo que lo guardado.</summary>
+        public bool Matches(PropertySettings s) =>
+            Name == s.Name
+            && Slug == s.Slug
+            && ThemeKey == s.ThemeKey
+            && Currency == s.Currency
+            && Language == s.Language
+            && CheckInTime == s.CheckInTime
+            && CheckOutTime == s.CheckOutTime
+            && TaxRatePercent == s.TaxRatePercent
+            && DepositPercent == s.DepositPercent
+            && WhatsAppEnabled == s.WhatsAppEnabled
+            && (WhatsAppNumber ?? "") == (s.WhatsAppNumber ?? "");
+    }
+}

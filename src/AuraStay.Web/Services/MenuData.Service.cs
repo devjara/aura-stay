@@ -88,7 +88,7 @@ public class MenuDataService
                 ),
                 // Features/Hospitality/Addons
                 new MainMenuItems(
-                    type: "empty",
+                    type: "link",
                     title: "Servicios premium",
                     path: "/hospitality/addons",
                     icon: "ti ti-armchair"
@@ -103,9 +103,14 @@ public class MenuDataService
             children: new MainMenuItems[]
             {
                 // Features/Hospitality/Properties
+                //
+                // En singular: es UNA fila de core.Properties, la de la sesion,
+                // y no hay lista ni alta. "Propiedades" prometia un listado que
+                // la pantalla no tiene. La ruta se respeta como estaba, igual
+                // que con /hospitality/promo-codes.
                 new MainMenuItems(
-                    type: "empty",
-                    title: "Propiedades",
+                    type: "link",
+                    title: "Propiedad",
                     path: "/hospitality/properties",
                     icon: "ti ti-building-community"
                 ),

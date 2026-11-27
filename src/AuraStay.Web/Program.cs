@@ -14,6 +14,8 @@ using AuraStay.Web.Features.Hospitality.Availability.Services;
 using AuraStay.Web.Features.Hospitality.ManualBlocks.Services;
 using AuraStay.Web.Features.Hospitality.RateRules.Services;
 using AuraStay.Web.Features.Hospitality.Coupons.Services;
+using AuraStay.Web.Features.Hospitality.Addons.Services;
+using AuraStay.Web.Features.Hospitality.Properties.Services;
 using BlazorColorPicker;
 
 namespace AuraStay.Web
@@ -244,12 +246,32 @@ namespace AuraStay.Web
             // Reservaciones ya no lee del mock: lee y escribe en SQL Server. La
             // vista inyecta IBookingStore, asi que pasar de uno a otro es esta
             // linea y nada mas.
-            builder.Services.AddScoped<IBookingStore, BookingService>();
+            //
+            // Van dos lineas y no una porque hay DOS formas de pedirlo y tienen
+            // que dar LA MISMA instancia: Reservaciones pide el contrato, y la
+            // pantalla de Propiedad pide la clase para invalidarle la cache de
+            // la propiedad al guardar. Con dos AddScoped independientes serian
+            // dos objetos por circuito, y se invalidaria la cache del que no
+            // cotiza: el fallo no daria ningun error, solo precios viejos.
+            builder.Services.AddScoped<BookingService>();
+            builder.Services.AddScoped<IBookingStore>(sp => sp.GetRequiredService<BookingService>());
+
+            // Datos maestros del hotel. core.Properties es la raiz del
+            // aislamiento, asi que no lleva filtro global: el servicio nombra
+            // el PropertyId de la sesion de forma explicita.
+            builder.Services.AddScoped<PropertyService>();
 
             // Cupones nace ya contra SQL y no pasa por un mock: core.PromoCodes
             // existe entera desde la migracion inicial, asi que no hay nada que
             // simular ni que migrar despues.
             builder.Services.AddScoped<CouponService>();
+
+            // Servicios premium, por el mismo motivo: core.Addons tiene todas
+            // sus columnas desde la migracion inicial, PricingType incluida.
+            // Esa columna estaba poblada y no la leia nadie, asi que el tipo de
+            // cobro de un extra no se podia administrar: un desayuno por
+            // huesped se cobraba como cargo unico.
+            builder.Services.AddScoped<AddonService>();
 
             // El mock sigue registrado porque no es solo datos de prueba: es el
             // GENERADOR de la semilla, y Disponibilidad y Reglas de tarifa le

@@ -262,18 +262,95 @@ public static class DatabaseSeeder
                 PropertyId = SeedIds.Property,
                 Name = a.Name,
                 Price = a.UnitPrice,
-
-                // El catálogo del mock no distingue cómo se multiplica cada
-                // extra: lo deduce del nombre y en V1 todos son por estancia.
-                PricingType = AddonPricingType.PerStay,
+                PricingType = ChargeFor(a.Name),
+                Description = DescriptionFor(a.Name),
                 IsActive = true
             };
         }).ToList();
+
+        // «Limpieza diaria» no sale del mock: ninguna reserva sembrada la
+        // contrató, y por eso no está en su catálogo. Entra aquí porque es el
+        // único extra «por noche» del negocio, y sin ella la columna de tipo
+        // de cobro de la pantalla no tendría ninguna fila azul que enseñar
+        // —el mismo problema que tenían los seis filtros de Cupones con tres
+        // cupones idénticos—. No es un dato inventado: es la quinta entrada
+        // que PricingCatalog ya suponía, traída a la tabla que manda.
+        addons.Add(new E.Addon
+        {
+            Id = DeterministicId(3, addons.Count),
+            PropertyId = SeedIds.Property,
+            Name = "Limpieza diaria",
+            Price = 180m,
+            PricingType = AddonPricingType.PerNight,
+            Description = DescriptionFor("Limpieza diaria"),
+            IsActive = true
+        });
 
         db.Addons.AddRange(addons);
 
         return byName;
     }
+
+    /// <summary>
+    /// Cómo se multiplica cada extra del catálogo sembrado.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Antes se sembraban los cinco como <c>per_stay</c></b> y el comentario
+    /// decía que «en V1 todos son por estancia». No era cierto del negocio: un
+    /// desayuno buffet se cobra por persona, y cobrarlo una sola vez le regala
+    /// el de todos los acompañantes. El dato falso no se notaba porque ninguna
+    /// pantalla leía la columna.
+    /// </para>
+    /// <para>
+    /// El reparto es <b>el que <c>PricingCatalog</c> ya suponía</b> en el motor
+    /// de precios, traído a la tabla que manda. Mientras el motor siga con su
+    /// lista escrita a mano hay dos copias, y por eso coinciden a propósito:
+    /// el día que el motor lea <c>core.Addons</c>, la cifra no cambia.
+    /// </para>
+    /// </remarks>
+    private static AddonPricingType ChargeFor(string name) => name switch
+    {
+        "Desayuno buffet" => AddonPricingType.PerGuest,
+        "Limpieza diaria" => AddonPricingType.PerNight,
+
+        // Traslado, masaje, cena y cuna son cargo único por reserva. El masaje
+        // y la cena son del negocio: se contratan para la pareja, no por
+        // cabeza, y así los cotiza ya el motor.
+        _ => AddonPricingType.PerStay
+    };
+
+    /// <summary>
+    /// La descripción comercial de cada extra sembrado.
+    /// </summary>
+    /// <remarks>
+    /// El catálogo del mock solo tiene nombre y precio, así que la columna
+    /// quedaba en <c>null</c> en las seis filas. Con todas vacías, la pantalla
+    /// de servicios premium enseñaría «Sin descripción» seis veces y no se
+    /// vería ni el truncado ni el buscador por descripción.
+    /// </remarks>
+    private static string? DescriptionFor(string name) => name switch
+    {
+        "Desayuno buffet" =>
+            "Buffet completo en el restaurante principal, de 7:00 a 11:00. Por persona y día.",
+
+        "Traslado aeropuerto" =>
+            "Vehículo privado con chofer, hasta 4 pasajeros. Ida y vuelta incluidas.",
+
+        "Masaje en suite" =>
+            "Masaje relajante de 60 minutos en la propia unidad, con terapeuta certificado.",
+
+        "Cena romántica" =>
+            "Cena de tres tiempos en la playa, con montaje privado y maridaje.",
+
+        "Cuna para bebé" =>
+            "Cuna de viaje con ropa de cama, montada antes de la llegada. Sin cargo.",
+
+        "Limpieza diaria" =>
+            "Servicio de camarista todos los días de la estancia, en lugar del cambio a mitad.",
+
+        _ => null
+    };
 
     /// <summary>
     /// El catálogo de cupones: los tres que redimen las reservas sembradas,

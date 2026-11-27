@@ -549,6 +549,19 @@
     public StayTimes HouseTimes { get; set; } = StayTimes.Fallback;
 
     /// <summary>
+    /// Anticipo sugerido de la propiedad, en tanto por uno.
+    /// </summary>
+    /// <remarks>
+    /// Llega por parámetro y no se calcula aquí: era un <c>0.3m</c> escrito a
+    /// mano que coincidía con el <c>30.00</c> de <c>core.Properties</c> por
+    /// casualidad. Mientras fue así, cambiar el porcentaje en la base no
+    /// cambiaba el anticipo que se le propone a recepción, y nada lo delataba
+    /// porque los dos números eran el mismo.
+    /// </remarks>
+    [Parameter]
+    public decimal DepositRate { get; set; } = 0.30m;
+
+    /// <summary>
     /// Cupones aplicables hoy, ya filtrados por el store. El modal no decide
     /// cuáles valen: solo busca el que se escribió dentro de esta lista.
     /// </summary>
@@ -965,9 +978,9 @@
             SelectedAddons(),
             ResolvedCoupon?.Percent ?? 0m);
 
-        // El anticipo sugerido es el 30% del total recalculado.
+        // El anticipo sugerido sale de la propiedad, no de una constante.
         if (_draft.RegisterDeposit && _quote.IsValid)
-            _draft.DepositAmount = Math.Round(_quote.Total * 0.3m, 2);
+            _draft.DepositAmount = Math.Round(_quote.Total * DepositRate, 2);
     }
 
     private IReadOnlyList<BookingAddon> SelectedAddons() =>
@@ -998,7 +1011,7 @@
     {
         _draft.RegisterDeposit = enabled;
         _draft.DepositAmount = enabled && _quote.IsValid
-            ? Math.Round(_quote.Total * 0.3m, 2)
+            ? Math.Round(_quote.Total * DepositRate, 2)
             : 0m;
     }
 

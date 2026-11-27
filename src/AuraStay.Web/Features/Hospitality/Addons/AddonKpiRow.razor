@@ -1,0 +1,80 @@
+@* Tira de 4 mini-KPIs, mismo molde que Reservaciones, Bloqueos, Reglas,
+   Motor y Cupones.
+
+   Hablan del catálogo entero, no de lo que el filtro deja ver: un indicador
+   que cambiara al teclear en el buscador sería un recuento de la tabla. *@
+
+<div class="row g-3 mb-3">
+    @foreach (var card in _cards)
+    {
+        <div class="col-xl-3 col-sm-6" @key="card.Title">
+            <div class="card custom-card h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="lh-1">
+                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
+                                <i class="@card.Icon fs-5"></i>
+                            </span>
+                        </div>
+                        <div class="flex-fill">
+                            <span class="text-muted fs-12 d-block">@card.Title</span>
+                            <h5 class="fw-semibold mb-0 text-truncate">@card.Value</h5>
+                        </div>
+                    </div>
+                    <span class="text-muted fs-11 d-block mt-2">@card.Caption</span>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public AddonKpis Kpis { get; set; } = AddonKpis.Empty;
+
+    private sealed record KpiCard(
+        string Title, string Value, string Caption, string Icon, string AvatarClass);
+
+    private IReadOnlyList<KpiCard> _cards = [];
+
+    protected override void OnParametersSet() =>
+        _cards =
+        [
+            new("Servicios activos",
+                Kpis.ActiveCount.ToString("N0", Money.Culture),
+                "Encendidos y visibles en el checkout web y en recepción",
+                "ti ti-armchair",
+                "bg-primary"),
+
+            new("Contratados (mes)",
+                Kpis.SalesThisMonth.ToString("N0", Money.Culture),
+                "Veces que se añadió un extra a una reserva confirmada",
+                "ti ti-shopping-cart-plus",
+                "bg-success"),
+
+            new("Ingresos por extras (mes)",
+                Money.Format(Kpis.RevenueThisMonth),
+                "Suma de las líneas vendidas en reservas confirmadas de este mes",
+                "ti ti-cash-banknote",
+                "bg-info"),
+
+            // El más vendido se decide por dinero, no por número de ventas:
+            // cuarenta cunas gratis no son el servicio estrella, y coronarlas
+            // mandaría a gerencia a promocionar lo que no deja margen.
+            Kpis.TopSeller is { } top
+                ? new KpiCard("Más vendido",
+                    top.Name,
+                    $"{top.Sales:N0} {(top.Sales == 1 ? "venta" : "ventas")} · {Money.Format(top.Revenue)} este mes",
+                    "ti ti-star",
+                    "bg-warning")
+
+                // Sin ventas no se inventa un campeón: un «—» dice que el mes
+                // está en blanco, y un nombre cualquiera al lado de $0 se lee
+                // como un fallo de cálculo.
+                : new KpiCard("Más vendido",
+                    "—",
+                    "Todavía no se ha contratado ningún extra este mes",
+                    "ti ti-star",
+                    "bg-light text-muted")
+        ];
+}

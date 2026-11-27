@@ -1,0 +1,13 @@
+@using AuraStay.Web.Features.Hospitality.Addons
+@using AuraStay.Web.Features.Hospitality.Addons.Models
+@using AuraStay.Web.Features.Hospitality.Addons.Services
+
+@* Money vive en Reservaciones, que es su dueño. *@
+@using AuraStay.Web.Features.Hospitality.Bookings.Models
+
+@* El dominio NO se importa entero, y es a propósito: BookingStatus y
+   BookingSource existen con ese mismo nombre en Bookings.Models, así que las
+   dos importaciones juntas dejarían el nombre ambiguo en cuanto alguien lo
+   escribiera. Quien necesite el enum del tipo de cobro usa el alias `D`, como
+   hace el modal de Cupones. Los textos de AddonPricingType son extensiones y
+   viven en Addons.Models, así que `tipo.Label()` funciona sin importar nada. *@

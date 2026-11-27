@@ -46,6 +46,27 @@ public interface IBookingStore
     Task<StayTimes> GetStayTimesAsync(CancellationToken ct = default);
 
     /// <summary>
+    /// Anticipo sugerido de la propiedad, en tanto por uno (<c>0.30</c>).
+    /// </summary>
+    /// <remarks>
+    /// Está en el contrato por lo mismo que el horario: es un ajuste de la
+    /// propiedad que el modal de alta necesita y que no debe adivinar. Lo
+    /// adivinaba —llevaba un <c>0.3m</c> escrito a mano— y coincidía con el
+    /// <c>30.00</c> de la base por casualidad, no porque nada lo atara.
+    /// </remarks>
+    Task<decimal> GetDepositRateAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Si la propiedad ofrece concierge por WhatsApp.
+    /// </summary>
+    /// <remarks>
+    /// Era un <c>const true</c> en Reservaciones y en Disponibilidad, a la
+    /// espera del módulo CMS. La columna existe desde la migración inicial y
+    /// ahora hay una pantalla que la escribe, así que ya no espera a nada.
+    /// </remarks>
+    Task<bool> GetWhatsAppEnabledAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// Los cupones que se pueden aplicar <b>hoy</b>: activos, en vigencia, con
     /// usos disponibles y de porcentaje.
     /// </summary>

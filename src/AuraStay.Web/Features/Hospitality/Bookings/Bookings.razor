@@ -78,16 +78,21 @@ else
                  Units="_units"
                  AvailableAddons="_addons"
                  HouseTimes="_houseTimes"
+                 DepositRate="_depositRate"
                  Coupons="_coupons"
                  OnClose="CloseNewBooking"
                  OnCreate="CreateBookingAsync" />
 
 @code {
     /// <summary>
-    /// Switch <c>whatsapp_enabled</c>. Hardcodeado mientras el módulo CMS no
-    /// exponga la configuración de la propiedad.
+    /// Switch <c>whatsapp_enabled</c> de la propiedad.
     /// </summary>
-    private const bool WhatsAppEnabled = true;
+    /// <remarks>
+    /// Era un <c>const true</c> a la espera del módulo CMS. Ya no espera a
+    /// nada: la columna está en <c>core.Properties</c> desde la migración
+    /// inicial y la pantalla de Propiedad la escribe.
+    /// </remarks>
+    private bool WhatsAppEnabled { get; set; } = true;
 
     private BookingFilter _filter = new();
     private IReadOnlyList<Booking> _bookings = [];
@@ -100,6 +105,9 @@ else
 
     /// <summary>Horario estandar de la propiedad, para las horas del modal de alta.</summary>
     private StayTimes _houseTimes = StayTimes.Fallback;
+
+    /// <summary>Anticipo sugerido de la propiedad, en tanto por uno.</summary>
+    private decimal _depositRate = 0.30m;
 
     /// <summary>Cupones aplicables hoy, ya filtrados por el store.</summary>
     private IReadOnlyList<Coupon> _coupons = [];
@@ -139,6 +147,12 @@ else
         _addons = await Store.GetAddonsAsync();
         _houseTimes = await Store.GetStayTimesAsync();
         _coupons = await Store.GetCouponsAsync();
+
+        // Ajustes de la propiedad. Se leen una vez al entrar, como los
+        // catálogos: los cambia la pantalla de Propiedad, y esa navegación
+        // vuelve a pasar por aquí.
+        _depositRate = await Store.GetDepositRateAsync();
+        WhatsAppEnabled = await Store.GetWhatsAppEnabledAsync();
 
         ApplyQueryPreset();
 

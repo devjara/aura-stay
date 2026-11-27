@@ -83,6 +83,14 @@ public sealed class BookingMockService : IBookingStore
     public Task<StayTimes> GetStayTimesAsync(CancellationToken ct = default) =>
         Task.FromResult(StayTimes.Fallback);
 
+    /// <summary>El 30% de costumbre. Mismo motivo: aquí no hay propiedad que leer.</summary>
+    public Task<decimal> GetDepositRateAsync(CancellationToken ct = default) =>
+        Task.FromResult(0.30m);
+
+    /// <summary>Encendido, que es como arranca una propiedad nueva.</summary>
+    public Task<bool> GetWhatsAppEnabledAsync(CancellationToken ct = default) =>
+        Task.FromResult(true);
+
     public Task<IReadOnlyList<BookingAddon>> GetAddonsAsync(CancellationToken ct = default) =>
         Task.FromResult(AvailableAddons);
 
