@@ -85,59 +85,159 @@
                             </select>
                         </div>
 
+                        @* ── El evento ── *@
                         <div class="col-12">
-                            <div class="row g-3 border-top pt-3">
+                            <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2 mt-2">Evento</h6>
+                            <div class="card custom-card shadow-none border mb-0">
+                                <div class="card-body py-3">
+                                    <div class="row g-3">
 
-                                <div class="col-md-4">
-                                    <span class="text-muted fs-11 d-block">Fecha deseada</span>
-                                    <span class="fw-semibold">@row.DateLabel</span>
-                                    <span class="text-muted fs-11 d-block">@row.CountdownLabel(Today)</span>
-                                </div>
+                                        <div class="col-md-4">
+                                            <span class="text-muted fs-11 d-block mb-1">Fecha deseada</span>
+                                            <span class="d-block fw-medium">@row.DateLabel</span>
+                                            <span class="text-muted fs-11 d-block">@row.CountdownLabel(Today)</span>
+                                        </div>
 
-                                <div class="col-md-4">
-                                    <span class="text-muted fs-11 d-block">Invitados estimados</span>
-                                    <span class="fw-semibold">@row.GuestsLabel</span>
-                                    @if (row.IsGroup)
-                                    {
-                                        <span class="badge bg-primary-transparent fw-normal fs-11">
-                                            Grupo +@InquiryRow.GroupThreshold
-                                        </span>
-                                    }
-                                </div>
+                                        <div class="col-md-4">
+                                            <span class="text-muted fs-11 d-block mb-1">Invitados estimados</span>
+                                            <span class="d-block fw-medium">@row.GuestsLabel</span>
+                                            @if (row.IsGroup)
+                                            {
+                                                <span class="badge bg-primary-transparent fw-normal fs-10 mt-1">
+                                                    Grupo +@InquiryRow.GroupThreshold
+                                                </span>
+                                            }
+                                        </div>
 
-                                <div class="col-md-4">
-                                    <span class="text-muted fs-11 d-block">Reserva la fecha</span>
-                                    <span class="fw-semibold">
-                                        @(row.BlocksWeddingDate ? "Sí, en exclusiva" : "No")
-                                    </span>
+                                        <div class="col-md-4">
+                                            <span class="text-muted fs-11 d-block mb-1">Reserva la fecha</span>
+                                            @if (row.BlocksWeddingDate)
+                                            {
+                                                <span class="d-inline-flex align-items-center gap-1 fw-medium">
+                                                    <i class="ti ti-lock text-warning"></i>Sí, en exclusiva
+                                                </span>
+                                                <span class="text-muted fs-11 d-block">
+                                                    Solo cabe una boda confirmada ese día
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="d-block fw-medium text-muted">No</span>
+                                            }
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="col-12 border-top pt-3">
-                            <span class="text-muted fs-11 d-block mb-1">Contacto</span>
-                            <span class="d-block fw-semibold">@row.ClientName</span>
-                            <span class="d-block fs-12">
-                                <i class="ti ti-mail me-1 text-muted"></i>@row.ClientEmail
-                            </span>
-                            @if (row.ClientPhone is { Length: > 0 } phone)
-                            {
-                                <span class="d-block fs-12">
-                                    <i class="ti ti-brand-whatsapp me-1 text-muted"></i>@phone
-                                </span>
-                            }
+                        @* ── Contacto ──
+                           Era cuatro líneas seguidas sin aire —nombre, correo y
+                           teléfono apilados a `fs-12`— y ninguna se podía usar:
+                           el correo y el teléfono eran texto, así que escribirle
+                           al cliente pasaba por seleccionar y copiar.
+
+                           Ahora es la misma ficha que el panel de Reservaciones:
+                           avatar, nombre, y cada vía de contacto en su propia
+                           fila con su acción al final. Es lo que se mira
+                           mientras se contesta, así que es lo que menos puede
+                           estar amontonado. *@
+                        <div class="col-12">
+                            <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2 mt-2">Contacto</h6>
+                            <div class="card custom-card shadow-none border mb-0">
+                                <div class="card-body py-3">
+
+                                    <div class="d-flex align-items-center gap-3 mb-3">
+                                        <span class="avatar avatar-md avatar-rounded bg-primary-transparent fw-semibold">
+                                            @row.ClientInitials
+                                        </span>
+                                        <div class="flex-fill">
+                                            <span class="d-block fw-medium">@row.ClientName</span>
+                                            <span class="d-block text-muted fs-11">
+                                                Cliente de la solicitud
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <ul class="list-unstyled mb-0">
+
+                                        <li class="d-flex align-items-center gap-2 border-top pt-2 mt-2">
+                                            <i class="ti ti-mail text-muted"></i>
+                                            <span class="fs-12 flex-fill text-break">@row.ClientEmail</span>
+                                            <a class="btn btn-sm btn-icon btn-light flex-shrink-0"
+                                               href="@MailtoLink(row)"
+                                               title="Escribir un correo a @row.ClientEmail"
+                                               aria-label="Escribir un correo al cliente">
+                                                <i class="ti ti-send"></i>
+                                            </a>
+                                        </li>
+
+                                        @if (row.ClientPhone is { Length: > 0 } phone)
+                                        {
+                                            <li class="d-flex align-items-center gap-2 border-top pt-2 mt-2">
+                                                <i class="ti ti-phone text-muted"></i>
+                                                <span class="fs-12 flex-fill">@phone</span>
+
+                                                @* Sin los dígitos completos el
+                                                   enlace de wa.me no lleva a
+                                                   ningún sitio, así que se
+                                                   deshabilita en vez de ofrecer
+                                                   uno roto. Lo decide el mismo
+                                                   `PhoneForWhatsApp` que usan
+                                                   Reservaciones y Propiedad. *@
+                                                @if (row.WhatsAppDigits is { Length: > 0 } digits)
+                                                {
+                                                    <a class="btn btn-sm btn-icon btn-success-light flex-shrink-0"
+                                                       href="@WhatsAppLink(digits, row)"
+                                                       target="_blank" rel="noopener noreferrer"
+                                                       title="Escribir por WhatsApp a @phone"
+                                                       aria-label="Escribir por WhatsApp al cliente">
+                                                        <i class="ti ti-brand-whatsapp"></i>
+                                                    </a>
+                                                }
+                                                else
+                                                {
+                                                    <button type="button" disabled
+                                                            class="btn btn-sm btn-icon btn-light flex-shrink-0"
+                                                            title="El teléfono está incompleto para WhatsApp"
+                                                            aria-label="Teléfono incompleto para WhatsApp">
+                                                        <i class="ti ti-brand-whatsapp"></i>
+                                                    </button>
+                                                }
+                                            </li>
+                                        }
+                                        else
+                                        {
+                                            <li class="d-flex align-items-center gap-2 border-top pt-2 mt-2">
+                                                <i class="ti ti-phone-off text-muted"></i>
+                                                <span class="fs-12 text-muted flex-fill">
+                                                    No dejó teléfono
+                                                </span>
+                                            </li>
+                                        }
+                                    </ul>
+                                </div>
+                            </div>
                         </div>
 
+                        @* ── Notas ── *@
                         <div class="col-12">
-                            <span class="text-muted fs-11 d-block mb-1">Notas y visión del cliente</span>
-                            @if (row.Notes is { Length: > 0 } notes)
-                            {
-                                <p class="fs-12 mb-0" style="white-space: pre-wrap;">@notes</p>
-                            }
-                            else
-                            {
-                                <span class="text-muted fs-12">Sin notas.</span>
-                            }
+                            <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2 mt-2">
+                                Notas y visión del cliente
+                            </h6>
+                            <div class="card custom-card shadow-none border mb-0">
+                                <div class="card-body py-3">
+                                    @if (row.Notes is { Length: > 0 } notes)
+                                    {
+                                        <p class="fs-12 mb-0" style="white-space: pre-wrap;">@notes</p>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted fs-12">
+                                            <i class="ti ti-note-off me-1"></i>Sin notas.
+                                        </span>
+                                    }
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -283,6 +383,36 @@
         }
 
         _busy = false;
+    }
+
+    // ───────────────────── Enlaces de contacto ─────────────────────
+
+    /// <summary>
+    /// Correo con el asunto ya puesto.
+    /// </summary>
+    /// <remarks>
+    /// El asunto lleva el título de la solicitud porque el cliente que pidió
+    /// presupuesto para una boda y otro para una cena de empresa reciben el
+    /// mismo correo si no se dice de qué va.
+    /// </remarks>
+    private static string MailtoLink(InquiryRow row)
+    {
+        var subject = Uri.EscapeDataString($"AuraStay · {row.Title}");
+        return $"mailto:{row.ClientEmail}?subject={subject}";
+    }
+
+    /// <summary>Mensaje de arranque, sin prometer importes ni fechas firmes.</summary>
+    /// <remarks>
+    /// Dice «sobre su solicitud» y no «su evento confirmado» a propósito: el
+    /// lead puede estar en Nueva, y el resumen que se copia al portapapeles ya
+    /// tiene cuidado de lo mismo.
+    /// </remarks>
+    private static string WhatsAppLink(string digits, InquiryRow row)
+    {
+        var message = $"Hola {row.ClientName}, le escribimos de AuraStay sobre su solicitud "
+                    + $"«{row.Title}».";
+
+        return $"https://wa.me/{digits}?text={Uri.EscapeDataString(message)}";
     }
 
     private async Task CopySummaryAsync()

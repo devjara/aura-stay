@@ -1,5 +1,6 @@
 using System.Globalization;
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Input;
 
 namespace AuraStay.Web.Features.Events.Leads.Models;
 
@@ -31,21 +32,90 @@ public sealed record InquiryRow(
 
     public string CoordinatorLabel => AssignedToName ?? "Sin asignar";
 
-    /// <summary>«VS» para «Valeria Sosa»; una sola letra si no hay apellido.</summary>
-    public string Initials
+    /// <summary>
+    /// Iniciales del <b>coordinador</b> asignado: «VS» para «Valeria Sosa».
+    /// </summary>
+    /// <remarks>
+    /// Se llamaba <c>Initials</c> a secas, y el nombre era una trampa: en una
+    /// fila cuyo protagonista es el cliente, «las iniciales» se leen como las
+    /// suyas. Al montar el avatar del contacto en el modal de detalle se usó
+    /// esta, y el avatar de «Fernanda Caballero» salió con una «R», la de
+    /// Recepción. Compilaba, y las pruebas seguían en verde porque probaban
+    /// justo lo que esta propiedad hace.
+    ///
+    /// El arreglo no fue cambiar la llamada sino el nombre, para que la
+    /// confusión no se pueda repetir: ahora cada una dice de quién es, y
+    /// <see cref="ClientInitials"/> existe para el otro caso.
+    /// </remarks>
+    public string CoordinatorInitials => InitialsOf(AssignedToName);
+
+    /// <summary>Iniciales del <b>cliente</b> que mandó la solicitud.</summary>
+    public string ClientInitials => InitialsOf(ClientName);
+
+    /// <summary>
+    /// Los dígitos que pide <c>wa.me</c>, o cadena vacía si no se le puede
+    /// escribir por WhatsApp con garantías.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Un número que ya trae «+» se respeta tal cual, sin pasarlo por el
+    /// sanitizador.</b> Aquí no sirve llamar a
+    /// <c>InputSanitizer.PhoneForWhatsApp</c> a secas, como hacen Reservaciones
+    /// y Propiedad, por una diferencia del modelo:
+    /// <c>events.PrivateEventInquiries</c> guarda el teléfono como texto y
+    /// <b>no tiene columna de país</b>, mientras que una reserva sí la lleva.
+    /// Sin país, el sanitizador asume el de por defecto —México—, recorta a
+    /// diez dígitos y pega un «52» delante.
+    /// </para>
+    /// <para>
+    /// Esto se vio en el navegador y no en una prueba: el «+39 348 221 7745»
+    /// de una clienta italiana salía como <c>wa.me/523934822177</c>, que es un
+    /// número mexicano verosímil y equivocado. <b>Es peor que un enlace
+    /// roto</b>: uno roto no lleva a nadie, y este puede llevar a otra persona.
+    /// </para>
+    /// <para>
+    /// La regla no adivina: con «+» delante el número ya es internacional y
+    /// sus dígitos son los buenos; sin «+», es nacional y ahí sí decide el
+    /// sanitizador. El tope de 15 es el de E.164 y el mínimo de 8 evita que un
+    /// número a medio teclear produzca un enlace.
+    /// </para>
+    /// <para>
+    /// Vive en el modelo y no en el modal <b>porque el fallo entró por estar
+    /// escrito en un <c>.razor</c></b>, donde no lo alcanzaba ninguna prueba.
+    /// </para>
+    /// </remarks>
+    public string WhatsAppDigits
     {
         get
         {
-            var parts = (AssignedToName ?? "")
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (ClientPhone is not { Length: > 0 } phone)
+                return string.Empty;
 
-            return parts.Length switch
+            if (phone.TrimStart().StartsWith('+'))
             {
-                0 => "—",
-                1 => parts[0][..1].ToUpper(Culture),
-                _ => $"{parts[0][0]}{parts[^1][0]}".ToUpper(Culture)
-            };
+                var digits = InputSanitizer.Digits(phone);
+                return digits.Length is >= 8 and <= 15 ? digits : string.Empty;
+            }
+
+            return InputSanitizer.PhoneForWhatsApp(phone);
         }
+    }
+
+    /// <summary>Se le puede escribir por WhatsApp sin inventarle el número.</summary>
+    public bool HasReachablePhone => WhatsAppDigits.Length > 0;
+
+    /// <summary>«VS» para «Valeria Sosa»; una sola letra si no hay apellido.</summary>
+    private static string InitialsOf(string? fullName)
+    {
+        var parts = (fullName ?? "")
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        return parts.Length switch
+        {
+            0 => "—",
+            1 => parts[0][..1].ToUpper(Culture),
+            _ => $"{parts[0][0]}{parts[^1][0]}".ToUpper(Culture)
+        };
     }
 
     /// <summary>«14 nov 2026».</summary>

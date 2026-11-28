@@ -215,9 +215,92 @@ public class LeadTests
     [InlineData("Valeria Sosa", "VS")]
     [InlineData("Recepción", "R")]
     [InlineData("Ana María Ruiz", "AR")]  // primera y última, no la de en medio
-    public void Initials_take_the_first_and_last_name(string name, string expected)
+    public void Coordinator_initials_take_the_first_and_last_name(string name, string expected)
     {
-        Assert.Equal(expected, Row(assignedTo: Guid.NewGuid(), assignedName: name).Initials);
+        Assert.Equal(
+            expected,
+            Row(assignedTo: Guid.NewGuid(), assignedName: name).CoordinatorInitials);
+    }
+
+    [Theory]
+    [InlineData("Fernanda Caballero", "FC")]
+    [InlineData("Giulia", "G")]
+    [InlineData("Ana María Ruiz", "AR")]
+    public void Client_initials_come_from_the_client(string name, string expected)
+    {
+        Assert.Equal(expected, Row(client: name).ClientInitials);
+    }
+
+    // ───────────────── El enlace de WhatsApp ─────────────────
+
+    /// <summary>
+    /// Un número internacional conserva su propia lada.
+    /// </summary>
+    /// <remarks>
+    /// <b>Esta es la prueba del fallo que destapó la pasada de navegador.</b>
+    /// El teléfono de una solicitud se guarda como texto y sin columna de
+    /// país, así que pasarlo por el sanitizador a secas le aplicaba México:
+    /// el «+39 348 221 7745» de una clienta italiana salía como
+    /// <c>wa.me/523934822177</c> —recortado a diez dígitos y con un «52»
+    /// delante—, un número mexicano verosímil y de otra persona.
+    ///
+    /// Ni el compilador ni las pruebas lo veían porque el cálculo estaba
+    /// escrito dentro del <c>.razor</c>, donde no llegaba ninguna. Por eso
+    /// vive ahora en el modelo.
+    /// </remarks>
+    [Theory]
+    [InlineData("+39 348 221 7745", "393482217745")]   // Italia
+    [InlineData("+1 305 555 0123", "13055550123")]     // Estados Unidos
+    [InlineData("+52 55 2240 7781", "525522407781")]   // México, ya internacional
+    public void Un_telefono_con_mas_conserva_su_propia_lada(string phone, string expected)
+    {
+        Assert.Equal(expected, Row(phone: phone).WhatsAppDigits);
+    }
+
+    /// <summary>Sin «+» es un número nacional, y ahí sí manda el país por defecto.</summary>
+    [Fact]
+    public void Un_telefono_nacional_recibe_la_lada_de_mexico()
+    {
+        Assert.Equal("525522407781", Row(phone: "55 2240 7781").WhatsAppDigits);
+    }
+
+    /// <summary>
+    /// Lo que no da un enlace. Más vale un botón apagado que uno que marca a
+    /// un desconocido.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]           // no dejó teléfono
+    [InlineData("")]
+    [InlineData("+39 348")]      // a medio teclear
+    [InlineData("12345")]        // demasiado corto para nada
+    public void Un_telefono_que_no_sirve_no_produce_enlace(string? phone)
+    {
+        var row = Row(phone: phone);
+
+        Assert.Equal("", row.WhatsAppDigits);
+        Assert.False(row.HasReachablePhone);
+    }
+
+    /// <summary>
+    /// Las dos iniciales son de personas distintas, y eso es el punto.
+    /// </summary>
+    /// <remarks>
+    /// Esta prueba existe por un fallo concreto: el avatar del contacto en el
+    /// modal de detalle usaba <c>Initials</c> —que era la del coordinador— y
+    /// «Fernanda Caballero» salía con la «R» de Recepción. Compilaba y las
+    /// pruebas seguían verdes, porque la que había probaba exactamente lo que
+    /// la propiedad hacía; lo que faltaba era una que las separase.
+    /// </remarks>
+    [Fact]
+    public void Las_iniciales_del_cliente_y_las_del_coordinador_no_se_confunden()
+    {
+        var row = Row(
+            client: "Fernanda Caballero",
+            assignedTo: Guid.NewGuid(),
+            assignedName: "Recepción");
+
+        Assert.Equal("FC", row.ClientInitials);
+        Assert.Equal("R", row.CoordinatorInitials);
     }
 
     [Fact]
