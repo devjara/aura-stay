@@ -1,7 +1,7 @@
 @using FlatpickrBlazor
 @using FlatpickrBlazor.Components
 @page "/hospitality/pricing"
-@inject RateRuleMockService Rates
+@inject RateRuleService Rates
 @inject AvailabilityMockService Availability
 @inject NavigationManager Nav
 @inject IJSRuntime Js
@@ -414,6 +414,12 @@
 
     protected override async Task OnInitializedAsync()
     {
+        // Esta pantalla lee `Rates.Rules` y `Rates.Units` directamente, sin
+        // pasar por QueryAsync, así que la instantánea hay que pedirla. Sin
+        // esto las dos listas llegan vacías y el simulador concluye que no hay
+        // ninguna regla: cotizaría todo a tarifa base sin avisar de nada.
+        await Rates.EnsureLoadedAsync();
+
         _checkIn = Rates.Today.AddDays(1);
         _checkOut = _checkIn.AddDays(3);
 

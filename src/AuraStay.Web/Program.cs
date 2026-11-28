@@ -244,15 +244,26 @@ builder.Services.AddScoped<AgendaService>();
 builder.Services.AddScoped<LeadService>();
 builder.Services.AddScoped<IcalSyncService>();
 
-            // El mock sigue registrado porque no es solo datos de prueba: es el
-            // GENERADOR de la semilla, y Disponibilidad y Reglas de tarifa le
-            // piden las unidades y la lista de reservas mientras no tengan su
-            // propio servicio con EF Core. Las dos pantallas iran mostrando
-            // datos distintos hasta que se pasen tambien.
+            // Reglas de tarifa contra core.RateRules.
+            // Scoped como los demas, y por un motivo extra: lleva una
+            // instantanea de reglas y unidades que dura el circuito, porque
+            // resolver "quien cobra esta noche" se pregunta una vez por noche.
+            builder.Services.AddScoped<RateRuleService>();
+
+            // Los mocks siguen registrados porque no son solo datos de prueba:
+            // son el GENERADOR de la semilla. Lo que queda leyendo de ellos
+            // son Disponibilidad y Bloqueos manuales, que comparten el mismo
+            // almacen de bloqueos y por eso tienen que pasar juntas. Esas dos
+            // pantallas enseñan fechas que se recalculan en cada arranque, asi
+            // que se separan de Reservaciones un dia mas cada dia.
             builder.Services.AddScoped<BookingMockService>();        // una copia por circuito
             builder.Services.AddScoped<AvailabilityMockService>();   // depende del de reservas
             builder.Services.AddScoped<ManualBlockMockService>();    // lee los bloqueos del de disponibilidad
-            builder.Services.AddScoped<RateRuleMockService>();       // dueño de las reglas de tarifa
+
+            // Ya no lo lee ninguna pantalla: Reglas de tarifa y Motor de
+            // precios pasaron a RateRuleService. Se queda solo porque
+            // DatabaseSeeder le pide la jerarquia que siembra.
+            builder.Services.AddScoped<RateRuleMockService>();
 
             builder.Services.AddHttpContextAccessor();    
             builder.Services.AddDistributedMemoryCache();  

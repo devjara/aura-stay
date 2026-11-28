@@ -1,5 +1,5 @@
 @page "/hospitality/rate-rules"
-@inject RateRuleMockService Store
+@inject RateRuleService Store
 
 @*
     Vista de Reglas de tarifa (Features/Hospitality/RateRules).
@@ -88,12 +88,11 @@ else
                OnCheckOverlaps="CheckOverlapsAsync" />
 
 @code {
-    /// <summary>
-    /// Quién firma las reglas creadas aquí. Hardcodeado mientras no haya
-    /// autenticación, igual que en Bloqueos manuales.
-    /// </summary>
-    private const string CurrentStaff = "Gerencia";
-
+    // Ya no hay `CurrentStaff = "Gerencia"`: la regla la firma quien está en
+    // la sesión. El servicio lo resuelve de SessionUser y escribe la FK a
+    // auth.Users, así que la página no tiene de qué opinar. Esta constante
+    // llevaba en la bitácora como hardcodeada «a la espera de otros módulos»,
+    // y lo que faltaba era que la tabla guardara el autor.
     private RateRuleFilter _filter = new();
     private IReadOnlyList<RateRule> _rules = [];
     private RateRuleKpis _kpis = RateRuleKpis.Empty;
@@ -244,8 +243,7 @@ else
         {
             var created = await Store.CreateManyAsync(
                 request.UnitNames, request.Name, request.From, request.Through, request.Days,
-                request.RatePerNight, request.MinNights, request.Priority, request.IsActive,
-                CurrentStaff);
+                request.RatePerNight, request.MinNights, request.Priority, request.IsActive);
 
             if (created.Count == 0)
                 return ["No se pudo crear la regla: revisa fechas, días y tarifa."];
