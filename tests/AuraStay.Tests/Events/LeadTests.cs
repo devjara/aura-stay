@@ -252,14 +252,14 @@ public class LeadTests
     [InlineData("+39 348 221 7745", "393482217745")]   // Italia
     [InlineData("+1 305 555 0123", "13055550123")]     // Estados Unidos
     [InlineData("+52 55 2240 7781", "525522407781")]   // México, ya internacional
-    public void Un_telefono_con_mas_conserva_su_propia_lada(string phone, string expected)
+    public void A_phone_with_a_plus_keeps_its_own_dial_code(string phone, string expected)
     {
         Assert.Equal(expected, Row(phone: phone).WhatsAppDigits);
     }
 
     /// <summary>Sin «+» es un número nacional, y ahí sí manda el país por defecto.</summary>
     [Fact]
-    public void Un_telefono_nacional_recibe_la_lada_de_mexico()
+    public void A_national_phone_gets_the_Mexican_dial_code()
     {
         Assert.Equal("525522407781", Row(phone: "55 2240 7781").WhatsAppDigits);
     }
@@ -273,7 +273,7 @@ public class LeadTests
     [InlineData("")]
     [InlineData("+39 348")]      // a medio teclear
     [InlineData("12345")]        // demasiado corto para nada
-    public void Un_telefono_que_no_sirve_no_produce_enlace(string? phone)
+    public void An_unusable_phone_produces_no_link(string? phone)
     {
         var row = Row(phone: phone);
 
@@ -292,7 +292,7 @@ public class LeadTests
     /// la propiedad hacía; lo que faltaba era una que las separase.
     /// </remarks>
     [Fact]
-    public void Las_iniciales_del_cliente_y_las_del_coordinador_no_se_confunden()
+    public void Client_and_coordinator_initials_are_not_confused()
     {
         var row = Row(
             client: "Fernanda Caballero",

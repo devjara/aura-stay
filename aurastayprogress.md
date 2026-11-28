@@ -1823,6 +1823,22 @@ Nombres de migración (`Inicial` → `Initial`, `IdentityEnAuthUsers` →
 `BookingCheckInAndCheckOutTime`) y nombres de métodos de prueba. El castellano
 se queda donde se lee: la prosa, los comentarios y todo lo que ve el usuario.
 
+> **Reforzado el 28 de noviembre**, porque esto escrito así no bastó: en el
+> apartado 25 y en el 26 se colaron **diez métodos de prueba en castellano**
+> —`Un_telefono_que_no_sirve_no_produce_enlace`,
+> `El_bit_cero_es_lunes_y_no_domingo`— en un repositorio donde las otras
+> ochocientas estaban en inglés.
+>
+> **El punto que se escapa son siempre los tests**, y tiene explicación: el
+> nombre de un test es una frase descriptiva, así que sale en el idioma en que
+> se piensa el caso. No es una excepción: **si la frase en inglés pierde el
+> matiz, el matiz va en el `<summary>`**, que para eso está.
+>
+> La regla pasó a [`CLAUDE.md`](CLAUDE.md), que es donde la lee quien empieza,
+> con el `grep` que la comprueba antes de cerrar un cambio. Una convención que
+> solo vive en un párrafo a mitad de una bitácora de 2.300 líneas no es una
+> convención, es un recuerdo.
+
 ### Una trampa de Razor nueva
 
 Dentro de un atributo delimitado por comillas **no hay forma de escribir `""`**

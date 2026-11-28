@@ -44,14 +44,14 @@ public class RateRuleMaskMappingTests
 
     [Theory]
     [MemberData(nameof(EquivalentDays))]
-    public void Cada_dia_vale_lo_mismo_en_las_dos_mascaras(RuleDays model, D.RuleDaysMask row)
+    public void Every_day_has_the_same_value_in_both_masks(RuleDays model, D.RuleDaysMask row)
     {
         Assert.Equal((byte)row, (byte)model);
     }
 
     [Theory]
     [MemberData(nameof(EquivalentDays))]
-    public void El_viaje_de_ida_y_vuelta_conserva_el_valor(RuleDays model, D.RuleDaysMask row)
+    public void A_round_trip_preserves_the_value(RuleDays model, D.RuleDaysMask row)
     {
         var toRow = (D.RuleDaysMask)(byte)model;
         var backToModel = (RuleDays)(byte)toRow;
@@ -70,7 +70,7 @@ public class RateRuleMaskMappingTests
     /// «tres días» y solo cambian cuáles.
     /// </remarks>
     [Fact]
-    public void Los_atajos_del_formulario_suman_los_bits_que_dicen()
+    public void The_form_shortcuts_add_up_the_bits_they_name()
     {
         Assert.Equal(
             (byte)(D.RuleDaysMask.Friday | D.RuleDaysMask.Saturday | D.RuleDaysMask.Sunday),
@@ -92,7 +92,7 @@ public class RateRuleMaskMappingTests
     /// una regla leída de la base con la que se escribió.
     /// </remarks>
     [Fact]
-    public void All_son_exactamente_los_siete_dias()
+    public void All_is_exactly_the_seven_days()
     {
         Assert.Equal(0b0111_1111, (byte)RuleDays.All);
         Assert.Equal(0b0111_1111, (byte)D.RuleDaysMask.All);
@@ -107,7 +107,7 @@ public class RateRuleMaskMappingTests
     /// la insignia de fin de semana.
     /// </remarks>
     [Fact]
-    public void El_bit_cero_es_lunes_y_no_domingo()
+    public void Bit_zero_is_Monday_and_not_Sunday()
     {
         Assert.Equal(1, (byte)RuleDays.Monday);
         Assert.Equal(1, (byte)D.RuleDaysMask.Monday);
@@ -129,7 +129,7 @@ public class RateRuleMaskMappingTests
     [InlineData(DayOfWeek.Friday, 16)]
     [InlineData(DayOfWeek.Saturday, 32)]
     [InlineData(DayOfWeek.Sunday, 64)]
-    public void Cada_dia_de_dotnet_cae_en_su_bit(DayOfWeek day, int expected)
+    public void Every_dotnet_day_falls_on_its_own_bit(DayOfWeek day, int expected)
     {
         Assert.Equal(expected, (byte)D.RuleDaysMaskExtensions.Of(day));
 
