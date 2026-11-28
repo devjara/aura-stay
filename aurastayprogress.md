@@ -1,8 +1,8 @@
 # AuraStay — Progreso
 
-**Última sesión:** 27 de noviembre de 2026
-**Estado al cierre:** compila con 0 errores y 0 warnings · 505/505 tests en verde
-**Rama:** `bloqueos-manuales-y-reglas-de-tarifa`, 16 commits por delante de
+**Última sesión:** 28 de noviembre de 2026
+**Estado al cierre:** compila con 0 errores y 0 warnings · 776/776 tests en verde
+**Rama:** `bloqueos-manuales-y-reglas-de-tarifa`, 18 commits por delante de
 `main`, sin fusionar · **sin remoto configurado**
 
 Bitácora por sesiones, en el orden en que se hizo cada cosa. Para el detalle
@@ -20,6 +20,14 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 > columna estaba desde la migración inicial— y los dos ajustes que figuraban
 > como hardcodeados a la espera de otros módulos ya no lo están. Apartados 17 y
 > 18.
+>
+> **Revisado el 28 de noviembre de 2026**, segunda pasada del día: la cabecera
+> se había quedado en la sesión del 27 —505 tests, 16 commits, tabla de
+> sesiones hasta el apartado 18— mientras el cuerpo ya tenía los apartados 19
+> al 24. Corregido contra el repositorio, y anotadas dos cosas que el
+> documento no registraba: que ya existen **dos tipos llamados `Unit`** y que
+> el consejo de mover `Unit` y `Money` «antes del mapeo de base» se quedó sin
+> plazo, porque el mapeo ya va por diez vistas y cinco migraciones.
 
 | Sesión | Secciones | Commit al cierre |
 |---|---|---|
@@ -27,6 +35,8 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 25 de noviembre de 2026 | 8 – 9 | `e6e301d` |
 | 26 de noviembre de 2026 | 10 – 16 | `8969d74` |
 | 27 de noviembre de 2026 | 17 – 18 | `cb48b1e` |
+| 28 de noviembre de 2026 | 19 – 24 | `ddba3e9` |
+| 28 de noviembre de 2026 (tarde) | 25 | — |
 
 ---
 
@@ -1822,6 +1832,145 @@ método. Se repitió en los dos modales nuevos antes de aprenderlo.
 
 ---
 
+## 25. Reglas de tarifa contra la base — el primer mock que sale
+
+Cuatro vistas leían de mocks. Sale la primera, y se elige **Reglas de tarifa**
+en vez de Disponibilidad —que es la que esta bitácora venía poniendo primera—
+por dos motivos: es la única de las cuatro que **no comparte almacén con
+ninguna otra** (Disponibilidad y Bloqueos manuales se reparten la misma lista
+de bloqueos, así que tienen que pasar juntas), y es la que desbloquea el
+pendiente de dinero: mientras las reglas se regeneraran en cada arranque, no
+tenía sentido enchufarlas al motor.
+
+`core.RateRules` ya estaba entera y sembrada: 15 filas, 14 activas, sobre 5 de
+las 8 unidades. No hizo falta migración.
+
+### Lo que se hizo, y lo que deliberadamente no
+
+| | |
+|---|---|
+| **Nuevo** | `RateRuleService` sobre `core.RateRules`, y `RateRuleResolution` con el criterio |
+| **Repuntado** | `/hospitality/rate-rules` y `/hospitality/pricing` |
+| **Conservado** | `RateRuleMockService`, que sigue siendo el generador de la semilla |
+| **Sin tocar** | `PricingEngineMock`. Las reglas ya persisten; que el motor las lea es el paso siguiente |
+
+### La decisión de fondo: el criterio no se reescribió, se sacó
+
+Al escribir el servicio nuevo había dos caminos. El corto era reimplementar
+dentro de él la resolución —prioridad, desempate por fecha de alta, veredicto
+del traslape, orden de la lista, KPIs—. El resultado habrían sido **dos copias
+del mismo criterio**: una en el servicio que cobra y otra en el que siembra.
+
+Esa es exactamente la forma de fallo que esta bitácora lleva anotada cuatro
+veces: los dos `* 0.3m` del modal de alta, los dos `CultureInfo("es-MX")`, los
+dos catálogos de cupones, el `RoomSubtotal` derivado. **Dos cuentas válidas de
+las que solo una usa el dato bueno**, y ni el compilador ni las pruebas
+distinguen cuál.
+
+Así que el criterio se extrajo a `RateRuleResolution`: estático, puro, se le
+pasan las reglas y contesta. Lo usan el servicio de SQL y el mock de la
+semilla, y tiene un efecto que no se buscaba y es el mejor de los tres: **las
+33 pruebas que ya existían sobre el mock cubren hoy la lógica que ejecuta la
+pantalla contra la base.** Lo que cambió de dueño fue el almacén, no el
+criterio, y las pruebas lo demuestran sin haberlas tocado.
+
+### La instantánea en memoria, y por qué no es pereza
+
+El servicio lee reglas y unidades **una vez por circuito** y las escrituras
+refrescan la copia. No es el patrón de las otras diez vistas, y la razón es
+que la pregunta que hace esta pantalla no es «dame una página de filas» sino
+«¿quién cobra esta noche?», una vez por noche de la estancia —y el simulador
+del motor la hace para los catorce días de la cinta—. Resolver contra SQL
+sería un viaje por noche.
+
+Es el mismo razonamiento con el que Cupones y Servicios premium filtran en
+memoria, y el mismo límite: vale porque son decenas de filas. Cuando dejen de
+serlo, la salida es paginar la tabla, **no** resolver fila a fila contra SQL.
+
+### Tres cosas que el paso a SQL cambió de verdad
+
+**`CurrentStaff = "Gerencia"` desapareció.** Llevaba en la tabla de
+hardcodeados «a la espera de otros módulos», y lo que faltaba no era un módulo:
+era que la tabla guardara el autor. `core.RateRules.CreatedByUserId` es una FK
+a `auth.Users`, así que ahora la regla la firma quien está en la sesión y el
+nombre se lee con un `LEFT JOIN`, igual que en Pagos y Solicitudes. Quedan dos
+constantes iguales en `ManualBlocks.razor` y `Availability.razor`, que salen
+con su slice.
+
+**El alta en lote se volvió todo-o-nada sin pedirlo.** En el mock era un
+`AddRange` sobre una lista y la distinción no existía. Contra la base es una
+sola `SaveChangesAsync`, así que o entran las cuatro cabañas o ninguna.
+
+**Y una escritura ahora puede negarse.** `CreatedByUserId` no admite `null`:
+sin sesión no hay a quién atribuir la regla, y el servicio lo rechaza en vez de
+inventar un GUID. Es el mismo criterio que `SessionUser` aplica en
+Reservaciones —ante la duda, `null` y no un identificador fabricado—.
+
+### La prueba que faltaba: el cast entre las dos máscaras de días
+
+La traducción de los días de la semana es `(RuleDays)(byte)row.DaysOfWeekMask`,
+y se apoya en que **las dos enumeraciones ponen el lunes en el bit 0**. Es
+cierto hoy, son dos enumeraciones independientes, y reordenar cualquiera de las
+dos **seguiría compilando sin un warning**.
+
+Lo que pasaría es que las reglas cobrarían en días distintos de los que
+gerencia marcó: un recargo de fin de semana aplicado de lunes a miércoles.
+Misma familia que la insignia «finde» que no coincidía con su propia fila.
+`RateRuleMaskMappingTests` ata los valores: los siete bits uno por uno, los dos
+atajos compuestos, el ida y vuelta, que `All` sean exactamente siete, y que el
+bit 0 sea lunes y no el domingo de `DayOfWeek`.
+
+**28 pruebas nuevas. De 776 a 804, todas en verde.**
+
+### Verificado contra la base real, y dónde está el límite
+
+Build limpio —0 errores, 0 warnings— y 804/804. Y la pantalla se pidió por
+HTTP con sesión de Gerencia, contra SQL Server:
+
+| Qué | Resultado |
+|---|---|
+| KPIs | 14 activas · 5 vigentes hoy · «Puente de Noviembre» (05 dic, Cabaña Marea) · 5 / 8 unidades |
+| Tabla | 14 reglas, paginadas 1–10 de 14 |
+| Chips de día | **41 encendidos de 70** |
+| Autores | salen de `auth.Users` («Sistema» en las sembradas) |
+| Motor de precios | resuelve «P5 Fin de Semana» el domingo 29 y tarifa base el lunes y el martes |
+
+Los **41 de 70** son el dato que importa: es exactamente la cifra que la
+verificación de la era del mock había anotado. Las máscaras cruzaron a SQL y
+volvieron sin perder un bit —`Entre Semana Baja` = 15, `Fin de Semana` = 112,
+las de temporada = 127— y el cast queda comprobado de punta a punta, no solo
+por la prueba unitaria.
+
+Un KPI sí cambió, y **no es un fallo**: «Vigentes hoy» pasó de 3 a 5. La
+verificación anterior se hizo un jueves, en el que cobran las tres reglas de
+`MondayToThursday`; esta es un sábado, en el que cobran las cinco de
+`FridayToSunday`. La cifra depende del día de la semana a propósito, y esa es
+justamente la distinción entre `Phase` y `AppliesOn` que el modelo lleva
+documentada.
+
+> **El límite, dicho claro: solo está verificada la lectura.** Alta, edición,
+> interruptor de fila y borrado compilan y siguen el patrón de los otros diez
+> servicios, pero **no se han ejercitado**. Las escrituras van por el circuito
+> interactivo de Blazor, que no se puede conducir por HTTP, y la extensión del
+> navegador no estaba conectada. La pasada de navegador de esta pantalla sigue
+> pendiente, como ya estaba —ahora con más que comprobar, porque antes las
+> escrituras iban a una lista en memoria y ahora van a la base.
+
+### Lo que queda de los mocks
+
+| Vista | Estado |
+|---|---|
+| Disponibilidad | mock · **va junta con la siguiente** |
+| Bloqueos manuales | mock · comparte el almacén de bloqueos con Disponibilidad |
+| Motor de precios | lee las reglas de SQL, pero `PricingEngineMock` sigue cotizando con su recargo fijo |
+
+**Once vistas leen de SQL Server y tres no.** Y el reparto de las dos que
+quedan ya no es «pasar una vista»: es decidir quién es el dueño de
+`core.ManualBlocks`, que es la nota de arquitectura (1) de esta bitácora. El
+momento natural que anunciaba —«al entrar EF Core»— es ahora.
+
+---
+
 ## Fallos encontrados y corregidos
 
 Los que costaron tiempo y conviene no repetir:
@@ -1949,7 +2098,14 @@ la tabla, no la pantalla.
 
 ## Estado de las pruebas
 
-**776 tests, todos en verde.** Eran 505; las 271 nuevas son de los apartados 19
+**804 tests, todos en verde.** Eran 776 al cerrar el apartado 24; las 28 nuevas
+son `RateRuleMaskMappingTests`, del apartado 25. El desglose de abajo es el de
+las 776: las reglas de tarifa no ganaron pruebas al pasar a SQL **porque no les
+hacían falta** —el criterio salió a `RateRuleResolution` y las 33 que ya
+existían lo siguen cubriendo—, y lo único que se añadió es lo que antes no
+existía: el puente entre las dos máscaras de días.
+
+Eran 505 antes; las 271 de esa tanda son de los apartados 19
 al 24 y del paginador compartido.
 
 | Área | Tests | Qué cubren |
@@ -2026,22 +2182,36 @@ bitácora. Con ellas **Hospitality queda completo**: no quedan vistas del módul
 por hacer. En orden:
 
 1. **Poner un remoto y empujar.** Sigue siendo lo primero y sigue sin hacerse.
-   Son **20 commits en un solo disco** contando esta bitácora, y el de código
+   Son **20 commits en un solo disco** —18 por delante de `main`— contando esta
+   bitácora, y el de código
    de hoy trae 130 ficheros, 25.700 líneas y dos migraciones aplicadas. Por
    qué esto va primero está en las incidencias, desde el día que se vació el
    `README.md`.
-2. **Los cuatro mocks que quedan.** Disponibilidad, Bloqueos manuales, Reglas
-   de tarifa y Motor de precios son lo único que no lee de SQL, y ahora son
-   minoría: diez vistas contra la base y cuatro contra datos que se regeneran
-   en cada arranque. Disponibilidad sigue siendo la primera, por la misma razón
-   de siempre: su mock recalcula las fechas relativas a hoy y se separa de
-   Reservaciones un día más cada día.
-3. **Enchufar el alta de reservas al motor.** Sin cambios desde la sesión
-   anterior: `PricingEngineMock` cobra un `+25 %` fijo de fin de semana y no
-   consulta las reglas —$8.640 contra $8.400 para la misma estancia—, y con
-   ello caen el mínimo de noches del cupón y los cupones de importe fijo.
+2. **Enchufar el alta de reservas al motor.** Es lo que ha subido de puesto:
+   `PricingEngineMock` cobra un `+25 %` fijo de fin de semana y no consulta las
+   reglas —$8.640 contra $8.400 para la misma estancia—, y con ello caen el
+   mínimo de noches del cupón y los cupones de importe fijo. **Ya no hay excusa
+   de datos**: desde el apartado 25 las reglas viven en `core.RateRules` y
+   `RateRuleResolution.Resolve` contesta quién cobra cada noche, que es
+   exactamente lo que el alta necesita preguntar. Es el único pendiente de la
+   lista que *escribe* números equivocados en la base; los mocks que quedan
+   solo *enseñan* calendarios desfasados.
+3. **Disponibilidad y Bloqueos manuales, juntas.** Son los dos mocks que
+   quedan, y **no se pueden separar**: comparten el almacén de bloqueos, así
+   que liberar uno en una pantalla tiene que verse en la otra. Eso obliga a
+   decidir primero lo de la nota de arquitectura (1) —quién es el dueño de
+   `core.ManualBlocks`—, que es trabajo de diseño y no de traducción. Su mock
+   recalcula las fechas relativas a hoy, así que se separan de Reservaciones un
+   día más cada día.
 4. **Que el motor lea los cupones de la base.** Una línea: inyectar
    `CouponService` en vez de la lista escrita a mano de `PricingCatalog`.
+
+> **Por qué el orden cambió.** Esta sección decía «los cuatro mocks» en el
+> puesto 2 y «Disponibilidad primera». El apartado 25 sacó Reglas de tarifa en
+> su lugar, y fue la decisión correcta por una razón que no estaba escrita
+> aquí: Disponibilidad **no es una vista, son dos**, porque arrastra Bloqueos
+> manuales con ella. Reglas de tarifa era la única de las cuatro que se podía
+> mover sola, y además la que desbloquea el punto 2.
 
 Y antes de enseñarle la aplicación a alguien, en «Datos de desarrollo» siguen
 las cuatro reservas de prueba —dos ocupan inventario— y **tres movimientos de
@@ -2082,8 +2252,8 @@ conviene medirlo.** Un `ti-*` que no existe no da error, mide 0 px; y
 | Pendiente | Nota |
 |---|---|
 | `AppDbContext`, esquemas y migraciones | Modelo relacional ya definido y revisado en [`staydatabase.md`](staydatabase.md): 6 esquemas, 31 tablas, `DeleteBehavior` por relación y las reglas de mapeo. Los servicios mock ya tienen firma `async` para que el cambio no toque los componentes. El orden de trabajo y lo que el código actual tiene que cambiar están en su sección 10 |
-| **`Unit` no tiene `Id`: la clave es el nombre** | `UnitName` se usa en 180 sitios de 27 ficheros y 36 veces en los tests, y todas las FKs del esquema apuntan a `Units.Id`. Es el primer trabajo del mapeo, y va junto con mover `Unit` y `Money` fuera del slice de Bookings |
-| **Cuatro vistas siguen en mocks** | Disponibilidad, Bloqueos manuales, Reglas de tarifa y Motor de precios. Ya son minoría: **diez vistas leen de SQL Server y cuatro no**. Las que quedan dependen de `BookingMockService`, que regenera las fechas relativas a hoy en cada arranque, así que enseñan calendarios distintos de los de Reservaciones y la diferencia crece cada día. Mover Disponibilidad sigue siendo lo siguiente |
+| **`Unit` no tiene `Id`: la clave es el nombre** | Hoy hay **dos tipos `Unit`**: la entidad EF, con `Id`, y el record de vista, sin él. `UnitName` aparece **287 veces en 60 ficheros** —eran 180 en 27, más 36 en tests, antes de las seis vistas nuevas— y todas las FKs del esquema apuntan a `Units.Id`. Va junto con mover `Unit` y `Money` fuera del slice de Bookings. **El plazo de «antes del mapeo» ya pasó**: ver la nota de arquitectura (2) |
+| **Tres vistas siguen en mocks** | ~~Reglas de tarifa~~ salió en el apartado 25. Quedan Disponibilidad, Bloqueos manuales y Motor de precios: **once vistas leen de SQL Server y tres no**. Las dos primeras dependen de `BookingMockService`, que regenera las fechas relativas a hoy en cada arranque, así que enseñan calendarios distintos de los de Reservaciones y la diferencia crece cada día. **Van juntas**, porque comparten el almacén de bloqueos; separarlas haría que liberar un bloqueo en una no se viera en la otra. Eso obliga a resolver primero la nota de arquitectura (1): quién es el dueño de `core.ManualBlocks` |
 | ~~4 vistas de Hospitality restantes~~ | **Resuelto: Hospitality está completo.** Unidades, Pagos, Reportes y Sincronización iCal salieron en los apartados 19 al 22, y el módulo Events empezó con Agenda y Solicitudes privadas (23 y 24) |
 | **Enchufar las reglas de tarifa al motor** | `PricingEngineMock` sigue con su `+25%` de viernes y sábado hardcodeado y no consulta `RateRuleMockService`. **Ya no es una sospecha: para la misma estancia el motor cotiza $8.640 y el modal de alta $8.400** (apartado 15). Mientras siga así, cambiar una regla no cambia lo que se cobra. El simulador de `/hospitality/pricing` ya hace la resolución bien, con el mínimo de noches incluido; el trabajo es que el alta llame a eso en vez de a su tabla de recargos |
 | ~~El catálogo de extras no guarda cómo se cobra~~ | **Era falso y está resuelto.** `core.Addons.PricingType` existía desde la migración inicial; lo que faltaba era que la semilla lo escribiera y que la traducción fila → modelo dejara de tirarlo. Apartado 17 |
@@ -2096,7 +2266,7 @@ conviene medirlo.** Un `ti-*` que no existe no da error, mide 0 px; y
 | Minimal APIs de las 4 pieles | — |
 | Wiring en `Program.cs` | EF, MediatR, FluentValidation, SignalR. EF ya está; faltan MediatR, FluentValidation y SignalR. El `AddSession()` duplicado se quitó al cablear la autenticación: la llamada suelta no configuraba nada y la de abajo es la que manda |
 | Pasada de navegador de Bloqueos manuales | Modal, multi-unidad, banner de conflicto y liberar, con clics |
-| Pasada de navegador de Reglas de tarifa | Modal, chips de día, atajos, aviso de traslape, switch en fila, duplicar y borrado en dos pasos |
+| Pasada de navegador de Reglas de tarifa | Modal, chips de día, atajos, aviso de traslape, switch en fila, duplicar y borrado en dos pasos. **Ahora pesa más que antes**: desde el apartado 25 esas escrituras van a `core.RateRules`, no a una lista en memoria, y son lo único de esa pantalla que no se ha ejercitado. La lectura sí quedó verificada contra SQL por HTTP |
 | Aislamiento multi-propiedad: falta el caso negativo | Ya hay una vista contra EF —Reservaciones, apartado 13— y el filtro global actúa sobre datos reales. Lo que sigue sin probarse es lo único que importa de un filtro: que **oculte** algo. Para eso hace falta la fila de abajo |
 | Segunda propiedad para probar el aislamiento | La semilla trae **una sola** propiedad y sus tres usuarios, así que no existe el escenario donde el filtro tiene algo que ocultar. Hace falta una segunda propiedad con su usuario para ver que no se cruzan |
 | Recuperación de contraseña sin envío | Responde el mensaje genérico y escribe en el log; no hay módulo de notificaciones por donde mandar el correo. El token ya se puede generar: los proveedores de Identity están registrados y `auth.UserTokens` existe |
@@ -2116,7 +2286,7 @@ Dos cosas hardcodeadas a propósito, a la espera de otros módulos:
 | Hardcodeado | Espera a | Dónde |
 |---|---|---|
 | Cultura monetaria `es-MX` | Multi-moneda del CMS | `Money.Culture` **y una copia suelta** en `BookingKpiRow.razor:70` (`new CultureInfo("es-MX")`): dos fuentes de verdad en el dato que esta fila existe para vigilar. Unificar en `Money.Culture` es una línea. **Es lo que mantiene la moneda en “parcial”** en el resumen de la pantalla de Propiedad: se puede guardar EUR y los importes siguen saliendo en pesos |
-| `CurrentStaff = "Recepción"` / `"Gerencia"` | **Ya no espera a nada, y ahora hay de dónde sacarlo**: `SessionUser.FullName` (apartado 13) devuelve el nombre de quien opera, y es lo que firma la bitácora de Reservaciones. Estas tres vistas siguen firmando con una constante | `ManualBlocks.razor`, `Availability.razor`, `RateRules.razor` |
+| `CurrentStaff = "Recepción"` / `"Gerencia"` | **Ya no espera a nada, y ahora hay de dónde sacarlo**: `SessionUser.FullName` (apartado 13) devuelve el nombre de quien opera. `RateRules.razor` **salió de aquí en el apartado 25** —firma quien está en la sesión, por la FK a `auth.Users`—, y resultó que lo que faltaba no era otro módulo sino que la tabla guardara el autor. Quedan dos, y salen con su slice | `ManualBlocks.razor`, `Availability.razor` |
 
 `whatsapp_enabled = true` **salió de esta tabla** en el apartado 18. No esperaba
 al módulo CMS: la columna llevaba poblada desde la migración inicial y lo que
@@ -2148,9 +2318,28 @@ Un tipo que cruza slices no debería vivir dentro de uno de ellos: `Unit` y
 `Money` no son de Reservaciones, solo nacieron ahí. Y el proyecto que existe
 para esto, **`AuraStay.Modules.Contracts`, tiene 0 ficheros `.cs`**.
 
-El momento de moverlos es **antes del mapeo de base**, no después: el
-`AppDbContext` y sus migraciones van a fijar los tipos en el sitio donde estén.
-Motor de precios ya entró como cuarto consumidor —se avisó aquí de que lo haría
-y se hizo igual, porque la alternativa era mover `Unit` y `Money` a mitad de
-una vista—, así que la deuda no ha crecido en forma, solo en número. Moverlos
-luego cuesta una migración de más.
+Aquí decía que el momento de moverlos era **antes del mapeo de base**, porque
+el `AppDbContext` y sus migraciones iban a fijar los tipos donde estuvieran.
+**Ese plazo ya pasó y el consejo se quedó escrito en futuro**: el mapeo lleva
+cinco migraciones y diez vistas leyendo de SQL. Lo que queda no es prevenir la
+deuda, es pagarla con las migraciones ya puestas.
+
+Y pasó lo que el aviso anunciaba, en una forma que no estaba prevista: **hoy
+existen dos tipos llamados `Unit` en la misma solución.**
+
+| | Entidad EF | Record de vista |
+|---|---|---|
+| Dónde | `Common/Persistence/Entities/CoreEntities.cs:58` | `Features/Hospitality/Bookings/Models/Booking.cs:22` |
+| Clave | `Id` (`Guid`) | **ninguna**; se identifica por `Name` |
+| Tarifa | `BasePrice` | `BaseRate` |
+| Además | `PropertyId`, `UnitCategoryId`, `Slug`, `Description` | — |
+
+No es ambigüedad de compilación —viven en namespaces distintos y el seeder los
+alias (`E.Unit` / `MBook.Unit`)—, es que **el mismo concepto tiene dos verdades
+y la de la vista no tiene identidad**. Mientras el record siga siendo el que
+ven las pantallas, cualquier cosa que necesite una FK tiene que volver a buscar
+la unidad por nombre.
+
+El recuento de `UnitName` también creció: la cifra anotada más abajo —180 sitios
+en 27 ficheros, más 36 en tests— es de antes de las seis vistas nuevas. Hoy
+aparece **287 veces en 60 ficheros** contando vistas y pruebas.
