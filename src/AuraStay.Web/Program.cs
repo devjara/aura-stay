@@ -1,4 +1,4 @@
-using AuraStay.Web.Common.Persistence;
+﻿using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Persistence.Entities;
 using AuraStay.Web.Common.Persistence.Interceptors;
 using AuraStay.Web.Common.Security;
@@ -16,6 +16,12 @@ using AuraStay.Web.Features.Hospitality.RateRules.Services;
 using AuraStay.Web.Features.Hospitality.Coupons.Services;
 using AuraStay.Web.Features.Hospitality.Addons.Services;
 using AuraStay.Web.Features.Hospitality.Properties.Services;
+using AuraStay.Web.Features.Hospitality.Payments.Services;
+using AuraStay.Web.Features.Events.Agenda.Services;
+using AuraStay.Web.Features.Events.Leads.Services;
+using AuraStay.Web.Features.Hospitality.IcalSync.Services;
+using AuraStay.Web.Features.Hospitality.Reporting.Services;
+using AuraStay.Web.Features.Hospitality.Units.Services;
 using BlazorColorPicker;
 
 namespace AuraStay.Web
@@ -72,12 +78,6 @@ namespace AuraStay.Web
                     .UseSqlServer(
                         builder.Configuration.GetConnectionString("AuraStay"),
                         sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", "core"))
-
-                    // Rota el sello de seguridad cuando cambia algo que debe
-                    // cerrar las sesiones abiertas de ese usuario: IsActive,
-                    // rol, propiedad o contrasena. Va aqui y no en los sitios
-                    // que escriben, para que no dependa de que nadie se
-                    // acuerde el dia que exista la pantalla de usuarios.
                     .AddInterceptors(services.GetRequiredService<SecurityStampInterceptor>()));
 
             // ── Autenticacion: ASP.NET Core Identity con cookie HttpOnly ──
@@ -100,44 +100,18 @@ namespace AuraStay.Web
             builder.Services.ConfigureApplicationCookie(options =>
                 {
                     options.Cookie.Name = AuthService.CookieName;
-
-                    // Inaccesible desde JavaScript: un XSS no puede leer la
-                    // sesion ni enviarla a otro sitio.
                     options.Cookie.HttpOnly = true;
-
-                    // Solo por HTTPS. En desarrollo tambien, porque la
-                    // aplicacion ya corre con UseHttpsRedirection.
                     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-
-                    // Lax y no Strict: con Strict, llegar al panel desde un
-                    // enlace externo (un correo de aviso, por ejemplo) no
-                    // enviaria la cookie y pareceria que la sesion se perdio.
-                    // Lax ya corta el envio en peticiones POST de otros
-                    // dominios, que es lo que importa para CSRF.
                     options.Cookie.SameSite = SameSiteMode.Lax;
                     options.Cookie.IsEssential = true;
 
                     options.LoginPath = "/login";
                     options.LogoutPath = "/logout";
                     options.AccessDeniedPath = "/login";
-
-                    // Ocho horas de inactividad, renovadas a mitad de camino.
-                    // Un turno de recepcion cabe de sobra, y un equipo
-                    // olvidado abierto no queda con sesion indefinida.
                     options.ExpireTimeSpan = TimeSpan.FromHours(8);
                     options.SlidingExpiration = true;
-
-                    // OJO: se asigna la PROPIEDAD del evento y no el objeto
-                    // Events entero. AddIdentityCookies ya puso ahi el
-                    // validador del sello de seguridad, y sustituir el objeto
-                    // lo borraria en silencio: la sesion dejaria de
-                    // revalidarse y nada lo delataria.
                     options.Events.OnRedirectToLogin = context =>
                     {
-                        // Si el navegador mando la cookie y aun asi estamos
-                        // aqui, es que caduco o dejo de ser valida. Eso
-                        // distingue "se cerro tu sesion" de "nunca entraste",
-                        // que son dos mensajes distintos para el personal.
                         var expired = context.Request.Cookies.ContainsKey(AuthService.CookieName);
 
                         var target = context.RedirectUri;
@@ -163,30 +137,15 @@ namespace AuraStay.Web
                 {
                     options.User.RequireUniqueEmail = true;
 
-                    // Nada de confirmar correo: no hay modulo de
-                    // notificaciones por donde mandar el mensaje, y exigirlo
-                    // dejaria a todo el personal fuera.
                     options.SignIn.RequireConfirmedAccount = false;
                     options.SignIn.RequireConfirmedEmail = false;
                     options.SignIn.RequireConfirmedPhoneNumber = false;
-
-                    // Los interruptores de clase de caracter quedan apagados
-                    // porque la regla del proyecto es "tres clases de cuatro"
-                    // y no "todas": la impone AuraStayPasswordValidator, que
-                    // se suma al validador de serie. La longitud minima se
-                    // deja tambien aqui, para que siga habiendo un suelo si
-                    // algun dia se quita ese validador.
                     options.Password.RequiredLength = PasswordPolicy.MinLength;
                     options.Password.RequiredUniqueChars = 1;
                     options.Password.RequireLowercase = false;
                     options.Password.RequireUppercase = false;
                     options.Password.RequireDigit = false;
                     options.Password.RequireNonAlphanumeric = false;
-
-                    // El bloqueo por cuenta, que ahora persiste en la base y
-                    // sobrevive a un reinicio. El freno por direccion sigue
-                    // siendo LoginThrottle, con limites mas holgados: el
-                    // personal del hotel comparte una IP publica.
                     options.Lockout.MaxFailedAccessAttempts = 5;
                     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(1);
                     options.Lockout.AllowedForNewUsers = true;
@@ -195,9 +154,6 @@ namespace AuraStay.Web
                 .AddSignInManager<AuraStaySignInManager>()
                 .AddClaimsPrincipalFactory<AuraStayClaimsFactory>()
                 .AddPasswordValidator<AuraStayPasswordValidator>()
-
-                // Proveedores de token: los necesita el restablecimiento de
-                // contrasena y, el dia que entre, el segundo factor.
                 .AddDefaultTokenProviders();
 
             // 600.000 iteraciones y no las 100.000 que trae Identity de serie.
@@ -272,6 +228,21 @@ namespace AuraStay.Web
             // cobro de un extra no se podia administrar: un desayuno por
             // huesped se cobraba como cargo unico.
             builder.Services.AddScoped<AddonService>();
+
+            // Inventario de unidades. Las cinco tablas —Units, UnitCategories,
+            // UnitImages, Amenities y UnitAmenities— existen enteras desde la
+            // migracion inicial y las ocho unidades estan sembradas; lo que no
+            // habia era forma de crear una, renombrarla ni retirarla. Las
+            // cinco pantallas anteriores solo las consumian.
+            builder.Services.AddScoped<UnitService>();
+
+// Pagos y cortes. Scoped como los demás: lleva el AppDbContext del circuito,
+// y además SessionUser, porque cada cobro de recepción guarda quién lo tecleó.
+builder.Services.AddScoped<PaymentService>();
+builder.Services.AddScoped<ReportingService>();
+builder.Services.AddScoped<AgendaService>();
+builder.Services.AddScoped<LeadService>();
+builder.Services.AddScoped<IcalSyncService>();
 
             // El mock sigue registrado porque no es solo datos de prueba: es el
             // GENERADOR de la semilla, y Disponibilidad y Reglas de tarifa le

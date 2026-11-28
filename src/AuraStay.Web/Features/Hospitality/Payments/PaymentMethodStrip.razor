@@ -1,0 +1,67 @@
+@* Corte de caja por canal: una tira fina con los cinco métodos.
+
+   Es una faceta, no un filtro más: obedece al periodo, al concepto, al estado
+   y a la búsqueda, pero NO al desplegable de método. Si lo obedeciera, elegir
+   «Efectivo» dejaría los otros cuatro bloques en cero y la tira perdería lo
+   único que sirve, que es comparar canales de un vistazo.
+
+   Cada bloque es además un atajo: pulsarlo filtra por ese método, y volver a
+   pulsarlo lo suelta. Es el gesto que ya se espera de una tira así, y ahorra
+   ir al desplegable para la pregunta más frecuente del cuadre. *@
+
+<div class="card custom-card mb-3">
+    <div class="card-body py-3">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="fw-semibold fs-12">
+                <i class="ti ti-report-money me-1 text-muted"></i>Corte por método de pago
+            </span>
+            <span class="text-muted fs-11">
+                Neto del periodo: cobrado menos devuelto por cada canal
+            </span>
+        </div>
+
+        <div class="row g-2">
+            @foreach (var cut in Cuts)
+            {
+                var isActive = Selected == cut.Provider;
+
+                <div class="col-xl col-md-4 col-6" @key="cut.Provider">
+                    <button type="button"
+                            class="btn w-100 text-start p-2 border @(isActive ? "border-primary bg-primary-transparent" : "border-light")"
+                            aria-pressed="@isActive"
+                            title="@(isActive ? $"Quitar el filtro de {cut.Label}" : $"Ver solo {cut.Label}")"
+                            @onclick="() => ToggleAsync(cut.Provider)">
+
+                        <span class="d-flex align-items-center gap-2 mb-1">
+                            <i class="@cut.Icon fs-14 text-muted"></i>
+                            <span class="fs-11 text-muted text-truncate">@cut.Label</span>
+                        </span>
+
+                        @* El cero se apaga: un canal sin movimientos no es un
+                           dato que mirar, y en negro competiría con los que sí
+                           tienen dinero. *@
+                        <span class="d-block fw-semibold @(cut.Count == 0 ? "text-muted" : "")">
+                            @cut.NetLabel
+                        </span>
+                        <span class="d-block text-muted fs-11">@cut.CountLabel</span>
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MethodCut> Cuts { get; set; } = [];
+
+    /// <summary>El método filtrado ahora, para marcar su bloque.</summary>
+    [Parameter]
+    public D.PaymentProvider? Selected { get; set; }
+
+    [Parameter]
+    public EventCallback<D.PaymentProvider?> SelectedChanged { get; set; }
+
+    private Task ToggleAsync(D.PaymentProvider provider) =>
+        SelectedChanged.InvokeAsync(Selected == provider ? null : provider);
+}

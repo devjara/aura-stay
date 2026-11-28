@@ -1,0 +1,126 @@
+@* Modo tarjetas: la misma lista que la tabla, mirada por la foto.
+
+   No es una tabla bonita. Responde otra pregunta: la tabla sirve para auditar
+   el inventario —qué falta, qué no se publica, qué se puede borrar— y esto
+   sirve para ver cómo se ve el catálogo, que es lo que el huésped verá en la
+   web. Por eso aquí manda la portada y desaparecen el historial de reservas y
+   el borrado, que son decisiones administrativas y no visuales. *@
+
+@if (Units.Count == 0)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
+                <i class="ti ti-bed-off fs-3 text-muted"></i>
+            </span>
+            <h6 class="fw-semibold mb-1">Sin unidades que mostrar</h6>
+            <p class="text-muted fs-12 mb-0">
+                Prueba con otro estado o categoría en el filtro, o crea una nueva.
+            </p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var unit in Units)
+        {
+            <div class="col-xl-4 col-md-6" @key="unit.Id">
+                <div class="card custom-card h-100 @(unit.Status == D.UnitStatus.Active ? "" : "opacity-75")">
+
+                    <!-- Portada con los dos badges superpuestos -->
+                    <div class="position-relative">
+                        @if (unit.Cover is { } cover)
+                        {
+                            <img src="@cover.Url"
+                                 alt="@(cover.AltText ?? unit.Name)"
+                                 class="card-img-top"
+                                 style="height: 170px; object-fit: cover;" />
+                        }
+                        else
+                        {
+                            <div class="d-flex flex-column align-items-center justify-content-center bg-light"
+                                 style="height: 170px;">
+                                <i class="ti ti-photo-off fs-3 text-muted"></i>
+                                <span class="text-muted fs-11 mt-1">Sin portada</span>
+                            </div>
+                        }
+
+                        @* Superpuestos y no debajo: ocupan un sitio que la foto
+                           ya paga, y así el cuerpo de la tarjeta queda para lo
+                           que se compara entre unidades. Sutiles, con el fondo
+                           translúcido de la plantilla, para no tapar la
+                           imagen. *@
+                        <span class="badge @unit.Status.BadgeClass() position-absolute fs-10"
+                              style="top: .5rem; left: .5rem;">
+                            <i class="@unit.Status.Icon() me-1"></i>@unit.Status.Label()
+                        </span>
+
+                        @* El fondo va en línea y no con `bg-dark-transparent`:
+                           esa clase de la plantilla es translúcida sobre el
+                           color del tema, y sobre una foto clara el texto
+                           blanco se perdía. Un negro al 60 % se lee sobre
+                           cualquier imagen, que es el único requisito de un
+                           badge superpuesto. *@
+                        <span class="badge text-white position-absolute fs-10 fw-normal"
+                              style="top: .5rem; right: .5rem; background-color: rgba(0, 0, 0, .6);">
+                            @unit.CategoryName
+                        </span>
+                    </div>
+
+                    <div class="card-body">
+                        <h6 class="fw-semibold mb-1 text-truncate" title="@unit.Name">@unit.Name</h6>
+                        <span class="d-block text-muted fs-11 mb-3">/@unit.Slug</span>
+
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="fs-12 text-muted">
+                                <i class="ti ti-users me-1"></i>@unit.CapacityLabel
+                            </span>
+                            <span class="fs-12 text-muted">
+                                <i class="ti ti-ruler-measure me-1"></i>@unit.AreaLabel
+                            </span>
+                        </div>
+
+                        <div class="d-flex align-items-baseline gap-1 mb-3">
+                            <h5 class="fw-semibold mb-0">@unit.PriceLabel</h5>
+                            <span class="text-muted fs-11">base / noche</span>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-3 fs-12 mb-3">
+                            <span class="@(unit.PhotoCount == 0 ? "text-warning" : "text-muted")">
+                                <i class="ti ti-photo me-1"></i>@unit.PhotoCount
+                                @(unit.PhotoCount == 1 ? "foto" : "fotos")
+                            </span>
+                            <span class="@(unit.AmenityCount == 0 ? "text-warning" : "text-muted")">
+                                <i class="ti ti-sparkles me-1"></i>@unit.AmenityCount
+                                @(unit.AmenityCount == 1 ? "amenidad" : "amenidades")
+                            </span>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-sm btn-primary-light flex-fill"
+                                    @onclick="() => OnEdit.InvokeAsync(unit)">
+                                <i class="ti ti-pencil me-1"></i>Editar
+                            </button>
+                            <button type="button" class="btn btn-sm btn-light flex-fill"
+                                    @onclick="() => OnGallery.InvokeAsync(unit)">
+                                <i class="ti ti-photo me-1"></i>Galería
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<StayUnit> Units { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<StayUnit> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<StayUnit> OnGallery { get; set; }
+}

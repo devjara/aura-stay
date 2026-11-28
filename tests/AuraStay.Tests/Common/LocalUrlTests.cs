@@ -1,4 +1,4 @@
-using AuraStay.Web.Common.Security;
+﻿using AuraStay.Web.Common.Security;
 using Xunit;
 
 namespace AuraStay.Tests.Common;
@@ -11,7 +11,7 @@ public class LocalUrlTests
     [InlineData("/reservas/0199c0de-0000-7000-8000-000000000001")]
     [InlineData("/reservas?estado=confirmed&pagina=2")]
     [InlineData("/tarifas#reglas")]
-    public void Una_ruta_local_se_respeta(string url) =>
+    public void A_local_path_is_honoured(string url) =>
         Assert.Equal(url, LocalUrl.SafeOrRoot(url));
 
     [Theory]
@@ -25,14 +25,14 @@ public class LocalUrlTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData(null)]
-    public void Cualquier_cosa_que_salga_del_sitio_acaba_en_la_raiz(string? url) =>
+    public void Anything_leaving_the_site_lands_on_the_root(string? url) =>
         Assert.Equal("/", LocalUrl.SafeOrRoot(url));
 
     [Theory]
     [InlineData("/reservas\r\nSet-Cookie: AuraStay.Auth=robada")]
     [InlineData("/reservas\nLocation: https://aurastay-falso.test")]
     [InlineData("/reservas\0")]
-    public void Un_salto_de_linea_no_puede_partir_la_cabecera(string url)
+    public void A_line_break_cannot_split_the_header(string url)
     {
         // Con un carácter de control dentro, la cabecera Location se podría
         // partir e inyectar otra detrás.

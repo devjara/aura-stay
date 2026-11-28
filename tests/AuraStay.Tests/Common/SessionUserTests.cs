@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Auth.Identity;
 using AuraStay.Web.Common.Persistence.Entities;
@@ -20,7 +20,7 @@ namespace AuraStay.Tests.Common;
 public class SessionUserTests
 {
     [Fact]
-    public void Una_sesion_normal_entrega_su_id()
+    public void A_normal_session_hands_over_its_id()
     {
         var id = Guid.CreateVersion7();
 
@@ -28,7 +28,7 @@ public class SessionUserTests
     }
 
     [Fact]
-    public void Sin_sesion_no_hay_id()
+    public void With_no_session_there_is_no_id()
     {
         Assert.Null(SessionUser.ReadId(null));
         Assert.Null(SessionUser.ReadId(new ClaimsPrincipal(new ClaimsIdentity())));
@@ -39,7 +39,7 @@ public class SessionUserTests
     [InlineData("   ")]
     [InlineData("no-soy-un-guid")]
     [InlineData("00000000-0000-0000-0000-000000000000")]
-    public void Un_id_que_no_sirve_se_descarta(string value)
+    public void An_unusable_id_is_discarded(string value)
     {
         Assert.Null(SessionUser.ReadId(Principal((ClaimTypes.NameIdentifier, value))));
     }
@@ -49,7 +49,7 @@ public class SessionUserTests
     /// construida. No se elige uno, igual que con la claim de propiedad.
     /// </summary>
     [Fact]
-    public void Dos_ids_en_la_misma_sesion_no_eligen_ninguno()
+    public void Two_ids_in_the_same_session_pick_neither()
     {
         var principal = Principal(
             (ClaimTypes.NameIdentifier, Guid.CreateVersion7().ToString()),
@@ -59,7 +59,7 @@ public class SessionUserTests
     }
 
     [Fact]
-    public void El_nombre_sale_de_la_claim_del_dominio()
+    public void The_name_comes_from_the_domain_claim()
     {
         var principal = Principal((AuthClaims.FullName, "Gerencia Aura"));
 
@@ -67,7 +67,7 @@ public class SessionUserTests
     }
 
     [Fact]
-    public void Un_nombre_vacio_cuenta_como_ausente()
+    public void An_empty_name_counts_as_absent()
     {
         Assert.Null(SessionUser.ReadFullName(Principal((AuthClaims.FullName, "   "))));
         Assert.Null(SessionUser.ReadFullName(Principal((ClaimTypes.Role, "Admin"))));
@@ -84,7 +84,7 @@ public class SessionUserTests
     /// los check-ins los hacía la web.
     /// </remarks>
     [Fact]
-    public void Lee_el_id_que_la_fabrica_de_claims_escribe()
+    public void It_reads_the_id_the_claims_factory_writes()
     {
         var user = new User
         {

@@ -1,0 +1,452 @@
+@using FlatpickrBlazor
+@using FlatpickrBlazor.Components
+
+@* Pestaña 4 · Operación diaria (respaldo offline).
+
+   La hoja que recepción imprime cada mañana por si se cae internet. Todo lo
+   que hace falta para operar el día sin pantalla: quién llega, quién se va,
+   quién duerme aquí y a quién hay que cobrarle al llegar.
+
+   No obedece a la barra de filtros de arriba: tiene su propia fecha. Una
+   hoja de llegadas recortada por «Airbnb» o por «últimos 90 días» sería una
+   hoja incompleta sin que nadie se diera cuenta, y el día que se usa es
+   justo el día que no se puede comprobar. *@
+
+<div class="card custom-card mb-3">
+    <div class="card-body py-3">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <span class="fs-12 text-muted">
+                    <i class="ti ti-calendar-event me-1"></i>Hoja del día
+                </span>
+
+                @* El Flatpickr del tema, como en el resto del panel. Lleva
+                   @key con el día: el control guarda su propia fecha por
+                   dentro, así que sin esto el botón «Hoy» cambiaría el
+                   reporte pero dejaría la otra fecha escrita en la caja. *@
+                <div style="width: 11rem;" @key="Day">
+                    <Flatpickr class="form-control form-control-sm"
+                               placeholder="Elige el día"
+                               aria-label="Día de la hoja de recepción"
+                               Options="_dayOptions"
+                               OnChange="OnDayChanged" />
+                </div>
+
+                @if (Day != Today)
+                {
+                    <button type="button" class="btn btn-light btn-sm"
+                            title="Volver al día de hoy"
+                            @onclick="() => DayChanged.InvokeAsync(Today)">
+                        <i class="ti ti-arrow-back-up me-1"></i>Hoy
+                    </button>
+                }
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <span class="text-muted fs-11 d-none d-md-inline">
+                    Independiente de los filtros de arriba
+                </span>
+                <button type="button" class="btn btn-primary btn-sm"
+                        disabled="@Sheet.IsQuiet"
+                        title="@(Sheet.IsQuiet ? "No hay nada que imprimir este día" : "Imprimir la hoja del día")"
+                        @onclick="PrintAsync">
+                    <i class="ti ti-printer me-1"></i>Imprimir hoja del día
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Todo lo imprimible va dentro de este id, que es lo que el JS aísla. *@
+<div id="aurastay-daysheet">
+
+    @* Cabecera que solo existe en papel: en pantalla el título ya está
+       arriba, pero una hoja suelta en el mostrador tiene que decir de qué
+       día es y de qué propiedad sin que nadie lo recuerde. *@
+    <div class="d-none d-print-block mb-3">
+        <h5 class="fw-semibold mb-0">Hoja de operación diaria</h5>
+        <span class="fs-12">@Sheet.Day.ToString("dddd dd 'de' MMMM 'de' yyyy", Money.Culture)</span>
+    </div>
+
+    @if (Sheet.IsQuiet)
+    {
+        <div class="card custom-card">
+            <div class="card-body text-center py-5">
+                <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
+                    <i class="ti ti-calendar-off fs-3 text-muted"></i>
+                </span>
+                <h6 class="fw-semibold mb-1">Día tranquilo</h6>
+                <p class="text-muted fs-12 mb-0">
+                    Sin llegadas, sin salidas y sin nadie alojado el
+                    @Sheet.Day.ToString("dd 'de' MMMM", Money.Culture).
+                </p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- ───────────────── llegadas ───────────────── -->
+        <div class="card custom-card mb-3">
+            <div class="card-header justify-content-between">
+                <div class="card-title">
+                    <i class="ti ti-login me-1 text-success"></i>Llegadas
+                    <span class="badge bg-success-transparent ms-2 fw-normal">@Sheet.Arrivals.Count</span>
+                </div>
+                @if (Sheet.ArrivalsPending > 0m)
+                {
+                    <span class="badge bg-warning-transparent fw-normal">
+                        <i class="ti ti-cash me-1"></i>@Money.Format(Sheet.ArrivalsPending) por cobrar al llegar
+                    </span>
+                }
+            </div>
+
+            <div class="card-body p-0">
+                @if (Sheet.Arrivals.Count == 0)
+                {
+                    <p class="text-muted fs-12 px-3 py-3 mb-0">Sin llegadas este día.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Código</th>
+                                    <th scope="col">Huésped</th>
+                                    <th scope="col">Unidad</th>
+                                    <th scope="col">Ocupación</th>
+                                    <th scope="col">Saldo al llegar</th>
+                                    <th scope="col">Notas y extras</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var row in _arrivals.Items)
+                                {
+                                    <tr @key="row.BookingCode">
+                                        <td class="fw-semibold">@row.BookingCode</td>
+                                        <td>@row.GuestName</td>
+                                        <td>@row.UnitName</td>
+                                        <td class="text-nowrap">@row.PartyLabel</td>
+
+                                        <td class="text-nowrap">
+                                            @if (row.IsSettled)
+                                            {
+                                                <span class="badge bg-success-transparent fw-normal">Liquidado</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="fw-semibold text-danger">@row.BalanceLabel</span>
+                                            }
+                                        </td>
+
+                                        <td>
+                                            @if (row.Addons.Count == 0 && row.Notes is null)
+                                            {
+                                                <span class="text-muted">—</span>
+                                            }
+                                            else
+                                            {
+                                                @if (row.Addons.Count > 0)
+                                                {
+                                                    <span class="d-block fs-11">
+                                                        <i class="ti ti-sparkles me-1 text-warning"></i>@string.Join(" · ", row.Addons)
+                                                    </span>
+                                                }
+                                                @if (row.Notes is { } notes)
+                                                {
+                                                    <span class="d-block fs-11 text-muted">@notes</span>
+                                                }
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <TablePager TItem="ArrivalRow" Slice="_arrivals"
+                                Label="Páginas de llegadas" PageChanged="GoArrivals" />
+                }
+            </div>
+        </div>
+
+        <!-- ───────────────── salidas ───────────────── -->
+        <div class="card custom-card mb-3">
+            <div class="card-header justify-content-between">
+                <div class="card-title">
+                    <i class="ti ti-logout me-1 text-info"></i>Salidas
+                    <span class="badge bg-info-transparent ms-2 fw-normal">@Sheet.Departures.Count</span>
+                </div>
+                @if (Sheet.DeparturesPending > 0m)
+                {
+                    <span class="badge bg-danger-transparent fw-normal">
+                        <i class="ti ti-alert-triangle me-1"></i>@Money.Format(Sheet.DeparturesPending) sin liquidar
+                    </span>
+                }
+            </div>
+
+            <div class="card-body p-0">
+                @if (Sheet.Departures.Count == 0)
+                {
+                    <p class="text-muted fs-12 px-3 py-3 mb-0">Sin salidas este día.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Código</th>
+                                    <th scope="col">Huésped</th>
+                                    <th scope="col">Unidad</th>
+                                    <th scope="col">Estado de saldo</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var row in _departures.Items)
+                                {
+                                    <tr @key="row.BookingCode">
+                                        <td class="fw-semibold">@row.BookingCode</td>
+                                        <td>@row.GuestName</td>
+                                        <td>@row.UnitName</td>
+                                        <td>
+                                            @if (row.IsSettled)
+                                            {
+                                                <span class="badge bg-success-transparent fw-normal">
+                                                    <i class="ti ti-check me-1"></i>Liquidado
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-danger-transparent fw-normal">
+                                                    <i class="ti ti-cash me-1"></i>Cobrar @row.BalanceLabel
+                                                </span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <TablePager TItem="DepartureRow" Slice="_departures"
+                                Label="Páginas de salidas" PageChanged="GoDepartures" />
+                }
+            </div>
+        </div>
+
+        <!-- ───────────────── en casa ───────────────── -->
+        <div class="card custom-card">
+            <div class="card-header">
+                <div class="card-title">
+                    <i class="ti ti-home me-1 text-primary"></i>En casa esta noche
+                    <span class="badge bg-primary-transparent ms-2 fw-normal">@Sheet.InHouse.Count</span>
+                </div>
+            </div>
+
+            <div class="card-body p-0">
+                @if (Sheet.InHouse.Count == 0)
+                {
+                    <p class="text-muted fs-12 px-3 py-3 mb-0">Ninguna unidad ocupada esta noche.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Unidad</th>
+                                    <th scope="col">Huésped</th>
+                                    <th scope="col">Código</th>
+                                    <th scope="col">Ocupación</th>
+                                    <th scope="col">Sale</th>
+                                    <th scope="col">Extras contratados</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var row in _inHouse.Items)
+                                {
+                                    <tr @key="row.BookingCode">
+                                        <td class="fw-semibold">@row.UnitName</td>
+                                        <td>@row.GuestName</td>
+                                        <td class="text-muted fs-11">@row.BookingCode</td>
+                                        <td class="text-nowrap">@row.PartyLabel</td>
+                                        <td class="text-nowrap">@row.LeavesLabel</td>
+                                        <td>
+                                            @if (row.Addons.Count == 0)
+                                            {
+                                                <span class="text-muted">—</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="fs-11">@string.Join(" · ", row.Addons)</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <TablePager TItem="InHouseRow" Slice="_inHouse"
+                                Label="Páginas de alojados" PageChanged="GoInHouse" />
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public DaySheet Sheet { get; set; } = DaySheet.Empty(default);
+
+    [Parameter, EditorRequired]
+    public DateOnly Day { get; set; }
+
+    /// <summary>Para el botón de volver a hoy.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    [Parameter]
+    public EventCallback<DateOnly> DayChanged { get; set; }
+
+    [Inject]
+    private IJSRuntime Js { get; set; } = default!;
+
+    /// <summary>
+    /// Filas por página en las tres tablas.
+    /// </summary>
+    /// <remarks>
+    /// Las tres se apilan en la misma pestaña, así que el alto de la pantalla
+    /// es la suma de las tres. Seis cada una deja la hoja de un día normal
+    /// entera a la vista y evita que un fin de semana lleno la convierta en
+    /// un rollo de papel.
+    /// </remarks>
+    private const int PageSize = 6;
+
+    private FlatpickrOptions _dayOptions = new();
+
+    private PageSlice<ArrivalRow> _arrivals = PageSlice<ArrivalRow>.Empty;
+    private PageSlice<DepartureRow> _departures = PageSlice<DepartureRow>.Empty;
+    private PageSlice<InHouseRow> _inHouse = PageSlice<InHouseRow>.Empty;
+
+    private int _arrivalsPage = 1;
+    private int _departuresPage = 1;
+    private int _inHousePage = 1;
+
+    /// <summary>Mientras está puesto, las tablas se pintan enteras.</summary>
+    private bool _printing;
+
+    /// <summary>
+    /// Lo mismo, pero puesto desde arriba.
+    /// </summary>
+    /// <remarks>
+    /// Hay dos botones que acaban imprimiendo esta hoja: el suyo propio y el
+    /// «Imprimir / PDF» de la cabecera del reporte. El de arriba no pasa por
+    /// <c>PrintAsync</c> de aquí, así que sin esta bandera imprimiría la
+    /// página actual y se dejaría filas fuera sin avisar.
+    /// </remarks>
+    [Parameter]
+    public bool Printing { get; set; }
+
+    private DateOnly _slicedDay;
+
+    protected override void OnParametersSet()
+    {
+        _dayOptions = new FlatpickrOptions
+        {
+            DateFormat = "Y-m-d",
+            Locale = "es",
+            EnableTime = false,
+            DefaultDate = [Day.ToString("yyyy-MM-dd")]
+        };
+
+        // Cambiar de día es cambiar de hoja. Quedarse en la página 2 de la
+        // hoja de ayer enseñaría media tabla sin decir por qué.
+        if (_slicedDay != Sheet.Day)
+        {
+            _slicedDay = Sheet.Day;
+            _arrivalsPage = _departuresPage = _inHousePage = 1;
+        }
+
+        Reslice();
+    }
+
+    private void Reslice()
+    {
+        // Al imprimir no hay páginas: una hoja de recepción con la mitad de
+        // las llegadas es peor que no tener hoja, porque nadie nota lo que
+        // falta hasta que el huésped está en el mostrador.
+        var size = _printing || Printing ? int.MaxValue : PageSize;
+
+        _arrivals = PageSlice<ArrivalRow>.Of(Sheet.Arrivals, _arrivalsPage, size);
+        _departures = PageSlice<DepartureRow>.Of(Sheet.Departures, _departuresPage, size);
+        _inHouse = PageSlice<InHouseRow>.Of(Sheet.InHouse, _inHousePage, size);
+    }
+
+    private void GoArrivals(int page)
+    {
+        _arrivalsPage = page;
+        Reslice();
+    }
+
+    private void GoDepartures(int page)
+    {
+        _departuresPage = page;
+        Reslice();
+    }
+
+    private void GoInHouse(int page)
+    {
+        _inHousePage = page;
+        Reslice();
+    }
+
+    private void OnDayChanged(List<DateTimeOffset> dates)
+    {
+        if (dates.Count == 0)
+            return;
+
+        var day = DateOnly.FromDateTime(dates[0].Date);
+
+        // OnChange es un Action, no un EventCallback: hay que volver al
+        // contexto del circuito a mano para emitir y redibujar.
+        _ = InvokeAsync(async () =>
+        {
+            await DayChanged.InvokeAsync(day);
+            StateHasChanged();
+        });
+    }
+
+    /// <summary>
+    /// Manda a imprimir solo la hoja.
+    /// </summary>
+    /// <remarks>
+    /// Devuelve <c>Task</c> y no <c>ValueTask</c> a propósito: un
+    /// <c>EventCallback</c> no sabe convertir un grupo de métodos que
+    /// devuelve <c>ValueTask</c>, y el error que da apunta al atributo del
+    /// botón, no aquí. Ya pasó una vez en el recibo de Pagos.
+    /// </remarks>
+    private async Task PrintAsync()
+    {
+        _printing = true;
+        Reslice();
+
+        // El renderizado y la llamada a JS viajan por el mismo circuito y en
+        // orden, pero hay que soltar el hilo para que el lote de render salga
+        // antes: sin esto se manda a imprimir el DOM viejo, el de una sola
+        // página, y el fallo solo se ve en el papel.
+        StateHasChanged();
+        await Task.Yield();
+
+        try
+        {
+            await Js.InvokeVoidAsync("auraStayPrint", "aurastay-daysheet");
+        }
+        finally
+        {
+            _printing = false;
+            Reslice();
+        }
+    }
+}

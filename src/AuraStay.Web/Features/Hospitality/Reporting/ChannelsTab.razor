@@ -1,0 +1,292 @@
+@* Pestaña 3 · Canales y desempeño comercial.
+
+   50/50: a la izquierda cuánto trajo cada canal, a la derecha lo que esa
+   tabla no dice a simple vista —lo que cuestan las OTAs— y los dos «top 3»
+   del periodo. *@
+
+<div class="row g-3">
+
+    <!-- ───────────────── tabla por canal ───────────────── -->
+    <div class="col-xl-6">
+        @* Sin `h-100` a propósito. La columna de al lado lleva tres bloques
+           apilados y es más alta; con `h-100` esta tarjeta se estiraba para
+           igualarla, pero dentro solo hay cuatro canales, así que quedaban
+           casi 200 px de blanco bajo la última fila. Repartir ese hueco
+           entre las filas las dejaría de 95 px, que es peor: mejor que la
+           tarjeta acabe donde acaba su contenido. *@
+        <div class="card custom-card">
+            <div class="card-header">
+                <div class="card-title">Reservas por canal</div>
+            </div>
+
+            <div class="card-body p-0">
+                @if (Channels.All(c => c.Bookings == 0))
+                {
+                    <div class="text-center py-5">
+                        <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
+                            <i class="ti ti-affiliate fs-3 text-muted"></i>
+                        </span>
+                        <h6 class="fw-semibold mb-1">Sin reservas en el periodo</h6>
+                        <p class="text-muted fs-12 mb-0">
+                            Ningún canal vendió noches en el tramo elegido.
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table text-nowrap table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Canal</th>
+                                    <th scope="col" class="text-end">Reservas</th>
+                                    <th scope="col" class="text-end">Noches</th>
+                                    <th scope="col" class="text-end">Ingresos</th>
+                                    <th scope="col" style="min-width: 110px;">% del total</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                @foreach (var channel in Channels)
+                                {
+                                    <tr @key="channel.Channel">
+                                        <td>
+                                            <span class="d-flex align-items-center gap-2">
+                                                <i class="@channel.Icon text-muted"></i>
+                                                <span class="fw-semibold">@channel.Label</span>
+                                            </span>
+                                            @if (channel.Commission > 0m)
+                                            {
+                                                <span class="text-muted fs-11">
+                                                    @Money.Format(channel.Commission) en comisión estimada
+                                                </span>
+                                            }
+                                            else if (channel.Bookings > 0)
+                                            {
+                                                <span class="text-success fs-11">Sin comisión</span>
+                                            }
+                                        </td>
+
+                                        <td class="text-end">@channel.Bookings.ToString("N0")</td>
+                                        <td class="text-end">@channel.Nights.ToString("N0")</td>
+
+                                        <td class="text-end fw-semibold">
+                                            @if (channel.Revenue == 0m)
+                                            {
+                                                <span class="text-muted fw-normal">—</span>
+                                            }
+                                            else
+                                            {
+                                                @Money.Format(channel.Revenue)
+                                            }
+                                        </td>
+
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <div class="progress progress-xs flex-fill">
+                                                    <div class="progress-bar @channel.BarClass"
+                                                         style="width: @Pct(channel.Pct);"
+                                                         role="progressbar"
+                                                         aria-valuenow="@channel.Pct"
+                                                         aria-valuemin="0" aria-valuemax="100"
+                                                         aria-label="Participación de @channel.Label"></div>
+                                                </div>
+                                                <span class="fs-12 text-muted" style="min-width: 42px;">
+                                                    @($"{channel.Pct:0.#} %")
+                                                </span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- ───────────────── impacto de la venta directa + tops ───────────────── -->
+    <div class="col-xl-6">
+
+        <div class="card custom-card">
+            <div class="card-header">
+                <div class="card-title">
+                    <i class="ti ti-world-www me-1 text-primary"></i>Impacto de la venta directa
+                </div>
+            </div>
+
+            <div class="card-body">
+                @if (Kpis.TotalBookings == 0)
+                {
+                    <p class="text-muted fs-12 mb-0">
+                        No hubo reservas en el periodo, así que no hay reparto que comparar.
+                    </p>
+                }
+                else
+                {
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <div class="p-3 border rounded h-100">
+                                <span class="text-muted fs-12 d-block">Directo, sin comisión</span>
+                                <h5 class="fw-semibold mb-0 mt-1">@Money.Format(Direct.Revenue)</h5>
+                                <span class="text-muted fs-11">
+                                    @Direct.Bookings.ToString("N0")
+                                    reserva@(Direct.Bookings == 1 ? "" : "s") · web y mostrador
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="col-6">
+                            <div class="p-3 border rounded h-100">
+                                <span class="text-muted fs-12 d-block">Vía OTA</span>
+                                <h5 class="fw-semibold mb-0 mt-1">@Money.Format(Ota.Revenue)</h5>
+                                <span class="text-muted fs-11">
+                                    @Ota.Bookings.ToString("N0")
+                                    reserva@(Ota.Bookings == 1 ? "" : "s") · Booking y Airbnb
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    @* Una sola barra con los dos lados: el reparto se ve de un
+                       vistazo sin leer dos porcentajes y restarlos mentalmente. *@
+                    <div class="progress progress-sm mb-2">
+                        <div class="progress-bar bg-primary"
+                             style="width: @Pct(DirectSharePct);"
+                             role="progressbar"
+                             aria-valuenow="@DirectSharePct"
+                             aria-valuemin="0" aria-valuemax="100"
+                             aria-label="Parte de los ingresos vendida sin comisión"></div>
+                        <div class="progress-bar bg-danger"
+                             style="width: @Pct(100 - DirectSharePct);"
+                             role="progressbar"
+                             aria-valuenow="@(100 - DirectSharePct)"
+                             aria-valuemin="0" aria-valuemax="100"
+                             aria-label="Parte de los ingresos vendida por OTA"></div>
+                    </div>
+
+                    <div class="d-flex justify-content-between fs-11 text-muted mb-3">
+                        <span>@($"{DirectSharePct:0.#} %") sin comisión</span>
+                        <span>@($"{100 - DirectSharePct:0.#} %") por OTA</span>
+                    </div>
+
+                    @* El ahorro se calcula sobre el «directo» de ESTA tarjeta
+                       —web y mostrador—, no sobre el del indicador de la
+                       cabecera, que cuenta solo la web. Las dos cifras son
+                       correctas y responden a preguntas distintas, pero
+                       puestas a diez píxeles una de otra sin avisar parecen
+                       un error de cuentas: el lector divide y no le sale. *@
+                    <div class="alert alert-success-transparent border-0 mb-0 fs-12" role="note">
+                        <i class="ti ti-pig-money me-1"></i>
+                        Vender sin intermediario ahorró
+                        <strong>@Money.Format(DirectSaved)</strong> en comisión. Lo que entró
+                        por OTA costó <strong>@Money.Format(OtaCommission)</strong>, estimado al
+                        @($"{ReportKpis.OtaCommission * 100:0.#} %") en ambos casos.
+                        <span class="d-block mt-1 text-muted">
+                            Solo la web, sin contar el mostrador, ahorró
+                            @Money.Format(Kpis.CommissionSaved).
+                        </span>
+                    </div>
+                }
+            </div>
+        </div>
+
+    </div>
+</div>
+
+@* Los dos rankings en su propia fila a lo ancho, no apilados bajo el bloque
+   de impacto. Metidos en la media columna, esta colgaba 223 px por debajo de
+   la tabla de canales y las dos listas quedaban pegadas al bloque de arriba.
+   En su propia fila las columnas acaban a la par y cada lista respira. *@
+<div class="row g-3">
+        <div class="col-md-6">
+            <div class="card custom-card h-100 mb-0">
+                <div class="card-header">
+                    <div class="card-title fs-13">
+                        <i class="ti ti-sparkles me-1 text-warning"></i>Extras más vendidos
+                    </div>
+                </div>
+                <TopList Items="TopAddons"
+                         Empty="Ninguna reserva del periodo contrató extras"
+                         Label="Páginas de extras más vendidos"
+                         Printing="Printing" />
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card custom-card h-100 mb-0">
+                <div class="card-header">
+                    <div class="card-title fs-13">
+                        <i class="ti ti-ticket me-1 text-info"></i>Cupones más redimidos
+                    </div>
+                </div>
+                <TopList Items="TopCoupons"
+                         Empty="Ninguna reserva del periodo usó cupón"
+                         Label="Páginas de cupones más redimidos"
+                         Printing="Printing" />
+            </div>
+        </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ChannelPerformance> Channels { get; set; } = [];
+
+    /// <summary>Puesto mientras el reporte se manda a imprimir: sin páginas.</summary>
+    [Parameter]
+    public bool Printing { get; set; }
+
+    [Parameter, EditorRequired]
+    public ReportKpis Kpis { get; set; } = ReportKpis.Empty;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TopItem> TopAddons { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TopItem> TopCoupons { get; set; } = [];
+
+    private (int Bookings, decimal Revenue) Direct;
+    private (int Bookings, decimal Revenue) Ota;
+
+    /// <summary>Lo que se llevaron las OTAs del periodo.</summary>
+    private decimal OtaCommission;
+
+    /// <summary>
+    /// Lo que se ahorró vendiendo sin intermediario.
+    /// </summary>
+    /// <remarks>
+    /// Sobre web Y mostrador, que es el «directo» de esta tarjeta. El
+    /// indicador de la cabecera usa solo la web y por eso da menos: allí la
+    /// pregunta es cuánto vende el canal propio, aquí cuánto dinero esquivó
+    /// la comisión.
+    /// </remarks>
+    private decimal DirectSaved;
+
+    /// <summary>Parte de los ingresos que no pagó comisión.</summary>
+    private double DirectSharePct;
+
+    protected override void OnParametersSet()
+    {
+        // «Directo» aquí son web y mostrador juntos: lo que importa en este
+        // bloque es qué parte del dinero NO pagó comisión. El indicador de
+        // la cabecera es más estricto y cuenta solo la web, porque allí la
+        // pregunta es otra: cuánto vende el canal propio por sí solo.
+        var direct = Channels.Where(c => !c.Channel.ChargesCommission()).ToList();
+        var ota = Channels.Where(c => c.Channel.ChargesCommission()).ToList();
+
+        Direct = (direct.Sum(c => c.Bookings), direct.Sum(c => c.Revenue));
+        Ota = (ota.Sum(c => c.Bookings), ota.Sum(c => c.Revenue));
+        OtaCommission = ota.Sum(c => c.Commission);
+        DirectSaved = Math.Round(Direct.Revenue * ReportKpis.OtaCommission, 2);
+
+        var total = Direct.Revenue + Ota.Revenue;
+
+        DirectSharePct = total <= 0m
+            ? 0
+            : Math.Round((double)(Direct.Revenue / total) * 100d, 1);
+    }
+
+    private static string Pct(double value) =>
+        value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+}

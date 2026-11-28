@@ -46,7 +46,20 @@ public enum BlockKind
     OwnerUse,
     Internal,
     PrivateEvent,
-    SeasonalClosure
+    SeasonalClosure,
+
+    /// <summary>
+    /// Fechas traídas del calendario de una OTA.
+    /// </summary>
+    /// <remarks>
+    /// No lo pone una persona, lo escribe la sincronización iCal. Vive en la
+    /// misma tabla que los bloqueos manuales a propósito: así la
+    /// disponibilidad, el calendario y el reporte de ocupación ya lo
+    /// respetan sin tocar ni una consulta. Lo que sí lo distingue es que
+    /// nace con <c>ExportToIcal = false</c>: reexportarlo a la OTA de la que
+    /// vino le devolvería su propia reserva como si fuera nuestra.
+    /// </remarks>
+    ExternalIcal
 }
 
 /// <summary>Con quién se cobró.</summary>

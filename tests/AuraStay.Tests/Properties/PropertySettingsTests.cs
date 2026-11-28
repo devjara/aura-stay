@@ -1,4 +1,4 @@
-using AuraStay.Web.Features.Hospitality.Properties.Models;
+﻿using AuraStay.Web.Features.Hospitality.Properties.Models;
 using Xunit;
 
 namespace AuraStay.Tests.Properties;
@@ -48,7 +48,7 @@ public class PropertySettingsTests
     [InlineData(0, 0)]
     [InlineData(100, 1)]
     [InlineData(8.5, 0.085)]
-    public void El_impuesto_se_guarda_en_porciento_y_se_usa_como_factor(
+    public void Tax_is_stored_as_a_percentage_and_used_as_a_factor(
         decimal percent, decimal expected)
     {
         Assert.Equal(expected, Make(tax: percent).TaxRate);
@@ -58,7 +58,7 @@ public class PropertySettingsTests
     [InlineData(30, 10_000, 3_000)]
     [InlineData(50, 10_000, 5_000)]
     [InlineData(0, 10_000, 0)]
-    public void El_anticipo_se_calcula_sobre_el_total(
+    public void The_deposit_is_computed_on_the_total(
         decimal percent, decimal total, decimal expected)
     {
         Assert.Equal(expected, Make(deposit: percent).DepositFor(total));
@@ -66,7 +66,7 @@ public class PropertySettingsTests
 
     /// <summary>El anticipo se redondea a dos decimales, como el dinero.</summary>
     [Fact]
-    public void El_anticipo_se_redondea_a_centimos()
+    public void The_deposit_is_rounded_to_cents()
     {
         var deposit = Make(deposit: 33m).DepositFor(1_000.01m);
 
@@ -80,7 +80,7 @@ public class PropertySettingsTests
     /// El horario normal deja hueco entre la salida y la entrada.
     /// </summary>
     [Fact]
-    public void Salida_antes_que_entrada_deja_ventana_de_limpieza()
+    public void Check_out_before_check_in_leaves_a_housekeeping_window()
     {
         var s = Make(checkIn: new TimeOnly(15, 0), checkOut: new TimeOnly(12, 0));
 
@@ -97,7 +97,7 @@ public class PropertySettingsTests
     /// es leyendo las dos horas juntas. Por eso la pantalla lo avisa.
     /// </remarks>
     [Fact]
-    public void Entrada_antes_que_salida_se_detecta_como_sin_ventana()
+    public void Check_in_before_check_out_is_detected_as_no_window()
     {
         var s = Make(checkIn: new TimeOnly(10, 0), checkOut: new TimeOnly(12, 0));
 
@@ -106,7 +106,7 @@ public class PropertySettingsTests
     }
 
     [Fact]
-    public void Entrada_y_salida_a_la_misma_hora_tampoco_dejan_ventana()
+    public void Check_in_and_check_out_at_the_same_time_leave_no_window_either()
     {
         var s = Make(checkIn: new TimeOnly(12, 0), checkOut: new TimeOnly(12, 0));
 
@@ -115,7 +115,7 @@ public class PropertySettingsTests
     }
 
     [Fact]
-    public void Las_horas_se_pintan_en_formato_de_24_horas()
+    public void Times_are_rendered_in_24_hour_format()
     {
         var s = Make(checkIn: new TimeOnly(15, 0), checkOut: new TimeOnly(9, 30));
 
@@ -126,7 +126,7 @@ public class PropertySettingsTests
     // ───────────────────── Enlace de WhatsApp ─────────────────────
 
     [Fact]
-    public void El_enlace_de_whatsapp_sale_del_numero_guardado()
+    public void The_whatsapp_link_comes_from_the_stored_number()
     {
         Assert.Equal("https://wa.me/5215512345678", Make().WhatsAppLink);
     }
@@ -140,7 +140,7 @@ public class PropertySettingsTests
     /// es que el enlace siga saliendo.
     /// </remarks>
     [Fact]
-    public void Apagado_no_hay_enlace_aunque_quede_el_numero()
+    public void Switched_off_there_is_no_link_even_if_the_number_remains()
     {
         Assert.Null(Make(whatsApp: false, number: "5215512345678").WhatsAppLink);
     }
@@ -157,7 +157,7 @@ public class PropertySettingsTests
     [InlineData("")]
     [InlineData("521")]
     [InlineData("5215")]
-    public void Un_numero_incompleto_no_produce_enlace(string? number)
+    public void An_incomplete_number_produces_no_link(string? number)
     {
         Assert.Null(Make(whatsApp: true, number: number).WhatsAppLink);
     }
@@ -177,7 +177,7 @@ public class PropertySettingsTests
     [InlineData("auralps-beach")]
     [InlineData("aurea")]
     [InlineData("coastal-almanac")]
-    public void Las_cuatro_pieles_del_spec_son_validas(string key)
+    public void The_four_skins_in_the_spec_are_valid(string key)
     {
         Assert.True(PropertyThemes.IsKnown(key));
     }
@@ -188,19 +188,19 @@ public class PropertySettingsTests
     [InlineData("otra-piel")]
     [InlineData("")]
     [InlineData(null)]
-    public void Cualquier_otra_piel_se_rechaza(string? key)
+    public void Any_other_skin_is_rejected(string? key)
     {
         Assert.False(PropertyThemes.IsKnown(key));
     }
 
     [Fact]
-    public void El_spec_tiene_exactamente_cuatro_pieles()
+    public void The_spec_has_exactly_four_skins()
     {
         Assert.Equal(4, PropertyThemes.All.Count);
     }
 
     [Fact]
-    public void Una_piel_desconocida_se_pinta_tal_cual_en_vez_de_en_blanco()
+    public void An_unknown_skin_is_rendered_as_is_instead_of_blank()
     {
         // Si la base trae un valor viejo, el selector tiene que enseñar algo
         // antes que un hueco: un desplegable vacío no dice qué hay guardado.
@@ -215,7 +215,7 @@ public class PropertySettingsTests
     [InlineData("EUR", true)]
     [InlineData("mxn", false)]
     [InlineData("GBP", false)]
-    public void La_moneda_se_valida_contra_el_catalogo(string code, bool expected)
+    public void The_currency_is_validated_against_the_catalog(string code, bool expected)
     {
         Assert.Equal(expected, PropertyCurrencies.IsKnown(code));
     }
@@ -230,14 +230,14 @@ public class PropertySettingsTests
     /// del desplegable.
     /// </remarks>
     [Fact]
-    public void Los_codigos_caben_exactos_en_sus_columnas()
+    public void The_codes_fit_their_columns_exactly()
     {
         Assert.All(PropertyCurrencies.All, c => Assert.Equal(3, c.Code.Length));
         Assert.All(PropertyLanguages.All, l => Assert.Equal(2, l.Code.Length));
     }
 
     [Fact]
-    public void La_plantilla_cabe_en_su_columna()
+    public void The_template_fits_its_column()
     {
         Assert.All(PropertyThemes.All, t => Assert.InRange(t.Key.Length, 1, 50));
     }
@@ -254,7 +254,7 @@ public class PropertySettingsTests
     /// esta lista, el resumen seguiría prometiendo que funcionan.
     /// </remarks>
     [Fact]
-    public void Lo_que_el_panel_usa_esta_marcado_como_en_uso()
+    public void What_the_panel_uses_is_marked_as_in_use()
     {
         Assert.Equal(AppliedFields.Live, AppliedFields.TaxState);
         Assert.Equal(AppliedFields.Live, AppliedFields.DepositState);
@@ -271,7 +271,7 @@ public class PropertySettingsTests
     /// pantalla sigue diciendo que no funcionan.
     /// </remarks>
     [Fact]
-    public void Lo_que_aun_no_hace_nada_no_se_anuncia_como_en_uso()
+    public void What_does_nothing_yet_is_not_advertised_as_in_use()
     {
         Assert.Equal(AppliedFields.Stored, AppliedFields.LanguageState);
         Assert.Equal(AppliedFields.Stored, AppliedFields.ThemeState);
@@ -283,7 +283,7 @@ public class PropertySettingsTests
     }
 
     [Fact]
-    public void Los_tres_estados_se_distinguen_en_texto_y_en_color()
+    public void The_three_states_differ_in_label_and_colour()
     {
         string[] states = [AppliedFields.Live, AppliedFields.Partial, AppliedFields.Stored];
 

@@ -1,0 +1,125 @@
+@* Tira de 4 mini-KPIs, mismo molde que las otras diez vistas.
+
+   Aquí sí siguen al filtro, al revés que en Unidades: un libro de cobros
+   responde «cuánto entró en este periodo», y el periodo es parte de la
+   pregunta. La excepción es el saldo por cobrar, que sale de las reservas y
+   no de los pagos; su propia tarjeta lo advierte. *@
+
+<div class="row g-3 mb-3">
+    @foreach (var card in _cards)
+    {
+        <div class="col-xl-3 col-sm-6" @key="card.Title">
+            <div class="card custom-card h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="lh-1">
+                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
+                                <i class="@card.Icon fs-5"></i>
+                            </span>
+                        </div>
+                        <div class="flex-fill">
+                            <span class="text-muted fs-12 d-block">@card.Title</span>
+                            <h5 class="fw-semibold mb-0 text-truncate">@card.Value</h5>
+                        </div>
+                    </div>
+                    <span class="text-muted fs-11 d-block mt-2">@card.Caption</span>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public PaymentKpis Kpis { get; set; } = PaymentKpis.Empty;
+
+    /// <summary>El periodo activo, para decirlo en el subtexto.</summary>
+    [Parameter, EditorRequired]
+    public PaymentPeriod Period { get; set; } = PaymentPeriod.ThisMonth;
+
+    private sealed record KpiCard(
+        string Title, string Value, string Caption, string Icon, string AvatarClass);
+
+    private IReadOnlyList<KpiCard> _cards = [];
+
+    protected override void OnParametersSet()
+    {
+        var window = Period == PaymentPeriod.All
+            ? "de todo el histórico"
+            : $"del periodo «{Period.Label().ToLowerInvariant()}»";
+
+        _cards =
+        [
+            // Neto y no bruto: es el dinero que el hotel se quedó. El bruto va
+            // en el subtexto porque sin él no se entiende de dónde sale la
+            // resta, y porque es el número que cuadra con el extracto.
+            new("Ingresos cobrados",
+                Money.Format(Kpis.NetCollected),
+                Kpis.Refunded > 0m
+                    ? $"{Money.Format(Kpis.GrossCollected)} cobrados − {Money.Format(Kpis.Refunded)} devueltos, {window}"
+                    : $"Cobros exitosos {window}, sin reembolsos",
+                "ti ti-cash-banknote",
+                "bg-success"),
+
+            // No lleva periodo y la leyenda lo dice: filtrar movimientos no
+            // cambia lo que el hotel tiene pendiente.
+            new("Saldo por cobrar",
+                Money.Format(Kpis.Outstanding),
+                "Pendiente en reservas pendientes, confirmadas y en casa. No depende del filtro",
+                "ti ti-clock-dollar",
+                Kpis.Outstanding > 0m ? "bg-warning" : "bg-light text-muted"),
+
+            Kpis.HasMix
+                ? new KpiCard("En línea vs. recepción",
+                    Kpis.MixLabel,
+                    $"{Money.Format(Kpis.GatewayNet)} por pasarela · {Money.Format(Kpis.DeskNet)} en recepción",
+                    "ti ti-arrows-split-2",
+                    "bg-info")
+
+                // Sin cobros no hay mezcla: un «0% · 0%» se leería como un
+                // reparto medido, y no como la ausencia de movimientos.
+                : new KpiCard("En línea vs. recepción",
+                    "—",
+                    $"No hay cobros {window} de los que sacar el reparto",
+                    "ti ti-arrows-split-2",
+                    "bg-light text-muted"),
+
+            new("Reembolsos y fallidos",
+                Money.Format(Kpis.Refunded),
+                Describe(),
+                "ti ti-alert-triangle",
+                Kpis.HasTrouble ? "bg-danger" : "bg-light text-muted")
+        ];
+    }
+
+    /// <summary>
+    /// El subtexto del cuarto indicador.
+    /// </summary>
+    /// <remarks>
+    /// Los fallidos van en el subtexto y no en la cifra porque no son dinero:
+    /// son intentos que no llegaron, y sumarlos al importe devuelto mezclaría
+    /// pesos con reintentos. Lo pendiente se menciona cuando lo hay, que es la
+    /// tercera cosa que mirar cuando el corte no cuadra.
+    /// </remarks>
+    private string Describe()
+    {
+        List<string> parts = [];
+
+        if (Kpis.FailedCount > 0)
+        {
+            parts.Add(Kpis.FailedCount == 1
+                ? "1 intento fallido"
+                : $"{Kpis.FailedCount:N0} intentos fallidos");
+        }
+
+        if (Kpis.PendingCount > 0)
+        {
+            parts.Add($"{Kpis.PendingCount:N0} pendiente{(Kpis.PendingCount == 1 ? "" : "s")} "
+                + $"por {Money.Format(Kpis.PendingAmount)}");
+        }
+
+        return parts.Count == 0
+            ? "Sin reembolsos ni intentos fallidos en el periodo"
+            : string.Join(" · ", parts);
+    }
+}

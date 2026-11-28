@@ -1,0 +1,238 @@
+@using AuraStay.Web.Common.Domain
+
+@* Modo tabla: la bandeja como lista, para repasar y contestar.
+
+   Presentacional: no habla con el servicio, solo avisa hacia arriba. *@
+
+<div class="card custom-card">
+    <div class="card-header justify-content-between">
+        <div class="card-title">
+            Solicitudes
+            <span class="text-muted fs-11 fw-normal ms-2">@CountLabel</span>
+        </div>
+    </div>
+
+    <div class="card-body p-0">
+        @if (Rows.Count == 0)
+        {
+            <div class="text-center py-5">
+                <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
+                    <i class="ti ti-inbox fs-3 text-muted"></i>
+                </span>
+                <h6 class="fw-semibold mb-1">@EmptyTitle</h6>
+                <p class="text-muted fs-12 mb-0">@EmptyHint</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-nowrap align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Evento / Tipo</th>
+                            <th scope="col">Cliente</th>
+                            <th scope="col">Fecha deseada</th>
+                            <th scope="col">Invitados</th>
+                            <th scope="col">Coordinador</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col" class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var row in _slice.Items)
+                        {
+                            <tr @key="row.Id">
+                                <td style="max-width: 20rem;">
+                                    <span class="d-block fw-semibold text-truncate" title="@row.Title">
+                                        @row.Title
+                                    </span>
+                                    <span class="d-inline-flex align-items-center gap-1 mt-1">
+                                        <span class="badge @EventTypeText.BadgeClass(row.EventType) fw-normal">
+                                            <i class="@EventTypeText.Icon(row.EventType) me-1"></i>@EventTypeText.Label(row.EventType)
+                                        </span>
+
+                                        @* Solo cuando reserva la fecha en
+                                           exclusiva: es lo que explica por qué
+                                           otra boda no cabe ese día. *@
+                                        @if (row.BlocksWeddingDate)
+                                        {
+                                            <span class="badge bg-light text-muted fw-normal"
+                                                  title="Reserva el día en exclusiva: solo cabe una boda confirmada por fecha">
+                                                <i class="ti ti-lock me-1"></i>Bloquea fecha
+                                            </span>
+                                        }
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <span class="d-block fw-semibold">@row.ClientName</span>
+                                    <span class="text-muted fs-11 d-block">@row.ClientEmail</span>
+                                    @if (row.ClientPhone is { Length: > 0 } phone)
+                                    {
+                                        <span class="text-muted fs-11 d-block">
+                                            <i class="ti ti-brand-whatsapp me-1"></i>@phone
+                                        </span>
+                                    }
+                                </td>
+
+                                <td>
+                                    <span class="d-block">@row.DateLabel</span>
+                                    <span class="fs-11 @(row.IsPast(Today) ? "text-muted" : "text-muted")">
+                                        @row.CountdownLabel(Today)
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <span class="d-block">@row.GuestsLabel</span>
+                                    @if (row.IsGroup)
+                                    {
+                                        <span class="badge bg-primary-transparent fw-normal fs-11"
+                                              title="Por encima de @InquiryRow.GroupThreshold huéspedes">
+                                            Grupo +@InquiryRow.GroupThreshold
+                                        </span>
+                                    }
+                                </td>
+
+                                <td>
+                                    @if (row.IsAssigned)
+                                    {
+                                        <span class="d-inline-flex align-items-center gap-2">
+                                            <span class="avatar avatar-sm avatar-rounded bg-primary-transparent fs-11 fw-semibold">
+                                                @row.Initials
+                                            </span>
+                                            <span>@row.CoordinatorLabel</span>
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-light text-muted fw-normal">Sin asignar</span>
+                                    }
+                                </td>
+
+                                <td>
+                                    <span class="badge @StatusText.BadgeClass(row.Status) fw-normal">
+                                        <i class="@StatusText.Icon(row.Status) me-1"></i>@StatusText.Label(row.Status)
+                                    </span>
+                                </td>
+
+                                <td class="text-end">
+                                    <div class="btn-list">
+                                        <button type="button" class="btn btn-sm btn-light"
+                                                @onclick="() => OnOpen.InvokeAsync(row)">
+                                            Ver detalle
+                                        </button>
+
+                                        <button type="button" class="btn btn-icon btn-sm btn-light"
+                                                title="Editar" @onclick="() => OnEdit.InvokeAsync(row)">
+                                            <i class="ti ti-pencil"></i>
+                                        </button>
+
+                                        @* Avance en un clic hacia el siguiente
+                                           estado: es el gesto que más se repite
+                                           en una bandeja, y abrir el detalle
+                                           para eso serían tres. *@
+                                        @if (NextStatus(row.Status) is { } next)
+                                        {
+                                            <button type="button" class="btn btn-icon btn-sm btn-light"
+                                                    title="Pasar a @StatusText.Label(next)"
+                                                    @onclick="() => OnAdvance.InvokeAsync((row, next))">
+                                                <i class="ti ti-arrow-right"></i>
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <TablePager TItem="InquiryRow" Slice="_slice"
+                        Label="Páginas de solicitudes"
+                        PageChanged="GoTo" />
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>
+    /// Filas por página.
+    /// </summary>
+    /// <remarks>
+    /// Menos que en otras tablas a propósito: cada fila lleva tres líneas de
+    /// contacto, así que diez ocupan lo que veinte en una lista normal.
+    /// </remarks>
+    private const int PageSize = 8;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<InquiryRow> Rows { get; set; } = [];
+
+    /// <summary>Cuántas hay en total, para distinguir «no hay» de «el filtro no deja ver».</summary>
+    [Parameter, EditorRequired]
+    public int TotalRows { get; set; }
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    [Parameter]
+    public EventCallback<InquiryRow> OnOpen { get; set; }
+
+    [Parameter]
+    public EventCallback<InquiryRow> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<(InquiryRow Row, InquiryStatus Next)> OnAdvance { get; set; }
+
+    /// <summary>
+    /// El siguiente paso natural del embudo.
+    /// </summary>
+    /// <remarks>
+    /// Confirmada y Descartada son finales: desde ahí se cambia por el
+    /// detalle, a propósito, para que no se deshaga una confirmación de un
+    /// clic sin querer.
+    /// </remarks>
+    private static InquiryStatus? NextStatus(InquiryStatus status) => status switch
+    {
+        InquiryStatus.New => InquiryStatus.InReview,
+        InquiryStatus.InReview => InquiryStatus.Confirmed,
+        _ => null
+    };
+
+    private PageSlice<InquiryRow> _slice = PageSlice<InquiryRow>.Empty;
+    private int _page = 1;
+
+    /// <summary>
+    /// Vuelve a cortar la lista cada vez que llegan filas nuevas.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="PageSlice{T}.Of"/> recorta la página al total, así que
+    /// filtrar estando en la página 4 deja en la 1 en vez de en una página
+    /// vacía. El número se guarda recortado para que el paginador y la tabla
+    /// digan lo mismo.
+    /// </remarks>
+    protected override void OnParametersSet()
+    {
+        _slice = PageSlice<InquiryRow>.Of(Rows, _page, PageSize);
+        _page = _slice.Page;
+    }
+
+    private void GoTo(int page)
+    {
+        _page = page;
+        _slice = PageSlice<InquiryRow>.Of(Rows, _page, PageSize);
+    }
+
+    private string CountLabel =>
+        Rows.Count != TotalRows
+            ? $"{Rows.Count} de {TotalRows}"
+            : TotalRows == 1 ? "1 solicitud" : $"{TotalRows} solicitudes";
+
+    private string EmptyTitle =>
+        TotalRows == 0 ? "No hay solicitudes todavía" : "Ninguna solicitud coincide";
+
+    private string EmptyHint =>
+        TotalRows == 0
+            ? "Las peticiones de bodas, cenas privadas y grupos aparecerán aquí."
+            : "Prueba a cambiar el estado o a quitar algún filtro.";
+}

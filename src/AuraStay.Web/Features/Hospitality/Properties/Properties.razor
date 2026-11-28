@@ -231,6 +231,7 @@ else
                                     <input type="number" id="pr-tax" class="form-control"
                                            min="0" max="100" step="0.01"
                                            aria-label="Porcentaje de impuesto"
+                                           @key="@($"pr-tax-{_numberGeneration}")"
                                            value="@_form.TaxRatePercent"
                                            @onchange="OnTaxChanged" />
                                     <span class="input-group-text">%</span>
@@ -243,6 +244,7 @@ else
                                     <input type="number" id="pr-deposit" class="form-control"
                                            min="0" max="100" step="0.01"
                                            aria-label="Porcentaje de anticipo"
+                                           @key="@($"pr-deposit-{_numberGeneration}")"
                                            value="@_form.DepositPercent"
                                            @onchange="OnDepositChanged" />
                                     <span class="input-group-text">%</span>
@@ -315,14 +317,14 @@ else
                     </div>
                 </div>
 
-                <!-- Guardar -->
-                <div class="d-flex justify-content-end gap-2 mt-3">
-                    <button type="button" class="btn btn-light btn-sm"
+                <div class="d-flex justify-content-end align-items-center gap-2 mt-3 mb-4">
+                    <button type="button" class="btn btn-light border d-inline-flex align-items-center"
                             disabled="@(!IsDirty || _saving)"
                             @onclick="Revert">
                         Descartar cambios
                     </button>
-                    <button type="submit" class="btn btn-primary btn-sm" disabled="@(!IsDirty || _saving)">
+                    <button type="submit" class="btn btn-primary d-inline-flex align-items-center"
+                            disabled="@(!IsDirty || _saving)">
                         @if (_saving)
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status"></span>
@@ -396,11 +398,37 @@ else
             _form!.CheckOutTime = time;
     }
 
-    private void OnTaxChanged(ChangeEventArgs e) =>
+    private void OnTaxChanged(ChangeEventArgs e)
+    {
         _form!.TaxRatePercent = ClampPercent(e.Value?.ToString(), _form.TaxRatePercent);
+        _numberGeneration++;
+    }
 
-    private void OnDepositChanged(ChangeEventArgs e) =>
+    private void OnDepositChanged(ChangeEventArgs e)
+    {
         _form!.DepositPercent = ClampPercent(e.Value?.ToString(), _form.DepositPercent);
+        _numberGeneration++;
+    }
+
+    /// <summary>
+    /// Sube en cada salida de un campo numérico para forzar que Blazor lo
+    /// vuelva a pintar.
+    /// </summary>
+    /// <remarks>
+    /// Sin esto el recorte de <see cref="ClampPercent"/> se nota en el modelo
+    /// pero no en la pantalla: si el valor recortado coincide con el que ya
+    /// había —modelo en 0 y alguien teclea <c>-1</c>, o modelo en 100 y
+    /// teclea <c>99999</c>— Blazor no ve cambio en el atributo y deja la caja
+    /// con lo escrito. Queda un campo que enseña un número que el formulario
+    /// no tiene, y que al guardar manda otro.
+    ///
+    /// Sube <b>siempre</b> y no solo cuando hubo corrección, a propósito: es
+    /// la misma decisión que <c>SettleOccupancy</c> en el modal de alta.
+    /// Comparar el texto tecleado con el valor resultante obliga a adivinar
+    /// formatos —«16,0» y «16» son el mismo número— y repintar en la salida
+    /// del campo no cuesta nada ni interrumpe la escritura.
+    /// </remarks>
+    private int _numberGeneration;
 
     /// <summary>
     /// Deja solo dígitos.

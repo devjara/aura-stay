@@ -1,4 +1,4 @@
-using AuraStay.Web.Common.Domain;
+﻿using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Hospitality.Addons.Models;
 using Xunit;
 using P = AuraStay.Web.Features.Hospitality.Pricing.Models;
@@ -37,7 +37,7 @@ public class AddonModelTests
     [InlineData(AddonPricingType.PerStay, 3, 2, 850)]
     [InlineData(AddonPricingType.PerNight, 3, 2, 2550)]
     [InlineData(AddonPricingType.PerGuest, 3, 2, 1700)]
-    public void El_tipo_de_cobro_decide_el_multiplicador(
+    public void The_pricing_type_decides_the_multiplier(
         AddonPricingType pricing, int nights, int guests, decimal expected)
     {
         Assert.Equal(expected, pricing.TotalFor(850m, nights, guests));
@@ -54,7 +54,7 @@ public class AddonModelTests
     /// discrepen.
     /// </remarks>
     [Fact]
-    public void Por_huesped_no_multiplica_tambien_por_noches()
+    public void Per_guest_does_not_also_multiply_by_nights()
     {
         var total = AddonPricingType.PerGuest.TotalFor(320m, nights: 7, guests: 2);
 
@@ -76,7 +76,7 @@ public class AddonModelTests
     [InlineData(AddonPricingType.PerStay, P.AddonCharge.PerStay)]
     [InlineData(AddonPricingType.PerNight, P.AddonCharge.PerNight)]
     [InlineData(AddonPricingType.PerGuest, P.AddonCharge.PerGuest)]
-    public void El_catalogo_y_el_motor_multiplican_igual(
+    public void The_catalog_and_the_engine_multiply_alike(
         AddonPricingType mine, P.AddonCharge theirs)
     {
         var engine = new P.PremiumAddon("Prueba", 475m, theirs);
@@ -101,7 +101,7 @@ public class AddonModelTests
     [Theory]
     [InlineData(AddonPricingType.PerNight)]
     [InlineData(AddonPricingType.PerGuest)]
-    public void Una_estancia_vacia_no_genera_importe_negativo(AddonPricingType pricing)
+    public void An_empty_stay_never_yields_a_negative_amount(AddonPricingType pricing)
     {
         Assert.Equal(0m, pricing.TotalFor(500m, nights: 0, guests: 0));
         Assert.Equal(0m, pricing.TotalFor(500m, nights: -3, guests: -2));
@@ -118,7 +118,7 @@ public class AddonModelTests
     /// «sin precio» ni esconderlo.
     /// </remarks>
     [Fact]
-    public void El_precio_cero_se_lee_como_cortesia()
+    public void A_zero_price_reads_as_complimentary()
     {
         var free = Make(price: 0m);
 
@@ -127,7 +127,7 @@ public class AddonModelTests
     }
 
     [Fact]
-    public void Un_precio_con_importe_no_es_cortesia()
+    public void A_priced_addon_is_not_complimentary()
     {
         var paid = Make(price: 1m);
 
@@ -140,7 +140,7 @@ public class AddonModelTests
     [InlineData(AddonPricingType.PerStay)]
     [InlineData(AddonPricingType.PerNight)]
     [InlineData(AddonPricingType.PerGuest)]
-    public void Una_cortesia_no_suma_aunque_multiplique(AddonPricingType pricing)
+    public void A_complimentary_addon_adds_nothing_even_when_it_multiplies(AddonPricingType pricing)
     {
         Assert.Equal(0m, pricing.TotalFor(0m, nights: 7, guests: 4));
     }
@@ -156,7 +156,7 @@ public class AddonModelTests
     /// borrar la ficha a la que apuntan.
     /// </remarks>
     [Fact]
-    public void Un_servicio_vendido_antes_no_se_puede_borrar_aunque_el_mes_este_a_cero()
+    public void An_addon_sold_before_cannot_be_deleted_even_with_a_zero_month()
     {
         var addon = Make(salesThisMonth: 0, revenueThisMonth: 0m, salesEver: 12);
 
@@ -164,13 +164,13 @@ public class AddonModelTests
     }
 
     [Fact]
-    public void Un_servicio_sin_ventas_se_puede_borrar()
+    public void An_addon_never_sold_can_be_deleted()
     {
         Assert.True(Make(salesEver: 0).CanDelete);
     }
 
     [Fact]
-    public void Una_sola_venta_ya_bloquea_el_borrado()
+    public void A_single_sale_already_blocks_deletion()
     {
         Assert.False(Make(salesEver: 1).CanDelete);
     }
@@ -178,7 +178,7 @@ public class AddonModelTests
     // ───────────────────── Ticket medio ─────────────────────
 
     [Fact]
-    public void El_ticket_medio_reparte_el_ingreso_entre_las_ventas()
+    public void The_average_ticket_splits_revenue_across_sales()
     {
         var addon = Make(salesThisMonth: 4, revenueThisMonth: 3_400m);
 
@@ -187,7 +187,7 @@ public class AddonModelTests
 
     /// <summary>Sin ventas no se divide por cero.</summary>
     [Fact]
-    public void El_ticket_medio_de_un_mes_sin_ventas_es_cero()
+    public void The_average_ticket_of_a_month_without_sales_is_zero()
     {
         Assert.Equal(0m, Make(salesThisMonth: 0, revenueThisMonth: 0m).AverageTicket);
     }
@@ -203,7 +203,7 @@ public class AddonModelTests
     /// <c>_ =&gt;</c> de más es justo como pasa sin que nadie lo note.
     /// </remarks>
     [Fact]
-    public void Cada_tipo_de_cobro_se_distingue_en_los_cuatro_textos()
+    public void Each_pricing_type_differs_in_all_four_labels()
     {
         var types = Enum.GetValues<AddonPricingType>();
 
@@ -214,7 +214,7 @@ public class AddonModelTests
     }
 
     [Fact]
-    public void El_modelo_expone_los_textos_de_su_propio_tipo()
+    public void The_model_exposes_the_labels_of_its_own_type()
     {
         var addon = Make(pricing: AddonPricingType.PerNight);
 

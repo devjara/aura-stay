@@ -1,0 +1,141 @@
+@* Pestaña 2 · Enlaces de exportación (AuraStay → OTAs).
+
+   Una fila por unidad, no por feed: el enlace que se publica es el mismo que
+   se pega en Booking, en Airbnb y en quien venga después, así que atarlo a
+   una plataforma obligaría a dar de alta una importación solo para poder
+   exportar. *@
+
+<div class="card custom-card">
+    <div class="card-header">
+        <div class="card-title">Enlaces de exportación</div>
+    </div>
+
+    <div class="card-body p-0">
+        <div class="alert alert-light border rounded-0 border-top-0 border-start-0 border-end-0 mb-0 fs-12" role="note">
+            <i class="ti ti-info-circle me-1 text-muted"></i>
+            Copia el enlace <code>.ics</code> de cada unidad y pégalo en el apartado de
+            <strong>Importar calendario</strong> de Booking, Airbnb u otra OTA. Así tus
+            reservas directas y tus bloqueos manuales se bloquean también allí.
+        </div>
+
+        @if (Units.Count == 0)
+        {
+            <div class="text-center py-5">
+                <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
+                    <i class="ti ti-home-off fs-3 text-muted"></i>
+                </span>
+                <h6 class="fw-semibold mb-1">No hay unidades que exportar</h6>
+                <p class="text-muted fs-12 mb-0">
+                    Las unidades inactivas no se publican: una OTA no debe anunciar
+                    algo que no se vende.
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-nowrap align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Unidad</th>
+                            <th scope="col">Enlace de exportación (.ics)</th>
+                            <th scope="col">Contenido exportado</th>
+                            <th scope="col" class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var unit in Units)
+                        {
+                            <tr @key="unit.UnitId">
+                                <td>
+                                    <span class="d-block fw-semibold">@unit.UnitName</span>
+                                    <span class="text-muted fs-11">@unit.CategoryName</span>
+                                </td>
+
+                                <td style="max-width: 24rem;">
+                                    @if (unit.HasLink)
+                                    {
+                                        <input type="text" readonly
+                                               class="form-control form-control-sm font-monospace fs-11"
+                                               aria-label="Enlace de exportación de @unit.UnitName"
+                                               value="@unit.Path" />
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted fs-12">
+                                            <i class="ti ti-lock me-1"></i>Sin generar
+                                        </span>
+                                    }
+                                </td>
+
+                                <td>
+                                    <span class="badge bg-primary-transparent fw-normal">
+                                        Reservas directas + bloqueos
+                                    </span>
+                                </td>
+
+                                <td class="text-end">
+                                    <div class="btn-list">
+                                        <button type="button" class="btn btn-sm @(Copied == unit.UnitId ? "btn-success" : "btn-light")"
+                                                title="@(unit.HasLink ? "Copiar el enlace" : "Genera el enlace y cópialo")"
+                                                @onclick="() => OnCopy.InvokeAsync(unit)">
+                                            @if (Copied == unit.UnitId)
+                                            {
+                                                <i class="ti ti-check me-1"></i>
+                                                <text>Copiado</text>
+                                            }
+                                            else
+                                            {
+                                                <i class="ti ti-copy me-1"></i>
+                                                <text>@(unit.HasLink ? "Copiar enlace" : "Generar y copiar")</text>
+                                            }
+                                        </button>
+
+                                        <button type="button" class="btn btn-sm btn-light"
+                                                title="Ver el .ics que recibiría la OTA"
+                                                @onclick="() => OnPreview.InvokeAsync(unit)">
+                                            <i class="ti ti-eye me-1"></i>Vista previa
+                                        </button>
+
+                                        <button type="button" class="btn btn-icon btn-sm btn-light text-warning"
+                                                disabled="@(!unit.HasLink)"
+                                                title="@(unit.HasLink ? "Regenerar el token" : "Todavía no hay token que regenerar")"
+                                                @onclick="() => OnRegenerate.InvokeAsync(unit)">
+                                            <i class="ti ti-refresh-dot"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    <div class="card-footer text-muted fs-11">
+        <i class="ti ti-shield-lock me-1"></i>
+        Quien tenga el enlace ve las fechas ocupadas de esa unidad sin entrar al panel.
+        No publica nombres, importes ni datos del huésped: solo <strong>ocupado</strong> o
+        <strong>libre</strong>.
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ExportRow> Units { get; set; } = [];
+
+    /// <summary>La unidad cuyo botón acaba de decir «Copiado».</summary>
+    [Parameter]
+    public Guid? Copied { get; set; }
+
+    [Parameter]
+    public EventCallback<ExportRow> OnCopy { get; set; }
+
+    [Parameter]
+    public EventCallback<ExportRow> OnPreview { get; set; }
+
+    [Parameter]
+    public EventCallback<ExportRow> OnRegenerate { get; set; }
+}

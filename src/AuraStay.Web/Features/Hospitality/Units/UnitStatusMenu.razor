@@ -1,0 +1,59 @@
+@* Cambia el estado de una unidad sin abrir el modal.
+
+   Son tres estados y no dos, así que no sirve el interruptor que usan Extras y
+   Cupones: un switch solo sabe decir sí o no, y aquí «mantenimiento» e
+   «inactiva» significan cosas distintas —una sigue en el calendario y la otra
+   no—. Un desplegable de tres opciones las nombra en voz alta en vez de
+   esconder la tercera.
+
+   Usa el data-api de Bootstrap y no interop de JS: `bootstrap.bundle.min.js`
+   se carga en App.razor y engancha el desplegable por delegación en
+   `document`, así que sobrevive a los re-renders de Blazor sin que haya que
+   volver a inicializarlo. *@
+
+<div class="dropdown d-inline-block">
+    <button type="button" class="btn btn-sm btn-icon btn-light" data-bs-toggle="dropdown"
+            aria-expanded="false"
+            title="@($"Cambiar el estado de {Unit.Name}")">
+        <i class="ti ti-dots-vertical"></i>
+    </button>
+
+    <ul class="dropdown-menu dropdown-menu-end">
+        <li>
+            <h6 class="dropdown-header fs-11">Estado de la unidad</h6>
+        </li>
+
+        @foreach (var status in Statuses)
+        {
+            var current = status == Unit.Status;
+
+            <li @key="status">
+                @* El estado actual queda marcado y deshabilitado en vez de
+                   oculto: una lista que cambia de tamaño según la fila
+                   obliga a leerla entera cada vez para encontrar la opción. *@
+                <button type="button"
+                        class="dropdown-item d-flex align-items-start gap-2 @(current ? "active" : "")"
+                        disabled="@current"
+                        @onclick="() => OnChange.InvokeAsync((Unit, status))">
+                    <i class="@status.Icon() mt-1"></i>
+                    <span class="lh-sm">
+                        <span class="d-block">@status.Label()</span>
+                        <span class="d-block fs-11 @(current ? "" : "text-muted")">
+                            @status.Caption()
+                        </span>
+                    </span>
+                </button>
+            </li>
+        }
+    </ul>
+</div>
+
+@code {
+    private static readonly D.UnitStatus[] Statuses = Enum.GetValues<D.UnitStatus>();
+
+    [Parameter, EditorRequired]
+    public StayUnit Unit { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback<(StayUnit Unit, D.UnitStatus Status)> OnChange { get; set; }
+}

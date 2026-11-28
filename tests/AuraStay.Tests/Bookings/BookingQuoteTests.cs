@@ -1,4 +1,4 @@
-using AuraStay.Web.Features.Hospitality.Bookings.Models;
+﻿using AuraStay.Web.Features.Hospitality.Bookings.Models;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using Xunit;
 
@@ -56,7 +56,7 @@ public class BookingQuoteTests
     [InlineData(3, "AURA10")]
     [InlineData(7, "RESIDENTE20")]
     [InlineData(10, "VERANO15")]
-    public void El_borrador_vale_lo_mismo_que_la_cotizacion(int nights, string? coupon)
+    public void The_draft_is_worth_the_same_as_the_quote(int nights, string? coupon)
     {
         var checkIn = Monday;
         var checkOut = Monday.AddDays(nights);
@@ -86,7 +86,7 @@ public class BookingQuoteTests
     /// descuento, y el borrador tiene que llevarlo.
     /// </summary>
     [Fact]
-    public void Siete_noches_sin_cupon_llevan_el_descuento_de_estancia_larga()
+    public void Seven_nights_without_a_coupon_get_the_long_stay_discount()
     {
         var quote = Engine.Quote(Loft, Monday, Monday.AddDays(7), [], couponPercent: 0m);
         var draft = Borrador(Monday, Monday.AddDays(7), [], null, quote);
@@ -98,7 +98,7 @@ public class BookingQuoteTests
     }
 
     [Fact]
-    public void Seis_noches_no_llevan_descuento_de_estancia_larga()
+    public void Six_nights_get_no_long_stay_discount()
     {
         Assert.Equal(0m, PricingEngineMock.LongStayPercentFor(6));
 

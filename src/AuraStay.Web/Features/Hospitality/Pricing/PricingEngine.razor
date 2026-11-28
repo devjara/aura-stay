@@ -1,3 +1,5 @@
+@using FlatpickrBlazor
+@using FlatpickrBlazor.Components
 @page "/hospitality/pricing"
 @inject RateRuleMockService Rates
 @inject AvailabilityMockService Availability
@@ -90,17 +92,15 @@
                 </div>
 
                 <div class="row g-2 mb-3">
-                    <div class="col-6">
-                        <label class="form-label" for="pe-in">Check-in</label>
-                        <input type="date" id="pe-in" class="form-control"
-                               value="@_checkIn.ToString("yyyy-MM-dd")"
-                               @onchange="OnCheckInChanged" />
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label" for="pe-out">Check-out</label>
-                        <input type="date" id="pe-out" class="form-control"
-                               value="@_checkOut.ToString("yyyy-MM-dd")"
-                               @onchange="OnCheckOutChanged" />
+                    @* Un solo control de rango con el Flatpickr del tema,
+                       como en Reservaciones y Reglas. Aquí las dos fechas
+                       son entrada y salida, así que la salida es exclusiva:
+                       quien se va el 12 no durmió el 12. *@
+                    <div class="col-12">
+                        <label class="form-label" for="pe-range">Entrada y salida</label>
+                        <Flatpickr id="pe-range" class="form-control"
+                                   placeholder="Llegada y salida"
+                                   Options="_rangeOptions" OnChange="OnRangeChanged" />
                     </div>
                     <div class="col-12">
                         @if (Nights > 0)
@@ -329,12 +329,14 @@
                     <div class="mb-3">
                         <label class="form-label" for="pe-tax">Impuesto (%)</label>
                         <input type="number" id="pe-tax" class="form-control" min="0" max="50" step="0.5"
+                               @key="@($"pe-tax-{_numberGeneration}")"
                                value="@_settings.TaxPercent"
                                @onchange="e => SetTax(e)" />
                     </div>
                     <div class="mb-3">
                         <label class="form-label" for="pe-deposit">Anticipo (%)</label>
                         <input type="number" id="pe-deposit" class="form-control" min="0" max="100" step="5"
+                               @key="@($"pe-deposit-{_numberGeneration}")"
                                value="@_settings.DepositPercent"
                                @onchange="e => SetDeposit(e)" />
                     </div>
@@ -379,6 +381,7 @@
     private string? _unitName;
     private DateOnly _checkIn;
     private DateOnly _checkOut;
+    private FlatpickrOptions _rangeOptions = new();
     private int _adults = 2;
     private int _children;
 
@@ -414,6 +417,16 @@
         _checkIn = Rates.Today.AddDays(1);
         _checkOut = _checkIn.AddDays(3);
 
+        _rangeOptions = new FlatpickrOptions
+        {
+            Mode = FlatpickrOptionsMode.Range,
+            DateFormat = "Y-m-d",
+            Locale = "es",
+            EnableTime = false,
+            MinDate = new DateTimeOffset(Rates.Today.ToDateTime(TimeOnly.MinValue)),
+            DefaultDate = [_checkIn.ToString("yyyy-MM-dd"), _checkOut.ToString("yyyy-MM-dd")]
+        };
+
         // Se arranca con una unidad puesta: una pantalla que abre vacía no
         // enseña para qué sirve, y aquí lo que hay que ver es el desglose.
         _unitName = Rates.Units.FirstOrDefault()?.Name;
@@ -429,38 +442,39 @@
         await RecalculateAsync();
     }
 
-    private async Task OnCheckInChanged(ChangeEventArgs e)
+    /// <summary>
+    /// Entrada y salida, de un solo control de rango.
+    /// </summary>
+    /// <remarks>
+    /// Sustituye a los dos manejadores sueltos, y con ellos se fue el apaño
+    /// de «empujar la salida si la entrada la adelanta»: Flatpickr entrega
+    /// las dos ordenadas. Lo que sí se queda es el mínimo de una noche:
+    /// elegir el mismo día dos veces es un rango válido para el calendario
+    /// pero una estancia de cero noches, que no se puede cotizar.
+    /// </remarks>
+    private void OnRangeChanged(List<DateTimeOffset> dates)
     {
-        if (!TryReadDate(e, out var date))
+        if (dates.Count < 2)
         {
             return;
         }
 
-        _checkIn = date;
+        _checkIn = DateOnly.FromDateTime(dates[0].Date);
+        _checkOut = DateOnly.FromDateTime(dates[1].Date);
 
-        // Mover la entrada por delante de la salida dejaría una estancia de
-        // noches negativas; se empuja la salida en vez de rechazar el cambio.
         if (_checkOut <= _checkIn)
         {
             _checkOut = _checkIn.AddDays(1);
         }
 
-        await RecalculateAsync();
-    }
-
-    private async Task OnCheckOutChanged(ChangeEventArgs e)
-    {
-        if (!TryReadDate(e, out var date))
+        // OnChange es un Action, no un EventCallback: hay que volver al
+        // contexto del circuito a mano para recalcular y redibujar.
+        _ = InvokeAsync(async () =>
         {
-            return;
-        }
-
-        _checkOut = date;
-        await RecalculateAsync();
+            await RecalculateAsync();
+            StateHasChanged();
+        });
     }
-
-    private static bool TryReadDate(ChangeEventArgs e, out DateOnly date) =>
-        DateOnly.TryParse(e.Value?.ToString(), out date);
 
     private Task StepAdults(int delta)
     {
@@ -497,15 +511,36 @@
         return RecalculateAsync();
     }
 
-    private Task SetTax(ChangeEventArgs e) =>
-        ReadPercent(e, 0m, 50m) is { } value
+    /// <summary>
+    /// Sube en cada salida de un campo numérico para que Blazor lo repinte.
+    /// </summary>
+    /// <remarks>
+    /// <c>ReadPercent</c> recorta, pero el recorte no se ve si da el valor que
+    /// ya había: con el impuesto en 0, teclear <c>-1</c> deja el modelo igual
+    /// —Blazor no ve cambio en el atributo— y la caja se queda con el
+    /// <c>-1</c> escrito. Y un <c>null</c> de <c>ReadPercent</c>, que es lo
+    /// que devuelve al vaciar el campo, lo dejaba en blanco con el ajuste
+    /// intacto detrás.
+    /// </remarks>
+    private int _numberGeneration;
+
+    private Task SetTax(ChangeEventArgs e)
+    {
+        _numberGeneration++;
+
+        return ReadPercent(e, 0m, 50m) is { } value
             ? Apply(_settings with { TaxPercent = value })
             : Task.CompletedTask;
+    }
 
-    private Task SetDeposit(ChangeEventArgs e) =>
-        ReadPercent(e, 0m, 100m) is { } value
+    private Task SetDeposit(ChangeEventArgs e)
+    {
+        _numberGeneration++;
+
+        return ReadPercent(e, 0m, 100m) is { } value
             ? Apply(_settings with { DepositPercent = value })
             : Task.CompletedTask;
+    }
 
     private Task SetCurrency(ChangeEventArgs e) =>
         e.Value?.ToString() is { Length: 3 } currency

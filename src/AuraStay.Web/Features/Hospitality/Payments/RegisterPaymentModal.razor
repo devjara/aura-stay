@@ -1,0 +1,405 @@
+@using FlatpickrBlazor
+@using FlatpickrBlazor.Components
+@using System.ComponentModel.DataAnnotations
+@using AuraStay.Web.Common.Ui
+
+@*
+    Alta de un cobro en recepción.
+
+    Mismo patrón de overlay que el resto de la app: clases de Bootstrap movidas
+    desde C# y OverlayAnimator secuenciando las fases.
+
+    Solo cobra por los tres canales manuales. Un cobro de pasarela lo escribe
+    su webhook con el ProviderEventId que le da idempotencia; tecleado aquí
+    entraría sin ese id y el evento del proveedor lo insertaría otra vez al
+    llegar, dejando la reserva cobrada dos veces.
+*@
+
+@if (_overlay.IsMounted)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="Registrar pago">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h6 class="modal-title">
+                        <i class="ti ti-cash-register me-1 text-muted"></i>Registrar pago en recepción
+                    </h6>
+                    <button type="button" class="btn-close" aria-label="Cerrar"
+                            @onclick="OnClose"></button>
+                </div>
+
+                <EditForm Model="_form" OnValidSubmit="SubmitAsync">
+                    <DataAnnotationsValidator />
+
+                    <div class="modal-body">
+
+                        @if (_error is { } error)
+                        {
+                            <div class="alert alert-danger py-2 fs-12" role="alert">
+                                <i class="ti ti-alert-circle me-1"></i>@error
+                            </div>
+                        }
+
+                        @if (Bookings.Count == 0)
+                        {
+                            <div class="text-center py-4">
+                                <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
+                                    <i class="ti ti-check fs-3 text-muted"></i>
+                                </span>
+                                <h6 class="fw-semibold mb-1">No hay saldos pendientes</h6>
+                                <p class="text-muted fs-12 mb-0">
+                                    Todas las reservas en curso están liquidadas.
+                                </p>
+                            </div>
+                        }
+                        else
+                        {
+                            <!-- Reserva -->
+                            <div class="mb-3">
+                                <label class="form-label" for="pg-booking">Reserva con saldo</label>
+                                <select id="pg-booking" class="form-select"
+                                        value="@(_form.BookingId?.ToString() ?? "")"
+                                        @onchange="OnBookingChanged">
+                                    <option value="">Elige una reserva…</option>
+                                    @foreach (var booking in Bookings)
+                                    {
+                                        <option value="@booking.Id" @key="booking.Id">
+                                            @booking.OptionLabel
+                                        </option>
+                                    }
+                                </select>
+                                <ValidationMessage For="() => _form.BookingId" class="text-danger fs-11" />
+                            </div>
+
+                            @* El resumen inline es el que evita el error que
+                               importa: cobrar sin saber cuánto se debe. Sale
+                               en cuanto hay reserva elegida y antes de que se
+                               teclee el importe. *@
+                            @if (_selected is { } selected)
+                            {
+                                <div class="border rounded p-2 mb-3 d-flex justify-content-between text-center fs-12">
+                                    <div class="flex-fill">
+                                        <span class="d-block text-muted fs-11">Total</span>
+                                        <span class="fw-semibold">@selected.TotalLabel</span>
+                                    </div>
+                                    <div class="flex-fill border-start">
+                                        <span class="d-block text-muted fs-11">Pagado</span>
+                                        <span class="fw-semibold">@selected.PaidLabel</span>
+                                    </div>
+                                    <div class="flex-fill border-start">
+                                        <span class="d-block text-muted fs-11">Saldo pendiente</span>
+                                        <span class="fw-semibold text-warning">@selected.BalanceLabel</span>
+                                    </div>
+                                </div>
+
+                                <span class="d-block text-muted fs-11 mb-3">
+                                    <i class="ti ti-bed me-1"></i>@selected.UnitName · @selected.GuestName
+                                </span>
+                            }
+
+                            <div class="row g-3">
+
+                                <!-- Método -->
+                                <div class="col-md-6">
+                                    <label class="form-label" for="pg-method">Método</label>
+                                    <select id="pg-method" class="form-select"
+                                            value="@_form.Provider"
+                                            @onchange="OnProviderChanged">
+                                        @foreach (var provider in PaymentText.DeskProviders)
+                                        {
+                                            <option value="@provider" @key="provider">
+                                                @provider.Label()
+                                            </option>
+                                        }
+                                    </select>
+                                </div>
+
+                                <!-- Concepto -->
+                                <div class="col-md-6">
+                                    <label class="form-label" for="pg-concept">Concepto</label>
+                                    <select id="pg-concept" class="form-select"
+                                            value="@_form.Concept"
+                                            @onchange="OnConceptChanged">
+                                        @foreach (var concept in PaymentText.DeskConcepts)
+                                        {
+                                            <option value="@concept" @key="concept">
+                                                @concept.Label()
+                                            </option>
+                                        }
+                                    </select>
+                                </div>
+
+                                <!-- Importe -->
+                                <div class="col-md-6">
+                                    <label class="form-label" for="pg-amount">Monto a cobrar</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">$</span>
+                                        <input id="pg-amount" type="number" class="form-control"
+                                               min="0.01" step="0.01" max="9999999"
+                                               @key="@($"pg-amount-{_numberGeneration}")"
+                                               value="@_form.Amount"
+                                               @onchange="OnAmountChanged" />
+                                    </div>
+                                    <ValidationMessage For="() => _form.Amount" class="text-danger fs-11" />
+
+                                    @if (_selected is { } forButton && forButton.Balance > 0m)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-primary-light mt-2 w-100"
+                                                @onclick="SettleBalance">
+                                            <i class="ti ti-wand me-1"></i>Liquidar saldo
+                                            (@forButton.BalanceLabel)
+                                        </button>
+                                    }
+                                </div>
+
+                                <!-- Fecha -->
+                                <div class="col-md-6">
+                                    <label class="form-label" for="pg-date">Fecha del pago</label>
+                                    @* El Flatpickr del tema, como en el resto
+                                       del panel. El tope de «hoy» lo pone
+                                       MaxDate y no el atributo max: el
+                                       calendario deshabilita los días
+                                       futuros en vez de dejar elegirlos y
+                                       rechazarlos después. *@
+                                    <Flatpickr id="pg-date" class="form-control"
+                                               placeholder="Día del cobro"
+                                               Options="_dateOptions"
+                                               OnChange="OnDateChanged" />
+                                    <span class="text-muted fs-11">
+                                        No puede ser futura: el corte registra dinero ya recibido.
+                                    </span>
+                                </div>
+
+                                <!-- Referencia -->
+                                <div class="col-12">
+                                    <label class="form-label" for="pg-reference">
+                                        Referencia o folio <span class="text-muted fw-normal">(opcional)</span>
+                                    </label>
+                                    <TextField id="pg-reference" class="form-control" MaxChars="150"
+                                               Placeholder="Autorización de la terminal, clave de rastreo…"
+                                               AriaLabel="Referencia o folio del cobro"
+                                               @bind-Value="_form.Reference" />
+                                    <span class="text-muted fs-11">
+                                        Es lo que permite cuadrar esta línea con el extracto del banco.
+                                    </span>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button>
+                        <button type="submit" class="btn btn-primary" disabled="@(_saving || Bookings.Count == 0)">
+                            <i class="ti ti-device-floppy me-1"></i>
+                            @(_saving ? "Guardando…" : "Registrar pago")
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PayableBooking> Bookings { get; set; } = [];
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Devuelve el error que impide guardar, o <c>null</c>.</summary>
+    [Parameter]
+    public Func<PaymentDraft, Task<string?>>? OnSubmit { get; set; }
+
+    private OverlayAnimator _overlay = null!;
+    private PaymentForm _form = new();
+    private FlatpickrOptions _dateOptions = new();
+    private PayableBooking? _selected;
+    private string? _error;
+    private bool _saving;
+    private DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
+
+    /// <summary>
+    /// Fuerza a Blazor a repintar el campo numérico.
+    /// </summary>
+    /// <remarks>
+    /// Mismo remedio que en Propiedad, Extras, Cupones, el motor y Unidades:
+    /// si el recorte devuelve el valor que el modelo ya tenía, Blazor no ve
+    /// cambio de atributo y deja en la caja lo que se tecleó. Cambiar la clave
+    /// en cada cambio obliga a redibujar el nodo.
+    /// </remarks>
+    private int _numberGeneration;
+
+    protected override void OnParametersSet()
+    {
+        _overlay ??= new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+        if (IsOpen && !_overlay.IsMounted)
+        {
+            _today = DateOnly.FromDateTime(DateTime.Now);
+            _form = new PaymentForm { PaidOn = _today };
+
+            // El calendario no deja elegir mañana: el tope es hoy.
+            _dateOptions = new FlatpickrOptions
+            {
+                DateFormat = "Y-m-d",
+                Locale = "es",
+                EnableTime = false,
+                MaxDate = new DateTimeOffset(_today.ToDateTime(TimeOnly.MinValue)),
+                DefaultDate = [_today.ToString("yyyy-MM-dd")]
+            };
+            _selected = null;
+            _error = null;
+            _saving = false;
+
+            _overlay.RequestOpen();
+        }
+        else if (!IsOpen && _overlay.IsMounted)
+        {
+            _ = _overlay.LeaveAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    // ── Campos ──
+
+    private void OnBookingChanged(ChangeEventArgs e)
+    {
+        _error = null;
+
+        if (Guid.TryParse(e.Value?.ToString(), out var id))
+        {
+            _form.BookingId = id;
+            _selected = Bookings.FirstOrDefault(b => b.Id == id);
+        }
+        else
+        {
+            _form.BookingId = null;
+            _selected = null;
+        }
+    }
+
+    private void OnProviderChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<D.PaymentProvider>(e.Value?.ToString(), out var provider))
+            _form.Provider = provider;
+    }
+
+    private void OnConceptChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<D.PaymentType>(e.Value?.ToString(), out var concept))
+            _form.Concept = concept;
+    }
+
+    /// <summary>
+    /// Recorta el importe a lo que se puede cobrar.
+    /// </summary>
+    /// <remarks>
+    /// El tope es el saldo de la reserva elegida, no un número fijo: cobrar de
+    /// más no es un cobro grande, es un error. El servicio lo vuelve a
+    /// comprobar porque el saldo puede haber cambiado mientras el modal
+    /// estaba abierto.
+    /// </remarks>
+    private void OnAmountChanged(ChangeEventArgs e)
+    {
+        _error = null;
+        _numberGeneration++;
+
+        if (!decimal.TryParse(e.Value?.ToString(), out var value))
+        {
+            _form.Amount = null;
+            return;
+        }
+
+        var top = _selected?.Balance ?? 9_999_999m;
+
+        _form.Amount = Math.Clamp(Math.Round(value, 2), 0.01m, Math.Max(0.01m, top));
+    }
+
+    private void OnDateChanged(List<DateTimeOffset> dates)
+    {
+        if (dates.Count == 0)
+            return;
+
+        var date = DateOnly.FromDateTime(dates[0].Date);
+
+        // Hacia atrás sin límite —un cobro se puede registrar tarde— pero
+        // nunca hacia delante: el corte de hoy no puede incluir dinero que no
+        // ha llegado. El calendario ya no ofrece días futuros, pero el
+        // recorte se queda: es la regla de negocio, y no depende de que el
+        // control de turno la respete.
+        _form.PaidOn = date > _today ? _today : date;
+
+        // OnChange es un Action, no un EventCallback: hay que volver al
+        // contexto del circuito a mano para redibujar.
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void SettleBalance()
+    {
+        if (_selected is not { } selected)
+            return;
+
+        _form.Amount = selected.Balance;
+        _numberGeneration++;
+        _error = null;
+    }
+
+    // ── Guardado ──
+
+    private async Task SubmitAsync()
+    {
+        if (OnSubmit is null || _saving)
+            return;
+
+        if (_form.BookingId is not { } bookingId || _form.Amount is not { } amount)
+            return;
+
+        _saving = true;
+        _error = null;
+
+        var draft = new PaymentDraft
+        {
+            BookingId = bookingId,
+            Provider = _form.Provider,
+            Concept = _form.Concept,
+            Amount = amount,
+            Reference = _form.Reference,
+            PaidOn = _form.PaidOn
+        };
+
+        _error = await OnSubmit(draft);
+        _saving = false;
+    }
+
+    /// <summary>
+    /// El formulario. Clase y no record: <c>EditForm</c> escribe en sus
+    /// propiedades.
+    /// </summary>
+    private sealed class PaymentForm
+    {
+        [Required(ErrorMessage = "Elige la reserva que se está cobrando.")]
+        public Guid? BookingId { get; set; }
+
+        public D.PaymentProvider Provider { get; set; } = D.PaymentProvider.Cash;
+
+        public D.PaymentType Concept { get; set; } = D.PaymentType.Balance;
+
+        [Required(ErrorMessage = "Escribe el importe cobrado.")]
+        [Range(0.01, 9_999_999, ErrorMessage = "El importe tiene que ser mayor que cero.")]
+        public decimal? Amount { get; set; }
+
+        [StringLength(150)]
+        public string? Reference { get; set; }
+
+        public DateOnly PaidOn { get; set; } = DateOnly.FromDateTime(DateTime.Now);
+    }
+}

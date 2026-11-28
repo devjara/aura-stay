@@ -1,0 +1,167 @@
+﻿@using AuraStay.Web.Common.Ui
+@inject IJSRuntime Js
+
+@*
+    Detalle de un movimiento, que hace de recibo.
+
+    Es solo lectura. Una fila de core.Payments es un hecho contable y no un
+    formulario: si está mal, se corrige con un reembolso, que deja las dos
+    líneas a la vista en vez de reescribir la historia.
+*@
+
+@if (_overlay.IsMounted && Movement is { } m)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="Detalle del movimiento">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" id="aurastay-receipt">
+
+                <div class="modal-header">
+                    <h6 class="modal-title">
+                        <i class="ti ti-receipt me-1 text-muted"></i>
+                        @(m.IsRefund ? "Detalle del reembolso" : "Detalle del cobro")
+                    </h6>
+                    <button type="button" class="btn-close" aria-label="Cerrar"
+                            @onclick="OnClose"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    @* Importe y estado arriba y en grande: son las dos cosas
+                       que se vienen a comprobar, y así el recibo impreso las
+                       enseña sin tener que leerlo entero. *@
+                    <div class="text-center border-bottom pb-3 mb-3">
+                        <h3 class="fw-semibold mb-1 @(m.IsRefund ? "text-danger" : "")">
+                            @m.AmountLabel
+                            <span class="fs-13 text-muted fw-normal">@m.Currency</span>
+                        </h3>
+                        <span class="badge @m.Status.BadgeClass() fw-normal">
+                            <i class="@m.Status.Icon() me-1"></i>@m.Status.Label()
+                        </span>
+                        <span class="d-block text-muted fs-11 mt-2">
+                            @m.PaidAtLocal.ToString("dddd d 'de' MMMM 'de' yyyy, HH:mm", Money.Culture)
+                        </span>
+                    </div>
+
+                    <dl class="row mb-0 fs-12">
+
+                        <dt class="col-5 text-muted fw-normal">Reserva</dt>
+                        <dd class="col-7 fw-semibold">@m.BookingCode</dd>
+
+                        <dt class="col-5 text-muted fw-normal">Huésped</dt>
+                        <dd class="col-7">@m.GuestName</dd>
+
+                        <dt class="col-5 text-muted fw-normal">Unidad</dt>
+                        <dd class="col-7">@m.UnitName</dd>
+
+                        <dt class="col-5 text-muted fw-normal">Concepto</dt>
+                        <dd class="col-7">@m.Concept.Label()</dd>
+
+                        <dt class="col-5 text-muted fw-normal">Método</dt>
+                        <dd class="col-7">
+                            <i class="@m.Provider.Icon() me-1 text-muted"></i>@m.Provider.Label()
+                        </dd>
+
+                        <dt class="col-5 text-muted fw-normal">Referencia</dt>
+                        <dd class="col-7"><code class="fs-11">@m.ReferenceLabel</code></dd>
+
+                        @* Solo si lo hay. Una fila «Evento: —» en un cobro en
+                           efectivo sugiere que falta un dato, cuando lo
+                           correcto es que no exista. *@
+                        @if (!string.IsNullOrWhiteSpace(m.ProviderEventId))
+                        {
+                            <dt class="col-5 text-muted fw-normal">Evento del webhook</dt>
+                            <dd class="col-7"><code class="fs-11">@m.ProviderEventId</code></dd>
+                        }
+
+                        <dt class="col-5 text-muted fw-normal">Registrado por</dt>
+                        <dd class="col-7">
+                            @if (m.IsAutomatic)
+                            {
+                                <i class="ti ti-plug-connected me-1 text-muted"></i>
+                            }
+                            @m.RecordedByLabel
+                        </dd>
+
+                        @if (m.IsRefund && !string.IsNullOrWhiteSpace(m.RefundReason))
+                        {
+                            <dt class="col-5 text-muted fw-normal">Motivo</dt>
+                            <dd class="col-7">@m.RefundReason</dd>
+                        }
+
+                        @if (m.IsRefund && Reversed is { } original)
+                        {
+                            <dt class="col-5 text-muted fw-normal">Revierte</dt>
+                            <dd class="col-7">
+                                @original.Concept.Label() de
+                                <span class="fw-semibold">@original.AmountLabel</span>
+                                del @original.PaidAtLocal.ToString("dd MMM yyyy", Money.Culture)
+                            </dd>
+                        }
+
+                        @* La hora guardada, al pie y en gris: es la que
+                           cuadra con los registros del proveedor cuando la
+                           local y la del extracto no coinciden. *@
+                        <dt class="col-5 text-muted fw-normal fs-11">Registrado (UTC)</dt>
+                        <dd class="col-7 text-muted fs-11">
+                            @m.PaidAtUtc.ToString("yyyy-MM-dd HH:mm:ss")
+                        </dd>
+                    </dl>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" @onclick="PrintAsync">
+                        <i class="ti ti-printer me-1"></i>Imprimir recibo
+                    </button>
+                    <button type="button" class="btn btn-primary" @onclick="OnClose">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public PaymentMovement? Movement { get; set; }
+
+    /// <summary>
+    /// El cobro que este reembolso revierte, si lo es.
+    /// </summary>
+    /// <remarks>
+    /// Lo busca la página, que ya tiene la lista entera en memoria: pedirlo
+    /// aquí sería una consulta por cada vez que se abre el detalle.
+    /// </remarks>
+    [Parameter]
+    public PaymentMovement? Reversed { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private OverlayAnimator _overlay = null!;
+
+    protected override void OnParametersSet()
+    {
+        _overlay ??= new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+        if (IsOpen && !_overlay.IsMounted)
+            _overlay.RequestOpen();
+        else if (!IsOpen && _overlay.IsMounted)
+            _ = _overlay.LeaveAsync();
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    /// <summary>Manda a imprimir solo el recibo.</summary>
+    /// <remarks>
+    /// Devuelve <c>Task</c> y no <c>ValueTask</c>: <c>@onclick</c> construye
+    /// un <c>EventCallback</c>, y un grupo de métodos que devuelve
+    /// <c>ValueTask</c> no convierte.
+    /// </remarks>
+    private async Task PrintAsync() =>
+        await Js.InvokeVoidAsync("auraStayPrint", "aurastay-receipt");
+}

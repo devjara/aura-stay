@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Text;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using Xunit;
@@ -30,7 +30,7 @@ public class CompanionSheetTests
     // ───────────────────────────── CSV ─────────────────────────────
 
     [Fact]
-    public void Un_csv_con_nombre_y_tipo_se_lee_entero()
+    public void A_csv_with_name_and_type_is_read_whole()
     {
         var result = ReadCsv("""
             Nombre,Tipo
@@ -59,7 +59,7 @@ public class CompanionSheetTests
     /// recepción a reexportar el fichero.
     /// </summary>
     [Fact]
-    public void Un_csv_con_punto_y_coma_se_entiende_igual()
+    public void A_semicolon_csv_is_understood_just_the_same()
     {
         var result = ReadCsv("""
             Nombre;Tipo
@@ -81,7 +81,7 @@ public class CompanionSheetTests
     /// como se corren todas las columnas de la lista.
     /// </remarks>
     [Fact]
-    public void Las_comillas_impiden_que_la_coma_parta_el_campo()
+    public void Quotes_keep_the_comma_from_splitting_the_field()
     {
         var result = ReadCsv("\"Ruiz, Ana\",Menor");
 
@@ -98,7 +98,7 @@ public class CompanionSheetTests
     /// primera fila perdería a una persona sin decir nada.
     /// </summary>
     [Fact]
-    public void Sin_cabecera_no_se_pierde_la_primera_fila()
+    public void Without_a_header_the_first_row_is_not_lost()
     {
         var result = ReadCsv("""
             Ana Ruiz,Adulto
@@ -110,7 +110,7 @@ public class CompanionSheetTests
     }
 
     [Fact]
-    public void Una_cabecera_en_ingles_tambien_se_salta()
+    public void An_english_header_is_skipped_too()
     {
         var result = ReadCsv("""
             Name,Kind
@@ -122,7 +122,7 @@ public class CompanionSheetTests
     }
 
     [Fact]
-    public void Las_filas_en_blanco_no_cuentan_como_leidas()
+    public void Blank_rows_do_not_count_as_read()
     {
         var result = ReadCsv("Ana Ruiz,Adulto\n,\n\nBeto Salas,Adulto");
 
@@ -144,7 +144,7 @@ public class CompanionSheetTests
     [InlineData("123456")]       // no es un nombre
     [InlineData("   ")]          // solo espacios con algo en la segunda columna
     [InlineData("!!!")]          // ni una letra
-    public void Lo_que_no_es_un_nombre_se_descarta_y_se_cuenta(string candidate)
+    public void What_is_not_a_name_is_discarded_and_counted(string candidate)
     {
         var result = ReadCsv($"Ana Ruiz,Adulto\n{candidate},Adulto");
 
@@ -159,7 +159,7 @@ public class CompanionSheetTests
     /// entera.
     /// </summary>
     [Fact]
-    public void Lo_que_no_cabe_se_corta_y_se_avisa()
+    public void What_does_not_fit_is_cut_and_reported()
     {
         var lines = string.Join('\n', Enumerable.Range(1, 10).Select(i => $"Persona Numero{i},Adulto"));
 
@@ -171,7 +171,7 @@ public class CompanionSheetTests
     }
 
     [Fact]
-    public void Sin_sitio_para_nadie_no_se_lee_nada_pero_se_avisa()
+    public void With_room_for_nobody_nothing_is_read_but_it_is_reported()
     {
         var result = CompanionSheet.Read(Bytes("Ana Ruiz,Adulto"), "lista.csv", capacity: 0);
 
@@ -190,7 +190,7 @@ public class CompanionSheetTests
     [InlineData("adult", false)]
     [InlineData("", false)]
     [InlineData("qué", false)]
-    public void El_tipo_se_reconoce_escrito_de_varias_formas(string kind, bool expected)
+    public void The_type_is_recognised_written_several_ways(string kind, bool expected)
     {
         var result = ReadCsv($"Ana Ruiz,{kind}");
 
@@ -201,7 +201,7 @@ public class CompanionSheetTests
     // ───────────────────────────── XLSX ─────────────────────────────
 
     [Fact]
-    public void Un_xlsx_con_cadenas_compartidas_se_lee()
+    public void An_xlsx_with_shared_strings_is_read()
     {
         var file = Xlsx(
             shared: ["Nombre", "Tipo", "Ana Ruiz", "Menor", "Beto Salas", "Adulto"],
@@ -226,7 +226,7 @@ public class CompanionSheetTests
     /// posiciones correría los valores una columna a la izquierda.
     /// </summary>
     [Fact]
-    public void Una_celda_vacia_omitida_no_corre_las_columnas()
+    public void An_omitted_empty_cell_does_not_shift_the_columns()
     {
         var file = Xlsx(
             shared: ["Ana Ruiz", "Menor"],
@@ -245,7 +245,7 @@ public class CompanionSheetTests
     }
 
     [Fact]
-    public void Una_cadena_en_linea_tambien_se_entiende()
+    public void An_inline_string_is_understood_too()
     {
         var file = XlsxInline([("Ana Ruiz", "Menor")]);
 
@@ -261,7 +261,7 @@ public class CompanionSheetTests
     /// otra celda ni reventar.
     /// </summary>
     [Fact]
-    public void Un_indice_de_cadena_fuera_de_rango_no_inventa_texto()
+    public void An_out_of_range_string_index_invents_no_text()
     {
         var file = Xlsx(
             shared: ["Ana Ruiz"],
@@ -282,7 +282,7 @@ public class CompanionSheetTests
     /// decir qué hacer en vez de enseñar una excepción.
     /// </summary>
     [Fact]
-    public void Un_fichero_que_no_es_un_zip_se_explica_en_espanol()
+    public void A_file_that_is_not_a_zip_is_explained_in_spanish()
     {
         var error = Assert.Throws<InvalidOperationException>(
             () => CompanionSheet.Read(Bytes("esto no es un zip"), "grupo.xlsx", Capacity));
@@ -291,7 +291,7 @@ public class CompanionSheetTests
     }
 
     [Fact]
-    public void Un_zip_sin_hoja_dentro_se_explica_en_espanol()
+    public void A_zip_without_a_sheet_inside_is_explained_in_spanish()
     {
         using var buffer = new MemoryStream();
 
@@ -307,7 +307,7 @@ public class CompanionSheetTests
     }
 
     [Fact]
-    public void Un_xml_roto_se_explica_en_espanol()
+    public void Broken_xml_is_explained_in_spanish()
     {
         using var buffer = new MemoryStream();
 

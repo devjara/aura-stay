@@ -1,4 +1,4 @@
-using AuraStay.Web.Features.Hospitality.Availability.Models;
+﻿using AuraStay.Web.Features.Hospitality.Availability.Models;
 using AuraStay.Web.Features.Hospitality.ManualBlocks.Models;
 using Xunit;
 
@@ -40,7 +40,7 @@ public class ManualBlockFilterTests
     private static readonly ManualBlock Finished = Block(-10, 3, BlockKind.OwnerUse, "Villa Norte");
 
     [Fact]
-    public void El_alcance_por_defecto_trae_lo_activo_y_lo_proximo_pero_no_el_historial()
+    public void The_default_scope_brings_active_and_upcoming_but_not_history()
     {
         var filter = new ManualBlockFilter();
 
@@ -51,7 +51,7 @@ public class ManualBlockFilterTests
     }
 
     [Fact]
-    public void En_curso_hoy_deja_fuera_lo_que_todavia_no_empieza()
+    public void In_progress_today_leaves_out_what_has_not_started_yet()
     {
         var filter = new ManualBlockFilter { Scope = BlockListScope.InProgressToday };
 
@@ -61,7 +61,7 @@ public class ManualBlockFilterTests
     }
 
     [Fact]
-    public void Finalizados_trae_solo_el_historial()
+    public void Finished_brings_only_the_history()
     {
         var filter = new ManualBlockFilter { Scope = BlockListScope.Finished };
 
@@ -71,7 +71,7 @@ public class ManualBlockFilterTests
     }
 
     [Fact]
-    public void Todos_no_recorta_por_fecha()
+    public void All_does_not_clip_by_date()
     {
         var filter = new ManualBlockFilter { Scope = BlockListScope.All };
 
@@ -81,7 +81,7 @@ public class ManualBlockFilterTests
     }
 
     [Fact]
-    public void El_motivo_filtra_sin_tocar_el_alcance()
+    public void The_reason_filters_without_touching_the_scope()
     {
         var filter = new ManualBlockFilter
         {
@@ -94,7 +94,7 @@ public class ManualBlockFilterTests
     }
 
     [Fact]
-    public void La_unidad_filtra_por_nombre_exacto()
+    public void The_unit_filters_by_exact_name()
     {
         var filter = new ManualBlockFilter
         {
@@ -116,7 +116,7 @@ public class ManualBlockFilterTests
     [InlineData("MANTENIMIENTO")]
     [InlineData("minisplit")]
     [InlineData("ibarra")]
-    public void El_buscador_cubre_unidad_motivo_nota_y_autor(string needle)
+    public void Search_covers_unit_reason_note_and_author(string needle)
     {
         var block = Block(-1, 3, note: "Cambio de minisplit del cuarto principal.");
         var filter = new ManualBlockFilter { Search = needle };
@@ -125,7 +125,7 @@ public class ManualBlockFilterTests
     }
 
     [Fact]
-    public void El_buscador_descarta_lo_que_no_coincide()
+    public void Search_discards_what_does_not_match()
     {
         var block = Block(-1, 3, note: "Cambio de minisplit.");
         var filter = new ManualBlockFilter { Search = "fumigación" };
@@ -139,7 +139,7 @@ public class ManualBlockFilterTests
     /// y no significaría nada.
     /// </summary>
     [Fact]
-    public void El_estado_de_reposo_no_cuenta_como_filtro_activo()
+    public void The_resting_state_does_not_count_as_an_active_filter()
     {
         Assert.False(new ManualBlockFilter().HasAnyFilter);
         Assert.True(new ManualBlockFilter { Search = "sur" }.HasAnyFilter);

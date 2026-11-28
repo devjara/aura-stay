@@ -1,4 +1,4 @@
-using AuraStay.Web.Features.Hospitality.RateRules.Models;
+﻿using AuraStay.Web.Features.Hospitality.RateRules.Models;
 using Xunit;
 
 namespace AuraStay.Tests.RateRules;
@@ -39,7 +39,7 @@ public class RateRuleFilterTests
     private static readonly RateRule Off = Rule(-3, 10, active: false, name: "Congreso");
 
     [Fact]
-    public void El_estado_por_defecto_trae_lo_encendido_vigente_o_no()
+    public void The_default_scope_brings_what_is_switched_on_current_or_not()
     {
         var filter = new RateRuleFilter();
 
@@ -55,7 +55,7 @@ public class RateRuleFilterTests
     /// sola al pasar su última noche, sin que nadie la haya tocado.
     /// </summary>
     [Fact]
-    public void Una_regla_encendida_y_expirada_sigue_contando_como_activa()
+    public void A_switched_on_expired_rule_still_counts_as_active()
     {
         var filter = new RateRuleFilter { Scope = RuleListScope.Active };
 
@@ -68,7 +68,7 @@ public class RateRuleFilterTests
     /// día de la semana. Una regla de solo viernes no entra un miércoles.
     /// </summary>
     [Fact]
-    public void Vigentes_hoy_exige_que_el_dia_de_la_semana_cuadre()
+    public void Current_today_requires_the_weekday_to_match()
     {
         var filter = new RateRuleFilter { Scope = RuleListScope.CurrentToday };
 
@@ -83,7 +83,7 @@ public class RateRuleFilterTests
     }
 
     [Fact]
-    public void Proximas_trae_solo_lo_encendido_que_aun_no_empieza()
+    public void Upcoming_brings_only_what_is_on_and_has_not_started()
     {
         var filter = new RateRuleFilter { Scope = RuleListScope.Upcoming };
 
@@ -96,7 +96,7 @@ public class RateRuleFilterTests
     }
 
     [Fact]
-    public void Inactivas_trae_lo_apagado_sin_mirar_fechas()
+    public void Inactive_brings_what_is_off_without_looking_at_dates()
     {
         var filter = new RateRuleFilter { Scope = RuleListScope.Inactive };
 
@@ -106,7 +106,7 @@ public class RateRuleFilterTests
     }
 
     [Fact]
-    public void Expiradas_trae_lo_pasado_encendido_o_no()
+    public void Expired_brings_the_past_on_or_off()
     {
         var filter = new RateRuleFilter { Scope = RuleListScope.Expired };
 
@@ -121,7 +121,7 @@ public class RateRuleFilterTests
     /// el viernes". Por eso pide que la máscara esté contenida en el grupo.
     /// </summary>
     [Fact]
-    public void El_filtro_de_dias_pide_que_la_mascara_este_contenida_en_el_grupo()
+    public void The_day_filter_requires_the_mask_to_be_contained_in_the_group()
     {
         var weekendFilter = new RateRuleFilter
         {
@@ -142,7 +142,7 @@ public class RateRuleFilterTests
     }
 
     [Fact]
-    public void Toda_la_semana_pide_los_siete_dias_exactos()
+    public void Whole_week_requires_exactly_seven_days()
     {
         var filter = new RateRuleFilter { Days = RuleDaysFilter.WholeWeek };
 
@@ -151,7 +151,7 @@ public class RateRuleFilterTests
     }
 
     [Fact]
-    public void Entre_semana_no_admite_dias_de_fin_de_semana()
+    public void Weekdays_does_not_admit_weekend_days()
     {
         var filter = new RateRuleFilter { Days = RuleDaysFilter.MondayToThursday };
 
@@ -161,7 +161,7 @@ public class RateRuleFilterTests
     }
 
     [Fact]
-    public void La_unidad_filtra_por_nombre_exacto()
+    public void The_unit_filters_by_exact_name()
     {
         var filter = new RateRuleFilter { UnitName = "Villa Arena" };
 
@@ -173,7 +173,7 @@ public class RateRuleFilterTests
     [InlineData("navidad")]
     [InlineData("NAVIDAD")]
     [InlineData("vidad")]
-    public void El_buscador_ignora_mayusculas_y_busca_dentro(string needle)
+    public void Search_ignores_case_and_matches_inside(string needle)
     {
         var filter = new RateRuleFilter { Search = needle };
 
@@ -181,7 +181,7 @@ public class RateRuleFilterTests
     }
 
     [Fact]
-    public void El_buscador_tambien_mira_la_unidad()
+    public void Search_also_looks_at_the_unit()
     {
         var filter = new RateRuleFilter { Search = "aura" };
 
@@ -190,7 +190,7 @@ public class RateRuleFilterTests
     }
 
     [Fact]
-    public void Los_filtros_se_combinan_y_todos_tienen_que_cumplirse()
+    public void Filters_combine_and_all_must_hold()
     {
         var filter = new RateRuleFilter
         {
@@ -211,7 +211,7 @@ public class RateRuleFilterTests
     }
 
     [Fact]
-    public void El_estado_de_reposo_no_cuenta_como_filtro_activo()
+    public void The_resting_state_does_not_count_as_an_active_filter()
     {
         Assert.False(new RateRuleFilter().HasAnyFilter);
         Assert.True(new RateRuleFilter { Search = "x" }.HasAnyFilter);

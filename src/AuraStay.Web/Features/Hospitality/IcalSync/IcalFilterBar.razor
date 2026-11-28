@@ -1,0 +1,106 @@
+@* Barra de filtros en una sola línea, como en Reservaciones y Cupones.
+
+   Emite el filtro entero en cada cambio en vez de guardar estado propio: el
+   dueño del filtro es la página, que es la única que habla con el servicio. *@
+
+<div class="card custom-card mb-3">
+    <div class="card-body py-3">
+        <div class="row g-2 align-items-center">
+
+            <div class="col-xl-4 col-lg-4 col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-transparent text-muted">
+                        <i class="ti ti-search"></i>
+                    </span>
+                    <input type="search" class="form-control"
+                           placeholder="Unidad, plataforma o dirección"
+                           aria-label="Buscar calendarios"
+                           value="@Filter.Search"
+                           @oninput="OnSearchInput" />
+                </div>
+            </div>
+
+            <div class="col-xl-2 col-lg-3 col-md-6">
+                <select class="form-select" aria-label="Unidad"
+                        value="@(Filter.UnitId?.ToString() ?? "")"
+                        @onchange="OnUnitChanged">
+                    <option value="">Todas las unidades</option>
+                    @foreach (var unit in Units)
+                    {
+                        <option value="@unit.UnitId" @key="unit.UnitId">@unit.UnitName</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-xl-2 col-lg-3 col-md-6">
+                <select class="form-select" aria-label="Plataforma"
+                        value="@(Filter.Platform?.ToString() ?? "")"
+                        @onchange="OnPlatformChanged">
+                    <option value="">Todas las plataformas</option>
+                    @foreach (var platform in PlatformText.All)
+                    {
+                        <option value="@platform" @key="platform">@PlatformText.Label(platform)</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-xl-2 col-lg-2 col-md-6">
+                <select class="form-select" aria-label="Estado"
+                        value="@(Filter.Health?.ToString() ?? "")"
+                        @onchange="OnHealthChanged">
+                    <option value="">Todos los estados</option>
+                    @foreach (var health in HealthText.All)
+                    {
+                        <option value="@health" @key="health">@HealthText.Label(health)</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-xl-2 col-lg-12 d-flex justify-content-end">
+                @if (Filter.HasAny)
+                {
+                    <button type="button" class="btn btn-light btn-sm"
+                            title="Quitar todos los filtros"
+                            @onclick="Clear">
+                        <i class="ti ti-filter-off me-1"></i>Limpiar
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IcalFilter Filter { get; set; } = new();
+
+    [Parameter, EditorRequired]
+    public EventCallback<IcalFilter> FilterChanged { get; set; }
+
+    /// <summary>Para poblar el desplegable de unidades.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ExportRow> Units { get; set; } = [];
+
+    private Task OnSearchInput(ChangeEventArgs e) =>
+        FilterChanged.InvokeAsync(Filter with { Search = e.Value?.ToString() ?? "" });
+
+    private Task OnUnitChanged(ChangeEventArgs e) =>
+        FilterChanged.InvokeAsync(Filter with
+        {
+            UnitId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null
+        });
+
+    private Task OnPlatformChanged(ChangeEventArgs e) =>
+        FilterChanged.InvokeAsync(Filter with
+        {
+            Platform = Enum.TryParse<D.IcalPlatform>(e.Value?.ToString(), out var p) ? p : null
+        });
+
+    private Task OnHealthChanged(ChangeEventArgs e) =>
+        FilterChanged.InvokeAsync(Filter with
+        {
+            Health = Enum.TryParse<FeedHealth>(e.Value?.ToString(), out var h) ? h : null
+        });
+
+    private Task Clear() => FilterChanged.InvokeAsync(new IcalFilter());
+}

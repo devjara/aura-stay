@@ -1,4 +1,4 @@
-using AuraStay.Web.Features.Hospitality.Availability.Models;
+﻿using AuraStay.Web.Features.Hospitality.Availability.Models;
 using Xunit;
 
 namespace AuraStay.Tests.Availability;
@@ -23,7 +23,7 @@ public class TapeChartGeometryTests
     }
 
     [Fact]
-    public void Una_estancia_arranca_y_acaba_a_media_celda()
+    public void A_stay_starts_and_ends_at_half_a_cell()
     {
         // Entra el día 3 de la ventana, sale el 6: tres noches.
         var geo = Place(3, 6);
@@ -35,7 +35,7 @@ public class TapeChartGeometryTests
     }
 
     [Fact]
-    public void Entrada_y_salida_el_mismo_dia_se_tocan_sin_encimarse()
+    public void Check_in_and_check_out_the_same_day_touch_without_overlapping()
     {
         // Este es el detalle de UX hotelera que justifica las medias celdas:
         // quien sale el día 6 ocupa la mitad izquierda de esa columna y quien
@@ -50,7 +50,7 @@ public class TapeChartGeometryTests
     }
 
     [Fact]
-    public void Una_sola_noche_ocupa_una_columna_entera_a_caballo()
+    public void A_single_night_spans_one_full_column_astride()
     {
         var geo = Place(5, 6);
 
@@ -61,7 +61,7 @@ public class TapeChartGeometryTests
     }
 
     [Fact]
-    public void Lo_que_empieza_antes_de_la_ventana_se_recorta_por_la_izquierda()
+    public void What_starts_before_the_window_is_clipped_on_the_left()
     {
         var geo = Place(-5, 2);
 
@@ -72,7 +72,7 @@ public class TapeChartGeometryTests
     }
 
     [Fact]
-    public void Lo_que_acaba_despues_de_la_ventana_se_recorta_por_la_derecha()
+    public void What_ends_after_the_window_is_clipped_on_the_right()
     {
         var geo = Place(11, 20);
 
@@ -83,7 +83,7 @@ public class TapeChartGeometryTests
     }
 
     [Fact]
-    public void Una_estancia_que_cruza_toda_la_ventana_se_recorta_por_los_dos_lados()
+    public void A_stay_crossing_the_whole_window_is_clipped_on_both_sides()
     {
         var geo = Place(-10, 30);
 
@@ -96,11 +96,11 @@ public class TapeChartGeometryTests
     [Theory]
     [InlineData(-30, -10)]   // termina mucho antes
     [InlineData(40, 50)]     // empieza mucho después
-    public void Lo_que_no_toca_la_ventana_no_se_dibuja(int from, int to) =>
+    public void What_never_touches_the_window_is_not_drawn(int from, int to) =>
         Assert.Null(TapeSegment.Place(Window.AddDays(from), Window.AddDays(to), Window, Days));
 
     [Fact]
-    public void Un_checkout_el_primer_dia_visible_asoma_media_celda()
+    public void A_check_out_on_the_first_visible_day_peeks_half_a_cell()
     {
         // Sale el día 0: solo se ve la mitad izquierda de la primera columna.
         var geo = Place(-3, 0);
@@ -111,7 +111,7 @@ public class TapeChartGeometryTests
     }
 
     [Fact]
-    public void Un_checkin_el_ultimo_dia_visible_asoma_media_celda()
+    public void A_check_in_on_the_last_visible_day_peeks_half_a_cell()
     {
         var geo = Place(Days - 1, Days + 3);
 
@@ -121,14 +121,14 @@ public class TapeChartGeometryTests
     }
 
     [Fact]
-    public void Un_tramo_sin_noches_no_se_dibuja()
+    public void A_span_without_nights_is_not_drawn()
     {
         // from == to no es una estancia: no hay nada que ocupar.
         Assert.Null(TapeSegment.Place(Window.AddDays(4), Window.AddDays(4), Window, Days));
     }
 
     [Fact]
-    public void Una_salida_justo_al_empezar_la_ventana_no_deja_rastro()
+    public void A_check_out_right_as_the_window_opens_leaves_no_trace()
     {
         // Check-out el día anterior al primero visible: la barra acabaría en
         // -0.5, fuera de cuadro.
@@ -139,7 +139,7 @@ public class TapeChartGeometryTests
     [InlineData(7)]
     [InlineData(14)]
     [InlineData(30)]
-    public void El_ancho_nunca_se_sale_de_la_ventana(int days)
+    public void The_width_never_escapes_the_window(int days)
     {
         // Barrido: ningún tramo, por largo que sea, puede pintar fuera.
         for (var from = -40; from < days + 40; from++)

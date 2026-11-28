@@ -1,0 +1,134 @@
+@* Barra de filtros en una línea. Sin estado propio: lee el filtro del padre y
+   emite uno nuevo, igual que las de las otras diez vistas. *@
+
+<div class="card custom-card mb-3">
+    <div class="card-body py-3">
+        <div class="row g-2 align-items-center">
+
+            <!-- Buscador: código, huésped o referencia -->
+            <div class="col-xl-4 col-lg-4 col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-transparent border-end-0">
+                        <i class="ti ti-search text-muted"></i>
+                    </span>
+                    <TextField class="form-control border-start-0 ps-0" MaxChars="60"
+                               Type="search"
+                               Placeholder="Reserva, huésped o referencia"
+                               AriaLabel="Buscar por código de reserva, huésped o referencia de transacción"
+                               Value="@Filter.Search"
+                               ValueChanged="OnSearchChanged"
+                               ValueExpression="() => Filter.Search" />
+                </div>
+            </div>
+
+            <!-- Periodo -->
+            <div class="col-xl-2 col-lg-2 col-md-6">
+                <select class="form-select" aria-label="Periodo del corte"
+                        value="@Filter.Period"
+                        @onchange="OnPeriodChanged">
+                    @foreach (var period in Periods)
+                    {
+                        <option value="@period" @key="period">@period.Label()</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Método -->
+            <div class="col-xl-2 col-lg-2 col-md-6">
+                <select class="form-select" aria-label="Método de pago"
+                        value="@(Filter.Provider?.ToString() ?? "")"
+                        @onchange="OnProviderChanged">
+                    <option value="">Todos los métodos</option>
+                    @foreach (var provider in Providers)
+                    {
+                        <option value="@provider" @key="provider">@provider.Label()</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Concepto -->
+            <div class="col-xl-2 col-lg-2 col-md-6">
+                <select class="form-select" aria-label="Concepto del movimiento"
+                        value="@(Filter.Concept?.ToString() ?? "")"
+                        @onchange="OnConceptChanged">
+                    <option value="">Todos los conceptos</option>
+                    @foreach (var concept in Concepts)
+                    {
+                        <option value="@concept" @key="concept">@concept.Label()</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Estado -->
+            <div class="col-xl col-lg col-md-6">
+                <select class="form-select" aria-label="Estado del movimiento"
+                        value="@(Filter.Status?.ToString() ?? "")"
+                        @onchange="OnStatusChanged">
+                    <option value="">Todos los estados</option>
+                    @foreach (var status in Statuses)
+                    {
+                        <option value="@status" @key="status">@status.Label()</option>
+                    }
+                </select>
+            </div>
+
+            @if (Filter.HasAnyFilter)
+            {
+                <div class="col-auto">
+                    <button type="button" class="btn btn-icon btn-light" title="Limpiar filtros"
+                            @onclick="ClearAsync">
+                        <i class="ti ti-filter-off"></i>
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private static readonly PaymentPeriod[] Periods = Enum.GetValues<PaymentPeriod>();
+    private static readonly D.PaymentProvider[] Providers = Enum.GetValues<D.PaymentProvider>();
+    private static readonly D.PaymentType[] Concepts = Enum.GetValues<D.PaymentType>();
+    private static readonly D.PaymentStatus[] Statuses = Enum.GetValues<D.PaymentStatus>();
+
+    [Parameter, EditorRequired]
+    public PaymentFilter Filter { get; set; } = new();
+
+    /// <summary>Permite usar el componente como <c>@bind-Filter</c>.</summary>
+    [Parameter]
+    public EventCallback<PaymentFilter> FilterChanged { get; set; }
+
+    private Task EmitAsync(PaymentFilter next) => FilterChanged.InvokeAsync(next);
+
+    // El campo ya entrega el texto saneado; aquí solo se propaga.
+    private Task OnSearchChanged(string? search) =>
+        EmitAsync(Filter with { Search = search });
+
+    private Task OnPeriodChanged(ChangeEventArgs e) =>
+        Enum.TryParse<PaymentPeriod>(e.Value?.ToString(), out var period)
+            ? EmitAsync(Filter with { Period = period })
+            : Task.CompletedTask;
+
+    // En los tres que siguen, el fallo de parseo ES la opción válida «todos»:
+    // esa opción manda cadena vacía, igual que el selector de categoría de
+    // Unidades. Por eso no se ignora, se traduce a null.
+    private Task OnProviderChanged(ChangeEventArgs e) =>
+        EmitAsync(Filter with
+        {
+            Provider = Enum.TryParse<D.PaymentProvider>(e.Value?.ToString(), out var p) ? p : null
+        });
+
+    private Task OnConceptChanged(ChangeEventArgs e) =>
+        EmitAsync(Filter with
+        {
+            Concept = Enum.TryParse<D.PaymentType>(e.Value?.ToString(), out var c) ? c : null
+        });
+
+    private Task OnStatusChanged(ChangeEventArgs e) =>
+        EmitAsync(Filter with
+        {
+            Status = Enum.TryParse<D.PaymentStatus>(e.Value?.ToString(), out var s) ? s : null
+        });
+
+    private Task ClearAsync() => EmitAsync(new PaymentFilter());
+}

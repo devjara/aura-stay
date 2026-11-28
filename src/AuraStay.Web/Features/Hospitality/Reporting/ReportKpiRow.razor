@@ -1,0 +1,139 @@
+@* Tira de 4 mini-KPIs ejecutivos, mismo molde que las otras once vistas.
+
+   Siguen al filtro como en Pagos: un reporte responde «cómo fue este
+   periodo», y el periodo es parte de la pregunta. *@
+
+<div class="row g-3 mb-3">
+    @foreach (var card in _cards)
+    {
+        <div class="col-xl-3 col-sm-6" @key="card.Title">
+            <div class="card custom-card h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="lh-1">
+                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
+                                <i class="@card.Icon fs-5"></i>
+                            </span>
+                        </div>
+                        <div class="flex-fill">
+                            <span class="text-muted fs-12 d-block">@card.Title</span>
+                            <div class="d-flex align-items-baseline gap-2">
+                                <h5 class="fw-semibold mb-0 text-truncate">@card.Value</h5>
+                                @if (card.Delta is { } delta)
+                                {
+                                    <span class="badge @delta.Class fs-11 fw-normal">
+                                        <i class="@delta.Icon me-1"></i>@delta.Text
+                                    </span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    <span class="text-muted fs-11 d-block mt-2">@card.Caption</span>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public ReportKpis Kpis { get; set; } = ReportKpis.Empty;
+
+    [Parameter, EditorRequired]
+    public DateRange Range { get; set; }
+
+    private sealed record Delta(string Text, string Class, string Icon);
+
+    private sealed record KpiCard(
+        string Title, string Value, string Caption, string Icon, string AvatarClass, Delta? Delta = null);
+
+    private IReadOnlyList<KpiCard> _cards = [];
+
+    protected override void OnParametersSet()
+    {
+        _cards =
+        [
+            new("Ingresos del periodo",
+                Money.Format(Kpis.Revenue),
+                $"Hospedaje {Money.Format(Kpis.Lodging)} + extras, menos cupones. "
+                    + "Devengado por noche, no por fecha de cobro",
+                "ti ti-coin",
+                "bg-success",
+                CompareWithPrevious()),
+
+            new("Ocupación promedio",
+                Kpis.NightsAvailable == 0 ? "—" : $"{Kpis.OccupancyPct:0.#} %",
+                Kpis.NightsAvailable == 0
+                    ? "No hay unidades vendibles en el alcance elegido"
+                    : $"{Kpis.NightsSold:N0} noches vendidas de {Kpis.NightsAvailable:N0} disponibles",
+                "ti ti-bed",
+                OccupancyTone()),
+
+            new("Tarifa promedio (ADR)",
+                Kpis.HasNights ? Money.Format(Kpis.Adr) : "—",
+                Kpis.HasNights
+                    ? $"RevPAR {Money.Format(Kpis.RevPar)} · ingreso por noche disponible"
+                    : "Sin noches vendidas no hay media que calcular",
+                "ti ti-tag",
+                Kpis.HasNights ? "bg-info" : "bg-light text-muted"),
+
+            new("Venta directa (web)",
+                Kpis.TotalBookings == 0 ? "—" : $"{Kpis.DirectPct:0.#} %",
+                DescribeDirect(),
+                "ti ti-world-www",
+                Kpis.TotalBookings == 0 ? "bg-light text-muted" : "bg-primary")
+        ];
+    }
+
+    /// <summary>
+    /// La micro-etiqueta de variación.
+    /// </summary>
+    /// <remarks>
+    /// Se calla cuando el periodo anterior fue cero: «+100 %» sobre nada no
+    /// es un crecimiento, es el primer dato, y poner una flecha verde ahí
+    /// sugiere una tendencia que no existe. Tampoco pinta nada si el periodo
+    /// actual está vacío.
+    /// </remarks>
+    private Delta? CompareWithPrevious()
+    {
+        if (Kpis.DeltaPct is not { } pct || Kpis.Revenue == 0m)
+            return null;
+
+        return pct switch
+        {
+            > 0 => new Delta($"{pct:0.#} %", "bg-success-transparent", "ti ti-trending-up"),
+            < 0 => new Delta($"{Math.Abs(pct):0.#} %", "bg-danger-transparent", "ti ti-trending-down"),
+            _ => new Delta("igual", "bg-light text-muted", "ti ti-equal")
+        };
+    }
+
+    /// <summary>
+    /// El color del avatar de ocupación, con los cortes de la industria.
+    /// </summary>
+    /// <remarks>
+    /// Los mismos que la barra de cada unidad en la segunda pestaña, para que
+    /// el ámbar signifique lo mismo en las dos pantallas.
+    /// </remarks>
+    private string OccupancyTone() => Kpis.NightsAvailable == 0
+        ? "bg-light text-muted"
+        : Kpis.OccupancyPct switch
+        {
+            >= 75 => "bg-success",
+            >= 50 => "bg-warning",
+            _ => "bg-danger"
+        };
+
+    private string DescribeDirect()
+    {
+        if (Kpis.TotalBookings == 0)
+            return "No hubo reservas en el periodo";
+
+        var saved = Money.Format(Kpis.CommissionSaved);
+
+        return Kpis.DirectBookings == 0
+            ? $"Ninguna de las {Kpis.TotalBookings:N0} reservas entró por la web"
+            : $"{Kpis.DirectBookings:N0} de {Kpis.TotalBookings:N0} reservas · "
+                + $"{saved} ahorrados en comisión OTA estimada al "
+                + $"{ReportKpis.OtaCommission * 100:0.#} %";
+    }
+}

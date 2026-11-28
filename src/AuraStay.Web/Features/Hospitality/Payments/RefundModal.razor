@@ -1,0 +1,238 @@
+@using System.ComponentModel.DataAnnotations
+@using AuraStay.Web.Common.Ui
+
+@*
+    Confirmación de reembolso, total o parcial.
+
+    No modifica el cobro: escribe una fila nueva de concepto «Reembolso» que
+    apunta al original por RefundsPaymentId. El original solo cambia de estado
+    cuando ya no queda nada por devolver, y eso lo decide el servicio, que es
+    quien sabe cuánto se ha devuelto antes.
+*@
+
+@if (_overlay.IsMounted && Movement is { } m)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="Confirmar reembolso">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h6 class="modal-title">
+                        <i class="ti ti-arrow-back-up me-1 text-danger"></i>Confirmar reembolso
+                    </h6>
+                    <button type="button" class="btn-close" aria-label="Cerrar"
+                            @onclick="OnClose"></button>
+                </div>
+
+                <EditForm Model="_form" OnValidSubmit="SubmitAsync">
+                    <DataAnnotationsValidator />
+
+                    <div class="modal-body">
+
+                        @if (_error is { } error)
+                        {
+                            <div class="alert alert-danger py-2 fs-12" role="alert">
+                                <i class="ti ti-alert-circle me-1"></i>@error
+                            </div>
+                        }
+
+                        @* Qué se está devolviendo, antes de pedir nada. El
+                           botón de la tabla es un icono, así que esta es la
+                           primera vez que se ve de qué cobro se trata. *@
+                        <div class="border rounded p-2 mb-3 fs-12">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="text-muted">Cobro original</span>
+                                <span class="fw-semibold">@m.AmountLabel @m.Currency</span>
+                            </div>
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="text-muted">Reserva</span>
+                                <span>@m.BookingCode · @m.GuestName</span>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span class="text-muted">Método</span>
+                                <span>
+                                    <i class="@m.Provider.Icon() me-1"></i>@m.Provider.Label()
+                                </span>
+                            </div>
+                        </div>
+
+                        @if (Refundable < m.Amount)
+                        {
+                            <div class="alert alert-warning py-2 fs-12" role="alert">
+                                <i class="ti ti-info-circle me-1"></i>
+                                De este cobro ya se devolvieron
+                                @Money.FormatExact(m.Amount - Refundable).
+                                Quedan @Money.FormatExact(Refundable).
+                            </div>
+                        }
+
+                        <!-- Importe -->
+                        <div class="mb-3">
+                            <label class="form-label" for="rf-amount">Importe a devolver</label>
+                            <div class="input-group">
+                                <span class="input-group-text">$</span>
+                                <input id="rf-amount" type="number" class="form-control"
+                                       min="0.01" step="0.01" max="@Refundable"
+                                       @key="@($"rf-amount-{_numberGeneration}")"
+                                       value="@_form.Amount"
+                                       @onchange="OnAmountChanged" />
+                            </div>
+                            <ValidationMessage For="() => _form.Amount" class="text-danger fs-11" />
+
+                            <button type="button" class="btn btn-sm btn-light mt-2 w-100"
+                                    @onclick="RefundAll">
+                                <i class="ti ti-wand me-1"></i>Devolver todo
+                                (@Money.FormatExact(Refundable))
+                            </button>
+                        </div>
+
+                        <!-- Motivo -->
+                        <div class="mb-2">
+                            <label class="form-label" for="rf-reason">Motivo</label>
+                            <TextField id="rf-reason" class="form-control" MaxChars="300"
+                                       Placeholder="Cancelación tardía, cargo duplicado, cortesía…"
+                                       AriaLabel="Motivo del reembolso"
+                                       @bind-Value="_form.Reason" />
+                            <ValidationMessage For="() => _form.Reason" class="text-danger fs-11" />
+                            <span class="text-muted fs-11">
+                                Queda guardado en el movimiento y se ve en su detalle.
+                            </span>
+                        </div>
+
+                        <span class="d-block text-muted fs-11">
+                            <i class="ti ti-info-circle me-1"></i>
+                            AuraStay registra el movimiento y descuenta el saldo de la reserva.
+                            @if (m.Provider.IsGateway())
+                            {
+                                <text>
+                                    La devolución en @m.Provider.Label() se hace en su panel:
+                                    la pasarela todavía no está conectada.
+                                </text>
+                            }
+                            else
+                            {
+                                <text>El dinero se entrega en recepción por el mismo método.</text>
+                            }
+                        </span>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button>
+                        <button type="submit" class="btn btn-danger" disabled="@_saving">
+                            <i class="ti ti-arrow-back-up me-1"></i>
+                            @(_saving ? "Procesando…" : "Confirmar reembolso")
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public PaymentMovement? Movement { get; set; }
+
+    /// <summary>Lo que queda por devolver de este cobro. Lo calcula el servicio.</summary>
+    [Parameter]
+    public decimal Refundable { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Devuelve el error que impide el reembolso, o <c>null</c>.</summary>
+    [Parameter]
+    public Func<RefundDraft, Task<string?>>? OnSubmit { get; set; }
+
+    private OverlayAnimator _overlay = null!;
+    private RefundForm _form = new();
+    private string? _error;
+    private bool _saving;
+
+    /// <summary>Repinta el campo numérico tras un recorte que no cambia el valor.</summary>
+    private int _numberGeneration;
+
+    protected override void OnParametersSet()
+    {
+        _overlay ??= new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+        if (IsOpen && !_overlay.IsMounted)
+        {
+            // Arranca con el total devolvible: devolver entero es el caso
+            // normal, y el parcial es quien tiene que teclear.
+            _form = new RefundForm { Amount = Refundable };
+            _error = null;
+            _saving = false;
+
+            _overlay.RequestOpen();
+        }
+        else if (!IsOpen && _overlay.IsMounted)
+        {
+            _ = _overlay.LeaveAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    private void OnAmountChanged(ChangeEventArgs e)
+    {
+        _error = null;
+        _numberGeneration++;
+
+        if (!decimal.TryParse(e.Value?.ToString(), out var value))
+        {
+            _form.Amount = null;
+            return;
+        }
+
+        // El tope es lo que queda por devolver, no el importe del cobro:
+        // devolver dos veces lo mismo sacaría dinero que nunca entró.
+        _form.Amount = Math.Clamp(Math.Round(value, 2), 0.01m, Math.Max(0.01m, Refundable));
+    }
+
+    private void RefundAll()
+    {
+        _form.Amount = Refundable;
+        _numberGeneration++;
+        _error = null;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (OnSubmit is null || _saving || Movement is not { } movement)
+            return;
+
+        if (_form.Amount is not { } amount)
+            return;
+
+        _saving = true;
+        _error = null;
+
+        _error = await OnSubmit(new RefundDraft
+        {
+            PaymentId = movement.Id,
+            Amount = amount,
+            Reason = _form.Reason ?? ""
+        });
+
+        _saving = false;
+    }
+
+    private sealed class RefundForm
+    {
+        [Required(ErrorMessage = "Escribe el importe a devolver.")]
+        [Range(0.01, 9_999_999, ErrorMessage = "El importe tiene que ser mayor que cero.")]
+        public decimal? Amount { get; set; }
+
+        [Required(ErrorMessage = "Escribe el motivo del reembolso.")]
+        [StringLength(300, MinimumLength = 3,
+            ErrorMessage = "El motivo tiene que decir algo: al menos 3 caracteres.")]
+        public string? Reason { get; set; }
+    }
+}

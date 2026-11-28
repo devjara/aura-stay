@@ -1,0 +1,428 @@
+@using FlatpickrBlazor
+@using FlatpickrBlazor.Components
+@using AuraStay.Web.Common.Ui
+
+@*
+    Alta y edición de una actividad de la agenda.
+
+    Mismo patrón de overlay que el resto de la app: clases de Bootstrap
+    movidas desde C# y OverlayAnimator secuenciando las fases.
+
+    La fecha usa el Flatpickr del tema, como el resto del panel. Las horas van
+    con el selector del navegador, igual que en Reservaciones y en Propiedad:
+    es un reloj, no un calendario, y cambiarlo aquí dejaría esta vista
+    distinta de las otras tres.
+*@
+
+@if (_overlay.IsMounted)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="@Title">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h6 class="modal-title">
+                        <i class="@(IsEditing ? "ti ti-pencil" : "ti ti-calendar-plus") me-1 text-muted"></i>@Title
+                    </h6>
+                    <button type="button" class="btn-close" aria-label="Cerrar" @onclick="OnClose"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    @if (_error is { } error)
+                    {
+                        <div class="alert alert-danger py-2 fs-12 mb-3" role="alert">
+                            <i class="ti ti-alert-circle me-1"></i>@error
+                        </div>
+                    }
+
+                    <div class="row g-3">
+
+                        <div class="col-12">
+                            <label class="form-label fs-12" for="ac-title">Título</label>
+                            <input id="ac-title" type="text" class="form-control"
+                                   placeholder="Yoga frente al mar" maxlength="150"
+                                   value="@_title" @oninput="OnTitleInput" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fs-12" for="ac-date">Fecha</label>
+                            <Flatpickr id="ac-date" class="form-control"
+                                       placeholder="Elige el día"
+                                       Options="_dateOptions" OnChange="OnDateChanged" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fs-12" for="ac-start">Hora inicio</label>
+                            <input id="ac-start" type="time" class="form-control"
+                                   value="@_start.ToString("HH\\:mm")"
+                                   @onchange="OnStartChanged" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fs-12" for="ac-end">Hora fin</label>
+                            <input id="ac-end" type="time" class="form-control"
+                                   value="@(_end?.ToString("HH\\:mm") ?? "")"
+                                   @onchange="OnEndChanged" />
+                            <span class="text-muted fs-11">Opcional</span>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fs-12" for="ac-location">Ubicación</label>
+
+                            @* Lista de sugerencias y no un desplegable
+                               cerrado: las ubicaciones salen de lo que ya se
+                               usó, y un sitio nuevo tiene que poder
+                               escribirse sin pasar por una pantalla de
+                               catálogo que no existe. *@
+                            <input id="ac-location" type="text" class="form-control"
+                                   list="ac-locations" placeholder="Terraza Océano" maxlength="120"
+                                   value="@_location" @oninput="OnLocationInput" />
+                            <datalist id="ac-locations">
+                                @foreach (var place in Locations)
+                                {
+                                    <option value="@place" @key="place"></option>
+                                }
+                            </datalist>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fs-12" for="ac-capacity">Cupo máximo</label>
+                            <input id="ac-capacity" type="number" class="form-control"
+                                   min="1" max="9999" placeholder="20"
+                                   disabled="@_freeAccess"
+                                   value="@(_capacity?.ToString() ?? "")"
+                                   @onchange="OnCapacityChanged" />
+                        </div>
+
+                        <div class="col-md-6 d-flex align-items-end">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="ac-free"
+                                       checked="@_freeAccess" @onchange="OnFreeAccessChanged" />
+                                <label class="form-check-label fs-12" for="ac-free">
+                                    Acceso libre (sin límite de cupo)
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fs-12" for="ac-description">Descripción</label>
+                            <textarea id="ac-description" class="form-control" rows="2" maxlength="1000"
+                                      placeholder="Lo que el huésped lee en la web."
+                                      @oninput="OnDescriptionInput">@_description</textarea>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch" id="ac-published"
+                                       checked="@_isPublished"
+                                       @onchange="e => _isPublished = e.Value is true" />
+                                <label class="form-check-label fs-12" for="ac-published">
+                                    Publicada en web
+                                </label>
+                            </div>
+                        </div>
+
+                        @* Solo al crear. Al editar convertiría una actividad
+                           en siete al guardar un cambio de hora, que no es lo
+                           que nadie espera de «Guardar cambios». *@
+                        @if (!IsEditing)
+                        {
+                            <div class="col-12 border-top pt-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="ac-repeat"
+                                           checked="@_repeat" @onchange="OnRepeatChanged" />
+                                    <label class="form-check-label fs-12" for="ac-repeat">
+                                        Repetir en otros días de esta semana
+                                    </label>
+                                </div>
+
+                                @if (_repeat)
+                                {
+                                    <div class="d-flex gap-1 mt-2 flex-wrap">
+                                        @foreach (var (day, letter) in Week)
+                                        {
+                                            var on = _days.Contains(day);
+                                            var own = day == _date.DayOfWeek;
+
+                                            <button type="button"
+                                                    class="btn btn-sm @(on || own ? "btn-primary" : "btn-light")"
+                                                    style="width: 2.4rem;"
+                                                    disabled="@own"
+                                                    title="@(own ? "Es el día de la actividad" : DayTitle(day))"
+                                                    @key="day"
+                                                    @onclick="() => ToggleDay(day)">
+                                                @letter
+                                            </button>
+                                        }
+                                    </div>
+
+                                    <span class="d-block text-muted fs-11 mt-2">@RepeatHint</span>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">Cancelar</button>
+                    <button type="button" class="btn btn-primary btn-sm"
+                            disabled="@(_saving || _title.Trim().Length == 0)"
+                            @onclick="SubmitAsync">
+                        @if (_saving)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" role="status">
+                                <span class="visually-hidden">Guardando…</span>
+                            </span>
+                        }
+                        @SubmitLabel
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>La actividad que se edita, o <c>null</c> para dar de alta.</summary>
+    [Parameter]
+    public ActivityRow? Editing { get; set; }
+
+    /// <summary>La fecha con la que arranca un alta nueva.</summary>
+    [Parameter]
+    public DateOnly DefaultDate { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> Locations { get; set; } = [];
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Devuelve el mensaje de error, o <c>null</c> si guardó.</summary>
+    [Parameter]
+    public Func<ActivityDraft, Task<string?>>? OnSubmit { get; set; }
+
+    private static readonly (DayOfWeek Day, string Letter)[] Week =
+    [
+        (DayOfWeek.Monday, "L"),
+        (DayOfWeek.Tuesday, "M"),
+        (DayOfWeek.Wednesday, "X"),
+        (DayOfWeek.Thursday, "J"),
+        (DayOfWeek.Friday, "V"),
+        (DayOfWeek.Saturday, "S"),
+        (DayOfWeek.Sunday, "D")
+    ];
+
+    private OverlayAnimator _overlay = null!;
+    private FlatpickrOptions _dateOptions = new();
+
+    private string _title = "";
+    private string _description = "";
+    private string _location = "";
+    private DateOnly _date;
+    private TimeOnly _start = new(9, 0);
+    private TimeOnly? _end;
+    private int? _capacity;
+    private bool _freeAccess = true;
+    private bool _isPublished = true;
+
+    private bool _repeat;
+    private readonly HashSet<DayOfWeek> _days = [];
+
+    private bool _saving;
+    private string? _error;
+
+    private bool IsEditing => Editing is not null;
+
+    private string Title => IsEditing ? "Editar actividad" : "Nueva actividad";
+
+    private string SubmitLabel
+    {
+        get
+        {
+            if (IsEditing)
+                return "Guardar cambios";
+
+            var extra = _repeat ? _days.Count : 0;
+
+            return extra == 0 ? "Crear actividad" : $"Crear {extra + 1} actividades";
+        }
+    }
+
+    private string RepeatHint =>
+        _days.Count == 0
+            ? "Marca los días en los que se repite. El día de la actividad ya va incluido."
+            : $"Se darán de alta {_days.Count + 1} actividades en la semana del {_date:dd/MM}.";
+
+    protected override void OnInitialized() =>
+        _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            if (!_overlay.IsMounted)
+            {
+                Reset();
+                _overlay.RequestOpen();
+            }
+        }
+        else if (_overlay.IsMounted)
+        {
+            await _overlay.LeaveAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    private void Reset()
+    {
+        _error = null;
+        _saving = false;
+        _repeat = false;
+        _days.Clear();
+
+        if (Editing is { } row)
+        {
+            _title = row.Title;
+            _description = row.Description ?? "";
+            _location = row.Location ?? "";
+            _date = row.Date;
+            _start = row.StartTime;
+            _end = row.EndTime;
+            _capacity = row.Capacity;
+            _freeAccess = row.Capacity is null;
+            _isPublished = row.IsPublished;
+        }
+        else
+        {
+            _title = "";
+            _description = "";
+            _location = "";
+            _date = DefaultDate;
+            _start = new TimeOnly(9, 0);
+            _end = null;
+            _capacity = null;
+            _freeAccess = true;
+            _isPublished = true;
+        }
+
+        BuildDateOptions();
+    }
+
+    private void BuildDateOptions() =>
+        _dateOptions = new FlatpickrOptions
+        {
+            DateFormat = "Y-m-d",
+            Locale = "es",
+            EnableTime = false,
+            DefaultDate = [_date.ToString("yyyy-MM-dd")]
+        };
+
+    private void OnDateChanged(List<DateTimeOffset> dates)
+    {
+        if (dates.Count == 0)
+            return;
+
+        _date = DateOnly.FromDateTime(dates[0].Date);
+
+        // El día propio no se marca como repetición: ya va incluido. Si la
+        // fecha cambia a un día que estaba marcado, se desmarca para no
+        // contarlo dos veces en «Crear N actividades».
+        _days.Remove(_date.DayOfWeek);
+
+        // OnChange es un Action, no un EventCallback: hay que volver al
+        // contexto del circuito a mano para redibujar.
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    // Como métodos y no como lambdas en el atributo: el texto vacío al que
+    // caen se escribe "" en C#, y dentro de un atributo Razor delimitado por
+    // comillas eso no hay forma de escribirlo sin pelearse con el escapado.
+    private void OnTitleInput(ChangeEventArgs e) => _title = Text(e);
+
+    private void OnLocationInput(ChangeEventArgs e) => _location = Text(e);
+
+    private void OnDescriptionInput(ChangeEventArgs e) => _description = Text(e);
+
+    private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
+
+    private void OnStartChanged(ChangeEventArgs e)
+    {
+        if (TimeOnly.TryParse(e.Value?.ToString(), out var time))
+            _start = time;
+    }
+
+    private void OnEndChanged(ChangeEventArgs e) =>
+        _end = TimeOnly.TryParse(e.Value?.ToString(), out var time) ? time : null;
+
+    private void OnCapacityChanged(ChangeEventArgs e) =>
+        _capacity = int.TryParse(e.Value?.ToString(), out var n) && n > 0
+            ? Math.Min(n, 9999)
+            : null;
+
+    private void OnFreeAccessChanged(ChangeEventArgs e)
+    {
+        _freeAccess = e.Value is true;
+
+        // Marcar «acceso libre» limpia el cupo: dejarlo escrito debajo de un
+        // campo deshabilitado haría dudar de cuál de los dos manda.
+        if (_freeAccess)
+            _capacity = null;
+    }
+
+    private void OnRepeatChanged(ChangeEventArgs e)
+    {
+        _repeat = e.Value is true;
+
+        if (!_repeat)
+            _days.Clear();
+    }
+
+    private void ToggleDay(DayOfWeek day)
+    {
+        if (!_days.Remove(day))
+            _days.Add(day);
+    }
+
+    private static string DayTitle(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Monday => "Lunes",
+        DayOfWeek.Tuesday => "Martes",
+        DayOfWeek.Wednesday => "Miércoles",
+        DayOfWeek.Thursday => "Jueves",
+        DayOfWeek.Friday => "Viernes",
+        DayOfWeek.Saturday => "Sábado",
+        _ => "Domingo"
+    };
+
+    private async Task SubmitAsync()
+    {
+        if (OnSubmit is null)
+            return;
+
+        _saving = true;
+        _error = null;
+
+        var draft = new ActivityDraft(
+            Editing?.Id,
+            _title,
+            _description,
+            _date,
+            _start,
+            _end,
+            _location,
+            _freeAccess ? null : _capacity,
+            _isPublished,
+            _repeat ? [.. _days] : ActivityDraft.NoRepeat);
+
+        _error = await OnSubmit(draft);
+        _saving = false;
+    }
+}

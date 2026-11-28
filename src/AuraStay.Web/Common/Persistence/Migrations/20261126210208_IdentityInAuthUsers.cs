@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace AuraStay.Web.Common.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class IdentityEnAuthUsers : Migration
+    public partial class IdentityInAuthUsers : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

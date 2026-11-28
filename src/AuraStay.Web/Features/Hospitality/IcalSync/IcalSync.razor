@@ -1,0 +1,421 @@
+@* La ruta la reservaba el menú desde el principio; se respeta la escrita en
+   vez de cambiarla por la del documento de diseño. *@
+@page "/hospitality/ical-sync"
+@inject IcalSyncService Store
+@inject IJSRuntime Js
+
+@*
+    Vista de Sincronización iCal (Features/Hospitality/IcalSync).
+
+    Dos sentidos que la gente confunde todo el tiempo, y por eso van en
+    pestañas separadas y no en una tabla con una columna «dirección»:
+    importar es traerse las fechas que la OTA ya vendió, y exportar es dejar
+    que la OTA vea las que vendimos nosotros. Quien solo configura la mitad
+    acaba con dos reservas la misma noche.
+
+    Va contra SQL: core.IcalFeeds existe con todas sus columnas desde la
+    migración inicial. Lo único simulado es la descarga del .ics remoto; lo
+    que se guarda —feeds, interruptores, tokens y el resultado de cada
+    sincronización— es real y sobrevive a recargar.
+
+    Igual que en las otras vistas, esta página es el único punto que habla
+    con el servicio y los hijos son presentacionales.
+*@
+
+<PageTitle>Sincronización iCal · AuraStay</PageTitle>
+
+<!-- Start::page-header -->
+<div class="page-header-breadcrumb mb-3">
+    <div class="d-flex align-center justify-content-between flex-wrap gap-2">
+        <div>
+            <h1 class="page-title fw-medium fs-18 mb-0">Sincronización iCal</h1>
+            <span class="text-muted fs-12">
+                Importación y exportación de calendarios con Booking, Airbnb, Expedia y otras OTAs.
+            </span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Hospitality</a></li>
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Operación</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Sincronización iCal</li>
+            </ol>
+
+            <button type="button" class="btn btn-light btn-sm"
+                    disabled="@(_syncingAll || _loading || _kpis.ActiveFeeds == 0)"
+                    title="@(_kpis.ActiveFeeds == 0 ? "No hay calendarios encendidos" : "Consultar ahora todos los calendarios encendidos")"
+                    @onclick="SyncAllAsync">
+                @if (_syncingAll)
+                {
+                    <span class="spinner-border spinner-border-sm me-1" role="status">
+                        <span class="visually-hidden">Sincronizando…</span>
+                    </span>
+                }
+                else
+                {
+                    <i class="ti ti-refresh me-1"></i>
+                }
+                Sincronizar todo ahora
+            </button>
+
+            <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNew">
+                <i class="ti ti-plus me-1"></i>Conectar calendario
+            </button>
+        </div>
+    </div>
+</div>
+<!-- End::page-header -->
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
+        <i class="@banner.Icon me-2"></i>@banner.Message
+        <button type="button" class="btn-close" aria-label="Cerrar"
+                @onclick="() => _banner = null"></button>
+    </div>
+}
+
+<IcalKpiRow Kpis="_kpis" NowUtc="_nowUtc" />
+
+@* Solo cuando hay algo roto. Un banner permanente en verde se deja de leer
+   a la semana, y entonces tampoco se lee el día que sale en rojo. *@
+@if (_kpis.FailingFeeds > 0)
+{
+    <div class="alert alert-danger d-flex align-items-center justify-content-between flex-wrap gap-2"
+         role="alert">
+        <span>
+            <i class="ti ti-alert-triangle me-2"></i>
+            @FailureMessage
+        </span>
+        <button type="button" class="btn btn-danger btn-sm"
+                disabled="@_retrying"
+                @onclick="RetryFailedAsync">
+            @if (_retrying)
+            {
+                <span class="spinner-border spinner-border-sm me-1" role="status">
+                    <span class="visually-hidden">Reintentando…</span>
+                </span>
+            }
+            else
+            {
+                <i class="ti ti-reload me-1"></i>
+            }
+            Reintentar fallidos
+        </button>
+    </div>
+}
+
+<ul class="nav nav-tabs tab-style-2 nav-justified mb-3 d-sm-flex d-block" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button type="button" class="nav-link @(_tab == Tab.Import ? "active" : "")"
+                role="tab" aria-selected="@(_tab == Tab.Import)"
+                @onclick="() => _tab = Tab.Import">
+            <i class="ti ti-download me-1 align-middle"></i>Calendarios importados
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button type="button" class="nav-link @(_tab == Tab.Export ? "active" : "")"
+                role="tab" aria-selected="@(_tab == Tab.Export)"
+                @onclick="() => _tab = Tab.Export">
+            <i class="ti ti-upload me-1 align-middle"></i>Enlaces de exportación
+        </button>
+    </li>
+</ul>
+
+@if (_loading)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando calendarios…</span>
+            </div>
+        </div>
+    </div>
+}
+else if (_tab == Tab.Import)
+{
+    <IcalFilterBar Filter="_filter" FilterChanged="OnFilterChanged" Units="_units" />
+
+    <IcalFeedTable Feeds="_visible"
+                   TotalFeeds="_feeds.Count"
+                   NowUtc="_nowUtc"
+                   Syncing="_syncingFeed"
+                   OnSync="SyncOneAsync"
+                   OnEdit="OpenEdit"
+                   OnDelete="DeleteAsync"
+                   OnToggleActive="ToggleActiveAsync" />
+}
+else
+{
+    <IcalExportTable Units="_units"
+                     Copied="_copied"
+                     OnCopy="CopyAsync"
+                     OnPreview="OpenPreviewAsync"
+                     OnRegenerate="OpenRegenerate" />
+}
+
+<IcalFeedModal IsOpen="_showModal"
+               Editing="_editing"
+               Units="_units"
+               OnClose="CloseModal"
+               OnSubmit="SubmitAsync" />
+
+<IcalPreviewModal IsOpen="_showPreview"
+                  Mode="_previewMode"
+                  UnitName="@(_target?.UnitName ?? "")"
+                  Content="@_previewText"
+                  OnClose="ClosePreview"
+                  OnConfirm="RegenerateAsync" />
+
+@code {
+    private enum Tab { Import, Export }
+
+    private Tab _tab = Tab.Import;
+
+    private IReadOnlyList<FeedRow> _feeds = [];
+    private IReadOnlyList<FeedRow> _visible = [];
+    private IReadOnlyList<ExportRow> _units = [];
+    private IcalKpis _kpis = IcalKpis.Empty;
+    private IcalFilter _filter = new();
+
+    private bool _loading = true;
+    private bool _syncingAll;
+    private bool _retrying;
+    private Guid? _syncingFeed;
+    private Guid? _copied;
+
+    private bool _showModal;
+    private FeedRow? _editing;
+
+    private bool _showPreview;
+    private IcalPreviewModal.PreviewMode _previewMode = IcalPreviewModal.PreviewMode.Preview;
+    private ExportRow? _target;
+    private string _previewText = "";
+
+    /// <summary>
+    /// El ahora de este render, para los «Hace 6 min».
+    /// </summary>
+    /// <remarks>
+    /// Se fija en cada recarga y se pasa hacia abajo en vez de que cada
+    /// componente lea el reloj: así la tira de indicadores y la tabla no
+    /// pueden decir dos cosas distintas sobre la misma sincronización.
+    /// </remarks>
+    private DateTime _nowUtc = DateTime.UtcNow;
+
+    private Banner? _banner;
+
+    private sealed record Banner(string Kind, string Icon, string Message);
+
+    private string FailureMessage => _kpis.FailingFeeds == 1
+        ? "Un calendario no se pudo sincronizar. Las fechas que vendió esa OTA no están bloqueadas aquí."
+        : $"{_kpis.FailingFeeds} calendarios no se pudieron sincronizar. Las fechas que vendieron esas OTAs no están bloqueadas aquí.";
+
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+
+        _nowUtc = DateTime.UtcNow;
+        _feeds = await Store.FeedsAsync();
+        _units = await Store.UnitsAsync();
+
+        // Los indicadores los calcula el servicio y no esta página: hablan de
+        // todas las conexiones, no de las que el filtro deja ver.
+        _kpis = await Store.KpisAsync();
+
+        ApplyFilter();
+
+        _loading = false;
+    }
+
+    private void ApplyFilter() =>
+        _visible = [.. _feeds.Where(_filter.Matches)];
+
+    private void OnFilterChanged(IcalFilter filter)
+    {
+        _filter = filter;
+        ApplyFilter();
+    }
+
+    // ───────────────────────── Sincronizar ─────────────────────────
+
+    private async Task SyncAllAsync()
+    {
+        _syncingAll = true;
+
+        var (total, failed) = await Store.SyncAllAsync();
+
+        await ReloadAsync();
+
+        _syncingAll = false;
+        _banner = failed == 0
+            ? new Banner("success", "ti ti-circle-check",
+                total == 1
+                    ? "El calendario se sincronizó sin incidencias."
+                    : $"Los {total} calendarios se sincronizaron sin incidencias.")
+            : new Banner("warning", "ti ti-alert-triangle",
+                $"{total - failed} de {total} se sincronizaron; "
+                + (failed == 1 ? "uno sigue fallando." : $"{failed} siguen fallando."));
+    }
+
+    private async Task RetryFailedAsync()
+    {
+        _retrying = true;
+
+        var (total, failed) = await Store.RetryFailedAsync();
+
+        await ReloadAsync();
+
+        _retrying = false;
+        _banner = failed == 0
+            ? new Banner("success", "ti ti-circle-check",
+                total == 1
+                    ? "El calendario que fallaba ya responde."
+                    : $"Los {total} calendarios que fallaban ya responden.")
+            : new Banner("danger", "ti ti-alert-circle",
+                (failed == 1 ? "Uno" : $"{failed}") + $" de {total} siguen sin responder. "
+                + "Revisa la dirección en «Editar».");
+    }
+
+    private async Task SyncOneAsync(FeedRow feed)
+    {
+        _syncingFeed = feed.Id;
+
+        var health = await Store.SyncAsync(feed.Id);
+
+        await ReloadAsync();
+
+        _syncingFeed = null;
+        _banner = health == FeedHealth.Healthy
+            ? new Banner("success", "ti ti-circle-check",
+                $"{feed.UnitName} · {PlatformText.Label(feed.Platform)} sincronizado.")
+            : new Banner("danger", "ti ti-alert-circle",
+                $"{feed.UnitName} · {PlatformText.Label(feed.Platform)} no respondió.");
+    }
+
+    // ───────────────────────── Feeds ─────────────────────────
+
+    private void OpenNew()
+    {
+        _editing = null;
+        _showModal = true;
+    }
+
+    private void OpenEdit(FeedRow feed)
+    {
+        _editing = feed;
+        _showModal = true;
+    }
+
+    private void CloseModal() => _showModal = false;
+
+    private async Task<string?> SubmitAsync(FeedDraft draft)
+    {
+        var error = await Store.SaveAsync(draft);
+
+        if (error is not null)
+            return error;
+
+        var isNew = draft.Id is null;
+
+        _showModal = false;
+
+        await ReloadAsync();
+
+        _banner = new Banner("success", "ti ti-circle-check",
+            isNew ? "Calendario conectado." : "Calendario actualizado.");
+
+        // Hace falta a mano: OnSubmit es un Func, no un EventCallback, así
+        // que Blazor repinta el modal —que es quien lanzó el evento— pero no
+        // esta página. Sin esto el feed se guarda de verdad y la tabla sigue
+        // enseñando la lista de antes, con el modal abierto encima.
+        StateHasChanged();
+
+        return null;
+    }
+
+    private async Task DeleteAsync(FeedRow feed)
+    {
+        await Store.DeleteAsync(feed.Id);
+        await ReloadAsync();
+
+        _banner = new Banner("success", "ti ti-trash",
+            $"Se quitó el calendario de {PlatformText.Label(feed.Platform)} en {feed.UnitName}.");
+    }
+
+    private async Task ToggleActiveAsync(FeedRow feed)
+    {
+        var next = !feed.IsActive;
+
+        await Store.SetActiveAsync(feed.Id, next);
+        await ReloadAsync();
+
+        _banner = new Banner("success", next ? "ti ti-player-play" : "ti ti-player-pause",
+            next
+                ? $"{feed.UnitName} vuelve a sincronizarse con {PlatformText.Label(feed.Platform)}."
+                : $"{feed.UnitName} dejó de sincronizarse con {PlatformText.Label(feed.Platform)}.");
+    }
+
+    // ───────────────────────── Exportación ─────────────────────────
+
+    /// <summary>
+    /// Copia el enlace, creando el token la primera vez.
+    /// </summary>
+    /// <remarks>
+    /// El token nace aquí y no al listar las unidades: generarlo al abrir la
+    /// pestaña llenaría la tabla de enlaces públicos que nadie pidió, y cada
+    /// uno es una dirección por la que se pueden consultar fechas sin entrar
+    /// al panel.
+    /// </remarks>
+    private async Task CopyAsync(ExportRow unit)
+    {
+        var token = await Store.EnsureTokenAsync(unit.UnitId);
+
+        if (token is null)
+            return;
+
+        await ReloadAsync();
+
+        var path = $"/api/ical/{unit.UnitId}/{token}.ics";
+        var copied = await Js.InvokeAsync<bool>("auraStayCopyText", path);
+
+        _copied = copied ? unit.UnitId : null;
+        _banner = copied
+            ? null
+            : new Banner("warning", "ti ti-clipboard-off",
+                "El navegador no dejó copiar. Selecciona el enlace y cópialo a mano.");
+    }
+
+    private async Task OpenPreviewAsync(ExportRow unit)
+    {
+        _target = unit;
+        _previewMode = IcalPreviewModal.PreviewMode.Preview;
+        _previewText = await Store.PreviewAsync(unit.UnitId);
+        _showPreview = true;
+    }
+
+    private void OpenRegenerate(ExportRow unit)
+    {
+        _target = unit;
+        _previewMode = IcalPreviewModal.PreviewMode.Regenerate;
+        _showPreview = true;
+    }
+
+    private void ClosePreview() => _showPreview = false;
+
+    private async Task RegenerateAsync()
+    {
+        if (_target is not { } unit)
+            return;
+
+        await Store.RegenerateTokenAsync(unit.UnitId);
+
+        _showPreview = false;
+        _copied = null;
+
+        await ReloadAsync();
+
+        _banner = new Banner("warning", "ti ti-refresh-dot",
+            $"Token nuevo para {unit.UnitName}. Pega el enlace actualizado en las OTAs donde estuviera el anterior.");
+    }
+}

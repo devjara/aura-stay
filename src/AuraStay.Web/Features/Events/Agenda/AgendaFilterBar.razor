@@ -1,0 +1,109 @@
+@* Barra de filtros en una sola línea, como en Reservaciones, Cupones e iCal.
+
+   Emite el filtro entero en cada cambio en vez de guardar estado propio: el
+   dueño del filtro es la página, que es la única que habla con el servicio. *@
+
+<div class="card custom-card mb-3">
+    <div class="card-body py-3">
+        <div class="row g-2 align-items-center">
+
+            <div class="col-xl-4 col-lg-4 col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-transparent text-muted">
+                        <i class="ti ti-search"></i>
+                    </span>
+                    <input type="search" class="form-control"
+                           placeholder="Título, descripción o ubicación"
+                           aria-label="Buscar actividades"
+                           value="@Filter.Search"
+                           @oninput="OnSearchInput" />
+                </div>
+            </div>
+
+            <div class="col-xl-2 col-lg-3 col-md-6">
+                <select class="form-select" aria-label="Periodo"
+                        value="@Filter.Period"
+                        @onchange="OnPeriodChanged">
+                    @foreach (var period in PeriodText.All)
+                    {
+                        <option value="@period" @key="period">@PeriodText.Label(period)</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-xl-2 col-lg-3 col-md-6">
+                <select class="form-select" aria-label="Ubicación"
+                        value="@(Filter.Location ?? "")"
+                        @onchange="OnLocationChanged">
+                    <option value="">Todas las ubicaciones</option>
+                    @foreach (var place in Locations)
+                    {
+                        <option value="@place" @key="place">@place</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-xl-2 col-lg-2 col-md-6">
+                <select class="form-select" aria-label="Visibilidad"
+                        value="@Filter.Visibility"
+                        @onchange="OnVisibilityChanged">
+                    @foreach (var visibility in VisibilityText.All)
+                    {
+                        <option value="@visibility" @key="visibility">@VisibilityText.Label(visibility)</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-xl-2 col-lg-12 d-flex justify-content-end">
+                @if (Filter.HasAny)
+                {
+                    <button type="button" class="btn btn-light btn-sm"
+                            title="Quitar todos los filtros"
+                            @onclick="Clear">
+                        <i class="ti ti-filter-off me-1"></i>Limpiar
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public AgendaFilter Filter { get; set; } = new();
+
+    [Parameter, EditorRequired]
+    public EventCallback<AgendaFilter> FilterChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> Locations { get; set; } = [];
+
+    private Task OnSearchInput(ChangeEventArgs e) =>
+        FilterChanged.InvokeAsync(Filter with { Search = e.Value?.ToString() ?? "" });
+
+    private Task OnPeriodChanged(ChangeEventArgs e) =>
+        FilterChanged.InvokeAsync(Filter with
+        {
+            Period = Enum.TryParse<AgendaPeriod>(e.Value?.ToString(), out var p) ? p : AgendaPeriod.All
+        });
+
+    private Task OnLocationChanged(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+
+        return FilterChanged.InvokeAsync(Filter with
+        {
+            Location = string.IsNullOrWhiteSpace(value) ? null : value
+        });
+    }
+
+    private Task OnVisibilityChanged(ChangeEventArgs e) =>
+        FilterChanged.InvokeAsync(Filter with
+        {
+            Visibility = Enum.TryParse<AgendaVisibility>(e.Value?.ToString(), out var v)
+                ? v
+                : AgendaVisibility.All
+        });
+
+    private Task Clear() => FilterChanged.InvokeAsync(new AgendaFilter());
+}

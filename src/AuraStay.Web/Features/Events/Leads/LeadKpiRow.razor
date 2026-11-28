@@ -1,0 +1,85 @@
+@* La tira de cuatro indicadores. Habla de la bandeja entera, no de lo que
+   el filtro deja ver: es el contexto contra el que se lee la tabla. *@
+
+<div class="row g-3 mb-3">
+
+    <div class="col-xl-3 col-sm-6">
+        <div class="card custom-card">
+            <div class="card-body d-flex align-items-center gap-3">
+                @* Ámbar solo cuando hay algo sin atender: un indicador que
+                   avisa siempre deja de avisar. *@
+                <span class="avatar avatar-md avatar-rounded @(Kpis.NeedsAttention ? "bg-warning-transparent" : "bg-light")">
+                    <i class="@(Kpis.NeedsAttention ? "ti ti-bell-ringing" : "ti ti-inbox") fs-5"></i>
+                </span>
+                <div>
+                    <span class="text-muted fs-12 d-block">Nuevas sin atender</span>
+                    <h4 class="fw-semibold mb-0">@Kpis.New</h4>
+                    <span class="fs-11 @(Kpis.NeedsAttention ? "text-warning" : "text-muted")">
+                        @NewLabel
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-sm-6">
+        <div class="card custom-card">
+            <div class="card-body d-flex align-items-center gap-3">
+                <span class="avatar avatar-md bg-info-transparent avatar-rounded">
+                    <i class="ti ti-search fs-5"></i>
+                </span>
+                <div>
+                    <span class="text-muted fs-12 d-block">En revisión</span>
+                    <h4 class="fw-semibold mb-0">@Kpis.InReview</h4>
+                    <span class="text-muted fs-11">En seguimiento ahora mismo</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-sm-6">
+        <div class="card custom-card">
+            <div class="card-body d-flex align-items-center gap-3">
+                <span class="avatar avatar-md bg-success-transparent avatar-rounded">
+                    <i class="ti ti-circle-check fs-5"></i>
+                </span>
+                <div>
+                    <span class="text-muted fs-12 d-block">Confirmadas (próximas)</span>
+                    <h4 class="fw-semibold mb-0">@Kpis.UpcomingConfirmed</h4>
+                    <span class="text-muted fs-11">@GuestsLabel</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-sm-6">
+        <div class="card custom-card">
+            <div class="card-body d-flex align-items-center gap-3">
+                <span class="avatar avatar-md bg-warning-transparent avatar-rounded">
+                    <i class="ti ti-heart fs-5"></i>
+                </span>
+                <div>
+                    <span class="text-muted fs-12 d-block">Fechas de boda bloqueadas</span>
+                    <h4 class="fw-semibold mb-0">@Kpis.WeddingDatesBlocked</h4>
+                    <span class="text-muted fs-11">Una boda confirmada por día</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public LeadKpis Kpis { get; set; } = LeadKpis.Empty;
+
+    private string NewLabel => Kpis.New switch
+    {
+        0 => "Todo contestado",
+        1 => "Responder en menos de 24 h",
+        _ => "Responder en menos de 24 h"
+    };
+
+    private string GuestsLabel => Kpis.UpcomingConfirmed == 0
+        ? "Nada confirmado por delante"
+        : $"{Kpis.UpcomingGuests:N0} invitados estimados";
+}

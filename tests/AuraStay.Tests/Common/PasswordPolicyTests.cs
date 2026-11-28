@@ -1,4 +1,4 @@
-using AuraStay.Web.Common.Persistence.Entities;
+﻿using AuraStay.Web.Common.Persistence.Entities;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Auth.Identity;
 using Xunit;
@@ -25,13 +25,13 @@ public class PasswordPolicyTests
     [InlineData("Corta-1", false)]             // 7 caracteres
     [InlineData("", false)]
     [InlineData(null, false)]
-    public void La_regla_es_doce_caracteres_y_tres_clases(string? password, bool expected)
+    public void The_rule_is_twelve_characters_and_three_classes(string? password, bool expected)
     {
         Assert.Equal(expected, PasswordPolicy.IsAcceptable(password, out _));
     }
 
     [Fact]
-    public void Los_caracteres_de_control_se_rechazan()
+    public void Control_characters_are_rejected()
     {
         Assert.False(PasswordPolicy.IsAcceptable("Marea\0Alta-2026!", out var problem));
         Assert.Contains("control", problem, StringComparison.OrdinalIgnoreCase);
@@ -43,7 +43,7 @@ public class PasswordPolicyTests
     /// servicio barata de provocar.
     /// </summary>
     [Fact]
-    public void Una_contrasenia_descomunal_se_rechaza()
+    public void An_absurdly_long_password_is_rejected()
     {
         var enorme = new string('x', PasswordPolicy.MaxLength + 1) + "A1!";
 
@@ -51,7 +51,7 @@ public class PasswordPolicyTests
     }
 
     [Fact]
-    public void Cada_rechazo_explica_por_que()
+    public void Every_rejection_explains_why()
     {
         Assert.False(PasswordPolicy.IsAcceptable("abc", out var problem));
         Assert.False(string.IsNullOrWhiteSpace(problem));
@@ -68,7 +68,7 @@ public class PasswordPolicyTests
     /// se pasa nulo.
     /// </summary>
     [Fact]
-    public async Task El_validador_de_Identity_acepta_lo_que_acepta_la_politica()
+    public async Task The_Identity_validator_accepts_what_the_policy_accepts()
     {
         var result = await new AuraStayPasswordValidator()
             .ValidateAsync(null!, new User(), "Marea-Alta-2026!");
@@ -77,7 +77,7 @@ public class PasswordPolicyTests
     }
 
     [Fact]
-    public async Task El_validador_de_Identity_rechaza_con_el_motivo_dentro()
+    public async Task The_Identity_validator_rejects_with_the_reason_inside()
     {
         var result = await new AuraStayPasswordValidator()
             .ValidateAsync(null!, new User(), "mareaaltados2026");

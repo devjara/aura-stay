@@ -1,4 +1,4 @@
-using AuraStay.Web.Features.Hospitality.Availability.Models;
+﻿using AuraStay.Web.Features.Hospitality.Availability.Models;
 using Xunit;
 
 namespace AuraStay.Tests.ManualBlocks;
@@ -24,7 +24,7 @@ public class ManualBlockModelTests
     };
 
     [Fact]
-    public void Un_bloqueo_que_empieza_manana_esta_proximo()
+    public void A_block_starting_tomorrow_is_upcoming()
     {
         var block = Block(Today.AddDays(1), Today.AddDays(4));
 
@@ -32,7 +32,7 @@ public class ManualBlockModelTests
     }
 
     [Fact]
-    public void Un_bloqueo_que_empieza_hoy_ya_esta_en_curso()
+    public void A_block_starting_today_is_already_in_progress()
     {
         var block = Block(Today, Today.AddDays(2));
 
@@ -40,7 +40,7 @@ public class ManualBlockModelTests
     }
 
     [Fact]
-    public void Un_bloqueo_que_cubre_hoy_por_dentro_esta_en_curso()
+    public void A_block_covering_today_inside_it_is_in_progress()
     {
         var block = Block(Today.AddDays(-2), Today.AddDays(3));
 
@@ -54,7 +54,7 @@ public class ManualBlockModelTests
     /// tabla diría "En curso" de algo que recepción ya puede vender.
     /// </summary>
     [Fact]
-    public void Un_bloqueo_que_libera_hoy_cuenta_como_finalizado()
+    public void A_block_releasing_today_counts_as_finished()
     {
         var block = Block(Today.AddDays(-3), Today);
 
@@ -63,7 +63,7 @@ public class ManualBlockModelTests
     }
 
     [Fact]
-    public void Un_bloqueo_pasado_esta_finalizado()
+    public void A_past_block_is_finished()
     {
         var block = Block(Today.AddDays(-9), Today.AddDays(-6));
 
@@ -71,7 +71,7 @@ public class ManualBlockModelTests
     }
 
     [Fact]
-    public void Las_noches_dentro_de_la_ventana_se_recortan_por_los_dos_bordes()
+    public void Nights_inside_the_window_are_clipped_on_both_edges()
     {
         // 28 oct – 3 nov: seis noches, de las que solo dos caen en noviembre.
         var block = Block(new DateOnly(2026, 10, 28), new DateOnly(2026, 11, 3));
@@ -88,7 +88,7 @@ public class ManualBlockModelTests
     }
 
     [Fact]
-    public void Un_bloqueo_fuera_de_la_ventana_no_aporta_noches()
+    public void A_block_outside_the_window_contributes_no_nights()
     {
         var block = Block(new DateOnly(2026, 9, 2), new DateOnly(2026, 9, 5));
 
@@ -96,7 +96,7 @@ public class ManualBlockModelTests
     }
 
     [Fact]
-    public void Un_bloqueo_contenido_en_la_ventana_aporta_todas_sus_noches()
+    public void A_block_contained_in_the_window_contributes_all_its_nights()
     {
         var block = Block(new DateOnly(2026, 11, 10), new DateOnly(2026, 11, 14));
 

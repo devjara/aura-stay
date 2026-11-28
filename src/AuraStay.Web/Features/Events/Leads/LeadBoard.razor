@@ -1,0 +1,155 @@
+@using AuraStay.Web.Common.Domain
+
+@* Modo tablero: el embudo en cuatro columnas.
+
+   Es la vista con la que se trabaja la bandeja, no con la que se repasa:
+   aquí se ve de un golpe dónde se atasca el trabajo —veinte en revisión y
+   ninguna confirmada— que es justo lo que una tabla ordenada por fecha
+   esconde.
+
+   Sin arrastrar y soltar: mover una tarjeta a «Confirmada» puede chocar con
+   la regla de una boda por día, y un arrastre que se deshace solo al soltar,
+   sin poder enseñar el motivo, se siente roto. Los botones dicen a dónde va
+   y pueden explicar por qué no. *@
+
+<div class="table-responsive">
+    <div class="d-flex gap-3 align-items-start" style="min-width: 62rem;">
+        @foreach (var column in StatusText.Pipeline)
+        {
+            var items = OfStatus(column);
+
+            <div class="flex-fill" style="min-width: 0; width: 25%;" @key="column">
+                <div class="card custom-card mb-0">
+
+                    <div class="card-header justify-content-between py-2">
+                        <div class="card-title fs-12">
+                            <i class="@StatusText.Icon(column) me-1"></i>@StatusText.Plural(column)
+                        </div>
+                        <span class="badge @StatusText.BadgeClass(column) fw-normal">@items.Count</span>
+                    </div>
+
+                    <div class="card-body p-2 d-flex flex-column gap-2">
+                        @if (items.Count == 0)
+                        {
+                            <span class="text-muted fs-11 text-center py-4">Nada por aquí</span>
+                        }
+                        else
+                        {
+                            @foreach (var row in items)
+                            {
+                                <div class="border rounded p-2" @key="row.Id">
+
+                                    @* Un botón y no un div con onclick: se
+                                       llega con el tabulador y se abre con
+                                       Enter. *@
+                                    <button type="button"
+                                            class="btn btn-link p-0 text-start text-decoration-none w-100"
+                                            title="Abrir el detalle de @row.Title"
+                                            @onclick="() => OnOpen.InvokeAsync(row)">
+                                        <span class="d-block fw-semibold fs-12 text-truncate">@row.Title</span>
+                                    </button>
+
+                                    <div class="d-flex align-items-center gap-1 flex-wrap mt-1">
+                                        <span class="badge @EventTypeText.BadgeClass(row.EventType) fw-normal fs-11">
+                                            @EventTypeText.Label(row.EventType)
+                                        </span>
+                                        @if (row.IsGroup)
+                                        {
+                                            <span class="badge bg-primary-transparent fw-normal fs-11">
+                                                +@InquiryRow.GroupThreshold
+                                            </span>
+                                        }
+                                        @if (row.BlocksWeddingDate)
+                                        {
+                                            <span class="badge bg-light text-muted fw-normal fs-11"
+                                                  title="Reserva el día en exclusiva">
+                                                <i class="ti ti-lock"></i>
+                                            </span>
+                                        }
+                                    </div>
+
+                                    <div class="text-muted fs-11 mt-2">
+                                        <span class="d-block">
+                                            <i class="ti ti-calendar me-1"></i>@row.DateLabel · @row.CountdownLabel(Today)
+                                        </span>
+                                        <span class="d-block">
+                                            <i class="ti ti-users me-1"></i>@row.GuestsLabel
+                                        </span>
+                                        <span class="d-block text-truncate">
+                                            <i class="ti ti-user me-1"></i>@row.ClientName
+                                        </span>
+                                    </div>
+
+                                    <div class="d-flex align-items-center justify-content-between gap-1 mt-2">
+                                        @if (row.IsAssigned)
+                                        {
+                                            <span class="avatar avatar-xs avatar-rounded bg-primary-transparent fs-11 fw-semibold"
+                                                  title="@row.CoordinatorLabel">
+                                                @row.Initials
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted fs-11">Sin asignar</span>
+                                        }
+
+                                        <span class="btn-list">
+                                            @foreach (var move in MovesFrom(column))
+                                            {
+                                                <button type="button"
+                                                        class="btn btn-icon btn-sm btn-light"
+                                                        title="Pasar a @StatusText.Label(move)"
+                                                        @key="move"
+                                                        @onclick="() => OnMove.InvokeAsync((row, move))">
+                                                    <i class="@MoveIcon(column, move)"></i>
+                                                </button>
+                                            }
+                                        </span>
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<InquiryRow> Rows { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    [Parameter]
+    public EventCallback<InquiryRow> OnOpen { get; set; }
+
+    [Parameter]
+    public EventCallback<(InquiryRow Row, InquiryStatus To)> OnMove { get; set; }
+
+    private List<InquiryRow> OfStatus(InquiryStatus status) =>
+        [.. Rows.Where(r => r.Status == status).OrderBy(r => r.DesiredDate).ThenBy(r => r.Title)];
+
+    /// <summary>
+    /// A dónde puede ir una tarjeta desde su columna.
+    /// </summary>
+    /// <remarks>
+    /// Dos botones como mucho: avanzar y descartar. Desde las columnas
+    /// finales el único movimiento es volver a revisión, que es lo que se
+    /// hace cuando un cliente reaparece.
+    /// </remarks>
+    private static IReadOnlyList<InquiryStatus> MovesFrom(InquiryStatus status) => status switch
+    {
+        InquiryStatus.New => [InquiryStatus.InReview, InquiryStatus.Discarded],
+        InquiryStatus.InReview => [InquiryStatus.Confirmed, InquiryStatus.Discarded],
+        _ => [InquiryStatus.InReview]
+    };
+
+    private static string MoveIcon(InquiryStatus from, InquiryStatus to) =>
+        to == InquiryStatus.Discarded ? "ti ti-circle-x"
+        : to == InquiryStatus.Confirmed ? "ti ti-circle-check"
+        : from is InquiryStatus.Confirmed or InquiryStatus.Discarded ? "ti ti-arrow-back-up"
+        : "ti ti-arrow-right";
+}

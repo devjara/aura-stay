@@ -1,0 +1,84 @@
+@* Tira de 4 mini-KPIs, mismo molde que Reservaciones, Bloqueos, Reglas,
+   Motor, Cupones y Extras.
+
+   Hablan del inventario entero, no de lo que el filtro deja ver: un indicador
+   que cambiara al teclear en el buscador sería un recuento de la tabla. *@
+
+<div class="row g-3 mb-3">
+    @foreach (var card in _cards)
+    {
+        <div class="col-xl-3 col-sm-6" @key="card.Title">
+            <div class="card custom-card h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="lh-1">
+                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
+                                <i class="@card.Icon fs-5"></i>
+                            </span>
+                        </div>
+                        <div class="flex-fill">
+                            <span class="text-muted fs-12 d-block">@card.Title</span>
+                            <h5 class="fw-semibold mb-0 text-truncate">@card.Value</h5>
+                        </div>
+                    </div>
+                    <span class="text-muted fs-11 d-block mt-2">@card.Caption</span>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public UnitKpis Kpis { get; set; } = UnitKpis.Empty;
+
+    private sealed record KpiCard(
+        string Title, string Value, string Caption, string Icon, string AvatarClass);
+
+    private IReadOnlyList<KpiCard> _cards = [];
+
+    protected override void OnParametersSet() =>
+        _cards =
+        [
+            new("Unidades activas",
+                Kpis.ActiveLabel,
+                "En venta y publicables en web y calendario",
+                "ti ti-bed",
+                "bg-primary"),
+
+            // Los dos estados se cuentan juntos en el número y separados en el
+            // subtexto: quien mira la tira quiere saber cuántas no se venden,
+            // y quien se detiene quiere saber si es por obra o por retirada.
+            new("Fuera de servicio",
+                Kpis.OutOfServiceCount.ToString("N0", Money.Culture),
+                Kpis.OutOfServiceCount == 0
+                    ? "Todo el inventario está en venta"
+                    : $"{Kpis.MaintenanceCount} en mantenimiento · {Kpis.InactiveCount} inactivas",
+                "ti ti-tools",
+                Kpis.OutOfServiceCount == 0 ? "bg-light text-muted" : "bg-warning"),
+
+            // Solo las activas. Una villa de ocho plazas en mantenimiento no
+            // es aforo disponible, y sumarla prometería una capacidad que el
+            // calendario no puede vender.
+            new("Capacidad máxima",
+                $"{Kpis.TotalCapacity:N0} huéspedes",
+                "Adultos y menores de las unidades activas",
+                "ti ti-users-group",
+                "bg-info"),
+
+            Kpis.ActiveCount > 0
+                ? new KpiCard("Tarifa base promedio",
+                    Money.Format(Kpis.AverageBasePrice),
+                    "Media por noche de las unidades activas, antes de reglas de tarifa",
+                    "ti ti-cash-banknote",
+                    "bg-success")
+
+                // Sin unidades activas no hay media que dar: un «$0» se leería
+                // como una tarifa de cero y no como la ausencia de dato.
+                : new KpiCard("Tarifa base promedio",
+                    "—",
+                    "No hay ninguna unidad activa de la que sacar la media",
+                    "ti ti-cash-banknote",
+                    "bg-light text-muted")
+        ];
+}

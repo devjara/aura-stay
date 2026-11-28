@@ -1,0 +1,179 @@
+@* Modo tabla: la agenda como lista, para revisar y corregir.
+
+   Presentacional: no habla con el servicio, solo avisa hacia arriba. *@
+
+<div class="card custom-card">
+    <div class="card-header justify-content-between">
+        <div class="card-title">
+            Programa de actividades
+            <span class="text-muted fs-11 fw-normal ms-2">@CountLabel</span>
+        </div>
+    </div>
+
+    <div class="card-body p-0">
+        @if (Rows.Count == 0)
+        {
+            <div class="text-center py-5">
+                <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
+                    <i class="ti ti-calendar-off fs-3 text-muted"></i>
+                </span>
+                <h6 class="fw-semibold mb-1">@EmptyTitle</h6>
+                <p class="text-muted fs-12 mb-0">@EmptyHint</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-nowrap align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Actividad</th>
+                            <th scope="col">Fecha y horario</th>
+                            <th scope="col">Ubicación</th>
+                            <th scope="col">Cupo</th>
+                            <th scope="col" class="text-center">Publicada</th>
+                            <th scope="col" class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var row in _slice.Items)
+                        {
+                            <tr @key="row.Id">
+                                <td style="max-width: 22rem;">
+                                    <span class="d-block fw-semibold">@row.Title</span>
+                                    @if (row.Description is { Length: > 0 } text)
+                                    {
+                                        <span class="text-muted fs-11 d-block text-truncate"
+                                              title="@text">@text</span>
+                                    }
+                                </td>
+
+                                <td>
+                                    <span class="d-block">
+                                        @row.DateLabel
+                                        <span class="badge @WhenText.BadgeClass(row.When(Today)) fw-normal ms-1">
+                                            @WhenText.Label(row.When(Today))
+                                        </span>
+                                    </span>
+                                    <span class="text-muted fs-11">@row.TimeLabel</span>
+                                </td>
+
+                                <td>
+                                    <span class="badge bg-light text-muted fw-normal">
+                                        <i class="ti ti-map-pin me-1"></i>@row.LocationLabel
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <span class="badge @(row.HasCapacity ? "bg-info-transparent" : "bg-light text-muted") fw-normal">
+                                        @row.CapacityLabel
+                                    </span>
+                                </td>
+
+                                <td class="text-center">
+                                    <div class="form-check form-switch d-inline-block m-0">
+                                        <input class="form-check-input" type="checkbox" role="switch"
+                                               checked="@row.IsPublished"
+                                               aria-label="@(row.IsPublished ? "Ocultar" : "Publicar") @row.Title en la web"
+                                               @onchange="() => OnTogglePublished.InvokeAsync(row)" />
+                                    </div>
+                                </td>
+
+                                <td class="text-end">
+                                    <div class="btn-list">
+                                        <button type="button" class="btn btn-icon btn-sm btn-light"
+                                                title="Editar" @onclick="() => OnEdit.InvokeAsync(row)">
+                                            <i class="ti ti-pencil"></i>
+                                        </button>
+
+                                        <button type="button" class="btn btn-icon btn-sm btn-light"
+                                                title="Duplicar al día siguiente, como borrador"
+                                                @onclick="() => OnDuplicate.InvokeAsync(row)">
+                                            <i class="ti ti-copy"></i>
+                                        </button>
+
+                                        <button type="button" class="btn btn-icon btn-sm btn-light text-danger"
+                                                title="Eliminar" @onclick="() => OnDelete.InvokeAsync(row)">
+                                            <i class="ti ti-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <TablePager TItem="ActivityRow" Slice="_slice"
+                        Label="Páginas de actividades"
+                        PageChanged="GoTo" />
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>Filas por página. Caben sin que la tarjeta se desborde.</summary>
+    private const int PageSize = 10;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ActivityRow> Rows { get; set; } = [];
+
+    /// <summary>Cuántas hay en total, para distinguir «no hay» de «el filtro no deja ver».</summary>
+    [Parameter, EditorRequired]
+    public int TotalRows { get; set; }
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    [Parameter]
+    public EventCallback<ActivityRow> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<ActivityRow> OnDuplicate { get; set; }
+
+    [Parameter]
+    public EventCallback<ActivityRow> OnDelete { get; set; }
+
+    [Parameter]
+    public EventCallback<ActivityRow> OnTogglePublished { get; set; }
+
+    private bool Filtered => Rows.Count != TotalRows;
+
+    private PageSlice<ActivityRow> _slice = PageSlice<ActivityRow>.Empty;
+    private int _page = 1;
+
+    /// <summary>
+    /// Vuelve a cortar la lista cada vez que llegan filas nuevas.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="PageSlice{T}.Of"/> recorta la página al total, así que
+    /// filtrar estando en la página 4 deja en la 1 en vez de en una página
+    /// vacía. El número se guarda recortado para que el paginador y la tabla
+    /// digan lo mismo.
+    /// </remarks>
+    protected override void OnParametersSet()
+    {
+        _slice = PageSlice<ActivityRow>.Of(Rows, _page, PageSize);
+        _page = _slice.Page;
+    }
+
+    private void GoTo(int page)
+    {
+        _page = page;
+        _slice = PageSlice<ActivityRow>.Of(Rows, _page, PageSize);
+    }
+
+    private string CountLabel =>
+        Filtered
+            ? $"{Rows.Count} de {TotalRows}"
+            : TotalRows == 1 ? "1 actividad" : $"{TotalRows} actividades";
+
+    private string EmptyTitle =>
+        TotalRows == 0 ? "La agenda está vacía" : "Ninguna actividad coincide";
+
+    private string EmptyHint =>
+        TotalRows == 0
+            ? "Programa la primera actividad para que aparezca en la web del resort."
+            : "Prueba a quitar algún filtro o a cambiar el periodo.";
+}

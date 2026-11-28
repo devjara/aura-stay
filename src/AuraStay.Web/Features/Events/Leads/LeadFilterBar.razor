@@ -1,0 +1,130 @@
+@using AuraStay.Web.Common.Domain
+
+@* Barra de filtros en una sola línea, como en el resto del panel.
+
+   Emite el filtro entero en cada cambio en vez de guardar estado propio: el
+   dueño del filtro es la página, que es la única que habla con el servicio. *@
+
+<div class="card custom-card mb-3">
+    <div class="card-body py-3">
+        <div class="row g-2 align-items-center">
+
+            <div class="col-xl-3 col-lg-4 col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-transparent text-muted">
+                        <i class="ti ti-search"></i>
+                    </span>
+                    <input type="search" class="form-control"
+                           placeholder="Evento, cliente, correo o teléfono"
+                           aria-label="Buscar solicitudes"
+                           value="@Filter.Search"
+                           @oninput="OnSearchInput" />
+                </div>
+            </div>
+
+            <div class="col-xl-3 col-lg-4 col-md-6">
+                <select class="form-select" aria-label="Estado"
+                        value="@Filter.Status"
+                        @onchange="OnStatusChanged">
+                    @foreach (var status in StatusFilterText.All)
+                    {
+                        <option value="@status" @key="status">@StatusFilterText.Label(status)</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-xl-2 col-lg-4 col-md-6">
+                <select class="form-select" aria-label="Tipo de evento"
+                        value="@(Filter.Type?.ToString() ?? "")"
+                        @onchange="OnTypeChanged">
+                    <option value="">Todos los tipos</option>
+                    @foreach (var type in EventTypeText.All)
+                    {
+                        <option value="@type" @key="type">@EventTypeText.Label(type)</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-xl-2 col-lg-4 col-md-6">
+                <select class="form-select" aria-label="Coordinador"
+                        value="@(Filter.Coordinator ?? "")"
+                        @onchange="OnCoordinatorChanged">
+                    <option value="">Todos los coordinadores</option>
+                    <option value="@LeadFilter.Unassigned">Sin asignar</option>
+                    @foreach (var person in Coordinators)
+                    {
+                        <option value="@person.Id" @key="person.Id">@person.Name</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-xl-1 col-lg-4 col-md-6">
+                <select class="form-select" aria-label="Fecha deseada"
+                        value="@Filter.Horizon"
+                        @onchange="OnHorizonChanged">
+                    @foreach (var horizon in HorizonText.All)
+                    {
+                        <option value="@horizon" @key="horizon">@HorizonText.Label(horizon)</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-xl-1 col-lg-4 d-flex justify-content-end">
+                @if (Filter.HasAny)
+                {
+                    <button type="button" class="btn btn-light btn-sm"
+                            title="Volver a las solicitudes abiertas, sin más filtros"
+                            @onclick="Clear">
+                        <i class="ti ti-filter-off me-1"></i>Limpiar
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public LeadFilter Filter { get; set; } = new();
+
+    [Parameter, EditorRequired]
+    public EventCallback<LeadFilter> FilterChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Coordinator> Coordinators { get; set; } = [];
+
+    private Task OnSearchInput(ChangeEventArgs e) =>
+        FilterChanged.InvokeAsync(Filter with { Search = e.Value?.ToString() ?? "" });
+
+    private Task OnStatusChanged(ChangeEventArgs e) =>
+        FilterChanged.InvokeAsync(Filter with
+        {
+            Status = Enum.TryParse<StatusFilter>(e.Value?.ToString(), out var s) ? s : StatusFilter.Open
+        });
+
+    private Task OnTypeChanged(ChangeEventArgs e) =>
+        FilterChanged.InvokeAsync(Filter with
+        {
+            Type = Enum.TryParse<PrivateEventType>(e.Value?.ToString(), out var t) ? t : null
+        });
+
+    private Task OnCoordinatorChanged(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+
+        return FilterChanged.InvokeAsync(Filter with
+        {
+            Coordinator = string.IsNullOrWhiteSpace(value) ? null : value
+        });
+    }
+
+    private Task OnHorizonChanged(ChangeEventArgs e) =>
+        FilterChanged.InvokeAsync(Filter with
+        {
+            Horizon = Enum.TryParse<LeadHorizon>(e.Value?.ToString(), out var h) ? h : LeadHorizon.All
+        });
+
+    // «Limpiar» vuelve al estado de arranque, que es Abiertas y no Todas: es
+    // la bandeja con la que se empieza el día, no la lista completa.
+    private Task Clear() => FilterChanged.InvokeAsync(new LeadFilter());
+}

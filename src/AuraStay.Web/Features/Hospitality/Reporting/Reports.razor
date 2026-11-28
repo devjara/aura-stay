@@ -1,0 +1,430 @@
+@page "/hospitality/reporting"
+@using System.Globalization
+@using System.Text
+@inject ReportingService Store
+@inject IJSRuntime Js
+
+@*
+    Vista de Reportes y analítica (Features/Hospitality/Reporting).
+
+    Duodécima vista del módulo, y la única que solo lee: no tiene entidad
+    propia, no hizo falta migración y no escribe una sola fila. Agrega lo que
+    las once anteriores fueron dejando —reservas, noches tarifadas, extras,
+    cupones, bloqueos y pagos— y lo cruza.
+
+    La ruta es /hospitality/reporting y no la que pedía el SPEC
+    (/operacion/reportes): el menú ya la declaraba así y las once rutas del
+    módulo son en inglés. La migaja sí dice «Operación», que es el grupo del
+    menú donde vive.
+
+    Dos decisiones sostienen toda la pantalla:
+
+    1. Se mide por NOCHE, no por reserva. Una estancia a caballo entre dos
+       meses reparte sus noches entre los dos. Colgarla entera de su fecha de
+       entrada —que es lo barato— inflaría un mes y vaciaría el siguiente.
+
+    2. Conviven dos formas de contar y se dicen con todas las letras. Los
+       ingresos son devengado (la noche cuenta el día que se duerme) y lo
+       cobrado es caja (el día que entró el dinero). No cuadran entre sí, y
+       es correcto que no cuadren: un anticipo de octubre por una estancia de
+       diciembre es caja de octubre e ingreso de diciembre.
+
+    La cuarta pestaña se sale del resto a propósito: es la hoja que recepción
+    imprime cada mañana y tiene su propia fecha, sin obedecer a los filtros.
+*@
+
+<PageTitle>Reportes y analítica · AuraStay</PageTitle>
+
+<!-- Start::page-header -->
+<div class="page-header-breadcrumb mb-3">
+    <div class="d-flex align-center justify-content-between flex-wrap gap-2">
+        <div>
+            <h1 class="page-title fw-medium fs-18 mb-0">Reportes y analítica</h1>
+            <span class="text-muted fs-12">
+                Ocupación, ingresos de hospedaje y extras, desempeño por canal y respaldo operativo.
+            </span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Operación</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Reportes</li>
+            </ol>
+
+            @* Dos formatos tras un solo botón. Excel va primero y es el que
+               se lleva el clic directo: es lo que pide quien va a trabajar
+               con las cifras. El CSV sigue ahí para quien lo mete en otro
+               sistema, donde un xlsx estorba. *@
+            <div class="btn-group">
+                <button type="button" class="btn btn-light btn-sm"
+                        disabled="@(_loading || !HasData)"
+                        title="@(HasData ? "Descargar el reporte en Excel" : "No hay datos que exportar")"
+                        @onclick="ExportExcelAsync">
+                    <i class="ti ti-file-spreadsheet me-1"></i>Exportar Excel
+                </button>
+
+                <button type="button"
+                        class="btn btn-light btn-sm dropdown-toggle dropdown-toggle-split px-2"
+                        data-bs-toggle="dropdown" aria-expanded="false"
+                        disabled="@(_loading || !HasData)">
+                    <span class="visually-hidden">Otros formatos</span>
+                </button>
+
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li>
+                        <button type="button" class="dropdown-item" @onclick="ExportExcelAsync">
+                            <i class="ti ti-file-spreadsheet me-2"></i>Excel (.xlsx)
+                        </button>
+                    </li>
+                    <li>
+                        <button type="button" class="dropdown-item" @onclick="ExportCsvAsync">
+                            <i class="ti ti-file-text me-2"></i>CSV (.csv)
+                        </button>
+                    </li>
+                </ul>
+            </div>
+
+            <button type="button" class="btn btn-primary btn-sm"
+                    disabled="@_loading"
+                    title="Imprimir la pestaña que está a la vista"
+                    @onclick="PrintAsync">
+                <i class="ti ti-printer me-1"></i>Imprimir / PDF
+            </button>
+        </div>
+    </div>
+</div>
+<!-- End::page-header -->
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
+        <i class="@banner.Icon me-2"></i>@banner.Message
+        <button type="button" class="btn-close" aria-label="Cerrar"
+                @onclick="() => _banner = null"></button>
+    </div>
+}
+
+<ReportFilterBar Filter="_filter"
+                 Categories="_categories"
+                 Range="_data.Range"
+                 FilterChanged="OnFilterChangedAsync" />
+
+<ReportKpiRow Kpis="_data.Kpis" Range="_data.Range" />
+
+<!-- Start::tabs -->
+<ul class="nav nav-tabs tab-style-2 mb-3" role="tablist">
+    @foreach (var tab in Tabs)
+    {
+        <li class="nav-item" role="presentation" @key="tab.Id">
+            <button type="button"
+                    class="nav-link @(_tab == tab.Id ? "active" : "")"
+                    role="tab"
+                    aria-selected="@(_tab == tab.Id)"
+                    @onclick="() => _tab = tab.Id">
+                <i class="@tab.Icon me-1 align-middle"></i>@tab.Title
+            </button>
+        </li>
+    }
+</ul>
+<!-- End::tabs -->
+
+@if (_loading)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando el reporte…</span>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    @* Lo que se manda a la impresora: la pestaña que está a la vista. No el
+       panel entero, porque imprimir cuatro pestañas de las que se ve una
+       sola sorprende, y no un modal de vista previa, porque el navegador ya
+       enseña una en su propio diálogo. *@
+    <div id="aurastay-report">
+        @switch (_tab)
+        {
+            case ReportTab.Finance:
+                <FinanceTab Data="_data" />
+                break;
+
+            case ReportTab.Occupancy:
+                <OccupancyTab Rows="_data.Units" Totals="_data.Totals" Range="_data.Range"
+                              Printing="_printing" />
+                break;
+
+            case ReportTab.Channels:
+                <ChannelsTab Channels="_data.Channels"
+                             Kpis="_data.Kpis"
+                             TopAddons="_data.TopAddons"
+                             TopCoupons="_data.TopCoupons"
+                             Printing="_printing" />
+                break;
+
+            case ReportTab.DailySheet:
+                <DailySheetTab Sheet="_sheet"
+                               Day="_day"
+                               Today="_today"
+                               DayChanged="OnDayChangedAsync"
+                               Printing="_printing" />
+                break;
+        }
+    </div>
+}
+
+@code {
+    private enum ReportTab { Finance, Occupancy, Channels, DailySheet }
+
+    private sealed record TabDef(ReportTab Id, string Title, string Icon);
+
+    private static readonly TabDef[] Tabs =
+    [
+        new(ReportTab.Finance, "Finanzas y cortes", "ti ti-chart-bar"),
+        new(ReportTab.Occupancy, "Ocupación por unidad", "ti ti-bed"),
+        new(ReportTab.Channels, "Canales", "ti ti-affiliate"),
+        new(ReportTab.DailySheet, "Operación diaria", "ti ti-clipboard-list")
+    ];
+
+    private sealed record Banner(string Kind, string Icon, string Message);
+
+    private ReportTab _tab = ReportTab.Finance;
+    private ReportFilter _filter = new();
+    private IReadOnlyList<CategoryOption> _categories = [];
+    private ReportData _data = ReportData.Empty(default);
+    private DaySheet _sheet = DaySheet.Empty(default);
+    private Banner? _banner;
+    private bool _loading = true;
+
+    /// <summary>
+    /// Hoy, fijado una sola vez al entrar.
+    /// </summary>
+    /// <remarks>
+    /// No se vuelve a leer el reloj en cada recálculo: un circuito abierto
+    /// toda la noche vería cambiar el periodo «hoy» a mitad de una sesión, y
+    /// el usuario no entendería por qué sus cifras se movieron solas.
+    /// </remarks>
+    private DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
+
+    private DateOnly _day;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _today = DateOnly.FromDateTime(DateTime.Now);
+        _day = _today;
+        _categories = await Store.CategoriesAsync();
+
+        await ReloadAsync();
+        await ReloadSheetAsync();
+
+        _loading = false;
+    }
+
+    private async Task OnFilterChangedAsync(ReportFilter filter)
+    {
+        _filter = filter;
+        await ReloadAsync();
+    }
+
+    private async Task OnDayChangedAsync(DateOnly day)
+    {
+        _day = day;
+        await ReloadSheetAsync();
+    }
+
+    private async Task ReloadAsync() => _data = await Store.BuildAsync(_filter, _today);
+
+    private async Task ReloadSheetAsync() => _sheet = await Store.DaySheetAsync(_day);
+
+    /// <summary>Mientras está puesto, las tablas de las pestañas se pintan enteras.</summary>
+    private bool _printing;
+
+    /// <summary>
+    /// Manda a imprimir el reporte, entero.
+    /// </summary>
+    /// <remarks>
+    /// Avisa antes a las pestañas de que quiten la paginación. El renderizado
+    /// y la llamada a JS van por el mismo circuito y en orden, pero hay que
+    /// soltar el hilo para que el lote de render salga primero: sin esto se
+    /// imprime el DOM de una sola página y el fallo solo se ve en el papel.
+    /// </remarks>
+    private async Task PrintAsync()
+    {
+        _printing = true;
+        StateHasChanged();
+        await Task.Yield();
+
+        try
+        {
+            await Js.InvokeVoidAsync("auraStayPrint", "aurastay-report");
+        }
+        finally
+        {
+            _printing = false;
+        }
+    }
+
+    private bool HasData => _data.Units.Count > 0;
+
+    /// <summary>Nombre del fichero, con el periodo dentro para no pisar el anterior.</summary>
+    private string FileName(string extension) =>
+        $"reporte-{_filter.Period.Slug()}-{_today:yyyy-MM-dd}.{extension}";
+
+    private string CategoryName =>
+        _categories.FirstOrDefault(c => c.Id == _filter.CategoryId)?.Name ?? "Todas las categorías";
+
+    /// <summary>
+    /// El reporte en Excel.
+    /// </summary>
+    /// <remarks>
+    /// El libro se arma en el servidor y baja en base64. Podría armarse en
+    /// JS con una librería de hoja de cálculo, pero serían cientos de KB
+    /// más en cada carga de la aplicación entera para una pantalla que casi
+    /// nadie exporta dos veces seguidas.
+    /// </remarks>
+    private async Task ExportExcelAsync()
+    {
+        var name = FileName("xlsx");
+
+        var bytes = ReportWorkbook.Build(_data, _filter, CategoryName, DateTime.Now);
+
+        await Js.InvokeVoidAsync("auraStayDownloadBytes",
+            name,
+            Convert.ToBase64String(bytes),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+
+        _banner = new Banner("success", "ti ti-file-spreadsheet",
+            $"Reporte descargado como {name}.");
+    }
+
+    private async Task ExportCsvAsync()
+    {
+        var name = FileName("csv");
+
+        await Js.InvokeVoidAsync("auraStayDownloadCsv", name, BuildCsv());
+
+        _banner = new Banner("success", "ti ti-file-text",
+            $"Reporte descargado como {name}.");
+    }
+
+    /// <summary>
+    /// El reporte en CSV, por secciones.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Punto y coma y no coma: la cultura del panel es es-MX, Excel en
+    /// español espera punto y coma, y los importes ya llevan coma decimal.
+    /// Con coma como separador cada importe partiría su celda en dos.
+    /// </para>
+    /// <para>
+    /// Los números van en invariante y sin símbolo de moneda. Una hoja de
+    /// cálculo tiene que poder sumarlos, y «$1,234» es texto.
+    /// </para>
+    /// </remarks>
+    private string BuildCsv()
+    {
+        var csv = new StringBuilder();
+
+        void Row(params string[] cells) => csv.AppendLine(string.Join(';', cells.Select(Cell)));
+
+        string Num(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+        string Pct(double value) => value.ToString("0.0", CultureInfo.InvariantCulture);
+
+        Row("Reporte AuraStay");
+        Row("Periodo", _filter.Period.Label());
+        Row("Desde", _data.Range.From.ToString("yyyy-MM-dd"));
+        Row("Hasta", _data.Range.To.ToString("yyyy-MM-dd"));
+        Row("Noches del periodo", _data.Range.Nights.ToString(CultureInfo.InvariantCulture));
+        Row("Categoría", CategoryName);
+        Row("Canal", _filter.Channel?.Label() ?? "Todos los canales");
+        Row("Generado", DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
+        csv.AppendLine();
+
+        Row("Indicadores");
+        Row("Ingresos del periodo (devengado)", Num(_data.Kpis.Revenue));
+        Row("Hospedaje", Num(_data.Kpis.Lodging));
+        Row("Noches vendidas", _data.Kpis.NightsSold.ToString(CultureInfo.InvariantCulture));
+        Row("Noches disponibles", _data.Kpis.NightsAvailable.ToString(CultureInfo.InvariantCulture));
+        Row("Ocupación %", Pct(_data.Kpis.OccupancyPct));
+        Row("ADR", Num(_data.Kpis.Adr));
+        Row("RevPAR", Num(_data.Kpis.RevPar));
+        Row("Venta directa %", Pct(_data.Kpis.DirectPct));
+        Row("Ahorro estimado en comisión", Num(_data.Kpis.CommissionSaved));
+        csv.AppendLine();
+
+        Row("Resumen financiero (caja)");
+        Row("Cobrado", Num(_data.Finance.Collected));
+        Row("Reembolsos", Num(_data.Finance.Refunded));
+        Row("Neto cobrado", Num(_data.Finance.NetCollected));
+        Row("Saldo por cobrar (no depende del periodo)", Num(_data.Finance.Outstanding));
+        Row("Descuentos por cupones (devengado)", Num(_data.Finance.Discounts));
+        csv.AppendLine();
+
+        Row("Método de pago", "Neto", "Movimientos", "% participación");
+        foreach (var method in _data.Methods)
+        {
+            Row(method.Label,
+                Num(method.Net),
+                method.Count.ToString(CultureInfo.InvariantCulture),
+                Pct(method.Pct));
+        }
+        csv.AppendLine();
+
+        Row("Unidad", "Categoría", "Noches vendidas", "Reservas", "Noches bloqueadas",
+            "Noches disponibles", "Ocupación %", "ADR", "Ingresos");
+        foreach (var unit in _data.Units)
+        {
+            Row(unit.UnitName,
+                unit.CategoryName,
+                unit.NightsSold.ToString(CultureInfo.InvariantCulture),
+                unit.Bookings.ToString(CultureInfo.InvariantCulture),
+                unit.NightsBlocked.ToString(CultureInfo.InvariantCulture),
+                unit.NightsAvailable.ToString(CultureInfo.InvariantCulture),
+                Pct(unit.OccupancyPct),
+                Num(unit.Adr),
+                Num(unit.Revenue));
+        }
+
+        var totals = _data.Totals;
+        Row("TOTAL", "",
+            totals.NightsSold.ToString(CultureInfo.InvariantCulture),
+            totals.Bookings.ToString(CultureInfo.InvariantCulture),
+            totals.NightsBlocked.ToString(CultureInfo.InvariantCulture),
+            totals.NightsAvailable.ToString(CultureInfo.InvariantCulture),
+            Pct(totals.OccupancyPct),
+            Num(totals.Adr),
+            Num(totals.Revenue));
+        csv.AppendLine();
+
+        Row("Canal", "Reservas", "Noches", "Ingresos", "% del total", "Comisión estimada");
+        foreach (var channel in _data.Channels)
+        {
+            Row(channel.Label,
+                channel.Bookings.ToString(CultureInfo.InvariantCulture),
+                channel.Nights.ToString(CultureInfo.InvariantCulture),
+                Num(channel.Revenue),
+                Pct(channel.Pct),
+                Num(channel.Commission));
+        }
+
+        return csv.ToString();
+    }
+
+    /// <summary>
+    /// Escapa una celda.
+    /// </summary>
+    /// <remarks>
+    /// El nombre de una unidad o de un extra puede llevar punto y coma,
+    /// comillas o un salto de línea. Sin esto, uno solo corre todas las
+    /// columnas de esa fila y el fichero deja de cuadrar a partir de ahí.
+    /// </remarks>
+    private static string Cell(string? value)
+    {
+        var text = value ?? "";
+
+        return text.Contains(';') || text.Contains('"') || text.Contains('\n') || text.Contains('\r')
+            ? $"\"{text.Replace("\"", "\"\"")}\""
+            : text;
+    }
+}

@@ -1,0 +1,274 @@
+@* Pestaña 1 · Finanzas y cortes.
+
+   Arriba, 60/40: la gráfica de hospedaje contra extras y el reparto por
+   método de pago. Abajo, el resumen financiero.
+
+   La gráfica es CSS puro, sin librería. Son dos barras por tramo y como
+   mucho una docena de tramos: traerse una dependencia de 200 KB para esto
+   costaría más de lo que resuelve, y el tema ya da los colores. *@
+
+<div class="row g-3 mb-3">
+
+    <!-- ───────────────── gráfica: hospedaje vs. extras ───────────────── -->
+    <div class="col-xl-7">
+        <div class="card custom-card h-100">
+            <div class="card-header justify-content-between">
+                <div class="card-title">
+                    Hospedaje y servicios premium
+                    <span class="text-muted fs-11 fw-normal ms-2">@BucketCaption</span>
+                </div>
+                <div class="d-flex align-items-center gap-3 fs-11">
+                    <span><i class="ti ti-square-filled text-primary me-1"></i>Hospedaje</span>
+                    <span><i class="ti ti-square-filled text-warning me-1"></i>Extras</span>
+                </div>
+            </div>
+
+            @* El cuerpo es una columna flexible y la gráfica crece con ella.
+               Con una altura fija la tarjeta se estiraba hasta igualar a la
+               de métodos —`h-100` en una fila de Bootstrap— pero el gráfico
+               se quedaba corto y dejaba una banda blanca de más de 150 px
+               debajo de las barras. *@
+            <div class="card-body d-flex flex-column">
+                @if (Data.Buckets.Count == 0 || Peak <= 0m)
+                {
+                    <div class="text-center my-auto py-4">
+                        <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
+                            <i class="ti ti-chart-bar fs-3 text-muted"></i>
+                        </span>
+                        <h6 class="fw-semibold mb-1">Sin ingresos en el periodo</h6>
+                        <p class="text-muted fs-12 mb-0">
+                            No hay noches vendidas en el tramo elegido.
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex align-items-end justify-content-between gap-2 flex-fill"
+                         style="min-height: 240px;">
+                        @foreach (var bucket in Data.Buckets)
+                        {
+                            <div class="d-flex flex-column align-items-center flex-fill h-100"
+                                 style="min-width: 0;"
+                                 @key="bucket.Label">
+
+                                @* El total encima de la barra: sin él hay que
+                                   estimar la altura a ojo, que es justo lo que
+                                   una gráfica debería ahorrar. *@
+                                <span class="fs-11 text-muted mb-1 text-truncate w-100 text-center"
+                                      title="@bucket.Hint">
+                                    @(bucket.Total > 0m ? Money.Format(bucket.Total) : "")
+                                </span>
+
+                                <div class="d-flex align-items-end justify-content-center gap-1 flex-fill w-100"
+                                     title="@Tooltip(bucket)">
+                                    <div class="bg-primary rounded-top"
+                                         style="width: 42%; height: @Height(bucket.Lodging); min-height: @MinHeight(bucket.Lodging);"
+                                         role="img"
+                                         aria-label="Hospedaje @Money.Format(bucket.Lodging) en @bucket.Hint"></div>
+
+                                    <div class="bg-warning rounded-top"
+                                         style="width: 42%; height: @Height(bucket.Addons); min-height: @MinHeight(bucket.Addons);"
+                                         role="img"
+                                         aria-label="Extras @Money.Format(bucket.Addons) en @bucket.Hint"></div>
+                                </div>
+
+                                <span class="fs-11 text-muted mt-2 text-truncate w-100 text-center"
+                                      title="@bucket.Hint">@bucket.Label</span>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- ───────────────── desglose por método de pago ───────────────── -->
+    <div class="col-xl-5">
+        <div class="card custom-card h-100">
+            <div class="card-header">
+                <div class="card-title">
+                    Desglose por método de pago
+                    <span class="text-muted fs-11 fw-normal ms-2">Cobrado menos devuelto</span>
+                </div>
+            </div>
+
+            <div class="card-body d-flex flex-column">
+                @if (Data.Methods.All(m => m.Count == 0))
+                {
+                    <div class="text-center my-auto py-4">
+                        <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
+                            <i class="ti ti-credit-card-off fs-3 text-muted"></i>
+                        </span>
+                        <h6 class="fw-semibold mb-1">Sin cobros en el periodo</h6>
+                        <p class="text-muted fs-12 mb-0">
+                            Ningún movimiento con fecha dentro del tramo.
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    @* Los cinco métodos se reparten el alto en vez de
+                       amontonarse arriba: son siempre cinco, así que el
+                       reparto es estable y no baila al cambiar el filtro. *@
+                    <div class="flex-fill d-flex flex-column justify-content-between">
+                    @foreach (var method in Data.Methods)
+                    {
+                        <div @key="method.Provider">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <span class="fs-12">
+                                    <i class="@method.Icon me-1 text-muted"></i>@method.Label
+                                </span>
+                                <span class="fs-12">
+                                    <span class="fw-semibold @(method.Count == 0 ? "text-muted" : "")">
+                                        @method.NetLabel
+                                    </span>
+                                    <span class="text-muted ms-2">@($"{method.Pct:0.#} %")</span>
+                                </span>
+                            </div>
+
+                            <div class="progress progress-xs">
+                                <div class="progress-bar bg-primary"
+                                     style="width: @($"{method.Pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}%");"
+                                     role="progressbar"
+                                     aria-valuenow="@method.Pct"
+                                     aria-valuemin="0" aria-valuemax="100"
+                                     aria-label="Participación de @method.Label"></div>
+                            </div>
+
+                            <span class="text-muted fs-11">@method.CountLabel</span>
+                        </div>
+                    }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ───────────────── resumen financiero ───────────────── -->
+<div class="card custom-card">
+    <div class="card-header">
+        <div class="card-title">Resumen financiero del periodo</div>
+    </div>
+
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-xl-3 col-sm-6">
+                <div class="p-3 border rounded">
+                    <span class="text-muted fs-12 d-block">
+                        <i class="ti ti-cash-banknote me-1 text-success"></i>Cobrado
+                    </span>
+                    <h5 class="fw-semibold mb-0 mt-1">@Money.Format(Data.Finance.NetCollected)</h5>
+                    <span class="text-muted fs-11">
+                        @Money.Format(Data.Finance.Collected) entrados
+                        @if (Data.Finance.Refunded > 0m)
+                        {
+                            <text>− @Money.Format(Data.Finance.Refunded) devueltos</text>
+                        }
+                    </span>
+                </div>
+            </div>
+
+            <div class="col-xl-3 col-sm-6">
+                <div class="p-3 border rounded">
+                    <span class="text-muted fs-12 d-block">
+                        <i class="ti ti-clock-dollar me-1 text-warning"></i>Saldo por cobrar
+                    </span>
+                    <h5 class="fw-semibold mb-0 mt-1">@Money.Format(Data.Finance.Outstanding)</h5>
+                    <span class="text-muted fs-11">
+                        Pendiente en reservas vivas. No depende del periodo
+                    </span>
+                </div>
+            </div>
+
+            <div class="col-xl-3 col-sm-6">
+                <div class="p-3 border rounded">
+                    <span class="text-muted fs-12 d-block">
+                        <i class="ti ti-ticket me-1 text-info"></i>Descuentos por cupones
+                    </span>
+                    <h5 class="fw-semibold mb-0 mt-1">@Money.Format(Data.Finance.Discounts)</h5>
+                    <span class="text-muted fs-11">@CouponCaption</span>
+                </div>
+            </div>
+
+            <div class="col-xl-3 col-sm-6">
+                <div class="p-3 border rounded">
+                    <span class="text-muted fs-12 d-block">
+                        <i class="ti ti-arrow-back-up me-1 text-danger"></i>Reembolsos
+                    </span>
+                    <h5 class="fw-semibold mb-0 mt-1">@Money.Format(Data.Finance.Refunded)</h5>
+                    <span class="text-muted fs-11">
+                        Devuelto con fecha dentro del periodo
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        @* Esta nota no es decorativa. Las dos primeras cifras se cuentan de
+           formas distintas y alguien va a intentar que cuadren con los
+           ingresos de arriba; decirlo aquí ahorra esa media hora. *@
+        <div class="alert alert-light border mt-3 mb-0 fs-12" role="note">
+            <i class="ti ti-info-circle me-1 text-muted"></i>
+            <strong>Cobrado</strong> y <strong>reembolsos</strong> son caja: salen de los
+            movimientos con fecha dentro del periodo, y cuadran con la vista de Pagos.
+            Los <strong>ingresos</strong> de arriba son devengado: la noche cuenta el día
+            que se duerme. Un anticipo cobrado hoy por una estancia de enero es caja de
+            hoy e ingreso de enero, así que las dos cifras no tienen por qué coincidir.
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public ReportData Data { get; set; } = ReportData.Empty(default);
+
+    /// <summary>
+    /// La barra más alta del periodo, que fija la escala.
+    /// </summary>
+    /// <remarks>
+    /// Se mide contra el mayor de los dos conceptos por separado y no contra
+    /// el total del tramo: las dos barras van una al lado de la otra, no
+    /// apiladas, así que lo que tiene que caber es la más alta de las dos.
+    /// </remarks>
+    private decimal Peak =>
+        Data.Buckets.Count == 0
+            ? 0m
+            : Data.Buckets.Max(b => Math.Max(b.Lodging, b.Addons));
+
+    private string BucketCaption => Data.Bucket switch
+    {
+        BucketSize.Daily => "Por día",
+        BucketSize.Weekly => "Por semana",
+        _ => "Por mes"
+    };
+
+    private string CouponCaption => Data.Finance.CouponBookings switch
+    {
+        0 => "Ninguna reserva del periodo usó cupón",
+        1 => "1 reserva del periodo usó cupón",
+        var n => $"{n:N0} reservas del periodo usaron cupón"
+    };
+
+    private string Height(decimal amount)
+    {
+        if (Peak <= 0m)
+            return "0%";
+
+        var pct = (double)(amount / Peak) * 100d;
+
+        return pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+    }
+
+    /// <summary>
+    /// Deja un hilo visible a lo que no es cero.
+    /// </summary>
+    /// <remarks>
+    /// Una semana con cien pesos de extras contra una con cincuenta mil de
+    /// hospedaje daría una barra de medio píxel, que se lee como «no hubo».
+    /// Dos píxeles dicen «hubo, pero poco», que es la verdad.
+    /// </remarks>
+    private static string MinHeight(decimal amount) => amount > 0m ? "2px" : "0";
+
+    private static string Tooltip(RevenueBucket bucket) =>
+        $"{bucket.Hint} · hospedaje {Money.Format(bucket.Lodging)} · extras {Money.Format(bucket.Addons)}";
+}

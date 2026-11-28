@@ -1,0 +1,287 @@
+@page "/events/agenda"
+@rendermode InteractiveServer
+
+@using AuraStay.Web.Common.Ui
+
+@inject AgendaService Store
+
+<PageTitle>Agenda del resort · AuraStay</PageTitle>
+
+@*
+    Agenda pública de actividades del resort.
+
+    La página es la única que habla con el servicio; los hijos solo pintan y
+    avisan. Así el estado vive en un sitio, y recalcular los indicadores, la
+    tabla y el cuadrante tras cualquier cambio es una sola llamada.
+*@
+
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+        <h1 class="page-title fw-medium fs-18 mb-0">Agenda del resort</h1>
+        <span class="text-muted fs-12">
+            Actividades diarias, bienestar, música y entretenimiento publicados para huéspedes
+        </span>
+    </div>
+
+    <div class="d-flex align-items-center flex-wrap gap-2">
+        <nav aria-label="Ruta">
+            <ol class="breadcrumb mb-0 fs-12">
+                <li class="breadcrumb-item"><span class="text-muted">Módulos</span></li>
+                <li class="breadcrumb-item"><span class="text-muted">Eventos</span></li>
+                <li class="breadcrumb-item active" aria-current="page">Agenda del resort</li>
+            </ol>
+        </nav>
+
+        <div class="btn-group btn-group-sm" role="group" aria-label="Modo de visualización">
+            <button type="button"
+                    class="btn @(_mode == ViewMode.Table ? "btn-primary" : "btn-light")"
+                    @onclick="() => _mode = ViewMode.Table">
+                <i class="ti ti-list me-1"></i>Tabla
+            </button>
+            <button type="button"
+                    class="btn @(_mode == ViewMode.Week ? "btn-primary" : "btn-light")"
+                    @onclick="ShowWeek">
+                <i class="ti ti-layout-columns me-1"></i>Agenda semanal
+            </button>
+        </div>
+
+        <button type="button" class="btn btn-primary btn-sm" @onclick="() => OpenNew(Store.Today)">
+            <i class="ti ti-plus me-1"></i>Nueva actividad
+        </button>
+    </div>
+</div>
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind alert-dismissible d-flex align-items-center py-2 fs-12"
+         role="status">
+        <i class="@banner.Icon me-2"></i>
+        <span>@banner.Text</span>
+        <button type="button" class="btn-close" aria-label="Cerrar"
+                @onclick="() => _banner = null"></button>
+    </div>
+}
+
+<AgendaKpiRow Kpis="_kpis" />
+
+<AgendaFilterBar Filter="_filter"
+                 FilterChanged="OnFilterChanged"
+                 Locations="_locations" />
+
+@if (_loading)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <span class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando la agenda…</span>
+            </span>
+        </div>
+    </div>
+}
+else if (_mode == ViewMode.Table)
+{
+    <AgendaTable Rows="_visible"
+                 TotalRows="_all.Count"
+                 Today="Store.Today"
+                 OnEdit="OpenEdit"
+                 OnDuplicate="DuplicateAsync"
+                 OnDelete="AskDelete"
+                 OnTogglePublished="TogglePublishedAsync" />
+}
+else
+{
+    <AgendaWeekBoard Rows="_visible"
+                     Week="_week"
+                     WeekChanged="w => _week = w"
+                     Today="Store.Today"
+                     OnOpen="OpenEdit"
+                     OnAdd="OpenNew" />
+}
+
+<ActivityModal IsOpen="_showModal"
+               Editing="_editing"
+               DefaultDate="_defaultDate"
+               Locations="_locations"
+               OnClose="CloseModal"
+               OnSubmit="SubmitAsync" />
+
+<ConfirmModal IsOpen="_pendingDelete is not null"
+              Title="Eliminar actividad"
+              Message="@DeleteMessage"
+              ConfirmText="Eliminar"
+              ConfirmClass="btn-danger"
+              OnCancel="() => _pendingDelete = null"
+              OnConfirm="DeleteAsync" />
+
+@code {
+    private enum ViewMode { Table, Week }
+
+    private sealed record Banner(string Kind, string Icon, string Text);
+
+    private IReadOnlyList<ActivityRow> _all = [];
+    private IReadOnlyList<ActivityRow> _visible = [];
+    private IReadOnlyList<string> _locations = [];
+    private AgendaKpis _kpis = AgendaKpis.Empty;
+
+    private AgendaFilter _filter = new();
+    private ViewMode _mode = ViewMode.Table;
+    private AgendaWeek _week;
+
+    private bool _loading = true;
+    private Banner? _banner;
+
+    private bool _showModal;
+    private ActivityRow? _editing;
+    private DateOnly _defaultDate;
+    private ActivityRow? _pendingDelete;
+
+    private string DeleteMessage =>
+        _pendingDelete is { } row
+            ? $"Se quitará «{row.Title}» del {row.DateLabel} a las {row.TimeLabel}. No se puede deshacer."
+            : "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _week = AgendaWeek.Of(Store.Today);
+
+        await ReloadAsync();
+
+        _loading = false;
+    }
+
+    /// <summary>
+    /// Relee la agenda y recalcula todo lo que se pinta.
+    /// </summary>
+    /// <remarks>
+    /// Un solo sitio tras crear, editar, duplicar, publicar o borrar: así los
+    /// indicadores, la tabla y el cuadrante no pueden quedar contándose cosas
+    /// distintas.
+    /// </remarks>
+    private async Task ReloadAsync()
+    {
+        _all = await Store.AllAsync();
+        _locations = await Store.LocationsAsync();
+        _kpis = AgendaKpis.From(_all, Store.Today);
+
+        ApplyFilter();
+    }
+
+    private void ApplyFilter() =>
+        _visible = [.. _all.Where(a => _filter.Matches(a, Store.Today))];
+
+    private void OnFilterChanged(AgendaFilter filter)
+    {
+        _filter = filter;
+
+        ApplyFilter();
+    }
+
+    /// <summary>
+    /// Al pasar al cuadrante, salta a la semana donde haya algo que ver.
+    /// </summary>
+    /// <remarks>
+    /// Si el filtro deja fuera la semana de hoy —«Pasadas», por ejemplo— el
+    /// cuadrante saldría vacío y parecería roto. Se va a la semana de la
+    /// primera actividad visible.
+    /// </remarks>
+    private void ShowWeek()
+    {
+        _mode = ViewMode.Week;
+
+        if (_visible.Count == 0 || _visible.Any(a => _week.Contains(a.Date)))
+            return;
+
+        _week = AgendaWeek.Of(_visible[0].Date);
+    }
+
+    private void OpenNew(DateOnly date)
+    {
+        _editing = null;
+        _defaultDate = date;
+        _showModal = true;
+    }
+
+    private void OpenEdit(ActivityRow row)
+    {
+        _editing = row;
+        _defaultDate = row.Date;
+        _showModal = true;
+    }
+
+    private void CloseModal()
+    {
+        _showModal = false;
+        _editing = null;
+    }
+
+    private async Task<string?> SubmitAsync(ActivityDraft draft)
+    {
+        var isNew = draft.Id is null;
+        var created = AgendaService.DatesFor(draft).Count;
+
+        var error = await Store.SaveAsync(draft);
+
+        if (error is not null)
+            return error;
+
+        CloseModal();
+
+        await ReloadAsync();
+
+        _banner = new Banner("success", "ti ti-circle-check",
+            !isNew ? "Actividad actualizada."
+            : created == 1 ? "Actividad programada."
+            : $"Se programaron {created} actividades.");
+
+        // A mano: OnSubmit es un Func, no un EventCallback, así que Blazor
+        // repinta el modal —que es quien lanzó el evento— pero no esta
+        // página. Sin esto la actividad se guarda y la tabla sigue enseñando
+        // la lista de antes.
+        StateHasChanged();
+
+        return null;
+    }
+
+    private async Task TogglePublishedAsync(ActivityRow row)
+    {
+        await Store.SetPublishedAsync(row.Id, !row.IsPublished);
+        await ReloadAsync();
+
+        _banner = new Banner("success", "ti ti-world-share",
+            row.IsPublished
+                ? $"«{row.Title}» ya no se ve en la web."
+                : $"«{row.Title}» está publicada en la web.");
+    }
+
+    private async Task DuplicateAsync(ActivityRow row)
+    {
+        var error = await Store.DuplicateAsync(row.Id);
+
+        if (error is not null)
+        {
+            _banner = new Banner("danger", "ti ti-alert-circle", error);
+
+            return;
+        }
+
+        await ReloadAsync();
+
+        _banner = new Banner("success", "ti ti-copy",
+            $"Copia de «{row.Title}» creada el {row.Date.AddDays(1):dd/MM} como borrador.");
+    }
+
+    private void AskDelete(ActivityRow row) => _pendingDelete = row;
+
+    private async Task DeleteAsync()
+    {
+        if (_pendingDelete is not { } row)
+            return;
+
+        _pendingDelete = null;
+
+        await Store.DeleteAsync(row.Id);
+        await ReloadAsync();
+
+        _banner = new Banner("success", "ti ti-trash", $"Se eliminó «{row.Title}».");
+    }
+}

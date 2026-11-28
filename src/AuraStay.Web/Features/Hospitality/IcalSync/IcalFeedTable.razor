@@ -1,0 +1,173 @@
+@* Tabla de calendarios importados (OTA → AuraStay).
+
+   Presentacional: no habla con el servicio, solo avisa hacia arriba. El
+   spinner por fila lo decide la página, que es quien sabe cuál está
+   sincronizando. *@
+
+<div class="card custom-card">
+    <div class="card-header justify-content-between">
+        <div class="card-title">
+            Calendarios importados
+            <span class="text-muted fs-11 fw-normal ms-2">@CountLabel</span>
+        </div>
+    </div>
+
+    <div class="card-body p-0">
+        @if (Feeds.Count == 0)
+        {
+            <div class="text-center py-5">
+                <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
+                    <i class="ti ti-calendar-off fs-3 text-muted"></i>
+                </span>
+                <h6 class="fw-semibold mb-1">@EmptyTitle</h6>
+                <p class="text-muted fs-12 mb-0">@EmptyHint</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-nowrap align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Unidad</th>
+                            <th scope="col">Plataforma</th>
+                            <th scope="col">Dirección importada</th>
+                            <th scope="col">Última sincronización</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col" class="text-center">Activo</th>
+                            <th scope="col" class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var feed in Feeds)
+                        {
+                            <tr @key="feed.Id">
+                                <td>
+                                    <span class="d-block fw-semibold">@feed.UnitName</span>
+                                    <span class="text-muted fs-11">@feed.CategoryName</span>
+                                </td>
+
+                                <td>
+                                    <span class="badge @PlatformText.BadgeClass(feed.Platform) fw-normal">
+                                        <i class="@PlatformText.Icon(feed.Platform) me-1"></i>@PlatformText.Label(feed.Platform)
+                                    </span>
+                                </td>
+
+                                @* La dirección completa va en el title: una
+                                   .ics de OTA pasa de cien caracteres y
+                                   ensancharía la tabla hasta sacar las
+                                   acciones de la pantalla. *@
+                                <td style="max-width: 20rem;">
+                                    <code class="text-muted fs-11 d-block text-truncate"
+                                          title="@feed.Url">@feed.Url</code>
+                                </td>
+
+                                <td>
+                                    <span class="d-block">@IcalKpis.Relative(feed.LastSyncedAtUtc, NowUtc)</span>
+                                    <span class="text-muted fs-11">@feed.EventsLabel</span>
+                                </td>
+
+                                <td>
+                                    <span class="badge @HealthText.BadgeClass(feed.Health) fw-normal"
+                                          title="@(feed.Health == FeedHealth.Failing ? feed.LastError : null)">
+                                        <i class="@HealthText.Icon(feed.Health) me-1"></i>@HealthText.Label(feed.Health)
+                                    </span>
+
+                                    @if (feed.Health == FeedHealth.Failing && feed.LastError is { } error)
+                                    {
+                                        <span class="d-block text-danger fs-11 text-wrap" style="max-width: 16rem;">
+                                            @error
+                                        </span>
+                                    }
+                                </td>
+
+                                <td class="text-center">
+                                    <div class="form-check form-switch d-inline-block m-0">
+                                        <input class="form-check-input" type="checkbox" role="switch"
+                                               checked="@feed.IsActive"
+                                               aria-label="@(feed.IsActive ? "Pausar" : "Reanudar") el calendario de @feed.UnitName en @PlatformText.Label(feed.Platform)"
+                                               @onchange="() => OnToggleActive.InvokeAsync(feed)" />
+                                    </div>
+                                </td>
+
+                                <td class="text-end">
+                                    <div class="btn-list">
+                                        <button type="button" class="btn btn-icon btn-sm btn-light"
+                                                disabled="@(Syncing == feed.Id || !feed.IsActive)"
+                                                title="@(feed.IsActive ? "Sincronizar ahora" : "Pausado: enciéndelo para sincronizar")"
+                                                @onclick="() => OnSync.InvokeAsync(feed)">
+                                            @if (Syncing == feed.Id)
+                                            {
+                                                <span class="spinner-border spinner-border-sm" role="status">
+                                                    <span class="visually-hidden">Sincronizando…</span>
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <i class="ti ti-refresh"></i>
+                                            }
+                                        </button>
+
+                                        <button type="button" class="btn btn-icon btn-sm btn-light"
+                                                title="Editar" @onclick="() => OnEdit.InvokeAsync(feed)">
+                                            <i class="ti ti-pencil"></i>
+                                        </button>
+
+                                        <button type="button" class="btn btn-icon btn-sm btn-light text-danger"
+                                                title="Eliminar" @onclick="() => OnDelete.InvokeAsync(feed)">
+                                            <i class="ti ti-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<FeedRow> Feeds { get; set; } = [];
+
+    /// <summary>Cuántos hay en total, para distinguir «no hay» de «el filtro no deja ver».</summary>
+    [Parameter, EditorRequired]
+    public int TotalFeeds { get; set; }
+
+    [Parameter, EditorRequired]
+    public DateTime NowUtc { get; set; }
+
+    /// <summary>El feed que se está sincronizando, si hay alguno.</summary>
+    [Parameter]
+    public Guid? Syncing { get; set; }
+
+    [Parameter]
+    public EventCallback<FeedRow> OnSync { get; set; }
+
+    [Parameter]
+    public EventCallback<FeedRow> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<FeedRow> OnDelete { get; set; }
+
+    [Parameter]
+    public EventCallback<FeedRow> OnToggleActive { get; set; }
+
+    private bool Filtered => Feeds.Count != TotalFeeds;
+
+    private string CountLabel =>
+        Filtered
+            ? $"{Feeds.Count} de {TotalFeeds}"
+            : TotalFeeds == 1 ? "1 conexión" : $"{TotalFeeds} conexiones";
+
+    private string EmptyTitle =>
+        TotalFeeds == 0 ? "Todavía no hay calendarios conectados" : "Ningún calendario coincide";
+
+    private string EmptyHint =>
+        TotalFeeds == 0
+            ? "Conecta el calendario de una OTA para que sus reservas bloqueen tus fechas."
+            : "Prueba a quitar algún filtro.";
+}

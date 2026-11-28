@@ -523,6 +523,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<int>("LastEventCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("LastSyncError")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -810,6 +815,13 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid?>("RecordedByUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("RefundReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid?>("RefundsPaymentId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -820,6 +832,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasIndex("BookingId");
 
                     b.HasIndex("RecordedByUserId");
+
+                    b.HasIndex("RefundsPaymentId")
+                        .HasFilter("[RefundsPaymentId] IS NOT NULL");
 
                     b.HasIndex("PropertyId", "PaidAtUtc");
 
@@ -1351,6 +1366,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(1500)
                         .HasColumnType("nvarchar(1500)");
 
+                    b.Property<string>("IcalExportToken")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
@@ -1387,6 +1406,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("IcalExportToken")
+                        .IsUnique()
+                        .HasFilter("[IcalExportToken] IS NOT NULL");
 
                     b.HasIndex("UnitCategoryId");
 
@@ -1867,6 +1890,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("RecordedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("RefundsPaymentId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

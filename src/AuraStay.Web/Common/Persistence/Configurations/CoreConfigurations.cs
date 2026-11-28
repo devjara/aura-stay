@@ -1,4 +1,4 @@
-using AuraStay.Web.Common.Persistence.Entities;
+﻿using AuraStay.Web.Common.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -75,9 +75,17 @@ public sealed class UnitConfiguration : IEntityTypeConfiguration<Unit>
         b.Property(x => x.Description).HasMaxLength(1500);
         b.Property(x => x.BasePrice).HasPrecision(12, 2);
         b.Property(x => x.Status).HasConversion(EnumMaps.UnitStatus).HasMaxLength(20).IsRequired();
+        b.Property(x => x.IcalExportToken).HasMaxLength(64);
         b.Property(x => x.RowVersion).IsRowVersion();
 
         b.HasIndex(x => new { x.PropertyId, x.Slug }).IsUnique();
+
+        // Índice filtrado: el token es único entre los que existen, pero casi
+        // todas las unidades lo tienen a null hasta que alguien pide su
+        // enlace, y un único normal trataría esos nulos como colisión.
+        b.HasIndex(x => x.IcalExportToken)
+            .IsUnique()
+            .HasFilter("[IcalExportToken] IS NOT NULL");
 
         b.ToTable("Units", "core", t =>
         {
@@ -546,6 +554,7 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         b.Property(x => x.Status).HasConversion(EnumMaps.PaymentStatus).HasMaxLength(20).IsRequired();
         b.Property(x => x.ProviderEventId).HasMaxLength(150);
         b.Property(x => x.ProviderPaymentRef).HasMaxLength(150);
+        b.Property(x => x.RefundReason).HasMaxLength(300);
         b.Property(x => x.Amount).HasPrecision(12, 2);
         b.Property(x => x.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
         b.Property(x => x.PaidAtUtc).HasColumnType("datetime2(3)");
@@ -557,6 +566,17 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
             .HasFilter("[ProviderEventId] IS NOT NULL");
 
         b.HasIndex(x => new { x.PropertyId, x.PaidAtUtc });
+
+        // Lo consulta el corte de caja para saber cuanto se ha devuelto ya de
+        // un cobro antes de dejar reembolsarlo otra vez.
+        b.HasIndex(x => x.RefundsPaymentId).HasFilter("[RefundsPaymentId] IS NOT NULL");
+
+        // Autorreferencia: un reembolso apunta al cobro que revierte. Restrict
+        // por lo mismo que las demás: una fila de pago no se borra nunca.
+        b.HasOne<Payment>()
+            .WithMany()
+            .HasForeignKey(x => x.RefundsPaymentId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         b.HasOne<Property>()
             .WithMany()
@@ -590,6 +610,7 @@ public sealed class IcalFeedConfiguration : IEntityTypeConfiguration<IcalFeed>
         b.Property(x => x.ImportUrl).HasMaxLength(1000);
         b.Property(x => x.ExportToken).HasMaxLength(64).IsRequired();
         b.Property(x => x.LastSyncError).HasMaxLength(500);
+        b.Property(x => x.LastEventCount).HasDefaultValue(0);
         b.Property(x => x.LastSyncedAtUtc).HasColumnType("datetime2(3)");
 
         b.HasIndex(x => x.ExportToken).IsUnique();

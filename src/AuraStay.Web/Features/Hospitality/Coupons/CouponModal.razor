@@ -1,3 +1,5 @@
+@using FlatpickrBlazor
+@using FlatpickrBlazor.Components
 @using System.ComponentModel.DataAnnotations
 @using AuraStay.Web.Common.Ui
 @using D = AuraStay.Web.Common.Domain
@@ -110,6 +112,7 @@
                                     <input type="number" id="cp-value" class="form-control"
                                            min="1" max="@(IsPercentage ? "100" : "1000000")" step="1"
                                            aria-label="Valor del descuento"
+                                           @key="@($"cp-value-{_numberGeneration}")"
                                            value="@_draft.Value"
                                            @onchange="OnValueChanged" />
                                     @if (IsPercentage)
@@ -133,29 +136,22 @@
                                 </div>
                             }
 
-                            <!-- Vigencia -->
-                            <div class="col-6">
-                                <label class="form-label fs-12" for="cp-from">Válido desde</label>
-                                <input type="date" id="cp-from" class="form-control"
-                                       value="@_draft.ValidFrom.ToString("yyyy-MM-dd")"
-                                       @onchange="OnFromChanged" />
-                            </div>
-
-                            <div class="col-6">
-                                <label class="form-label fs-12" for="cp-to">Válido hasta</label>
-                                <input type="date" id="cp-to" class="form-control"
-                                       value="@_draft.ValidTo.ToString("yyyy-MM-dd")"
-                                       @onchange="OnToChanged" />
-                                @if (_draft.ValidTo < _draft.ValidFrom)
-                                {
-                                    <span class="text-danger fs-11">
-                                        La fecha final no puede ser anterior a la inicial.
-                                    </span>
-                                }
-                                else
-                                {
-                                    <span class="text-muted fs-11">Último día incluido.</span>
-                                }
+                            @* Un solo control de rango con el Flatpickr del
+                               tema, como en Reglas de tarifa. Dos campos
+                               sueltos dejaban escribir un «hasta» anterior
+                               al «desde», que había que corregir a mano
+                               después; el rango no deja construir ese
+                               estado. *@
+                            <div class="col-12">
+                                <label class="form-label fs-12" for="cp-range">Vigencia</label>
+                                <Flatpickr id="cp-range" class="form-control"
+                                           placeholder="Primer y último día válido"
+                                           Options="_rangeOptions" OnChange="OnRangeChanged" />
+                                @* Ya no hace falta el aviso de «la final no
+                                   puede ser anterior»: el control de rango
+                                   entrega siempre las dos fechas ordenadas,
+                                   así que ese estado no se puede construir. *@
+                                <span class="text-muted fs-11">Último día incluido.</span>
                             </div>
 
                             <!-- Reglas de uso -->
@@ -163,6 +159,7 @@
                                 <label class="form-label fs-12" for="cp-nights">Mínimo de noches</label>
                                 <input type="number" id="cp-nights" class="form-control"
                                        min="1" max="365" step="1"
+                                       @key="@($"cp-nights-{_numberGeneration}")"
                                        value="@_draft.MinNights"
                                        @onchange="OnMinNightsChanged" />
                             </div>
@@ -173,6 +170,7 @@
                                        min="@MinAllowedUses" max="100000" step="1"
                                        disabled="@_draft.Unlimited"
                                        placeholder="@(_draft.Unlimited ? "Sin límite" : "50")"
+                                       @key="@($"cp-uses-{_numberGeneration}")"
                                        value="@(_draft.Unlimited ? null : _draft.MaxUses?.ToString())"
                                        @onchange="OnMaxUsesChanged" />
 
@@ -284,6 +282,7 @@
 
     private OverlayAnimator _overlay = null!;
     private CouponForm _draft = new();
+    private FlatpickrOptions _rangeOptions = new();
     private string? _error;
     private bool _saving;
 
@@ -310,6 +309,7 @@
             if (!_overlay.IsMounted)
             {
                 ResetDraft();
+                BuildRangeOptions();
                 _overlay.RequestOpen();
             }
         }
@@ -361,6 +361,28 @@
         };
     }
 
+    /// <summary>
+    /// Arma el calendario con la vigencia que ya trae el borrador.
+    /// </summary>
+    /// <remarks>
+    /// Se llama después de construir el borrador y no en cada render:
+    /// Flatpickr lee las opciones al inicializarse, así que rehacerlas
+    /// mientras el modal está abierto no cambiaría nada en pantalla.
+    /// </remarks>
+    private void BuildRangeOptions() =>
+        _rangeOptions = new FlatpickrOptions
+        {
+            Mode = FlatpickrOptionsMode.Range,
+            DateFormat = "Y-m-d",
+            Locale = "es",
+            EnableTime = false,
+            DefaultDate =
+            [
+                _draft.ValidFrom.ToString("yyyy-MM-dd"),
+                _draft.ValidTo.ToString("yyyy-MM-dd")
+            ]
+        };
+
     // ───────────────────────── Entradas ─────────────────────────
 
     private void OnCodeInput(ChangeEventArgs e) =>
@@ -381,41 +403,80 @@
 
     private void OnValueChanged(ChangeEventArgs e)
     {
-        if (!decimal.TryParse(e.Value?.ToString(), out var value))
+        if (decimal.TryParse(e.Value?.ToString(), out var value))
+        {
+            var top = IsPercentage ? 100m : 1_000_000m;
+
+            // El suelo es 1 y no 0, para que coincida con el `min="1"` del
+            // campo y con el [Range(1, 1_000_000)] del borrador. Con 0 de
+            // suelo, teclear un cero dejaba un cupón de 0 % que el recorte
+            // aceptaba y la validación rechazaba después: el campo se quedaba
+            // en rojo en vez de corregirse, que es lo que hace el resto.
+            _draft.Value = Math.Clamp(Math.Round(value, 2), 1m, top);
+        }
+
+        _numberGeneration++;
+    }
+
+    /// <summary>
+    /// Las dos fechas de la vigencia, de un solo control.
+    /// </summary>
+    /// <remarks>
+    /// Sustituye a los dos manejadores sueltos de antes, y con ellos se fue
+    /// el apaño de «empujar el final si el inicio lo adelanta»: Flatpickr en
+    /// modo rango entrega siempre las dos ordenadas, así que la vigencia
+    /// invertida ya no se puede construir.
+    ///
+    /// Solo emite con las dos puestas: avisa también al elegir la primera, y
+    /// guardar ahí dejaría una vigencia de un día a medio teclear.
+    /// </remarks>
+    private void OnRangeChanged(List<DateTimeOffset> dates)
+    {
+        if (dates.Count < 2)
             return;
 
-        var top = IsPercentage ? 100m : 1_000_000m;
-        _draft.Value = Math.Clamp(Math.Round(value, 2), 0m, top);
+        _draft.ValidFrom = DateOnly.FromDateTime(dates[0].Date);
+        _draft.ValidTo = DateOnly.FromDateTime(dates[1].Date);
+
+        // OnChange es un Action, no un EventCallback: hay que volver al
+        // contexto del circuito a mano para redibujar el resumen de abajo.
+        _ = InvokeAsync(StateHasChanged);
     }
 
-    private void OnFromChanged(ChangeEventArgs e)
+    private void OnMinNightsChanged(ChangeEventArgs e)
     {
-        if (!DateOnly.TryParse(e.Value?.ToString(), out var date))
-            return;
-
-        _draft.ValidFrom = date;
-
-        // Mover el inicio por delante del final dejaría una vigencia vacía; se
-        // empuja el final en vez de rechazar el cambio.
-        if (_draft.ValidTo < _draft.ValidFrom)
-            _draft.ValidTo = _draft.ValidFrom;
-    }
-
-    private void OnToChanged(ChangeEventArgs e)
-    {
-        if (DateOnly.TryParse(e.Value?.ToString(), out var date))
-            _draft.ValidTo = date;
-    }
-
-    private void OnMinNightsChanged(ChangeEventArgs e) =>
         _draft.MinNights = int.TryParse(e.Value?.ToString(), out var nights)
             ? Math.Clamp(nights, 1, 365)
             : 1;
 
-    private void OnMaxUsesChanged(ChangeEventArgs e) =>
+        _numberGeneration++;
+    }
+
+    private void OnMaxUsesChanged(ChangeEventArgs e)
+    {
         _draft.MaxUses = int.TryParse(e.Value?.ToString(), out var uses)
             ? Math.Clamp(uses, MinAllowedUses, 100_000)
             : null;
+
+        _numberGeneration++;
+    }
+
+    /// <summary>
+    /// Sube en cada salida de un campo numérico para que Blazor lo repinte.
+    /// </summary>
+    /// <remarks>
+    /// Los <c>min</c> del HTML no impiden teclear: solo marcan el campo como
+    /// inválido. Los recortes de arriba son los que mandan, y esto es lo que
+    /// los hace visibles cuando el valor recortado coincide con el que ya
+    /// había —teclear <c>-1</c> con el mínimo ya puesto, o <c>0</c> en el
+    /// valor del descuento—. Sin repintar, la caja se queda con lo escrito y
+    /// enseña un número que el borrador no tiene.
+    ///
+    /// Una sola generación para los tres campos: repintar los tres al salir
+    /// de uno no cuesta nada y ahorra tres contadores que irían siempre
+    /// juntos.
+    /// </remarks>
+    private int _numberGeneration;
 
     private void OnUnlimitedChanged(ChangeEventArgs e)
     {

@@ -1,0 +1,229 @@
+@using FlatpickrBlazor
+@using FlatpickrBlazor.Components
+
+@* Barra de filtros en una línea. Sin estado propio: lee el filtro del padre y
+   emite uno nuevo, igual que las de las otras once vistas.
+
+   El rango solo aparece con «Personalizado». Tenerlo siempre visible y en
+   gris sería enseñar un control muerto en cinco de los seis periodos.
+
+   Un solo Flatpickr en modo rango y no dos campos de fecha, igual que en
+   Reservaciones: el datepicker nativo cambia de aspecto en cada navegador y
+   dos campos sueltos dejan pasar un «hasta» anterior al «desde». *@
+
+<div class="card custom-card mb-3">
+    <div class="card-body py-3">
+        <div class="row g-2 align-items-center">
+
+            <!-- Periodo -->
+            <div class="@(IsCustom ? "col-xl-2 col-lg-3 col-md-6" : "col-xl-3 col-lg-4 col-md-6")">
+                <div class="input-group">
+                    <span class="input-group-text bg-transparent border-end-0">
+                        <i class="ti ti-calendar-stats text-muted"></i>
+                    </span>
+                    <select class="form-select border-start-0 ps-2" aria-label="Periodo del reporte"
+                            value="@Filter.Period"
+                            @onchange="OnPeriodChanged">
+                        @foreach (var period in Periods)
+                        {
+                            <option value="@period" @key="period">@period.Label()</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            @if (IsCustom)
+            {
+                <div class="col-xl-4 col-lg-4 col-md-6">
+                    <div class="input-group">
+                        <span class="input-group-text bg-transparent text-muted">
+                            <i class="ti ti-calendar"></i>
+                        </span>
+                        <Flatpickr class="form-control" placeholder="Primera y última noche"
+                                   aria-label="Rango de fechas personalizado"
+                                   Options="_rangeOptions"
+                                   OnChange="OnRangeChanged" />
+                    </div>
+                </div>
+            }
+
+            <!-- Categoría -->
+            <div class="@(IsCustom ? "col-xl-3 col-lg-3 col-md-6" : "col-xl-4 col-lg-4 col-md-6")">
+                <select class="form-select" aria-label="Categoría de unidad"
+                        value="@(Filter.CategoryId?.ToString() ?? "")"
+                        @onchange="OnCategoryChanged">
+                    <option value="">Todas las categorías</option>
+                    @foreach (var category in Categories)
+                    {
+                        <option value="@category.Id" @key="category.Id">@category.Name</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Canal -->
+            <div class="@(IsCustom ? "col-xl-2 col-lg-3 col-md-6" : "col-xl-4 col-lg-3 col-md-6")">
+                <select class="form-select" aria-label="Canal de venta"
+                        value="@(Filter.Channel?.ToString() ?? "")"
+                        @onchange="OnChannelChanged">
+                    <option value="">Todos los canales</option>
+                    @foreach (var channel in ChannelText.All)
+                    {
+                        <option value="@channel" @key="channel">@channel.Label()</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Restablecer -->
+            <div class="col-xl-1 col-lg-1 col-md-6 d-grid">
+                <button type="button" class="btn btn-light"
+                        disabled="@(!Filter.HasAnyFilter)"
+                        title="@(Filter.HasAnyFilter ? "Restablecer los filtros" : "No hay filtros que restablecer")"
+                        aria-label="Restablecer los filtros"
+                        @onclick="ResetAsync">
+                    <i class="ti ti-filter-off"></i>
+                </button>
+            </div>
+        </div>
+
+        @* El tramo resuelto, escrito con todas las letras. «Últimos 90 días»
+           no dice qué noches entran, y el usuario necesita saberlo antes de
+           creerse una ocupación. *@
+        <div class="mt-2">
+            <span class="text-muted fs-11">
+                <i class="ti ti-arrow-narrow-right me-1"></i>@Range.Nights
+                noche@(Range.Nights == 1 ? "" : "s"): @Range.Label()
+            </span>
+        </div>
+    </div>
+</div>
+
+@code {
+    private static readonly ReportPeriod[] Periods = Enum.GetValues<ReportPeriod>();
+
+    [Parameter, EditorRequired]
+    public ReportFilter Filter { get; set; } = new();
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CategoryOption> Categories { get; set; } = [];
+
+    /// <summary>El tramo que ya resolvió la página, para no recalcularlo aquí.</summary>
+    [Parameter, EditorRequired]
+    public DateRange Range { get; set; }
+
+    [Parameter]
+    public EventCallback<ReportFilter> FilterChanged { get; set; }
+
+    private bool IsCustom => Filter.Period == ReportPeriod.Custom;
+
+    private FlatpickrOptions? _rangeOptions;
+    private bool _wasCustom;
+
+    /// <summary>
+    /// Las opciones se arman solo al entrar en «Personalizado».
+    /// </summary>
+    /// <remarks>
+    /// Flatpickr las lee al inicializarse, así que rehacerlas en cada render
+    /// no cambiaría nada en pantalla y sí generaría diffs de parámetros
+    /// inútiles. Mismo criterio que en la barra de Reservaciones.
+    /// </remarks>
+    protected override void OnParametersSet()
+    {
+        if (IsCustom && !_wasCustom)
+        {
+            _rangeOptions = new FlatpickrOptions
+            {
+                Mode = FlatpickrOptionsMode.Range,
+                DateFormat = "Y-m-d",
+                Locale = "es",
+                EnableTime = false,
+                DefaultDate = BuildDefaultRange()
+            };
+        }
+
+        _wasCustom = IsCustom;
+    }
+
+    private List<string> BuildDefaultRange()
+    {
+        var dates = new List<string>();
+
+        if (Filter.CustomFrom is { } from)
+            dates.Add(from.ToString("yyyy-MM-dd"));
+
+        if (Filter.CustomTo is { } to)
+            dates.Add(to.ToString("yyyy-MM-dd"));
+
+        return dates;
+    }
+
+    /// <summary>
+    /// Solo emite cuando hay dos fechas.
+    /// </summary>
+    /// <remarks>
+    /// Flatpickr avisa también al elegir la primera, con la lista a medias.
+    /// Recargar ahí dejaría el reporte en un tramo de un día durante el
+    /// segundo que tarda el usuario en elegir el final.
+    /// </remarks>
+    private void OnRangeChanged(List<DateTimeOffset> dates)
+    {
+        if (dates.Count < 2)
+            return;
+
+        var next = Filter with
+        {
+            CustomFrom = DateOnly.FromDateTime(dates[0].Date),
+            CustomTo = DateOnly.FromDateTime(dates[1].Date)
+        };
+
+        // OnChange es un Action, no un EventCallback: hay que volver al
+        // contexto del circuito a mano para emitir y redibujar. Mismo
+        // apaño que en la barra de Reservaciones.
+        _ = InvokeAsync(async () =>
+        {
+            await Emit(next);
+            StateHasChanged();
+        });
+    }
+
+    /// <summary>
+    /// Al pasar a «Personalizado» se siembran las dos fechas con el tramo que
+    /// se estaba viendo.
+    /// </summary>
+    /// <remarks>
+    /// Sin esto los dos campos nacen vacíos y el reporte se queda en un solo
+    /// día hasta que el usuario teclea las dos fechas: parece que elegir
+    /// «Personalizado» hubiera borrado los datos.
+    /// </remarks>
+    private Task OnPeriodChanged(ChangeEventArgs e)
+    {
+        var period = Enum.TryParse<ReportPeriod>(e.Value?.ToString(), out var parsed)
+            ? parsed
+            : ReportPeriod.ThisMonth;
+
+        return Emit(Filter with
+        {
+            Period = period,
+            CustomFrom = period == ReportPeriod.Custom ? Filter.CustomFrom ?? Range.From : Filter.CustomFrom,
+            CustomTo = period == ReportPeriod.Custom ? Filter.CustomTo ?? Range.To : Filter.CustomTo
+        });
+    }
+
+    private Task OnCategoryChanged(ChangeEventArgs e) =>
+        Emit(Filter with
+        {
+            CategoryId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null
+        });
+
+    private Task OnChannelChanged(ChangeEventArgs e) =>
+        Emit(Filter with
+        {
+            Channel = Enum.TryParse<D.BookingSource>(e.Value?.ToString(), out var channel)
+                ? channel
+                : null
+        });
+
+    /// <summary>Vuelve al reposo, que es «este mes» y sin recortes.</summary>
+    private Task ResetAsync() => Emit(new ReportFilter());
+
+    private Task Emit(ReportFilter next) => FilterChanged.InvokeAsync(next);
+}

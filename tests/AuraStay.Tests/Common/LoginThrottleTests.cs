@@ -1,4 +1,4 @@
-using AuraStay.Web.Common.Security;
+﻿using AuraStay.Web.Common.Security;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
@@ -16,7 +16,7 @@ public class LoginThrottleTests
     }
 
     [Fact]
-    public void Sin_fallos_se_puede_intentar()
+    public void With_no_failures_an_attempt_is_allowed()
     {
         var (throttle, _) = Build();
 
@@ -24,7 +24,7 @@ public class LoginThrottleTests
     }
 
     [Fact]
-    public void Al_quinto_fallo_de_la_cuenta_se_bloquea()
+    public void The_fifth_account_failure_locks_it()
     {
         var (throttle, _) = Build();
 
@@ -44,7 +44,7 @@ public class LoginThrottleTests
     }
 
     [Fact]
-    public void El_bloqueo_se_suelta_al_pasar_el_minuto()
+    public void The_lock_releases_once_the_minute_passes()
     {
         var (throttle, clock) = Build();
 
@@ -59,7 +59,7 @@ public class LoginThrottleTests
     }
 
     [Fact]
-    public void Los_fallos_viejos_caducan_y_no_suman()
+    public void Old_failures_expire_and_stop_counting()
     {
         var (throttle, clock) = Build();
 
@@ -76,7 +76,7 @@ public class LoginThrottleTests
     }
 
     [Fact]
-    public void Entrar_bien_limpia_el_cubo_de_la_cuenta()
+    public void A_successful_login_clears_the_account_bucket()
     {
         var (throttle, _) = Build();
 
@@ -94,7 +94,7 @@ public class LoginThrottleTests
     }
 
     [Fact]
-    public void Entrar_bien_NO_limpia_el_cubo_de_la_direccion()
+    public void A_successful_login_does_NOT_clear_the_address_bucket()
     {
         var (throttle, _) = Build();
 
@@ -111,7 +111,7 @@ public class LoginThrottleTests
     }
 
     [Fact]
-    public void Un_companero_no_bloquea_a_los_demas_de_la_misma_IP()
+    public void One_colleague_does_not_lock_out_the_others_on_the_same_IP()
     {
         var (throttle, _) = Build();
 
@@ -125,7 +125,7 @@ public class LoginThrottleTests
     }
 
     [Fact]
-    public void Muchos_correos_distintos_desde_una_IP_acaban_bloqueando_la_IP()
+    public void Many_different_emails_from_one_IP_end_up_locking_the_IP()
     {
         var (throttle, _) = Build();
 
@@ -138,7 +138,7 @@ public class LoginThrottleTests
     }
 
     [Fact]
-    public void El_cubo_de_la_cuenta_no_distingue_mayusculas_ni_espacios()
+    public void The_account_bucket_ignores_case_and_whitespace()
     {
         var (throttle, _) = Build();
 
@@ -151,7 +151,7 @@ public class LoginThrottleTests
     }
 
     [Fact]
-    public void Sin_direccion_conocida_sigue_frenando_por_cuenta()
+    public void With_no_known_address_it_still_throttles_by_account()
     {
         var (throttle, _) = Build();
 
@@ -162,7 +162,7 @@ public class LoginThrottleTests
     }
 
     [Fact]
-    public void Dos_direcciones_distintas_no_comparten_cubo()
+    public void Two_different_addresses_do_not_share_a_bucket()
     {
         var (throttle, _) = Build();
 

@@ -1,4 +1,4 @@
-using AuraStay.Web.Features.Hospitality.Bookings.Models;
+﻿using AuraStay.Web.Features.Hospitality.Bookings.Models;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using Xunit;
 using D = AuraStay.Web.Common.Domain;
@@ -21,7 +21,7 @@ public class BookingMappingTests
     // ───────────────────────── Enums ─────────────────────────
 
     [Fact]
-    public void Los_estados_van_y_vuelven_sin_perderse()
+    public void Statuses_round_trip_without_loss()
     {
         foreach (var status in Enum.GetValues<BookingStatus>())
         {
@@ -30,7 +30,7 @@ public class BookingMappingTests
     }
 
     [Fact]
-    public void Los_canales_van_y_vuelven_sin_perderse()
+    public void Sources_round_trip_without_loss()
     {
         foreach (var source in Enum.GetValues<BookingSource>())
         {
@@ -39,7 +39,7 @@ public class BookingMappingTests
     }
 
     [Fact]
-    public void Los_metodos_de_pago_van_y_vuelven_sin_perderse()
+    public void Payment_methods_round_trip_without_loss()
     {
         foreach (var method in Enum.GetValues<PaymentMethod>())
         {
@@ -53,7 +53,7 @@ public class BookingMappingTests
     /// método, y ninguna otra pareja colisiona.
     /// </summary>
     [Fact]
-    public void Las_dos_pasarelas_colapsan_en_el_mismo_metodo()
+    public void Both_gateways_collapse_into_the_same_method()
     {
         Assert.Equal(
             PaymentMethod.OnlineGateway,
@@ -78,7 +78,7 @@ public class BookingMappingTests
     /// que está escrito en la base.
     /// </summary>
     [Fact]
-    public void Una_reserva_sembrada_cuadra_al_centimo()
+    public void A_seeded_booking_balances_to_the_cent()
     {
         var row = Fila(
             nights: 4,
@@ -103,7 +103,7 @@ public class BookingMappingTests
     /// que existe el aviso.
     /// </summary>
     [Fact]
-    public void Con_noches_desiguales_el_alojamiento_sigue_cuadrando()
+    public void With_uneven_nights_the_lodging_still_balances()
     {
         var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
 
@@ -128,7 +128,7 @@ public class BookingMappingTests
     /// que no se vuelva atrás.
     /// </remarks>
     [Fact]
-    public void Un_subtotal_que_no_reparte_entre_las_noches_sigue_cuadrando()
+    public void A_subtotal_that_does_not_divide_evenly_still_balances()
     {
         var row = Fila(nights: 7, ratePerNight: 1_000m, taxRate: 0.16m);
 
@@ -148,7 +148,7 @@ public class BookingMappingTests
     /// sin pasar por el servicio.
     /// </summary>
     [Fact]
-    public void Una_fila_que_no_suma_se_detecta_y_se_nombra()
+    public void A_row_that_does_not_add_up_is_detected_and_named()
     {
         var row = Fila(nights: 3, ratePerNight: 1_000m, taxRate: 0.16m);
 
@@ -170,7 +170,7 @@ public class BookingMappingTests
     /// contador derivado de la reserva.
     /// </summary>
     [Fact]
-    public void Un_cobro_que_falta_en_el_contador_se_detecta()
+    public void A_payment_missing_from_the_counter_is_detected()
     {
         var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m, payments: [500m]);
 
@@ -189,7 +189,7 @@ public class BookingMappingTests
     /// se lo coma.
     /// </summary>
     [Fact]
-    public void Un_cupon_de_importe_fijo_no_pierde_el_descuento()
+    public void A_fixed_amount_coupon_does_not_lose_its_discount()
     {
         var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
 
@@ -212,7 +212,7 @@ public class BookingMappingTests
     /// que no tiene.
     /// </summary>
     [Fact]
-    public void El_descuento_que_sobra_del_cupon_sale_como_estancia_larga()
+    public void Discount_left_over_from_the_coupon_shows_as_long_stay()
     {
         var row = Fila(nights: 7, ratePerNight: 1_000m, taxRate: 0.16m);
 
@@ -237,7 +237,7 @@ public class BookingMappingTests
     /// queda en un «Descuento» a secas sin decir de dónde sale.
     /// </remarks>
     [Fact]
-    public void Un_descuento_sin_cupon_se_atribuye_a_la_estancia_larga()
+    public void A_discount_without_a_coupon_is_credited_to_the_long_stay()
     {
         var row = Fila(nights: 8, ratePerNight: 1_000m, taxRate: 0.16m);
 
@@ -254,7 +254,7 @@ public class BookingMappingTests
     }
 
     [Fact]
-    public void Sin_descuento_no_se_inventa_ninguno()
+    public void With_no_discount_none_is_invented()
     {
         var row = Fila(nights: 3, ratePerNight: 1_000m, taxRate: 0.16m);
         var model = BookingMapping.ToModel(row, promo: null, 0.16m);
@@ -274,7 +274,7 @@ public class BookingMappingTests
     /// devolvió el dinero.
     /// </summary>
     [Fact]
-    public void Un_reembolso_no_cuenta_como_cobrado()
+    public void A_refund_does_not_count_as_collected()
     {
         var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m, payments: [1_000m]);
 
@@ -296,7 +296,7 @@ public class BookingMappingTests
     }
 
     [Fact]
-    public void Un_cobro_que_no_prospero_no_cuenta()
+    public void A_payment_that_never_succeeded_does_not_count()
     {
         var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m, payments: [1_000m]);
 
@@ -324,7 +324,7 @@ public class BookingMappingTests
     /// pintarla igual, no caerse.
     /// </summary>
     [Fact]
-    public void Una_reserva_sin_huesped_se_puede_pintar()
+    public void A_booking_without_a_guest_can_still_be_rendered()
     {
         var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
         row.Guest = null;
@@ -342,7 +342,7 @@ public class BookingMappingTests
     /// unidad y su categoría son obligatorias y el mensaje dice qué falta.
     /// </summary>
     [Fact]
-    public void Sin_la_unidad_incluida_falla_diciendo_por_que()
+    public void Without_the_unit_included_it_fails_saying_why()
     {
         var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
         row.Unit = null;
@@ -354,7 +354,7 @@ public class BookingMappingTests
     }
 
     [Fact]
-    public void Sin_la_categoria_incluida_falla_diciendo_por_que()
+    public void Without_the_category_included_it_fails_saying_why()
     {
         var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
         row.Unit!.Category = null;
@@ -366,7 +366,7 @@ public class BookingMappingTests
     }
 
     [Fact]
-    public void Los_acompanantes_salen_en_el_orden_guardado()
+    public void Companions_come_out_in_the_stored_order()
     {
         var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
 
@@ -390,7 +390,7 @@ public class BookingMappingTests
     [InlineData("Ana", "Ana", "—")]
     [InlineData("   ", "—", "—")]
     [InlineData(null, "—", "—")]
-    public void El_nombre_se_parte_igual_que_en_la_semilla(string? full, string first, string last)
+    public void The_name_splits_the_same_way_as_in_the_seed(string? full, string first, string last)
     {
         var (f, l) = BookingMapping.SplitPersonName(full);
 
@@ -399,7 +399,7 @@ public class BookingMappingTests
     }
 
     [Fact]
-    public void El_folio_siguiente_continua_la_serie_del_ano()
+    public void The_next_code_continues_the_year_series()
     {
         var next = BookingMapping.NextCode(2026, ["AUR-2026-0007", "AUR-2026-0003", "AUR-2025-0099"]);
 
@@ -407,7 +407,7 @@ public class BookingMappingTests
     }
 
     [Fact]
-    public void Sin_folios_del_ano_empieza_en_uno()
+    public void With_no_codes_for_the_year_it_starts_at_one()
     {
         Assert.Equal("AUR-2026-0001", BookingMapping.NextCode(2026, []));
         Assert.Equal("AUR-2026-0001", BookingMapping.NextCode(2026, ["AUR-2025-0500"]));
@@ -418,7 +418,7 @@ public class BookingMappingTests
     /// siguiente, que es lo que hacía el mock.
     /// </summary>
     [Fact]
-    public void Un_folio_importado_con_otro_formato_no_bloquea_la_serie()
+    public void An_imported_code_in_another_format_does_not_block_the_series()
     {
         var next = BookingMapping.NextCode(2026, ["AUR-2026-XYZ", "AUR-2026-0004"]);
 

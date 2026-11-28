@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Persistence.Entities;
@@ -41,7 +41,7 @@ public class IdentitySessionTests
     // ── Los claims del dominio ──
 
     [Fact]
-    public void La_sesion_lleva_nombre_rol_y_propiedad()
+    public void The_session_carries_name_role_and_property()
     {
         var claims = AuraStayClaimsFactory.DomainClaims(Usuario()).ToList();
 
@@ -55,7 +55,7 @@ public class IdentitySessionTests
     /// reserva para <c>UserName</c> —aquí el correo—. Son dos cosas distintas.
     /// </summary>
     [Fact]
-    public void El_nombre_para_mostrar_no_pisa_el_de_Identity()
+    public void The_display_name_does_not_overwrite_the_Identity_one()
     {
         var claims = AuraStayClaimsFactory.DomainClaims(Usuario()).ToList();
 
@@ -63,7 +63,7 @@ public class IdentitySessionTests
     }
 
     [Fact]
-    public void Un_SuperAdmin_viaja_SIN_claim_de_propiedad()
+    public void A_SuperAdmin_travels_WITHOUT_a_property_claim()
     {
         var claims = AuraStayClaimsFactory.DomainClaims(Usuario(UserRole.SuperAdmin)).ToList();
 
@@ -79,7 +79,7 @@ public class IdentitySessionTests
     [Theory]
     [InlineData(UserRole.Admin)]
     [InlineData(UserRole.Staff)]
-    public void El_aislamiento_lee_lo_que_la_fabrica_escribe(UserRole role)
+    public void Isolation_reads_what_the_claims_factory_writes(UserRole role)
     {
         var user = Usuario(role);
         var principal = Principal(user);
@@ -91,7 +91,7 @@ public class IdentitySessionTests
     }
 
     [Fact]
-    public void El_aislamiento_reconoce_al_SuperAdmin_de_la_fabrica()
+    public void Isolation_recognises_the_SuperAdmin_from_the_factory()
     {
         var scope = SessionTenantContext.ReadScope(Principal(Usuario(UserRole.SuperAdmin)));
 
@@ -105,7 +105,7 @@ public class IdentitySessionTests
     [InlineData(nameof(User.IsActive))]
     [InlineData(nameof(User.Role))]
     [InlineData(nameof(User.PropertyId))]
-    public void Cambiar_algo_vigilado_rota_el_sello(string campo)
+    public void Changing_a_watched_field_rotates_the_security_stamp(string campo)
     {
         var user = Usuario();
         using var db = Base();
@@ -124,7 +124,7 @@ public class IdentitySessionTests
     }
 
     [Fact]
-    public void Cambiar_algo_inocuo_NO_rota_el_sello()
+    public void Changing_a_harmless_field_does_NOT_rotate_the_stamp()
     {
         var user = Usuario();
         using var db = Base();
@@ -149,7 +149,7 @@ public class IdentitySessionTests
     /// equivocarse al teclear.
     /// </remarks>
     [Fact]
-    public void Un_intento_fallido_NO_cierra_las_demas_sesiones()
+    public void A_failed_attempt_does_NOT_close_the_other_sessions()
     {
         var user = Usuario();
         using var db = Base();
@@ -168,7 +168,7 @@ public class IdentitySessionTests
     /// suya ocultaría lo que hizo.
     /// </summary>
     [Fact]
-    public void No_se_pisa_el_sello_que_ya_roto_Identity()
+    public void The_stamp_Identity_already_rotated_is_not_overwritten()
     {
         var user = Usuario();
         using var db = Base();
@@ -182,7 +182,7 @@ public class IdentitySessionTests
     }
 
     [Fact]
-    public void Un_usuario_recien_insertado_no_necesita_rotacion()
+    public void A_freshly_inserted_user_needs_no_rotation()
     {
         var user = Usuario();
         using var db = Base();
@@ -194,7 +194,7 @@ public class IdentitySessionTests
     }
 
     [Fact]
-    public void Sin_contexto_no_hace_nada()
+    public void Without_a_context_it_does_nothing()
     {
         Assert.Equal(0, Interceptor().Rotate(null));
     }

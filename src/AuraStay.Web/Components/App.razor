@@ -92,6 +92,16 @@
     <script src="js/javaScriptInterop.js"></script>
     <script src="js/resizeInterop.js"></script>
 
+    <!-- Impide teclear el signo en los campos numericos con min >= 0.
+         Va aqui, cargado una sola vez, porque escucha en `document`: no se
+         engancha a cada campo y por eso sobrevive a los re-renders de Blazor.
+         El recorte de verdad sigue estando en C#. -->
+    <script src="js/number-guard.js"></script>
+
+    <!-- Imprimir el recibo y bajar el corte en CSV. Solo toca el DOM y la
+         carpeta de descargas: no guarda nada, el servidor ya tiene la fila. -->
+    <script src="js/export-print.js"></script>
+
     @code {
         /// <summary>
         /// Modo de render de la página: interactivo salvo en las rutas

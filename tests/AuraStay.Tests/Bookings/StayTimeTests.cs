@@ -1,4 +1,4 @@
-using AuraStay.Web.Features.Hospitality.Bookings.Models;
+﻿using AuraStay.Web.Features.Hospitality.Bookings.Models;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using Xunit;
 using D = AuraStay.Web.Common.Domain;
@@ -28,7 +28,7 @@ public class StayTimeTests
     private static readonly StayTimes Casa = new(new TimeOnly(15, 0), new TimeOnly(11, 0));
 
     [Fact]
-    public void Sin_hora_pactada_vale_la_de_la_casa()
+    public void Without_an_agreed_time_the_house_time_applies()
     {
         var model = BookingMapping.ToModel(Fila(checkIn: null, checkOut: null), promo: null, 0.16m, Casa);
 
@@ -40,7 +40,7 @@ public class StayTimeTests
     }
 
     [Fact]
-    public void Una_hora_pactada_gana_a_la_de_la_casa()
+    public void An_agreed_time_beats_the_house_time()
     {
         var model = BookingMapping.ToModel(
             Fila(checkIn: new TimeOnly(11, 30), checkOut: null), promo: null, 0.16m, Casa);
@@ -57,7 +57,7 @@ public class StayTimeTests
     /// quietas a las que lo tienen. Es justo lo que se pierde al copiar.
     /// </summary>
     [Fact]
-    public void Cambiar_el_horario_de_la_casa_mueve_solo_a_quien_no_pacto()
+    public void Changing_the_house_schedule_moves_only_those_who_did_not_agree_one()
     {
         var row = Fila(checkIn: null, checkOut: null);
         var pactada = Fila(checkIn: new TimeOnly(11, 30), checkOut: null);
@@ -78,7 +78,7 @@ public class StayTimeTests
     /// siempre. Aun así no puede quedar en 00:00.
     /// </summary>
     [Fact]
-    public void Sin_horario_de_la_casa_se_cae_en_el_de_referencia()
+    public void Without_a_house_schedule_it_falls_back_to_the_reference()
     {
         var model = BookingMapping.ToModel(Fila(checkIn: null, checkOut: null), promo: null, 0.16m);
 
@@ -91,7 +91,7 @@ public class StayTimeTests
     /// normal: son días distintos.
     /// </summary>
     [Fact]
-    public void La_salida_antes_que_la_entrada_en_el_reloj_no_es_un_error()
+    public void Check_out_earlier_on_the_clock_than_check_in_is_not_an_error()
     {
         var times = new StayTimes(new TimeOnly(15, 0), new TimeOnly(11, 0));
 
@@ -103,7 +103,7 @@ public class StayTimeTests
     [InlineData(9, 5, "09:05")]
     [InlineData(0, 0, "00:00")]
     [InlineData(23, 59, "23:59")]
-    public void El_formato_de_pantalla_es_de_24_horas_con_dos_digitos(int hour, int minute, string expected) =>
+    public void The_display_format_is_24_hour_with_two_digits(int hour, int minute, string expected) =>
         Assert.Equal(expected, StayTimes.Format(new TimeOnly(hour, minute)));
 
     private static E.Booking Fila(TimeOnly? checkIn, TimeOnly? checkOut)

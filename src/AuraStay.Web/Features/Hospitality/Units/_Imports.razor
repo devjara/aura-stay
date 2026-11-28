@@ -1,0 +1,18 @@
+@using AuraStay.Web.Features.Hospitality.Units
+@using AuraStay.Web.Features.Hospitality.Units.Models
+@using AuraStay.Web.Features.Hospitality.Units.Services
+
+@* Money vive en Reservaciones, que es su dueño. *@
+@using AuraStay.Web.Features.Hospitality.Bookings.Models
+
+@* El dominio NO se importa entero, y es a propósito: BookingStatus y
+   BookingSource existen con ese mismo nombre en Bookings.Models, así que las
+   dos importaciones juntas dejarían el nombre ambiguo en cuanto alguien lo
+   escribiera. UnitStatus se nombra con el alias `D`, como hacen el modal de
+   Cupones y el de Extras.
+
+   Ojo además con `Unit`: hay tres tipos con ese nombre en el proyecto
+   —la entidad de core.Units, el record de Bookings.Models y la entidad de
+   EF—. El modelo de este slice se llama StayUnit precisamente para que
+   importar Bookings.Models aquí arriba no obligue a aliasar nada. *@
+@using D = AuraStay.Web.Common.Domain

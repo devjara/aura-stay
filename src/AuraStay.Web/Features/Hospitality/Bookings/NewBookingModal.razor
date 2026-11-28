@@ -293,11 +293,15 @@
                                                 </label>
                                                 @if (option.Selected)
                                                 {
-                                                    <input type="number" class="form-control form-control-sm"
-                                                           style="width: 4.5rem;" min="1" max="9"
-                                                           aria-label="Cantidad de @option.Name"
-                                                           value="@option.Quantity"
-                                                           @onchange="e => ChangeAddonQuantity(option, e)" />
+                                                    <input type="number"
+                                                       class="form-control form-control-sm"
+                                                       style="width: 4.5rem;"
+                                                       min="1"
+                                                       step="1"
+                                                       aria-label="Cantidad de @option.Name"
+                                                       @key="@($"addon-qty-{option.Slug}-{_addonGeneration}")"
+                                                       @bind:get="option.Quantity.ToString()"
+                                                       @bind:set="value => ChangeAddonQuantity(option, value)" />
                                                 }
                                             </div>
                                         </div>
@@ -998,11 +1002,26 @@
         Recalculate();
     }
 
-    private void ChangeAddonQuantity(AddonOption option, ChangeEventArgs e)
+    /// <summary>
+    /// Sube al salir del campo de cantidad para que Blazor lo repinte.
+    /// </summary>
+    /// <remarks>
+    /// Mismo motivo que <see cref="_occupancyGeneration"/>, y hace falta
+    /// también con <c>@bind:set</c>: si el recorte devuelve el valor que ya
+    /// había —la cantidad en 1 y alguien teclea <c>0</c>— el modelo no cambia,
+    /// Blazor no ve nada que repintar y la caja se queda con el cero escrito.
+    /// Quedaría un extra que la pantalla dice que va 0 veces y el total cobra
+    /// una.
+    /// </remarks>
+    private int _addonGeneration;
+
+    private void ChangeAddonQuantity(AddonOption option, string? value)
     {
-        option.Quantity = int.TryParse(e.Value?.ToString(), out var qty)
+        option.Quantity = int.TryParse(value, out var qty)
             ? Math.Clamp(qty, 1, 9)
             : 1;
+
+        _addonGeneration++;
 
         Recalculate();
     }

@@ -1,4 +1,4 @@
-using AuraStay.Web.Features.Hospitality.Availability.Models;
+﻿using AuraStay.Web.Features.Hospitality.Availability.Models;
 using AuraStay.Web.Features.Hospitality.Availability.Services;
 using AuraStay.Web.Features.Hospitality.Bookings.Models;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
@@ -57,7 +57,7 @@ public class ManualBlockServiceTests
     /// unidad esta noche. Da igual si por dentro se borró o se acortó.
     /// </summary>
     [Fact]
-    public async Task Liberar_un_bloqueo_activo_deja_la_unidad_vendible_esta_noche()
+    public async Task Releasing_an_active_block_makes_the_unit_sellable_tonight()
     {
         var (blocks, availability) = Build();
         var today = blocks.Today;
@@ -78,7 +78,7 @@ public class ManualBlockServiceTests
     /// perdido del mes tiene que seguir contándolas.
     /// </summary>
     [Fact]
-    public async Task Liberar_un_bloqueo_en_curso_lo_corta_en_hoy_y_conserva_las_noches_pasadas()
+    public async Task Releasing_an_in_progress_block_cuts_it_at_today_and_keeps_the_past_nights()
     {
         var (blocks, availability) = Build();
         var today = blocks.Today;
@@ -109,7 +109,7 @@ public class ManualBlockServiceTests
     }
 
     [Fact]
-    public async Task Liberar_un_bloqueo_que_no_ha_empezado_lo_borra()
+    public async Task Releasing_a_block_that_has_not_started_deletes_it()
     {
         var (blocks, availability) = Build();
 
@@ -126,7 +126,7 @@ public class ManualBlockServiceTests
     }
 
     [Fact]
-    public async Task Liberar_un_bloqueo_finalizado_lo_quita_del_historial()
+    public async Task Releasing_a_finished_block_removes_it_from_the_history()
     {
         var (blocks, availability) = Build();
         var today = blocks.Today;
@@ -141,7 +141,7 @@ public class ManualBlockServiceTests
     }
 
     [Fact]
-    public async Task Liberar_algo_que_no_existe_no_revienta()
+    public async Task Releasing_something_that_does_not_exist_does_not_blow_up()
     {
         var (blocks, _) = Build();
 
@@ -151,7 +151,7 @@ public class ManualBlockServiceTests
     // ───────────────────────── Alta en lote ─────────────────────────
 
     [Fact]
-    public async Task Un_alta_en_lote_crea_el_mismo_bloqueo_en_cada_unidad()
+    public async Task A_bulk_create_makes_the_same_block_on_every_unit()
     {
         var (blocks, availability) = Build();
 
@@ -181,7 +181,7 @@ public class ManualBlockServiceTests
     /// falla una deja la cuarta vendiéndose sin que nadie se dé cuenta.
     /// </summary>
     [Fact]
-    public async Task Si_una_unidad_del_lote_choca_no_se_crea_ninguna()
+    public async Task If_one_unit_in_the_batch_clashes_none_is_created()
     {
         var (blocks, availability) = Build();
 
@@ -211,7 +211,7 @@ public class ManualBlockServiceTests
     }
 
     [Fact]
-    public async Task Un_lote_sin_unidades_o_con_rango_invalido_no_crea_nada()
+    public async Task A_batch_with_no_units_or_an_invalid_range_creates_nothing()
     {
         var (blocks, availability) = Build();
         var from = FarFuture(blocks);
@@ -236,7 +236,7 @@ public class ManualBlockServiceTests
     /// que pasa cuando el técnico dice que necesita una jornada más.
     /// </summary>
     [Fact]
-    public async Task Alargar_un_bloqueo_no_choca_consigo_mismo()
+    public async Task Extending_a_block_does_not_clash_with_itself()
     {
         var (blocks, availability) = Build();
 
@@ -262,7 +262,7 @@ public class ManualBlockServiceTests
     }
 
     [Fact]
-    public async Task Editar_cambia_motivo_nota_y_exportacion_sin_tocar_la_unidad()
+    public async Task Editing_changes_reason_note_and_export_without_touching_the_unit()
     {
         var (blocks, availability) = Build();
 
@@ -291,7 +291,7 @@ public class ManualBlockServiceTests
     }
 
     [Fact]
-    public async Task Editar_sobre_una_reserva_devuelve_el_folio_en_el_conflicto()
+    public async Task Editing_onto_a_booking_returns_the_code_in_the_conflict()
     {
         var (blocks, availability) = Build();
         var bookings = await new BookingMockService().QueryAsync(new BookingFilter
@@ -325,7 +325,7 @@ public class ManualBlockServiceTests
     }
 
     [Fact]
-    public async Task Editar_algo_que_no_existe_devuelve_un_motivo_y_no_crea_nada()
+    public async Task Editing_something_that_does_not_exist_returns_a_reason_and_creates_nothing()
     {
         var (blocks, availability) = Build();
         var before = availability.Blocks.Count;
@@ -346,7 +346,7 @@ public class ManualBlockServiceTests
     /// enterraría lo urgente debajo del archivo.
     /// </summary>
     [Fact]
-    public async Task La_lista_pone_primero_lo_que_esta_en_curso()
+    public async Task The_list_puts_what_is_in_progress_first()
     {
         var (blocks, _) = Build();
         var today = blocks.Today;
@@ -364,7 +364,7 @@ public class ManualBlockServiceTests
     }
 
     [Fact]
-    public async Task El_alcance_por_defecto_no_trae_historial()
+    public async Task The_default_scope_brings_no_history()
     {
         var (blocks, _) = Build();
         var today = blocks.Today;
@@ -382,7 +382,7 @@ public class ManualBlockServiceTests
     /// mintiera justo cuando se usa para decidir si se puede vender.
     /// </summary>
     [Fact]
-    public async Task Los_kpis_no_cambian_al_filtrar()
+    public async Task The_kpis_do_not_change_when_filtering()
     {
         var (blocks, _) = Build();
 
@@ -393,7 +393,7 @@ public class ManualBlockServiceTests
     }
 
     [Fact]
-    public void Unidades_bloqueadas_hoy_cuenta_unidades_distintas_no_bloqueos()
+    public void Units_blocked_today_counts_distinct_units_not_blocks()
     {
         var (blocks, availability) = Build();
         var today = blocks.Today;
@@ -411,7 +411,7 @@ public class ManualBlockServiceTests
     }
 
     [Fact]
-    public async Task Programados_cuenta_solo_lo_que_empieza_dentro_de_30_dias()
+    public async Task Scheduled_counts_only_what_starts_within_30_days()
     {
         var (blocks, availability) = Build();
 
@@ -439,7 +439,7 @@ public class ManualBlockServiceTests
     /// de mes no puede aportar sus noches enteras a los dos.
     /// </summary>
     [Fact]
-    public void Las_noches_fuera_de_venta_del_mes_coinciden_con_las_noches_recortadas()
+    public void The_months_off_sale_nights_match_the_clipped_nights()
     {
         var (blocks, availability) = Build();
         var today = blocks.Today;
@@ -458,7 +458,7 @@ public class ManualBlockServiceTests
     }
 
     [Fact]
-    public void Mantenimiento_es_un_subconjunto_de_lo_activo_hoy()
+    public void Maintenance_is_a_subset_of_what_is_active_today()
     {
         var (blocks, availability) = Build();
         var today = blocks.Today;
@@ -483,7 +483,7 @@ public class ManualBlockServiceTests
     /// color.
     /// </summary>
     [Fact]
-    public void El_seed_cubre_los_casos_que_la_pantalla_tiene_que_poder_mostrar()
+    public void The_seed_covers_the_cases_the_screen_must_be_able_to_show()
     {
         var (blocks, availability) = Build();
         var today = blocks.Today;
@@ -498,7 +498,7 @@ public class ManualBlockServiceTests
     }
 
     [Fact]
-    public void Todo_bloqueo_del_seed_tiene_autor_nota_y_al_menos_una_noche()
+    public void Every_seeded_block_has_an_author_a_note_and_at_least_one_night()
     {
         var (_, availability) = Build();
 
@@ -512,7 +512,7 @@ public class ManualBlockServiceTests
     }
 
     [Fact]
-    public void El_mes_del_kpi_sale_en_español()
+    public void The_kpi_month_is_rendered_in_spanish()
     {
         var (blocks, _) = Build();
 

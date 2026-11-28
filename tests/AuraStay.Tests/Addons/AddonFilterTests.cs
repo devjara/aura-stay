@@ -1,4 +1,4 @@
-using AuraStay.Web.Common.Domain;
+﻿using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Hospitality.Addons.Models;
 using Xunit;
 
@@ -36,7 +36,7 @@ public class AddonFilterTests
     /// venden cosas que no.
     /// </remarks>
     [Fact]
-    public void Por_defecto_solo_entran_los_activos()
+    public void By_default_only_active_addons_pass()
     {
         var filter = new AddonFilter();
 
@@ -45,7 +45,7 @@ public class AddonFilterTests
     }
 
     [Fact]
-    public void Inactivos_deja_solo_los_apagados()
+    public void Inactive_scope_leaves_only_the_switched_off()
     {
         var filter = new AddonFilter { Scope = AddonScope.Inactive };
 
@@ -54,7 +54,7 @@ public class AddonFilterTests
     }
 
     [Fact]
-    public void Todos_no_mira_el_interruptor()
+    public void All_scope_ignores_the_switch()
     {
         var filter = new AddonFilter { Scope = AddonScope.All };
 
@@ -72,7 +72,7 @@ public class AddonFilterTests
     [InlineData(AddonPricingFilter.PerGuest, AddonPricingType.PerGuest, true)]
     [InlineData(AddonPricingFilter.PerGuest, AddonPricingType.PerStay, false)]
     [InlineData(AddonPricingFilter.All, AddonPricingType.PerGuest, true)]
-    public void El_filtro_de_cobro_separa_los_tres_tipos(
+    public void The_pricing_filter_separates_the_three_types(
         AddonPricingFilter chosen, AddonPricingType actual, bool expected)
     {
         var filter = new AddonFilter { Pricing = chosen };
@@ -89,7 +89,7 @@ public class AddonFilterTests
     /// nada avise: las fichas del tipo nuevo solo saldrían con «todos».
     /// </remarks>
     [Fact]
-    public void El_filtro_cubre_todos_los_tipos_de_cobro_del_dominio()
+    public void The_filter_covers_every_pricing_type_in_the_domain()
     {
         var domain = Enum.GetValues<AddonPricingType>().Length;
         var filter = Enum.GetValues<AddonPricingFilter>().Length;
@@ -100,7 +100,7 @@ public class AddonFilterTests
     // ───────────────────── Buscador ─────────────────────
 
     [Fact]
-    public void El_buscador_encuentra_por_nombre_sin_distinguir_mayusculas()
+    public void Search_finds_by_name_ignoring_case()
     {
         var filter = new AddonFilter { Search = "TRASLADO" };
 
@@ -115,7 +115,7 @@ public class AddonFilterTests
     /// «spa» sin recordar si la ficha se llama «Masaje en suite».
     /// </remarks>
     [Fact]
-    public void El_buscador_tambien_mira_la_descripcion()
+    public void Search_also_looks_at_the_description()
     {
         var addon = Make(name: "Masaje en suite", description: "Terapeuta certificado de spa");
 
@@ -123,7 +123,7 @@ public class AddonFilterTests
     }
 
     [Fact]
-    public void Un_servicio_sin_descripcion_no_rompe_la_busqueda()
+    public void An_addon_without_a_description_does_not_break_search()
     {
         var addon = Make(name: "Cuna para bebé", description: null);
 
@@ -132,13 +132,13 @@ public class AddonFilterTests
     }
 
     [Fact]
-    public void El_buscador_ignora_los_espacios_de_sobra()
+    public void Search_ignores_surrounding_whitespace()
     {
         Assert.True(new AddonFilter { Search = "  masaje  " }.Matches(Make(name: "Masaje en suite")));
     }
 
     [Fact]
-    public void Un_buscador_en_blanco_no_filtra_nada()
+    public void A_blank_search_filters_nothing()
     {
         foreach (var blank in new[] { null, "", "   " })
             Assert.True(new AddonFilter { Search = blank }.Matches(Make()));
@@ -155,7 +155,7 @@ public class AddonFilterTests
     /// interruptor aunque el tipo siga encajando.
     /// </remarks>
     [Fact]
-    public void Los_criterios_se_cumplen_todos_a_la_vez()
+    public void Every_criterion_must_hold_at_once()
     {
         var filter = new AddonFilter
         {
@@ -185,7 +185,7 @@ public class AddonFilterTests
     /// estaría siempre encendido y no significaría nada.
     /// </remarks>
     [Fact]
-    public void Un_filtro_recien_creado_no_tiene_nada_que_limpiar()
+    public void A_fresh_filter_has_nothing_to_clear()
     {
         Assert.False(new AddonFilter().HasAnyFilter);
     }
@@ -195,7 +195,7 @@ public class AddonFilterTests
     [InlineData(null, AddonScope.Inactive, AddonPricingFilter.All)]
     [InlineData(null, AddonScope.All, AddonPricingFilter.All)]
     [InlineData(null, AddonScope.Active, AddonPricingFilter.PerNight)]
-    public void Cualquier_criterio_puesto_enciende_el_boton_de_limpiar(
+    public void Any_criterion_set_turns_on_the_clear_button(
         string? search, AddonScope scope, AddonPricingFilter pricing)
     {
         var filter = new AddonFilter { Search = search, Scope = scope, Pricing = pricing };
@@ -205,7 +205,7 @@ public class AddonFilterTests
 
     /// <summary>Un buscador con solo espacios no cuenta como filtro puesto.</summary>
     [Fact]
-    public void Un_buscador_con_solo_espacios_no_enciende_el_boton()
+    public void A_whitespace_only_search_does_not_turn_on_the_button()
     {
         Assert.False(new AddonFilter { Search = "   " }.HasAnyFilter);
     }

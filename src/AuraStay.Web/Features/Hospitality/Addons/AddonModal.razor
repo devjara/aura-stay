@@ -111,6 +111,7 @@
                                     <input type="number" id="ad-price" class="form-control"
                                            min="0" max="1000000" step="0.01"
                                            aria-label="Precio del servicio"
+                                           @key="@($"ad-price-{_numberGeneration}")"
                                            value="@_draft.Price"
                                            @onchange="OnPriceChanged" />
                                 </div>
@@ -312,14 +313,31 @@
 
     private void OnPriceChanged(ChangeEventArgs e)
     {
-        if (!decimal.TryParse(e.Value?.ToString(), out var price))
-            return;
-
         // Se recorta en vez de rechazarse: un precio negativo tecleado por
         // error no debe dejar el campo en un estado que el servicio luego
         // niegue sin que se vea por qué.
-        _draft.Price = Math.Clamp(Math.Round(price, 2), 0m, 1_000_000m);
+        if (decimal.TryParse(e.Value?.ToString(), out var price))
+        {
+            _draft.Price = Math.Clamp(Math.Round(price, 2), 0m, 1_000_000m);
+        }
+
+        // Fuera del `if` a propósito: vaciar el campo no cambia el modelo, y
+        // sin repintar la caja se queda en blanco enseñando un precio que el
+        // borrador no tiene. Es el mismo caso que un recorte que da el valor
+        // que ya había.
+        _numberGeneration++;
     }
+
+    /// <summary>
+    /// Sube en cada salida del campo de precio para que Blazor lo repinte.
+    /// </summary>
+    /// <remarks>
+    /// <c>min="0"</c> no impide teclear un negativo —solo marca el campo como
+    /// inválido, y aquí nadie consulta la validación nativa—. El recorte de
+    /// arriba lo arregla en el modelo; esto es lo que lo hace visible cuando
+    /// el valor recortado coincide con el que ya había.
+    /// </remarks>
+    private int _numberGeneration;
 
     private void OnPricingChanged(ChangeEventArgs e)
     {

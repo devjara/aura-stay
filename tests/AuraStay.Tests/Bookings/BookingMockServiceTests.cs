@@ -1,4 +1,4 @@
-using AuraStay.Web.Common.Input;
+﻿using AuraStay.Web.Common.Input;
 using AuraStay.Web.Features.Hospitality.Bookings.Models;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using Xunit;
@@ -14,7 +14,7 @@ namespace AuraStay.Tests.Bookings;
 public class BookingMockServiceTests(ITestOutputHelper output)
 {
     [Fact]
-    public async Task Seed_cubre_los_cuatro_origenes()
+    public async Task Seed_covers_all_four_sources()
     {
         var store = new BookingMockService();
         var all = await AllBookingsAsync(store);
@@ -30,7 +30,7 @@ public class BookingMockServiceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task Seed_cubre_los_cinco_estados()
+    public async Task Seed_covers_all_five_statuses()
     {
         var store = new BookingMockService();
         var all = await AllBookingsAsync(store);
@@ -46,7 +46,7 @@ public class BookingMockServiceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task Mes_en_curso_tiene_volumen_suficiente_para_la_vista()
+    public async Task The_current_month_has_enough_volume_for_the_view()
     {
         var store = new BookingMockService();
 
@@ -67,7 +67,7 @@ public class BookingMockServiceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task Ninguna_unidad_tiene_doble_ocupacion()
+    public async Task No_unit_is_double_booked()
     {
         var store = new BookingMockService();
         var active = (await AllBookingsAsync(store))
@@ -87,7 +87,7 @@ public class BookingMockServiceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task Los_importes_cuadran_con_el_desglose()
+    public async Task The_amounts_match_the_breakdown()
     {
         var store = new BookingMockService();
 
@@ -103,7 +103,7 @@ public class BookingMockServiceTests(ITestOutputHelper output)
 
 
     [Fact]
-    public async Task Los_acompanantes_nunca_exceden_la_ocupacion_declarada()
+    public async Task Companions_never_exceed_the_declared_occupancy()
     {
         var store = new BookingMockService();
         var all = await AllBookingsAsync(store);
@@ -154,7 +154,7 @@ public class BookingSeedPhoneTests
     }
 
     [Fact]
-    public async Task Hay_huespedes_de_varios_paises()
+    public async Task There_are_guests_from_several_countries()
     {
         var bookings = await LoadAsync();
         var countries = bookings.Select(b => b.GuestPhoneCountry).Distinct().ToList();
@@ -166,7 +166,7 @@ public class BookingSeedPhoneTests
     }
 
     [Fact]
-    public async Task Todo_telefono_del_seed_esta_completo_para_su_pais()
+    public async Task Every_seeded_phone_is_complete_for_its_country()
     {
         var bookings = await LoadAsync();
 
@@ -179,7 +179,7 @@ public class BookingSeedPhoneTests
     }
 
     [Fact]
-    public async Task Los_telefonos_son_solo_digitos_sin_lada()
+    public async Task Phones_are_digits_only_without_the_dialling_code()
     {
         var bookings = await LoadAsync();
 
@@ -194,7 +194,7 @@ public class BookingSeedPhoneTests
     }
 
     [Fact]
-    public async Task Todos_se_pueden_contactar_por_whatsapp()
+    public async Task Everyone_can_be_reached_on_whatsapp()
     {
         var bookings = await LoadAsync();
 

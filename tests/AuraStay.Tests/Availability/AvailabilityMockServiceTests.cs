@@ -1,4 +1,4 @@
-using AuraStay.Web.Features.Hospitality.Availability.Models;
+﻿using AuraStay.Web.Features.Hospitality.Availability.Models;
 using AuraStay.Web.Features.Hospitality.Availability.Services;
 using AuraStay.Web.Features.Hospitality.Bookings.Models;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
@@ -21,7 +21,7 @@ public class AvailabilityMockServiceTests
     [InlineData(WindowSize.Week)]
     [InlineData(WindowSize.Fortnight)]
     [InlineData(WindowSize.Month)]
-    public async Task La_rejilla_trae_una_columna_por_dia(WindowSize size)
+    public async Task The_grid_brings_one_column_per_day(WindowSize size)
     {
         var (store, _) = Build();
         var data = await store.BuildChartAsync(Window(store, size));
@@ -32,7 +32,7 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public async Task Hay_una_fila_por_unidad_y_la_columna_de_hoy_esta_marcada()
+    public async Task There_is_one_row_per_unit_and_today_column_is_marked()
     {
         var (store, _) = Build();
         var data = await store.BuildChartAsync(Window(store));
@@ -43,7 +43,7 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public async Task Dentro_de_una_fila_ninguna_barra_se_encima_con_otra()
+    public async Task Within_a_row_no_bar_overlaps_another()
     {
         // Es la garantía que sostiene toda la vista: una unidad no puede estar
         // vendida dos veces, y si lo estuviera el calendario lo taparía
@@ -78,7 +78,7 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public async Task Las_reservas_canceladas_no_ocupan_la_unidad()
+    public async Task Cancelled_bookings_do_not_occupy_the_unit()
     {
         var (store, bookings) = Build();
 
@@ -109,7 +109,7 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public async Task La_ocupacion_de_una_columna_nunca_pasa_del_total()
+    public async Task A_column_occupancy_never_exceeds_the_total()
     {
         var (store, _) = Build();
         var data = await store.BuildChartAsync(Window(store, WindowSize.Month));
@@ -122,7 +122,7 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public async Task El_filtro_de_categoria_deja_solo_su_familia()
+    public async Task The_category_filter_leaves_only_its_family()
     {
         var (store, _) = Build();
 
@@ -140,7 +140,7 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public async Task El_seed_deja_un_mantenimiento_activo_hoy()
+    public async Task The_seed_leaves_one_maintenance_active_today()
     {
         // Es lo que enciende el punto rojo junto al nombre de la unidad. Sin
         // un caso en los datos de prueba, ese detalle no se vería nunca.
@@ -151,7 +151,7 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public async Task El_seed_deja_bloqueos_y_retenciones_visibles()
+    public async Task The_seed_leaves_blocks_and_holds_visible()
     {
         var (store, _) = Build();
         var data = await store.BuildChartAsync(Window(store));
@@ -164,7 +164,7 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public async Task No_se_puede_bloquear_sobre_una_reserva()
+    public async Task A_block_cannot_land_on_a_booking()
     {
         var (store, bookings) = Build();
 
@@ -185,7 +185,7 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public async Task Entrar_el_dia_que_otro_sale_no_es_conflicto()
+    public async Task Checking_in_the_day_another_checks_out_is_no_conflict()
     {
         // Mismo criterio que las medias celdas: [a,b) y [b,c) no se solapan.
         var (store, bookings) = Build();
@@ -204,7 +204,7 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public async Task Un_bloqueo_creado_aparece_en_la_cinta_y_al_liberarlo_desaparece()
+    public async Task A_created_block_shows_on_the_tape_and_vanishes_when_released()
     {
         var (store, _) = Build();
 
@@ -240,7 +240,7 @@ public class AvailabilityMockServiceTests
     [Theory]
     [InlineData(0)]      // mismo día: cero noches
     [InlineData(-2)]     // al revés
-    public async Task Un_rango_invalido_no_crea_bloqueo(int dayOffset)
+    public async Task An_invalid_range_creates_no_block(int dayOffset)
     {
         var (store, _) = Build();
         var from = store.Today.AddDays(200);
@@ -252,7 +252,7 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public async Task Libres_hoy_cuenta_solo_lo_que_se_puede_vender_hoy()
+    public async Task Free_today_counts_only_what_can_be_sold_today()
     {
         var (store, bookings) = Build();
         var data = await store.BuildChartAsync(Window(store));
@@ -276,7 +276,7 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public async Task El_resumen_del_periodo_se_mantiene_en_rango()
+    public async Task The_period_summary_stays_within_range()
     {
         var (store, _) = Build();
         var data = await store.BuildChartAsync(Window(store, WindowSize.Month));
@@ -287,7 +287,7 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public async Task Las_barras_de_reserva_apuntan_a_una_reserva_que_existe()
+    public async Task Booking_bars_point_at_a_booking_that_exists()
     {
         // El clic en una barra abre el detalle buscando por SourceId: si el id
         // no resolviera, el panel se abriría vacío.
@@ -303,7 +303,7 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public async Task Cada_barra_cae_en_la_fila_de_su_unidad()
+    public async Task Each_bar_falls_in_its_own_unit_row()
     {
         var (store, _) = Build();
         var data = await store.BuildChartAsync(Window(store, WindowSize.Month));
@@ -313,7 +313,7 @@ public class AvailabilityMockServiceTests
     }
 
     [Fact]
-    public void La_ventana_se_mueve_de_ventana_en_ventana()
+    public void The_window_moves_one_window_at_a_time()
     {
         var filter = new AvailabilityFilter { Anchor = new DateOnly(2026, 11, 24), Size = WindowSize.Week };
 
@@ -331,7 +331,7 @@ public class AvailabilityMockServiceTests
     [InlineData("Suite Aura", UnitFamily.Suite)]
     [InlineData("Villa Arena", UnitFamily.Villa)]
     [InlineData("Loft Salina", UnitFamily.Other)]
-    public void La_familia_se_deduce_de_la_unidad(string name, UnitFamily expected)
+    public void The_family_is_derived_from_the_unit(string name, UnitFamily expected)
     {
         var (store, _) = Build();
         var unit = store.Units.First(u => u.Name == name);

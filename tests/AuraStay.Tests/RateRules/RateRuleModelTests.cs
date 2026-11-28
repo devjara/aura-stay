@@ -1,4 +1,4 @@
-using AuraStay.Web.Features.Hospitality.RateRules.Models;
+﻿using AuraStay.Web.Features.Hospitality.RateRules.Models;
 using Xunit;
 
 namespace AuraStay.Tests.RateRules;
@@ -38,7 +38,7 @@ public class RateRuleModelTests
     /// se duerme; aquí sí, y de eso depende cobrar una noche de más o de menos.
     /// </summary>
     [Fact]
-    public void La_vigencia_incluye_la_ultima_noche()
+    public void The_date_range_includes_the_last_night()
     {
         var rule = Rule(new DateOnly(2026, 12, 18), new DateOnly(2027, 1, 5));
 
@@ -52,7 +52,7 @@ public class RateRuleModelTests
     }
 
     [Fact]
-    public void Una_regla_de_una_sola_noche_mide_una_noche()
+    public void A_single_night_rule_measures_one_night()
     {
         var rule = Rule(Today, Today);
 
@@ -64,7 +64,7 @@ public class RateRuleModelTests
     [InlineData(RulePhase.Expired, -20, -2)]
     [InlineData(RulePhase.Current, -2, 5)]
     [InlineData(RulePhase.Upcoming, 10, 20)]
-    public void La_fase_sale_de_la_vigencia(RulePhase expected, int fromOffset, int throughOffset)
+    public void The_phase_comes_from_the_date_range(RulePhase expected, int fromOffset, int throughOffset)
     {
         var rule = Rule(Today.AddDays(fromOffset), Today.AddDays(throughOffset));
 
@@ -77,7 +77,7 @@ public class RateRuleModelTests
     /// por expirada una temporada que todavía está cobrando.
     /// </summary>
     [Fact]
-    public void Una_regla_que_acaba_hoy_todavia_esta_vigente()
+    public void A_rule_ending_today_is_still_current()
     {
         var rule = Rule(Today.AddDays(-5), Today);
 
@@ -92,7 +92,7 @@ public class RateRuleModelTests
     /// contara reglas que hoy no cobran.
     /// </summary>
     [Fact]
-    public void Estar_vigente_no_es_lo_mismo_que_aplicar_esta_noche()
+    public void Being_current_is_not_the_same_as_applying_tonight()
     {
         var rule = Rule(Today.AddDays(-10), Today.AddDays(10), RuleDays.Friday);
 
@@ -102,7 +102,7 @@ public class RateRuleModelTests
     }
 
     [Fact]
-    public void Una_regla_apagada_no_aplica_nunca()
+    public void A_switched_off_rule_never_applies()
     {
         var rule = Rule(Today.AddDays(-5), Today.AddDays(5), active: false);
 
@@ -111,7 +111,7 @@ public class RateRuleModelTests
     }
 
     [Fact]
-    public void Las_noches_cubiertas_criban_la_vigencia_por_los_dias()
+    public void Covered_nights_sieve_the_range_by_weekday()
     {
         // Lunes 23 nov a domingo 29 nov: una semana entera.
         var week = Rule(new DateOnly(2026, 11, 23), new DateOnly(2026, 11, 29));
@@ -131,7 +131,7 @@ public class RateRuleModelTests
     }
 
     [Fact]
-    public void La_mascara_de_dias_se_alterna_y_se_cuenta()
+    public void The_day_mask_toggles_and_counts()
     {
         Assert.Equal(7, RuleDays.All.Count());
         Assert.Equal(3, RuleDays.FridayToSunday.Count());
@@ -146,7 +146,7 @@ public class RateRuleModelTests
     }
 
     [Fact]
-    public void Los_dos_grupos_del_formulario_no_comparten_ningun_dia()
+    public void The_two_form_groups_share_no_day()
     {
         Assert.Equal(RuleDays.None, RuleDays.FridayToSunday & RuleDays.MondayToThursday);
         Assert.Equal(RuleDays.All, RuleDays.FridayToSunday | RuleDays.MondayToThursday);
@@ -159,7 +159,7 @@ public class RateRuleModelTests
     /// leerse.
     /// </summary>
     [Fact]
-    public void Dos_reglas_con_fechas_cruzadas_y_dias_ajenos_no_se_pisan()
+    public void Two_rules_with_crossing_dates_and_disjoint_days_do_not_clash()
     {
         var weekend = Rule(Today, Today.AddDays(90), RuleDays.FridayToSunday);
         var weekdays = Rule(Today, Today.AddDays(90), RuleDays.MondayToThursday);
@@ -169,7 +169,7 @@ public class RateRuleModelTests
     }
 
     [Fact]
-    public void Dos_reglas_con_fechas_cruzadas_y_algun_dia_comun_si_se_pisan()
+    public void Two_rules_with_crossing_dates_and_a_shared_day_do_clash()
     {
         var all = Rule(Today, Today.AddDays(30), RuleDays.All);
         var weekend = Rule(Today.AddDays(10), Today.AddDays(60), RuleDays.FridayToSunday);
@@ -179,7 +179,7 @@ public class RateRuleModelTests
     }
 
     [Fact]
-    public void Dos_reglas_de_unidades_distintas_nunca_se_pisan()
+    public void Two_rules_on_different_units_never_clash()
     {
         var a = Rule(Today, Today.AddDays(30));
         var b = a with { Id = Guid.NewGuid(), UnitName = "Villa Arena" };
@@ -193,7 +193,7 @@ public class RateRuleModelTests
     /// son contiguas, se pisan.
     /// </summary>
     [Fact]
-    public void Dos_vigencias_que_comparten_un_solo_dia_se_pisan()
+    public void Two_ranges_sharing_a_single_day_clash()
     {
         var first = Rule(Today, Today.AddDays(10));
         var second = Rule(Today.AddDays(10), Today.AddDays(20));
@@ -208,7 +208,7 @@ public class RateRuleModelTests
     [InlineData(1150, 1000, 15)]
     [InlineData(900, 1000, -10)]
     [InlineData(1000, 1000, 0)]
-    public void El_porcentaje_contra_la_base_se_redondea(decimal rate, decimal baseRate, int expected)
+    public void The_percentage_against_the_base_is_rounded(decimal rate, decimal baseRate, int expected)
     {
         var rule = Rule(Today, Today.AddDays(3), rate: rate);
 
@@ -220,7 +220,7 @@ public class RateRuleModelTests
     /// que es una afirmación distinta de "no se sabe".
     /// </summary>
     [Fact]
-    public void Sin_tarifa_base_no_hay_porcentaje()
+    public void With_no_base_rate_there_is_no_percentage()
     {
         var rule = Rule(Today, Today.AddDays(3), rate: 1500m);
 
@@ -229,7 +229,7 @@ public class RateRuleModelTests
     }
 
     [Fact]
-    public void Las_etiquetas_de_dias_nombran_los_grupos_conocidos()
+    public void The_day_labels_name_the_known_groups()
     {
         Assert.Equal("Toda la semana", RuleDays.All.Label());
         Assert.Equal("Vie–Dom", RuleDays.FridayToSunday.Label());

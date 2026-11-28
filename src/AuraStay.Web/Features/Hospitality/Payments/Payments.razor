@@ -1,0 +1,417 @@
+﻿@page "/hospitality/payments"
+@using System.Globalization
+@using System.Text
+@inject PaymentService Store
+@inject IJSRuntime Js
+
+@*
+    Vista de Pagos y cortes (Features/Hospitality/Payments).
+
+    Undécima vista del módulo. Las diez anteriores generaban dinero —reservas,
+    tarifas, extras, cupones— pero ninguna enseñaba el que había entrado.
+
+    Va contra SQL como Cupones, Extras, Propiedad y Unidades: core.Payments
+    existe desde la migración inicial, está sembrada desde las reservas y
+    tiene cosas que un mock no podría imitar —el índice único de
+    (Provider, ProviderEventId) que da idempotencia al webhook, y las claves
+    foráneas en Restrict que impiden que una fila de dinero se borre por
+    arrastre—.
+
+    La ruta es /hospitality/payments y no la que pedía el SPEC
+    (/operacion/pagos): el menú ya la declaraba así y las diez rutas del
+    módulo son en inglés. La migaja sí dice «Operación», que es el grupo del
+    menú donde vive.
+
+    Dos cosas la separan de las demás vistas del módulo:
+
+    1. Los KPIs SIGUEN al filtro, al revés que en Unidades. Allí un indicador
+       que cambiara al teclear sería un recuento de la tabla; aquí el periodo
+       es la pregunta: «cuánto entró este mes» no se contesta con el
+       histórico. La excepción es el saldo por cobrar, que sale de las
+       reservas y se pide aparte.
+
+    2. No hay edición ni borrado de filas. Un movimiento es un hecho
+       contable: si está mal, se corrige con un reembolso, que deja las dos
+       líneas a la vista en vez de reescribir lo que pasó.
+*@
+
+<PageTitle>Pagos y cortes · AuraStay</PageTitle>
+
+<!-- Start::page-header -->
+<div class="page-header-breadcrumb mb-3">
+    <div class="d-flex align-center justify-content-between flex-wrap gap-2">
+        <div>
+            <h1 class="page-title fw-medium fs-18 mb-0">Pagos y cortes</h1>
+            <span class="text-muted fs-12">
+                Control de cobros de hospedaje, anticipos, saldos en recepción y reembolsos.
+            </span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Operación</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Pagos</li>
+            </ol>
+
+            <button type="button" class="btn btn-light btn-sm"
+                    disabled="@(_movements.Count == 0)"
+                    title="@(_movements.Count == 0 ? "No hay movimientos que exportar" : "Descargar el corte en CSV")"
+                    @onclick="ExportAsync">
+                <i class="ti ti-file-download me-1"></i>Exportar corte
+            </button>
+
+            <button type="button" class="btn btn-primary btn-sm" @onclick="() => _showRegister = true">
+                <i class="ti ti-plus me-1"></i>Registrar pago
+            </button>
+        </div>
+    </div>
+</div>
+<!-- End::page-header -->
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
+        <i class="@banner.Icon me-2"></i>@banner.Message
+        <button type="button" class="btn-close" aria-label="Cerrar"
+                @onclick="() => _banner = null"></button>
+    </div>
+}
+
+<PaymentKpiRow Kpis="_kpis" Period="_filter.Period" />
+
+<PaymentMethodStrip Cuts="_cuts"
+                    Selected="_filter.Provider"
+                    SelectedChanged="OnProviderPickedAsync" />
+
+<PaymentFilterBar Filter="_filter" FilterChanged="OnFilterChangedAsync" />
+
+@if (_loading)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando movimientos…</span>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <PaymentTable Movements="_movements"
+                  OnDetail="OpenDetail"
+                  OnRefund="OpenRefundAsync" />
+}
+
+<RegisterPaymentModal IsOpen="_showRegister"
+                      Bookings="_payable"
+                      OnClose="() => _showRegister = false"
+                      OnSubmit="RegisterAsync" />
+
+<PaymentDetailModal IsOpen="_showDetail"
+                    Movement="_selected"
+                    Reversed="_reversed"
+                    OnClose="() => _showDetail = false" />
+
+<RefundModal IsOpen="_showRefund"
+             Movement="_selected"
+             Refundable="_refundable"
+             OnClose="() => _showRefund = false"
+             OnSubmit="RefundAsync" />
+
+@code {
+    private PaymentFilter _filter = new();
+
+    /// <summary>Todo el libro. El filtro trabaja en memoria sobre esto.</summary>
+    private IReadOnlyList<PaymentMovement> _all = [];
+
+    private IReadOnlyList<PaymentMovement> _movements = [];
+    private IReadOnlyList<PayableBooking> _payable = [];
+    private IReadOnlyList<MethodCut> _cuts = [];
+
+    private PaymentKpis _kpis = PaymentKpis.Empty;
+    private bool _loading = true;
+
+    private bool _showRegister;
+    private bool _showDetail;
+    private bool _showRefund;
+
+    private PaymentMovement? _selected;
+    private PaymentMovement? _reversed;
+    private decimal _refundable;
+
+    private Banner? _banner;
+
+    private sealed record Banner(string Message, string Kind, string Icon);
+
+    /// <summary>
+    /// El día de hoy, fijado al cargar.
+    /// </summary>
+    /// <remarks>
+    /// Se guarda en vez de leer el reloj en cada filtrado para que un circuito
+    /// abierto toda la noche no cambie de «hoy» a mitad de un cuadre, moviendo
+    /// filas de sitio sin que nadie haya tocado nada. Se refresca en cada
+    /// recarga, que es cuando el cambio sí tiene sentido.
+    /// </remarks>
+    private DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
+
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+        _today = DateOnly.FromDateTime(DateTime.Now);
+
+        _all = await Store.AllAsync();
+
+        // Las reservas con saldo alimentan el selector del alta y, sumadas,
+        // el KPI de saldo por cobrar. Una sola consulta para las dos cosas.
+        _payable = await Store.PayableBookingsAsync();
+
+        Recalculate();
+
+        _loading = false;
+    }
+
+    /// <summary>
+    /// Aplica el filtro y recalcula tira y KPIs.
+    /// </summary>
+    /// <remarks>
+    /// Separado de <c>ReloadAsync</c> porque cambiar de filtro no necesita ir
+    /// a la base: el libro entero ya está en memoria, y volver a pedirlo por
+    /// cada tecla del buscador serían dos consultas por pulsación.
+    /// </remarks>
+    private void Recalculate()
+    {
+        _movements = [.. _all.Where(m => _filter.Matches(m, _today))];
+
+        // La tira ignora el filtro de método a propósito: es el desglose POR
+        // método, y obedecerlo dejaría sus otros cuatro bloques en cero.
+        var forStrip = _all.Where(m => _filter.MatchesExceptProvider(m, _today)).ToList();
+
+        _cuts =
+        [
+            .. Enum.GetValues<D.PaymentProvider>().Select(provider =>
+            {
+                var rows = forStrip.Where(m => m.Provider == provider && m.IsSettled).ToList();
+
+                return new MethodCut(
+                    provider,
+                    Net: rows.Sum(m => m.SignedAmount),
+                    Count: rows.Count);
+            })
+        ];
+
+        _kpis = PaymentKpis.From(_movements, _payable.Sum(b => b.Balance));
+    }
+
+    private async Task OnFilterChangedAsync(PaymentFilter filter)
+    {
+        _filter = filter;
+        Recalculate();
+
+        await Task.CompletedTask;
+    }
+
+    /// <summary>Un bloque de la tira hace de atajo del desplegable de método.</summary>
+    private Task OnProviderPickedAsync(D.PaymentProvider? provider) =>
+        OnFilterChangedAsync(_filter with { Provider = provider });
+
+    // ───────────────────────── Modales ─────────────────────────
+
+    private void OpenDetail(PaymentMovement movement)
+    {
+        _selected = movement;
+
+        // El cobro que revierte sale de la lista que ya está en memoria.
+        _reversed = movement.RefundsPaymentId is { } originalId
+            ? _all.FirstOrDefault(m => m.Id == originalId)
+            : null;
+
+        _showDetail = true;
+    }
+
+    private async Task OpenRefundAsync(PaymentMovement movement)
+    {
+        _selected = movement;
+
+        // Lo devolvible se pregunta a la base y no se deduce de la lista: la
+        // suma de lo ya devuelto es justo el dato que no puede ir con retraso.
+        _refundable = await Store.RefundableAsync(movement.Id);
+
+        if (_refundable <= 0m)
+        {
+            _banner = new Banner(
+                $"El cobro de {movement.AmountLabel} de {movement.BookingCode} ya se devolvió entero.",
+                "warning", "ti ti-alert-triangle");
+
+            await ReloadAsync();
+            return;
+        }
+
+        _showRefund = true;
+    }
+
+    // ───────────────────────── Comandos ─────────────────────────
+
+    /// <summary>
+    /// Alta de un cobro de recepción. Devuelve el error, o <c>null</c>.
+    /// </summary>
+    /// <remarks>
+    /// Llama a <c>StateHasChanged</c> a mano por lo mismo que las otras
+    /// pantallas: <c>OnSubmit</c> es un <c>Func&lt;,&gt;</c> —hace falta para
+    /// devolver el error dentro del modal— y Blazor no re-renderiza al volver
+    /// de uno.
+    /// </remarks>
+    private async Task<string?> RegisterAsync(PaymentDraft draft)
+    {
+        var result = await Store.RegisterAsync(draft);
+
+        if (!result.Ok)
+            return result.Error;
+
+        var saved = result.Movement!;
+
+        // El metodo NO se pasa a minusculas: "Stripe", "Mercado Pago" y
+        // "Terminal POS" son nombres propios y una sigla, y en minusculas se
+        // leen como una errata. El concepto si, que es un nombre comun.
+        var what = $"Cobro de {saved.AmountLabel} registrado en {saved.BookingCode} "
+            + $"por {saved.Provider.Label()}, como {saved.Concept.Label().ToLowerInvariant()}.";
+
+        // Si el cobro no entra en el filtro activo se dice. Registrar un pago
+        // con el periodo en «Hoy» y fecha de la semana pasada, y no verlo
+        // aparecer, se lee como que el alta falló.
+        var hidden = !_filter.Matches(saved, _today);
+
+        _showRegister = false;
+
+        await ReloadAsync();
+
+        // El saldo que quedó, releído: es la pregunta siguiente de quien cobra.
+        var left = _payable.FirstOrDefault(b => b.Id == saved.BookingId);
+
+        var tail = left is null
+            ? " La reserva queda liquidada."
+            : $" Queda un saldo de {left.BalanceLabel}.";
+
+        _banner = new Banner(
+            what + tail + (hidden ? " No entra en el filtro activo, así que no se ve en la lista." : ""),
+            "success", "ti ti-circle-check");
+
+        StateHasChanged();
+
+        return null;
+    }
+
+    private async Task<string?> RefundAsync(RefundDraft draft)
+    {
+        var result = await Store.RefundAsync(draft);
+
+        if (!result.Ok)
+            return result.Error;
+
+        var saved = result.Movement!;
+
+        _showRefund = false;
+
+        await ReloadAsync();
+
+        var hidden = !_filter.Matches(saved, _today);
+
+        _banner = new Banner(
+            $"Reembolso de {Money.FormatExact(saved.Amount)} registrado en {saved.BookingCode} "
+            + $"por {saved.Provider.Label()}. El saldo de la reserva se ha actualizado."
+            + (hidden ? " No entra en el filtro activo, así que no se ve en la lista." : ""),
+            "success", "ti ti-arrow-back-up");
+
+        StateHasChanged();
+
+        return null;
+    }
+
+    // ───────────────────────── Exportación ─────────────────────────
+
+    /// <summary>
+    /// Baja el corte como CSV, con lo que el filtro deja ver.
+    /// </summary>
+    /// <remarks>
+    /// Exporta lo filtrado y no el libro entero: el botón está al lado del
+    /// periodo, y bajar el histórico cuando la pantalla enseña un mes sería lo
+    /// contrario de lo que se acaba de pedir.
+    /// </remarks>
+    private async Task ExportAsync()
+    {
+        if (_movements.Count == 0)
+            return;
+
+        var csv = BuildCsv(_movements);
+
+        var name = $"corte-{_filter.Period.Slug()}-{DateTime.Now:yyyy-MM-dd-HHmm}.csv";
+
+        await Js.InvokeVoidAsync("auraStayDownloadCsv", name, csv);
+
+        _banner = new Banner(
+            $"Corte exportado: {_movements.Count} movimiento{(_movements.Count == 1 ? "" : "s")} "
+            + $"en «{name}».",
+            "success", "ti ti-file-download");
+    }
+
+    /// <summary>
+    /// Arma el CSV del corte.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Separado por punto y coma y con los números en cultura invariante. Es
+    /// la combinación que abre bien en un Excel en español: la coma es el
+    /// separador decimal aquí, así que un CSV con comas partiría «1234,56» en
+    /// dos columnas.
+    /// </para>
+    /// <para>
+    /// El importe va con signo, al revés que en la base: una hoja de cálculo
+    /// suma la columna, y sin signo el total saldría inflado por los
+    /// reembolsos en vez de descontarlos.
+    /// </para>
+    /// </remarks>
+    private static string BuildCsv(IReadOnlyList<PaymentMovement> rows)
+    {
+        var csv = new StringBuilder();
+
+        csv.AppendLine(string.Join(';',
+            "Fecha", "Hora", "Referencia", "Reserva", "Huesped", "Unidad",
+            "Metodo", "Concepto", "Importe", "Moneda", "Estado", "Registrado por"));
+
+        foreach (var m in rows)
+        {
+            csv.AppendLine(string.Join(';',
+                Cell(m.PaidAtLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+                Cell(m.PaidAtLocal.ToString("HH:mm", CultureInfo.InvariantCulture)),
+                Cell(m.Reference),
+                Cell(m.BookingCode),
+                Cell(m.GuestName),
+                Cell(m.UnitName),
+                Cell(m.Provider.Label()),
+                Cell(m.Concept.Label()),
+                Cell(m.SignedAmount.ToString("0.00", CultureInfo.InvariantCulture)),
+                Cell(m.Currency),
+                Cell(m.Status.Label()),
+                Cell(m.RecordedByLabel)));
+        }
+
+        return csv.ToString();
+    }
+
+    /// <summary>
+    /// Escapa una celda según las reglas de CSV.
+    /// </summary>
+    /// <remarks>
+    /// Un nombre de huésped puede traer punto y coma o comillas, y sin
+    /// escaparlos la fila se parte en columnas de más y desplaza todo lo que
+    /// viene detrás, importe incluido.
+    /// </remarks>
+    private static string Cell(string? value)
+    {
+        var text = value ?? "";
+
+        return text.Contains(';') || text.Contains('"') || text.Contains('\n')
+            ? '"' + text.Replace("\"", "\"\"") + '"'
+            : text;
+    }
+}

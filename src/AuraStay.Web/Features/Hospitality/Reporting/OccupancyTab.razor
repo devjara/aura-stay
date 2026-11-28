@@ -1,0 +1,244 @@
+@* Pestaña 2 · Ocupación por unidad.
+
+   Ordenada por lo que genera cada unidad, de más a menos: la pregunta que
+   trae a alguien a esta tabla es «cuál me está dando el dinero», y la
+   respuesta tiene que estar en la primera fila sin ordenar nada.
+
+   Sin paginador, a diferencia de Pagos: el inventario son unas pocas
+   unidades y partirlo en páginas rompería la fila de totales. *@
+
+<div class="card custom-card">
+    <div class="card-header justify-content-between">
+        <div class="card-title">
+            Ocupación e ingresos por unidad
+            <span class="badge bg-light text-default ms-2 fw-normal">@Rows.Count</span>
+        </div>
+        <span class="text-muted fs-11">
+            @Range.Nights noche@(Range.Nights == 1 ? "" : "s") por unidad en el periodo
+        </span>
+    </div>
+
+    <div class="card-body p-0">
+        @if (Rows.Count == 0)
+        {
+            <div class="text-center py-5">
+                <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
+                    <i class="ti ti-home-off fs-3 text-muted"></i>
+                </span>
+                <h6 class="fw-semibold mb-1">Sin unidades en el alcance</h6>
+                <p class="text-muted fs-12 mb-0">
+                    Ninguna unidad vendible coincide con la categoría elegida.
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-nowrap table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Unidad</th>
+                            <th scope="col">Noches vendidas</th>
+                            <th scope="col">Noches bloqueadas</th>
+                            <th scope="col" style="min-width: 150px;">% Ocupación</th>
+                            <th scope="col" class="text-end">ADR</th>
+                            <th scope="col" class="text-end">Ingresos totales</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var row in _slice.Items)
+                        {
+                            <tr @key="row.UnitId">
+                                <td>
+                                    <span class="d-block fw-semibold">@row.UnitName</span>
+                                    <span class="text-muted fs-11">@row.CategoryName</span>
+                                </td>
+
+                                <td>
+                                    <span class="d-block">@row.NightsSold.ToString("N0")</span>
+                                    <span class="text-muted fs-11">@row.BookingsLabel</span>
+                                </td>
+
+                                <td>
+                                    @if (row.NightsBlocked == 0)
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary-transparent fw-normal">
+                                            <i class="ti ti-lock me-1"></i>@row.NightsBlocked
+                                        </span>
+                                    }
+                                </td>
+
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="progress progress-xs flex-fill">
+                                            <div class="progress-bar @row.BarClass"
+                                                 style="width: @Pct(row.OccupancyPct);"
+                                                 role="progressbar"
+                                                 aria-valuenow="@row.OccupancyPct"
+                                                 aria-valuemin="0" aria-valuemax="100"
+                                                 aria-label="Ocupación de @row.UnitName"></div>
+                                        </div>
+                                        <span class="fs-12 text-muted" style="min-width: 48px;">
+                                            @($"{row.OccupancyPct:0.#} %")
+                                        </span>
+                                    </div>
+                                </td>
+
+                                <td class="text-end">
+                                    @if (row.NightsSold == 0)
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                    else
+                                    {
+                                        @Money.Format(row.Adr)
+                                    }
+                                </td>
+
+                                <td class="text-end fw-semibold">
+                                    @if (row.Revenue == 0m)
+                                    {
+                                        <span class="text-muted fw-normal">—</span>
+                                    }
+                                    else
+                                    {
+                                        @Money.Format(row.Revenue)
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+
+                    <tfoot class="border-top">
+                        <tr class="fw-semibold">
+                            <td>Total</td>
+
+                            <td>
+                                <span class="d-block">@Totals.NightsSold.ToString("N0")</span>
+                                <span class="text-muted fs-11 fw-normal">
+                                    de @Totals.NightsAvailable.ToString("N0") disponibles
+                                </span>
+                            </td>
+
+                            <td>
+                                @if (Totals.NightsBlocked == 0)
+                                {
+                                    <span class="text-muted fw-normal">—</span>
+                                }
+                                else
+                                {
+                                    @Totals.NightsBlocked.ToString("N0")
+                                }
+                            </td>
+
+                            <td>@($"{Totals.OccupancyPct:0.#} %")</td>
+
+                            <td class="text-end">
+                                @if (Totals.NightsSold == 0)
+                                {
+                                    <span class="text-muted fw-normal">—</span>
+                                }
+                                else
+                                {
+                                    @Money.Format(Totals.Adr)
+                                }
+                            </td>
+
+                            <td class="text-end">@Money.Format(Totals.Revenue)</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <TablePager TItem="UnitPerformance" Slice="_slice"
+                        Label="Páginas de unidades" PageChanged="GoTo" />
+        }
+    </div>
+
+    @if (Rows.Count > 0)
+    {
+        <div class="card-footer text-muted fs-11">
+            <i class="ti ti-info-circle me-1"></i>
+            Las noches bloqueadas <strong>no</strong> se descuentan de las disponibles: el
+            denominador es el inventario completo, así que un bloqueo largo baja la
+            ocupación a propósito. Es la pérdida que ese bloqueo costó.
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<UnitPerformance> Rows { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public UnitTotals Totals { get; set; }
+
+    [Parameter, EditorRequired]
+    public DateRange Range { get; set; }
+
+    /// <summary>
+    /// Puesto mientras el reporte se manda a imprimir.
+    /// </summary>
+    /// <remarks>
+    /// El botón de la cabecera imprime la pestaña que esté abierta. Sin esto,
+    /// una propiedad de treinta unidades sacaría en papel las seis de la
+    /// primera página con el pie de totales sumando las treinta: el papel se
+    /// contradiría solo, y nadie sabría cuál de las dos cifras creer.
+    /// </remarks>
+    [Parameter]
+    public bool Printing { get; set; }
+
+    /// <summary>
+    /// Unidades por página.
+    /// </summary>
+    /// <remarks>
+    /// Más que en las otras tablas porque esta es la única de su pestaña y
+    /// se lee comparando filas entre sí: partir diez unidades en dos páginas
+    /// obliga a recordar la primera mitad para entender la segunda.
+    /// </remarks>
+    private const int PageSize = 10;
+
+    private PageSlice<UnitPerformance> _slice = PageSlice<UnitPerformance>.Empty;
+    private int _page = 1;
+    private int _signature;
+
+    protected override void OnParametersSet()
+    {
+        // Al cambiar el filtro la lista es otra; seguir en la página 3 de la
+        // anterior enseñaría unidades que ya no cumplen el filtro.
+        var signature = HashCode.Combine(Rows.Count, Rows.Count > 0 ? Rows[0].UnitId : Guid.Empty);
+
+        if (signature != _signature)
+        {
+            _signature = signature;
+            _page = 1;
+        }
+
+        Reslice();
+    }
+
+    private void Reslice() =>
+        _slice = PageSlice<UnitPerformance>.Of(Rows, _page, Printing ? int.MaxValue : PageSize);
+
+    private void GoTo(int page)
+    {
+        _page = page;
+        Reslice();
+    }
+
+    /// <summary>
+    /// Ancho de barra con punto decimal.
+    /// </summary>
+    /// <remarks>
+    /// Invariante y no es un detalle: la cultura del panel es es-MX y usa
+    /// coma, pero CSS solo entiende el punto. Con coma el ancho se ignora y
+    /// todas las barras salen vacías.
+    /// </remarks>
+    private static string Pct(double value) =>
+        value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+}

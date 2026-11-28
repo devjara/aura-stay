@@ -1,0 +1,272 @@
+@* Tabla de unidades. Presentacional: todo lo que cambia datos sube por
+   EventCallback y lo resuelve la página.
+
+   El único estado propio es de interfaz y no del dominio: qué fila está
+   confirmando el borrado. *@
+
+<div class="card custom-card">
+    <div class="card-header justify-content-between">
+        <div class="card-title fs-13">
+            Unidades
+            <span class="badge bg-primary-transparent ms-2 fs-10 fw-normal">@Units.Count</span>
+        </div>
+    </div>
+
+    <div class="card-body p-0">
+        @if (Units.Count == 0)
+        {
+            <div class="text-center py-5">
+                <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
+                    <i class="ti ti-bed-off fs-3 text-muted"></i>
+                </span>
+                <h6 class="fw-semibold mb-1">Sin unidades que mostrar</h6>
+                <p class="text-muted fs-12 mb-0">
+                    Prueba con otro estado o categoría en el filtro, o crea una nueva.
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-nowrap table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Unidad</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Categoría</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Capacidad y m²</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium text-end">Tarifa base</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Media y extras</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Estado</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var unit in Units)
+                        {
+                            var confirming = _pendingDelete == unit.Id;
+
+                            @* Una unidad que no se vende se atenúa entera: si no
+                               se puede reservar, no compite por la atención con
+                               las que sí. *@
+                            <tr @key="unit.Id"
+                                class="cursor-pointer @(unit.Status == D.UnitStatus.Active ? "" : "opacity-50")"
+                                @onclick="() => OnEdit.InvokeAsync(unit)">
+
+                                <!-- Unidad: portada + nombre + slug -->
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        @if (unit.Cover is { } cover)
+                                        {
+                                            @* El alt sale del AltText guardado y no
+                                               del nombre: si alguien se molestó en
+                                               describir la foto, esa descripción es
+                                               mejor que «Cabaña Marea». *@
+                                            <img src="@cover.Url"
+                                                 alt="@(cover.AltText ?? unit.Name)"
+                                                 class="rounded flex-shrink-0"
+                                                 style="width: 48px; height: 36px; object-fit: cover;" />
+                                        }
+                                        else
+                                        {
+                                            <span class="d-inline-flex align-items-center justify-content-center
+                                                         rounded bg-light flex-shrink-0"
+                                                  style="width: 48px; height: 36px;"
+                                                  title="Esta unidad no tiene ninguna foto">
+                                                <i class="ti ti-photo-off text-muted fs-14"></i>
+                                            </span>
+                                        }
+
+                                        <div class="lh-sm">
+                                            <span class="d-block fw-semibold">@unit.Name</span>
+                                            <span class="d-block text-muted fs-11">
+                                                @if (unit.HasCover)
+                                                {
+                                                    <text>/@unit.Slug</text>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-warning">Sin portada</span>
+                                                    <span class="text-muted"> · /@unit.Slug</span>
+                                                }
+                                            </span>
+                                        </div>
+                                    </div>
+                                </td>
+
+                                <!-- Categoría -->
+                                <td>
+                                    @* Badge neutro y no de color: la categoría
+                                       agrupa, no califica. Darle color competiría
+                                       con el del estado, que sí dice si algo va
+                                       mal. *@
+                                    <span class="badge bg-light text-default fs-11 fw-normal">
+                                        @unit.CategoryName
+                                    </span>
+                                </td>
+
+                                <!-- Capacidad y m² -->
+                                <td>
+                                    <span class="d-block fs-12">@unit.CapacityLabel</span>
+                                    <span class="d-block text-muted fs-11">@unit.AreaLabel</span>
+                                </td>
+
+                                <!-- Tarifa base -->
+                                <td class="text-end">
+                                    <span class="d-block fw-semibold">@unit.PriceLabel</span>
+                                    <span class="text-muted fs-11">Base / noche</span>
+                                </td>
+
+                                <!-- Media y extras -->
+                                <td>
+                                    @* Los dos contadores juntos porque la pregunta
+                                       que responden es una: qué unidades están a
+                                       medio llenar. Una ficha sin fotos no se
+                                       publica bien y una sin amenidades no se
+                                       filtra en la web. *@
+                                    <div class="d-flex align-items-center gap-3 fs-12">
+                                        <span class="@(unit.PhotoCount == 0 ? "text-warning" : "text-muted")"
+                                              title="@(unit.PhotoCount == 1 ? "1 foto" : $"{unit.PhotoCount} fotos") en la galería">
+                                            <i class="ti ti-photo me-1"></i>@unit.PhotoCount
+                                        </span>
+                                        <span class="@(unit.AmenityCount == 0 ? "text-warning" : "text-muted")"
+                                              title="@(unit.AmenityCount == 1 ? "1 amenidad" : $"{unit.AmenityCount} amenidades")">
+                                            <i class="ti ti-sparkles me-1"></i>@unit.AmenityCount
+                                        </span>
+                                    </div>
+
+                                    @if (unit.Status == D.UnitStatus.Active && !unit.HasCover)
+                                    {
+                                        @* Solo se avisa en las activas: una unidad
+                                           inactiva sin fotos no es un problema,
+                                           porque no se publica. *@
+                                        <span class="d-block text-warning fs-10 mt-1">
+                                            <i class="ti ti-alert-triangle me-1"></i>No publicable
+                                        </span>
+                                    }
+                                </td>
+
+                                <!-- Estado -->
+                                <td>
+                                    <span class="badge @unit.Status.BadgeClass() fs-11">
+                                        <i class="@unit.Status.Icon() me-1"></i>@unit.Status.Label()
+                                    </span>
+                                </td>
+
+                                <!-- Acciones -->
+                                <td class="text-end" @onclick:stopPropagation="true">
+                                    @if (confirming)
+                                    {
+                                        @* En dos pasos y en la propia fila, igual
+                                           que en Reglas de tarifa, Cupones y
+                                           Extras: el botón de borrar está a un
+                                           píxel del de duplicar y no hay deshacer. *@
+                                        <div class="btn-list d-inline-flex align-items-center">
+                                            <span class="text-danger fs-11 me-1">¿Eliminar?</span>
+                                            <button type="button" class="btn btn-sm btn-danger"
+                                                    @onclick="() => ConfirmDeleteAsync(unit)">
+                                                <i class="ti ti-check me-1"></i>Sí
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-light"
+                                                    @onclick="() => _pendingDelete = null">
+                                                No
+                                            </button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="btn-list d-inline-flex align-items-center">
+                                            <button type="button" class="btn btn-sm btn-primary-light"
+                                                    @onclick="() => OnEdit.InvokeAsync(unit)">
+                                                <i class="ti ti-pencil me-1"></i>Editar
+                                            </button>
+
+                                            @* Atajo a la galería: abre el mismo modal
+                                               directamente en la pestaña de fotos.
+                                               Es la tarea más repetida del
+                                               inventario y llegar a ella costaba dos
+                                               clics y encontrar la pestaña. *@
+                                            <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                    title="@($"Galería de {unit.Name}")"
+                                                    @onclick="() => OnGallery.InvokeAsync(unit)">
+                                                <i class="ti ti-photo"></i>
+                                            </button>
+
+                                            <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                    title="Duplicar"
+                                                    @onclick="() => OnDuplicate.InvokeAsync(unit)">
+                                                <i class="ti ti-copy"></i>
+                                            </button>
+
+                                            <UnitStatusMenu Unit="unit" OnChange="OnChangeStatus" />
+
+                                            @if (unit.CanDelete)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                        title="Eliminar"
+                                                        @onclick="() => _pendingDelete = unit.Id">
+                                                    <i class="ti ti-trash"></i>
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                @* Deshabilitado y diciendo por qué, no
+                                                   escondido: un botón que desaparece
+                                                   en unas filas y no en otras parece
+                                                   un fallo de pintado. *@
+                                                <button type="button" class="btn btn-sm btn-icon btn-light" disabled
+                                                        title="@($"Tiene {unit.BookingsEver} reservas en su historial; márcala como inactiva en su lugar")">
+                                                    <i class="ti ti-trash"></i>
+                                                </button>
+                                            }
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<StayUnit> Units { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<StayUnit> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<StayUnit> OnGallery { get; set; }
+
+    [Parameter]
+    public EventCallback<StayUnit> OnDuplicate { get; set; }
+
+    [Parameter]
+    public EventCallback<StayUnit> OnDelete { get; set; }
+
+    [Parameter]
+    public EventCallback<(StayUnit Unit, D.UnitStatus Status)> OnChangeStatus { get; set; }
+
+    private Guid? _pendingDelete;
+
+    /// <summary>
+    /// Suelta la confirmación pendiente cuando cambia la lista.
+    /// </summary>
+    /// <remarks>
+    /// Sin esto, un filtro que reordene las filas dejaría el «¿Eliminar?»
+    /// colgado de la fila que ahora ocupa ese sitio, que es otra unidad.
+    /// </remarks>
+    protected override void OnParametersSet()
+    {
+        if (_pendingDelete is { } id && Units.All(u => u.Id != id))
+            _pendingDelete = null;
+    }
+
+    private async Task ConfirmDeleteAsync(StayUnit unit)
+    {
+        _pendingDelete = null;
+        await OnDelete.InvokeAsync(unit);
+    }
+}

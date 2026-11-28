@@ -1,0 +1,119 @@
+@using AuraStay.Web.Common.Ui
+
+@*
+    Dos modales pequeños que comparten dueño: la vista previa del .ics y la
+    confirmación de regenerar el token. Van juntos porque los dos cuelgan de
+    la misma fila de la tabla de exportación y ninguno tiene estado propio.
+*@
+
+@if (_overlay.IsMounted)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="@Title">
+        <div class="modal-dialog modal-dialog-centered @(Mode == PreviewMode.Preview ? "modal-lg" : "")">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h6 class="modal-title">
+                        <i class="@(Mode == PreviewMode.Preview ? "ti ti-file-code" : "ti ti-refresh-dot") me-1 text-muted"></i>@Title
+                    </h6>
+                    <button type="button" class="btn-close" aria-label="Cerrar" @onclick="OnClose"></button>
+                </div>
+
+                <div class="modal-body">
+                    @if (Mode == PreviewMode.Preview)
+                    {
+                        <p class="text-muted fs-12">
+                            Esto es lo que lee la OTA cuando pide el calendario de
+                            <strong>@UnitName</strong>. Solo fechas: ni nombres, ni importes.
+                        </p>
+
+                        @* Monoespaciada y con scroll: es texto que se compara
+                           carácter a carácter cuando algo no cuadra, y
+                           reflowed dejaría de parecerse a lo que la OTA ve. *@
+                        <pre class="bg-light border rounded p-3 mb-0 fs-11"
+                             style="max-height: 20rem; overflow: auto;"><code>@Content</code></pre>
+                    }
+                    else
+                    {
+                        <div class="alert alert-warning py-2 fs-12" role="alert">
+                            <i class="ti ti-alert-triangle me-1"></i>
+                            El enlace actual de <strong>@UnitName</strong> dejará de funcionar
+                            en cuanto se regenere.
+                        </div>
+
+                        <p class="fs-12 mb-0">
+                            Tendrás que pegar el enlace nuevo en todas las OTAs donde esté
+                            puesto el viejo. Mientras no lo hagas, esas plataformas seguirán
+                            pidiendo el anterior y <strong>dejarán de ver tus fechas
+                            ocupadas</strong>, así que podrían aceptar una reserva encima de
+                            otra.
+                        </p>
+                    }
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">
+                        @(Mode == PreviewMode.Preview ? "Cerrar" : "Cancelar")
+                    </button>
+
+                    @if (Mode == PreviewMode.Regenerate)
+                    {
+                        <button type="button" class="btn btn-warning btn-sm" @onclick="OnConfirm">
+                            <i class="ti ti-refresh-dot me-1"></i>Regenerar de todas formas
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    public enum PreviewMode { Preview, Regenerate }
+
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public PreviewMode Mode { get; set; } = PreviewMode.Preview;
+
+    [Parameter]
+    public string UnitName { get; set; } = "";
+
+    /// <summary>El texto del .ics, solo en modo vista previa.</summary>
+    [Parameter]
+    public string Content { get; set; } = "";
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback OnConfirm { get; set; }
+
+    private OverlayAnimator _overlay = null!;
+
+    private string Title => Mode == PreviewMode.Preview
+        ? $"Vista previa · {UnitName}"
+        : "Regenerar el token";
+
+    protected override void OnInitialized() =>
+        _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            if (!_overlay.IsMounted)
+                _overlay.RequestOpen();
+        }
+        else if (_overlay.IsMounted)
+        {
+            await _overlay.LeaveAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+}

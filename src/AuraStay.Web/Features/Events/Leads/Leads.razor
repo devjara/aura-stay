@@ -1,0 +1,406 @@
+@page "/events/leads"
+@rendermode InteractiveServer
+
+@using AuraStay.Web.Common.Domain
+@using Microsoft.AspNetCore.Components.Routing
+
+@inject LeadService Store
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+
+<PageTitle>Solicitudes privadas y bodas · AuraStay</PageTitle>
+
+@*
+    Bandeja de solicitudes de bodas y eventos privados.
+
+    La página es la única que habla con el servicio; los hijos solo pintan y
+    avisan. Así recalcular indicadores, tabla y tablero tras cualquier cambio
+    es una sola llamada.
+*@
+
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+        <h1 class="page-title fw-medium fs-18 mb-0">Solicitudes privadas y bodas</h1>
+        <span class="text-muted fs-12">
+            Gestión de leads de bodas, cenas privadas, grupos (+@InquiryRow.GroupThreshold huéspedes)
+            y celebraciones a medida
+        </span>
+    </div>
+
+    <div class="d-flex align-items-center flex-wrap gap-2">
+        <nav aria-label="Ruta">
+            <ol class="breadcrumb mb-0 fs-12">
+                <li class="breadcrumb-item"><span class="text-muted">Módulos</span></li>
+                <li class="breadcrumb-item"><span class="text-muted">Eventos</span></li>
+                <li class="breadcrumb-item active" aria-current="page">Solicitudes privadas</li>
+            </ol>
+        </nav>
+
+        <div class="btn-group btn-group-sm" role="group" aria-label="Modo de visualización">
+            <button type="button"
+                    class="btn @(_mode == ViewMode.Table ? "btn-primary" : "btn-light")"
+                    @onclick="() => _mode = ViewMode.Table">
+                <i class="ti ti-list me-1"></i>Tabla
+            </button>
+            <button type="button"
+                    class="btn @(_mode == ViewMode.Board ? "btn-primary" : "btn-light")"
+                    @onclick="() => _mode = ViewMode.Board">
+                <i class="ti ti-layout-kanban me-1"></i>Tablero
+            </button>
+        </div>
+
+        <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNew">
+            <i class="ti ti-plus me-1"></i>Nueva solicitud
+        </button>
+    </div>
+</div>
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind alert-dismissible d-flex align-items-center py-2 fs-12"
+         role="status">
+        <i class="@banner.Icon me-2"></i>
+        <span>@banner.Text</span>
+        <button type="button" class="btn-close" aria-label="Cerrar"
+                @onclick="() => _banner = null"></button>
+    </div>
+}
+
+<LeadKpiRow Kpis="_kpis" />
+
+<LeadFilterBar Filter="_filter"
+               FilterChanged="OnFilterChanged"
+               Coordinators="_coordinators" />
+
+@if (_loading)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <span class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando las solicitudes…</span>
+            </span>
+        </div>
+    </div>
+}
+else if (_mode == ViewMode.Table)
+{
+    <LeadTable Rows="_visible"
+               TotalRows="_all.Count"
+               Today="Store.Today"
+               OnOpen="OpenDetail"
+               OnEdit="OpenEdit"
+               OnAdvance="OnAdvanceAsync" />
+}
+else
+{
+    <LeadBoard Rows="_visible"
+               Today="Store.Today"
+               OnOpen="OpenDetail"
+               OnMove="OnAdvanceAsync" />
+}
+
+<LeadDetailModal IsOpen="_showDetail"
+                 Row="_detail"
+                 Coordinators="_coordinators"
+                 Today="Store.Today"
+                 Clash="_detailClash"
+                 OnClose="CloseDetail"
+                 OnEdit="OpenEdit"
+                 OnBlockUnits="GoToManualBlocks"
+                 OnStatus="DetailStatusAsync"
+                 OnAssign="DetailAssignAsync"
+                 OnCopy="CopyAsync" />
+
+<InquiryModal IsOpen="_showForm"
+              Editing="_editing"
+              Coordinators="_coordinators"
+              DefaultDate="_defaultDate"
+              DefaultGuests="_defaultGuests"
+              OnClose="CloseForm"
+              OnSubmit="SubmitAsync"
+              LookupClash="LookupClashAsync" />
+
+@code {
+    private enum ViewMode { Table, Board }
+
+    private sealed record Banner(string Kind, string Icon, string Text);
+
+    private IReadOnlyList<InquiryRow> _all = [];
+    private IReadOnlyList<InquiryRow> _visible = [];
+    private IReadOnlyList<Coordinator> _coordinators = [];
+    private LeadKpis _kpis = LeadKpis.Empty;
+
+    private LeadFilter _filter = new();
+    private ViewMode _mode = ViewMode.Table;
+
+    private bool _loading = true;
+    private Banner? _banner;
+
+    private bool _showDetail;
+    private InquiryRow? _detail;
+    private WeddingClash? _detailClash;
+
+    private bool _showForm;
+    private InquiryRow? _editing;
+    private DateOnly _defaultDate;
+    private int _defaultGuests = 2;
+    private bool _preloaded;
+
+    // ───────── Precarga por URL ─────────
+
+    /// <summary>
+    /// Abre el alta ya rellena cuando recepción llega redirigida.
+    /// </summary>
+    /// <remarks>
+    /// El caso es una reserva de más de <see cref="InquiryRow.GroupThreshold"/>
+    /// huéspedes, que deja de ser una reserva normal y pasa a tratarse como
+    /// grupo. Hoy nada manda a nadie aquí todavía: esta pantalla implementa
+    /// el lado que recibe, para que el modal de reservas solo tenga que
+    /// enlazar cuando se le añada el aviso.
+    /// </remarks>
+    [SupplyParameterFromQuery(Name = "newInquiry")]
+    public bool NewInquiry { get; set; }
+
+    [SupplyParameterFromQuery(Name = "guests")]
+    public int? Guests { get; set; }
+
+    [SupplyParameterFromQuery(Name = "date")]
+    public string? DateParam { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+
+        _loading = false;
+
+        ApplyQueryPreload();
+    }
+
+    private void ApplyQueryPreload()
+    {
+        if (!NewInquiry)
+            return;
+
+        _editing = null;
+        _defaultDate = DateOnly.TryParse(DateParam, out var date) ? date : Store.Today.AddDays(30);
+        _defaultGuests = Guests is { } g && g > 0 ? g : 2;
+        _showForm = true;
+        _preloaded = true;
+    }
+
+    /// <summary>
+    /// Quita la query una vez abierto el modal.
+    /// </summary>
+    /// <remarks>
+    /// Después del primer render y no dentro de la inicialización: navegar
+    /// mientras el componente se está montando descartaba el estado que la
+    /// precarga acababa de poner, y el modal no llegaba a verse nunca.
+    ///
+    /// Se limpia para que recargar, o volver con el botón de atrás, no
+    /// reabra el alta con los mismos datos y acabe dando de alta dos veces
+    /// la misma solicitud.
+    /// </remarks>
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!_preloaded)
+            return;
+
+        _preloaded = false;
+
+        Nav.NavigateTo(Nav.ToAbsoluteUri("/events/leads").ToString(), replace: true);
+    }
+
+    // ───────── Estado ─────────
+
+    /// <summary>
+    /// Relee la bandeja y recalcula todo lo que se pinta.
+    /// </summary>
+    /// <remarks>
+    /// Un solo sitio tras crear, editar, reasignar o cambiar de estado: así
+    /// los indicadores, la tabla y el tablero no pueden quedar contándose
+    /// cosas distintas.
+    /// </remarks>
+    private async Task ReloadAsync()
+    {
+        _all = await Store.AllAsync();
+        _coordinators = await Store.CoordinatorsAsync();
+        _kpis = LeadKpis.From(_all, Store.Today);
+
+        ApplyFilter();
+
+        // El detalle abierto tiene que seguir al dato, no quedarse con la
+        // copia de antes del cambio.
+        if (_detail is { } open)
+        {
+            _detail = _all.FirstOrDefault(i => i.Id == open.Id);
+
+            if (_detail is null)
+                _showDetail = false;
+            else
+                _detailClash = await Store.WeddingClashAsync(_detail.DesiredDate, _detail.Id);
+        }
+    }
+
+    private void ApplyFilter() =>
+        _visible = [.. _all.Where(i => _filter.Matches(i, Store.Today))];
+
+    private void OnFilterChanged(LeadFilter filter)
+    {
+        _filter = filter;
+
+        ApplyFilter();
+    }
+
+    // ───────── Detalle ─────────
+
+    private async Task OpenDetail(InquiryRow row)
+    {
+        _detail = row;
+        _detailClash = row.BlocksWeddingDate
+            ? await Store.WeddingClashAsync(row.DesiredDate, row.Id)
+            : null;
+        _showDetail = true;
+    }
+
+    private void CloseDetail()
+    {
+        _showDetail = false;
+        _detail = null;
+        _detailClash = null;
+    }
+
+    private async Task<string?> DetailStatusAsync(InquiryStatus status)
+    {
+        if (_detail is not { } row)
+            return null;
+
+        var error = await Store.SetStatusAsync(row.Id, status);
+
+        if (error is not null)
+            return error;
+
+        await ReloadAsync();
+
+        // A mano: OnStatus es un Func, no un EventCallback, así que Blazor
+        // repinta el modal —que es quien lanzó el evento— pero no esta
+        // página. Sin esto la tabla de detrás se queda con el estado viejo.
+        StateHasChanged();
+
+        return null;
+    }
+
+    private async Task<string?> DetailAssignAsync(Guid? coordinatorId)
+    {
+        if (_detail is not { } row)
+            return null;
+
+        var error = await Store.AssignAsync(row.Id, coordinatorId);
+
+        if (error is not null)
+            return error;
+
+        await ReloadAsync();
+        StateHasChanged();
+
+        return null;
+    }
+
+    private async Task<bool> CopyAsync(string text)
+    {
+        try
+        {
+            return await Js.InvokeAsync<bool>("auraStayCopyText", text);
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Salta a Bloqueos manuales con la fecha y el motivo por delante.
+    /// </summary>
+    /// <remarks>
+    /// Los parámetros viajan en la URL, pero esa pantalla todavía no los lee:
+    /// sigue montada sobre su servicio mock y no se ha migrado. El salto
+    /// lleva al sitio correcto; la precarga entrará cuando esa slice pase a
+    /// SQL, sin tocar nada de aquí.
+    /// </remarks>
+    private void GoToManualBlocks(InquiryRow row)
+    {
+        var url = Nav.GetUriWithQueryParameters("/hospitality/manual-blocks", new Dictionary<string, object?>
+        {
+            ["from"] = row.DesiredDate.ToString("yyyy-MM-dd"),
+            ["to"] = row.DesiredDate.ToString("yyyy-MM-dd"),
+            ["kind"] = nameof(BlockKind.PrivateEvent),
+            ["note"] = row.Title
+        });
+
+        Nav.NavigateTo(url);
+    }
+
+    // ───────── Alta y edición ─────────
+
+    private void OpenNew()
+    {
+        _editing = null;
+        _defaultDate = Store.Today.AddDays(30);
+        _defaultGuests = 2;
+        _showForm = true;
+    }
+
+    private void OpenEdit(InquiryRow row)
+    {
+        _editing = row;
+        _showDetail = false;
+        _showForm = true;
+    }
+
+    private void CloseForm()
+    {
+        _showForm = false;
+        _editing = null;
+    }
+
+    private Task<WeddingClash?> LookupClashAsync(DateOnly date, Guid? exclude) =>
+        Store.WeddingClashAsync(date, exclude);
+
+    private async Task<string?> SubmitAsync(InquiryDraft draft)
+    {
+        var isNew = draft.Id is null;
+
+        var error = await Store.SaveAsync(draft);
+
+        if (error is not null)
+            return error;
+
+        CloseForm();
+
+        await ReloadAsync();
+
+        _banner = new Banner("success", "ti ti-circle-check",
+            isNew ? "Solicitud registrada." : "Solicitud actualizada.");
+
+        // A mano, por lo mismo que en DetailStatusAsync: OnSubmit es un Func.
+        StateHasChanged();
+
+        return null;
+    }
+
+    private async Task OnAdvanceAsync((InquiryRow Row, InquiryStatus To) move)
+    {
+        var error = await Store.SetStatusAsync(move.Row.Id, move.To);
+
+        if (error is not null)
+        {
+            _banner = new Banner("danger", "ti ti-alert-circle", error);
+
+            return;
+        }
+
+        await ReloadAsync();
+
+        _banner = new Banner("success", StatusText.Icon(move.To),
+            $"«{move.Row.Title}» pasó a {StatusText.Label(move.To)}.");
+    }
+}

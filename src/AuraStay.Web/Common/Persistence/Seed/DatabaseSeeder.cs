@@ -1,4 +1,4 @@
-using AuraStay.Web.Common.Domain;
+﻿using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Hospitality.Availability.Services;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using AuraStay.Web.Features.Hospitality.RateRules.Services;
@@ -35,8 +35,20 @@ public static class DatabaseSeeder
 
         if (await db.Properties.AnyAsync(ct))
         {
-            log.LogInformation("La semilla ya está aplicada: {Count} propiedades. No se toca nada.",
+            log.LogInformation("La semilla ya está aplicada: {Count} propiedades.",
                 await db.Properties.CountAsync(ct));
+
+            // Antes esto era un `return` seco. Ya no: el detalle del
+            // inventario —m², descripción, fotos y amenidades— se añadió
+            // cuando se construyó la pantalla de Unidades, y las bases
+            // sembradas antes se quedarían sin él para siempre. Rehacer la
+            // base no es alternativa: se llevaría por delante las reservas,
+            // los bloqueos y los cupones que ya haya.
+            await CompleteInventoryAsync(db, log, ct);
+            await CompletePaymentsAsync(db, log, ct);
+            await CompleteIcalFeedsAsync(db, log, ct);
+            await CompleteResortActivitiesAsync(db, log, ct);
+            await CompletePrivateEventInquiriesAsync(db, log, ct);
             return;
         }
 
@@ -62,6 +74,11 @@ public static class DatabaseSeeder
         log.LogInformation(
             "Semilla aplicada: {Rows} filas · {Units} unidades · {Bookings} reservas · {Blocks} bloqueos · {Rules} reglas.",
             rows, units.Count, mockBookings.Snapshot.Count, mockAvailability.Blocks.Count, mockRules.Rules.Count);
+
+        // Tambien en la base nueva: los pagos que salen de las reservas son
+        // todos exitosos y de un solo canal, y la pantalla de cortes necesita
+        // ver al menos una pasarela distinta, un fallido y un pendiente.
+        await CompletePaymentsAsync(db, log, ct);
     }
 
     // ───────────────────────── Propiedad y usuarios ─────────────────────────
@@ -181,6 +198,293 @@ public static class DatabaseSeeder
         return new StaffIds(management.Id, reception.Id, system.Id);
     }
 
+    /// <summary>
+    /// Completa el libro de cobros con lo que la vista de Pagos necesita ver.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Los pagos que salen de las reservas son todos <c>Succeeded</c>, de un
+    /// solo proveedor y sin <c>ProviderEventId</c>, porque el mock de reservas
+    /// solo guarda importe, fecha y método. Con eso, tres de los cinco
+    /// bloques del corte y dos de los cuatro estados nacen vacíos.
+    /// </para>
+    /// <para>
+    /// <b>Hace tres cosas, y cada una se salta sola si ya está hecha:</b>
+    /// rellena el <c>ProviderEventId</c> de los cobros de pasarela que no lo
+    /// tengan; pasa a Mercado Pago uno de cada tres cobros de Stripe, pero
+    /// solo si no hay ya ninguno; y añade unos pocos movimientos fallidos y
+    /// pendientes, también solo si no hay ninguno.
+    /// </para>
+    /// <para>
+    /// <b>No toca <c>Bookings.PaidAmount</c>, y no hace falta que lo toque.</b>
+    /// Lo que añade es fallido y pendiente, que por definición no es dinero
+    /// entrado; lo que cambia de proveedor no cambia de importe. El saldo de
+    /// cada reserva queda exactamente igual que antes de correr esto.
+    /// </para>
+    /// </remarks>
+    /// <summary>
+    /// Conecta unos cuantos calendarios de OTA, si no hay ninguno.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// La tabla existe desde la migración inicial pero nunca se sembró, así
+    /// que la pantalla de Sincronización iCal nacería vacía y no habría forma
+    /// de ver un error ni un feed pausado sin crearlos a mano.
+    /// </para>
+    /// <para>
+    /// Se reparten por categorías distintas y por las tres OTAs a propósito,
+    /// y uno apunta a un host <c>.invalid</c>: el RFC 2606 reserva ese sufijo
+    /// para que no pueda existir de verdad, así que ese feed falla siempre y
+    /// de la misma manera en cualquier máquina. Es lo que hace que el banner
+    /// de errores y «Reintentar fallidos» tengan algo que enseñar.
+    /// </para>
+    /// <para>
+    /// No pone <c>LastSyncedAtUtc</c> ni eventos: eso lo escribe la primera
+    /// sincronización. Sembrarlo sería inventar un pasado que nadie vivió.
+    /// </para>
+    /// </remarks>
+    private static async Task CompleteIcalFeedsAsync(
+        AppDbContext db,
+        ILogger log,
+        CancellationToken ct)
+    {
+        if (await db.IcalFeeds.AnyAsync(ct))
+        {
+            return;
+        }
+
+        var units = await db.Units
+            .Where(u => u.Status == UnitStatus.Active)
+            .OrderBy(u => u.Name)
+            .Select(u => new { u.Id, u.PropertyId, u.Name })
+            .ToListAsync(ct);
+
+        if (units.Count == 0)
+        {
+            return;
+        }
+
+        // (índice de unidad, plataforma, host, encendido). El índice se toma
+        // en módulo para que funcione con el inventario que haya.
+        (int Unit, IcalPlatform Platform, string Host, bool Active)[] plan =
+        [
+            (0, IcalPlatform.Booking, "ical.booking.com", true),
+            (1, IcalPlatform.Airbnb, "calendar.airbnb.com", true),
+            (2, IcalPlatform.Booking, "ical.booking.com", true),
+            (3, IcalPlatform.Expedia, "ical.expedia-partner.invalid", true),
+            (4, IcalPlatform.Airbnb, "calendar.airbnb.com", false),
+            (5, IcalPlatform.Booking, "ical.booking.com", true)
+        ];
+
+        var added = 0;
+
+        foreach (var (index, platform, host, active) in plan)
+        {
+            var unit = units[index % units.Count];
+            // La cola y no la cabeza: los Id de unidad son secuenciales y
+            // comparten los primeros caracteres, así que recortar por delante
+            // daba la misma dirección para las seis.
+            var slug = unit.Id.ToString("N")[^16..];
+
+            // El índice único es (UnitId, Platform): con un inventario corto
+            // el módulo puede repetir pareja, y sembrar dos reventaría.
+            var taken = await db.IcalFeeds
+                .AnyAsync(f => f.UnitId == unit.Id && f.Platform == platform, ct);
+
+            if (taken)
+            {
+                continue;
+            }
+
+            db.IcalFeeds.Add(new E.IcalFeed
+            {
+                Id = Guid.NewGuid(),
+                PropertyId = unit.PropertyId,
+                UnitId = unit.Id,
+                Platform = platform,
+                ImportUrl = $"https://{host}/calendar/{slug}.ics",
+                IsActive = active,
+                ExportToken = Guid.NewGuid().ToString("N")[..32]
+            });
+
+            added++;
+        }
+
+        if (added == 0)
+        {
+            return;
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        log.LogInformation("Semilla iCal: {Added} calendarios conectados.", added);
+    }
+
+    private static async Task CompletePaymentsAsync(
+        AppDbContext db, ILogger log, CancellationToken ct)
+    {
+        var property = await db.Properties.AsNoTracking().FirstOrDefaultAsync(ct);
+
+        if (property is null)
+        {
+            return;
+        }
+
+        var tagged = 0;
+        var moved = 0;
+        var added = 0;
+
+        // ── 1. Id de evento a los cobros de pasarela que no lo traen ──
+
+        var gateway = await db.Payments
+            .Where(x => (x.Provider == PaymentProvider.Stripe
+                         || x.Provider == PaymentProvider.MercadoPago)
+                        && x.ProviderEventId == null)
+            .OrderBy(x => x.PaidAtUtc)
+            .ToListAsync(ct);
+
+        foreach (var payment in gateway)
+        {
+            // Con el formato del proveedor de verdad: es lo que se pega en su
+            // panel para buscar el cobro, así que otro formato lo haría
+            // inútil justo cuando hace falta.
+            var slug = payment.Id.ToString("N")[..16];
+
+            payment.ProviderEventId = payment.Provider == PaymentProvider.Stripe
+                ? $"evt_{slug}"
+                : $"mp-evt-{slug}";
+
+            // La referencia del mock es un "PAY-123456" genérico. Se sustituye
+            // solo en los cobros de pasarela: en los de recepción ese folio es
+            // el que el recepcionista apuntó, y ahí sí es el dato bueno.
+            if (string.IsNullOrWhiteSpace(payment.ProviderPaymentRef)
+                || payment.ProviderPaymentRef.StartsWith("PAY-", StringComparison.Ordinal))
+            {
+                payment.ProviderPaymentRef = payment.Provider == PaymentProvider.Stripe
+                    ? $"pi_{slug}"
+                    : $"mp-{slug}";
+            }
+
+            tagged++;
+        }
+
+        // ── 2. Una parte de Stripe pasa a Mercado Pago ──
+
+        if (!await db.Payments.AnyAsync(x => x.Provider == PaymentProvider.MercadoPago, ct))
+        {
+            var stripe = await db.Payments
+                .Where(x => x.Provider == PaymentProvider.Stripe)
+                .OrderBy(x => x.PaidAtUtc)
+                .ToListAsync(ct);
+
+            // Uno de cada tres, por posición y no al azar: así el reparto sale
+            // igual en cada máquina. Una demo que cambiara de números en cada
+            // ordenador no se puede comentar por teléfono.
+            for (var i = 2; i < stripe.Count; i += 3)
+            {
+                var payment = stripe[i];
+                var slug = payment.Id.ToString("N")[..16];
+
+                payment.Provider = PaymentProvider.MercadoPago;
+                payment.ProviderEventId = $"mp-evt-{slug}";
+                payment.ProviderPaymentRef = $"mp-{slug}";
+
+                moved++;
+            }
+        }
+
+        // ── 3. Unos pocos fallidos y pendientes ──
+
+        var hasTrouble = await db.Payments.AnyAsync(
+            x => x.Status == PaymentStatus.Failed || x.Status == PaymentStatus.Pending, ct);
+
+        if (!hasTrouble)
+        {
+            // El recepcionista que ya firma los cobros sembrados. Se lee de la
+            // propia tabla en vez de buscar el usuario por su rol: así estas
+            // filas quedan a nombre de quien firma las demás.
+            var reception = await db.Payments
+                .Where(x => x.RecordedByUserId != null)
+                .Select(x => x.RecordedByUserId)
+                .FirstOrDefaultAsync(ct);
+
+            // Solo reservas con saldo: un intento fallido sobre una ya
+            // liquidada no tendría sentido.
+            var owing = await db.Bookings
+                .Where(x => x.TotalAmount > x.PaidAmount
+                            && (x.Status == BookingStatus.Pending
+                                || x.Status == BookingStatus.Confirmed
+                                || x.Status == BookingStatus.CheckedIn))
+                .OrderBy(x => x.CheckIn)
+                .Take(5)
+                .Select(x => new { x.Id, x.PropertyId, x.Currency, Due = x.TotalAmount - x.PaidAmount })
+                .ToListAsync(ct);
+
+            var now = DateTime.UtcNow;
+
+            // Fechas recientes y repartidas, para que el filtro de periodo
+            // tenga algo que enseñar en «Hoy» y en «Últimos 7 días», y no solo
+            // en «Todo».
+            var offsets = new[] { 0, 2, 5, 9, 18 };
+
+            for (var i = 0; i < owing.Count; i++)
+            {
+                var booking = owing[i];
+                var id = Guid.CreateVersion7();
+                var slug = id.ToString("N")[..16];
+
+                // Alternos: tarjeta rechazada por la pasarela, y transferencia
+                // anunciada que el banco todavía no confirma. Son los dos
+                // casos reales de un hotel, y además uno es automático y el
+                // otro lo teclea recepción, que es la otra columna que hay que
+                // poder ver llena.
+                var isFailed = i % 2 == 0;
+
+                db.Payments.Add(new E.Payment
+                {
+                    Id = id,
+                    PropertyId = booking.PropertyId,
+                    BookingId = booking.Id,
+                    Provider = isFailed
+                        ? (i % 4 == 0 ? PaymentProvider.Stripe : PaymentProvider.MercadoPago)
+                        : PaymentProvider.Transfer,
+
+                    ProviderEventId = isFailed ? $"evt_{slug}" : null,
+                    ProviderPaymentRef = isFailed
+                        ? $"pi_{slug}"
+                        : $"TRF-{slug[..6].ToUpperInvariant()}",
+
+                    PaymentType = PaymentType.Balance,
+                    Amount = Math.Round(booking.Due * 0.5m, 2),
+                    Currency = booking.Currency,
+                    Status = isFailed ? PaymentStatus.Failed : PaymentStatus.Pending,
+
+                    // El fallido lo reporta el webhook; el pendiente lo anota
+                    // recepción cuando el huésped avisa de la transferencia.
+                    RecordedByUserId = isFailed ? null : reception,
+
+                    PaidAtUtc = now.AddDays(-offsets[i]).AddHours(-i * 3)
+                });
+
+                added++;
+            }
+        }
+
+        var written = await db.SaveChangesAsync(ct);
+
+        if (written == 0)
+        {
+            log.LogInformation("Los pagos ya estaban completos: no había nada que añadir.");
+            return;
+        }
+
+        log.LogInformation(
+            "Pagos completados: {Tagged} con id de evento, {Moved} pasados a Mercado Pago, "
+            + "{Added} movimientos fallidos o pendientes. {Rows} filas escritas. "
+            + "Los importes cobrados y los saldos de las reservas no se han tocado.",
+            tagged, moved, added, written);
+    }
+
     private readonly record struct StaffIds(Guid Management, Guid Reception, Guid System)
     {
         /// <summary>Traduce el <c>CreatedBy</c> de texto de los mocks a una clave ajena.</summary>
@@ -228,6 +532,8 @@ public static class DatabaseSeeder
             var id = DeterministicId(2, index);
             unitIdByName[u.Name] = id;
 
+            var detail = DetailFor(u.Name);
+
             return new E.Unit
             {
                 Id = id,
@@ -238,14 +544,344 @@ public static class DatabaseSeeder
                 BasePrice = u.BaseRate,
                 MaxAdults = u.MaxAdults,
                 MaxChildren = u.MaxChildren,
-                Status = UnitStatus.Active
+
+                // Lo que la semilla dejaba en blanco hasta que existió la
+                // pantalla de Unidades. No faltaba esquema: las columnas y las
+                // dos tablas hijas estaban desde la migración inicial, igual
+                // que pasaba con el PricingType de los extras.
+                AreaSqm = detail.AreaSqm,
+                Description = detail.Description,
+                Status = detail.Status
             };
         }).ToList();
 
         db.Units.AddRange(units);
 
+        // El catálogo de amenidades, compartido por todas las unidades.
+        var amenities = AmenityCatalog
+            .Select((name, index) => new E.Amenity
+            {
+                Id = DeterministicId(6, index),
+                PropertyId = SeedIds.Property,
+                Name = name,
+
+                // Sin clave de icono a propósito: AmenityIcons lo adivina del
+                // nombre, y sembrarla aquí dejaría sin ejercitar justo el
+                // camino que usarán las amenidades creadas desde el modal.
+                IconKey = null
+            })
+            .ToList();
+
+        db.Amenities.AddRange(amenities);
+
+        var amenityByName = amenities.ToDictionary(a => a.Name, a => a.Id, StringComparer.Ordinal);
+        var imageIndex = 0;
+
+        foreach (var unit in units)
+        {
+            var detail = DetailFor(unit.Name);
+
+            db.UnitImages.AddRange(detail.Photos.Select((photo, order) => new E.UnitImage
+            {
+                Id = DeterministicId(7, imageIndex++),
+                UnitId = unit.Id,
+                ImageUrl = photo.Url,
+                AltText = photo.Alt,
+                IsCover = order == 0,
+                SortOrder = order
+            }));
+
+            db.UnitAmenities.AddRange(detail.Amenities.Select(name => new E.UnitAmenity
+            {
+                UnitId = unit.Id,
+                AmenityId = amenityByName[name]
+            }));
+        }
+
         return unitIdByName;
     }
+
+    /// <summary>
+    /// Rellena el detalle del inventario que falte, sin tocar lo que ya hay.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Solo añade.</b> Escribe m² y descripción donde están en
+    /// <c>NULL</c>, da de alta las amenidades del catálogo que no existan por
+    /// nombre, y cuelga fotos y amenidades <i>solo</i> de las unidades que no
+    /// tengan ninguna. Una unidad con una sola foto puesta a mano se queda
+    /// como está: completar no es rehacer.
+    /// </para>
+    /// <para>
+    /// <b>Y no cambia ningún estado.</b> Sería lo único que haría falta para
+    /// que la tira de KPIs enseñe sus tres colores, y aun así no se hace:
+    /// poner una unidad en mantenimiento la saca de la venta, y eso es una
+    /// decisión del hotel, no de un script. En una base nueva la semilla sí
+    /// reparte los estados, porque ahí no hay nada que respetar.
+    /// </para>
+    /// <para>
+    /// Es idempotente: correrlo dos veces no duplica nada.
+    /// </para>
+    /// </remarks>
+    private static async Task CompleteInventoryAsync(
+        AppDbContext db,
+        ILogger log,
+        CancellationToken ct)
+    {
+        var units = await db.Units
+            .Include(u => u.Images)
+            .Include(u => u.Amenities)
+            .ToListAsync(ct);
+
+        if (units.Count == 0)
+        {
+            log.LogInformation("No hay unidades que completar.");
+            return;
+        }
+
+        var propertyId = units[0].PropertyId;
+
+        // ── Catálogo de amenidades ──
+        var existing = await db.Amenities.ToListAsync(ct);
+        var byName = existing.ToDictionary(a => a.Name, a => a, StringComparer.CurrentCultureIgnoreCase);
+
+        var createdAmenities = 0;
+
+        foreach (var name in AmenityCatalog)
+        {
+            if (byName.ContainsKey(name))
+                continue;
+
+            var amenity = new E.Amenity
+            {
+                Id = Guid.CreateVersion7(),
+                PropertyId = propertyId,
+                Name = name,
+                IconKey = null
+            };
+
+            db.Amenities.Add(amenity);
+            byName[name] = amenity;
+            createdAmenities++;
+        }
+
+        // ── Detalle por unidad ──
+        var filledDetail = 0;
+        var addedPhotos = 0;
+        var linkedAmenities = 0;
+
+        foreach (var unit in units)
+        {
+            var detail = DetailFor(unit.Name);
+
+            if (unit.AreaSqm is null)
+            {
+                unit.AreaSqm = detail.AreaSqm;
+                filledDetail++;
+            }
+
+            if (string.IsNullOrWhiteSpace(unit.Description)
+                && !string.IsNullOrWhiteSpace(detail.Description))
+            {
+                unit.Description = detail.Description;
+            }
+
+            // Solo si no tiene ninguna: una galería a medio montar es trabajo
+            // de alguien, y añadirle fotos de muestra por detrás sería
+            // pisarlo.
+            if (unit.Images.Count == 0 && detail.Photos.Length > 0)
+            {
+                db.UnitImages.AddRange(detail.Photos.Select((photo, order) => new E.UnitImage
+                {
+                    Id = Guid.CreateVersion7(),
+                    UnitId = unit.Id,
+                    ImageUrl = photo.Url,
+                    AltText = photo.Alt,
+                    IsCover = order == 0,
+                    SortOrder = order
+                }));
+
+                addedPhotos += detail.Photos.Length;
+            }
+
+            if (unit.Amenities.Count == 0)
+            {
+                foreach (var name in detail.Amenities)
+                {
+                    if (!byName.TryGetValue(name, out var amenity))
+                        continue;
+
+                    db.UnitAmenities.Add(new E.UnitAmenity
+                    {
+                        UnitId = unit.Id,
+                        AmenityId = amenity.Id
+                    });
+
+                    linkedAmenities++;
+                }
+            }
+        }
+
+        var rows = await db.SaveChangesAsync(ct);
+
+        log.LogInformation(
+            "Inventario completado: {Amenities} amenidades nuevas en el catálogo, "
+            + "{Detail} unidades con m², {Photos} fotos y {Links} amenidades enlazadas. "
+            + "{Rows} filas escritas. Los estados no se han tocado.",
+            createdAmenities, filledDetail, addedPhotos, linkedAmenities, rows);
+    }
+
+    // ─────────────────── Detalle del inventario ───────────────────
+
+    /// <summary>
+    /// Lo que la ficha de una unidad necesita y el mock de reservas no tiene.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Vive aquí y no en <c>BookingMockService</c>, al revés que el resto de
+    /// la semilla, y es deliberado: aquel modela la unidad <b>vista desde la
+    /// venta</b> —nombre, categoría, tarifa y capacidad, lo justo para
+    /// cotizar— y cargarlo con fotos y metros cuadrados obligaría a la rejilla
+    /// del calendario a arrastrar datos que no pinta.
+    /// </para>
+    /// <para>
+    /// <b>Dos unidades no nacen activas</b>, y hace falta que así sea: con las
+    /// ocho en venta, el KPI de «fuera de servicio» marca cero y las tres
+    /// pastillas de color de la tabla no tienen ninguna fila que enseñar. Es
+    /// el mismo motivo por el que la semilla ganó «Limpieza diaria», el único
+    /// extra por noche del catálogo.
+    /// </para>
+    /// </remarks>
+    private sealed record UnitDetail(
+        int AreaSqm,
+        string Description,
+        UnitStatus Status,
+        (string Url, string Alt)[] Photos,
+        string[] Amenities);
+
+    /// <summary>
+    /// Las amenidades de la propiedad. Las siete del SPEC y siete más.
+    /// </summary>
+    /// <remarks>
+    /// Catorce y no siete porque la rejilla de chips del modal con siete
+    /// elementos cabe en una línea y no enseña cómo se comporta cuando hay
+    /// que buscar entre varias, que es el caso real de un hotel.
+    /// </remarks>
+    private static readonly string[] AmenityCatalog =
+    [
+        "Wi-Fi", "Aire acondicionado", "Alberca privada", "Vista al mar",
+        "Tina exterior", "Pet friendly", "Accesible", "Terraza",
+        "Cocina equipada", "Caja fuerte", "TV por cable", "Estacionamiento",
+        "Desayuno incluido", "Chimenea"
+    ];
+
+    /// <summary>
+    /// Imágenes de muestra de la plantilla Vyzor.
+    /// </summary>
+    /// <remarks>
+    /// <b>No son fotos del hotel y no deben parecerlo.</b> Son los archivos de
+    /// ejemplo que ya vienen en <c>wwwroot/assets/images/media</c>: existen,
+    /// cargan y no salen a ningún servidor ajeno. La alternativa —apuntar a un
+    /// servicio de marcadores de posición en internet— haría que el panel
+    /// pidiera imágenes a un tercero en cada carga, y que la galería se viera
+    /// vacía sin conexión.
+    /// </remarks>
+    private static (string Url, string Alt) Photo(int number, string alt) =>
+        ($"/assets/images/media/media-{number}.jpg", alt);
+
+    private static UnitDetail DetailFor(string unitName) => unitName switch
+    {
+        "Cabaña Marea" => new(68,
+            "Cabaña de madera a pie de playa, con terraza privada y hamaca sobre la arena.",
+            UnitStatus.Active,
+            [
+                Photo(22, "Terraza de la cabaña con vista al mar al atardecer"),
+                Photo(23, "Interior de la cabaña con cama king y ventanal"),
+                Photo(24, "Baño con regadera de lluvia"),
+                Photo(25, "Hamaca en la terraza frente a la playa")
+            ],
+            ["Wi-Fi", "Aire acondicionado", "Vista al mar", "Terraza", "Caja fuerte", "TV por cable"]),
+
+        "Cabaña Coral" => new(68,
+            "Gemela de Marea, unos metros más al norte y con el mismo frente de playa.",
+            UnitStatus.Active,
+            [
+                Photo(26, "Fachada de la cabaña entre palmeras"),
+                Photo(27, "Dormitorio con vista al jardín"),
+                Photo(28, "Terraza con mesa para dos")
+            ],
+            ["Wi-Fi", "Aire acondicionado", "Vista al mar", "Terraza", "Caja fuerte"]),
+
+        "Cabaña Dunas" => new(54,
+            "Cabaña en el jardín interior, más resguardada del viento y con acceso directo al sendero de las dunas.",
+            UnitStatus.Maintenance,
+            [
+                Photo(29, "Cabaña rodeada de vegetación"),
+                Photo(30, "Interior con cama matrimonial y escritorio")
+            ],
+            ["Wi-Fi", "Aire acondicionado", "Pet friendly", "Estacionamiento"]),
+
+        "Suite Aura" => new(92,
+            "Suite principal con sala independiente, tina exterior en la terraza y vista abierta al mar.",
+            UnitStatus.Active,
+            [
+                Photo(31, "Sala de la suite con sofá y ventanal al mar"),
+                Photo(32, "Tina exterior en la terraza privada"),
+                Photo(33, "Dormitorio principal con cama king"),
+                Photo(34, "Baño de mármol con doble lavabo"),
+                Photo(35, "Terraza con tumbonas al atardecer"),
+                Photo(36, "Detalle de la amenidad de bienvenida")
+            ],
+            ["Wi-Fi", "Aire acondicionado", "Vista al mar", "Tina exterior", "Terraza",
+             "Caja fuerte", "TV por cable", "Desayuno incluido"]),
+
+        "Suite Poniente" => new(92,
+            "La gemela de Aura en el ala oeste: mismas medidas, la puesta de sol de frente.",
+            UnitStatus.Active,
+            [
+                Photo(37, "Suite con la puesta de sol de frente"),
+                Photo(38, "Dormitorio con cabecera de madera"),
+                Photo(39, "Terraza privada con tina exterior")
+            ],
+            ["Wi-Fi", "Aire acondicionado", "Vista al mar", "Tina exterior", "Terraza",
+             "Caja fuerte", "Desayuno incluido"]),
+
+        "Suite Amanecer" => new(74,
+            "Suite estándar orientada al este. Luz de la mañana y terraza con desayunador.",
+            UnitStatus.Active,
+            [
+                Photo(40, "Suite con luz de la mañana"),
+                Photo(41, "Desayunador en la terraza")
+            ],
+            ["Wi-Fi", "Aire acondicionado", "Terraza", "Caja fuerte", "Desayuno incluido"]),
+
+        "Villa Arena" => new(180,
+            "Villa de dos plantas con alberca privada, cocina equipada y capacidad para seis adultos. La única con acceso para silla de ruedas en planta baja.",
+            UnitStatus.Active,
+            [
+                Photo(42, "Alberca privada de la villa al atardecer"),
+                Photo(43, "Salón de doble altura"),
+                Photo(44, "Cocina equipada con isla central"),
+                Photo(45, "Dormitorio principal con vestidor"),
+                Photo(46, "Segundo dormitorio con dos camas individuales"),
+                Photo(47, "Terraza superior con vista panorámica")
+            ],
+            ["Wi-Fi", "Aire acondicionado", "Alberca privada", "Vista al mar", "Accesible",
+             "Terraza", "Cocina equipada", "Caja fuerte", "TV por cable", "Estacionamiento",
+             "Chimenea"]),
+
+        // Sin fotos y retirado: es el caso que la tabla tiene que saber
+        // enseñar. Una unidad inactiva y sin portada no es un error de la
+        // semilla, es el estado real de un alojamiento que todavía no se ha
+        // dado de alta del todo, y la columna de media existe para localizarlo.
+        "Loft Salina" => new(46,
+            "Loft sobre la recepción, pendiente de reforma. Fuera del inventario hasta que termine.",
+            UnitStatus.Inactive,
+            [],
+            ["Wi-Fi", "Aire acondicionado"]),
+
+        _ => new(50, "", UnitStatus.Active, [], ["Wi-Fi"])
+    };
 
     private static Dictionary<string, Guid> SeedAddons(AppDbContext db, BookingMockService mock)
     {
@@ -889,5 +1525,244 @@ public static class DatabaseSeeder
         }
 
         return builder.ToString().Trim('-');
+    }
+
+    /// <summary>
+    /// Siembra la agenda pública del resort si está vacía.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Relativa a hoy, no a fechas fijas.</b> Se siembran la semana en
+    /// curso y la siguiente contando desde el día en que se ejecuta. Unas
+    /// fechas escritas a mano convertirían la agenda en pasado a las pocas
+    /// semanas, y «Actividades hoy» y el cuadrante semanal —que es lo que
+    /// esta pantalla enseña— saldrían siempre vacíos.
+    /// </para>
+    /// <para>
+    /// El patrón es el de un resort de verdad: lo mismo cada semana, con
+    /// clases diarias por la mañana y espectáculos el fin de semana. Un par
+    /// quedan sin publicar a propósito, para que se vea la diferencia entre
+    /// borrador y publicada sin tener que crear una.
+    /// </para>
+    /// </remarks>
+    private static async Task CompleteResortActivitiesAsync(
+        AppDbContext db,
+        ILogger log,
+        CancellationToken ct)
+    {
+        if (await db.ResortActivities.AnyAsync(ct))
+        {
+            return;
+        }
+
+        var propertyId = await db.Properties
+            .OrderBy(p => p.Name)
+            .Select(p => p.Id)
+            .FirstOrDefaultAsync(ct);
+
+        if (propertyId == Guid.Empty)
+        {
+            return;
+        }
+
+        // El lunes de esta semana. DayOfWeek pone el domingo en 0, así que se
+        // desplaza para que la semana empiece en lunes.
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+
+        // día de la semana (0 = lunes), título, descripción, ubicación,
+        // inicio, fin, cupo, publicada
+        var plan = new (int Day, string Title, string Description, string Location,
+            string Start, string? End, int? Capacity, bool Published)[]
+        {
+            (0, "Yoga frente al mar", "Sesión suave de hatha yoga al amanecer, con esterillas incluidas.", "Terraza Océano", "07:30", "08:30", 20, true),
+            (0, "Aqua fitness", "Ejercicio de bajo impacto dentro del agua, apto para todos los niveles.", "Alberca Principal", "10:00", "10:45", 18, true),
+            (1, "Yoga frente al mar", "Sesión suave de hatha yoga al amanecer, con esterillas incluidas.", "Terraza Océano", "07:30", "08:30", 20, true),
+            (1, "Meditación & Sonoterapia", "Cuencos tibetanos y respiración guiada para cerrar el día.", "Jardín Santuario", "18:00", "19:00", 15, true),
+            (2, "Yoga frente al mar", "Sesión suave de hatha yoga al amanecer, con esterillas incluidas.", "Terraza Océano", "07:30", "08:30", 20, true),
+            (2, "Aqua fitness", "Ejercicio de bajo impacto dentro del agua, apto para todos los niveles.", "Alberca Principal", "10:00", "10:45", 18, true),
+            (2, "Cata de vinos al atardecer", "Seis etiquetas de la región maridadas con quesos locales.", "Terraza Océano", "19:00", "20:30", 12, true),
+            (3, "Yoga frente al mar", "Sesión suave de hatha yoga al amanecer, con esterillas incluidas.", "Terraza Océano", "07:30", "08:30", 20, true),
+            (3, "Meditación & Sonoterapia", "Cuencos tibetanos y respiración guiada para cerrar el día.", "Jardín Santuario", "18:00", "19:00", 15, true),
+            (4, "Yoga frente al mar", "Sesión suave de hatha yoga al amanecer, con esterillas incluidas.", "Terraza Océano", "07:30", "08:30", 20, true),
+            (4, "Aqua fitness", "Ejercicio de bajo impacto dentro del agua, apto para todos los niveles.", "Alberca Principal", "10:00", "10:45", 18, true),
+            (4, "Sunset DJ Sessions", "Música en vivo y coctelería de autor mientras cae el sol.", "Beach Club", "18:30", "21:30", null, true),
+            (5, "Yoga frente al mar", "Sesión suave de hatha yoga al amanecer, con esterillas incluidas.", "Terraza Océano", "07:30", "08:30", 20, true),
+            (5, "Sunset DJ Sessions", "Música en vivo y coctelería de autor mientras cae el sol.", "Beach Club", "18:30", "21:30", null, true),
+
+            // Sin hora de fin: la proyección termina cuando termina la
+            // película, y la tabla tiene que saber enseñar solo la de inicio.
+            (5, "Cine bajo las estrellas", "Proyección al aire libre sobre la arena, con mantas y palomitas.", "Playa Privada", "20:30", null, null, true),
+
+            // Sin publicar: se confirma según el tiempo del fin de semana.
+            (6, "Torneo de voleibol en playa", "Equipos mixtos de cuatro, inscripción en recepción.", "Playa Privada", "16:00", "18:00", 24, false)
+        };
+
+        var activities = new List<E.ResortActivity>();
+
+        foreach (var week in new[] { 0, 1 })
+        {
+            foreach (var item in plan)
+            {
+                activities.Add(new E.ResortActivity
+                {
+                    Id = Guid.NewGuid(),
+                    PropertyId = propertyId,
+                    Title = item.Title,
+                    Description = item.Description,
+                    ActivityDate = monday.AddDays(week * 7 + item.Day),
+                    StartTime = TimeOnly.Parse(item.Start),
+                    EndTime = item.End is null ? null : TimeOnly.Parse(item.End),
+                    Location = item.Location,
+                    Capacity = item.Capacity,
+
+                    // La cata de la semana que viene sigue en borrador: falta
+                    // cerrar con el proveedor.
+                    IsPublished = item.Published
+                        && !(week == 1 && item.Title.StartsWith("Cata"))
+                });
+            }
+        }
+
+        db.ResortActivities.AddRange(activities);
+
+        await db.SaveChangesAsync(ct);
+
+        log.LogInformation(
+            "Agenda del resort sembrada: {Total} actividades entre el {Desde:dd/MM} y el {Hasta:dd/MM}.",
+            activities.Count, monday, monday.AddDays(13));
+    }
+
+    /// <summary>
+    /// Siembra la bandeja de solicitudes privadas si está vacía.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Relativa a hoy.</b> Las fechas deseadas se calculan como días desde
+    /// la ejecución, no escritas a mano: con fechas fijas los tramos
+    /// «Próximos 30 días» y «Próximos 90 días» del filtro quedarían vacíos a
+    /// las pocas semanas, y «Confirmadas (próximas)» marcaría cero.
+    /// </para>
+    /// <para>
+    /// <b>Una sola boda confirmada.</b> La tabla tiene un índice único
+    /// filtrado que no deja dos el mismo día, así que la semilla siembra una
+    /// confirmada y deja otra boda distinta en revisión sobre esa misma
+    /// fecha: es el choque que la pantalla tiene que saber explicar, y sin él
+    /// no habría forma de probar la regla sin inventarse datos a mano.
+    /// </para>
+    /// </remarks>
+    private static async Task CompletePrivateEventInquiriesAsync(
+        AppDbContext db,
+        ILogger log,
+        CancellationToken ct)
+    {
+        if (await db.PrivateEventInquiries.AnyAsync(ct))
+        {
+            return;
+        }
+
+        var propertyId = await db.Properties
+            .OrderBy(p => p.Name)
+            .Select(p => p.Id)
+            .FirstOrDefaultAsync(ct);
+
+        if (propertyId == Guid.Empty)
+        {
+            return;
+        }
+
+        // Los coordinadores son usuarios reales: AssignedToUserId es clave
+        // foránea contra auth.Users, así que no se puede inventar un nombre.
+        var staff = await db.Users
+            .Where(u => u.IsActive && u.PropertyId == propertyId)
+            .OrderBy(u => u.FullName)
+            .Select(u => u.Id)
+            .ToListAsync(ct);
+
+        Guid? Coordinator(int index) =>
+            staff.Count == 0 ? null : staff[index % staff.Count];
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var now = DateTime.UtcNow;
+
+        // días desde hoy, tipo, título, cliente, correo, teléfono, invitados,
+        // estado, coordinador (índice o -1), bloquea fecha, notas
+        var plan = new (int Days, PrivateEventType Type, string Title, string Client, string Email,
+            string? Phone, int Guests, InquiryStatus Status, int Staff, bool Blocks, string? Notes)[]
+        {
+            (18, PrivateEventType.Wedding, "Boda Sofía & Marc", "Sofía Rivera", "sofia.rivera@ejemplo.com",
+                "+52 998 114 2208", 65, InquiryStatus.Confirmed, 0, true,
+                "Ceremonia en la playa al atardecer y cena en la terraza. Quieren arco de flores blancas y música en vivo durante el cóctel."),
+
+            // Misma fecha que la anterior: el choque que la pantalla explica.
+            (18, PrivateEventType.Wedding, "Boda Fernanda & Luis", "Fernanda Caballero", "fer.caballero@ejemplo.com",
+                "+52 55 2240 7781", 90, InquiryStatus.InReview, 1, true,
+                "Preguntan por la misma fecha que otra pareja. Ofrecerles el sábado siguiente si no se libera."),
+
+            (5, PrivateEventType.PrivateDinner, "Cena privada aniversario Molina", "Andrea Molina", "andrea.molina@ejemplo.com",
+                "+52 984 330 1194", 12, InquiryStatus.Confirmed, 1, false,
+                "Mesa larga frente al mar, menú de mariscos. Alergia a los frutos secos en dos comensales."),
+
+            (2, PrivateEventType.Honeymoon, "Luna de miel Peralta", "Mariana Peralta", "mariana.peralta@ejemplo.com",
+                "+52 81 1902 4466", 2, InquiryStatus.New, -1, false,
+                "Llegan el viernes por la noche. Piden decoración en la habitación y desayuno tardío."),
+
+            (34, PrivateEventType.Corporate, "Retiro Corporativo Tech Nova", "Daniel Ortega", "d.ortega@technova-ejemplo.com",
+                "+52 33 2255 8800", 48, InquiryStatus.InReview, 0, false,
+                "Tres días con sala de juntas, coffee breaks y una cena de cierre. Piden factura y cotización por persona."),
+
+            (9, PrivateEventType.Corporate, "Convención regional Grupo Arena", "Patricia Lugo", "p.lugo@grupoarena-ejemplo.com",
+                "+52 998 771 3345", 120, InquiryStatus.New, -1, false,
+                "Grupo grande, piden bloqueo de unidades completo y transporte desde el aeropuerto."),
+
+            (61, PrivateEventType.Wedding, "Boda Hernández & Ruiz", "Camila Hernández", "camila.hdz@ejemplo.com",
+                "+52 55 6610 2093", 140, InquiryStatus.New, -1, true,
+                "Boda grande. Todavía comparando fechas entre febrero y marzo."),
+
+            (-12, PrivateEventType.PrivateDinner, "Cena de cumpleaños Arriaga", "Ricardo Arriaga", "r.arriaga@ejemplo.com",
+                null, 25, InquiryStatus.Discarded, 1, false,
+                "Se fueron con otro proveedor por precio. Volver a contactar el año que viene."),
+
+            (46, PrivateEventType.Honeymoon, "Luna de miel Santoro", "Giulia Santoro", "giulia.santoro@ejemplo.com",
+                "+39 348 221 7745", 2, InquiryStatus.InReview, 0, false,
+                "Escriben desde Italia. Preguntan por traslados y por una cena privada una de las noches.")
+        };
+
+        var inquiries = new List<E.PrivateEventInquiry>();
+        var received = 0;
+
+        foreach (var item in plan)
+        {
+            inquiries.Add(new E.PrivateEventInquiry
+            {
+                Id = Guid.NewGuid(),
+                PropertyId = propertyId,
+                EventType = item.Type,
+                Title = item.Title,
+                DesiredDate = today.AddDays(item.Days),
+                EstimatedGuests = item.Guests,
+                ClientName = item.Client,
+                ClientEmail = item.Email,
+                ClientPhone = item.Phone,
+                Notes = item.Notes,
+                BlocksWeddingDate = item.Blocks,
+                Status = item.Status,
+                AssignedToUserId = item.Staff < 0 ? null : Coordinator(item.Staff),
+
+                // Escalonadas hacia atrás: una bandeja en la que todo entró
+                // en el mismo segundo no deja ver qué lleva más tiempo sin
+                // contestar, que es justo lo que se mira al abrirla.
+                CreatedAtUtc = now.AddHours(-6 * ++received)
+            });
+        }
+
+        db.PrivateEventInquiries.AddRange(inquiries);
+
+        await db.SaveChangesAsync(ct);
+
+        log.LogInformation(
+            "Solicitudes privadas sembradas: {Total}, {Nuevas} sin atender.",
+            inquiries.Count,
+            inquiries.Count(i => i.Status == InquiryStatus.New));
     }
 }

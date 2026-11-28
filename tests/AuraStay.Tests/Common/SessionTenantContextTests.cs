@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
@@ -46,7 +46,7 @@ public class SessionTenantContextTests
     // ── La regla ──
 
     [Fact]
-    public void Un_Admin_con_su_propiedad_ve_esa_propiedad()
+    public void An_Admin_with_a_property_sees_that_property()
     {
         var scope = SessionTenantContext.ReadScope(Sesion(UserRole.Admin, Hotel.ToString()));
 
@@ -55,7 +55,7 @@ public class SessionTenantContextTests
     }
 
     [Fact]
-    public void Un_Staff_tambien_queda_atado_a_su_propiedad()
+    public void A_Staff_user_is_bound_to_their_property_too()
     {
         var scope = SessionTenantContext.ReadScope(Sesion(UserRole.Staff, OtroHotel.ToString()));
 
@@ -64,7 +64,7 @@ public class SessionTenantContextTests
     }
 
     [Fact]
-    public void El_SuperAdmin_lo_ve_todo_y_sin_propiedad()
+    public void The_SuperAdmin_sees_everything_and_has_no_property()
     {
         var scope = SessionTenantContext.ReadScope(Sesion(UserRole.SuperAdmin));
 
@@ -77,7 +77,7 @@ public class SessionTenantContextTests
     /// SuperAdmin sigue viéndolo todo y no queda encerrado en un hotel.
     /// </summary>
     [Fact]
-    public void El_rol_SuperAdmin_gana_a_la_claim_de_propiedad()
+    public void The_SuperAdmin_role_beats_the_property_claim()
     {
         var scope = SessionTenantContext.ReadScope(
             Sesion(UserRole.SuperAdmin, Hotel.ToString()));
@@ -88,13 +88,13 @@ public class SessionTenantContextTests
     // ── Todo lo dudoso cae en «no ve nada» ──
 
     [Fact]
-    public void Sin_principal_no_ve_nada()
+    public void With_no_principal_it_sees_nothing()
     {
         Assert.Equal(TenantScope.None, SessionTenantContext.ReadScope(null));
     }
 
     [Fact]
-    public void Sin_autenticar_no_ve_nada()
+    public void Unauthenticated_it_sees_nothing()
     {
         // Una identidad sin tipo de autenticación es anónima, aunque traiga
         // claims: así las construye el middleware cuando no hay cookie.
@@ -110,7 +110,7 @@ public class SessionTenantContextTests
     /// sin propiedad no es un SuperAdmin, es una sesión mal construida.
     /// </summary>
     [Fact]
-    public void Un_Admin_sin_claim_de_propiedad_NO_se_convierte_en_SuperAdmin()
+    public void An_Admin_without_a_property_claim_does_NOT_become_SuperAdmin()
     {
         var scope = SessionTenantContext.ReadScope(Sesion(UserRole.Admin));
 
@@ -125,7 +125,7 @@ public class SessionTenantContextTests
     [InlineData("0199c0de-0000-7000-8000-00000000000")]       // un dígito de menos
     [InlineData("00000000-0000-0000-0000-000000000000")]      // Guid.Empty
     [InlineData("' OR 1=1 --")]
-    public void Una_claim_de_propiedad_que_no_es_un_Guid_no_ve_nada(string valor)
+    public void A_property_claim_that_is_not_a_Guid_sees_nothing(string valor)
     {
         Assert.Equal(
             TenantScope.None,
@@ -137,7 +137,7 @@ public class SessionTenantContextTests
     /// una, ni la primera ni la última.
     /// </summary>
     [Fact]
-    public void Dos_claims_de_propiedad_no_ven_nada()
+    public void Two_property_claims_see_nothing()
     {
         var scope = SessionTenantContext.ReadScope(
             Sesion(UserRole.Admin, Hotel.ToString(), OtroHotel.ToString()));
@@ -146,7 +146,7 @@ public class SessionTenantContextTests
     }
 
     [Fact]
-    public void La_misma_propiedad_repetida_tampoco_vale()
+    public void The_same_property_repeated_is_not_valid_either()
     {
         var scope = SessionTenantContext.ReadScope(
             Sesion(UserRole.Admin, Hotel.ToString(), Hotel.ToString()));
@@ -157,7 +157,7 @@ public class SessionTenantContextTests
     // ── De dónde sale el principal ──
 
     [Fact]
-    public void En_una_peticion_HTTP_el_alcance_sale_del_HttpContext()
+    public void On_an_HTTP_request_the_scope_comes_from_the_HttpContext()
     {
         var tenant = Contexto(
             http: new DefaultHttpContext { User = Sesion(UserRole.Admin, Hotel.ToString()) });
@@ -171,7 +171,7 @@ public class SessionTenantContextTests
     /// tiene el <c>AuthenticationStateProvider</c>.
     /// </summary>
     [Fact]
-    public void En_un_circuito_el_alcance_sale_del_estado_de_autenticacion()
+    public void On_a_circuit_the_scope_comes_from_the_authentication_state()
     {
         var tenant = Contexto(
             http: null,
@@ -186,7 +186,7 @@ public class SessionTenantContextTests
     /// es preferible a colgar el circuito o a enseñar otro hotel.
     /// </summary>
     [Fact]
-    public void Un_estado_de_autenticacion_sin_completar_no_ve_nada()
+    public void An_incomplete_authentication_state_sees_nothing()
     {
         var pendiente = new TaskCompletionSource<AuthenticationState>();
 
@@ -197,7 +197,7 @@ public class SessionTenantContextTests
     }
 
     [Fact]
-    public void Sin_HttpContext_y_sin_proveedor_de_estado_no_ve_nada()
+    public void With_no_HttpContext_and_no_state_provider_it_sees_nothing()
     {
         var tenant = Contexto(http: null, estado: null);
 
@@ -210,7 +210,7 @@ public class SessionTenantContextTests
     /// debajo no reabre la sesión a otra propiedad a media pantalla.
     /// </summary>
     [Fact]
-    public void El_alcance_se_fija_una_sola_vez()
+    public void The_scope_is_resolved_only_once()
     {
         var context = new DefaultHttpContext { User = Sesion(UserRole.Admin, Hotel.ToString()) };
         var tenant = Contexto(http: context);
@@ -225,7 +225,7 @@ public class SessionTenantContextTests
     // ── Las herramientas de consola ──
 
     [Fact]
-    public void El_contexto_de_consola_lo_ve_todo()
+    public void The_console_context_sees_everything()
     {
         var consola = new SystemTenantContext();
 
@@ -245,7 +245,7 @@ public class SessionTenantContextTests
     /// el id dejaría de aparecer y esto fallaría.
     /// </remarks>
     [Fact]
-    public void El_SQL_generado_filtra_por_la_propiedad_de_la_sesion()
+    public void The_generated_SQL_filters_by_the_session_property()
     {
         using var db = Base(new AlcanceFijo(Hotel, false));
 
@@ -274,7 +274,7 @@ public class SessionTenantContextTests
     /// la pantalla sale vacía en vez de abrirse.
     /// </remarks>
     [Fact]
-    public void Sin_alcance_el_SQL_no_puede_devolver_filas()
+    public void With_no_scope_the_SQL_cannot_return_rows()
     {
         using var db = Base(new AlcanceFijo(null, false));
 

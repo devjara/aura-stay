@@ -1,0 +1,85 @@
+@* La tira de cuatro indicadores, con el mismo formato horizontal que el
+   resto del panel. Habla del catálogo entero, no de lo que el filtro deja
+   ver: es el contexto contra el que se lee la tabla filtrada. *@
+
+<div class="row g-3 mb-3">
+
+    <div class="col-xl-3 col-sm-6">
+        <div class="card custom-card">
+            <div class="card-body d-flex align-items-center gap-3">
+                <span class="avatar avatar-md bg-primary-transparent avatar-rounded">
+                    <i class="ti ti-calendar-event fs-5"></i>
+                </span>
+                <div>
+                    <span class="text-muted fs-12 d-block">Actividades hoy</span>
+                    <h4 class="fw-semibold mb-0">@Kpis.Today</h4>
+                    <span class="text-muted fs-11">@TodayLabel</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-sm-6">
+        <div class="card custom-card">
+            <div class="card-body d-flex align-items-center gap-3">
+                <span class="avatar avatar-md bg-info-transparent avatar-rounded">
+                    <i class="ti ti-calendar-stats fs-5"></i>
+                </span>
+                <div>
+                    <span class="text-muted fs-12 d-block">Próximos 7 días</span>
+                    <h4 class="fw-semibold mb-0">@Kpis.NextSevenDays</h4>
+                    <span class="text-muted fs-11">Contando hoy</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-sm-6">
+        <div class="card custom-card">
+            <div class="card-body d-flex align-items-center gap-3">
+                <span class="avatar avatar-md bg-success-transparent avatar-rounded">
+                    <i class="ti ti-world-share fs-5"></i>
+                </span>
+                <div>
+                    <span class="text-muted fs-12 d-block">Publicadas en web</span>
+                    <h4 class="fw-semibold mb-0">@Kpis.PublishedLabel</h4>
+                    <span class="text-muted fs-11">@DraftsLabel</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-sm-6">
+        <div class="card custom-card">
+            <div class="card-body d-flex align-items-center gap-3">
+                <span class="avatar avatar-md bg-warning-transparent avatar-rounded">
+                    <i class="ti ti-users fs-5"></i>
+                </span>
+                <div>
+                    <span class="text-muted fs-12 d-block">Con cupo limitado</span>
+                    <h4 class="fw-semibold mb-0">@Kpis.WithCapacity</h4>
+                    <span class="text-muted fs-11">El resto es de acceso libre</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public AgendaKpis Kpis { get; set; } = AgendaKpis.Empty;
+
+    private string TodayLabel => Kpis.Today switch
+    {
+        0 => "Sin nada programado",
+        1 => "Una en el programa",
+        _ => "En el programa del día"
+    };
+
+    private string DraftsLabel => (Kpis.Total - Kpis.Published) switch
+    {
+        0 => "Ninguna sin publicar",
+        1 => "Una sigue en borrador",
+        var n => $"{n} siguen en borrador"
+    };
+}

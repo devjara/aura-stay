@@ -1,0 +1,16 @@
+@using AuraStay.Web.Features.Hospitality.Payments
+@using AuraStay.Web.Features.Hospitality.Payments.Models
+@using AuraStay.Web.Features.Hospitality.Payments.Services
+
+@* Money vive en Reservaciones, que es su dueño. *@
+@using AuraStay.Web.Features.Hospitality.Bookings.Models
+
+@* El dominio NO se importa entero, por lo mismo que en Unidades: BookingStatus
+   y BookingSource existen con ese nombre en Bookings.Models y las dos
+   importaciones juntas dejarían el nombre ambiguo.
+
+   Aquí además hay un choque propio: Bookings.Models tiene su propio enum
+   PaymentMethod, que es el del mock de reservas y NO es el PaymentProvider de
+   core.Payments. Se parecen lo bastante para confundirlos, así que el de la
+   base se nombra siempre `D.PaymentProvider` y no queda duda de cuál es. *@
+@using D = AuraStay.Web.Common.Domain

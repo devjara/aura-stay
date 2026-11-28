@@ -1,0 +1,88 @@
+@typeparam TItem
+
+@* El paginador que comparten las listas de esta pestaña.
+
+   Se pinta en cuanto hay una fila, aunque quepa todo en una página. Antes se
+   escondía con una sola página y el resultado era peor: unas tablas lo
+   tenían y otras no según el día, y eso se lee como que a unas se les olvidó
+   el paginador, no como que no les hace falta. Con una sola página los
+   botones salen desactivados y el «1–3 de 3» sigue diciendo cuántos hay.
+
+   Con la lista vacía no se pinta: encima ya está el mensaje de «sin llegadas
+   este día», y un paginador debajo de eso no pagina nada.
+
+   Nunca sale en papel: `d-print-none`. *@
+
+@if (Slice.TotalItems > 0)
+{
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 px-3 py-2 border-top d-print-none">
+        <span class="text-muted fs-11">@Slice.RangeLabel</span>
+
+        <nav aria-label="@Label">
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item @(Slice.Page == 1 ? "disabled" : "")">
+                    <button type="button" class="page-link" @onclick="() => Go(Slice.Page - 1)">
+                        Anterior
+                    </button>
+                </li>
+
+                @* La primera y la última siempre a la vista: sin ellas, volver
+                   al principio de una lista larga es pulsar «Anterior» nueve
+                   veces. *@
+                @if (!Slice.Window.Contains(1))
+                {
+                    <li class="page-item">
+                        <button type="button" class="page-link" @onclick="() => Go(1)">1</button>
+                    </li>
+                    <li class="page-item disabled"><span class="page-link">…</span></li>
+                }
+
+                @* La variable no se llama `page`: a principio de línea
+                   Razor lee `@page` como la directiva de ruta y el error que
+                   da no menciona el bucle. *@
+                @foreach (var number in Slice.Window)
+                {
+                    <li class="page-item @(number == Slice.Page ? "active" : "")" @key="number">
+                        <button type="button" class="page-link"
+                                aria-current="@(number == Slice.Page ? "page" : null)"
+                                @onclick="() => Go(number)">
+                            @number
+                        </button>
+                    </li>
+                }
+
+                @if (!Slice.Window.Contains(Slice.TotalPages))
+                {
+                    <li class="page-item disabled"><span class="page-link">…</span></li>
+                    <li class="page-item">
+                        <button type="button" class="page-link"
+                                @onclick="() => Go(Slice.TotalPages)">
+                            @Slice.TotalPages
+                        </button>
+                    </li>
+                }
+
+                <li class="page-item @(Slice.Page == Slice.TotalPages ? "disabled" : "")">
+                    <button type="button" class="page-link" @onclick="() => Go(Slice.Page + 1)">
+                        Siguiente
+                    </button>
+                </li>
+            </ul>
+        </nav>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public PageSlice<TItem> Slice { get; set; } = PageSlice<TItem>.Empty;
+
+    [Parameter, EditorRequired]
+    public EventCallback<int> PageChanged { get; set; }
+
+    /// <summary>Para el lector de pantalla: «Páginas de llegadas».</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    private Task Go(int page) =>
+        PageChanged.InvokeAsync(Math.Clamp(page, 1, Slice.TotalPages));
+}

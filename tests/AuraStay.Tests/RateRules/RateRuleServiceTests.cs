@@ -1,4 +1,4 @@
-using AuraStay.Web.Features.Hospitality.Bookings.Services;
+﻿using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using AuraStay.Web.Features.Hospitality.RateRules.Models;
 using AuraStay.Web.Features.Hospitality.RateRules.Services;
 using Xunit;
@@ -42,7 +42,7 @@ public class RateRuleServiceTests
     /// hace honesto el aviso de cobertura incompleta.
     /// </summary>
     [Fact]
-    public void Sin_regla_que_aplique_se_cobra_la_tarifa_base()
+    public void With_no_rule_applying_the_base_rate_is_charged()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -53,7 +53,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public async Task Gana_la_regla_de_mayor_prioridad()
+    public async Task The_highest_priority_rule_wins()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -79,7 +79,7 @@ public class RateRuleServiceTests
     /// intención de quien la añade para corregir la anterior.
     /// </summary>
     [Fact]
-    public async Task A_igual_prioridad_gana_la_mas_reciente()
+    public async Task On_equal_priority_the_most_recent_wins()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -107,7 +107,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public async Task Una_regla_apagada_no_gana_nunca()
+    public async Task A_switched_off_rule_never_wins()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -123,7 +123,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public async Task Una_regla_no_alcanza_a_una_unidad_distinta()
+    public async Task A_rule_does_not_reach_a_different_unit()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -134,7 +134,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public async Task Los_dias_de_la_semana_deciden_que_noches_cobra()
+    public async Task The_weekdays_decide_which_nights_it_charges()
     {
         var store = Build();
         var unit = store.Units[0].Name;
@@ -163,7 +163,7 @@ public class RateRuleServiceTests
     /// Si discreparan, el aviso prometería un precio que no se cobra.
     /// </summary>
     [Fact]
-    public async Task El_veredicto_del_aviso_coincide_con_quien_cobra()
+    public async Task The_warning_verdict_agrees_with_who_charges()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -193,7 +193,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public async Task Un_traslape_entre_dias_ajenos_no_se_reporta()
+    public async Task An_overlap_between_disjoint_days_is_not_reported()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -210,7 +210,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public async Task El_traslape_cuenta_solo_las_noches_de_verdad_compartidas()
+    public async Task The_overlap_counts_only_the_truly_shared_nights()
     {
         var store = Build();
         var unit = store.Units[0].Name;
@@ -236,7 +236,7 @@ public class RateRuleServiceTests
     /// perdería todo su valor.
     /// </summary>
     [Fact]
-    public async Task Al_editar_una_regla_no_se_reporta_contra_si_misma()
+    public async Task When_editing_a_rule_it_is_not_reported_against_itself()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -255,7 +255,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public async Task Las_reglas_apagadas_no_generan_aviso_de_traslape()
+    public async Task Switched_off_rules_raise_no_overlap_warning()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -269,7 +269,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public async Task Un_borrador_mal_formado_no_reporta_traslapes()
+    public async Task A_malformed_draft_reports_no_overlaps()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -287,7 +287,7 @@ public class RateRuleServiceTests
     // ───────────────────────── Comandos ─────────────────────────
 
     [Fact]
-    public async Task El_alta_en_lote_crea_la_misma_regla_en_cada_unidad()
+    public async Task A_bulk_create_makes_the_same_rule_on_every_unit()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -317,7 +317,7 @@ public class RateRuleServiceTests
     /// regla de fin de semana para poder meter un festivo encima.
     /// </summary>
     [Fact]
-    public async Task Un_traslape_no_impide_crear_la_regla()
+    public async Task An_overlap_does_not_prevent_creating_the_rule()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -336,7 +336,7 @@ public class RateRuleServiceTests
     [Theory]
     [InlineData(0)]        // sin tarifa
     [InlineData(-500)]     // tarifa negativa
-    public async Task Una_tarifa_no_positiva_no_crea_regla(decimal rate)
+    public async Task A_non_positive_rate_creates_no_rule(decimal rate)
     {
         var store = Build();
         var far = FarFuture(store);
@@ -349,7 +349,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public async Task Un_borrador_sin_unidades_sin_dias_o_al_reves_no_crea_regla()
+    public async Task A_draft_with_no_units_or_no_days_creates_no_rule()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -370,7 +370,7 @@ public class RateRuleServiceTests
     /// editar daría ventaja a una regla solo por haberle corregido una errata.
     /// </summary>
     [Fact]
-    public async Task Editar_no_cambia_la_unidad_ni_la_fecha_de_alta()
+    public async Task Editing_changes_neither_the_unit_nor_the_creation_date()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -397,7 +397,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public async Task Editar_con_datos_invalidos_no_toca_la_regla()
+    public async Task Editing_with_invalid_data_does_not_touch_the_rule()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -419,7 +419,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public async Task Editar_algo_que_no_existe_devuelve_null()
+    public async Task Editing_something_that_does_not_exist_returns_null()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -432,7 +432,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public async Task Apagar_una_regla_la_saca_del_precio_sin_borrarla()
+    public async Task Switching_a_rule_off_removes_it_from_pricing_without_deleting_it()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -454,7 +454,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public async Task Borrar_una_regla_devuelve_las_noches_a_la_siguiente()
+    public async Task Deleting_a_rule_hands_its_nights_to_the_next_one()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -473,7 +473,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public async Task Borrar_algo_que_no_existe_no_revienta()
+    public async Task Deleting_something_that_does_not_exist_does_not_blow_up()
     {
         var store = Build();
 
@@ -488,7 +488,7 @@ public class RateRuleServiceTests
     /// distintos, la tabla enseñaría una jerarquía que el motor no respeta.
     /// </summary>
     [Fact]
-    public async Task La_lista_ordena_por_fase_y_despues_por_prioridad()
+    public async Task The_list_sorts_by_phase_then_by_priority()
     {
         var store = Build();
         var today = store.Today;
@@ -508,7 +508,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public async Task Los_kpis_no_cambian_al_filtrar()
+    public async Task The_kpis_do_not_change_when_filtering()
     {
         var store = Build();
 
@@ -524,7 +524,7 @@ public class RateRuleServiceTests
     /// diría que se está cobrando algo que no se cobra.
     /// </summary>
     [Fact]
-    public void Vigentes_hoy_cuenta_solo_lo_que_cobra_esta_noche()
+    public void Current_today_counts_only_what_charges_tonight()
     {
         var store = Build();
         var today = store.Today;
@@ -536,7 +536,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public void La_proxima_temporada_es_la_regla_futura_mas_cercana()
+    public void The_next_season_is_the_nearest_future_rule()
     {
         var store = Build();
         var today = store.Today;
@@ -556,7 +556,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public void La_cobertura_cuenta_unidades_con_al_menos_una_regla_encendida()
+    public void Coverage_counts_units_with_at_least_one_rule_switched_on()
     {
         var store = Build();
         var kpis = store.CalculateKpis();
@@ -577,7 +577,7 @@ public class RateRuleServiceTests
     /// aviso de cobertura tiene que decirlo.
     /// </summary>
     [Fact]
-    public async Task Apagar_la_ultima_regla_de_una_unidad_la_deja_descubierta()
+    public async Task Switching_off_the_last_rule_of_a_unit_leaves_it_uncovered()
     {
         var store = Build();
         var far = FarFuture(store);
@@ -600,7 +600,7 @@ public class RateRuleServiceTests
     /// los cinco estados del filtro y el aviso de cobertura.
     /// </summary>
     [Fact]
-    public void El_seed_cubre_los_casos_que_la_pantalla_tiene_que_poder_mostrar()
+    public void The_seed_covers_the_cases_the_screen_must_be_able_to_show()
     {
         var store = Build();
         var today = store.Today;
@@ -628,7 +628,7 @@ public class RateRuleServiceTests
     /// aclarar: si el seed no lo tuviera, la demo no podría enseñarla.
     /// </summary>
     [Fact]
-    public void El_seed_trae_un_traslape_real_que_la_prioridad_resuelve()
+    public void The_seed_brings_a_real_overlap_that_priority_resolves()
     {
         var store = Build();
 
@@ -651,7 +651,7 @@ public class RateRuleServiceTests
     }
 
     [Fact]
-    public void Toda_regla_del_seed_tiene_nombre_autor_y_tarifa_positiva()
+    public void Every_seeded_rule_has_a_name_an_author_and_a_positive_rate()
     {
         var store = Build();
 
@@ -672,7 +672,7 @@ public class RateRuleServiceTests
     /// empuja Navidad al año siguiente cuando hace falta.
     /// </summary>
     [Fact]
-    public void La_temporada_de_navidad_del_seed_nunca_queda_expirada()
+    public void The_seeded_christmas_season_never_ends_up_expired()
     {
         var store = Build();
 

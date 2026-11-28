@@ -3,7 +3,7 @@
 @inject AvailabilityMockService Store
 @inject BookingMockService Bookings
 @inject PropertyService Property
-
+@inject IBookingStore BookingStore
 @*
     Vista de Disponibilidad (Features/Hospitality/Availability).
 
@@ -93,7 +93,7 @@ else
 
 <NewBookingModal IsOpen="_showNewBooking"
                  Units="Bookings.Units"
-                 AvailableAddons="Bookings.AvailableAddons"
+                 AvailableAddons="_addons"
                  Preset="_bookingPreset"
                  OnClose="CloseNewBooking"
                  OnCreate="CreateBookingAsync" />
@@ -184,6 +184,8 @@ else
     private Booking? _selected;
     private ManualBlock? _blockDetail;
 
+    private IReadOnlyList<BookingAddon> _addons = [];
+
     private bool _showNewBooking;
     private bool _showQuickBlock;
     private NewBookingModal.BookingPreset? _bookingPreset;
@@ -207,11 +209,13 @@ else
             Size = WindowSize.Fortnight
         };
 
+        _addons = await BookingStore.GetAddonsAsync();
+
         // Sin propiedad en la sesión se deja encendido, que es como venía
         // hardcodeado: esconder el botón por no poder leer el ajuste sería
         // quitarle a recepción una herramienta por un fallo de sesión.
         WhatsAppEnabled = (await Property.GetAsync())?.WhatsAppEnabled ?? true;
-
+        
         await ReloadAsync();
     }
 

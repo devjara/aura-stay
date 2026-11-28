@@ -1,4 +1,4 @@
-/// <summary>
+﻿/// <summary>
 /// Menú lateral de AuraStay. Refleja 1:1 los módulos y vertical slices del SPEC.
 ///
 /// Convención de <c>type</c> en este proyecto:
@@ -115,8 +115,13 @@ public class MenuDataService
                     icon: "ti ti-building-community"
                 ),
                 // Features/Hospitality/Units
+                //
+                // La ruta se queda en ingles, como las otras nueve del modulo.
+                // El SPEC de la vista pedia /hospitality/inventario/unidades,
+                // pero mezclar idiomas en una ruta rompe el patron justo donde
+                // mas se ve, que es la barra de direcciones.
                 new MainMenuItems(
-                    type: "empty",
+                    type: "link",
                     title: "Unidades",
                     path: "/hospitality/units",
                     icon: "ti ti-bed"
@@ -129,8 +134,10 @@ public class MenuDataService
         new MainMenuItems(menuTitle: "Operación"),
 
         // Features/Hospitality/Payments · PaymentService + Webhooks
+        // La ruta se queda en inglés como las otras diez del módulo, aunque
+        // el grupo del menú se lea «Operación».
         new MainMenuItems(
-            type: "empty",
+            type: "link",
             title: "Pagos",
             path: "/hospitality/payments",
             icon: "ti ti-credit-card"
@@ -138,7 +145,7 @@ public class MenuDataService
 
         // Features/Hospitality/IcalSync · IcalSyncService + BackgroundService
         new MainMenuItems(
-            type: "empty",
+            type: "link",
             title: "Sincronización iCal",
             path: "/hospitality/ical-sync",
             icon: "ti ti-refresh"
@@ -146,7 +153,7 @@ public class MenuDataService
 
         // Features/Hospitality/Reporting · ReportingService + PDF Llegadas
         new MainMenuItems(
-            type: "empty",
+            type: "link",
             title: "Reportes",
             path: "/hospitality/reporting",
             icon: "ti ti-file-analytics"
@@ -185,13 +192,13 @@ public class MenuDataService
             children: new MainMenuItems[]
             {
                 new MainMenuItems(
-                    type: "empty",
+                    type: "link",
                     title: "Agenda del resort",
                     path: "/events/agenda",
                     icon: "ti ti-calendar-event"
                 ),
                 new MainMenuItems(
-                    type: "empty",
+                    type: "link",
                     title: "Solicitudes privadas",
                     path: "/events/leads",
                     icon: "ti ti-users"

@@ -1,0 +1,408 @@
+@using FlatpickrBlazor
+@using FlatpickrBlazor.Components
+@using AuraStay.Web.Common.Domain
+@using AuraStay.Web.Common.Ui
+
+@*
+    Alta y edición de una solicitud.
+
+    Mismo patrón de overlay que el resto de la app, y la fecha con el
+    Flatpickr del tema, como en Cupones, Pagos y Agenda.
+*@
+
+@if (_overlay.IsMounted)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="@Title">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h6 class="modal-title">
+                        <i class="@(IsEditing ? "ti ti-pencil" : "ti ti-mail-plus") me-1 text-muted"></i>@Title
+                    </h6>
+                    <button type="button" class="btn-close" aria-label="Cerrar" @onclick="OnClose"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    @if (_error is { } error)
+                    {
+                        <div class="alert alert-danger py-2 fs-12 mb-3" role="alert">
+                            <i class="ti ti-alert-circle me-1"></i>@error
+                        </div>
+                    }
+
+                    @* Informativo, no bloqueante: avisa de que esa fecha ya
+                       tiene boda mientras se escribe, para no descubrirlo al
+                       darle a guardar. Quien impide guardar es el servicio,
+                       y solo si se intenta confirmar. *@
+                    @if (_clash is { } clash && _blocksDate)
+                    {
+                        <div class="alert alert-warning py-2 fs-12 mb-3" role="status">
+                            <i class="ti ti-alert-triangle me-1"></i>@clash.Message
+                        </div>
+                    }
+
+                    <div class="row g-3">
+
+                        <div class="col-md-7">
+                            <label class="form-label fs-12" for="iq-title">Título del evento</label>
+                            <input id="iq-title" type="text" class="form-control"
+                                   placeholder="Boda Familia Rivera" maxlength="180"
+                                   value="@_title" @oninput="OnTitleInput" />
+                        </div>
+
+                        <div class="col-md-5">
+                            <label class="form-label fs-12" for="iq-type">Tipo de evento</label>
+                            <select id="iq-type" class="form-select"
+                                    value="@_type" @onchange="OnTypeChanged">
+                                @foreach (var type in EventTypeText.All)
+                                {
+                                    <option value="@type" @key="type">@EventTypeText.Label(type)</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-md-7">
+                            <label class="form-label fs-12" for="iq-date">Fecha deseada</label>
+                            <Flatpickr id="iq-date" class="form-control"
+                                       placeholder="Elige el día"
+                                       Options="_dateOptions" OnChange="OnDateChanged" />
+                        </div>
+
+                        <div class="col-md-5">
+                            <label class="form-label fs-12" for="iq-guests">Invitados estimados</label>
+                            <input id="iq-guests" type="number" class="form-control"
+                                   min="1" max="5000"
+                                   value="@_guests" @onchange="OnGuestsChanged" />
+                            @if (_guests > InquiryRow.GroupThreshold)
+                            {
+                                <span class="text-muted fs-11">
+                                    Por encima de @InquiryRow.GroupThreshold: cuenta como grupo.
+                                </span>
+                            }
+                        </div>
+
+                        <div class="col-12 border-top pt-3">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label fs-12" for="iq-client">Nombre del cliente</label>
+                                    <input id="iq-client" type="text" class="form-control"
+                                           placeholder="Sofía Rivera" maxlength="150"
+                                           value="@_clientName" @oninput="OnClientNameInput" />
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label fs-12" for="iq-email">Correo electrónico</label>
+                                    <input id="iq-email" type="email" class="form-control"
+                                           placeholder="sofia@ejemplo.com" maxlength="150"
+                                           value="@_email" @oninput="OnEmailInput" />
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label fs-12" for="iq-phone">Teléfono / WhatsApp</label>
+                                    <input id="iq-phone" type="tel" class="form-control"
+                                           placeholder="+52 998 000 0000" maxlength="40"
+                                           value="@_phone" @oninput="OnPhoneInput" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fs-12" for="iq-coordinator">Coordinador asignado</label>
+                            <select id="iq-coordinator" class="form-select"
+                                    value="@(_coordinatorId?.ToString() ?? "")"
+                                    @onchange="OnCoordinatorChanged">
+                                <option value="">Sin asignar</option>
+                                @foreach (var person in Coordinators)
+                                {
+                                    <option value="@person.Id" @key="person.Id">@person.Name</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fs-12" for="iq-status">Estado</label>
+                            <select id="iq-status" class="form-select"
+                                    value="@_status" @onchange="OnStatusChanged">
+                                @foreach (var status in StatusText.All)
+                                {
+                                    <option value="@status" @key="status">@StatusText.Label(status)</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch" id="iq-blocks"
+                                       checked="@_blocksDate" @onchange="OnBlocksChanged" />
+                                <label class="form-check-label fs-12" for="iq-blocks">
+                                    Bloquea fecha de boda (máximo 1 boda confirmada por día)
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fs-12" for="iq-notes">Notas y requerimientos</label>
+                            <textarea id="iq-notes" class="form-control" rows="3" maxlength="1500"
+                                      placeholder="Lo que el cliente pide: montaje, menú, horarios, visión del día."
+                                      @oninput="OnNotesInput">@_notes</textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">Cancelar</button>
+                    <button type="button" class="btn btn-primary btn-sm"
+                            disabled="@(_saving || _title.Trim().Length == 0)"
+                            @onclick="SubmitAsync">
+                        @if (_saving)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" role="status">
+                                <span class="visually-hidden">Guardando…</span>
+                            </span>
+                        }
+                        @(IsEditing ? "Guardar cambios" : "Crear solicitud")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>La solicitud que se edita, o <c>null</c> para dar de alta.</summary>
+    [Parameter]
+    public InquiryRow? Editing { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Coordinator> Coordinators { get; set; } = [];
+
+    /// <summary>Fecha con la que arranca un alta nueva.</summary>
+    [Parameter]
+    public DateOnly DefaultDate { get; set; }
+
+    /// <summary>Invitados con los que arranca un alta nueva (precarga por URL).</summary>
+    [Parameter]
+    public int DefaultGuests { get; set; } = 2;
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Devuelve el mensaje de error, o <c>null</c> si guardó.</summary>
+    [Parameter]
+    public Func<InquiryDraft, Task<string?>>? OnSubmit { get; set; }
+
+    /// <summary>Busca la boda que ya ocupe esa fecha, para el aviso en vivo.</summary>
+    [Parameter]
+    public Func<DateOnly, Guid?, Task<WeddingClash?>>? LookupClash { get; set; }
+
+    private OverlayAnimator _overlay = null!;
+    private FlatpickrOptions _dateOptions = new();
+
+    private string _title = "";
+    private string _clientName = "";
+    private string _email = "";
+    private string _phone = "";
+    private string _notes = "";
+    private PrivateEventType _type = PrivateEventType.Wedding;
+    private InquiryStatus _status = InquiryStatus.New;
+    private DateOnly _date;
+    private int _guests = 2;
+    private Guid? _coordinatorId;
+    private bool _blocksDate = true;
+
+    private WeddingClash? _clash;
+    private bool _saving;
+    private string? _error;
+
+    private bool IsEditing => Editing is not null;
+
+    private string Title => IsEditing ? "Editar solicitud" : "Nueva solicitud";
+
+    protected override void OnInitialized() =>
+        _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            if (!_overlay.IsMounted)
+            {
+                Reset();
+                _overlay.RequestOpen();
+
+                await RefreshClashAsync();
+            }
+        }
+        else if (_overlay.IsMounted)
+        {
+            await _overlay.LeaveAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    private void Reset()
+    {
+        _error = null;
+        _saving = false;
+        _clash = null;
+
+        if (Editing is { } row)
+        {
+            _title = row.Title;
+            _type = row.EventType;
+            _date = row.DesiredDate;
+            _guests = row.EstimatedGuests;
+            _clientName = row.ClientName;
+            _email = row.ClientEmail;
+            _phone = row.ClientPhone ?? "";
+            _notes = row.Notes ?? "";
+            _blocksDate = row.BlocksWeddingDate;
+            _status = row.Status;
+            _coordinatorId = row.AssignedToUserId;
+        }
+        else
+        {
+            _title = "";
+            _type = PrivateEventType.Wedding;
+            _date = DefaultDate;
+            _guests = DefaultGuests;
+            _clientName = "";
+            _email = "";
+            _phone = "";
+            _notes = "";
+            _blocksDate = true;
+            _status = InquiryStatus.New;
+            _coordinatorId = null;
+        }
+
+        BuildDateOptions();
+    }
+
+    private void BuildDateOptions() =>
+        _dateOptions = new FlatpickrOptions
+        {
+            DateFormat = "Y-m-d",
+            Locale = "es",
+            EnableTime = false,
+            DefaultDate = [_date.ToString("yyyy-MM-dd")]
+        };
+
+    private void OnDateChanged(List<DateTimeOffset> dates)
+    {
+        if (dates.Count == 0)
+            return;
+
+        _date = DateOnly.FromDateTime(dates[0].Date);
+
+        // OnChange es un Action, no un EventCallback: hay que volver al
+        // contexto del circuito a mano.
+        _ = InvokeAsync(async () =>
+        {
+            await RefreshClashAsync();
+            StateHasChanged();
+        });
+    }
+
+    /// <summary>
+    /// Al elegir «Boda» se marca el bloqueo de fecha solo.
+    /// </summary>
+    /// <remarks>
+    /// Es lo que una boda significa aquí, y dejarlo a mano haría que la regla
+    /// de una por día dependiera de que alguien se acuerde del interruptor.
+    /// Al pasar a otro tipo se desmarca, porque una cena privada no reserva
+    /// el día en exclusiva.
+    /// </remarks>
+    private async Task OnTypeChanged(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<PrivateEventType>(e.Value?.ToString(), out var type))
+            return;
+
+        _type = type;
+        _blocksDate = type == PrivateEventType.Wedding;
+
+        await RefreshClashAsync();
+    }
+
+    private async Task OnBlocksChanged(ChangeEventArgs e)
+    {
+        _blocksDate = e.Value is true;
+
+        await RefreshClashAsync();
+    }
+
+    private async Task RefreshClashAsync()
+    {
+        if (LookupClash is null || !_blocksDate)
+        {
+            _clash = null;
+
+            return;
+        }
+
+        _clash = await LookupClash(_date, Editing?.Id);
+    }
+
+    private void OnGuestsChanged(ChangeEventArgs e) =>
+        _guests = int.TryParse(e.Value?.ToString(), out var n) && n > 0
+            ? Math.Min(n, 5000)
+            : 1;
+
+    private void OnStatusChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<InquiryStatus>(e.Value?.ToString(), out var status))
+            _status = status;
+    }
+
+    private void OnCoordinatorChanged(ChangeEventArgs e) =>
+        _coordinatorId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null;
+
+    // Como métodos y no como lambdas en el atributo: el texto vacío al que
+    // caen se escribe "" en C#, y dentro de un atributo Razor delimitado por
+    // comillas eso no hay forma de escribirlo sin pelearse con el escapado.
+    private void OnTitleInput(ChangeEventArgs e) => _title = Text(e);
+
+    private void OnClientNameInput(ChangeEventArgs e) => _clientName = Text(e);
+
+    private void OnEmailInput(ChangeEventArgs e) => _email = Text(e);
+
+    private void OnPhoneInput(ChangeEventArgs e) => _phone = Text(e);
+
+    private void OnNotesInput(ChangeEventArgs e) => _notes = Text(e);
+
+    private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
+
+    private async Task SubmitAsync()
+    {
+        if (OnSubmit is null)
+            return;
+
+        _saving = true;
+        _error = null;
+
+        var draft = new InquiryDraft(
+            Editing?.Id,
+            _title,
+            _type,
+            _date,
+            _guests,
+            _clientName,
+            _email,
+            _phone,
+            _notes,
+            _blocksDate,
+            _status,
+            _coordinatorId);
+
+        _error = await OnSubmit(draft);
+        _saving = false;
+    }
+}

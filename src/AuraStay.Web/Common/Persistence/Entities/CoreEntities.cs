@@ -1,4 +1,4 @@
-using AuraStay.Web.Common.Domain;
+﻿using AuraStay.Web.Common.Domain;
 
 namespace AuraStay.Web.Common.Persistence.Entities;
 
@@ -75,6 +75,20 @@ public class Unit
 
     public int? AreaSqm { get; set; }
     public UnitStatus Status { get; set; } = UnitStatus.Active;
+
+    /// <summary>
+    /// Token de la ruta pública <c>/api/ical/{unitId}/{token}.ics</c>.
+    /// </summary>
+    /// <remarks>
+    /// Va en la unidad y no en el feed porque el enlace que se exporta es uno
+    /// por unidad: el mismo se pega en Booking, en Airbnb y en quien venga
+    /// después. <see cref="IcalFeed.ExportToken"/> es anterior y asume uno
+    /// por plataforma, que obligaría a dar de alta un feed de importación
+    /// solo para poder exportar.
+    ///
+    /// Nulo mientras nadie haya pedido el enlace de esa unidad.
+    /// </remarks>
+    public string? IcalExportToken { get; set; }
 
     /// <summary>Una unidad con historial no se borra: se marca.</summary>
     public bool IsDeleted { get; set; }
@@ -452,6 +466,23 @@ public class Payment
     public string? ProviderEventId { get; set; }
 
     public string? ProviderPaymentRef { get; set; }
+
+    /// <summary>
+    /// El cobro que este movimiento revierte. Solo tiene valor en las filas
+    /// <see cref="PaymentType.Refund"/>; en un cobro es <c>null</c>.
+    /// </summary>
+    /// <remarks>
+    /// Sin esta columna un reembolso parcial no se puede controlar: habría que
+    /// adivinar a qué cobro pertenece comparando referencias, y
+    /// <see cref="ProviderPaymentRef"/> es anulable, así que la adivinanza
+    /// falla justo en los cobros en efectivo, que son los que más se
+    /// reembolsan en recepción.
+    /// </remarks>
+    public Guid? RefundsPaymentId { get; set; }
+
+    /// <summary>Motivo breve del reembolso. Solo en filas de reembolso.</summary>
+    public string? RefundReason { get; set; }
+
     public PaymentType PaymentType { get; set; }
     public decimal Amount { get; set; }
     public string Currency { get; set; } = "MXN";
@@ -479,6 +510,10 @@ public class IcalFeed
     public string ExportToken { get; set; } = "";
 
     public DateTime? LastSyncedAtUtc { get; set; }
+
+    /// <summary>Cuántos eventos trajo la última sincronización que fue bien.</summary>
+    public int LastEventCount { get; set; }
+
     public SyncStatus? LastSyncStatus { get; set; }
     public string? LastSyncError { get; set; }
     public bool IsActive { get; set; } = true;

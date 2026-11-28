@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace AuraStay.Web.Common.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261126210208_IdentityEnAuthUsers")]
-    partial class IdentityEnAuthUsers
+    [Migration("20261127013527_BookingCheckInAndCheckOutTime")]
+    partial class BookingCheckInAndCheckOutTime
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -111,8 +111,14 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<DateOnly>("CheckIn")
                         .HasColumnType("date");
 
+                    b.Property<TimeOnly?>("CheckInTime")
+                        .HasColumnType("time");
+
                     b.Property<DateOnly>("CheckOut")
                         .HasColumnType("date");
+
+                    b.Property<TimeOnly?>("CheckOutTime")
+                        .HasColumnType("time");
 
                     b.Property<int>("Children")
                         .HasColumnType("int");
