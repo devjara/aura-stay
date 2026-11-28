@@ -1427,6 +1427,401 @@ podía saltar.
 
 ---
 
+## 19. Vista de Unidades — `/hospitality/units`
+
+La primera de las cuatro que faltaban de Hospitality, y la que cierra el
+inventario. Nace contra SQL Server, como Cupones, Extras y Propiedad.
+
+### Cinco tablas que ya estaban enteras
+
+`core.Units`, `core.UnitCategories`, `core.Amenities`, `core.UnitAmenities` y
+las fotos existen desde la migración inicial con todo lo que la pantalla
+necesita: portada, orden, texto alternativo, clave de icono, estado, m²,
+borrado lógico y `RowVersion`. Montar un mock habría sido un almacén paralelo
+de algo ya guardado.
+
+El aislamiento no se repite en el servicio: las tablas llevan filtro global por
+propiedad y por borrado lógico en `AppDbContext`, y `core.UnitAmenities` lo
+hereda navegando a su unidad. Por eso ninguna lectura de `UnitService` nombra
+`PropertyId` ni `IsDeleted`.
+
+### Lo que esta pantalla destapó
+
+Es el tercer caso del mismo patrón, después de `core.Addons.PricingType` y del
+switch de WhatsApp. **La semilla escribía las unidades con lo justo para
+cotizar** —nombre, categoría, tarifa y capacidad— y dejaba en blanco m²,
+descripción, fotos y amenidades, con las ocho en `Active`. No era una
+limitación del esquema: las columnas y las dos tablas hijas estaban desde el
+principio.
+
+Dicho de otro modo: la pantalla no reveló que faltara nada en la base, reveló
+que **nadie había escrito ahí** porque no existía la vista que lo hiciera.
+
+### Lo que se ve
+
+Tira de indicadores, barra de filtros, y dos modos —tabla y tarjetas— porque
+una unidad se repasa en lista pero se compara por su foto. Modal de alta y
+edición, menú de estado en la fila, y las amenidades como relación real y no
+como texto.
+
+**81 pruebas** en `tests/.../Units/`.
+
+---
+
+## 20. Vista de Pagos — `/hospitality/payments`
+
+El libro de cobros y reembolsos contra `core.Payments`. La tabla existe desde
+la migración inicial, está sembrada desde las reservas, y tiene dos cosas que
+un mock no podría imitar:
+
+- El **índice único de `(Provider, ProviderEventId)`**, que es lo que da
+  idempotencia al webhook: el mismo evento repetido no cobra dos veces.
+- Las **tres claves foráneas `Restrict`**, que impiden que una fila de dinero
+  desaparezca por arrastre al borrar otra cosa.
+
+### Todas las escrituras recalculan `Bookings.PaidAmount`
+
+No suman ni restan el importe del movimiento: **releen y suman las filas de
+pago de la reserva**. Esa columna es una caché de lo que dice `core.Payments`,
+y mantenerla por incrementos acumula desvíos en cuanto un reembolso falle a
+medias o una fila se corrija a mano. Recalcular cuesta una consulta y no puede
+divergir.
+
+### Un reembolso es una fila nueva, no una fila tocada
+
+El libro es un registro de hechos y **el cobro ocurrió**. Devolver dinero
+escribe un movimiento aparte; el cobro original solo cambia de estado a
+`Refunded` cuando ya no queda nada por devolver. Así un reembolso parcial deja
+las dos verdades visibles —lo que entró y lo que salió— en vez de sobrescribir
+la primera.
+
+### La migración que hizo falta: `RefundLinkAndReason`
+
+Dos columnas en `core.Payments` y un índice:
+
+| Añade | Para qué |
+|---|---|
+| `RefundsPaymentId` (`Guid?`) | Ata el reembolso al cobro que devuelve. Sin esto, la fila nueva es dinero que sale sin decir de dónde |
+| `RefundReason` (`string?`) | El motivo, que es lo primero que se pregunta al revisar una devolución |
+| `IX_Payments_RefundsPaymentId` | Para traer los reembolsos de un cobro sin recorrer la tabla |
+
+### Lo que se ve
+
+Indicadores, tira de métodos de cobro, filtros, tabla, y tres modales: cobrar,
+reembolsar y el detalle del movimiento. El modal de cobro usa el calendario del
+tema y **mantiene en C# el tope de «no se cobra en el futuro»**: la regla de
+negocio no puede depender de que el control la respete.
+
+**68 pruebas** en `tests/.../Payments/`.
+
+---
+
+## 21. Vista de Reportes — `/hospitality/reporting`
+
+Cuatro pestañas sobre los mismos datos: **Finanzas**, **Canales**,
+**Ocupación** y **Hoja del día**.
+
+### El `.xlsx` es un libro de verdad, no un CSV renombrado
+
+La diferencia no es cosmética. Aquí **los importes son números** con formato de
+moneda, no texto con signo de pesos: se suman, se ordenan y se grafican sin
+tocarlos. En un CSV, «$1,234.00» llega como texto en cuanto la configuración
+regional de quien lo abre no coincide con la de quien lo generó, y entonces no
+se puede sumar una columna.
+
+Son **cuatro hojas** en vez de un bloque largo, porque cada sección tiene una
+forma distinta y mezclarlas obliga a dejar columnas vacías entre ellas, que es
+justo lo que rompe el autofiltro y las tablas dinámicas. Lo construye
+`ReportWorkbook` con ClosedXML, la única dependencia nueva del paquete.
+
+### Lo que se imprime no es lo que se ve
+
+La hoja del día y el reporte entero se imprimen, y las tablas paginadas
+tendrían que dejar fuera lo que no cupiera en la página actual. Por eso cada
+pestaña paginada acepta un parámetro `Printing`: al imprimir se expande a la
+lista completa, se pinta, y se vuelve a cortar en el `finally`. Verificado
+contando filas del DOM en el momento de la llamada —9 en pantalla, 10 en
+papel—, espiando `auraStayPrint` para no abrir el diálogo bloqueante del
+navegador.
+
+El pie de la tabla de ocupación **suma todas las unidades, no la página**: un
+total que cambia al pasar de página no es un total.
+
+**44 pruebas** en `tests/.../Reporting/`.
+
+---
+
+## 22. Vista de Sincronización iCal — `/hospitality/ical-sync`
+
+Importar y exportar calendarios con Booking, Airbnb, Expedia y otras OTAs.
+Alcance V1: solo iCal bidireccional, sin Channel Manager XML ni mapeo de
+tarifas.
+
+### `core.IcalFeeds` ya existía; faltaban dos columnas
+
+La tabla estaba desde la migración inicial, con su índice único
+`(UnitId, Platform)` y el enum de plataformas completo. La migración
+`IcalExportTokenAndEventCount` añade lo justo:
+
+| Columna | Por qué |
+|---|---|
+| `Units.IcalExportToken` | **El enlace que se exporta es uno por unidad**, no uno por feed: el mismo se pega en Booking y en Airbnb. El `ExportToken` que ya existía vive en el feed, o sea uno por plataforma, lo que obligaría a dar de alta una importación solo para poder exportar |
+| `IcalFeeds.LastEventCount` | El «4 eventos» que la tabla enseña junto a la última sincronización |
+
+`BlockKind.ExternalIcal` no tocó el esquema: los enums se guardan como cadena
+por `ValueConverter`, así que bastó una entrada en el mapa.
+
+### Qué es real y qué está simulado
+
+Conviene tenerlo claro porque la pantalla no lo aparenta:
+
+- **Real**: los feeds, el interruptor de activo, los tokens y el resultado de
+  cada sincronización. Todo sobrevive a recargar.
+- **Simulado**: la descarga del `.ics`. No sale ni una petición HTTP.
+
+La simulación es **determinista a partir de la URL**, no aleatoria. Con un
+resultado al azar un feed sano se pondría rojo solo, y «Reintentar fallidos»
+parecería arreglar cosas que nunca se rompieron. Cuatro reglas: la dirección
+tiene que ser `https://`, tiene que acabar en `.ics`, un host bajo `.invalid`
+—el TLD que el RFC 2606 reserva para que nunca exista— siempre falla, y el
+resto es válido con un número de eventos derivado del hash de la URL. Así el
+feed roto de la semilla **falla igual en cualquier máquina**.
+
+### La simulación no inventa bloqueos, a propósito
+
+`BlockKind.ExternalIcal` existe y está documentado como el sitio donde la
+sincronización real escribirá, pero **hoy nada escribe en `core.ManualBlocks`**
+desde aquí. Esa tabla la leen Disponibilidad, el calendario y el reporte de
+ocupación: meterles bloqueos inventados por una simulación haría que tres
+pantallas enseñaran fechas ocupadas que nadie reservó, indistinguibles de las
+de verdad.
+
+Por eso el indicador de bloqueos externos sale de `LastEventCount`: dice lo que
+los feeds declararon traer, que es lo único que aquí se sabe.
+
+### El `.ics` que se exporta
+
+Es real, generado desde reservas y bloqueos manuales. Lo que más fácil se rompe
+y por eso se verificó a mano: `DTSTART;VALUE=DATE:20261126` con
+`DTEND;VALUE=DATE:20261128`, y la reserva siguiente empezando el 28. **Fin
+exclusivo**, sin hora, que es lo que evita el desfase de un día entre husos.
+
+El token se genera con `RandomNumberGenerator` la primera vez que alguien copia
+el enlace, y regenerarlo invalida el anterior con su confirmación.
+
+---
+
+## 23. Vista de Agenda del resort — `/events/agenda`
+
+La primera del módulo Events. Actividades públicas: yoga, sonoterapia, DJ al
+atardecer, cine en la playa.
+
+### Cero migración
+
+`events.ResortActivities` existe desde la migración inicial con **exactamente**
+los ocho campos que la pantalla necesita: título, descripción, fecha, hora de
+inicio, hora de fin opcional, ubicación, cupo opcional y publicada. Hasta el
+índice por `(PropertyId, ActivityDate)` estaba puesto. La tabla solo estaba
+vacía.
+
+### La semilla es relativa a hoy
+
+Se siembran la semana en curso y la siguiente **contando desde el día en que se
+ejecuta**. Con fechas escritas a mano la agenda sería pasado en dos semanas, y
+«Actividades hoy» y el cuadrante semanal —que es lo que esta pantalla enseña—
+saldrían siempre vacíos.
+
+Dos casos están sembrados porque son los que rompen el render: una actividad
+**sin hora de fin** (enseña solo la de inicio) y otra **sin cupo** (pill
+«Acceso libre» en vez de «Máx. N personas»).
+
+### La semana empieza en lunes, y el domingo es el caso que rompe
+
+`DayOfWeek` numera el domingo como 0, así que usarlo tal cual mueve el cuadrante
+entero una casilla y nadie lo nota hasta que alguien busca el taller del jueves
+y le sale en miércoles. `AgendaWeek.Of` desplaza el índice para que el lunes sea
+0, y hay una prueba dedicada al domingo.
+
+### El atajo de repetir
+
+Al crear —nunca al editar— se pueden marcar días de la misma semana con siete
+chips `L M X J V S D`. El día de la propia actividad sale marcado y bloqueado, y
+las fechas se deduplican: marcar el día que ya tiene la actividad no crea dos
+clases idénticas a la misma hora y en el mismo sitio.
+
+No aparece al editar a propósito: convertir una actividad en siete al guardar un
+cambio de hora no es lo que nadie espera de un botón que dice «Guardar cambios».
+
+### Duplicar crea un borrador, y un día después
+
+Duplicar sirve para repetir una clase. Una copia publicada encima de la original
+dejaría dos actividades idénticas a la vista del huésped hasta que alguien
+corrigiera la fecha.
+
+### Tres cosas que solo se vieron mirando la pantalla
+
+1. **`ti-calendar-week` y `ti-users-group` no existen** en esta versión de
+   Tabler: dos indicadores salían con el círculo de color vacío. Un icono
+   inexistente no da error, mide 0 px de ancho. Desde aquí, los iconos nuevos se
+   comprueban midiendo antes de darlos por buenos.
+2. **`bg-secondary` en esta plantilla es naranja**, no gris. La ubicación y la
+   pill «Pasada» salían como si avisaran de algo. La convención del proyecto para
+   un badge neutro es `bg-light text-muted`, con 20 usos frente a 1.
+3. **Los puntos de publicada medían 0×0.** Un `.badge` sin texto dentro colapsa.
+   Ahora llevan tamaño propio.
+
+---
+
+## 24. Vista de Solicitudes privadas y bodas — `/events/leads`
+
+Bandeja de leads: bodas, lunas de miel, cenas privadas y grupos de más de 20
+huéspedes. Alcance V1: recibir, seguir, confirmar o descartar. Sin banquetes,
+sin cotizador de platillos y sin facturación.
+
+### La regla de una boda por día la impone la base, no la pantalla
+
+Esto es lo importante de este apartado. `events.PrivateEventInquiries` ya traía
+dos restricciones de verdad desde la migración inicial:
+
+```
+UX_PrivateEventInquiries_OneWeddingPerDay
+  unique, filtrado: [BlocksWeddingDate]=1 AND [Status]='confirmed'
+CK_PrivateEventInquiries_Guests  ->  [EstimatedGuests] >= 1
+```
+
+Comprobado **saltándose la aplicación por completo**, con un `UPDATE` directo
+contra SQL Server:
+
+```
+SQL lo rechazó, error 2601
+Cannot insert duplicate key row ... with unique index
+'UX_PrivateEventInquiries_OneWeddingPerDay'
+estado tras el intento: in_review
+```
+
+Eso cambió el diseño del servicio. La comprobación previa existe solo para
+**poder nombrar la otra boda** en el mensaje —«Ya existe una boda confirmada
+para el 15 dic 2026 (Boda Sofía & Marc)»—; la que de verdad impide el choque es
+la del índice. Y como entre comprobar y guardar cabe otro coordinador
+confirmando la misma fecha, **el guardado atrapa el error 2601** y lo traduce.
+Sin eso, el segundo coordinador vería una traza de SQL en pantalla.
+
+Nota de método: `sqlcmd` deja `QUOTED_IDENTIFIER` en `OFF` por defecto y los
+índices filtrados exigen `ON`. Hace falta la bandera `-I`, o el `UPDATE` falla
+con el error 1934 antes de llegar a la restricción que se quería probar.
+
+### Los coordinadores son usuarios reales
+
+`AssignedToUserId` es clave foránea contra `auth.Users`, así que no se puede
+inventar una lista de nombres. Salen los activos, que hoy son **Recepción y
+Gerencia**. Dar de alta coordinadores de verdad es gestión de usuarios y vive en
+otra pantalla, la misma que sigue sin existir.
+
+### El tablero no es de arrastrar y soltar
+
+Mover una tarjeta a «Confirmada» puede chocar con la regla de bodas, y un
+arrastre que se deshace solo al soltar, sin poder enseñar el motivo, se siente
+roto. Los botones dicen a dónde va la tarjeta y pueden explicar la negativa.
+
+Desde «Nuevas» se avanza o se descarta; desde las columnas finales el único
+movimiento es volver a revisión, que es lo que se hace cuando un cliente
+reaparece.
+
+### «Abiertas» es el estado de arranque, y no es un estado de la base
+
+El filtro abre en Nuevas + En revisión. Una bandeja de leads que abre enseñando
+también las descartadas hace que lo urgente —lo que lleva horas sin respuesta—
+comparta sitio con lo que se cerró hace meses. Por eso `StatusFilter` es un tipo
+aparte de `InquiryStatus`, y «Limpiar» vuelve a Abiertas, no a Todas.
+
+### Precarga por URL, y el lado que falta
+
+La pantalla lee `?newInquiry=true&guests=25&date=2026-12-10` y abre el alta
+rellena. El caso es una reserva de más de 20 huéspedes, que deja de ser una
+reserva normal. **Hoy nada manda a nadie aquí**: está implementado el lado que
+recibe, para que el modal de reservas solo tenga que enlazar cuando se le añada
+el aviso.
+
+### `Bloquear unidades` salta, pero no precarga todavía
+
+El botón navega a `/hospitality/manual-blocks` con `from`, `to`,
+`kind=PrivateEvent` y `note` en la URL. **Bloqueos manuales no los lee**: sigue
+montada sobre `ManualBlockMockService`. El salto lleva al sitio correcto; la
+precarga entrará cuando esa slice pase a SQL, sin tocar nada de Solicitudes.
+
+### Un fallo propio de Blazor, distinto a los otros tres
+
+La precarga llamaba a `NavigateTo` dentro de `OnInitializedAsync` para limpiar
+la query. Navegar mientras el componente se monta **descarta el estado que la
+precarga acababa de poner**, y el modal no llegaba a abrirse nunca: la URL
+quedaba limpia y la pantalla, vacía. Movido a después del primer render.
+
+**64 pruebas** entre Agenda (29) y Solicitudes (35), en `tests/.../Events/`.
+
+---
+
+## 24-bis. Lo transversal de estas seis vistas
+
+### El mismo fallo tres veces: `OnSubmit` es un `Func`, no un `EventCallback`
+
+En iCal, en Agenda y en Solicitudes pasó lo mismo: **se guardaba en la base y la
+tabla seguía enseñando la lista de antes, con el modal abierto encima**. Blazor
+repinta el componente que lanzó el evento —el modal— pero no la página que lo
+contiene, porque un `Func<,>` no es un `EventCallback`.
+
+Cupones ya llamaba a `StateHasChanged()` por esta razón, y las tres veces fue
+copiar el patrón sin copiar la línea que lo hace funcionar. Es la trampa más
+cara de la sesión: el fallo no se ve en el build, no se ve en las pruebas, y en
+la base los datos están bien.
+
+### El paginador sale de Reportes a `Common/Ui/Paging`
+
+`PageSlice<T>` y `TablePager` nacieron dentro de la slice de Reportes. Con cinco
+componentes usándolos, dejarlos ahí obligaba a Agenda y Solicitudes a depender
+de Reportes, que es justo lo que la arquitectura por slices evita. Van a
+`Common/Ui/Paging/` con su propio `_Imports.razor`, porque las carpetas fuera de
+`Components/` no heredan los usings del framework, y un `@using` en
+`Features/_Imports.razor` los deja disponibles en todas las slices.
+
+Dos reglas que el paginador hace cumplir, las dos salidas de verificar:
+
+- **Se ve aunque todo quepa en una página**, con los botones desactivados. Antes
+  se escondía, y el resultado era peor: unas tablas lo tenían y otras no según
+  el día, lo que se lee como un olvido.
+- **Filtrar desde la última página no deja una página vacía**: `PageSlice.Of`
+  recorta al total. Y al revés, **cambiar un dato no te devuelve a la página 1**,
+  porque trabajar una bandeja larga sería imposible.
+
+### Los calendarios pasan al Flatpickr del tema
+
+Cupones, Pagos y Motor de precios. En Cupones las dos fechas se vuelven **un
+rango**, y desaparece el apaño que empujaba la fecha de fin cuando quedaba antes
+que la de inicio.
+
+`OnChange` de `FlatpickrBlazor` es un `Action<List<DateTimeOffset>>`, **no un
+`EventCallback`**: los manejadores devuelven `void` y tienen que volver al
+contexto del circuito con `InvokeAsync` para repintar. Es la misma familia de
+trampa que la de `OnSubmit`.
+
+Las **horas** siguen con `<input type="time">` del navegador, como en
+Reservaciones y Propiedad: es un reloj, no un calendario.
+
+### Los identificadores pasan a inglés
+
+Nombres de migración (`Inicial` → `Initial`, `IdentityEnAuthUsers` →
+`IdentityInAuthUsers`, `HoraDeEntradaYSalidaEnLaReserva` →
+`BookingCheckInAndCheckOutTime`) y nombres de métodos de prueba. El castellano
+se queda donde se lee: la prosa, los comentarios y todo lo que ve el usuario.
+
+### Una trampa de Razor nueva
+
+Dentro de un atributo delimitado por comillas **no hay forma de escribir `""`**
+—la cadena vacía de C#— sin pelearse con el escapado: `@oninput="e => _x =
+e.Value?.ToString() ?? """` da `CS1525`. La salida es extraer el manejador a un
+método. Se repitió en los dos modales nuevos antes de aprenderlo.
+
+---
+
 ## Fallos encontrados y corregidos
 
 Los que costaron tiempo y conviene no repetir:
@@ -1554,8 +1949,8 @@ la tabla, no la pantalla.
 
 ## Estado de las pruebas
 
-**505 tests, todos en verde.** Eran 422; las 83 nuevas son de los apartados 17
-y 18.
+**776 tests, todos en verde.** Eran 505; las 271 nuevas son de los apartados 19
+al 24 y del paginador compartido.
 
 | Área | Tests | Qué cubren |
 |---|---|---|
@@ -1566,6 +1961,11 @@ y 18.
 | `tests/.../Addons/` | 44 | 22 de modelo (la etiqueta «Gratis» del precio 0, el ticket medio, cuándo se puede borrar, y **la prueba que ata `AddonPricingType.TotalFor` a `PremiumAddon.TotalFor`** para los tres tipos sobre cuatro estancias) y 22 de filtro (los tres ámbitos, los cuatro tipos de cobro, el buscador sobre nombre y descripción, y los KPIs) |
 | `tests/.../Properties/` | 39 | Porcentajes (el 16 se guarda como 16 y se usa como 0,16; el anticipo redondeado a céntimos), ventana de limpieza en sus tres casos, el enlace de WhatsApp —incluido que un número a medio teclear **no** produzca uno roto—, los catálogos cerrados con sus longitudes de columna, y **dos pruebas que vigilan el cartel de «qué usa el panel hoy»**: fallan a propósito el día que un ajuste se conecte o se desconecte sin actualizarlo |
 | `tests/.../Bookings/` | 51 | El seed (10): canales, estados, volumen, doble ocupación imposible, importes, alojados, teléfonos. Traducción fila ↔ modelo (31): los enums en los dos sentidos, que la cuenta que se pinta sea la que está escrita, reembolsos y cobros fallidos fuera del cobrado, reserva sin huésped, los `Include` que faltan, el folio siguiente. Cotización contra borrador (10): que la reserva guarde lo mismo que el modal enseñó, llamando a la misma función que llama el modal |
+| `tests/.../Units/` | 81 | Modelo de unidad y filtro: estados, categorías, capacidad, el buscador y los indicadores |
+| `tests/.../Payments/` | 68 | Movimientos y filtro: los estados del cobro, el reembolso como fila aparte, los métodos y los totales |
+| `tests/.../Reporting/` | 44 | Modelos y filtro del reporte: los tramos de fecha, los canales, la ocupación y los rankings |
+| `tests/.../Events/` | 64 | Agenda (29): que la semana empiece en lunes —con el domingo, que es el caso que rompe si se usa `DayOfWeek` tal cual—, que repetir el propio día no duplique la actividad, y los tramos del filtro. Solicitudes (35): «Abiertas» como Nuevas + En revisión, los cuatro horizontes, las fechas de boda contadas sin repetir, y el resumen que se le copia al cliente, incluido que no prometa importes |
+| `tests/.../Common/PageSliceTests.cs` | 14 | El corte en páginas: recorte al total, ventana con puntos suspensivos, etiqueta de rango |
 
 ### La cobertura está invertida respecto al riesgo
 
@@ -1619,45 +2019,61 @@ su lógica, **no en su pintado**: queda pendiente la pasada de navegador.
 
 ---
 
-## Por dónde seguir — sesión del 28
+## Por dónde seguir — después de la sesión del 28
 
-Lo de hoy son dos vistas, apartados 17 y 18, en `cb48b1e`, más esta
-bitácora. En orden, y el primero sigue sin ser de código:
+Lo de hoy son **seis vistas**, apartados 19 al 24, en `5dc4fd1`, más esta
+bitácora. Con ellas **Hospitality queda completo**: no quedan vistas del módulo
+por hacer. En orden:
 
-1. **Poner un remoto y empujar.** Son 16 commits que existen en un solo disco,
-   y lo que viene después son migraciones. Por qué esto va primero está en las
-   incidencias, desde el día que se vació el `README.md`.
-2. **Enchufar el alta de reservas al motor.** `PricingEngineMock` cobra un
-   `+25 %` fijo de fin de semana y no consulta las reglas: $8.640 contra $8.400
-   para la misma estancia. El simulador de `/hospitality/pricing` ya resuelve
-   bien, con el mínimo de noches incluido; el trabajo es que el modal llame a
-   eso en vez de a su tabla de recargos. Cae con ello el mínimo de noches del
-   cupón, que el alta tampoco mira. **Y ahora cae también el tipo de cobro de
-   los extras**: el apartado 17 lo puso en el modelo, así que el alta ya puede
-   multiplicar bien.
-3. **Que el motor lea los cupones de la base.** Inyectar `CouponService` en vez
-   de la lista escrita a mano de `PricingCatalog`. Es una línea, y mientras no
-   se haga hay dos verdades sobre los mismos códigos.
-4. **Disponibilidad a EF Core.** Es la pantalla que más se separa de
-   Reservaciones cada día que pasa, porque su mock regenera las fechas
-   relativas a hoy en cada arranque. **Ya tiene un pie en SQL**: desde el
-   apartado 18 lee el switch de WhatsApp de `PropertyService`, porque el mock
-   no tiene propiedad que leer.
+1. **Poner un remoto y empujar.** Sigue siendo lo primero y sigue sin hacerse.
+   Son **20 commits en un solo disco** contando esta bitácora, y el de código
+   de hoy trae 130 ficheros, 25.700 líneas y dos migraciones aplicadas. Por
+   qué esto va primero está en las incidencias, desde el día que se vació el
+   `README.md`.
+2. **Los cuatro mocks que quedan.** Disponibilidad, Bloqueos manuales, Reglas
+   de tarifa y Motor de precios son lo único que no lee de SQL, y ahora son
+   minoría: diez vistas contra la base y cuatro contra datos que se regeneran
+   en cada arranque. Disponibilidad sigue siendo la primera, por la misma razón
+   de siempre: su mock recalcula las fechas relativas a hoy y se separa de
+   Reservaciones un día más cada día.
+3. **Enchufar el alta de reservas al motor.** Sin cambios desde la sesión
+   anterior: `PricingEngineMock` cobra un `+25 %` fijo de fin de semana y no
+   consulta las reglas —$8.640 contra $8.400 para la misma estancia—, y con
+   ello caen el mínimo de noches del cupón y los cupones de importe fijo.
+4. **Que el motor lea los cupones de la base.** Una línea: inyectar
+   `CouponService` en vez de la lista escrita a mano de `PricingCatalog`.
 
-Antes de las dos vistas que quedan de inventario —Unidades— conviene mirar la
-fila de `Unit` sin `Id`: Unidades es justo la pantalla que la haría insostenible.
+Y antes de enseñarle la aplicación a alguien, en «Datos de desarrollo» siguen
+las cuatro reservas de prueba —dos ocupan inventario— y **tres movimientos de
+Pagos**: un cargo de $2.000 por terminal sobre `AUR-2026-0164` y dos reembolsos
+de $500 y $1.500. Las verificaciones de hoy sí se limpiaron: las actividades y
+la solicitud de prueba se borraron, y los estados de las solicitudes se
+devolvieron a los de la semilla, comprobado en SQL.
 
-Y antes de enseñarle la aplicación a alguien: las cuatro reservas de prueba de
-«Datos de desarrollo» siguen en la base, y dos de ellas ocupan inventario. Las
-pruebas de hoy **no** dejaron rastro: la fila de `core.Properties` se devolvió
-a sus valores originales y se comprobó en SQL.
+### Deuda que dejan estas seis vistas
 
-### Lo que este par de vistas deja dicho para las próximas
+| Qué | Dónde |
+|---|---|
+| **`IcalFeed.ExportToken` se quedó sin lector** | Sigue siendo obligatorio y único, así que al crear un feed se le genera un token que no usa nadie: el enlace publicado es el de la unidad. Quitarlo es una migración sobre una columna existente, por eso no se hizo de paso |
+| **`BlockKind.ExternalIcal` existe y nada lo escribe** | A propósito: la simulación no inventa filas en `core.ManualBlocks`, que leen tres pantallas. Es el sitio reservado para cuando la sincronización sea real |
+| **Bloqueos manuales ignora la query de `Bloquear unidades`** | Solicitudes ya manda `from`, `to`, `kind` y `note` en la URL. Entra solo cuando esa slice pase a SQL |
+| **Nada enlaza a `?newInquiry=true`** | El lado que recibe está hecho en Solicitudes; falta el aviso de +20 huéspedes en el modal de reservas |
+| **El tablero de Solicitudes no limita el alto de sus columnas** | Con cincuenta «Nuevas» la columna crece sin fin. Las tablas ya paginan; al tablero le faltaría scroll con altura máxima |
 
-Dos filas de «Lo que queda» resultaron **falsas al ir a tocarlas**: el tipo de
-cobro de los extras y el switch de WhatsApp figuraban como datos que faltaban o
-que esperaban a otro módulo, y los dos estaban en la base desde la migración
-inicial. Antes de dar por pendiente algo de esa lista, conviene abrir la tabla.
+### Lo que estas seis vistas dejan dicho para las próximas
+
+**La base sabía más de lo que las pantallas enseñaban, otra vez.** Es el mismo
+patrón de los apartados 17 y 18, ahora repetido cuatro veces: Unidades, iCal,
+Agenda y Solicitudes encontraron las tablas ya hechas —y en Solicitudes, con
+dos restricciones que nadie había usado—. De las seis vistas, **tres no
+necesitaron migración y una necesitó dos columnas**.
+
+La regla práctica ya no es una sospecha: **antes de dar por pendiente algo, o
+de montar datos en memoria, hay que abrir `staydatabase.md` y la tabla.**
+
+Y una segunda, nueva: **antes de usar un icono o una clase de color del tema,
+conviene medirlo.** Un `ti-*` que no existe no da error, mide 0 px; y
+`bg-secondary`, que suena neutro, aquí es naranja.
 
 ---
 
@@ -1667,8 +2083,8 @@ inicial. Antes de dar por pendiente algo de esa lista, conviene abrir la tabla.
 |---|---|
 | `AppDbContext`, esquemas y migraciones | Modelo relacional ya definido y revisado en [`staydatabase.md`](staydatabase.md): 6 esquemas, 31 tablas, `DeleteBehavior` por relación y las reglas de mapeo. Los servicios mock ya tienen firma `async` para que el cambio no toque los componentes. El orden de trabajo y lo que el código actual tiene que cambiar están en su sección 10 |
 | **`Unit` no tiene `Id`: la clave es el nombre** | `UnitName` se usa en 180 sitios de 27 ficheros y 36 veces en los tests, y todas las FKs del esquema apuntan a `Units.Id`. Es el primer trabajo del mapeo, y va junto con mover `Unit` y `Money` fuera del slice de Bookings |
-| **Disponibilidad y Reglas de tarifa siguen en mocks** | Reservaciones ya lee de SQL Server; las otras dos leen de `BookingMockService`, que regenera fechas relativas a hoy en cada arranque. Desde hoy las dos pantallas enseñan calendarios distintos, y la diferencia crece cada día. Mover Disponibilidad es lo siguiente |
-| 4 vistas de Hospitality restantes | Unidades, pagos, iCal, reportes. Motor de precios y Cupones salieron en los apartados 15 y 16; **Servicios premium y Propiedad, en los apartados 17 y 18** |
+| **Cuatro vistas siguen en mocks** | Disponibilidad, Bloqueos manuales, Reglas de tarifa y Motor de precios. Ya son minoría: **diez vistas leen de SQL Server y cuatro no**. Las que quedan dependen de `BookingMockService`, que regenera las fechas relativas a hoy en cada arranque, así que enseñan calendarios distintos de los de Reservaciones y la diferencia crece cada día. Mover Disponibilidad sigue siendo lo siguiente |
+| ~~4 vistas de Hospitality restantes~~ | **Resuelto: Hospitality está completo.** Unidades, Pagos, Reportes y Sincronización iCal salieron en los apartados 19 al 22, y el módulo Events empezó con Agenda y Solicitudes privadas (23 y 24) |
 | **Enchufar las reglas de tarifa al motor** | `PricingEngineMock` sigue con su `+25%` de viernes y sábado hardcodeado y no consulta `RateRuleMockService`. **Ya no es una sospecha: para la misma estancia el motor cotiza $8.640 y el modal de alta $8.400** (apartado 15). Mientras siga así, cambiar una regla no cambia lo que se cobra. El simulador de `/hospitality/pricing` ya hace la resolución bien, con el mínimo de noches incluido; el trabajo es que el alta llame a eso en vez de a su tabla de recargos |
 | ~~El catálogo de extras no guarda cómo se cobra~~ | **Era falso y está resuelto.** `core.Addons.PricingType` existía desde la migración inicial; lo que faltaba era que la semilla lo escribiera y que la traducción fila → modelo dejara de tirarlo. Apartado 17 |
 | **El alta de reservas no respeta el mínimo de noches del cupón** | Ya no es por falta de datos: `core.PromoCodes.MinNights` está poblado de verdad desde el apartado 16 —`VERANO15` pide 3 noches y `RESIDENTE20` pide 2—, y `GetCouponsAsync` lo trae en el modelo. Quien no lo mira es el modal de alta, que ofrece el cupón sea cual sea la estancia. El simulador del motor sí lo comprueba, así que las dos pantallas discrepan |
@@ -1676,7 +2092,7 @@ inicial. Antes de dar por pendiente algo de esa lista, conviene abrir la tabla.
 | **La pantalla de cupones no ofrece los de importe fijo al alta** | `BIENVENIDA500` ya existe en la base y se administra bien, pero `GetCouponsAsync` filtra por `DiscountType.Percentage` porque la cotización solo sabe de porcentajes. Ahora hay un cupón fijo de verdad con el que probarlo, que es lo que faltaba |
 | ~~Los parámetros del motor no se guardan~~ | **Resuelto**: la pantalla de Propiedad los edita y los guarda (apartado 18). El modal de `/hospitality/pricing` sigue dejándolos cambiar solo para esa simulación, que es lo correcto para un simulador; ahora hay un sitio donde el cambio es de verdad, y el botón «Probar en motor» va de uno al otro |
 | Tests del simulador de precios | `PricingSimulator` es estático y puro —se le pasan las reglas, devuelve el desglose—, así que se prueba sin montar nada. Los casos que importan ya están identificados por haberlos verificado a mano: traslape por prioridad, descarte por mínimo de noches, los tres tipos de cobro y los cuatro veredictos de cupón |
-| Vistas de los módulos restantes | Restaurant, Events, CMS y Notifications siguen en `type: "empty"`: **7** entradas, de **11** inertes en total contando las 4 de Hospitality y Operación (eran 14; Cupones, Servicios premium y Propiedad las dejaron) |
+| Vistas de los módulos restantes | Quedan **5** entradas en `type: "empty"` —eran 11—: Secciones y Multimedia (CMS), Restaurantes y menús y Reservas de mesa (Restaurant), y Notificaciones. **Hospitality y Operación ya no tienen ninguna**, y de Events salieron las dos |
 | Minimal APIs de las 4 pieles | — |
 | Wiring en `Program.cs` | EF, MediatR, FluentValidation, SignalR. EF ya está; faltan MediatR, FluentValidation y SignalR. El `AddSession()` duplicado se quitó al cablear la autenticación: la llamada suelta no configuraba nada y la de abajo es la que manda |
 | Pasada de navegador de Bloqueos manuales | Modal, multi-unidad, banner de conflicto y liberar, con clics |
@@ -1691,6 +2107,9 @@ inicial. Antes de dar por pendiente algo de esa lista, conviene abrir la tabla.
 | **Importe fijo en cupones, sin cotizar** | La base admite `DiscountType.Fixed` y la cotización solo sabe de porcentajes, así que esos cupones no se ofrecen en el alta. Mientras no haya ninguno sembrado no se nota; en cuanto se cree uno desde la pantalla de cupones, habrá que enseñarlo o decir por qué no está |
 | **La hora pactada no se puede cambiar después del alta** | `core.Bookings` ya guarda `CheckInTime`/`CheckOutTime` y el modal de alta las escribe, pero el panel de detalle solo las muestra. Un check-in temprano que se negocia por teléfono al día siguiente hoy no se puede registrar |
 | Tests de `OverlayAnimator` y `Money` | Lógica pura sin cubrir. `PricingEngineMock` **ya salió de esta fila**: sus 10 pruebas de cotización son las que destaparon el descuento por estancia larga que se perdía al guardar |
+
+| **Sin pantalla de coordinadores** | Solicitudes privadas asigna el lead a un usuario de `auth.Users`, que hoy son dos: Recepción y Gerencia. Dar de alta personas de verdad es la misma pantalla de usuarios que ya falta más arriba, y ahora tiene un segundo consumidor |
+| **La sincronización iCal no sale a la red** | Los feeds, los tokens y los estados son reales y persisten; la descarga del `.ics` está simulada de forma determinista a partir de la URL. Falta el `BackgroundService` que la haga cada 15–30 min de verdad, y que escriba los bloqueos importados con `BlockKind.ExternalIcal` |
 
 Dos cosas hardcodeadas a propósito, a la espera de otros módulos:
 
