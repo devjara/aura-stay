@@ -167,6 +167,13 @@
 
                                                 <li>
                                                     <button class="dropdown-item" type="button"
+                                                            @onclick="() => OnGuests.InvokeAsync(row)">
+                                                        <i class="ti ti-users me-2"></i>Ver invitados
+                                                    </button>
+                                                </li>
+
+                                                <li>
+                                                    <button class="dropdown-item" type="button"
                                                             @onclick="() => OnEdit.InvokeAsync(row)">
                                                         <i class="ti ti-pencil me-2"></i>Editar solicitud
                                                     </button>
@@ -213,6 +220,10 @@
 
     [Parameter]
     public EventCallback<InquiryRow> OnEdit { get; set; }
+
+    /// <summary>Abre la lista de invitados de esa solicitud.</summary>
+    [Parameter]
+    public EventCallback<InquiryRow> OnGuests { get; set; }
 
     [Parameter]
     public EventCallback<(InquiryRow Row, InquiryStatus Next)> OnAdvance { get; set; }

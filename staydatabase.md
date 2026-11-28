@@ -412,6 +412,34 @@ La baja **no se aplica si la última pasada falló** (`LastSyncStatus = 'error'`
 | `AssignedToUserId` | `Guid?` | **FK** → `auth.Users` | Coordinador asignado |
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de solicitud |
 
+### `events.InquiryGuests` *(Lista de Invitados de un Evento Privado)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `InquiryId` | `Guid` | **FK** → `events.PrivateEventInquiries`, **Cascade** | Solicitud a la que pertenece |
+| `Name` | `string(150)` | NOT NULL | Nombre del invitado |
+| `Kind` | `string(20)` | NOT NULL | `unspecified`, `girl`, `boy`, `woman`, `man`, `senior_woman`, `senior_man` |
+| `Notes` | `string(200)?` | NULL | Alergias, movilidad, con quién se sienta |
+| `SortOrder` | `int` | **INDEX** `(InquiryId, SortOrder)` | Orden de captura, que es el que se enseña |
+
+> **La lista puede estar incompleta a propósito, y lo normal es que lo esté.**
+> `EstimatedGuests` es lo que el cliente dijo al pedir presupuesto y sigue
+> mandando para el aforo; esta tabla son los nombres que han ido llegando, que
+> en una boda aparecen con semanas de diferencia. Por eso **no** hay `CHECK`
+> que ate el número de filas a la estimación, y por eso tener más filas que
+> estimados tampoco es un error.
+>
+> **`Kind` no es un campo de sexo ni de edad y no decide nada**: ni cobra, ni
+> restringe, ni calcula. Es lo que el coordinador anota para organizar el
+> evento —menús infantiles, tronas, accesos sin escalones— y `unspecified` es
+> el valor por defecto y una respuesta legítima, no un hueco por rellenar.
+>
+> Sin `PropertyId`, como las demás hijas, pero **sí con filtro global**
+> navegando a su solicitud. Es la segunda excepción a la regla de no navegar en
+> un filtro, después de `UnitAmenity`, y no es opcional: sin él un
+> `db.InquiryGuests` suelto devolvería invitados de otra propiedad, y EF Core lo
+> avisa por su nombre con `EF10622`.
+
 ---
 
 ## 5. Esquema `restaurant` (Centros de Consumo y Mesas)
@@ -560,6 +588,7 @@ La baja **no se aplica si la última pasada falló** (`LastSyncStatus = 'error'`
 | `SyncStatus` | `IcalFeeds.LastSyncStatus` | `ok`, `error` |
 | `EventType` | `PrivateEventInquiries.EventType` | `wedding`, `honeymoon`, `private_dinner`, `corporate` |
 | `InquiryStatus` | `PrivateEventInquiries.Status` | `new`, `in_review`, `confirmed`, `discarded` |
+| `EventGuestKind` | `InquiryGuests.Kind` | `unspecified`, `girl`, `boy`, `woman`, `man`, `senior_woman`, `senior_man` |
 | `MealPeriod` | `RestaurantSchedules.MealPeriod` | `breakfast`, `lunch`, `dinner` |
 | `TableStatus` | `RestaurantReservations.Status` | `pending`, `confirmed`, `seated`, `cancelled`, `no_show` |
 | `NotifyChannel` | `Notifications.Channel`, `NotificationTemplates.Channel` | `email`, `whatsapp`, `in_app` |

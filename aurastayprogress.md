@@ -1,7 +1,7 @@
 # AuraStay — Progreso
 
 **Última sesión:** 28 de noviembre de 2026
-**Estado al cierre:** compila con 0 errores y 0 warnings · 776/776 tests en verde
+**Estado al cierre:** compila con 0 errores y 0 warnings · 842/842 tests en verde
 **Rama:** `bloqueos-manuales-y-reglas-de-tarifa`, 18 commits por delante de
 `main`, sin fusionar · **sin remoto configurado**
 
@@ -2112,17 +2112,205 @@ la tabla, no la pantalla.
 
 ---
 
+## 26. Lista de invitados de un evento privado — la tabla que faltaba
+
+Pedido así: en Solicitudes privadas, una opción nueva en Acciones —por ejemplo
+en «Luna de miel Peralta»— que abra un modal con los invitados como avatares de
+niños, niñas, mujeres, hombres, abuelos y abuelas, con buena iconografía y un
+neutro.
+
+### Lo primero que apareció: no había de dónde sacarlos
+
+`events.PrivateEventInquiries` guarda `EstimatedGuests`, un entero, y nada más.
+No hay lista de invitados de un evento privado en ninguna parte del esquema. La
+única lista de personas que existía era `core.BookingGuests`, la de
+acompañantes de una reserva, y esa solo lleva `Name`, `IsChild` y `SortOrder`:
+ni siquiera para las reservas había con qué pintar seis avatares distintos.
+
+Así que la pantalla no era una pantalla, era **una tabla nueva y su migración**.
+
+### `events.InquiryGuests`
+
+| Columna | Tipo | Por qué |
+|---|---|---|
+| `Id` | `uniqueidentifier` | |
+| `InquiryId` | FK → `PrivateEventInquiries`, **Cascade** | Sin su solicitud un invitado no significa nada, y aquí no hay nada que auditar: es una lista de trabajo, no un pago |
+| `Name` | `nvarchar(150)` | |
+| `Kind` | `nvarchar(20)` | El avatar. `EventGuestKind` por `EnumMaps` |
+| `Notes` | `nvarchar(200)` | Alergias, movilidad, con quién se sienta |
+| `SortOrder` | `int` | El orden de captura es el que se enseña |
+
+Índice por `(InquiryId, SortOrder)`, que es exactamente la consulta que sirve la
+ficha entera.
+
+**Sin `CHECK` que ate el número de filas a `EstimatedGuests`**, y es deliberado:
+en una boda los nombres llegan con semanas de diferencia, así que la lista
+incompleta es el caso normal, no el error. Y que lleguen **más** de los
+estimados tampoco lo es —la estimación salió del primer correo y la lista es la
+realidad—, así que la ficha lo dice («1 más de lo que estimó el cliente») y no
+lo impide.
+
+### El filtro global que EF Core pidió por su nombre
+
+La tabla no tiene `PropertyId`: cuelga de su solicitud. La primera migración
+salió con este aviso:
+
+> EF10622: Entity 'PrivateEventInquiry' has a global query filter defined and is
+> the required end of a relationship with the entity 'InquiryGuest'.
+
+No es ruido. Significa que un `db.InquiryGuests` suelto **devolvería invitados
+de solicitudes de otra propiedad**, porque el filtro del padre no viaja solo. Se
+retiró la migración, se añadió el filtro navegando al padre —la segunda
+excepción a la regla de no navegar en un filtro, después de `UnitAmenity`— y se
+volvió a generar. Sin avisos.
+
+La regla de compilar con cero warnings se ganó aquí el sueldo: el aviso era una
+fuga de aislamiento, no un detalle de configuración.
+
+### `EventGuestKind` y qué **no** es
+
+Siete valores: `Unspecified`, `Girl`, `Boy`, `Woman`, `Man`, `SeniorWoman`,
+`SeniorMan`.
+
+**No es un campo de sexo ni de edad, y nada en el sistema decide a partir de
+él**: no cobra, no restringe, no calcula. Es lo que un coordinador anota para
+organizar un evento —cuántos menús infantiles, cuántas tronas, quién necesita
+entrar sin escalones—, y el `<summary>` del enum lo dice con esas palabras para
+que nadie lo tome después por otra cosa.
+
+`Unspecified` es **el valor por defecto y una respuesta legítima**, no un hueco
+por rellenar. Una lista que el cliente manda por correo trae nombres y nada más;
+el avatar neutro es la respuesta correcta a eso. Un valor por defecto que fuera
+una persona concreta —«Adulto», «Hombre»— convertiría la ignorancia en un dato.
+La semilla lo enseña a propósito con dos invitados así en la boda.
+
+### Iconografía: el fallo que solo se vio mirando
+
+Primer intento: `ti-user` para mujeres y para hombres, separados por el color.
+En pantalla eran **dos círculos idénticos**. Un color no es una categoría para
+quien no distingue ese par de tonos, y la cuadrícula del resumen no tiene otro
+trabajo que dejar contar de un vistazo.
+
+| Clase | Icono | Color |
+|---|---|---|
+| Mujer | `ti-woman` | primary |
+| Hombre | `ti-man` | success |
+| Abuela | `ti-user-heart` | purple |
+| Abuelo | `ti-user-star` | warning |
+| Niña | `ti-mood-smile` | pink |
+| Niño | `ti-mood-boy` | info |
+| Sin especificar | `ti-user-question` | `bg-light` |
+
+Dos decisiones que quedan escritas en el código:
+
+- **Las personas mayores no se dibujan encorvadas ni con bastón.** Tabler no
+  tiene icono propio para ellas, y la salida fácil era inventarse una postura.
+  La vejez como silueta es la clase de icono que envejece mal, nunca mejor
+  dicho, y lo que la ficha necesita saber es a quién sentar cerca y por dónde
+  entra, no cómo camina.
+- **`bg-secondary` no aparece.** Suena neutro y en este tema es naranja; ya
+  estaba anotado. El neutro de verdad es `bg-light` con texto apagado.
+
+Los siete iconos se comprobaron contra el CSS del tema **antes** de usarlos: un
+`ti-*` inexistente no da error ni warning, mide 0 px y deja un hueco en blanco.
+`ti-users-group`, que era el candidato para el menú, no existe en este tema;
+`ti-users` sí, y es el que lleva la opción.
+
+### Un sitio para icono, color y etiqueta
+
+`GuestKindText` tiene las tres cosas y el orden de presentación. Lo pintan tres
+sitios —la cuadrícula del resumen, cada fila de la lista y el formulario—, y
+repartirlo garantizaba que un día el resumen y la lista enseñaran distinto al
+mismo invitado, que es la forma de fallo que este proyecto lleva encontrándose
+una y otra vez (los dos `* 0.3m`, las dos `CultureInfo("es-MX")`, los dos
+catálogos de cupones).
+
+El recuento por clase **se deriva de la lista, no se guarda**. La última vez que
+aquí se guardó un contador aparte —`CurrentUses` de los cupones— acabó con
+setenta y cuatro reservas apuntando a un cero.
+
+### Dos fallos que las pruebas no podían ver
+
+Los dos aparecieron pulsando, no compilando:
+
+- **`@onchange` en vez de `@oninput`.** `onchange` solo dispara al perder el
+  foco. El botón de añadir se quedaba apagado mientras se escribía el nombre, y
+  **escribir y pulsar Enter guardaba una lista vacía**: el campo tenía texto y
+  `_name` seguía en blanco. No es cosmético, es pérdida de datos.
+- **La lista no se repintaba tras el alta.** El invitado entraba en la base y la
+  ficha seguía enseñando la de antes. `OnAdd` es un `Func` y no un
+  `EventCallback`, así que Blazor repinta el modal —que lanzó el evento— pero no
+  la página, que es la dueña del recuento. Falta un `StateHasChanged()`, y
+  **esta misma página ya lo tenía documentado** en `DetailStatusAsync`: la nota
+  estaba escrita y aun así se repitió el fallo al lado.
+
+Un test de lógica pura no renderiza un botón ni dispara un evento de Blazor. Las
+25 pruebas nuevas cubren todo lo que la ficha **calcula**; estos dos estaban en
+lo que la ficha **hace**, y de ahí que haga falta la pasada por pantalla.
+
+### Verificado contra SQL Server, esta vez también al escribir
+
+El apartado 25 dejó las escrituras sin comprobar con clics. Aquí no:
+
+- La opción «Ver invitados» aparece en Acciones con su icono.
+- «Luna de miel Peralta»: 2 de 2, «La lista está completa», barra llena.
+- «Boda Sofía & Marc»: 14 de 65, «Faltan 51 nombres por capturar», con «3
+  menores» y «4 mayores», las siete clases pobladas y los dos neutros.
+- Alta con Enter → fila en `events.InquiryGuests` con su `Kind` y su
+  `SortOrder`, y el recuento pasando a «3 de 2 capturados · 1 más de lo que
+  estimó el cliente».
+- Borrado → la fila desaparece y el recuento vuelve a «2 de 2».
+
+La base quedó en las 23 filas sembradas.
+
+### La semilla, y por qué solo tres de nueve
+
+Tres solicitudes con invitados y seis vacías, a propósito, porque la ficha tiene
+que enseñar cuatro situaciones y con todas llenas no se vería ninguna:
+
+| Solicitud | Capturados | Qué enseña |
+|---|---|---|
+| Luna de miel Peralta | 2 de 2 | La lista completa y pequeña |
+| Cena privada Molina | 7 de 12 | La lista a medias, con las dos alergias que las notas de la solicitud ya mencionaban |
+| Boda Sofía & Marc | 14 de 65 | Las cuatro generaciones, tres menores y dos neutros |
+| Las otras seis | 0 | «Todavía no hay nombres», que es mejor verlo en la demo que descubrirlo en producción |
+
+Se siembran por **título** y no por posición: el plan de solicitudes se reordena
+y un índice fijo acabaría colgándole los invitados de una boda a una convención.
+
+### Lo que no se hizo
+
+- **`EstimatedGuests` no se toca nunca.** Es lo que el cliente pidió al
+  principio y el pie del modal lo dice. Sincronizarlo con la lista borraría el
+  dato original justo cuando sirve para comparar.
+- **No se comprueba que el nombre sea único.** En una boda hay dos «María
+  García», y rechazar la segunda obligaría a inventarle un apellido falso.
+- **El borrado no pide confirmación.** Una fila aquí no la referencia nada y
+  volver a teclear un nombre cuesta tres segundos; confirmar cada uno
+  convertiría en un suplicio corregir una lista de noventa.
+- **La lista no sale en el detalle ni en el tablero.** Vive donde se pidió.
+
+---
+
 ## Estado de las pruebas
 
-**804 tests, todos en verde.** Eran 776 al cerrar el apartado 24; las 28 nuevas
-son `RateRuleMaskMappingTests`, del apartado 25. El desglose de abajo es el de
-las 776: las reglas de tarifa no ganaron pruebas al pasar a SQL **porque no les
-hacían falta** —el criterio salió a `RateRuleResolution` y las 33 que ya
-existían lo siguen cubriendo—, y lo único que se añadió es lo que antes no
-existía: el puente entre las dos máscaras de días.
+**842 tests, todos en verde.** Eran 776 al cerrar el apartado 24. Las 28 del
+apartado 25 son `RateRuleMaskMappingTests`; las 38 del apartado 26 son
+`EventGuestTests` y las ocho de contacto de `LeadTests`.
 
-Eran 505 antes; las 271 de esa tanda son de los apartados 19
-al 24 y del paginador compartido.
+Las reglas de tarifa no ganaron pruebas al pasar a SQL **porque no les hacían
+falta** —el criterio salió a `RateRuleResolution` y las 33 que ya existían lo
+siguen cubriendo—, y lo único que se añadió es lo que antes no existía: el
+puente entre las dos máscaras de días.
+
+`EventGuestTests` cubre lo que la ficha de invitados **calcula**: el recuento
+por clase, lo que falta o sobra frente a la estimación, y que las seis clases
+con persona detrás tengan icono y color propios. Lo que la ficha **hace** —el
+botón que se habilita, el Enter que envía, la lista que se repinta— no lo ve un
+test de lógica pura, y ahí es donde aparecieron los dos fallos del apartado 26.
+
+El desglose de abajo sigue siendo el de las 776, que eran 505 antes: las 271 de
+esa tanda son de los apartados 19 al 24 y del paginador compartido.
 
 | Área | Tests | Qué cubren |
 |---|---|---|
@@ -2194,15 +2382,15 @@ su lógica, **no en su pintado**: queda pendiente la pasada de navegador.
 ## Por dónde seguir — después de la sesión del 28
 
 Lo de hoy son **seis vistas**, apartados 19 al 24, en `5dc4fd1`, más esta
-bitácora. Con ellas **Hospitality queda completo**: no quedan vistas del módulo
-por hacer. En orden:
+bitácora; después, el apartado 25 —el primer mock que sale a SQL— y el 26 —la
+lista de invitados, que trajo la tabla 32—. Con las seis vistas **Hospitality
+queda completo**: no quedan vistas del módulo por hacer. En orden:
 
-1. **Poner un remoto y empujar.** Sigue siendo lo primero y sigue sin hacerse.
-   Son **20 commits en un solo disco** —18 por delante de `main`— contando esta
-   bitácora, y el de código
-   de hoy trae 130 ficheros, 25.700 líneas y dos migraciones aplicadas. Por
-   qué esto va primero está en las incidencias, desde el día que se vació el
-   `README.md`.
+1. **Poner un remoto y empujar.** Sigue siendo lo primero y sigue sin hacerse,
+   y cada apartado nuevo lo empeora: van ya **más de 20 commits en un solo
+   disco**, el de código de hoy trae 130 ficheros, 25.700 líneas y **tres**
+   migraciones aplicadas contando la de `InquiryGuests`. Por qué esto va
+   primero está en las incidencias, desde el día que se vació el `README.md`.
 2. **Enchufar el alta de reservas al motor.** Es lo que ha subido de puesto:
    `PricingEngineMock` cobra un `+25 %` fijo de fin de semana y no consulta las
    reglas —$8.640 contra $8.400 para la misma estancia—, y con ello caen el
@@ -2267,7 +2455,7 @@ conviene medirlo.** Un `ti-*` que no existe no da error, mide 0 px; y
 
 | Pendiente | Nota |
 |---|---|
-| `AppDbContext`, esquemas y migraciones | Modelo relacional ya definido y revisado en [`staydatabase.md`](staydatabase.md): 6 esquemas, 31 tablas, `DeleteBehavior` por relación y las reglas de mapeo. Los servicios mock ya tienen firma `async` para que el cambio no toque los componentes. El orden de trabajo y lo que el código actual tiene que cambiar están en su sección 10 |
+| `AppDbContext`, esquemas y migraciones | Modelo relacional ya definido y revisado en [`staydatabase.md`](staydatabase.md): 6 esquemas, 32 tablas, `DeleteBehavior` por relación y las reglas de mapeo. Los servicios mock ya tienen firma `async` para que el cambio no toque los componentes. El orden de trabajo y lo que el código actual tiene que cambiar están en su sección 10 |
 | **`Unit` no tiene `Id`: la clave es el nombre** | Hoy hay **dos tipos `Unit`**: la entidad EF, con `Id`, y el record de vista, sin él. `UnitName` aparece **287 veces en 60 ficheros** —eran 180 en 27, más 36 en tests, antes de las seis vistas nuevas— y todas las FKs del esquema apuntan a `Units.Id`. Va junto con mover `Unit` y `Money` fuera del slice de Bookings. **El plazo de «antes del mapeo» ya pasó**: ver la nota de arquitectura (2) |
 | **Tres vistas siguen en mocks** | ~~Reglas de tarifa~~ salió en el apartado 25. Quedan Disponibilidad, Bloqueos manuales y Motor de precios: **once vistas leen de SQL Server y tres no**. Las dos primeras dependen de `BookingMockService`, que regenera las fechas relativas a hoy en cada arranque, así que enseñan calendarios distintos de los de Reservaciones y la diferencia crece cada día. **Van juntas**, porque comparten el almacén de bloqueos; separarlas haría que liberar un bloqueo en una no se viera en la otra. Eso obliga a resolver primero la nota de arquitectura (1): quién es el dueño de `core.ManualBlocks` |
 | ~~4 vistas de Hospitality restantes~~ | **Resuelto: Hospitality está completo.** Unidades, Pagos, Reportes y Sincronización iCal salieron en los apartados 19 al 22, y el módulo Events empezó con Agenda y Solicitudes privadas (23 y 24) |
@@ -2283,6 +2471,7 @@ conviene medirlo.** Un `ti-*` que no existe no da error, mide 0 px; y
 | Wiring en `Program.cs` | EF, MediatR, FluentValidation, SignalR. EF ya está; faltan MediatR, FluentValidation y SignalR. El `AddSession()` duplicado se quitó al cablear la autenticación: la llamada suelta no configuraba nada y la de abajo es la que manda |
 | Pasada de navegador de Bloqueos manuales | Modal, multi-unidad, banner de conflicto y liberar, con clics |
 | Pasada de navegador de Reglas de tarifa | Modal, chips de día, atajos, aviso de traslape, switch en fila, duplicar y borrado en dos pasos. **Ahora pesa más que antes**: desde el apartado 25 esas escrituras van a `core.RateRules`, no a una lista en memoria, y son lo único de esa pantalla que no se ha ejercitado. La lectura sí quedó verificada contra SQL por HTTP |
+| Lista de invitados: falta la edición con clics | Del apartado 26 se ejercitaron contra SQL el alta (con botón y con Enter), el borrado y el refresco del recuento. **El lápiz de editar no**: el camino `StartEdit` → `UpdateGuestAsync` sigue sin pulsarse, y con él la rama que limpia el formulario cuando se borra justo al invitado que se estaba editando |
 | Aislamiento multi-propiedad: falta el caso negativo | Ya hay una vista contra EF —Reservaciones, apartado 13— y el filtro global actúa sobre datos reales. Lo que sigue sin probarse es lo único que importa de un filtro: que **oculte** algo. Para eso hace falta la fila de abajo |
 | Segunda propiedad para probar el aislamiento | La semilla trae **una sola** propiedad y sus tres usuarios, así que no existe el escenario donde el filtro tiene algo que ocultar. Hace falta una segunda propiedad con su usuario para ver que no se cruzan |
 | Recuperación de contraseña sin envío | Responde el mensaje genérico y escribe en el log; no hay módulo de notificaciones por donde mandar el correo. El token ya se puede generar: los proveedores de Identity están registrados y `auth.UserTokens` existe |

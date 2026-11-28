@@ -89,6 +89,7 @@ else if (_mode == ViewMode.Table)
                Today="Store.Today"
                OnOpen="OpenDetail"
                OnEdit="OpenEdit"
+               OnGuests="OpenGuestsAsync"
                OnAdvance="OnAdvanceAsync" />
 }
 else
@@ -110,6 +111,14 @@ else
                  OnStatus="DetailStatusAsync"
                  OnAssign="DetailAssignAsync"
                  OnCopy="CopyAsync" />
+
+<InquiryGuestsModal IsOpen="_showGuests"
+                    Row="_guestsOf"
+                    Roster="_roster"
+                    OnClose="CloseGuests"
+                    OnAdd="AddGuestAsync"
+                    OnUpdate="UpdateGuestAsync"
+                    OnRemove="RemoveGuestAsync" />
 
 <InquiryModal IsOpen="_showForm"
               Editing="_editing"
@@ -139,6 +148,10 @@ else
     private bool _showDetail;
     private InquiryRow? _detail;
     private WeddingClash? _detailClash;
+
+    private bool _showGuests;
+    private InquiryRow? _guestsOf;
+    private GuestRoster _roster = GuestRoster.Empty;
 
     private bool _showForm;
     private InquiryRow? _editing;
@@ -268,6 +281,68 @@ else
         _detail = null;
         _detailClash = null;
     }
+
+    // ───────── Invitados ─────────
+
+    private async Task OpenGuestsAsync(InquiryRow row)
+    {
+        _guestsOf = row;
+        _roster = await Store.GuestsAsync(row.Id);
+        _showGuests = true;
+    }
+
+    /// <summary>
+    /// Cierra la ficha, pero suelta la solicitud al abrir la siguiente.
+    /// </summary>
+    /// <remarks>
+    /// Es la misma trampa que el panel de detalle y el modal de bloqueos ya
+    /// tenían documentada: el modal sigue pintándose durante la animación de
+    /// salida, y poner <c>_guestsOf</c> a null aquí le cambiaría el título a
+    /// mitad del cierre. El recuento tampoco se vacía por lo mismo.
+    /// </remarks>
+    private void CloseGuests() => _showGuests = false;
+
+    /// <summary>
+    /// Vuelve a leer la lista después de cada escritura.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Se relee entera en vez de tocar la copia en memoria: el recuento por
+    /// clase, el porcentaje y el aviso de cuántos faltan se derivan de ella, y
+    /// mantenerlos a mano sería tener dos versiones de lo mismo. Son unas
+    /// decenas de filas por solicitud.
+    /// </para>
+    /// <para>
+    /// <b>Y se repinta a mano</b>, igual que <see cref="DetailStatusAsync"/>:
+    /// <c>OnAdd</c> es un <c>Func</c> y no un <c>EventCallback</c>, así que
+    /// Blazor repinta el modal —que es quien lanzó el evento— pero no esta
+    /// página, que es la dueña de <c>_roster</c>. Sin esta línea el invitado
+    /// entraba en la base y la lista seguía enseñando la de antes, que es
+    /// exactamente lo que pasó la primera vez.
+    /// </para>
+    /// </remarks>
+    private async Task<string?> ReloadRosterAsync(string? error)
+    {
+        if (error is not null || _guestsOf is not { } row)
+            return error;
+
+        _roster = await Store.GuestsAsync(row.Id);
+        StateHasChanged();
+
+        return null;
+    }
+
+    private async Task<string?> AddGuestAsync(string name, EventGuestKind kind, string? notes) =>
+        _guestsOf is not { } row
+            ? "Esa solicitud ya no está abierta."
+            : await ReloadRosterAsync(await Store.AddGuestAsync(row.Id, name, kind, notes));
+
+    private async Task<string?> UpdateGuestAsync(
+        Guid guestId, string name, EventGuestKind kind, string? notes) =>
+        await ReloadRosterAsync(await Store.UpdateGuestAsync(guestId, name, kind, notes));
+
+    private async Task<string?> RemoveGuestAsync(Guid guestId) =>
+        await ReloadRosterAsync(await Store.RemoveGuestAsync(guestId));
 
     private async Task<string?> DetailStatusAsync(InquiryStatus status)
     {

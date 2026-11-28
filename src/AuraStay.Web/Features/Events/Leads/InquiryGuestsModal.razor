@@ -1,0 +1,423 @@
+@using AuraStay.Web.Common.Domain
+@using AuraStay.Web.Common.Ui
+
+@*
+    La lista de invitados de un evento privado.
+
+    Tres partes, de arriba abajo: el recuento por clase, el alta rápida y la
+    lista. Ese orden no es casual —es el de las preguntas que trae quien abre
+    esta ficha—: primero "cuántos y de qué tipo", que es lo que decide menús,
+    tronas y accesos; después "apuntar al que acaba de confirmar"; y al final
+    "quién está ya en la lista".
+
+    Presentacional como los demás: no habla con el servicio, devuelve el error
+    o null hacia arriba.
+*@
+
+@if (_overlay.IsMounted && Row is { } row)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="Lista de invitados">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <div>
+                        <h6 class="modal-title mb-1">
+                            <i class="ti ti-users me-1"></i>Invitados
+                        </h6>
+                        <span class="text-muted fs-11">@row.Title · @row.ClientName</span>
+                    </div>
+                    <button type="button" class="btn-close" aria-label="Cerrar"
+                            @onclick="OnClose"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    @if (_error is { } error)
+                    {
+                        <div class="alert alert-danger py-2 fs-12 mb-3" role="alert">
+                            <i class="ti ti-alert-circle me-1"></i>@error
+                        </div>
+                    }
+
+                    @* ── 1. El recuento ──
+                       Siempre las siete clases, también las que están a cero:
+                       una rejilla que cambia de tamaño mientras se captura es
+                       más molesta que seis ceros. *@
+                    <div class="card custom-card shadow-none border mb-3">
+                        <div class="card-body py-3">
+
+                            <div class="d-flex align-items-center justify-content-between mb-3">
+                                <div>
+                                    <span class="d-block fw-medium">@Roster.ProgressLabel</span>
+                                    <span class="text-muted fs-11">@CoverageHint</span>
+                                </div>
+                                <div class="text-end">
+                                    @if (Roster.Children > 0)
+                                    {
+                                        <span class="badge bg-info-transparent fw-normal me-1"
+                                              title="Para menús infantiles y tronas">
+                                            @Roster.Children @(Roster.Children == 1 ? "menor" : "menores")
+                                        </span>
+                                    }
+                                    @if (Roster.Seniors > 0)
+                                    {
+                                        <span class="badge bg-warning-transparent fw-normal"
+                                              title="Para accesos sin escalones y asientos cercanos">
+                                            @Roster.Seniors mayores
+                                        </span>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="progress progress-xs mb-3" role="progressbar"
+                                 aria-label="Invitados capturados"
+                                 aria-valuenow="@Roster.ProgressPercent"
+                                 aria-valuemin="0" aria-valuemax="100">
+                                <div class="progress-bar @(Roster.IsComplete ? "bg-success" : "bg-primary")"
+                                     style="width: @(Roster.ProgressPercent)%"></div>
+                            </div>
+
+                            <div class="row g-2 text-center">
+                                @foreach (var (kind, count) in Roster.ByKind)
+                                {
+                                    <div class="col" @key="kind">
+                                        <div class="@(count == 0 ? "opacity-50" : "")">
+                                            <GuestAvatar Kind="kind" Size="md" ExtraClass="mb-1" />
+                                            <span class="d-block fw-semibold lh-1">@count</span>
+                                            <span class="d-block text-muted fs-10">
+                                                @GuestKindText.Plural(kind)
+                                            </span>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    @* ── 2. El alta rápida ──
+                       En una sola fila y sin abrir otro modal: capturar una
+                       lista de noventa nombres es la tarea, y cada clic de
+                       más se paga noventa veces. *@
+                    <div class="card custom-card shadow-none border mb-3">
+                        <div class="card-body py-3">
+                            <span class="text-muted fs-11 text-uppercase fw-semibold d-block mb-2">
+                                @(_editingId is null ? "Añadir invitado" : "Editando invitado")
+                            </span>
+
+                            <div class="row g-2 align-items-end">
+                                <div class="col-md-4">
+                                    <label class="form-label fs-12" for="ig-name">Nombre</label>
+                                    <input id="ig-name" class="form-control" type="text"
+                                           maxlength="150" placeholder="Nombre y apellido"
+                                           disabled="@_busy"
+                                           value="@_name"
+                                           @oninput="OnNameChanged"
+                                           @onkeydown="OnNameKeyDown" />
+                                </div>
+
+                                <div class="col-md-3">
+                                    <label class="form-label fs-12" for="ig-kind">Tipo</label>
+                                    <select id="ig-kind" class="form-select"
+                                            disabled="@_busy"
+                                            value="@_kind"
+                                            @onchange="OnKindChanged">
+                                        @foreach (var kind in GuestKindText.All)
+                                        {
+                                            <option value="@kind" @key="kind">
+                                                @GuestKindText.Label(kind)
+                                            </option>
+                                        }
+                                    </select>
+                                </div>
+
+                                <div class="col-md-3">
+                                    <label class="form-label fs-12" for="ig-notes">
+                                        Nota <span class="text-muted fw-normal">(opcional)</span>
+                                    </label>
+                                    <input id="ig-notes" class="form-control" type="text"
+                                           maxlength="200" placeholder="Alergias, movilidad…"
+                                           disabled="@_busy"
+                                           value="@_notes"
+                                           @oninput="OnNotesChanged"
+                                           @onkeydown="OnNameKeyDown" />
+                                </div>
+
+                                <div class="col-md-2">
+                                    <div class="btn-list d-flex">
+                                        <button type="button" class="btn btn-primary flex-fill"
+                                                disabled="@(_busy || string.IsNullOrWhiteSpace(_name))"
+                                                @onclick="SubmitAsync">
+                                            <i class="@(_editingId is null ? "ti ti-user-plus" : "ti ti-check")"></i>
+                                        </button>
+
+                                        @if (_editingId is not null)
+                                        {
+                                            <button type="button" class="btn btn-light"
+                                                    title="Cancelar la edición"
+                                                    disabled="@_busy"
+                                                    @onclick="ResetForm">
+                                                <i class="ti ti-x"></i>
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+
+                            <span class="text-muted fs-11 d-block mt-2">
+                                <i class="ti ti-info-circle me-1"></i>
+                                «Sin especificar» es una respuesta válida: una lista que llega
+                                por correo trae nombres y nada más.
+                            </span>
+                        </div>
+                    </div>
+
+                    @* ── 3. La lista ── *@
+                    @if (Roster.Captured == 0)
+                    {
+                        <div class="text-center py-4">
+                            <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
+                                <i class="ti ti-users fs-3 text-muted"></i>
+                            </span>
+                            <h6 class="fw-semibold mb-1">Todavía no hay nombres</h6>
+                            <p class="text-muted fs-12 mb-0">
+                                El cliente estimó @row.GuestsLabel. Los nombres se capturan
+                                según van confirmando.
+                            </p>
+                        </div>
+                    }
+                    else
+                    {
+                        <ul class="list-unstyled mb-0">
+                            @foreach (var guest in Roster.Guests)
+                            {
+                                <li class="d-flex align-items-center gap-2 border-top py-2"
+                                    @key="guest.Id">
+
+                                    <GuestAvatar Kind="guest.Kind" Size="sm" Label="@guest.Name" />
+
+                                    <div class="flex-fill min-w-0">
+                                        <span class="d-block fs-12 fw-medium text-truncate">
+                                            @guest.Name
+                                        </span>
+                                        <span class="d-block text-muted fs-11 text-truncate">
+                                            @GuestKindText.Label(guest.Kind)@(guest.HasNotes ? $" · {guest.Notes}" : "")
+                                        </span>
+                                    </div>
+
+                                    @* Una nota es casi siempre una alergia o
+                                       una silla de ruedas: tiene que verse en
+                                       la lista sin abrir nada. *@
+                                    @if (guest.HasNotes)
+                                    {
+                                        <i class="ti ti-alert-circle text-warning flex-shrink-0"
+                                           title="@guest.Notes"></i>
+                                    }
+
+                                    <button type="button"
+                                            class="btn btn-sm btn-icon btn-light flex-shrink-0"
+                                            title="Editar a @guest.Name"
+                                            aria-label="Editar invitado"
+                                            disabled="@_busy"
+                                            @onclick="() => StartEdit(guest)">
+                                        <i class="ti ti-pencil"></i>
+                                    </button>
+
+                                    <button type="button"
+                                            class="btn btn-sm btn-icon btn-danger-light flex-shrink-0"
+                                            title="Quitar a @guest.Name de la lista"
+                                            aria-label="Quitar invitado"
+                                            disabled="@_busy"
+                                            @onclick="() => RemoveAsync(guest)">
+                                        <i class="ti ti-trash"></i>
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+
+                <div class="modal-footer justify-content-between">
+                    <span class="text-muted fs-11">
+                        La estimación del cliente no cambia: es lo que pidió al principio.
+                    </span>
+                    <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">
+                        Cerrar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public InquiryRow? Row { get; set; }
+
+    [Parameter, EditorRequired]
+    public GuestRoster Roster { get; set; } = GuestRoster.Empty;
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Devuelve el error, o <c>null</c> si el invitado entró.</summary>
+    [Parameter]
+    public Func<string, EventGuestKind, string?, Task<string?>>? OnAdd { get; set; }
+
+    /// <summary>Devuelve el error, o <c>null</c> si el cambio entró.</summary>
+    [Parameter]
+    public Func<Guid, string, EventGuestKind, string?, Task<string?>>? OnUpdate { get; set; }
+
+    /// <summary>Devuelve el error, o <c>null</c> si se quitó.</summary>
+    [Parameter]
+    public Func<Guid, Task<string?>>? OnRemove { get; set; }
+
+    private OverlayAnimator _overlay = null!;
+    private bool _busy;
+    private string? _error;
+
+    private Guid? _editingId;
+    private string _name = "";
+    private EventGuestKind _kind = EventGuestKind.Unspecified;
+    private string _notes = "";
+
+    protected override void OnInitialized() =>
+        _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            if (!_overlay.IsMounted)
+            {
+                _error = null;
+                ResetForm();
+                _overlay.RequestOpen();
+            }
+        }
+        else if (_overlay.IsMounted)
+        {
+            await _overlay.LeaveAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    /// <summary>
+    /// Cuántos faltan, o cuántos sobran, dicho en castellano.
+    /// </summary>
+    /// <remarks>
+    /// Que sobren no es un error y el texto no lo trata como tal: la
+    /// estimación salió del primer correo y la lista es la realidad.
+    /// </remarks>
+    private string CoverageHint => Roster switch
+    {
+        { EstimatedGuests: <= 0 } => "Sin estimación del cliente.",
+        { HasExtra: true } => $"{-Roster.Missing} más de lo que estimó el cliente.",
+        { IsComplete: true } => "La lista está completa.",
+        { Missing: 1 } => "Falta 1 nombre por capturar.",
+        var r => $"Faltan {r.Missing} nombres por capturar."
+    };
+
+    // Los dos campos van por `oninput` y no por `onchange`, y no es una
+    // preferencia: `onchange` solo dispara al perder el foco, así que escribir
+    // el nombre y pulsar Enter guardaba una lista vacía —el campo tenía texto
+    // y `_name` seguía en blanco—, y mientras tanto el botón de añadir se
+    // quedaba apagado como si faltara algo por escribir. Se vio en pantalla,
+    // no en una prueba: el estado del botón no se renderiza en un test de
+    // lógica pura.
+    private void OnNameChanged(ChangeEventArgs e) => _name = e.Value?.ToString() ?? "";
+
+    private void OnNotesChanged(ChangeEventArgs e) => _notes = e.Value?.ToString() ?? "";
+
+    private void OnKindChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<EventGuestKind>(e.Value?.ToString(), out var kind))
+            _kind = kind;
+    }
+
+    /// <summary>
+    /// Enter envía, porque capturar una lista larga se hace con el teclado.
+    /// </summary>
+    /// <remarks>
+    /// El alta vive dentro de un modal y no en un <c>&lt;form&gt;</c>: un
+    /// formulario anidado aquí dispararía el envío del modal padre. Así que
+    /// el Enter se escucha a mano, y se escucha en los dos campos de texto
+    /// porque nadie tabula de vuelta al nombre para enviar.
+    /// </remarks>
+    private async Task OnNameKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !_busy && !string.IsNullOrWhiteSpace(_name))
+            await SubmitAsync();
+    }
+
+    private void StartEdit(EventGuest guest)
+    {
+        _editingId = guest.Id;
+        _name = guest.Name;
+        _kind = guest.Kind;
+        _notes = guest.Notes ?? "";
+        _error = null;
+    }
+
+    /// <summary>
+    /// Deja el formulario listo para el siguiente.
+    /// </summary>
+    /// <remarks>
+    /// <b>El tipo se conserva y el nombre se limpia.</b> Los invitados llegan
+    /// en tandas —los seis primos, las cuatro abuelas—, así que volver a
+    /// «Sin especificar» después de cada alta obligaría a elegirlo noventa
+    /// veces. La nota sí se limpia: es de la persona, no de la tanda.
+    /// </remarks>
+    private void ResetForm()
+    {
+        _editingId = null;
+        _name = "";
+        _notes = "";
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_name))
+            return;
+
+        _busy = true;
+        _error = null;
+
+        var notes = string.IsNullOrWhiteSpace(_notes) ? null : _notes;
+
+        _error = _editingId is { } id
+            ? OnUpdate is null ? null : await OnUpdate(id, _name, _kind, notes)
+            : OnAdd is null ? null : await OnAdd(_name, _kind, notes);
+
+        if (_error is null)
+            ResetForm();
+
+        _busy = false;
+    }
+
+    private async Task RemoveAsync(EventGuest guest)
+    {
+        if (OnRemove is null)
+            return;
+
+        _busy = true;
+        _error = null;
+
+        _error = await OnRemove(guest.Id);
+
+        // Si se estaba editando justo al que se acaba de quitar, el
+        // formulario se queda apuntando a una fila que ya no existe y el
+        // siguiente guardado fallaría sin explicar por qué.
+        if (_error is null && _editingId == guest.Id)
+            ResetForm();
+
+        _busy = false;
+    }
+}

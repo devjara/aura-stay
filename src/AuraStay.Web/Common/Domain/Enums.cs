@@ -151,6 +151,44 @@ public enum InquiryStatus
     Discarded
 }
 
+/// <summary>
+/// Qué clase de persona es un invitado de un evento privado, para la ficha de
+/// la lista de invitados.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>No es un campo de sexo ni de edad, y no se usa para ninguna decisión.</b>
+/// Es lo que un coordinador anota de un invitado para organizar el evento:
+/// cuántos menús infantiles, cuántas tronas, si hace falta acceso sin
+/// escalones. Nada en el sistema cobra, restringe ni calcula a partir de esto.
+/// </para>
+/// <para>
+/// <b><see cref="Unspecified"/> es el valor por defecto y es una respuesta
+/// legítima</b>, no un hueco por rellenar. Un invitado de una lista que el
+/// cliente mandó por correo llega con nombre y nada más, y el sistema no tiene
+/// por qué suponerle nada: en la ficha sale con el avatar neutro y ahí se
+/// queda si nadie sabe más. Un valor por defecto que fuera una persona
+/// concreta —«Adulto», «Hombre»— convertiría la ignorancia en un dato.
+/// </para>
+/// <para>
+/// Las categorías son las que pidió la operación del hotel y las que sabe
+/// contestar quien organiza un evento mirando una lista de nombres. No
+/// pretenden describir a nadie más allá de eso.
+/// </para>
+/// </remarks>
+public enum EventGuestKind
+{
+    /// <summary>Sin especificar: el avatar neutro.</summary>
+    Unspecified,
+
+    Girl,
+    Boy,
+    Woman,
+    Man,
+    SeniorWoman,
+    SeniorMan
+}
+
 public enum MealPeriod
 {
     Breakfast,

@@ -125,6 +125,33 @@ public sealed class PrivateEventInquiryConfiguration : IEntityTypeConfiguration<
     }
 }
 
+public sealed class InquiryGuestConfiguration : IEntityTypeConfiguration<InquiryGuest>
+{
+    public void Configure(EntityTypeBuilder<InquiryGuest> b)
+    {
+        b.ToTable("InquiryGuests", "events");
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.Name).HasMaxLength(150).IsRequired();
+        b.Property(x => x.Kind).HasConversion(EnumMaps.EventGuestKind).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Notes).HasMaxLength(200);
+
+        // El orden de captura es el que se enseña, así que el índice es el que
+        // sirve la ficha entera de una solicitud.
+        b.HasIndex(x => new { x.InquiryId, x.SortOrder });
+
+        // Cascade, como los acompañantes de una reserva: sin su solicitud, un
+        // invitado no significa nada. Y al revés que la bitácora o los pagos,
+        // aquí no hay nada que auditar: es una lista de trabajo.
+        b.HasOne(x => x.Inquiry)
+            .WithMany(x => x.Guests)
+            .HasForeignKey(x => x.InquiryId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 // ──────────────────────── restaurant ────────────────────────
 
 public sealed class RestaurantConfiguration : IEntityTypeConfiguration<Restaurant>

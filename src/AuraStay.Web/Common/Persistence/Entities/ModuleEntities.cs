@@ -83,6 +83,52 @@ public class PrivateEventInquiry
     public InquiryStatus Status { get; set; }
     public Guid? AssignedToUserId { get; set; }
     public DateTime CreatedAtUtc { get; set; }
+
+    public ICollection<InquiryGuest> Guests { get; set; } = [];
+}
+
+/// <summary>Un invitado con nombre de un evento privado.</summary>
+/// <remarks>
+/// <para>
+/// <b>La lista puede estar incompleta a propósito</b>, igual que la de
+/// acompañantes de una reserva. <c>EstimatedGuests</c> es lo que el cliente
+/// dijo al pedir presupuesto y sigue siendo lo que manda para el aforo y el
+/// menú; esta tabla son los nombres que han ido llegando, que en una boda
+/// aparecen con semanas de diferencia. De ahí el «12 de 90 capturados» de la
+/// ficha, y de ahí que <b>no</b> haya <c>CHECK</c> que ate el número de filas
+/// a la estimación: rompería el caso normal.
+/// </para>
+/// <para>
+/// Sin <c>PropertyId</c> y sin filtro global, como las otras hijas: solo se
+/// lee a través de su solicitud, que ya está filtrada.
+/// </para>
+/// </remarks>
+public class InquiryGuest
+{
+    public Guid Id { get; set; }
+    public Guid InquiryId { get; set; }
+    public string Name { get; set; } = "";
+
+    /// <summary>
+    /// Qué avatar le toca en la ficha. Ver <see cref="EventGuestKind"/>: no
+    /// decide nada, solo se enseña.
+    /// </summary>
+    public EventGuestKind Kind { get; set; } = EventGuestKind.Unspecified;
+
+    /// <summary>
+    /// Lo que hay que tener en cuenta de esa persona: alergias, movilidad,
+    /// con quién se sienta.
+    /// </summary>
+    /// <remarks>
+    /// Texto libre y corto a propósito. Un catálogo cerrado de alergias se
+    /// queda corto el primer día, y lo que necesita el coordinador es poder
+    /// escribir «sin gluten, va en silla de ruedas» y que se lea.
+    /// </remarks>
+    public string? Notes { get; set; }
+
+    public int SortOrder { get; set; }
+
+    public PrivateEventInquiry? Inquiry { get; set; }
 }
 
 // ──────────────────────── restaurant ────────────────────────

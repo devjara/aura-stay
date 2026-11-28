@@ -49,6 +49,7 @@ public static class DatabaseSeeder
             await CompleteIcalFeedsAsync(db, log, ct);
             await CompleteResortActivitiesAsync(db, log, ct);
             await CompletePrivateEventInquiriesAsync(db, log, ct);
+            await CompleteInquiryGuestsAsync(db, log, ct);
             return;
         }
 
@@ -1764,5 +1765,140 @@ public static class DatabaseSeeder
             "Solicitudes privadas sembradas: {Total}, {Nuevas} sin atender.",
             inquiries.Count,
             inquiries.Count(i => i.Status == InquiryStatus.New));
+    }
+
+    /// <summary>
+    /// Invitados con nombre para las solicitudes que ya tienen que enseñarlos.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>No se siembran los nueve eventos, y es el punto.</b> La ficha existe
+    /// para enseñar tres situaciones distintas, y si todas las solicitudes
+    /// llegaran con la lista completa no se vería ninguna:
+    /// </para>
+    /// <list type="bullet">
+    /// <item>La <b>luna de miel Peralta</b>, con sus dos invitados: la lista
+    /// completa y pequeña, donde el recuento cuadra con la estimación.</item>
+    /// <item>La <b>cena Molina</b>, 7 nombres de 12, con las dos alergias que
+    /// las notas de la solicitud ya mencionaban: la lista a medias, que es el
+    /// caso normal de un evento en curso.</item>
+    /// <item>La <b>boda Sofía &amp; Marc</b>, 14 de 65, con las cuatro
+    /// generaciones y un par sin especificar: la que hace visible la
+    /// cuadrícula entera y el avatar neutro.</item>
+    /// <item>Las demás se quedan <b>vacías a propósito</b>, para que el estado
+    /// «todavía no hay nombres» se vea en la demo y no se descubra en
+    /// producción.</item>
+    /// </list>
+    /// <para>
+    /// Las ids son nuevas en cada siembra y no deterministas: a diferencia de
+    /// los cupones, aquí nada apunta a un invitado desde fuera, así que no hay
+    /// nada que empatar.
+    /// </para>
+    /// </remarks>
+    private static async Task CompleteInquiryGuestsAsync(
+        AppDbContext db,
+        ILogger log,
+        CancellationToken ct)
+    {
+        if (await db.InquiryGuests.AnyAsync(ct))
+        {
+            return;
+        }
+
+        var inquiries = await db.PrivateEventInquiries
+            .Select(i => new { i.Id, i.Title })
+            .ToListAsync(ct);
+
+        if (inquiries.Count == 0)
+        {
+            return;
+        }
+
+        // Por título y no por índice: el plan de solicitudes se reordena y una
+        // posición fija acabaría colgándole los invitados de una boda a una
+        // convención.
+        Guid? ByTitle(string title) => inquiries
+            .FirstOrDefault(i => i.Title == title)?.Id;
+
+        // título de la solicitud, y sus invitados: nombre, clase, nota
+        var plan = new (string Title, (string Name, EventGuestKind Kind, string? Note)[] Guests)[]
+        {
+            ("Luna de miel Peralta",
+            [
+                ("Mariana Peralta", EventGuestKind.Woman, null),
+                ("Esteban Peralta", EventGuestKind.Man, null)
+            ]),
+
+            ("Cena privada aniversario Molina",
+            [
+                ("Andrea Molina", EventGuestKind.Woman, null),
+                ("Jorge Molina", EventGuestKind.Man, "Alergia a los frutos secos"),
+                ("Rosa Beltrán", EventGuestKind.SeniorWoman, "Va en silla de ruedas"),
+                ("Alfonso Molina", EventGuestKind.SeniorMan, null),
+                ("Valeria Molina", EventGuestKind.Girl, "Alergia a los frutos secos"),
+                ("Tomás Molina", EventGuestKind.Boy, "Menú infantil"),
+                ("Claudia Serna", EventGuestKind.Woman, null)
+            ]),
+
+            ("Boda Sofía & Marc",
+            [
+                ("Sofía Rivera", EventGuestKind.Woman, "Novia"),
+                ("Marc Dubois", EventGuestKind.Man, "Novio"),
+                ("Elena Rivera", EventGuestKind.SeniorWoman, "Mesa cerca de la pista"),
+                ("Gustavo Rivera", EventGuestKind.SeniorMan, null),
+                ("Claire Dubois", EventGuestKind.SeniorWoman, "No come gluten"),
+                ("Henri Dubois", EventGuestKind.SeniorMan, null),
+                ("Paula Rivera", EventGuestKind.Woman, "Dama de honor"),
+                ("Lucía Rivera", EventGuestKind.Girl, "Lleva los anillos"),
+                ("Mateo Rivera", EventGuestKind.Boy, "Menú infantil"),
+                ("Emma Dubois", EventGuestKind.Girl, "Menú infantil, sin gluten"),
+                ("Adrián Soto", EventGuestKind.Man, null),
+                ("Natalia Soto", EventGuestKind.Woman, null),
+
+                // Los dos que llegaron en una lista por correo, con el nombre
+                // y nada más. Es el caso del avatar neutro, y es normal.
+                ("A. Fournier", EventGuestKind.Unspecified, null),
+                ("R. Castellanos", EventGuestKind.Unspecified, null)
+            ])
+        };
+
+        var rows = new List<E.InquiryGuest>();
+
+        foreach (var (title, guests) in plan)
+        {
+            if (ByTitle(title) is not { } inquiryId)
+            {
+                continue;
+            }
+
+            var order = 0;
+
+            foreach (var (name, kind, note) in guests)
+            {
+                rows.Add(new E.InquiryGuest
+                {
+                    Id = Guid.NewGuid(),
+                    InquiryId = inquiryId,
+                    Name = name,
+                    Kind = kind,
+                    Notes = note,
+                    SortOrder = ++order
+                });
+            }
+        }
+
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        db.InquiryGuests.AddRange(rows);
+
+        await db.SaveChangesAsync(ct);
+
+        log.LogInformation(
+            "Invitados de eventos sembrados: {Total} en {Eventos} solicitudes.",
+            rows.Count,
+            rows.Select(r => r.InquiryId).Distinct().Count());
     }
 }

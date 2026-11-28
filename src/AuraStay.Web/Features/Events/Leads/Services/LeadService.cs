@@ -228,6 +228,172 @@ public sealed class LeadService
         return null;
     }
 
+    // ───────────────────── Lista de invitados ─────────────────────
+
+    /// <summary>
+    /// Los invitados con nombre de una solicitud, con su recuento.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Devuelve también <c>EstimatedGuests</c> porque el recuento no tiene
+    /// sentido sin él: «12 invitados» no dice nada, «12 de 90» dice todo lo
+    /// que el coordinador necesita saber al abrir la ficha.
+    /// </para>
+    /// <para>
+    /// <b>El aislamiento tampoco está aquí</b>, aunque la tabla no tenga
+    /// <c>PropertyId</c>: <c>events.InquiryGuests</c> lleva filtro global
+    /// navegando a su solicitud, que es la segunda excepción a la regla de no
+    /// navegar en un filtro. Está explicada en <c>AppDbContext</c>.
+    /// </para>
+    /// </remarks>
+    public async Task<GuestRoster> GuestsAsync(Guid inquiryId, CancellationToken ct = default)
+    {
+        var inquiry = await _db.PrivateEventInquiries
+            .AsNoTracking()
+            .Where(i => i.Id == inquiryId)
+            .Select(i => new { i.EstimatedGuests })
+            .FirstOrDefaultAsync(ct);
+
+        if (inquiry is null)
+            return GuestRoster.Empty;
+
+        var rows = await _db.InquiryGuests
+            .AsNoTracking()
+            .Where(g => g.InquiryId == inquiryId)
+            .OrderBy(g => g.SortOrder)
+            .ThenBy(g => g.Id)
+            .ToListAsync(ct);
+
+        return new GuestRoster([.. rows.Select(ToModel)], inquiry.EstimatedGuests);
+    }
+
+    /// <summary>
+    /// Añade un invitado al final de la lista.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>No se compara con <c>EstimatedGuests</c>.</b> Capturar el invitado
+    /// 91 de una boda estimada en 90 no es un error: la estimación salió del
+    /// primer correo y la lista es la realidad. La ficha lo dice —«3 más de
+    /// lo estimado»— y no lo impide, porque quien lleva el evento sabe mejor
+    /// que la tabla cuánta gente va.
+    /// </para>
+    /// <para>
+    /// <b>Tampoco se comprueba que el nombre sea único.</b> En una boda hay
+    /// dos «María García», y rechazar el segundo obligaría a inventarle un
+    /// apellido falso para poder apuntarlo.
+    /// </para>
+    /// </remarks>
+    public async Task<string?> AddGuestAsync(
+        Guid inquiryId,
+        string name,
+        EventGuestKind kind,
+        string? notes,
+        CancellationToken ct = default)
+    {
+        if (Validate(name, notes) is { } problem)
+            return problem;
+
+        var exists = await _db.PrivateEventInquiries.AnyAsync(i => i.Id == inquiryId, ct);
+
+        if (!exists)
+            return "Esa solicitud ya no existe.";
+
+        // El siguiente hueco de orden, para que la lista conserve el orden de
+        // captura aunque se haya borrado alguno por el medio.
+        var nextOrder = await _db.InquiryGuests
+            .Where(g => g.InquiryId == inquiryId)
+            .Select(g => (int?)g.SortOrder)
+            .MaxAsync(ct) ?? 0;
+
+        _db.InquiryGuests.Add(new E.InquiryGuest
+        {
+            Id = Guid.NewGuid(),
+            InquiryId = inquiryId,
+            Name = name.Trim(),
+            Kind = kind,
+            Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
+            SortOrder = nextOrder + 1
+        });
+
+        await _db.SaveChangesAsync(ct);
+
+        _log.LogInformation(
+            "Invitado añadido a la solicitud {Solicitud}: {Clase}.", inquiryId, kind);
+
+        return null;
+    }
+
+    /// <summary>Guarda cambios en un invitado ya capturado.</summary>
+    public async Task<string?> UpdateGuestAsync(
+        Guid guestId,
+        string name,
+        EventGuestKind kind,
+        string? notes,
+        CancellationToken ct = default)
+    {
+        if (Validate(name, notes) is { } problem)
+            return problem;
+
+        var row = await _db.InquiryGuests.FirstOrDefaultAsync(g => g.Id == guestId, ct);
+
+        if (row is null)
+            return "Ese invitado ya no está en la lista.";
+
+        row.Name = name.Trim();
+        row.Kind = kind;
+        row.Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+
+        await _db.SaveChangesAsync(ct);
+
+        return null;
+    }
+
+    /// <summary>
+    /// Quita un invitado de la lista.
+    /// </summary>
+    /// <remarks>
+    /// Borrado físico y sin confirmación en dos pasos, al revés que un cupón
+    /// o un extra: una fila aquí no la referencia nada y volver a teclear un
+    /// nombre cuesta tres segundos. Pedir confirmación para cada uno
+    /// convertiría en un suplicio corregir una lista de noventa.
+    /// </remarks>
+    public async Task<string?> RemoveGuestAsync(Guid guestId, CancellationToken ct = default)
+    {
+        var row = await _db.InquiryGuests.FirstOrDefaultAsync(g => g.Id == guestId, ct);
+
+        if (row is null)
+            return "Ese invitado ya no está en la lista.";
+
+        _db.InquiryGuests.Remove(row);
+        await _db.SaveChangesAsync(ct);
+
+        return null;
+    }
+
+    /// <summary>Lo que impide guardar un invitado, o <c>null</c> si todo va bien.</summary>
+    private static string? Validate(string name, string? notes)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return "El nombre del invitado es obligatorio.";
+
+        if (name.Trim().Length > 150)
+            return "El nombre no puede pasar de 150 caracteres.";
+
+        if (notes is { Length: > 0 } && notes.Trim().Length > 200)
+            return "La nota no puede pasar de 200 caracteres.";
+
+        return null;
+    }
+
+    private static EventGuest ToModel(E.InquiryGuest row) => new(
+        row.Id,
+        row.InquiryId,
+        row.Name,
+        row.Kind,
+        row.Notes,
+        row.SortOrder);
+
     /// <summary>
     /// Guarda y traduce el choque contra el índice único.
     /// </summary>

@@ -84,6 +84,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     // events
     public DbSet<ResortActivity> ResortActivities => Set<ResortActivity>();
     public DbSet<PrivateEventInquiry> PrivateEventInquiries => Set<PrivateEventInquiry>();
+    public DbSet<InquiryGuest> InquiryGuests => Set<InquiryGuest>();
 
     // restaurant
     public DbSet<Restaurant> Restaurants => Set<Restaurant>();
@@ -162,6 +163,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
             && !x.Unit!.IsDeleted
             && !x.Amenity!.IsDeleted);
 
+        // Los invitados de un evento son la segunda excepción, y por un motivo
+        // distinto: la tabla no tiene PropertyId —cuelga de su solicitud—,
+        // pero sí tiene navegación obligatoria al padre. Sin este filtro, un
+        // `db.InquiryGuests` suelto devolvería los invitados de solicitudes de
+        // otra propiedad, porque el filtro del padre no viaja solo.
+        //
+        // Es además lo que pide EF Core: sin él avisa con EF10622, y la regla
+        // de esta solución es compilar con cero warnings. Un aviso que se deja
+        // pasar es el que esconde al siguiente.
+        b.Entity<InquiryGuest>().HasQueryFilter(x =>
+            _tenant.IsSuperAdmin || x.Inquiry!.PropertyId == _tenant.PropertyId);
+
         // ── Sin filtro global, a propósito ──
         //
         // `auth.Users`: el login busca por correo **antes** de saber de qué
@@ -175,8 +188,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         // `Properties` y `PropertyModules`: son la raíz, y el selector de
         // propiedad del SuperAdmin tiene que verlas todas.
         //
-        // Las demás hijas (acompañantes, noches, extras, bitácora, imágenes,
-        // horarios, tokens): solo se leen a través de su padre, que ya está
-        // filtrado.
+        // Las demás hijas (acompañantes, invitados de evento, noches, extras,
+        // bitácora, imágenes, horarios, tokens): solo se leen a través de su
+        // padre, que ya está filtrado.
     }
 }

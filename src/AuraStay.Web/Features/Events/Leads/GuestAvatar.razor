@@ -1,0 +1,54 @@
+@using AuraStay.Web.Common.Domain
+
+@*
+    El avatar de una clase de invitado.
+
+    Existe como componente y no como un par de líneas repetidas porque lo
+    pintan tres sitios —la cuadrícula del resumen, cada fila de la lista y la
+    vista previa del formulario— y los tres tienen que enseñar exactamente lo
+    mismo. El icono, el color y la etiqueta salen de GuestKindText, que es el
+    único sitio donde están escritos.
+*@
+
+<span class="avatar @SizeClass avatar-rounded @GuestKindText.AvatarClass(Kind) @ExtraClass"
+      title="@Title"
+      aria-label="@Title"
+      role="img">
+    <i class="@GuestKindText.Icon(Kind) @IconSizeClass" aria-hidden="true"></i>
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public EventGuestKind Kind { get; set; }
+
+    /// <summary>`sm`, `md` o `lg`, como las llama el tema.</summary>
+    [Parameter]
+    public string Size { get; set; } = "md";
+
+    /// <summary>
+    /// Qué dice al pasar el ratón y qué lee un lector de pantalla.
+    /// </summary>
+    /// <remarks>
+    /// Por defecto, la etiqueta de la categoría. Las filas de la lista le
+    /// pasan el nombre de la persona, que es más útil que repetir «Mujer»
+    /// siete veces seguidas.
+    /// </remarks>
+    [Parameter]
+    public string? Label { get; set; }
+
+    [Parameter]
+    public string? ExtraClass { get; set; }
+
+    private string Title => Label ?? GuestKindText.Label(Kind);
+
+    private string SizeClass => $"avatar-{Size}";
+
+    // El icono no hereda el tamaño del avatar: sin esto, un avatar `lg` sale
+    // con el mismo icono pequeño centrado en un círculo grande.
+    private string IconSizeClass => Size switch
+    {
+        "lg" => "fs-18",
+        "sm" => "fs-14",
+        _ => "fs-16"
+    };
+}

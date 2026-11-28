@@ -563,6 +563,38 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.ToTable("IcalFeeds", "core");
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InquiryGuest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("InquiryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InquiryId", "SortOrder");
+
+                    b.ToTable("InquiryGuests", "events");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ManualBlock", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1813,6 +1845,17 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.InquiryGuest", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.PrivateEventInquiry", "Inquiry")
+                        .WithMany("Guests")
+                        .HasForeignKey("InquiryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Inquiry");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ManualBlock", b =>
                 {
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
@@ -2112,6 +2155,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Navigation("Payments");
 
                     b.Navigation("StatusHistory");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PrivateEventInquiry", b =>
+                {
+                    b.Navigation("Guests");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Property", b =>
