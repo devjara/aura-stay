@@ -214,7 +214,7 @@ public class MenuDataService
             children: new MainMenuItems[]
             {
                 new MainMenuItems(
-                    type: "empty",
+                    type: "link",
                     title: "Restaurantes y menús",
                     path: "/restaurant/menus",
                     icon: "ti ti-tools-kitchen-2"

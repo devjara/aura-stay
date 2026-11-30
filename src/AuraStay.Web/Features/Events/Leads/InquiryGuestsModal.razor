@@ -44,33 +44,20 @@
                     }
 
                     @* ── 1. El recuento ──
-                       Siempre las siete clases, también las que están a cero:
-                       una rejilla que cambia de tamaño mientras se captura es
-                       más molesta que seis ceros. *@
+                       Dos clases, adulto y menor, también la que está a cero:
+                       un bloque que cambia de tamaño mientras se captura es
+                       más molesto que un cero.
+
+                       Con solo dos, el recuento deja de ser una rejilla de
+                       siete columnas diminutas y pasa a ser lo que de verdad
+                       se viene a mirar: dos números grandes, y el de los
+                       menores es el que decide menús y tronas. *@
                     <div class="card custom-card shadow-none border mb-3">
                         <div class="card-body py-3">
 
-                            <div class="d-flex align-items-center justify-content-between mb-3">
-                                <div>
-                                    <span class="d-block fw-medium">@Roster.ProgressLabel</span>
-                                    <span class="text-muted fs-11">@CoverageHint</span>
-                                </div>
-                                <div class="text-end">
-                                    @if (Roster.Children > 0)
-                                    {
-                                        <span class="badge bg-info-transparent fw-normal me-1"
-                                              title="Para menús infantiles y tronas">
-                                            @Roster.Children @(Roster.Children == 1 ? "menor" : "menores")
-                                        </span>
-                                    }
-                                    @if (Roster.Seniors > 0)
-                                    {
-                                        <span class="badge bg-warning-transparent fw-normal"
-                                              title="Para accesos sin escalones y asientos cercanos">
-                                            @Roster.Seniors mayores
-                                        </span>
-                                    }
-                                </div>
+                            <div class="mb-3">
+                                <span class="d-block fw-medium">@Roster.ProgressLabel</span>
+                                <span class="text-muted fs-11">@CoverageHint</span>
                             </div>
 
                             <div class="progress progress-xs mb-3" role="progressbar"
@@ -81,16 +68,20 @@
                                      style="width: @(Roster.ProgressPercent)%"></div>
                             </div>
 
-                            <div class="row g-2 text-center">
+                            <div class="row g-0 text-center">
                                 @foreach (var (kind, count) in Roster.ByKind)
                                 {
-                                    <div class="col" @key="kind">
-                                        <div class="@(count == 0 ? "opacity-50" : "")">
-                                            <GuestAvatar Kind="kind" Size="md" ExtraClass="mb-1" />
-                                            <span class="d-block fw-semibold lh-1">@count</span>
-                                            <span class="d-block text-muted fs-10">
-                                                @GuestKindText.Plural(kind)
-                                            </span>
+                                    <div class="col-6 @(kind == EventGuestKind.Minor ? "border-start" : "")"
+                                         @key="kind">
+                                        <div class="d-flex align-items-center justify-content-center gap-2 @(count == 0 ? "opacity-50" : "")"
+                                             title="@KindHint(kind)">
+                                            <GuestAvatar Kind="kind" Size="md" />
+                                            <div class="text-start">
+                                                <span class="d-block fs-18 fw-semibold lh-1">@count</span>
+                                                <span class="d-block text-muted fs-11">
+                                                    @GuestKindText.Plural(kind)
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
                                 }
@@ -98,89 +89,44 @@
                         </div>
                     </div>
 
-                    @* ── 2. Confirmaciones por WhatsApp ──
+                    @* ── 2. Invitaciones por WhatsApp ──
 
-                       Plegado por defecto: en una cena de doce no se usa, y
-                       desplegado empujaría la lista fuera de la pantalla en
-                       la ficha que más se abre. *@
-                    <div class="card custom-card shadow-none border mb-3">
-                        <div class="card-body py-3">
+                       Aquí había un reparto de enlaces `wa.me`: se le mandaba
+                       uno al titular para que él lo reenviara a sus invitados.
+                       Ese flujo se descartó. El acordado es el contrario: el
+                       titular nos pasa su lista y el hotel envía la invitación
+                       a cada invitado.
 
-                            <div class="d-flex align-items-center justify-content-between">
-                                <div>
-                                    <span class="fw-medium">
-                                        <i class="ti ti-brand-whatsapp text-success me-1"></i>
-                                        Confirmaciones por WhatsApp
+                       Todavía no hay por dónde enviarla —ni API de WhatsApp
+                       Business ni teléfono por invitado—, así que el bloque lo
+                       dice y no ofrece ningún botón. Un botón que no envía en
+                       una pantalla de invitaciones se pulsa igual, y entonces
+                       el coordinador cree que cien personas han sido avisadas.
+
+                       Sin `bg-light-transparent`: esa clase del tema escribe
+                       `color: $light !important`, que sobre su propio fondo
+                       claro deja el título ilegible, y solo lo devuelve a su
+                       color en `:hover`. El texto aparecía al pasar el ratón.
+                       Es la misma trampa que `bg-secondary`, que suena neutro
+                       y es naranja: el nombre de la clase no describe lo que
+                       hace. El borde solo ya separa el bloque, y además se
+                       comporta igual en modo oscuro. *@
+                    <div class="border rounded p-3 mb-3">
+                        <div class="d-flex align-items-start gap-2">
+                            <i class="ti ti-brand-whatsapp text-success fs-18 lh-1 mt-1"></i>
+                            <div class="flex-fill">
+                                <span class="d-block fw-medium">
+                                    Invitaciones por WhatsApp
+                                    <span class="badge bg-warning-transparent fw-normal ms-1">
+                                        Sin conectar
                                     </span>
-                                    <span class="d-block text-muted fs-11">
-                                        Comparte el enlace con el titular para que lo envíe a sus invitados.
-                                    </span>
-                                </div>
-
-                                <button type="button" class="btn btn-sm btn-success-light"
-                                        disabled="@_busy"
-                                        @onclick="ToggleWhatsAppAsync">
-                                    <i class="ti ti-share me-1"></i>Compartir
-                                </button>
+                                </span>
+                                <span class="d-block text-muted fs-12 mt-1">
+                                    @row.ClientName nos pasa su lista de invitados y el hotel
+                                    envía la invitación a cada uno. Aquí se reúne la lista;
+                                    el envío llega cuando se conecte WhatsApp Business.
+                                </span>
                             </div>
-
-                            @if (_showWhatsApp)
-                            {
-                                <hr class="my-3" />
-
-                                @if (Share is not { } share)
-                                {
-                                    <span class="text-muted fs-12">Preparando el enlace…</span>
-                                }
-                                else if (!share.IsReady)
-                                {
-                                    @* El número de eventos no está puesto. Se
-                                       dice qué falta y dónde, en vez de dar un
-                                       enlace roto que se reenviaría a cien
-                                       personas. *@
-                                    <div class="alert alert-warning py-2 fs-12 mb-0" role="alert">
-                                        <i class="ti ti-alert-triangle me-1"></i>
-                                        El código del evento es <b>@share.Code</b>, pero la propiedad
-                                        no tiene número de WhatsApp para eventos, así que todavía no
-                                        hay enlace que repartir. Se configura en los ajustes de la
-                                        propiedad.
-                                    </div>
-                                }
-                                else
-                                {
-                                    <div class="row g-3">
-                                        <div class="col-12">
-                                            <span class="text-muted fs-11 text-uppercase fw-semibold d-block mb-1">
-                                                Reparte el enlace
-                                            </span>
-                                            <p class="fs-12 text-muted mb-2">
-                                                Mándaselo a @row.ClientName, que lo reenvía a sus
-                                                invitados. Al tocarlo se abre un chat con el hotel
-                                                con el código <b>@share.Code</b> ya escrito.
-                                            </p>
-
-                                            <div class="btn-list">
-                                                @if (share.SendToClientLink is { Length: > 0 } toClient)
-                                                {
-                                                    <a class="btn btn-sm btn-success"
-                                                       href="@toClient" target="_blank" rel="noopener">
-                                                        <i class="ti ti-brand-whatsapp me-1"></i>Enviar al titular
-                                                    </a>
-                                                }
-                                                <a class="btn btn-sm btn-light"
-                                                   href="@share.GuestLink" target="_blank" rel="noopener">
-                                                    <i class="ti ti-external-link me-1"></i>Probar
-                                                </a>
-                                            </div>
-
-                                            <input class="form-control form-control-sm mt-2 fs-11"
-                                                   readonly value="@share.GuestLink"
-                                                   aria-label="Enlace para los invitados"
-                                                   onfocus="this.select()" />
-                                        </div>
-                                    </div>
-                                }
-                            }
                         </div>
                     </div>
 
@@ -255,13 +201,25 @@
 
                             <span class="text-muted fs-11 d-block mt-2">
                                 <i class="ti ti-info-circle me-1"></i>
-                                «Sin especificar» es una respuesta válida: una lista que llega
-                                por correo trae nombres y nada más.
+                                Todo el mundo entra como adulto; se marca «Menor» solo a quien
+                                lo sea, que es lo que cambia menús y tronas.
                             </span>
                         </div>
                     </div>
 
-                    @* ── 4. La lista ── *@
+                    @* ── 4. La lista ──
+
+                       Con su propio scroll y no el del modal: una boda de
+                       noventa nombres estiraba la ficha hasta dejar el
+                       recuento y el alta fuera de la pantalla, que son
+                       justamente lo que hay que ver mientras se captura.
+                       Así el bloque de arriba se queda quieto y solo corre
+                       la lista.
+
+                       El alto va en `vh` y no en píxeles para que la ficha
+                       no se salga de una pantalla de portátil, y el límite
+                       solo aparece cuando hay nombres: la lista vacía no
+                       necesita reservar hueco. *@
                     @if (Roster.Captured == 0)
                     {
                         <div class="text-center py-4">
@@ -277,7 +235,9 @@
                     }
                     else
                     {
-                        <ul class="list-unstyled mb-0">
+                        <ul class="list-unstyled mb-0 overflow-auto"
+                            style="max-height: 38vh;"
+                            aria-label="Invitados capturados">
                             @foreach (var guest in Roster.Guests)
                             {
                                 <li class="d-flex align-items-center gap-2 border-top py-2"
@@ -364,23 +324,14 @@
     [Parameter]
     public Func<Guid, Task<string?>>? OnRemove { get; set; }
 
-    /// <summary>El código y los enlaces, una vez pedidos.</summary>
-    [Parameter]
-    public RsvpShare? Share { get; set; }
-
-    [Parameter]
-    public Func<Task>? OnPrepareShare { get; set; }
-
     private OverlayAnimator _overlay = null!;
     private bool _busy;
     private string? _error;
 
     private Guid? _editingId;
     private string _name = "";
-    private EventGuestKind _kind = EventGuestKind.Unspecified;
+    private EventGuestKind _kind = EventGuestKind.Adult;
     private string _notes = "";
-
-    private bool _showWhatsApp;
 
     protected override void OnInitialized() =>
         _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
@@ -392,7 +343,6 @@
             if (!_overlay.IsMounted)
             {
                 _error = null;
-                _showWhatsApp = false;
                 ResetForm();
                 _overlay.RequestOpen();
             }
@@ -421,16 +371,20 @@
         var r => $"Faltan {r.Missing} nombres por capturar."
     };
 
-    private async Task ToggleWhatsAppAsync()
+    /// <summary>
+    /// Para qué sirve cada cuenta, al pasar el ratón.
+    /// </summary>
+    /// <remarks>
+    /// Con dos clases el resumen se explica casi solo, pero el número de
+    /// menores existe por un motivo concreto —menús y tronas— y decirlo evita
+    /// que alguien lo lea como un dato demográfico, que es justo lo que se
+    /// quitó de esta pantalla.
+    /// </remarks>
+    private static string KindHint(EventGuestKind kind) => kind switch
     {
-        _showWhatsApp = !_showWhatsApp;
-        if (_showWhatsApp && Share is null && OnPrepareShare is not null)
-        {
-            _busy = true;
-            try { await OnPrepareShare(); }
-            finally { _busy = false; }
-        }
-    }
+        EventGuestKind.Minor => "Para menús infantiles, tronas y asientos",
+        _ => "Asientos y menú de adulto"
+    };
 
     // oninput mantiene los valores al día al guardar con Enter, sin esperar
     // a que el campo pierda el foco.
@@ -473,9 +427,10 @@
     /// </summary>
     /// <remarks>
     /// <b>El tipo se conserva y el nombre se limpia.</b> Los invitados llegan
-    /// en tandas —los seis primos, las cuatro abuelas—, así que volver a
-    /// «Sin especificar» después de cada alta obligaría a elegirlo noventa
-    /// veces. La nota sí se limpia: es de la persona, no de la tanda.
+    /// en tandas —los seis primos, los cuatro sobrinos—, así que volver a
+    /// «Adulto» después de cada alta obligaría a marcar «Menor» una vez por
+    /// cada niño de la tanda. La nota sí se limpia: es de la persona, no de la
+    /// tanda.
     /// </remarks>
     private void ResetForm()
     {

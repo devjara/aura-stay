@@ -1,0 +1,518 @@
+@page "/restaurant/menus"
+@inject MenuMockService Store
+
+@*
+    Vista de Restaurantes y menús (Features/Restaurant/Menus).
+
+    Primera vista del módulo Restaurante, y la primera entrada que sale de
+    `type: "empty"` fuera de Hospitality y Eventos.
+
+    Dos pestañas, porque son dos trabajos con ritmos distintos: los centros de
+    consumo y sus horarios se tocan por temporada, y la carta se toca cada
+    mañana para marcar lo que se agotó.
+
+    ─────────────────────────────────────────────────────────────────────
+    ESTA VISTA ES MAQUETA, Y NO POR NO HABER LLEGADO A EF.
+
+    `restaurant.Restaurants` y `restaurant.RestaurantSchedules` existen en la
+    base desde la migración inicial. Lo que no existe es la tabla de
+    platillos, y la carta digital es la mitad grande de la pantalla. Partirla
+    —centros desde SQL, carta desde memoria— dejaría una pantalla donde apagar
+    un restaurante persiste y agotar un platillo se pierde al recargar, sin
+    nada a la vista que lo distinga. Hasta que la carta tenga tabla, las dos
+    pestañas mienten igual, que es lo honesto.
+
+    El alcance es el de V1 a propósito: nada de comandas, POS, recetas con
+    gramajes, inventarios de insumos, mermas ni facturación por consumo.
+    ─────────────────────────────────────────────────────────────────────
+
+    Igual que en las otras vistas, esta página es el único punto que habla con
+    el servicio y los hijos son presentacionales.
+*@
+
+<PageTitle>Restaurantes y menús · AuraStay</PageTitle>
+
+<!-- Start::page-header -->
+<div class="page-header-breadcrumb mb-3">
+    <div class="d-flex align-center justify-content-between flex-wrap gap-2">
+        <div>
+            <h1 class="page-title fw-medium fs-18 mb-0">Restaurantes y menús</h1>
+            <span class="text-muted fs-12">
+                Centros de consumo, horarios de operación, menús en PDF y carta digital
+                para huéspedes.
+            </span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Módulos</a></li>
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Restaurante</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Restaurantes y menús</li>
+            </ol>
+            <a class="btn btn-light btn-sm" href="/restaurant/table-bookings"
+               title="Agenda de mesas por turno">
+                <i class="ti ti-armchair me-1"></i>Reservas de mesa
+            </a>
+            <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNewVenue">
+                <i class="ti ti-plus me-1"></i>Nuevo restaurante
+            </button>
+        </div>
+    </div>
+</div>
+<!-- End::page-header -->
+
+@* El aviso de maqueta va en la pantalla y no solo en el código: quien la
+   enseñe en una demo tiene que saber que apagar un platillo no sobrevive a
+   un recargado. *@
+@if (_showMockNotice)
+{
+    <div class="alert alert-info alert-dismissible fade show py-2 fs-12" role="alert">
+        <i class="ti ti-flask me-2"></i>
+        <b>Vista en maqueta.</b> Los centros, horarios y platillos viven en memoria
+        mientras la carta no tenga tabla en la base: los cambios se ven al momento
+        pero se pierden al recargar.
+        <button type="button" class="btn-close" aria-label="Cerrar"
+                @onclick="() => _showMockNotice = false"></button>
+    </div>
+}
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
+        <i class="@banner.Icon me-2"></i>@banner.Message
+        <button type="button" class="btn-close" aria-label="Cerrar"
+                @onclick="() => _banner = null"></button>
+    </div>
+}
+
+<MenuKpiRow Kpis="_kpis" />
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button type="button" role="tab"
+                class="nav-link @(_tab == MenuTab.Venues ? "active" : "")"
+                aria-selected="@(_tab == MenuTab.Venues)"
+                @onclick="() => _tab = MenuTab.Venues">
+            <i class="ti ti-tools-kitchen-2 me-1"></i>Centros de consumo y horarios
+            <span class="badge bg-primary-transparent ms-1 fs-10 fw-normal">@_venues.Count</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button type="button" role="tab"
+                class="nav-link @(_tab == MenuTab.Menu ? "active" : "")"
+                aria-selected="@(_tab == MenuTab.Menu)"
+                @onclick="GoToMenuTab">
+            <i class="ti ti-book me-1"></i>Carta digital y platillos
+        </button>
+    </li>
+</ul>
+
+@if (_loading)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando restaurantes…</span>
+            </div>
+        </div>
+    </div>
+}
+
+@* ═══════════════ 1. Centros de consumo ═══════════════ *@
+else if (_tab == MenuTab.Venues)
+{
+    <VenueFilterBar Filter="_venueFilter" FilterChanged="OnVenueFilterChanged" />
+
+    @if (_venueFilter.Layout == VenueLayout.Table)
+    {
+        <VenueTable Venues="VisibleVenues"
+                    DishCounts="_dishCounts"
+                    OnEdit="OpenEditVenue"
+                    OnEditSchedules="OpenVenueSchedules"
+                    OnViewMenu="OpenMenuOf"
+                    OnDelete="DeleteVenueAsync"
+                    OnToggleActive="ToggleVenueAsync" />
+    }
+    else
+    {
+        <VenueCards Venues="VisibleVenues"
+                    DishCounts="_dishCounts"
+                    OnEdit="OpenEditVenue"
+                    OnViewMenu="OpenMenuOf" />
+    }
+}
+
+@* ═══════════════ 2. Carta digital ═══════════════ *@
+else if (SelectedVenue is { } selected)
+{
+    <!-- Cabecera contextual de la carta -->
+    <div class="card custom-card mb-3">
+        <div class="card-body py-3">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+
+                <div class="d-flex align-items-center gap-2">
+                    <span class="avatar avatar-md bg-primary-transparent text-primary avatar-rounded">
+                        <i class="ti ti-tools-kitchen-2 fs-5"></i>
+                    </span>
+                    <div>
+                        <label class="text-muted fs-11 d-block" for="mn-venue">Restaurante</label>
+                        <select id="mn-venue" class="form-select form-select-sm fw-semibold"
+                                value="@selected.Id"
+                                @onchange="OnSelectedVenueChanged">
+                            @foreach (var venue in _venues)
+                            {
+                                <option value="@venue.Id" @key="venue.Id">
+                                    @venue.Name — @venue.CuisineType
+                                </option>
+                            }
+                        </select>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+
+                    @* El estado del PDF en la cabecera y no en un menú: es lo
+                       que recepción pregunta cuando el huésped pide la carta. *@
+                    @if (selected.MenuPdfUrl is { Length: > 0 } pdf)
+                    {
+                        <a class="btn btn-sm btn-light" href="@pdf" target="_blank" rel="noopener">
+                            <i class="ti ti-file-type-pdf me-1"></i>Ver PDF
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning-transparent text-warning fw-normal">
+                            <i class="ti ti-file-alert me-1"></i>Sin PDF
+                        </span>
+                    }
+
+                    <button type="button" class="btn btn-sm btn-light"
+                            title="Se cambia en la ficha del restaurante"
+                            @onclick="() => OpenEditVenue(selected)">
+                        <i class="ti ti-refresh me-1"></i>Actualizar PDF
+                    </button>
+
+                    <button type="button" class="btn btn-sm btn-light" @onclick="() => _showQr = true">
+                        <i class="ti ti-qrcode me-1"></i>Código QR de carta
+                    </button>
+
+                    <button type="button" class="btn btn-sm btn-primary" @onclick="OpenNewDish">
+                        <i class="ti ti-plus me-1"></i>Nuevo platillo
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <DishFilterBar Filter="_dishFilter" FilterChanged="OnDishFilterChanged" />
+
+    <DishTable Dishes="VisibleDishes"
+               VenueName="@selected.Name"
+               OnEdit="OpenEditDish"
+               OnDuplicate="DuplicateDishAsync"
+               OnDelete="DeleteDishAsync"
+               OnToggleAvailable="ToggleDishAsync" />
+}
+else
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
+                <i class="ti ti-tools-kitchen-2-off fs-3 text-muted"></i>
+            </span>
+            <h6 class="fw-semibold mb-1">Todavía no hay restaurantes</h6>
+            <p class="text-muted fs-12 mb-3">
+                La carta se escribe por restaurante, así que primero hace falta uno.
+            </p>
+            <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNewVenue">
+                <i class="ti ti-plus me-1"></i>Nuevo restaurante
+            </button>
+        </div>
+    </div>
+}
+
+<VenueModal IsOpen="_showVenueModal"
+            Editing="_editingVenue"
+            StartOnSchedules="_venueModalOnSchedules"
+            OnClose="CloseVenueModal"
+            OnSubmit="SubmitVenueAsync" />
+
+<DishModal IsOpen="_showDishModal"
+           Editing="_editingDish"
+           DefaultVenueId="_selectedVenueId"
+           Venues="_venues"
+           OnClose="CloseDishModal"
+           OnSubmit="SubmitDishAsync" />
+
+<MenuQrModal IsOpen="_showQr"
+             Venue="SelectedVenue"
+             OnClose="() => _showQr = false" />
+
+@code {
+    private enum MenuTab { Venues, Menu }
+
+    private MenuTab _tab = MenuTab.Venues;
+    private bool _loading = true;
+    private bool _showMockNotice = true;
+
+    private IReadOnlyList<Venue> _venues = [];
+    private IReadOnlyList<Dish> _dishes = [];
+    private MenuKpis _kpis = MenuKpis.Empty;
+
+    /// <summary>
+    /// Cuántos platillos tiene cada centro.
+    /// </summary>
+    /// <remarks>
+    /// Se calcula una vez por recarga y se le pasa hecho a la tabla y a las
+    /// tarjetas: contar dentro del bucle de filas recorrería la carta entera
+    /// una vez por restaurante.
+    /// </remarks>
+    private IReadOnlyDictionary<Guid, int> _dishCounts = new Dictionary<Guid, int>();
+
+    private VenueFilter _venueFilter = new();
+    private DishFilter _dishFilter = new();
+
+    private Guid _selectedVenueId;
+
+    private bool _showVenueModal;
+    private bool _venueModalOnSchedules;
+    private Venue? _editingVenue;
+
+    private bool _showDishModal;
+    private Dish? _editingDish;
+
+    private bool _showQr;
+
+    private Banner? _banner;
+
+    private sealed record Banner(string Message, string Kind, string Icon);
+
+    private Venue? SelectedVenue => _venues.FirstOrDefault(v => v.Id == _selectedVenueId);
+
+    private IReadOnlyList<Venue> VisibleVenues =>
+        [.. _venues.Where(_venueFilter.Matches)];
+
+    private IReadOnlyList<Dish> VisibleDishes =>
+        [.. _dishes.Where(_dishFilter.Matches)];
+
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    /// <summary>
+    /// Vuelve a leerlo todo: centros, carta del seleccionado e indicadores.
+    /// </summary>
+    /// <remarks>
+    /// Una sola recarga para las dos pestañas y no una por cada una. Apagar un
+    /// restaurante cambia la capacidad total, y borrarlo se lleva su carta por
+    /// delante: refrescar media pantalla dejaría la otra media con cifras de
+    /// antes, que es exactamente el fallo que la bitácora persigue.
+    /// </remarks>
+    private async Task ReloadAsync()
+    {
+        _venues = await Store.VenuesAsync();
+
+        // Si el seleccionado ya no existe —se acaba de borrar— se cae al
+        // primero en vez de dejar la pestaña de carta en blanco.
+        if (_venues.All(v => v.Id != _selectedVenueId))
+            _selectedVenueId = _venues.Count > 0 ? _venues[0].Id : Guid.Empty;
+
+        _dishes = _selectedVenueId == Guid.Empty
+            ? []
+            : await Store.DishesAsync(_selectedVenueId);
+
+        var counts = new Dictionary<Guid, int>();
+
+        foreach (var venue in _venues)
+            counts[venue.Id] = (await Store.DishesAsync(venue.Id)).Count;
+
+        _dishCounts = counts;
+        _kpis = await Store.KpisAsync();
+        _loading = false;
+    }
+
+    /// <summary>Recarga y avisa, o deja el error a la vista.</summary>
+    private async Task<string?> AfterWriteAsync(string? error, string okMessage)
+    {
+        if (error is not null)
+        {
+            _banner = new Banner(error, "danger", "ti ti-alert-circle");
+            return error;
+        }
+
+        await ReloadAsync();
+        _banner = new Banner(okMessage, "success", "ti ti-circle-check");
+        return null;
+    }
+
+    // ───────────────────────── Filtros y pestañas ─────────────────────────
+
+    private void OnVenueFilterChanged(VenueFilter filter) => _venueFilter = filter;
+
+    private void OnDishFilterChanged(DishFilter filter) => _dishFilter = filter;
+
+    private void GoToMenuTab() => _tab = MenuTab.Menu;
+
+    /// <summary>«Ver carta» desde la tabla: cambia de pestaña y de restaurante.</summary>
+    private async Task OpenMenuOf(Venue venue)
+    {
+        _selectedVenueId = venue.Id;
+
+        // El filtro de la carta se limpia al cambiar de restaurante: un
+        // «Agotados hoy» heredado del anterior haría que la carta nueva
+        // pareciera vacía.
+        _dishFilter = new DishFilter();
+        _dishes = await Store.DishesAsync(venue.Id);
+        _tab = MenuTab.Menu;
+    }
+
+    private async Task OnSelectedVenueChanged(ChangeEventArgs e)
+    {
+        if (!Guid.TryParse(e.Value?.ToString(), out var id))
+            return;
+
+        _selectedVenueId = id;
+        _dishFilter = new DishFilter();
+        _dishes = await Store.DishesAsync(id);
+    }
+
+    // ───────────────────────── Centros ─────────────────────────
+
+    private void OpenNewVenue()
+    {
+        _editingVenue = null;
+        _venueModalOnSchedules = false;
+        _showVenueModal = true;
+    }
+
+    private void OpenEditVenue(Venue venue)
+    {
+        _editingVenue = venue;
+        _venueModalOnSchedules = false;
+        _showVenueModal = true;
+    }
+
+    private void OpenVenueSchedules(Venue venue)
+    {
+        _editingVenue = venue;
+        _venueModalOnSchedules = true;
+        _showVenueModal = true;
+    }
+
+    private void CloseVenueModal() => _showVenueModal = false;
+
+    /// <summary>
+    /// Guarda el centro y, si entró, cierra el modal.
+    /// </summary>
+    /// <remarks>
+    /// <b>El <c>StateHasChanged</c> del final no sobra.</b> El modal llama a
+    /// esto por un <c>Func&lt;&gt;</c> y no por un <c>EventCallback</c>, y un
+    /// delegado suelto no repinta al padre: sin él, <c>_showVenueModal</c> se
+    /// pone a <c>false</c> pero nadie vuelve a pintar la página, así que el
+    /// modal se queda abierto encima de una lista que ya se actualizó. Es lo
+    /// mismo que hace la pantalla de Servicios premium al cerrar el suyo.
+    /// </remarks>
+    private async Task<string?> SubmitVenueAsync(Venue venue)
+    {
+        var isNew = _editingVenue is null;
+        var error = await AfterWriteAsync(
+            await Store.SaveVenueAsync(venue),
+            isNew ? $"«{venue.Name}» ya está en la lista." : $"«{venue.Name}» quedó actualizado.");
+
+        if (error is null)
+            _showVenueModal = false;
+
+        StateHasChanged();
+        return error;
+    }
+
+    private async Task ToggleVenueAsync((Venue Venue, bool Active) change)
+    {
+        var (venue, active) = change;
+
+        await AfterWriteAsync(
+            await Store.ToggleVenueAsync(venue.Id, active),
+            active
+                ? $"«{venue.Name}» vuelve a admitir reservas."
+                : $"«{venue.Name}» queda apagado y deja de admitir reservas.");
+
+        // Apagar un centro con el filtro en «Activos» lo saca de la lista. Se
+        // avisa, porque una fila que desaparece sin explicación parece un
+        // borrado: es el mismo aviso que da Servicios premium.
+        if (_venueFilter.Scope == VenueScope.Active && !active)
+            _banner = new Banner(
+                $"«{venue.Name}» queda apagado y sale de la lista: el filtro está en «Activos».",
+                "info",
+                "ti ti-eye-off");
+    }
+
+    private async Task DeleteVenueAsync(Venue venue) =>
+        await AfterWriteAsync(
+            await Store.DeleteVenueAsync(venue.Id),
+            $"«{venue.Name}» y su carta quedaron fuera de la lista.");
+
+    // ───────────────────────── Platillos ─────────────────────────
+
+    private void OpenNewDish()
+    {
+        _editingDish = null;
+        _showDishModal = true;
+    }
+
+    private void OpenEditDish(Dish dish)
+    {
+        _editingDish = dish;
+        _showDishModal = true;
+    }
+
+    private void CloseDishModal() => _showDishModal = false;
+
+    private async Task<string?> SubmitDishAsync(Dish dish)
+    {
+        var isNew = _editingDish is null;
+        var error = await AfterWriteAsync(
+            await Store.SaveDishAsync(dish),
+            isNew ? $"«{dish.Name}» entró en la carta." : $"«{dish.Name}» quedó actualizado.");
+
+        if (error is null)
+        {
+            _showDishModal = false;
+
+            // Guardar un platillo moviéndolo de restaurante lo saca de la
+            // carta abierta. Se sigue al platillo en vez de dejar al usuario
+            // buscándolo: es lo que acaba de hacer.
+            if (dish.VenueId != _selectedVenueId)
+            {
+                _selectedVenueId = dish.VenueId;
+                _dishes = await Store.DishesAsync(dish.VenueId);
+                _banner = new Banner(
+                    $"«{dish.Name}» se movió de restaurante; esta es su carta nueva.",
+                    "info",
+                    "ti ti-arrow-move-right");
+            }
+        }
+
+        // Como en SubmitVenueAsync: el modal llama por Func<>, que no repinta
+        // al padre, y sin esto se quedaría abierto sobre la carta ya recargada.
+        StateHasChanged();
+        return error;
+    }
+
+    private async Task ToggleDishAsync((Dish Dish, bool Available) change)
+    {
+        var (dish, available) = change;
+
+        await AfterWriteAsync(
+            await Store.ToggleDishAsync(dish.Id, available),
+            available
+                ? $"«{dish.Name}» vuelve a estar disponible."
+                : $"«{dish.Name}» queda marcado como agotado hoy.");
+    }
+
+    private async Task DuplicateDishAsync(Dish dish) =>
+        await AfterWriteAsync(
+            await Store.DuplicateDishAsync(dish.Id),
+            $"Se duplicó «{dish.Name}». La copia entra agotada para que la termines de editar.");
+
+    private async Task DeleteDishAsync(Dish dish) =>
+        await AfterWriteAsync(
+            await Store.DeleteDishAsync(dish.Id),
+            $"«{dish.Name}» salió de la carta.");
+}

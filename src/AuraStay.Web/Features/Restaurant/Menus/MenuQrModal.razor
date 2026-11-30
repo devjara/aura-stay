@@ -1,0 +1,126 @@
+@using AuraStay.Web.Common.Ui
+
+@*
+    Vista previa del código QR de la carta, para imprimir y poner en las mesas
+    o en las habitaciones.
+
+    El QR es un dibujo y no una imagen generada: no hay todavía una carta
+    pública que escanear —la URL de abajo no responde— y un QR de verdad que
+    lleva a un 404 impreso en cuarenta mesas es peor que ninguno. El bloque
+    dice qué falta y enseña el formato que tendrá.
+*@
+
+@if (_overlay.IsMounted && Venue is { } venue)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="Código QR de la carta">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <div>
+                        <h6 class="modal-title mb-1">
+                            <i class="ti ti-qrcode me-1"></i>Código QR de la carta
+                        </h6>
+                        <span class="text-muted fs-11">@venue.Name · @venue.CuisineType</span>
+                    </div>
+                    <button type="button" class="btn-close" aria-label="Cerrar"
+                            @onclick="OnClose"></button>
+                </div>
+
+                <div class="modal-body text-center">
+
+                    <div class="border rounded d-inline-flex align-items-center justify-content-center mb-3"
+                         style="width: 180px; height: 180px;"
+                         role="img"
+                         aria-label="Vista previa del código QR, todavía sin generar">
+                        <i class="ti ti-qrcode" style="font-size: 7rem;" aria-hidden="true"></i>
+                    </div>
+
+                    <p class="fs-12 text-muted mb-2">
+                        Se imprime y se coloca en las mesas o en el directorio de la
+                        habitación. Al escanearlo se abrirá la carta de @venue.Name en el
+                        teléfono del huésped.
+                    </p>
+
+                    <div class="input-group input-group-sm mb-3">
+                        <span class="input-group-text bg-transparent">
+                            <i class="ti ti-link text-muted"></i>
+                        </span>
+                        <input class="form-control fs-11" readonly
+                               aria-label="Dirección de la carta digital"
+                               value="@PublicUrl"
+                               onfocus="this.select()" />
+                    </div>
+
+                    <div class="alert alert-warning py-2 fs-12 mb-0 text-start" role="alert">
+                        <i class="ti ti-alert-triangle me-1"></i>
+                        <b>Todavía no se puede imprimir.</b> La carta pública del huésped
+                        llega con el módulo CMS, que es el dueño del sitio web. Hasta
+                        entonces esto es la maqueta del formato, no un QR que funcione.
+                    </div>
+                </div>
+
+                <div class="modal-footer justify-content-between">
+                    @if (venue.MenuPdfUrl is { Length: > 0 } pdf)
+                    {
+                        <a class="btn btn-light btn-sm" href="@pdf" target="_blank" rel="noopener">
+                            <i class="ti ti-file-type-pdf me-1"></i>Ver el PDF mientras tanto
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="text-muted fs-11">Este restaurante no tiene PDF cargado.</span>
+                    }
+
+                    <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">
+                        Cerrar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public Venue? Venue { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private OverlayAnimator _overlay = null!;
+
+    /// <summary>La dirección que llevará el QR cuando exista la carta pública.</summary>
+    /// <remarks>
+    /// Se deriva del <c>Id</c> y no de un código guardado, por lo mismo que la
+    /// referencia de las invitaciones: enseñar la dirección no tiene por qué
+    /// escribir nada en la base ni pedir una migración.
+    /// </remarks>
+    private string PublicUrl => Venue is { } venue
+        ? $"https://aurastay.mx/carta/{venue.Id:N}"
+        : "";
+
+    protected override void OnInitialized() =>
+        _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            if (!_overlay.IsMounted)
+                _overlay.RequestOpen();
+        }
+        else if (_overlay.IsMounted)
+        {
+            await _overlay.LeaveAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+}

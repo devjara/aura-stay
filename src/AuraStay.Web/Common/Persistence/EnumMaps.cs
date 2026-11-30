@@ -105,13 +105,8 @@ public static class EnumMaps
         (Domain.InquiryStatus.Discarded, "discarded"));
 
     public static readonly ValueConverter<EventGuestKind, string> EventGuestKind = For(
-        (Domain.EventGuestKind.Unspecified, "unspecified"),
-        (Domain.EventGuestKind.Girl, "girl"),
-        (Domain.EventGuestKind.Boy, "boy"),
-        (Domain.EventGuestKind.Woman, "woman"),
-        (Domain.EventGuestKind.Man, "man"),
-        (Domain.EventGuestKind.SeniorWoman, "senior_woman"),
-        (Domain.EventGuestKind.SeniorMan, "senior_man"));
+        (Domain.EventGuestKind.Adult, "adult"),
+        (Domain.EventGuestKind.Minor, "minor"));
 
     public static readonly ValueConverter<MealPeriod, string> MealPeriod = For(
         (Domain.MealPeriod.Breakfast, "breakfast"),

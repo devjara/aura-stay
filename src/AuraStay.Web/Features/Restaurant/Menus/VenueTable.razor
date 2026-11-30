@@ -1,0 +1,258 @@
+@* Tabla de centros de consumo. Presentacional: todo lo que cambia datos sube
+   por EventCallback y lo resuelve la página.
+
+   El único estado propio es de interfaz y no del dominio: qué fila está
+   confirmando el borrado. *@
+
+<div class="card custom-card">
+    <div class="card-header justify-content-between">
+        <div class="card-title fs-13">
+            Centros de consumo
+            <span class="badge bg-primary-transparent ms-2 fs-10 fw-normal">@Venues.Count</span>
+        </div>
+    </div>
+
+    <div class="card-body p-0">
+        @if (Venues.Count == 0)
+        {
+            <div class="text-center py-5">
+                <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
+                    <i class="ti ti-tools-kitchen-2-off fs-3 text-muted"></i>
+                </span>
+                <h6 class="fw-semibold mb-1">Sin restaurantes que mostrar</h6>
+                <p class="text-muted fs-12 mb-0">
+                    Prueba con otro estado o turno en el filtro, o crea uno nuevo.
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-nowrap table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Restaurante</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Dress code</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Turnos y horarios</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium text-end">Capacidad / turno</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Menú</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium text-center">Activo</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var venue in Venues)
+                        {
+                            var confirming = _pendingDelete == venue.Id;
+                            var dishes = DishCountOf(venue.Id);
+
+                            @* Un centro apagado se atenúa entero: si no se
+                               puede reservar, no compite por la atención con
+                               los que sí. *@
+                            <tr @key="venue.Id" class="cursor-pointer @(venue.IsActive ? "" : "opacity-50")"
+                                @onclick="() => OnEdit.InvokeAsync(venue)">
+
+                                <!-- Restaurante -->
+                                <td>
+                                    <span class="d-block fw-semibold">@venue.Name</span>
+                                    <span class="d-block text-muted fs-11">@venue.CuisineType</span>
+                                </td>
+
+                                <!-- Dress code -->
+                                <td>
+                                    <span class="badge bg-light text-default fw-normal">
+                                        @venue.DressCode
+                                    </span>
+                                </td>
+
+                                <!-- Turnos y horarios -->
+                                <td @onclick:stopPropagation="true">
+                                    <div class="d-flex flex-wrap gap-3">
+                                        @foreach (var shift in venue.OrderedSchedules)
+                                        {
+                                            <div @key="shift.Period">
+                                                <span class="badge @shift.Period.BadgeClass() fw-normal">
+                                                    <i class="@shift.Period.Icon() me-1"></i>@shift.Period.Label()
+                                                </span>
+                                                <span class="d-block text-muted fs-11 mt-1">
+                                                    @shift.Range
+                                                </span>
+
+                                                @* Los días solo cuando no son
+                                                   los siete: «Todos los días»
+                                                   debajo de cada turno es ruido
+                                                   que tapa al que sí cierra
+                                                   lunes. *@
+                                                @if (!shift.IsEveryDay)
+                                                {
+                                                    <span class="d-block text-warning fs-10">
+                                                        @WeekDays.Describe(shift.Days)
+                                                    </span>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                </td>
+
+                                <!-- Capacidad por turno -->
+                                <td class="text-end">
+                                    <span class="fw-semibold">@venue.MaxCapacityPerSlot</span>
+                                    <span class="text-muted fs-11 d-block">comensales</span>
+                                </td>
+
+                                <!-- Menú -->
+                                <td>
+                                    @if (venue.HasMenuPdf)
+                                    {
+                                        <span class="d-block fs-11 text-success">
+                                            <i class="ti ti-file-type-pdf me-1"></i>PDF listo
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="d-block fs-11 text-warning">
+                                            <i class="ti ti-file-alert me-1"></i>Sin PDF
+                                        </span>
+                                    }
+
+                                    <span class="d-block text-muted fs-11">
+                                        @dishes @(dishes == 1 ? "platillo" : "platillos")
+                                    </span>
+                                </td>
+
+                                <!-- Activo -->
+                                <td class="text-center" @onclick:stopPropagation="true">
+                                    <div class="form-check form-switch d-inline-block m-0">
+                                        <input class="form-check-input" type="checkbox" role="switch"
+                                               id="@($"rv-active-{venue.Id}")"
+                                               aria-label="@($"Activar el restaurante {venue.Name}")"
+                                               checked="@venue.IsActive"
+                                               @onchange="e => ToggleAsync(venue, e)" />
+                                    </div>
+                                </td>
+
+                                <!-- Acciones -->
+                                <td class="text-end" @onclick:stopPropagation="true">
+                                    @if (confirming)
+                                    {
+                                        <div class="btn-list justify-content-end align-items-center">
+                                            <span class="fs-11 text-muted me-1">¿Eliminar?</span>
+                                            <button type="button" class="btn btn-sm btn-danger"
+                                                    @onclick="() => ConfirmDeleteAsync(venue)">
+                                                Sí
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-light"
+                                                    @onclick="() => _pendingDelete = null">
+                                                No
+                                            </button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="btn-list justify-content-end">
+                                            <button type="button" class="btn btn-sm btn-light"
+                                                    @onclick="() => OnEdit.InvokeAsync(venue)">
+                                                <i class="ti ti-pencil me-1"></i>Editar
+                                            </button>
+
+                                            <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                    title="Horarios por turno"
+                                                    aria-label="@($"Editar los horarios de {venue.Name}")"
+                                                    @onclick="() => OnEditSchedules.InvokeAsync(venue)">
+                                                <i class="ti ti-clock-hour-4"></i>
+                                            </button>
+
+                                            <button type="button" class="btn btn-sm btn-light"
+                                                    title="Ir a la carta de este restaurante"
+                                                    @onclick="() => OnViewMenu.InvokeAsync(venue)">
+                                                <i class="ti ti-book me-1"></i>Ver carta
+                                            </button>
+
+                                            @if (venue.CanDelete)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                        title="Eliminar"
+                                                        @onclick="() => _pendingDelete = venue.Id">
+                                                    <i class="ti ti-trash"></i>
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                @* Deshabilitado y diciendo por qué,
+                                                   no escondido: un botón que falta
+                                                   se lee como un fallo de permisos.
+                                                   Es el DeleteBehavior.Restrict de
+                                                   las reservas de mesa. *@
+                                                <button type="button" class="btn btn-sm btn-icon btn-light" disabled
+                                                        title="Tiene reservas de mesa registradas; desactívalo en su lugar">
+                                                    <i class="ti ti-trash"></i>
+                                                </button>
+                                            }
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Venue> Venues { get; set; } = [];
+
+    /// <summary>Cuántos platillos tiene cada centro, por id.</summary>
+    /// <remarks>
+    /// Se recibe hecho en vez de contarlo aquí: la tabla no habla con el
+    /// servicio, y contar dentro del <c>foreach</c> sería recorrer la carta
+    /// entera una vez por fila.
+    /// </remarks>
+    [Parameter]
+    public IReadOnlyDictionary<Guid, int> DishCounts { get; set; } =
+        new Dictionary<Guid, int>();
+
+    [Parameter]
+    public EventCallback<Venue> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<Venue> OnEditSchedules { get; set; }
+
+    [Parameter]
+    public EventCallback<Venue> OnViewMenu { get; set; }
+
+    [Parameter]
+    public EventCallback<Venue> OnDelete { get; set; }
+
+    [Parameter]
+    public EventCallback<(Venue Venue, bool Active)> OnToggleActive { get; set; }
+
+    private Guid? _pendingDelete;
+
+    /// <summary>
+    /// Suelta la confirmación pendiente cuando cambia la lista.
+    /// </summary>
+    /// <remarks>
+    /// Sin esto, un filtro que reordene las filas dejaría el «¿Eliminar?»
+    /// colgado de otro restaurante, y el «Sí» borraría al que no era.
+    /// </remarks>
+    protected override void OnParametersSet()
+    {
+        if (_pendingDelete is { } id && Venues.All(v => v.Id != id))
+            _pendingDelete = null;
+    }
+
+    private int DishCountOf(Guid venueId) =>
+        DishCounts.TryGetValue(venueId, out var count) ? count : 0;
+
+    private Task ToggleAsync(Venue venue, ChangeEventArgs e) =>
+        OnToggleActive.InvokeAsync((venue, e.Value is true));
+
+    private async Task ConfirmDeleteAsync(Venue venue)
+    {
+        _pendingDelete = null;
+        await OnDelete.InvokeAsync(venue);
+    }
+}

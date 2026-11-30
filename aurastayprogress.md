@@ -1,12 +1,14 @@
 # AuraStay — Progreso
 
-**Última sesión:** 30 de noviembre de 2026
-**Estado al cierre:** compila con 0 errores y 0 warnings · 842/842 tests en verde
-**Último ajuste funcional:** invitaciones por WhatsApp en maqueta; importador de
-chats retirado y migración de confirmaciones revertida en SQL Server (apartado 27).
+**Última sesión:** 30 de noviembre de 2026 (tarde)
+**Estado al cierre:** compila con 0 errores y 0 warnings · 837/837 tests en verde
+**Último ajuste funcional:** los invitados pasan de siete clases a dos —adultos
+y menores—, con los 25 registros de la base migrados, y entra la vista de
+Restaurantes y menús como maqueta (apartado 29).
 **Entrega al repositorio:** integración en `main` y creación de `develop` desde
 la misma versión, en [devjara/aura-stay](https://github.com/devjara/aura-stay).
-La revisión y validación de esta entrega se documentan en el apartado 28.
+La revisión y validación de esa entrega se documentan en el apartado 28; el
+trabajo del apartado 29 sale sobre `develop`.
 
 Bitácora por sesiones, en el orden en que se hizo cada cosa. Para el detalle
 técnico de cada pieza, el [`README.md`](README.md) es la referencia; esto es la
@@ -43,6 +45,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 28 de noviembre de 2026 (continuación) | 26 · Lista de invitados | Ya registrada en esta bitácora |
 | 28 de noviembre de 2026 (corrección del flujo) | 27 · Invitaciones por WhatsApp y reversión del importador | Cambios pendientes en Git |
 | 30 de noviembre de 2026 | 28 · Revisión y entrega al repositorio remoto | Integración en `main`; `develop` parte de esa versión |
+| 30 de noviembre de 2026 (tarde) | 29 · Invitados en dos clases y Restaurantes y menús | Sobre `develop` |
 
 ---
 
@@ -2426,9 +2429,170 @@ Los accesos locales de desarrollo permanecen excluidos por `.gitignore`.
 
 ---
 
+## 29. Invitados en dos clases, y Restaurantes y menús
+
+Sesión del 30 de noviembre, por la tarde, ya con el repositorio publicado.
+Dos encargos: rehacer la pantalla de invitados y construir la vista de
+Restaurantes y menús.
+
+### Siete clases de invitado pasaron a dos
+
+`EventGuestKind` tenía siete valores —mujer, hombre, adulto mayor en sus dos
+formas, niña, niño y sin especificar—. El encargo fue tajante: **adultos y
+menores, nada más**. La razón no es de código y conviene dejarla escrita,
+porque es la que explica por qué no se vuelve atrás: *fuera, la mayoría de la
+gente es susceptible con su orientación*, y una lista de boda que obliga a
+clasificar a cada invitado por sexo le pide al coordinador que tome esa
+decisión por ciento cuarenta personas.
+
+Lo que queda separa por lo único que cambia la operación: **menús infantiles,
+tronas y asientos**. El texto de ayuda del formulario lo dice en la pantalla,
+para que nadie reabra la discusión: «Todo el mundo entra como adulto; se marca
+«Menor» solo a quien lo sea, que es lo que cambia menús y tronas».
+
+El cambio tocó seis ficheros de producción y uno de pruebas. También se cayó
+`RsvpShare`, con `RsvpShareAsync` en `LeadService` y los parámetros `Share` y
+`OnPrepareShare` de `Leads.razor`: el flujo que generaba un enlace para
+reenviar al titular ya no existe. Ninguno tenía pruebas, así que no hubo que
+borrar ninguna.
+
+**Lo que casi rompe la pantalla.** `EnumMaps.Parse` **lanza** `InvalidOperation`
+cuando no reconoce la cadena; no cae a un valor por defecto. En
+`events.InquiryGuests` había **25 filas** con `woman`, `man`, `senior_*`,
+`girl`, `boy` y `unspecified`, que con el enumerado nuevo no se podían leer:
+la pantalla no habría salido mal, habría reventado al abrirse. Se exportaron
+las 25 filas a CSV antes de tocar nada y se actualizaron en una transacción
+—`girl` y `boy` a `minor`, el resto a `adult`— verificando el recuento dentro
+de la misma transacción. Quedaron **20 adultos y 5 menores**, con las 9
+solicitudes intactas.
+
+Que el conversor lance en vez de tolerar es lo correcto y así se queda; lo que
+hay que recordar es la consecuencia: **colapsar un enumerado persistido es
+siempre una migración de datos**, aunque la columna no cambie de tipo.
+
+### El hover que escondía el texto
+
+El usuario reportó que el bloque «Invitaciones por WhatsApp» solo se leía al
+pasar el ratón. La causa está en el tema, en
+`wwwroot/assets/scss/util/_background.scss:367`:
+
+```scss
+.bg-light-transparent {
+    background-color: rgba(var(--light-rgb), 0.1) !important;
+    color: variables.$light !important;          // casi blanco
+    &:hover { color: variables.$default-text-color !important; }
+}
+```
+
+Texto casi blanco sobre fondo casi blanco, y el `:hover` lo arregla. La clase
+es una trampa: **se llama «light» y lo que fija es el color del texto, no el
+del fondo.** Se quitó y el bloque pasó a `border rounded`.
+
+No era la primera vez: `UnitModal.razor:254` ya llevaba un comentario sobre
+esta misma clase. Lo que faltaba era que estuviera en la bitácora, y esta es
+la anotación. **`NewBookingModal.razor:359` todavía la usa** y quedó fuera del
+alcance de la sesión.
+
+### El scroll de la lista de invitados
+
+Con 140 personas estimadas el modal crecía sin fin. La lista recibió
+`overflow-auto` con `max-height: 38vh`: el contador, el bloque de WhatsApp y
+el formulario de alta se quedan quietos y solo corre la lista. Verificado con
+la boda de 14 invitados, que es la más poblada de la semilla.
+
+### Restaurantes y menús — `/restaurant/menus`
+
+Vista nueva, entrada número doce del menú, **3.703 líneas en 14 ficheros**.
+Dos pestañas: centros de consumo con sus horarios, y carta digital con sus
+platillos. Cuatro restaurantes, 168 comensales por turno, 44 platillos.
+
+**Es la primera vista que entra a propósito como maqueta teniendo tablas en la
+base**, y la razón merece quedar escrita porque contradice la regla del
+apartado 24-bis. `restaurant.Restaurants` y `restaurant.RestaurantSchedules`
+existen; **no existe tabla de platillos**. Repartir la pantalla —los centros
+desde SQL, la carta desde memoria— dejaría media vista que persiste y media
+que no, sin **nada en la pantalla que distinga cuál es cuál**. Apagar un
+platillo y que reaparezca al recargar, mientras apagar un restaurante aguanta,
+es peor que una maqueta entera y honesta. El aviso azul de la cabecera lo dice
+y se puede cerrar.
+
+Decisiones que se tomaron mirando la bitácora, no de cero:
+
+| Decisión | Por qué |
+|---|---|
+| El modelo de vista se llama `Venue`, no `Restaurant` | Para no repetir lo de `Unit`: ya hay **dos tipos con el mismo nombre** en la solución y no hacía falta un tercero chocando con la entidad EF |
+| Los días del horario son `IReadOnlyList<DayOfWeek>`, no una máscara de bits | Reglas de tarifa ya tiene su convención de máscara. Una tercera forma de decir «lunes» en el mismo repositorio es deuda, no eficiencia |
+| El borrado de un centro con reservas sale deshabilitado, no falla al pulsarlo | Es `DeleteBehavior.Restrict` contado antes y no después, con el motivo en el `title` del botón |
+| El QR es un dibujo, no un código generado | No hay carta pública que escanear. Un QR de verdad que lleva a un 404, impreso en cuarenta mesas, es peor que ninguno |
+
+**Dos desvíos del encargo**, los dos por coherencia con el resto del proyecto:
+
+- La ruta es `/restaurant/menus` y no `/modulos/restaurante/centros-y-menus`.
+  Las rutas van en inglés en las doce vistas anteriores, y la entrada del menú
+  ya apuntaba ahí: solo hubo que pasarla de `empty` a `link`.
+- Los iconos son Tabler `ti-*` y no Remix `ri-*`. El encargo pedía Remix; el
+  tema carga Tabler y un icono que no existe **no da error, mide 0 px**, que
+  es justo el aviso del apartado 24-bis.
+
+### Dos trampas de Razor que costaron la sesión
+
+**La variable del bucle no se puede llamar `code`.** Esto:
+
+```razor
+@foreach (var code in DressCodes)
+{
+    <option value="@code">@code</option>
+}
+```
+
+compila con **cinco errores** —`RZ9979` sobre bloques `@{...}` que nadie
+escribió, dos `RZ2005` y dos `RZ1017`— y **ninguno menciona la palabra
+`code`**. Razor lee `@code` en el marcado como la directiva `@code`. Renombrada
+a `dress`, con el comentario puesto en el fichero.
+
+**Un `Func<>` no repinta al padre.** El modal de restaurante guardaba bien pero
+se quedaba abierto encima de una lista ya actualizada. El hijo llama al padre
+por `Func<Venue, Task<string?>>` y no por `EventCallback`, y un delegado suelto
+no dispara el ciclo de render del padre: `_showVenueModal = false` se ejecutaba
+y nadie volvía a pintar. Se arregló con `StateHasChanged()` al final de los dos
+envíos, que es **exactamente lo que `Addons.razor` ya hacía** sin que estuviera
+anotado en ningún sitio. Ahora lo está.
+
+Las dos se encontraron pulsando, no leyendo. La segunda no la habría visto
+ninguna prueba: el guardado es correcto, lo que falla es el repintado.
+
+### Verificado con clics
+
+| Qué | Resultado |
+|---|---|
+| KPIs de la vista | 4/4 centros · 168 comensales · 44 platillos (3 agotados) · 4/4 PDF |
+| Filtro «Agotados hoy» | deja una fila y aparece el botón de limpiar |
+| Borrar un centro con reservas | deshabilitado, con su motivo |
+| Horarios de Olivo | abre en su pestaña; Cena sin lunes ni martes; «Agregar turno» mete Desayuno, el único libre |
+| Guardar horarios | cierra el modal y avisa en verde |
+| Scroll de invitados | 14 nombres corren dentro de la lista; contador y WhatsApp no se mueven |
+| Lápiz de editar invitado | **ejercitado**: `StartEdit` → `UpdateGuestAsync` contra SQL, que era el pendiente anotado en el apartado 26 |
+
+### Lo que esta sesión deja pendiente
+
+- **La contraseña de desarrollo de `recepcion@aura-cabanas.test`** sigue puesta.
+  Tenía `PasswordHash = NULL` y hubo que darle una para entrar a verificar. Si
+  se quita, va por `UserManager` y no por SQL: `SecurityStampInterceptor` no se
+  dispara en escrituras masivas.
+- **`NewBookingModal.razor:359`** sigue con `bg-light-transparent`.
+- **La carta no tiene tabla.** Mientras no la tenga, la vista es maqueta entera.
+
+---
+
 ## Estado de las pruebas
 
-**842 tests, todos en verde.** Eran 776 al cerrar el apartado 24. Las 28 del
+**837 tests, todos en verde.** Eran 842 al cerrar el apartado 28: las de
+invitados se reescribieron con el enumerado de dos valores y bajaron de 38 a
+**20**, porque desaparecieron los casos de las cinco clases retiradas. Entre
+las nuevas está `No_label_names_a_sex_or_a_family_role`, que es la que impide
+que las siete clases vuelvan por descuido.
+
+Eran 776 al cerrar el apartado 24. Las 28 del
 apartado 25 son `RateRuleMaskMappingTests`; las 38 del apartado 26 son
 `EventGuestTests` y las ocho de contacto de `LeadTests`.
 
@@ -2529,13 +2693,16 @@ queda completo**: no quedan vistas del módulo por hacer.
 queda como maqueta y la migración de su importador fue revertida también en la
 base. El esquema conserva las 32 tablas; no queda una tabla de mensajes RSVP.
 
+**Actualización posterior, apartado 29:** los invitados pasan a dos clases
+—con los 25 registros de la base migrados— y entra Restaurantes y menús. El
+esquema sigue con 32 tablas: la vista nueva no trajo ninguna, y **la que le
+falta —la de platillos— es lo que la mantiene en maqueta**.
+
 Prioridades existentes:
 
-1. **Poner un remoto y empujar.** Sigue siendo lo primero y sigue sin hacerse,
-   y cada apartado nuevo lo empeora: van ya **más de 20 commits en un solo
-   disco**, el de código de hoy trae 130 ficheros, 25.700 líneas y **tres**
-   migraciones aplicadas contando la de `InquiryGuests`. Por qué esto va
-   primero está en las incidencias, desde el día que se vació el `README.md`.
+1. ~~**Poner un remoto y empujar.**~~ **Hecho en el apartado 28**, en
+   [devjara/aura-stay](https://github.com/devjara/aura-stay). El trabajo sale
+   ahora sobre `develop`.
 2. **Enchufar el alta de reservas al motor.** Es lo que ha subido de puesto:
    `PricingEngineMock` cobra un `+25 %` fijo de fin de semana y no consulta las
    reglas —$8.640 contra $8.400 para la misma estancia—, y con ello caen el
@@ -2611,13 +2778,16 @@ conviene medirlo.** Un `ti-*` que no existe no da error, mide 0 px; y
 | **La pantalla de cupones no ofrece los de importe fijo al alta** | `BIENVENIDA500` ya existe en la base y se administra bien, pero `GetCouponsAsync` filtra por `DiscountType.Percentage` porque la cotización solo sabe de porcentajes. Ahora hay un cupón fijo de verdad con el que probarlo, que es lo que faltaba |
 | ~~Los parámetros del motor no se guardan~~ | **Resuelto**: la pantalla de Propiedad los edita y los guarda (apartado 18). El modal de `/hospitality/pricing` sigue dejándolos cambiar solo para esa simulación, que es lo correcto para un simulador; ahora hay un sitio donde el cambio es de verdad, y el botón «Probar en motor» va de uno al otro |
 | Tests del simulador de precios | `PricingSimulator` es estático y puro —se le pasan las reglas, devuelve el desglose—, así que se prueba sin montar nada. Los casos que importan ya están identificados por haberlos verificado a mano: traslape por prioridad, descarte por mínimo de noches, los tres tipos de cobro y los cuatro veredictos de cupón |
-| Vistas de los módulos restantes | Quedan **5** entradas en `type: "empty"` —eran 11—: Secciones y Multimedia (CMS), Restaurantes y menús y Reservas de mesa (Restaurant), y Notificaciones. **Hospitality y Operación ya no tienen ninguna**, y de Events salieron las dos |
+| Vistas de los módulos restantes | Quedan **4** entradas en `type: "empty"` —eran 11—: Secciones y Multimedia (CMS), Reservas de mesa (Restaurant) y Notificaciones. **Hospitality y Operación ya no tienen ninguna**, de Events salieron las dos y de Restaurant salió Restaurantes y menús en el apartado 29 |
 | Minimal APIs de las 4 pieles | — |
 | Wiring en `Program.cs` | EF, MediatR, FluentValidation, SignalR. EF ya está; faltan MediatR, FluentValidation y SignalR. El `AddSession()` duplicado se quitó al cablear la autenticación: la llamada suelta no configuraba nada y la de abajo es la que manda |
 | Pasada de navegador de Bloqueos manuales | Modal, multi-unidad, banner de conflicto y liberar, con clics |
 | Pasada de navegador de Reglas de tarifa | Modal, chips de día, atajos, aviso de traslape, switch en fila, duplicar y borrado en dos pasos. **Ahora pesa más que antes**: desde el apartado 25 esas escrituras van a `core.RateRules`, no a una lista en memoria, y son lo único de esa pantalla que no se ha ejercitado. La lectura sí quedó verificada contra SQL por HTTP |
-| Lista de invitados: falta la edición con clics | Del apartado 26 se ejercitaron contra SQL el alta (con botón y con Enter), el borrado y el refresco del recuento. **El lápiz de editar no**: el camino `StartEdit` → `UpdateGuestAsync` sigue sin pulsarse, y con él la rama que limpia el formulario cuando se borra justo al invitado que se estaba editando |
-| Invitaciones por WhatsApp: maqueta y futura recepción | Apartado 27. El enlace se comparte al titular y abre el chat del hotel para sus invitados. Falta conectar la API, registrar **sí / no / aún no lo decido** y calcular su analítica. No hay importación de conversaciones pegadas ni migración RSVP aplicada. El bloque actual aún necesita una pasada con clics |
+| ~~Lista de invitados: falta la edición con clics~~ | **Resuelto en el apartado 29**: el lápiz se ejercitó contra SQL, con `StartEdit` → `UpdateGuestAsync` |
+| Invitaciones por WhatsApp: ni botón ni API | Apartados 27 y **29**, que le dio la vuelta al flujo: **el cliente nos pasa su lista y es el hotel quien manda el mensaje**, no el titular. Hoy el bloque es una tira con la etiqueta «Sin conectar» y **sin ningún botón**, a propósito: no hay columna de teléfono por invitado —la migración se revirtió en el 27— ni WhatsApp Business conectado, y un botón que no envía le hace creer al coordinador que avisó a cien personas. Falta la API, el teléfono por invitado, registrar **sí / no / aún no lo decido** y su analítica |
+| **La carta digital no tiene tabla** | `restaurant.Restaurants` y `restaurant.RestaurantSchedules` existen y están pobladas; **no hay tabla de platillos**, así que la vista del apartado 29 entra entera en memoria. Es la única del proyecto que es maqueta teniendo tablas disponibles, y el porqué está en su apartado: repartirla dejaría media pantalla que persiste y media que no, sin nada que las distinga. La tabla de platillos es lo que la saca de maqueta |
+| **`recepcion@aura-cabanas.test` tiene contraseña de desarrollo** | Tenía `PasswordHash = NULL` y se le puso una para verificar las pantallas del apartado 29. Quitarla va por `UserManager`, no por SQL: `ExecuteUpdate` no dispara `SecurityStampInterceptor` |
+| **`NewBookingModal.razor:359` usa `bg-light-transparent`** | Es la clase del tema que pinta el texto casi blanco y solo lo deja leer al pasar el ratón (apartado 29). En invitados ya se quitó; aquí sigue |
 | Aislamiento multi-propiedad: falta el caso negativo | Ya hay una vista contra EF —Reservaciones, apartado 13— y el filtro global actúa sobre datos reales. Lo que sigue sin probarse es lo único que importa de un filtro: que **oculte** algo. Para eso hace falta la fila de abajo |
 | Segunda propiedad para probar el aislamiento | La semilla trae **una sola** propiedad y sus tres usuarios, así que no existe el escenario donde el filtro tiene algo que ocultar. Hace falta una segunda propiedad con su usuario para ver que no se cruzan |
 | Recuperación de contraseña sin envío | Responde el mensaje genérico y escribe en el log; no hay módulo de notificaciones por donde mandar el correo. El token ya se puede generar: los proveedores de Identity están registrados y `auth.UserTokens` existe |

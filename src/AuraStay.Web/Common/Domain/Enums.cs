@@ -157,36 +157,36 @@ public enum InquiryStatus
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>No es un campo de sexo ni de edad, y no se usa para ninguna decisión.</b>
+/// <b>Solo adulto o menor, y no se usa para ninguna decisión automática.</b>
 /// Es lo que un coordinador anota de un invitado para organizar el evento:
-/// cuántos menús infantiles, cuántas tronas, si hace falta acceso sin
-/// escalones. Nada en el sistema cobra, restringe ni calcula a partir de esto.
+/// cuántos menús infantiles, cuántas tronas, cuántos asientos de adulto. Nada
+/// en el sistema cobra, restringe ni calcula a partir de esto.
 /// </para>
 /// <para>
-/// <b><see cref="Unspecified"/> es el valor por defecto y es una respuesta
-/// legítima</b>, no un hueco por rellenar. Un invitado de una lista que el
-/// cliente mandó por correo llega con nombre y nada más, y el sistema no tiene
-/// por qué suponerle nada: en la ficha sale con el avatar neutro y ahí se
-/// queda si nadie sabe más. Un valor por defecto que fuera una persona
-/// concreta —«Adulto», «Hombre»— convertiría la ignorancia en un dato.
+/// <b>Aquí había siete clases y se retiraron.</b> Distinguían sexo y edad
+/// —mujer, hombre, abuela, abuelo, niña, niño y sin especificar—. El hotel no
+/// tiene por qué clasificar por su sexo a los invitados de un cliente: mucha
+/// gente es susceptible a cómo se la etiqueta, y la lista de una boda es
+/// justo donde más incomoda. Ninguna de esas seis distinciones decidía nada
+/// que la operación necesite.
 /// </para>
 /// <para>
-/// Las categorías son las que pidió la operación del hotel y las que sabe
-/// contestar quien organiza un evento mirando una lista de nombres. No
-/// pretenden describir a nadie más allá de eso.
+/// <b><see cref="Adult"/> es el valor por defecto</b>, y no por descarte: la
+/// inmensa mayoría de cualquier lista lo es, así que es el que ahorra clics
+/// al capturar noventa nombres. El que se marca a mano es el menor, que es el
+/// que cambia algo.
+/// </para>
+/// <para>
+/// Se usa en un solo sitio: la lista de invitados de Solicitudes privadas.
 /// </para>
 /// </remarks>
 public enum EventGuestKind
 {
-    /// <summary>Sin especificar: el avatar neutro.</summary>
-    Unspecified,
+    /// <summary>Un adulto: el caso normal y el valor por defecto.</summary>
+    Adult,
 
-    Girl,
-    Boy,
-    Woman,
-    Man,
-    SeniorWoman,
-    SeniorMan
+    /// <summary>Un menor: menús infantiles, tronas y asientos.</summary>
+    Minor
 }
 
 public enum MealPeriod

@@ -1,0 +1,109 @@
+@* Barra de filtros de la carta, en una línea. Sin estado propio, como las
+   demás: lee el filtro del padre y emite uno nuevo. *@
+
+<div class="card custom-card mb-3">
+    <div class="card-body py-3">
+        <div class="row g-2 align-items-center">
+
+            <!-- Buscador por platillo o descripción -->
+            <div class="col-xl-4 col-lg-4 col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-transparent border-end-0">
+                        <i class="ti ti-search text-muted"></i>
+                    </span>
+                    <TextField class="form-control border-start-0 ps-0" MaxChars="60"
+                               Type="search"
+                               Placeholder="Platillo o ingrediente"
+                               AriaLabel="Buscar platillos por nombre o descripción"
+                               Value="@Filter.Search"
+                               ValueChanged="OnSearchChanged"
+                               ValueExpression="() => Filter.Search" />
+                </div>
+            </div>
+
+            <!-- Categoría -->
+            <div class="col-xl-3 col-lg-3 col-md-6">
+                <select class="form-select" aria-label="Categoría de la carta"
+                        value="@Filter.Category"
+                        @onchange="OnCategoryChanged">
+                    @foreach (var category in Categories)
+                    {
+                        <option value="@category" @key="category">@category.Label()</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Dietas -->
+            <div class="col-xl-3 col-lg-3 col-md-6">
+                <select class="form-select" aria-label="Dieta"
+                        value="@Filter.Diet"
+                        @onchange="OnDietChanged">
+                    @foreach (var diet in Diets)
+                    {
+                        <option value="@diet" @key="diet">@diet.Label()</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Disponibilidad -->
+            <div class="col-xl-2 col-lg-2 col-md-6">
+                <div class="d-flex align-items-center gap-2">
+                    <select class="form-select" aria-label="Disponibilidad de hoy"
+                            value="@Filter.Availability"
+                            @onchange="OnAvailabilityChanged">
+                        @foreach (var availability in Availabilities)
+                        {
+                            <option value="@availability" @key="availability">
+                                @availability.Label()
+                            </option>
+                        }
+                    </select>
+
+                    @if (Filter.HasAnyFilter)
+                    {
+                        <button type="button" class="btn btn-icon btn-light flex-shrink-0"
+                                title="Limpiar filtros"
+                                @onclick="ClearAsync">
+                            <i class="ti ti-filter-off"></i>
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private static readonly DishCategoryFilter[] Categories = Enum.GetValues<DishCategoryFilter>();
+    private static readonly DietFilter[] Diets = Enum.GetValues<DietFilter>();
+    private static readonly AvailabilityFilter[] Availabilities = Enum.GetValues<AvailabilityFilter>();
+
+    [Parameter, EditorRequired]
+    public DishFilter Filter { get; set; } = new();
+
+    /// <summary>Permite usar el componente como <c>@bind-Filter</c>.</summary>
+    [Parameter]
+    public EventCallback<DishFilter> FilterChanged { get; set; }
+
+    private Task EmitAsync(DishFilter next) => FilterChanged.InvokeAsync(next);
+
+    private Task OnSearchChanged(string? search) =>
+        EmitAsync(Filter with { Search = search });
+
+    private Task OnCategoryChanged(ChangeEventArgs e) =>
+        Enum.TryParse<DishCategoryFilter>(e.Value?.ToString(), out var category)
+            ? EmitAsync(Filter with { Category = category })
+            : Task.CompletedTask;
+
+    private Task OnDietChanged(ChangeEventArgs e) =>
+        Enum.TryParse<DietFilter>(e.Value?.ToString(), out var diet)
+            ? EmitAsync(Filter with { Diet = diet })
+            : Task.CompletedTask;
+
+    private Task OnAvailabilityChanged(ChangeEventArgs e) =>
+        Enum.TryParse<AvailabilityFilter>(e.Value?.ToString(), out var availability)
+            ? EmitAsync(Filter with { Availability = availability })
+            : Task.CompletedTask;
+
+    private Task ClearAsync() => EmitAsync(new DishFilter());
+}

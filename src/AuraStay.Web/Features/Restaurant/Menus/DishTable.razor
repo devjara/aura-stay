@@ -1,0 +1,236 @@
+@* Tabla de platillos de la carta. Presentacional: todo lo que cambia datos
+   sube por EventCallback y lo resuelve la página. *@
+
+<div class="card custom-card">
+    <div class="card-header justify-content-between">
+        <div class="card-title fs-13">
+            Carta de @VenueName
+            <span class="badge bg-primary-transparent ms-2 fs-10 fw-normal">@Dishes.Count</span>
+        </div>
+    </div>
+
+    <div class="card-body p-0">
+        @if (Dishes.Count == 0)
+        {
+            <div class="text-center py-5">
+                <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
+                    <i class="ti ti-tools-kitchen-off fs-3 text-muted"></i>
+                </span>
+                <h6 class="fw-semibold mb-1">Sin platillos que mostrar</h6>
+                <p class="text-muted fs-12 mb-0">
+                    Prueba con otra categoría o dieta en el filtro, o añade uno nuevo.
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-nowrap table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Platillo</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Categoría</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium">Dietas y alérgenos</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium text-end">Precio</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium text-center">Disponible hoy</th>
+                            <th scope="col" class="fs-11 text-muted fw-medium text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var dish in Dishes)
+                        {
+                            var confirming = _pendingDelete == dish.Id;
+
+                            @* Un platillo agotado se atenúa entero: hoy no se
+                               puede pedir, así que no compite por la atención
+                               con los que sí. *@
+                            <tr @key="dish.Id" class="cursor-pointer @(dish.IsAvailableToday ? "" : "opacity-50")"
+                                @onclick="() => OnEdit.InvokeAsync(dish)">
+
+                                <!-- Platillo -->
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        @if (dish.PhotoUrl is { Length: > 0 } photo)
+                                        {
+                                            <img src="@photo" alt="" class="rounded flex-shrink-0"
+                                                 width="40" height="40"
+                                                 style="object-fit: cover;" />
+                                        }
+                                        else
+                                        {
+                                            @* Hueco neutro del mismo tamaño que
+                                               la foto: sin él, las filas con y
+                                               sin imagen tienen alturas
+                                               distintas y la tabla se escalona. *@
+                                            <span class="avatar avatar-sm bg-light text-muted rounded flex-shrink-0">
+                                                <i class="ti ti-tools-kitchen-2"></i>
+                                            </span>
+                                        }
+
+                                        <div class="min-w-0">
+                                            <span class="d-block fw-semibold">@dish.Name</span>
+
+                                            @* Truncada a una línea con el texto
+                                               completo en el title: una
+                                               descripción de tres renglones
+                                               desalinea la fila contra todas
+                                               las demás. *@
+                                            <span class="d-block text-muted fs-11 text-truncate"
+                                                  style="max-width: 24rem;"
+                                                  title="@dish.Description">
+                                                @dish.Description
+                                            </span>
+                                        </div>
+                                    </div>
+                                </td>
+
+                                <!-- Categoría -->
+                                <td>
+                                    <span class="badge bg-light text-default fw-normal">
+                                        @dish.Category.Label()
+                                    </span>
+                                </td>
+
+                                <!-- Dietas y alérgenos -->
+                                <td>
+                                    @if (dish.Tags.Count == 0)
+                                    {
+                                        <span class="text-muted fs-11">—</span>
+                                    }
+                                    else
+                                    {
+                                        <div class="d-flex flex-wrap gap-1">
+                                            @foreach (var tag in dish.Tags)
+                                            {
+                                                <span class="badge @tag.BadgeClass() fw-normal fs-10"
+                                                      @key="tag">
+                                                    <i class="@tag.Icon() me-1"></i>@tag.Label()
+                                                </span>
+                                            }
+                                        </div>
+                                    }
+                                </td>
+
+                                <!-- Precio -->
+                                <td class="text-end">
+                                    @if (dish.IsIncluded)
+                                    {
+                                        <span class="badge bg-teal-transparent text-teal fw-normal">
+                                            Incluido en estancia
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="fw-semibold">@dish.PriceLabel</span>
+                                    }
+                                </td>
+
+                                <!-- Disponible hoy -->
+                                <td class="text-center" @onclick:stopPropagation="true">
+                                    <div class="form-check form-switch d-inline-block m-0">
+                                        <input class="form-check-input" type="checkbox" role="switch"
+                                               id="@($"ds-available-{dish.Id}")"
+                                               aria-label="@($"Marcar {dish.Name} como disponible hoy")"
+                                               checked="@dish.IsAvailableToday"
+                                               @onchange="e => ToggleAsync(dish, e)" />
+                                    </div>
+
+                                    @if (!dish.IsAvailableToday)
+                                    {
+                                        <span class="d-block text-warning fs-10 mt-1">Agotado hoy</span>
+                                    }
+                                </td>
+
+                                <!-- Acciones -->
+                                <td class="text-end" @onclick:stopPropagation="true">
+                                    @if (confirming)
+                                    {
+                                        <div class="btn-list justify-content-end align-items-center">
+                                            <span class="fs-11 text-muted me-1">¿Eliminar?</span>
+                                            <button type="button" class="btn btn-sm btn-danger"
+                                                    @onclick="() => ConfirmDeleteAsync(dish)">
+                                                Sí
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-light"
+                                                    @onclick="() => _pendingDelete = null">
+                                                No
+                                            </button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="btn-list justify-content-end">
+                                            <button type="button" class="btn btn-sm btn-light"
+                                                    @onclick="() => OnEdit.InvokeAsync(dish)">
+                                                <i class="ti ti-pencil me-1"></i>Editar
+                                            </button>
+
+                                            <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                    title="Duplicar. La copia entra agotada para que se pueda terminar de editar"
+                                                    aria-label="@($"Duplicar {dish.Name}")"
+                                                    @onclick="() => OnDuplicate.InvokeAsync(dish)">
+                                                <i class="ti ti-copy"></i>
+                                            </button>
+
+                                            <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                    title="Eliminar"
+                                                    aria-label="@($"Eliminar {dish.Name}")"
+                                                    @onclick="() => _pendingDelete = dish.Id">
+                                                <i class="ti ti-trash"></i>
+                                            </button>
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Dish> Dishes { get; set; } = [];
+
+    /// <summary>De qué restaurante es esta carta, para el título.</summary>
+    [Parameter]
+    public string VenueName { get; set; } = "";
+
+    [Parameter]
+    public EventCallback<Dish> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<Dish> OnDuplicate { get; set; }
+
+    [Parameter]
+    public EventCallback<Dish> OnDelete { get; set; }
+
+    [Parameter]
+    public EventCallback<(Dish Dish, bool Available)> OnToggleAvailable { get; set; }
+
+    private Guid? _pendingDelete;
+
+    /// <summary>
+    /// Suelta la confirmación pendiente cuando cambia la lista.
+    /// </summary>
+    /// <remarks>
+    /// Sin esto, cambiar de restaurante o de filtro dejaría el «¿Eliminar?»
+    /// colgado de otra fila, y el «Sí» borraría al que no era.
+    /// </remarks>
+    protected override void OnParametersSet()
+    {
+        if (_pendingDelete is { } id && Dishes.All(d => d.Id != id))
+            _pendingDelete = null;
+    }
+
+    private Task ToggleAsync(Dish dish, ChangeEventArgs e) =>
+        OnToggleAvailable.InvokeAsync((dish, e.Value is true));
+
+    private async Task ConfirmDeleteAsync(Dish dish)
+    {
+        _pendingDelete = null;
+        await OnDelete.InvokeAsync(dish);
+    }
+}

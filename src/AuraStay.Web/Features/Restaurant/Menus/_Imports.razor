@@ -1,0 +1,13 @@
+@using AuraStay.Web.Features.Restaurant.Menus
+@using AuraStay.Web.Features.Restaurant.Menus.Models
+@using AuraStay.Web.Features.Restaurant.Menus.Services
+
+@* Money vive en Reservaciones, que es su dueño. *@
+@using AuraStay.Web.Features.Hospitality.Bookings.Models
+
+@* MealPeriod es del dominio y se importa suelto, no el namespace entero:
+   Bookings.Models trae BookingStatus y BookingSource con nombres que ya
+   existen en Common.Domain, así que las dos importaciones juntas dejarían
+   varios nombres ambiguos en cuanto alguien los escribiera. Es la misma
+   precaución que tomaron Unidades, Cupones y Extras. *@
+@using MealPeriod = AuraStay.Web.Common.Domain.MealPeriod

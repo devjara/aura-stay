@@ -1825,40 +1825,42 @@ public static class DatabaseSeeder
         {
             ("Luna de miel Peralta",
             [
-                ("Mariana Peralta", EventGuestKind.Woman, null),
-                ("Esteban Peralta", EventGuestKind.Man, null)
+                ("Mariana Peralta", EventGuestKind.Adult, null),
+                ("Esteban Peralta", EventGuestKind.Adult, null)
             ]),
 
             ("Cena privada aniversario Molina",
             [
-                ("Andrea Molina", EventGuestKind.Woman, null),
-                ("Jorge Molina", EventGuestKind.Man, "Alergia a los frutos secos"),
-                ("Rosa Beltrán", EventGuestKind.SeniorWoman, "Va en silla de ruedas"),
-                ("Alfonso Molina", EventGuestKind.SeniorMan, null),
-                ("Valeria Molina", EventGuestKind.Girl, "Alergia a los frutos secos"),
-                ("Tomás Molina", EventGuestKind.Boy, "Menú infantil"),
-                ("Claudia Serna", EventGuestKind.Woman, null)
+                ("Andrea Molina", EventGuestKind.Adult, null),
+                ("Jorge Molina", EventGuestKind.Adult, "Alergia a los frutos secos"),
+                ("Rosa Beltrán", EventGuestKind.Adult, "Va en silla de ruedas"),
+                ("Alfonso Molina", EventGuestKind.Adult, null),
+                ("Valeria Molina", EventGuestKind.Minor, "Alergia a los frutos secos"),
+                ("Tomás Molina", EventGuestKind.Minor, "Menú infantil"),
+                ("Claudia Serna", EventGuestKind.Adult, null)
             ]),
 
             ("Boda Sofía & Marc",
             [
-                ("Sofía Rivera", EventGuestKind.Woman, "Novia"),
-                ("Marc Dubois", EventGuestKind.Man, "Novio"),
-                ("Elena Rivera", EventGuestKind.SeniorWoman, "Mesa cerca de la pista"),
-                ("Gustavo Rivera", EventGuestKind.SeniorMan, null),
-                ("Claire Dubois", EventGuestKind.SeniorWoman, "No come gluten"),
-                ("Henri Dubois", EventGuestKind.SeniorMan, null),
-                ("Paula Rivera", EventGuestKind.Woman, "Dama de honor"),
-                ("Lucía Rivera", EventGuestKind.Girl, "Lleva los anillos"),
-                ("Mateo Rivera", EventGuestKind.Boy, "Menú infantil"),
-                ("Emma Dubois", EventGuestKind.Girl, "Menú infantil, sin gluten"),
-                ("Adrián Soto", EventGuestKind.Man, null),
-                ("Natalia Soto", EventGuestKind.Woman, null),
+                ("Sofía Rivera", EventGuestKind.Adult, "Novia"),
+                ("Marc Dubois", EventGuestKind.Adult, "Novio"),
+                ("Elena Rivera", EventGuestKind.Adult, "Mesa cerca de la pista"),
+                ("Gustavo Rivera", EventGuestKind.Adult, null),
+                ("Claire Dubois", EventGuestKind.Adult, "No come gluten"),
+                ("Henri Dubois", EventGuestKind.Adult, null),
+                ("Paula Rivera", EventGuestKind.Adult, "Dama de honor"),
+                ("Lucía Rivera", EventGuestKind.Minor, "Lleva los anillos"),
+                ("Mateo Rivera", EventGuestKind.Minor, "Menú infantil"),
+                ("Emma Dubois", EventGuestKind.Minor, "Menú infantil, sin gluten"),
+                ("Adrián Soto", EventGuestKind.Adult, null),
+                ("Natalia Soto", EventGuestKind.Adult, null),
 
                 // Los dos que llegaron en una lista por correo, con el nombre
-                // y nada más. Es el caso del avatar neutro, y es normal.
-                ("A. Fournier", EventGuestKind.Unspecified, null),
-                ("R. Castellanos", EventGuestKind.Unspecified, null)
+                // y nada más. Entran como adultos, que es lo que son salvo que
+                // alguien diga lo contrario, y lo que había que saber de ellos
+                // —si eran menores— se marca cuando se sepa.
+                ("A. Fournier", EventGuestKind.Adult, null),
+                ("R. Castellanos", EventGuestKind.Adult, null)
             ])
         };
 

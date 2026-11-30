@@ -23,12 +23,18 @@ namespace AuraStay.Tests.Events;
 /// acabó con setenta y cuatro reservas apuntando a un cero. Estas pruebas son
 /// las que dejan derivarlo tranquilo.
 /// </para>
+/// <para>
+/// Las clases eran siete y ahora son dos, adulto y menor. Las pruebas que
+/// vigilaban que las seis con sexo detrás tuvieran icono y color propios se
+/// fueron con ellas; lo que queda vigilado es lo mismo de siempre, que ninguna
+/// clase se quede sin icono, sin color o sin etiqueta.
+/// </para>
 /// </remarks>
 public class EventGuestTests
 {
     private static EventGuest Guest(
         string name = "Lucía Rivera",
-        EventGuestKind kind = EventGuestKind.Girl,
+        EventGuestKind kind = EventGuestKind.Minor,
         string? notes = null,
         int order = 1) =>
         new(Guid.NewGuid(), Guid.NewGuid(), name, kind, notes, order);
@@ -39,24 +45,24 @@ public class EventGuestTests
     // ───────────────────────── El recuento ─────────────────────────
 
     /// <summary>
-    /// La cuadrícula del resumen tiene que mantener su forma mientras se
-    /// captura: si solo devolviera las clases con gente, aparecerían columnas
-    /// de la nada al escribir y la rejilla bailaría.
+    /// El resumen tiene que mantener su forma mientras se captura: si solo
+    /// devolviera las clases con gente, aparecería un hueco de la nada al
+    /// marcar al primer menor y el bloque bailaría.
     /// </summary>
     [Fact]
     public void The_breakdown_always_lists_every_kind_including_the_empty_ones()
     {
-        var roster = Roster(10, EventGuestKind.Woman, EventGuestKind.Woman);
+        var roster = Roster(10, EventGuestKind.Adult, EventGuestKind.Adult);
 
         Assert.Equal(GuestKindText.All.Length, roster.ByKind.Count);
-        Assert.Equal(2, roster.ByKind.Single(x => x.Kind == EventGuestKind.Woman).Count);
-        Assert.Equal(0, roster.ByKind.Single(x => x.Kind == EventGuestKind.Boy).Count);
+        Assert.Equal(2, roster.ByKind.Single(x => x.Kind == EventGuestKind.Adult).Count);
+        Assert.Equal(0, roster.ByKind.Single(x => x.Kind == EventGuestKind.Minor).Count);
     }
 
     /// <summary>
-    /// Las siete clases se enseñan una sola vez cada una. Una categoría
-    /// repetida en el orden de presentación contaría doble en el resumen sin
-    /// que nada avisara, y una que faltara sería invisible en pantalla.
+    /// Las dos clases se enseñan una sola vez cada una. Una categoría repetida
+    /// en el orden de presentación contaría doble en el resumen sin que nada
+    /// avisara, y una que faltara sería invisible en pantalla.
     /// </summary>
     [Fact]
     public void The_presentation_order_covers_each_kind_exactly_once()
@@ -69,62 +75,67 @@ public class EventGuestTests
     }
 
     /// <summary>
-    /// El neutro va al final: es el cajón de «todavía no se sabe», no una
-    /// categoría más, y encabezando la rejilla parecería la opción normal.
+    /// Solo hay dos clases, y la pantalla se diseñó para dos: el resumen son
+    /// dos mitades y el selector dos opciones. Si alguien añadiera una tercera
+    /// al enum, esto falla antes de que el resumen se rompa en pantalla.
     /// </summary>
     [Fact]
-    public void The_unspecified_kind_comes_last()
+    public void There_are_exactly_two_kinds()
     {
-        Assert.Equal(EventGuestKind.Unspecified, GuestKindText.All[^1]);
+        Assert.Equal(2, GuestKindText.All.Length);
+        Assert.Equal(2, Enum.GetValues<EventGuestKind>().Length);
     }
 
     /// <summary>
-    /// Cuántos menús infantiles hay que pedir. Es uno de los dos datos por los
-    /// que se abre esta ficha, así que no puede contar de más ni de menos.
+    /// El adulto va primero y es el valor por defecto del enum. Importan las
+    /// dos cosas: el formulario abre en adulto para no obligar a elegir
+    /// noventa veces, y una fila sin clase escrita tiene que salir adulta, no
+    /// menor, porque suponerle a alguien un menú infantil es el error que se
+    /// nota.
     /// </summary>
     [Fact]
-    public void Only_girls_and_boys_count_as_children()
+    public void The_adult_kind_comes_first_and_is_the_default()
+    {
+        Assert.Equal(EventGuestKind.Adult, GuestKindText.All[0]);
+        Assert.Equal(EventGuestKind.Adult, default(EventGuestKind));
+    }
+
+    /// <summary>
+    /// Cuántos menús infantiles hay que pedir. Es el dato por el que se abre
+    /// esta ficha, así que no puede contar de más ni de menos.
+    /// </summary>
+    [Fact]
+    public void Only_minors_count_as_minors()
     {
         var roster = Roster(
             10,
-            EventGuestKind.Girl,
-            EventGuestKind.Boy,
-            EventGuestKind.Woman,
-            EventGuestKind.Man,
-            EventGuestKind.SeniorWoman,
-            EventGuestKind.SeniorMan,
-            EventGuestKind.Unspecified);
+            EventGuestKind.Minor,
+            EventGuestKind.Minor,
+            EventGuestKind.Adult,
+            EventGuestKind.Adult,
+            EventGuestKind.Adult);
 
-        Assert.Equal(2, roster.Children);
+        Assert.Equal(2, roster.Minors);
+        Assert.Equal(3, roster.Adults);
     }
 
     /// <summary>
-    /// Los mayores son los que deciden accesos sin escalones y asientos
-    /// cercanos, y no se mezclan con los adultos.
+    /// Las dos cuentas suman la lista entera. Con dos clases no hay dónde
+    /// esconder a nadie, y es justo por eso que conviene comprobarlo: un
+    /// invitado que no cayera en ninguna de las dos desaparecería del resumen
+    /// sin dejar hueco.
     /// </summary>
     [Fact]
-    public void Only_the_senior_kinds_count_as_seniors()
+    public void Adults_and_minors_add_up_to_the_whole_list()
     {
         var roster = Roster(
             10,
-            EventGuestKind.SeniorWoman,
-            EventGuestKind.SeniorMan,
-            EventGuestKind.Woman,
-            EventGuestKind.Man,
-            EventGuestKind.Girl);
+            EventGuestKind.Adult,
+            EventGuestKind.Minor,
+            EventGuestKind.Adult);
 
-        Assert.Equal(2, roster.Seniors);
-    }
-
-    /// <summary>
-    /// Un invitado sin especificar no se cuela en ninguna de las dos cuentas
-    /// operativas. Suponerle una edad sería inventarse un menú infantil.
-    /// </summary>
-    [Fact]
-    public void An_unspecified_guest_is_neither_a_child_nor_a_senior()
-    {
-        Assert.False(GuestKindText.IsChild(EventGuestKind.Unspecified));
-        Assert.False(GuestKindText.IsSenior(EventGuestKind.Unspecified));
+        Assert.Equal(roster.Captured, roster.Adults + roster.Minors);
+        Assert.Equal(roster.Captured, roster.ByKind.Sum(x => x.Count));
     }
 
     // ───────────────── Lo que falta frente a la estimación ─────────────────
@@ -135,7 +146,7 @@ public class EventGuestTests
     [Fact]
     public void The_progress_label_names_both_numbers()
     {
-        var roster = Roster(90, EventGuestKind.Woman, EventGuestKind.Man);
+        var roster = Roster(90, EventGuestKind.Adult, EventGuestKind.Adult);
 
         Assert.Equal("2 de 90 capturados", roster.ProgressLabel);
         Assert.Equal(88, roster.Missing);
@@ -151,7 +162,7 @@ public class EventGuestTests
     [Fact]
     public void More_guests_than_estimated_is_a_valid_state()
     {
-        var roster = Roster(2, EventGuestKind.Woman, EventGuestKind.Man, EventGuestKind.Girl);
+        var roster = Roster(2, EventGuestKind.Adult, EventGuestKind.Adult, EventGuestKind.Minor);
 
         Assert.True(roster.HasExtra);
         Assert.True(roster.IsComplete);
@@ -165,10 +176,10 @@ public class EventGuestTests
     [Fact]
     public void The_progress_bar_is_capped_at_one_hundred()
     {
-        var over = Roster(2, EventGuestKind.Woman, EventGuestKind.Man, EventGuestKind.Girl);
+        var over = Roster(2, EventGuestKind.Adult, EventGuestKind.Adult, EventGuestKind.Minor);
 
         Assert.Equal(100, over.ProgressPercent);
-        Assert.Equal(50, Roster(4, EventGuestKind.Woman, EventGuestKind.Man).ProgressPercent);
+        Assert.Equal(50, Roster(4, EventGuestKind.Adult, EventGuestKind.Minor).ProgressPercent);
     }
 
     /// <summary>
@@ -179,7 +190,7 @@ public class EventGuestTests
     [Fact]
     public void A_zero_estimate_does_not_divide_by_zero()
     {
-        Assert.Equal(0, Roster(0, EventGuestKind.Woman).ProgressPercent);
+        Assert.Equal(0, Roster(0, EventGuestKind.Adult).ProgressPercent);
     }
 
     /// <summary>Una lista vacía es un estado legítimo, no un hueco.</summary>
@@ -187,7 +198,8 @@ public class EventGuestTests
     public void An_empty_roster_counts_nothing()
     {
         Assert.Equal(0, GuestRoster.Empty.Captured);
-        Assert.Equal(0, GuestRoster.Empty.Children);
+        Assert.Equal(0, GuestRoster.Empty.Minors);
+        Assert.Equal(0, GuestRoster.Empty.Adults);
         Assert.Equal(0, GuestRoster.Empty.ProgressPercent);
         Assert.All(GuestRoster.Empty.ByKind, x => Assert.Equal(0, x.Count));
     }
@@ -199,13 +211,8 @@ public class EventGuestTests
     /// pantalla como un círculo vacío, sin error ni warning que lo delate.
     /// </summary>
     [Theory]
-    [InlineData(EventGuestKind.Unspecified)]
-    [InlineData(EventGuestKind.Girl)]
-    [InlineData(EventGuestKind.Boy)]
-    [InlineData(EventGuestKind.Woman)]
-    [InlineData(EventGuestKind.Man)]
-    [InlineData(EventGuestKind.SeniorWoman)]
-    [InlineData(EventGuestKind.SeniorMan)]
+    [InlineData(EventGuestKind.Adult)]
+    [InlineData(EventGuestKind.Minor)]
     public void Every_kind_has_an_icon_a_colour_and_both_labels(EventGuestKind kind)
     {
         Assert.StartsWith("ti ti-", GuestKindText.Icon(kind));
@@ -228,45 +235,59 @@ public class EventGuestTests
     }
 
     /// <summary>
-    /// Las seis clases con persona detrás se distinguen entre sí por el color.
-    /// Dos iguales harían ilegible la cuadrícula del resumen, que es lo único
-    /// que esa cuadrícula tiene que hacer.
-    /// </summary>
-    [Fact]
-    public void The_six_named_kinds_each_have_their_own_colour()
-    {
-        var named = GuestKindText.All.Where(k => k != EventGuestKind.Unspecified);
-
-        Assert.Equal(6, named.Select(GuestKindText.AvatarClass).Distinct().Count());
-    }
-
-    /// <summary>
-    /// Y además cada una tiene su propia silueta.
+    /// Adulto y menor se distinguen por el color y, además, por la silueta.
     /// </summary>
     /// <remarks>
-    /// Esto sale de un fallo que solo se vio mirando la pantalla: mujeres y
-    /// hombres compartían <c>ti-user</c> y se separaban únicamente por el
-    /// color, así que la cuadrícula enseñaba dos círculos idénticos. Un color
-    /// no es una categoría para quien no distingue ese par de tonos.
+    /// Esto sale de un fallo que solo se vio mirando la pantalla: dos clases
+    /// compartían <c>ti-user</c> y se separaban únicamente por el color, así
+    /// que el resumen enseñaba dos círculos idénticos. Un color no es una
+    /// categoría para quien no distingue ese par de tonos, y con solo dos
+    /// cuentas en pantalla el parecido se nota más, no menos.
     /// </remarks>
     [Fact]
-    public void The_six_named_kinds_each_have_their_own_icon()
+    public void The_two_kinds_differ_in_both_icon_and_colour()
     {
-        var named = GuestKindText.All.Where(k => k != EventGuestKind.Unspecified);
+        Assert.NotEqual(
+            GuestKindText.Icon(EventGuestKind.Adult),
+            GuestKindText.Icon(EventGuestKind.Minor));
 
-        Assert.Equal(6, named.Select(GuestKindText.Icon).Distinct().Count());
+        Assert.NotEqual(
+            GuestKindText.AvatarClass(EventGuestKind.Adult),
+            GuestKindText.AvatarClass(EventGuestKind.Minor));
     }
 
     /// <summary>
-    /// El plural no es el singular con una «s»: «Niña» hace «Niñas», pero
-    /// «Sin especificar» no hace «Sin especificars».
+    /// El singular y el plural son distintos, porque el resumen usa el plural
+    /// con un número y el selector el singular.
     /// </summary>
     [Fact]
-    public void The_unspecified_label_reads_the_same_in_both_forms()
+    public void Each_kind_reads_differently_in_singular_and_plural()
     {
-        Assert.Equal(
-            GuestKindText.Label(EventGuestKind.Unspecified),
-            GuestKindText.Plural(EventGuestKind.Unspecified));
+        Assert.All(
+            GuestKindText.All,
+            kind => Assert.NotEqual(GuestKindText.Label(kind), GuestKindText.Plural(kind)));
+    }
+
+    /// <summary>
+    /// Ninguna etiqueta vuelve a nombrar el sexo de nadie. Es el motivo por el
+    /// que esta pantalla cambió, y es lo que se escapa el día que alguien
+    /// añade una clase nueva con la mejor intención.
+    /// </summary>
+    [Fact]
+    public void No_label_names_a_sex_or_a_family_role()
+    {
+        string[] forbidden =
+        [
+            "mujer", "hombre", "niña", "niño", "abuela", "abuelo",
+            "señora", "señor", "dama", "caballero"
+        ];
+
+        var labels = GuestKindText.All
+            .SelectMany(k => new[] { GuestKindText.Label(k), GuestKindText.Plural(k) })
+            .Select(l => l.ToLowerInvariant());
+
+        Assert.All(labels, label =>
+            Assert.DoesNotContain(forbidden, word => label.Contains(word, StringComparison.Ordinal)));
     }
 
     /// <summary>Nombre y apellido dan dos letras.</summary>

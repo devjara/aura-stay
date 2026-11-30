@@ -110,10 +110,10 @@ public class InquiryGuest
     public string Name { get; set; } = "";
 
     /// <summary>
-    /// Qué avatar le toca en la ficha. Ver <see cref="EventGuestKind"/>: no
-    /// decide nada, solo se enseña.
+    /// Adulto o menor. Ver <see cref="EventGuestKind"/>: no decide nada por sí
+    /// solo, es lo que el coordinador cuenta para menús y asientos.
     /// </summary>
-    public EventGuestKind Kind { get; set; } = EventGuestKind.Unspecified;
+    public EventGuestKind Kind { get; set; } = EventGuestKind.Adult;
 
     /// <summary>
     /// Lo que hay que tener en cuenta de esa persona: alergias, movilidad,

@@ -1,0 +1,381 @@
+@using AuraStay.Web.Common.Ui
+
+@*
+    Alta y edición de un platillo.
+
+    Una sola pantalla y no pestañas, al revés que el modal del restaurante:
+    son ocho campos y se rellenan de una sentada mientras se teclea la carta.
+
+    Presentacional: no habla con el servicio, devuelve el error o null hacia
+    arriba.
+*@
+
+@if (_overlay.IsMounted)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="Platillo">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h6 class="modal-title">
+                        <i class="ti ti-tools-kitchen-3 me-1"></i>
+                        @(_isNew ? "Nuevo platillo" : _name)
+                    </h6>
+                    <button type="button" class="btn-close" aria-label="Cerrar"
+                            @onclick="OnClose"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    @if (_error is { } error)
+                    {
+                        <div class="alert alert-danger py-2 fs-12 mb-3" role="alert">
+                            <i class="ti ti-alert-circle me-1"></i>@error
+                        </div>
+                    }
+
+                    <div class="row g-3">
+
+                        <div class="col-md-6">
+                            <label class="form-label fs-12" for="dh-venue">Restaurante</label>
+                            <select id="dh-venue" class="form-select"
+                                    value="@_venueId"
+                                    @onchange="OnVenueChanged">
+                                @foreach (var venue in Venues)
+                                {
+                                    <option value="@venue.Id" @key="venue.Id">@venue.Name</option>
+                                }
+                            </select>
+                            <span class="text-muted fs-11 d-block mt-1">
+                                Viene puesto el de la carta abierta; cambiarlo mueve el
+                                platillo de restaurante.
+                            </span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fs-12" for="dh-category">Categoría</label>
+                            <select id="dh-category" class="form-select"
+                                    value="@_category"
+                                    @onchange="OnCategoryChanged">
+                                @foreach (var category in DishCategoryText.All)
+                                {
+                                    <option value="@category" @key="category">@category.Label()</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fs-12" for="dh-name">Nombre del platillo</label>
+                            <TextField id="dh-name" class="form-control" MaxChars="120"
+                                       Placeholder="Pulpo a las brasas"
+                                       AriaLabel="Nombre del platillo"
+                                       Value="@_name"
+                                       ValueChanged="OnNameChanged"
+                                       ValueExpression="() => _name" />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fs-12" for="dh-description">
+                                Descripción corta
+                            </label>
+                            <TextAreaField id="dh-description" class="form-control" Rows="2"
+                                           MaxChars="200"
+                                           Placeholder="Pulpo del Pacífico, puré de papa ahumado y aceite de pimentón."
+                                           AriaLabel="Descripción del platillo"
+                                           Value="@_description"
+                                           ValueChanged="OnDescriptionChanged"
+                                           ValueExpression="() => _description" />
+                            <span class="text-muted fs-11 d-block mt-1">
+                                La lee el huésped en la carta, no la cocina: ingredientes
+                                y procedencia, sin gramajes.
+                            </span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fs-12" for="dh-price">Precio</label>
+                            <div class="input-group">
+                                <span class="input-group-text">$</span>
+                                <input id="dh-price" class="form-control" type="number"
+                                       min="0" step="10"
+                                       aria-label="Precio del platillo"
+                                       disabled="@_isIncluded"
+                                       value="@_price"
+                                       @onchange="OnPriceChanged" />
+                            </div>
+
+                            <div class="form-check mt-2">
+                                <input class="form-check-input" type="checkbox"
+                                       id="dh-included"
+                                       checked="@_isIncluded"
+                                       @onchange="OnIncludedChanged" />
+                                <label class="form-check-label fs-12" for="dh-included">
+                                    Incluido en plan / Todo Incluido
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fs-12" for="dh-photo">
+                                Foto del platillo
+                                <span class="text-muted fw-normal">(opcional)</span>
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-transparent">
+                                    <i class="ti ti-photo text-muted"></i>
+                                </span>
+                                <TextField id="dh-photo" class="form-control" MaxChars="300"
+                                           Placeholder="/assets/dishes/pulpo.jpg"
+                                           AriaLabel="Ruta o enlace de la foto"
+                                           Value="@_photo"
+                                           ValueChanged="OnPhotoChanged"
+                                           ValueExpression="() => _photo" />
+                            </div>
+                            <span class="text-muted fs-11 d-block mt-1">
+                                <i class="ti ti-info-circle me-1"></i>
+                                La galería llega con el módulo de Multimedia.
+                            </span>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fs-12">Etiquetas de dietas y alérgenos</label>
+
+                            @* Chips y no un multiselect: son seis y se eligen
+                               de un vistazo, y el color aquí es el mismo que
+                               verá el huésped en la carta. *@
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach (var tag in DietTagText.All)
+                                {
+                                    var on = _tags.Contains(tag);
+
+                                    <button type="button" @key="tag"
+                                            class="btn btn-sm @(on ? "btn-primary" : "btn-light")"
+                                            aria-pressed="@on"
+                                            @onclick="() => ToggleTag(tag)">
+                                        <i class="@tag.Icon() me-1"></i>@tag.Label()
+                                    </button>
+                                }
+                            </div>
+
+                            <span class="text-muted fs-11 d-block mt-2">
+                                <i class="ti ti-alert-triangle text-danger me-1"></i>
+                                «Contiene nueces» y «Mariscos» son avisos de alérgeno, no
+                                dietas: se pintan en rojo en la carta y no se pueden filtrar
+                                a la inversa.
+                            </span>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch"
+                                       id="dh-available"
+                                       checked="@_isAvailable"
+                                       @onchange="e => _isAvailable = e.Value is true" />
+                                <label class="form-check-label fs-12" for="dh-available">
+                                    Disponible hoy
+                                </label>
+                            </div>
+                            <span class="text-muted fs-11 d-block">
+                                Apagado lo marca como agotado: sigue en la carta pero el
+                                huésped lo ve sin disponibilidad.
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <div class="btn-list">
+                        <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">
+                            Cancelar
+                        </button>
+                        <button type="button" class="btn btn-primary btn-sm"
+                                disabled="@_busy"
+                                @onclick="SubmitAsync">
+                            <i class="ti ti-check me-1"></i>Guardar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary><c>null</c> para un alta.</summary>
+    [Parameter]
+    public Dish? Editing { get; set; }
+
+    /// <summary>El restaurante que trae puesto un alta.</summary>
+    [Parameter]
+    public Guid DefaultVenueId { get; set; }
+
+    /// <summary>Para el desplegable de restaurante.</summary>
+    [Parameter]
+    public IReadOnlyList<Venue> Venues { get; set; } = [];
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Devuelve el error, o <c>null</c> si entró.</summary>
+    [Parameter]
+    public Func<Dish, Task<string?>>? OnSubmit { get; set; }
+
+    private OverlayAnimator _overlay = null!;
+    private bool _busy;
+    private string? _error;
+
+    private Guid _id;
+    private bool _isNew;
+    private Guid _venueId;
+    private string _name = "";
+    private string _description = "";
+    private DishCategory _category = DishCategory.MainCourses;
+    private decimal _price;
+    private bool _isIncluded;
+    private string? _photo;
+    private readonly List<DietTag> _tags = [];
+    private bool _isAvailable = true;
+
+    /// <summary>
+    /// El precio que tenía antes de marcar «incluido».
+    /// </summary>
+    /// <remarks>
+    /// Marcar la casilla sin querer y desmarcarla no debe borrar los $620 que
+    /// ya estaban escritos. Se guardan aquí y vuelven al desmarcar.
+    /// </remarks>
+    private decimal _priceBeforeIncluded;
+
+    protected override void OnInitialized() =>
+        _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            if (!_overlay.IsMounted)
+            {
+                LoadDraft();
+                _overlay.RequestOpen();
+            }
+        }
+        else if (_overlay.IsMounted)
+        {
+            await _overlay.LeaveAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    private void LoadDraft()
+    {
+        _error = null;
+        _busy = false;
+        _tags.Clear();
+
+        if (Editing is { } dish)
+        {
+            _isNew = false;
+            _id = dish.Id;
+            _venueId = dish.VenueId;
+            _name = dish.Name;
+            _description = dish.Description;
+            _category = dish.Category;
+            _price = dish.Price;
+            _isIncluded = dish.IsIncluded;
+            _priceBeforeIncluded = dish.Price;
+            _photo = dish.PhotoUrl;
+            _isAvailable = dish.IsAvailableToday;
+            _tags.AddRange(dish.Tags);
+        }
+        else
+        {
+            _isNew = true;
+            _id = Guid.NewGuid();
+            _venueId = DefaultVenueId;
+            _name = "";
+            _description = "";
+            _category = DishCategory.MainCourses;
+            _price = 0m;
+            _isIncluded = false;
+            _priceBeforeIncluded = 0m;
+            _photo = null;
+            _isAvailable = true;
+        }
+    }
+
+    private void OnNameChanged(string? value) => _name = value ?? "";
+
+    private void OnDescriptionChanged(string? value) => _description = value ?? "";
+
+    private void OnPhotoChanged(string? value) => _photo = value;
+
+    private void OnVenueChanged(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id))
+            _venueId = id;
+    }
+
+    private void OnCategoryChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<DishCategory>(e.Value?.ToString(), out var category))
+            _category = category;
+    }
+
+    private void OnPriceChanged(ChangeEventArgs e)
+    {
+        if (decimal.TryParse(e.Value?.ToString(), out var price))
+            _price = Math.Max(0m, price);
+    }
+
+    private void OnIncludedChanged(ChangeEventArgs e)
+    {
+        _isIncluded = e.Value is true;
+
+        if (_isIncluded)
+        {
+            _priceBeforeIncluded = _price;
+            _price = 0m;
+        }
+        else
+        {
+            _price = _priceBeforeIncluded;
+        }
+    }
+
+    private void ToggleTag(DietTag tag)
+    {
+        if (!_tags.Remove(tag))
+            _tags.Add(tag);
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (OnSubmit is null)
+            return;
+
+        _busy = true;
+        _error = null;
+
+        var dish = new Dish(
+            _id,
+            _venueId,
+            _name.Trim(),
+            _description.Trim(),
+            _category,
+            _isIncluded ? 0m : _price,
+            // En el orden del enum y no en el que se fueron pulsando: la fila
+            // de la tabla pinta las pills en este orden, y dos platillos con
+            // las mismas etiquetas tienen que verse iguales.
+            [.. DietTagText.All.Where(_tags.Contains)],
+            string.IsNullOrWhiteSpace(_photo) ? null : _photo.Trim(),
+            _isAvailable);
+
+        _error = await OnSubmit(dish);
+        _busy = false;
+    }
+}

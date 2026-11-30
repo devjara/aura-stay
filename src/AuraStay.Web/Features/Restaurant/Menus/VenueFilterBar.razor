@@ -1,0 +1,122 @@
+@* Barra de filtros de centros, en una línea. No guarda estado propio: lee el
+   filtro del padre y emite uno nuevo, igual que las de Reservaciones,
+   Bloqueos, Reglas, Cupones y Extras. *@
+
+<div class="card custom-card mb-3">
+    <div class="card-body py-3">
+        <div class="row g-2 align-items-center">
+
+            <!-- Buscador por nombre o tipo de cocina -->
+            <div class="col-xl-4 col-lg-4 col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-transparent border-end-0">
+                        <i class="ti ti-search text-muted"></i>
+                    </span>
+                    <TextField class="form-control border-start-0 ps-0" MaxChars="60"
+                               Type="search"
+                               Placeholder="Nombre o tipo de cocina"
+                               AriaLabel="Buscar restaurantes por nombre o tipo de cocina"
+                               Value="@Filter.Search"
+                               ValueChanged="OnSearchChanged"
+                               ValueExpression="() => Filter.Search" />
+                </div>
+            </div>
+
+            <!-- Estado -->
+            <div class="col-xl-3 col-lg-3 col-md-6">
+                <select class="form-select" aria-label="Estado del restaurante"
+                        value="@Filter.Scope"
+                        @onchange="OnScopeChanged">
+                    @foreach (var scope in Scopes)
+                    {
+                        <option value="@scope" @key="scope">@scope.Label()</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Turno -->
+            <div class="col-xl-3 col-lg-3 col-md-6">
+                <select class="form-select" aria-label="Turno de servicio"
+                        value="@Filter.Period"
+                        @onchange="OnPeriodChanged">
+                    @foreach (var period in Periods)
+                    {
+                        <option value="@period" @key="period">@period.Label()</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Tabla | Tarjetas, a la derecha -->
+            <div class="col-xl-2 col-lg-2 col-md-6">
+                <div class="d-flex justify-content-md-end align-items-center gap-2">
+
+                    @if (Filter.HasAnyFilter)
+                    {
+                        <button type="button" class="btn btn-icon btn-light" title="Limpiar filtros"
+                                @onclick="ClearAsync">
+                            <i class="ti ti-filter-off"></i>
+                        </button>
+                    }
+
+                    @* Grupo de dos botones y no un `select`: son dos estados y
+                       se ve cuál está puesto sin desplegar nada. *@
+                    <div class="btn-group" role="group" aria-label="Forma de ver los restaurantes">
+                        <button type="button"
+                                class="btn btn-sm @(IsTable ? "btn-primary" : "btn-light")"
+                                title="Ver como tabla"
+                                aria-pressed="@IsTable"
+                                @onclick="() => SetLayoutAsync(VenueLayout.Table)">
+                            <i class="ti ti-list"></i>
+                        </button>
+                        <button type="button"
+                                class="btn btn-sm @(IsTable ? "btn-light" : "btn-primary")"
+                                title="Ver como tarjetas"
+                                aria-pressed="@(!IsTable)"
+                                @onclick="() => SetLayoutAsync(VenueLayout.Cards)">
+                            <i class="ti ti-layout-grid"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private static readonly VenueScope[] Scopes = Enum.GetValues<VenueScope>();
+    private static readonly MealPeriodFilter[] Periods = Enum.GetValues<MealPeriodFilter>();
+
+    [Parameter, EditorRequired]
+    public VenueFilter Filter { get; set; } = new();
+
+    /// <summary>Permite usar el componente como <c>@bind-Filter</c>.</summary>
+    [Parameter]
+    public EventCallback<VenueFilter> FilterChanged { get; set; }
+
+    private bool IsTable => Filter.Layout == VenueLayout.Table;
+
+    private Task EmitAsync(VenueFilter next) => FilterChanged.InvokeAsync(next);
+
+    // El campo ya entrega el texto saneado; aquí solo se propaga.
+    private Task OnSearchChanged(string? search) =>
+        EmitAsync(Filter with { Search = search });
+
+    private Task OnScopeChanged(ChangeEventArgs e) =>
+        Enum.TryParse<VenueScope>(e.Value?.ToString(), out var scope)
+            ? EmitAsync(Filter with { Scope = scope })
+            : Task.CompletedTask;
+
+    private Task OnPeriodChanged(ChangeEventArgs e) =>
+        Enum.TryParse<MealPeriodFilter>(e.Value?.ToString(), out var period)
+            ? EmitAsync(Filter with { Period = period })
+            : Task.CompletedTask;
+
+    private Task SetLayoutAsync(VenueLayout layout) =>
+        layout == Filter.Layout
+            ? Task.CompletedTask
+            : EmitAsync(Filter with { Layout = layout });
+
+    // Limpiar no cambia de tabla a tarjetas: eso no esconde ninguna fila, y
+    // devolver la vista a su sitio al limpiar un buscador desorienta.
+    private Task ClearAsync() => EmitAsync(new VenueFilter { Layout = Filter.Layout });
+}

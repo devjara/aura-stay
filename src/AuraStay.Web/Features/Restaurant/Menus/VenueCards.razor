@@ -1,0 +1,138 @@
+@* Los mismos centros en tarjetas, a dos columnas en escritorio.
+
+   Existe porque cuatro restaurantes con foto mental —cocina, dress code,
+   turnos— se reconocen antes en tarjeta que en una fila de siete columnas.
+   La tabla sigue siendo la vista por defecto porque es la que deja comparar
+   capacidades y horarios de un vistazo. *@
+
+@if (Venues.Count == 0)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
+                <i class="ti ti-tools-kitchen-2-off fs-3 text-muted"></i>
+            </span>
+            <h6 class="fw-semibold mb-1">Sin restaurantes que mostrar</h6>
+            <p class="text-muted fs-12 mb-0">
+                Prueba con otro estado o turno en el filtro, o crea uno nuevo.
+            </p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var venue in Venues)
+        {
+            var dishes = DishCountOf(venue.Id);
+
+            <div class="col-xl-6" @key="venue.Id">
+                <div class="card custom-card h-100 @(venue.IsActive ? "" : "opacity-50")">
+                    <div class="card-body">
+
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+                            <div class="d-flex align-items-center gap-2 min-w-0">
+                                <span class="avatar avatar-md bg-primary-transparent text-primary avatar-rounded">
+                                    <i class="ti ti-tools-kitchen-2 fs-5"></i>
+                                </span>
+                                <div class="min-w-0">
+                                    <span class="d-block fw-semibold text-truncate">@venue.Name</span>
+                                    <span class="d-block text-muted fs-11 text-truncate">
+                                        @venue.CuisineType
+                                    </span>
+                                </div>
+                            </div>
+
+                            @if (venue.IsActive)
+                            {
+                                <span class="badge bg-success-transparent text-success fw-normal flex-shrink-0">
+                                    Activo
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-light text-muted fw-normal flex-shrink-0">
+                                    Inactivo
+                                </span>
+                            }
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <span class="badge bg-light text-default fw-normal">
+                                <i class="ti ti-shirt me-1"></i>@venue.DressCode
+                            </span>
+                            <span class="badge bg-light text-default fw-normal">
+                                <i class="ti ti-users-group me-1"></i>@venue.MaxCapacityPerSlot por turno
+                            </span>
+                            <span class="badge bg-light text-default fw-normal">
+                                <i class="ti ti-book me-1"></i>@dishes @(dishes == 1 ? "platillo" : "platillos")
+                            </span>
+                        </div>
+
+                        <div class="border-top pt-3 mb-3">
+                            @foreach (var shift in venue.OrderedSchedules)
+                            {
+                                <div class="d-flex align-items-center justify-content-between mb-2"
+                                     @key="shift.Period">
+                                    <span class="badge @shift.Period.BadgeClass() fw-normal">
+                                        <i class="@shift.Period.Icon() me-1"></i>@shift.Period.Label()
+                                    </span>
+                                    <div class="text-end">
+                                        <span class="d-block fs-12">@shift.Range</span>
+                                        <span class="d-block fs-10 @(shift.IsEveryDay ? "text-muted" : "text-warning")">
+                                            @WeekDays.Describe(shift.Days)
+                                        </span>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="btn-list">
+                            @if (venue.MenuPdfUrl is { Length: > 0 } pdf)
+                            {
+                                <a class="btn btn-sm btn-light" href="@pdf" target="_blank" rel="noopener">
+                                    <i class="ti ti-file-type-pdf me-1"></i>Ver PDF
+                                </a>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-sm btn-light" disabled
+                                        title="Este restaurante todavía no tiene menú en PDF">
+                                    <i class="ti ti-file-alert me-1"></i>Sin PDF
+                                </button>
+                            }
+
+                            <button type="button" class="btn btn-sm btn-light"
+                                    @onclick="() => OnEdit.InvokeAsync(venue)">
+                                <i class="ti ti-pencil me-1"></i>Editar
+                            </button>
+
+                            <button type="button" class="btn btn-sm btn-primary"
+                                    @onclick="() => OnViewMenu.InvokeAsync(venue)">
+                                <i class="ti ti-book me-1"></i>Gestionar carta
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Venue> Venues { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyDictionary<Guid, int> DishCounts { get; set; } =
+        new Dictionary<Guid, int>();
+
+    [Parameter]
+    public EventCallback<Venue> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<Venue> OnViewMenu { get; set; }
+
+    private int DishCountOf(Guid venueId) =>
+        DishCounts.TryGetValue(venueId, out var count) ? count : 0;
+}

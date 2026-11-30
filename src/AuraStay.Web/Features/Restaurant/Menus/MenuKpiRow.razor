@@ -1,0 +1,84 @@
+@* Tira de 4 mini-KPIs, mismo molde que Reservaciones, Bloqueos, Reglas,
+   Motor, Cupones y Extras.
+
+   Hablan del catálogo entero, no de lo que el filtro deja ver: un indicador
+   que cambiara al teclear en el buscador sería un recuento de la tabla. *@
+
+<div class="row g-3 mb-3">
+    @foreach (var card in _cards)
+    {
+        <div class="col-xl-3 col-sm-6" @key="card.Title">
+            <div class="card custom-card h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="lh-1">
+                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
+                                <i class="@card.Icon fs-5"></i>
+                            </span>
+                        </div>
+                        <div class="flex-fill">
+                            <span class="text-muted fs-12 d-block">@card.Title</span>
+                            <h5 class="fw-semibold mb-0 text-truncate">@card.Value</h5>
+                        </div>
+                    </div>
+                    <span class="d-block fs-11 mt-2 @card.CaptionClass">@card.Caption</span>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public MenuKpis Kpis { get; set; } = MenuKpis.Empty;
+
+    private sealed record KpiCard(
+        string Title,
+        string Value,
+        string Caption,
+        string Icon,
+        string AvatarClass,
+        string CaptionClass = "text-muted");
+
+    private IReadOnlyList<KpiCard> _cards = [];
+
+    protected override void OnParametersSet() =>
+        _cards =
+        [
+            new("Restaurantes activos",
+                $"{Kpis.ActiveVenues} / {Kpis.TotalVenues}",
+                Kpis.ActiveVenues == Kpis.TotalVenues
+                    ? "Todos los centros de consumo están habilitados"
+                    : $"{Kpis.TotalVenues - Kpis.ActiveVenues} apagados y sin reservas nuevas",
+                "ti ti-tools-kitchen-2",
+                "bg-primary"),
+
+            // Solo de los activos: un restaurante apagado no sienta a nadie,
+            // y sumarlo daría una capacidad que no se puede vender.
+            new("Capacidad total por turno",
+                $"{Kpis.CapacityPerSlot:N0} comensales",
+                "Suma de los centros activos, por cada turno de servicio",
+                "ti ti-users-group",
+                "bg-info"),
+
+            // El subtexto en ámbar es el único de la tira que cambia de color:
+            // «3 agotados hoy» es lo que hay que resolver antes del servicio,
+            // y en gris se lee como un dato más.
+            new("Platillos en carta",
+                Kpis.PublishedDishes.ToString("N0", Money.Culture),
+                Kpis.SoldOutDishes > 0
+                    ? $"{Kpis.SoldOutDishes} {(Kpis.SoldOutDishes == 1 ? "agotado" : "agotados")} hoy"
+                    : "Toda la carta disponible hoy",
+                "ti ti-tools-kitchen-3",
+                "bg-success",
+                Kpis.SoldOutDishes > 0 ? "text-warning fw-medium" : "text-muted"),
+
+            new("Menús PDF listos",
+                $"{Kpis.VenuesWithPdf} / {Kpis.TotalVenues}",
+                Kpis.VenuesWithPdf == Kpis.TotalVenues
+                    ? "Cada restaurante tiene su carta en PDF cargada"
+                    : $"{Kpis.TotalVenues - Kpis.VenuesWithPdf} sin PDF que enseñar al huésped",
+                "ti ti-file-type-pdf",
+                Kpis.VenuesWithPdf == Kpis.TotalVenues ? "bg-teal" : "bg-warning")
+        ];
+}

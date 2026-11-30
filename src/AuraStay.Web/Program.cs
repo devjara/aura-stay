@@ -22,6 +22,7 @@ using AuraStay.Web.Features.Events.Leads.Services;
 using AuraStay.Web.Features.Hospitality.IcalSync.Services;
 using AuraStay.Web.Features.Hospitality.Reporting.Services;
 using AuraStay.Web.Features.Hospitality.Units.Services;
+using AuraStay.Web.Features.Restaurant.Menus.Services;
 using BlazorColorPicker;
 
 namespace AuraStay.Web
@@ -243,6 +244,14 @@ builder.Services.AddScoped<ReportingService>();
 builder.Services.AddScoped<AgendaService>();
 builder.Services.AddScoped<LeadService>();
 builder.Services.AddScoped<IcalSyncService>();
+
+            // Restaurantes y menús. Es un mock y no EF a propósito:
+            // restaurant.Restaurants existe, pero los PLATILLOS no tienen
+            // tabla, y la carta es la mitad grande de esa pantalla. Servir los
+            // centros desde SQL y la carta desde memoria dejaría una vista
+            // donde apagar un restaurante persiste y agotar un platillo no.
+            // Scoped, una copia por circuito, como los demas mocks.
+            builder.Services.AddScoped<MenuMockService>();
 
             // Reglas de tarifa contra core.RateRules.
             // Scoped como los demas, y por un motivo extra: lleva una
