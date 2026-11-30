@@ -118,7 +118,9 @@ else
                     OnClose="CloseGuests"
                     OnAdd="AddGuestAsync"
                     OnUpdate="UpdateGuestAsync"
-                    OnRemove="RemoveGuestAsync" />
+                    OnRemove="RemoveGuestAsync"
+                    Share="_share"
+                    OnPrepareShare="PrepareShareAsync" />
 
 <InquiryModal IsOpen="_showForm"
               Editing="_editing"
@@ -152,6 +154,7 @@ else
     private bool _showGuests;
     private InquiryRow? _guestsOf;
     private GuestRoster _roster = GuestRoster.Empty;
+    private RsvpShare? _share;
 
     private bool _showForm;
     private InquiryRow? _editing;
@@ -288,7 +291,20 @@ else
     {
         _guestsOf = row;
         _roster = await Store.GuestsAsync(row.Id);
+
+        // Los enlaces se preparan al desplegar el bloque de WhatsApp.
+        _share = null;
+
         _showGuests = true;
+    }
+
+    private async Task PrepareShareAsync()
+    {
+        if (_guestsOf is not { } row)
+            return;
+
+        _share = await Store.RsvpShareAsync(row.Id);
+        StateHasChanged();
     }
 
     /// <summary>

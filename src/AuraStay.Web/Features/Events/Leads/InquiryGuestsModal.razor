@@ -98,7 +98,93 @@
                         </div>
                     </div>
 
-                    @* ── 2. El alta rápida ──
+                    @* ── 2. Confirmaciones por WhatsApp ──
+
+                       Plegado por defecto: en una cena de doce no se usa, y
+                       desplegado empujaría la lista fuera de la pantalla en
+                       la ficha que más se abre. *@
+                    <div class="card custom-card shadow-none border mb-3">
+                        <div class="card-body py-3">
+
+                            <div class="d-flex align-items-center justify-content-between">
+                                <div>
+                                    <span class="fw-medium">
+                                        <i class="ti ti-brand-whatsapp text-success me-1"></i>
+                                        Confirmaciones por WhatsApp
+                                    </span>
+                                    <span class="d-block text-muted fs-11">
+                                        Comparte el enlace con el titular para que lo envíe a sus invitados.
+                                    </span>
+                                </div>
+
+                                <button type="button" class="btn btn-sm btn-success-light"
+                                        disabled="@_busy"
+                                        @onclick="ToggleWhatsAppAsync">
+                                    <i class="ti ti-share me-1"></i>Compartir
+                                </button>
+                            </div>
+
+                            @if (_showWhatsApp)
+                            {
+                                <hr class="my-3" />
+
+                                @if (Share is not { } share)
+                                {
+                                    <span class="text-muted fs-12">Preparando el enlace…</span>
+                                }
+                                else if (!share.IsReady)
+                                {
+                                    @* El número de eventos no está puesto. Se
+                                       dice qué falta y dónde, en vez de dar un
+                                       enlace roto que se reenviaría a cien
+                                       personas. *@
+                                    <div class="alert alert-warning py-2 fs-12 mb-0" role="alert">
+                                        <i class="ti ti-alert-triangle me-1"></i>
+                                        El código del evento es <b>@share.Code</b>, pero la propiedad
+                                        no tiene número de WhatsApp para eventos, así que todavía no
+                                        hay enlace que repartir. Se configura en los ajustes de la
+                                        propiedad.
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="row g-3">
+                                        <div class="col-12">
+                                            <span class="text-muted fs-11 text-uppercase fw-semibold d-block mb-1">
+                                                Reparte el enlace
+                                            </span>
+                                            <p class="fs-12 text-muted mb-2">
+                                                Mándaselo a @row.ClientName, que lo reenvía a sus
+                                                invitados. Al tocarlo se abre un chat con el hotel
+                                                con el código <b>@share.Code</b> ya escrito.
+                                            </p>
+
+                                            <div class="btn-list">
+                                                @if (share.SendToClientLink is { Length: > 0 } toClient)
+                                                {
+                                                    <a class="btn btn-sm btn-success"
+                                                       href="@toClient" target="_blank" rel="noopener">
+                                                        <i class="ti ti-brand-whatsapp me-1"></i>Enviar al titular
+                                                    </a>
+                                                }
+                                                <a class="btn btn-sm btn-light"
+                                                   href="@share.GuestLink" target="_blank" rel="noopener">
+                                                    <i class="ti ti-external-link me-1"></i>Probar
+                                                </a>
+                                            </div>
+
+                                            <input class="form-control form-control-sm mt-2 fs-11"
+                                                   readonly value="@share.GuestLink"
+                                                   aria-label="Enlace para los invitados"
+                                                   onfocus="this.select()" />
+                                        </div>
+                                    </div>
+                                }
+                            }
+                        </div>
+                    </div>
+
+                    @* ── 3. El alta rápida ──
                        En una sola fila y sin abrir otro modal: capturar una
                        lista de noventa nombres es la tarea, y cada clic de
                        más se paga noventa veces. *@
@@ -175,7 +261,7 @@
                         </div>
                     </div>
 
-                    @* ── 3. La lista ── *@
+                    @* ── 4. La lista ── *@
                     @if (Roster.Captured == 0)
                     {
                         <div class="text-center py-4">
@@ -278,6 +364,13 @@
     [Parameter]
     public Func<Guid, Task<string?>>? OnRemove { get; set; }
 
+    /// <summary>El código y los enlaces, una vez pedidos.</summary>
+    [Parameter]
+    public RsvpShare? Share { get; set; }
+
+    [Parameter]
+    public Func<Task>? OnPrepareShare { get; set; }
+
     private OverlayAnimator _overlay = null!;
     private bool _busy;
     private string? _error;
@@ -286,6 +379,8 @@
     private string _name = "";
     private EventGuestKind _kind = EventGuestKind.Unspecified;
     private string _notes = "";
+
+    private bool _showWhatsApp;
 
     protected override void OnInitialized() =>
         _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
@@ -297,6 +392,7 @@
             if (!_overlay.IsMounted)
             {
                 _error = null;
+                _showWhatsApp = false;
                 ResetForm();
                 _overlay.RequestOpen();
             }
@@ -325,13 +421,19 @@
         var r => $"Faltan {r.Missing} nombres por capturar."
     };
 
-    // Los dos campos van por `oninput` y no por `onchange`, y no es una
-    // preferencia: `onchange` solo dispara al perder el foco, así que escribir
-    // el nombre y pulsar Enter guardaba una lista vacía —el campo tenía texto
-    // y `_name` seguía en blanco—, y mientras tanto el botón de añadir se
-    // quedaba apagado como si faltara algo por escribir. Se vio en pantalla,
-    // no en una prueba: el estado del botón no se renderiza en un test de
-    // lógica pura.
+    private async Task ToggleWhatsAppAsync()
+    {
+        _showWhatsApp = !_showWhatsApp;
+        if (_showWhatsApp && Share is null && OnPrepareShare is not null)
+        {
+            _busy = true;
+            try { await OnPrepareShare(); }
+            finally { _busy = false; }
+        }
+    }
+
+    // oninput mantiene los valores al día al guardar con Enter, sin esperar
+    // a que el campo pierda el foco.
     private void OnNameChanged(ChangeEventArgs e) => _name = e.Value?.ToString() ?? "";
 
     private void OnNotesChanged(ChangeEventArgs e) => _notes = e.Value?.ToString() ?? "";

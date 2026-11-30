@@ -226,3 +226,9 @@ public sealed record GuestRoster(
         ? 0
         : Math.Min(100, (int)Math.Round(Captured * 100d / EstimatedGuests));
 }
+
+/// <summary>Enlaces para enviar la invitación al titular y al WhatsApp del hotel.</summary>
+public sealed record RsvpShare(string Code, string? GuestLink, string? SendToClientLink)
+{
+    public bool IsReady => GuestLink is { Length: > 0 };
+}

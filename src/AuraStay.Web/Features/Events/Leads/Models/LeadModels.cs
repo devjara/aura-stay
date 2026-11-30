@@ -84,21 +84,27 @@ public sealed record InquiryRow(
     /// escrito en un <c>.razor</c></b>, donde no lo alcanzaba ninguna prueba.
     /// </para>
     /// </remarks>
-    public string WhatsAppDigits
+    public string WhatsAppDigits => WhatsAppDigitsOf(ClientPhone);
+
+    /// <summary>
+    /// Normaliza el teléfono del titular para los enlaces de WhatsApp.
+    /// </summary>
+    /// <remarks>
+    /// Comparte la regla entre la ficha y el envío de invitaciones, respetando
+    /// los números internacionales que ya incluyen el prefijo.
+    /// </remarks>
+    public static string WhatsAppDigitsOf(string? phone)
     {
-        get
+        if (phone is not { Length: > 0 })
+            return string.Empty;
+
+        if (phone.TrimStart().StartsWith('+'))
         {
-            if (ClientPhone is not { Length: > 0 } phone)
-                return string.Empty;
-
-            if (phone.TrimStart().StartsWith('+'))
-            {
-                var digits = InputSanitizer.Digits(phone);
-                return digits.Length is >= 8 and <= 15 ? digits : string.Empty;
-            }
-
-            return InputSanitizer.PhoneForWhatsApp(phone);
+            var digits = InputSanitizer.Digits(phone);
+            return digits.Length is >= 8 and <= 15 ? digits : string.Empty;
         }
+
+        return InputSanitizer.PhoneForWhatsApp(phone);
     }
 
     /// <summary>Se le puede escribir por WhatsApp sin inventarle el número.</summary>

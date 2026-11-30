@@ -1,5 +1,6 @@
 using System.Text;
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Input;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Events.Leads.Models;
 using Microsoft.EntityFrameworkCore;
@@ -393,6 +394,28 @@ public sealed class LeadService
         row.Kind,
         row.Notes,
         row.SortOrder);
+
+    public async Task<RsvpShare?> RsvpShareAsync(Guid inquiryId, CancellationToken ct = default)
+    {
+        var inquiry = await _db.PrivateEventInquiries.AsNoTracking()
+            .Where(i => i.Id == inquiryId)
+            .Select(i => new { i.Id, i.Title, i.ClientName, i.ClientPhone })
+            .FirstOrDefaultAsync(ct);
+        if (inquiry is null) return null;
+        var code = inquiry.Id.ToString("N").ToUpperInvariant();
+        var hotel = await _db.Properties.AsNoTracking()
+            .Where(p => p.Id == _tenant.PropertyId && p.WhatsAppEnabled)
+            .Select(p => p.WhatsAppNumber).FirstOrDefaultAsync(ct);
+        var digits = InputSanitizer.Digits(hotel);
+        if (digits.Length is < 8 or > 15) return new RsvpShare(code, null, null);
+        var invite = $"Hola, escribo por {inquiry.Title}.\nCódigo: {code}\nMi respuesta es: ";
+        var guestLink = $"https://wa.me/{digits}?text={Uri.EscapeDataString(invite)}";
+        var clientDigits = InquiryRow.WhatsAppDigitsOf(inquiry.ClientPhone);
+        var message = $"Hola {inquiry.ClientName}, comparte este enlace con tus invitados para que respondan sí, no o aún no lo decido:\n\n{guestLink}";
+        var clientLink = clientDigits.Length > 0
+            ? $"https://wa.me/{clientDigits}?text={Uri.EscapeDataString(message)}" : null;
+        return new RsvpShare(code, guestLink, clientLink);
+    }
 
     /// <summary>
     /// Guarda y traduce el choque contra el índice único.

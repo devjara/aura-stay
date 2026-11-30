@@ -1,9 +1,12 @@
 # AuraStay — Progreso
 
-**Última sesión:** 28 de noviembre de 2026
+**Última sesión:** 30 de noviembre de 2026
 **Estado al cierre:** compila con 0 errores y 0 warnings · 842/842 tests en verde
-**Rama:** `bloqueos-manuales-y-reglas-de-tarifa`, 18 commits por delante de
-`main`, sin fusionar · **sin remoto configurado**
+**Último ajuste funcional:** invitaciones por WhatsApp en maqueta; importador de
+chats retirado y migración de confirmaciones revertida en SQL Server (apartado 27).
+**Entrega al repositorio:** integración en `main` y creación de `develop` desde
+la misma versión, en [devjara/aura-stay](https://github.com/devjara/aura-stay).
+La revisión y validación de esta entrega se documentan en el apartado 28.
 
 Bitácora por sesiones, en el orden en que se hizo cada cosa. Para el detalle
 técnico de cada pieza, el [`README.md`](README.md) es la referencia; esto es la
@@ -37,6 +40,9 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 27 de noviembre de 2026 | 17 – 18 | `cb48b1e` |
 | 28 de noviembre de 2026 | 19 – 24 | `ddba3e9` |
 | 28 de noviembre de 2026 (tarde) | 25 | — |
+| 28 de noviembre de 2026 (continuación) | 26 · Lista de invitados | Ya registrada en esta bitácora |
+| 28 de noviembre de 2026 (corrección del flujo) | 27 · Invitaciones por WhatsApp y reversión del importador | Cambios pendientes en Git |
+| 30 de noviembre de 2026 | 28 · Revisión y entrega al repositorio remoto | Integración en `main`; `develop` parte de esa versión |
 
 ---
 
@@ -2292,11 +2298,144 @@ y un índice fijo acabaría colgándole los invitados de una boda a una convenci
 
 ---
 
+## 27. Invitaciones por WhatsApp — corrección del flujo y reversión en la base
+
+Continuación del apartado 26, el 28 de noviembre de 2026. El trabajo previo de
+Claude añadió al modal de invitados un bloque de confirmaciones con dos pasos:
+«Reparte el enlace» y «Pega lo que contestaron». El primero encajaba con el
+negocio; el segundo introducía un trabajo manual que el usuario no había pedido.
+
+### Regla de negocio confirmada
+
+El hotel envía el enlace al WhatsApp del titular de la solicitud. El titular lo
+comparte con sus invitados y estos responden al WhatsApp del hotel con una de
+tres opciones: **sí, no o aún no lo decido**. Esas respuestas servirán para
+analítica cuando se conecte la recepción de mensajes.
+
+**Por ahora es una maqueta del envío mediante enlaces `wa.me`: no hay conexión
+con WhatsApp Business ni API, recepción automática o analítica de respuestas.**
+El usuario confirmó que ese alcance es suficiente en esta etapa. Compartir un
+enlace abre el chat y prepara texto; no acredita que se haya enviado el mensaje
+ni registra la respuesta en AuraStay.
+
+### Qué había añadido Claude y qué se retiró
+
+Además de la interfaz para pegar conversaciones, el cambio pendiente incluía un
+parser de mensajes, importación con deduplicación, identificación de nombres y
+respuestas, mensajes sin interpretar y actualización o alta de invitados desde
+el chat. También incorporaba estados de respuesta, origen, teléfono y fecha de
+respuesta, con recuentos derivados, pruebas del parser y persistencia nueva.
+
+Se retiró ese circuito completo: textarea, botón de importar, mensajes sobrantes,
+callbacks, métodos del servicio, parser, sus pruebas, enums y conversiones de
+persistencia, campos de confirmación y tabla de mensajes. También se eliminaron
+los dos archivos de `20261128171900_RsvpConfirmations` y se devolvió el snapshot
+al modelo sin esa migración. Se conservaron la lista de invitados y su migración
+`20261128161423_InquiryGuests`.
+
+### Qué queda en el código
+
+- El bloque «Reparte el enlace», con «Enviar al titular», «Probar» y el enlace
+  de invitados visible. El botón que despliega el bloque dice «Compartir».
+- `RsvpShare` y `LeadService.RsvpShareAsync`: preparan los enlaces usando el
+  teléfono del titular y el WhatsApp habilitado de la propiedad. Sin número
+  utilizable del hotel se muestra el aviso y no se genera un enlace roto.
+- El texto para el titular indica las tres respuestas posibles. El enlace del
+  invitado prepara el título, una referencia a la solicitud y «Mi respuesta es:».
+  **No hay botones ni interpretación automática de esas tres opciones.**
+- La referencia se deriva del `Id` completo de la solicitud: preparar el enlace
+  no escribe un código en la base ni necesita una migración.
+- `InquiryRow.WhatsAppDigitsOf` comparte la normalización del teléfono entre la
+  ficha y la invitación, manteniendo los prefijos internacionales.
+
+La revisión posterior quitó comentarios que todavía describían recuentos de
+respuestas o una escritura del código al compartir, y eliminó la propiedad de
+texto constante que había quedado en el modal. No se encontraron referencias
+restantes al importador, archivos de respaldo del código ni marcadores de
+conflicto en las fuentes revisadas. Los cambios funcionales siguen pendientes
+en Git; «limpio» aquí describe la retirada del flujo descartado, no un árbol de
+trabajo sin modificaciones.
+
+### La migración sí estaba aplicada: reversión comprobada en SQL Server
+
+Eliminar los archivos de migración no había deshecho la base. Una consulta de
+solo lectura encontró `20261128171900_RsvpConfirmations` en
+`core.__EFMigrationsHistory`, la tabla `events.RsvpMessages`, las cuatro columnas
+de confirmación de `events.InquiryGuests` y `PrivateEventInquiries.RsvpCode`.
+
+El usuario pidió revertirlo. Antes se comprobaron los datos: **5 mensajes,
+25 invitados —2 con datos de respuesta— y 9 solicitudes —1 con código—**.
+Se guardó una copia JSON local de mensajes, invitados, solicitudes e historial
+en `%LOCALAPPDATA%/Temp/aurastay-rsvp-before-revert-20261128.json`. Es una copia
+de seguridad temporal de esta máquina, no un archivo del repositorio.
+
+Como los archivos de la migración descartada ya se habían retirado, se ejecutó
+su reversión mediante SQL dentro de una transacción, comprobando que no hubiera
+migraciones posteriores. Se eliminaron la tabla de mensajes, el índice del
+código, las restricciones predeterminadas y las columnas `Rsvp`, `Source`,
+`Phone`, `RespondedAtUtc` y `RsvpCode`, y se retiró únicamente el registro de
+`RsvpConfirmations` del historial. La transacción comprobó que no cambiara el
+número de invitados ni de solicitudes.
+
+La consulta final, después de confirmar la transacción, devolvió **cero restos
+de la migración, tabla, columnas e índices del importador**. La última migración
+aplicada vuelve a ser `20261128161423_InquiryGuests`. Se conservaron los
+**25 invitados y las 9 solicitudes**; no se borraron personas al retirar sus
+metadatos de respuesta. La cifra de 23 invitados del apartado 26 describe el
+cierre de aquella verificación, no el estado actual ni una limpieza de estos
+dos invitados adicionales.
+
+### Validación y alcance pendiente
+
+Después de retirar el importador, pasaron **842/842 pruebas** usando una salida
+de compilación independiente, porque la aplicación en ejecución bloqueaba sus
+binarios. Tras limpiar los comentarios se compiló con
+`dotnet build src/AuraStay.Web/AuraStay.Web.csproj --no-restore -t:Compile`:
+**0 errores y 0 advertencias**. La reversión de base se verificó con consultas
+de esquema, historial y recuentos, no solo con el resultado del comando SQL.
+
+No se hizo una nueva pasada de navegador del bloque de WhatsApp ni se envió un
+mensaje real. La futura recepción por API, el registro de las tres respuestas
+y su analítica siguen sin implementar y no forman parte de esta maqueta.
+
+---
+
+## 28. Revisión y entrega al repositorio remoto
+
+El 30 de noviembre se revisaron la bitácora, los cambios pendientes y el estado
+de Git antes de publicar en `https://github.com/devjara/aura-stay.git`, por
+instrucción del usuario. El remoto estaba vacío y todavía no había ningún
+remoto configurado en la copia local. La rama
+`bloqueos-manuales-y-reglas-de-tarifa` tenía **23 commits sobre `main`**, no los
+18 que seguía indicando la cabecera, además de los cambios del apartado 27.
+
+Se volvió a ejecutar `dotnet test AuraStay.sln --no-restore --verbosity minimal`:
+**842 pruebas correctas, ninguna fallida ni omitida**. Esta ejecución recompiló
+los tres proyectos. No se repitieron las verificaciones de navegador ni las
+consultas de SQL Server de sesiones anteriores.
+
+El alcance funcional sigue siendo el registrado: Hospitality tiene sus vistas,
+pero Disponibilidad, Bloqueos manuales y Motor de precios todavía conservan
+mocks; la cotización necesita unificarse antes de confiar en los importes de
+altas reales. Events cuenta con Agenda, Solicitudes y lista de invitados; el
+envío por WhatsApp sigue siendo una maqueta sin recepción ni analítica.
+
+La entrega conserva el historial existente, incorpora los cambios pendientes
+y avanza `main` hasta esa versión. `develop` se crea desde el mismo commit.
+Los accesos locales de desarrollo permanecen excluidos por `.gitignore`.
+
+---
+
 ## Estado de las pruebas
 
 **842 tests, todos en verde.** Eran 776 al cerrar el apartado 24. Las 28 del
 apartado 25 son `RateRuleMaskMappingTests`; las 38 del apartado 26 son
 `EventGuestTests` y las ocho de contacto de `LeadTests`.
+
+La retirada del importador del apartado 27 volvió a dejar las **842 pruebas**:
+las pruebas específicas del parser descartado se eliminaron con su lógica.
+La suite pasó tras esa retirada; la limpieza posterior de comentarios y texto
+constante se verificó además compilando, sin añadir pruebas nuevas.
 
 Las reglas de tarifa no ganaron pruebas al pasar a SQL **porque no les hacían
 falta** —el criterio salió a `RateRuleResolution` y las 33 que ya existían lo
@@ -2384,7 +2523,13 @@ su lógica, **no en su pintado**: queda pendiente la pasada de navegador.
 Lo de hoy son **seis vistas**, apartados 19 al 24, en `5dc4fd1`, más esta
 bitácora; después, el apartado 25 —el primer mock que sale a SQL— y el 26 —la
 lista de invitados, que trajo la tabla 32—. Con las seis vistas **Hospitality
-queda completo**: no quedan vistas del módulo por hacer. En orden:
+queda completo**: no quedan vistas del módulo por hacer.
+
+**Actualización posterior, apartado 27:** el envío de invitaciones por WhatsApp
+queda como maqueta y la migración de su importador fue revertida también en la
+base. El esquema conserva las 32 tablas; no queda una tabla de mensajes RSVP.
+
+Prioridades existentes:
 
 1. **Poner un remoto y empujar.** Sigue siendo lo primero y sigue sin hacerse,
    y cada apartado nuevo lo empeora: van ya **más de 20 commits en un solo
@@ -2472,6 +2617,7 @@ conviene medirlo.** Un `ti-*` que no existe no da error, mide 0 px; y
 | Pasada de navegador de Bloqueos manuales | Modal, multi-unidad, banner de conflicto y liberar, con clics |
 | Pasada de navegador de Reglas de tarifa | Modal, chips de día, atajos, aviso de traslape, switch en fila, duplicar y borrado en dos pasos. **Ahora pesa más que antes**: desde el apartado 25 esas escrituras van a `core.RateRules`, no a una lista en memoria, y son lo único de esa pantalla que no se ha ejercitado. La lectura sí quedó verificada contra SQL por HTTP |
 | Lista de invitados: falta la edición con clics | Del apartado 26 se ejercitaron contra SQL el alta (con botón y con Enter), el borrado y el refresco del recuento. **El lápiz de editar no**: el camino `StartEdit` → `UpdateGuestAsync` sigue sin pulsarse, y con él la rama que limpia el formulario cuando se borra justo al invitado que se estaba editando |
+| Invitaciones por WhatsApp: maqueta y futura recepción | Apartado 27. El enlace se comparte al titular y abre el chat del hotel para sus invitados. Falta conectar la API, registrar **sí / no / aún no lo decido** y calcular su analítica. No hay importación de conversaciones pegadas ni migración RSVP aplicada. El bloque actual aún necesita una pasada con clics |
 | Aislamiento multi-propiedad: falta el caso negativo | Ya hay una vista contra EF —Reservaciones, apartado 13— y el filtro global actúa sobre datos reales. Lo que sigue sin probarse es lo único que importa de un filtro: que **oculte** algo. Para eso hace falta la fila de abajo |
 | Segunda propiedad para probar el aislamiento | La semilla trae **una sola** propiedad y sus tres usuarios, así que no existe el escenario donde el filtro tiene algo que ocultar. Hace falta una segunda propiedad con su usuario para ver que no se cruzan |
 | Recuperación de contraseña sin envío | Responde el mensaje genérico y escribe en el log; no hay módulo de notificaciones por donde mandar el correo. El token ya se puede generar: los proveedores de Identity están registrados y `auth.UserTokens` existe |
