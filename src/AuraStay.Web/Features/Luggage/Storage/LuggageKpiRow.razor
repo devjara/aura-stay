@@ -1,0 +1,110 @@
+@* Tira de 4 mini-KPIs, mismo molde que Reservaciones, Cupones y Reservas de
+   mesa.
+
+   Cuentan la bodega entera y no lo que el filtro deja ver: un recuento de
+   bultos que bajara al teclear en el buscador sería el recuento de la tabla,
+   no el de lo que hay guardado. *@
+
+<div class="row g-3 mb-3">
+    @foreach (var card in _cards)
+    {
+        <div class="col-xl-3 col-sm-6" @key="card.Title">
+            <div class="card custom-card h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="lh-1">
+                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
+                                <i class="@card.Icon fs-5"></i>
+                            </span>
+                        </div>
+                        <div class="flex-fill min-w-0">
+                            <span class="text-muted fs-12 d-block">@card.Title</span>
+                            <h5 class="fw-semibold mb-0 text-truncate">@card.Value</h5>
+                        </div>
+                    </div>
+                    <span class="d-block fs-11 mt-2 @card.CaptionClass">@card.Caption</span>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public LuggageKpis Kpis { get; set; } = LuggageKpis.Empty;
+
+    private sealed record KpiCard(
+        string Title,
+        string Value,
+        string Caption,
+        string Icon,
+        string AvatarClass,
+        string CaptionClass = "text-muted");
+
+    private IReadOnlyList<KpiCard> _cards = [];
+
+    protected override void OnParametersSet() =>
+        _cards =
+        [
+            new("Bultos en resguardo",
+                Kpis.PiecesInStorage == 1 ? "1 pieza" : $"{Kpis.PiecesInStorage} piezas",
+                Kpis.ActiveTickets == 0
+                    ? "La bodega está vacía"
+                    : $"En {(Kpis.ActiveTickets == 1 ? "1 folio activo" : $"{Kpis.ActiveTickets} folios activos")}",
+                "ti ti-luggage",
+                "bg-primary"),
+
+            // El subtexto cuenta los libres y no los usados: cuando el
+            // mostrador se queda sin tags no hay forma de recibir una maleta,
+            // y ese es el número que avisa antes de que pase.
+            new("Tags NFC/QR en uso",
+                $"{Kpis.TagsInUse} / {Kpis.TagsTotal} tags",
+                Kpis.TagsFree == 0
+                    ? "Sin tags libres: no se puede recibir equipaje"
+                    : $"{Kpis.TagsFree} disponibles para asignar",
+                "ti ti-tags",
+                Kpis.TagsFree == 0 ? "bg-danger" : "bg-info",
+                Kpis.TagsFree == 0 ? "text-danger fw-medium" : "text-muted"),
+
+            new("Entregas verificadas hoy",
+                Kpis.DeliveredToday.ToString("N0"),
+                Kpis.DeliveredToday == 0
+                    ? "Todavía no se ha cerrado ningún folio"
+                    : "Folios cerrados al 100 % y sin incidencias",
+                "ti ti-shield-check",
+                "bg-success"),
+
+            // Ámbar solo cuando hay algo que mirar. En gris todo el día, el
+            // color deja de significar nada el día que sí importa.
+            new("Alertas / Frágiles",
+                Kpis.Alerts.ToString("N0"),
+                AlertCaption(),
+                "ti ti-alert-triangle",
+                Kpis.Alerts > 0 ? "bg-warning" : "bg-teal",
+                Kpis.Alerts > 0 ? "text-warning fw-medium" : "text-muted")
+        ];
+
+    /// <summary>
+    /// Dice de qué son las alertas, porque son dos cosas distintas.
+    /// </summary>
+    /// <remarks>
+    /// Un frágil se trata con cuidado y un olvidado hay que ir a buscarlo:
+    /// juntarlos en un número sin decir cuál es cuál obliga a abrir la tabla
+    /// para saber qué hacer.
+    /// </remarks>
+    private string AlertCaption()
+    {
+        if (Kpis.Alerts == 0)
+            return "Nada frágil ni olvidado en bodega";
+
+        var parts = new List<string>(2);
+
+        if (Kpis.FragilePieces > 0)
+            parts.Add(Kpis.FragilePieces == 1 ? "1 pieza frágil" : $"{Kpis.FragilePieces} piezas frágiles");
+
+        if (Kpis.OverdueTickets > 0)
+            parts.Add(Kpis.OverdueTickets == 1 ? "1 folio con más de 24 h" : $"{Kpis.OverdueTickets} folios con más de 24 h");
+
+        return string.Join(" · ", parts);
+    }
+}

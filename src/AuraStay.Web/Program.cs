@@ -24,6 +24,7 @@ using AuraStay.Web.Features.Hospitality.Reporting.Services;
 using AuraStay.Web.Features.Hospitality.Units.Services;
 using AuraStay.Web.Features.Restaurant.Menus.Services;
 using AuraStay.Web.Features.Restaurant.TableBookings.Services;
+using AuraStay.Web.Features.Luggage.Storage.Services;
 using BlazorColorPicker;
 
 namespace AuraStay.Web
@@ -261,6 +262,15 @@ builder.Services.AddScoped<IcalSyncService>();
             // migracion. Depende de MenuMockService para no tener una segunda
             // lista de centros que acabe discrepando de la carta.
             builder.Services.AddScoped<TableBookingMockService>();
+
+            // Guardaequipaje NFC/QR. Mock por el motivo mas duro de los tres:
+            // aqui NO hay tabla. El modelo tiene auth, core, cms, events y
+            // restaurant, y ninguno guarda equipaje, asi que lo que falta no
+            // es una semilla sino una migracion. Scoped y no Singleton a
+            // proposito: el pool de 40 tags y las horas de ingreso se siembran
+            // relativas al reloj, y una copia por circuito deja la demo
+            // siempre con folios recientes.
+            builder.Services.AddScoped<LuggageMockService>();
 
             // Reglas de tarifa contra core.RateRules.
             // Scoped como los demas, y por un motivo extra: lleva una

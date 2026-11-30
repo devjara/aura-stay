@@ -1,51 +1,179 @@
-@* Tira delgada de aforo: un bloque por restaurante activo con su turno más
-   cargado del día.
+@* Aforo por restaurante: un radar que se lee en un segundo.
 
-   El turno más cargado y no el promedio del día: un comedor al 50 % de media
-   puede tener la cena llena, y es la cena lo que la hostess necesita saber
-   antes de aceptar un grupo. *@
+   Cuatro tarjetas, una por restaurante, con tres lecturas a distintas
+   distancias. De lejos, el filo de color y el anillo dicen si cabe gente. De
+   cerca, los dos números dicen cuánta hay. Y abajo, las barritas dicen *a qué
+   hora* se concentra, que es lo que decide dónde sentar al que acaba de
+   entrar.
+
+   El porcentaje es el del turno pico y no el promedio del día: un comedor al
+   50 % de media puede tener la cena llena, y es la cena lo que hay que saber
+   antes de aceptar un grupo.
+
+   Todo es SVG y CSS a pelo. Una librería de gráficas para cuatro anillos de
+   56 píxeles pesa más que la pantalla entera. *@
 
 <div class="card custom-card mb-3">
-    <div class="card-body py-3">
+
+    <div class="card-header justify-content-between flex-wrap gap-2">
+        <div>
+            <div class="card-title fs-14">
+                <i class="ti ti-chart-bar me-2"></i>Aforo por restaurante
+            </div>
+            <span class="text-muted fs-11 d-block">
+                Haz clic en un restaurante para filtrar la tabla · Porcentaje
+                basado en el turno pico
+            </span>
+        </div>
+
+        @* La leyenda va aquí y no en un tooltip: los tres colores cargan todo
+           el significado de la tira, y un color que hay que preguntar qué
+           significa no sirve para leer de un vistazo. *@
+        <div class="d-flex align-items-center flex-wrap gap-3">
+            <span class="d-inline-flex align-items-center gap-1 fs-11 text-muted">
+                <i class="occupancy-dot bg-success"></i>Disponible (&lt;80 %)
+            </span>
+            <span class="d-inline-flex align-items-center gap-1 fs-11 text-muted">
+                <i class="occupancy-dot bg-warning"></i>Casi lleno (80–99 %)
+            </span>
+            <span class="d-inline-flex align-items-center gap-1 fs-11 text-muted">
+                <i class="occupancy-dot bg-danger"></i>Lleno (100 %)
+            </span>
+        </div>
+    </div>
+
+    <div class="card-body">
         <div class="row g-3">
             @foreach (var venue in Occupancy)
             {
-                <div class="col-xl-3 col-sm-6" @key="venue.VenueId">
-                    <div class="d-flex align-items-center justify-content-between mb-1">
-                        <span class="fw-semibold fs-12 text-truncate">@venue.Name</span>
+                var isSelected = SelectedVenueId == venue.VenueId;
+
+                <div class="col-xl-3 col-md-6" @key="venue.VenueId">
+
+                    @* La tarjeta entera es el botón. Un <button> y no un div
+                       con @@onclick: así entra con el tabulador y el lector de
+                       pantalla la anuncia como lo que es. *@
+                    <button type="button"
+                            class="venue-card @VenueCardClass(venue, isSelected)"
+                            aria-pressed="@isSelected"
+                            aria-label="@AriaLabel(venue, isSelected)"
+                            @onclick="() => Toggle(venue.VenueId)">
+
+                        <!-- Cabecera: identidad a la izquierda, anillo a la derecha -->
+                        <div class="d-flex align-items-start justify-content-between gap-2">
+
+                            <div class="min-w-0">
+                                <span class="fw-semibold fs-14 d-block text-truncate"
+                                      title="@venue.Name">@venue.Name</span>
+
+                                @if (venue.CuisineType is { Length: > 0 } cuisine)
+                                {
+                                    <span class="text-muted fs-11 d-block text-truncate"
+                                          title="@cuisine">@cuisine</span>
+                                }
+
+                                <span class="badge @StateBadgeClass(venue) fs-11 mt-2">
+                                    @StateLabel(venue)
+                                </span>
+                            </div>
+
+                            @* Anillo de ocupación. El arco empieza arriba
+                               —de ahí el giro de 90°— porque un donut que
+                               arranca a las tres en punto se lee como si
+                               faltara un trozo. *@
+                            @* El número va en HTML encima del SVG y no en un
+                               <text> dentro: Razor se reserva esa etiqueta
+                               para lo suyo y no compila. Sale ganando, porque
+                               así hereda la tipografía del tema en vez de
+                               llevar su propio tamaño en el SVG. *@
+                            <div class="occupancy-ring flex-shrink-0">
+                                <svg width="56" height="56" viewBox="0 0 56 56"
+                                     role="img" aria-label="@RingLabel(venue)">
+                                    <circle class="occupancy-ring-track"
+                                            cx="28" cy="28" r="@Radius"
+                                            fill="none" stroke-width="5" />
+
+                                    @if (!venue.IsClosed)
+                                    {
+                                        <circle class="@ArcClass(venue)"
+                                                cx="28" cy="28" r="@Radius"
+                                                fill="none" stroke-width="5"
+                                                stroke-linecap="round"
+                                                stroke-dasharray="@CircumferenceAttribute"
+                                                stroke-dashoffset="@Dashoffset(venue.Percent)"
+                                                transform="rotate(-90 28 28)" />
+                                    }
+                                </svg>
+
+                                <span class="occupancy-ring-center">
+                                    @if (venue.IsClosed)
+                                    {
+                                        <i class="ti ti-moon text-muted"></i>
+                                    }
+                                    else
+                                    {
+                                        <span class="fw-semibold fs-12">@venue.Percent&#8201;%</span>
+                                    }
+                                </span>
+                            </div>
+                        </div>
 
                         @if (venue.IsClosed)
                         {
-                            <span class="badge bg-dark-transparent text-muted fs-10">Cerrado</span>
+                            @* Sin barras vacías: una fila de muescas a cero se
+                               lee como un servicio flojo, no como un día de
+                               cierre. *@
+                            <div class="venue-card-closed text-center mt-3">
+                                <i class="ti ti-calendar-off text-muted me-1"></i>
+                                <span class="text-muted fs-11">No opera este día</span>
+
+                                @if (venue.NextOpeningLabel is { Length: > 0 } next)
+                                {
+                                    <span class="text-muted fs-11 d-block mt-1">@next</span>
+                                }
+                            </div>
                         }
                         else
                         {
-                            <span class="badge @venue.Busiest!.BadgeClass fs-10">@venue.Busiest.Label</span>
+                            <!-- Las dos cifras del día -->
+                            <div class="d-flex align-items-center flex-wrap gap-3 mt-3">
+                                <span class="fs-12">
+                                    <i class="ti ti-users text-muted me-1"></i>
+                                    <span class="fw-semibold">@venue.Guests</span>
+                                    <span class="text-muted">comensales</span>
+                                </span>
+
+                                <span class="fs-12">
+                                    <i class="ti ti-tools-kitchen-2 text-muted me-1"></i>
+                                    <span class="fw-semibold">@venue.Reservations</span>
+                                    <span class="text-muted">mesas</span>
+                                </span>
+                            </div>
+
+                            <span class="text-muted fs-11 d-block mt-1">@venue.CapacityLabel</span>
+
+                            <!-- Mini-gráfica: a qué hora se concentra el servicio -->
+                            <div class="venue-bars mt-2">
+                                @foreach (var slot in venue.BookedSlots)
+                                {
+                                    var isPeak = venue.Busiest is { } peak && peak.Slot == slot.Slot;
+
+                                    @* La altura nunca baja de un mínimo
+                                       visible: una mesa de dos en un comedor
+                                       de noventa da un 2 %, y medio píxel de
+                                       barra se lee como que no hay nadie. *@
+                                    <span class="venue-bar @(isPeak ? ArcClass(venue) : "venue-bar-quiet")"
+                                          style="height: @BarHeight(slot, venue)%"
+                                          title="@slot.DetailLabel"
+                                          @key="slot.Slot"></span>
+                                }
+                            </div>
+
+                            <span class="text-muted fs-11 d-block mt-1">
+                                @(venue.IsEmpty ? "Abierto y sin reservas" : venue.PeakLabel)
+                            </span>
                         }
-                    </div>
-
-                    @if (venue.IsClosed)
-                    {
-                        @* Sin barra: una barra al 0 % se lee como «abierto y
-                           vacío», que es justo lo contrario. *@
-                        <span class="text-muted fs-11">No abre este día</span>
-                    }
-                    else
-                    {
-                        <div class="progress progress-xs mb-1"
-                             role="progressbar"
-                             aria-label="@($"Ocupación de {venue.Name} a las {venue.Busiest!.Slot:HH\\:mm}")"
-                             aria-valuenow="@venue.Busiest.Percent"
-                             aria-valuemin="0"
-                             aria-valuemax="100">
-                            <div class="progress-bar @venue.Busiest.BarClass"
-                                 style="width: @(venue.Busiest.Percent)%"></div>
-                        </div>
-
-                        <span class="text-muted fs-11">
-                            @venue.Busiest.Slot.ToString("HH\\:mm") · @venue.Busiest.Meter
-                        </span>
-                    }
+                    </button>
                 </div>
             }
         </div>
@@ -53,6 +181,134 @@
 </div>
 
 @code {
+    /// <summary>El radio del anillo. Deja sitio al trazo de 5 px en un 56×56.</summary>
+    private const int Radius = 24;
+
+    /// <summary>
+    /// La altura mínima de una barrita, en porcentaje de la caja.
+    /// </summary>
+    /// <remarks>
+    /// Una mesa de dos en un comedor de noventa es un 2 %. Sin suelo, esa
+    /// barra mide medio píxel y el horario parece vacío cuando no lo está.
+    /// </remarks>
+    private const int MinBarHeight = 14;
+
     [Parameter, EditorRequired]
     public IReadOnlyList<VenueOccupancy> Occupancy { get; set; } = [];
+
+    /// <summary>El restaurante que el filtro de la tabla tiene puesto.</summary>
+    [Parameter]
+    public Guid? SelectedVenueId { get; set; }
+
+    /// <summary>
+    /// Pide filtrar por un restaurante, o quitar el filtro con <c>null</c>.
+    /// </summary>
+    /// <remarks>
+    /// La tira no toca el filtro: lo pide. Es el reparto del resto de la
+    /// pantalla, y es lo que permite que el desplegable de la barra y estas
+    /// tarjetas no acaben con dos ideas distintas de qué está filtrado.
+    /// </remarks>
+    [Parameter]
+    public EventCallback<Guid?> OnVenueSelected { get; set; }
+
+    private static readonly double Circumference = 2 * Math.PI * Radius;
+
+    /// <summary>
+    /// La circunferencia tal y como va en el atributo.
+    /// </summary>
+    /// <remarks>
+    /// Con cultura invariante: en castellano el separador decimal es la coma,
+    /// y un <c>stroke-dasharray="150,8"</c> es una lista de dos números para
+    /// el SVG, no uno con decimales. El anillo saldría a trazos.
+    /// </remarks>
+    private static readonly string CircumferenceAttribute =
+        Circumference.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Lo que queda sin pintar del anillo.</summary>
+    private static string Dashoffset(int percent) =>
+        (Circumference * (1 - Math.Clamp(percent, 0, 100) / 100.0))
+            .ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// La altura de una barrita, medida contra el pico del propio restaurante.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Contra el pico y no contra el aforo. Escalando por el porcentaje de
+    /// aforo, un comedor de noventa plazas con un servicio al 23 % daba cuatro
+    /// muescas de cuatro píxeles: todas iguales, ninguna legible, y la gráfica
+    /// no contaba nada que el anillo no dijera ya.
+    /// </para>
+    /// <para>
+    /// Esta gráfica responde a <b>a qué hora</b> se concentra el servicio, no
+    /// a cuánto queda libre. De lo segundo se encarga el anillo, y de lo lleno
+    /// que está el pico, su color.
+    /// </para>
+    /// </remarks>
+    private static int BarHeight(SlotCapacity slot, VenueOccupancy venue)
+    {
+        var peak = venue.Busiest?.Booked ?? 0;
+
+        return peak <= 0
+            ? MinBarHeight
+            : Math.Max(MinBarHeight, slot.Booked * 100 / peak);
+    }
+
+    /// <summary>
+    /// Pulsar el restaurante ya filtrado lo quita.
+    /// </summary>
+    /// <remarks>
+    /// Alternar y no solo seleccionar: si la tarjeta únicamente pusiera el
+    /// filtro, quitarlo obligaría a bajar al desplegable, y lo que se acaba de
+    /// pulsar debería deshacerse donde se pulsó.
+    /// </remarks>
+    private Task Toggle(Guid venueId) =>
+        OnVenueSelected.InvokeAsync(SelectedVenueId == venueId ? null : venueId);
+
+    private static string StateLabel(VenueOccupancy venue) =>
+        venue.IsClosed ? "Cerrado" : venue.Busiest!.Label;
+
+    private static string StateBadgeClass(VenueOccupancy venue) =>
+        venue.IsClosed ? "bg-dark-transparent text-muted" : venue.Busiest!.BadgeClass;
+
+    /// <summary>
+    /// El color del arco y de la barra del pico.
+    /// </summary>
+    /// <remarks>
+    /// Una clase propia y no la <c>bg-*</c> de Bootstrap: en un
+    /// <c>&lt;circle&gt;</c> el color lo pone <c>stroke</c> y
+    /// <c>background-color</c> no pinta nada. La clase define las dos cosas,
+    /// así que el anillo y la barra del pico no pueden salir de colores
+    /// distintos. Sale de <see cref="SlotCapacity.BarClass"/> para no abrir
+    /// una cuarta escalera de «lleno / casi lleno / disponible».
+    /// </remarks>
+    private static string ArcClass(VenueOccupancy venue) =>
+        venue.IsClosed
+            ? "occupancy-arc-muted"
+            : $"occupancy-arc-{venue.Busiest!.BarClass.Replace("bg-", "")}";
+
+    /// <summary>
+    /// El filo, el fondo y el borde punteado del cerrado.
+    /// </summary>
+    /// <remarks>
+    /// El filo de color dice el aforo y el borde completo dice si está
+    /// seleccionada: dos señales separadas porque son dos preguntas
+    /// distintas, y juntarlas en un solo color pierde una de las dos.
+    /// </remarks>
+    private static string VenueCardClass(VenueOccupancy venue, bool isSelected)
+    {
+        var state = venue.IsClosed
+            ? "venue-card-closed-state"
+            : $"venue-card-{venue.Busiest!.BarClass.Replace("bg-", "")}";
+
+        return isSelected ? $"{state} venue-card-selected" : state;
+    }
+
+    private static string RingLabel(VenueOccupancy venue) => venue.IsClosed
+        ? $"{venue.Name} no abre este día"
+        : $"{venue.Name} al {venue.Percent} % en su turno más cargado";
+
+    private static string AriaLabel(VenueOccupancy venue, bool isSelected) => isSelected
+        ? $"Quitar el filtro de {venue.Name}"
+        : $"Filtrar la tabla por {venue.Name}";
 }

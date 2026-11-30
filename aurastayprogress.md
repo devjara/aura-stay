@@ -1,12 +1,14 @@
 # AuraStay — Progreso
 
-**Última sesión:** 30 de noviembre de 2026 (tarde)
-**Estado al cierre:** compila con 0 errores y 0 warnings · 878/878 tests en verde
-**Último ajuste funcional:** entra Reservas de mesa con control de aforo por
-turno y agenda de hostess, y **el módulo Restaurante queda completo**
-(apartado 30). Antes, los invitados pasaron de siete clases a dos —adultos y
-menores— con los 25 registros de la base migrados, y entró Restaurantes y
-menús (apartado 29).
+**Última sesión:** 30 de noviembre de 2026 (noche)
+**Estado al cierre:** compila con 0 errores y 0 warnings · 958/958 tests en verde
+**Último ajuste funcional:** entra **Guardaequipaje NFC/QR**, la primera vista
+que no tiene ninguna tabla debajo —lo que le falta es una migración, no una
+semilla— con resguardo pieza por pieza, pool de 40 tags reutilizables y
+entrega verificada anti-olvidos (apartado 32). Antes, los **trece buscadores
+del panel** pasaron a filtrar al teclear con un freno de 350 ms y un
+`SearchField` compartido (apartado 31). Y antes, Reservas de mesa cerró el
+módulo Restaurante (apartado 30).
 **Entrega al repositorio:** integración en `main` y creación de `develop` desde
 la misma versión, en [devjara/aura-stay](https://github.com/devjara/aura-stay).
 La revisión y validación de esa entrega se documentan en el apartado 28; el
@@ -49,6 +51,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 30 de noviembre de 2026 | 28 · Revisión y entrega al repositorio remoto | Integración en `main`; `develop` parte de esa versión |
 | 30 de noviembre de 2026 (tarde) | 29 · Invitados en dos clases y Restaurantes y menús | `9659181`, sobre `develop` |
 | 30 de noviembre de 2026 (cierre) | 30 · Reservas de mesa; módulo Restaurante completo | Sobre `develop` |
+| 30 de noviembre de 2026 (noche) | 31 · Buscadores con freno en las trece barras · 32 · Guardaequipaje NFC/QR | Sobre `develop` |
 
 ---
 
@@ -3035,3 +3038,216 @@ la unidad por nombre.
 El recuento de `UnitName` también creció: la cifra anotada más abajo —180 sitios
 en 27 ficheros, más 36 en tests— es de antes de las seis vistas nuevas. Hoy
 aparece **287 veces en 60 ficheros** contando vistas y pruebas.
+
+---
+
+## 31. Buscadores que filtran al teclear, en las trece barras
+
+Antes de esta sesión los trece buscadores del panel estaban en tres estados
+distintos: uno teclaba en vivo con freno, tres teclaban en vivo **sin freno
+ninguno** —una consulta por pulsación— y nueve solo buscaban al salir del
+campo o con Enter. Ahora los trece hacen lo mismo.
+
+### El freno
+
+`Common/Ui/Debouncer.cs`: cada tecla cancela el reloj anterior, así que una
+ráfaga acaba en una sola consulta, al parar. **Enter no espera**: quien lo
+pulsa ya decidió, y hacerle aguantar el retardo es justo el medio segundo que
+se nota.
+
+**350 ms.** Por debajo de 250 una mecanógrafa rápida vuelve a disparar entre
+palabra y palabra; por encima de 500 se nota el retraso y parece que el
+buscador no responde.
+
+En `TextField` entró como parámetro **opcional y apagado por defecto**:
+encenderlo para todos convertiría cada modal del panel en una ráfaga de
+repintados.
+
+Las seis pruebas del freno se escriben contando, no mirando: en el navegador
+un buscador con freno y uno sin freno se ven idénticos. La que más importa es
+que **desechar el componente cancele la búsqueda pendiente** —salir de la
+pantalla con una tecla en el aire tocaría el estado de un componente que ya no
+existe, y en Blazor Server eso es una excepción en el circuito del usuario.
+
+### La otra mitad: no ir a la base a cada rato
+
+El freno solo arregla una mitad. En Reservas de mesa, **una búsqueda disparaba
+cuatro consultas y tres devolvían lo mismo**: los indicadores y el aforo
+hablan del día entero, no de lo que el filtro deja ver. `ReloadAsync` recibe
+ahora si cambió el día. Escribir «Camila Gallardo» pasó de unas 60 consultas a
+2.
+
+El valor por defecto sigue siendo recargarlo todo: sentar o cancelar una mesa
+**sí** mueve los indicadores, y así un camino nuevo no se queda con el aforo
+viejo por olvido.
+
+### `SearchField`, y una rayita que no puede volver
+
+Las trece barras repetían las mismas doce líneas de marcado **en dos versiones
+distintas**: diez con la lupa pegada al campo y tres con un separador visible
+en medio. Se extrajo `Common/Ui/Forms/SearchField.razor`, con los 350 ms
+dentro, y cada barra pasó a una línea. **−115 líneas**, y la diferencia visual
+desapareció sola porque el envoltorio existe una sola vez.
+
+Lo que **no** se unificó es el manejador de una línea, trece veces: hay trece
+records de filtro distintos y `with { Search = … }` se resuelve en compilación
+contra cada tipo. Unificarlo pedía una interfaz que cada record implementaría
+con esa misma línea: trece líneas por trece líneas más ceremonia.
+
+`TableFilterBar` no entró en la conversión automática: usaba `input-group-sm`
+y la verificación del script lo rechazó en vez de convertirlo a la fuerza. Al
+mirarlo, **esa barra entera es la variante compacta** —`-sm` también en sus
+tres selects y en el botón— porque mete buscador, navegador de fecha, tres
+desplegables y limpiar en una fila. Se le añadió el parámetro `Small` al
+componente. Es la razón de haber puesto verificación por fichero: el caso que
+se salía del molde apareció solo.
+
+---
+
+## 32. Guardaequipaje NFC/QR — la primera vista sin tabla debajo
+
+`/luggage/storage`, **3.416 líneas en 13 ficheros** más 784 de pruebas, la
+entrada número catorce del menú y la primera del módulo Equipaje.
+
+El resguardo no es del folio, es **de cada bulto**. Seis maletas son seis tags
+y seis verificaciones, y toda la pantalla está construida sobre esa unidad: el
+estado del folio se deduce de sus piezas, la ocupación de la bodega cuenta
+bultos y no folios, y la entrega no se cierra hasta que las seis se leyeron
+una a una.
+
+### Lo que la base sabía esta vez: nada
+
+Se abrió `staydatabase.md` antes de escribir una línea, que es la regla. Las
+seis veces anteriores la base sabía más de lo que las pantallas enseñaban.
+**Esta vez supo menos, y conviene anotarlo con precisión porque cambia lo que
+falta.**
+
+| | Reservas de mesa (apartado 30) | Guardaequipaje |
+|---|---|---|
+| Esquema | `restaurant` existe | **no hay esquema que guarde equipaje** |
+| Tabla | `RestaurantReservations` con todas sus columnas | ninguna |
+| Lo que falta | una **semilla** | una **migración** |
+
+Los esquemas del modelo son `auth`, `core`, `cms`, `events` y `restaurant`.
+Ninguno guarda equipaje por ninguna parte: no existe `ops.LuggageTickets` ni
+nada equivalente, pese a que la especificación de la pantalla lo nombraba. El
+aviso de la cabecera lo dice con esas palabras y distingue las dos
+situaciones, para que no se lea como «otra maqueta más».
+
+**Lo que haría falta migrar**, anotado aquí para que no se redescubra: una
+tabla de folios, otra de piezas con su tag y su marca de verificación, otra
+del pool de tags físicos y otra de bodegas. Las piezas **en su propia tabla y
+no en una columna JSON**: la verificación es pieza por pieza y es lo que esta
+pantalla consulta y escribe todo el rato.
+
+### El pool de tags se deriva, no se guarda
+
+Cuarenta tags físicos grabados y reutilizables. Cuáles están tomados **se
+calcula de los folios activos en cada consulta** en vez de llevar una columna
+de estado.
+
+Un tag marcado «en uso» cuyo folio ya se entregó es un tag perdido del
+inventario, y con cuarenta eso se nota en una semana: el mostrador deja de
+poder recibir equipaje y nadie sabe por qué. Derivándolo, liberar los tags al
+entregar no es un paso que se pueda olvidar: es la consecuencia de cerrar el
+folio. Verificado con clics —al entregar un folio de dos piezas, el contador
+pasó de 14/40 a 12/40— y con prueba.
+
+### Dónde se decidió al revés que en Reservas de mesa
+
+Allí se separó la recarga: teclear en el buscador no volvía a pedir los
+indicadores, porque hablaban del día entero y no del filtro (apartado 31).
+**Aquí se recarga todo junto a propósito**, y es la decisión contraria por una
+razón distinta: cada escaneo mueve los cuatro a la vez. Verificar una pieza
+baja los bultos en resguardo, puede cerrar el folio, libera tags y vacía un
+hueco del rack. Refrescarlos por separado dejaría medio segundo en el que el
+pool y la fila que acaba de cambiar se contradicen.
+
+### El aviso de lo que falta dice cuáles
+
+El modal de entrega no dice «faltan 2 piezas». Dice **«Faltan 2 piezas por
+verificar: TAG-05 · Bolsa negra, TAG-06 · Mochila gris»**. Un número obliga a
+ir a mirar cuáles, y en ese momento quien entrega tiene las manos ocupadas.
+
+El botón de confirmar no se habilita hasta el 100 %, con una sola salida: el
+interruptor de **entrega parcial con motivo obligatorio**, que queda escrito
+en el folio. Mañana nadie se acuerda de por qué faltaban dos bultos, y lo que
+queda sin eso es un folio raro sin explicación. Una entrega parcial **no
+cuenta como entrega verificada** en el indicador del día: ese número promete
+que salieron enteras.
+
+### Marcar a mano es parte del diseño, no una concesión
+
+Cada pieza se puede marcar sin leer el tag. Un tag mojado, doblado o un lector
+sucio bloquearían la entrega entera, y la salida sería cerrar el folio mal.
+
+Por el mismo motivo, un tag que **no pertenece al folio** avisa en vez de no
+hacer nada: quien escanea mira la maleta, no la pantalla, y el silencio se
+leería como pieza verificada. Es el peor fallo posible aquí y tiene prueba.
+
+### Los simuladores son la pantalla, no un andamio
+
+El lector NFC USB no está conectado todavía. Los botones de simulación —tap
+del siguiente tag libre, escaneo de la siguiente pieza pendiente, desplegable
+de tres tags de prueba— son lo único que permite enseñar y probar el flujo
+completo, así que están integrados en la barra de hardware y no escondidos en
+un modo de depuración.
+
+La consola de lectura escucha **Enter y no cada tecla**, al revés que los
+buscadores del apartado 31: un ACR122U en modo HID teclea el código entero de
+golpe, y filtrar al teclear dispararía una lectura por cada carácter de un
+código incompleto.
+
+El «siguiente tag libre» **cuenta los que el modal abierto ya apartó** aunque
+todavía no se hayan guardado. Sin eso, tres taps seguidos darían tres veces el
+mismo código. Se comprobó con clics: TAG-11, TAG-12 y TAG-15, saltando el 13 y
+el 14 porque los tiene EQ-0042.
+
+### Tres cosas que se hicieron distinto de lo pedido
+
+1. **La ruta.** La especificación pedía `/modulos/equipaje/guardaequipaje`.
+   Las rutas van en inglés sin excepciones (`CLAUDE.md`), así que es
+   `/luggage/storage`. La entrada del menú apuntaba a `/luggage/luggages`, que
+   no existía; se corrigió, junto con su icono, que era el de cocina por copia
+   y pega.
+
+2. **Los iconos.** La especificación pedía Remix (`ri-*`) y a la vez «la misma
+   estética que las demás vistas». Las demás usan Tabler (`ti-*`), así que
+   mandó la consistencia. Los veintitantos iconos se comprobaron uno a uno
+   contra la fuente compilada antes de escribir el marcado: `ti-rfid` y
+   `ti-ski-jumping` **no existen** y se sustituyeron por `ti-nfc` y
+   `ti-barbell`. Es la precaución que dejó aprendida el `ti-users-cog`
+   invisible del apartado 29.
+
+3. **El QR no se puede escanear, y lo dice.** Se dibuja en SVG nativo y sin
+   librerías, con los tres cuadros de esquina y las bandas de sincronía reales
+   y el resto derivado del folio de forma determinista. **No codifica nada.**
+   Un generador de verdad es Reed-Solomon, enmascarado y bits de formato; cabe
+   hacerlo, pero un QR mal generado decodifica a basura, que es peor que uno
+   que admite no serlo. Es el mismo criterio que el QR de la carta
+   (apartado 29). El folio impreso debajo sí sirve: es lo que se teclea en la
+   consola del mostrador.
+
+### El ancho del papel es el ancho de verdad
+
+El conmutador 58 | 80 mm cambia el ancho en milímetros, no un recuadro
+«parecido». A 58 mm la línea de estancia y la de bodega **se parten en dos**,
+que es lo que hará el rollo: una vista previa que en pantalla cabe y en el
+papel no, no sirve para decidir qué imprimir. Al imprimir, una regla
+`@media print` manda solo el comprobante y no el panel entero.
+
+### Un fallo propio, visto en pantalla
+
+La barra de hardware imprimió literalmente `Store.LastRead` en la primera
+pasada: en Razor, un parámetro de tipo `string` toma el valor del atributo tal
+cual y hace falta la arroba. Los demás parámetros de la misma etiqueta
+—`bool`, `EventCallback`, `Func`— sí se evalúan, así que el fallo era de uno
+solo y el compilador no dijo nada. Se vio mirando la pantalla, no compilando.
+
+### Pendiente
+
+- **La migración.** Es el único trabajo que separa esta vista de la base.
+- **El generador de QR real**, si se quiere imprimir comprobantes escaneables.
+- **Objetos Perdidos** (`/luggage/lost-property`) sigue sin pantalla. Pasó de
+  `type: "link"` a `type: "empty"`, que es la convención del fichero para lo
+  que se enseña pero no navega: antes era un enlace a una página inexistente.

@@ -1,0 +1,98 @@
+@* Las tres bodegas, clicables para filtrar la tabla.
+
+   Es el mismo gesto que las tarjetas de aforo de Reservas de mesa: lo que se
+   ve resaltado arriba es lo que se está viendo abajo, y volver a pulsar
+   quita el filtro. Un segundo sitio para decir «solo el Rack A» acabaría
+   discrepando con el desplegable de la barra, así que esto emite al mismo
+   filtro y no guarda estado propio. *@
+
+<div class="card custom-card mb-3">
+    <div class="card-body">
+
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+            <div>
+                <h6 class="fw-semibold mb-0">
+                    <i class="ti ti-building-warehouse me-1" aria-hidden="true"></i>Ocupación por bodega
+                </h6>
+                <span class="fs-11 text-muted">
+                    Haz clic en una bodega para filtrar la tabla · Los espacios cuentan bultos, no folios
+                </span>
+            </div>
+
+            <div class="d-flex align-items-center gap-3 fs-10 text-muted">
+                <span><span class="occupancy-dot bg-success"></span>Holgada (&lt;80 %)</span>
+                <span><span class="occupancy-dot bg-warning"></span>Casi llena (80–99 %)</span>
+                <span><span class="occupancy-dot bg-danger"></span>Llena (100 %)</span>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            @foreach (var rack in Occupancy)
+            {
+                var selected = SelectedRackId == rack.Rack.Id;
+
+                <div class="col-xl-4 col-md-6" @key="rack.Rack.Id">
+                    <button type="button"
+                            class="rack-card h-100 rack-card-@rack.AccentClass @(selected ? "rack-card-selected" : "")"
+                            aria-pressed="@selected"
+                            title="@(selected ? "Quitar el filtro de esta bodega" : $"Ver solo lo que hay en {rack.Rack.FullName}")"
+                            @onclick="() => Toggle(rack.Rack.Id)">
+
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                            <div class="min-w-0">
+                                <span class="d-block fw-semibold fs-14 text-truncate">@rack.Rack.Area</span>
+                                <span class="d-block fs-11 text-muted text-truncate">@rack.Rack.Name</span>
+                            </div>
+
+                            <span class="badge bg-@(rack.AccentClass)-transparent text-@rack.AccentClass flex-shrink-0">
+                                @rack.Percent %
+                            </span>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-3 fs-12 mb-2">
+                            <span class="text-nowrap">
+                                <i class="ti ti-file-description text-muted me-1" aria-hidden="true"></i>@rack.TicketsLabel
+                            </span>
+                            <span class="text-nowrap">
+                                <i class="ti ti-luggage text-muted me-1" aria-hidden="true"></i>@rack.PiecesLabel
+                            </span>
+                        </div>
+
+                        <div class="progress progress-xs mb-1" role="progressbar"
+                             aria-label="Ocupación de @rack.Rack.FullName"
+                             aria-valuenow="@rack.Pieces" aria-valuemin="0" aria-valuemax="@rack.Capacity">
+                            <div class="progress-bar @rack.BarClass" style="width: @(rack.Percent)%"></div>
+                        </div>
+
+                        <span class="fs-11 text-muted">
+                            @if (rack.IsEmpty)
+                            {
+                                <text>Vacía · @rack.CapacityLabel</text>
+                            }
+                            else
+                            {
+                                <text>@rack.CapacityLabel</text>
+                            }
+                        </span>
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<RackOccupancy> Occupancy { get; set; } = [];
+
+    /// <summary>La bodega que el filtro tiene puesta, para resaltarla.</summary>
+    [Parameter]
+    public Guid? SelectedRackId { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid?> OnRackSelected { get; set; }
+
+    /// <summary>Pulsar la que ya está puesta la quita.</summary>
+    private Task Toggle(Guid rackId) =>
+        OnRackSelected.InvokeAsync(SelectedRackId == rackId ? null : rackId);
+}

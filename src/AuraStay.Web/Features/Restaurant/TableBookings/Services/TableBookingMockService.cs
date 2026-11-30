@@ -153,10 +153,47 @@ public sealed class TableBookingMockService(MenuMockService menus, IBookingStore
 
                 // El turno más cargado manda el color de la tira: es el que
                 // decide si todavía cabe un grupo o ya no.
-                slots.OrderByDescending(s => s.Percent).ThenBy(s => s.Slot).FirstOrDefault()));
+                slots.OrderByDescending(s => s.Percent).ThenBy(s => s.Slot).FirstOrDefault(),
+                venue.CuisineType,
+                slots,
+
+                // Solo se busca si hoy está cerrado: para un restaurante
+                // abierto la próxima apertura es ahora mismo, y calcularla
+                // sería recorrer la semana para no enseñar nada.
+                slots.Count == 0 ? NextOpeningOf(venue, date) : null));
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// El primer día y hora en que un restaurante cerrado vuelve a abrir.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Se mira una semana a partir del día siguiente. Siete días es todo lo
+    /// que hace falta: los turnos se definen por día de la semana, así que un
+    /// restaurante que no abra en siete días no abre nunca, y seguir buscando
+    /// sería recorrer el calendario para devolver lo mismo.
+    /// </para>
+    /// <para>
+    /// Devuelve <c>null</c> cuando ninguno de esos días abre. La tarjeta
+    /// entonces se calla en vez de inventar una fecha: un restaurante apagado
+    /// para la temporada no tiene próxima apertura que prometer.
+    /// </para>
+    /// </remarks>
+    private static DateTime? NextOpeningOf(Venue venue, DateOnly from)
+    {
+        for (var ahead = 1; ahead <= 7; ahead++)
+        {
+            var day = from.AddDays(ahead);
+            var slots = SlotPlan.For(venue, day);
+
+            if (slots.Count > 0)
+                return day.ToDateTime(slots[0].Slot);
+        }
+
+        return null;
     }
 
     /// <summary>

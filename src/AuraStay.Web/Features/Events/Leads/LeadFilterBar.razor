@@ -10,16 +10,10 @@
         <div class="row g-2 align-items-center">
 
             <div class="col-xl-3 col-lg-4 col-md-6">
-                <div class="input-group">
-                    <span class="input-group-text bg-transparent text-muted">
-                        <i class="ti ti-search"></i>
-                    </span>
-                    <input type="search" class="form-control"
-                           placeholder="Evento, cliente, correo o teléfono"
-                           aria-label="Buscar solicitudes"
-                           value="@Filter.Search"
-                           @oninput="OnSearchInput" />
-                </div>
+                <SearchField Placeholder="Evento, cliente, correo o teléfono"
+                             AriaLabel="Buscar solicitudes"
+                             Value="@Filter.Search"
+                             ValueChanged="OnSearchChanged" />
             </div>
 
             <div class="col-xl-3 col-lg-4 col-md-6">
@@ -93,8 +87,8 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<Coordinator> Coordinators { get; set; } = [];
 
-    private Task OnSearchInput(ChangeEventArgs e) =>
-        FilterChanged.InvokeAsync(Filter with { Search = e.Value?.ToString() ?? "" });
+    private Task OnSearchChanged(string? value) =>
+        FilterChanged.InvokeAsync(Filter with { Search = value ?? "" });
 
     private Task OnStatusChanged(ChangeEventArgs e) =>
         FilterChanged.InvokeAsync(Filter with

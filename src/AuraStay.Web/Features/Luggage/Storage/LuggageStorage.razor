@@ -1,0 +1,500 @@
+@page "/luggage/storage"
+@using AuraStay.Web.Common.Ui
+@inject LuggageMockService Store
+@inject IJSRuntime Js
+
+@*
+    Guardaequipaje NFC/QR.
+
+    La página es lo único que habla con el servicio: los componentes reciben
+    datos y emiten intenciones. Es el reparto del resto del panel, y es lo que
+    permite que la tira de bodegas y la tabla digan lo mismo sin repetir
+    lógica.
+
+    El reloj se lee una vez por recarga y se reparte. Si cada fila mirara el
+    reloj por su cuenta, dos filas de la misma tabla podrían decir «hace 2h
+    15m» y «hace 2h 16m» del mismo folio.
+*@
+
+<PageTitle>Guardaequipaje NFC/QR · AuraStay</PageTitle>
+
+<!-- Cabecera -->
+<div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb">
+    <div>
+        <h1 class="page-title fw-medium fs-18 mb-1">Guardaequipaje NFC/QR</h1>
+        <p class="fs-12 text-muted mb-0">
+            Resguardo pieza por pieza con tags inteligentes reutilizables,
+            telemetría de lectura y comprobante térmico QR.
+        </p>
+    </div>
+
+    <div class="d-flex align-items-center gap-2 flex-wrap mt-md-0 mt-3">
+        <nav aria-label="Ruta de navegación">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item">Módulos</li>
+                <li class="breadcrumb-item">Equipaje</li>
+                <li class="breadcrumb-item active" aria-current="page">Guardaequipaje NFC/QR</li>
+            </ol>
+        </nav>
+
+        <button type="button" class="btn btn-sm btn-light" @onclick="OpenTagPool">
+            <i class="ti ti-tags me-1" aria-hidden="true"></i>Ver pool de tags
+        </button>
+
+        <button type="button" class="btn btn-sm btn-primary"
+                disabled="@(Store.NextFreeTag() is null)"
+                title="@(Store.NextFreeTag() is null ? "No quedan tags libres en el pool" : null)"
+                @onclick="() => _showCreate = true">
+            <i class="ti ti-plus me-1" aria-hidden="true"></i>Nuevo resguardo
+        </button>
+    </div>
+</div>
+
+@* El aviso va en la pantalla y no solo en el código: quien la enseñe en una
+   demo tiene que saber que un resguardo no sobrevive a un recargado. *@
+@if (_showMockNotice)
+{
+    <div class="alert alert-info alert-dismissible fade show py-2 fs-12" role="alert">
+        <i class="ti ti-flask me-2" aria-hidden="true"></i>
+        <b>El guardaequipaje vive en memoria, y aquí todavía no hay tabla.</b>
+        Se comprobó el modelo antes de escribirla: los esquemas
+        <code>auth</code>, <code>core</code>, <code>cms</code>, <code>events</code> y
+        <code>restaurant</code> no guardan equipaje por ninguna parte. A diferencia de
+        las reservas de mesa, lo que falta aquí no es una semilla sino una
+        <b>migración</b>. Mientras tanto los cambios se ven al momento y se pierden al recargar.
+        <button type="button" class="btn-close" aria-label="Cerrar"
+                @onclick="() => _showMockNotice = false"></button>
+    </div>
+}
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind alert-dismissible fade show py-2 fs-12" role="alert">
+        <i class="@banner.Icon me-2" aria-hidden="true"></i>@banner.Text
+        <button type="button" class="btn-close" aria-label="Cerrar"
+                @onclick="() => _banner = null"></button>
+    </div>
+}
+
+<HardwareBar Listening="Store.NfcListening"
+             InUse="_kpis.TagsInUse"
+             Total="_kpis.TagsTotal"
+             LastRead="@Store.LastRead"
+             Samples="_samples"
+             OnToggleNfc="ToggleNfcAsync"
+             OnTestCut="TestCut"
+             OnRead="OnConsoleRead" />
+
+<LuggageKpiRow Kpis="_kpis" />
+
+<RackStrip Occupancy="_occupancy"
+           SelectedRackId="_filter.RackId"
+           OnRackSelected="OnRackSelected" />
+
+<LuggageFilterBar Filter="_filter"
+                  Racks="_racks"
+                  FilterChanged="OnFilterChanged" />
+
+@if (_loading)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando el guardaequipaje…</span>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <LuggageTable Tickets="_tickets"
+                  Now="_now"
+                  RackName="Store.RackName"
+                  IsFiltered="_filter.HasAny"
+                  OnHandover="OpenHandover"
+                  OnTicket="OpenTicket"
+                  OnShare="ShareAsync" />
+}
+
+<LuggageModal IsOpen="_showCreate"
+              Racks="_racks"
+              Stays="_stays"
+              NfcListening="Store.NfcListening"
+              NextFreeTagOf="taken => Store.NextFreeTag(taken)"
+              OnClose="() => _showCreate = false"
+              OnSubmit="CreateAsync" />
+
+<HandoverModal IsOpen="_handover is not null"
+               Ticket="_handover"
+               RackName="@(_handover is { } h ? Store.RackName(h.RackId) : "")"
+               NfcListening="Store.NfcListening"
+               OnVerify="VerifyPiece"
+               OnUnverify="UnverifyPieceAsync"
+               OnConfirm="ConfirmHandoverAsync"
+               OnClose="() => _handover = null" />
+
+<TicketModal IsOpen="_ticket is not null"
+             Ticket="_ticket"
+             RackName="@(_ticket is { } t ? Store.RackName(t.RackId) : "")"
+             Receipt="Receipt"
+             OnClose="() => _ticket = null" />
+
+<TagPoolModal IsOpen="_showTagPool"
+              Tags="_tagPool"
+              OnClose="() => _showTagPool = false" />
+
+@code {
+    private sealed record Banner(string Text, string Kind, string Icon);
+
+    private LuggageFilter _filter = new();
+
+    private IReadOnlyList<StorageRack> _racks = [];
+    private IReadOnlyList<LuggageTicket> _tickets = [];
+    private IReadOnlyList<RackOccupancy> _occupancy = [];
+    private IReadOnlyList<TagSlot> _tagPool = [];
+    private LuggageKpis _kpis = LuggageKpis.Empty;
+    private IReadOnlyList<LuggageModal.StayChoice> _stays = [];
+    private IReadOnlyList<HardwareBar.SampleTag> _samples = [];
+
+    /// <summary>La hora de la que habla toda la pantalla en esta recarga.</summary>
+    private DateTime _now = DateTime.Now;
+
+    private bool _loading = true;
+    private bool _showMockNotice = true;
+    private Banner? _banner;
+
+    private bool _showCreate;
+    private bool _showTagPool;
+    private LuggageTicket? _handover;
+    private LuggageTicket? _ticket;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _racks = await Store.RacksAsync();
+
+        // Las estancias del desplegable son de mentira igual que el resto:
+        // sin tabla de equipaje no hay FK que respetar, y traerlas del mock de
+        // Reservaciones ataría esta pantalla a otra que todavía se mueve.
+        _stays =
+        [
+            new("AUR-2026-0092", "Noa Medina", "Suite Poniente", "+52 81 2200 1133"),
+            new("AUR-2026-0088", "Gabriel Sandoval", "Cabaña Jardín", "+52 55 7788 9900"),
+            new("AUR-2026-0081", "Sofía Álvarez", "Loft Salina", "+34 666 112 233")
+        ];
+
+        await ReloadAsync();
+        _loading = false;
+    }
+
+    /// <summary>
+    /// Vuelve a pedirlo todo: lista, indicadores, bodegas y pool.
+    /// </summary>
+    /// <remarks>
+    /// Junto y no por partes, al revés que en Reservas de mesa. Allí los
+    /// indicadores hablaban del día y el buscador no los tocaba; aquí
+    /// <b>cada escaneo mueve los cuatro a la vez</b>: verificar una pieza baja
+    /// los bultos en resguardo, puede cerrar el folio, libera tags y vacía un
+    /// hueco del rack. Refrescarlos por separado dejaría medio segundo en el
+    /// que el pool y la fila que acaba de cambiar se contradicen.
+    /// </remarks>
+    private async Task ReloadAsync()
+    {
+        _now = Store.Now;
+
+        _tickets = await Store.QueryAsync(_filter);
+        _kpis = await Store.KpisAsync();
+        _occupancy = await Store.OccupancyAsync();
+        _tagPool = await Store.TagPoolAsync();
+
+        BuildSamples();
+    }
+
+    /// <summary>
+    /// Arma los tags que ofrece el desplegable de simulación.
+    /// </summary>
+    /// <remarks>
+    /// Uno en resguardo y uno libre, como pide el flujo de demostración: el
+    /// primero abre su folio para entregarlo y el segundo ofrece empezar uno
+    /// nuevo. Se recalculan en cada recarga porque un tag que ya se liberó
+    /// dejaría el menú ofreciendo un atajo que no lleva a ninguna parte.
+    /// </remarks>
+    private void BuildSamples()
+    {
+        var samples = new List<HardwareBar.SampleTag>(3);
+
+        var active = _tickets.FirstOrDefault(t => !t.IsDelivered)
+            ?? _tagPool.Where(s => !s.IsFree)
+                .Select(s => Store.TicketByTag(s.Code))
+                .FirstOrDefault(t => t is not null);
+
+        if (active?.Missing.FirstOrDefault() is { } pending)
+            samples.Add(new(pending.Tag, $"En resguardo · abre la entrega de {active.Code}"));
+
+        if (Store.NextFreeTag() is { } free)
+            samples.Add(new(free, "Libre · ofrece iniciar un resguardo nuevo"));
+
+        samples.Add(new("TAG-99", "No existe en el pool · comprueba el aviso"));
+
+        _samples = samples;
+    }
+
+    private async Task OnFilterChanged(LuggageFilter filter)
+    {
+        _filter = filter;
+        await ReloadAsync();
+    }
+
+    /// <summary>Una bodega de la tira pidió filtrar por ella.</summary>
+    /// <remarks>
+    /// Pasa por el mismo <c>_filter</c> que el desplegable de la barra, no por
+    /// un estado aparte: dos sitios para decir «solo el Rack A» acabarían
+    /// discrepando, y la tabla enseñaría lo que dice uno mientras la tarjeta
+    /// se queda resaltada por el otro.
+    /// </remarks>
+    private Task OnRackSelected(Guid? rackId) =>
+        OnFilterChanged(_filter with { RackId = rackId });
+
+    // ─────────────────────────────── hardware ────────────────────────────────
+
+    private async Task ToggleNfcAsync()
+    {
+        Store.ToggleNfc();
+
+        _banner = Store.NfcListening
+            ? new Banner("El lector NFC vuelve a escuchar.", "success", "ti ti-nfc")
+            : new Banner("Lector NFC en pausa. Los tags no se leerán hasta reanudarlo.",
+                "warning", "ti ti-player-pause");
+
+        await Task.CompletedTask;
+    }
+
+    private void TestCut() =>
+        _banner = new Banner(
+            "Corte de prueba enviado a la impresora de 80 mm.", "info", "ti ti-printer");
+
+    /// <summary>
+    /// Llegó una lectura por la consola del mostrador.
+    /// </summary>
+    /// <remarks>
+    /// Es el atajo que convierte el lector en navegación: con la maleta en la
+    /// mano se acerca el tag y la pantalla abre sola lo que toca, sin buscar
+    /// el folio a mano. Un tag en resguardo abre su entrega; uno libre ofrece
+    /// dar de alta; uno que no existe lo dice en vez de no hacer nada.
+    /// </remarks>
+    private async Task OnConsoleRead(string tag)
+    {
+        var code = tag.Trim().ToUpperInvariant();
+
+        Store.NoteRead(code);
+
+        if (Store.TicketByTag(code) is { } ticket)
+        {
+            _handover = ticket;
+            _banner = new Banner(
+                $"{code} pertenece al folio {ticket.Code}, de {ticket.GuestName}.",
+                "info", "ti ti-nfc");
+
+            await ReloadAsync();
+            return;
+        }
+
+        var known = _tagPool.Any(s => s.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
+
+        if (known)
+        {
+            _showCreate = true;
+            _banner = new Banner(
+                $"{code} está libre. Se abre un resguardo nuevo para asignarlo.",
+                "success", "ti ti-tag");
+        }
+        else
+        {
+            _banner = new Banner(
+                $"{code} no es un tag de este pool. Comprueba que sea una etiqueta de la casa.",
+                "warning", "ti ti-tag-off");
+        }
+
+        await ReloadAsync();
+    }
+
+    // ──────────────────────────────── modales ────────────────────────────────
+
+    private async Task OpenTagPool()
+    {
+        _tagPool = await Store.TagPoolAsync();
+        _showTagPool = true;
+    }
+
+    private void OpenHandover(LuggageTicket ticket) => _handover = ticket;
+
+    private void OpenTicket(LuggageTicket ticket) => _ticket = ticket;
+
+    private async Task<string?> CreateAsync(LuggageTicket draft)
+    {
+        var error = await Store.CreateAsync(draft);
+
+        if (error is not null)
+        {
+            StateHasChanged();
+            return error;
+        }
+
+        await ReloadAsync();
+
+        _showCreate = false;
+
+        var saved = _tickets.FirstOrDefault(t => t.Id == draft.Id);
+
+        _banner = new Banner(
+            $"Resguardo {saved?.Code ?? ""} de {draft.GuestName}: {draft.PieceCount} piezas en {Store.RackName(draft.RackId)}.",
+            "success", "ti ti-circle-check");
+
+        // Si lo guardado no entra en el filtro activo, se dice. Dar de alta un
+        // folio con el filtro en «Entregados» y no verlo aparecer se lee como
+        // que el alta falló, y el siguiente paso es volver a crearlo.
+        if (saved is null)
+            _banner = _banner with
+            {
+                Text = $"{_banner.Text} No entra en los filtros activos, así que no se ve en la lista."
+            };
+        else
+            _ticket = saved;
+
+        StateHasChanged();
+        return null;
+    }
+
+    /// <summary>
+    /// Verifica una pieza del folio abierto y repinta lo que cambió.
+    /// </summary>
+    /// <remarks>
+    /// Devuelve la pieza para que el modal distinga «no es de este folio» de
+    /// «ya estaba verificada», que son dos avisos distintos para quien tiene
+    /// la maleta en la mano.
+    /// </remarks>
+    private LuggagePiece? VerifyPiece(string tag)
+    {
+        if (_handover is not { } ticket)
+            return null;
+
+        var piece = Store.VerifyPiece(ticket.Id, tag);
+
+        if (piece is null)
+            return null;
+
+        Store.NoteRead(tag.Trim().ToUpperInvariant());
+        RefreshHandover(ticket.Id);
+
+        return piece;
+    }
+
+    private async Task UnverifyPieceAsync(Guid pieceId)
+    {
+        if (_handover is not { } ticket)
+            return;
+
+        Store.UnverifyPiece(ticket.Id, pieceId);
+        RefreshHandover(ticket.Id);
+
+        await Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Vuelve a leer el folio abierto y recalcula el resto de la pantalla.
+    /// </summary>
+    /// <remarks>
+    /// El modal recibe el folio por parámetro, y los <c>record</c> son
+    /// inmutables: sin volver a leerlo del servicio, el checklist seguiría
+    /// pintando la copia de antes del escaneo.
+    /// </remarks>
+    private void RefreshHandover(Guid ticketId)
+    {
+        _handover = Store.Ticket(ticketId);
+
+        _ = InvokeAsync(async () =>
+        {
+            await ReloadAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task<string?> ConfirmHandoverAsync(string? reason)
+    {
+        if (_handover is not { } ticket)
+            return "Ese folio ya no está abierto.";
+
+        var error = await Store.DeliverAsync(ticket.Id, reason);
+
+        if (error is not null)
+        {
+            StateHasChanged();
+            return error;
+        }
+
+        var partial = reason is { Length: > 0 };
+
+        await ReloadAsync();
+
+        _handover = null;
+
+        _banner = partial
+            ? new Banner(
+                $"Folio {ticket.Code} cerrado con entrega parcial. El motivo quedó escrito.",
+                "warning", "ti ti-alert-triangle")
+            : new Banner(
+                $"Folio {ticket.Code} entregado completo. Sus {ticket.PieceCount} tags volvieron al pool.",
+                "success", "ti ti-shield-check");
+
+        StateHasChanged();
+        return null;
+    }
+
+    // ─────────────────────────────── comprobante ─────────────────────────────
+
+    private async Task ShareAsync(LuggageTicket ticket)
+    {
+        var copied = await Js.InvokeAsync<bool>("auraStayCopyText", Receipt(ticket));
+
+        _banner = copied
+            ? new Banner(
+                $"Comprobante de {ticket.Code} copiado. Pégalo en WhatsApp.",
+                "success", "ti ti-brand-whatsapp")
+            : new Banner(
+                "El navegador no dejó copiar. Abre el comprobante y cópialo desde ahí.",
+                "warning", "ti ti-clipboard-off");
+    }
+
+    /// <summary>
+    /// El texto que se pega en WhatsApp.
+    /// </summary>
+    /// <remarks>
+    /// Lleva los tags uno a uno a propósito: es lo que el huésped enseña si
+    /// manda a un tercero a recoger, y un «6 piezas» sin desglose no sirve
+    /// para comprobar nada en el mostrador.
+    /// </remarks>
+    private string Receipt(LuggageTicket ticket)
+    {
+        var lines = new List<string>
+        {
+            $"*AuraStay · Guardaequipaje*",
+            $"Folio: {ticket.Code}",
+            $"Huésped: {ticket.GuestName}",
+            $"Recibido: {ticket.ReceivedAt:dd/MM/yyyy HH:mm}",
+            $"Bodega: {Store.RackName(ticket.RackId)}"
+        };
+
+        if (ticket.StayLabel is { } stay)
+            lines.Add($"Estancia: {stay}");
+
+        lines.Add("");
+        lines.Add(ticket.PiecesLabel);
+
+        lines.AddRange(ticket.Pieces.Select(p =>
+            $"· {p.Tag} — {p.Title}{(p.IsFragile ? " (frágil)" : "")}"));
+
+        lines.Add("");
+        lines.Add("Presenta este folio para retirar tu equipaje.");
+
+        return string.Join("\n", lines);
+    }
+}

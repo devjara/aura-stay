@@ -1,5 +1,6 @@
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
+using AuraStay.Web.Features.Restaurant.TableBookings;
 using AuraStay.Web.Features.Restaurant.TableBookings.Models;
 using Xunit;
 
@@ -220,6 +221,263 @@ public class TableBookingTests
 
         Assert.True(closed.IsClosed);
         Assert.False(empty.IsClosed);
+    }
+
+    /// <summary>
+    /// La tira distingue tres estados, no dos.
+    /// </summary>
+    /// <remarks>
+    /// Cerrado, abierto y sin nadie, y abierto con mesas. El del medio es el
+    /// que se perdía: con el comedor abierto y vacío la barra al 0 % es
+    /// cierta, pero sin escribirlo se lee igual que un día de cierre, y el
+    /// encargado da por cerrado un restaurante que está esperando gente.
+    /// </remarks>
+    [Fact]
+    public void An_open_but_empty_venue_is_its_own_state()
+    {
+        var closed = new VenueOccupancy(Guid.NewGuid(), "Kōji", 0, 0, null);
+        var empty = new VenueOccupancy(Guid.NewGuid(), "Olivo", 0, 0,
+            new SlotCapacity(At(13, 30), MealPeriod.Lunch, 0, 36));
+        var busy = new VenueOccupancy(Guid.NewGuid(), "Brasa", 11, 7,
+            new SlotCapacity(At(20, 30), MealPeriod.Dinner, 11, 48));
+
+        Assert.False(closed.IsEmpty);
+        Assert.True(empty.IsEmpty);
+        Assert.False(busy.IsEmpty);
+    }
+
+    /// <summary>
+    /// El pie de cada bloque dice que la hora es el pico, no la apertura.
+    /// </summary>
+    /// <remarks>
+    /// Un «20:30» suelto debajo del nombre parece la hora a la que abre el
+    /// restaurante. Lo que marca es el turno más cargado.
+    /// </remarks>
+    [Fact]
+    public void The_meter_names_its_hour_as_the_peak()
+    {
+        var busy = new VenueOccupancy(Guid.NewGuid(), "Brasa", 11, 7,
+            new SlotCapacity(At(20, 30), MealPeriod.Dinner, 11, 48));
+
+        Assert.Equal("Pico 20:30 · 11 / 48", busy.PeakLabel);
+        Assert.Equal("11 comensales", busy.GuestsLabel);
+        Assert.Equal("7 mesas", busy.ReservationsLabel);
+    }
+
+    /// <summary>Un restaurante con una sola mesa no tiene «1 mesas».</summary>
+    [Fact]
+    public void A_venue_with_one_table_reads_in_the_singular()
+    {
+        var one = new VenueOccupancy(Guid.NewGuid(), "Alba", 1, 1,
+            new SlotCapacity(At(8, 0), MealPeriod.Breakfast, 1, 90));
+
+        Assert.Equal("1 comensal", one.GuestsLabel);
+        Assert.Equal("1 mesa", one.ReservationsLabel);
+    }
+
+    /// <summary>
+    /// La mini-gráfica solo dibuja los horarios que tienen gente.
+    /// </summary>
+    /// <remarks>
+    /// Una barra de altura cero no es un dato: es una muesca que se cuenta
+    /// como horario y ensucia la lectura de los que sí importan. Lo que queda
+    /// libre ya lo dice el anillo.
+    /// </remarks>
+    [Fact]
+    public void The_mini_chart_only_draws_seatings_that_have_people()
+    {
+        var venue = new VenueOccupancy(Guid.NewGuid(), "Brasa", 11, 4,
+            new SlotCapacity(At(20, 30), MealPeriod.Dinner, 11, 48),
+            Slots:
+            [
+                new SlotCapacity(At(18, 30), MealPeriod.Dinner, 6, 48),
+                new SlotCapacity(At(19, 30), MealPeriod.Dinner, 0, 48),
+                new SlotCapacity(At(20, 30), MealPeriod.Dinner, 11, 48),
+                new SlotCapacity(At(21, 30), MealPeriod.Dinner, 0, 48)
+            ]);
+
+        Assert.Equal([At(18, 30), At(20, 30)], venue.BookedSlots.Select(s => s.Slot));
+    }
+
+    /// <summary>
+    /// Las barritas salen en orden de reloj, no en el que vinieran.
+    /// </summary>
+    /// <remarks>
+    /// Una gráfica de horarios desordenada no es una gráfica: el pico de la
+    /// cena aparecería a la izquierda del desayuno y la forma del servicio
+    /// diría lo contrario de lo que pasó.
+    /// </remarks>
+    [Fact]
+    public void The_mini_chart_runs_in_clock_order()
+    {
+        var venue = new VenueOccupancy(Guid.NewGuid(), "Alba", 9, 3, null,
+            Slots:
+            [
+                new SlotCapacity(At(20, 30), MealPeriod.Dinner, 4, 90),
+                new SlotCapacity(At(7, 0), MealPeriod.Breakfast, 2, 90),
+                new SlotCapacity(At(13, 0), MealPeriod.Lunch, 3, 90)
+            ]);
+
+        Assert.Equal([At(7, 0), At(13, 0), At(20, 30)], venue.BookedSlots.Select(s => s.Slot));
+    }
+
+    /// <summary>
+    /// El detalle de una barrita se basta solo.
+    /// </summary>
+    /// <remarks>
+    /// Es lo único que el ratón enseña de ella. Una barra de tres píxeles no
+    /// dice de qué hora es, y contar barras hasta la tercera no es forma de
+    /// saber si la cena cabe.
+    /// </remarks>
+    [Fact]
+    public void A_bar_tooltip_stands_on_its_own()
+    {
+        var slot = new SlotCapacity(At(20, 30), MealPeriod.Dinner, 11, 48);
+
+        Assert.Equal("20:30 · 11 / 48 comensales (23 %)", slot.DetailLabel);
+    }
+
+    /// <summary>El techo de cada sentada, para la tarjeta.</summary>
+    [Fact]
+    public void The_card_states_the_seating_capacity()
+    {
+        var venue = new VenueOccupancy(Guid.NewGuid(), "Brasa", 11, 4,
+            new SlotCapacity(At(20, 30), MealPeriod.Dinner, 11, 48));
+
+        Assert.Equal("Cap. 48/turno", venue.CapacityLabel);
+        Assert.Equal(23, venue.Percent);
+    }
+
+    /// <summary>
+    /// El cerrado dice cuándo vuelve, y se calla si no lo sabe.
+    /// </summary>
+    /// <remarks>
+    /// «No opera este día» a secas deja sin el paso siguiente a quien busca
+    /// mesa. Pero un restaurante apagado para la temporada no tiene próxima
+    /// apertura que prometer, y ahí una fecha inventada es peor que el
+    /// silencio.
+    /// </remarks>
+    [Fact]
+    public void A_closed_card_promises_a_reopening_only_when_there_is_one()
+    {
+        var reopens = new VenueOccupancy(Guid.NewGuid(), "Kōji", 0, 0, null,
+            NextOpening: new DateTime(2026, 12, 1, 18, 30, 0));
+
+        var dark = new VenueOccupancy(Guid.NewGuid(), "Kōji", 0, 0, null);
+
+        Assert.Contains("18:30", reopens.NextOpeningLabel);
+        Assert.StartsWith("Próxima apertura:", reopens.NextOpeningLabel);
+        Assert.Equal("", dark.NextOpeningLabel);
+    }
+
+    /// <summary>
+    /// Un restaurante cerrado no tiene pico que enseñar.
+    /// </summary>
+    /// <remarks>
+    /// Cadena vacía y no una hora inventada: el bloque de un día de cierre
+    /// pinta «No abre este día» y no llega a usarla, pero una hora falsa ahí
+    /// dentro es la que aparece el día que alguien reordene la plantilla.
+    /// </remarks>
+    [Fact]
+    public void A_closed_venue_has_no_peak_to_show()
+    {
+        var closed = new VenueOccupancy(Guid.NewGuid(), "Kōji", 0, 0, null);
+
+        Assert.Equal("", closed.PeakLabel);
+    }
+
+    /// <summary>
+    /// En la agenda se enseña lo que queda, en singular cuando queda uno.
+    /// </summary>
+    /// <remarks>
+    /// Es la frase que se le dice al huésped sin reserva, y «Quedan 1 lugares»
+    /// delante de un cliente es la clase de detalle que hace dudar del resto
+    /// del número.
+    /// </remarks>
+    [Theory]
+    [InlineData(32, 48, "Quedan 16 lugares")]
+    [InlineData(47, 48, "Queda 1 lugar")]
+    [InlineData(48, 48, "Sin lugares")]
+    [InlineData(54, 48, "Sin lugares")]
+    public void The_agenda_headlines_the_seats_that_are_left(int booked, int max, string expected)
+    {
+        var slot = new SlotCapacity(At(20, 30), MealPeriod.Dinner, booked, max);
+
+        Assert.Equal(expected, slot.RemainingLabel);
+    }
+
+    /// <summary>
+    /// Las cuatro señales del cupo cuentan la misma historia.
+    /// </summary>
+    /// <remarks>
+    /// Pastilla, barra, filo y texto salen de los mismos dos umbrales. Si una
+    /// se calculara aparte, un día habría un filo verde con la pastilla en
+    /// rojo y nadie sabría cuál creer.
+    /// </remarks>
+    [Theory]
+    [InlineData(10, 48, "success")]
+    [InlineData(39, 48, "warning")]
+    [InlineData(48, 48, "danger")]
+    public void Every_capacity_cue_agrees_on_the_colour(int booked, int max, string colour)
+    {
+        var slot = new SlotCapacity(At(20, 30), MealPeriod.Dinner, booked, max);
+
+        Assert.Contains(colour, slot.BadgeClass);
+        Assert.Equal($"bg-{colour}", slot.BarClass);
+        Assert.Equal($"border-{colour}", slot.BorderClass);
+        Assert.Equal($"text-{colour}", slot.TextClass);
+    }
+
+    // ──────────────────── el horario en curso de la agenda ────────────────────
+
+    /// <summary>
+    /// Un horario está en curso durante su hora, y ni un minuto más.
+    /// </summary>
+    /// <remarks>
+    /// La ventana es cerrada por la izquierda y abierta por la derecha: a las
+    /// 20:30 en punto empieza el de las 20:30, y a las 21:30 en punto ya le
+    /// toca al siguiente. Con los dos bordes cerrados habría dos horarios
+    /// marcados «en curso» a la vez.
+    /// </remarks>
+    [Theory]
+    [InlineData(19, 45, SlotPhase.Upcoming)]
+    [InlineData(20, 29, SlotPhase.Upcoming)]
+    [InlineData(20, 30, SlotPhase.Current)]
+    [InlineData(21, 29, SlotPhase.Current)]
+    [InlineData(21, 30, SlotPhase.Past)]
+    [InlineData(23, 00, SlotPhase.Past)]
+    public void A_seating_is_current_for_exactly_its_own_hour(int hour, int minute, SlotPhase expected)
+    {
+        Assert.Equal(expected, SlotTiming.PhaseOf(At(20, 30), At(hour, minute)));
+    }
+
+    /// <summary>
+    /// La última sentada de la noche no se da por pasada al cruzar las 00:00.
+    /// </summary>
+    /// <remarks>
+    /// <c>TimeOnly.Add</c> da la vuelta a medianoche, así que un horario de
+    /// las 23:30 se comparaba contra las 00:30 y a las 23:45 salía «ya pasó»
+    /// estando en plena sentada. Un bar que cierre a la una lo habría
+    /// enseñado mal cada noche.
+    /// </remarks>
+    [Fact]
+    public void The_last_seating_of_the_night_does_not_wrap_around_midnight()
+    {
+        Assert.Equal(SlotPhase.Current, SlotTiming.PhaseOf(At(23, 30), At(23, 45)));
+        Assert.Equal(SlotPhase.Upcoming, SlotTiming.PhaseOf(At(23, 30), At(0, 15)));
+    }
+
+    /// <summary>
+    /// Una fecha que no es hoy no tiene horario en curso.
+    /// </summary>
+    /// <remarks>
+    /// Sin reloj no se marca nada: teñir de pasada la agenda de ayer entera
+    /// estorba justo cuando lo que se va a hacer es corregirla.
+    /// </remarks>
+    [Fact]
+    public void A_date_that_is_not_today_has_no_current_seating()
+    {
+        Assert.Null(SlotTiming.PhaseOf(At(20, 30), null));
     }
 
     // ───────────────────────── estados y acciones ─────────────────────────
@@ -451,5 +709,100 @@ public class TableBookingTests
     public void Only_real_notes_raise_the_kitchen_alert(string? notes, bool expected)
     {
         Assert.Equal(expected, BookingWith(TableStatus.Confirmed, notes: notes).HasDietaryNotes);
+    }
+
+    // ────────────────── los recuentos de la agenda por turno ──────────────────
+
+    /// <summary>
+    /// El resumen de un horario cuenta mesas vivas, no filas.
+    /// </summary>
+    /// <remarks>
+    /// Una cancelación y un no-show siguen en la lista para poder revisarlos,
+    /// pero contarlos como mesa diría que el comedor está más lleno de lo que
+    /// está, que es el mismo error que ya libera el cupo en
+    /// <see cref="TableBooking.IsActive"/>. Aquí había dos sitios donde
+    /// equivocarse: el recuento de la cabecera y el del bloque.
+    /// </remarks>
+    [Fact]
+    public void The_seating_summary_counts_live_tables_only()
+    {
+        var group = new SlotAgenda.SlotGroup(
+            new SlotCapacity(At(20, 30), MealPeriod.Dinner, 9, 48),
+            [
+                BookingWith(TableStatus.Pending, party: 2),
+                BookingWith(TableStatus.Confirmed, party: 3),
+                BookingWith(TableStatus.Seated, party: 4),
+                BookingWith(TableStatus.Cancelled, party: 6),
+                BookingWith(TableStatus.NoShow, party: 8)
+            ]);
+
+        Assert.Equal(3, group.Tables);
+        Assert.Equal(9, group.Guests);
+        Assert.Equal(1, group.Pending);
+        Assert.Equal(1, group.Seated);
+    }
+
+    /// <summary>
+    /// La alergia de una mesa cancelada no se le canta a cocina.
+    /// </summary>
+    /// <remarks>
+    /// Es el aviso rojo del bloque. Un «1 alergia» que viene de una mesa que
+    /// no va a venir manda a preguntar por una comanda que no existe.
+    /// </remarks>
+    [Fact]
+    public void A_cancelled_table_raises_no_kitchen_alert()
+    {
+        var group = new SlotAgenda.SlotGroup(
+            new SlotCapacity(At(20, 30), MealPeriod.Dinner, 2, 48),
+            [
+                BookingWith(TableStatus.Cancelled, notes: "Alergia a mariscos"),
+                BookingWith(TableStatus.Confirmed, notes: "Sin gluten")
+            ]);
+
+        Assert.Equal(1, group.Alerts);
+        Assert.Equal("1 alergia", group.AlertsLabel);
+    }
+
+    /// <summary>
+    /// La cabecera del restaurante suma sus horarios, sin recontar por su cuenta.
+    /// </summary>
+    /// <remarks>
+    /// Dos recuentos del mismo día acabarían discrepando el día que cambie el
+    /// criterio de qué mesa cuenta, y la cabecera es justo donde no se
+    /// comprueba porque parece un rótulo.
+    /// </remarks>
+    [Fact]
+    public void A_venue_header_adds_up_its_own_seatings()
+    {
+        var lunch = new SlotAgenda.SlotGroup(
+            new SlotCapacity(At(13, 30), MealPeriod.Lunch, 4, 36),
+            [BookingWith(TableStatus.Confirmed, party: 4)]);
+
+        var dinner = new SlotAgenda.SlotGroup(
+            new SlotCapacity(At(20, 30), MealPeriod.Dinner, 2, 36),
+            [
+                BookingWith(TableStatus.Pending, party: 2),
+                BookingWith(TableStatus.Cancelled, party: 9)
+            ]);
+
+        var venue = new SlotAgenda.VenueGroup(VenueWith(36), [lunch, dinner]);
+
+        Assert.Equal(2, venue.Tables);
+        Assert.Equal(6, venue.Guests);
+        Assert.Equal(1, venue.Pending);
+        Assert.Equal("2 mesas", venue.TablesLabel);
+        Assert.Equal("6 comensales", venue.GuestsLabel);
+    }
+
+    /// <summary>Un comensal solo no son «1 comensales».</summary>
+    [Fact]
+    public void A_single_diner_reads_in_the_singular_in_the_agenda()
+    {
+        var group = new SlotAgenda.SlotGroup(
+            new SlotCapacity(At(20, 30), MealPeriod.Dinner, 1, 48),
+            [BookingWith(TableStatus.Confirmed, party: 1)]);
+
+        Assert.Equal("1 mesa", group.TablesLabel);
+        Assert.Equal("1 comensal", group.GuestsLabel);
     }
 }

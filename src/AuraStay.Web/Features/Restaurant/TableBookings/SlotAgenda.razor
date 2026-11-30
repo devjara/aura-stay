@@ -1,9 +1,17 @@
 @* Vista de hostess: por restaurante y, dentro, por horario, con el cupo en la
    cabecera de cada bloque.
 
-   Es la pantalla que se mira de pie en la puerta, así que todo lo que hace
-   falta —cuánto queda, quién viene, qué no puede comer— se ve sin abrir nada,
-   y las tres acciones del turno son de un clic. *@
+   Es la pantalla que se mira de pie en la puerta, con un huésped delante, así
+   que está ordenada por las tres preguntas que se hacen en ese orden:
+
+     1. ¿En qué horario estamos? → la hora en grande y el distintivo «Ahora».
+     2. ¿Cabe uno más?           → «Quedan N lugares» y el filo de color.
+     3. ¿Quién viene y qué no puede comer? → las tarjetas, con la alergia
+                                             entera y sin truncar.
+
+   Lo que se responde de un vistazo no se abre: el filo de color, el número de
+   lugares y el aviso de dieta se ven sin pulsar nada, y las tres acciones del
+   turno son de un clic. *@
 
 @if (Groups.Count == 0)
 {
@@ -24,141 +32,272 @@
 {
     <div class="card custom-card mb-3" @key="group.Venue.Id">
 
-        <div class="card-header justify-content-between">
+        @* Cabecera del restaurante: el resumen del día antes de bajar al
+           detalle. Quien abre esta pantalla para saber «cómo va el Brasa» se
+           queda aquí y no tiene que sumar bloques. *@
+        <div class="card-header justify-content-between flex-wrap gap-2">
             <div class="card-title">
                 <i class="ti ti-tools-kitchen-2 me-2"></i>@group.Venue.Name
                 <span class="text-muted fs-11 fw-normal ms-2">@group.Venue.CuisineType</span>
             </div>
-            <span class="text-muted fs-11">
-                Aforo de @group.Venue.MaxCapacityPerSlot comensales por turno
-            </span>
+
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <span class="badge bg-primary-transparent text-primary fs-10">
+                    <i class="ti ti-armchair me-1"></i>@group.TablesLabel
+                </span>
+                <span class="badge bg-primary-transparent text-primary fs-10">
+                    <i class="ti ti-users me-1"></i>@group.GuestsLabel
+                </span>
+
+                @* Pendientes y alergias solo salen si hay: un «0 por
+                   confirmar» permanente enseña a no mirar la cabecera, y
+                   entonces el día que diga 3 tampoco se mira. *@
+                @if (group.Pending > 0)
+                {
+                    <span class="badge bg-warning-transparent text-warning fs-10">
+                        <i class="ti ti-clock me-1"></i>@group.PendingLabel
+                    </span>
+                }
+                @if (group.Alerts > 0)
+                {
+                    <span class="badge bg-danger-transparent text-danger fs-10">
+                        <i class="ti ti-alert-triangle me-1"></i>@group.AlertsLabel
+                    </span>
+                }
+
+                <span class="text-muted fs-11 ms-1">
+                    Aforo de @group.Venue.MaxCapacityPerSlot por turno
+                </span>
+            </div>
         </div>
 
-        <div class="card-body">
+        <div class="card-body p-0">
             @foreach (var slot in group.Slots)
             {
-                <div class="mb-3" @key="@($"{group.Venue.Id}-{slot.Capacity.Slot}")">
+                @* El filo izquierdo lleva el color del cupo y el bloque actual
+                   se enmarca en primario. Son dos señales distintas porque son
+                   dos preguntas distintas: «¿cabe gente?» y «¿es ahora?». Un
+                   solo color para las dos obligaría a elegir cuál se pierde. *@
+                <div class="border-start border-3 @slot.Capacity.BorderClass @slot.RowClass"
+                     @key="@($"{group.Venue.Id}-{slot.Capacity.Slot}")">
 
-                    @* Cabecera del horario: medidor, pill y el «+» que crea
-                       ya con restaurante y hora puestos. Abrir el modal vacío
-                       desde aquí obligaría a reescribir lo que la pantalla ya
-                       sabe. *@
-                    <div class="d-flex align-items-center justify-content-between border-bottom pb-2 mb-2">
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="fw-semibold">@slot.Capacity.Slot.ToString("HH\\:mm")</span>
-                            <span class="badge @slot.Capacity.Period.BadgeClass() fs-10">
-                                @slot.Capacity.Period.Label()
-                            </span>
+                    @* Un horario vacío respira menos: sigue estando a la vista
+                       —saber que a las 22:00 no hay nadie es media razón para
+                       abrir esta pantalla— pero no ocupa lo que uno lleno. *@
+                    <div class="px-3 @(slot.Bookings.Count == 0 ? "py-2" : "py-3")">
+
+                        <!-- Cabecera del horario -->
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-2">
+
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                @* La hora en grande: es la clave por la que se
+                                   recorre la agenda con el dedo. *@
+                                <span class="fw-semibold fs-16 lh-1 @slot.TimeClass">
+                                    @slot.Capacity.Slot.ToString("HH\\:mm")
+                                </span>
+
+                                <span class="badge @slot.Capacity.Period.BadgeClass() fs-10">
+                                    <i class="@slot.Capacity.Period.Icon() me-1"></i>@slot.Capacity.Period.Label()
+                                </span>
+
+                                @if (slot.Phase is SlotPhase.Current)
+                                {
+                                    <span class="badge bg-primary fs-10">
+                                        <i class="ti ti-player-play me-1"></i>En curso
+                                    </span>
+                                }
+                                else if (slot.Phase is SlotPhase.Past)
+                                {
+                                    <span class="badge bg-dark-transparent text-muted fs-10">
+                                        Ya pasó
+                                    </span>
+                                }
+                            </div>
+
+                            <div class="d-flex align-items-center gap-3 flex-wrap">
+
+                                @* Lo que queda, en texto y con su color: es lo
+                                   que se contesta al huésped sin reserva. *@
+                                <div class="text-end lh-sm">
+                                    <span class="fw-semibold fs-12 d-block @slot.Capacity.TextClass">
+                                        @slot.Capacity.RemainingLabel
+                                    </span>
+                                    <span class="text-muted fs-11">@slot.Capacity.Meter</span>
+                                </div>
+
+                                <div class="progress progress-sm flex-shrink-0"
+                                     style="width: 7rem;"
+                                     role="progressbar"
+                                     aria-label="@($"Ocupación de las {slot.Capacity.Slot:HH\\:mm}")"
+                                     aria-valuenow="@slot.Capacity.Percent"
+                                     aria-valuemin="0"
+                                     aria-valuemax="100">
+                                    <div class="progress-bar @slot.Capacity.BarClass"
+                                         style="width: @(slot.Capacity.Percent)%"></div>
+                                </div>
+
+                                @* El botón lleva etiqueta y no solo el «+»:
+                                   quien opera la puerta no es quien construyó
+                                   la pantalla, y un icono suelto se pulsa por
+                                   ensayo. Crea ya con restaurante y hora
+                                   puestos: abrir el modal vacío desde aquí
+                                   obligaría a reescribir lo que la pantalla ya
+                                   sabe. *@
+                                <button type="button" class="btn btn-sm btn-primary-light flex-shrink-0"
+                                        disabled="@slot.Capacity.IsFull"
+                                        title="@(slot.Capacity.IsFull
+                                            ? "Este horario está lleno"
+                                            : $"Nueva reserva en {group.Venue.Name} a las {slot.Capacity.Slot:HH\\:mm}")"
+                                        aria-label="@($"Nueva reserva en {group.Venue.Name} a las {slot.Capacity.Slot:HH\\:mm}")"
+                                        @onclick="() => OnQuickAdd.InvokeAsync((group.Venue.Id, slot.Capacity.Slot))">
+                                    <i class="ti ti-plus me-1"></i>Mesa
+                                </button>
+                            </div>
                         </div>
 
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="text-muted fs-11">@slot.Capacity.Meter</span>
-                            <span class="badge @slot.Capacity.BadgeClass fs-10">@slot.Capacity.Label</span>
+                        @* Segunda línea del horario: el desglose que la
+                           cabecera del restaurante da sumado. Solo cuando hay
+                           algo que desglosar. *@
+                        @if (slot.Tables > 0)
+                        {
+                            <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+                                <span class="text-muted fs-11">
+                                    @slot.TablesLabel · @slot.GuestsLabel
+                                </span>
 
-                            <button type="button" class="btn btn-sm btn-icon btn-primary-light"
-                                    disabled="@slot.Capacity.IsFull"
-                                    title="@(slot.Capacity.IsFull
-                                        ? "Este horario está lleno"
-                                        : $"Nueva reserva en {group.Venue.Name} a las {slot.Capacity.Slot:HH\\:mm}")"
-                                    aria-label="@($"Nueva reserva en {group.Venue.Name} a las {slot.Capacity.Slot:HH\\:mm}")"
-                                    @onclick="() => OnQuickAdd.InvokeAsync((group.Venue.Id, slot.Capacity.Slot))">
-                                <i class="ti ti-plus"></i>
-                            </button>
-                        </div>
-                    </div>
+                                @if (slot.Pending > 0)
+                                {
+                                    <span class="badge bg-warning-transparent text-warning fs-10">
+                                        <i class="ti ti-clock me-1"></i>@slot.PendingLabel
+                                    </span>
+                                }
+                                @if (slot.Seated > 0)
+                                {
+                                    <span class="badge bg-success-transparent text-success fs-10">
+                                        <i class="ti ti-armchair me-1"></i>@slot.SeatedLabel
+                                    </span>
+                                }
+                                @if (slot.Alerts > 0)
+                                {
+                                    <span class="badge bg-danger-transparent text-danger fs-10">
+                                        <i class="ti ti-alert-triangle me-1"></i>@slot.AlertsLabel
+                                    </span>
+                                }
+                            </div>
+                        }
 
-                    <div class="progress progress-xs mb-3"
-                         role="progressbar"
-                         aria-label="@($"Ocupación de las {slot.Capacity.Slot:HH\\:mm}")"
-                         aria-valuenow="@slot.Capacity.Percent"
-                         aria-valuemin="0"
-                         aria-valuemax="100">
-                        <div class="progress-bar @slot.Capacity.BarClass"
-                             style="width: @(slot.Capacity.Percent)%"></div>
-                    </div>
+                        @if (slot.Bookings.Count == 0)
+                        {
+                            @* El vacío de un horario que ya pasó y el de uno
+                               que no ha empezado no son el mismo hecho: en el
+                               primero no vino nadie y en el segundo todavía
+                               puede venir. *@
+                            <p class="text-muted fs-11 mb-0">
+                                @(slot.Phase is SlotPhase.Past
+                                    ? "No se sentó nadie en este horario."
+                                    : "Sin reservas en este horario.")
+                            </p>
+                        }
+                        else
+                        {
+                            <div class="row g-2">
+                                @foreach (var row in slot.Bookings)
+                                {
+                                    <div class="col-xl-4 col-md-6" @key="row.Id">
+                                        @* Filo de color por estado: de lejos se
+                                           distingue la mesa sentada de la que
+                                           falta por confirmar sin leer la
+                                           pastilla. Solo el filo izquierdo y no
+                                           el marco entero, que competiría con
+                                           la alerta de alergia de dentro. *@
+                                        <div class="seating-card @StatusAccent(row.Status) p-2 h-100 @(row.IsActive ? "" : "opacity-50")">
 
-                    @if (slot.Bookings.Count == 0)
-                    {
-                        <p class="text-muted fs-11 mb-0">Sin reservas en este horario.</p>
-                    }
-                    else
-                    {
-                        <div class="row g-2">
-                            @foreach (var row in slot.Bookings)
-                            {
-                                <div class="col-xl-4 col-md-6" @key="row.Id">
-                                    <div class="border rounded p-2 h-100 @(row.IsActive ? "" : "opacity-50")">
-
-                                        <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
-                                            <span class="fw-semibold fs-12 text-truncate">@row.GuestName</span>
-                                            <span class="badge bg-primary-transparent text-primary fs-10 flex-shrink-0">
-                                                <i class="ti ti-users me-1"></i>@row.PartySize
-                                            </span>
-                                        </div>
-
-                                        <div class="d-flex flex-wrap gap-1 mb-1">
-                                            @if (row.IsInHouse)
-                                            {
-                                                <span class="badge bg-teal-transparent text-teal fs-10"
-                                                      title="@row.StayLabel">
-                                                    <i class="ti ti-home me-1"></i>En casa
+                                            <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                                                <span class="fw-semibold fs-12 text-truncate" title="@row.GuestName">
+                                                    @row.GuestName
                                                 </span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge bg-dark-transparent text-muted fs-10">
-                                                    <i class="ti ti-user me-1"></i>Externo
+                                                <span class="badge bg-primary-transparent text-primary fs-10 flex-shrink-0">
+                                                    <i class="ti ti-users me-1"></i>@row.PartySize
                                                 </span>
-                                            }
-
-                                            <span class="badge @row.Status.BadgeClass() fs-10">
-                                                @row.Status.Label()
-                                            </span>
-                                        </div>
-
-                                        @* La alerta de dieta va entera y no
-                                           truncada: en la puerta se lee de un
-                                           vistazo y es lo que se le canta a
-                                           cocina al sentar la mesa. *@
-                                        @if (row.HasDietaryNotes)
-                                        {
-                                            <div class="alert alert-warning py-1 px-2 fs-11 mb-1" role="alert">
-                                                <i class="ti ti-alert-triangle me-1"></i>@row.DietaryNotes
                                             </div>
-                                        }
 
-                                        <div class="btn-list d-flex gap-1">
-                                            @if (row.QuickTarget is { } target)
+                                            <div class="d-flex flex-wrap gap-1 mb-1">
+                                                <span class="badge @row.Status.BadgeClass() fs-10">
+                                                    <i class="@row.Status.Icon() me-1"></i>@row.Status.Label()
+                                                </span>
+
+                                                @if (row.IsInHouse)
+                                                {
+                                                    <span class="badge bg-teal-transparent text-teal fs-10"
+                                                          title="@row.StayLabel">
+                                                        <i class="ti ti-home me-1"></i>En casa
+                                                    </span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-dark-transparent text-muted fs-10">
+                                                        <i class="ti ti-user me-1"></i>Externo
+                                                    </span>
+                                                }
+
+                                                @* El teléfono a la vista: cuando
+                                                   una mesa no aparece, el paso
+                                                   siguiente es llamarla, y
+                                                   abrir el modal para copiar un
+                                                   número es un clic de más con
+                                                   la sala llena. *@
+                                                @if (row.GuestPhone is { Length: > 0 } phone)
+                                                {
+                                                    <span class="badge bg-light text-muted fw-normal fs-10">
+                                                        <i class="ti ti-phone me-1"></i>@phone
+                                                    </span>
+                                                }
+                                            </div>
+
+                                            @* La alerta de dieta va entera y no
+                                               truncada: en la puerta se lee de un
+                                               vistazo y es lo que se le canta a
+                                               cocina al sentar la mesa. *@
+                                            @if (row.HasDietaryNotes)
                                             {
-                                                <button type="button" class="btn btn-sm btn-primary-light flex-fill"
-                                                        aria-label="@($"{row.QuickLabel} la mesa de {row.GuestName}")"
-                                                        @onclick="() => OnTransition.InvokeAsync((row.Id, target))">
-                                                    <i class="@row.QuickIcon me-1"></i>@row.QuickLabel
-                                                </button>
+                                                <div class="alert alert-warning py-1 px-2 fs-11 mb-1" role="alert">
+                                                    <i class="ti ti-alert-triangle me-1"></i>@row.DietaryNotes
+                                                </div>
                                             }
 
-                                            @if (row.IsOpen)
-                                            {
+                                            <div class="btn-list d-flex gap-1">
+                                                @if (row.QuickTarget is { } target)
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-primary-light flex-fill"
+                                                            aria-label="@($"{row.QuickLabel} la mesa de {row.GuestName}")"
+                                                            @onclick="() => OnTransition.InvokeAsync((row.Id, target))">
+                                                        <i class="@row.QuickIcon me-1"></i>@row.QuickLabel
+                                                    </button>
+                                                }
+
+                                                @if (row.IsOpen)
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                            title="Marcar como no-show"
+                                                            aria-label="@($"Marcar como no-show la mesa de {row.GuestName}")"
+                                                            @onclick="() => OnTransition.InvokeAsync((row.Id, TableStatus.NoShow))">
+                                                        <i class="ti ti-user-x text-danger"></i>
+                                                    </button>
+                                                }
+
                                                 <button type="button" class="btn btn-sm btn-icon btn-light"
-                                                        title="Marcar como no-show"
-                                                        aria-label="@($"Marcar como no-show la mesa de {row.GuestName}")"
-                                                        @onclick="() => OnTransition.InvokeAsync((row.Id, TableStatus.NoShow))">
-                                                    <i class="ti ti-user-x text-danger"></i>
+                                                        title="Editar"
+                                                        aria-label="@($"Editar la mesa de {row.GuestName}")"
+                                                        @onclick="() => OnEdit.InvokeAsync(row)">
+                                                    <i class="ti ti-pencil"></i>
                                                 </button>
-                                            }
-
-                                            <button type="button" class="btn btn-sm btn-icon btn-light"
-                                                    title="Editar"
-                                                    aria-label="@($"Editar la mesa de {row.GuestName}")"
-                                                    @onclick="() => OnEdit.InvokeAsync(row)">
-                                                <i class="ti ti-pencil"></i>
-                                            </button>
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            }
-                        </div>
-                    }
+                                }
+                            </div>
+                        }
+                    </div>
                 </div>
             }
         </div>
@@ -167,10 +306,79 @@
 
 @code {
     /// <summary>Un restaurante con sus horarios del día.</summary>
-    public sealed record VenueGroup(Venue Venue, IReadOnlyList<SlotGroup> Slots);
+    public sealed record VenueGroup(Venue Venue, IReadOnlyList<SlotGroup> Slots)
+    {
+        /// <summary>Mesas vivas del día en este restaurante.</summary>
+        public int Tables => Slots.Sum(s => s.Tables);
+
+        /// <summary>Comensales vivos del día en este restaurante.</summary>
+        public int Guests => Slots.Sum(s => s.Guests);
+
+        public int Pending => Slots.Sum(s => s.Pending);
+
+        public int Alerts => Slots.Sum(s => s.Alerts);
+
+        public string TablesLabel => Tables == 1 ? "1 mesa" : $"{Tables} mesas";
+
+        public string GuestsLabel => Guests == 1 ? "1 comensal" : $"{Guests} comensales";
+
+        public string PendingLabel => $"{Pending} por confirmar";
+
+        public string AlertsLabel => Alerts == 1 ? "1 alergia" : $"{Alerts} alergias";
+    }
 
     /// <summary>Un horario con su cupo y las mesas que tiene.</summary>
-    public sealed record SlotGroup(SlotCapacity Capacity, IReadOnlyList<TableBooking> Bookings);
+    /// <remarks>
+    /// Los recuentos solo miran las reservas vivas, igual que el cupo: una
+    /// cancelación sigue en la lista para poder revisarla, pero contarla como
+    /// mesa diría que el comedor está más lleno de lo que está. Es el mismo
+    /// criterio de <see cref="TableBooking.IsActive"/>.
+    /// </remarks>
+    public sealed record SlotGroup(SlotCapacity Capacity, IReadOnlyList<TableBooking> Bookings)
+    {
+        /// <summary>Dónde cae este horario respecto al reloj, si la fecha es hoy.</summary>
+        public SlotPhase? Phase { get; init; }
+
+        public int Tables => Bookings.Count(b => b.IsActive);
+
+        public int Guests => Bookings.Where(b => b.IsActive).Sum(b => b.PartySize);
+
+        public int Pending => Bookings.Count(b => b.Status == TableStatus.Pending);
+
+        public int Seated => Bookings.Count(b => b.Status == TableStatus.Seated);
+
+        public int Alerts => Bookings.Count(b => b.IsActive && b.HasDietaryNotes);
+
+        public string TablesLabel => Tables == 1 ? "1 mesa" : $"{Tables} mesas";
+
+        public string GuestsLabel => Guests == 1 ? "1 comensal" : $"{Guests} comensales";
+
+        public string PendingLabel => $"{Pending} por confirmar";
+
+        public string SeatedLabel => Seated == 1 ? "1 sentada" : $"{Seated} sentadas";
+
+        public string AlertsLabel => Alerts == 1 ? "1 alergia" : $"{Alerts} alergias";
+
+        /// <summary>
+        /// El fondo del bloque entero.
+        /// </summary>
+        /// <remarks>
+        /// El horario en curso se tiñe y el resto queda limpio. Lo que ya pasó
+        /// <b>no se atenúa</b>: desde ahí se marcan los no-shows de la sentada
+        /// anterior, y una fila medio borrada es una fila que no se toca.
+        /// </remarks>
+        public string RowClass => Phase is SlotPhase.Current
+            ? "bg-primary-transparent border-bottom"
+            : "border-bottom";
+
+        /// <summary>La hora del horario en curso, en el color de marca.</summary>
+        public string TimeClass => Phase switch
+        {
+            SlotPhase.Current => "text-primary",
+            SlotPhase.Past => "text-muted",
+            _ => ""
+        };
+    }
 
     [Parameter, EditorRequired]
     public IReadOnlyList<VenueGroup> Groups { get; set; } = [];
@@ -184,4 +392,23 @@
     /// <summary>Crear en un restaurante y horario concretos.</summary>
     [Parameter]
     public EventCallback<(Guid VenueId, TimeOnly Slot)> OnQuickAdd { get; set; }
+
+    /// <summary>
+    /// El filo de color de la tarjeta según el estado de la mesa.
+    /// </summary>
+    /// <remarks>
+    /// Sigue el mismo color que <see cref="TableStatusText.BadgeClass"/> le da
+    /// a la pastilla: dos escalas distintas para el mismo estado es cómo se
+    /// acaba con una pastilla verde y un filo ámbar en la misma tarjeta. Las
+    /// clases están en <c>aurastay.css</c> porque las utilidades de Bootstrap
+    /// no saben teñir un solo lado.
+    /// </remarks>
+    private static string StatusAccent(TableStatus status) => status switch
+    {
+        TableStatus.Pending => "seating-accent-pending",
+        TableStatus.Confirmed => "seating-accent-confirmed",
+        TableStatus.Seated => "seating-accent-seated",
+        TableStatus.Cancelled => "seating-accent-cancelled",
+        _ => "seating-accent-no-show"
+    };
 }

@@ -1,4 +1,6 @@
 @using AuraStay.Web.Common.Ui
+@using FlatpickrBlazor
+@using FlatpickrBlazor.Components
 
 @* Barra de filtros en una línea. No guarda estado: emite el filtro entero
    hacia arriba y la página decide, como en el resto del panel. *@
@@ -8,18 +10,11 @@
         <div class="row g-2 align-items-center">
 
             <div class="col-xl-3 col-md-6">
-                <div class="input-group input-group-sm">
-                    <span class="input-group-text bg-transparent border-end-0">
-                        <i class="ti ti-search text-muted"></i>
-                    </span>
-                    <TextField class="form-control border-start-0 ps-0" MaxChars="80"
-                               Type="search"
-                               Placeholder="Nombre, teléfono, correo o AUR-…"
-                               AriaLabel="Buscar una reserva de mesa"
-                               Value="@Filter.Search"
-                               ValueChanged="OnSearchChanged"
-                               ValueExpression="() => Filter.Search" />
-                </div>
+                <SearchField Small="true"
+                             Placeholder="Nombre, teléfono, correo o AUR-…"
+                             AriaLabel="Buscar una reserva de mesa"
+                             Value="@Filter.Search"
+                             ValueChanged="OnSearchChanged" />
             </div>
 
             @* Navegador de fecha: un día atrás, la fecha, un día adelante y el
@@ -33,10 +28,21 @@
                         <i class="ti ti-chevron-left"></i>
                     </button>
 
-                    <input type="date" class="form-control text-center"
-                           aria-label="Fecha de la agenda"
-                           value="@Filter.Date.ToString("yyyy-MM-dd")"
-                           @onchange="OnDateChanged" />
+                    @* El Flatpickr del tema, como en el resto del panel. El
+                       <input type="date"> nativo cambia de aspecto en cada
+                       navegador y en Chrome mete su propio icono de
+                       calendario, que aquí quedaba pegado a las flechas.
+
+                       Lleva @@key con el día: el control guarda su fecha por
+                       dentro, así que sin esto las flechas y el botón «Hoy»
+                       moverían la agenda pero dejarían la fecha vieja escrita
+                       en la caja. Es lo mismo que hace la hoja del día. *@
+                    <Flatpickr class="form-control text-center"
+                               placeholder="Elige el día"
+                               aria-label="Fecha de la agenda"
+                               Options="_dateOptions"
+                               OnChange="OnDateChanged"
+                               @key="Filter.Date" />
 
                     <button type="button" class="btn btn-light"
                             aria-label="Día siguiente"
@@ -121,7 +127,26 @@
     [Parameter]
     public EventCallback<TableBookingFilter> FilterChanged { get; set; }
 
+    private FlatpickrOptions _dateOptions = new();
+
     private bool IsToday => Filter.Date == Today;
+
+    /// <summary>
+    /// Rehace las opciones del calendario cuando cambia el día.
+    /// </summary>
+    /// <remarks>
+    /// <c>DefaultDate</c> solo se lee al montar el control, por eso el
+    /// <c>@@key</c> de la plantilla lo vuelve a montar: las dos cosas van
+    /// juntas o la caja se queda en la fecha con la que nació.
+    /// </remarks>
+    protected override void OnParametersSet() =>
+        _dateOptions = new FlatpickrOptions
+        {
+            DateFormat = "Y-m-d",
+            Locale = "es",
+            EnableTime = false,
+            DefaultDate = [Filter.Date.ToString("yyyy-MM-dd")]
+        };
 
     private Task Emit(TableBookingFilter filter) => FilterChanged.InvokeAsync(filter);
 
@@ -134,16 +159,33 @@
     private Task GoToday() => Emit(Filter with { Date = Today });
 
     /// <summary>
-    /// Una fecha vacía o ilegible no mueve la agenda.
+    /// El calendario eligió día.
     /// </summary>
     /// <remarks>
-    /// El <c>input[type=date]</c> manda cadena vacía mientras se teclea el año,
-    /// y aceptarla dejaría la pantalla en el día cero sin que nadie lo pidiera.
+    /// <para>
+    /// La lista llega vacía cuando se borra la caja, y aceptar eso dejaría la
+    /// pantalla en el día cero sin que nadie lo pidiera.
+    /// </para>
+    /// <para>
+    /// <c>OnChange</c> de Flatpickr es un <c>Action</c> y no un
+    /// <c>EventCallback</c>, así que hay que volver al contexto del circuito a
+    /// mano para emitir y redibujar. Sin el <c>InvokeAsync</c> el filtro
+    /// cambia y la pantalla no se entera.
+    /// </para>
     /// </remarks>
-    private Task OnDateChanged(ChangeEventArgs e) =>
-        DateOnly.TryParse(e.Value?.ToString(), out var date)
-            ? Emit(Filter with { Date = date })
-            : Task.CompletedTask;
+    private void OnDateChanged(List<DateTimeOffset> dates)
+    {
+        if (dates.Count == 0)
+            return;
+
+        var date = DateOnly.FromDateTime(dates[0].Date);
+
+        _ = InvokeAsync(async () =>
+        {
+            await Emit(Filter with { Date = date });
+            StateHasChanged();
+        });
+    }
 
     private Task OnVenueChanged(ChangeEventArgs e) =>
         Emit(Filter with

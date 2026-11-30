@@ -398,3 +398,418 @@
             rgba(7, 42, 38, .88) 100%);
     }
 }
+
+/* ─────────────────────── Agenda por turno de mesas ───────────────────────
+
+   La tarjeta de comensal lleva el estado en un filo izquierdo y nada más. Con
+   las utilidades de Bootstrap no sale: `border-success` tiñe los cuatro lados
+   y la tarjeta acaba enmarcada en verde, que grita tanto como la alerta de
+   alergia que lleva dentro y compite con ella.
+
+   El color entra por una variable y no por una regla por estado, para que
+   añadir un estado sea una clase de una línea y no otra escalera de colores
+   que se desincronice con TableStatusText. */
+
+.seating-card {
+    border: 1px solid var(--default-border);
+    border-left: .25rem solid var(--seating-accent, var(--default-border));
+    border-radius: .35rem;
+}
+
+.seating-accent-pending { --seating-accent: rgb(var(--warning-rgb)); }
+.seating-accent-confirmed { --seating-accent: rgb(var(--info-rgb)); }
+.seating-accent-seated { --seating-accent: rgb(var(--success-rgb)); }
+.seating-accent-no-show { --seating-accent: rgb(var(--danger-rgb)); }
+
+/* La cancelada se queda con el filo neutro: ya va atenuada entera, y un filo
+   de color sobre una tarjeta apagada la devuelve a la vista. */
+.seating-accent-cancelled { --seating-accent: var(--default-border); }
+
+/* ──────────────────────── Aforo por restaurante ────────────────────────────
+
+   Cuatro tarjetas con tres lecturas a distintas distancias: el filo y el
+   anillo de lejos, los dos números de cerca, y las barritas para saber a qué
+   hora se concentra el servicio.
+
+   El filo izquierdo dice el aforo y el borde completo dice si la tarjeta está
+   seleccionada. Son dos señales separadas porque son dos preguntas distintas,
+   y un solo color para las dos pierde una de ellas. */
+
+/* El punto de color de la leyenda. */
+.occupancy-dot {
+    width: .5rem;
+    height: .5rem;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+/* La tarjeta es un <button> para que entre con el tabulador, así que hay que
+   deshacerle los adornos de botón antes de vestirla. */
+.venue-card {
+    display: block;
+    width: 100%;
+    height: 100%;
+    text-align: start;
+    appearance: none;
+    background-color: var(--custom-white);
+    border: 1px solid var(--default-border);
+    border-left: 3px solid var(--default-border);
+    border-radius: .5rem;
+    padding: 1rem;
+    cursor: pointer;
+    transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+
+.venue-card:hover {
+    border-color: rgba(var(--primary-rgb), .45);
+    box-shadow: 0 .25rem .75rem rgba(var(--primary-rgb), .1);
+}
+
+/* El foco del teclado no se hereda del botón: sin esto, tabular por las
+   cuatro tarjetas no deja ver en cuál estás. */
+.venue-card:focus-visible {
+    outline: 2px solid rgb(var(--primary-rgb));
+    outline-offset: 2px;
+}
+
+.venue-card-success { border-left-color: rgb(var(--success-rgb)); }
+.venue-card-warning { border-left-color: rgb(var(--warning-rgb)); }
+.venue-card-danger { border-left-color: rgb(var(--danger-rgb)); }
+
+/* Cerrado: punteado y apagado, pero legible. No se esconde porque saber que
+   Kōji no abre hoy es parte de la respuesta. */
+.venue-card-closed-state {
+    background-color: var(--default-background);
+    border-style: dashed;
+    border-left-style: dashed;
+    opacity: .75;
+}
+
+.venue-card-selected {
+    border-color: rgb(var(--primary-rgb));
+    background-color: rgba(var(--primary-rgb), .06);
+}
+
+/* El filo de aforo se mantiene aun seleccionada: perderlo al pulsar dejaría
+   la tarjeta elegida como la única sin decir si cabe gente. */
+.venue-card-selected.venue-card-success { border-left-color: rgb(var(--success-rgb)); }
+.venue-card-selected.venue-card-warning { border-left-color: rgb(var(--warning-rgb)); }
+.venue-card-selected.venue-card-danger { border-left-color: rgb(var(--danger-rgb)); }
+
+/* ── El anillo ── */
+
+.occupancy-ring {
+    position: relative;
+    width: 56px;
+    height: 56px;
+}
+
+.occupancy-ring-track {
+    stroke: var(--default-border);
+}
+
+/* El número va centrado encima del SVG, no dentro: Razor se reserva <text>.
+   Así hereda la tipografía del tema en vez de llevar la suya. */
+.occupancy-ring-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+/* ── Las barritas por horario ── */
+
+.venue-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: .1875rem;
+    height: 28px;
+}
+
+.venue-bar {
+    flex: 1 1 0;
+    min-width: .25rem;
+    max-width: 1.25rem;
+    border-radius: .125rem;
+    background-color: var(--default-border);
+}
+
+/* Los horarios que no son el pico, en gris: el color se reserva para el que
+   manda, o cuatro barras de colores dejan de señalar nada. */
+.venue-bar-quiet {
+    background-color: rgba(var(--primary-rgb), .38);
+}
+
+/* ── El color semántico, de una vez para el trazo y para el fondo ──
+
+   El arco es un <circle>: ahí el color lo pone `stroke` y `background-color`
+   no pinta nada. La barra del pico es un <span>: ahí es al revés. Una sola
+   clase define las dos para que el anillo y su barra no puedan salir de
+   colores distintos. */
+
+.occupancy-arc-success { stroke: rgb(var(--success-rgb)); background-color: rgb(var(--success-rgb)); }
+.occupancy-arc-warning { stroke: rgb(var(--warning-rgb)); background-color: rgb(var(--warning-rgb)); }
+.occupancy-arc-danger { stroke: rgb(var(--danger-rgb)); background-color: rgb(var(--danger-rgb)); }
+.occupancy-arc-muted { stroke: var(--default-border); background-color: var(--default-border); }
+
+/* Bootstrap no trae utilidad para esto y el nombre del restaurante la
+   necesita para poder truncarse dentro del flex. */
+.min-w-0 {
+    min-width: 0;
+}
+
+/* ═══════════════════════ Escala de texto legible ═══════════════════════
+
+   El tema viene apretado: el cuerpo a .8rem (12.8 px), las tablas a 13 px y
+   las pastillas a 10 px clavados. A 10 px una pastilla de estado se adivina
+   por el color antes que por lo que dice, y esta es una pantalla que se mira
+   de pie y con prisa.
+
+   Se sube el suelo aquí y no clase por clase en las vistas: son más de
+   ochocientos usos de fs-10, fs-11 y fs-12 repartidos por el panel, y
+   cambiarlos a mano garantiza que el siguiente componente vuelva a nacer
+   pequeño. Esto es una decisión de tipografía y vive donde vive la
+   tipografía.
+
+   Nada baja de 12 px. Las diferencias de 1 px que había entre 10, 11 y 12 no
+   eran jerarquía: a ese tamaño no se distinguen, y quien separa un titular de
+   su pie es el peso y el color, no el píxel. Por eso la escala se comprime
+   abajo en vez de estirarse. */
+
+body {
+    font-size: .875rem;
+}
+
+/* El tema la marca con !important, así que hay que responder igual. */
+.table {
+    font-size: .875rem !important;
+}
+
+.badge {
+    font-size: .75rem;
+}
+
+.btn-sm,
+.btn-group-sm > .btn {
+    font-size: .8125rem;
+}
+
+.form-control-sm,
+.form-select-sm,
+.input-group-sm > .form-control,
+.input-group-sm > .form-select {
+    font-size: .8125rem;
+}
+
+/* Las utilidades van al final a propósito: una pastilla con `fs-11` escrito a
+   mano tiene que ganarle a la regla de `.badge` de aquí arriba, y entre dos
+   clases de la misma fuerza manda la última. */
+.fs-9,
+.fs-10 {
+    font-size: .75rem;
+}
+
+.fs-11 {
+    font-size: .8125rem;
+}
+
+.fs-12,
+.fs-13 {
+    font-size: .875rem;
+}
+
+/* ───────────────────────── Guardaequipaje NFC/QR ─────────────────────────
+
+   Todo lo de aquí es CSS y SVG del navegador, sin librerías: la pantalla se
+   usa en un mostrador y no puede depender de que cargue un paquete externo.
+
+   Las animaciones son lentas y de poca amplitud a propósito. Un LED que
+   parpadea fuerte en el borde del campo de visión cansa en un turno de ocho
+   horas, y lo que tiene que llamar la atención es la alerta de piezas que
+   faltan, no el adorno. */
+
+/* El punto de estado de un periférico. */
+.iot-led {
+    width: .5rem;
+    height: .5rem;
+    border-radius: 50%;
+    flex: 0 0 auto;
+    display: inline-block;
+}
+
+.iot-led-on {
+    background-color: rgb(var(--success-rgb));
+    box-shadow: 0 0 0 0 rgba(var(--success-rgb), .55);
+    animation: iot-breathe 2.4s ease-out infinite;
+}
+
+.iot-led-idle {
+    background-color: rgb(var(--warning-rgb));
+}
+
+@keyframes iot-breathe {
+    70%  { box-shadow: 0 0 0 .32rem rgba(var(--success-rgb), 0); }
+    100% { box-shadow: 0 0 0 0 rgba(var(--success-rgb), 0); }
+}
+
+/* El icono de ondas de la consola, mientras el lector escucha. */
+.nfc-pulse {
+    animation: nfc-fade 1.8s ease-in-out infinite;
+}
+
+@keyframes nfc-fade {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: .45; }
+}
+
+/* La zona de captura continua del modal de alta y la de verificación. */
+.scan-zone {
+    border: 2px dashed rgba(var(--primary-rgb), .55);
+    border-radius: .5rem;
+    background-color: rgba(var(--primary-rgb), .04);
+    transition: border-color .2s ease, background-color .2s ease;
+}
+
+.scan-zone-live {
+    animation: scan-glow 2.6s ease-in-out infinite;
+}
+
+.scan-zone-done {
+    border-style: solid;
+    border-color: rgba(var(--success-rgb), .6);
+    background-color: rgba(var(--success-rgb), .06);
+    animation: none;
+}
+
+@keyframes scan-glow {
+    0%, 100% { border-color: rgba(var(--primary-rgb), .35); }
+    50%      { border-color: rgba(var(--primary-rgb), .85); }
+}
+
+/* Chip monoespaciado de un tag. */
+.tag-chip {
+    font-family: var(--bs-font-monospace);
+    font-size: .6875rem;
+    line-height: 1.2;
+    padding: .125rem .375rem;
+    border-radius: .25rem;
+    background-color: rgba(var(--primary-rgb), .1);
+    color: rgb(var(--primary-rgb));
+    white-space: nowrap;
+}
+
+.tag-chip-fragile {
+    background-color: rgba(var(--warning-rgb), .14);
+    color: rgb(var(--warning-rgb));
+}
+
+.tag-chip-done {
+    background-color: rgba(var(--success-rgb), .14);
+    color: rgb(var(--success-rgb));
+}
+
+.tag-chip-free {
+    background-color: var(--default-background);
+    color: var(--text-muted);
+}
+
+/* Las tres bodegas de la tira, clicables para filtrar. */
+.rack-card {
+    width: 100%;
+    text-align: start;
+    border: 1px solid var(--default-border);
+    border-inline-start-width: 3px;
+    border-radius: .5rem;
+    background-color: var(--custom-white);
+    padding: .75rem;
+    transition: box-shadow .2s ease, border-color .2s ease;
+}
+
+.rack-card:hover {
+    box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .07);
+}
+
+.rack-card:focus-visible {
+    outline: 2px solid rgb(var(--primary-rgb));
+    outline-offset: 2px;
+}
+
+.rack-card-success { border-inline-start-color: rgb(var(--success-rgb)); }
+.rack-card-warning { border-inline-start-color: rgb(var(--warning-rgb)); }
+.rack-card-danger  { border-inline-start-color: rgb(var(--danger-rgb)); }
+
+.rack-card-selected {
+    border-color: rgb(var(--primary-rgb));
+    background-color: rgba(var(--primary-rgb), .06);
+}
+
+/* Fila de una pieza en el checklist de entrega. */
+.piece-row {
+    border: 1px solid var(--default-border);
+    border-inline-start: 3px solid var(--default-border);
+    border-radius: .375rem;
+}
+
+.piece-row-done {
+    border-inline-start-color: rgb(var(--success-rgb));
+    background-color: rgba(var(--success-rgb), .05);
+}
+
+.piece-row-fragile {
+    border-inline-start-color: rgb(var(--warning-rgb));
+}
+
+/* El comprobante térmico. Ancho real del papel para que la vista previa
+   valga de algo: un ticket que en pantalla cabe y en el papel no, no es una
+   vista previa. */
+.thermal-ticket {
+    font-family: var(--bs-font-monospace);
+    font-size: .6875rem;
+    line-height: 1.45;
+    color: #111;
+    background-color: #fff;
+    padding: .75rem;
+    margin-inline: auto;
+    border: 1px solid #ddd;
+}
+
+.thermal-58 { width: 58mm; }
+.thermal-80 { width: 80mm; }
+
+.thermal-rule {
+    border-block-start: 1px dashed #999;
+    margin-block: .375rem;
+}
+
+/* Al imprimir no se manda el panel entero a la impresora térmica: solo el
+   comprobante, y sin el fondo del modal. */
+@media print {
+    body * {
+        visibility: hidden;
+    }
+
+    .thermal-ticket,
+    .thermal-ticket * {
+        visibility: visible;
+    }
+
+    .thermal-ticket {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-start: 0;
+        border: 0;
+        margin: 0;
+    }
+}
+
+/* Quien pidió menos movimiento no lo quiere tampoco aquí. */
+@media (prefers-reduced-motion: reduce) {
+    .iot-led-on,
+    .nfc-pulse,
+    .scan-zone-live {
+        animation: none;
+    }
+}

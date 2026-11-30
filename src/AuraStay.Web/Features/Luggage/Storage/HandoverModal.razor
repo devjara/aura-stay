@@ -1,0 +1,340 @@
+@using AuraStay.Web.Common.Ui
+
+@* Entrega verificada pieza por pieza.
+
+   Esta es la pantalla por la que existe el módulo. El error que evita no es
+   perder una maleta: es entregar cinco de seis y que nadie se dé cuenta hasta
+   que el huésped está en el aeropuerto.
+
+   Por eso el aviso de lo que falta dice los tags y las descripciones, y no un
+   número: «faltan 2» obliga a ir a buscar cuáles, y en ese momento el
+   recepcionista tiene las manos ocupadas. *@
+
+@if (_overlay.IsMounted && Ticket is { } ticket)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="Entregar y verificar equipaje">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <div class="min-w-0">
+                        <h6 class="modal-title mb-1">
+                            <i class="ti ti-scan me-1" aria-hidden="true"></i>Entregar y verificar
+                            <span class="font-monospace ms-1">@ticket.Code</span>
+                        </h6>
+                        <span class="text-muted fs-11 d-block text-truncate">
+                            @ticket.GuestName · @RackName
+                            @if (ticket.StayLabel is { } stay)
+                            {
+                                <text> · @stay</text>
+                            }
+                        </span>
+                    </div>
+                    <button type="button" class="btn-close" aria-label="Cerrar" @onclick="OnClose"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <!-- Progreso -->
+                    <div class="d-flex align-items-baseline justify-content-between mb-1">
+                        <span class="fw-semibold fs-13">
+                            @ticket.VerifiedCount / @ticket.PieceCount piezas verificadas
+                        </span>
+                        <span class="fs-11 text-muted">@ticket.Progress %</span>
+                    </div>
+
+                    <div class="progress progress-sm mb-3" role="progressbar"
+                         aria-label="Progreso de la verificación"
+                         aria-valuenow="@ticket.VerifiedCount" aria-valuemin="0" aria-valuemax="@ticket.PieceCount">
+                        <div class="progress-bar @(ticket.IsComplete ? "bg-success" : "bg-primary")"
+                             style="width: @(ticket.Progress)%; transition: width .35s ease;"></div>
+                    </div>
+
+                    <!-- Zona de lectura -->
+                    <div class="scan-zone @(ticket.IsComplete ? "scan-zone-done" : NfcListening ? "scan-zone-live" : "") p-3 mb-3">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <i class="ti ti-nfc @(ticket.IsComplete ? "text-success" : NfcListening ? "text-primary nfc-pulse" : "text-muted")"
+                               aria-hidden="true"></i>
+                            <span class="fw-semibold fs-12 @(ticket.IsComplete ? "text-success" : "")">
+                                @(ticket.IsComplete
+                                    ? ticket.PieceCount == 1
+                                        ? "La pieza está verificada. Puedes cerrar el folio."
+                                        : $"Las {ticket.PieceCount} piezas están verificadas. Puedes cerrar el folio."
+                                    : "Acerca el tag NFC o escanea el QR de cada bulto…")
+                            </span>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <input class="form-control font-monospace flex-fill"
+                                   placeholder="TAG-01"
+                                   aria-label="Leer el tag de una pieza"
+                                   disabled="@ticket.IsComplete"
+                                   value="@_typed"
+                                   @oninput="e => _typed = e.Value?.ToString() ?? string.Empty"
+                                   @onkeydown="OnScanKey" />
+
+                            <button type="button" class="btn btn-light text-nowrap"
+                                    disabled="@ticket.IsComplete"
+                                    title="Verifica la siguiente pieza pendiente, sin lector físico"
+                                    @onclick="SimulateScan">
+                                <i class="ti ti-wifi me-1" aria-hidden="true"></i>Simular escaneo
+                            </button>
+                        </div>
+
+                        @if (_scanError is { Length: > 0 })
+                        {
+                            <span class="d-block fs-11 text-danger mt-2">
+                                <i class="ti ti-alert-circle me-1" aria-hidden="true"></i>@_scanError
+                            </span>
+                        }
+                    </div>
+
+                    <!-- Lo que falta -->
+                    @if (!ticket.IsComplete)
+                    {
+                        <div class="alert alert-warning py-2 fs-12" role="alert">
+                            <i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>
+                            <b>
+                                @(ticket.Missing.Count == 1
+                                    ? "Falta 1 pieza por verificar:"
+                                    : $"Faltan {ticket.Missing.Count} piezas por verificar:")
+                            </b>
+                            @string.Join(" · ", ticket.Missing.Select(p => p.ShortLabel))
+                        </div>
+                    }
+
+                    <!-- Checklist -->
+                    <h6 class="fw-semibold fs-13 mb-2">Piezas del folio</h6>
+
+                    <div class="d-flex flex-column gap-2">
+                        @foreach (var piece in ticket.Pieces)
+                        {
+                            <div class="piece-row d-flex align-items-center gap-2 p-2 @PieceClass(piece)"
+                                 @key="piece.Id">
+
+                                <span class="tag-chip @(piece.IsVerified ? "tag-chip-done" : piece.IsFragile ? "tag-chip-fragile" : "")">
+                                    @piece.Tag
+                                </span>
+
+                                <i class="@PieceKindText.Icon(piece.Kind) text-muted" aria-hidden="true"></i>
+
+                                <span class="flex-fill min-w-0">
+                                    <span class="d-block fs-12 fw-semibold text-truncate">@piece.Title</span>
+                                    <span class="d-block fs-10 text-muted">@PieceKindText.Label(piece.Kind)</span>
+                                </span>
+
+                                @if (piece.IsFragile)
+                                {
+                                    <span class="badge bg-warning-transparent text-warning fs-10">Frágil</span>
+                                }
+
+                                @if (piece.IsVerified)
+                                {
+                                    <span class="badge bg-success-transparent text-success fs-10">
+                                        <i class="ti ti-check me-1" aria-hidden="true"></i>@piece.VerifiedLabel
+                                    </span>
+
+                                    <button type="button" class="btn btn-sm btn-icon btn-light"
+                                            title="Deshacer: esta pieza no se ha entregado"
+                                            aria-label="Deshacer la verificación de @piece.Tag"
+                                            @onclick="() => OnUnverify.InvokeAsync(piece.Id)">
+                                        <i class="ti ti-arrow-back-up" aria-hidden="true"></i>
+                                    </button>
+                                }
+                                else
+                                {
+                                    @* El marcado a mano es el respaldo de cuando el tag
+                                       está mojado, doblado o simplemente no lee. Sin él,
+                                       un lector sucio bloquea la entrega entera. *@
+                                    <button type="button" class="btn btn-sm btn-light"
+                                            title="Marcar a mano, si el tag no lee"
+                                            @onclick="() => Verify(piece.Tag)">
+                                        Marcar
+                                    </button>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Excepción -->
+                    @if (!ticket.IsComplete)
+                    {
+                        <div class="border rounded p-2 mt-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="handover-partial"
+                                       checked="@_allowPartial"
+                                       @onchange="e => _allowPartial = e.Value is true" />
+                                <label class="form-check-label fs-12" for="handover-partial">
+                                    Autorizar entrega parcial / excepción
+                                </label>
+                            </div>
+
+                            @if (_allowPartial)
+                            {
+                                <div class="mt-2">
+                                    <label class="form-label fs-11 mb-1" for="handover-reason">
+                                        Motivo (obligatorio)
+                                    </label>
+                                    <TextField class="form-control" id="handover-reason" MaxChars="120"
+                                               Placeholder="El huésped se lleva solo las maletas y pasa mañana por el resto"
+                                               AriaLabel="Motivo de la entrega parcial"
+                                               Value="@_reason"
+                                               ValueChanged="v => _reason = v ?? string.Empty"
+                                               ValueExpression="() => _reason" />
+                                    <span class="fs-10 text-muted">
+                                        Queda escrito en el folio: mañana nadie se acuerda de por qué faltaban dos bultos.
+                                    </span>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    @if (_error is { Length: > 0 })
+                    {
+                        <div class="alert alert-danger py-2 fs-12 mt-3 mb-0" role="alert">
+                            <i class="ti ti-alert-circle me-1" aria-hidden="true"></i>@_error
+                        </div>
+                    }
+                </div>
+
+                <div class="modal-footer justify-content-between">
+                    <span class="fs-11 text-muted">
+                        Al confirmar, los @ticket.PieceCount tags vuelven al pool.
+                    </span>
+
+                    <div class="btn-list">
+                        <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">Cancelar</button>
+                        <button type="button"
+                                class="btn btn-sm @(ticket.IsComplete ? "btn-success" : "btn-warning")"
+                                disabled="@(!CanConfirm(ticket))"
+                                @onclick="ConfirmAsync">
+                            <i class="ti ti-shield-check me-1" aria-hidden="true"></i>
+                            @(ticket.IsComplete ? "Confirmar entrega y liberar tags" : "Confirmar entrega parcial")
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public LuggageTicket? Ticket { get; set; }
+
+    [Parameter]
+    public string RackName { get; set; } = "";
+
+    [Parameter]
+    public bool NfcListening { get; set; } = true;
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Un tag se leyó: devuelve la pieza verificada, o nada si no era de aquí.</summary>
+    [Parameter, EditorRequired]
+    public Func<string, LuggagePiece?> OnVerify { get; set; } = _ => null;
+
+    [Parameter]
+    public EventCallback<Guid> OnUnverify { get; set; }
+
+    /// <summary>Cierra el folio. Devuelve el error, o nada si se cerró.</summary>
+    [Parameter, EditorRequired]
+    public Func<string?, Task<string?>> OnConfirm { get; set; } = _ => Task.FromResult<string?>(null);
+
+    private OverlayAnimator _overlay = null!;
+
+    private string _typed = "";
+    private bool _allowPartial;
+    private string _reason = "";
+    private string? _scanError;
+    private string? _error;
+
+    protected override void OnInitialized() =>
+        _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            if (!_overlay.IsMounted)
+            {
+                _typed = "";
+                _allowPartial = false;
+                _reason = "";
+                _scanError = null;
+                _error = null;
+                _overlay.RequestOpen();
+            }
+        }
+        else if (_overlay.IsMounted)
+        {
+            await _overlay.LeaveAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    private bool CanConfirm(LuggageTicket ticket) =>
+        ticket.IsComplete || (_allowPartial && !string.IsNullOrWhiteSpace(_reason));
+
+    private static string PieceClass(LuggagePiece piece) => piece.IsVerified
+        ? "piece-row-done"
+        : piece.IsFragile ? "piece-row-fragile" : "";
+
+    private void OnScanKey(KeyboardEventArgs e)
+    {
+        if (e.Key is not ("Enter" or "NumpadEnter"))
+            return;
+
+        var tag = _typed.Trim();
+        _typed = "";
+
+        if (tag.Length > 0)
+            Verify(tag);
+    }
+
+    /// <summary>
+    /// Lee un tag y avisa si no es de este folio.
+    /// </summary>
+    /// <remarks>
+    /// Que un tag ajeno no haga nada en silencio sería el peor
+    /// comportamiento: quien escanea mira la maleta, no la pantalla, y daría
+    /// la pieza por verificada.
+    /// </remarks>
+    private void Verify(string tag)
+    {
+        _scanError = null;
+
+        if (OnVerify(tag) is not null)
+            return;
+
+        _scanError = Ticket?.Pieces.Any(p =>
+            string.Equals(p.Tag, tag, StringComparison.OrdinalIgnoreCase)) == true
+            ? $"El tag {tag} ya estaba verificado."
+            : $"El tag {tag} no pertenece a este folio. Comprueba que sea la maleta correcta.";
+    }
+
+    private void SimulateScan()
+    {
+        if (Ticket?.Missing.FirstOrDefault() is { } next)
+            Verify(next.Tag);
+    }
+
+    private async Task ConfirmAsync()
+    {
+        _error = null;
+
+        var reason = _allowPartial && !string.IsNullOrWhiteSpace(_reason)
+            ? _reason.Trim()
+            : null;
+
+        _error = await OnConfirm(reason);
+    }
+}

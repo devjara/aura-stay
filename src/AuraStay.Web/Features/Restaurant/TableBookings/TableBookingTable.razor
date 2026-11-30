@@ -35,7 +35,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var row in Bookings)
+                        @foreach (var row in _slice.Items)
                         {
                             var venue = Venue(row.VenueId);
                             var period = venue is null ? null : SlotPlan.PeriodAt(venue, row.Slot);
@@ -177,11 +177,25 @@
                     </tbody>
                 </table>
             </div>
+
+            <TablePager TItem="TableBooking" Slice="_slice"
+                        Label="Páginas de reservas de mesa"
+                        PageChanged="GoTo" />
         }
     </div>
 </div>
 
 @code {
+    /// <summary>
+    /// Filas por página.
+    /// </summary>
+    /// <remarks>
+    /// Doce y no diez como en la agenda del resort: una fila de mesa es de una
+    /// sola línea y el servicio de una cena cabe de una vez, que es lo que se
+    /// imprime y se lleva a la puerta.
+    /// </remarks>
+    private const int PageSize = 12;
+
     [Parameter, EditorRequired]
     public IReadOnlyList<TableBooking> Bookings { get; set; } = [];
 
@@ -197,6 +211,31 @@
 
     [Parameter]
     public EventCallback<(Guid Id, TableStatus Target)> OnTransition { get; set; }
+
+    private PageSlice<TableBooking> _slice = PageSlice<TableBooking>.Empty;
+    private int _page = 1;
+
+    /// <summary>
+    /// Vuelve a cortar la lista cada vez que llegan reservas nuevas.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="PageSlice{T}.Of"/> recorta la página al total, así que
+    /// filtrar por turno estando en la página 3 deja en la última que existe y
+    /// no en una tabla en blanco con el paginador diciendo que hay mesas. El
+    /// número se guarda ya recortado para que el paginador y la tabla no se
+    /// contradigan.
+    /// </remarks>
+    protected override void OnParametersSet()
+    {
+        _slice = PageSlice<TableBooking>.Of(Bookings, _page, PageSize);
+        _page = _slice.Page;
+    }
+
+    private void GoTo(int page)
+    {
+        _page = page;
+        _slice = PageSlice<TableBooking>.Of(Bookings, _page, PageSize);
+    }
 
     private Venue? Venue(Guid id) => Venues.FirstOrDefault(v => v.Id == id);
 

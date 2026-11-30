@@ -228,12 +228,54 @@ public class MenuDataService
             }
         ),
 
+        // Features/Luggage
+        new MainMenuItems(
+            type: "sub",
+            title: "Equipaje",
+            icon: "ti ti-luggage",
+            children: new MainMenuItems[]
+            {
+                new MainMenuItems(
+                    type: "link",
+                    title: "Guardaequipaje NFC/QR",
+                    path: "/luggage/storage",
+                    icon: "ti ti-luggage"
+                ),
+                // Todavia sin pantalla: "empty" la ensena en el menu sin
+                // navegar, que es la convencion de arriba. Pasa a "link" el
+                // dia que exista /luggage/lost-property.
+                new MainMenuItems(
+                    type: "empty",
+                    title: "Objetos Perdidos",
+                    path: "",
+                    icon: "ti ti-search"
+                )
+            }
+        ),
+
+        // ──────────────────────────── CONFIGURACIÓN ────────────────────────────
+        new MainMenuItems(menuTitle: "Configuración"),
+
         // Features/Notifications · NotificationService + SignalR Hub
         new MainMenuItems(
             type: "empty",
             title: "Notificaciones",
             path: "/notifications",
             icon: "ti ti-bell"
+        ),
+
+        new MainMenuItems(
+            type: "link",
+            title: "Dispositivos",
+            path: "/devices",
+            icon: "ti ti-devices"
+        ),
+
+        new MainMenuItems(
+            type: "link",
+            title: "Usuarios y Roles",
+            path: "/adminroles",
+            icon: "ti ti-user-shield"
         )
     };
 

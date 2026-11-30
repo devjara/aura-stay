@@ -1,0 +1,518 @@
+@using AuraStay.Web.Common.Ui
+
+@* Alta de un resguardo, con captura continua de piezas.
+
+   El orden de la pantalla es el orden del mostrador: primero de quién es,
+   después dónde se guarda, y al final las piezas una a una. La lista de
+   piezas está abajo y crece hacia abajo porque es lo que se mira mientras se
+   pasan las maletas por el lector.
+
+   El contador va en grande y no en letra pequeña a propósito: el error que
+   esta pantalla evita es recibir seis maletas y registrar cinco, y eso solo
+   se ve si el número está donde la vista ya está puesta. *@
+
+@if (_overlay.IsMounted)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="Nuevo resguardo de equipaje">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <div>
+                        <h6 class="modal-title mb-1">
+                            <i class="ti ti-luggage me-1" aria-hidden="true"></i>Nuevo resguardo
+                        </h6>
+                        <span class="text-muted fs-11">
+                            Se asigna un tag por bulto; los tags vuelven al pool al entregar
+                        </span>
+                    </div>
+                    <button type="button" class="btn-close" aria-label="Cerrar" @onclick="OnClose"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    @if (_error is { Length: > 0 })
+                    {
+                        <div class="alert alert-danger py-2 fs-12" role="alert">
+                            <i class="ti ti-alert-circle me-1" aria-hidden="true"></i>@_error
+                        </div>
+                    }
+
+                    <!-- ─────────────── huésped ─────────────── -->
+                    <h6 class="fw-semibold fs-13 mb-2">Datos del huésped</h6>
+
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch"
+                               id="luggage-link-stay"
+                               checked="@_linkToStay"
+                               @onchange="OnLinkToggled" />
+                        <label class="form-check-label fs-12" for="luggage-link-stay">
+                            Vincular a una reserva activa
+                        </label>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        @if (_linkToStay)
+                        {
+                            <div class="col-md-12">
+                                <label class="form-label fs-12" for="luggage-stay">Reserva</label>
+                                <select class="form-select" id="luggage-stay"
+                                        value="@_stayCode" @onchange="OnStayChanged">
+                                    <option value="">Elige una reserva…</option>
+                                    @foreach (var stay in Stays)
+                                    {
+                                        <option value="@stay.Code" @key="stay.Code">@stay.Label</option>
+                                    }
+                                </select>
+                                <span class="fs-11 text-muted">
+                                    Rellena el huésped y la unidad por ti.
+                                </span>
+                            </div>
+                        }
+
+                        <div class="col-md-6">
+                            <label class="form-label fs-12" for="luggage-guest">Huésped</label>
+                            <TextField class="form-control" id="luggage-guest" MaxChars="80" IsPersonName="true"
+                                       Placeholder="Nombre y apellido"
+                                       AriaLabel="Nombre del huésped"
+                                       Disabled="@_linkToStay"
+                                       Value="@_guestName"
+                                       ValueChanged="v => _guestName = v ?? string.Empty"
+                                       ValueExpression="() => _guestName" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fs-12" for="luggage-phone">WhatsApp</label>
+                            <TextField class="form-control" id="luggage-phone" MaxChars="24"
+                                       Placeholder="+52 81 0000 0000"
+                                       AriaLabel="Teléfono de WhatsApp del huésped"
+                                       Value="@_phone"
+                                       ValueChanged="v => _phone = v ?? string.Empty"
+                                       ValueExpression="() => _phone" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fs-12" for="luggage-band">Pulsera NFC (opcional)</label>
+                            <TextField class="form-control" id="luggage-band" MaxChars="16"
+                                       Placeholder="W-204"
+                                       AriaLabel="Pulsera NFC del huésped"
+                                       Value="@_wristband"
+                                       ValueChanged="v => _wristband = v ?? string.Empty"
+                                       ValueExpression="() => _wristband" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fs-12" for="luggage-rack">Bodega / Rack</label>
+                            <select class="form-select" id="luggage-rack"
+                                    value="@_rackId" @onchange="e => _rackId = Guid.TryParse(e.Value?.ToString(), out var r) ? r : _rackId">
+                                @foreach (var rack in Racks)
+                                {
+                                    <option value="@rack.Id" @key="rack.Id">@rack.FullName</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fs-12" for="luggage-moment">Momento</label>
+                            <select class="form-select" id="luggage-moment"
+                                    value="@_moment" @onchange="e => _moment = Enum.TryParse<StorageMoment>(e.Value?.ToString(), out var m) ? m : _moment">
+                                @foreach (var moment in MomentText.All)
+                                {
+                                    <option value="@moment" @key="moment">@MomentText.Label(moment)</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- ─────────────── captura continua ─────────────── -->
+                    <div class="scan-zone @(NfcListening ? "scan-zone-live" : "") p-3 mb-3">
+
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                            <span class="fw-semibold fs-12 @(NfcListening ? "text-primary" : "text-muted")">
+                                <i class="ti ti-nfc me-1 @(NfcListening ? "nfc-pulse" : "")" aria-hidden="true"></i>
+                                @(NfcListening
+                                    ? "Lector NFC activo — acerca cada tag para agregar una pieza"
+                                    : "Lector pausado — puedes teclear el código del tag a mano")
+                            </span>
+
+                            <button type="button" class="btn btn-sm btn-light"
+                                    disabled="@(NextFreeTag() is null)"
+                                    title="Agrega una pieza con el siguiente tag libre, sin lector físico"
+                                    @onclick="SimulateTap">
+                                <i class="ti ti-wifi me-1" aria-hidden="true"></i>Simular tap NFC
+                            </button>
+                        </div>
+
+                        <div class="row g-2 align-items-end">
+                            <div class="col-lg-3 col-md-6">
+                                <label class="form-label fs-11 mb-1" for="luggage-tag">Tag</label>
+                                <input class="form-control font-monospace" id="luggage-tag"
+                                       placeholder="TAG-07"
+                                       aria-label="Código del tag de la pieza"
+                                       value="@_tag"
+                                       @oninput="e => _tag = e.Value?.ToString() ?? string.Empty"
+                                       @onkeydown="OnTagKey" />
+                            </div>
+
+                            <div class="col-lg-3 col-md-6">
+                                <label class="form-label fs-11 mb-1" for="luggage-kind">Tipo</label>
+                                <select class="form-select" id="luggage-kind"
+                                        value="@_kind" @onchange="e => _kind = Enum.TryParse<LuggagePieceKind>(e.Value?.ToString(), out var k) ? k : _kind">
+                                    @foreach (var kind in PieceKindText.All)
+                                    {
+                                        <option value="@kind" @key="kind">@PieceKindText.Label(kind)</option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="col-lg-4 col-md-8">
+                                <label class="form-label fs-11 mb-1" for="luggage-desc">Descripción (opcional)</label>
+                                <TextField class="form-control" id="luggage-desc" MaxChars="60"
+                                           Placeholder="Maleta rígida azul"
+                                           AriaLabel="Descripción breve de la pieza"
+                                           Value="@_description"
+                                           ValueChanged="v => _description = v ?? string.Empty"
+                                           ValueExpression="() => _description" />
+                            </div>
+
+                            <div class="col-lg-2 col-md-4 d-flex align-items-center gap-2">
+                                <div class="form-check mb-0">
+                                    <input class="form-check-input" type="checkbox" id="luggage-fragile"
+                                           checked="@_isFragile"
+                                           @onchange="e => _isFragile = e.Value is true" />
+                                    <label class="form-check-label fs-11" for="luggage-fragile">Frágil</label>
+                                </div>
+
+                                <button type="button" class="btn btn-sm btn-primary flex-fill"
+                                        @onclick="AddPiece">
+                                    <i class="ti ti-plus" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        @if (_pieceError is { Length: > 0 })
+                        {
+                            <span class="d-block fs-11 text-danger mt-2">
+                                <i class="ti ti-alert-circle me-1" aria-hidden="true"></i>@_pieceError
+                            </span>
+                        }
+                    </div>
+
+                    <!-- ─────────────── piezas escaneadas ─────────────── -->
+                    <div class="d-flex align-items-baseline justify-content-between mb-2">
+                        <h6 class="fw-semibold fs-13 mb-0">Piezas escaneadas</h6>
+                        <span class="fw-semibold fs-18 @(_pieces.Count == 0 ? "text-muted" : "text-primary")">
+                            @(_pieces.Count == 1 ? "1 pieza vinculada" : $"{_pieces.Count} piezas vinculadas")
+                        </span>
+                    </div>
+
+                    @if (_pieces.Count == 0)
+                    {
+                        <div class="border rounded text-center py-4">
+                            <i class="ti ti-nfc fs-2 text-muted d-block mb-1" aria-hidden="true"></i>
+                            <span class="fs-12 text-muted">
+                                Todavía no hay ninguna pieza. Acerca el primer tag al lector.
+                            </span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="d-flex flex-column gap-2">
+                            @foreach (var piece in _pieces)
+                            {
+                                <div class="piece-row @(piece.IsFragile ? "piece-row-fragile" : "") d-flex align-items-center gap-2 p-2"
+                                     @key="piece.Id">
+                                    <span class="tag-chip @(piece.IsFragile ? "tag-chip-fragile" : "")">@piece.Tag</span>
+
+                                    <i class="@PieceKindText.Icon(piece.Kind) text-muted" aria-hidden="true"></i>
+
+                                    <span class="flex-fill min-w-0">
+                                        <span class="d-block fs-12 fw-semibold text-truncate">@piece.Title</span>
+                                        <span class="d-block fs-10 text-muted">@PieceKindText.Label(piece.Kind)</span>
+                                    </span>
+
+                                    @if (piece.IsFragile)
+                                    {
+                                        <span class="badge bg-warning-transparent text-warning fs-10">Frágil</span>
+                                    }
+
+                                    <button type="button" class="btn btn-sm btn-icon btn-light text-danger"
+                                            aria-label="Quitar la pieza @piece.Tag"
+                                            @onclick="() => RemovePiece(piece.Id)">
+                                        <i class="ti ti-trash" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="modal-footer justify-content-between">
+                    <span class="fs-11 text-muted">
+                        @if (NextFreeTag() is null)
+                        {
+                            <span class="text-danger">
+                                <i class="ti ti-tag-off me-1" aria-hidden="true"></i>No quedan tags libres en el pool.
+                            </span>
+                        }
+                        else
+                        {
+                            <text>Siguiente tag libre: <span class="font-monospace">@NextFreeTag()</span></text>
+                        }
+                    </span>
+
+                    <div class="btn-list">
+                        <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">Cancelar</button>
+                        <button type="button" class="btn btn-primary btn-sm"
+                                disabled="@(_saving || _pieces.Count == 0)"
+                                @onclick="SaveAsync">
+                            @if (_saving)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                            }
+                            Guardar resguardo
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>Una reserva que el desplegable ofrece vincular.</summary>
+    public sealed record StayChoice(string Code, string GuestName, string UnitName, string? Phone)
+    {
+        public string Label => $"{Code} · {GuestName} · {UnitName}";
+    }
+
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<StorageRack> Racks { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyList<StayChoice> Stays { get; set; } = [];
+
+    /// <summary>Si el lector está escuchando, para el estado de la zona de captura.</summary>
+    [Parameter]
+    public bool NfcListening { get; set; } = true;
+
+    /// <summary>El siguiente tag libre, contando los que este modal ya apartó.</summary>
+    [Parameter, EditorRequired]
+    public Func<IEnumerable<string>, string?> NextFreeTagOf { get; set; } = _ => null;
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Guarda y devuelve el error, o nada si entró.</summary>
+    [Parameter, EditorRequired]
+    public Func<LuggageTicket, Task<string?>> OnSubmit { get; set; } = _ => Task.FromResult<string?>(null);
+
+    private OverlayAnimator _overlay = null!;
+
+    private bool _linkToStay = true;
+    private string _stayCode = "";
+    private string _guestName = "";
+    private string _phone = "";
+    private string _wristband = "";
+    private Guid _rackId;
+    private StorageMoment _moment = StorageMoment.PreCheckIn;
+
+    private string _tag = "";
+    private LuggagePieceKind _kind = LuggagePieceKind.Suitcase;
+    private string _description = "";
+    private bool _isFragile;
+
+    private readonly List<LuggagePiece> _pieces = [];
+
+    private string? _error;
+    private string? _pieceError;
+    private bool _saving;
+
+    private string? NextFreeTag() => NextFreeTagOf(_pieces.Select(p => p.Tag));
+
+    protected override void OnInitialized() =>
+        _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            if (!_overlay.IsMounted)
+            {
+                Reset();
+                _overlay.RequestOpen();
+            }
+        }
+        else if (_overlay.IsMounted)
+        {
+            await _overlay.LeaveAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    /// <summary>Deja el formulario como recién abierto.</summary>
+    /// <remarks>
+    /// Al abrir y no al cerrar: si se limpiara al cerrar, el modal se vaciaría
+    /// a la vista mientras se va, que es justo el fotograma que se ve.
+    /// </remarks>
+    private void Reset()
+    {
+        _linkToStay = Stays.Count > 0;
+        _stayCode = "";
+        _guestName = "";
+        _phone = "";
+        _wristband = "";
+        _rackId = Racks.FirstOrDefault()?.Id ?? Guid.Empty;
+        _moment = StorageMoment.PreCheckIn;
+
+        _tag = "";
+        _kind = LuggagePieceKind.Suitcase;
+        _description = "";
+        _isFragile = false;
+
+        _pieces.Clear();
+        _error = null;
+        _pieceError = null;
+        _saving = false;
+    }
+
+    private void OnLinkToggled(ChangeEventArgs e)
+    {
+        _linkToStay = e.Value is true;
+
+        if (!_linkToStay)
+            return;
+
+        // Al volver a vincular se limpia lo tecleado a mano: dejarlo mezclado
+        // con lo que rellena la reserva produce un folio a nombre de quien no
+        // es, y eso no se nota hasta que alguien viene por su maleta.
+        _stayCode = "";
+        _guestName = "";
+        _phone = "";
+    }
+
+    private void OnStayChanged(ChangeEventArgs e)
+    {
+        _stayCode = e.Value?.ToString() ?? "";
+
+        if (Stays.FirstOrDefault(s => s.Code == _stayCode) is not { } stay)
+            return;
+
+        _guestName = stay.GuestName;
+        _phone = stay.Phone ?? "";
+    }
+
+    // ──────────────────────────────── piezas ─────────────────────────────────
+
+    private void OnTagKey(KeyboardEventArgs e)
+    {
+        // El lector en modo HID teclea el código y remata con Enter, así que
+        // Enter aquí es «pieza leída» y no «guardar el formulario».
+        if (e.Key is "Enter" or "NumpadEnter")
+            AddPiece();
+    }
+
+    private void AddPiece()
+    {
+        _pieceError = null;
+
+        var tag = _tag.Trim().ToUpperInvariant();
+
+        if (tag.Length == 0)
+        {
+            _pieceError = "Acerca un tag o escribe su código.";
+            return;
+        }
+
+        if (_pieces.Any(p => string.Equals(p.Tag, tag, StringComparison.OrdinalIgnoreCase)))
+        {
+            _pieceError = $"El tag {tag} ya está en esta lista.";
+            return;
+        }
+
+        _pieces.Add(new LuggagePiece(
+            Guid.NewGuid(),
+            tag,
+            _kind,
+            _isFragile,
+            string.IsNullOrWhiteSpace(_description) ? null : _description.Trim()));
+
+        // Se limpia lo de la pieza y se deja el tipo puesto: lo normal es
+        // recibir cuatro maletas seguidas, no cuatro cosas distintas.
+        _tag = "";
+        _description = "";
+        _isFragile = false;
+    }
+
+    private void SimulateTap()
+    {
+        if (NextFreeTag() is not { } tag)
+        {
+            _pieceError = "No quedan tags libres en el pool.";
+            return;
+        }
+
+        _tag = tag;
+        AddPiece();
+    }
+
+    private void RemovePiece(Guid id) => _pieces.RemoveAll(p => p.Id == id);
+
+    // ──────────────────────────────── guardar ────────────────────────────────
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+
+        if (_pieces.Count == 0)
+        {
+            _error = "Hay que escanear al menos una pieza.";
+            return;
+        }
+
+        var stay = Stays.FirstOrDefault(s => s.Code == _stayCode);
+
+        if (_linkToStay && stay is null)
+        {
+            _error = "Elige la reserva a la que se vincula, o apaga el interruptor y captura el nombre a mano.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_guestName))
+        {
+            _error = "Falta el nombre del huésped.";
+            return;
+        }
+
+        _saving = true;
+
+        var draft = new LuggageTicket(
+            Guid.NewGuid(),
+            // El folio lo pone el servicio, que es quien conoce el último.
+            Code: "",
+            GuestName: _guestName.Trim(),
+            RackId: _rackId,
+            Moment: _moment,
+            ReceivedAt: DateTime.Now,
+            Pieces: [.. _pieces])
+        {
+            Phone = Blank(_phone),
+            BookingCode = stay?.Code,
+            UnitName = stay?.UnitName,
+            WristbandId = Blank(_wristband)
+        };
+
+        _error = await OnSubmit(draft);
+        _saving = false;
+    }
+
+    private static string? Blank(string value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

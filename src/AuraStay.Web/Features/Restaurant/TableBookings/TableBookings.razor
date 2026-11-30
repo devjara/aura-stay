@@ -89,7 +89,9 @@
 
 <TableKpiRow Kpis="_kpis" IsToday="_filter.Date == Store.Today" />
 
-<OccupancyStrip Occupancy="_occupancy" />
+<OccupancyStrip Occupancy="_occupancy"
+                SelectedVenueId="_filter.VenueId"
+                OnVenueSelected="OnVenueSelected" />
 
 <TableFilterBar Filter="_filter"
                 Venues="_venues"
@@ -146,6 +148,15 @@ else
     private IReadOnlyList<VenueOccupancy> _occupancy = [];
     private TableKpis _kpis = TableKpis.Empty;
 
+    /// <summary>
+    /// La hora que es, o <c>null</c> si la fecha mirada no es hoy.
+    /// </summary>
+    /// <remarks>
+    /// Marca el horario en curso en la agenda. Nulo fuera de hoy a propósito:
+    /// no hay «ahora» en la cena del sábado que viene.
+    /// </remarks>
+    private TimeOnly? _now;
+
     private bool _loading = true;
     private bool _showMockNotice = true;
     private Banner? _banner;
@@ -174,11 +185,47 @@ else
     /// refrescarlos por separado deja medio segundo en el que el indicador de
     /// «sentados» y la fila que acaba de cambiar se contradicen en pantalla.
     /// </remarks>
-    private async Task ReloadAsync()
+    /// <summary>
+    /// Vuelve a pedir lo que haga falta.
+    /// </summary>
+    /// <param name="includeDayTotals">
+    /// Recargar también los indicadores y el aforo. Falso cuando el filtro
+    /// cambió pero la fecha no.
+    /// </param>
+    /// <remarks>
+    /// <para>
+    /// Los indicadores y el aforo hablan del día entero y <b>no de lo que el
+    /// filtro deja ver</b>: teclear en el buscador no los cambia, así que
+    /// volver a pedirlos es traer dos veces la misma respuesta. Con el
+    /// buscador filtrando al teclear eso pasaba a ser cuatro consultas por
+    /// cada pausa de escritura en vez de una.
+    /// </para>
+    /// <para>
+    /// Sentar o cancelar una mesa <b>sí</b> los cambia, y por eso el valor por
+    /// defecto es recargarlo todo: quien quiera ahorrarse las dos consultas
+    /// tiene que decirlo, y así un camino nuevo no se queda con el aforo
+    /// viejo por olvido.
+    /// </para>
+    /// </remarks>
+    private async Task ReloadAsync(bool includeDayTotals = true)
     {
+        // El reloj se lee aquí y no en el servicio: `Store.Today` es el día y
+        // no cambia durante la sesión, pero el «En curso» de la agenda avanza
+        // con el servicio. Congelarlo al abrir el panel dejaría la cena
+        // marcada como en curso toda la noche, y la hostess abre esta pantalla
+        // una vez y la deja puesta.
+        _now = _filter.Date == Store.Today
+            ? TimeOnly.FromDateTime(DateTime.Now)
+            : null;
+
         _bookings = await Store.QueryAsync(_filter);
-        _kpis = await Store.KpisAsync(_filter.Date);
-        _occupancy = await Store.OccupancyAsync(_filter.Date);
+
+        if (includeDayTotals)
+        {
+            _kpis = await Store.KpisAsync(_filter.Date);
+            _occupancy = await Store.OccupancyAsync(_filter.Date);
+        }
+
         _groups = await BuildGroupsAsync();
     }
 
@@ -215,7 +262,10 @@ else
                 .Where(s => _filter.Period is null || s.Period == _filter.Period)
                 .Select(s => new SlotAgenda.SlotGroup(
                     s,
-                    [.. _bookings.Where(b => b.VenueId == venue.Id && b.Slot == s.Slot)]))
+                    [.. _bookings.Where(b => b.VenueId == venue.Id && b.Slot == s.Slot)])
+                {
+                    Phase = SlotTiming.PhaseOf(s.Slot, _now)
+                })
                 .ToList();
 
             if (kept.Count > 0)
@@ -227,9 +277,25 @@ else
 
     private async Task OnFilterChanged(TableBookingFilter filter)
     {
+        // Se compara antes de sustituirlo: después, la fecha vieja ya no está
+        // en ningún sitio y todo cambio parecería un cambio de día.
+        var dayChanged = filter.Date != _filter.Date;
+
         _filter = filter;
-        await ReloadAsync();
+        await ReloadAsync(dayChanged);
     }
+
+    /// <summary>
+    /// Una tarjeta del aforo pidió filtrar por su restaurante.
+    /// </summary>
+    /// <remarks>
+    /// Pasa por el mismo <c>_filter</c> que el desplegable de la barra, no por
+    /// un estado aparte. Dos sitios para decir «solo el Brasa» acabarían
+    /// discrepando, y la tabla enseñaría lo que dice uno mientras la tarjeta
+    /// se queda resaltada por el otro.
+    /// </remarks>
+    private Task OnVenueSelected(Guid? venueId) =>
+        OnFilterChanged(_filter with { VenueId = venueId });
 
     // ──────────────────────────────── modal ────────────────────────────────
 

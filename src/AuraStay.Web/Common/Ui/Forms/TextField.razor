@@ -2,8 +2,12 @@
 
 @* Texto libre saneado: sin caracteres de control ni invisibles. *@
 
+@implements IDisposable
+
 <input @ref="Element"
        @onchange="HandleChange"
+       @oninput="HandleInput"
+       @onkeydown="HandleKeyDown"
        @attributes="AdditionalAttributes"
        type="@(Type ?? InputType)"
        class="@CssClass"
@@ -31,6 +35,93 @@
     /// <summary>Restringe a nombre de persona: letras, espacios, guion y apóstrofo.</summary>
     [Parameter]
     public bool IsPersonName { get; set; }
+
+    /// <summary>
+    /// Milisegundos de espera para avisar mientras se teclea. 0 lo apaga.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Apagado por defecto, y a conciencia: un campo de un formulario no tiene
+    /// por qué avisar en cada tecla, y encenderlo para todos convertiría cada
+    /// modal en una ráfaga de repintados. Lo pide quien lo necesita, que son
+    /// los buscadores.
+    /// </para>
+    /// <para>
+    /// Con esto puesto, el campo avisa al parar de teclear, al salir del campo
+    /// y al pulsar Enter. Sin esto, solo al salir o con Enter, como siempre.
+    /// </para>
+    /// </remarks>
+    [Parameter]
+    public int DebounceMs { get; set; }
+
+    private Debouncer? _debouncer;
+
+    /// <summary>Lo último tecleado, que no es lo último publicado.</summary>
+    /// <remarks>
+    /// Hace falta para el Enter: entre la última publicación y la tecla puede
+    /// haber tres letras más, y <c>CurrentValue</c> no las conoce todavía.
+    /// </remarks>
+    private string? _typed;
+
+    private bool IsLive => DebounceMs > 0;
+
+    /// <summary>
+    /// Cada tecla reinicia el reloj; al pararse, avisa una sola vez.
+    /// </summary>
+    /// <remarks>
+    /// El valor se lee aquí y no dentro del retardo porque el
+    /// <see cref="ChangeEventArgs"/> no sobrevive al salto de hilo.
+    /// </remarks>
+    private void HandleInput(ChangeEventArgs e)
+    {
+        if (!IsLive)
+            return;
+
+        _typed = e.Value?.ToString();
+
+        var typed = _typed;
+
+        _debouncer ??= new Debouncer(TimeSpan.FromMilliseconds(DebounceMs));
+        _debouncer.Debounce(() => InvokeAsync(() => Commit(typed)));
+    }
+
+    /// <summary>
+    /// Enter no espera.
+    /// </summary>
+    /// <remarks>
+    /// Quien lo pulsa ya decidió, y hacerle aguantar el retardo es justo el
+    /// medio segundo que se nota. No se comprueba que el campo esté en modo
+    /// vivo: sin freno, el Enter ya lo resuelve el <c>change</c> del navegador.
+    /// </remarks>
+    private Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (!IsLive || e.Key is not ("Enter" or "NumpadEnter"))
+            return Task.CompletedTask;
+
+        var pending = _debouncer;
+        var typed = _typed;
+
+        return pending is null
+            ? Task.CompletedTask
+            : pending.FlushAsync(() => InvokeAsync(() => Commit(typed)));
+    }
+
+    /// <summary>
+    /// Publica el valor saneado.
+    /// </summary>
+    /// <remarks>
+    /// No compara contra el valor actual porque <c>InputBase</c> ya lo hace:
+    /// su <c>CurrentValue</c> solo lanza <c>ValueChanged</c> si el valor
+    /// cambió de verdad. Eso es lo que hace que escribir una letra y borrarla
+    /// no acabe en una recarga para pintar lo que ya estaba en pantalla.
+    /// </remarks>
+    private Task Commit(string? value)
+    {
+        CurrentValue = Sanitize(value);
+        return Task.CompletedTask;
+    }
+
+    public void Dispose() => _debouncer?.Dispose();
 
     protected override int MaxLength => MaxChars;
 

@@ -8,16 +8,10 @@
         <div class="row g-2 align-items-center">
 
             <div class="col-xl-4 col-lg-4 col-md-6">
-                <div class="input-group">
-                    <span class="input-group-text bg-transparent text-muted">
-                        <i class="ti ti-search"></i>
-                    </span>
-                    <input type="search" class="form-control"
-                           placeholder="Unidad, plataforma o dirección"
-                           aria-label="Buscar calendarios"
-                           value="@Filter.Search"
-                           @oninput="OnSearchInput" />
-                </div>
+                <SearchField Placeholder="Unidad, plataforma o dirección"
+                             AriaLabel="Buscar calendarios"
+                             Value="@Filter.Search"
+                             ValueChanged="OnSearchChanged" />
             </div>
 
             <div class="col-xl-2 col-lg-3 col-md-6">
@@ -81,8 +75,8 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<ExportRow> Units { get; set; } = [];
 
-    private Task OnSearchInput(ChangeEventArgs e) =>
-        FilterChanged.InvokeAsync(Filter with { Search = e.Value?.ToString() ?? "" });
+    private Task OnSearchChanged(string? value) =>
+        FilterChanged.InvokeAsync(Filter with { Search = value ?? "" });
 
     private Task OnUnitChanged(ChangeEventArgs e) =>
         FilterChanged.InvokeAsync(Filter with

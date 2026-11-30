@@ -1,0 +1,237 @@
+@using AuraStay.Web.Common.Ui.Paging
+
+@* La lista de folios.
+
+   Pagina igual que Reservaciones y Reservas de mesa, con el mismo
+   <TablePager>: en temporada alta el mostrador acumula decenas de folios y
+   una tabla sin cortar obliga a bajar con la rueda buscando el que importa. *@
+
+<div class="card custom-card">
+    <div class="card-header justify-content-between">
+        <div class="card-title">
+            Folios de guardaequipaje
+            <span class="badge bg-light text-default ms-2">@Tickets.Count</span>
+        </div>
+
+        @if (IsFiltered)
+        {
+            <span class="fs-11 text-muted">
+                <i class="ti ti-filter me-1" aria-hidden="true"></i>Con filtros puestos
+            </span>
+        }
+    </div>
+
+    <div class="card-body p-0">
+        @if (Tickets.Count == 0)
+        {
+            <div class="text-center py-5">
+                <i class="ti ti-luggage fs-1 text-muted d-block mb-2" aria-hidden="true"></i>
+                <h6 class="fw-semibold mb-1">
+                    @(IsFiltered ? "Ningún folio encaja con los filtros" : "No hay nada en resguardo")
+                </h6>
+                <p class="fs-12 text-muted mb-0">
+                    @(IsFiltered
+                        ? "Prueba a quitar algún filtro o a buscar por el código del tag."
+                        : "Cuando un huésped deje equipaje, su folio aparecerá aquí.")
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-nowrap table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Folio / Recepción</th>
+                            <th scope="col">Huésped / Estancia</th>
+                            <th scope="col">Piezas y tags</th>
+                            <th scope="col">Ubicación</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col" class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ticket in _slice.Items)
+                        {
+                            <tr @key="ticket.Id">
+
+                                <!-- Folio y cuánto lleva -->
+                                <td>
+                                    <span class="d-block fw-semibold font-monospace">@ticket.Code</span>
+                                    <span class="d-block fs-11 text-muted">
+                                        @ticket.ReceivedAt.ToString("HH:mm") · @MomentText.Label(ticket.Moment)
+                                    </span>
+                                    <span class="d-block fs-11 @(ticket.IsOverdue(Now) ? "text-danger fw-medium" : "text-muted")">
+                                        @if (ticket.IsOverdue(Now))
+                                        {
+                                            <i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>
+                                        }
+                                        @ticket.ElapsedLabel(Now)
+                                    </span>
+                                </td>
+
+                                <!-- Huésped y estancia -->
+                                <td>
+                                    <span class="d-block fw-semibold">@ticket.GuestName</span>
+
+                                    @if (ticket.StayLabel is { } stay)
+                                    {
+                                        <span class="badge bg-primary-transparent text-primary fs-10 mt-1">
+                                            <i class="ti ti-home me-1" aria-hidden="true"></i>@stay
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-light text-muted fs-10 mt-1">
+                                            <i class="ti ti-user me-1" aria-hidden="true"></i>Pre-check-in / Externo
+                                        </span>
+                                    }
+
+                                    @if (ticket.WristbandId is { Length: > 0 } band)
+                                    {
+                                        <span class="badge bg-info-transparent text-info fs-10 mt-1 ms-1">
+                                            <i class="ti ti-device-watch me-1" aria-hidden="true"></i>Pulsera NFC #@band
+                                        </span>
+                                    }
+                                </td>
+
+                                <!-- Piezas y tags -->
+                                <td>
+                                    <span class="d-block fs-12">@ticket.PiecesLabel</span>
+
+                                    <div class="d-flex flex-wrap gap-1 mt-1" title="@AllTags(ticket)">
+                                        @foreach (var piece in ticket.Pieces.Take(ChipLimit))
+                                        {
+                                            <span class="tag-chip @ChipClass(piece)" @key="piece.Id">@piece.Tag</span>
+                                        }
+
+                                        @if (ticket.PieceCount > ChipLimit)
+                                        {
+                                            <span class="tag-chip tag-chip-free">+@(ticket.PieceCount - ChipLimit)</span>
+                                        }
+
+                                        @if (ticket.HasFragile)
+                                        {
+                                            <span class="badge bg-warning-transparent text-warning fs-10">
+                                                <i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>Frágil
+                                            </span>
+                                        }
+                                    </div>
+                                </td>
+
+                                <!-- Bodega -->
+                                <td>
+                                    <span class="badge bg-light text-default fs-11">
+                                        <i class="ti ti-archive me-1" aria-hidden="true"></i>@RackName(ticket.RackId)
+                                    </span>
+                                </td>
+
+                                <!-- Estado -->
+                                <td>
+                                    <span class="badge @TicketStatusText.Pill(ticket.Status)">
+                                        <i class="@TicketStatusText.Icon(ticket.Status) me-1" aria-hidden="true"></i>@ticket.StatusLabel
+                                    </span>
+
+                                    @if (ticket.PartialReason is { Length: > 0 } reason)
+                                    {
+                                        <span class="d-block fs-10 text-warning mt-1" title="@reason">
+                                            Entrega parcial autorizada
+                                        </span>
+                                    }
+                                </td>
+
+                                <!-- Acciones -->
+                                <td class="text-end">
+                                    <div class="btn-list justify-content-end">
+                                        @if (!ticket.IsDelivered)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-primary"
+                                                    @onclick="() => OnHandover.InvokeAsync(ticket)">
+                                                <i class="ti ti-scan me-1" aria-hidden="true"></i>Entregar / Escanear
+                                            </button>
+                                        }
+
+                                        <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                title="Ver el comprobante térmico con su QR"
+                                                aria-label="Ticket QR del folio @ticket.Code"
+                                                @onclick="() => OnTicket.InvokeAsync(ticket)">
+                                            <i class="ti ti-qrcode" aria-hidden="true"></i>
+                                        </button>
+
+                                        <button type="button" class="btn btn-sm btn-icon btn-light text-success"
+                                                title="Copiar el comprobante para mandarlo por WhatsApp"
+                                                aria-label="Copiar comprobante de @ticket.Code"
+                                                @onclick="() => OnShare.InvokeAsync(ticket)">
+                                            <i class="ti ti-brand-whatsapp" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <TablePager TItem="LuggageTicket" Slice="_slice"
+                        Label="Páginas de folios de guardaequipaje"
+                        PageChanged="GoTo" />
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>Cuántos chips de tag caben antes de resumir en «+4».</summary>
+    private const int ChipLimit = 4;
+
+    private const int PageSize = 10;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<LuggageTicket> Tickets { get; set; } = [];
+
+    /// <summary>La hora de la que habla toda la pantalla.</summary>
+    [Parameter, EditorRequired]
+    public DateTime Now { get; set; }
+
+    [Parameter, EditorRequired]
+    public Func<Guid, string> RackName { get; set; } = _ => "—";
+
+    [Parameter]
+    public bool IsFiltered { get; set; }
+
+    [Parameter]
+    public EventCallback<LuggageTicket> OnHandover { get; set; }
+
+    [Parameter]
+    public EventCallback<LuggageTicket> OnTicket { get; set; }
+
+    [Parameter]
+    public EventCallback<LuggageTicket> OnShare { get; set; }
+
+    private PageSlice<LuggageTicket> _slice = PageSlice<LuggageTicket>.Empty;
+    private int _page = 1;
+
+    protected override void OnParametersSet()
+    {
+        _slice = PageSlice<LuggageTicket>.Of(Tickets, _page, PageSize);
+        _page = _slice.Page;
+    }
+
+    private void GoTo(int page)
+    {
+        _page = page;
+        _slice = PageSlice<LuggageTicket>.Of(Tickets, _page, PageSize);
+    }
+
+    /// <summary>Todas las piezas, para el tooltip de los chips.</summary>
+    /// <remarks>
+    /// Los chips se cortan en cuatro para que la celda no crezca, pero el
+    /// folio de seis piezas existe justo para no perder ninguna: el resto
+    /// tiene que estar a un puntero de distancia.
+    /// </remarks>
+    private static string AllTags(LuggageTicket ticket) =>
+        string.Join("\n", ticket.Pieces.Select(p => p.ShortLabel + (p.IsFragile ? " · Frágil" : "")));
+
+    private static string ChipClass(LuggagePiece piece) => piece.IsVerified
+        ? "tag-chip-done"
+        : piece.IsFragile ? "tag-chip-fragile" : "";
+}

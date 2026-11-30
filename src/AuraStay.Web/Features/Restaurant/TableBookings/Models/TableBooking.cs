@@ -143,20 +143,143 @@ public sealed record SlotCapacity(TimeOnly Slot, MealPeriod Period, int Booked, 
     /// <summary>«32 / 48 comensales».</summary>
     public string Meter => $"{Booked} / {Max} comensales";
 
+    /// <summary>
+    /// El filo de color del bloque de horario en la agenda.
+    /// </summary>
+    /// <remarks>
+    /// Vive aquí y no en el componente por lo mismo que
+    /// <see cref="BadgeClass"/> y <see cref="BarClass"/>: tres escaleras de
+    /// «lleno / casi lleno / disponible» repartidas acabarían discrepando, y
+    /// un filo verde sobre una pastilla roja no se lee, se duda.
+    /// </remarks>
+    public string BorderClass => IsFull
+        ? "border-danger"
+        : IsNearlyFull ? "border-warning" : "border-success";
+
+    /// <summary>
+    /// El color del cupo como texto suelto, sin pastilla.
+    /// </summary>
+    /// <remarks>
+    /// Hace falta aparte de <see cref="BadgeClass"/> porque aquella trae su
+    /// fondo: reutilizarla para un texto plano obligaba a taparlo con
+    /// <c>bg-transparent</c> encima, y el que gane depende del orden en que
+    /// el tema cargue las clases.
+    /// </remarks>
+    public string TextClass => IsFull
+        ? "text-danger"
+        : IsNearlyFull ? "text-warning" : "text-success";
+
+    /// <summary>
+    /// «Quedan 16 lugares», que es la pregunta de la puerta.
+    /// </summary>
+    /// <remarks>
+    /// En primer plano va lo que queda y no el «32 / 48»: a quien llega sin
+    /// reserva se le responde con un hueco, y restar de cabeza delante del
+    /// huésped es como se acepta un grupo que no cabe.
+    /// </remarks>
+    public string RemainingLabel => IsFull
+        ? "Sin lugares"
+        : Remaining == 1 ? "Queda 1 lugar" : $"Quedan {Remaining} lugares";
+
     /// <summary>«19:30 · 16 disp.», para los chips del modal.</summary>
     public string ChipLabel => IsFull
         ? $"{Slot:HH\\:mm} · lleno"
         : $"{Slot:HH\\:mm} · {Remaining} disp.";
+
+    /// <summary>
+    /// «20:30 · 11 / 48 comensales (23 %)», el detalle de una barrita.
+    /// </summary>
+    /// <remarks>
+    /// Va entero en el <c>title</c> porque la barra sola no dice de qué hora
+    /// es: en una mini-gráfica de ocho barras de tres píxeles, señalar la
+    /// tercera y contar no es forma de saber si la cena cabe.
+    /// </remarks>
+    public string DetailLabel => $"{Slot:HH\\:mm} · {Meter} ({Percent} %)";
+}
+
+/// <summary>En qué momento del servicio está un horario.</summary>
+/// <remarks>
+/// Es lo que separa «a las 20:30 no ha llegado nadie todavía» de «a las 20:30
+/// no apareció nadie». La misma fila, el mismo cupo y dos lecturas opuestas
+/// para quien está en la puerta, así que el estado se nombra en vez de
+/// dejarlo a la vista de cada componente.
+/// </remarks>
+public enum SlotPhase
+{
+    /// <summary>Ya pasó: su ventana de sentada se cerró.</summary>
+    Past,
+
+    /// <summary>Es el que se está sirviendo ahora mismo.</summary>
+    Current,
+
+    /// <summary>Todavía no empieza.</summary>
+    Upcoming
+}
+
+/// <summary>
+/// Sitúa un horario respecto a la hora que es.
+/// </summary>
+/// <remarks>
+/// Separado del componente para poder probarlo: el límite entre «ahora» y «ya
+/// pasó» es un cálculo con bordes, y los bordes de una hora son justo donde la
+/// agenda de la puerta se equivoca.
+/// </remarks>
+public static class SlotTiming
+{
+    /// <summary>
+    /// Cuánto se considera «en curso» un horario.
+    /// </summary>
+    /// <remarks>
+    /// Una hora, el mismo paso con el que <see cref="SlotPlan"/> reparte las
+    /// sentadas: si fuera menos, entre las 20:45 y las 21:00 no habría ningún
+    /// turno marcado como actual y la agenda se quedaría sin «ahora».
+    /// </remarks>
+    public static readonly TimeSpan SeatingWindow = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// En qué fase está el horario, o <c>null</c> si la fecha no es hoy.
+    /// </summary>
+    /// <remarks>
+    /// <c>null</c> y no <see cref="SlotPhase.Upcoming"/> para una fecha que no
+    /// es hoy. Marcar como «próximo» el desayuno del martes que viene es
+    /// cierto y a la vez inútil, y teñir de pasado la agenda de ayer entera
+    /// solo estorba cuando lo que se va a hacer es corregirla.
+    /// </remarks>
+    public static SlotPhase? PhaseOf(TimeOnly slot, TimeOnly? now)
+    {
+        if (now is not { } clock)
+            return null;
+
+        // Resta de TimeSpan y no `slot.Add(SeatingWindow)`: TimeOnly da la
+        // vuelta a medianoche, así que a las 23:45 un horario de las 23:30
+        // se comparaba contra las 00:30 y salía «ya pasó» estando en plena
+        // sentada. Un bar que cierra a la una lo habría enseñado cada noche.
+        var elapsed = clock.ToTimeSpan() - slot.ToTimeSpan();
+
+        if (elapsed < TimeSpan.Zero)
+            return SlotPhase.Upcoming;
+
+        return elapsed < SeatingWindow ? SlotPhase.Current : SlotPhase.Past;
+    }
 }
 
 /// <summary>La ocupación del día de un restaurante, para la tira de aforo.</summary>
 /// <param name="Busiest">El turno más cargado, que es el que marca el color.</param>
+/// <param name="Slots">
+/// Los horarios del día, para la mini-gráfica. Vacío si no abre.
+/// </param>
+/// <param name="NextOpening">
+/// Cuándo vuelve a abrir, si está cerrado hoy y abre en la semana.
+/// </param>
 public sealed record VenueOccupancy(
     Guid VenueId,
     string Name,
     int Guests,
     int Reservations,
-    SlotCapacity? Busiest)
+    SlotCapacity? Busiest,
+    string CuisineType = "",
+    IReadOnlyList<SlotCapacity>? Slots = null,
+    DateTime? NextOpening = null)
 {
     /// <summary>
     /// El restaurante no abre ese día.
@@ -166,6 +289,63 @@ public sealed record VenueOccupancy(
     /// ha llegado nadie, cuando lo que pasa es que es su día de cierre.
     /// </remarks>
     public bool IsClosed => Busiest is null;
+
+    /// <summary>
+    /// El restaurante abre pero no tiene ni una mesa.
+    /// </summary>
+    /// <remarks>
+    /// Tercer caso, distinto de los dos anteriores: con el comedor abierto y
+    /// vacío la barra al 0 % es cierta, pero sin decirlo se lee igual que un
+    /// día de cierre. La tira lo escribe con todas las letras.
+    /// </remarks>
+    public bool IsEmpty => !IsClosed && Reservations == 0;
+
+    /// <summary>«11 comensales», o «1 comensal».</summary>
+    public string GuestsLabel => Guests == 1 ? "1 comensal" : $"{Guests} comensales";
+
+    /// <summary>«7 mesas», o «1 mesa».</summary>
+    public string ReservationsLabel => Reservations == 1 ? "1 mesa" : $"{Reservations} mesas";
+
+    /// <summary>
+    /// «Pico 20:30 · 11 / 48», el turno que manda el color.
+    /// </summary>
+    /// <remarks>
+    /// Se dice «pico» y no se deja la hora suelta porque un restaurante con
+    /// «20:30» debajo del nombre parece abrir a esa hora. Lo que marca es el
+    /// turno más cargado, que es lo que decide si todavía cabe un grupo.
+    /// </remarks>
+    public string PeakLabel => Busiest is { } peak
+        ? $"Pico {peak.Slot:HH\\:mm} · {peak.Booked} / {peak.Max}"
+        : "";
+
+    /// <summary>El porcentaje del turno pico, que es el que pinta el anillo.</summary>
+    public int Percent => Busiest?.Percent ?? 0;
+
+    /// <summary>«Cap. 48/turno», el techo de cada sentada.</summary>
+    public string CapacityLabel => Busiest is { } peak ? $"Cap. {peak.Max}/turno" : "";
+
+    /// <summary>
+    /// Los horarios que tienen al menos una mesa, en orden.
+    /// </summary>
+    /// <remarks>
+    /// Solo los que tienen gente. Una barra de altura cero no es un dato: es
+    /// una muesca que se cuenta como horario lleno de nada y ensucia la lectura
+    /// de los que sí importan. Lo que falta por llenar ya lo dice el anillo.
+    /// </remarks>
+    public IReadOnlyList<SlotCapacity> BookedSlots =>
+        [.. (Slots ?? []).Where(s => s.Booked > 0).OrderBy(s => s.Slot)];
+
+    /// <summary>
+    /// «Próxima apertura: mar 18:30».
+    /// </summary>
+    /// <remarks>
+    /// Para la tarjeta de un restaurante cerrado. Sin esto, «No opera este
+    /// día» deja a quien busca mesa sin el paso siguiente, y el paso siguiente
+    /// está en los turnos del propio restaurante.
+    /// </remarks>
+    public string NextOpeningLabel => NextOpening is { } next
+        ? $"Próxima apertura: {next:ddd} {next:HH\\:mm}"
+        : "";
 }
 
 /// <summary>Los cuatro indicadores de la cabecera, para la fecha elegida.</summary>

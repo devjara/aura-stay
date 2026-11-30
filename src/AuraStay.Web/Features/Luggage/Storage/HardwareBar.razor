@@ -1,0 +1,179 @@
+@* Estado de los periféricos del mostrador y consola de lectura.
+
+   Va arriba del todo y no escondida en un ajuste porque es lo primero que
+   mira quien abre el turno: un lector pausado no avisa de nada, y la primera
+   señal de que estaba pausado suele ser una maleta que no se encontró.
+
+   Los simuladores son parte de la pantalla, no un andamio: el lector físico
+   todavía no está conectado, y sin ellos no hay forma de enseñar ni de probar
+   el flujo completo. *@
+
+<div class="card custom-card mb-3">
+    <div class="card-body py-2">
+        <div class="row g-2 align-items-center">
+
+            <!-- Lector NFC -->
+            <div class="col-xl-2 col-lg-3 col-md-6">
+                <button type="button"
+                        class="btn btn-sm w-100 text-start d-flex align-items-center gap-2 @(Listening ? "bg-success-transparent text-success" : "bg-warning-transparent text-warning")"
+                        title="@(Listening ? "Pausar el lector" : "Volver a escuchar")"
+                        @onclick="OnToggleNfc">
+                    <span class="iot-led @(Listening ? "iot-led-on" : "iot-led-idle")" aria-hidden="true"></span>
+                    <span class="lh-sm">
+                        <span class="d-block fs-11 fw-semibold">Lector NFC USB</span>
+                        <span class="d-block fs-10 opacity-75">
+                            @(Listening ? "Conectado · Escuchando" : "Conectado · Pausado")
+                        </span>
+                    </span>
+                </button>
+            </div>
+
+            <!-- Impresora -->
+            <div class="col-xl-2 col-lg-3 col-md-6">
+                <div class="d-flex align-items-center gap-2 px-2 py-1 rounded bg-success-transparent text-success">
+                    <span class="iot-led iot-led-on" aria-hidden="true"></span>
+                    <span class="lh-sm flex-fill min-w-0">
+                        <span class="d-block fs-11 fw-semibold text-truncate">Impresora 80 mm</span>
+                        <span class="d-block fs-10 opacity-75">Lista · Papel OK</span>
+                    </span>
+                    <button type="button" class="btn btn-sm btn-link p-0 fs-10 text-success text-decoration-underline"
+                            title="Enviar un corte de prueba a la impresora"
+                            @onclick="OnTestCut">
+                        Probar corte
+                    </button>
+                </div>
+            </div>
+
+            <!-- Pool de tags -->
+            <div class="col-xl-3 col-lg-6 col-md-12">
+                <div class="px-2 py-1 rounded bg-light">
+                    <div class="d-flex align-items-center justify-content-between gap-2">
+                        <span class="fs-11 fw-semibold text-muted">
+                            <i class="ti ti-tags me-1" aria-hidden="true"></i>Pool de tags NFC/QR
+                        </span>
+                        <span class="fs-11 fw-semibold">@InUse / @Total en uso</span>
+                    </div>
+                    <div class="progress progress-xs mt-1" role="progressbar"
+                         aria-label="Tags en uso"
+                         aria-valuenow="@InUse" aria-valuemin="0" aria-valuemax="@Total">
+                        <div class="progress-bar @PoolBarClass" style="width: @(PoolPercent)%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Consola de lectura -->
+            <div class="col-xl-5 col-lg-12">
+                <div class="d-flex gap-2">
+                    <div class="input-group input-group-sm flex-fill">
+                        <span class="input-group-text bg-transparent border-end-0 @(Listening ? "text-success" : "text-muted")">
+                            <i class="ti ti-nfc @(Listening ? "nfc-pulse" : "")" aria-hidden="true"></i>
+                        </span>
+                        <input class="form-control border-start-0 ps-0 fs-12"
+                               placeholder="@(Listening ? "Acercar tag NFC o escanear QR…" : "Lector pausado")"
+                               aria-label="Consola de lectura de tags"
+                               disabled="@(!Listening)"
+                               value="@_typed"
+                               @oninput="e => _typed = e.Value?.ToString() ?? string.Empty"
+                               @onkeydown="OnConsoleKey" />
+                    </div>
+
+                    <div class="dropdown">
+                        <button type="button" class="btn btn-sm btn-light dropdown-toggle"
+                                data-bs-toggle="dropdown" aria-expanded="false"
+                                disabled="@(!Listening)">
+                            <i class="ti ti-wifi me-1" aria-hidden="true"></i>Simular lectura
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end fs-12">
+                            <li><h6 class="dropdown-header">Tags de prueba</h6></li>
+
+                            @foreach (var sample in Samples)
+                            {
+                                <li @key="sample.Tag">
+                                    <button type="button" class="dropdown-item" @onclick="() => Read(sample.Tag)">
+                                        <span class="fw-semibold font-monospace">@sample.Tag</span>
+                                        <span class="d-block fs-10 text-muted">@sample.Hint</span>
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+
+                @if (LastRead is { Length: > 0 } last)
+                {
+                    <span class="d-block fs-10 text-muted mt-1 text-truncate">
+                        <i class="ti ti-history me-1" aria-hidden="true"></i>Última lectura: <span class="font-monospace">@last</span>
+                    </span>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>Un tag que el desplegable ofrece, con lo que pasará al leerlo.</summary>
+    public sealed record SampleTag(string Tag, string Hint);
+
+    [Parameter, EditorRequired]
+    public bool Listening { get; set; }
+
+    [Parameter, EditorRequired]
+    public int InUse { get; set; }
+
+    [Parameter, EditorRequired]
+    public int Total { get; set; }
+
+    [Parameter]
+    public string? LastRead { get; set; }
+
+    /// <summary>Los dos o tres tags que el desplegable ofrece para probar.</summary>
+    [Parameter]
+    public IReadOnlyList<SampleTag> Samples { get; set; } = [];
+
+    [Parameter]
+    public EventCallback OnToggleNfc { get; set; }
+
+    [Parameter]
+    public EventCallback OnTestCut { get; set; }
+
+    /// <summary>Un tag llegó por la consola: el lector lo leyó o alguien lo tecleó.</summary>
+    [Parameter]
+    public EventCallback<string> OnRead { get; set; }
+
+    private string _typed = "";
+
+    private int PoolPercent => Total == 0 ? 0 : InUse * 100 / Total;
+
+    private string PoolBarClass => PoolPercent >= 90 ? "bg-danger"
+        : PoolPercent >= 70 ? "bg-warning"
+        : "bg-success";
+
+    /// <summary>
+    /// El lector físico termina cada lectura con un Enter, como un teclado.
+    /// </summary>
+    /// <remarks>
+    /// Por eso la consola escucha Enter y no cada tecla: un ACR122U en modo
+    /// HID teclea el código entero de golpe, y filtrar al teclear dispararía
+    /// una búsqueda por cada carácter de un código que todavía no está
+    /// completo.
+    /// </remarks>
+    private async Task OnConsoleKey(KeyboardEventArgs e)
+    {
+        if (e.Key is not ("Enter" or "NumpadEnter"))
+            return;
+
+        var tag = _typed.Trim();
+
+        if (tag.Length == 0)
+            return;
+
+        _typed = "";
+        await OnRead.InvokeAsync(tag);
+    }
+
+    private async Task Read(string tag)
+    {
+        _typed = "";
+        await OnRead.InvokeAsync(tag);
+    }
+}

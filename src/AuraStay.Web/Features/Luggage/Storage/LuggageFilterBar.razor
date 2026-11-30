@@ -1,0 +1,100 @@
+@* Barra de filtros en una sola línea, como el resto del panel.
+
+   No guarda estado propio: lee el filtro del padre y emite uno nuevo. El
+   dueño del filtro es la página, que es la única que habla con el servicio. *@
+
+<div class="card custom-card mb-3">
+    <div class="card-body py-3">
+        <div class="row g-2 align-items-center">
+
+            <div class="col-xl-4 col-lg-4 col-md-6">
+                <SearchField Placeholder="Folio EQ-…, huésped, AUR-…, pulsera o TAG-…"
+                             AriaLabel="Buscar un folio de guardaequipaje"
+                             Value="@Filter.Search"
+                             ValueChanged="OnSearchChanged" />
+            </div>
+
+            <div class="col-xl-2 col-lg-3 col-md-6">
+                <select class="form-select" aria-label="Estado del folio"
+                        value="@Filter.Scope"
+                        @onchange="OnScopeChanged">
+                    @foreach (var scope in TicketScopeText.All)
+                    {
+                        <option value="@scope" @key="scope">@TicketScopeText.Label(scope)</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-xl-3 col-lg-3 col-md-6">
+                <select class="form-select" aria-label="Bodega"
+                        value="@(Filter.RackId?.ToString() ?? "")"
+                        @onchange="OnRackChanged">
+                    <option value="">Todas las bodegas</option>
+                    @foreach (var rack in Racks)
+                    {
+                        <option value="@rack.Id" @key="rack.Id">@rack.FullName</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-xl-2 col-lg-2 col-md-6">
+                <select class="form-select" aria-label="Tipo de resguardo"
+                        value="@Filter.Kind"
+                        @onchange="OnKindChanged">
+                    @foreach (var kind in TicketKindFilterText.All)
+                    {
+                        <option value="@kind" @key="kind">@TicketKindFilterText.Label(kind)</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-xl-1 col-lg-12 d-flex justify-content-end">
+                @if (Filter.HasAny)
+                {
+                    <button type="button" class="btn btn-light btn-sm"
+                            title="Volver a lo que hay en resguardo, sin más filtros"
+                            @onclick="Clear">
+                        <i class="ti ti-filter-off me-1" aria-hidden="true"></i>Limpiar
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public LuggageFilter Filter { get; set; } = new();
+
+    [Parameter, EditorRequired]
+    public EventCallback<LuggageFilter> FilterChanged { get; set; }
+
+    /// <summary>Para poblar el desplegable de bodegas.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<StorageRack> Racks { get; set; } = [];
+
+    private Task OnSearchChanged(string? value) =>
+        FilterChanged.InvokeAsync(Filter with { Search = value ?? "" });
+
+    private Task OnScopeChanged(ChangeEventArgs e) =>
+        FilterChanged.InvokeAsync(Filter with
+        {
+            Scope = Enum.TryParse<TicketScope>(e.Value?.ToString(), out var s) ? s : TicketScope.InStorage
+        });
+
+    private Task OnRackChanged(ChangeEventArgs e) =>
+        FilterChanged.InvokeAsync(Filter with
+        {
+            RackId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null
+        });
+
+    private Task OnKindChanged(ChangeEventArgs e) =>
+        FilterChanged.InvokeAsync(Filter with
+        {
+            Kind = Enum.TryParse<TicketKindFilter>(e.Value?.ToString(), out var k) ? k : TicketKindFilter.All
+        });
+
+    // «Limpiar» vuelve al estado de arranque, que es «En resguardo» y no
+    // «Todos»: es la bandeja con la que se empieza el turno, no el histórico.
+    private Task Clear() => FilterChanged.InvokeAsync(new LuggageFilter());
+}

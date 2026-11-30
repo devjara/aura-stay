@@ -1,0 +1,115 @@
+@using AuraStay.Web.Common.Ui
+
+@* El pool de tags físicos del mostrador.
+
+   Cuarenta tags grabados que se reutilizan: lo que importa no es la lista
+   sino cuántos quedan, porque sin tag libre no se puede recibir una maleta y
+   eso se descubre con el huésped delante.
+
+   Cada tag tomado dice por qué folio. Un tag que figura en uso y cuyo folio
+   ya se entregó es un tag perdido del inventario, y con cuarenta eso se nota
+   en una semana. *@
+
+@if (_overlay.IsMounted)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="Pool de tags NFC/QR">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <div>
+                        <h6 class="modal-title mb-1">
+                            <i class="ti ti-tags me-1" aria-hidden="true"></i>Pool de tags NFC/QR
+                        </h6>
+                        <span class="text-muted fs-11">
+                            @Free de @Tags.Count libres · Grabados con láser y reutilizables
+                        </span>
+                    </div>
+                    <button type="button" class="btn-close" aria-label="Cerrar" @onclick="OnClose"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="progress progress-sm mb-3" role="progressbar"
+                         aria-label="Tags en uso"
+                         aria-valuenow="@InUse" aria-valuemin="0" aria-valuemax="@Tags.Count">
+                        <div class="progress-bar @BarClass" style="width: @(Percent)%"></div>
+                    </div>
+
+                    @if (Free == 0)
+                    {
+                        <div class="alert alert-danger py-2 fs-12" role="alert">
+                            <i class="ti ti-tag-off me-1" aria-hidden="true"></i>
+                            <b>No queda ningún tag libre.</b> Hasta que se entregue un folio
+                            no se puede recibir más equipaje.
+                        </div>
+                    }
+
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var tag in Tags)
+                        {
+                            <div class="border rounded p-2 text-center @(tag.IsFree ? "" : "bg-primary-transparent")"
+                                 style="width: 5.5rem;"
+                                 title="@(tag.IsFree ? "Libre" : $"En uso por el folio {tag.TicketCode}")"
+                                 @key="tag.Code">
+                                <span class="d-block font-monospace fs-11 fw-semibold">@tag.Code</span>
+                                <span class="d-block fs-10 @(tag.IsFree ? "text-muted" : "text-primary")">
+                                    @(tag.IsFree ? "Libre" : tag.TicketCode)
+                                </span>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="modal-footer justify-content-between">
+                    <span class="fs-11 text-muted">
+                        Los tags vuelven al pool solos al confirmar una entrega.
+                    </span>
+                    <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<TagSlot> Tags { get; set; } = [];
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private OverlayAnimator _overlay = null!;
+
+    private int InUse => Tags.Count(t => !t.IsFree);
+
+    private int Free => Tags.Count - InUse;
+
+    private int Percent => Tags.Count == 0 ? 0 : InUse * 100 / Tags.Count;
+
+    private string BarClass => Percent >= 90 ? "bg-danger" : Percent >= 70 ? "bg-warning" : "bg-success";
+
+    protected override void OnInitialized() =>
+        _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            if (!_overlay.IsMounted)
+                _overlay.RequestOpen();
+        }
+        else if (_overlay.IsMounted)
+        {
+            await _overlay.LeaveAsync();
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+}

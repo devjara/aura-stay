@@ -617,3 +617,37 @@ El mock de las cuatro vistas ya implementadas no es neutral respecto a este esqu
 | **El seed deja de ser aleatorio** | Hoy los mocks siembran en memoria con ocupación secuencial y ciclo de canales | Con BD, el seed es un script determinista o Testcontainers. Los tests del seed que hoy pasan atan invariantes que la BD tendrá que seguir cumpliendo |
 
 **Orden recomendado:** remoto y push → `Unit.Id` y mover `Unit`/`Money` a `Common` o `Contracts` → unificar `Money.Culture` → `AppDbContext` con los seis esquemas y los filtros globales → configuraciones por entidad → primera migración → sustituir servicio por servicio, empezando por el dueño de cada dato (`Bookings`, luego `Availability`, luego `ManualBlocks` y `RateRules`).
+
+---
+
+## 11. Lo que el modelo todavía no tiene: el guardaequipaje
+
+Anotado el 30 de noviembre de 2026, al escribir `/luggage/storage`
+(apartado 32 de la bitácora).
+
+**No hay ningún esquema que guarde equipaje.** Los cinco que existen son
+`auth`, `core`, `cms`, `events` y `restaurant`; ninguno tiene folios, bultos
+ni tags. La pantalla salió con su propio mock en memoria porque lo que le
+falta es una **migración**, no una semilla, y conviene no confundirlo con el
+caso de Reservas de mesa, donde la tabla sí existía y estaba vacía.
+
+Lo que pediría, descrito en términos del esquema para que no se redescubra:
+
+| Tabla propuesta | Por qué, y qué no hacer |
+|---|---|
+| `ops.LuggageTickets` | El folio: `Code` único (`EQ-0049`), `GuestName`, `Phone`, `BookingId` **nullable** y `WristbandId` nullable, `StorageRackId`, `Moment`, `ReceivedAt`, `DeliveredAt` nullable, `PartialReason` nullable. El `BookingId` nullable no es un descuido: mucha gente deja equipaje **sin estar hospedada**, y la pantalla ya distingue ese caso |
+| `ops.LuggagePieces` | Un bulto, una fila: `LuggageTicketId`, `Tag`, `Kind`, `IsFragile`, `Description`, `VerifiedAt` nullable. **En su propia tabla y no en una columna JSON del folio**: la verificación es pieza por pieza, y es lo que la pantalla consulta y escribe todo el rato |
+| `ops.LuggageTags` | El pool físico: `Code` único y poco más. Sirve para saber qué etiquetas se grabaron, **no** para llevar su estado |
+| `ops.StorageRacks` | La bodega: `Area`, `Name`, `Capacity` |
+
+**El estado de un tag no se guarda, se deriva** de los folios sin entregar, y
+lo mismo el estado del folio, que sale de sus piezas. Es deliberado y la
+implementación actual ya lo hace así: una columna `IsInUse` que diga «en uso»
+sobre un folio ya entregado es un tag perdido del inventario, y con cuarenta
+etiquetas físicas eso deja al mostrador sin poder recibir equipaje en una
+semana, sin que nadie sepa por qué.
+
+Si llega la migración, `BookingId` querrá `DeleteBehavior.SetNull` por lo
+mismo que `restaurant.RestaurantReservations`: borrar una reserva no puede
+llevarse por delante el registro de unas maletas que están físicamente en la
+bodega.

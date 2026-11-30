@@ -7,18 +7,11 @@
 
             <!-- Buscador: código, huésped o referencia -->
             <div class="col-xl-4 col-lg-4 col-md-6">
-                <div class="input-group">
-                    <span class="input-group-text bg-transparent border-end-0">
-                        <i class="ti ti-search text-muted"></i>
-                    </span>
-                    <TextField class="form-control border-start-0 ps-0" MaxChars="60"
-                               Type="search"
-                               Placeholder="Reserva, huésped o referencia"
-                               AriaLabel="Buscar por código de reserva, huésped o referencia de transacción"
-                               Value="@Filter.Search"
-                               ValueChanged="OnSearchChanged"
-                               ValueExpression="() => Filter.Search" />
-                </div>
+                <SearchField MaxChars="60"
+                             Placeholder="Reserva, huésped o referencia"
+                             AriaLabel="Buscar por código de reserva, huésped o referencia de transacción"
+                             Value="@Filter.Search"
+                             ValueChanged="OnSearchChanged" />
             </div>
 
             <!-- Periodo -->
