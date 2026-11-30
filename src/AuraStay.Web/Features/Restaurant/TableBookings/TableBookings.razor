@@ -1,0 +1,346 @@
+@page "/restaurant/table-bookings"
+@using AuraStay.Web.Common.Ui
+@inject TableBookingMockService Store
+@inject NavigationManager Nav
+
+@*
+    Reservas de mesa.
+
+    La página es lo único que habla con el servicio: los componentes reciben
+    datos y emiten intenciones. Es el reparto del resto del panel, y es lo que
+    permite que la tabla y la agenda pinten lo mismo sin repetir lógica.
+*@
+
+<PageTitle>Reservas de mesa · AuraStay</PageTitle>
+
+<!-- Cabecera -->
+<div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb">
+    <div>
+        <h1 class="page-title fw-medium fs-18 mb-1">Reservas de mesa</h1>
+        <p class="fs-12 text-muted mb-0">
+            Agenda diaria de comensales por restaurante y turno, control de aforo
+            y alertas de alergias.
+        </p>
+    </div>
+
+    <div class="d-flex align-items-center gap-2 flex-wrap mt-md-0 mt-3">
+        <nav aria-label="Ruta de navegación">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item">Módulos</li>
+                <li class="breadcrumb-item">Restaurante</li>
+                <li class="breadcrumb-item active" aria-current="page">Reservas de mesa</li>
+            </ol>
+        </nav>
+
+        <button type="button" class="btn btn-sm btn-light"
+                @onclick="@(() => Nav.NavigateTo("/restaurant/menus"))">
+            <i class="ti ti-tools-kitchen-2 me-1"></i>Restaurantes y menús
+        </button>
+
+        @* Toggle compacto de vista, como el Tabla | Tablero de Solicitudes. *@
+        <div class="btn-group btn-group-sm" role="group" aria-label="Modo de visualización">
+            <button type="button"
+                    class="btn @(_mode == TableViewMode.Table ? "btn-primary" : "btn-light")"
+                    aria-pressed="@(_mode == TableViewMode.Table)"
+                    @onclick="() => _mode = TableViewMode.Table">
+                <i class="ti ti-list me-1"></i>Tabla
+            </button>
+            <button type="button"
+                    class="btn @(_mode == TableViewMode.Agenda ? "btn-primary" : "btn-light")"
+                    aria-pressed="@(_mode == TableViewMode.Agenda)"
+                    @onclick="() => _mode = TableViewMode.Agenda">
+                <i class="ti ti-clock-hour-4 me-1"></i>Agenda por turno
+            </button>
+        </div>
+
+        <button type="button" class="btn btn-sm btn-primary"
+                disabled="@(_venues.Count == 0)"
+                @onclick="() => StartCreate(null, null)">
+            <i class="ti ti-plus me-1"></i>Nueva reserva de mesa
+        </button>
+    </div>
+</div>
+
+@* El aviso de maqueta va en la pantalla y no solo en el código: quien la
+   enseñe en una demo tiene que saber que sentar una mesa no sobrevive a un
+   recargado. *@
+@if (_showMockNotice)
+{
+    <div class="alert alert-info alert-dismissible fade show py-2 fs-12" role="alert">
+        <i class="ti ti-flask me-2"></i>
+        <b>Las mesas viven en memoria.</b> La tabla
+        <code>restaurant.RestaurantReservations</code> ya existe con estas
+        mismas columnas, pero los restaurantes todavía no están sembrados en la
+        base: hasta que lo estén, los cambios se ven al momento y se pierden al
+        recargar. Las estancias del desplegable sí son reales.
+        <button type="button" class="btn-close" aria-label="Cerrar"
+                @onclick="() => _showMockNotice = false"></button>
+    </div>
+}
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind alert-dismissible fade show py-2 fs-12" role="alert">
+        <i class="@banner.Icon me-2"></i>@banner.Text
+        <button type="button" class="btn-close" aria-label="Cerrar"
+                @onclick="() => _banner = null"></button>
+    </div>
+}
+
+<TableKpiRow Kpis="_kpis" IsToday="_filter.Date == Store.Today" />
+
+<OccupancyStrip Occupancy="_occupancy" />
+
+<TableFilterBar Filter="_filter"
+                Venues="_venues"
+                Today="Store.Today"
+                FilterChanged="OnFilterChanged" />
+
+@if (_loading)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando la agenda…</span>
+            </div>
+        </div>
+    </div>
+}
+else if (_mode == TableViewMode.Table)
+{
+    <TableBookingTable Bookings="_bookings"
+                       Venues="_venues"
+                       IsFiltered="_filter.HasFilters"
+                       OnEdit="StartEdit"
+                       OnTransition="TransitionAsync" />
+}
+else
+{
+    <SlotAgenda Groups="_groups"
+                OnEdit="StartEdit"
+                OnTransition="TransitionAsync"
+                OnQuickAdd="OnQuickAdd" />
+}
+
+<TableBookingModal IsOpen="_showModal"
+                   Editing="_editing"
+                   Venues="_venues"
+                   Slots="_modalSlots"
+                   Stays="_stays"
+                   DefaultVenueId="_defaultVenueId"
+                   DefaultDate="_filter.Date"
+                   DefaultSlot="_defaultSlot"
+                   OnClose="CloseModal"
+                   OnContextChanged="OnModalContextChanged"
+                   OnSubmit="SubmitAsync" />
+
+@code {
+    private sealed record Banner(string Text, string Kind, string Icon);
+
+    private TableBookingFilter _filter = new();
+    private TableViewMode _mode = TableViewMode.Table;
+
+    private IReadOnlyList<Venue> _venues = [];
+    private IReadOnlyList<TableBooking> _bookings = [];
+    private IReadOnlyList<SlotAgenda.VenueGroup> _groups = [];
+    private IReadOnlyList<VenueOccupancy> _occupancy = [];
+    private TableKpis _kpis = TableKpis.Empty;
+
+    private bool _loading = true;
+    private bool _showMockNotice = true;
+    private Banner? _banner;
+
+    // Modal
+    private bool _showModal;
+    private TableBooking? _editing;
+    private Guid _defaultVenueId;
+    private TimeOnly? _defaultSlot;
+    private IReadOnlyList<SlotCapacity> _modalSlots = [];
+    private IReadOnlyList<StayOption> _stays = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _filter = new TableBookingFilter { Date = Store.Today };
+        _venues = await Store.VenuesAsync();
+        await ReloadAsync();
+        _loading = false;
+    }
+
+    /// <summary>
+    /// Vuelve a pedirlo todo: lista, agenda, aforo e indicadores.
+    /// </summary>
+    /// <remarks>
+    /// Junto y no por partes. Sentar una mesa cambia los cuatro a la vez, y
+    /// refrescarlos por separado deja medio segundo en el que el indicador de
+    /// «sentados» y la fila que acaba de cambiar se contradicen en pantalla.
+    /// </remarks>
+    private async Task ReloadAsync()
+    {
+        _bookings = await Store.QueryAsync(_filter);
+        _kpis = await Store.KpisAsync(_filter.Date);
+        _occupancy = await Store.OccupancyAsync(_filter.Date);
+        _groups = await BuildGroupsAsync();
+    }
+
+    /// <summary>
+    /// Arma la agenda: restaurante → horario → mesas.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Parte de <c>_bookings</c>, que ya viene filtrado, pero los horarios los
+    /// pide al servicio: un turno vacío <b>tiene que salir igual</b>, porque
+    /// saber que a las 22:00 no hay nadie es media razón para abrir esta
+    /// pantalla. Si los horarios salieran de las reservas, los huecos
+    /// desaparecerían justo cuando importan.
+    /// </para>
+    /// <para>
+    /// El cupo que se enseña es el real del turno y no el de las filas
+    /// visibles: con el filtro en «Pendientes», un turno lleno de confirmadas
+    /// seguiría diciendo «lleno», que es la verdad del comedor.
+    /// </para>
+    /// </remarks>
+    private async Task<IReadOnlyList<SlotAgenda.VenueGroup>> BuildGroupsAsync()
+    {
+        var groups = new List<SlotAgenda.VenueGroup>();
+
+        var venues = _filter.VenueId is { } id
+            ? _venues.Where(v => v.Id == id)
+            : _venues;
+
+        foreach (var venue in venues)
+        {
+            var slots = await Store.SlotsAsync(venue.Id, _filter.Date);
+
+            var kept = slots
+                .Where(s => _filter.Period is null || s.Period == _filter.Period)
+                .Select(s => new SlotAgenda.SlotGroup(
+                    s,
+                    [.. _bookings.Where(b => b.VenueId == venue.Id && b.Slot == s.Slot)]))
+                .ToList();
+
+            if (kept.Count > 0)
+                groups.Add(new SlotAgenda.VenueGroup(venue, kept));
+        }
+
+        return groups;
+    }
+
+    private async Task OnFilterChanged(TableBookingFilter filter)
+    {
+        _filter = filter;
+        await ReloadAsync();
+    }
+
+    // ──────────────────────────────── modal ────────────────────────────────
+
+    private void StartCreate(Guid? venueId, TimeOnly? slot)
+    {
+        _editing = null;
+        _defaultVenueId = venueId ?? _filter.VenueId ?? _venues.FirstOrDefault()?.Id ?? Guid.Empty;
+        _defaultSlot = slot;
+        _modalSlots = [];
+        _showModal = true;
+    }
+
+    private void StartEdit(TableBooking booking)
+    {
+        _editing = booking;
+        _defaultVenueId = booking.VenueId;
+        _defaultSlot = booking.Slot;
+        _modalSlots = [];
+        _showModal = true;
+    }
+
+    private void OnQuickAdd((Guid VenueId, TimeOnly Slot) context) =>
+        StartCreate(context.VenueId, context.Slot);
+
+    private void CloseModal()
+    {
+        _showModal = false;
+        _editing = null;
+    }
+
+    /// <summary>
+    /// El modal cambió de restaurante o de fecha: se recalcula su cupo.
+    /// </summary>
+    /// <remarks>
+    /// La reserva que se está editando se excluye del recuento. Sin eso, subir
+    /// un grupo de 4 a 5 se compararía contra un cupo que ya incluye a esos 4 y
+    /// se rechazaría sola.
+    /// </remarks>
+    private async Task OnModalContextChanged((Guid VenueId, DateOnly Date) context)
+    {
+        _modalSlots = await Store.SlotsAsync(context.VenueId, context.Date, _editing?.Id);
+        _stays = await Store.StaysAsync(context.Date);
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Guarda y, si entró, cierra el modal.
+    /// </summary>
+    /// <remarks>
+    /// El <c>StateHasChanged</c> del final no sobra: el modal llama por un
+    /// <c>Func&lt;&gt;</c> y no por un <c>EventCallback</c>, y un delegado
+    /// suelto no repinta al padre. Sin él, <c>_showModal</c> se pone a
+    /// <c>false</c> pero nadie vuelve a pintar y el modal se queda abierto
+    /// sobre una lista ya actualizada. Le pasó a la carta y a Servicios premium.
+    /// </remarks>
+    private async Task<string?> SubmitAsync(TableBooking draft)
+    {
+        var isNew = _editing is null;
+        var error = await Store.SaveAsync(draft);
+
+        if (error is null)
+        {
+            await ReloadAsync();
+
+            _banner = new Banner(
+                isNew
+                    ? $"Mesa de {draft.GuestName} para {draft.PartyLabel} a las {draft.SlotLabel}."
+                    : $"Se actualizó la mesa de {draft.GuestName}.",
+                "success",
+                "ti ti-circle-check");
+
+            _showModal = false;
+            _editing = null;
+
+            // Si lo guardado no entra en el filtro activo, se dice. Crear una
+            // reserva con el filtro en «Sentadas» y no verla aparecer se lee
+            // como que el alta falló, y el siguiente paso es volver a crearla.
+            if (!_filter.Matches(draft.Status) || draft.Date != _filter.Date)
+                _banner = _banner with
+                {
+                    Text = $"{_banner.Text} No entra en los filtros activos, así que no se ve en la lista."
+                };
+        }
+
+        StateHasChanged();
+        return error;
+    }
+
+    // ────────────────────────── acciones de un clic ─────────────────────────
+
+    private async Task TransitionAsync((Guid Id, TableStatus Target) move)
+    {
+        var before = _bookings.FirstOrDefault(b => b.Id == move.Id);
+        var error = await Store.TransitionAsync(move.Id, move.Target);
+
+        if (error is not null)
+        {
+            _banner = new Banner(error, "danger", "ti ti-alert-circle");
+            return;
+        }
+
+        await ReloadAsync();
+
+        var who = before?.GuestName ?? "La mesa";
+
+        _banner = move.Target switch
+        {
+            TableStatus.Confirmed => new Banner($"Confirmada la mesa de {who}.", "success", "ti ti-circle-check"),
+            TableStatus.Seated => new Banner($"{who} está en sala.", "success", "ti ti-armchair"),
+            TableStatus.NoShow => new Banner($"{who} quedó como no-show; su cupo se liberó.", "warning", "ti ti-user-x"),
+            _ => new Banner($"Cancelada la mesa de {who}; su cupo se liberó.", "info", "ti ti-ban")
+        };
+    }
+}

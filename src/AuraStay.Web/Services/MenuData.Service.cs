@@ -220,7 +220,7 @@ public class MenuDataService
                     icon: "ti ti-tools-kitchen-2"
                 ),
                 new MainMenuItems(
-                    type: "empty",
+                    type: "link",
                     title: "Reservas de mesa",
                     path: "/restaurant/table-bookings",
                     icon: "ti ti-armchair"

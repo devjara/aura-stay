@@ -1,0 +1,58 @@
+@* Tira delgada de aforo: un bloque por restaurante activo con su turno más
+   cargado del día.
+
+   El turno más cargado y no el promedio del día: un comedor al 50 % de media
+   puede tener la cena llena, y es la cena lo que la hostess necesita saber
+   antes de aceptar un grupo. *@
+
+<div class="card custom-card mb-3">
+    <div class="card-body py-3">
+        <div class="row g-3">
+            @foreach (var venue in Occupancy)
+            {
+                <div class="col-xl-3 col-sm-6" @key="venue.VenueId">
+                    <div class="d-flex align-items-center justify-content-between mb-1">
+                        <span class="fw-semibold fs-12 text-truncate">@venue.Name</span>
+
+                        @if (venue.IsClosed)
+                        {
+                            <span class="badge bg-dark-transparent text-muted fs-10">Cerrado</span>
+                        }
+                        else
+                        {
+                            <span class="badge @venue.Busiest!.BadgeClass fs-10">@venue.Busiest.Label</span>
+                        }
+                    </div>
+
+                    @if (venue.IsClosed)
+                    {
+                        @* Sin barra: una barra al 0 % se lee como «abierto y
+                           vacío», que es justo lo contrario. *@
+                        <span class="text-muted fs-11">No abre este día</span>
+                    }
+                    else
+                    {
+                        <div class="progress progress-xs mb-1"
+                             role="progressbar"
+                             aria-label="@($"Ocupación de {venue.Name} a las {venue.Busiest!.Slot:HH\\:mm}")"
+                             aria-valuenow="@venue.Busiest.Percent"
+                             aria-valuemin="0"
+                             aria-valuemax="100">
+                            <div class="progress-bar @venue.Busiest.BarClass"
+                                 style="width: @(venue.Busiest.Percent)%"></div>
+                        </div>
+
+                        <span class="text-muted fs-11">
+                            @venue.Busiest.Slot.ToString("HH\\:mm") · @venue.Busiest.Meter
+                        </span>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<VenueOccupancy> Occupancy { get; set; } = [];
+}

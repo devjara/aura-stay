@@ -1,0 +1,217 @@
+@* Una fila por reserva, en el orden en que transcurre el servicio. *@
+
+<div class="card custom-card">
+    <div class="card-header justify-content-between">
+        <div class="card-title">
+            Reservas de mesa
+            <span class="badge bg-primary-transparent text-primary ms-2">@Bookings.Count</span>
+        </div>
+    </div>
+
+    <div class="card-body p-0">
+        @if (Bookings.Count == 0)
+        {
+            <div class="text-center py-5">
+                <span class="avatar avatar-lg bg-primary-transparent avatar-rounded mb-3">
+                    <i class="ti ti-tools-kitchen-2 fs-4"></i>
+                </span>
+                <h6 class="fw-semibold mb-1">@EmptyTitle</h6>
+                <p class="text-muted fs-12 mb-0">@EmptyHint</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-nowrap table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Horario / Turno</th>
+                            <th scope="col">Restaurante</th>
+                            <th scope="col">Huésped / Estancia</th>
+                            <th scope="col">Comensales</th>
+                            <th scope="col">Dietas / Alergias</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col" class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Bookings)
+                        {
+                            var venue = Venue(row.VenueId);
+                            var period = venue is null ? null : SlotPlan.PeriodAt(venue, row.Slot);
+
+                            @* Las bajas se atenúan en vez de esconderse: el
+                               filtro ya decide si se ven, y una fila cancelada
+                               con el mismo peso visual que una confirmada hace
+                               que la hostess cuente mesas que no van a venir. *@
+                            <tr @key="row.Id" class="@(row.IsActive ? "" : "opacity-50")">
+
+                                <td>
+                                    <span class="fw-semibold d-block">@row.SlotLabel</span>
+                                    @if (period is { } p)
+                                    {
+                                        <span class="badge @p.BadgeClass() fs-10">
+                                            <i class="@p.Icon() me-1"></i>@p.Label()
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        @* El turno que cubría esta hora se
+                                           cambió después de reservar. La mesa
+                                           existe igual. *@
+                                        <span class="badge bg-dark-transparent text-muted fs-10">
+                                            Fuera de turno
+                                        </span>
+                                    }
+                                    <span class="d-block text-muted fs-11 mt-1">
+                                        @row.Date.ToString("ddd dd MMM")
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <span class="fw-semibold d-block">@(venue?.Name ?? "—")</span>
+                                    <span class="text-muted fs-11">@(venue?.CuisineType ?? "")</span>
+                                </td>
+
+                                <td>
+                                    <span class="fw-semibold d-block">@row.GuestName</span>
+
+                                    @if (row.GuestPhone is { Length: > 0 } phone)
+                                    {
+                                        <span class="d-block text-muted fs-11">
+                                            <i class="ti ti-phone me-1"></i>@phone
+                                        </span>
+                                    }
+                                    @if (row.GuestEmail is { Length: > 0 } email)
+                                    {
+                                        <span class="d-block text-muted fs-11 text-truncate"
+                                              style="max-width: 15rem;" title="@email">
+                                            <i class="ti ti-mail me-1"></i>@email
+                                        </span>
+                                    }
+
+                                    @if (row.IsInHouse)
+                                    {
+                                        <span class="badge bg-teal-transparent text-teal fs-10 mt-1">
+                                            <i class="ti ti-home me-1"></i>@row.StayLabel
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-dark-transparent text-muted fs-10 mt-1">
+                                            <i class="ti ti-user me-1"></i>Visitante externo
+                                        </span>
+                                    }
+                                </td>
+
+                                <td>
+                                    <span class="badge bg-primary-transparent text-primary">
+                                        <i class="ti ti-users me-1"></i>@row.PartyLabel
+                                    </span>
+                                </td>
+
+                                <td>
+                                    @if (row.HasDietaryNotes)
+                                    {
+                                        @* Truncado con el texto entero en el
+                                           title: la columna no puede crecer y
+                                           una alergia cortada sin forma de
+                                           leerla completa es peor que útil. *@
+                                        <span class="badge bg-warning-transparent text-warning text-truncate d-inline-block align-bottom"
+                                              style="max-width: 13rem;"
+                                              title="@row.DietaryNotes">
+                                            <i class="ti ti-alert-triangle me-1"></i>@row.DietaryNotes
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted fs-11">Sin notas</span>
+                                    }
+                                </td>
+
+                                <td>
+                                    <span class="badge @row.Status.BadgeClass()">
+                                        <i class="@row.Status.Icon() me-1"></i>@row.Status.Label()
+                                    </span>
+                                </td>
+
+                                <td class="text-end">
+                                    <div class="btn-list d-inline-flex gap-1">
+
+                                        @if (row.QuickTarget is { } target)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-primary-light"
+                                                    title="@row.QuickLabel"
+                                                    aria-label="@($"{row.QuickLabel} la mesa de {row.GuestName}")"
+                                                    @onclick="() => OnTransition.InvokeAsync((row.Id, target))">
+                                                <i class="@row.QuickIcon me-1"></i>@row.QuickLabel
+                                            </button>
+                                        }
+
+                                        <button type="button" class="btn btn-sm btn-light"
+                                                aria-label="@($"Editar la mesa de {row.GuestName}")"
+                                                @onclick="() => OnEdit.InvokeAsync(row)">
+                                            <i class="ti ti-pencil me-1"></i>Editar
+                                        </button>
+
+                                        @if (row.IsOpen)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                    title="Marcar como no-show"
+                                                    aria-label="@($"Marcar como no-show la mesa de {row.GuestName}")"
+                                                    @onclick="() => OnTransition.InvokeAsync((row.Id, TableStatus.NoShow))">
+                                                <i class="ti ti-user-x text-danger"></i>
+                                            </button>
+
+                                            <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                    title="Cancelar la reserva"
+                                                    aria-label="@($"Cancelar la mesa de {row.GuestName}")"
+                                                    @onclick="() => OnTransition.InvokeAsync((row.Id, TableStatus.Cancelled))">
+                                                <i class="ti ti-ban text-muted"></i>
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TableBooking> Bookings { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Venue> Venues { get; set; } = [];
+
+    /// <summary>Hay filtros puestos, así que el vacío puede ser del filtro.</summary>
+    [Parameter]
+    public bool IsFiltered { get; set; }
+
+    [Parameter]
+    public EventCallback<TableBooking> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<(Guid Id, TableStatus Target)> OnTransition { get; set; }
+
+    private Venue? Venue(Guid id) => Venues.FirstOrDefault(v => v.Id == id);
+
+    /// <summary>
+    /// El vacío por filtro y el vacío de verdad se dicen distinto.
+    /// </summary>
+    /// <remarks>
+    /// «No hay reservas» con un filtro puesto es mentira y manda a la hostess a
+    /// buscar el fallo en la base.
+    /// </remarks>
+    private string EmptyTitle => IsFiltered
+        ? "Ninguna reserva con esos filtros"
+        : "Ninguna reserva para este día";
+
+    private string EmptyHint => IsFiltered
+        ? "Prueba a quitar el restaurante, el turno o el estado."
+        : "Las mesas que se capturen para esta fecha aparecerán aquí.";
+}

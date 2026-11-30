@@ -1,0 +1,187 @@
+@* Vista de hostess: por restaurante y, dentro, por horario, con el cupo en la
+   cabecera de cada bloque.
+
+   Es la pantalla que se mira de pie en la puerta, así que todo lo que hace
+   falta —cuánto queda, quién viene, qué no puede comer— se ve sin abrir nada,
+   y las tres acciones del turno son de un clic. *@
+
+@if (Groups.Count == 0)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <span class="avatar avatar-lg bg-primary-transparent avatar-rounded mb-3">
+                <i class="ti ti-clock-hour-4 fs-4"></i>
+            </span>
+            <h6 class="fw-semibold mb-1">Ningún restaurante abre con esos filtros</h6>
+            <p class="text-muted fs-12 mb-0">
+                Prueba con otra fecha, otro turno u otro restaurante.
+            </p>
+        </div>
+    </div>
+}
+
+@foreach (var group in Groups)
+{
+    <div class="card custom-card mb-3" @key="group.Venue.Id">
+
+        <div class="card-header justify-content-between">
+            <div class="card-title">
+                <i class="ti ti-tools-kitchen-2 me-2"></i>@group.Venue.Name
+                <span class="text-muted fs-11 fw-normal ms-2">@group.Venue.CuisineType</span>
+            </div>
+            <span class="text-muted fs-11">
+                Aforo de @group.Venue.MaxCapacityPerSlot comensales por turno
+            </span>
+        </div>
+
+        <div class="card-body">
+            @foreach (var slot in group.Slots)
+            {
+                <div class="mb-3" @key="@($"{group.Venue.Id}-{slot.Capacity.Slot}")">
+
+                    @* Cabecera del horario: medidor, pill y el «+» que crea
+                       ya con restaurante y hora puestos. Abrir el modal vacío
+                       desde aquí obligaría a reescribir lo que la pantalla ya
+                       sabe. *@
+                    <div class="d-flex align-items-center justify-content-between border-bottom pb-2 mb-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-semibold">@slot.Capacity.Slot.ToString("HH\\:mm")</span>
+                            <span class="badge @slot.Capacity.Period.BadgeClass() fs-10">
+                                @slot.Capacity.Period.Label()
+                            </span>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="text-muted fs-11">@slot.Capacity.Meter</span>
+                            <span class="badge @slot.Capacity.BadgeClass fs-10">@slot.Capacity.Label</span>
+
+                            <button type="button" class="btn btn-sm btn-icon btn-primary-light"
+                                    disabled="@slot.Capacity.IsFull"
+                                    title="@(slot.Capacity.IsFull
+                                        ? "Este horario está lleno"
+                                        : $"Nueva reserva en {group.Venue.Name} a las {slot.Capacity.Slot:HH\\:mm}")"
+                                    aria-label="@($"Nueva reserva en {group.Venue.Name} a las {slot.Capacity.Slot:HH\\:mm}")"
+                                    @onclick="() => OnQuickAdd.InvokeAsync((group.Venue.Id, slot.Capacity.Slot))">
+                                <i class="ti ti-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="progress progress-xs mb-3"
+                         role="progressbar"
+                         aria-label="@($"Ocupación de las {slot.Capacity.Slot:HH\\:mm}")"
+                         aria-valuenow="@slot.Capacity.Percent"
+                         aria-valuemin="0"
+                         aria-valuemax="100">
+                        <div class="progress-bar @slot.Capacity.BarClass"
+                             style="width: @(slot.Capacity.Percent)%"></div>
+                    </div>
+
+                    @if (slot.Bookings.Count == 0)
+                    {
+                        <p class="text-muted fs-11 mb-0">Sin reservas en este horario.</p>
+                    }
+                    else
+                    {
+                        <div class="row g-2">
+                            @foreach (var row in slot.Bookings)
+                            {
+                                <div class="col-xl-4 col-md-6" @key="row.Id">
+                                    <div class="border rounded p-2 h-100 @(row.IsActive ? "" : "opacity-50")">
+
+                                        <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                                            <span class="fw-semibold fs-12 text-truncate">@row.GuestName</span>
+                                            <span class="badge bg-primary-transparent text-primary fs-10 flex-shrink-0">
+                                                <i class="ti ti-users me-1"></i>@row.PartySize
+                                            </span>
+                                        </div>
+
+                                        <div class="d-flex flex-wrap gap-1 mb-1">
+                                            @if (row.IsInHouse)
+                                            {
+                                                <span class="badge bg-teal-transparent text-teal fs-10"
+                                                      title="@row.StayLabel">
+                                                    <i class="ti ti-home me-1"></i>En casa
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-dark-transparent text-muted fs-10">
+                                                    <i class="ti ti-user me-1"></i>Externo
+                                                </span>
+                                            }
+
+                                            <span class="badge @row.Status.BadgeClass() fs-10">
+                                                @row.Status.Label()
+                                            </span>
+                                        </div>
+
+                                        @* La alerta de dieta va entera y no
+                                           truncada: en la puerta se lee de un
+                                           vistazo y es lo que se le canta a
+                                           cocina al sentar la mesa. *@
+                                        @if (row.HasDietaryNotes)
+                                        {
+                                            <div class="alert alert-warning py-1 px-2 fs-11 mb-1" role="alert">
+                                                <i class="ti ti-alert-triangle me-1"></i>@row.DietaryNotes
+                                            </div>
+                                        }
+
+                                        <div class="btn-list d-flex gap-1">
+                                            @if (row.QuickTarget is { } target)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-primary-light flex-fill"
+                                                        aria-label="@($"{row.QuickLabel} la mesa de {row.GuestName}")"
+                                                        @onclick="() => OnTransition.InvokeAsync((row.Id, target))">
+                                                    <i class="@row.QuickIcon me-1"></i>@row.QuickLabel
+                                                </button>
+                                            }
+
+                                            @if (row.IsOpen)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                        title="Marcar como no-show"
+                                                        aria-label="@($"Marcar como no-show la mesa de {row.GuestName}")"
+                                                        @onclick="() => OnTransition.InvokeAsync((row.Id, TableStatus.NoShow))">
+                                                    <i class="ti ti-user-x text-danger"></i>
+                                                </button>
+                                            }
+
+                                            <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                    title="Editar"
+                                                    aria-label="@($"Editar la mesa de {row.GuestName}")"
+                                                    @onclick="() => OnEdit.InvokeAsync(row)">
+                                                <i class="ti ti-pencil"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>Un restaurante con sus horarios del día.</summary>
+    public sealed record VenueGroup(Venue Venue, IReadOnlyList<SlotGroup> Slots);
+
+    /// <summary>Un horario con su cupo y las mesas que tiene.</summary>
+    public sealed record SlotGroup(SlotCapacity Capacity, IReadOnlyList<TableBooking> Bookings);
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<VenueGroup> Groups { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<TableBooking> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<(Guid Id, TableStatus Target)> OnTransition { get; set; }
+
+    /// <summary>Crear en un restaurante y horario concretos.</summary>
+    [Parameter]
+    public EventCallback<(Guid VenueId, TimeOnly Slot)> OnQuickAdd { get; set; }
+}

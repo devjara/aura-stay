@@ -23,6 +23,7 @@ using AuraStay.Web.Features.Hospitality.IcalSync.Services;
 using AuraStay.Web.Features.Hospitality.Reporting.Services;
 using AuraStay.Web.Features.Hospitality.Units.Services;
 using AuraStay.Web.Features.Restaurant.Menus.Services;
+using AuraStay.Web.Features.Restaurant.TableBookings.Services;
 using BlazorColorPicker;
 
 namespace AuraStay.Web
@@ -252,6 +253,14 @@ builder.Services.AddScoped<IcalSyncService>();
             // donde apagar un restaurante persiste y agotar un platillo no.
             // Scoped, una copia por circuito, como los demas mocks.
             builder.Services.AddScoped<MenuMockService>();
+
+            // Reservas de mesa. Tambien mock, y por una razon distinta:
+            // restaurant.RestaurantReservations existe con todas sus columnas,
+            // pero una mesa cuelga de un restaurante y restaurant.Restaurants
+            // esta VACIA. Lo que falta para conectarla es una semilla, no una
+            // migracion. Depende de MenuMockService para no tener una segunda
+            // lista de centros que acabe discrepando de la carta.
+            builder.Services.AddScoped<TableBookingMockService>();
 
             // Reglas de tarifa contra core.RateRules.
             // Scoped como los demas, y por un motivo extra: lleva una

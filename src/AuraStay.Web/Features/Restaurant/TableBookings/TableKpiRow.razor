@@ -1,0 +1,92 @@
+@* Tira de 4 mini-KPIs, mismo molde que Reservaciones, Cupones, Extras y la
+   carta.
+
+   Hablan del día entero y no de lo que el filtro deja ver: un aforo que
+   cambiara al teclear en el buscador sería un recuento de la tabla, no del
+   comedor. *@
+
+<div class="row g-3 mb-3">
+    @foreach (var card in _cards)
+    {
+        <div class="col-xl-3 col-sm-6" @key="card.Title">
+            <div class="card custom-card h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="lh-1">
+                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
+                                <i class="@card.Icon fs-5"></i>
+                            </span>
+                        </div>
+                        <div class="flex-fill">
+                            <span class="text-muted fs-12 d-block">@card.Title</span>
+                            <h5 class="fw-semibold mb-0 text-truncate">@card.Value</h5>
+                        </div>
+                    </div>
+                    <span class="d-block fs-11 mt-2 @card.CaptionClass">@card.Caption</span>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public TableKpis Kpis { get; set; } = TableKpis.Empty;
+
+    /// <summary>La fecha de la que hablan, para el subtexto.</summary>
+    [Parameter, EditorRequired]
+    public bool IsToday { get; set; }
+
+    private sealed record KpiCard(
+        string Title,
+        string Value,
+        string Caption,
+        string Icon,
+        string AvatarClass,
+        string CaptionClass = "text-muted");
+
+    private IReadOnlyList<KpiCard> _cards = [];
+
+    protected override void OnParametersSet() =>
+        _cards =
+        [
+            new(IsToday ? "Comensales hoy" : "Comensales ese día",
+                Kpis.GuestsToday.ToString("N0"),
+                Kpis.GuestsToday == 0
+                    ? "Sin reservas activas en la fecha"
+                    : "Suma de las mesas pendientes, confirmadas y sentadas",
+                "ti ti-users-group",
+                "bg-primary"),
+
+            // El subtexto en ámbar es el único de la tira que cambia de color:
+            // las pendientes son las que hay que llamar antes del servicio, y
+            // en gris se leen como un dato más.
+            new("Reservas activas",
+                Kpis.ActiveBookings.ToString("N0"),
+                Kpis.PendingBookings > 0
+                    ? $"{Kpis.PendingBookings} {(Kpis.PendingBookings == 1 ? "pendiente" : "pendientes")} de confirmar"
+                    : "Ninguna pendiente de confirmar",
+                "ti ti-calendar-check",
+                "bg-info",
+                Kpis.PendingBookings > 0 ? "text-warning fw-medium" : "text-muted"),
+
+            new("Sentados ahora",
+                Kpis.SeatedTables == 1 ? "1 mesa" : $"{Kpis.SeatedTables} mesas",
+                Kpis.SeatedTables == 0
+                    ? "Todavía no ha entrado nadie"
+                    : $"{Kpis.SeatedGuests} {(Kpis.SeatedGuests == 1 ? "comensal" : "comensales")} en sala",
+                "ti ti-armchair",
+                "bg-success"),
+
+            // Cocina y hostess leen este número antes del turno. Va en ámbar
+            // cuando hay algo que avisar, no cuando no lo hay.
+            new("Alertas de dietas / alergias",
+                Kpis.DietaryAlerts.ToString("N0"),
+                Kpis.DietaryAlerts > 0
+                    ? "Reservas con notas que cocina tiene que ver"
+                    : "Ninguna reserva con notas de dieta",
+                "ti ti-alert-triangle",
+                Kpis.DietaryAlerts > 0 ? "bg-warning" : "bg-teal",
+                Kpis.DietaryAlerts > 0 ? "text-warning fw-medium" : "text-muted")
+        ];
+}

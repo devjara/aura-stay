@@ -1,10 +1,12 @@
 # AuraStay — Progreso
 
 **Última sesión:** 30 de noviembre de 2026 (tarde)
-**Estado al cierre:** compila con 0 errores y 0 warnings · 837/837 tests en verde
-**Último ajuste funcional:** los invitados pasan de siete clases a dos —adultos
-y menores—, con los 25 registros de la base migrados, y entra la vista de
-Restaurantes y menús como maqueta (apartado 29).
+**Estado al cierre:** compila con 0 errores y 0 warnings · 878/878 tests en verde
+**Último ajuste funcional:** entra Reservas de mesa con control de aforo por
+turno y agenda de hostess, y **el módulo Restaurante queda completo**
+(apartado 30). Antes, los invitados pasaron de siete clases a dos —adultos y
+menores— con los 25 registros de la base migrados, y entró Restaurantes y
+menús (apartado 29).
 **Entrega al repositorio:** integración en `main` y creación de `develop` desde
 la misma versión, en [devjara/aura-stay](https://github.com/devjara/aura-stay).
 La revisión y validación de esa entrega se documentan en el apartado 28; el
@@ -45,7 +47,8 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 28 de noviembre de 2026 (continuación) | 26 · Lista de invitados | Ya registrada en esta bitácora |
 | 28 de noviembre de 2026 (corrección del flujo) | 27 · Invitaciones por WhatsApp y reversión del importador | Cambios pendientes en Git |
 | 30 de noviembre de 2026 | 28 · Revisión y entrega al repositorio remoto | Integración en `main`; `develop` parte de esa versión |
-| 30 de noviembre de 2026 (tarde) | 29 · Invitados en dos clases y Restaurantes y menús | Sobre `develop` |
+| 30 de noviembre de 2026 (tarde) | 29 · Invitados en dos clases y Restaurantes y menús | `9659181`, sobre `develop` |
+| 30 de noviembre de 2026 (cierre) | 30 · Reservas de mesa; módulo Restaurante completo | Sobre `develop` |
 
 ---
 
@@ -2509,7 +2512,9 @@ platillos. Cuatro restaurantes, 168 comensales por turno, 44 platillos.
 **Es la primera vista que entra a propósito como maqueta teniendo tablas en la
 base**, y la razón merece quedar escrita porque contradice la regla del
 apartado 24-bis. `restaurant.Restaurants` y `restaurant.RestaurantSchedules`
-existen; **no existe tabla de platillos**. Repartir la pantalla —los centros
+existen **y están vacías**, y **no existe tabla de platillos**. Poblar las dos
+primeras es una semilla; la tercera es una migración que nadie ha hecho.
+Repartir la pantalla —los centros
 desde SQL, la carta desde memoria— dejaría media vista que persiste y media
 que no, sin **nada en la pantalla que distinga cuál es cuál**. Apagar un
 platillo y que reaparezca al recargar, mientras apagar un restaurante aguanta,
@@ -2584,9 +2589,167 @@ ninguna prueba: el guardado es correcto, lo que falla es el repintado.
 
 ---
 
+## 30. Reservas de mesa — la última vista de Restaurante
+
+`/restaurant/table-bookings`, **2.645 líneas en 11 ficheros**, la entrada
+número trece del menú. Con ella **el módulo Restaurante queda completo** y en
+`type: "empty"` solo quedan tres: Secciones y Multimedia del CMS, y
+Notificaciones.
+
+Dos modos sobre los mismos datos: **Tabla**, una fila por reserva en el orden
+en que transcurre el servicio, y **Agenda por turno**, agrupada por
+restaurante y horario con el cupo en la cabecera de cada bloque. La segunda es
+la que se mira de pie en la puerta, así que todo lo que hace falta —cuánto
+queda, quién viene, qué no puede comer— se ve sin abrir nada.
+
+### Lo que la base ya sabía, y lo que no
+
+Se abrió `staydatabase.md` y la tabla antes de escribir una línea, que es la
+regla. El resultado esta vez fue mixto y conviene anotar las dos mitades:
+
+| Ya existía | Faltaba |
+|---|---|
+| `restaurant.RestaurantReservations` **con todas las columnas que la pantalla usa**: `BookingId` nullable, `ReservationDate`, `TimeSlot`, `PartySize`, los tres de contacto, `DietaryNotes`, `Status` | Las **filas**: 0 en las tres tablas del esquema |
+| El enumerado `TableStatus` con sus cinco valores y su conversor en `EnumMaps` | — |
+| La entidad `RestaurantReservation` mapeada | — |
+| `DeleteBehavior.Restrict` desde `Restaurants`, y `SetNull` desde `Bookings` | — |
+
+Así que **no falta un módulo ni una migración: falta una semilla.** La vista
+entra como maqueta por una razón mecánica y no por falta de esquema: una mesa
+cuelga de un restaurante, y `restaurant.Restaurants` está vacía. Mientras los
+centros vivan en el mock de la carta, las mesas no pueden ir a SQL sin colgar
+de una FK a filas que no existen. El aviso de la cabecera lo dice con esas
+palabras, y distingue lo que sí es real: **las estancias del desplegable salen
+de `core.Bookings`**, porque Reservaciones lleva en la base desde el
+apartado 13.
+
+### Un solo dueño de los restaurantes
+
+`TableBookingMockService` **depende de `MenuMockService`**; no tiene su propia
+lista de centros. Dos listas en la misma aplicación acabarían discrepando el
+día que alguien apague un restaurante en la carta, y la hostess seguiría
+sentando gente en un comedor cerrado. Es el mismo invariante que la nota de
+arquitectura (1) defiende para los bloqueos.
+
+De ahí sale también el nombre: el modelo de vista es `TableBooking`, no
+`RestaurantReservation` —que ya es la entidad— ni `Reservation` a secas, que
+en este panel sin apellido es la de alojamiento. Es la precaución que el
+problema de los dos `Unit` dejó aprendida.
+
+### Los horarios se generan, no se guardan
+
+La base guarda el turno con su apertura y su cierre, no una lista de sentadas.
+`SlotPlan` las reparte **cada hora desde que abre, dejando una hora libre
+antes del cierre**: un turno de 18:30 a 23:00 ofrece 18:30, 19:30, 20:30 y
+21:30, y nadie se sienta a cenar a las 22:45 en una cocina que cierra a las
+23:00.
+
+**Esto costó la primera versión de la semilla.** Se escribieron las cenas a
+las 19:00, 20:00 y 21:00 —las horas redondas—, el restaurante abre a las 18:30,
+y la guarda que comprueba que el horario exista las descartó las siete **en
+silencio**. La guarda hizo lo correcto; el resultado fue una agenda medio
+vacía sin un solo error en pantalla ni en el log. Es exactamente el fallo que
+las pruebas nuevas vigilan.
+
+### Lo que decide el color
+
+El aforo es por turno (`MaxCapacityPerSlot`) y lo pintan tres estados: verde
+hasta el 80 %, **ámbar «Casi lleno» a partir de ahí** y rojo «Lleno» al 100 %,
+con el botón `+` de ese horario deshabilitado. Los tres se verificaron con
+clics llenando un turno a 40/48 y luego a 48/48.
+
+Dos decisiones que no se ven pero mandan:
+
+- **Las cancelaciones y los no-show liberan la mesa.** Si contaran, el comedor
+  diría «lleno» con media sala vacía y la hostess rechazaría gente sin motivo.
+- **La tira de aforo enseña el turno más cargado, no el promedio del día.** Un
+  comedor al 50 % de media puede tener la cena llena, y la cena es lo que hay
+  que saber antes de aceptar un grupo. Un restaurante que no abre ese día dice
+  «Cerrado» y **no pinta barra**: una barra al 0 % se lee como «abierto y sin
+  nadie», que es lo contrario.
+
+### El modal
+
+El cupo que enseña es real sin que el modal hable con el servicio: la página
+le pasa los `Slots` y él avisa con `OnContextChanged` cuando cambian el
+restaurante o la fecha. Así los chips dicen «19:30 · 16 disp.» con el número
+de verdad y el reparto de siempre se mantiene —la página es lo único que habla
+con el servicio—.
+
+- **Al editar, la propia reserva se excluye del recuento.** Sin eso, subir un
+  grupo de 4 a 5 se compararía contra un cupo que ya incluye a esos 4 y se
+  rechazaría sola.
+- **El aviso rojo bloquea el guardado; el ámbar de más de 12 personas no.** Un
+  grupo de catorce es raro pero legítimo, y no le toca a esta pantalla
+  prohibirlo: sugiere Eventos → Solicitudes privadas y deja guardar.
+- **Apagar el switch de «huésped hospedado» suelta la estancia pero no borra
+  el contacto.** Quien se equivoca de interruptor no quiere perder el nombre y
+  el teléfono que ya estaban puestos.
+- **Los chips de dieta trabajan sobre el textarea, no sobre una lista aparte.**
+  `DietaryNotes` es texto libre y tiene que seguir siéndolo: «alergia al
+  marisco salvo langostino» es una frase, no una casilla. Los chips solo
+  ahorran teclear lo que más se repite, y lo escrito a mano sobrevive a
+  pulsarlos.
+
+### 41 pruebas, y por qué estas sí
+
+Las reglas de tarifa no ganaron pruebas al pasar a SQL porque no les hacían
+falta. Estas sí, y el motivo es el fallo de la semilla: **un desfase de treinta
+minutos en el reparto de horarios no se ve mirando la pantalla**, se ve en una
+aserción. `TableBookingTests` cubre el reparto de sentadas, los dos umbrales
+del aforo, el sobrepasado que no devuelve negativos, los cinco estados con su
+acción de un clic, los chips de dieta y el filtro. Una de ellas,
+`No_status_colour_uses_the_theme_classes_that_hide_text`, vigila que ningún
+estado use `bg-secondary` ni `bg-light-transparent`: es más barato que volver a
+descubrir el hover invisible del apartado 29.
+
+### Dos trampas más de Razor
+
+Las dos del apartado 29 tuvieron hermanas, y las dos las cazó el compilador:
+
+- **`BookingStatus` es ambiguo** entre `Common.Domain` y `Bookings.Models`. Lo
+  avisaban los `_Imports` de la carta y volvió a pasar en el servicio, que es
+  C# normal y no tiene esos imports. Se resuelve con un alias y el porqué está
+  escrito encima.
+- **La variable de un `@if` choca con la de un `@foreach` lejano.** Razor
+  compila todo el marcado en **un solo método**, así que dos bloques que en
+  HTML parecen independientes comparten ámbito. Un `slot` en el pie del modal
+  no podía llamarse igual que el `slot` de los chips.
+
+### Verificado con clics
+
+| Qué | Resultado |
+|---|---|
+| KPIs | 49 comensales · 13 activas (2 pendientes en ámbar) · 5 mesas / 16 comensales · 6 alertas |
+| Agenda por turno | agrupa por restaurante y hora, con medidor, pill y `+` por horario |
+| Kōji un lunes | «Cerrado · No abre este día», sin barra |
+| Modal desde el `+` | abre con restaurante y horario puestos, y el cupo real en cada chip |
+| 50 comensales en un turno con 42 libres | alerta roja y **Guardar deshabilitado** |
+| Más de 12 comensales | aviso ámbar que sugiere Eventos, sin bloquear |
+| Switch de hospedado | autorrellenó nombre, teléfono y correo desde `AUR-2026-0011` |
+| Alta | banner verde y **los cuatro KPIs, la tira, la agenda y el cupo al momento** |
+| Confirmar de un clic | la tarjeta pasa a «Confirmada» y su botón a «Sentar» |
+| 40/48 y 48/48 | ámbar «Casi lleno» y rojo «Lleno», con el `+` del turno lleno apagado |
+
+### Lo que queda de esta vista
+
+- **La semilla de `restaurant.Restaurants`.** Es lo único que separa a esta
+  pantalla y a la carta de SQL, y es trabajo de semilla, no de esquema.
+- **La tabla de platillos** sigue sin existir; es lo único que necesita
+  migración de todo el módulo.
+- El modo Tabla tiene paginación pendiente para el día que un servicio pase de
+  cincuenta mesas; hoy el máximo sembrado es trece.
+
+---
+
 ## Estado de las pruebas
 
-**837 tests, todos en verde.** Eran 842 al cerrar el apartado 28: las de
+**878 tests, todos en verde.** Las 41 del apartado 30 son
+`TableBookingTests`, y existen por el fallo que ese apartado cuenta: una
+semilla con las horas redondas en un restaurante que abre a y media se
+descartó entera sin un solo error visible.
+
+Antes eran **837.** Eran 842 al cerrar el apartado 28: las de
 invitados se reescribieron con el enumerado de dos valores y bajaron de 38 a
 **20**, porque desaparecieron los casos de las cinco clases retiradas. Entre
 las nuevas está `No_label_names_a_sex_or_a_family_role`, que es la que impide
@@ -2698,6 +2861,14 @@ base. El esquema conserva las 32 tablas; no queda una tabla de mensajes RSVP.
 esquema sigue con 32 tablas: la vista nueva no trajo ninguna, y **la que le
 falta —la de platillos— es lo que la mantiene en maqueta**.
 
+**Actualización posterior, apartado 30:** entra Reservas de mesa y **el módulo
+Restaurante queda completo**, como Hospitality y Events. Quedan tres entradas
+inertes en el menú: Secciones y Multimedia del CMS, y Notificaciones. El
+esquema sigue con 32 tablas y el pendiente del módulo cambió de forma: para
+las mesas y los centros **falta una semilla, no una migración**, y sembrar
+`restaurant.Restaurants` saca a las dos vistas de la maqueta a la vez salvo
+por la carta.
+
 Prioridades existentes:
 
 1. ~~**Poner un remoto y empujar.**~~ **Hecho en el apartado 28**, en
@@ -2778,14 +2949,14 @@ conviene medirlo.** Un `ti-*` que no existe no da error, mide 0 px; y
 | **La pantalla de cupones no ofrece los de importe fijo al alta** | `BIENVENIDA500` ya existe en la base y se administra bien, pero `GetCouponsAsync` filtra por `DiscountType.Percentage` porque la cotización solo sabe de porcentajes. Ahora hay un cupón fijo de verdad con el que probarlo, que es lo que faltaba |
 | ~~Los parámetros del motor no se guardan~~ | **Resuelto**: la pantalla de Propiedad los edita y los guarda (apartado 18). El modal de `/hospitality/pricing` sigue dejándolos cambiar solo para esa simulación, que es lo correcto para un simulador; ahora hay un sitio donde el cambio es de verdad, y el botón «Probar en motor» va de uno al otro |
 | Tests del simulador de precios | `PricingSimulator` es estático y puro —se le pasan las reglas, devuelve el desglose—, así que se prueba sin montar nada. Los casos que importan ya están identificados por haberlos verificado a mano: traslape por prioridad, descarte por mínimo de noches, los tres tipos de cobro y los cuatro veredictos de cupón |
-| Vistas de los módulos restantes | Quedan **4** entradas en `type: "empty"` —eran 11—: Secciones y Multimedia (CMS), Reservas de mesa (Restaurant) y Notificaciones. **Hospitality y Operación ya no tienen ninguna**, de Events salieron las dos y de Restaurant salió Restaurantes y menús en el apartado 29 |
+| Vistas de los módulos restantes | Quedan **3** entradas en `type: "empty"` —eran 11—: Secciones y Multimedia (CMS) y Notificaciones. **Hospitality, Operación, Events y Restaurante ya no tienen ninguna**: las dos de Restaurante salieron en los apartados 29 y 30. Lo que falta del panel es el CMS entero y el módulo de notificaciones |
 | Minimal APIs de las 4 pieles | — |
 | Wiring en `Program.cs` | EF, MediatR, FluentValidation, SignalR. EF ya está; faltan MediatR, FluentValidation y SignalR. El `AddSession()` duplicado se quitó al cablear la autenticación: la llamada suelta no configuraba nada y la de abajo es la que manda |
 | Pasada de navegador de Bloqueos manuales | Modal, multi-unidad, banner de conflicto y liberar, con clics |
 | Pasada de navegador de Reglas de tarifa | Modal, chips de día, atajos, aviso de traslape, switch en fila, duplicar y borrado en dos pasos. **Ahora pesa más que antes**: desde el apartado 25 esas escrituras van a `core.RateRules`, no a una lista en memoria, y son lo único de esa pantalla que no se ha ejercitado. La lectura sí quedó verificada contra SQL por HTTP |
 | ~~Lista de invitados: falta la edición con clics~~ | **Resuelto en el apartado 29**: el lápiz se ejercitó contra SQL, con `StartEdit` → `UpdateGuestAsync` |
 | Invitaciones por WhatsApp: ni botón ni API | Apartados 27 y **29**, que le dio la vuelta al flujo: **el cliente nos pasa su lista y es el hotel quien manda el mensaje**, no el titular. Hoy el bloque es una tira con la etiqueta «Sin conectar» y **sin ningún botón**, a propósito: no hay columna de teléfono por invitado —la migración se revirtió en el 27— ni WhatsApp Business conectado, y un botón que no envía le hace creer al coordinador que avisó a cien personas. Falta la API, el teléfono por invitado, registrar **sí / no / aún no lo decido** y su analítica |
-| **La carta digital no tiene tabla** | `restaurant.Restaurants` y `restaurant.RestaurantSchedules` existen y están pobladas; **no hay tabla de platillos**, así que la vista del apartado 29 entra entera en memoria. Es la única del proyecto que es maqueta teniendo tablas disponibles, y el porqué está en su apartado: repartirla dejaría media pantalla que persiste y media que no, sin nada que las distinga. La tabla de platillos es lo que la saca de maqueta |
+| **El esquema `restaurant` está vacío** | Las tres tablas existen —`Restaurants`, `RestaurantSchedules` y `RestaurantReservations`, esta última con **todas** las columnas que su pantalla usa— y las tres tienen **0 filas**. Por eso las dos vistas del módulo (apartados 29 y 30) son maqueta. Lo que falta son **dos cosas distintas y conviene no confundirlas**: para los centros, los horarios y las mesas falta una **semilla**; para los platillos falta una **tabla**, que es lo único del módulo que necesita migración. Sembrar los centros desbloquea las mesas de golpe, porque una mesa solo cuelga de un restaurante |
 | **`recepcion@aura-cabanas.test` tiene contraseña de desarrollo** | Tenía `PasswordHash = NULL` y se le puso una para verificar las pantallas del apartado 29. Quitarla va por `UserManager`, no por SQL: `ExecuteUpdate` no dispara `SecurityStampInterceptor` |
 | **`NewBookingModal.razor:359` usa `bg-light-transparent`** | Es la clase del tema que pinta el texto casi blanco y solo lo deja leer al pasar el ratón (apartado 29). En invitados ya se quitó; aquí sigue |
 | Aislamiento multi-propiedad: falta el caso negativo | Ya hay una vista contra EF —Reservaciones, apartado 13— y el filtro global actúa sobre datos reales. Lo que sigue sin probarse es lo único que importa de un filtro: que **oculte** algo. Para eso hace falta la fila de abajo |

@@ -1,0 +1,169 @@
+@using AuraStay.Web.Common.Ui
+
+@* Barra de filtros en una línea. No guarda estado: emite el filtro entero
+   hacia arriba y la página decide, como en el resto del panel. *@
+
+<div class="card custom-card mb-3">
+    <div class="card-body py-3">
+        <div class="row g-2 align-items-center">
+
+            <div class="col-xl-3 col-md-6">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-transparent border-end-0">
+                        <i class="ti ti-search text-muted"></i>
+                    </span>
+                    <TextField class="form-control border-start-0 ps-0" MaxChars="80"
+                               Type="search"
+                               Placeholder="Nombre, teléfono, correo o AUR-…"
+                               AriaLabel="Buscar una reserva de mesa"
+                               Value="@Filter.Search"
+                               ValueChanged="OnSearchChanged"
+                               ValueExpression="() => Filter.Search" />
+                </div>
+            </div>
+
+            @* Navegador de fecha: un día atrás, la fecha, un día adelante y el
+               atajo a hoy. Las flechas son lo que más se usa en el pase de
+               turno, por eso van pegadas al selector y no en un menú. *@
+            <div class="col-xl-3 col-md-6">
+                <div class="input-group input-group-sm">
+                    <button type="button" class="btn btn-light"
+                            aria-label="Día anterior"
+                            @onclick="() => ShiftDay(-1)">
+                        <i class="ti ti-chevron-left"></i>
+                    </button>
+
+                    <input type="date" class="form-control text-center"
+                           aria-label="Fecha de la agenda"
+                           value="@Filter.Date.ToString("yyyy-MM-dd")"
+                           @onchange="OnDateChanged" />
+
+                    <button type="button" class="btn btn-light"
+                            aria-label="Día siguiente"
+                            @onclick="() => ShiftDay(1)">
+                        <i class="ti ti-chevron-right"></i>
+                    </button>
+
+                    <button type="button"
+                            class="btn @(IsToday ? "btn-primary" : "btn-light")"
+                            disabled="@IsToday"
+                            title="Volver a la agenda de hoy"
+                            @onclick="GoToday">
+                        Hoy
+                    </button>
+                </div>
+            </div>
+
+            <div class="col-xl-2 col-md-4">
+                <select class="form-select form-select-sm"
+                        aria-label="Filtrar por restaurante"
+                        value="@(Filter.VenueId?.ToString() ?? "")"
+                        @onchange="OnVenueChanged">
+                    <option value="">Todos los restaurantes</option>
+                    @foreach (var venue in Venues)
+                    {
+                        <option value="@venue.Id" @key="venue.Id">@venue.Name</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-xl-2 col-md-4">
+                <select class="form-select form-select-sm"
+                        aria-label="Filtrar por turno"
+                        value="@(Filter.Period?.ToString() ?? "")"
+                        @onchange="OnPeriodChanged">
+                    <option value="">Todos los turnos</option>
+                    @foreach (var period in MealPeriodText.All)
+                    {
+                        <option value="@period" @key="period">@period.Label()</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-xl-2 col-md-4">
+                <div class="d-flex gap-2">
+                    <select class="form-select form-select-sm"
+                            aria-label="Filtrar por estado"
+                            value="@Filter.Status"
+                            @onchange="OnStatusChanged">
+                        @foreach (var status in TableFilterText.AllStatuses)
+                        {
+                            <option value="@status" @key="status">@status.Label()</option>
+                        }
+                    </select>
+
+                    @if (Filter.HasFilters)
+                    {
+                        <button type="button" class="btn btn-sm btn-light flex-shrink-0"
+                                title="Limpiar los filtros y dejar solo la fecha"
+                                aria-label="Limpiar filtros"
+                                @onclick="Clear">
+                            <i class="ti ti-filter-off"></i>
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public TableBookingFilter Filter { get; set; } = new();
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Venue> Venues { get; set; } = [];
+
+    /// <summary>El día de hoy según el servicio, no según el navegador.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    [Parameter]
+    public EventCallback<TableBookingFilter> FilterChanged { get; set; }
+
+    private bool IsToday => Filter.Date == Today;
+
+    private Task Emit(TableBookingFilter filter) => FilterChanged.InvokeAsync(filter);
+
+    private Task OnSearchChanged(string? value) =>
+        Emit(Filter with { Search = value });
+
+    private Task ShiftDay(int days) =>
+        Emit(Filter with { Date = Filter.Date.AddDays(days) });
+
+    private Task GoToday() => Emit(Filter with { Date = Today });
+
+    /// <summary>
+    /// Una fecha vacía o ilegible no mueve la agenda.
+    /// </summary>
+    /// <remarks>
+    /// El <c>input[type=date]</c> manda cadena vacía mientras se teclea el año,
+    /// y aceptarla dejaría la pantalla en el día cero sin que nadie lo pidiera.
+    /// </remarks>
+    private Task OnDateChanged(ChangeEventArgs e) =>
+        DateOnly.TryParse(e.Value?.ToString(), out var date)
+            ? Emit(Filter with { Date = date })
+            : Task.CompletedTask;
+
+    private Task OnVenueChanged(ChangeEventArgs e) =>
+        Emit(Filter with
+        {
+            VenueId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null
+        });
+
+    private Task OnPeriodChanged(ChangeEventArgs e) =>
+        Emit(Filter with
+        {
+            Period = Enum.TryParse<MealPeriod>(e.Value?.ToString(), out var period) ? period : null
+        });
+
+    private Task OnStatusChanged(ChangeEventArgs e) =>
+        Emit(Filter with
+        {
+            Status = Enum.TryParse<TableStatusFilter>(e.Value?.ToString(), out var status)
+                ? status
+                : TableStatusFilter.Active
+        });
+
+    private Task Clear() => Emit(Filter.Cleared());
+}

@@ -1,0 +1,596 @@
+@using AuraStay.Web.Common.Ui
+
+@*
+    Alta y edición de una reserva de mesa.
+
+    Presentacional: no habla con el servicio. El cupo de cada horario se lo
+    pasa la página en `Slots`, y cuando cambian el restaurante o la fecha avisa
+    con `OnContextChanged` para que se lo vuelva a pasar. Es lo que permite que
+    los chips digan «19:30 · 16 disp.» con el número de verdad sin que el
+    modal sepa de dónde sale.
+*@
+
+@if (_overlay.IsMounted)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+
+    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="Reserva de mesa">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h6 class="modal-title">
+                        <i class="ti ti-tools-kitchen-2 me-1"></i>
+                        @(_isNew ? "Nueva reserva de mesa" : _guestName)
+                    </h6>
+                    <button type="button" class="btn-close" aria-label="Cerrar"
+                            @onclick="OnClose"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    @if (_error is { } error)
+                    {
+                        <div class="alert alert-danger py-2 fs-12 mb-3" role="alert">
+                            <i class="ti ti-alert-circle me-1"></i>@error
+                        </div>
+                    }
+
+                    <div class="row g-3">
+
+                        <!-- Restaurante y fecha -->
+                        <div class="col-md-6">
+                            <label class="form-label fs-12" for="tb-venue">Restaurante</label>
+                            <select id="tb-venue" class="form-select form-select-sm"
+                                    value="@_venueId"
+                                    @onchange="OnVenueChanged">
+                                @foreach (var venue in Venues)
+                                {
+                                    <option value="@venue.Id" @key="venue.Id">
+                                        @venue.Name — @venue.CuisineType
+                                    </option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fs-12" for="tb-date">Fecha</label>
+                            <input id="tb-date" type="date" class="form-control form-control-sm"
+                                   value="@_date.ToString("yyyy-MM-dd")"
+                                   @onchange="OnDateChanged" />
+                        </div>
+
+                        <!-- Horario -->
+                        <div class="col-12">
+                            <label class="form-label fs-12">Horario</label>
+
+                            @if (Slots.Count == 0)
+                            {
+                                <div class="alert alert-warning py-2 fs-12 mb-0" role="alert">
+                                    <i class="ti ti-calendar-off me-1"></i>
+                                    Este restaurante no abre el
+                                    @_date.ToString("dddd d 'de' MMMM"). Elige otra fecha u otro centro.
+                                </div>
+                            }
+                            else
+                            {
+                                @* Chips y no un desplegable: los lugares que
+                                   quedan se tienen que ver todos a la vez para
+                                   elegir, y en un `select` hay que abrirlo y
+                                   recorrerlo. *@
+                                <div class="d-flex flex-wrap gap-2">
+                                    @foreach (var slot in Slots)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm @ChipClass(slot)"
+                                                disabled="@(slot.IsFull && slot.Slot != _slot)"
+                                                title="@(slot.IsFull ? "Este horario está lleno" : slot.Meter)"
+                                                @key="slot.Slot"
+                                                @onclick="() => _slot = slot.Slot">
+                                            @slot.ChipLabel
+                                        </button>
+                                    }
+                                </div>
+                            }
+                        </div>
+
+                        <!-- Comensales -->
+                        <div class="col-md-6">
+                            <label class="form-label fs-12" for="tb-party">Comensales</label>
+                            <div class="input-group input-group-sm" style="max-width: 11rem;">
+                                <button type="button" class="btn btn-light"
+                                        aria-label="Quitar un comensal"
+                                        disabled="@(_partySize <= 1)"
+                                        @onclick="() => _partySize--">
+                                    <i class="ti ti-minus"></i>
+                                </button>
+                                <input id="tb-party" type="number" min="1"
+                                       class="form-control text-center"
+                                       aria-label="Número de comensales"
+                                       value="@_partySize"
+                                       @onchange="OnPartyChanged" />
+                                <button type="button" class="btn btn-light"
+                                        aria-label="Añadir un comensal"
+                                        @onclick="() => _partySize++">
+                                    <i class="ti ti-plus"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fs-12" for="tb-status">Estado</label>
+                            <select id="tb-status" class="form-select form-select-sm"
+                                    value="@_status"
+                                    @onchange="OnStatusChanged">
+                                @foreach (var status in TableStatusText.All)
+                                {
+                                    <option value="@status" @key="status">@status.Label()</option>
+                                }
+                            </select>
+                        </div>
+
+                        @* Avisos en vivo. El rojo bloquea el guardado; el
+                           ámbar solo informa, porque un grupo de catorce es
+                           raro pero legítimo y no le toca a esta pantalla
+                           prohibirlo. *@
+                        @if (OverCapacity)
+                        {
+                            <div class="col-12">
+                                <div class="alert alert-danger py-2 fs-12 mb-0" role="alert">
+                                    <i class="ti ti-alert-circle me-1"></i>
+                                    @if (Selected!.Remaining == 0)
+                                    {
+                                        <text>Las @_slot.ToString("HH\\:mm") están llenas: no queda cupo en este turno.</text>
+                                    }
+                                    else
+                                    {
+                                        <text>
+                                            Solo quedan <b>@Selected.Remaining</b> lugares a las
+                                            @_slot.ToString("HH\\:mm") y estás pidiendo @_partySize.
+                                        </text>
+                                    }
+                                </div>
+                            </div>
+                        }
+
+                        @if (_partySize > LargePartyThreshold)
+                        {
+                            <div class="col-12">
+                                <div class="alert alert-warning py-2 fs-12 mb-0" role="alert">
+                                    <i class="ti ti-users-group me-1"></i>
+                                    Son @_partySize personas. Si lleva montaje, menú cerrado o
+                                    zona privada, se gestiona mejor desde
+                                    <b>Eventos → Solicitudes privadas</b>; aquí entra como mesa normal.
+                                </div>
+                            </div>
+                        }
+
+                        <!-- Vínculo con la estancia -->
+                        <div class="col-12">
+                            <div class="border rounded p-3">
+                                <div class="form-check form-switch mb-2">
+                                    <input class="form-check-input" type="checkbox" role="switch"
+                                           id="tb-inhouse"
+                                           checked="@_inHouse"
+                                           @onchange="OnInHouseChanged" />
+                                    <label class="form-check-label fs-12" for="tb-inhouse">
+                                        Huésped hospedado en la propiedad
+                                    </label>
+                                </div>
+
+                                @if (_inHouse)
+                                {
+                                    @if (Stays.Count == 0)
+                                    {
+                                        <div class="alert alert-info py-2 fs-12 mb-0" role="alert">
+                                            <i class="ti ti-info-circle me-1"></i>
+                                            No hay estancias en curso el @_date.ToString("dd/MM"):
+                                            captúralo como visitante externo.
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <label class="form-label fs-12" for="tb-stay">Alojamiento</label>
+                                        <select id="tb-stay" class="form-select form-select-sm"
+                                                value="@(_bookingId?.ToString() ?? "")"
+                                                @onchange="OnStayChanged">
+                                            <option value="">Elige la estancia…</option>
+                                            @foreach (var stay in Stays)
+                                            {
+                                                <option value="@stay.BookingId" @key="stay.BookingId">
+                                                    @stay.Label
+                                                </option>
+                                            }
+                                        </select>
+
+                                        @if (_bookingId is not null)
+                                        {
+                                            <span class="d-block text-muted fs-11 mt-2">
+                                                <i class="ti ti-user-check me-1"></i>
+                                                El contacto se tomó de la reserva de alojamiento; se puede
+                                                corregir abajo sin tocar la estancia.
+                                            </span>
+                                        }
+                                    }
+                                }
+                            </div>
+                        </div>
+
+                        <!-- Contacto -->
+                        <div class="col-md-4">
+                            <label class="form-label fs-12" for="tb-name">Nombre</label>
+                            <TextField id="tb-name" class="form-control form-control-sm" MaxChars="120"
+                                       IsPersonName="true"
+                                       Placeholder="A quién se busca en la puerta"
+                                       AriaLabel="Nombre del huésped"
+                                       Value="@_guestName"
+                                       ValueChanged="OnNameChanged"
+                                       ValueExpression="() => _guestName" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fs-12" for="tb-phone">Teléfono / WhatsApp</label>
+                            <TextField id="tb-phone" class="form-control form-control-sm" MaxChars="40"
+                                       Type="tel"
+                                       Placeholder="Para avisar si se retrasa"
+                                       AriaLabel="Teléfono del huésped"
+                                       Value="@_guestPhone"
+                                       ValueChanged="OnPhoneChanged"
+                                       ValueExpression="() => _guestPhone" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fs-12" for="tb-email">Correo</label>
+                            <TextField id="tb-email" class="form-control form-control-sm" MaxChars="200"
+                                       Type="email"
+                                       Placeholder="Opcional"
+                                       AriaLabel="Correo del huésped"
+                                       Value="@_guestEmail"
+                                       ValueChanged="OnEmailChanged"
+                                       ValueExpression="() => _guestEmail" />
+                        </div>
+
+                        <!-- Dietas y alergias -->
+                        <div class="col-12">
+                            <label class="form-label fs-12" for="tb-diet">
+                                Notas de dietas y alergias
+                            </label>
+
+                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                @foreach (var chip in DietaryChips.All)
+                                {
+                                    var on = DietaryChips.Contains(_dietaryNotes, chip);
+
+                                    <button type="button"
+                                            class="btn btn-sm @(on ? "btn-warning" : "btn-light")"
+                                            aria-pressed="@on"
+                                            @key="chip"
+                                            @onclick="() => ToggleChip(chip)">
+                                        @chip
+                                    </button>
+                                }
+                            </div>
+
+                            <TextAreaField id="tb-diet" class="form-control form-control-sm" MaxChars="1000"
+                                           Rows="2"
+                                           Placeholder="Lo que cocina tiene que saber de esta mesa"
+                                           AriaLabel="Notas de dietas y alergias"
+                                           Value="@_dietaryNotes"
+                                           ValueChanged="OnNotesChanged"
+                                           ValueExpression="() => _dietaryNotes" />
+
+                            <span class="d-block text-muted fs-11 mt-1">
+                                Los botones solo pegan el texto; se puede escribir a mano lo que no esté.
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer justify-content-between">
+                    @* La variable NO se puede llamar `slot`: Razor compila todo
+                       el marcado en un solo método, así que choca con la del
+                       `foreach` de los chips de arriba aunque estén en bloques
+                       distintos. *@
+                    <span class="text-muted fs-11">
+                        @if (Selected is { } chosen)
+                        {
+                            <text>@chosen.Meter a las @chosen.Slot.ToString("HH\\:mm")</text>
+                        }
+                    </span>
+
+                    <div class="btn-list">
+                        <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">
+                            Cancelar
+                        </button>
+                        <button type="button" class="btn btn-primary btn-sm"
+                                disabled="@(_busy || OverCapacity || Slots.Count == 0)"
+                                @onclick="SubmitAsync">
+                            <i class="ti ti-check me-1"></i>Guardar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>A partir de cuántos comensales se sugiere Eventos.</summary>
+    /// <remarks>
+    /// Doce. Es el tamaño en el que una mesa deja de ser una mesa y empieza a
+    /// necesitar montaje; por debajo cabe en cualquier comedor del resort.
+    /// </remarks>
+    private const int LargePartyThreshold = 12;
+
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary><c>null</c> para un alta.</summary>
+    [Parameter]
+    public TableBooking? Editing { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Venue> Venues { get; set; } = [];
+
+    /// <summary>El cupo de cada horario del restaurante y la fecha elegidos.</summary>
+    [Parameter]
+    public IReadOnlyList<SlotCapacity> Slots { get; set; } = [];
+
+    /// <summary>Las estancias en curso, para el desplegable.</summary>
+    [Parameter]
+    public IReadOnlyList<StayOption> Stays { get; set; } = [];
+
+    /// <summary>Restaurante, fecha y hora con los que abre un alta.</summary>
+    [Parameter]
+    public Guid DefaultVenueId { get; set; }
+
+    [Parameter]
+    public DateOnly DefaultDate { get; set; }
+
+    /// <summary>El «+» de la agenda trae el horario puesto.</summary>
+    [Parameter]
+    public TimeOnly? DefaultSlot { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Cambió el restaurante o la fecha: hay que recalcular el cupo.</summary>
+    [Parameter]
+    public EventCallback<(Guid VenueId, DateOnly Date)> OnContextChanged { get; set; }
+
+    /// <summary>Devuelve el error, o <c>null</c> si entró.</summary>
+    [Parameter]
+    public Func<TableBooking, Task<string?>>? OnSubmit { get; set; }
+
+    private OverlayAnimator _overlay = null!;
+    private bool _busy;
+    private string? _error;
+
+    private Guid _id;
+    private bool _isNew;
+    private Guid _venueId;
+    private DateOnly _date;
+    private TimeOnly _slot;
+    private int _partySize = 2;
+    private string _guestName = "";
+    private string? _guestPhone;
+    private string? _guestEmail;
+    private string? _dietaryNotes;
+    private TableStatus _status = TableStatus.Pending;
+
+    private bool _inHouse;
+    private Guid? _bookingId;
+    private DateTime _createdAtUtc;
+
+    /// <summary>El cupo del horario elegido, si sigue existiendo.</summary>
+    private SlotCapacity? Selected => Slots.FirstOrDefault(s => s.Slot == _slot);
+
+    /// <summary>
+    /// Se piden más lugares de los que quedan.
+    /// </summary>
+    /// <remarks>
+    /// Solo cuenta si la reserva va a ocupar mesa: cancelar una reserva de un
+    /// turno lleno tiene que poder guardarse, y si esto no mirara el estado el
+    /// botón se quedaría apagado justo cuando hace falta.
+    /// </remarks>
+    private bool OverCapacity =>
+        _status is TableStatus.Pending or TableStatus.Confirmed or TableStatus.Seated
+        && Selected is { } slot
+        && _partySize > slot.Remaining;
+
+    private string ChipClass(SlotCapacity slot)
+    {
+        if (slot.Slot == _slot)
+            return "btn-primary";
+
+        return slot.IsFull ? "btn-light text-muted" : slot.IsNearlyFull ? "btn-warning-light" : "btn-light";
+    }
+
+    protected override void OnInitialized() =>
+        _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen)
+        {
+            if (!_overlay.IsMounted)
+            {
+                LoadDraft();
+                _overlay.RequestOpen();
+                await OnContextChanged.InvokeAsync((_venueId, _date));
+            }
+            else
+            {
+                KeepSlotValid();
+            }
+        }
+        else if (_overlay.IsMounted)
+        {
+            await _overlay.LeaveAsync();
+        }
+    }
+
+    /// <summary>
+    /// Deja un horario válido después de cambiar de restaurante o de fecha.
+    /// </summary>
+    /// <remarks>
+    /// Corre cuando la página devuelve los <c>Slots</c> nuevos. Sin esto, pasar
+    /// de un restaurante que abre a las 13:00 a otro que solo cena dejaría
+    /// elegida una hora que ya no se ofrece, y el error solo saldría al
+    /// guardar.
+    /// </remarks>
+    private void KeepSlotValid()
+    {
+        if (Slots.Count == 0 || Slots.Any(s => s.Slot == _slot))
+            return;
+
+        // El primero con sitio; si están todos llenos, el primero a secas, para
+        // que el aviso rojo explique por qué no se puede guardar.
+        _slot = (Slots.FirstOrDefault(s => !s.IsFull) ?? Slots[0]).Slot;
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    private void LoadDraft()
+    {
+        _error = null;
+        _busy = false;
+
+        if (Editing is { } booking)
+        {
+            _isNew = false;
+            _id = booking.Id;
+            _venueId = booking.VenueId;
+            _date = booking.Date;
+            _slot = booking.Slot;
+            _partySize = booking.PartySize;
+            _guestName = booking.GuestName;
+            _guestPhone = booking.GuestPhone;
+            _guestEmail = booking.GuestEmail;
+            _dietaryNotes = booking.DietaryNotes;
+            _status = booking.Status;
+            _inHouse = booking.IsInHouse;
+            _bookingId = booking.BookingId;
+            _createdAtUtc = booking.CreatedAtUtc;
+        }
+        else
+        {
+            _isNew = true;
+            _id = Guid.NewGuid();
+            _venueId = DefaultVenueId != Guid.Empty
+                ? DefaultVenueId
+                : Venues.FirstOrDefault()?.Id ?? Guid.Empty;
+            _date = DefaultDate;
+            _slot = DefaultSlot ?? default;
+            _partySize = 2;
+            _guestName = "";
+            _guestPhone = null;
+            _guestEmail = null;
+            _dietaryNotes = null;
+            _status = TableStatus.Pending;
+            _inHouse = false;
+            _bookingId = null;
+            _createdAtUtc = DateTime.UtcNow;
+        }
+    }
+
+    private async Task OnVenueChanged(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id))
+        {
+            _venueId = id;
+            await OnContextChanged.InvokeAsync((_venueId, _date));
+        }
+    }
+
+    private async Task OnDateChanged(ChangeEventArgs e)
+    {
+        if (DateOnly.TryParse(e.Value?.ToString(), out var date))
+        {
+            _date = date;
+            await OnContextChanged.InvokeAsync((_venueId, _date));
+        }
+    }
+
+    private void OnPartyChanged(ChangeEventArgs e) =>
+        _partySize = int.TryParse(e.Value?.ToString(), out var n) && n >= 1 ? n : 1;
+
+    private void OnStatusChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<TableStatus>(e.Value?.ToString(), out var status))
+            _status = status;
+    }
+
+    /// <summary>
+    /// Apagar el switch suelta la estancia pero <b>no borra el contacto</b>.
+    /// </summary>
+    /// <remarks>
+    /// Quien se equivoca de interruptor no quiere perder el nombre y el
+    /// teléfono que ya estaban puestos; lo que deja de ser verdad es el
+    /// vínculo con el alojamiento.
+    /// </remarks>
+    private void OnInHouseChanged(ChangeEventArgs e)
+    {
+        _inHouse = e.Value is true;
+
+        if (!_inHouse)
+            _bookingId = null;
+    }
+
+    private void OnStayChanged(ChangeEventArgs e)
+    {
+        if (!Guid.TryParse(e.Value?.ToString(), out var id))
+        {
+            _bookingId = null;
+            return;
+        }
+
+        _bookingId = id;
+
+        if (Stays.FirstOrDefault(s => s.BookingId == id) is { } stay)
+        {
+            _guestName = stay.GuestName;
+            _guestEmail = stay.Email;
+            _guestPhone = stay.Phone;
+        }
+    }
+
+    private void ToggleChip(string chip) =>
+        _dietaryNotes = DietaryChips.Toggle(_dietaryNotes, chip);
+
+    private void OnNameChanged(string? value) => _guestName = value ?? "";
+    private void OnPhoneChanged(string? value) => _guestPhone = value;
+    private void OnEmailChanged(string? value) => _guestEmail = value;
+    private void OnNotesChanged(string? value) => _dietaryNotes = value;
+
+    private async Task SubmitAsync()
+    {
+        if (OnSubmit is null || _busy)
+            return;
+
+        _busy = true;
+        _error = null;
+
+        var stay = _bookingId is { } id ? Stays.FirstOrDefault(s => s.BookingId == id) : null;
+
+        var draft = new TableBooking(
+            _id,
+            _venueId,
+            _date,
+            _slot,
+            _partySize,
+            _guestName,
+            _guestEmail,
+            _guestPhone,
+            _dietaryNotes,
+            _status,
+            _createdAtUtc,
+            _inHouse ? _bookingId : null,
+            _inHouse ? stay?.Code : null,
+            _inHouse ? stay?.UnitName : null);
+
+        _error = await OnSubmit(draft);
+        _busy = false;
+    }
+}
