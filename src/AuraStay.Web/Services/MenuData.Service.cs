@@ -241,13 +241,10 @@ public class MenuDataService
                     path: "/luggage/storage",
                     icon: "ti ti-luggage"
                 ),
-                // Todavia sin pantalla: "empty" la ensena en el menu sin
-                // navegar, que es la convencion de arriba. Pasa a "link" el
-                // dia que exista /luggage/lost-property.
                 new MainMenuItems(
-                    type: "empty",
+                    type: "link",
                     title: "Objetos Perdidos",
-                    path: "",
+                    path: "/luggage/lost-property",
                     icon: "ti ti-search"
                 )
             }
@@ -258,23 +255,23 @@ public class MenuDataService
 
         // Features/Notifications · NotificationService + SignalR Hub
         new MainMenuItems(
-            type: "empty",
+            type: "link",
             title: "Notificaciones",
-            path: "/notifications",
+            path: "/configuracion/notificaciones",
             icon: "ti ti-bell"
         ),
 
         new MainMenuItems(
             type: "link",
             title: "Dispositivos",
-            path: "/devices",
+            path: "/configuracion/dispositivos",
             icon: "ti ti-devices"
         ),
 
         new MainMenuItems(
             type: "link",
             title: "Usuarios y Roles",
-            path: "/adminroles",
+            path: "/configuracion/usuarios-y-roles",
             icon: "ti ti-user-shield"
         )
     };
