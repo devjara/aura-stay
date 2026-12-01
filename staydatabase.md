@@ -763,9 +763,19 @@ propiedad, y el mostrador vería tags ocupados que no son suyos. Es además lo
 que pide EF Core: sin él avisa con `EF10622`, y la regla de esta solución es
 compilar con cero warnings.
 
-### Lo que todavía falta
+### La semilla
 
-Las tablas están creadas y aplicadas; **la pantalla sigue leyendo del mock**.
-Cambiar `LuggageMockService` por un servicio sobre `AppDbContext` es el
-siguiente paso, y hace falta una semilla: bodegas, los cuarenta tags y unos
-folios de ejemplo. Lo que ya no hace falta es la migración.
+`DatabaseSeeder.CompleteLuggageAsync` siembra **3 bodegas, los 40 tags y 5
+folios con 16 bultos**, traduciendo lo que genera `LuggageMockService`, que es
+como se siembra todo lo demás en este proyecto.
+
+Una cosa no se copia del mock: **el nombre del huésped, cuando el folio tiene
+reserva.** El mock inventó los suyos y no cuadran con los códigos que cita
+—`AUR-2026-0087` es de Camila Castro en la Suite Poniente, y el mock lo daba
+como Camila Toledo en la Suite Aura—. Como la pantalla saca ahora el código y
+la unidad de la FK, conservar el nombre inventado pintaría un folio que se
+contradice solo. Los folios sin reserva sí conservan el nombre del mock,
+porque ahí no hay con qué contrastarlo.
+
+El guardaequipaje se siembra **después de las reservas**: sus folios resuelven
+la estancia por el código, y antes no habría ninguna que encontrar.

@@ -2,9 +2,11 @@
 using AuraStay.Web.Features.Hospitality.Availability.Services;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using AuraStay.Web.Features.Hospitality.RateRules.Services;
+using AuraStay.Web.Features.Luggage.Storage.Services;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
 using MAvail = AuraStay.Web.Features.Hospitality.Availability.Models;
+using MLuggage = AuraStay.Web.Features.Luggage.Storage.Models;
 using MBook = AuraStay.Web.Features.Hospitality.Bookings.Models;
 using MRate = AuraStay.Web.Features.Hospitality.RateRules.Models;
 
@@ -50,6 +52,7 @@ public static class DatabaseSeeder
             await CompleteResortActivitiesAsync(db, log, ct);
             await CompletePrivateEventInquiriesAsync(db, log, ct);
             await CompleteInquiryGuestsAsync(db, log, ct);
+            await CompleteLuggageAsync(db, log, ct);
             return;
         }
 
@@ -80,6 +83,12 @@ public static class DatabaseSeeder
         // todos exitosos y de un solo canal, y la pantalla de cortes necesita
         // ver al menos una pasarela distinta, un fallido y un pendiente.
         await CompletePaymentsAsync(db, log, ct);
+
+        // El guardaequipaje va despues de las reservas a proposito: sus folios
+        // resuelven la estancia por el codigo de reserva, y si se sembrara
+        // antes no habria ninguna que encontrar y los cuatro vinculos
+        // quedarian nulos.
+        await CompleteLuggageAsync(db, log, ct);
     }
 
     // ───────────────────────── Propiedad y usuarios ─────────────────────────
@@ -1902,5 +1911,156 @@ public static class DatabaseSeeder
             "Invitados de eventos sembrados: {Total} en {Eventos} solicitudes.",
             rows.Count,
             rows.Select(r => r.InquiryId).Distinct().Count());
+    }
+
+    // ──────────────────────────── Guardaequipaje ────────────────────────────
+
+    /// <summary>
+    /// Siembra las bodegas, el pool de tags y los folios de ejemplo.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Los datos los genera <see cref="LuggageMockService"/></b>, igual que
+    /// el resto de este archivo: el mock se construye, se lee su semilla y se
+    /// traduce a filas. Reimplementar aquí los cinco folios daría dos datasets
+    /// parecidos y ninguna forma de saber cuál está mal.
+    /// </para>
+    /// <para>
+    /// <b>El nombre del huésped sale de la reserva cuando hay reserva, no del
+    /// mock.</b> El mock inventó sus propios nombres y no cuadran con los
+    /// códigos que cita: <c>AUR-2026-0087</c> es de Camila Castro en la Suite
+    /// Poniente, y el mock lo daba como Camila Toledo en la Suite Aura. Al
+    /// leer de la FK, la pantalla saca el código y la unidad de la estancia
+    /// real, así que dejar el nombre inventado pintaría un folio que se
+    /// contradice solo. Los que no tienen reserva —el único externo— sí
+    /// conservan el nombre del mock.
+    /// </para>
+    /// <para>
+    /// Las horas del mock son relativas a «ahora» y locales; las columnas son
+    /// UTC. La conversión ocurre aquí.
+    /// </para>
+    /// </remarks>
+    private static async Task CompleteLuggageAsync(
+        AppDbContext db,
+        ILogger log,
+        CancellationToken ct)
+    {
+        if (await db.LuggageTickets.AnyAsync(ct))
+        {
+            return;
+        }
+
+        var mock = new LuggageMockService();
+
+        // ── Bodegas ──
+        //
+        // Se siembran aunque ya hubiera alguna: sin bodegas no hay folio que
+        // pueda colgar de ninguna parte, y es la tabla de la que depende todo
+        // lo demás.
+        var racks = await db.StorageRacks.ToListAsync(ct);
+
+        if (racks.Count == 0)
+        {
+            foreach (var rack in await mock.RacksAsync())
+            {
+                var row = new E.StorageRack
+                {
+                    Id = rack.Id,
+                    PropertyId = SeedIds.Property,
+                    Area = rack.Area,
+                    Name = rack.Name,
+                    Capacity = rack.Capacity,
+                    IsActive = true
+                };
+
+                db.StorageRacks.Add(row);
+                racks.Add(row);
+            }
+        }
+
+        // ── Pool de tags ──
+        //
+        // Los cuarenta que el mostrador tiene grabados. Sin columna de
+        // estado: si un tag está tomado se deduce de los folios abiertos.
+        if (!await db.LuggageTags.AnyAsync(ct))
+        {
+            for (var n = 1; n <= LuggageMockService.TagPoolSize; n++)
+            {
+                db.LuggageTags.Add(new E.LuggageTag
+                {
+                    Id = Guid.CreateVersion7(),
+                    PropertyId = SeedIds.Property,
+                    Code = LuggageMockService.TagCode(n),
+                    IsActive = true
+                });
+            }
+        }
+
+        // ── Folios ──
+        var stays = await db.Bookings
+            .Select(b => new
+            {
+                b.Id,
+                b.BookingCode,
+                Guest = b.Guest == null ? null : b.Guest.FirstName + " " + b.Guest.LastName
+            })
+            .ToListAsync(ct);
+
+        var tickets = await mock.QueryAsync(new MLuggage.LuggageFilter
+        {
+            Scope = MLuggage.TicketScope.All
+        });
+
+        var rows = new List<E.LuggageTicket>();
+
+        foreach (var ticket in tickets)
+        {
+            var stay = ticket.BookingCode is { } code
+                ? stays.FirstOrDefault(s => s.BookingCode == code)
+                : null;
+
+            rows.Add(new E.LuggageTicket
+            {
+                Id = ticket.Id,
+                PropertyId = SeedIds.Property,
+                Code = ticket.Code,
+
+                // El de la estancia si la hay; si no, el que trae el mock.
+                GuestName = stay?.Guest ?? ticket.GuestName,
+
+                GuestPhone = ticket.Phone,
+                BookingId = stay?.Id,
+                WristbandId = ticket.WristbandId,
+                StorageRackId = ticket.RackId,
+                Moment = ticket.Moment,
+                ReceivedAtUtc = ticket.ReceivedAt.ToUniversalTime(),
+                DeliveredAtUtc = ticket.DeliveredAt?.ToUniversalTime(),
+                PartialReason = ticket.PartialReason,
+
+                Pieces =
+                [
+                    .. ticket.Pieces.Select(p => new E.LuggagePiece
+                    {
+                        Id = p.Id,
+                        Tag = p.Tag,
+                        Kind = p.Kind,
+                        IsFragile = p.IsFragile,
+                        Description = p.Description,
+                        VerifiedAtUtc = p.VerifiedAt?.ToUniversalTime()
+                    })
+                ]
+            });
+        }
+
+        db.LuggageTickets.AddRange(rows);
+
+        await db.SaveChangesAsync(ct);
+
+        log.LogInformation(
+            "Guardaequipaje sembrado: {Racks} bodegas · {Tags} tags · {Tickets} folios · {Pieces} bultos.",
+            racks.Count,
+            LuggageMockService.TagPoolSize,
+            rows.Count,
+            rows.Sum(r => r.Pieces.Count));
     }
 }

@@ -74,12 +74,12 @@
                                    disabled="@ticket.IsComplete"
                                    value="@_typed"
                                    @oninput="e => _typed = e.Value?.ToString() ?? string.Empty"
-                                   @onkeydown="OnScanKey" />
+                                   @onkeydown="OnScanKeyAsync" />
 
                             <button type="button" class="btn btn-light text-nowrap"
                                     disabled="@ticket.IsComplete"
                                     title="Verifica la siguiente pieza pendiente, sin lector físico"
-                                    @onclick="SimulateScan">
+                                    @onclick="SimulateScanAsync">
                                 <i class="ti ti-wifi me-1" aria-hidden="true"></i>Simular escaneo
                             </button>
                         </div>
@@ -151,7 +151,7 @@
                                        un lector sucio bloquea la entrega entera. *@
                                     <button type="button" class="btn btn-sm btn-light"
                                             title="Marcar a mano, si el tag no lee"
-                                            @onclick="() => Verify(piece.Tag)">
+                                            @onclick="() => VerifyAsync(piece.Tag)">
                                         Marcar
                                     </button>
                                 }
@@ -239,7 +239,8 @@
 
     /// <summary>Un tag se leyó: devuelve la pieza verificada, o nada si no era de aquí.</summary>
     [Parameter, EditorRequired]
-    public Func<string, StoragePiece?> OnVerify { get; set; } = _ => null;
+    public Func<string, Task<StoragePiece?>> OnVerify { get; set; } =
+        _ => Task.FromResult<StoragePiece?>(null);
 
     [Parameter]
     public EventCallback<Guid> OnUnverify { get; set; }
@@ -288,7 +289,7 @@
         ? "piece-row-done"
         : piece.IsFragile ? "piece-row-fragile" : "";
 
-    private void OnScanKey(KeyboardEventArgs e)
+    private async Task OnScanKeyAsync(KeyboardEventArgs e)
     {
         if (e.Key is not ("Enter" or "NumpadEnter"))
             return;
@@ -297,7 +298,7 @@
         _typed = "";
 
         if (tag.Length > 0)
-            Verify(tag);
+            await VerifyAsync(tag);
     }
 
     /// <summary>
@@ -308,11 +309,11 @@
     /// comportamiento: quien escanea mira la maleta, no la pantalla, y daría
     /// la pieza por verificada.
     /// </remarks>
-    private void Verify(string tag)
+    private async Task VerifyAsync(string tag)
     {
         _scanError = null;
 
-        if (OnVerify(tag) is not null)
+        if (await OnVerify(tag) is not null)
             return;
 
         _scanError = Ticket?.Pieces.Any(p =>
@@ -321,10 +322,10 @@
             : $"El tag {tag} no pertenece a este folio. Comprueba que sea la maleta correcta.";
     }
 
-    private void SimulateScan()
+    private async Task SimulateScanAsync()
     {
         if (Ticket?.Missing.FirstOrDefault() is { } next)
-            Verify(next.Tag);
+            await VerifyAsync(next.Tag);
     }
 
     private async Task ConfirmAsync()

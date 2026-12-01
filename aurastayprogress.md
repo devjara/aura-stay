@@ -2,12 +2,14 @@
 
 **Última sesión:** 30 de noviembre de 2026 (noche)
 **Estado al cierre:** compila con 0 errores y 0 warnings · 958/958 tests en verde
-**Último ajuste funcional:** entra la **séptima migración** con el esquema
-`ops` y las cuatro tablas del guardaequipaje, aplicadas y verificadas contra
-SQL Server; la pantalla sigue en su mock a propósito, porque cambiarla pide
-semilla. Con ella, el **README** deja de decir que el repositorio «contiene
-solo la estructura» y pasa a listar las 17 vistas con su origen de datos
-(apartado 33). Antes entró **Guardaequipaje NFC/QR**, la primera vista que no
+**Último ajuste funcional:** el **guardaequipaje deja de vivir en memoria**.
+Entra `LuggageService` sobre `AppDbContext` y la semilla —3 bodegas, 40 tags,
+5 folios—, y `LuggageMockService` pasa a ser solo fuente de la semilla, como
+`BookingMockService`. Un resguardo nuevo ya sobrevive al recargado, probado
+pulsando (apartado 34). Antes, la **séptima migración** había creado el
+esquema `ops` con sus cuatro tablas, y el **README** dejó de decir que el
+repositorio «contiene solo la estructura» para listar las 17 vistas con su
+origen de datos (apartado 33). Antes entró **Guardaequipaje NFC/QR**, la primera vista que no
 tenía ninguna tabla debajo, con resguardo pieza por pieza, pool de 40 tags
 reutilizables y entrega verificada anti-olvidos (apartado 32), y los **trece
 buscadores del panel** pasaron a filtrar al teclear con un freno de 350 ms y
@@ -55,7 +57,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 30 de noviembre de 2026 (tarde) | 29 · Invitados en dos clases y Restaurantes y menús | `9659181`, sobre `develop` |
 | 30 de noviembre de 2026 (cierre) | 30 · Reservas de mesa; módulo Restaurante completo | Sobre `develop` |
 | 30 de noviembre de 2026 (noche) | 31 · Buscadores con freno en las trece barras · 32 · Guardaequipaje NFC/QR | Sobre `develop` |
-| 30 de noviembre de 2026 (madrugada) | 33 · Las tablas del guardaequipaje (esquema `ops`, séptima migración) y el README puesto al día | Sobre `develop` |
+| 30 de noviembre de 2026 (madrugada) | 33 · Las tablas del guardaequipaje (esquema `ops`, séptima migración) y el README puesto al día · 34 · El guardaequipaje deja de vivir en memoria | Sobre `develop` |
 
 ---
 
@@ -3251,8 +3253,8 @@ solo y el compilador no dijo nada. Se vio mirando la pantalla, no compilando.
 ### Pendiente
 
 - **La migración.** Es el único trabajo que separa esta vista de la base.
-  *(Hecha en el apartado 33; lo que queda es el servicio sobre `AppDbContext`
-  y su semilla.)*
+  *(Hecha en el apartado 33, y el servicio y la semilla en el 34: esta vista
+  ya persiste.)*
 - **El generador de QR real**, si se quiere imprimir comprobantes escaneables.
 - **Objetos Perdidos** (`/luggage/lost-property`) sigue sin pantalla. Pasó de
   `type: "link"` a `type: "empty"`, que es la convención del fichero para lo
@@ -3375,3 +3377,140 @@ Compila con 0 errores y 0 warnings, **958/958 pruebas en verde** y el grep de
 idioma de identificadores de CLAUDE.md sin resultados. No hay pruebas nuevas:
 el renombrado no cambia comportamiento y la migración no tiene lógica propia
 —lo que la valida es que se aplique, y se aplicó—.
+
+---
+
+## 34 · El guardaequipaje deja de vivir en memoria
+
+El apartado 33 creó las tablas y dejó la pantalla leyendo del mock. Esto la
+conecta: entra `LuggageService` sobre `AppDbContext`, la semilla, y
+`LuggageMockService` deja de servir pantallas.
+
+### Primero hubo que deshacer un duplicado que yo mismo dejé
+
+El apartado 33 movió `LuggagePieceKind` y `StorageMoment` a
+`Common/Domain/Enums.cs` porque se persisten… y **no borró las copias del
+slice**. Compilaba —namespaces distintos— y nadie se enteraba, pero eran dos
+enums con los mismos miembros y ninguna garantía de que siguieran
+coincidiendo: el día que alguien añadiera un tipo de bulto a uno de los dos,
+el fallo saldría **al guardar y no al compilar**. Se borran los del slice y
+se importan los del dominio con alias, que es lo que hace Reservas de mesa
+con `TableStatus`.
+
+### Lo que la base puede y el mock no
+
+- **Índice filtrado** en (`PropertyId`, `ReceivedAtUtc`) `WHERE DeliveredAtUtc
+  IS NULL`. La bandeja con la que se abre el turno es «lo que sigue en
+  bodega»; el histórico entregado es lo que crece sin parar.
+- Un `CHECK` de que la entrega no precede a la recepción.
+- El filtro global de `LuggagePieces`, que navega al folio. Sin él, el cálculo
+  del pool contaría bultos de otra propiedad.
+
+Lo que **no** cambia es la decisión de fondo: el estado de un tag y el de un
+folio se siguen **deduciendo**. No hay columna que pueda contradecirlos.
+
+### Tres cosas que el mock no tenía que resolver
+
+**La hora.** Las columnas son UTC y la pantalla habla en local. La conversión
+ocurre en `LuggageService` y en ningún otro sitio, y en **dos pasos**: SQL
+proyecta a un `record Row` y la conversión a local pasa en memoria, porque
+`ToLocalTime` no tiene traducción a SQL. Construir el modelo de vista dentro
+de la consulta habría dejado las horas en UTC y cada folio con seis horas de
+antigüedad de más.
+
+**Qué se filtra dónde.** La búsqueda baja a SQL —mira texto de columnas,
+incluido el tag de cualquier pieza—. El alcance y el tipo se filtran en
+memoria, porque «en resguardo», «verificando» y «frágil» son propiedades
+*derivadas* de `StorageTicket`: traducirlas a SQL sería escribir las mismas
+reglas dos veces, y el día que discreparan la tabla y la cabecera dirían cosas
+distintas de la misma fila.
+
+**Qué sigue siendo síncrono.** `RackName` y `NextFreeTag` se llaman **desde el
+marcado** —el primero cinco veces, el segundo para decidir si el botón de
+«Nuevo resguardo» está habilitado— y ahí no se puede esperar a una consulta.
+El servicio es `Scoped` y guarda las tres bodegas y el conjunto de tags
+tomados, refrescándolos en cada lectura y después de cada escritura. El resto
+pasó a `async`.
+
+El estado del lector NFC y de la impresora **no se persiste**: son aparatos de
+*este* mostrador, y guardarlos haría que pausar el lector en recepción lo
+pausara también en el bar.
+
+### Un fallo propio, y costó verlo
+
+Al hacer asíncrona la verificación quité un `_ = InvokeAsync(async () => { …
+StateHasChanged(); })` que lanzaba la recarga suelta, y lo sustituí por un
+`await` limpio. Mejor por un lado —una tarea suelta cuyo fallo no recoge
+nadie, repintando mientras el siguiente escaneo ya escribe— y roto por otro:
+**me llevé por delante el `StateHasChanged`**.
+
+El modal llama a verificar por un `Func`, no por un `EventCallback`, así que
+Blazor repinta el hijo y **no** el padre. El resultado en pantalla: se escanea
+una pieza, la base la guarda, y el checklist se queda en 0/2; el siguiente
+escaneo vuelve a elegir la misma pieza y avisa de que «ya estaba verificada».
+
+No lo dijo ningún test ni el compilador. Salió al pulsar el botón dos veces y
+mirar. Se arregla con el `StateHasChanged` explícito, y el comentario dice por
+qué hace falta, que es lo que no se adivina leyendo el método.
+
+### La semilla
+
+3 bodegas, 40 tags, 5 folios y 16 bultos, traduciendo lo que genera el mock.
+
+Lo que **no** se copia es el nombre del huésped cuando el folio tiene reserva:
+el mock inventó los suyos y no cuadran con los códigos que cita.
+`AUR-2026-0087` es de **Camila Castro en la Suite Poniente**, y el mock lo daba
+como Camila Toledo en la Suite Aura; `AUR-2026-0031` es de Sofía Castro y el
+mock decía Thiago Ferrer. Como la pantalla saca ahora el código y la unidad de
+la FK, conservar el nombre inventado pintaría un folio que se contradice solo.
+El único folio sin reserva —Giulia Santoro— sí conserva el suyo.
+
+### Los mocks: ninguno sobraba, pero un registro sí
+
+Se revisaron los ocho. Cuatro siguen sirviendo una vista
+—`AvailabilityMockService`, `ManualBlockMockService`, `MenuMockService`,
+`TableBookingMockService`— y el resto son la **fuente de la semilla**, que es
+el papel que `BookingMockService` lleva haciendo desde que Reservaciones pasó
+a SQL. `LuggageMockService` entra ahora en ese grupo: ninguna vista lo
+inyecta, pero `DatabaseSeeder` lo construye y es el banco de pruebas de las
+reglas del mostrador.
+
+Lo que sí sobraba era su **registro en el contenedor**: el sembrador lo
+construye con `new`, como a los demás. Un registro que nadie resuelve es justo
+lo que hace pensar que la pantalla sigue leyendo del mock. Fuera.
+
+### Una consecuencia que conviene decir en voz alta
+
+Las reglas del mostrador —tag ya tomado, tag repetido, entrega parcial con
+motivo obligatorio— están ahora escritas **dos veces**: en el mock y en
+`LuggageService`. Las 46 pruebas ejercitan el mock, así que **ya no cubren el
+código que se ejecuta**.
+
+No es una situación nueva ni un descuido de esta sesión: es exactamente la de
+`BookingService` desde el apartado 18, y en este repositorio **ningún servicio
+sobre SQL tiene pruebas propias** —se prueban los modelos y los mocks, porque
+probar EF Core pide una base o un proveedor en memoria que la solución no
+monta—. Se comprobó a mano que las dos implementaciones coinciden en los
+casos que importan, incluido que la comparación de tags siga siendo
+insensible a mayúsculas (en SQL lo es por la colación de la columna, no por el
+código).
+
+Cambiar eso es una decisión aparte: o se extraen las reglas a un sitio puro
+que usen los dos, o la suite aprende a levantar una base. Queda anotado.
+
+### Comprobado pulsando, no solo compilando
+
+Alta de un resguardo con reserva `AUR-2026-0088`: el nombre y el teléfono los
+rellenó la estancia, dos taps dieron TAG-15 y TAG-16 —los primeros libres—, y
+guardó como **EQ-0049**. **Recargando la página entera, seguía ahí**, que es
+la única prueba que de verdad distingue esto de un mock. Después se verificó
+pieza por pieza (1/2 con el aviso en singular, 2/2 al 100 %) y se entregó: los
+dos tags volvieron al pool —14/40— y «entregas verificadas hoy» subió a 2.
+Confirmado contra `sys.tables` y con `SELECT` en cada paso.
+
+### Estado
+
+0 errores, 0 warnings, **958/958 pruebas en verde** y el grep de idioma sin
+resultados. El aviso de la cabecera decía «vive en memoria … los cambios se
+pierden al recargar»; ahora dice lo contrario, porque un aviso caducado hace
+dudar de datos que sí están guardados.

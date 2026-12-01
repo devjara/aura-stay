@@ -106,6 +106,16 @@ public class LuggageTicket
     public string? PartialReason { get; set; }
 
     public ICollection<LuggagePiece> Pieces { get; set; } = [];
+
+    /// <summary>
+    /// La estancia vinculada, si la hay.
+    /// </summary>
+    /// <remarks>
+    /// Existe para que el folio pueda enseñar el código de reserva y la unidad
+    /// <b>sin copiarlos</b>: son de la estancia, y duplicarlos daría un folio
+    /// que sigue nombrando una unidad de la que al huésped ya movieron.
+    /// </remarks>
+    public Booking? Booking { get; set; }
 }
 
 /// <summary>

@@ -1,6 +1,6 @@
 @page "/luggage/storage"
 @using AuraStay.Web.Common.Ui
-@inject LuggageMockService Store
+@inject LuggageService Store
 @inject IJSRuntime Js
 
 @*
@@ -50,20 +50,23 @@
     </div>
 </div>
 
-@* El aviso va en la pantalla y no solo en el código: quien la enseñe en una
-   demo tiene que saber que un resguardo no sobrevive a un recargado. *@
-@if (_showMockNotice)
+@* El aviso decía que esto vivía en memoria y que los cambios se perdían al
+   recargar. Ya no es cierto, y un aviso caducado es peor que ninguno: hace
+   dudar de datos que sí están guardados. Ahora dice lo contrario, que es lo
+   que quien la enseñe necesita saber antes de dar de alta un resguardo. *@
+@if (_showStorageNotice)
 {
-    <div class="alert alert-info alert-dismissible fade show py-2 fs-12" role="alert">
-        <i class="ti ti-flask me-2" aria-hidden="true"></i>
-        <b>El guardaequipaje vive en memoria, y aquí todavía no hay tabla.</b>
-        Se comprobó el modelo antes de escribirla: los esquemas
-        <code>auth</code>, <code>core</code>, <code>cms</code>, <code>events</code> y
-        <code>restaurant</code> no guardan equipaje por ninguna parte. A diferencia de
-        las reservas de mesa, lo que falta aquí no es una semilla sino una
-        <b>migración</b>. Mientras tanto los cambios se ven al momento y se pierden al recargar.
+    <div class="alert alert-success alert-dismissible fade show py-2 fs-12" role="alert">
+        <i class="ti ti-database me-2" aria-hidden="true"></i>
+        <b>Esto se guarda de verdad.</b>
+        Los folios, los bultos, el pool de tags y las bodegas viven en el esquema
+        <code>ops</code> —<code>LuggageTickets</code>, <code>LuggagePieces</code>,
+        <code>LuggageTags</code> y <code>StorageRacks</code>—, así que
+        <b>un resguardo sobrevive al recargado</b> y una entrega no se deshace sola.
+        El estado de un tag y el de un folio siguen <b>deduciéndose</b>: no hay columna
+        que pueda contradecirlos.
         <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _showMockNotice = false"></button>
+                @onclick="() => _showStorageNotice = false"></button>
     </div>
 }
 
@@ -128,7 +131,7 @@ else
                Ticket="_handover"
                RackName="@(_handover is { } h ? Store.RackName(h.RackId) : "")"
                NfcListening="Store.NfcListening"
-               OnVerify="VerifyPiece"
+               OnVerify="VerifyPieceAsync"
                OnUnverify="UnverifyPieceAsync"
                OnConfirm="ConfirmHandoverAsync"
                OnClose="() => _handover = null" />
@@ -160,7 +163,7 @@ else
     private DateTime _now = DateTime.Now;
 
     private bool _loading = true;
-    private bool _showMockNotice = true;
+    private bool _showStorageNotice = true;
     private Banner? _banner;
 
     private bool _showCreate;
@@ -206,7 +209,7 @@ else
         _occupancy = await Store.OccupancyAsync();
         _tagPool = await Store.TagPoolAsync();
 
-        BuildSamples();
+        await BuildSamplesAsync();
     }
 
     /// <summary>
@@ -218,14 +221,18 @@ else
     /// nuevo. Se recalculan en cada recarga porque un tag que ya se liberó
     /// dejaría el menú ofreciendo un atajo que no lleva a ninguna parte.
     /// </remarks>
-    private void BuildSamples()
+    private async Task BuildSamplesAsync()
     {
         var samples = new List<HardwareBar.SampleTag>(3);
 
-        var active = _tickets.FirstOrDefault(t => !t.IsDelivered)
-            ?? _tagPool.Where(s => !s.IsFree)
-                .Select(s => Store.TicketByTag(s.Code))
-                .FirstOrDefault(t => t is not null);
+        var active = _tickets.FirstOrDefault(t => !t.IsDelivered);
+
+        // Si el filtro activo esconde todos los folios abiertos, se busca uno
+        // por el pool. Un solo tag y no todos los tomados: antes esto iba en
+        // un `Select` sobre el pool, que contra la base serían tantas
+        // consultas como tags ocupados para quedarse con la primera.
+        if (active is null && _tagPool.FirstOrDefault(s => !s.IsFree) is { } taken)
+            active = await Store.TicketByTagAsync(taken.Code);
 
         if (active?.Missing.FirstOrDefault() is { } pending)
             samples.Add(new(pending.Tag, $"En resguardo · abre la entrega de {active.Code}"));
@@ -287,7 +294,7 @@ else
 
         Store.NoteRead(code);
 
-        if (Store.TicketByTag(code) is { } ticket)
+        if (await Store.TicketByTagAsync(code) is { } ticket)
         {
             _handover = ticket;
             _banner = new Banner(
@@ -372,18 +379,18 @@ else
     /// «ya estaba verificada», que son dos avisos distintos para quien tiene
     /// la maleta en la mano.
     /// </remarks>
-    private StoragePiece? VerifyPiece(string tag)
+    private async Task<StoragePiece?> VerifyPieceAsync(string tag)
     {
         if (_handover is not { } ticket)
             return null;
 
-        var piece = Store.VerifyPiece(ticket.Id, tag);
+        var piece = await Store.VerifyPieceAsync(ticket.Id, tag);
 
         if (piece is null)
             return null;
 
         Store.NoteRead(tag.Trim().ToUpperInvariant());
-        RefreshHandover(ticket.Id);
+        await RefreshHandoverAsync(ticket.Id);
 
         return piece;
     }
@@ -393,10 +400,8 @@ else
         if (_handover is not { } ticket)
             return;
 
-        Store.UnverifyPiece(ticket.Id, pieceId);
-        RefreshHandover(ticket.Id);
-
-        await Task.CompletedTask;
+        await Store.UnverifyPieceAsync(ticket.Id, pieceId);
+        await RefreshHandoverAsync(ticket.Id);
     }
 
     /// <summary>
@@ -406,16 +411,25 @@ else
     /// El modal recibe el folio por parámetro, y los <c>record</c> son
     /// inmutables: sin volver a leerlo del servicio, el checklist seguiría
     /// pintando la copia de antes del escaneo.
+    ///
+    /// Antes la recarga del resto de la pantalla se lanzaba suelta con un
+    /// <c>_ = InvokeAsync(…)</c>, que con el mock daba igual porque todo era
+    /// inmediato. Contra la base no: dejaría la lista y el pool repintándose
+    /// mientras el siguiente escaneo ya está escribiendo, y un fallo de esa
+    /// tarea no tendría quién lo recogiera. Ahora se espera.
     /// </remarks>
-    private void RefreshHandover(Guid ticketId)
+    private async Task RefreshHandoverAsync(Guid ticketId)
     {
-        _handover = Store.Ticket(ticketId);
+        _handover = await Store.TicketAsync(ticketId);
 
-        _ = InvokeAsync(async () =>
-        {
-            await ReloadAsync();
-            StateHasChanged();
-        });
+        await ReloadAsync();
+
+        // Hace falta, y cuesta encontrar por qué: el modal llama a verificar
+        // por un `Func`, no por un `EventCallback`, así que Blazor repinta el
+        // hijo y NO este componente. Sin esto, la pieza se guarda en la base
+        // y el checklist se queda en 0/2 —y el siguiente escaneo vuelve a
+        // elegir la misma pieza y avisa de que «ya estaba verificada»—.
+        StateHasChanged();
     }
 
     private async Task<string?> ConfirmHandoverAsync(string? reason)

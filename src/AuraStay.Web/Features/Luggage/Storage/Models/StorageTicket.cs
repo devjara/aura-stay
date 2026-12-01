@@ -1,26 +1,18 @@
+using AuraStay.Web.Common.Domain;
+
 namespace AuraStay.Web.Features.Luggage.Storage.Models;
 
-/// <summary>Qué es cada bulto que se recibe.</summary>
-public enum LuggagePieceKind
-{
-    Suitcase,
-    Bag,
-    Box,
-    SportsGear
-}
-
-/// <summary>Por qué el huésped deja el equipaje.</summary>
-public enum StorageMoment
-{
-    /// <summary>Llegó antes de que su unidad estuviera lista.</summary>
-    PreCheckIn,
-
-    /// <summary>Ya entregó la unidad pero su transporte sale más tarde.</summary>
-    PostCheckOut,
-
-    /// <summary>Ni entra ni sale: lo deja unas horas.</summary>
-    Temporary
-}
+// `LuggagePieceKind` y `StorageMoment` se declaraban aquí. Ya no: se
+// persisten, así que viven en Common/Domain/Enums.cs y son los mismos que
+// escriben las columnas `ops.LuggagePieces.Kind` y `ops.LuggageTickets.Moment`.
+// Mantener una copia propia en el slice daba dos enums con los mismos
+// miembros y ninguna garantía de que siguieran coincidiendo: el día que
+// alguien añadiera un tipo de bulto a uno de los dos, el mapeo fallaría al
+// guardar y no al compilar. Mismo criterio que `TableStatus` en Reservas de
+// mesa.
+//
+// Los de abajo sí se quedan: `TicketStatus` se deriva y no se guarda, y
+// `TicketScope` y `TicketKindFilter` son de la barra de filtros.
 
 /// <summary>En qué punto del resguardo está un folio.</summary>
 public enum TicketStatus

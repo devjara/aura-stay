@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Luggage.Storage.Models;
 using AuraStay.Web.Features.Luggage.Storage.Services;
 using Xunit;

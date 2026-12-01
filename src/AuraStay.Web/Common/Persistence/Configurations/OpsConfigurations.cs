@@ -95,7 +95,7 @@ public sealed class LuggageTicketConfiguration : IEntityTypeConfiguration<Luggag
         // SetNull, igual que en las reservas de mesa: borrar una reserva no
         // puede llevarse por delante el registro de unas maletas que están
         // físicamente en la bodega.
-        b.HasOne<Booking>()
+        b.HasOne(x => x.Booking)
             .WithMany()
             .HasForeignKey(x => x.BookingId)
             .OnDelete(DeleteBehavior.SetNull);

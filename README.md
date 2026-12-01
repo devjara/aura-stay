@@ -4,8 +4,8 @@
 [`SPEC.md`](SPEC.md).
 
 Blazor Web App (`InteractiveServer`) sobre el tema Vyzor, arquitectura Vertical Slice. El panel
-tiene **17 vistas operativas**, de las cuales **12 leen y escriben en SQL Server** a través de
-`AppDbContext`; las otras cinco son maqueta a propósito, cada una por un motivo concreto que la
+tiene **17 vistas operativas**, de las cuales **13 leen y escriben en SQL Server** a través de
+`AppDbContext`; las otras cuatro son maqueta a propósito, cada una por un motivo concreto que la
 tabla de abajo nombra.
 
 > **Dónde está cada cosa.** Esta referencia describe las **piezas compartidas** y entra en
@@ -49,9 +49,9 @@ tabla de abajo nombra.
 | `/events/agenda` | Agenda de actividades | SQL |
 | `/restaurant/menus` | Restaurantes y cartas | mock |
 | `/restaurant/table-bookings` | Reservas de mesa | mock |
-| `/luggage/storage` | Guardaequipaje NFC/QR | mock |
+| `/luggage/storage` | Guardaequipaje NFC/QR | SQL |
 
-**Por qué cinco siguen en maqueta**, que no es lo mismo en los cinco casos:
+**Por qué cuatro siguen en maqueta**, que no es lo mismo en los cuatro casos:
 
 - **Disponibilidad** y **Bloqueos manuales** leen de tablas que sí existen; les falta semilla.
 - **Restaurantes y cartas**: `restaurant.Restaurants` existe, pero **no hay tabla de platillos**.
@@ -59,9 +59,14 @@ tabla de abajo nombra.
 - **Reservas de mesa**: `restaurant.RestaurantReservations` existe con todas sus columnas. Lo
   que falta son las **filas**: una mesa cuelga de un restaurante, y mientras los centros vivan
   en el mock de la carta no pueden ir a SQL sin colgar de una FK a filas que no existen.
-- **Guardaequipaje**: sus cuatro tablas ya están creadas —`ops.StorageRacks`, `ops.LuggageTags`,
-  `ops.LuggageTickets` y `ops.LuggagePieces`, migración `LuggageStorageTables`—; lo que falta es
-  cambiar el servicio para que lea de ellas.
+
+> **Los servicios `*MockService` que quedan no son todos lo mismo.** Unos sirven una vista
+> —`AvailabilityMockService`, `ManualBlockMockService`, `MenuMockService`,
+> `TableBookingMockService`—, y otros ya solo son la **fuente de la semilla**:
+> `BookingMockService`, `RateRuleMockService` y `LuggageMockService` no los inyecta ninguna
+> pantalla, pero `DatabaseSeeder` los construye y traduce sus datos a filas. Así lo que devuelve
+> un `SELECT` es exactamente lo que la vista pintaba antes de migrar, y no hay dos datasets
+> parecidos sin forma de saber cuál está mal.
 
 ---
 

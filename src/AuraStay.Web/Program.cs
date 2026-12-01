@@ -263,14 +263,24 @@ builder.Services.AddScoped<IcalSyncService>();
             // lista de centros que acabe discrepando de la carta.
             builder.Services.AddScoped<TableBookingMockService>();
 
-            // Guardaequipaje NFC/QR. Mock por el motivo mas duro de los tres:
-            // aqui NO hay tabla. El modelo tiene auth, core, cms, events y
-            // restaurant, y ninguno guarda equipaje, asi que lo que falta no
-            // es una semilla sino una migracion. Scoped y no Singleton a
-            // proposito: el pool de 40 tags y las horas de ingreso se siembran
-            // relativas al reloj, y una copia por circuito deja la demo
-            // siempre con folios recientes.
-            builder.Services.AddScoped<LuggageMockService>();
+            // Guardaequipaje NFC/QR, contra el esquema ops. Nacio como mock
+            // porque no habia tabla ninguna; la migracion
+            // LuggageStorageTables las creo y esto ya lee y escribe en ellas.
+            //
+            // Scoped, y no solo por el DbContext: el estado del lector NFC y
+            // de la impresora NO se persiste —son aparatos de ESTE mostrador,
+            // y guardarlos haria que pausar el lector en recepcion lo pausara
+            // tambien en el bar—, asi que vive en el servicio y dura lo que
+            // dura el circuito.
+            builder.Services.AddScoped<LuggageService>();
+
+            // LuggageMockService ya NO se registra: ninguna vista lo inyecta.
+            // La clase sigue existiendo porque es la fuente de la SEMILLA
+            // —DatabaseSeeder la construye con `new` y traduce sus cinco
+            // folios a filas, igual que hace con las reservas y la
+            // disponibilidad— y porque es el banco de pruebas de las reglas
+            // del mostrador. Un registro que nadie resuelve es justo lo que
+            // hace pensar que la pantalla sigue leyendo del mock.
 
             // Reglas de tarifa contra core.RateRules.
             // Scoped como los demas, y por un motivo extra: lleva una
