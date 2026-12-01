@@ -4219,3 +4219,24 @@ entrega de webhook, que son historial real de lo que se hizo.
 
 0 errores, 0 warnings, **1077/1077 pruebas en verde** y el grep de idioma sin
 resultados.
+
+---
+
+## 41 · Paginador en placas QR/NFC, y un interruptor que mentía
+
+- **Placas QR/NFC fijas** (Dispositivos) usa `TablePager`: diez por página,
+  como el resto del panel. Al cambiar la búsqueda, el destino o el estado se
+  vuelve a la primera página. Si no, la página 3 de un resultado de 4 filas
+  enseñaría una tabla vacía.
+- Al tocar esa tabla salió un fallo de Codex, repetido en tres sitios:
+  `checked="plate.Active"` sin `@`. Razor lo toma como texto, así que el
+  interruptor salía **encendido siempre**, también en las placas, periféricos y
+  webhooks en pausa. Corregido en `FixedPlateTable`, `PeripheralGrid` y
+  `WebhookConnections`.
+- [`frontendhandoff.md`](frontendhandoff.md) recoge cómo terminó el reparto con
+  Codex: qué se entregó, qué cambió del contrato y las dos trampas para la
+  próxima vez.
+
+Con Visual Studio depurando la app, el `bin/` estaba bloqueado. La compilación
+se comprobó con `-t:Compile` y las pruebas con
+`dotnet test --output <carpeta temporal>`: **1077/1077 en verde**, 0 warnings.

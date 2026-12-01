@@ -177,3 +177,65 @@ de conservar el inventado.
 - [`staydatabase.md`](staydatabase.md) — el modelo relacional.
 - `Features/Luggage/Storage/` — el ejemplo más reciente de una pantalla
   completa, con su mock, su servicio sobre SQL y sus cuatro modales.
+
+---
+
+## Cómo terminó: entregado, conectado y probado (1 de diciembre de 2026)
+
+Codex entregó las cuatro pantallas completas contra sus mocks, compilando con
+0 warnings. **No las subió**: Claude hizo los commits de su trabajo
+(`611d350` y `93f4a44`) antes de conectar nada. Las cuatro leen y escriben hoy
+en SQL Server, y se probaron pulsando en el navegador.
+
+| Pantalla | Estado | Detalle en la bitácora |
+|---|---|---|
+| Objetos Perdidos | `ops.LostItems` + `ops.LostItemPhotos` | apartado 36 |
+| Notificaciones | `notify.*`, webhooks firmados de verdad | apartado 37 |
+| Dispositivos | `ops.Peripherals`, `ops.FixedPlates` y los tags en `ops.LuggageTags` | apartado 38 |
+| Usuarios y Roles | `auth.Users` + perfiles, matriz y bitácora; autorización por módulo | apartado 39 |
+
+La tabla «Qué hay ya en la base» de arriba describe el punto de partida y ya
+no es el estado actual.
+
+### Lo que tuvo que cambiar del contrato
+
+El patrón aguantó: los mocks pasaron a ser semilla y banco de pruebas, y las
+reglas de validación se movieron a clases `*Rules` compartidas por el mock y el
+servicio real. Esto es lo que no encajaba con los datos reales:
+
+- **Dispositivos no tiene inventario de tags propio.** El mock tenía su lista,
+  pero el guardaequipaje ya tenía la suya. Se usa la misma tabla, y «en uso» se
+  deduce de los folios. Por eso «Liberar» ya no libera: lleva a Guardaequipaje.
+- Los códigos de tag van con **dos dígitos** (`TAG-41`), no tres: `TAG-041` se
+  ordenaba entre `TAG-04` y `TAG-05`.
+- **Lo que el servidor no puede saber se dejó de simular.** El UID se lee con
+  el lector, que escribe como un teclado. Un equipo USB lo confirma quien está
+  en el mostrador. Los escaneos de placas son cero.
+- **Usuarios y Roles:**
+  - El PIN es solo de ida: el modelo ganó `HasPin` y el servicio nunca lo
+    devuelve.
+  - No hay correo de invitación: `SendInvitation` se ignora y el alta enseña una
+    contraseña temporal una sola vez.
+  - El «propietario protegido» pasó a ser «tú mismo» y «el último administrador
+    activo».
+- **Las personas, alertas y entradas de bitácora inventadas no se sembraron**,
+  o se reescribieron con datos reales. Una cuenta de mock sembrada sería una
+  cuenta con la que alguien podría entrar.
+
+### Para la próxima entrega de frontend: dos trampas que aparecieron
+
+1. **`checked="item.Active"` sin `@`.** Razor lo toma como texto literal: el
+   interruptor sale encendido siempre, también en lo que está en pausa. Estaba
+   en tres componentes (periféricos, placas y webhooks). Va siempre
+   `checked="@item.Active"`.
+2. **Textos de demostración que sobreviven al mock.** Al conectar, quedaron
+   «Simulación local · Cambios en memoria», «Aviso simulado» y un diálogo que
+   prometía lo contrario de lo que hace el servidor. Mejor que esos textos
+   vivan en un solo sitio fácil de encontrar, o que no existan.
+
+### Retoques después de la entrega
+
+- **Placas QR/NFC fijas tiene paginador** (`TablePager`, diez por página, como
+  el resto del panel). Al cambiar un filtro vuelve a la primera página.
+- Todas las páginas del panel llevan `[Authorize(Policy = ModuleAccess.View…)]`.
+  **Una página nueva tiene que llevarlo**: hay una prueba que falla si falta.
