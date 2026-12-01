@@ -1149,3 +1149,20 @@ body:has(.access-modal) { overflow: hidden; }
 @media print {
     html.aurastay-printing #care-thermal-ticket { width: auto; max-width: 80mm; padding: 3mm; }
 }
+
+/* Insumos operativos: filtros compactos, niveles de existencia e historial. */
+.supply-filters > .form-select { width: auto; max-width: 235px; }
+.supply-filters > div.flex-grow-1 { min-width: 210px; }
+.supply-stock-cell { min-width: 150px; }
+.supply-stock-bar { height: 5px; border-radius: 4px; }
+.supply-stock-bar .progress-bar { transition: width .35s ease; }
+.supply-history-reason { min-width: 230px; max-width: 340px; white-space: normal; }
+.supply-inactive > td { color: var(--text-muted); }
+.supply-catalog .bg-purple-transparent { color: rgb(var(--purple-rgb)); background: rgba(var(--purple-rgb), .1); }
+.supply-toast { position: fixed; inset: auto 1.5rem 1.5rem auto; z-index: 1090; width: min(390px, calc(100vw - 2rem)); box-shadow: 0 8px 30px rgba(0,0,0,.15); }
+@media (max-width: 575.98px) {
+    .supply-tabs { flex-wrap: nowrap; overflow-x: auto; }
+    .supply-tabs .nav-link { white-space: nowrap; font-size: 12px; }
+    .supply-filters > .form-select { flex: 1; max-width: none; min-width: 140px; }
+}
+@media (prefers-reduced-motion: reduce) { .supply-stock-bar .progress-bar { transition: none; } }

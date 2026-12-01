@@ -1,8 +1,13 @@
 # AuraStay — Progreso
 
 **Última sesión:** 1 de diciembre de 2026
-**Estado al cierre:** compila con 0 errores y 0 warnings · 1130/1130 tests en verde
-**Última entrega de frontend:** **Atención al huésped** (apartado 45),
+**Estado al cierre:** compila con 0 errores y 0 warnings · 1155/1155 tests en verde
+**Última entrega de frontend:** **Insumos y almacén** (apartado 46),
+en **Hospitality → Inventario**, ruta `/hospitality/supplies` y alias
+`/hospitality/inventario/insumos`. Catálogo, mínimos, entradas/salidas y conteos
+con historial inmutable sobre datos en memoria; sin integración con POS ni EF.
+
+**Entrega de frontend anterior:** **Atención al huésped** (apartado 45),
 con menú **Servicios → Atención al huésped**, ruta `/services/guest-care`
 y alias solicitado `/modulos/atencion-huesped`. Inbox, pedidos mixtos,
 PINs temporales, cargos a folio y tickets sobre memoria local; transporte
@@ -99,7 +104,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 30 de noviembre de 2026 (madrugada) | 33 · Las tablas del guardaequipaje (esquema `ops`, séptima migración) y el README puesto al día · 34 · El guardaequipaje deja de vivir en memoria | Sobre `develop` |
 | 30 de noviembre de 2026 (noche, continuación con Codex) | 35 · Frontend de Objetos perdidos, Notificaciones, Dispositivos y Usuarios y roles; contratos para integrar | Sobre `develop`; commit de Claude el 1 de diciembre |
 | 1 de diciembre de 2026 | 36 · Objetos perdidos contra SQL (octava migración) · 37 · Notificaciones y webhooks contra SQL y n8n (novena) · 38 · Dispositivos contra SQL, sobre el inventario de tags del guardaequipaje (décima) · 39 · Usuarios y roles sobre `auth.Users`, con autorización por módulo (undécima) | Sobre `develop` |
-| 1 de diciembre de 2026 (continuación) | 40–43 · Pruebas de navegador, paginación y acciones compartidas · 44 · Red local y offline contra mock; rutas inglesas de Configuración · 45 · Atención al huésped y menú Servicios | Sobre `develop` |
+| 1 de diciembre de 2026 (continuación) | 40–43 · Pruebas de navegador, paginación y acciones compartidas · 44 · Red local y offline contra mock; rutas inglesas de Configuración · 45 · Atención al huésped y menú Servicios · 46 · Insumos y almacén | Sobre `develop` |
 
 ---
 
@@ -4602,4 +4607,118 @@ verificó interceptando `window.print`, sin impresora física.
 
 El commit del menú incluye solo el grupo Servicios añadido en esta entrega;
 se mantienen fuera los cambios previos locales de Configuración y de
+`frontendhandoff.md`.
+
+---
+
+## 46 · Insumos y almacén: control ligero con cada saldo respaldado por movimientos
+
+Vista nueva dentro de **Hospitality → Inventario**, después de Propiedad y
+Unidades. Ruta `/hospitality/supplies` con alias pedido expresamente
+`/hospitality/inventario/insumos`. Slice `Features/Hospitality/Supplies/`,
+Blazor InteractiveServer, Vyzor, Remix Icons y CSS añadido al final.
+
+### Contrato y alcance de la entrega
+
+La raíz `Supplies.razor` mantiene un `SupplyMockService` por instancia. Los
+componentes `SupplyCatalog`, `SupplyHistory`, `SupplyEditor` y
+`SupplyMovementEditor` reciben parámetros y emiten `EventCallback`.
+Contratos en `Models/SupplyViews.cs`: `SupplyItemCard`, `SupplyMovementRow`,
+`SupplySnapshot`, `SupplyKpis`, `SupplyDraft`, `SupplyMovementDraft` y los dos
+filtros. Métodos de datos asíncronos: `GetSnapshotAsync`, `GetNextSkuAsync`,
+`SaveAsync`, `RegisterMovementAsync` y `SetActiveAsync`.
+
+La página usa provisionalmente **`ViewUnits`**, la política existente para
+Inventario. No se cambió la matriz, `Program.cs`, EF ni tablas. Los destinos
+opcionales de unidades vienen de `BookingMockService.GetUnitsAsync`; el
+personal de los movimientos nuevos viene de **`SessionUser.FullName`**, sin
+atribuir todas las operaciones a una persona fija.
+
+`staydatabase.md` no tiene tablas de insumos ni movimientos de almacén. La
+integración corresponde a Claude: catálogo, movimientos y control de versión
+por propiedad; conservar referencias históricas con restricciones de borrado.
+Las ubicaciones son un dato por artículo, sin inventario por múltiples bodegas
+ni transferencias. El mock desactiva en lugar de borrar y nunca elimina el
+historial; al conectar, decidir el mapeo de esa baja lógica de forma explícita.
+
+### Muestra y comportamiento de las pantallas
+
+12 insumos: café, agua embotellada, jabón, shampoo, toallas, leña, detergente,
+focos, vino, papel higiénico, desinfectante y bolsas. **Cinco alertas incluyen
+un agotado**; el mínimo es inclusivo (`existencia <= mínimo`) y el agotado no
+se cuenta dos veces en el banner. Arranca con **8 movimientos de hoy: 3 entradas
+y 5 salidas**, más los saldos de apertura de ocho días antes. La suma de los
+deltas del historial coincide con la existencia de cada artículo.
+
+Cuatro KPIs globales independientes del filtro. «Stock bajo» incluye a los
+agotados y lo declara en su subtexto. Un ajuste de conteo también incrementa
+Movimientos hoy y se distingue como `aj` en el resumen.
+
+Catálogo con búsqueda al teclear (`SearchField`), categoría, ubicación,
+estado, paginación de diez y botón del banner que muestra todas las alertas.
+Las cuatro acciones de fila usan `RowActions`: Entrada, Salida, Editar y
+Desactivar/Reactivar, agrupadas en el menú común. Las salidas de agotados y
+los movimientos de inactivos se desactivan explicando por qué. «Incluir
+inactivos» permite encontrarlos y reactivarlos. Se conservan saldo y SKU.
+
+Las barras son CSS nativo, se completan al doble del mínimo y tienen estado
+accesible; si el mínimo es cero no hay división por cero. Agotados se muestran
+con estado rojo, mínimos en ámbar y óptimos en verde. Se respeta movimiento
+reducido al actualizar las barras. Costo y proveedor son opcionales.
+
+Historial con búsqueda por insumo/SKU/motivo/personal, tipo, área y periodo:
+hoy, últimos siete días incluyendo hoy, mes actual o todo. Pagina de diez y
+conserva nombre, SKU y medida como instantáneas, aunque se edite el catálogo.
+
+### Lo que impide que un formulario rompa el saldo
+
+- Alta con existencia positiva crea su entrada de apertura. Cambiar el saldo
+  desde Editar crea un ajuste explícito, con el nombre de quien lo guardó;
+  cambiar solo metadatos no inventa movimientos.
+- Una entrada o salida exige cantidad positiva. **El conteo es un total
+  físico**, no un delta; admite cero y guarda el cambio con su signo. Si
+  coincide con el saldo, no genera una fila sin efecto.
+- Salidas superiores a la existencia se rechazan en el servicio y en una
+  alerta inline, sin modificar ni el saldo ni el historial. La vista previa
+  muestra antes → después y avisa de mínimo o agotado antes de confirmar.
+- Litros y kilogramos admiten hasta tres decimales. Las unidades discretas
+  requieren enteros; importes de referencia admiten dos decimales. Hay topes
+  de un millón y saneado de las cadenas.
+- SKU único sin distinguir mayúsculas, también entre inactivos. La próxima
+  clave se genera consultando todo el catálogo.
+- La medida no puede cambiar después del primer movimiento: reinterpretar
+  piezas como litros invalidaría la bitácora. El editor lo explica y desactiva
+  el campo, y el servicio lo vuelve a validar.
+- El formulario lleva la versión del artículo. Dos operaciones sobre el mismo
+  saldo no se aplican como si ambas hubieran leído el último dato; una versión
+  vieja pide reabrir el formulario. El mock agrupa cada escritura bajo un lock.
+- Entradas y ajustes requieren referencia o motivo. Una salida lleva área y
+  puede asociar una unidad válida del catálogo de unidades; ese destino no es
+  una venta ni produce cargos de estancia.
+
+### Validación y límites
+
+**1155/1155 pruebas aprobadas**, 25 nuevas sobre balance del seed, mínimos,
+agotados, entradas/salidas/conteos, no negativos, precisión, formularios
+desactualizados, desactivación/reactivación, apertura y corrección auditadas,
+metadatos históricos, unidad fija, SKU único, motivos, destinos, filtros,
+periodos, autor y progreso con mínimo cero. Compilación final sin errores ni
+warnings en una carpeta temporal, sin detener la aplicación abierta.
+
+Chromium con Gerencia: filtros y alertas, páginas 1/2, menús de fila,
+salida excesiva inline y registro bloqueado, salida válida a una unidad,
+reposición de un agotado, conteo a cero, alta, edición con ajuste, SKU
+duplicado, desactivar/incluir inactivos/reactivar, historial por tipo/periodo
+y nombre real del personal. Rutas y formularios de catálogo/movimientos en
+móvil de 390 px sin desbordamiento horizontal ni errores JavaScript.
+
+El estado se pierde al abrir otra instancia de la página. No hay EF,
+descuentos de POS/Restaurante/Atención al huésped, recetas, gramajes,
+mermas fiscales, CEDIS, órdenes de compra ni facturas de proveedores. El
+control de versión y la escritura conjunta de saldo/movimiento deben
+trasladarse a persistencia al conectar; el mock no demuestra concurrencia
+entre servidores ni durabilidad tras un reinicio.
+
+El commit del menú contiene solo el nuevo enlace de Insumos y almacén;
+conserva fuera los cambios locales previos de Configuración y
 `frontendhandoff.md`.

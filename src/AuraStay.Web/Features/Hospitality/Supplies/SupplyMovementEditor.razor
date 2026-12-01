@@ -1,0 +1,43 @@
+<HardwareDialog Title="Registrar movimiento" OnClose="OnClose"><ChildContent>
+<form id="supply-movement-form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <div class="btn-group w-100 mb-3" role="group" aria-label="Tipo de movimiento a registrar">@foreach (var kind in Enum.GetValues<SupplyMovementKind>()) { <button type="button" class="btn btn-sm @(Draft.Kind == kind ? $"btn-{SupplyLabels.KindColor(kind)}" : "btn-light")" aria-pressed="@(Draft.Kind == kind ? "true" : "false")" @onclick="() => ChangeKind(kind)"><i class="@SupplyLabels.KindIcon(kind) me-1" aria-hidden="true"></i>@(kind == SupplyMovementKind.Entry ? "Entrada (+)" : kind == SupplyMovementKind.Exit ? "Salida (-)" : "Ajuste de conteo")</button> }</div>
+    @if (Error is not null) { <div class="alert alert-danger fs-12" role="alert">@Error</div> }
+    <label for="supply-movement-item" class="form-label">Insumo <span class="text-danger">*</span></label><SearchField Value="@_search" ValueChanged="SearchChanged" Placeholder="Buscar insumo por nombre o SKU" AriaLabel="Buscar insumo para el movimiento" MaxChars="100" Small="true" /><select id="supply-movement-item" class="form-select mt-2 mb-3" @bind="Draft.ItemId" @bind:after="ItemChanged">@if (!Options.Any()) { <option value="@Guid.Empty">Sin insumos activos con esa búsqueda</option> }@foreach (var item in Options) { <option value="@item.Id">@item.Name · @item.Sku — Disp: @SupplyLabels.Quantity(item.Stock) @SupplyLabels.Unit(item.Unit)</option> }</select>
+    <label for="supply-movement-quantity" class="form-label">@(Draft.Kind == SupplyMovementKind.Count ? "Existencia contada" : "Cantidad") <span class="text-danger">*</span></label><div class="input-group mb-1"><input id="supply-movement-quantity" class="form-control" type="number" min="@(Draft.Kind == SupplyMovementKind.Count ? "0" : Step)" max="1000000" step="@Step" required @bind="Draft.Quantity" @bind:event="oninput" /><span class="input-group-text">@(Current is { } selected ? SupplyLabels.Unit(selected.Unit) : "—")</span></div>
+    @if (Draft.Kind == SupplyMovementKind.Count) { <p class="fs-11 text-muted">Escribe el total encontrado físicamente. Reemplazará el saldo actual; permite cero.</p> }
+    @if (InlineError is { } inline) { <div class="alert alert-danger fs-12 py-2 mt-2" role="alert">@inline</div> }
+    @if (Draft.Kind == SupplyMovementKind.Exit)
+    {
+        <label class="form-label mt-3" for="supply-movement-area">Área destino</label><select id="supply-movement-area" class="form-select mb-3" @bind="Draft.Area">@foreach (var area in ExitAreas) { <option value="@area">@SupplyLabels.Area(area)</option> }</select>
+        @if (Draft.Area == SupplyArea.Units) { <label class="form-label" for="supply-movement-unit">Unidad de alojamiento (opcional)</label><select id="supply-movement-unit" class="form-select mb-3" @bind="Draft.DestinationUnit"><option value="">Sin unidad específica</option>@foreach (var unit in Units) { <option value="@unit">@unit</option> }</select> }
+    }
+    <label class="form-label mt-3" for="supply-movement-reference">@(Draft.Kind == SupplyMovementKind.Entry ? "Proveedor / Referencia de compra" : Draft.Kind == SupplyMovementKind.Count ? "Motivo del ajuste de conteo" : "Motivo de la salida (opcional)")</label><input id="supply-movement-reference" class="form-control mb-3" maxlength="160" required="@(Draft.Kind != SupplyMovementKind.Exit)" @bind="Draft.Reference" @bind:event="oninput" placeholder="@(Draft.Kind == SupplyMovementKind.Entry ? "Compra semanal / Nota #402" : Draft.Kind == SupplyMovementKind.Count ? "Corrección por conteo físico" : "Reposición / consumo operativo")" />
+    <label class="form-label" for="supply-movement-notes">Notas breves (opcional)</label><textarea id="supply-movement-notes" class="form-control mb-3" rows="2" maxlength="500" @bind="Draft.Notes"></textarea>
+    @if (Current is { } current && Result is { } result)
+    {
+        <div class="alert alert-@(result < 0 || result == 0 ? "danger" : result <= current.Minimum ? "warning" : "light") fs-12 py-3 mb-0" role="status"><strong>Existencia resultante: @SupplyLabels.Quantity(current.Stock) → @SupplyLabels.Quantity(result) @SupplyLabels.Unit(current.Unit)</strong>@if (result < 0) { <span class="d-block mt-1">La salida no puede dejar una existencia negativa.</span> } else if (result == 0) { <span class="d-block mt-1">Quedará agotado.</span> } else if (result <= current.Minimum) { <span class="d-block mt-1">Quedará en stock bajo · Mínimo: @SupplyLabels.Quantity(current.Minimum).</span> }</div>
+    }
+</form>
+</ChildContent><Footer><button type="button" class="btn btn-sm btn-light" @onclick="() => OnClose.InvokeAsync()"><i class="ri-close-line me-1" aria-hidden="true"></i>Cancelar</button><button type="submit" form="supply-movement-form" class="btn btn-sm btn-primary" disabled="@(Busy || ValidationError is not null)"><i class="ri-save-line me-1" aria-hidden="true"></i>Registrar movimiento</button></Footer></HardwareDialog>
+@code {
+    [Parameter, EditorRequired] public SupplyMovementDraft Draft { get; set; } = new();
+    [Parameter] public IReadOnlyList<SupplyItemCard> Items { get; set; } = [];
+    [Parameter] public IReadOnlyList<string> Units { get; set; } = [];
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback<SupplyMovementDraft> OnSave { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    private string _search = "";
+    private bool _attempted;
+    private static readonly SupplyArea[] ExitAreas = [SupplyArea.Kitchen, SupplyArea.Cleaning, SupplyArea.Units, SupplyArea.Maintenance, SupplyArea.Reception];
+    private IEnumerable<SupplyItemCard> Options => Items.Where(x => x.Active && $"{x.Name} {x.Sku}".Contains(_search, StringComparison.OrdinalIgnoreCase)).OrderBy(x => x.Sku);
+    private SupplyItemCard? Current => Items.FirstOrDefault(x => x.Id == Draft.ItemId);
+    private string Step => Current?.Fractional == true ? "0.001" : "1";
+    private decimal? Result => Current is { } item && Draft.Quantity is { } quantity ? Draft.Kind switch { SupplyMovementKind.Entry => item.Stock + quantity, SupplyMovementKind.Exit => item.Stock - quantity, _ => quantity } : null;
+    private string? ValidationError => SupplyMockService.ValidateMovement(Draft, Current);
+    private string? InlineError => _attempted || Draft.Quantity < 0 || (Draft.Kind == SupplyMovementKind.Exit && Result < 0) ? ValidationError : null;
+    private void ItemChanged() { Draft.ExpectedVersion = Current?.Version ?? 0; Draft.Quantity = Draft.Kind == SupplyMovementKind.Count ? null : 1; }
+    private void SearchChanged(string? value) { _search = value ?? ""; if (!Options.Any(x => x.Id == Draft.ItemId)) { Draft.ItemId = Options.FirstOrDefault()?.Id ?? Guid.Empty; ItemChanged(); } }
+    private void ChangeKind(SupplyMovementKind kind) { Draft.Kind = kind; Draft.Area = kind == SupplyMovementKind.Exit ? SupplyArea.Kitchen : kind == SupplyMovementKind.Count ? SupplyArea.Count : SupplyArea.Purchase; Draft.Reference = ""; Draft.DestinationUnit = null; Draft.Quantity = kind == SupplyMovementKind.Count ? null : 1; _attempted = false; }
+    private Task SubmitAsync() { _attempted = true; return ValidationError is null ? OnSave.InvokeAsync(Draft) : Task.CompletedTask; }
+}

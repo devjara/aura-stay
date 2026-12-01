@@ -125,6 +125,12 @@ public class MenuDataService
                     title: "Unidades",
                     path: "/hospitality/units",
                     icon: "ti ti-bed"
+                ),
+                new MainMenuItems(
+                    type: "link",
+                    title: "Insumos y almacén",
+                    path: "/hospitality/supplies",
+                    icon: "ri-archive-line"
                 )
             }
         ),

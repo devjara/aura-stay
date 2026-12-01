@@ -1,0 +1,37 @@
+<div class="card custom-card supply-catalog"><div class="card-header"><div class="card-title">Catálogo y existencias</div><span class="fs-12 text-muted">@Filtered.Count insumos</span></div><div class="card-body border-bottom"><div class="d-flex gap-2 flex-wrap align-items-center supply-filters">
+    <div class="flex-grow-1"><SearchField Value="@_filter.Search" ValueChanged="SearchChanged" Placeholder="Nombre, SKU o proveedor" AriaLabel="Buscar insumos" MaxChars="120" /></div>
+    <select class="form-select" aria-label="Categoría de insumo" @bind="_filter.Category" @bind:after="ResetPage"><option value="">Todas las categorías</option>@foreach (var category in Enum.GetValues<SupplyCategory>()) { <option value="@category">@SupplyLabels.Category(category)</option> }</select>
+    <select class="form-select" aria-label="Bodega o ubicación" @bind="_filter.Location" @bind:after="ResetPage"><option value="">Todas las ubicaciones</option>@foreach (var location in Enum.GetValues<SupplyLocation>()) { <option value="@location">@SupplyLabels.Location(location)</option> }</select>
+    <select class="form-select" aria-label="Estado de stock" @bind="_filter.State" @bind:after="ResetPage"><option value="">Todos los estados</option><option value="alert">Stock bajo o agotado</option><option value="optimal">Óptimo</option><option value="empty">Agotado</option></select>
+    <div class="form-check form-switch mb-0 mx-1"><input id="supply-include-inactive" class="form-check-input" type="checkbox" @bind="_filter.IncludeInactive" @bind:after="ResetPage" /><label class="form-check-label fs-12" for="supply-include-inactive">Incluir inactivos</label></div>
+    <button type="button" class="btn btn-sm btn-light" @onclick="Clear"><i class="ri-filter-off-line me-1" aria-hidden="true"></i>Limpiar</button>
+</div></div><div class="table-responsive"><table class="table text-nowrap table-hover mb-0"><thead><tr><th>Insumo / SKU</th><th>Categoría</th><th>Ubicación</th><th>Existencia vs. Mínimo</th><th>Costo ref.</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+@foreach (var item in Slice.Items)
+{
+    <tr @key="item.Id" class="@(!item.Active ? "supply-inactive" : "")"><td><strong>@item.Name</strong><span class="d-block font-monospace fs-11 text-muted mt-1">@item.Sku</span>@if (item.Supplier.Length > 0) { <small class="text-muted">@item.Supplier</small> }</td><td><span class="badge bg-@SupplyLabels.CategoryColor(item.Category)-transparent">@SupplyLabels.Category(item.Category)</span></td><td><span class="badge bg-light text-muted"><i class="ri-archive-line me-1" aria-hidden="true"></i>@SupplyLabels.Location(item.Location)</span></td><td class="supply-stock-cell"><strong>@SupplyLabels.Quantity(item.Stock) @SupplyLabels.Unit(item.Unit)</strong><small class="d-block text-muted">Mín: @SupplyLabels.Quantity(item.Minimum)</small><div class="progress supply-stock-bar mt-2 bg-@item.Color-transparent" role="progressbar" aria-label="@($"Existencia de {item.Name}: {SupplyLabels.Quantity(item.Stock)}, mínimo {SupplyLabels.Quantity(item.Minimum)}")" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@item.Progress"><div class="progress-bar bg-@item.Color" style="width:@item.Progress%"></div></div></td><td>@(item.UnitCost is { } cost ? Money.Format(cost) : "—")<small class="d-block text-muted fs-10">Por @SupplyLabels.UnitName(item.Unit).ToLowerInvariant()</small></td><td><span class="badge rounded-pill bg-@item.Color-transparent">@item.State</span>@if (!item.Active) { <span class="badge bg-dark-transparent d-block mt-1">Inactivo</span> }</td><td><RowActions MenuLabel="@($"Acciones de {item.Sku}")" Actions="@([
+        new("Entrada", "ri-add-line", ActionTone.Positive, () => OnEntry.InvokeAsync(item), Busy || !item.Active, !item.Active ? "Reactiva el insumo para registrar entradas." : Busy ? "Hay una operación en curso." : null),
+        new("Salida", "ri-subtract-line", ActionTone.Edit, () => OnExit.InvokeAsync(item), Busy || !item.Active || item.Exhausted, !item.Active ? "El insumo está inactivo." : item.Exhausted ? "No hay existencia disponible para una salida." : Busy ? "Hay una operación en curso." : null),
+        new("Editar", "ri-edit-line", ActionTone.Edit, () => OnEdit.InvokeAsync(item), Busy),
+        new(item.Active ? "Desactivar" : "Reactivar", item.Active ? "ri-pause-circle-line" : "ri-play-circle-line", item.Active ? ActionTone.Caution : ActionTone.Positive, () => OnToggle.InvokeAsync(item), Busy, "El historial y sus saldos se conservan.")
+    ])" /></td></tr>
+}
+@if (Slice.Items.Count == 0) { <tr><td colspan="7" class="text-center text-muted py-5"><i class="ri-archive-line fs-28 d-block mb-2" aria-hidden="true"></i>No hay insumos con estos filtros.</td></tr> }
+</tbody></table></div><div class="card-footer"><TablePager TItem="SupplyItemCard" Slice="@Slice" PageChanged="ChangePage" Label="Páginas de insumos" /><p class="fs-11 text-muted mt-2 mb-0">La barra se completa al alcanzar el doble del mínimo. Los insumos desactivados conservan su historial.</p></div></div>
+@code {
+    [Parameter] public IReadOnlyList<SupplyItemCard> Items { get; set; } = [];
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public int AlertRequest { get; set; }
+    [Parameter] public EventCallback<SupplyItemCard> OnEntry { get; set; }
+    [Parameter] public EventCallback<SupplyItemCard> OnExit { get; set; }
+    [Parameter] public EventCallback<SupplyItemCard> OnEdit { get; set; }
+    [Parameter] public EventCallback<SupplyItemCard> OnToggle { get; set; }
+    private SupplyCatalogFilter _filter = new();
+    private int _page = 1, _lastAlertRequest;
+    private IReadOnlyList<SupplyItemCard> Filtered => Items.Where(_filter.Matches).OrderBy(x => x.Sku).ToArray();
+    private PageSlice<SupplyItemCard> Slice => PageSlice<SupplyItemCard>.Of(Filtered, _page, 10);
+    protected override void OnParametersSet() { if (AlertRequest != _lastAlertRequest) { _lastAlertRequest = AlertRequest; _filter = new() { State = "alert" }; ResetPage(); } }
+    private void SearchChanged(string? value) { _filter.Search = value ?? ""; ResetPage(); }
+    private void ResetPage() => _page = 1;
+    private void ChangePage(int value) => _page = value;
+    private void Clear() { _filter = new(); ResetPage(); }
+}
