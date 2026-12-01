@@ -1053,3 +1053,40 @@ body:has(.access-modal) { overflow: hidden; }
     .offline-topology.is-offline .offline-connection { border-left-style: dashed; border-left-color: rgb(var(--warning-rgb)); }
     .offline-topology .offline-connection::after { right: auto; top: auto; bottom: 0; left: -1px; transform: translateX(-50%) rotate(135deg); }
 }
+
+/* Indicadores de continuidad: cada movimiento responde al estado de su operación. */
+.offline-kpi-icon { position: relative; isolation: isolate; }
+.offline-kpi-icon > i { display: inline-block; }
+.offline-kpi-icon::before { content: ""; position: absolute; inset: 0; border: 1px solid currentColor; border-radius: inherit; opacity: 0; pointer-events: none; }
+.offline-kpi-led { position: absolute; right: 0; bottom: 1px; width: 7px; height: 7px; border-radius: 50%; background: currentColor; outline: 2px solid var(--custom-white); }
+.offline-kpi-value { animation: offline-value-arrive .35s ease-out both; }
+.offline-kpi.is-network-online .offline-kpi-value { animation: offline-online-glow 2.8s ease-in-out infinite; }
+.offline-kpi.is-network-online .offline-kpi-led { animation: offline-led-blink 2.8s ease-in-out infinite; }
+.offline-kpi.is-network-online .offline-kpi-icon::before { animation: offline-signal-wave 2.8s ease-out infinite; }
+.offline-kpi.is-network-offline .offline-kpi-led,
+.offline-kpi.is-disk-warning .offline-kpi-led { animation: offline-led-blink 2s ease-in-out infinite; }
+.offline-kpi.is-queue-waiting .offline-kpi-icon > i { animation: offline-queue-wait 2.4s ease-in-out infinite; }
+.offline-kpi.is-queue-waiting .offline-kpi-led { animation: offline-led-blink 2.4s ease-in-out infinite; }
+.offline-kpi.is-queue-syncing .offline-kpi-icon > i { animation: offline-sync-turn 1s linear infinite; }
+.offline-kpi.is-queue-syncing .offline-kpi-icon::before { animation: offline-signal-wave 1.2s ease-out infinite; }
+.offline-kpi.is-queue-clear .offline-kpi-icon > i { animation: offline-operation-ready .5s ease-out both; }
+.offline-kpi.is-lan-active .offline-kpi-icon::before { animation: offline-signal-wave 3.6s ease-out infinite; }
+.offline-kpi.is-lan-probing .offline-kpi-icon::before { animation: offline-signal-wave .7s ease-out infinite; }
+.offline-kpi.is-lan-probing .offline-kpi-led { animation: offline-led-blink .7s ease-in-out infinite; }
+.offline-kpi.is-disk-ready .offline-kpi-led { animation: offline-led-blink 4s ease-in-out infinite; }
+.offline-kpi.is-disk-busy .offline-kpi-icon > i { animation: offline-disk-write .45s ease-in-out infinite; }
+.offline-kpi.is-disk-busy .offline-kpi-led { animation: offline-led-blink .6s ease-in-out infinite; }
+@keyframes offline-online-glow { 0%, 100% { opacity: 1; } 50% { opacity: .68; } }
+@keyframes offline-led-blink { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+@keyframes offline-signal-wave { 0% { transform: scale(.96); opacity: .45; } 75%, 100% { transform: scale(1.35); opacity: 0; } }
+@keyframes offline-queue-wait { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes offline-sync-turn { to { transform: rotate(360deg); } }
+@keyframes offline-disk-write { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+@keyframes offline-operation-ready { 0% { transform: scale(.85); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes offline-value-arrive { from { opacity: .6; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+    .offline-kpi .offline-kpi-value,
+    .offline-kpi .offline-kpi-icon > i,
+    .offline-kpi .offline-kpi-led,
+    .offline-kpi .offline-kpi-icon::before { animation: none !important; }
+}

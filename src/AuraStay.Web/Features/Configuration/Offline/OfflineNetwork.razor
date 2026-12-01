@@ -15,7 +15,7 @@
     <div class="alert alert-warning d-flex gap-2 py-3 fs-12" role="status"><i class="ri-information-line fs-20" aria-hidden="true"></i><div><strong>Solo Intranet (Offline).</strong> @ContinuityMessage @if (_snapshot.Configuration.Mode != OperationMode.Closed) { <span>Los eventos externos se conservan y se enviarán al reconectar.</span> }</div></div>
 }
 @if (_feedback is not null) { <div class="offline-toast toast show border-0" role="status" aria-live="polite"><div class="toast-header"><i class="ri-information-line text-primary me-2" aria-hidden="true"></i><strong class="me-auto">AuraStay</strong><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _feedback = null"></button></div><div class="toast-body">@_feedback</div></div> }
-<div class="row g-3 mb-3">@foreach (var item in Kpis) { <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><div class="d-flex align-items-center gap-3"><span class="avatar avatar-md avatar-rounded bg-@item.Color-transparent flex-shrink-0"><i class="@item.Icon fs-22" aria-hidden="true"></i></span><div><span class="fs-12 text-muted d-block">@item.Title</span><h6 class="fw-semibold mb-0">@item.Value</h6></div></div><span class="fs-11 text-muted d-block mt-2">@item.Caption</span></div></div></div> }</div>
+<div class="row g-3 mb-3">@foreach (var item in Kpis) { <div class="col-xl-3 col-sm-6" @key="item.Title"><OfflineKpi Title="@item.Title" Value="@item.Value" Caption="@item.Caption" Icon="@item.Icon" Color="@item.Color" Motion="@item.Motion" Active="@item.Active" /></div> }</div>
 <NetworkTopology Snapshot="@_snapshot" />
 <ul class="nav nav-tabs mb-3 offline-tabs" role="tablist" aria-label="Configuración de continuidad">@for (var i = 0; i < Tabs.Length; i++) { var index = i; <li class="nav-item" role="presentation"><button type="button" id="@($"offline-tab-{i}")" class="nav-link @(_tab == i ? "active" : "")" role="tab" aria-selected="@(_tab == i)" aria-controls="@($"offline-panel-{i}")" @onclick="() => _tab = index"><i class="@Tabs[i].Icon me-1" aria-hidden="true"></i>@Tabs[i].Title @if (i == 1 && _snapshot.Pending > 0) { <span class="badge bg-warning-transparent ms-1">@_snapshot.Pending</span> }</button></li> }</ul>
 <div role="tabpanel" id="offline-panel-0" aria-labelledby="offline-tab-0" hidden="@(_tab != 0)"><OperationSettings Draft="@_draft" Busy="@_busy" OnSave="SaveAsync" OnProbe="ProbeLanAsync" /><GuestContinuity Snapshot="@_snapshot" /></div>
@@ -38,30 +38,40 @@
     private string? _feedback;
     private int _tab;
     private bool _busy, _printOpen;
+    private enum KpiActivity { None, Sync, Lan, Disk }
+    private KpiActivity _activity;
     private OutboundEventRow? _detail;
     private IReadOnlyList<DailyOperationRow> _daily = [];
     private static readonly (string Title, string Icon)[] Tabs = [("Operación e intranet", "ri-router-line"), ("Cola de sincronización", "ri-refresh-line"), ("Disco local y respaldos", "ri-hard-drive-2-line")];
-    private sealed record Kpi(string Title, string Value, string Caption, string Icon, string Color);
+    private sealed record Kpi(string Title, string Value, string Caption, string Icon, string Color, string Motion, bool Active = false);
     private IReadOnlyList<Kpi> Kpis => [
-        new("Estado de red", _snapshot.CanSend ? "En línea (Túnel activo)" : "Solo Intranet (Offline)", _snapshot.CanSend ? "LAN 2 ms · WAN 34 ms" : "LAN 2 ms · WAN sin salida", "ri-wifi-line", _snapshot.CanSend ? "success" : "warning"),
-        new("Cola pendiente de sincronizar", $"{_snapshot.Pending} pendientes", "iCal · webhooks · correo · replicación", "ri-stack-line", _snapshot.Pending == 0 ? "success" : "warning"),
-        new("Acceso intranet (LAN)", "8 estaciones · 24 placas", $"{_snapshot.Configuration.LocalDomain} · Activo en LAN", "ri-router-line", "primary"),
-        new("Disco local montado", $"Montado · {_snapshot.UsedGb:0.0} GB / 1 TB", $"Último respaldo {_snapshot.Backups.FirstOrDefault()?.CreatedAt:dd/MM HH:mm} · OK", "ri-hard-drive-2-line", _snapshot.DiskWarning ? "warning" : "success")];
+        new("Estado de red", _snapshot.CanSend ? "En línea (Túnel activo)" : "Solo Intranet (Offline)", _snapshot.CanSend ? "LAN 2 ms · WAN 34 ms" : "LAN 2 ms · WAN sin salida", "ri-wifi-line", _snapshot.CanSend ? "success" : "warning", _snapshot.CanSend ? "is-network-online" : "is-network-offline"),
+        new("Cola pendiente de sincronizar", $"{_snapshot.Pending} pendientes", _activity == KpiActivity.Sync ? "Enviando eventos en orden cronológico…" : "iCal · webhooks · correo · replicación", _activity == KpiActivity.Sync ? "ri-refresh-line" : "ri-stack-line", _snapshot.Pending == 0 ? "success" : "warning", _activity == KpiActivity.Sync ? "is-queue-syncing" : _snapshot.Pending > 0 ? "is-queue-waiting" : "is-queue-clear", _activity == KpiActivity.Sync),
+        new("Acceso intranet (LAN)", "8 estaciones · 24 placas", _activity == KpiActivity.Lan ? "Comprobando respuesta de la red local…" : $"{_snapshot.Configuration.LocalDomain} · Activo en LAN", "ri-router-line", "primary", _activity == KpiActivity.Lan ? "is-lan-probing" : "is-lan-active", _activity == KpiActivity.Lan),
+        new("Disco local montado", $"Montado · {_snapshot.UsedGb:0.0} GB / 1 TB", _activity == KpiActivity.Disk ? "Actividad de lectura / escritura en disco…" : $"Último respaldo {_snapshot.Backups.FirstOrDefault()?.CreatedAt:dd/MM HH:mm} · OK", "ri-hard-drive-2-line", _snapshot.DiskWarning ? "warning" : "success", _activity == KpiActivity.Disk ? "is-disk-busy" : _snapshot.DiskWarning ? "is-disk-warning" : "is-disk-ready", _activity == KpiActivity.Disk)];
     private string ContinuityMessage => _snapshot.Configuration.Mode == OperationMode.Cloud
         ? "La base en nube no está accesible. Usa el paquete diario descargado o impreso; no se habilitan escrituras locales."
         : $"La operación interna y el disco local siguen activos.{(_snapshot.Configuration.GuestPortal ? " El portal QR y la mensajería LAN continúan disponibles." : " El portal del huésped está desactivado.")}{(_snapshot.Configuration.GracefulFallback ? " WhatsApp externo se atenúa; se priorizan solicitudes por Wi-Fi y recepción (ext. 100)." : " La degradación de canales está desactivada.")}";
 
     protected override async Task OnInitializedAsync() { await RefreshAsync(); _draft = _snapshot.Configuration with { }; }
     private async Task RefreshAsync() => _snapshot = await _store.GetSnapshotAsync();
-    private async Task RunAsync(Func<Task> action)
+    private async Task RunAsync(Func<Task> action, KpiActivity activity = KpiActivity.None)
     {
         if (_busy) return;
         _busy = true;
-        try { await action(); }
+        _activity = activity;
+        try
+        {
+            await InvokeAsync(StateHasChanged);
+            await action();
+            // Las pruebas instantáneas del mock dejan visible su señal de actividad.
+            if (activity is KpiActivity.Lan or KpiActivity.Disk)
+                await Task.Delay(700, _lifetime.Token);
+        }
         catch (InvalidOperationException ex) { _feedback = ex.Message; }
         catch (JSException) { _feedback = "El navegador no pudo completar la acción. Vuelve a intentarlo."; }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
-        finally { _busy = false; if (!_lifetime.IsCancellationRequested) await RefreshAsync(); }
+        finally { _busy = false; _activity = KpiActivity.None; if (!_lifetime.IsCancellationRequested) await RefreshAsync(); }
     }
     private Task ToggleInternetAsync() => RunAsync(async () => {
         await _store.SetInternetAsync(!_snapshot.InternetAvailable); await RefreshAsync();
@@ -73,6 +83,8 @@
     {
         await RefreshAsync();
         if (!_snapshot.CanSend) throw new InvalidOperationException("No hay salida externa disponible; los eventos permanecen en cola.");
+        _activity = KpiActivity.Sync;
+        await InvokeAsync(StateHasChanged);
         var count = 0;
         foreach (var item in _snapshot.Events.Where(x => x.State != OutboundState.Synced && x.Attempts < 5).OrderBy(x => x.CreatedAt))
         {
@@ -82,9 +94,9 @@
         _feedback = $"Sincronización completada: {count} eventos enviados sin duplicados.";
     }
     private Task SaveAsync() => RunAsync(async () => { await _store.SaveConfigurationAsync(_draft); await RefreshAsync(); _feedback = "Configuración guardada para esta sesión de prueba."; if (_snapshot.CanSend && _snapshot.Pending > 0) await DrainAsync(); });
-    private Task ProbeLanAsync() => RunAsync(async () => _feedback = await _store.ProbeLanAsync(_draft));
-    private Task ProbeDiskAsync() => RunAsync(async () => _feedback = await _store.ProbeDiskAsync(_draft));
-    private Task RetryAsync(OutboundEventRow row) => RunAsync(async () => { await _store.RetryAsync(row.Id, _lifetime.Token); _feedback = "Evento sincronizado. No volverá a enviarse."; });
+    private Task ProbeLanAsync() => RunAsync(async () => _feedback = await _store.ProbeLanAsync(_draft), KpiActivity.Lan);
+    private Task ProbeDiskAsync() => RunAsync(async () => _feedback = await _store.ProbeDiskAsync(_draft), KpiActivity.Disk);
+    private Task RetryAsync(OutboundEventRow row) => RunAsync(async () => { await _store.RetryAsync(row.Id, _lifetime.Token); _feedback = "Evento sincronizado. No volverá a enviarse."; }, KpiActivity.Sync);
     private void ShowDetail(OutboundEventRow row) => _detail = row;
     private static string PrettyPayload(OutboundEventRow row)
     {
@@ -92,7 +104,7 @@
         return JsonSerializer.Serialize(document.RootElement, new JsonSerializerOptions { WriteIndented = true });
     }
     private async Task CopyLogAsync() { if (_detail is null) return; var log = $"{_detail.Id}\n{_detail.Message}\n{PrettyPayload(_detail)}"; var copied = await Js.InvokeAsync<bool>("auraStayCopyText", log); _feedback = copied ? "Log copiado." : "No se pudo copiar. Selecciona el texto del detalle para copiarlo manualmente."; }
-    private Task BackupAsync() => RunAsync(async () => { await _store.SaveConfigurationAsync(_draft); await _store.CreateBackupAsync(_lifetime.Token); await RefreshAsync(); _feedback = "Respaldo de prueba completado en disco local."; if (_snapshot.CanSend && _snapshot.Pending > 0) await DrainAsync(); });
+    private Task BackupAsync() => RunAsync(async () => { await _store.SaveConfigurationAsync(_draft); await _store.CreateBackupAsync(_lifetime.Token); await RefreshAsync(); _feedback = "Respaldo de prueba completado en disco local."; if (_snapshot.CanSend && _snapshot.Pending > 0) await DrainAsync(); }, KpiActivity.Disk);
     private async Task PrintAsync() { _daily = await _store.GetDailyOperationsAsync(); _printOpen = true; }
     private Task PrintSheetAsync() => RunAsync(async () => await Js.InvokeVoidAsync("auraStayPrint", "offline-daily-sheet"));
     private Task ExportCsvAsync() => RunAsync(async () => {

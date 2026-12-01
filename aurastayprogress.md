@@ -4457,3 +4457,20 @@ despliegue antes de ofrecer offline, validar permisos de escritura/acciones
 críticas en servidor, y llevar la cola e idempotencia a persistencia y a un
 procesador duradero. Probar después una caída real y una recuperación tras
 reiniciar el servidor, que el mock no demuestra.
+
+### Retoques visuales de continuidad
+
+Las conexiones de la topología se alinean con el centro de los iconos y
+mantienen una sola flecha por enlace; en móvil quedan verticales. Los cuatro
+KPIs usan `OfflineKpi`, presentacional: parpadeo suave de red en línea,
+espera y giro de envío en cola, ondas LAN y actividad de lectura/escritura del
+disco durante pruebas y respaldos. El texto del contador entra suavemente al
+cambiar y los indicadores vuelven a reposo al terminar. No cambian el tamaño
+de las tarjetas. `prefers-reduced-motion` desactiva todas estas animaciones.
+La actividad se expone también con `aria-busy`, sin depender del movimiento.
+
+Validación en salida temporal para no detener la aplicación abierta:
+1108/1108 pruebas aprobadas y compilación sin errores ni warnings.
+Chromium confirmó el parpadeo, la espera/envío, la prueba LAN, la escritura y
+el respaldo, así como su regreso a reposo y la preferencia de movimiento
+reducido. Sin errores JavaScript ni desbordamiento a 390 px.
