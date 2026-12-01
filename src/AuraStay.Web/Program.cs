@@ -27,6 +27,7 @@ using AuraStay.Web.Features.Restaurant.TableBookings.Services;
 using AuraStay.Web.Features.Luggage.Storage.Services;
 using AuraStay.Web.Features.Luggage.LostProperty.Services;
 using AuraStay.Web.Features.Notifications.Center.Services;
+using AuraStay.Web.Features.Devices.Registry.Services;
 using BlazorColorPicker;
 
 namespace AuraStay.Web
@@ -306,6 +307,12 @@ builder.Services.AddScoped<IcalSyncService>();
                 });
             builder.Services.AddScoped<WebhookSender>();
             builder.Services.AddScoped<NotificationCenterService>();
+
+            // Dispositivos. Los tags NO tienen tabla propia: son ops.LuggageTags,
+            // la misma del guardaequipaje, y su "en uso" se deduce de los folios
+            // abiertos igual que alli. Dos inventarios del mismo objeto fisico
+            // acabarian contradiciendose.
+            builder.Services.AddScoped<HardwareService>();
 
             // Reglas de tarifa contra core.RateRules.
             // Scoped como los demas, y por un motivo extra: lleva una

@@ -483,6 +483,55 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.ToTable("EventRules", "notify");
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.FixedPlate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("LocationKind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TargetPath")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PropertyId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("FixedPlates", "ops");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Guest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -807,16 +856,42 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
+                    b.Property<string>("Condition")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("ok");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("luggage");
+
+                    b.Property<string>("Material")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)")
+                        .HasDefaultValue("");
 
                     b.Property<Guid>("PropertyId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Uid")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("PropertyId", "Code")
                         .IsUnique();
+
+                    b.HasIndex("PropertyId", "Uid")
+                        .IsUnique()
+                        .HasFilter("[Uid] IS NOT NULL");
 
                     b.ToTable("LuggageTags", "ops");
                 });
@@ -1172,6 +1247,73 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasFilter("[ProviderEventId] IS NOT NULL");
 
                     b.ToTable("Payments", "core");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Peripheral", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Connection")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("LastHeartbeatAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<bool?>("LastProbeOk")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int?>("Port")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Station")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("UsageCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("UsageDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PropertyId");
+
+                    b.ToTable("Peripherals", "ops", t =>
+                        {
+                            t.HasCheckConstraint("CK_Peripherals_Network", "[Connection] <> 'network' OR ([IpAddress] IS NOT NULL AND [Port] BETWEEN 1 AND 65535)");
+
+                            t.HasCheckConstraint("CK_Peripherals_Usage", "[UsageCount] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PrivateEventInquiry", b =>
@@ -2289,6 +2431,15 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.FixedPlate", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Guest", b =>
                 {
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
@@ -2483,6 +2634,15 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("RefundsPaymentId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Peripheral", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PrivateEventInquiry", b =>

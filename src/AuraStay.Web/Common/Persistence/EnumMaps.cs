@@ -144,6 +144,37 @@ public static class EnumMaps
         (Domain.LostItemDelivery.InPerson, "in_person"),
         (Domain.LostItemDelivery.Courier, "courier"));
 
+    public static readonly ValueConverter<TagKind, string> TagKind = For(
+        (Domain.TagKind.Luggage, "luggage"),
+        (Domain.TagKind.Wristband, "wristband"));
+
+    public static readonly ValueConverter<TagCondition, string> TagCondition = For(
+        (Domain.TagCondition.Ok, "ok"),
+        (Domain.TagCondition.Damaged, "damaged"),
+        (Domain.TagCondition.Lost, "lost"),
+        (Domain.TagCondition.Retired, "retired"));
+
+    public static readonly ValueConverter<DeviceKind, string> DeviceKind = For(
+        (Domain.DeviceKind.NfcReader, "nfc_reader"),
+        (Domain.DeviceKind.Printer58, "printer_58"),
+        (Domain.DeviceKind.Printer80, "printer_80"),
+        (Domain.DeviceKind.QrScanner, "qr_scanner"));
+
+    public static readonly ValueConverter<DeviceConnection, string> DeviceConnection = For(
+        (Domain.DeviceConnection.Usb, "usb"),
+        (Domain.DeviceConnection.Network, "network"),
+        (Domain.DeviceConnection.Browser, "browser"));
+
+    public static readonly ValueConverter<PlateLocation, string> PlateLocation = For(
+        (Domain.PlateLocation.Accommodation, "accommodation"),
+        (Domain.PlateLocation.Restaurant, "restaurant"),
+        (Domain.PlateLocation.CommonArea, "common_area"));
+
+    public static readonly ValueConverter<PlateAction, string> PlateAction = For(
+        (Domain.PlateAction.DigitalMenu, "digital_menu"),
+        (Domain.PlateAction.Concierge, "concierge"),
+        (Domain.PlateAction.ResortAgenda, "resort_agenda"));
+
     public static readonly ValueConverter<NotifyChannel, string> NotifyChannel = For(
         (Domain.NotifyChannel.Email, "email"),
         (Domain.NotifyChannel.WhatsApp, "whatsapp"),

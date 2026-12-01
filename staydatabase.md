@@ -733,10 +733,21 @@ apuntándola, así que no se puede borrar de verdad.
 | `Id` | `Guid` | **PK** | |
 | `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
 | `Code` | `string(32)` | NOT NULL | `TAG-07` |
-| `IsActive` | `bool` | NOT NULL | Se apaga cuando el tag se pierde o se rompe |
+| `Kind` | `TagKind` → `string(20)` | NOT NULL, DEFAULT `luggage` | `luggage` / `wristband`. Solo `luggage` cuenta para el pool del mostrador |
+| `Uid` | `string(32)` | NULL | UID del chip. `NULL` hasta que se lee con el lector; nunca se inventa |
+| `Material` | `string(60)` | NOT NULL, DEFAULT `''` | `Acrílico`, `PLA / 3D`, `Silicón` |
+| `Condition` | `TagCondition` → `string(20)` | NOT NULL, DEFAULT `ok` | `ok` / `damaged` / `lost` / `retired`. Estado **físico**, no «en uso» |
 
 **UNIQUE** (`PropertyId`, `Code`) — y no global: dos hoteles pueden tener cada
 uno su `TAG-01` grabado, y lo normal es que los tengan.
+
+**UNIQUE** (`PropertyId`, `Uid`) `WHERE Uid IS NOT NULL` — un chip no está en
+dos tags, y un lote recién dado de alta tiene todos los UID vacíos.
+
+**Desde la décima migración la gestiona también Dispositivos**, que no tiene
+tabla de tags propia. `Condition` sustituyó a `IsActive` (los apagados pasaron a
+`retired`), y las pulseras entraron en la misma tabla. El pool del mostrador es
+`Kind = luggage AND Condition = ok`.
 
 **No lleva columna de estado, y es la decisión central de este esquema.** Si un
 tag está libre o tomado **se deriva** de los folios sin entregar; lo mismo el
@@ -930,3 +941,59 @@ copian**: citaba `AUR-2026-0093` y `AUR-2026-0095`, que en la base son reservas
 futuras. Cada hallazgo vinculado se ata a una estancia real que estaba en curso
 el día que se encontró (o, si no hay ninguna, a la última que había terminado),
 y su unidad pasa a ser la de esa estancia. Quedan 6 vinculados.
+
+### `ops.Peripherals`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
+| `Name` | `string(120)` | NOT NULL | `Tiquetera térmica Bell Desk` |
+| `Model` | `string(80)` | NOT NULL | `POS-80 · ESC/POS` |
+| `Kind` | `DeviceKind` → `string(20)` | NOT NULL | `nfc_reader` / `printer_58` / `printer_80` / `qr_scanner` |
+| `Connection` | `DeviceConnection` → `string(20)` | NOT NULL | `usb` / `network` / `browser` |
+| `IpAddress` | `string(45)` | NULL | Solo para `network` |
+| `Port` | `int?` | NULL | Solo para `network` |
+| `Station` | `string(40)` | NOT NULL | `Recepción`, `Bell Desk`, `Restaurante`, `Almacén` |
+| `IsActive` | `bool` | NOT NULL | En pausa o no |
+| `LastProbeOk` | `bool?` | NULL | Resultado de la última prueba. `NULL` si nunca se probó |
+| `LastHeartbeatAtUtc` | `DateTime?` → `datetime2(3)` | NULL | Hora de la última prueba con éxito |
+| `UsageCount` | `int` | NOT NULL, CHECK `>= 0` | Usos en `UsageDate` |
+| `UsageDate` | `DateOnly?` → `date` | NULL | Si no es hoy, los usos de hoy son cero |
+
+**CHECK** `CK_Peripherals_Network`: un equipo `network` tiene IP y puerto entre
+1 y 65535.
+
+**«Conectado» es `LastProbeOk`**, no un latido: no hay agente en el mostrador
+que lo mande. Una impresora de red se prueba con una conexión TCP desde el
+servidor, solo a IPs privadas y a los puertos 9100, 515 y 631. USB y navegador
+los confirma quien está delante, porque el servidor no los ve.
+
+### `ops.FixedPlates`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
+| `Code` | `string(24)` | NOT NULL | `PLC-SUIT-01` |
+| `Action` | `PlateAction` → `string(20)` | NOT NULL | `digital_menu` / `concierge` / `resort_agenda` |
+| `LocationKind` | `PlateLocation` → `string(20)` | NOT NULL | `accommodation` / `restaurant` / `common_area` |
+| `Location` | `string(120)` | NOT NULL | `Cabaña Coral`, `Brasa & Mar · Mesa 04` |
+| `TargetPath` | `string(500)` | NOT NULL | Ruta local (`/guest/cabana-coral`) o URL HTTPS sin credenciales |
+| `IsActive` | `bool` | NOT NULL | |
+| `CreatedAtUtc` | `DateTime` → `datetime2(3)` | DEFAULT `SYSUTCDATETIME()` | |
+
+**UNIQUE** (`PropertyId`, `Code`).
+
+**No hay columna de escaneos.** Nadie los registra todavía: no existe la página
+pública a la que apuntan (`/guest/…`, `/r/…`), así que la pantalla enseña cero.
+Cuando exista el portal del huésped, los escaneos irán en su propia tabla de
+eventos, no en un contador.
+
+### La semilla de dispositivos
+
+`DatabaseSeeder.CompleteDevicesAsync`: 4 periféricos y 8 placas de
+`HardwareMockService`. Las placas de alojamiento toman unidades reales y su
+slug. Los 40 tags existentes **se completan** con material y UID, y tres pasan a
+dañado o extraviado si ningún folio los tiene. Se añaden 12 pulseras. Qué tag
+está en uso no se siembra: lo dicen los folios.
+
+`Peripherals` y `FixedPlates` filtran por `PropertyId`, sin soft delete.

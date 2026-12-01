@@ -5,7 +5,10 @@ using AuraStay.Web.Features.Hospitality.RateRules.Services;
 using AuraStay.Web.Features.Luggage.Storage.Services;
 using AuraStay.Web.Features.Luggage.LostProperty.Services;
 using AuraStay.Web.Features.Notifications.Center.Services;
+using AuraStay.Web.Features.Devices.Registry.Services;
 using Microsoft.AspNetCore.DataProtection;
+using ReusableTagKindView = AuraStay.Web.Features.Devices.Registry.Models.ReusableTagKind;
+using PlateDestinationView = AuraStay.Web.Features.Devices.Registry.Models.PlateDestination;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
 using MAvail = AuraStay.Web.Features.Hospitality.Availability.Models;
@@ -58,6 +61,7 @@ public static class DatabaseSeeder
             await CompleteLuggageAsync(db, log, ct);
             await CompleteLostPropertyAsync(db, log, ct);
             await CompleteNotificationsAsync(db, services, log, ct);
+            await CompleteDevicesAsync(db, log, ct);
             return;
         }
 
@@ -102,6 +106,9 @@ public static class DatabaseSeeder
         // Notificaciones al final: sus alertas citan reservas, objetos y
         // folios de equipaje, y toman de ellos los datos reales.
         await CompleteNotificationsAsync(db, services, log, ct);
+
+        // Dispositivos despues del guardaequipaje: completa sus tags.
+        await CompleteDevicesAsync(db, log, ct);
     }
 
     // ───────────────────────── Propiedad y usuarios ─────────────────────────
@@ -2004,7 +2011,8 @@ public static class DatabaseSeeder
                     Id = Guid.CreateVersion7(),
                     PropertyId = SeedIds.Property,
                     Code = LuggageMockService.TagCode(n),
-                    IsActive = true
+                    Kind = TagKind.Luggage,
+                    Condition = TagCondition.Ok
                 });
             }
         }
@@ -2373,5 +2381,135 @@ public static class DatabaseSeeder
         log.LogInformation(
             "Notificaciones sembradas: {Rules} reglas · {Endpoints} endpoints · {Alerts} alertas · {Deliveries} entregas.",
             NotificationCatalog.Events.Count, endpoints.Count, alerts, (await mock.GetDeliveriesAsync()).Count);
+    }
+
+    // ─────────────────────────── Dispositivos ───────────────────────────
+
+    /// <summary>
+    /// Siembra periféricos y placas desde <see cref="HardwareMockService"/>, y
+    /// completa los tags que ya existen.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Los tags no se crean: se completan.</b> Los cuarenta del
+    /// guardaequipaje ya están en <c>ops.LuggageTags</c>; aquí reciben el
+    /// material y el UID que el mock les daba por número, y tres pasan a
+    /// dañado o extraviado como en el mock (solo si ningún folio los tiene).
+    /// Se añaden además las 12 pulseras del mock. Lo que no se copia es qué
+    /// tag está en uso ni a quién: eso lo deducen los folios reales.
+    /// </para>
+    /// <para>
+    /// Las placas de alojamiento del mock citaban unidades inventadas
+    /// («Habitación 204», «Villa Palma»). Se reasignan a unidades reales y su
+    /// ruta toma el slug de cada una. Los escaneos no se siembran: no hay página
+    /// pública que los registre, y una cifra sembrada sería inventada.
+    /// </para>
+    /// </remarks>
+    private static async Task CompleteDevicesAsync(
+        AppDbContext db,
+        ILogger log,
+        CancellationToken ct)
+    {
+        if (await db.Peripherals.AnyAsync(ct) || await db.FixedPlates.AnyAsync(ct))
+        {
+            return;
+        }
+
+        var mock = new HardwareMockService();
+
+        // ── Periféricos ──
+        foreach (var p in await mock.GetPeripheralsAsync())
+        {
+            var connection = HardwareRules.ToDomain(p.Connection);
+            db.Peripherals.Add(new E.Peripheral
+            {
+                Id = Guid.CreateVersion7(),
+                PropertyId = SeedIds.Property,
+                Name = p.Name,
+                Model = p.Model,
+                Kind = HardwareRules.ToDomain(p.Kind),
+                Connection = connection,
+                IpAddress = connection == DeviceConnection.Network ? p.IpAddress : null,
+                Port = connection == DeviceConnection.Network ? p.Port : null,
+                Station = p.Station,
+                IsActive = p.Active,
+                LastProbeOk = p.Connected,
+                LastHeartbeatAtUtc = p.LastHeartbeatAtUtc
+            });
+        }
+
+        // ── Tags existentes: material, UID y estado físico ──
+        var held = await db.LuggageTickets
+            .Where(t => t.DeliveredAtUtc == null)
+            .SelectMany(t => t.Pieces.Select(p => p.Tag))
+            .ToListAsync(ct);
+
+        foreach (var tag in await db.LuggageTags.Where(t => t.Kind == TagKind.Luggage).ToListAsync(ct))
+        {
+            if (!int.TryParse(tag.Code.AsSpan(4), out var n) || !tag.Code.StartsWith("TAG-", StringComparison.Ordinal))
+                continue;
+
+            tag.Material = n % 2 == 0 ? "PLA / 3D" : "Acrílico";
+            tag.Uid ??= $"04:A2:9F:1C:8B:{n:00}:D7";
+
+            if (!held.Contains(tag.Code))
+                tag.Condition = n switch { 26 or 38 => TagCondition.Damaged, 39 => TagCondition.Lost, _ => tag.Condition };
+        }
+
+        // ── Pulseras ──
+        var wristbands = (await mock.GetTagsAsync()).Where(t => t.Kind == ReusableTagKindView.Wristband).ToList();
+        foreach (var (w, i) in wristbands.Select((w, i) => (w, i)))
+        {
+            db.LuggageTags.Add(new E.LuggageTag
+            {
+                Id = Guid.CreateVersion7(),
+                PropertyId = SeedIds.Property,
+                Code = w.Code,
+                Kind = TagKind.Wristband,
+                Material = w.Material,
+                Uid = $"04:A2:9F:1C:8C:{i + 1:00}:D7",
+                Condition = TagCondition.Ok
+            });
+        }
+
+        // ── Placas ──
+        var units = await db.Units
+            .Where(u => u.Status == UnitStatus.Active)
+            .OrderBy(u => u.Name)
+            .Select(u => new { u.Name, u.Slug })
+            .ToListAsync(ct);
+
+        var nextUnit = 0;
+        foreach (var plate in await mock.GetPlatesAsync())
+        {
+            var location = plate.Location;
+            var target = plate.Target;
+
+            if (plate.Destination == PlateDestinationView.Accommodation && units.Count > 0)
+            {
+                var unit = units[nextUnit++ % units.Count];
+                location = unit.Name;
+                target = $"/guest/{unit.Slug}";
+            }
+
+            db.FixedPlates.Add(new E.FixedPlate
+            {
+                Id = Guid.CreateVersion7(),
+                PropertyId = SeedIds.Property,
+                Code = plate.Code,
+                Action = HardwareRules.Actions[plate.Action],
+                LocationKind = HardwareRules.ToDomain(plate.Destination),
+                Location = location,
+                TargetPath = target,
+                IsActive = plate.Active,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        log.LogInformation(
+            "Dispositivos sembrados: {Peripherals} periféricos · {Wristbands} pulseras · {Plates} placas · tags completados.",
+            (await mock.GetPeripheralsAsync()).Count, wristbands.Count, (await mock.GetPlatesAsync()).Count);
     }
 }

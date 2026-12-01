@@ -343,7 +343,7 @@ public sealed class LuggageService
     /// </remarks>
     private async Task<int> PoolSizeAsync(CancellationToken ct)
     {
-        var count = await _db.LuggageTags.CountAsync(t => t.IsActive, ct);
+        var count = await _db.LuggageTags.CountAsync(InPool, ct);
 
         return count > 0 ? count : DefaultTagPoolSize;
     }
@@ -413,7 +413,7 @@ public sealed class LuggageService
 
         var codes = await _db.LuggageTags
             .AsNoTracking()
-            .Where(t => t.IsActive)
+            .Where(InPool)
             .OrderBy(t => t.Code)
             .Select(t => t.Code)
             .ToListAsync(ct);
@@ -432,6 +432,17 @@ public sealed class LuggageService
 
     /// <summary>«TAG-07».</summary>
     public static string TagCode(int number) => $"TAG-{number:00}";
+
+    /// <summary>
+    /// Qué tags puede usar el mostrador: etiquetas de equipaje en buen estado.
+    /// </summary>
+    /// <remarks>
+    /// Desde que Dispositivos gestiona <c>ops.LuggageTags</c> la tabla también
+    /// tiene pulseras y tags dañados o extraviados. Una pulsera no se cuelga de
+    /// una maleta, y un tag roto no se puede entregar.
+    /// </remarks>
+    private static readonly System.Linq.Expressions.Expression<Func<E.LuggageTag, bool>> InPool =
+        t => t.Kind == D.TagKind.Luggage && t.Condition == D.TagCondition.Ok;
 
     /// <summary>
     /// El siguiente tag sin dueño, contando los que el modal ya apartó.

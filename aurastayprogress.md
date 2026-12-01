@@ -1,12 +1,14 @@
 # AuraStay — Progreso
 
 **Última sesión:** 1 de diciembre de 2026
-**Estado al cierre:** compila con 0 errores y 0 warnings · 1026/1026 tests en verde
-**Último ajuste funcional:** **Objetos perdidos (36) y Notificaciones (37) dejan
-de vivir en memoria.** Octava y novena migración. Los webhooks se envían de
-verdad, firmados con HMAC y con bloqueo de destinos internos. El correo se
-encola pero no hay emisor. **Falta la prueba pulsando en el navegador de las
-dos.** Dispositivos y Usuarios y roles siguen sobre su mock.
+**Estado al cierre:** compila con 0 errores y 0 warnings · 1050/1050 tests en verde
+**Último ajuste funcional:** **Objetos perdidos (36), Notificaciones (37) y
+Dispositivos (38) dejan de vivir en memoria.** Octava, novena y décima
+migración. Los webhooks se envían de verdad, firmados con HMAC y con bloqueo de
+destinos internos. El correo se encola pero no hay emisor. Dispositivos no crea
+un segundo inventario de tags: gestiona `ops.LuggageTags`, el mismo del
+guardaequipaje. **Falta la prueba pulsando en el navegador de las tres.**
+Usuarios y roles sigue sobre su mock.
 
 **Entrega de frontend anterior:** cuatro vistas nuevas completas contra mocks locales:
 **Objetos perdidos, Notificaciones y webhooks, Dispositivos y hardware IoT,
@@ -73,7 +75,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 30 de noviembre de 2026 (noche) | 31 · Buscadores con freno en las trece barras · 32 · Guardaequipaje NFC/QR | Sobre `develop` |
 | 30 de noviembre de 2026 (madrugada) | 33 · Las tablas del guardaequipaje (esquema `ops`, séptima migración) y el README puesto al día · 34 · El guardaequipaje deja de vivir en memoria | Sobre `develop` |
 | 30 de noviembre de 2026 (noche, continuación con Codex) | 35 · Frontend de Objetos perdidos, Notificaciones, Dispositivos y Usuarios y roles; contratos para integrar | Sobre `develop`; commit de Claude el 1 de diciembre |
-| 1 de diciembre de 2026 | 36 · Objetos perdidos contra SQL (octava migración) · 37 · Notificaciones y webhooks contra SQL y n8n (novena) | Sobre `develop` |
+| 1 de diciembre de 2026 | 36 · Objetos perdidos contra SQL (octava migración) · 37 · Notificaciones y webhooks contra SQL y n8n (novena) · 38 · Dispositivos contra SQL, sobre el inventario de tags del guardaequipaje (décima) | Sobre `develop` |
 
 ---
 
@@ -3923,3 +3925,115 @@ fallo, no una entrega 200 de verdad.
 
 0 errores, 0 warnings, **1026/1026 pruebas en verde** (19 nuevas en
 `NotificationRulesTests`) y el grep de idioma sin resultados.
+
+---
+
+## 38 · Dispositivos contra SQL, sin un segundo inventario de tags
+
+La tercera de las cuatro pantallas de Codex. Décima migración,
+**`20261201145030_DeviceRegistryTables`**.
+
+### La decisión: los tags son `ops.LuggageTags`
+
+El mock de Codex tenía su propia lista de cuarenta tags, con su estado «en uso»
+y a quién estaban asignados. El guardaequipaje ya tenía **su** lista de cuarenta
+tags, y en ella «en uso» se deduce de los folios sin entregar (apartado 33).
+Dos tablas del mismo objeto físico acabarían diciendo cosas distintas: el
+mostrador da `TAG-07` por libre, Dispositivos lo da por asignado, y la maleta
+está en la bodega.
+
+Así que Dispositivos **gestiona la misma tabla**, y le añade lo que el
+mostrador no sabía:
+
+| Columna | Por qué |
+|---|---|
+| `Kind` (`luggage` / `wristband`) | Las pulseras viven en la misma tabla. **Solo las etiquetas de equipaje forman el pool** del guardaequipaje. |
+| `Uid` | El UID del chip. Único por propiedad, con índice filtrado: un lote recién dado de alta los tiene todos en `NULL`. |
+| `Material` | Acrílico, PLA, silicón. |
+| `Condition` (`ok` / `damaged` / `lost` / `retired`) | Sustituye a `IsActive`. Un tag apagado no decía si se rompió o se perdió. |
+
+**«En uso» sigue sin guardarse.** Sale de los folios abiertos: sus bultos para
+las etiquetas y su `WristbandId` para las pulseras. El folio y el huésped de la
+asignación, los ciclos de uso y la última lectura también se calculan del
+historial de folios. No hay contador que mantener.
+
+La migración convierte los datos antes de borrar `IsActive`: un tag apagado
+pasa a `retired`, que es lo único seguro. El `Down` hace lo inverso y borra las
+pulseras, que antes no existían.
+
+`LuggageService` cuenta el pool con `Kind == Luggage && Condition == Ok`: un tag
+dañado no se puede entregar aunque nadie lo tenga.
+
+### Lo que esta decisión cambia en la pantalla
+
+- **«Liberar» un tag en uso ya no libera.** Explica que el folio `EQ-xxxx`
+  sigue en bodega y que el tag se libera al entregarlo. Liberarlo desde aquí
+  dejaría una maleta con una etiqueta que el sistema da por libre.
+- **No se cambia el estado, el código ni el tipo de un tag que un folio tiene
+  ahora.**
+- «Ver asignación» lleva al guardaequipaje.
+- Los códigos nuevos van con **dos dígitos** (`TAG-41`), como los grabados.
+  Codex usaba tres (`TAG-041`), y en orden alfabético `TAG-041` cae entre
+  `TAG-04` y `TAG-05`.
+
+### Periféricos y placas: dos tablas nuevas
+
+`ops.Peripherals` y `ops.FixedPlates`, filtradas por propiedad, sin soft
+delete.
+
+**Probar un periférico.** El servidor solo puede probar de verdad lo que ve:
+
+- **Impresora de red:** conexión TCP real desde el servidor, con 2 s de límite.
+  Solo IPs privadas IPv4 y solo los puertos de impresión 9100, 515 y 631. Es lo
+  contrario que en los webhooks, a propósito: allí el destino tiene que estar
+  en Internet, aquí la impresora tiene que estar en la red del hotel. Si no, el
+  formulario sería un escáner de puertos de la red interna.
+- **USB y navegador:** están en el ordenador del mostrador y el servidor no los
+  ve. La casilla «Simular equipo sin respuesta» pasa a ser «En el mostrador, el
+  equipo no respondió»: quien está delante lo confirma.
+
+«Conectado» significa **«respondió la última vez que se probó»**, con su hora.
+No hay un agente en el mostrador que mande latidos. Si se cambia el tipo, la
+conexión o la dirección, la prueba anterior deja de valer. Los usos de hoy se
+reinician al cambiar de día.
+
+**Leer el UID.** El mock se inventaba uno al azar. Aquí eso sería grabar el UID
+de un chip que no existe. El botón pasa a «¿Cómo leerlo?»: los lectores USB
+funcionan como teclado, y con el cursor en el campo, acercar el tag escribe su
+UID.
+
+**Placas.** Los escaneos de 30 días son **cero**: no hay página pública que los
+registre, y una cifra sembrada sería inventada.
+
+### La semilla
+
+- 4 periféricos y 8 placas del mock.
+- Los 40 tags existentes **se completan, no se crean**: material y UID por
+  número. `TAG-26` y `TAG-38` pasan a dañado y `TAG-39` a extraviado, solo si
+  ningún folio los tiene.
+- Las 12 pulseras del mock.
+- Las placas de alojamiento citaban unidades inventadas («Habitación 204»,
+  «Villa Palma»). Se reasignan a unidades reales con su slug: `PLC-SUIT-01` →
+  Cabaña Coral, `/guest/cabana-coral`.
+
+### Comprobado contra la base
+
+Una prueba temporal de solo lectura contra `localhost`, borrada después,
+confirmó que las consultas de `GetTagsAsync` se traducen a SQL. Los datos
+cuadran con el mostrador: `TAG-01`…`TAG-06` en uso por `EQ-0048`, Camila
+Castro. Indicadores: 3/4 periféricos conectados, 52 tags vigentes, 15 en uso,
+34 disponibles, 8 placas, 4 incidencias.
+
+### Pendiente
+
+- **Las placas apuntan a páginas que todavía no existen.** No hay ruta
+  `/guest/…` ni `/r/…`: un QR impreso hoy lleva a un 404. Es el portal del
+  huésped, y no se inventó aquí.
+- La pantalla, pulsando en el navegador, como las dos anteriores.
+- La prueba de impresora de red solo funciona si el servidor está en la red del
+  hotel.
+
+### Estado
+
+0 errores, 0 warnings, **1050/1050 pruebas en verde** (24 nuevas en
+`HardwareRulesTests`) y el grep de idioma sin resultados.

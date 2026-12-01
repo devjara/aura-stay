@@ -1,12 +1,16 @@
-using System.Net;
 using System.Security.Cryptography;
-using System.Text.RegularExpressions;
-using AuraStay.Web.Common.Input;
 using AuraStay.Web.Features.Devices.Registry.Models;
 
 namespace AuraStay.Web.Features.Devices.Registry.Services;
 
-/// <summary>Inventario y simuladores locales; no accede a periféricos, red ni persistencia.</summary>
+/// <summary>
+/// El inventario con el que nació la pantalla; no accede a periféricos, red ni persistencia.
+/// </summary>
+/// <remarks>
+/// Ya no la sirve: la pantalla lee de <see cref="HardwareService"/>. Sigue como
+/// fuente de la semilla y banco de pruebas, con la validación en
+/// <see cref="HardwareRules"/>, compartida con el servicio real.
+/// </remarks>
 public sealed class HardwareMockService
 {
     private readonly List<PeripheralCard> _peripherals = [];
@@ -45,8 +49,7 @@ public sealed class HardwareMockService
     public Task<HardwareKpis> GetKpisAsync() => Task.FromResult(new HardwareKpis(_peripherals.Count(x => x.Active && x.Connected), _peripherals.Count, _tags.Count(x => x.Status != ReusableTagStatus.Retired), _tags.Count(x => x.Status == ReusableTagStatus.InUse), _tags.Count(x => x.Status == ReusableTagStatus.Available), _plates.Count(x => x.Active), _peripherals.Count(x => x.Active && !x.Connected) + _tags.Count(x => x.Status is ReusableTagStatus.Damaged or ReusableTagStatus.Lost)));
     public Task SavePeripheralAsync(PeripheralCard draft)
     {
-        var saved = draft with { Name = InputSanitizer.Text(draft.Name, 120) ?? "", Model = InputSanitizer.Text(draft.Model, 80) ?? "" };
-        ValidatePeripheral(saved);
+        var saved = HardwareRules.NormalizePeripheral(draft);
         var index = _peripherals.FindIndex(x => x.Id == saved.Id);
         if (index >= 0)
         {
@@ -61,7 +64,7 @@ public sealed class HardwareMockService
     public Task SetPeripheralActiveAsync(Guid id, bool active) { Peripheral(id).Active = active; return Task.CompletedTask; }
     public Task<HardwareProbeResult> ProbePeripheralDraftAsync(PeripheralCard draft, bool simulateFailure)
     {
-        ValidatePeripheral(draft);
+        HardwareRules.ValidatePeripheral(draft);
         draft.Connected = !simulateFailure;
         if (!simulateFailure) draft.LastHeartbeatAtUtc = DateTime.UtcNow;
         return Task.FromResult(new HardwareProbeResult(!simulateFailure, simulateFailure ? "Sin respuesta. Revisa conexión y alimentación (simulado)." : "Conexión correcta · Respuesta en 128 ms (simulada)."));
@@ -81,10 +84,7 @@ public sealed class HardwareMockService
     }
     public Task SaveTagAsync(ReusableTagRow draft)
     {
-        var saved = draft with { Code = NormalizeCode(draft.Code), Uid = string.IsNullOrWhiteSpace(draft.Uid) ? null : draft.Uid.Trim().ToUpperInvariant(), Material = InputSanitizer.Text(draft.Material, 60) ?? "" };
-        ValidateCode(saved.Code);
-        if (saved.Material.Length == 0) throw new InvalidOperationException("Indica el material del tag o pulsera.");
-        if (saved.Uid is not null && !Regex.IsMatch(saved.Uid, "^(?:[0-9A-F]{2}:){3,9}[0-9A-F]{2}$")) throw new InvalidOperationException("El UID debe contener entre 4 y 10 bytes hexadecimales separados por dos puntos.");
+        var saved = HardwareRules.NormalizeTag(draft);
         if (_tags.Any(x => x.Id != saved.Id && x.Code == saved.Code)) throw new InvalidOperationException("Ese código visible ya está registrado.");
         if (saved.Uid is not null && _tags.Any(x => x.Id != saved.Id && x.Uid == saved.Uid)) throw new InvalidOperationException("Ese UID ya pertenece a otro tag.");
         var index = _tags.FindIndex(x => x.Id == saved.Id);
@@ -94,15 +94,11 @@ public sealed class HardwareMockService
     }
     public Task<int> CreateTagBatchAsync(TagBatchRequest batch)
     {
-        var prefix = NormalizeCode(batch.Prefix);
-        if (!Regex.IsMatch(prefix, "^[A-Z][A-Z0-9-]{0,11}$") || batch.Start is < 1 or > 999999 || batch.Quantity is < 1 or > 200 || (long)batch.Start + batch.Quantity - 1 > 999999) throw new InvalidOperationException("Usa un prefijo de hasta 12 caracteres, números del 1 al 999999 y un lote de 1 a 200 tags.");
-        var material = InputSanitizer.Text(batch.Material, 60);
-        if (string.IsNullOrWhiteSpace(material)) throw new InvalidOperationException("Indica el material del lote.");
-        var codes = Enumerable.Range(batch.Start, batch.Quantity).Select(x => $"{prefix}{x:000}").ToArray();
+        var (codes, material) = HardwareRules.BatchCodes(batch);
         var duplicate = codes.FirstOrDefault(code => _tags.Any(x => x.Code == code));
         if (duplicate is not null) throw new InvalidOperationException($"El código {duplicate} ya existe. No se creó ningún tag del lote.");
         _tags.InsertRange(0, codes.Select(code => new ReusableTagRow { Code = code, Kind = batch.Kind, Material = material }));
-        return Task.FromResult(codes.Length);
+        return Task.FromResult(codes.Count);
     }
     public Task ReleaseTagAsync(Guid id)
     {
@@ -121,10 +117,7 @@ public sealed class HardwareMockService
     }
     public Task SavePlateAsync(FixedPlateRow draft)
     {
-        var saved = draft with { Code = NormalizeCode(draft.Code), Location = InputSanitizer.Text(draft.Location, 120) ?? "", Target = draft.Target.Trim() };
-        ValidateCode(saved.Code);
-        if (saved.Location.Length == 0 || !HardwareLabels.PlateActions.Contains(saved.Action)) throw new InvalidOperationException("Completa ubicación y acción de la placa.");
-        if (!IsSafeTarget(saved.Target)) throw new InvalidOperationException("Usa una ruta local que empiece con / o una URL HTTPS válida, sin credenciales.");
+        var saved = HardwareRules.NormalizePlate(draft);
         if (_plates.Any(x => x.Id != saved.Id && x.Code == saved.Code)) throw new InvalidOperationException("Ese código de placa ya existe.");
         var index = _plates.FindIndex(x => x.Id == saved.Id);
         if (index < 0) _plates.Insert(0, saved); else _plates[index] = saved;
@@ -132,14 +125,7 @@ public sealed class HardwareMockService
     }
     public Task SetPlateActiveAsync(Guid id, bool active) { Plate(id).Active = active; return Task.CompletedTask; }
     public Task DeletePlateAsync(Guid id) { _plates.Remove(Plate(id)); return Task.CompletedTask; }
-    public static bool IsSafeTarget(string target) => !string.IsNullOrWhiteSpace(target) && !target.Any(char.IsControl) && !target.Contains('\\') && (target.StartsWith('/') && !target.StartsWith("//") || Uri.TryCreate(target, UriKind.Absolute, out var uri) && uri.Scheme == "https" && string.IsNullOrEmpty(uri.UserInfo));
-    private static string NormalizeCode(string code) => code.Trim().ToUpperInvariant();
-    private static void ValidateCode(string code) { if (!Regex.IsMatch(code, "^[A-Z][A-Z0-9-]{1,23}$")) throw new InvalidOperationException("Usa un código de 2 a 24 caracteres: letras, números y guiones."); }
-    private static void ValidatePeripheral(PeripheralCard peripheral)
-    {
-        if (string.IsNullOrWhiteSpace(peripheral.Name) || !HardwareLabels.Stations.Contains(peripheral.Station)) throw new InvalidOperationException("Completa nombre del equipo y estación.");
-        if (peripheral.Connection == PeripheralConnection.Network && (!IPAddress.TryParse(peripheral.IpAddress, out var ip) || ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork || peripheral.Port is < 1 or > 65535)) throw new InvalidOperationException("Indica una dirección IPv4 válida y un puerto entre 1 y 65535.");
-    }
+    public static bool IsSafeTarget(string target) => HardwareRules.IsSafeTarget(target);
     private PeripheralCard Peripheral(Guid id) => _peripherals.FirstOrDefault(x => x.Id == id) ?? throw new InvalidOperationException("No se encontró el periférico.");
     private ReusableTagRow Tag(Guid id) => _tags.FirstOrDefault(x => x.Id == id) ?? throw new InvalidOperationException("No se encontró el tag.");
     private FixedPlateRow Plate(Guid id) => _plates.FirstOrDefault(x => x.Id == id) ?? throw new InvalidOperationException("No se encontró la placa.");

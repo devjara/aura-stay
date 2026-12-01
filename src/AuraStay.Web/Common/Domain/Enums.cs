@@ -253,6 +253,60 @@ public enum LostItemDelivery
     Courier
 }
 
+/// <summary>Qué es un tag físico del inventario.</summary>
+public enum TagKind
+{
+    /// <summary>Etiqueta que se cuelga de una maleta. Es la única que cuenta para el pool del guardaequipaje.</summary>
+    Luggage,
+
+    /// <summary>Pulsera NFC de huésped, en resorts de todo incluido.</summary>
+    Wristband
+}
+
+/// <summary>
+/// El estado físico de un tag. Que esté «en uso» no va aquí: se deduce de los folios abiertos.
+/// </summary>
+public enum TagCondition
+{
+    Ok,
+    Damaged,
+    Lost,
+    Retired
+}
+
+/// <summary>Qué tipo de aparato es un periférico del mostrador.</summary>
+public enum DeviceKind
+{
+    NfcReader,
+    Printer58,
+    Printer80,
+    QrScanner
+}
+
+/// <summary>Cómo se conecta un periférico.</summary>
+public enum DeviceConnection
+{
+    Usb,
+    Network,
+    Browser
+}
+
+/// <summary>Dónde está instalada una placa QR/NFC fija.</summary>
+public enum PlateLocation
+{
+    Accommodation,
+    Restaurant,
+    CommonArea
+}
+
+/// <summary>Qué abre una placa al escanearla.</summary>
+public enum PlateAction
+{
+    DigitalMenu,
+    Concierge,
+    ResortAgenda
+}
+
 public enum NotifyChannel
 {
     Email,

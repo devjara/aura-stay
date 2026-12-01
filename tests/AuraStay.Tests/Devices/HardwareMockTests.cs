@@ -63,7 +63,7 @@ public sealed class HardwareMockTests
         Assert.Equal(20, await store.CreateTagBatchAsync(batch));
         var tags = await store.GetTagsAsync();
         Assert.Equal(60, tags.Count);
-        Assert.Contains(tags, x => x.Code == "TAG-060" && x.Uid is null && x.Status == ReusableTagStatus.Available);
+        Assert.Contains(tags, x => x.Code == "TAG-60" && x.Uid is null && x.Status == ReusableTagStatus.Available);
         Assert.Equal(43, (await store.GetKpisAsync()).Available);
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.CreateTagBatchAsync(batch with { Start = 30 }));
         Assert.Equal(60, (await store.GetTagsAsync()).Count);

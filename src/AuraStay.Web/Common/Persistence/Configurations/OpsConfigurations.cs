@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -42,6 +43,17 @@ public sealed class LuggageTagConfiguration : IEntityTypeConfiguration<LuggageTa
         // Único por propiedad y no global: dos hoteles pueden tener cada uno
         // su TAG-01 grabado, y lo normal es que los tengan.
         b.HasIndex(x => new { x.PropertyId, x.Code }).IsUnique();
+
+        b.Property(x => x.Kind).HasConversion(EnumMaps.TagKind).HasMaxLength(20).IsRequired().HasDefaultValue(TagKind.Luggage).HasSentinel((TagKind)(-1));
+        b.Property(x => x.Condition).HasConversion(EnumMaps.TagCondition).HasMaxLength(20).IsRequired().HasDefaultValue(TagCondition.Ok).HasSentinel((TagCondition)(-1));
+        b.Property(x => x.Uid).HasMaxLength(32);
+        b.Property(x => x.Material).HasMaxLength(60).IsRequired().HasDefaultValue("");
+
+        // Un chip no puede estar grabado en dos tags. Filtrado porque un lote
+        // recién dado de alta tiene todos los UID en null.
+        b.HasIndex(x => new { x.PropertyId, x.Uid })
+            .IsUnique()
+            .HasFilter("[Uid] IS NOT NULL");
 
         b.HasOne<Property>()
             .WithMany()
@@ -228,5 +240,62 @@ public sealed class LostItemPhotoConfiguration : IEntityTypeConfiguration<LostIt
             .WithOne(x => x.Photo)
             .HasForeignKey<LostItemPhoto>(x => x.LostItemId)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+// ─────────────────────── ops: dispositivos ───────────────────────
+
+public sealed class PeripheralConfiguration : IEntityTypeConfiguration<Peripheral>
+{
+    public void Configure(EntityTypeBuilder<Peripheral> b)
+    {
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.Name).HasMaxLength(120).IsRequired();
+        b.Property(x => x.Model).HasMaxLength(80).IsRequired();
+        b.Property(x => x.Kind).HasConversion(EnumMaps.DeviceKind).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Connection).HasConversion(EnumMaps.DeviceConnection).HasMaxLength(20).IsRequired();
+        b.Property(x => x.IpAddress).HasMaxLength(45);
+        b.Property(x => x.Station).HasMaxLength(40).IsRequired();
+        b.Property(x => x.LastHeartbeatAtUtc).HasColumnType("datetime2(3)");
+
+        b.ToTable("Peripherals", "ops", t =>
+        {
+            // Un equipo de red sin dirección no se puede probar ni usar.
+            t.HasCheckConstraint("CK_Peripherals_Network",
+                "[Connection] <> 'network' OR ([IpAddress] IS NOT NULL AND [Port] BETWEEN 1 AND 65535)");
+            t.HasCheckConstraint("CK_Peripherals_Usage", "[UsageCount] >= 0");
+        });
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class FixedPlateConfiguration : IEntityTypeConfiguration<FixedPlate>
+{
+    public void Configure(EntityTypeBuilder<FixedPlate> b)
+    {
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.Code).HasMaxLength(24).IsRequired();
+        b.Property(x => x.Action).HasConversion(EnumMaps.PlateAction).HasMaxLength(20).IsRequired();
+        b.Property(x => x.LocationKind).HasConversion(EnumMaps.PlateLocation).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Location).HasMaxLength(120).IsRequired();
+        b.Property(x => x.TargetPath).HasMaxLength(500).IsRequired();
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
+
+        b.HasIndex(x => new { x.PropertyId, x.Code }).IsUnique();
+
+        b.ToTable("FixedPlates", "ops");
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

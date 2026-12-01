@@ -106,6 +106,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<LuggagePiece> LuggagePieces => Set<LuggagePiece>();
     public DbSet<LostItem> LostItems => Set<LostItem>();
     public DbSet<LostItemPhoto> LostItemPhotos => Set<LostItemPhoto>();
+    public DbSet<Peripheral> Peripherals => Set<Peripheral>();
+    public DbSet<FixedPlate> FixedPlates => Set<FixedPlate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -216,6 +218,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         // Objetos perdidos: historial, así que sin soft delete. Un objeto
         // devuelto o donado se queda como constancia.
         b.Entity<LostItem>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+
+        // Dispositivos. Sin soft delete: un periférico que se retira se pone
+        // en pausa, y una placa que se quita no deja historial que conservar.
+        b.Entity<Peripheral>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<FixedPlate>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
 
         // Las fotos son la cuarta excepción a la regla de no navegar, por lo
         // mismo que las piezas: cuelgan de su objeto sin PropertyId propio, y

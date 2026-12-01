@@ -56,8 +56,34 @@ public class LuggageTag
     /// <summary><c>TAG-07</c>. Único dentro de la propiedad.</summary>
     public string Code { get; set; } = "";
 
-    /// <summary>Se apaga cuando el tag se pierde o se rompe.</summary>
-    public bool IsActive { get; set; } = true;
+    /// <summary>
+    /// Etiqueta de equipaje o pulsera. Solo las de equipaje forman el pool del guardaequipaje.
+    /// </summary>
+    /// <remarks>Añadido el 1 de diciembre de 2026, cuando Dispositivos pasó a gestionar esta tabla.</remarks>
+    public TagKind Kind { get; set; } = TagKind.Luggage;
+
+    /// <summary>
+    /// El UID grabado en el chip, <c>04:A2:9F:1C:8B:07:D7</c>. <c>null</c> mientras no se haya leído.
+    /// </summary>
+    /// <remarks>
+    /// Un lote de etiquetas se da de alta antes de leerlas: el UID se rellena
+    /// al pasar cada una por el lector, y nunca se inventa.
+    /// </remarks>
+    public string? Uid { get; set; }
+
+    /// <summary><c>Acrílico</c>, <c>PLA / 3D</c>, <c>Silicón</c>.</summary>
+    public string Material { get; set; } = "";
+
+    /// <summary>
+    /// El estado físico: bien, dañado, extraviado o dado de baja.
+    /// </summary>
+    /// <remarks>
+    /// Sustituye al antiguo <c>IsActive</c>, que solo distinguía «sirve» de «no
+    /// sirve». Que el tag esté <b>en uso</b> sigue sin guardarse: se deduce de
+    /// los folios abiertos. Un tag dañado no entra en el pool aunque nadie lo
+    /// tenga.
+    /// </remarks>
+    public TagCondition Condition { get; set; } = TagCondition.Ok;
 }
 
 /// <summary>Un folio de guardaequipaje: lo que un huésped dejó de una vez.</summary>
@@ -257,4 +283,78 @@ public class LostItemPhoto
     public byte[] Data { get; set; } = [];
 
     public LostItem? Item { get; set; }
+}
+
+// ─────────────────────── ops: dispositivos ───────────────────────
+//
+// Los tags y pulseras no tienen tabla propia: son ops.LuggageTags. Dos
+// inventarios del mismo objeto físico acabarían contradiciéndose.
+
+/// <summary>Un lector o una impresora del mostrador.</summary>
+public class Peripheral
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public string Name { get; set; } = "";
+
+    /// <summary><c>ACR122U</c>, <c>POS-80 · ESC/POS</c>.</summary>
+    public string Model { get; set; } = "";
+
+    public DeviceKind Kind { get; set; }
+    public DeviceConnection Connection { get; set; }
+
+    /// <summary>Solo para <see cref="DeviceConnection.Network"/>. Una IPv4 de la red local.</summary>
+    public string? IpAddress { get; set; }
+
+    public int? Port { get; set; }
+
+    /// <summary><c>Recepción</c>, <c>Bell Desk</c>, <c>Restaurante</c>, <c>Almacén</c>.</summary>
+    public string Station { get; set; } = "";
+
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>
+    /// Si la última prueba salió bien. <c>null</c> si nunca se probó.
+    /// </summary>
+    /// <remarks>
+    /// No hay un agente en el mostrador que mande latidos, así que «conectado»
+    /// significa «respondió la última vez que se probó», con su hora al lado.
+    /// Lo mismo que el último estado HTTP de un webhook.
+    /// </remarks>
+    public bool? LastProbeOk { get; set; }
+
+    public DateTime? LastHeartbeatAtUtc { get; set; }
+
+    /// <summary>Usos registrados en <see cref="UsageDate"/>. Se reinicia al cambiar de día.</summary>
+    public int UsageCount { get; set; }
+
+    public DateOnly? UsageDate { get; set; }
+}
+
+/// <summary>Una placa QR/NFC fija: en una puerta, una mesa o el lobby.</summary>
+public class FixedPlate
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+
+    /// <summary><c>PLC-SUIT-01</c>. Único dentro de la propiedad.</summary>
+    public string Code { get; set; } = "";
+
+    public PlateAction Action { get; set; }
+    public PlateLocation LocationKind { get; set; }
+
+    /// <summary><c>Suite Aura</c>, <c>Brasa &amp; Mar · Mesa 04</c>.</summary>
+    public string Location { get; set; } = "";
+
+    /// <summary>
+    /// A dónde lleva: una ruta local (<c>/guest/suite-aura</c>) o una URL HTTPS.
+    /// </summary>
+    /// <remarks>
+    /// Va impresa en el QR, así que cambiarla deja inservibles las placas que
+    /// ya estén colgadas. La pantalla lo sabe y la exporta de nuevo.
+    /// </remarks>
+    public string TargetPath { get; set; } = "";
+
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAtUtc { get; set; }
 }
