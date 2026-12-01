@@ -1,0 +1,109 @@
+@page "/configuration/offline"
+@page "/configuracion/offline"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewDevices)]
+@rendermode InteractiveServer
+@implements IDisposable
+@using System.Text
+@using System.Text.Json
+@inject IJSRuntime Js
+
+<PageTitle>Red local y modo offline · AuraStay</PageTitle>
+<div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Red local y modo offline</h1><p class="fs-12 text-muted mb-0">Continuidad operativa en intranet, almacenamiento en disco local, experiencia del huésped sin internet y sincronización automática</p></div><div class="d-flex gap-2 flex-wrap align-items-center justify-content-md-end mt-3 mt-md-0"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Configuración</li><li class="breadcrumb-item active" aria-current="page">Red local y offline</li></ol></nav><button type="button" class="btn btn-sm @(_snapshot.InternetAvailable ? "btn-light" : "btn-warning")" disabled="@_busy" @onclick="ToggleInternetAsync"><i class="@(_snapshot.InternetAvailable ? "ri-wifi-off-line" : "ri-wifi-line") me-1" aria-hidden="true"></i>@(_snapshot.InternetAvailable ? "Simular corte de internet" : "Restaurar internet")</button><button type="button" class="btn btn-sm btn-primary" disabled="@(_busy || !_snapshot.CanSend)" title="@(!_snapshot.CanSend ? "La salida externa está pausada." : "Procesar eventos pendientes")" @onclick="SynchronizeAsync">@if (_busy) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> } else { <i class="ri-refresh-line me-1" aria-hidden="true"></i> }Sincronizar ahora</button></div></div>
+<div class="d-flex align-items-center justify-content-between gap-2 flex-wrap mb-3"><span class="badge bg-info-transparent"><i class="ri-flask-line me-1" aria-hidden="true"></i>Entorno de prueba de conectividad</span><span class="fs-11 text-muted">Los cambios duran mientras esta vista está abierta. Sin acceso real a red, disco o nube.</span></div>
+@if (!_snapshot.InternetAvailable || _snapshot.Configuration.Mode == OperationMode.Closed)
+{
+    <div class="alert alert-warning d-flex gap-2 py-3 fs-12" role="status"><i class="ri-information-line fs-20" aria-hidden="true"></i><div><strong>Solo Intranet (Offline).</strong> @ContinuityMessage @if (_snapshot.Configuration.Mode != OperationMode.Closed) { <span>Los eventos externos se conservan y se enviarán al reconectar.</span> }</div></div>
+}
+@if (_feedback is not null) { <div class="offline-toast toast show border-0" role="status" aria-live="polite"><div class="toast-header"><i class="ri-information-line text-primary me-2" aria-hidden="true"></i><strong class="me-auto">AuraStay</strong><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _feedback = null"></button></div><div class="toast-body">@_feedback</div></div> }
+<div class="row g-3 mb-3">@foreach (var item in Kpis) { <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><div class="d-flex align-items-center gap-3"><span class="avatar avatar-md avatar-rounded bg-@item.Color-transparent flex-shrink-0"><i class="@item.Icon fs-22" aria-hidden="true"></i></span><div><span class="fs-12 text-muted d-block">@item.Title</span><h6 class="fw-semibold mb-0">@item.Value</h6></div></div><span class="fs-11 text-muted d-block mt-2">@item.Caption</span></div></div></div> }</div>
+<NetworkTopology Snapshot="@_snapshot" />
+<ul class="nav nav-tabs mb-3 offline-tabs" role="tablist" aria-label="Configuración de continuidad">@for (var i = 0; i < Tabs.Length; i++) { var index = i; <li class="nav-item" role="presentation"><button type="button" id="@($"offline-tab-{i}")" class="nav-link @(_tab == i ? "active" : "")" role="tab" aria-selected="@(_tab == i)" aria-controls="@($"offline-panel-{i}")" @onclick="() => _tab = index"><i class="@Tabs[i].Icon me-1" aria-hidden="true"></i>@Tabs[i].Title @if (i == 1 && _snapshot.Pending > 0) { <span class="badge bg-warning-transparent ms-1">@_snapshot.Pending</span> }</button></li> }</ul>
+<div role="tabpanel" id="offline-panel-0" aria-labelledby="offline-tab-0" hidden="@(_tab != 0)"><OperationSettings Draft="@_draft" Busy="@_busy" OnSave="SaveAsync" OnProbe="ProbeLanAsync" /><GuestContinuity Snapshot="@_snapshot" /></div>
+<div role="tabpanel" id="offline-panel-1" aria-labelledby="offline-tab-1" hidden="@(_tab != 1)"><SyncQueue Items="@_snapshot.Events" CanSend="@_snapshot.CanSend" Busy="@_busy" OnRetry="RetryAsync" OnDetail="ShowDetail" /></div>
+<div role="tabpanel" id="offline-panel-2" aria-labelledby="offline-tab-2" hidden="@(_tab != 2)"><LocalStorage Draft="@_draft" Snapshot="@_snapshot" Busy="@_busy" OnSave="SaveAsync" OnProbe="ProbeDiskAsync" OnBackup="BackupAsync" OnPrint="PrintAsync" OnCsv="ExportCsvAsync" OnDownload="DownloadBackupAsync" /></div>
+@if (_detail is not null)
+{
+    <HardwareDialog Title="Detalle de evento en cola" OnClose="() => _detail = null"><ChildContent><dl class="row fs-12"><dt class="col-sm-4">ID del evento</dt><dd class="col-sm-8 text-break">@_detail.Id</dd><dt class="col-sm-4">Tipo</dt><dd class="col-sm-8">@OfflineLabels.Kind(_detail.Kind)</dd><dt class="col-sm-4">Destino</dt><dd class="col-sm-8">@_detail.Destination</dd><dt class="col-sm-4">Intentos</dt><dd class="col-sm-8">@_detail.Attempts / 5</dd><dt class="col-sm-4">Respuesta</dt><dd class="col-sm-8">@_detail.Message</dd></dl><pre class="offline-payload bg-light p-3 rounded fs-12">@PrettyPayload(_detail)</pre></ChildContent><Footer><button type="button" class="btn btn-sm btn-light" @onclick="() => _detail = null"><i class="ri-close-line me-1" aria-hidden="true"></i>Cerrar</button><button type="button" class="btn btn-sm btn-light" @onclick="CopyLogAsync"><i class="ri-file-copy-line me-1" aria-hidden="true"></i>Copiar log</button></Footer></HardwareDialog>
+}
+@if (_printOpen)
+{
+    <HardwareDialog Title="Hoja de operación diaria" Size="modal-lg" OnClose="() => _printOpen = false"><ChildContent><section id="offline-daily-sheet"><h3>AuraStay · Hoja de operación</h3><p>@DateTime.Now.ToString("dd/MM/yyyy HH:mm") · Datos de prueba · Respaldo operativo</p><table class="table"><thead><tr><th>Reserva</th><th>Huésped</th><th>Unidad</th><th>Movimiento</th><th>Llegada / Salida</th></tr></thead><tbody>@foreach (var row in _daily) { <tr><td>@row.Reference</td><td>@row.Guest</td><td>@row.Unit</td><td>@row.Movement</td><td>@row.Arrival.ToString("dd/MM") / @row.Departure.ToString("dd/MM")</td></tr> }</tbody></table><p>Recepción · Contacto interno: extensión 100</p></section></ChildContent><Footer><button type="button" class="btn btn-sm btn-light" @onclick="() => _printOpen = false"><i class="ri-close-line me-1" aria-hidden="true"></i>Cerrar</button><button type="button" class="btn btn-sm btn-primary" @onclick="PrintSheetAsync"><i class="ri-printer-line me-1" aria-hidden="true"></i>Imprimir / Guardar como PDF</button></Footer></HardwareDialog>
+}
+
+@code {
+    private readonly OfflineMockService _store = new();
+    private readonly CancellationTokenSource _lifetime = new();
+    private OfflineSnapshot _snapshot = new(new(), true, [], [], 184);
+    private NetworkDraft _draft = new();
+    private string? _feedback;
+    private int _tab;
+    private bool _busy, _printOpen;
+    private OutboundEventRow? _detail;
+    private IReadOnlyList<DailyOperationRow> _daily = [];
+    private static readonly (string Title, string Icon)[] Tabs = [("Operación e intranet", "ri-router-line"), ("Cola de sincronización", "ri-refresh-line"), ("Disco local y respaldos", "ri-hard-drive-2-line")];
+    private sealed record Kpi(string Title, string Value, string Caption, string Icon, string Color);
+    private IReadOnlyList<Kpi> Kpis => [
+        new("Estado de red", _snapshot.CanSend ? "En línea (Túnel activo)" : "Solo Intranet (Offline)", _snapshot.CanSend ? "LAN 2 ms · WAN 34 ms" : "LAN 2 ms · WAN sin salida", "ri-wifi-line", _snapshot.CanSend ? "success" : "warning"),
+        new("Cola pendiente de sincronizar", $"{_snapshot.Pending} pendientes", "iCal · webhooks · correo · replicación", "ri-stack-line", _snapshot.Pending == 0 ? "success" : "warning"),
+        new("Acceso intranet (LAN)", "8 estaciones · 24 placas", $"{_snapshot.Configuration.LocalDomain} · Activo en LAN", "ri-router-line", "primary"),
+        new("Disco local montado", $"Montado · {_snapshot.UsedGb:0.0} GB / 1 TB", $"Último respaldo {_snapshot.Backups.FirstOrDefault()?.CreatedAt:dd/MM HH:mm} · OK", "ri-hard-drive-2-line", _snapshot.DiskWarning ? "warning" : "success")];
+    private string ContinuityMessage => _snapshot.Configuration.Mode == OperationMode.Cloud
+        ? "La base en nube no está accesible. Usa el paquete diario descargado o impreso; no se habilitan escrituras locales."
+        : $"La operación interna y el disco local siguen activos.{(_snapshot.Configuration.GuestPortal ? " El portal QR y la mensajería LAN continúan disponibles." : " El portal del huésped está desactivado.")}{(_snapshot.Configuration.GracefulFallback ? " WhatsApp externo se atenúa; se priorizan solicitudes por Wi-Fi y recepción (ext. 100)." : " La degradación de canales está desactivada.")}";
+
+    protected override async Task OnInitializedAsync() { await RefreshAsync(); _draft = _snapshot.Configuration with { }; }
+    private async Task RefreshAsync() => _snapshot = await _store.GetSnapshotAsync();
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (_busy) return;
+        _busy = true;
+        try { await action(); }
+        catch (InvalidOperationException ex) { _feedback = ex.Message; }
+        catch (JSException) { _feedback = "El navegador no pudo completar la acción. Vuelve a intentarlo."; }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        finally { _busy = false; if (!_lifetime.IsCancellationRequested) await RefreshAsync(); }
+    }
+    private Task ToggleInternetAsync() => RunAsync(async () => {
+        await _store.SetInternetAsync(!_snapshot.InternetAvailable); await RefreshAsync();
+        if (_snapshot.CanSend) { _feedback = "Internet restaurado. Procesando la cola en orden cronológico…"; await DrainAsync(); }
+        else _feedback = _snapshot.InternetAvailable ? "Internet restaurado; el modo intranet mantiene cerrada la salida externa." : ContinuityMessage;
+    });
+    private Task SynchronizeAsync() => RunAsync(DrainAsync);
+    private async Task DrainAsync()
+    {
+        await RefreshAsync();
+        if (!_snapshot.CanSend) throw new InvalidOperationException("No hay salida externa disponible; los eventos permanecen en cola.");
+        var count = 0;
+        foreach (var item in _snapshot.Events.Where(x => x.State != OutboundState.Synced && x.Attempts < 5).OrderBy(x => x.CreatedAt))
+        {
+            if (await _store.RetryAsync(item.Id, _lifetime.Token)) count++;
+            await RefreshAsync(); await InvokeAsync(StateHasChanged);
+        }
+        _feedback = $"Sincronización completada: {count} eventos enviados sin duplicados.";
+    }
+    private Task SaveAsync() => RunAsync(async () => { await _store.SaveConfigurationAsync(_draft); await RefreshAsync(); _feedback = "Configuración guardada para esta sesión de prueba."; if (_snapshot.CanSend && _snapshot.Pending > 0) await DrainAsync(); });
+    private Task ProbeLanAsync() => RunAsync(async () => _feedback = await _store.ProbeLanAsync(_draft));
+    private Task ProbeDiskAsync() => RunAsync(async () => _feedback = await _store.ProbeDiskAsync(_draft));
+    private Task RetryAsync(OutboundEventRow row) => RunAsync(async () => { await _store.RetryAsync(row.Id, _lifetime.Token); _feedback = "Evento sincronizado. No volverá a enviarse."; });
+    private void ShowDetail(OutboundEventRow row) => _detail = row;
+    private static string PrettyPayload(OutboundEventRow row)
+    {
+        using var document = JsonDocument.Parse(row.Payload);
+        return JsonSerializer.Serialize(document.RootElement, new JsonSerializerOptions { WriteIndented = true });
+    }
+    private async Task CopyLogAsync() { if (_detail is null) return; var log = $"{_detail.Id}\n{_detail.Message}\n{PrettyPayload(_detail)}"; var copied = await Js.InvokeAsync<bool>("auraStayCopyText", log); _feedback = copied ? "Log copiado." : "No se pudo copiar. Selecciona el texto del detalle para copiarlo manualmente."; }
+    private Task BackupAsync() => RunAsync(async () => { await _store.SaveConfigurationAsync(_draft); await _store.CreateBackupAsync(_lifetime.Token); await RefreshAsync(); _feedback = "Respaldo de prueba completado en disco local."; if (_snapshot.CanSend && _snapshot.Pending > 0) await DrainAsync(); });
+    private async Task PrintAsync() { _daily = await _store.GetDailyOperationsAsync(); _printOpen = true; }
+    private Task PrintSheetAsync() => RunAsync(async () => await Js.InvokeVoidAsync("auraStayPrint", "offline-daily-sheet"));
+    private Task ExportCsvAsync() => RunAsync(async () => {
+        var rows = await _store.GetDailyOperationsAsync();
+        var csv = "Reserva,Huésped,Unidad,Movimiento,Llegada,Salida\r\n" + string.Join("\r\n", rows.Select(x => string.Join(",", new[] { x.Reference, x.Guest, x.Unit, x.Movement, x.Arrival.ToString("yyyy-MM-dd"), x.Departure.ToString("yyyy-MM-dd") }.Select(CsvCell))));
+        await Js.InvokeVoidAsync("auraStayDownloadCsv", $"reservas-activas-{DateTime.Now:yyyy-MM-dd}.csv", csv); _feedback = "Padrón CSV descargado con los datos del escenario de prueba.";
+    });
+    private static string CsvCell(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+    private Task DownloadBackupAsync(BackupHistoryRow row) => RunAsync(async () => {
+        var json = JsonSerializer.Serialize(new { note = "Ficha de prueba; no contiene una base de datos ni medios reales.", backup = row }, new JsonSerializerOptions { WriteIndented = true });
+        await Js.InvokeVoidAsync("auraStayDownloadBytes", $"respaldo-{row.Id:N}.json", Convert.ToBase64String(Encoding.UTF8.GetBytes(json)), "application/json"); _feedback = "Ficha del respaldo descargada. El archivo .bak real se habilitará con el servicio de almacenamiento.";
+    });
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}

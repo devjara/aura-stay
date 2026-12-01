@@ -1,0 +1,36 @@
+<div class="row g-3 mb-3" role="group" aria-label="Modo de operación">
+    @foreach (var mode in Modes)
+    {
+        <div class="col-lg-4"><button type="button" class="offline-mode card custom-card h-100 w-100 text-start mb-0 @(Draft.Mode == mode.Mode ? "is-selected" : "")" aria-pressed="@(Draft.Mode == mode.Mode)" @onclick="() => Draft.Mode = mode.Mode">
+            <span class="d-flex justify-content-between align-items-center mb-3"><i class="@mode.Icon fs-24 text-primary" aria-hidden="true"></i><span class="badge bg-primary-transparent">@mode.Badge</span></span>
+            <strong class="d-block mb-2">@mode.Title</strong><span class="fs-12 text-muted">@mode.Description</span>
+        </button></div>
+    }
+</div>
+<div class="card custom-card"><div class="card-header"><div class="card-title">Intranet y continuidad del huésped</div></div><div class="card-body">
+    <div class="row g-4"><div class="col-lg-5">
+        <h6 class="fs-13 mb-3"><i class="ri-router-line me-2 text-primary" aria-hidden="true"></i>Direccionamiento LAN</h6>
+        <label class="form-label" for="offline-ip">IP fija local del servidor</label><input id="offline-ip" class="form-control mb-1" @bind="Draft.ServerIp" maxlength="15" /><p class="fs-11 text-muted">Rango privado 192.168.x.x o 10.x.x.x.</p>
+        <label class="form-label" for="offline-domain">Dominio local amigable</label><input id="offline-domain" class="form-control mb-1" @bind="Draft.LocalDomain" maxlength="120" /><p class="fs-11 text-muted">Graba el dominio en las placas, para evitar depender de una IP.</p>
+        <label class="form-label" for="offline-port">Puerto local</label><input id="offline-port" type="number" min="1" max="65535" class="form-control mb-3" @bind="Draft.Port" />
+        <button type="button" class="btn btn-sm btn-success-light" @onclick="() => OnProbe.InvokeAsync()"><i class="ri-wifi-line me-1" aria-hidden="true"></i>Probar acceso LAN</button>
+    </div><div class="col-lg-7 offline-settings-divider">
+        <h6 class="fs-13 mb-3"><i class="ri-user-heart-line me-2 text-primary" aria-hidden="true"></i>Portal del huésped y zonas remotas</h6>
+        <div class="form-check form-switch mb-3"><input id="offline-portal" type="checkbox" class="form-check-input" @bind="Draft.GuestPortal" /><label class="form-check-label" for="offline-portal">Portal del huésped y mensajería silenciosa por Wi-Fi local</label><p class="fs-11 text-muted mb-0">Carta digital, reglas y solicitudes rápidas por SignalR LAN sin internet en modo híbrido o intranet.</p></div>
+        <div class="form-check form-switch mb-3"><input id="offline-fallback" type="checkbox" class="form-check-input" @bind="Draft.GracefulFallback" /><label class="form-check-label" for="offline-fallback">Degradación elegante en los 2 canales (Teléfono y Mensajería)</label><p class="fs-11 text-muted mb-0">Prioriza Wi-Fi local y la extensión de recepción cuando no hay salida externa.</p></div>
+        <div class="form-check form-switch mb-3"><input id="offline-arrival" type="checkbox" class="form-check-input" @bind="Draft.ArrivalSheet" /><label class="form-check-label" for="offline-arrival">Enviar ficha de llegada 24h antes vía n8n</label><p class="fs-11 text-muted mb-0">Coordenadas, Wi-Fi, acceso y teléfono de emergencia antes del viaje. Requiere salida externa.</p></div>
+        <label class="form-label" for="offline-plate-base">URL base para placas QR/NFC</label><select id="offline-plate-base" class="form-select mb-2" @bind="Draft.PlateBase"><option value="automatic">Automática: dominio local en LAN / público en WAN</option><option value="local">Solo dominio local (Wi-Fi del alojamiento)</option></select>
+        <p class="fs-11 text-muted mb-0"><i class="ri-shield-check-line me-1" aria-hidden="true"></i>Aísla la red Wi-Fi de huéspedes (VLAN) para permitir acceso únicamente al portal <code>/u/...</code> y <code>/r/...</code>. La resolución automática requiere configurar DNS y túnel.</p>
+    </div></div>
+</div><div class="card-footer d-flex justify-content-between gap-2 flex-wrap align-items-center"><span class="fs-11 text-muted">Una sola base de datos principal · replicación saliente de respaldos.</span><button type="button" class="btn btn-sm btn-primary" disabled="@Busy" @onclick="() => OnSave.InvokeAsync()"><i class="ri-save-line me-1" aria-hidden="true"></i>Guardar configuración de red</button></div></div>
+
+@code {
+    [Parameter, EditorRequired] public NetworkDraft Draft { get; set; } = new();
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnProbe { get; set; }
+    private static readonly (OperationMode Mode, string Title, string Badge, string Icon, string Description)[] Modes = [
+        (OperationMode.Cloud, "Nube + Respaldo Diario", "Estándar", "ri-cloud-line", "Base de datos en nube. Ante un corte, consulta el respaldo descargado o impreso; no permite escrituras sin conexión."),
+        (OperationMode.Hybrid, "Local + Túnel (Híbrido)", "Recomendado", "ri-server-line", "Servidor y disco local siempre disponibles en LAN. Ideal para cabañas y zonas remotas; salida por túnel para servicios externos."),
+        (OperationMode.Closed, "100% Intranet (Cerrado)", "Solo red local", "ri-shield-keyhole-line", "Operación exclusiva en red local. Sin salida a internet ni OTAs; los eventos externos retenidos se conservan sin enviarse.")];
+}

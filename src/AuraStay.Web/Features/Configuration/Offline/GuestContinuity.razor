@@ -1,0 +1,10 @@
+<div class="card custom-card"><div class="card-header"><div class="card-title">Experiencia del huésped por QR / NFC</div><span class="fs-11 text-muted">Vista previa de los canales · configuración guardada</span></div><div class="card-body"><div class="row g-3">
+    <div class="col-md-4"><div class="border rounded p-3 h-100"><i class="ri-wifi-line text-primary fs-20" aria-hidden="true"></i><strong class="d-block mt-2">Solicitud por Wi-Fi local</strong><p class="fs-12 text-muted mb-2">Carta digital, reglas y mensajería silenciosa.</p><span class="badge bg-@(PortalAvailable ? "success" : "warning")-transparent">@(PortalAvailable ? "Disponible en LAN" : "Portal no disponible")</span></div></div>
+    <div class="col-md-4"><div class="border rounded p-3 h-100 @(!Snapshot.CanSend && Snapshot.Configuration.GracefulFallback ? "opacity-50" : "")"><i class="ri-whatsapp-line text-primary fs-20" aria-hidden="true"></i><strong class="d-block mt-2">WhatsApp externo</strong><p class="fs-12 text-muted mb-2">@(!Snapshot.CanSend && Snapshot.Configuration.GracefulFallback ? "Al reconectar. Mientras tanto, solicita ayuda por Wi-Fi o recepción." : "Este canal requiere conexión a internet.")</p><span class="badge bg-@(Snapshot.CanSend ? "success" : "warning")-transparent">@(Snapshot.CanSend ? "Salida externa disponible" : "Esperando conexión")</span></div></div>
+    <div class="col-md-4"><div class="border rounded p-3 h-100"><i class="ri-phone-line text-primary fs-20" aria-hidden="true"></i><strong class="d-block mt-2">Contacto interno de recepción</strong><p class="fs-12 text-muted mb-2">Sin depender de la cobertura celular del huésped.</p><span class="badge bg-primary-transparent">Recepción · extensión 100</span></div></div>
+</div></div></div>
+@code {
+    [Parameter, EditorRequired] public OfflineSnapshot Snapshot { get; set; } = default!;
+    private bool PortalAvailable => Snapshot.Configuration.GuestPortal &&
+        (Snapshot.Configuration.Mode != OperationMode.Cloud || Snapshot.CanSend);
+}

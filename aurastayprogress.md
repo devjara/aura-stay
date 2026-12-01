@@ -1,8 +1,20 @@
 # AuraStay — Progreso
 
 **Última sesión:** 1 de diciembre de 2026
-**Estado al cierre:** compila con 0 errores y 0 warnings · 1077/1077 tests en verde
-**Último ajuste funcional:** **las cuatro pantallas de Codex dejan de vivir en
+**Estado al cierre:** compila con 0 errores y 0 warnings · 1108/1108 tests en verde
+**Última entrega de frontend:** **Red local y modo offline** (apartado 44),
+en `/configuration/offline`, con alias `/configuracion/offline`. Simulador
+interactivo, cola saliente, configuración LAN, disco y respaldos sobre un mock
+por página. Las rutas inglesas del menú de Configuración ya son reconocidas
+por Notificaciones, Dispositivos y Usuarios y roles. Sin persistencia ni
+integraciones reales para esta vista nueva.
+
+**Lectura del historial:** los apartados 35–40 documentan la entrega y conexión
+de las cuatro vistas anteriores; los apartados 41–43 fijan los controles
+compartidos actuales. Los recuentos y pendientes de apartados antiguos son
+históricos y deben contrastarse con los posteriores antes de iniciar trabajo.
+
+**Última integración con SQL de las cuatro vistas anteriores:** **las cuatro pantallas de Codex dejan de vivir en
 memoria**: Objetos perdidos (36), Notificaciones (37), Dispositivos (38) y
 Usuarios y roles (39). Migraciones octava a undécima.
 - Los webhooks se envían de verdad, firmados con HMAC y con bloqueo de destinos
@@ -81,6 +93,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 30 de noviembre de 2026 (madrugada) | 33 · Las tablas del guardaequipaje (esquema `ops`, séptima migración) y el README puesto al día · 34 · El guardaequipaje deja de vivir en memoria | Sobre `develop` |
 | 30 de noviembre de 2026 (noche, continuación con Codex) | 35 · Frontend de Objetos perdidos, Notificaciones, Dispositivos y Usuarios y roles; contratos para integrar | Sobre `develop`; commit de Claude el 1 de diciembre |
 | 1 de diciembre de 2026 | 36 · Objetos perdidos contra SQL (octava migración) · 37 · Notificaciones y webhooks contra SQL y n8n (novena) · 38 · Dispositivos contra SQL, sobre el inventario de tags del guardaequipaje (décima) · 39 · Usuarios y roles sobre `auth.Users`, con autorización por módulo (undécima) | Sobre `develop` |
+| 1 de diciembre de 2026 (continuación) | 40–43 · Pruebas de navegador, paginación y acciones compartidas · 44 · Red local y offline contra mock; rutas inglesas de Configuración | Sobre `develop` |
 
 ---
 
@@ -2968,6 +2981,12 @@ conviene medirlo.** Un `ti-*` que no existe no da error, mide 0 px; y
 
 ## Lo que queda
 
+> Inventario histórico anterior a los apartados 31–44. No representa el estado
+> actual: Guardaequipaje, Notificaciones, Dispositivos y Usuarios y roles ya
+> tienen persistencia; las políticas de lectura por módulo ya están aplicadas.
+> Mantener este registro permite seguir las decisiones sin reabrir tareas
+> resueltas. Los pendientes de la entrega nueva están en el apartado 44.
+
 | Pendiente | Nota |
 |---|---|
 | `AppDbContext`, esquemas y migraciones | Modelo relacional ya definido y revisado en [`staydatabase.md`](staydatabase.md): 6 esquemas, 32 tablas, `DeleteBehavior` por relación y las reglas de mapeo. Los servicios mock ya tienen firma `async` para que el cambio no toque los componentes. El orden de trabajo y lo que el código actual tiene que cambiar están en su sección 10 |
@@ -4341,3 +4360,100 @@ Visto en el navegador, con la copia del puerto 7299:
 
 **1089/1089 pruebas en verde**, 0 warnings, y el grep de idioma sin
 resultados.
+
+---
+
+## 44 · Red local y modo offline: continuidad en una sola base de datos
+
+Entrega de frontend del 1 de diciembre de 2026, solicitada después de revisar
+el reparto de `frontendhandoff.md`. Slice nuevo:
+`Features/Configuration/Offline/`. Ruta del menú `/configuration/offline` y
+alias solicitado `/configuracion/offline`; Blazor InteractiveServer, Vyzor,
+Bootstrap 5, Remix Icons, paleta teal y CSS añadido al final de `aurastay.css`.
+
+### Contrato y reparto para conectar
+
+- `OfflineNetwork.razor` es la raíz y posee su `OfflineMockService`. Los hijos
+  reciben parámetros y comunican acciones mediante `EventCallback`.
+- Contratos en `Models/OfflineViews.cs`: `NetworkDraft`, `OfflineSnapshot`,
+  `OutboundEventRow`, `BackupHistoryRow` y `DailyOperationRow`.
+- Servicio asíncrono: `GetSnapshotAsync`, `SaveConfigurationAsync`,
+  `SetInternetAsync`, `RetryAsync`, `CreateBackupAsync`, `ProbeLanAsync`,
+  `ProbeDiskAsync` y `GetDailyOperationsAsync`. Las instantáneas son copias:
+  editar un formulario no modifica lo guardado hasta confirmar.
+- La pantalla usa por ahora `ModuleAccess.ViewDevices`, un módulo que ya
+  existe. Claude decidirá si continuidad requiere un módulo independiente.
+  No se modificó `ModuleAccess`, `Program.cs`, EF, servicios reales ni esquemas.
+- `staydatabase.md` no define tablas de configuración offline, volumen o cola
+  general saliente. Al integrar, contrastar con las entregas de webhooks que
+  ya existen en `notify`; evitar crear dos dueños del mismo envío.
+
+### Lo que permite probar
+
+- Cuatro KPIs y topología nativa de tres nodos. El corte conserva LAN/disco,
+  pausa WAN y añade exactamente dos eventos por transición a desconectado.
+  Restaurar internet inicia el envío cronológico, con spinner y actualización
+  tras cada evento. Reintentar un evento ya enviado no lo vuelve a emitir.
+- Cola con búsqueda al teclear (`SearchField`), filtros, paginación de diez,
+  `RowActions`, error inicial recuperable, contador de intentos y modal con
+  JSON/log copiable. Sin conexión se conservan los intentos y los reintentos
+  quedan desactivados con explicación.
+- Tres modos guardables. **Híbrido** mantiene la operación en LAN durante un
+  corte; **Nube** solo ofrece el paquete operativo disponible, sin inventar
+  escrituras locales sobre una segunda base; **Intranet** bloquea los envíos
+  externos y conserva cualquier cola anterior. El modo no cambia la ubicación
+  de una BD real: representa una elección del escenario.
+- IP privada de los rangos solicitados, dominio `.local` sin IP/rutas,
+  puerto válido, base de placas y switches del portal, degradación y ficha
+  previa al viaje. Vista previa de canales del huésped: Wi-Fi local,
+  WhatsApp atenuado cuando corresponde y extensión interna de recepción.
+- Disco de 1 TB con segmentos proporcionales, ruta Windows/Linux editable,
+  prueba de escritura, opciones de medios/respaldo/replicación y alerta al
+  alcanzar el 85 %. Crear un respaldo aumenta uso e historial y agrega una
+  réplica saliente cuando el modo la admite; nunca hace sincronización
+  bidireccional de bases.
+- Paquete diario con hora configurable, hoja de llegadas/salidas/ocupadas
+  imprimible (PDF desde el navegador) y padrón CSV con acentos. Historial con
+  descarga real de una **ficha JSON de prueba**; no se presenta un archivo
+  vacío como respaldo `.bak` válido.
+
+### Rutas de Configuración
+
+El menú ya tenía cambios locales del usuario al comenzar. Se conservaron.
+Se añadieron las rutas que faltaban en las páginas existentes:
+`/configuration/notifications`, `/configuration/devices` y
+`/configuration/users-and-roles`, conservando sus alias anteriores. Las cuatro
+entradas de Configuración resuelven ahora a pantallas reales. Los cambios
+previos de `MenuData.Service.cs` y `frontendhandoff.md` no forman parte del
+commit de esta entrega.
+
+### Validación
+
+**1108/1108 pruebas aprobadas**, 19 nuevas: corte idempotente, bloqueo offline,
+concurrencia sin duplicados, corte durante un envío, modos nube/intranet,
+respaldo local con réplica pendiente, rangos privados, dominio y aislamiento
+de borradores. Compilación de la solución sin errores ni warnings.
+
+Prueba en Chromium con sesión real de Gerencia en una instancia temporal del
+proyecto en el puerto 7299: corte/restauración, dos eventos, tabla actualizada,
+reintentos bloqueados, detalle, búsqueda/limpieza, escritura, respaldo,
+descargas CSV/JSON e impresión invocada. Revisión de escritorio y móvil de
+390 px sin desbordamiento horizontal ni errores JavaScript; las tres rutas
+inglesas y el alias offline también cargaron. Las pruebas de impresión
+interceptan `window.print`: comprueban la invocación y el contenido, no una
+impresora física.
+
+### Pendiente de backend, a propósito
+
+Todo el estado de esta vista vive en memoria por instancia de página. No hay
+sondeo WAN/LAN, DNS/VLAN, túnel real, portal público, SignalR para huéspedes,
+montaje/escritura de disco, compresión WebP, `.bak`, cifrado R2/S3, temporizador
+nocturno ni envíos HTTP/correo reales. El distintivo superior identifica el
+escenario de prueba. Las preferencias horarias se guardan en el mock; no
+programan tareas. Los datos de operación son muestras y no reservas SQL.
+
+Al conectar: preservar una sola BD autoritativa, resolver la ubicación de
+despliegue antes de ofrecer offline, validar permisos de escritura/acciones
+críticas en servidor, y llevar la cola e idempotencia a persistencia y a un
+procesador duradero. Probar después una caída real y una recuperación tras
+reiniciar el servidor, que el mock no demuestra.
