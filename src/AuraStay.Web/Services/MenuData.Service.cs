@@ -162,6 +162,21 @@ public class MenuDataService
         // ──────────────────── MÓDULOS ACTIVABLES (enabled_modules) ────────────────
         new MainMenuItems(menuTitle: "Módulos"),
 
+        new MainMenuItems(
+            type: "sub",
+            title: "Servicios",
+            icon: "ri-customer-service-2-line",
+            children: new MainMenuItems[]
+            {
+                new MainMenuItems(
+                    type: "link",
+                    title: "Atención al huésped",
+                    path: "/services/guest-care",
+                    icon: "ri-chat-heart-line"
+                )
+            }
+        ),
+
         // Features/Cms
         new MainMenuItems(
             type: "sub",

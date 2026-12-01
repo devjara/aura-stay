@@ -1,0 +1,43 @@
+<div class="card custom-card h-100 mb-0 care-thread">
+@if (Conversation is { } conversation)
+{
+    var stay = conversation.Stay;
+    <div class="card-header flex-wrap gap-2"><div><div class="card-title">@stay.Unit <span class="text-muted fs-12 fw-normal ms-1">@stay.Guest</span></div><span class="fs-11 text-muted">@stay.BookingCode · @stay.Arrival.ToString("dd/MM") – @stay.Departure.ToString("dd/MM/yyyy")</span><div class="d-flex gap-2 align-items-center mt-1 flex-wrap"><span class="fs-11 text-success"><i class="ri-key-2-line me-1" aria-hidden="true"></i>@(stay.HasAccess(DateTimeOffset.Now) ? "PIN activo hasta check-out" : "PIN caducado")</span><button type="button" class="btn btn-sm btn-info-light" disabled="@Busy" @onclick="() => OnRegenerate.InvokeAsync(stay)"><i class="ri-refresh-line me-1" aria-hidden="true"></i>Regenerar PIN</button></div></div><div class="d-flex gap-2 flex-wrap"><button type="button" class="btn btn-sm btn-light" @onclick="() => OnPortal.InvokeAsync(stay)"><i class="ri-smartphone-line me-1" aria-hidden="true"></i>Probar portal</button><button type="button" class="btn btn-sm btn-primary" @onclick="() => OnCreate.InvokeAsync(stay.Id)"><i class="ri-add-line me-1" aria-hidden="true"></i>Cargar servicio</button></div></div>
+    <div class="care-messages" id="care-message-list" role="log" aria-label="Mensajes de la estancia" aria-live="polite">
+    @foreach (var message in conversation.Messages)
+    {
+        @if (message.Kind == CareMessageKind.Order && Orders.FirstOrDefault(x => x.Id == message.OrderId) is { } order)
+        {
+            <div class="care-chat-order" @key="message.Id"><div class="d-flex justify-content-between gap-2 align-items-center mb-2"><strong class="fs-12"><i class="ri-shopping-bag-3-line me-1 text-primary" aria-hidden="true"></i>Pedido @order.Code</strong><span class="badge bg-@CareLabels.StateColor(order.State)-transparent">@CareLabels.State(order.State)</span></div>@foreach (var line in order.Lines) { <div class="d-flex justify-content-between gap-2 fs-12 mb-1"><span>@line.Quantity× @line.Name</span><span>@Money.Format(line.Total)</span></div> }<div class="border-top pt-2 mt-2 d-flex justify-content-between gap-2 fs-12"><span>@CareLabels.Billing(order.Billing)</span><strong>@Money.Format(order.Total)</strong></div>@if (order.Notes.Length > 0) { <p class="fs-11 text-muted mb-2 mt-2">@order.Notes</p> }<div class="d-flex gap-2 align-items-center justify-content-between mt-2"><small class="text-muted">@message.At.ToLocalTime().ToString("HH:mm") · @order.Areas</small>@if (order.Active) { <button type="button" class="btn btn-sm btn-success-light" disabled="@Busy" @onclick="() => OnAdvance.InvokeAsync(order)"><i class="@(order.State == CareState.Received ? "ri-play-line" : "ri-check-double-line") me-1" aria-hidden="true"></i>@(order.State == CareState.Received ? "Atender" : "Entregar")</button> }</div></div>
+        }
+        else if (message.Kind is CareMessageKind.Phone or CareMessageKind.System)
+        {
+            <div class="care-event fs-11 text-muted" @key="message.Id"><i class="@(message.Kind == CareMessageKind.Phone ? "ri-phone-line" : "ri-information-line") me-1" aria-hidden="true"></i>@message.Text <time>@message.At.ToLocalTime().ToString("HH:mm")</time></div>
+        }
+        else
+        {
+            <div class="care-bubble @(message.Kind == CareMessageKind.Guest ? "from-guest" : message.Kind == CareMessageKind.Internal ? "internal-note" : "from-staff")" @key="message.Id"><span class="d-block fs-10 fw-semibold mb-1">@(message.Kind == CareMessageKind.Guest ? stay.Guest : message.Kind == CareMessageKind.Internal ? "Nota interna · Solo staff" : "Recepción")</span><div>@message.Text</div><time class="d-block fs-10 text-end mt-1 opacity-75">@message.At.ToLocalTime().ToString("HH:mm")</time></div>
+        }
+    }
+    </div>
+    <div class="card-footer care-composer"><div class="d-flex gap-2 flex-wrap mb-3" aria-label="Respuestas rápidas">@foreach (var response in QuickReplies) { <button type="button" class="btn btn-sm btn-primary-light care-quick-reply" disabled="@Busy" @onclick="() => QuickSendAsync(response)"><i class="ri-chat-check-line me-1" aria-hidden="true"></i>@response</button> }</div><div class="form-check form-switch mb-2"><input id="care-internal" type="checkbox" class="form-check-input" @bind="_internal" /><label class="form-check-label fs-12 @(_internal ? "text-warning" : "text-muted")" for="care-internal">Nota interna (solo staff, no la ve el huésped)</label></div><form class="d-flex gap-2 align-items-end" @onsubmit="SendAsync" @onsubmit:preventDefault><div class="flex-grow-1"><label for="care-message-text" class="visually-hidden">Mensaje a la unidad</label><input id="care-message-text" class="form-control @(_internal ? "care-note-input" : "")" maxlength="1000" placeholder="@(_internal ? "Escribe una nota para el equipo…" : "Escribe un mensaje…")" @bind="_text" @bind:event="oninput" disabled="@Busy" /></div><button type="submit" class="btn btn-primary" disabled="@(Busy || string.IsNullOrWhiteSpace(_text))"><i class="ri-send-plane-line me-1" aria-hidden="true"></i>Enviar</button></form></div>
+}
+else { <div class="card-body d-flex align-items-center justify-content-center text-center text-muted">Selecciona una unidad para abrir su conversación.</div> }
+</div>
+@code {
+    [Parameter] public CareConversation? Conversation { get; set; }
+    [Parameter] public IReadOnlyList<CareOrderRow> Orders { get; set; } = [];
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<CareSendRequest> OnSend { get; set; }
+    [Parameter] public EventCallback<CareOrderRow> OnAdvance { get; set; }
+    [Parameter] public EventCallback<Guid> OnCreate { get; set; }
+    [Parameter] public EventCallback<InHouseStay> OnRegenerate { get; set; }
+    [Parameter] public EventCallback<InHouseStay> OnPortal { get; set; }
+    private string _text = "";
+    private bool _internal;
+    private Guid? _draftStayId;
+    private static readonly string[] QuickReplies = ["En camino a tu unidad", "Pedido confirmado", "Servicio agendado", "¿Necesitas algo más?"];
+    protected override void OnParametersSet() { if (_draftStayId != Conversation?.Stay.Id) { _text = ""; _internal = false; _draftStayId = Conversation?.Stay.Id; } }
+    private async Task SendAsync() { if (string.IsNullOrWhiteSpace(_text) || Busy) return; await OnSend.InvokeAsync(new(_text, _internal)); _text = ""; }
+    private Task QuickSendAsync(string text) => OnSend.InvokeAsync(new(text, false));
+}

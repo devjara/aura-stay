@@ -1,8 +1,14 @@
 # AuraStay — Progreso
 
 **Última sesión:** 1 de diciembre de 2026
-**Estado al cierre:** compila con 0 errores y 0 warnings · 1108/1108 tests en verde
-**Última entrega de frontend:** **Red local y modo offline** (apartado 44),
+**Estado al cierre:** compila con 0 errores y 0 warnings · 1130/1130 tests en verde
+**Última entrega de frontend:** **Atención al huésped** (apartado 45),
+con menú **Servicios → Atención al huésped**, ruta `/services/guest-care`
+y alias solicitado `/modulos/atencion-huesped`. Inbox, pedidos mixtos,
+PINs temporales, cargos a folio y tickets sobre memoria local; transporte
+SignalR entre dispositivos y persistencia pendientes de Claude.
+
+**Entrega de frontend anterior:** **Red local y modo offline** (apartado 44),
 en `/configuration/offline`, con alias `/configuracion/offline`. Simulador
 interactivo, cola saliente, configuración LAN, disco y respaldos sobre un mock
 por página. Las rutas inglesas del menú de Configuración ya son reconocidas
@@ -93,7 +99,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 30 de noviembre de 2026 (madrugada) | 33 · Las tablas del guardaequipaje (esquema `ops`, séptima migración) y el README puesto al día · 34 · El guardaequipaje deja de vivir en memoria | Sobre `develop` |
 | 30 de noviembre de 2026 (noche, continuación con Codex) | 35 · Frontend de Objetos perdidos, Notificaciones, Dispositivos y Usuarios y roles; contratos para integrar | Sobre `develop`; commit de Claude el 1 de diciembre |
 | 1 de diciembre de 2026 | 36 · Objetos perdidos contra SQL (octava migración) · 37 · Notificaciones y webhooks contra SQL y n8n (novena) · 38 · Dispositivos contra SQL, sobre el inventario de tags del guardaequipaje (décima) · 39 · Usuarios y roles sobre `auth.Users`, con autorización por módulo (undécima) | Sobre `develop` |
-| 1 de diciembre de 2026 (continuación) | 40–43 · Pruebas de navegador, paginación y acciones compartidas · 44 · Red local y offline contra mock; rutas inglesas de Configuración | Sobre `develop` |
+| 1 de diciembre de 2026 (continuación) | 40–43 · Pruebas de navegador, paginación y acciones compartidas · 44 · Red local y offline contra mock; rutas inglesas de Configuración · 45 · Atención al huésped y menú Servicios | Sobre `develop` |
 
 ---
 
@@ -4474,3 +4480,126 @@ Validación en salida temporal para no detener la aplicación abierta:
 Chromium confirmó el parpadeo, la espera/envío, la prueba LAN, la escritura y
 el respaldo, así como su regreso a reposo y la preferencia de movimiento
 reducido. Sin errores JavaScript ni desbordamiento a 390 px.
+
+---
+
+## 45 · Atención al huésped: mensajería interna y servicios en estancia
+
+Frontend nuevo del 1 de diciembre de 2026. Slice `Features/Services/GuestCare/`;
+Blazor InteractiveServer, Vyzor y Remix Icons. Se creó el grupo **Servicios**
+con enlace **Atención al huésped** bajo Módulos. Ruta en inglés
+`/services/guest-care` y alias `/modulos/atencion-huesped`, pedido expresamente.
+No se modificaron `Program.cs`, persistencia, servicios reales ni permisos.
+
+### El contrato para Claude
+
+`GuestCare.razor` es la raíz y orquesta un `GuestCareMockService` por instancia.
+Sus componentes —inbox, hilo, tabla/tablero, editor, PINs, ticket y prueba de
+portal— son presentacionales: parámetros y `EventCallback`, sin acceso a
+datos. La página inyecta los mocks de catálogos que ya estaban registrados.
+
+Los contratos viven en `Models/GuestCareViews.cs`: `InHouseStay`,
+`CareConversation`, `CareMessageRow`, `CareCatalogItem`, `CareOrderRow`,
+`CareOrderLine`, `CareOrderDraft`, `CareChargeRow`, `CareKpis` y `CareSnapshot`.
+Los métodos de datos devuelven `Task`: inicialización, instantánea, lectura,
+mensajes de staff/huésped, transcript del portal, regeneración de PIN,
+check-out, registro, avance y cancelación de pedidos.
+
+La autorización de entrada utiliza provisionalmente **`ViewBookings`**: un
+permiso real que ya existe para la operación de huéspedes hospedados. Claude
+deberá decidir el módulo propio de Servicios y los niveles de edición y
+acciones críticas. No se inventó una política sin registrar.
+
+### Un solo catálogo por origen
+
+- Alimentos y bebidas se proyectan de `MenuMockService`, solo restaurantes
+  activos y platillos disponibles. No se copia una lista de precios nueva.
+- Spa y extras salen de `BookingMockService.GetAddonsAsync`, la misma fuente
+  que sirve de semilla a `core.Addons`. «Masaje en suite» se presenta como
+  «Masaje relajante 60 min», manteniendo su clave y precio de $1.200.
+- Toallas, limpieza, hielo, falla de luz/agua y pedir cuenta son asistencia
+  gratuita propia del módulo; se asignan a Limpieza, Mantenimiento o Recepción.
+- La prueba incluye 1 masaje, 2 chilaquiles y 2 aguas del catálogo. El agua
+  está incluida y cuesta $0 en su origen: no se le inventó un precio.
+- Si se cierran todos los restaurantes, la bandeja sigue abriendo y no ofrece
+  ni siembra platillos de esos centros.
+
+### Lo que permite hacer
+
+Inbox 35/65 en escritorio, apilado en móvil; búsqueda, filtros de no leídos y
+pedido activo, extractos, PIN y hora relativa. Mensajes con Enter, respuestas
+rápidas que se envían con un toque, notas internas ámbar y pedidos incrustados
+en el hilo con sus ítems, estados y avance. Las llamadas dejan un evento y los
+pedidos nuevos una nota interna al área responsable.
+
+Tabla paginada de diez, filtros combinables, estados iniciales activo,
+entregado y cancelado, más tablero de recibidas/en proceso/entregadas hoy.
+`RowActions` gobierna las acciones. Cambiar al tablero abre el filtro de
+estados para incluir entregadas; los cancelados se consultan en tabla.
+
+Registrar permite mezclar carta, premium y asistencia en un pedido, cantidades
+de 1 a 20, notas, entrega inmediata/programada y forma de cobro. El servidor
+del mock resuelve el precio desde el catálogo: no acepta uno del formulario.
+No permite declarar gratuito un consumo con precio ni programarlo después
+del check-out; antes de la hora programada no se puede entregar.
+
+Atender pasa de recibida a en proceso. Entregar un servicio con costo exige
+confirmar la autorización del cargo a estancia o el cobro al entregar. El
+cargo al folio se registra **una vez por pedido**, con referencia `CST-...`, y
+solo al entregar; un cargo no se trata como un pago recibido. Los indicadores
+se recalculan desde el estado. Los servicios gratuitos no crean pagos y el
+cobro al entregar no infla los cargos a estancia. Cancelar requiere motivo,
+lo registra en el hilo y solo se permite para pedidos activos.
+
+PIN de cuatro dígitos, regeneración que invalida el anterior, caducidad por
+hora de salida y revocación en `CheckoutAsync`. La prueba del portal valida
+el PIN, muestra solo mensajes permitidos y deja enviar como huésped: las
+notas internas se excluyen **en el servicio**, no ocultándolas con CSS.
+El reloj visual se refresca cada 30 segundos y se cancela al salir de la vista.
+
+Ticket real con ancho 58/80 mm, QR SVG nativo reutilizando `HardwareQr`,
+ítems, folio de reserva, importe, estado, área y firma para cargos a estancia.
+`auraStayPrint` imprime solo el comprobante. No es factura fiscal.
+
+### Datos de muestra y límite de integración
+
+Por petición expresa, **Roberto Méndez · Suite Aura · AUR-2026-0087 · PIN 4829**
+es el escenario inicial, acompañado de toallas silenciosas y mantenimiento
+telefónico en otras unidades. **No se debe sembrar esa identidad sobre SQL**:
+el apartado 34 ya documenta que el código real de esa reserva pertenece a
+otra persona y unidad. Claude debe reconciliar las referencias al conectar.
+
+`staydatabase.md` no define conversaciones, PINs del portal ni pedidos/cargos
+de Atención al huésped. `core.Addons`, reservas y pagos sí existen y deben
+reutilizarse. El modelo para un cargo pendiente no debe confundirse con una
+fila de cobro en `core.Payments` ni duplicar un extra que ya se haya facturado.
+
+El badge solicitado de SignalR tiene contexto visible de **escenario local**.
+El chat se actualiza en el circuito y la prueba de portal comparte ese mock:
+no se agregó un Hub, una ruta pública ni difusión entre dispositivos. No hay
+persistencia, avisos reales a áreas ni escrituras reales en Pagos. Al cambiar
+de instancia vuelve la muestra. La validación del PIN es una prueba funcional;
+sesiones del portal, protección de PINs, aislamiento por propiedad, control de
+intentos, autorización de acciones y vinculación al check-out real quedan para
+la integración. Sin WhatsApp, POS, KDS, recetas, insumos ni facturación fiscal.
+
+### Validación
+
+**1130/1130 pruebas aprobadas**, 22 nuevas: escenarios, catálogos compartidos,
+restaurantes cerrados, lectura por conversación, privacidad de notas, PIN
+propio/regenerado/caducado/revocado, llamadas, gratuidad, cantidades, claves
+de catálogo, cargos únicos, cobro al entregar, programación, cancelación,
+filtros mixtos y saneado. Compilación sin errores ni warnings en una carpeta
+temporal para no detener ni sobrescribir la aplicación abierta.
+
+Chromium con Gerencia: Enter, respuestas rápidas, nota interna ausente del
+portal, rechazo y validación de PIN, mensaje del huésped, atender/entregar con
+confirmación, cargo al folio, ticket QR en 58/80 mm e invocación de impresión,
+pedido mixto telefónico, cancelación con motivo, búsqueda sin resultados,
+tablero, copiar/regenerar PIN y rechazo del anterior. Revisiones de escritorio
+y móvil de 390 px, sin errores JavaScript. Las dos rutas cargan. Imprimir se
+verificó interceptando `window.print`, sin impresora física.
+
+El commit del menú incluye solo el grupo Servicios añadido en esta entrega;
+se mantienen fuera los cambios previos locales de Configuración y de
+`frontendhandoff.md`.
