@@ -1,0 +1,9 @@
+@* Las carpetas fuera de Components/ no heredan su _Imports, así que los
+   usings del framework hay que repetirlos aquí. Sin
+   Microsoft.AspNetCore.Components.Web, Razor no reconoce @@onclick como
+   directiva y lo escribe como un atributo HTML literal, sin avisar: los
+   botones de RowActions se pintaban y no hacían nada. *@
+
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using AuraStay.Web.Common.Ui.Actions

@@ -103,7 +103,8 @@ AuraStay.sln
 │   │   │       ├── Forms/                    # ✅ TextField, EmailField, CodeField,
 │   │   │       │                             #    TextAreaField, PhoneField, PhoneInput,
 │   │   │       │                             #    SearchField
-│   │   │       └── Paging/                   # ✅ TablePager, PageSlice
+│   │   │       ├── Paging/                   # ✅ TablePager, PageSlice
+│   │   │       └── Actions/                  # ✅ RowActions, RowAction, ActionTone
 │   │   │
 │   │   ├── Features/                         # Vertical slices por módulo
 │   │   │   ├── Auth/                         # ✅ Identity/ (login, logout), Services/
@@ -196,6 +197,27 @@ dotnet test AuraStay.sln     # 958 pruebas, sin dependencias externas
 `Common/Ui/OverlayAnimator.cs` — secuencia las fases de un overlay de Bootstrap
 (offcanvas y modal) para que la transición CSS tenga de dónde partir. Sin esto
 el nodo entra en el DOM ya con `.show` y el panel aparece de golpe.
+
+`Common/Ui/Actions/RowActions.razor` — la columna «Acciones» de todas las
+tablas. Recibe una lista de `RowAction` (texto, icono, tono, qué hace, y si está
+desactivada con su motivo). Hasta tres son botones de icono; con cuatro o más
+van todas a un menú de tres puntos, cada una con icono, texto y color. El color
+sale del tono y de ningún otro sitio:
+
+| Tono | Color | Para |
+|---|---|---|
+| `View` | `primary` | Ver detalle, JSON, comprobante, galería |
+| `Edit` | `info` | Editar, configurar, horarios |
+| `Utility` | `dark` (gris) | Copiar, duplicar, QR, compartir |
+| `Positive` | `success` | Avanzar, confirmar, entregar, probar, reintentar |
+| `Caution` | `warning` | No-show, mantenimiento, regenerar token, liberar |
+| `Danger` | `danger` | Eliminar, cancelar, devolver dinero |
+
+Dos detalles. Una acción que solo cambia el estado de la propia tabla (el
+«¿Eliminar?» en la fila) tiene que llamar a `StateHasChanged()`: el clic llega
+desde `RowActions`, y Blazor repinta el componente que recibe el evento, no a su
+padre. Y el menú usa `strategy: fixed` para que `.table-responsive` no lo
+recorte en la última fila.
 
 `wwwroot/assets/css/aurastay.css` — lo poco que no cabe en CSS aislado de
 componente: el calendario de Flatpickr se monta al final del `<body>`, fuera del

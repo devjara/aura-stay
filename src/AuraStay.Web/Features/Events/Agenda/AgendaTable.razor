@@ -81,23 +81,11 @@
                                 </td>
 
                                 <td class="text-end">
-                                    <div class="btn-list">
-                                        <button type="button" class="btn btn-icon btn-sm btn-light"
-                                                title="Editar" @onclick="() => OnEdit.InvokeAsync(row)">
-                                            <i class="ti ti-pencil"></i>
-                                        </button>
-
-                                        <button type="button" class="btn btn-icon btn-sm btn-light"
-                                                title="Duplicar al día siguiente, como borrador"
-                                                @onclick="() => OnDuplicate.InvokeAsync(row)">
-                                            <i class="ti ti-copy"></i>
-                                        </button>
-
-                                        <button type="button" class="btn btn-icon btn-sm btn-light text-danger"
-                                                title="Eliminar" @onclick="() => OnDelete.InvokeAsync(row)">
-                                            <i class="ti ti-trash"></i>
-                                        </button>
-                                    </div>
+                                    <RowActions MenuLabel="@($"Acciones de {row.Title}")" Actions="@([
+                                        new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(row), AriaLabel: $"Editar {row.Title}"),
+                                        new("Duplicar al día siguiente, como borrador", "ti ti-copy", ActionTone.Utility, () => OnDuplicate.InvokeAsync(row), AriaLabel: $"Duplicar {row.Title}"),
+                                        new("Eliminar", "ti ti-trash", ActionTone.Danger, () => OnDelete.InvokeAsync(row), AriaLabel: $"Eliminar {row.Title}"),
+                                    ])" />
                                 </td>
                             </tr>
                         }

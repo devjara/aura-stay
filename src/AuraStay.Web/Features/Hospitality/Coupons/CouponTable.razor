@@ -183,37 +183,16 @@
                                     }
                                     else
                                     {
-                                        <div class="btn-list d-inline-flex align-items-center">
-                                            <button type="button" class="btn btn-sm btn-primary-light"
-                                                    @onclick="() => OnEdit.InvokeAsync(coupon)">
-                                                <i class="ti ti-pencil me-1"></i>Editar
-                                            </button>
-                                            <button type="button" class="btn btn-sm btn-icon btn-light"
-                                                    title="Duplicar"
-                                                    @onclick="() => OnDuplicate.InvokeAsync(coupon)">
-                                                <i class="ti ti-copy"></i>
-                                            </button>
-
-                                            @if (coupon.CanDelete)
-                                            {
-                                                <button type="button" class="btn btn-sm btn-icon btn-light"
-                                                        title="Eliminar"
-                                                        @onclick="() => _pendingDelete = coupon.Id">
-                                                    <i class="ti ti-trash"></i>
-                                                </button>
-                                            }
-                                            else
-                                            {
-                                                @* Deshabilitado y diciendo por qué, no
-                                                   escondido: un botón que desaparece en
-                                                   unas filas y no en otras parece un
-                                                   fallo de pintado. *@
-                                                <button type="button" class="btn btn-sm btn-icon btn-light" disabled
-                                                        title="Ya fue redimido; desactívalo en su lugar">
-                                                    <i class="ti ti-trash"></i>
-                                                </button>
-                                            }
-                                        </div>
+                                        @* Eliminar se deshabilita diciendo por
+                                           qué, no se esconde: un botón que
+                                           desaparece en unas filas y no en
+                                           otras parece un fallo de pintado. *@
+                                        <RowActions MenuLabel="@($"Acciones de {coupon.Code}")" Actions="@([
+                                            new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(coupon), AriaLabel: $"Editar {coupon.Code}"),
+                                            new("Duplicar", "ti ti-copy", ActionTone.Utility, () => OnDuplicate.InvokeAsync(coupon), AriaLabel: $"Duplicar {coupon.Code}"),
+                                            new("Eliminar", "ti ti-trash", ActionTone.Danger, () => AskDelete(coupon.Id),
+                                                !coupon.CanDelete, coupon.CanDelete ? null : "Ya fue redimido; desactívalo en su lugar", $"Eliminar {coupon.Code}"),
+                                        ])" />
                                     }
                                 </td>
                             </tr>
@@ -245,6 +224,16 @@
     public EventCallback<(PromoCode Coupon, bool IsActive)> OnToggleActive { get; set; }
 
     private Guid? _pendingDelete;
+
+    // La confirmación vive en esta tabla, pero el clic llega desde
+    // RowActions: sin StateHasChanged solo se repinta el botón y la fila
+    // nunca enseña el «¿Eliminar?».
+    private Task AskDelete(Guid id)
+    {
+        _pendingDelete = id;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
     private Guid? _justCopied;
 
     /// <summary>

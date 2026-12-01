@@ -174,51 +174,7 @@
                                     }
                                     else
                                     {
-                                        <div class="btn-list d-inline-flex align-items-center">
-                                            <button type="button" class="btn btn-sm btn-primary-light"
-                                                    @onclick="() => OnEdit.InvokeAsync(unit)">
-                                                <i class="ti ti-pencil me-1"></i>Editar
-                                            </button>
-
-                                            @* Atajo a la galería: abre el mismo modal
-                                               directamente en la pestaña de fotos.
-                                               Es la tarea más repetida del
-                                               inventario y llegar a ella costaba dos
-                                               clics y encontrar la pestaña. *@
-                                            <button type="button" class="btn btn-sm btn-icon btn-light"
-                                                    title="@($"Galería de {unit.Name}")"
-                                                    @onclick="() => OnGallery.InvokeAsync(unit)">
-                                                <i class="ti ti-photo"></i>
-                                            </button>
-
-                                            <button type="button" class="btn btn-sm btn-icon btn-light"
-                                                    title="Duplicar"
-                                                    @onclick="() => OnDuplicate.InvokeAsync(unit)">
-                                                <i class="ti ti-copy"></i>
-                                            </button>
-
-                                            <UnitStatusMenu Unit="unit" OnChange="OnChangeStatus" />
-
-                                            @if (unit.CanDelete)
-                                            {
-                                                <button type="button" class="btn btn-sm btn-icon btn-light"
-                                                        title="Eliminar"
-                                                        @onclick="() => _pendingDelete = unit.Id">
-                                                    <i class="ti ti-trash"></i>
-                                                </button>
-                                            }
-                                            else
-                                            {
-                                                @* Deshabilitado y diciendo por qué, no
-                                                   escondido: un botón que desaparece
-                                                   en unas filas y no en otras parece
-                                                   un fallo de pintado. *@
-                                                <button type="button" class="btn btn-sm btn-icon btn-light" disabled
-                                                        title="@($"Tiene {unit.BookingsEver} reservas en su historial; márcala como inactiva en su lugar")">
-                                                    <i class="ti ti-trash"></i>
-                                                </button>
-                                            }
-                                        </div>
+                                        <RowActions MenuLabel="@($"Acciones de {unit.Name}")" Actions="ActionsFor(unit)" />
                                     }
                                 </td>
                             </tr>
@@ -231,6 +187,36 @@
 </div>
 
 @code {
+    /// <summary>Las acciones de una unidad: siempre más de tres, así que van al menú.</summary>
+    /// <remarks>
+    /// <para>
+    /// La galería es un atajo al mismo modal, abierto en la pestaña de fotos:
+    /// es la tarea más repetida del inventario.
+    /// </para>
+    /// <para>
+    /// Los tres estados van como opciones y no como interruptor, porque
+    /// «mantenimiento» e «inactiva» no son lo mismo: una sigue en el
+    /// calendario y la otra no. El estado actual queda desactivado en vez de
+    /// oculto, para que la lista no cambie de tamaño según la fila. Eliminar
+    /// también se desactiva diciendo por qué, no desaparece.
+    /// </para>
+    /// </remarks>
+    private IEnumerable<RowAction?> ActionsFor(StayUnit unit) =>
+    [
+        new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(unit), AriaLabel: $"Editar {unit.Name}"),
+        new("Galería de fotos", "ti ti-photo", ActionTone.View, () => OnGallery.InvokeAsync(unit), AriaLabel: $"Galería de {unit.Name}"),
+        new("Duplicar", "ti ti-copy", ActionTone.Utility, () => OnDuplicate.InvokeAsync(unit), AriaLabel: $"Duplicar {unit.Name}"),
+        .. Enum.GetValues<D.UnitStatus>().Select(status => new RowAction(
+            $"Marcar como {status.Label().ToLowerInvariant()}", status.Icon(),
+            status == D.UnitStatus.Active ? ActionTone.Positive : ActionTone.Caution,
+            () => OnChangeStatus.InvokeAsync((unit, status)),
+            status == unit.Status, status == unit.Status ? "Es su estado actual" : status.Caption(),
+            $"Marcar {unit.Name} como {status.Label().ToLowerInvariant()}")),
+        new("Eliminar", "ti ti-trash", ActionTone.Danger, () => AskDelete(unit.Id),
+            !unit.CanDelete, unit.CanDelete ? null : $"Tiene {unit.BookingsEver} reservas en su historial; márcala como inactiva en su lugar",
+            $"Eliminar {unit.Name}"),
+    ];
+
     [Parameter, EditorRequired]
     public IReadOnlyList<StayUnit> Units { get; set; } = [];
 
@@ -250,6 +236,16 @@
     public EventCallback<(StayUnit Unit, D.UnitStatus Status)> OnChangeStatus { get; set; }
 
     private Guid? _pendingDelete;
+
+    // La confirmación vive en esta tabla, pero el clic llega desde
+    // RowActions: sin StateHasChanged solo se repinta el botón y la fila
+    // nunca enseña el «¿Eliminar?».
+    private Task AskDelete(Guid id)
+    {
+        _pendingDelete = id;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
 
     /// <summary>
     /// Suelta la confirmación pendiente cuando cambia la lista.

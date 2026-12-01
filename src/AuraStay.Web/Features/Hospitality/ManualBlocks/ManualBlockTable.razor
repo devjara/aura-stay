@@ -118,31 +118,15 @@
                                 </td>
 
                                 <td class="text-end" @onclick:stopPropagation="true">
-                                    <div class="btn-list d-inline-flex align-items-center">
-                                        <button type="button" class="btn btn-sm btn-primary-light"
-                                                @onclick="() => OnEdit.InvokeAsync(block)">
-                                            <i class="ti ti-pencil me-1"></i>Editar
-                                        </button>
-
-                                        @if (phase is BlockPhase.Finished)
-                                        {
-                                            @* Ya terminó: no hay nada que devolver a la venta,
-                                               lo que se pide es quitar el registro. *@
-                                            <button type="button" class="btn btn-sm btn-light"
-                                                    title="Quitar del historial"
-                                                    @onclick="() => OnRelease.InvokeAsync(block)">
-                                                <i class="ti ti-trash me-1"></i>Quitar
-                                            </button>
-                                        }
-                                        else
-                                        {
-                                            <button type="button" class="btn btn-sm btn-outline-danger"
-                                                    title="@ReleaseHint(block, phase)"
-                                                    @onclick="() => OnRelease.InvokeAsync(block)">
-                                                <i class="ti ti-lock-open me-1"></i>Liberar
-                                            </button>
-                                        }
-                                    </div>
+                                    @* Un bloqueo terminado no tiene nada que
+                                       devolver a la venta: lo que se pide es
+                                       quitar el registro. *@
+                                    <RowActions MenuLabel="@($"Acciones del bloqueo de {block.UnitName}")" Actions="@([
+                                        new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(block), AriaLabel: $"Editar el bloqueo de {block.UnitName}"),
+                                        phase is BlockPhase.Finished
+                                            ? new("Quitar del historial", "ti ti-trash", ActionTone.Danger, () => OnRelease.InvokeAsync(block), AriaLabel: $"Quitar del historial el bloqueo de {block.UnitName}")
+                                            : new("Liberar", "ti ti-lock-open", ActionTone.Caution, () => OnRelease.InvokeAsync(block), Hint: ReleaseHint(block, phase), AriaLabel: $"Liberar el bloqueo de {block.UnitName}"),
+                                    ])" />
                                 </td>
                             </tr>
                         }

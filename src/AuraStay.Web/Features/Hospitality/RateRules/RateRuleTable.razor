@@ -152,22 +152,11 @@
                                     }
                                     else
                                     {
-                                        <div class="btn-list d-inline-flex align-items-center">
-                                            <button type="button" class="btn btn-sm btn-primary-light"
-                                                    @onclick="() => OnEdit.InvokeAsync(rule)">
-                                                <i class="ti ti-pencil me-1"></i>Editar
-                                            </button>
-                                            <button type="button" class="btn btn-sm btn-icon btn-light"
-                                                    title="Duplicar en otras unidades"
-                                                    @onclick="() => OnDuplicate.InvokeAsync(rule)">
-                                                <i class="ti ti-copy"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-sm btn-icon btn-light"
-                                                    title="Eliminar"
-                                                    @onclick="() => _pendingDelete = rule.Id">
-                                                <i class="ti ti-trash"></i>
-                                            </button>
-                                        </div>
+                                        <RowActions MenuLabel="@($"Acciones de {rule.Name}")" Actions="@([
+                                            new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(rule), AriaLabel: $"Editar {rule.Name}"),
+                                            new("Duplicar en otras unidades", "ti ti-copy", ActionTone.Utility, () => OnDuplicate.InvokeAsync(rule), AriaLabel: $"Duplicar {rule.Name}"),
+                                            new("Eliminar", "ti ti-trash", ActionTone.Danger, () => AskDelete(rule.Id), AriaLabel: $"Eliminar {rule.Name}"),
+                                        ])" />
                                     }
                                 </td>
                             </tr>
@@ -238,6 +227,16 @@
 
     /// <summary>Fila esperando confirmación de borrado. Solo una a la vez.</summary>
     private Guid? _pendingDelete;
+
+    // La confirmación vive en esta tabla, pero el clic llega desde
+    // RowActions: sin StateHasChanged solo se repinta el botón y la fila
+    // nunca enseña el «¿Eliminar?».
+    private Task AskDelete(Guid id)
+    {
+        _pendingDelete = id;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
 
     private int TotalPages => Math.Max(1, (int)Math.Ceiling(Rules.Count / (double)PageSize));
     private int FirstIndex => (CurrentPage - 1) * PageSize;

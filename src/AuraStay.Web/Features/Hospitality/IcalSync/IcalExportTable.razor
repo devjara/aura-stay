@@ -76,35 +76,17 @@
                                 </td>
 
                                 <td class="text-end">
-                                    <div class="btn-list">
-                                        <button type="button" class="btn btn-sm @(Copied == unit.UnitId ? "btn-success" : "btn-light")"
-                                                title="@(unit.HasLink ? "Copiar el enlace" : "Genera el enlace y cópialo")"
-                                                @onclick="() => OnCopy.InvokeAsync(unit)">
-                                            @if (Copied == unit.UnitId)
-                                            {
-                                                <i class="ti ti-check me-1"></i>
-                                                <text>Copiado</text>
-                                            }
-                                            else
-                                            {
-                                                <i class="ti ti-copy me-1"></i>
-                                                <text>@(unit.HasLink ? "Copiar enlace" : "Generar y copiar")</text>
-                                            }
-                                        </button>
-
-                                        <button type="button" class="btn btn-sm btn-light"
-                                                title="Ver el .ics que recibiría la OTA"
-                                                @onclick="() => OnPreview.InvokeAsync(unit)">
-                                            <i class="ti ti-eye me-1"></i>Vista previa
-                                        </button>
-
-                                        <button type="button" class="btn btn-icon btn-sm btn-light text-warning"
-                                                disabled="@(!unit.HasLink)"
-                                                title="@(unit.HasLink ? "Regenerar el token" : "Todavía no hay token que regenerar")"
-                                                @onclick="() => OnRegenerate.InvokeAsync(unit)">
-                                            <i class="ti ti-refresh-dot"></i>
-                                        </button>
-                                    </div>
+                                    @* Al copiar, el botón pasa a verde con una
+                                       palomita: es la única señal de que el
+                                       portapapeles ya tiene el enlace. *@
+                                    <RowActions MenuLabel="@($"Acciones de {unit.UnitName}")" Actions="@([
+                                        Copied == unit.UnitId
+                                            ? new("Copiado", "ti ti-check", ActionTone.Positive, () => OnCopy.InvokeAsync(unit), AriaLabel: $"Enlace de {unit.UnitName} copiado")
+                                            : new(unit.HasLink ? "Copiar enlace" : "Generar y copiar", "ti ti-copy", ActionTone.Utility, () => OnCopy.InvokeAsync(unit), AriaLabel: $"Copiar el enlace de {unit.UnitName}"),
+                                        new("Vista previa del .ics que recibiría la OTA", "ti ti-eye", ActionTone.View, () => OnPreview.InvokeAsync(unit), AriaLabel: $"Vista previa de {unit.UnitName}"),
+                                        new("Regenerar el token", "ti ti-refresh-dot", ActionTone.Caution, () => OnRegenerate.InvokeAsync(unit),
+                                            !unit.HasLink, unit.HasLink ? null : "Todavía no hay token que regenerar", $"Regenerar el token de {unit.UnitName}"),
+                                    ])" />
                                 </td>
                             </tr>
                         }

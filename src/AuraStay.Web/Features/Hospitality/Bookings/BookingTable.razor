@@ -104,37 +104,7 @@
                                 </td>
 
                                 <td class="text-end" @onclick:stopPropagation="true">
-                                    <div class="btn-list d-inline-flex align-items-center">
-                                        <button type="button" class="btn btn-sm btn-primary-light"
-                                                @onclick="() => OnSelect.InvokeAsync(booking)">
-                                            Ver detalle
-                                        </button>
-
-                                        @{
-                                            var next = BookingLifecycle.NextSuggested(booking.Status);
-                                        }
-                                        @if (next is not null)
-                                        {
-                                            <div class="dropdown">
-                                                <button class="btn btn-sm btn-icon btn-light" type="button"
-                                                        data-bs-toggle="dropdown" aria-expanded="false"
-                                                        aria-label="Acciones rápidas">
-                                                    <i class="ti ti-dots-vertical"></i>
-                                                </button>
-                                                <ul class="dropdown-menu dropdown-menu-end">
-                                                    @foreach (var transition in BookingLifecycle.AllowedFrom(booking.Status))
-                                                    {
-                                                        <li @key="transition.Target">
-                                                            <button class="dropdown-item" type="button"
-                                                                    @onclick="() => OnTransition.InvokeAsync((booking, transition.Target))">
-                                                                <i class="@transition.Icon me-2"></i>@transition.Label
-                                                            </button>
-                                                        </li>
-                                                    }
-                                                </ul>
-                                            </div>
-                                        }
-                                    </div>
+                                    <RowActions MenuLabel="@($"Acciones de {booking.Code}")" Actions="ActionsFor(booking)" />
                                 </td>
                             </tr>
                         }
@@ -168,6 +138,17 @@
 </div>
 
 @code {
+    // El detalle y las transiciones que permite el estado: como mucho tres,
+    // así que van como botones. Cancelar es rojo; el resto avanza la reserva.
+    private IEnumerable<RowAction?> ActionsFor(Booking booking) =>
+        BookingLifecycle.AllowedFrom(booking.Status)
+            .Select(t => new RowAction(t.Label, t.Icon,
+                t.Target == BookingStatus.Cancelled ? ActionTone.Danger : ActionTone.Positive,
+                () => OnTransition.InvokeAsync((booking, t.Target)),
+                AriaLabel: $"{t.Label} {booking.Code}"))
+            .Prepend(new RowAction("Ver detalle", "ti ti-eye", ActionTone.View,
+                () => OnSelect.InvokeAsync(booking), AriaLabel: $"Ver detalle de {booking.Code}"));
+
     private const int PageSize = 8;
 
     [Parameter, EditorRequired]

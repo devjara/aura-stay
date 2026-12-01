@@ -149,46 +149,18 @@
                                     }
                                     else
                                     {
-                                        <div class="btn-list justify-content-end">
-                                            <button type="button" class="btn btn-sm btn-light"
-                                                    @onclick="() => OnEdit.InvokeAsync(venue)">
-                                                <i class="ti ti-pencil me-1"></i>Editar
-                                            </button>
-
-                                            <button type="button" class="btn btn-sm btn-icon btn-light"
-                                                    title="Horarios por turno"
-                                                    aria-label="@($"Editar los horarios de {venue.Name}")"
-                                                    @onclick="() => OnEditSchedules.InvokeAsync(venue)">
-                                                <i class="ti ti-clock-hour-4"></i>
-                                            </button>
-
-                                            <button type="button" class="btn btn-sm btn-light"
-                                                    title="Ir a la carta de este restaurante"
-                                                    @onclick="() => OnViewMenu.InvokeAsync(venue)">
-                                                <i class="ti ti-book me-1"></i>Ver carta
-                                            </button>
-
-                                            @if (venue.CanDelete)
-                                            {
-                                                <button type="button" class="btn btn-sm btn-icon btn-light"
-                                                        title="Eliminar"
-                                                        @onclick="() => _pendingDelete = venue.Id">
-                                                    <i class="ti ti-trash"></i>
-                                                </button>
-                                            }
-                                            else
-                                            {
-                                                @* Deshabilitado y diciendo por qué,
-                                                   no escondido: un botón que falta
-                                                   se lee como un fallo de permisos.
-                                                   Es el DeleteBehavior.Restrict de
-                                                   las reservas de mesa. *@
-                                                <button type="button" class="btn btn-sm btn-icon btn-light" disabled
-                                                        title="Tiene reservas de mesa registradas; desactívalo en su lugar">
-                                                    <i class="ti ti-trash"></i>
-                                                </button>
-                                            }
-                                        </div>
+                                        @* Eliminar se deshabilita diciendo por
+                                           qué, no se esconde: un botón que falta
+                                           se lee como un fallo de permisos. Es el
+                                           DeleteBehavior.Restrict de las reservas
+                                           de mesa. *@
+                                        <RowActions MenuLabel="@($"Acciones de {venue.Name}")" Actions="@([
+                                            new("Ver carta", "ti ti-book", ActionTone.View, () => OnViewMenu.InvokeAsync(venue), Hint: "Ir a la carta de este restaurante", AriaLabel: $"Ver la carta de {venue.Name}"),
+                                            new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(venue), AriaLabel: $"Editar {venue.Name}"),
+                                            new("Horarios por turno", "ti ti-clock-hour-4", ActionTone.Edit, () => OnEditSchedules.InvokeAsync(venue), AriaLabel: $"Editar los horarios de {venue.Name}"),
+                                            new("Eliminar", "ti ti-trash", ActionTone.Danger, () => AskDelete(venue.Id),
+                                                !venue.CanDelete, venue.CanDelete ? null : "Tiene reservas de mesa registradas; desactívalo en su lugar", $"Eliminar {venue.Name}"),
+                                        ])" />
                                     }
                                 </td>
                             </tr>
@@ -230,6 +202,16 @@
     public EventCallback<(Venue Venue, bool Active)> OnToggleActive { get; set; }
 
     private Guid? _pendingDelete;
+
+    // La confirmación vive en esta tabla, pero el clic llega desde
+    // RowActions: sin StateHasChanged solo se repinta el botón y la fila
+    // nunca enseña el «¿Eliminar?».
+    private Task AskDelete(Guid id)
+    {
+        _pendingDelete = id;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
 
     /// <summary>
     /// Suelta la confirmación pendiente cuando cambia la lista.

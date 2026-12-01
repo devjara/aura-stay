@@ -1,0 +1,71 @@
+@* Las acciones de una fila, iguales en todas las tablas del panel.
+   Hasta tres, cada una es un botón de icono con el color de su tono: caben
+   sin ensanchar la columna y se pulsan de un clic. A partir de cuatro, los
+   botones dejan de leerse —cuatro iconos seguidos obligan a pasar el puntero
+   por encima para saber cuál es cuál— y van todas a un menú de tres puntos,
+   cada una con su icono, su texto y su color.
+   El menú usa `strategy: fixed`: dentro de `.table-responsive`, que recorta
+   lo que se sale, el menú de la última fila quedaba cortado. *@
+@if (Visible.Count == 0)
+{
+    <span class="text-muted fs-12">—</span>
+}
+else if (Visible.Count <= InlineLimit)
+{
+    <div class="d-inline-flex gap-1 align-items-center">
+        @foreach (var action in Visible)
+        {
+            var color = RowAction.Color(action.Tone);
+            <button type="button" class="btn btn-sm btn-icon btn-@color-light"
+                    title="@(action.Hint ?? action.Label)"
+                    aria-label="@(action.AriaLabel ?? action.Label)"
+                    disabled="@action.Disabled"
+                    @onclick="action.OnClick">
+                <i aria-hidden="true" class="@action.Icon"></i>
+            </button>
+        }
+    </div>
+}
+else
+{
+    <div class="dropdown d-inline-block">
+        <button type="button" class="btn btn-sm btn-icon btn-light" data-bs-toggle="dropdown"
+                data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false"
+                aria-label="@MenuLabel" title="Acciones">
+            <i aria-hidden="true" class="ti ti-dots-vertical"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end row-actions-menu">
+            @foreach (var action in Visible)
+            {
+                var color = RowAction.Color(action.Tone);
+                <li>
+                    <button type="button"
+                            class="dropdown-item d-flex align-items-center gap-2 @(action.Tone == ActionTone.Danger ? "text-danger" : "")"
+                            title="@action.Hint" aria-label="@(action.AriaLabel ?? action.Label)"
+                            disabled="@action.Disabled" @onclick="action.OnClick">
+                        <span class="avatar avatar-xs avatar-rounded bg-@color-transparent">
+                            <i aria-hidden="true" class="@action.Icon"></i>
+                        </span>
+                        <span>@action.Label</span>
+                    </button>
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    /// <summary>A partir de aquí, al menú.</summary>
+    public const int InlineLimit = 3;
+
+    [Parameter, EditorRequired]
+    public IEnumerable<RowAction?> Actions { get; set; } = [];
+
+    /// <summary>Etiqueta del botón de tres puntos, con el nombre de la fila.</summary>
+    [Parameter]
+    public string MenuLabel { get; set; } = "Más acciones";
+
+    // Se aceptan nulos para poder escribir `cond ? new(...) : null` en la
+    // lista sin un `if` alrededor de cada acción condicional.
+    private IReadOnlyList<RowAction> Visible => Actions.OfType<RowAction>().ToArray();
+}

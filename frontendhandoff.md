@@ -239,3 +239,30 @@ servicio real. Esto es lo que no encajaba con los datos reales:
   el resto del panel). Al cambiar un filtro vuelve a la primera página.
 - Todas las páginas del panel llevan `[Authorize(Policy = ModuleAccess.View…)]`.
   **Una página nueva tiene que llevarlo**: hay una prueba que falla si falta.
+
+### Convención nueva: las acciones de fila van con `RowActions`
+
+Desde el 1 de diciembre de 2026, ninguna tabla pinta sus botones de acción a
+mano. La columna «Acciones» es siempre:
+
+```razor
+<RowActions MenuLabel="@($"Acciones de {row.Name}")" Actions="@([
+    new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(row)),
+    new("Eliminar", "ti ti-trash", ActionTone.Danger, () => OnDelete.InvokeAsync(row),
+        !row.CanDelete, row.CanDelete ? null : "Por qué no se puede"),
+])" />
+```
+
+- **Hasta tres acciones**: botones de icono con el color de su tono.
+- **Cuatro o más**: menú de tres puntos con icono, texto y color.
+- El color lo da el tono (`View`, `Edit`, `Utility`, `Positive`, `Caution`,
+  `Danger`), nunca una clase `btn-*` escrita a mano. La tabla está en el README.
+- Una acción condicional es `cond ? new(...) : null`; los nulos se ignoran.
+- Lo que no se puede hacer se **desactiva diciendo por qué** (`Hint`), no se
+  esconde.
+
+Tercera trampa para la lista: una carpeta nueva con componentes `.razor`
+fuera de `Features/` o `Components/` necesita su `_Imports.razor` con
+`Microsoft.AspNetCore.Components.Web`. Sin él, `@onclick` se escribe como
+atributo HTML, compila sin warnings y el botón no hace nada. Ahora hay una
+prueba que lo detecta.

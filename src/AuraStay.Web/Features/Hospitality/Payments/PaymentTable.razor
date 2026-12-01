@@ -131,26 +131,16 @@ else
 
                                 <!-- Acciones -->
                                 <td class="text-end">
-                                    <div class="btn-list justify-content-end">
-                                        <button type="button" class="btn btn-sm btn-light"
-                                                title="Ver el detalle y el recibo"
-                                                @onclick="() => OnDetail.InvokeAsync(m)">
-                                            <i class="ti ti-eye me-1"></i>Ver detalle
-                                        </button>
-
-                                        @* Solo en cobros liquidados que no
-                                           sean ya un reembolso. Un pago
-                                           «Reembolsado» tampoco lo enseña:
-                                           ya se devolvió entero. *@
-                                        @if (m.CanRefund)
-                                        {
-                                            <button type="button" class="btn btn-sm btn-danger-light"
-                                                    title="Devolver dinero de este cobro"
-                                                    @onclick="() => OnRefund.InvokeAsync(m)">
-                                                <i class="ti ti-arrow-back-up"></i>
-                                            </button>
-                                        }
-                                    </div>
+                                    @* Devolver solo sale en cobros liquidados
+                                       que no sean ya un reembolso. Un pago
+                                       «Reembolsado» tampoco lo enseña: ya se
+                                       devolvió entero. *@
+                                    <RowActions MenuLabel="@($"Acciones del cobro de {m.GuestName}")" Actions="@([
+                                        new("Ver el detalle y el recibo", "ti ti-eye", ActionTone.View, () => OnDetail.InvokeAsync(m), AriaLabel: $"Ver el detalle del cobro de {m.GuestName}"),
+                                        m.CanRefund
+                                            ? new("Devolver dinero de este cobro", "ti ti-arrow-back-up", ActionTone.Danger, () => OnRefund.InvokeAsync(m), AriaLabel: $"Devolver dinero del cobro de {m.GuestName}")
+                                            : null,
+                                    ])" />
                                 </td>
                             </tr>
                         }

@@ -142,29 +142,13 @@
 
                                 <!-- Acciones -->
                                 <td class="text-end">
-                                    <div class="btn-list justify-content-end">
-                                        @if (!ticket.IsDelivered)
-                                        {
-                                            <button type="button" class="btn btn-sm btn-primary"
-                                                    @onclick="() => OnHandover.InvokeAsync(ticket)">
-                                                <i class="ti ti-scan me-1" aria-hidden="true"></i>Entregar / Escanear
-                                            </button>
-                                        }
-
-                                        <button type="button" class="btn btn-sm btn-icon btn-light"
-                                                title="Ver el comprobante térmico con su QR"
-                                                aria-label="Ticket QR del folio @ticket.Code"
-                                                @onclick="() => OnTicket.InvokeAsync(ticket)">
-                                            <i class="ti ti-qrcode" aria-hidden="true"></i>
-                                        </button>
-
-                                        <button type="button" class="btn btn-sm btn-icon btn-light text-success"
-                                                title="Copiar el comprobante para mandarlo por WhatsApp"
-                                                aria-label="Copiar comprobante de @ticket.Code"
-                                                @onclick="() => OnShare.InvokeAsync(ticket)">
-                                            <i class="ti ti-brand-whatsapp" aria-hidden="true"></i>
-                                        </button>
-                                    </div>
+                                    <RowActions MenuLabel="@($"Acciones del folio {ticket.Code}")" Actions="@([
+                                        ticket.IsDelivered
+                                            ? null
+                                            : new("Entregar / Escanear", "ti ti-scan", ActionTone.Positive, () => OnHandover.InvokeAsync(ticket), AriaLabel: $"Entregar el folio {ticket.Code}"),
+                                        new("Ver el comprobante térmico con su QR", "ti ti-qrcode", ActionTone.View, () => OnTicket.InvokeAsync(ticket), AriaLabel: $"Ticket QR del folio {ticket.Code}"),
+                                        new("Copiar el comprobante para mandarlo por WhatsApp", "ti ti-brand-whatsapp", ActionTone.Utility, () => OnShare.InvokeAsync(ticket), AriaLabel: $"Copiar comprobante de {ticket.Code}"),
+                                    ])" />
                                 </td>
                             </tr>
                         }

@@ -1,0 +1,101 @@
+using AuraStay.Web.Common.Ui.Actions;
+using Xunit;
+
+namespace AuraStay.Tests.Common;
+
+/// <summary>
+/// Las acciones de fila compartidas por todas las tablas, y la trampa de los
+/// `_Imports.razor` que las dejó sin funcionar la primera vez.
+/// </summary>
+public class RowActionsTests
+{
+    /// <summary>
+    /// El color es lo que homologa las tablas: cada tono tiene el suyo y
+    /// ninguno repite el rojo de Eliminar.
+    /// </summary>
+    [Theory]
+    [InlineData(ActionTone.View, "primary")]
+    [InlineData(ActionTone.Edit, "info")]
+    [InlineData(ActionTone.Utility, "dark")]
+    [InlineData(ActionTone.Positive, "success")]
+    [InlineData(ActionTone.Caution, "warning")]
+    [InlineData(ActionTone.Danger, "danger")]
+    public void Each_tone_maps_to_its_own_color(ActionTone tone, string color) =>
+        Assert.Equal(color, RowAction.Color(tone));
+
+    /// <summary>
+    /// Ningún tono sale en `secondary`: en Vyzor es rosa y, junto al rojo de
+    /// Eliminar, «Duplicar» parecía otra forma de borrar.
+    /// </summary>
+    [Fact]
+    public void No_tone_uses_the_pink_secondary_color() =>
+        Assert.DoesNotContain(Enum.GetValues<ActionTone>(), tone => RowAction.Color(tone) == "secondary");
+
+    /// <summary>A partir de cuatro, al menú de tres puntos.</summary>
+    [Fact]
+    public void More_than_three_actions_go_to_the_menu() =>
+        Assert.Equal(3, RowActions.InlineLimit);
+
+    /// <summary>
+    /// Todo componente tiene que ver `Microsoft.AspNetCore.Components.Web`
+    /// desde algún `_Imports.razor` de su carpeta o de las de arriba.
+    /// </summary>
+    /// <remarks>
+    /// Sin él, Razor no reconoce `@onclick` como directiva: lo escribe como un
+    /// atributo HTML literal, compila sin un solo warning, y el botón se pinta
+    /// y no hace nada. Pasó con `Common/Ui/Actions` y solo se vio pulsando en
+    /// el navegador.
+    /// </remarks>
+    [Fact]
+    public void Every_component_folder_sees_the_web_directives()
+    {
+        var web = FindWebProject();
+        var blind = Directory.EnumerateFiles(web, "*.razor", SearchOption.AllDirectories)
+            .Where(f => !IsBuildOutput(web, f))
+            .Select(Path.GetDirectoryName)
+            .Distinct()
+            .Where(dir => !SeesWebDirectives(web, dir!))
+            .Select(dir => Path.GetRelativePath(web, dir!))
+            .ToList();
+
+        Assert.True(blind.Count == 0,
+            $"Carpetas sin Microsoft.AspNetCore.Components.Web en ningún _Imports.razor: {string.Join(", ", blind)}");
+    }
+
+    private static bool SeesWebDirectives(string web, string dir)
+    {
+        for (var current = new DirectoryInfo(dir); current is not null; current = current.Parent)
+        {
+            var imports = Path.Combine(current.FullName, "_Imports.razor");
+            if (File.Exists(imports) &&
+                File.ReadAllLines(imports).Any(l => l.Trim() == "@using Microsoft.AspNetCore.Components.Web"))
+                return true;
+
+            if (string.Equals(current.FullName.TrimEnd(Path.DirectorySeparatorChar), web.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
+
+        return false;
+    }
+
+    private static bool IsBuildOutput(string web, string file)
+    {
+        var first = Path.GetRelativePath(web, file).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
+        return first is "bin" or "obj";
+    }
+
+    // Se sube desde este fichero fuente y no desde la carpeta de salida: las
+    // pruebas también se compilan fuera del repositorio cuando Visual Studio
+    // tiene el bin/ bloqueado.
+    private static string FindWebProject([System.Runtime.CompilerServices.CallerFilePath] string source = "")
+    {
+        for (var dir = new FileInfo(source).Directory; dir is not null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, "src", "AuraStay.Web");
+            if (File.Exists(Path.Combine(candidate, "AuraStay.Web.csproj")))
+                return candidate;
+        }
+
+        throw new InvalidOperationException("No se encontró src/AuraStay.Web subiendo desde la carpeta de las pruebas.");
+    }
+}

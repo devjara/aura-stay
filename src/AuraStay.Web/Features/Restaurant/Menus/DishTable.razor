@@ -159,26 +159,11 @@
                                     }
                                     else
                                     {
-                                        <div class="btn-list justify-content-end">
-                                            <button type="button" class="btn btn-sm btn-light"
-                                                    @onclick="() => OnEdit.InvokeAsync(dish)">
-                                                <i class="ti ti-pencil me-1"></i>Editar
-                                            </button>
-
-                                            <button type="button" class="btn btn-sm btn-icon btn-light"
-                                                    title="Duplicar. La copia entra agotada para que se pueda terminar de editar"
-                                                    aria-label="@($"Duplicar {dish.Name}")"
-                                                    @onclick="() => OnDuplicate.InvokeAsync(dish)">
-                                                <i class="ti ti-copy"></i>
-                                            </button>
-
-                                            <button type="button" class="btn btn-sm btn-icon btn-light"
-                                                    title="Eliminar"
-                                                    aria-label="@($"Eliminar {dish.Name}")"
-                                                    @onclick="() => _pendingDelete = dish.Id">
-                                                <i class="ti ti-trash"></i>
-                                            </button>
-                                        </div>
+                                        <RowActions MenuLabel="@($"Acciones de {dish.Name}")" Actions="@([
+                                            new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(dish), AriaLabel: $"Editar {dish.Name}"),
+                                            new("Duplicar. La copia entra agotada para que se pueda terminar de editar", "ti ti-copy", ActionTone.Utility, () => OnDuplicate.InvokeAsync(dish), AriaLabel: $"Duplicar {dish.Name}"),
+                                            new("Eliminar", "ti ti-trash", ActionTone.Danger, () => AskDelete(dish.Id), AriaLabel: $"Eliminar {dish.Name}"),
+                                        ])" />
                                     }
                                 </td>
                             </tr>
@@ -211,6 +196,16 @@
     public EventCallback<(Dish Dish, bool Available)> OnToggleAvailable { get; set; }
 
     private Guid? _pendingDelete;
+
+    // La confirmación vive en esta tabla, pero el clic llega desde
+    // RowActions: sin StateHasChanged solo se repinta el botón y la fila
+    // nunca enseña el «¿Eliminar?».
+    private Task AskDelete(Guid id)
+    {
+        _pendingDelete = id;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
 
     /// <summary>
     /// Suelta la confirmación pendiente cuando cambia la lista.

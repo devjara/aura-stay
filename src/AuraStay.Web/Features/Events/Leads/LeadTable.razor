@@ -116,71 +116,20 @@
                                     </span>
                                 </td>
 
-                                @* Misma forma que la columna de Reservaciones:
-                                   una acción principal con etiqueta y el resto
-                                   detrás de los tres puntos.
-
-                                   Antes eran tres botones grises iguales, y
-                                   tenían dos problemas. El de diseño: sin
-                                   jerarquía, los tres pedían la misma atención
-                                   y los dos de icono no decían qué hacían sin
-                                   pasar el ratón. El de maquetación: `btn-list`
-                                   es un flex de ancho completo, así que anulaba
-                                   el `text-end` de la celda y los dejaba
-                                   pegados a la izquierda mientras la cabecera
-                                   «Acciones» iba a la derecha. Lo arregla el
-                                   `d-inline-flex`, que es lo que Reservaciones
-                                   ya tenía. *@
+                                @* Cuatro acciones —detalle, avance, invitados y
+                                   editar—, así que van al menú de tres puntos
+                                   de `RowActions`, cada una con su icono y su
+                                   color. Sin avance posible quedan tres y salen
+                                   como botones. *@
                                 <td class="text-end">
-                                    <div class="btn-list d-inline-flex align-items-center">
-                                        <button type="button" class="btn btn-sm btn-primary-light"
-                                                @onclick="() => OnOpen.InvokeAsync(row)">
-                                            Ver detalle
-                                        </button>
-
-                                        <div class="dropdown">
-                                            <button class="btn btn-sm btn-icon btn-light" type="button"
-                                                    data-bs-toggle="dropdown" aria-expanded="false"
-                                                    aria-label="Más acciones de la solicitud">
-                                                <i class="ti ti-dots-vertical"></i>
-                                            </button>
-                                            <ul class="dropdown-menu dropdown-menu-end">
-
-                                                @* El avance va primero porque es
-                                                   el gesto que más se repite en
-                                                   una bandeja. Pasa a costar dos
-                                                   clics en vez de uno, que es el
-                                                   mismo trato que Reservaciones
-                                                   hace con sus transiciones: a
-                                                   cambio, el que queda a la vista
-                                                   lleva etiqueta y no hay que
-                                                   adivinar qué hace una flecha. *@
-                                                @if (NextStatus(row.Status) is { } next)
-                                                {
-                                                    <li>
-                                                        <button class="dropdown-item" type="button"
-                                                                @onclick="() => OnAdvance.InvokeAsync((row, next))">
-                                                            <i class="ti ti-arrow-right me-2"></i>Pasar a @StatusText.Label(next)
-                                                        </button>
-                                                    </li>
-                                                }
-
-                                                <li>
-                                                    <button class="dropdown-item" type="button"
-                                                            @onclick="() => OnGuests.InvokeAsync(row)">
-                                                        <i class="ti ti-users me-2"></i>Ver invitados
-                                                    </button>
-                                                </li>
-
-                                                <li>
-                                                    <button class="dropdown-item" type="button"
-                                                            @onclick="() => OnEdit.InvokeAsync(row)">
-                                                        <i class="ti ti-pencil me-2"></i>Editar solicitud
-                                                    </button>
-                                                </li>
-                                            </ul>
-                                        </div>
-                                    </div>
+                                    <RowActions MenuLabel="@($"Acciones de {row.Title}")" Actions="@([
+                                        new("Ver detalle", "ti ti-eye", ActionTone.View, () => OnOpen.InvokeAsync(row), AriaLabel: $"Ver detalle de {row.Title}"),
+                                        NextStatus(row.Status) is { } next
+                                            ? new($"Pasar a {StatusText.Label(next)}", "ti ti-arrow-right", ActionTone.Positive, () => OnAdvance.InvokeAsync((row, next)))
+                                            : null,
+                                        new("Ver invitados", "ti ti-users", ActionTone.Utility, () => OnGuests.InvokeAsync(row), AriaLabel: $"Ver invitados de {row.Title}"),
+                                        new("Editar solicitud", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(row), AriaLabel: $"Editar {row.Title}"),
+                                    ])" />
                                 </td>
                             </tr>
                         }

@@ -136,41 +136,22 @@
                                 </td>
 
                                 <td class="text-end">
-                                    <div class="btn-list d-inline-flex gap-1">
-
-                                        @if (row.QuickTarget is { } target)
-                                        {
-                                            <button type="button" class="btn btn-sm btn-primary-light"
-                                                    title="@row.QuickLabel"
-                                                    aria-label="@($"{row.QuickLabel} la mesa de {row.GuestName}")"
-                                                    @onclick="() => OnTransition.InvokeAsync((row.Id, target))">
-                                                <i class="@row.QuickIcon me-1"></i>@row.QuickLabel
-                                            </button>
-                                        }
-
-                                        <button type="button" class="btn btn-sm btn-light"
-                                                aria-label="@($"Editar la mesa de {row.GuestName}")"
-                                                @onclick="() => OnEdit.InvokeAsync(row)">
-                                            <i class="ti ti-pencil me-1"></i>Editar
-                                        </button>
-
-                                        @if (row.IsOpen)
-                                        {
-                                            <button type="button" class="btn btn-sm btn-icon btn-light"
-                                                    title="Marcar como no-show"
-                                                    aria-label="@($"Marcar como no-show la mesa de {row.GuestName}")"
-                                                    @onclick="() => OnTransition.InvokeAsync((row.Id, TableStatus.NoShow))">
-                                                <i class="ti ti-user-x text-danger"></i>
-                                            </button>
-
-                                            <button type="button" class="btn btn-sm btn-icon btn-light"
-                                                    title="Cancelar la reserva"
-                                                    aria-label="@($"Cancelar la mesa de {row.GuestName}")"
-                                                    @onclick="() => OnTransition.InvokeAsync((row.Id, TableStatus.Cancelled))">
-                                                <i class="ti ti-ban text-muted"></i>
-                                            </button>
-                                        }
-                                    </div>
+                                    @* Una mesa abierta suma cuatro acciones
+                                       —el siguiente paso, editar, no-show y
+                                       cancelar— y va al menú. Una cerrada solo
+                                       se edita. *@
+                                    <RowActions MenuLabel="@($"Acciones de la mesa de {row.GuestName}")" Actions="@([
+                                        row.QuickTarget is { } target
+                                            ? new(row.QuickLabel ?? "Siguiente paso", row.QuickIcon ?? "ti ti-arrow-right", ActionTone.Positive, () => OnTransition.InvokeAsync((row.Id, target)), AriaLabel: $"{row.QuickLabel} la mesa de {row.GuestName}")
+                                            : null,
+                                        new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(row), AriaLabel: $"Editar la mesa de {row.GuestName}"),
+                                        row.IsOpen
+                                            ? new("Marcar como no-show", "ti ti-user-x", ActionTone.Caution, () => OnTransition.InvokeAsync((row.Id, TableStatus.NoShow)), AriaLabel: $"Marcar como no-show la mesa de {row.GuestName}")
+                                            : null,
+                                        row.IsOpen
+                                            ? new("Cancelar la reserva", "ti ti-ban", ActionTone.Danger, () => OnTransition.InvokeAsync((row.Id, TableStatus.Cancelled)), AriaLabel: $"Cancelar la mesa de {row.GuestName}")
+                                            : null,
+                                    ])" />
                                 </td>
                             </tr>
                         }

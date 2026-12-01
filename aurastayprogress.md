@@ -4240,3 +4240,64 @@ resultados.
 Con Visual Studio depurando la app, el `bin/` estaba bloqueado. La compilación
 se comprobó con `-t:Compile` y las pruebas con
 `dotnet test --output <carpeta temporal>`: **1077/1077 en verde**, 0 warnings.
+
+---
+
+## 42 · Acciones de fila homologadas: `RowActions`
+
+Las 21 tablas del panel tenían cada una su manera de pintar las acciones:
+unas con «Editar» con texto y dos iconos grises, otras con «Ver detalle» y un
+menú de tres puntos, otras con iconos de colores sueltos (`text-danger` en una,
+`btn-danger-light` en otra, nada en la tercera).
+
+**La regla, pedida así:** hasta tres acciones, botones de icono; más de tres,
+todas al menú de tres puntos. En los dos casos, icono, acción y un color que
+depende de la acción.
+
+- `Common/Ui/Actions/RowAction.cs`: el registro (texto, icono, tono, qué hace,
+  desactivada y por qué) y `ActionTone`, que es lo único que decide el color.
+  `Utility` es `dark` y no `secondary`, porque en Vyzor `secondary` es rosa y
+  «Duplicar» parecía otra forma de borrar.
+- `Common/Ui/Actions/RowActions.razor`: el componente. El menú usa
+  `strategy: fixed` para no quedar recortado en la última fila.
+- Migradas: Usuarios, Placas, Tags, Agenda, Solicitudes, Extras, Reservaciones,
+  Cupones, iCal (exportar y calendarios), Bloqueos, Pagos, Reglas de tarifa,
+  Unidades, Objetos perdidos (tabla y galería), Guardaequipaje, reglas e
+  historial de Notificaciones, Platillos, Restaurantes y Reservas de mesa.
+- **Unidades**: el desplegable de estado (`UnitStatusMenu`) se fundió en el
+  menú de la fila. Ahora son siete opciones y el estado actual queda
+  desactivado. El componente viejo se borró.
+- En Reservaciones y Reservas de mesa la misma tabla mezcla filas con tres
+  botones y filas con menú, según el estado. Es la regla aplicada tal cual.
+
+### Dos fallos que solo se vieron pulsando
+
+1. **Ningún botón hacía nada.** `Common/Ui/Actions/` no tenía `_Imports.razor`,
+   y sin `Microsoft.AspNetCore.Components.Web` Razor escribe `@onclick` como un
+   atributo HTML literal, sin un solo warning. Es la misma trampa que ya
+   explicaba el `_Imports` de `Paging/`. Nueva prueba
+   `Every_component_folder_sees_the_web_directives`: falla si una carpeta con
+   `.razor` no tiene esa directiva en ningún `_Imports` de su carpeta o de las
+   de arriba.
+2. **El «¿Eliminar?» en la fila no salía.** El clic llega desde `RowActions`, y
+   Blazor repinta el componente que recibe el evento, no a su padre. Las
+   acciones que van a la página por `EventCallback` repintan bien. Las seis
+   tablas que confirman en la fila (Extras, Cupones, Tarifas, Unidades,
+   Platillos y Restaurantes) pasan por un `AskDelete` que llama a
+   `StateHasChanged()`.
+
+Probado en el navegador con una copia en el puerto 7299, compilada en una
+carpeta temporal porque Visual Studio tenía el `bin/` bloqueado:
+- Reglas de tarifa: tres botones de colores, el «¿Eliminar?» aparece y «No» lo
+  quita, y Editar abre el modal.
+- Unidades: menú de siete opciones, sin recortar, y su Editar abre el modal.
+- Solicitudes: menú en todas las filas.
+- Reservas de mesa: tres botones o menú según el estado.
+
+Se quedan fuera, a propósito, las vistas de tarjetas (Unidades y Restaurantes
+en tarjetas, el tablero de solicitudes, la agenda por franjas, las tarjetas de
+periféricos y webhooks). Sus botones llevan texto y no compiten por el ancho
+de una columna.
+
+**1086/1086 pruebas en verde**, 0 warnings, y el grep de idioma sin
+resultados.

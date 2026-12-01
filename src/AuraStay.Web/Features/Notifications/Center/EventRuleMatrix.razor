@@ -10,7 +10,10 @@
                 {
                     <td><div class="form-check form-switch mb-0"><input type="checkbox" role="switch" class="form-check-input" aria-label="@(ChannelLabel(channel) + ": " + rule.Name)" checked="@Enabled(rule, channel)" @onchange="e => OnChange.InvokeAsync(new(rule.Key, channel, e.Value is true))" /></div></td>
                 }
-                <td><div class="d-flex gap-1"><button type="button" class="btn btn-sm btn-light" title="Ver JSON" aria-label="Ver JSON de @rule.Name" @onclick="() => OnPayload.InvokeAsync(rule)"><i aria-hidden="true" class="ri-code-s-slash-line"></i></button><button type="button" class="btn btn-sm btn-primary-light" disabled="@(!rule.Active)" title="@(rule.Active ? "Disparar evento de prueba" : "Activa al menos un canal")" @onclick="() => OnTest.InvokeAsync(rule)"><i aria-hidden="true" class="ri-play-line me-1"></i>Probar</button></div></td>
+                <td><RowActions MenuLabel="@($"Acciones de {rule.Name}")" Actions="@([
+                new("Ver JSON", "ri-code-s-slash-line", ActionTone.View, () => OnPayload.InvokeAsync(rule), AriaLabel: $"Ver JSON de {rule.Name}"),
+                new("Disparar evento de prueba", "ri-play-line", ActionTone.Positive, () => OnTest.InvokeAsync(rule), !rule.Active, rule.Active ? null : "Activa al menos un canal", $"Probar {rule.Name}"),
+            ])" /></td>
             </tr>
         }
     }
