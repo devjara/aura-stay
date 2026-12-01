@@ -1022,3 +1022,33 @@ body:has(.access-modal) { overflow: hidden; }
     .offline-tabs .nav-link { white-space: nowrap; }
     .offline-filters > .form-select { flex: 1; max-width: none; min-width: 150px; }
 }
+
+/* Las conexiones unen los centros de los iconos, sin depender del alto del texto. */
+.offline-topology { position: relative; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 0; }
+.offline-topology .offline-node { padding: 8px 16px; }
+.offline-topology .offline-node > .avatar { width: 44px; height: 44px; flex-shrink: 0; }
+.offline-topology .offline-connection,
+.offline-topology.is-offline .offline-connection {
+    position: absolute; top: 29px; left: calc(16.666667% + 30px);
+    width: calc(33.333333% - 60px); height: 0; margin: 0;
+    background: none; border: 0; border-top: 2px solid var(--primary-color);
+    color: var(--primary-color);
+}
+.offline-topology .offline-connection:nth-child(4) { left: calc(50% + 30px); }
+.offline-topology.is-offline .offline-connection { border-top-style: dashed; border-top-color: rgb(var(--warning-rgb)); color: rgb(var(--warning-rgb)); }
+.offline-topology .offline-connection::after {
+    content: ""; position: absolute; right: 0; top: -1px; width: 8px; height: 8px;
+    border-top: 2px solid currentColor; border-right: 2px solid currentColor;
+    transform: translateY(-50%) rotate(45deg);
+}
+@media (max-width: 767.98px) {
+    .offline-topology { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
+    .offline-topology .offline-connection,
+    .offline-topology.is-offline .offline-connection,
+    .offline-topology .offline-connection:nth-child(4) {
+        position: relative; top: auto; left: auto; width: 0; height: 32px; margin: 0 auto;
+        border: 0; border-left: 2px solid var(--primary-color);
+    }
+    .offline-topology.is-offline .offline-connection { border-left-style: dashed; border-left-color: rgb(var(--warning-rgb)); }
+    .offline-topology .offline-connection::after { right: auto; top: auto; bottom: 0; left: -1px; transform: translateX(-50%) rotate(135deg); }
+}
