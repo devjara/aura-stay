@@ -136,9 +136,9 @@ else
                                        «Reembolsado» tampoco lo enseña: ya se
                                        devolvió entero. *@
                                     <RowActions MenuLabel="@($"Acciones del cobro de {m.GuestName}")" Actions="@([
-                                        new("Ver el detalle y el recibo", "ti ti-eye", ActionTone.View, () => OnDetail.InvokeAsync(m), AriaLabel: $"Ver el detalle del cobro de {m.GuestName}"),
+                                        new("Ver detalle", "ti ti-eye", ActionTone.View, () => OnDetail.InvokeAsync(m), Hint: "Ver el detalle y el recibo", AriaLabel: $"Ver el detalle del cobro de {m.GuestName}"),
                                         m.CanRefund
-                                            ? new("Devolver dinero de este cobro", "ti ti-arrow-back-up", ActionTone.Danger, () => OnRefund.InvokeAsync(m), AriaLabel: $"Devolver dinero del cobro de {m.GuestName}")
+                                            ? new("Devolver", "ti ti-arrow-back-up", ActionTone.Danger, () => OnRefund.InvokeAsync(m), Hint: "Devolver dinero de este cobro", AriaLabel: $"Devolver dinero del cobro de {m.GuestName}")
                                             : null,
                                     ])" />
                                 </td>

@@ -161,7 +161,7 @@
                                     {
                                         <RowActions MenuLabel="@($"Acciones de {dish.Name}")" Actions="@([
                                             new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(dish), AriaLabel: $"Editar {dish.Name}"),
-                                            new("Duplicar. La copia entra agotada para que se pueda terminar de editar", "ti ti-copy", ActionTone.Utility, () => OnDuplicate.InvokeAsync(dish), AriaLabel: $"Duplicar {dish.Name}"),
+                                            new("Duplicar", "ti ti-copy", ActionTone.Utility, () => OnDuplicate.InvokeAsync(dish), Hint: "La copia entra agotada para que se pueda terminar de editar", AriaLabel: $"Duplicar {dish.Name}"),
                                             new("Eliminar", "ti ti-trash", ActionTone.Danger, () => AskDelete(dish.Id), AriaLabel: $"Eliminar {dish.Name}"),
                                         ])" />
                                     }

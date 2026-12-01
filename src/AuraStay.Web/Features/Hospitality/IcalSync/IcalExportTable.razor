@@ -83,9 +83,9 @@
                                         Copied == unit.UnitId
                                             ? new("Copiado", "ti ti-check", ActionTone.Positive, () => OnCopy.InvokeAsync(unit), AriaLabel: $"Enlace de {unit.UnitName} copiado")
                                             : new(unit.HasLink ? "Copiar enlace" : "Generar y copiar", "ti ti-copy", ActionTone.Utility, () => OnCopy.InvokeAsync(unit), AriaLabel: $"Copiar el enlace de {unit.UnitName}"),
-                                        new("Vista previa del .ics que recibiría la OTA", "ti ti-eye", ActionTone.View, () => OnPreview.InvokeAsync(unit), AriaLabel: $"Vista previa de {unit.UnitName}"),
-                                        new("Regenerar el token", "ti ti-refresh-dot", ActionTone.Caution, () => OnRegenerate.InvokeAsync(unit),
-                                            !unit.HasLink, unit.HasLink ? null : "Todavía no hay token que regenerar", $"Regenerar el token de {unit.UnitName}"),
+                                        new("Vista previa", "ti ti-eye", ActionTone.View, () => OnPreview.InvokeAsync(unit), Hint: "Ver el .ics que recibiría la OTA", AriaLabel: $"Vista previa de {unit.UnitName}"),
+                                        new("Regenerar", "ti ti-refresh-dot", ActionTone.Caution, () => OnRegenerate.InvokeAsync(unit),
+                                            !unit.HasLink, unit.HasLink ? "Regenerar el token" : "Todavía no hay token que regenerar", $"Regenerar el token de {unit.UnitName}"),
                                     ])" />
                                 </td>
                             </tr>

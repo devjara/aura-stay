@@ -97,11 +97,11 @@
                                             @foreach (var move in MovesFrom(column))
                                             {
                                                 <button type="button"
-                                                        class="btn btn-icon btn-sm btn-light"
+                                                        class="btn btn-sm btn-@MoveColor(column, move)-light text-nowrap"
                                                         title="Pasar a @StatusText.Label(move)"
                                                         @key="move"
                                                         @onclick="() => OnMove.InvokeAsync((row, move))">
-                                                    <i class="@MoveIcon(column, move)"></i>
+                                                    <i class="@MoveIcon(column, move) me-1"></i>@StatusText.Label(move)
                                                 </button>
                                             }
                                         </span>
@@ -152,4 +152,11 @@
         : to == InquiryStatus.Confirmed ? "ti ti-circle-check"
         : from is InquiryStatus.Confirmed or InquiryStatus.Discarded ? "ti ti-arrow-back-up"
         : "ti ti-arrow-right";
+
+    // El mismo código de color que las acciones de las tablas: descartar es
+    // rojo, reabrir es ámbar y avanzar es verde.
+    private static string MoveColor(InquiryStatus from, InquiryStatus to) => RowAction.Color(
+        to == InquiryStatus.Discarded ? ActionTone.Danger
+        : from is InquiryStatus.Confirmed or InquiryStatus.Discarded ? ActionTone.Caution
+        : ActionTone.Positive);
 }

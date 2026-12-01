@@ -1,11 +1,11 @@
 <RowActions MenuLabel="@($"Acciones de {Item.Code}")" Actions="@([
     Item.Pending
         ? Item.Status == PropertyStatus.Found
-            ? new("Notificar al huésped", "ri-send-plane-line", ActionTone.Positive, () => OnAction.InvokeAsync(Item), AriaLabel: $"Notificar {Item.Code}")
-            : new("Registrar entrega", "ri-hand-heart-line", ActionTone.Positive, () => OnAction.InvokeAsync(Item), AriaLabel: $"Entregar {Item.Code}")
+            ? new("Notificar", "ri-send-plane-line", ActionTone.Positive, () => OnAction.InvokeAsync(Item), AriaLabel: $"Notificar {Item.Code}")
+            : new("Entregar", "ri-hand-heart-line", ActionTone.Positive, () => OnAction.InvokeAsync(Item), AriaLabel: $"Entregar {Item.Code}")
         : null,
-    new("Etiqueta QR", "ri-qr-code-line", ActionTone.Utility, () => OnLabel.InvokeAsync(Item), AriaLabel: $"Etiqueta QR de {Item.Code}"),
-    new("Ver / Editar", "ri-eye-line", ActionTone.View, () => OnDetail.InvokeAsync(Item), AriaLabel: $"Ver o editar {Item.Code}"),
+    new("Etiqueta", "ri-qr-code-line", ActionTone.Utility, () => OnLabel.InvokeAsync(Item), AriaLabel: $"Etiqueta QR de {Item.Code}"),
+    new("Ver", "ri-eye-line", ActionTone.View, () => OnDetail.InvokeAsync(Item), AriaLabel: $"Ver o editar {Item.Code}"),
 ])" />
 @code {
     [Parameter, EditorRequired] public LostPropertyCard Item { get; set; } = new();

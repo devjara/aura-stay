@@ -253,8 +253,9 @@ mano. La columna «Acciones» es siempre:
 ])" />
 ```
 
-- **Hasta tres acciones**: botones de icono con el color de su tono.
+- **Hasta tres acciones**: botones con icono, texto y el color de su tono.
 - **Cuatro o más**: menú de tres puntos con icono, texto y color.
+- Las etiquetas son de una o dos palabras; la explicación larga va en `Hint`.
 - El color lo da el tono (`View`, `Edit`, `Utility`, `Positive`, `Caution`,
   `Danger`), nunca una clase `btn-*` escrita a mano. La tabla está en el README.
 - Una acción condicional es `cond ? new(...) : null`; los nulos se ignoran.
@@ -266,3 +267,10 @@ fuera de `Features/` o `Components/` necesita su `_Imports.razor` con
 `Microsoft.AspNetCore.Components.Web`. Sin él, `@onclick` se escribe como
 atributo HTML, compila sin warnings y el botón no hace nada. Ahora hay una
 prueba que lo detecta.
+
+**Fuera de las tablas, lo mismo.** Un botón que es una acción (limpiar
+filtros, editar, eliminar, copiar, agregar, quitar, deshacer, marcar leída)
+lleva icono **y** texto, con el color de su tono. Solo se quedan en icono los
+controles: flechas de anterior/siguiente, los +/− de cantidad, el ojo de
+mostrar contraseña, cerrar un popover, el cambio tabla/tarjetas y el
+reordenado de fotos.

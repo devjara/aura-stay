@@ -124,7 +124,7 @@
                                     <RowActions MenuLabel="@($"Acciones del bloqueo de {block.UnitName}")" Actions="@([
                                         new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(block), AriaLabel: $"Editar el bloqueo de {block.UnitName}"),
                                         phase is BlockPhase.Finished
-                                            ? new("Quitar del historial", "ti ti-trash", ActionTone.Danger, () => OnRelease.InvokeAsync(block), AriaLabel: $"Quitar del historial el bloqueo de {block.UnitName}")
+                                            ? new("Quitar", "ti ti-trash", ActionTone.Danger, () => OnRelease.InvokeAsync(block), Hint: "Quitar del historial", AriaLabel: $"Quitar del historial el bloqueo de {block.UnitName}")
                                             : new("Liberar", "ti ti-lock-open", ActionTone.Caution, () => OnRelease.InvokeAsync(block), Hint: ReleaseHint(block, phase), AriaLabel: $"Liberar el bloqueo de {block.UnitName}"),
                                     ])" />
                                 </td>

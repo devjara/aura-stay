@@ -157,7 +157,7 @@
                                         <RowActions MenuLabel="@($"Acciones de {venue.Name}")" Actions="@([
                                             new("Ver carta", "ti ti-book", ActionTone.View, () => OnViewMenu.InvokeAsync(venue), Hint: "Ir a la carta de este restaurante", AriaLabel: $"Ver la carta de {venue.Name}"),
                                             new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(venue), AriaLabel: $"Editar {venue.Name}"),
-                                            new("Horarios por turno", "ti ti-clock-hour-4", ActionTone.Edit, () => OnEditSchedules.InvokeAsync(venue), AriaLabel: $"Editar los horarios de {venue.Name}"),
+                                            new("Horarios", "ti ti-clock-hour-4", ActionTone.Edit, () => OnEditSchedules.InvokeAsync(venue), Hint: "Horarios por turno", AriaLabel: $"Editar los horarios de {venue.Name}"),
                                             new("Eliminar", "ti ti-trash", ActionTone.Danger, () => AskDelete(venue.Id),
                                                 !venue.CanDelete, venue.CanDelete ? null : "Tiene reservas de mesa registradas; desactívalo en su lugar", $"Eliminar {venue.Name}"),
                                         ])" />

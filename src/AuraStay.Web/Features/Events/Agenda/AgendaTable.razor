@@ -83,7 +83,7 @@
                                 <td class="text-end">
                                     <RowActions MenuLabel="@($"Acciones de {row.Title}")" Actions="@([
                                         new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(row), AriaLabel: $"Editar {row.Title}"),
-                                        new("Duplicar al día siguiente, como borrador", "ti ti-copy", ActionTone.Utility, () => OnDuplicate.InvokeAsync(row), AriaLabel: $"Duplicar {row.Title}"),
+                                        new("Duplicar", "ti ti-copy", ActionTone.Utility, () => OnDuplicate.InvokeAsync(row), Hint: "Duplicar al día siguiente, como borrador", AriaLabel: $"Duplicar {row.Title}"),
                                         new("Eliminar", "ti ti-trash", ActionTone.Danger, () => OnDelete.InvokeAsync(row), AriaLabel: $"Eliminar {row.Title}"),
                                     ])" />
                                 </td>

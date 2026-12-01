@@ -154,7 +154,7 @@
                                     {
                                         <RowActions MenuLabel="@($"Acciones de {rule.Name}")" Actions="@([
                                             new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(rule), AriaLabel: $"Editar {rule.Name}"),
-                                            new("Duplicar en otras unidades", "ti ti-copy", ActionTone.Utility, () => OnDuplicate.InvokeAsync(rule), AriaLabel: $"Duplicar {rule.Name}"),
+                                            new("Duplicar", "ti ti-copy", ActionTone.Utility, () => OnDuplicate.InvokeAsync(rule), Hint: "Duplicar en otras unidades", AriaLabel: $"Duplicar {rule.Name}"),
                                             new("Eliminar", "ti ti-trash", ActionTone.Danger, () => AskDelete(rule.Id), AriaLabel: $"Eliminar {rule.Name}"),
                                         ])" />
                                     }

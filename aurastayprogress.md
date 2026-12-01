@@ -4301,3 +4301,43 @@ de una columna.
 
 **1086/1086 pruebas en verde**, 0 warnings, y el grep de idioma sin
 resultados.
+
+---
+
+## 43 · Icono y texto en toda acción
+
+Corrección al apartado 42: los botones de icono solos no bastaban. **Toda
+acción lleva icono + texto + color**, dentro y fuera de las tablas.
+
+- `RowActions` pinta los botones con su etiqueta. Para que tres quepan en la
+  columna, las etiquetas pasaron a una o dos palabras («Ticket», «WhatsApp»,
+  «Devolver», «No-show») y la explicación larga se movió a `Hint`, que sale
+  como tooltip.
+- El botón de utilidad (copiar, duplicar, QR) es `btn-light`: `btn-dark-light`
+  en Vyzor casi no tiene fondo y «Duplicar» se leía como texto suelto. Lo
+  decide `RowAction.ButtonClass`.
+- Fuera de las tablas, con texto y color:
+  - «Limpiar» en las 17 barras de filtros.
+  - Editar/Eliminar del perfil de rol.
+  - Copiar el enlace de una placa y el código de un cupón.
+  - Agregar, Guardar, Cancelar, Editar y Quitar en la lista de invitados.
+  - Quitar acompañante, generar slug, quitar turno.
+  - Agregar, Quitar y Deshacer piezas en Guardaequipaje.
+  - Leída/No leída en alertas, Eliminar webhook.
+  - No-show y Editar en la agenda de mesas.
+  - «Agregar» por día en la agenda semanal.
+  - Los movimientos del tablero de solicitudes: verde avanzar, ámbar reabrir,
+    rojo descartar.
+- Siguen en icono, porque son controles y no acciones: anterior/siguiente, los
+  +/− de cantidad, mostrar contraseña/PIN/secreto, cerrar el popover del
+  calendario, tabla/tarjetas, reordenar y quitar fotos sobre la miniatura, y
+  el indicador desactivado de WhatsApp.
+
+Visto en el navegador, con la copia del puerto 7299:
+- Tarifas: Editar, Duplicar y Eliminar con texto.
+- El tablero de solicitudes.
+- La agenda semanal: «Agregar» cabe en las siete columnas.
+- «Limpiar» en Objetos perdidos.
+
+**1089/1089 pruebas en verde**, 0 warnings, y el grep de idioma sin
+resultados.

@@ -268,7 +268,7 @@
                                             <div class="btn-list d-flex gap-1">
                                                 @if (row.QuickTarget is { } target)
                                                 {
-                                                    <button type="button" class="btn btn-sm btn-primary-light flex-fill"
+                                                    <button type="button" class="btn btn-sm btn-success-light flex-fill"
                                                             aria-label="@($"{row.QuickLabel} la mesa de {row.GuestName}")"
                                                             @onclick="() => OnTransition.InvokeAsync((row.Id, target))">
                                                         <i class="@row.QuickIcon me-1"></i>@row.QuickLabel
@@ -277,19 +277,19 @@
 
                                                 @if (row.IsOpen)
                                                 {
-                                                    <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                    <button type="button" class="btn btn-sm btn-warning-light text-nowrap"
                                                             title="Marcar como no-show"
                                                             aria-label="@($"Marcar como no-show la mesa de {row.GuestName}")"
                                                             @onclick="() => OnTransition.InvokeAsync((row.Id, TableStatus.NoShow))">
-                                                        <i class="ti ti-user-x text-danger"></i>
+                                                        <i class="ti ti-user-x me-1"></i>No-show
                                                     </button>
                                                 }
 
-                                                <button type="button" class="btn btn-sm btn-icon btn-light"
+                                                <button type="button" class="btn btn-sm btn-info-light text-nowrap"
                                                         title="Editar"
                                                         aria-label="@($"Editar la mesa de {row.GuestName}")"
                                                         @onclick="() => OnEdit.InvokeAsync(row)">
-                                                    <i class="ti ti-pencil"></i>
+                                                    <i class="ti ti-pencil me-1"></i>Editar
                                                 </button>
                                             </div>
                                         </div>

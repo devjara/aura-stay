@@ -200,9 +200,12 @@ el nodo entra en el DOM ya con `.show` y el panel aparece de golpe.
 
 `Common/Ui/Actions/RowActions.razor` — la columna «Acciones» de todas las
 tablas. Recibe una lista de `RowAction` (texto, icono, tono, qué hace, y si está
-desactivada con su motivo). Hasta tres son botones de icono; con cuatro o más
-van todas a un menú de tres puntos, cada una con icono, texto y color. El color
-sale del tono y de ningún otro sitio:
+desactivada con su motivo). Toda acción es icono + texto + color: hasta tres
+van como botones, y con cuatro o más van todas a un menú de tres puntos. Las
+etiquetas son de una o dos palabras («Duplicar», «Devolver») y el matiz largo
+va en `Hint`, que sale como tooltip. El color sale del tono y de ningún otro
+sitio (`RowAction.Color` y `RowAction.ButtonClass`; el botón de utilidad es
+`btn-light`, porque `btn-dark-light` casi no tiene fondo en Vyzor):
 
 | Tono | Color | Para |
 |---|---|---|

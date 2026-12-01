@@ -1,9 +1,10 @@
 @* Las acciones de una fila, iguales en todas las tablas del panel.
-   Hasta tres, cada una es un botón de icono con el color de su tono: caben
-   sin ensanchar la columna y se pulsan de un clic. A partir de cuatro, los
-   botones dejan de leerse —cuatro iconos seguidos obligan a pasar el puntero
-   por encima para saber cuál es cuál— y van todas a un menú de tres puntos,
-   cada una con su icono, su texto y su color.
+   Toda acción es icono + texto + color de su tono: un icono solo obliga a
+   pasar el puntero por encima para saber qué hace. Hasta tres van como
+   botones y se pulsan de un clic. A partir de cuatro ya no caben en la
+   columna y van todas a un menú de tres puntos, con el mismo icono, texto y
+   color. Por eso las etiquetas son de una o dos palabras («Duplicar»,
+   «Devolver»), y el matiz largo va en `Hint`, que sale como tooltip.
    El menú usa `strategy: fixed`: dentro de `.table-responsive`, que recorta
    lo que se sale, el menú de la última fila quedaba cortado. *@
 @if (Visible.Count == 0)
@@ -15,13 +16,12 @@ else if (Visible.Count <= InlineLimit)
     <div class="d-inline-flex gap-1 align-items-center">
         @foreach (var action in Visible)
         {
-            var color = RowAction.Color(action.Tone);
-            <button type="button" class="btn btn-sm btn-icon btn-@color-light"
-                    title="@(action.Hint ?? action.Label)"
+            <button type="button" class="btn btn-sm @RowAction.ButtonClass(action.Tone) text-nowrap"
+                    title="@action.Hint"
                     aria-label="@(action.AriaLabel ?? action.Label)"
                     disabled="@action.Disabled"
                     @onclick="action.OnClick">
-                <i aria-hidden="true" class="@action.Icon"></i>
+                <i aria-hidden="true" class="@action.Icon me-1"></i>@action.Label
             </button>
         }
     </div>

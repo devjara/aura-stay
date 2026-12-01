@@ -31,6 +31,17 @@ public class RowActionsTests
     public void No_tone_uses_the_pink_secondary_color() =>
         Assert.DoesNotContain(Enum.GetValues<ActionTone>(), tone => RowAction.Color(tone) == "secondary");
 
+    /// <summary>
+    /// El botón de utilidad es el gris sólido; los demás, la variante clara de
+    /// su color.
+    /// </summary>
+    [Theory]
+    [InlineData(ActionTone.Utility, "btn-light")]
+    [InlineData(ActionTone.Edit, "btn-info-light")]
+    [InlineData(ActionTone.Danger, "btn-danger-light")]
+    public void Each_tone_has_its_button_class(ActionTone tone, string css) =>
+        Assert.Equal(css, RowAction.ButtonClass(tone));
+
     /// <summary>A partir de cuatro, al menú de tres puntos.</summary>
     [Fact]
     public void More_than_three_actions_go_to_the_menu() =>

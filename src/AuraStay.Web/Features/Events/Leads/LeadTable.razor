@@ -127,8 +127,8 @@
                                         NextStatus(row.Status) is { } next
                                             ? new($"Pasar a {StatusText.Label(next)}", "ti ti-arrow-right", ActionTone.Positive, () => OnAdvance.InvokeAsync((row, next)))
                                             : null,
-                                        new("Ver invitados", "ti ti-users", ActionTone.Utility, () => OnGuests.InvokeAsync(row), AriaLabel: $"Ver invitados de {row.Title}"),
-                                        new("Editar solicitud", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(row), AriaLabel: $"Editar {row.Title}"),
+                                        new("Invitados", "ti ti-users", ActionTone.Utility, () => OnGuests.InvokeAsync(row), AriaLabel: $"Ver invitados de {row.Title}"),
+                                        new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(row), AriaLabel: $"Editar {row.Title}"),
                                     ])" />
                                 </td>
                             </tr>

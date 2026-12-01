@@ -137,11 +137,11 @@
                                         <i class="ti ti-check me-1" aria-hidden="true"></i>@piece.VerifiedLabel
                                     </span>
 
-                                    <button type="button" class="btn btn-sm btn-icon btn-light"
+                                    <button type="button" class="btn btn-sm btn-warning-light text-nowrap"
                                             title="Deshacer: esta pieza no se ha entregado"
                                             aria-label="Deshacer la verificación de @piece.Tag"
                                             @onclick="() => OnUnverify.InvokeAsync(piece.Id)">
-                                        <i class="ti ti-arrow-back-up" aria-hidden="true"></i>
+                                        <i class="ti ti-arrow-back-up me-1" aria-hidden="true"></i>Deshacer
                                     </button>
                                 }
                                 else

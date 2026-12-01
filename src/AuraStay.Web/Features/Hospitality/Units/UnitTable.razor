@@ -204,7 +204,7 @@
     private IEnumerable<RowAction?> ActionsFor(StayUnit unit) =>
     [
         new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(unit), AriaLabel: $"Editar {unit.Name}"),
-        new("Galería de fotos", "ti ti-photo", ActionTone.View, () => OnGallery.InvokeAsync(unit), AriaLabel: $"Galería de {unit.Name}"),
+        new("Fotos", "ti ti-photo", ActionTone.View, () => OnGallery.InvokeAsync(unit), AriaLabel: $"Galería de {unit.Name}"),
         new("Duplicar", "ti ti-copy", ActionTone.Utility, () => OnDuplicate.InvokeAsync(unit), AriaLabel: $"Duplicar {unit.Name}"),
         .. Enum.GetValues<D.UnitStatus>().Select(status => new RowAction(
             $"Marcar como {status.Label().ToLowerInvariant()}", status.Icon(),

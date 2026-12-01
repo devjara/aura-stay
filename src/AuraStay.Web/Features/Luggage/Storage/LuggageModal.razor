@@ -188,7 +188,7 @@
 
                                 <button type="button" class="btn btn-sm btn-primary flex-fill"
                                         @onclick="AddPiece">
-                                    <i class="ti ti-plus" aria-hidden="true"></i>
+                                    <i class="ti ti-plus me-1" aria-hidden="true"></i>Agregar
                                 </button>
                             </div>
                         </div>
@@ -239,10 +239,10 @@
                                         <span class="badge bg-warning-transparent text-warning fs-10">Frágil</span>
                                     }
 
-                                    <button type="button" class="btn btn-sm btn-icon btn-light text-danger"
+                                    <button type="button" class="btn btn-sm btn-danger-light text-nowrap"
                                             aria-label="Quitar la pieza @piece.Tag"
                                             @onclick="() => RemovePiece(piece.Id)">
-                                        <i class="ti ti-trash" aria-hidden="true"></i>
+                                        <i class="ti ti-trash me-1" aria-hidden="true"></i>Quitar
                                     </button>
                                 </div>
                             }

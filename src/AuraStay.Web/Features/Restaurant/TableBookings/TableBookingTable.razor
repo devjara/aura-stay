@@ -146,10 +146,10 @@
                                             : null,
                                         new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(row), AriaLabel: $"Editar la mesa de {row.GuestName}"),
                                         row.IsOpen
-                                            ? new("Marcar como no-show", "ti ti-user-x", ActionTone.Caution, () => OnTransition.InvokeAsync((row.Id, TableStatus.NoShow)), AriaLabel: $"Marcar como no-show la mesa de {row.GuestName}")
+                                            ? new("No-show", "ti ti-user-x", ActionTone.Caution, () => OnTransition.InvokeAsync((row.Id, TableStatus.NoShow)), AriaLabel: $"Marcar como no-show la mesa de {row.GuestName}")
                                             : null,
                                         row.IsOpen
-                                            ? new("Cancelar la reserva", "ti ti-ban", ActionTone.Danger, () => OnTransition.InvokeAsync((row.Id, TableStatus.Cancelled)), AriaLabel: $"Cancelar la mesa de {row.GuestName}")
+                                            ? new("Cancelar", "ti ti-ban", ActionTone.Danger, () => OnTransition.InvokeAsync((row.Id, TableStatus.Cancelled)), Hint: "Cancelar la reserva", AriaLabel: $"Cancelar la mesa de {row.GuestName}")
                                             : null,
                                     ])" />
                                 </td>

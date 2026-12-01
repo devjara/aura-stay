@@ -12,7 +12,7 @@
                 }
                 <td><RowActions MenuLabel="@($"Acciones de {rule.Name}")" Actions="@([
                 new("Ver JSON", "ri-code-s-slash-line", ActionTone.View, () => OnPayload.InvokeAsync(rule), AriaLabel: $"Ver JSON de {rule.Name}"),
-                new("Disparar evento de prueba", "ri-play-line", ActionTone.Positive, () => OnTest.InvokeAsync(rule), !rule.Active, rule.Active ? null : "Activa al menos un canal", $"Probar {rule.Name}"),
+                new("Probar", "ri-play-line", ActionTone.Positive, () => OnTest.InvokeAsync(rule), !rule.Active, rule.Active ? "Disparar evento de prueba" : "Activa al menos un canal", $"Probar {rule.Name}"),
             ])" /></td>
             </tr>
         }

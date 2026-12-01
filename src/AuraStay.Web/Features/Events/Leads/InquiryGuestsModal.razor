@@ -141,7 +141,7 @@
                             </span>
 
                             <div class="row g-2 align-items-end">
-                                <div class="col-md-4">
+                                <div class="col-md-3">
                                     <label class="form-label fs-12" for="ig-name">Nombre</label>
                                     <input id="ig-name" class="form-control" type="text"
                                            maxlength="150" placeholder="Nombre y apellido"
@@ -178,12 +178,12 @@
                                            @onkeydown="OnNameKeyDown" />
                                 </div>
 
-                                <div class="col-md-2">
+                                <div class="col-md-3">
                                     <div class="btn-list d-flex">
                                         <button type="button" class="btn btn-primary flex-fill"
                                                 disabled="@(_busy || string.IsNullOrWhiteSpace(_name))"
                                                 @onclick="SubmitAsync">
-                                            <i class="@(_editingId is null ? "ti ti-user-plus" : "ti ti-check")"></i>
+                                            <i class="@(_editingId is null ? "ti ti-user-plus" : "ti ti-check") me-1"></i>@(_editingId is null ? "Agregar" : "Guardar")
                                         </button>
 
                                         @if (_editingId is not null)
@@ -192,7 +192,7 @@
                                                     title="Cancelar la edición"
                                                     disabled="@_busy"
                                                     @onclick="ResetForm">
-                                                <i class="ti ti-x"></i>
+                                                <i class="ti ti-x me-1"></i>Cancelar
                                             </button>
                                         }
                                     </div>
@@ -264,21 +264,21 @@
                                     }
 
                                     <button type="button"
-                                            class="btn btn-sm btn-icon btn-light flex-shrink-0"
+                                            class="btn btn-sm btn-info-light flex-shrink-0"
                                             title="Editar a @guest.Name"
                                             aria-label="Editar invitado"
                                             disabled="@_busy"
                                             @onclick="() => StartEdit(guest)">
-                                        <i class="ti ti-pencil"></i>
+                                        <i class="ti ti-pencil me-1"></i>Editar
                                     </button>
 
                                     <button type="button"
-                                            class="btn btn-sm btn-icon btn-danger-light flex-shrink-0"
+                                            class="btn btn-sm btn-danger-light flex-shrink-0"
                                             title="Quitar a @guest.Name de la lista"
                                             aria-label="Quitar invitado"
                                             disabled="@_busy"
                                             @onclick="() => RemoveAsync(guest)">
-                                        <i class="ti ti-trash"></i>
+                                        <i class="ti ti-trash me-1"></i>Quitar
                                     </button>
                                 </li>
                             }

@@ -59,11 +59,11 @@
                                     <div class="d-inline-flex align-items-center gap-2">
                                         <span class="fw-semibold font-monospace">@coupon.Code</span>
                                         <button type="button"
-                                                class="btn btn-sm btn-icon btn-light"
+                                                class="btn btn-sm text-nowrap @(copied ? "btn-success-light" : "btn-light")"
                                                 title="Copiar el código"
                                                 aria-label="@($"Copiar el código {coupon.Code}")"
                                                 @onclick="() => CopyAsync(coupon)">
-                                            <i class="@(copied ? "ti ti-check text-success" : "ti ti-copy")"></i>
+                                            <i class="@(copied ? "ti ti-check" : "ti ti-copy") me-1"></i>@(copied ? "Copiado" : "Copiar")
                                         </button>
                                         @if (copied)
                                         {

@@ -145,9 +145,9 @@
                                     <RowActions MenuLabel="@($"Acciones del folio {ticket.Code}")" Actions="@([
                                         ticket.IsDelivered
                                             ? null
-                                            : new("Entregar / Escanear", "ti ti-scan", ActionTone.Positive, () => OnHandover.InvokeAsync(ticket), AriaLabel: $"Entregar el folio {ticket.Code}"),
-                                        new("Ver el comprobante térmico con su QR", "ti ti-qrcode", ActionTone.View, () => OnTicket.InvokeAsync(ticket), AriaLabel: $"Ticket QR del folio {ticket.Code}"),
-                                        new("Copiar el comprobante para mandarlo por WhatsApp", "ti ti-brand-whatsapp", ActionTone.Utility, () => OnShare.InvokeAsync(ticket), AriaLabel: $"Copiar comprobante de {ticket.Code}"),
+                                            : new("Entregar", "ti ti-scan", ActionTone.Positive, () => OnHandover.InvokeAsync(ticket), AriaLabel: $"Entregar el folio {ticket.Code}"),
+                                        new("Ticket", "ti ti-qrcode", ActionTone.View, () => OnTicket.InvokeAsync(ticket), Hint: "Ver el comprobante térmico con su QR", AriaLabel: $"Ticket QR del folio {ticket.Code}"),
+                                        new("WhatsApp", "ti ti-brand-whatsapp", ActionTone.Utility, () => OnShare.InvokeAsync(ticket), Hint: "Copiar el comprobante para mandarlo por WhatsApp", AriaLabel: $"Copiar comprobante de {ticket.Code}"),
                                     ])" />
                                 </td>
                             </tr>

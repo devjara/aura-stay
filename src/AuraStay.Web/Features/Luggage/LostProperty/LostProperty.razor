@@ -37,7 +37,7 @@
     <select class="form-select form-select-sm" aria-label="Estado" @bind="_status"><option value="pending">Pendientes (Encontrado y Notificado)</option><option value="Found">Encontrado</option><option value="Notified">Notificado</option><option value="Claimed">Reclamado</option><option value="Disposed">Descartado / Donado</option><option value="all">Todos</option></select>
     <select class="form-select form-select-sm" aria-label="Categoría" @bind="_category"><option value="">Todas las categorías</option>@foreach (var category in PropertyOptions.Categories) { <option>@category</option> }</select>
     <select class="form-select form-select-sm" aria-label="Lugar del hallazgo" @bind="_place"><option value="">Todos los lugares</option><option value="units">Unidades de alojamiento</option><option value="common">Áreas comunes</option></select>
-    <button type="button" class="btn btn-sm btn-light" title="Limpiar filtros" aria-label="Limpiar filtros" @onclick="ClearFilters"><i aria-hidden="true" class="ri-filter-off-line"></i></button>
+    <button type="button" class="btn btn-sm btn-light" title="Limpiar filtros" aria-label="Limpiar filtros" @onclick="ClearFilters"><i aria-hidden="true" class="ri-filter-off-line me-1"></i>Limpiar</button>
 </div></div></div>
 <div class="d-flex justify-content-between mb-2 fs-12 text-muted"><span>@Filtered.Count objeto(s) · @(_gallery ? "Galería de hallazgos" : "Registro de hallazgos")</span><span>Guardado en la base de datos</span></div>
 <PropertyResults Items="Filtered" Total="_items.Count" Gallery="_gallery" OnAction="OpenAction" OnDetail="OpenDetail" OnLabel="OpenLabel" OnPhoto="OpenPhoto" OnClear="ClearFilters" />

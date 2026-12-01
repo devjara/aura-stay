@@ -1,4 +1,4 @@
-<div class="card custom-card mb-3"><div class="card-body py-3 d-flex gap-2 align-items-center flex-wrap access-filters"><div class="access-search"><SearchField Small="true" Placeholder="Nombre, correo o teléfono…" AriaLabel="Buscar miembros del equipo" Value="@_search" ValueChanged="value => _search = value ?? string.Empty" /></div><select class="form-select form-select-sm" aria-label="Rol del usuario" @bind="_role"><option value="">Todos los roles</option>@foreach (var role in Roles) { <option value="@role.Id">@role.Name</option> }</select><select class="form-select form-select-sm" aria-label="Estado del usuario" @bind="_status"><option value="active">Activos</option><option value="pending">Invitación pendiente</option><option value="suspended">Suspendidos</option><option value="all">Todos</option></select><button type="button" class="btn btn-sm btn-light" aria-label="Limpiar filtros de usuarios" title="Limpiar filtros" @onclick="Clear"><i aria-hidden="true" class="ri-filter-off-line"></i></button></div></div>
+<div class="card custom-card mb-3"><div class="card-body py-3 d-flex gap-2 align-items-center flex-wrap access-filters"><div class="access-search"><SearchField Small="true" Placeholder="Nombre, correo o teléfono…" AriaLabel="Buscar miembros del equipo" Value="@_search" ValueChanged="value => _search = value ?? string.Empty" /></div><select class="form-select form-select-sm" aria-label="Rol del usuario" @bind="_role"><option value="">Todos los roles</option>@foreach (var role in Roles) { <option value="@role.Id">@role.Name</option> }</select><select class="form-select form-select-sm" aria-label="Estado del usuario" @bind="_status"><option value="active">Activos</option><option value="pending">Invitación pendiente</option><option value="suspended">Suspendidos</option><option value="all">Todos</option></select><button type="button" class="btn btn-sm btn-light" aria-label="Limpiar filtros de usuarios" title="Limpiar filtros" @onclick="Clear"><i aria-hidden="true" class="ri-filter-off-line me-1"></i>Limpiar</button></div></div>
 <div class="card custom-card"><div class="card-header justify-content-between"><h6 class="card-title fs-14 mb-0">Equipo de la propiedad</h6><span class="fs-11 text-muted">@Filtered.Count de @Members.Count miembros</span></div><div class="table-responsive"><table class="table align-middle text-nowrap mb-0 access-staff-table"><thead><tr><th>Usuario</th><th>Rol</th><th>Acceso a módulos</th><th>Último acceso</th><th>Estado</th><th>Activo</th><th>Acciones</th></tr></thead><tbody>
     @foreach (var member in Filtered)
     {
@@ -26,12 +26,12 @@
     private void Clear() { _search = ""; _role = ""; _status = "active"; }
     private IEnumerable<RowAction?> ActionsFor(StaffMemberRow member) =>
     [
-        new("Editar usuario", "ri-edit-line", ActionTone.Edit, () => OnEdit.InvokeAsync(member), AriaLabel: $"Editar a {member.Name}"),
+        new("Editar", "ri-edit-line", ActionTone.Edit, () => OnEdit.InvokeAsync(member), AriaLabel: $"Editar a {member.Name}"),
         member.InvitationPending && member.AccessEnabled
-            ? new("Nueva clave temporal", "ri-mail-send-line", ActionTone.Positive, () => OnResend.InvokeAsync(member), AriaLabel: $"Nueva clave temporal para {member.Name}")
+            ? new("Nueva clave", "ri-mail-send-line", ActionTone.Positive, () => OnResend.InvokeAsync(member), AriaLabel: $"Nueva clave temporal para {member.Name}")
             : member.Active
-                ? new("Restablecer clave", "ri-lock-password-line", ActionTone.Caution, () => OnReset.InvokeAsync(member), AriaLabel: $"Restablecer la clave de {member.Name}")
+                ? new("Restablecer", "ri-lock-password-line", ActionTone.Caution, () => OnReset.InvokeAsync(member), AriaLabel: $"Restablecer la clave de {member.Name}")
                 : null,
-        new("Eliminar usuario", "ri-delete-bin-line", ActionTone.Danger, () => OnDelete.InvokeAsync(member), member.Protected, member.Protected ? ProtectedReason(member) : null, $"Eliminar a {member.Name}"),
+        new("Eliminar", "ri-delete-bin-line", ActionTone.Danger, () => OnDelete.InvokeAsync(member), member.Protected, member.Protected ? ProtectedReason(member) : null, $"Eliminar a {member.Name}"),
     ];
 }

@@ -97,7 +97,7 @@
                                        desactivado: dos clics serían dos
                                        descargas del mismo calendario. *@
                                     <RowActions MenuLabel="@($"Acciones de {feed.UnitName}")" Actions="@([
-                                        new(Syncing == feed.Id ? "Sincronizando…" : "Sincronizar ahora",
+                                        new(Syncing == feed.Id ? "Sincronizando…" : "Sincronizar",
                                             Syncing == feed.Id ? "spinner-border spinner-border-sm" : "ti ti-refresh",
                                             ActionTone.Positive, () => OnSync.InvokeAsync(feed),
                                             Syncing == feed.Id || !feed.IsActive,
