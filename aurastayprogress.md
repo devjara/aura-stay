@@ -11,7 +11,9 @@ Usuarios y roles (39). Migraciones octava a undécima.
   guardaequipaje, sin crear otro.
 - **Por primera vez hay autorización por módulo**: cada pantalla pide su
   permiso al servidor.
-- **Falta la prueba pulsando en el navegador de las cuatro.**
+- **Las cuatro probadas pulsando en el navegador** (apartado 40). n8n y el portal
+  del huésped al que apuntan las placas QR se quedan pendientes a propósito:
+  todavía no hay n8n.
 
 **Entrega de frontend anterior:** cuatro vistas nuevas completas contra mocks locales:
 **Objetos perdidos, Notificaciones y webhooks, Dispositivos y hardware IoT,
@@ -4166,3 +4168,54 @@ Una prueba temporal contra `localhost`, borrada después, comprobó tres cosas:
 0 errores, 0 warnings, **1077/1077 pruebas en verde**: 26 nuevas en
 `StaffAccessRulesTests` y un caso más en la prueba del sello. El grep de idioma
 sin resultados.
+
+---
+
+## 40 · Las cuatro pantallas, probadas pulsando en el navegador
+
+Con la cuenta de Gerencia, en `https://localhost:7201`, con Chrome.
+
+| Pantalla | Qué se probó | Resultado |
+|---|---|---|
+| Usuarios y roles | Alta de una cuenta con perfil Limpieza | Contraseña temporal mostrada una vez; entrada en la bitácora |
+| | Entrar con esa cuenta | Entra con la clave temporal |
+| | Abrir Pagos y Usuarios con ella, recargando la página | `/access-denied` |
+| | Abrir Pagos con ella desde el menú, sin recargar | «No tienes acceso» dentro del circuito |
+| | Abrir Objetos perdidos con ella | Entra: su perfil incluye Equipaje |
+| | Borrarla después de que haya entrado | Rechazado: «ya ha entrado… suspende su acceso» |
+| | Suspenderla | Hecho, con el aviso de que sus sesiones se cierran |
+| Dispositivos | «Probar equipo» en la impresora de red `192.168.1.81:9100` | «Sin respuesta» de verdad; pasa a sin conexión y los indicadores lo cuentan |
+| | Tags | `TAG-01` en uso por `EQ-0048 · Camila Castro`, `TAG-26` dañado, `TAG-39` extraviado, pulseras disponibles |
+| | «Liberar» un tag en uso | El servidor lo rechaza y explica que se libera al entregar el folio |
+| Objetos perdidos | Registrar un objeto en Cabaña Coral, recargar | `OP-0120` sigue ahí y está en `ops.LostItems` |
+| Notificaciones | La bandeja, las reglas y los webhooks | Cargan de la base |
+| | «Probar» los webhooks | 0 de 2 respondieron: los `*.aurastay.example` sembrados no existen |
+
+### Lo que la prueba encontró
+
+Textos que todavía decían «simulación» o prometían lo contrario de lo que pasa:
+
+- Dispositivos seguía con «Simulación local · Cambios en memoria».
+- **El diálogo de «Liberar» prometía que el tag quedaría disponible**, y el
+  servidor después se negaba. Ahora explica qué folio lo tiene y lleva a
+  Guardaequipaje.
+- Objetos perdidos decía «Aviso simulado» y «Lectura simulada». Ahora dice que
+  el aviso queda registrado sin envío, y que el lector QR escribe el folio como
+  un teclado.
+
+### Limpieza
+
+La cuenta «Prueba Limpieza» y el objeto `OP-0120` eran datos de la prueba y se
+borraron con SQL. Se quedaron sus entradas en la bitácora y los dos intentos de
+entrega de webhook, que son historial real de lo que se hizo.
+
+### Pendiente, a propósito
+
+- **n8n**: todavía no existe ninguno contra el que mandar.
+- **El portal del huésped** al que apuntan las placas QR.
+- El menú lateral sigue enseñando los módulos sin permiso.
+
+### Estado
+
+0 errores, 0 warnings, **1077/1077 pruebas en verde** y el grep de idioma sin
+resultados.
