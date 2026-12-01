@@ -1,8 +1,16 @@
 # AuraStay — Progreso
 
-**Última sesión:** 30 de noviembre de 2026 (noche)
-**Estado al cierre:** compila con 0 errores y 0 warnings · 958/958 tests en verde
-**Último ajuste funcional:** el **guardaequipaje deja de vivir en memoria**.
+**Última sesión:** 30 de noviembre de 2026 (noche, continuación de frontend con Codex)
+**Estado al cierre:** compila con 0 errores y 0 warnings · 999/999 tests en verde
+**Último ajuste funcional:** cuatro vistas nuevas completas contra mocks locales:
+**Objetos perdidos, Notificaciones y webhooks, Dispositivos y hardware IoT,
+y Usuarios y roles**. Menú habilitado, rutas compatibles, formularios,
+simuladores y pruebas de interacción; **todavía sin conexión a persistencia,
+Identity ni hardware real**. El apartado 35 deja los contratos y el punto de
+partida para Claude. Codex no hizo el commit; lo hizo Claude el 1 de
+diciembre, tras revisar la entrega y volver a pasar la suite.
+
+**Última integración con persistencia:** el **guardaequipaje deja de vivir en memoria**.
 Entra `LuggageService` sobre `AppDbContext` y la semilla —3 bodegas, 40 tags,
 5 folios—, y `LuggageMockService` pasa a ser solo fuente de la semilla, como
 `BookingMockService`. Un resguardo nuevo ya sobrevive al recargado, probado
@@ -58,6 +66,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 30 de noviembre de 2026 (cierre) | 30 · Reservas de mesa; módulo Restaurante completo | Sobre `develop` |
 | 30 de noviembre de 2026 (noche) | 31 · Buscadores con freno en las trece barras · 32 · Guardaequipaje NFC/QR | Sobre `develop` |
 | 30 de noviembre de 2026 (madrugada) | 33 · Las tablas del guardaequipaje (esquema `ops`, séptima migración) y el README puesto al día · 34 · El guardaequipaje deja de vivir en memoria | Sobre `develop` |
+| 30 de noviembre de 2026 (noche, continuación con Codex) | 35 · Frontend de Objetos perdidos, Notificaciones, Dispositivos y Usuarios y roles; contratos para integrar | Sobre `develop`; commit de Claude el 1 de diciembre |
 
 ---
 
@@ -3514,3 +3523,192 @@ Confirmado contra `sys.tables` y con `SELECT` en cada paso.
 resultados. El aviso de la cabecera decía «vive en memoria … los cambios se
 pierden al recargar»; ahora dice lo contrario, porque un aviso caducado hace
 dudar de datos que sí están guardados.
+
+---
+
+## 35 · Cuatro vistas de frontend listas para conectar — entrega de Codex a Claude
+
+Continuación del 30 de noviembre de 2026, cerrada aproximadamente a las
+22:20 locales. Se leyó `frontendhandoff.md` y se trabajó contra mocks locales,
+con componentes presentacionales, parámetros y `EventCallback`. Los métodos
+del mock que leen o escriben datos devuelven `Task`, para facilitar el cambio
+posterior a servicios reales.
+
+**Importante para retomar:** las cuatro páginas construyen su propio mock
+con `private readonly ... _store = new();`. No están registradas en DI ni
+conectadas a SQL. El estado dura mientras existe esa instancia de la página;
+al abrir una instancia nueva vuelve la muestra inicial. Los chips de módulos
+y permisos de Usuarios y roles son una demostración, **no autorización real
+del backend**.
+
+### Rutas y menú
+
+| Vista / archivo raíz | Ruta del menú | Rutas adicionales compatibles |
+|---|---|---|
+| `Features/Luggage/LostProperty/LostProperty.razor` | `/luggage/lost-property` | `/modulos/equipaje/objetos-perdidos` |
+| `Features/Notifications/Center/NotificationCenter.razor` | `/configuracion/notificaciones` | `/notifications` |
+| `Features/Devices/Registry/DeviceRegistry.razor` | `/configuracion/dispositivos` | `/devices` |
+| `Features/Admin/Roles/StaffAccess.razor` | `/configuracion/usuarios-y-roles` | `/admin/roles`, `/adminroles` |
+
+Las carpetas anteriores están bajo `src/AuraStay.Web/`. Las páginas usan
+InteractiveServer y mantienen tarjetas Vyzor, Bootstrap 5, Remix Icons y la
+paleta verde/teal. El CSS se añadió al final de `wwwroot/assets/css/aurastay.css`
+en bloques por vista.
+
+Aunque el reparto inicial reservaba el menú a Claude, el usuario pidió
+habilitarlo y corregir la navegación durante esta sesión. Se modificó
+`Services/MenuData.Service.cs`: Objetos Perdidos y Notificaciones pasaron de
+`type: "empty"` a `"link"`; Dispositivos y Usuarios y Roles apuntan a las
+rutas de Configuración. **Añadir solo el `path` no basta si el tipo sigue
+siendo `empty`**: ese fue el motivo de que Objetos perdidos no navegara.
+
+### Objetos perdidos
+
+- Mock: `LostPropertyMockService`; contrato principal: `LostPropertyCard`.
+  Incluye categorías, valor alto, foto, hallazgo, almacén, plazo, huésped y
+  estancia, estado, aviso, entrega y motivo de descarte. Se guardan
+  `NotifiedAtUtc`, `ClaimedAtUtc` y `DisposedAtUtc` en el mock.
+- Ocho objetos de muestra, incluidos uno próximo a vencer y otro vencido;
+  tabla/galería, filtros, registro/edición, carga de imágenes y tres imágenes
+  de prueba SVG locales. Artículos de alto valor van a Caja Fuerte.
+- Búsqueda y lectura QR simulada, aviso por WhatsApp/correo simulado con
+  mensaje editable, entrega presencial/paquetería y cierre por vencimiento
+  con motivo obligatorio. KPIs y listas se recalculan tras cada acción.
+- `PropertyQr` genera QR nativo SVG del **folio**, no un enlace público;
+  etiqueta térmica de 58/80 mm e impresión con `window.print()`.
+
+### Notificaciones y webhooks
+
+- Mock: `NotificationCenterMockService`; contratos: `AlertCard`,
+  `EventRuleRow`, `WebhookEndpointCard`, `WebhookDeliveryRow` y
+  `NotificationKpis`, definidos en `Models/NotificationViews.cs`.
+- Bandeja de diez alertas de los seis módulos, filtros y lectura individual
+  o global; 14 reglas agrupadas, 11 activas inicialmente; dos endpoints n8n
+  y doce entregas iniciales, una con HTTP 500 reintentable.
+- Switches de canales y endpoints, prueba de eventos según canales y
+  suscripciones activas, alta/edición/eliminación de webhooks, validación
+  HTTPS, generación y copia de secreto, JSON de ejemplo y prueba de conexión.
+  El reintento cambia el resultado a 200, conserva el 500 anterior e
+  incrementa intentos; eliminar un endpoint conserva el historial.
+- **No hay conexión SignalR, solicitudes HTTP a n8n, envío de correos ni
+  firma/verificación HMAC real.** El secreto y el contrato JSON preparan la
+  interfaz; todas las pruebas de entrega son simuladas. «Ir al registro»
+  muestra el destino en un aviso, como permitía el alcance solicitado.
+
+### Dispositivos y hardware IoT
+
+- Mock: `HardwareMockService`; contratos: `PeripheralCard`, `ReusableTagRow`,
+  `FixedPlateRow`, `HardwareKpis` y peticiones auxiliares, en
+  `Models/HardwareViews.cs`.
+- Cuatro periféricos, uno desconectado; 40 tags/pulseras: 14 en uso,
+  23 disponibles, dos dañados y uno extraviado; ocho placas activas en
+  unidades, mesas y un área común. Las incidencias iniciales son cuatro,
+  contando el equipo desconectado.
+- Pruebas de lectura e impresión, pausa/activación y configuración USB,
+  navegador o IP/puerto. El simulador permite respuesta correcta o fallo.
+  Una prueba de configuración exitosa se conserva al guardar; cambiar
+  parámetros invalida la prueba anterior.
+- Alta individual con UID simulado; lotes secuenciales de hasta 200 tags,
+  con validación previa de duplicados y sin crear parcialmente el lote.
+  **Los lotes dejan UID pendiente; no inventan la lectura de un chip físico.**
+  Liberar exige confirmar, limpia la asignación y registra un ciclo de uso;
+  también hay edición, daño, extravío, baja y recuperación de disponibilidad.
+- Placas con alta, edición, filtros, activación, copia de enlace y eliminación.
+  `HardwareQr` genera QR SVG monocromático nativo, versiones 1–5, nivel L,
+  hasta 106 bytes de contenido; se probó la conservación del contenido y
+  la corrección de errores. Exportación circular/rectangular con descarga
+  real de `.svg` e impresión. Reutiliza los helpers existentes de
+  `wwwroot/js/export-print.js`, sin añadir librerías ni modificar ese archivo.
+- El QR de tag contiene su código; el de placa, la URL completa resuelta
+  desde el destino y el origen de la aplicación. Los destinos mock
+  `/guest/...` y `/r/...` **no suponen que se hayan construido esas páginas
+  públicas en esta sesión**. No se conectó hardware físico.
+
+### Usuarios y roles
+
+- Mock: `StaffAccessMockService`; contratos: `StaffMemberRow`,
+  `RoleProfileCard`, `ModuleGrantRow`, `ActivityAuditRow` y `AccessKpis`, en
+  `Models/AccessViews.cs`.
+- Ocho miembros: seis activos, una invitación pendiente y uno suspendido;
+  seis roles operativos y matriz de 13 módulos. Andrea Morales es la cuenta
+  principal/actual **del mock**, no el usuario autenticado real.
+- Filtros de equipo, resumen exacto de módulos por rol en el editor,
+  validación de correo/teléfono/PIN y duplicados, PIN opcional de cuatro
+  dígitos, invitación/reenvío/restablecimiento simulados, edición,
+  suspensión/reactivación y eliminación con confirmación.
+- Cuenta principal protegida contra suspensión, eliminación y cambio de rol;
+  Administrador tiene permisos completos bloqueados. Los roles con usuarios
+  asignados, incluidos invitados o suspendidos, no pueden eliminarse.
+- Matriz con maestros por columna; habilitar edición o acciones críticas
+  habilita Ver, y quitar Ver retira esas acciones. Borradores independientes,
+  aviso de cambios pendientes, confirmación antes de descartarlos al cambiar
+  de rol, guardado, duplicación, creación en blanco y edición/eliminación de
+  perfiles personalizados. Los cambios actualizan los accesos visibles del
+  equipo y agregan entradas a la bitácora, igual que las operaciones de usuarios.
+- Auditoría con filtros de usuario/acción, módulo y periodo. La suspensión
+  revoca la sesión **simulada**; reactivar no inventa una sesión nueva. No se
+  modifica Identity ni se envían invitaciones reales. El PIN es solo un campo
+  de demostración: no trasladarlo en texto plano a persistencia.
+
+### Validación y límites de lo comprobado
+
+Compilación final con **0 errores y 0 warnings** mediante
+`dotnet build src/AuraStay.Web/AuraStay.Web.csproj --no-restore -t:Compile`.
+La suite completa terminó en **999/999 pruebas aprobadas**: 41 nuevas sobre
+las 958 anteriores, repartidas en:
+
+| Archivo bajo `tests/AuraStay.Tests/` | Casos nuevos |
+|---|---:|
+| `Luggage/LostPropertyTests.cs` | 7 |
+| `Notifications/NotificationCenterTests.cs` | 10 |
+| `Devices/HardwareMockTests.cs` | 13 |
+| `Admin/StaffAccessTests.cs` | 11 |
+
+Para no detener ni sobrescribir la aplicación que tenía abierta el usuario,
+las pruebas se compilaron con `OutputPath` en directorios temporales. Se
+revisaron los componentes con Playwright en un anfitrión temporal aislado,
+usando los estilos reales del proyecto: escritorio y móvil, filtros,
+formularios, confirmaciones, cambios de estado, portapapeles, descarga SVG,
+invocación de impresión, permisos y bitácora. Sin errores de JavaScript ni
+desbordamiento horizontal de la página en las revisiones móviles. Eso
+**no prueba integración con SQL, Identity, SignalR, n8n, impresoras o lectores
+reales**, ni la navegación autenticada completa de la aplicación principal.
+
+Durante la revisión se corrigieron enlaces inertes del menú, parámetros de
+texto Razor que se estaban pintando como literales y atributos booleanos que
+bloqueaban indebidamente controles de Usuarios y roles. La última compilación
+se hizo después de esas correcciones. Se detuvo el anfitrión de pruebas; no
+se detuvo la aplicación del usuario. Para ver nuevas rutas o cambios de menú
+puede ser necesario reiniciar/recompilar la aplicación principal.
+
+### Por dónde partir mañana — Claude
+
+1. Revisar estos contratos y `frontendhandoff.md`; sustituir la construcción
+   local de los mocks en las raíces por servicios reales registrados en DI.
+   Conservar los mocks como muestras/semillas y pruebas, según la convención
+   del proyecto. **No se modificaron `Program.cs`, entidades, migraciones ni
+   configuración de Identity en esta sesión.**
+2. Contrastar primero con `staydatabase.md` y las entidades actuales:
+   `auth.Users` y `auth.RefreshTokens` ya existen; también
+   `notify.Notifications` y `notify.NotificationTemplates`. No asumir que
+   esas tablas ya cubren roles personalizados, permisos por módulo, reglas,
+   endpoints y auditoría: revisar campo por campo antes de decidir cambios.
+   Aplicar autorización efectiva en servidor al conectar los permisos.
+3. Resolver el inventario de tags con el Guardaequipaje existente:
+   **`ops.LuggageTags` ya tiene persistencia y su propio pool**. El inventario
+   de Dispositivos es un mock separado; no está sincronizado con él ni crea
+   sus registros reales. Evitar duplicar inventarios o estados contradictorios.
+4. Reconciliar huéspedes, unidades y folios antes de sembrar Objetos perdidos
+   u otros mocks. Sus referencias son ilustrativas: sigue vigente el aviso
+   del apartado 34 sobre `AUR-2026-0087` y otros nombres que no coinciden con
+   las reservas reales. Los GUID de los mocks tampoco son identificadores
+   definitivos de persistencia.
+5. Definir las integraciones reales de avisos, HMAC/n8n, sesiones, PIN,
+   hardware y destinos públicos QR con las reglas de propiedad/usuario del
+   backend. No confundir los simuladores de esta entrega con esas integraciones.
+
+**Git:** Codex dejó estos cambios locales, sin commit. Esta nota decía que el
+usuario lo había pedido así; el usuario lo desmiente: la instrucción era
+subirlos. Los commitea Claude el 1 de diciembre de 2026, después de revisar
+la entrega, comprobar la regla del idioma y volver a pasar la suite
+(999/999).
