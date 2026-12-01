@@ -1024,6 +1024,7 @@ body:has(.access-modal) { overflow: hidden; }
 }
 
 /* Las conexiones unen los centros de los iconos, sin depender del alto del texto. */
+.offline-topology .offline-connection > i { display: none; }
 .offline-topology { position: relative; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 0; }
 .offline-topology .offline-node { padding: 8px 16px; }
 .offline-topology .offline-node > .avatar { width: 44px; height: 44px; flex-shrink: 0; }
