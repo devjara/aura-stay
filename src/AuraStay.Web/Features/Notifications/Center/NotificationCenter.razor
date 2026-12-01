@@ -1,0 +1,102 @@
+@page "/notifications"
+@page "/configuracion/notificaciones"
+@rendermode InteractiveServer
+@inject IJSRuntime Js
+
+<PageTitle>Notificaciones y webhooks · AuraStay</PageTitle>
+<div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3">
+    <div><h1 class="page-title fw-medium fs-18 mb-1">Notificaciones y webhooks</h1><p class="fs-12 text-muted mb-0">Alertas en tiempo real para el equipo, canales de aviso y conexión con flujos externos en n8n</p></div>
+    <div class="d-flex align-items-center gap-2 flex-wrap mt-md-0 mt-3 justify-content-md-end"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Configuración</li><li class="breadcrumb-item active" aria-current="page">Notificaciones</li></ol></nav>
+        @if (_tab == 0) { <button type="button" class="btn btn-sm btn-light" disabled="@(_kpis.Unread == 0)" @onclick="MarkAllReadAsync"><i aria-hidden="true" class="ri-mail-check-line me-1"></i>Marcar todo leído</button> }
+        @if (_tab == 2) { <button type="button" class="btn btn-sm btn-light" disabled="@(!_endpoints.Any(x => x.Active))" @onclick="TestConnectionsAsync"><i aria-hidden="true" class="ri-pulse-line me-1"></i>Probar conexión n8n</button> }
+        <button type="button" class="btn btn-sm btn-primary" @onclick="NewWebhook"><i aria-hidden="true" class="ri-add-line me-1"></i>Nuevo webhook</button>
+    </div>
+</div>
+@if (_banner is not null) { <div class="alert alert-@_bannerColor py-2 fs-12 d-flex align-items-center justify-content-between gap-2" role="status"><span>@_banner</span><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _banner = null"></button></div> }
+<div class="row g-3 mb-3">
+    @foreach (var kpi in KpiCards)
+    {
+        <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100"><div class="card-body"><div class="d-flex align-items-center gap-3"><span class="avatar avatar-md avatar-rounded bg-@kpi.Color-transparent"><i aria-hidden="true" class="@kpi.Icon fs-22"></i></span><div><span class="text-muted fs-12 d-block">@kpi.Title</span><h5 class="fw-semibold mb-0">@kpi.Value</h5></div></div><span class="d-block fs-11 mt-2 @kpi.CaptionClass">@kpi.Caption</span></div></div></div>
+    }
+</div>
+<div class="d-flex justify-content-between align-items-center gap-2 mb-3 flex-wrap"><ul class="nav nav-tabs notification-tabs" role="tablist" aria-label="Secciones de notificaciones">
+    @for (var index = 0; index < _tabs.Length; index++)
+    {
+        var tabIndex = index;
+        <li class="nav-item" role="presentation"><button id="@($"notification-tab-{index}")" type="button" role="tab" class="nav-link @(_tab == index ? "active" : "")" aria-selected="@(_tab == index)" aria-controls="notification-panel" @onclick="() => _tab = tabIndex"><i aria-hidden="true" class="@_tabs[index].Icon me-1"></i>@_tabs[index].Label @if (index == 0 && _kpis.Unread > 0) { <span class="badge bg-primary-transparent ms-1">@_kpis.Unread</span> }</button></li>
+    }
+</ul><span class="fs-11 text-muted"><i aria-hidden="true" class="ri-flask-line me-1"></i>Datos de demostración · Cambios en memoria</span></div>
+<div id="notification-panel" role="tabpanel" aria-labelledby="@($"notification-tab-{_tab}")">
+    <div hidden="@(_tab != 0)"><AlertInbox Alerts="_alerts" OnRead="ToggleReadAsync" OnNavigate="ShowDestination" /></div>
+    <div hidden="@(_tab != 1)"><EventRuleMatrix Rules="_rules" OnChange="ChangeChannelAsync" OnPayload="ShowRulePayload" OnTest="TestRuleAsync" /></div>
+    <div hidden="@(_tab != 2)"><WebhookConnections Endpoints="_endpoints" Deliveries="_deliveries" OnToggle="ToggleEndpointAsync" OnTest="TestEndpointAsync" OnEdit="EditWebhook" OnDelete="ConfirmDelete" OnPayload="ShowDeliveryPayload" OnRetry="RetryAsync" /></div>
+</div>
+@if (_draft is not null)
+{
+    <WebhookEditor @key="_draft.Id" Draft="_draft" IsNew="_isNew" Rules="_rules" ProbeResult="@_probeResult" Feedback="@_copyFeedback" OnGenerate="GenerateSecret" OnCopy="CopyAsync" OnProbe="ProbeDraftAsync" OnSave="SaveWebhookAsync" OnClose="CloseEditor" />
+}
+@if (_payload is not null)
+{
+    <PayloadPreview Event="@_payload.Event" Json="@_payload.Json" Feedback="@_copyFeedback" OnCopy="CopyAsync" OnClose="() => _payload = null" />
+}
+@if (_deleting is not null)
+{
+    <NotificationDialog Title="Eliminar webhook" OnClose="() => _deleting = null"><ChildContent><p>¿Eliminar <strong>@_deleting.Name</strong>?</p><p class="fs-12 text-muted mb-0">Dejará de recibir eventos. El historial de entregas se conservará para consulta.</p></ChildContent><Footer><button type="button" class="btn btn-sm btn-light" @onclick="() => _deleting = null">Cancelar</button><button type="button" class="btn btn-sm btn-danger" @onclick="DeleteWebhookAsync">Eliminar webhook</button></Footer></NotificationDialog>
+}
+
+@code {
+    // El mock vive por pantalla y no necesita registrar servicios en Program.cs.
+    private readonly NotificationCenterMockService _store = new();
+    private IReadOnlyList<AlertCard> _alerts = [];
+    private IReadOnlyList<EventRuleRow> _rules = [];
+    private IReadOnlyList<WebhookEndpointCard> _endpoints = [];
+    private IReadOnlyList<WebhookDeliveryRow> _deliveries = [];
+    private NotificationKpis _kpis = new(0, 0, 0, 0, 0, 0, 0);
+    private WebhookEndpointCard? _draft, _deleting;
+    private sealed record PayloadView(string Event, string Json);
+    private PayloadView? _payload;
+    private string? _banner, _probeResult, _copyFeedback;
+    private string _bannerColor = "success";
+    private bool _isNew;
+    private int _tab;
+    private readonly (string Label, string Icon)[] _tabs = [("Centro de alertas", "ri-notification-3-line"), ("Reglas por evento", "ri-toggle-line"), ("Webhooks y conexión n8n", "ri-webhook-line")];
+    private sealed record KpiCard(string Title, string Value, string Caption, string Icon, string Color, string CaptionClass = "text-muted");
+    private IReadOnlyList<KpiCard> KpiCards => [
+        new("Alertas sin leer", _kpis.Unread.ToString(), "Pendientes de revisar en el panel", "ri-notification-3-line", _kpis.Unread > 0 ? "warning" : "primary"),
+        new("Reglas activas", $"{_kpis.ActiveRules} / {_kpis.TotalRules} eventos", "Con al menos un canal encendido", "ri-toggle-line", "primary"),
+        new("Webhooks n8n activos", $"{_kpis.HealthyEndpoints} / {_kpis.TotalEndpoints}", "Endpoints activos con estado OK", "ri-webhook-line", "primary"),
+        new("Entregas (últimas 24h)", _kpis.SuccessfulDeliveries.ToString(), $"{_kpis.SuccessRate:0}% éxito · {_kpis.FailedDeliveries} fallo(s)", "ri-send-plane-line", _kpis.FailedDeliveries > 0 ? "warning" : "success", _kpis.FailedDeliveries > 0 ? "text-danger" : "text-muted")
+    ];
+    protected override async Task OnInitializedAsync() => await RefreshAsync();
+    private async Task RefreshAsync()
+    {
+        _alerts = await _store.GetAlertsAsync(); _rules = await _store.GetRulesAsync(); _endpoints = await _store.GetEndpointsAsync(); _deliveries = await _store.GetDeliveriesAsync(); _kpis = await _store.GetKpisAsync();
+    }
+    private void Banner(string message, string color = "success") { _banner = message; _bannerColor = color; }
+    private async Task RunAsync(Func<Task> action, string success) { try { await action(); await RefreshAsync(); Banner(success); } catch (InvalidOperationException ex) { Banner(ex.Message, "warning"); } }
+    private Task MarkAllReadAsync() => RunAsync(_store.MarkAllReadAsync, "Todas las alertas se marcaron como leídas.");
+    private Task ToggleReadAsync(AlertCard alert) => RunAsync(() => _store.SetReadAsync(alert.Id, !alert.IsRead), alert.IsRead ? "Alerta marcada como no leída." : "Alerta marcada como leída.");
+    private void ShowDestination(AlertCard alert) => Banner($"Registro {alert.Code} · Destino: {alert.Destination}", "info");
+    private Task ChangeChannelAsync(RuleChannelChange change) => RunAsync(() => _store.SetRuleChannelAsync(change), "Canal actualizado. La regla se aplica al instante.");
+    private async Task TestRuleAsync(EventRuleRow rule)
+    {
+        await RunAsync(async () => { var count = await _store.TestRuleAsync(rule.Key); _testSummary = $"{(rule.Panel ? "Alerta creada en el panel. " : "")}{(rule.Email ? "Correo al staff simulado. " : "")}{count} entrega(s) a webhooks activos."; }, "Evento probado.");
+        if (_bannerColor == "success") Banner($"Prueba de {rule.Name}: {_testSummary}");
+    }
+    private string _testSummary = "";
+    private void NewWebhook() { _draft = new(); _isNew = true; _probeResult = null; _copyFeedback = null; }
+    private void EditWebhook(WebhookEndpointCard endpoint) { _draft = endpoint.Copy(); _isNew = false; _probeResult = null; _copyFeedback = null; }
+    private void CloseEditor() { _draft = null; _copyFeedback = null; _probeResult = null; }
+    private void GenerateSecret() { if (_draft is not null) _draft.Secret = NotificationCenterMockService.GenerateSecret(); _copyFeedback = "Secreto generado. Guárdalo también en n8n."; }
+    private async Task ProbeDraftAsync(WebhookEndpointCard draft) { _probeResult = null; var result = await _store.ProbeDraftAsync(draft); _probeResult = result.Label; draft.LastHttpStatus = result.HttpStatus; }
+    private async Task SaveWebhookAsync(WebhookEndpointCard draft) { await _store.SaveEndpointAsync(draft); CloseEditor(); await RefreshAsync(); _tab = 2; Banner("Webhook guardado. Suscripciones y canales actualizados en esta demostración."); }
+    private Task ToggleEndpointAsync(WebhookEndpointCard endpoint) => RunAsync(() => _store.SetEndpointActiveAsync(endpoint.Id, !endpoint.Active), endpoint.Active ? "Webhook desactivado." : "Webhook activado.");
+    private Task TestEndpointAsync(WebhookEndpointCard endpoint) => RunAsync(async () => { await _store.TestEndpointAsync(endpoint.Id); }, "Prueba simulada: 200 OK · 128 ms. Entrega registrada en el historial.");
+    private async Task TestConnectionsAsync() { var count = 0; await RunAsync(async () => { count = await _store.TestConnectionsAsync(); }, "Conexión probada."); if (_bannerColor == "success") Banner($"Conexión n8n simulada: {count} endpoint(s) respondieron 200 OK · 128 ms."); }
+    private void ConfirmDelete(WebhookEndpointCard endpoint) => _deleting = endpoint;
+    private async Task DeleteWebhookAsync() { if (_deleting is null) return; var id = _deleting.Id; _deleting = null; await RunAsync(() => _store.DeleteEndpointAsync(id), "Webhook eliminado. El historial de envíos se conserva."); }
+    private Task RetryAsync(WebhookDeliveryRow delivery) => RunAsync(() => _store.RetryAsync(delivery.Id), "Reintento simulado exitoso: 200 OK · 142 ms. Indicadores actualizados.");
+    private void ShowRulePayload(EventRuleRow rule) { _payload = new(rule.Key, rule.SampleJson); _copyFeedback = null; }
+    private void ShowDeliveryPayload(WebhookDeliveryRow delivery) { _payload = new(delivery.Event, delivery.Payload); _copyFeedback = null; }
+    private async Task CopyAsync(string value) { try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", value); _copyFeedback = "Copiado al portapapeles."; } catch (JSException) { _copyFeedback = "No se pudo acceder al portapapeles. Selecciona el texto para copiarlo manualmente."; } }
+}

@@ -1,0 +1,67 @@
+<PropertyDialog Title="@(Draft.Code.Length == 0 ? "Registrar objeto" : $"Editar objeto · {Draft.Code}")" Size="modal-lg" OnClose="OnClose">
+    <ChildContent>
+        <EditForm Model="Draft" OnSubmit="Submit">
+            @if (_error is not null) { <div class="alert alert-danger py-2" role="alert">@_error</div> }
+            <div class="lost-photo-upload mb-3">
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                    @if (Draft.Photo is { } photo) { <img src="@photo" class="lost-editor-photo" alt="Vista previa del objeto" /> }
+                    else { <span class="avatar avatar-xl bg-primary-transparent"><i aria-hidden="true" class="ri-camera-line fs-28"></i></span> }
+                    <div class="flex-fill"><label for="lost-photo" class="form-label fw-medium">Subir o tomar foto</label><InputFile id="lost-photo" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp" OnChange="UploadAsync" /><div class="fs-11 text-muted mt-1">Arrastra una imagen al selector o elige desde tu cámara · Máximo 5 MB</div></div>
+                    @if (Draft.Photo is not null) { <button type="button" class="btn btn-sm btn-light" @onclick="() => Draft.Photo = null">Quitar</button> }
+                </div>
+                <div class="d-flex gap-2 mt-3 align-items-center"><span class="fs-11 text-muted">Imágenes mock:</span>@for (var i = 0; i < 3; i++) { var index = i; <button type="button" class="lost-photo-choice" title="Elegir imagen de prueba @(i + 1)" @onclick="() => Draft.Photo = PropertyOptions.Photos[index]"><img src="@PropertyOptions.Photos[i]" alt="@(i == 0 ? "Cargador" : i == 1 ? "Lentes" : "Audífonos")" /></button> }</div>
+            </div>
+            <div class="row g-3">
+                <div class="col-md-7"><label for="lost-description" class="form-label">Descripción corta *</label><input id="lost-description" class="form-control" maxlength="120" required @bind="Draft.Description" /></div>
+                <div class="col-md-5"><label for="lost-category" class="form-label">Categoría</label><select id="lost-category" class="form-select" @bind="Draft.Category">@foreach (var category in PropertyOptions.Categories) { <option>@category</option> }</select></div>
+                <div class="col-12"><div class="form-check"><input id="lost-value" type="checkbox" class="form-check-input" @bind="Draft.HighValue" @bind:after="SuggestSafe" /><label for="lost-value" class="form-check-label">Artículo de alto valor (requiere caja fuerte)</label></div></div>
+                <div class="col-md-6"><label for="lost-place-type" class="form-label">Lugar del hallazgo</label><select id="lost-place-type" class="form-select mb-2" @bind="Draft.CommonArea" @bind:after="ChangePlaceType"><option value="false">Unidad de alojamiento</option><option value="true">Área común</option></select><select aria-label="Unidad o área del hallazgo" class="form-select" @bind="Draft.Location" @bind:after="ClearStay">@foreach (var place in Draft.CommonArea ? PropertyOptions.Areas : PropertyOptions.Units) { <option>@place</option> }</select></div>
+                <div class="col-md-6"><label for="lost-staff" class="form-label">Encontrado por *</label><input id="lost-staff" class="form-control mb-2" maxlength="80" required @bind="Draft.FoundBy" /><label for="lost-found-at" class="form-label">Fecha y hora del hallazgo</label><input id="lost-found-at" type="datetime-local" class="form-control" required @bind="Draft.FoundAt" @bind:format="yyyy-MM-ddTHH:mm" /></div>
+                <div class="col-md-6"><label for="lost-storage" class="form-label">Ubicación en almacén *</label><input id="lost-storage" class="form-control" required maxlength="120" readonly="Draft.HighValue" @bind="Draft.Storage" /></div>
+                <div class="col-md-6"><label for="lost-retention" class="form-label">Plazo de resguardo</label><select id="lost-retention" class="form-select" @bind="Draft.RetentionDays"><option value="30">30 días</option><option value="60">60 días</option><option value="90">90 días</option></select><div class="fs-12 text-muted mt-1">Fecha límite: @Draft.Deadline.ToString("dd/MM/yyyy HH:mm")</div></div>
+                <div class="col-12"><div class="form-check form-switch"><input id="lost-link" type="checkbox" class="form-check-input" @bind="_linkStay" @bind:after="ToggleStay" /><label for="lost-link" class="form-check-label">Vincular a reserva / huésped reciente</label></div></div>
+                @if (_linkStay)
+                {
+                    <div class="col-12"><label for="lost-stay" class="form-label">Estancias recientes @(Draft.CommonArea ? "" : $"en {Draft.Location}")</label><select id="lost-stay" class="form-select" value="@Draft.StayCode" @onchange="SelectStay"><option value="">Selecciona una estancia</option>@foreach (var stay in Stays.Where(x => Draft.CommonArea || x.Unit == Draft.Location)) { <option value="@stay.Code">@stay.Guest · @stay.Code · @stay.Unit</option> }</select>@if (Draft.GuestName is not null) { <div class="bg-primary-transparent rounded p-2 mt-2 fs-12">@Draft.GuestName · @Draft.Email · @Draft.Phone</div> }</div>
+                }
+            </div>
+            <div class="d-flex justify-content-end gap-2 mt-4"><button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button><button type="submit" class="btn btn-primary">Guardar objeto</button></div>
+        </EditForm>
+    </ChildContent>
+</PropertyDialog>
+
+@code {
+    [Parameter, EditorRequired] public LostPropertyCard Draft { get; set; } = new();
+    [Parameter] public IReadOnlyList<RecentPropertyStay> Stays { get; set; } = [];
+    [Parameter] public EventCallback<LostPropertyCard> OnSave { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    private bool _linkStay;
+    private string? _error;
+    protected override void OnInitialized() => _linkStay = Draft.StayCode is not null;
+    private void SuggestSafe() { if (Draft.HighValue) Draft.Storage = "Caja Fuerte"; }
+    private void ChangePlaceType() { Draft.Location = Draft.CommonArea ? PropertyOptions.Areas[0] : PropertyOptions.Units[0]; ClearStay(); }
+    private void ClearStay() { Draft.StayCode = null; Draft.GuestName = null; Draft.Email = null; Draft.Phone = null; }
+    private void ToggleStay() { if (!_linkStay) ClearStay(); }
+    private void SelectStay(ChangeEventArgs e)
+    {
+        var stay = Stays.FirstOrDefault(x => x.Code == e.Value?.ToString()); ClearStay();
+        if (stay is not null) { Draft.StayCode = stay.Code; Draft.GuestName = stay.Guest; Draft.Email = stay.Email; Draft.Phone = stay.Phone; }
+    }
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        _error = null;
+        try {
+            if (e.File.Size > 5 * 1024 * 1024) { _error = "La foto debe pesar como máximo 5 MB."; return; }
+            if (e.File.ContentType is not ("image/jpeg" or "image/png" or "image/webp")) { _error = "Selecciona una imagen JPG, PNG o WebP."; return; }
+            var image = await e.File.RequestImageFileAsync(e.File.ContentType, 1200, 1200);
+            await using var stream = image.OpenReadStream(5 * 1024 * 1024); using var memory = new MemoryStream(); await stream.CopyToAsync(memory);
+            Draft.Photo = $"data:{image.ContentType};base64,{Convert.ToBase64String(memory.ToArray())}";
+        } catch (Exception ex) when (ex is IOException or InvalidOperationException) { _error = "No se pudo cargar la imagen. Usa una foto de hasta 5 MB."; }
+    }
+    private async Task Submit()
+    {
+        _error = null;
+        if (_linkStay && Draft.StayCode is null) { _error = "Selecciona una estancia o desactiva el vínculo."; return; }
+        try { await OnSave.InvokeAsync(Draft); } catch (InvalidOperationException ex) { _error = ex.Message; }
+    }
+}

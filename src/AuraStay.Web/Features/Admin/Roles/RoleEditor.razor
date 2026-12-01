@@ -1,0 +1,18 @@
+<AccessDialog Title="@(Editing ? "Editar rol" : Duplicating ? "Duplicar rol" : "Nuevo rol")" OnClose="OnClose"><ChildContent><EditForm Model="Draft" OnSubmit="SaveAsync">
+    @if (_error is not null) { <div class="alert alert-danger py-2 fs-12" role="alert">@_error</div> }
+    <div class="row g-3"><div class="col-12"><label for="role-name" class="form-label">Nombre del rol *</label><input id="role-name" class="form-control" required maxlength="70" @bind="Draft.Name" /></div><div class="col-12"><label for="role-description" class="form-label">Descripción corta *</label><textarea id="role-description" class="form-control" rows="2" required maxlength="180" @bind="Draft.Description"></textarea></div><div class="col-12"><label for="role-color" class="form-label">Color distintivo</label><div class="d-flex gap-2 align-items-center"><span class="avatar avatar-sm avatar-rounded bg-@Draft.Color-transparent"><i aria-hidden="true" class="ri-shield-user-line"></i></span><select id="role-color" class="form-select" @bind="Draft.Color">@foreach (var color in AccessCatalog.Colors) { <option value="@color.Key">@color.Name</option> }</select></div></div>@if (!Editing) { <div class="col-12"><label for="role-base" class="form-label">Base de permisos</label><select id="role-base" class="form-select" @bind="_baseRole"><option value="">Empezar en blanco</option>@foreach (var role in Roles) { <option value="@role.Id">Copiar permisos desde @role.Name</option> }</select><span class="fs-11 text-muted">Se copiarán los permisos guardados del rol de origen.</span></div> }</div>
+    <div class="d-flex justify-content-end gap-2 border-top mt-4 pt-3"><button type="button" class="btn btn-sm btn-light" @onclick="OnClose">Cancelar</button><button type="submit" class="btn btn-sm btn-primary">Guardar rol</button></div>
+</EditForm></ChildContent></AccessDialog>
+@code {
+    [Parameter, EditorRequired] public RoleProfileCard Draft { get; set; } = new();
+    [Parameter] public IReadOnlyList<RoleProfileCard> Roles { get; set; } = [];
+    [Parameter] public bool Editing { get; set; }
+    [Parameter] public bool Duplicating { get; set; }
+    [Parameter] public Guid? BaseRoleId { get; set; }
+    [Parameter] public EventCallback<SaveRoleRequest> OnSave { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    private Guid? _baseRole;
+    private string? _error;
+    protected override void OnInitialized() => _baseRole = BaseRoleId;
+    private async Task SaveAsync() { _error = null; try { await OnSave.InvokeAsync(new(Draft, _baseRole)); } catch (InvalidOperationException ex) { _error = ex.Message; } }
+}

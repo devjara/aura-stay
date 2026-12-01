@@ -1,0 +1,13 @@
+<HardwareDialog Title="@(IsNew ? "Registrar placa QR/NFC" : "Editar placa QR/NFC")" OnClose="OnClose"><ChildContent><EditForm Model="Draft" OnSubmit="SaveAsync">
+    @if (_error is not null) { <div class="alert alert-danger py-2 fs-12" role="alert">@_error</div> }
+    <div class="row g-3"><div class="col-12"><label for="plate-code" class="form-label">Código de placa *</label><input id="plate-code" class="form-control font-monospace" required maxlength="24" @bind="Draft.Code" /></div><div class="col-12"><label for="plate-action" class="form-label">Tipo de acción</label><select id="plate-action" class="form-select" @bind="Draft.Action">@foreach (var action in HardwareLabels.PlateActions) { <option>@action</option> }</select></div><div class="col-12"><label for="plate-destination" class="form-label">Destino</label><select id="plate-destination" class="form-select" @bind="Draft.Destination">@foreach (var destination in Enum.GetValues<PlateDestination>()) { <option value="@destination">@HardwareLabels.Destination(destination)</option> }</select></div><div class="col-12"><label for="plate-location" class="form-label">Ubicación asignada *</label><input id="plate-location" class="form-control" placeholder="Suite Aura o Brasa & Mar · Mesa 04" required maxlength="120" @bind="Draft.Location" /></div><div class="col-12"><label for="plate-target" class="form-label">Enlace destino *</label><input id="plate-target" class="form-control font-monospace fs-12" placeholder="/r/brasa-y-mar/carta" required maxlength="90" @bind="Draft.Target" /><span class="fs-11 text-muted">Ruta local o enlace HTTPS. El QR llevará la URL completa del destino.</span></div><div class="col-12"><div class="form-check form-switch"><input id="plate-active" type="checkbox" role="switch" class="form-check-input" @bind="Draft.Active" /><label for="plate-active" class="form-check-label">Placa activa</label></div></div></div>
+    <div class="d-flex justify-content-end gap-2 mt-4"><button type="button" class="btn btn-sm btn-light" @onclick="OnClose">Cancelar</button><button type="submit" class="btn btn-sm btn-primary">Guardar placa</button></div>
+</EditForm></ChildContent></HardwareDialog>
+@code {
+    [Parameter, EditorRequired] public FixedPlateRow Draft { get; set; } = new();
+    [Parameter] public bool IsNew { get; set; }
+    [Parameter] public EventCallback<FixedPlateRow> OnSave { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    private string? _error;
+    private async Task SaveAsync() { _error = null; try { await OnSave.InvokeAsync(Draft); } catch (InvalidOperationException ex) { _error = ex.Message; } }
+}

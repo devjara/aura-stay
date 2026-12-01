@@ -1,0 +1,96 @@
+using System.Text.Json;
+
+namespace AuraStay.Web.Features.Notifications.Center.Models;
+
+public enum AlertPriority { Critical, Operational, Informational }
+public enum NotificationChannel { Panel, Email, Webhook }
+
+public sealed record AlertCard
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public string Title { get; init; } = "";
+    public string Message { get; init; } = "";
+    public string Module { get; init; } = "";
+    public string Code { get; init; } = "";
+    public string Destination { get; init; } = "";
+    public AlertPriority Priority { get; init; }
+    public DateTime CreatedAtUtc { get; init; } = DateTime.UtcNow;
+    public bool IsRead { get; set; }
+    public string PriorityLabel => Priority switch { AlertPriority.Critical => "Crítica / Acción requerida", AlertPriority.Operational => "Operativa", _ => "Informativa" };
+    public string Icon => Module switch { "Reservas" => "ri-calendar-check-line", "Pagos" => "ri-bank-card-line", "Sincronización iCal" => "ri-calendar-close-line", "Eventos" => "ri-calendar-event-line", "Restaurante" => "ri-restaurant-line", _ => "ri-luggage-cart-line" };
+    public string Color => Priority == AlertPriority.Critical ? "danger" : Module switch { "Pagos" => "success", "Eventos" => "info", "Restaurante" => "warning", _ => "primary" };
+    public string RelativeTime => NotificationDisplay.RelativeTime(CreatedAtUtc);
+}
+
+public sealed record EventRuleRow
+{
+    public string Key { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Group { get; init; } = "";
+    public string Module { get; init; } = "";
+    public string Destination { get; init; } = "";
+    public string Code { get; init; } = "";
+    public bool Panel { get; set; }
+    public bool Email { get; set; }
+    public bool Webhook { get; set; }
+    public bool Active => Panel || Email || Webhook;
+    public string SampleJson { get; init; } = "";
+}
+
+public sealed record WebhookEndpointCard
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+    public string Url { get; set; } = "";
+    public string Secret { get; set; } = "";
+    public HashSet<string> Events { get; set; } = [];
+    public bool Active { get; set; } = true;
+    public int? LastHttpStatus { get; set; }
+    public DateTime? LastTriggeredAtUtc { get; set; }
+    public bool Healthy => LastHttpStatus is >= 200 and < 300;
+    public string HealthLabel => LastHttpStatus.HasValue ? $"{(Healthy ? "OK" : "Error")} · {LastHttpStatus}" : "Sin probar";
+    public WebhookEndpointCard Copy() => this with { Events = [.. Events] };
+}
+
+public sealed record WebhookDeliveryRow
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public Guid EndpointId { get; init; }
+    public string EndpointName { get; init; } = "";
+    public string Event { get; init; } = "";
+    public string Payload { get; init; } = "";
+    public DateTime CreatedAtUtc { get; init; } = DateTime.UtcNow;
+    public int HttpStatus { get; set; }
+    public int LatencyMs { get; set; }
+    public int Attempts { get; set; } = 1;
+    public int? PreviousHttpStatus { get; set; }
+    public DateTime? RetriedAtUtc { get; set; }
+    public bool Successful => HttpStatus is >= 200 and < 300;
+}
+
+public sealed record RuleChannelChange(string Event, NotificationChannel Channel, bool Enabled);
+public sealed record EndpointProbeResult(int HttpStatus, int LatencyMs)
+{
+    public string Label => $"{HttpStatus} {(HttpStatus == 200 ? "OK" : "Error")} · {LatencyMs} ms";
+}
+public sealed record NotificationKpis(int Unread, int ActiveRules, int TotalRules, int HealthyEndpoints, int TotalEndpoints, int SuccessfulDeliveries, int FailedDeliveries)
+{
+    public decimal SuccessRate => SuccessfulDeliveries + FailedDeliveries == 0 ? 100 : 100m * SuccessfulDeliveries / (SuccessfulDeliveries + FailedDeliveries);
+}
+
+public static class NotificationDisplay
+{
+    public static readonly string[] Modules = ["Reservas", "Pagos", "Sincronización iCal", "Eventos", "Restaurante", "Equipaje"];
+    public static string RelativeTime(DateTime timestamp)
+    {
+        var elapsed = DateTime.UtcNow - timestamp;
+        return elapsed.TotalMinutes < 1 ? "Ahora" : elapsed.TotalMinutes < 60 ? $"Hace {(int)elapsed.TotalMinutes} min" : elapsed.TotalHours < 24 ? $"Hace {(int)elapsed.TotalHours} h" : $"Hace {(int)elapsed.TotalDays} días";
+    }
+    public static string Payload(string eventKey, object data) => JsonSerializer.Serialize(new
+    {
+        @event = eventKey,
+        propertyId = "0199c0de-0000-7000-8000-000000000001",
+        timestampUtc = DateTime.UtcNow,
+        data
+    }, new JsonSerializerOptions { WriteIndented = true });
+}

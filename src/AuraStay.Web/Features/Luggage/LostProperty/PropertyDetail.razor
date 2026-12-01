@@ -1,0 +1,59 @@
+<PropertyDialog Title="@($"Detalle, notificación y entrega · {Item.Code}")" Size="modal-lg" OnClose="OnClose">
+    <ChildContent>
+        @if (Error is not null) { <div class="alert alert-danger py-2" role="alert">@Error</div> }
+        <div class="row g-3">
+            <div class="col-md-5"><PropertyImage Item="Item" CssClass="lost-detail-image" OnPhoto="OnPhoto" /><div class="d-flex justify-content-between mt-3"><span class="font-monospace fw-bold">@Item.Code</span><span class="badge bg-@Item.StatusColor-transparent">@Item.StatusLabel</span></div><h5 class="fs-16 mt-2">@Item.Description</h5><span class="badge @(Item.HighValue ? "bg-danger-transparent" : "bg-primary-transparent")">@Item.Category @(Item.HighValue ? "· Alto valor" : "")</span></div>
+            <div class="col-md-7"><div class="lost-timeline mb-3">
+                <div class="text-primary"><i aria-hidden="true" class="ri-checkbox-circle-fill"></i><strong>Encontrado</strong><small>@Item.FoundAt.ToString("dd/MM/yyyy HH:mm")</small></div>
+                <div class="@(Item.NotifiedAtUtc.HasValue ? "text-primary" : "text-muted")"><i aria-hidden="true" class="@(Item.NotifiedAtUtc.HasValue ? "ri-checkbox-circle-fill" : "ri-checkbox-blank-circle-line")"></i><strong>Notificado</strong><small>@(Item.NotifiedAtUtc?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "Pendiente")</small></div>
+                <div class="@(!Item.Pending ? "text-primary" : "text-muted")"><i aria-hidden="true" class="@(!Item.Pending ? "ri-checkbox-circle-fill" : "ri-checkbox-blank-circle-line")"></i><strong>@(Item.Status == PropertyStatus.Disposed ? "Descartado" : "Reclamado")</strong><small>@((Item.ClaimedAtUtc ?? Item.DisposedAtUtc)?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "Pendiente")</small></div>
+            </div>
+            <dl class="row fs-12 mb-0"><dt class="col-4">Hallazgo</dt><dd class="col-8">@Item.Location</dd><dt class="col-4">Encontrado por</dt><dd class="col-8">@Item.FoundBy</dd><dt class="col-4">Almacén</dt><dd class="col-8">@Item.Storage</dd><dt class="col-4">Fecha límite</dt><dd class="col-8">@Item.Deadline.ToString("dd/MM/yyyy HH:mm") <span class="d-block @(Item.Pending && Item.DaysLeft <= 7 ? "text-warning" : "text-muted")">@Item.DeadlineLabel</span></dd><dt class="col-4">Huésped</dt><dd class="col-8">@(Item.GuestName ?? "Sin identificar")<span class="d-block text-primary">@Item.StayCode</span><span class="d-block text-muted">@Item.Email</span><span class="d-block text-muted">@Item.Phone</span></dd></dl>
+            </div>
+        </div>
+        @if (Saved)
+        {
+            <div class="alert alert-success py-2 mt-3 mb-0">Objeto guardado. Puedes imprimir su etiqueta QR o notificar al huésped.</div>
+        }
+        @if (Item.Pending)
+        {
+            <div class="d-flex gap-2 flex-wrap border-top pt-3 mt-3"><button type="button" class="btn btn-sm @(_action == "notify" ? "btn-primary" : "btn-primary-light")" @onclick='() => _action = "notify"'><i aria-hidden="true" class="ri-send-plane-line me-1"></i>Notificar al huésped</button><button type="button" class="btn btn-sm @(_action == "claim" ? "btn-primary" : "btn-light")" @onclick='() => _action = "claim"'>Registrar entrega / reclamo</button>@if (Item.Deadline <= DateTime.Now) { <button type="button" class="btn btn-sm btn-danger-light" @onclick='() => _action = "dispose"'>Cerrar por vencimiento</button> }</div>
+            @if (_action == "notify")
+            {
+                <div class="bg-light rounded p-3 mt-3"><p class="fs-12 text-muted">Aviso simulado · No se enviará ningún mensaje real.</p>@if (Item.GuestName is null) { <div class="alert alert-warning py-2 fs-12">Vincula primero una reserva con sus datos de contacto desde Editar objeto.</div> }
+                    <label for="lost-channel" class="form-label">Canal de aviso</label><select id="lost-channel" class="form-select form-select-sm mb-2" @bind="_channel"><option>WhatsApp (n8n)</option><option>Correo</option></select><label for="lost-message" class="form-label">Vista previa editable</label><textarea id="lost-message" class="form-control fs-12" rows="4" maxlength="2000" @bind="_message"></textarea><div class="d-flex gap-2 mt-2"><button type="button" class="btn btn-sm btn-light" @onclick="() => OnCopy.InvokeAsync(_message)"><i aria-hidden="true" class="ri-file-copy-line me-1"></i>Copiar mensaje</button><button type="button" class="btn btn-sm btn-primary" disabled="@(Item.GuestName is null || string.IsNullOrWhiteSpace(_message) || (_channel == "Correo" ? string.IsNullOrWhiteSpace(Item.Email) : string.IsNullOrWhiteSpace(Item.Phone)))" @onclick="() => OnNotify.InvokeAsync(new(_channel, _message))">Confirmar aviso simulado</button></div>
+                </div>
+            }
+            @if (_action == "claim")
+            {
+                <div class="bg-light rounded p-3 mt-3"><div class="row g-2"><div class="col-12"><label for="lost-method" class="form-label">Modalidad de entrega</label><select id="lost-method" class="form-select form-select-sm" @bind="_method"><option>Entrega presencial en recepción</option><option>Envío por paquetería</option></select></div><div class="col-sm-6"><label for="lost-receiver" class="form-label">Nombre de quien recibe *</label><input id="lost-receiver" class="form-control form-control-sm" maxlength="100" @bind="_receiver" /></div><div class="col-sm-6"><label for="lost-identification" class="form-label">@(_method == "Envío por paquetería" ? "Número de guía *" : "Identificación / referencia *")</label><input id="lost-identification" class="form-control form-control-sm" maxlength="100" @bind="_identification" /></div><div class="col-12"><label for="lost-notes" class="form-label">Notas</label><textarea id="lost-notes" class="form-control form-control-sm" maxlength="1000" rows="2" @bind="_notes"></textarea></div></div><button type="button" class="btn btn-sm btn-primary mt-3" disabled="@(string.IsNullOrWhiteSpace(_receiver) || string.IsNullOrWhiteSpace(_identification))" @onclick="() => OnClaim.InvokeAsync(new(_method, _receiver, _identification, _notes))">Confirmar entrega</button></div>
+            }
+            @if (_action == "dispose")
+            {
+                <div class="alert alert-warning mt-3 mb-0"><p class="fs-12">El plazo de resguardo terminó. Confirma el cierre e indica si se descarta o dona el objeto.</p><label for="lost-reason" class="form-label">Motivo del cierre *</label><textarea id="lost-reason" class="form-control form-control-sm" maxlength="1000" @bind="_reason"></textarea><button type="button" class="btn btn-sm btn-danger mt-2" disabled="@string.IsNullOrWhiteSpace(_reason)" @onclick="() => OnDispose.InvokeAsync(_reason)">Confirmar descarte / donación</button></div>
+            }
+        }
+        @if (Item.NotificationMessage is not null) { <div class="border-top mt-3 pt-3 fs-12"><strong>Último aviso · @Item.NotificationChannel</strong><p class="text-muted mb-0">@Item.NotificationMessage</p></div> }
+        @if (Item.Status == PropertyStatus.Claimed) { <div class="alert alert-success fs-12 mt-3 mb-0"><strong>@Item.DeliveryMethod</strong><div>Recibió: @Item.Receiver · @Item.Identification</div><div>@Item.Notes</div></div> }
+        @if (Item.DisposalReason is not null) { <div class="alert alert-secondary fs-12 mt-3 mb-0">@Item.DisposalReason</div> }
+    </ChildContent>
+    <Footer><button type="button" class="btn btn-sm btn-light" @onclick="OnClose">Cerrar</button><button type="button" class="btn btn-sm btn-light" @onclick="() => OnEdit.InvokeAsync(Item)"><i aria-hidden="true" class="ri-edit-line me-1"></i>Editar objeto</button><button type="button" class="btn btn-sm btn-primary" @onclick="() => OnLabel.InvokeAsync(Item)"><i aria-hidden="true" class="ri-qr-code-line me-1"></i>Etiqueta QR</button></Footer>
+</PropertyDialog>
+@code {
+    public sealed record NoticeRequest(string Channel, string Message);
+    public sealed record ClaimRequest(string Method, string Receiver, string Identification, string Notes);
+    [Parameter, EditorRequired] public LostPropertyCard Item { get; set; } = new();
+    [Parameter] public string InitialAction { get; set; } = "";
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public bool Saved { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<LostPropertyCard> OnEdit { get; set; }
+    [Parameter] public EventCallback<LostPropertyCard> OnLabel { get; set; }
+    [Parameter] public EventCallback<LostPropertyCard> OnPhoto { get; set; }
+    [Parameter] public EventCallback<NoticeRequest> OnNotify { get; set; }
+    [Parameter] public EventCallback<ClaimRequest> OnClaim { get; set; }
+    [Parameter] public EventCallback<string> OnDispose { get; set; }
+    [Parameter] public EventCallback<string> OnCopy { get; set; }
+    private string _action = "", _channel = "WhatsApp (n8n)", _message = "", _method = "Entrega presencial en recepción", _receiver = "", _identification = "", _notes = "", _reason = "";
+    protected override void OnInitialized() { _action = InitialAction; _receiver = Item.GuestName ?? ""; _message = $"Hola {Item.GuestName ?? "huésped"}, te saludamos de AuraStay. Encontramos {Item.Description.ToLowerInvariant()} en {Item.Location} y lo tenemos en resguardo con el folio {Item.Code}. Puedes recogerlo en recepción o coordinar su envío antes del {Item.Deadline:dd/MM/yyyy}. Será un gusto ayudarte a recuperarlo."; }
+}

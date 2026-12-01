@@ -1,0 +1,17 @@
+<PropertyDialog Title="Vista previa Etiqueta Térmica QR" OnClose="OnClose">
+    <ChildContent>
+        <div class="d-flex justify-content-center mb-3"><div class="btn-group btn-group-sm" role="group" aria-label="Ancho de etiqueta">@foreach (var width in new[] { 58, 80 }) { <button type="button" class="btn @(_width == width ? "btn-primary" : "btn-light")" aria-pressed="@(_width == width)" @onclick="() => _width = width">@width mm</button> }</div></div>
+        <div class="lost-label-preview bg-light p-3 rounded"><div class="lost-thermal-label" style="width:@(_width)mm">
+            <div class="text-center fw-bold">AuraStay · OBJETOS PERDIDOS</div><hr /><div class="text-center fs-22 fw-bold">@Item.Code</div><div class="text-center">@Item.Description</div><hr />
+            <div>Hallazgo: @Item.Location</div><div>Fecha: @Item.FoundAt.ToString("dd/MM/yyyy HH:mm")</div><div>Límite: @Item.Deadline.ToString("dd/MM/yyyy")</div><div>Almacén: @Item.Storage</div>
+            <div class="text-center"><svg viewBox="0 0 29 29" class="lost-qr" role="img" aria-label="Código QR escaneable del folio @Item.Code" shape-rendering="crispEdges"><rect width="29" height="29" fill="white" />@foreach (var cell in PropertyQr.Cells(Item.Code)) { <rect x="@cell.X" y="@cell.Y" width="1" height="1" fill="black" /> }</svg><div class="fw-bold">@Item.Code</div><small>Escanea el folio para consultar en recepción</small></div>
+        </div></div><p class="fs-11 text-muted mt-3 mb-0">Etiqueta de @_width mm · El QR contiene el folio del objeto. Lectura simulada disponible en la consola rápida.</p>
+    </ChildContent>
+    <Footer><button type="button" class="btn btn-sm btn-light" @onclick="OnClose">Cerrar</button><button type="button" class="btn btn-sm btn-primary" @onclick="OnPrint"><i aria-hidden="true" class="ri-printer-line me-1"></i>Imprimir etiqueta</button></Footer>
+</PropertyDialog>
+@code {
+    [Parameter, EditorRequired] public LostPropertyCard Item { get; set; } = new();
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnPrint { get; set; }
+    private int _width = 58;
+}

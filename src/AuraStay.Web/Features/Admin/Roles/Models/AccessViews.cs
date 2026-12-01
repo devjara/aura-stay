@@ -1,0 +1,96 @@
+namespace AuraStay.Web.Features.Admin.Roles.Models;
+
+public enum AccessCapability { View, Edit, Critical }
+
+public sealed record StaffMemberRow
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+    public string Email { get; set; } = "";
+    public string Phone { get; set; } = "";
+    public Guid RoleId { get; set; }
+    public string Pin { get; set; } = "";
+    public bool AccessEnabled { get; set; } = true;
+    public bool InvitationPending { get; set; }
+    public bool IsOwner { get; init; }
+    public bool IsCurrent { get; init; }
+    public bool HasActiveSession { get; set; }
+    public DateTime? LastAccessAtUtc { get; set; }
+    public DateTime? InvitationSentAtUtc { get; set; }
+    public bool Active => AccessEnabled && !InvitationPending;
+    public bool Protected => IsOwner || IsCurrent;
+    public string Status => !AccessEnabled ? "suspended" : InvitationPending ? "pending" : "active";
+    public string StatusLabel => !AccessEnabled ? "Suspendido" : InvitationPending ? "Invitación pendiente" : "Activo";
+    public string StatusColor => !AccessEnabled ? "danger" : InvitationPending ? "warning" : "success";
+    public string Initials => AccessCatalog.Initials(Name);
+    public string LastAccessLabel => InvitationPending ? "Sin ingresar" : AccessCatalog.LastAccess(LastAccessAtUtc);
+}
+
+public sealed record RoleProfileCard
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string Color { get; set; } = "primary";
+    public bool Protected { get; init; }
+    public List<ModuleGrantRow> Permissions { get; set; } = [];
+    public RoleProfileCard Copy() => this with { Permissions = Permissions.Select(x => x with { }).ToList() };
+    public IReadOnlyList<string> VisibleModules => Permissions.Where(x => x.View).Select(x => AccessCatalog.Modules.First(m => m.Key == x.Module).ShortName).ToArray();
+}
+
+public sealed record ModuleGrantRow(string Module)
+{
+    public bool View { get; set; }
+    public bool Edit { get; set; }
+    public bool Critical { get; set; }
+    public bool Get(AccessCapability capability) => capability switch { AccessCapability.View => View, AccessCapability.Edit => Edit, _ => Critical };
+    public void Set(AccessCapability capability, bool enabled)
+    {
+        switch (capability) { case AccessCapability.View: View = enabled; if (!enabled) { Edit = false; Critical = false; } break; case AccessCapability.Edit: Edit = enabled; if (enabled) View = true; break; case AccessCapability.Critical: Critical = enabled; if (enabled) View = true; break; }
+    }
+}
+
+public sealed record AccessModule(string Key, string Group, string Name, string ShortName);
+public sealed record ActivityAuditRow
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public DateTime AtUtc { get; init; } = DateTime.UtcNow;
+    public string ActorName { get; init; } = "";
+    public string ActorRole { get; init; } = "";
+    public string Module { get; init; } = "";
+    public string Action { get; init; } = "";
+    public string Origin { get; init; } = "Web Vyzor · 189.203.x.x";
+    public string DateLabel => AtUtc.ToLocalTime().Date == DateTime.Today ? $"Hoy · {AtUtc.ToLocalTime():HH:mm}" : AtUtc.ToLocalTime().ToString("dd/MM/yyyy · HH:mm");
+}
+public sealed record AccessKpis(int ActiveMembers, int TotalMembers, int Roles, int PendingInvitations, int SessionsToday);
+public sealed record InviteMemberRequest(StaffMemberRow Member, bool SendInvitation);
+public sealed record SaveRoleRequest(RoleProfileCard Role, Guid? BaseRoleId);
+public sealed record PermissionChange(string? Module, AccessCapability Capability, bool Enabled);
+
+public static class AccessCatalog
+{
+    public static readonly (string Key, string Name)[] Colors = [("primary", "Teal"), ("info", "Azul"), ("success", "Verde"), ("warning", "Ámbar"), ("purple", "Morado"), ("secondary", "Gris")];
+    public static readonly AccessModule[] Modules = [
+        new("bookings", "Hospitality", "Reservas y disponibilidad", "Reservas"),
+        new("pricing", "Hospitality", "Reglas de tarifa y cupones", "Tarifas"),
+        new("units", "Hospitality", "Unidades e inventario", "Unidades"),
+        new("payments", "Operación", "Pagos y reembolsos", "Pagos"),
+        new("ical", "Operación", "Sincronización iCal", "iCal"),
+        new("reports", "Operación", "Reportes y cortes", "Reportes"),
+        new("cms", "Módulos", "CMS web", "CMS web"),
+        new("events", "Módulos", "Eventos y bodas", "Eventos"),
+        new("restaurant", "Módulos", "Restaurante y mesas", "Restaurante"),
+        new("luggage", "Módulos", "Equipaje NFC/QR y objetos perdidos", "Equipaje"),
+        new("notifications", "Configuración", "Notificaciones y webhooks", "Notificaciones"),
+        new("devices", "Configuración", "Dispositivos IoT", "Dispositivos"),
+        new("users", "Configuración", "Usuarios y roles", "Usuarios")
+    ];
+    public static string Initials(string name) => string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => x[0])).ToUpperInvariant();
+    public static string LastAccess(DateTime? timestamp)
+    {
+        if (!timestamp.HasValue) return "Sin ingresar";
+        var age = DateTime.UtcNow - timestamp.Value;
+        var local = timestamp.Value.ToLocalTime();
+        return age.TotalMinutes < 1 ? "Ahora" : age.TotalMinutes < 60 ? $"Hace {(int)age.TotalMinutes} min" : local.Date == DateTime.Today ? $"Hace {(int)age.TotalHours} h" : local.Date == DateTime.Today.AddDays(-1) ? $"Ayer {local:HH:mm}" : local.ToString("dd/MM/yyyy HH:mm");
+    }
+}

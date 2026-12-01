@@ -1,0 +1,36 @@
+<HardwareDialog Title="@(Editing ? $"Editar tag · {Draft.Code}" : "Alta de Tags NFC/QR")" Size="modal-lg" OnClose="OnClose">
+    <ChildContent>
+        @if (!Editing) { <div class="btn-group btn-group-sm mb-3 d-flex" role="group" aria-label="Modo de alta"><button type="button" class="btn @(!_batch ? "btn-primary" : "btn-light")" aria-pressed="@(!_batch)" @onclick="() => _batch = false">Registro individual (con lector NFC)</button><button type="button" class="btn @(_batch ? "btn-primary" : "btn-light")" aria-pressed="@_batch" @onclick="() => _batch = true">Alta por lote secuencial</button></div> }
+        <EditForm Model="Draft" OnSubmit="SaveAsync">
+            @if (_error is not null) { <div class="alert alert-danger py-2 fs-12" role="alert">@_error</div> }
+            @if (!_batch || Editing)
+            {
+                <div class="hardware-nfc-zone text-center p-4 mb-3"><span class="avatar avatar-lg avatar-rounded bg-primary-transparent hardware-nfc-pulse"><i aria-hidden="true" class="ri-rfid-line fs-28"></i></span><p class="fs-12 text-muted mt-3 mb-0">Acerca el tag virgen al lector NFC USB para leer su UID automáticamente.</p><span class="fs-11 text-primary">Lector simulado · Usa el botón para probar la lectura</span></div>
+                <div class="row g-3"><div class="col-md-7"><label for="tag-uid" class="form-label">UID del chip</label><div class="input-group"><input id="tag-uid" class="form-control font-monospace fs-12" placeholder="04:A2:9F:1C:8B:41:D7" maxlength="29" @bind="Draft.Uid" /><button type="button" class="btn btn-light btn-sm" @onclick="OnReadUid">Simular lectura UID</button></div><div class="fs-11 text-muted mt-1">También puedes registrarlo después desde Editar.</div></div><div class="col-md-5"><label for="tag-code" class="form-label">Código visible *</label><input id="tag-code" class="form-control font-monospace" required maxlength="24" @bind="Draft.Code" /></div></div>
+            }
+            else
+            {
+                <div class="row g-3"><div class="col-md-4"><label for="tag-prefix" class="form-label">Prefijo *</label><input id="tag-prefix" class="form-control font-monospace" required maxlength="12" @bind="_prefix" @bind:event="oninput" /></div><div class="col-md-4"><label for="tag-start" class="form-label">Número inicial</label><InputNumber id="tag-start" class="form-control" min="1" max="999999" @bind-Value="_start" /></div><div class="col-md-4"><label for="tag-quantity" class="form-label">Cantidad a generar</label><InputNumber id="tag-quantity" class="form-control" min="1" max="200" @bind-Value="_quantity" /></div></div>
+                <div class="alert alert-primary py-3 fs-12 mt-3 mb-0" role="status">Se generarán <strong>@_quantity tags disponibles</strong>: <span class="font-monospace">@(_prefix.Trim().ToUpperInvariant())@_start.ToString("000")</span> hasta <span class="font-monospace">@(_prefix.Trim().ToUpperInvariant())@((long)_start + _quantity - 1).ToString("000")</span>.<span class="d-block fs-11 mt-1">Los UID quedarán pendientes de lectura. Se validarán duplicados antes de crear el lote.</span></div>
+            }
+            <div class="row g-3 mt-1"><div class="col-md-6"><label for="tag-kind" class="form-label">Tipo</label><select id="tag-kind" class="form-select" disabled="@(Editing && Draft.Status == ReusableTagStatus.InUse)" @bind="Draft.Kind"><option value="Luggage">Tag de equipaje (NFC+QR)</option><option value="Wristband">Pulsera huésped (NFC)</option></select></div><div class="col-md-6"><label for="tag-material" class="form-label">Material *</label><input id="tag-material" class="form-control" list="tag-materials" required maxlength="60" @bind="Draft.Material" /><datalist id="tag-materials"><option>Acrílico / 3D</option><option>PLA / 3D</option><option>Silicón</option><option>PVC</option></datalist></div></div>
+            <div class="d-flex justify-content-end gap-2 border-top mt-4 pt-3"><button type="button" class="btn btn-sm btn-light" @onclick="OnClose">Cancelar</button><button type="submit" class="btn btn-sm btn-primary">@(_batch && !Editing ? "Crear lote" : "Guardar tag")</button></div>
+        </EditForm>
+    </ChildContent>
+</HardwareDialog>
+@code {
+    [Parameter, EditorRequired] public ReusableTagRow Draft { get; set; } = new();
+    [Parameter] public bool Editing { get; set; }
+    [Parameter] public bool Batch { get; set; }
+    [Parameter] public int NextNumber { get; set; } = 41;
+    [Parameter] public EventCallback OnReadUid { get; set; }
+    [Parameter] public EventCallback<ReusableTagRow> OnSave { get; set; }
+    [Parameter] public EventCallback<TagBatchRequest> OnBatch { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    private bool _batch;
+    private string _prefix = "TAG-";
+    private int _start, _quantity = 20;
+    private string? _error;
+    protected override void OnInitialized() { _batch = Batch; _start = NextNumber; }
+    private async Task SaveAsync() { _error = null; try { if (_batch && !Editing) await OnBatch.InvokeAsync(new(_prefix, _start, _quantity, Draft.Kind, Draft.Material)); else await OnSave.InvokeAsync(Draft); } catch (InvalidOperationException ex) { _error = ex.Message; } }
+}

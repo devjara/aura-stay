@@ -1,0 +1,13 @@
+@if (Item.Photo is { } photo)
+{
+    <button type="button" class="lost-image-button @CssClass" aria-label="Ampliar imagen de @Item.Description" @onclick="() => OnPhoto.InvokeAsync(Item)"><img src="@photo" alt="@Item.Description" /></button>
+}
+else
+{
+    <div class="lost-image-placeholder @CssClass" role="img" aria-label="Sin fotografía"><i aria-hidden="true" class="@(Item.Category == "Electrónica" ? "ri-plug-line" : Item.Category == "Documentos / Valor" ? "ri-passport-line" : Item.Category == "Joyería" ? "ri-time-line" : "ri-archive-line")"></i><span>Sin fotografía</span></div>
+}
+@code {
+    [Parameter, EditorRequired] public LostPropertyCard Item { get; set; } = new();
+    [Parameter] public string CssClass { get; set; } = "lost-thumb";
+    [Parameter] public EventCallback<LostPropertyCard> OnPhoto { get; set; }
+}

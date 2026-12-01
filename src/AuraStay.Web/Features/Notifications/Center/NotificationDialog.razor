@@ -1,0 +1,22 @@
+@using AuraStay.Web.Common.Ui
+<div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+<div class="modal fade @_overlay.ModalClass notification-modal" style="display:block" tabindex="-1" role="dialog" aria-modal="true" aria-label="@Title" @ref="_dialog" @onkeydown="HandleKey">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable @Size"><div class="modal-content">
+        <div class="modal-header"><h6 class="modal-title">@Title</h6><button type="button" class="btn-close" aria-label="Cerrar" @onclick="CloseAsync"></button></div>
+        <div class="modal-body">@ChildContent</div>
+        @if (Footer is not null) { <div class="modal-footer">@Footer</div> }
+    </div></div>
+</div>
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string Size { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    private ElementReference _dialog;
+    private OverlayAnimator _overlay = default!;
+    protected override void OnInitialized() { _overlay = new(() => InvokeAsync(StateHasChanged)); _overlay.RequestOpen(); }
+    protected override async Task OnAfterRenderAsync(bool firstRender) { if (firstRender) await _dialog.FocusAsync(); await _overlay.RunPendingAsync(); }
+    private async Task CloseAsync() { await _overlay.LeaveAsync(); await OnClose.InvokeAsync(); }
+    private Task HandleKey(KeyboardEventArgs e) => e.Key == "Escape" ? CloseAsync() : Task.CompletedTask;
+}

@@ -1,0 +1,14 @@
+<div class="d-flex gap-1 align-items-center">
+    @if (Item.Pending)
+    {
+        <button type="button" class="btn btn-sm @(Item.Status == PropertyStatus.Found ? "btn-primary-light" : "btn-success-light")" @onclick="() => OnAction.InvokeAsync(Item)">@(Item.Status == PropertyStatus.Found ? "Notificar" : "Entregar")</button>
+    }
+    <button type="button" class="btn btn-sm btn-light" title="Etiqueta QR" aria-label="Etiqueta QR de @Item.Code" @onclick="() => OnLabel.InvokeAsync(Item)"><i aria-hidden="true" class="ri-qr-code-line"></i></button>
+    <button type="button" class="btn btn-sm btn-light" title="Ver / Editar" aria-label="Ver o editar @Item.Code" @onclick="() => OnDetail.InvokeAsync(Item)"><i aria-hidden="true" class="ri-eye-line"></i></button>
+</div>
+@code {
+    [Parameter, EditorRequired] public LostPropertyCard Item { get; set; } = new();
+    [Parameter] public EventCallback<LostPropertyCard> OnAction { get; set; }
+    [Parameter] public EventCallback<LostPropertyCard> OnLabel { get; set; }
+    [Parameter] public EventCallback<LostPropertyCard> OnDetail { get; set; }
+}

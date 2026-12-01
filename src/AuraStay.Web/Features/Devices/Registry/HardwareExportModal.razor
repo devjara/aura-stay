@@ -1,0 +1,14 @@
+<HardwareDialog Title="Vista previa QR · Grabado láser / 3D" Size="modal-lg" OnClose="OnClose"><ChildContent>
+    <div class="btn-group btn-group-sm d-flex mb-3" role="group" aria-label="Formato físico"><button type="button" class="btn @(_circular ? "btn-primary" : "btn-light")" aria-pressed="@_circular" @onclick="() => _circular = true">Tag circular / llavero</button><button type="button" class="btn @(!_circular ? "btn-primary" : "btn-light")" aria-pressed="@(!_circular)" @onclick="() => _circular = false">Placa rectangular</button></div>
+    <div class="hardware-export-stage"><div id="hardware-export-artwork" class="hardware-export-artwork">@((MarkupString)HardwareQr.Svg(Item, _circular))</div></div><div class="mt-3"><span class="fs-11 text-muted">Contenido del QR</span><div class="font-monospace fs-12 hardware-export-payload">@Item.Payload</div></div><p class="fs-11 text-muted mt-2 mb-0">SVG monocromático con zona silenciosa, listo para grabado láser o fabricación 3D.</p>
+    @if (Feedback is not null) { <div class="alert alert-success py-2 fs-12 mt-3 mb-0" role="status">@Feedback</div> }
+</ChildContent><Footer><button type="button" class="btn btn-sm btn-light" @onclick="OnPrint"><i aria-hidden="true" class="ri-printer-line me-1"></i>Imprimir prueba</button><button type="button" class="btn btn-sm btn-primary" @onclick="() => OnDownload.InvokeAsync(new(Item.Code, HardwareQr.Svg(Item, _circular)))"><i aria-hidden="true" class="ri-download-2-line me-1"></i>Descargar SVG (para láser / 3D)</button></Footer></HardwareDialog>
+@code {
+    public sealed record DownloadRequest(string Code, string Svg);
+    [Parameter, EditorRequired] public HardwareExport Item { get; set; } = new("", "");
+    [Parameter] public string? Feedback { get; set; }
+    [Parameter] public EventCallback<DownloadRequest> OnDownload { get; set; }
+    [Parameter] public EventCallback OnPrint { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    private bool _circular = true;
+}

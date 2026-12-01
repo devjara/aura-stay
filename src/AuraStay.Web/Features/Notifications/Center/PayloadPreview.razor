@@ -1,0 +1,11 @@
+<NotificationDialog Title="Vista previa de Payload JSON" Size="modal-lg" OnClose="OnClose">
+    <ChildContent><div class="d-flex align-items-center gap-2 mb-3"><span class="badge bg-primary-transparent">application/json</span><code class="fs-12 notification-json-title">@Event</code></div><pre class="notification-payload mb-0" tabindex="0" aria-label="Contrato JSON del evento"><code>@Json</code></pre><p class="fs-11 text-muted mt-3 mb-0">Ejemplo de evento de AuraStay para el nodo Webhook de n8n. Copia el JSON para configurar tu flujo.</p>@if (Feedback is not null) { <div class="fs-12 text-primary mt-2" role="status">@Feedback</div> }</ChildContent>
+    <Footer><button type="button" class="btn btn-sm btn-light" @onclick="OnClose">Cerrar</button><button type="button" class="btn btn-sm btn-primary" @onclick="() => OnCopy.InvokeAsync(Json)"><i aria-hidden="true" class="ri-file-copy-line me-1"></i>Copiar JSON</button></Footer>
+</NotificationDialog>
+@code {
+    [Parameter] public string Event { get; set; } = "";
+    [Parameter] public string Json { get; set; } = "";
+    [Parameter] public string? Feedback { get; set; }
+    [Parameter] public EventCallback<string> OnCopy { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+}

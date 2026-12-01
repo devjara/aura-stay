@@ -1,0 +1,41 @@
+<NotificationDialog Title="@(IsNew ? "Nuevo webhook (n8n)" : "Editar webhook (n8n)")" Size="modal-lg" OnClose="OnClose">
+    <ChildContent>
+        <EditForm Model="Draft" OnSubmit="SaveAsync">
+            @if (_error is not null) { <div class="alert alert-danger py-2 fs-12" role="alert">@_error</div> }
+            <div class="row g-3">
+                <div class="col-12"><label for="webhook-name" class="form-label">Nombre descriptivo *</label><input id="webhook-name" class="form-control" placeholder="Flujo WhatsApp Huéspedes — n8n" required maxlength="120" @bind="Draft.Name" /></div>
+                <div class="col-12"><label for="webhook-url" class="form-label">URL del endpoint *</label><input id="webhook-url" type="url" class="form-control font-monospace fs-12" placeholder="https://n8n.ejemplo.com/webhook/aurastay-events" required maxlength="2048" @bind="Draft.Url" @bind:event="oninput" @bind:after="InvalidateProbe" /><div class="fs-11 text-muted mt-1">Endpoint HTTPS del nodo Webhook de n8n.</div></div>
+                <div class="col-12"><label for="webhook-secret" class="form-label">Secreto de firma (HMAC-SHA256) *</label><div class="input-group"><input id="webhook-secret" type="@(_showSecret ? "text" : "password")" class="form-control font-monospace fs-12" required minlength="16" maxlength="256" autocomplete="new-password" @bind="Draft.Secret" /><button type="button" class="btn btn-light" title="@(_showSecret ? "Ocultar secreto" : "Mostrar secreto")" aria-label="@(_showSecret ? "Ocultar secreto" : "Mostrar secreto")" @onclick="() => _showSecret = !_showSecret"><i aria-hidden="true" class="@(_showSecret ? "ri-eye-off-line" : "ri-eye-line")"></i></button><button type="button" class="btn btn-light" disabled="@string.IsNullOrEmpty(Draft.Secret)" @onclick="() => OnCopy.InvokeAsync(Draft.Secret)"><i aria-hidden="true" class="ri-file-copy-line me-1"></i>Copiar</button></div><button type="button" class="btn btn-sm btn-primary-light mt-2" @onclick="OnGenerate"><i aria-hidden="true" class="ri-key-2-line me-1"></i>Generar secreto</button><div class="fs-11 text-muted mt-1">Usa el mismo secreto al verificar la firma del evento en n8n.</div>@if (Feedback is not null) { <div class="text-primary fs-12 mt-1" role="status">@Feedback</div> }</div>
+                <div class="col-12"><div class="d-flex justify-content-between align-items-center mb-2"><label class="form-label mb-0">Eventos suscritos *</label><button type="button" class="btn btn-sm btn-light" @onclick="SelectAll">Seleccionar todos</button></div><div class="notification-event-picker">
+                    @foreach (var group in Rules.GroupBy(x => x.Group))
+                    {
+                        <fieldset class="mb-3"><legend class="fs-12 fw-semibold mb-2">@group.Key</legend><div class="row g-2">@foreach (var rule in group) { <div class="col-sm-6"><div class="form-check"><input id="@($"subscription-{rule.Key}")" class="form-check-input" type="checkbox" checked="@Draft.Events.Contains(rule.Key)" @onchange="e => ToggleEvent(rule.Key, e.Value is true)" /><label class="form-check-label fs-12" for="@($"subscription-{rule.Key}")">@rule.Name<code class="d-block text-muted fs-10">@rule.Key</code></label></div></div> }</div></fieldset>
+                    }
+                </div><div class="fs-11 text-muted mt-1">@Draft.Events.Count de @Rules.Count eventos seleccionados</div></div>
+                <div class="col-12"><div class="form-check form-switch"><input id="webhook-active" type="checkbox" role="switch" class="form-check-input" @bind="Draft.Active" /><label for="webhook-active" class="form-check-label">Webhook activo</label></div></div>
+            </div>
+            @if (ProbeResult is not null && _probedUrl == Draft.Url) { <div class="alert alert-success py-2 fs-12 mt-3 mb-0" role="status"><i aria-hidden="true" class="ri-checkbox-circle-line me-1"></i>Respuesta simulada: @ProbeResult</div> }
+            <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap border-top mt-4 pt-3"><button type="button" class="btn btn-sm btn-light" @onclick="ProbeAsync"><i aria-hidden="true" class="ri-flashlight-line me-1"></i>Probar endpoint</button><div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-light" @onclick="OnClose">Cancelar</button><button type="submit" class="btn btn-sm btn-primary">Guardar webhook</button></div></div>
+            <div class="fs-11 text-muted mt-2">Demostración local: la prueba no realiza solicitudes de red.</div>
+        </EditForm>
+    </ChildContent>
+</NotificationDialog>
+@code {
+    [Parameter, EditorRequired] public WebhookEndpointCard Draft { get; set; } = new();
+    [Parameter] public bool IsNew { get; set; }
+    [Parameter] public IReadOnlyList<EventRuleRow> Rules { get; set; } = [];
+    [Parameter] public string? ProbeResult { get; set; }
+    [Parameter] public string? Feedback { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnGenerate { get; set; }
+    [Parameter] public EventCallback<string> OnCopy { get; set; }
+    [Parameter] public EventCallback<WebhookEndpointCard> OnProbe { get; set; }
+    [Parameter] public EventCallback<WebhookEndpointCard> OnSave { get; set; }
+    private bool _showSecret;
+    private string? _error, _probedUrl;
+    private void SelectAll() => Draft.Events = Rules.Select(x => x.Key).ToHashSet();
+    private void ToggleEvent(string key, bool enabled) { if (enabled) Draft.Events.Add(key); else Draft.Events.Remove(key); }
+    private void InvalidateProbe() { _probedUrl = null; Draft.LastHttpStatus = null; }
+    private async Task ProbeAsync() { _error = null; try { await OnProbe.InvokeAsync(Draft); _probedUrl = Draft.Url; } catch (InvalidOperationException ex) { _error = ex.Message; } }
+    private async Task SaveAsync() { _error = null; try { await OnSave.InvokeAsync(Draft); } catch (InvalidOperationException ex) { _error = ex.Message; } }
+}

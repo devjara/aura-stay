@@ -1,0 +1,41 @@
+@if (Items.Count == 0)
+{
+    <div class="card custom-card"><div class="card-body text-center py-5"><span class="avatar avatar-xl bg-primary-transparent avatar-rounded mb-3"><i aria-hidden="true" class="ri-search-line fs-28"></i></span><h6>No encontramos objetos con estos filtros</h6><p class="text-muted mb-3">Prueba con otro folio, huésped o lugar del hallazgo.</p><button type="button" class="btn btn-sm btn-primary-light" @onclick="OnClear">Limpiar filtros</button></div></div>
+}
+else if (Gallery)
+{
+    <div class="row g-3 mb-4">
+        @foreach (var item in Items)
+        {
+            <div class="col-md-6 col-xl-4" @key="item.Code"><div class="card custom-card h-100 mb-0 overflow-hidden">
+                <div class="lost-gallery-hero"><PropertyImage Item="item" CssClass="lost-gallery-image" OnPhoto="OnPhoto" /><div class="lost-gallery-top"><span class="badge bg-white text-dark font-monospace">@item.Code</span><span class="badge bg-@item.StatusColor-transparent">@item.StatusLabel</span></div><span class="badge lost-gallery-category @(item.HighValue ? "bg-danger-transparent" : "bg-white text-dark")">@item.Category</span></div>
+                <div class="card-body"><h6 class="fw-semibold mb-2">@item.Description</h6><div class="fs-12 text-muted mb-2"><i aria-hidden="true" class="ri-map-pin-line me-1"></i>@item.Location · @item.FoundBy</div><div class="fs-12 mb-2 @(item.GuestName is not null ? "text-primary" : "text-muted")"><i aria-hidden="true" class="ri-user-line me-1"></i>@(item.GuestName is null ? "Sin identificar" : $"{item.GuestName} · {item.StayCode}")</div><div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3"><span class="badge bg-light text-default">@item.Storage</span><span class="fs-11 @(item.Pending && item.DaysLeft <= 7 ? "text-warning fw-semibold" : "text-muted")">@item.DeadlineLabel</span></div><PropertyActions Item="item" OnAction="OnAction" OnLabel="OnLabel" OnDetail="OnDetail" /></div>
+            </div></div>
+        }
+    </div>
+}
+else
+{
+    <div class="card custom-card"><div class="table-responsive"><table class="table table-hover align-middle text-nowrap mb-0 lost-property-table">
+        <thead><tr><th>Objeto</th><th>Hallazgo</th><th>Fecha / Límite</th><th>Huésped / Estancia</th><th>Ubicación almacén</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <tbody>@foreach (var item in Items) {
+            <tr @key="item.Code"><td><div class="d-flex gap-2 align-items-center"><PropertyImage Item="item" OnPhoto="OnPhoto" /><div><div class="font-monospace fw-bold fs-12">@item.Code</div><div class="fw-medium fs-13">@item.Description</div><span class="badge @(item.HighValue || item.Category == "Documentos / Valor" ? "bg-danger-transparent" : "bg-light text-muted")">@item.Category</span></div></div></td>
+                <td><div class="fs-13"><i aria-hidden="true" class="ri-map-pin-line text-primary me-1"></i>@item.Location</div><div class="fs-11 text-muted">Encontrado por: @item.FoundBy</div></td>
+                <td><div class="fs-12">@item.FoundAt.ToString("dd/MM/yyyy")</div><div class="fs-11 @(item.Pending && item.DaysLeft <= 7 ? item.DaysLeft < 0 ? "text-danger fw-semibold" : "text-warning fw-semibold" : "text-muted")">@item.DeadlineLabel</div></td>
+                <td>@if (item.GuestName is not null) { <span class="badge bg-primary-transparent">@item.GuestName · @item.StayCode</span> } else { <span class="badge bg-light text-muted">Sin identificar</span> }</td>
+                <td><span class="badge bg-light text-default">@item.Storage</span></td><td><span class="badge rounded-pill bg-@item.StatusColor-transparent">@item.StatusLabel</span></td>
+                <td><PropertyActions Item="item" OnAction="OnAction" OnLabel="OnLabel" OnDetail="OnDetail" /></td>
+            </tr>
+        }</tbody>
+    </table></div><div class="card-footer fs-12 text-muted">@Items.Count objeto(s) mostrado(s) · @Total registrado(s)</div></div>
+}
+@code {
+    [Parameter] public IReadOnlyList<LostPropertyCard> Items { get; set; } = [];
+    [Parameter] public int Total { get; set; }
+    [Parameter] public bool Gallery { get; set; }
+    [Parameter] public EventCallback<LostPropertyCard> OnAction { get; set; }
+    [Parameter] public EventCallback<LostPropertyCard> OnDetail { get; set; }
+    [Parameter] public EventCallback<LostPropertyCard> OnLabel { get; set; }
+    [Parameter] public EventCallback<LostPropertyCard> OnPhoto { get; set; }
+    [Parameter] public EventCallback OnClear { get; set; }
+}

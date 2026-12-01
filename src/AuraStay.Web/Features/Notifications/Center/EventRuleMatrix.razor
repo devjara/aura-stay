@@ -1,0 +1,27 @@
+<div class="card custom-card"><div class="card-header"><div><h6 class="card-title fs-14 mb-1">Reglas por evento</h6><p class="fs-12 text-muted mb-0">Define qué eventos del sistema disparan alertas en el panel, correo al staff o eventos Webhook hacia n8n (WhatsApp, cerraduras, limpieza).</p></div></div>
+    <div class="table-responsive"><table class="table align-middle mb-0 notification-rule-table"><thead><tr><th>Evento</th><th>Panel Vyzor <small class="d-block text-muted fw-normal">SignalR</small></th><th>Correo staff</th><th>Webhook n8n <small class="d-block text-muted fw-normal">WhatsApp / Flujos</small></th><th>Acciones</th></tr></thead><tbody>
+    @foreach (var group in Rules.GroupBy(x => x.Group))
+    {
+        <tr class="notification-rule-group"><th colspan="5">@group.Key</th></tr>
+        @foreach (var rule in group)
+        {
+            <tr @key="rule.Key"><td><strong class="d-block fs-13">@rule.Name</strong><code class="fs-11 text-muted">@rule.Key</code></td>
+                @foreach (var channel in Enum.GetValues<NotificationChannel>())
+                {
+                    <td><div class="form-check form-switch mb-0"><input type="checkbox" role="switch" class="form-check-input" aria-label="@(ChannelLabel(channel) + ": " + rule.Name)" checked="@Enabled(rule, channel)" @onchange="e => OnChange.InvokeAsync(new(rule.Key, channel, e.Value is true))" /></div></td>
+                }
+                <td><div class="d-flex gap-1"><button type="button" class="btn btn-sm btn-light" title="Ver JSON" aria-label="Ver JSON de @rule.Name" @onclick="() => OnPayload.InvokeAsync(rule)"><i aria-hidden="true" class="ri-code-s-slash-line"></i></button><button type="button" class="btn btn-sm btn-primary-light" disabled="@(!rule.Active)" title="@(rule.Active ? "Disparar evento de prueba" : "Activa al menos un canal")" @onclick="() => OnTest.InvokeAsync(rule)"><i aria-hidden="true" class="ri-play-line me-1"></i>Probar</button></div></td>
+            </tr>
+        }
+    }
+    </tbody></table></div>
+    <div class="card-footer fs-11 text-muted"><i aria-hidden="true" class="ri-information-line me-1"></i>Los cambios se aplican al instante en esta demostración. Las pruebas respetan los canales y las suscripciones activas.</div>
+</div>
+@code {
+    [Parameter] public IReadOnlyList<EventRuleRow> Rules { get; set; } = [];
+    [Parameter] public EventCallback<RuleChannelChange> OnChange { get; set; }
+    [Parameter] public EventCallback<EventRuleRow> OnPayload { get; set; }
+    [Parameter] public EventCallback<EventRuleRow> OnTest { get; set; }
+    private static bool Enabled(EventRuleRow rule, NotificationChannel channel) => channel switch { NotificationChannel.Panel => rule.Panel, NotificationChannel.Email => rule.Email, _ => rule.Webhook };
+    private static string ChannelLabel(NotificationChannel channel) => channel switch { NotificationChannel.Panel => "Panel", NotificationChannel.Email => "Correo staff", _ => "Webhook n8n" };
+}

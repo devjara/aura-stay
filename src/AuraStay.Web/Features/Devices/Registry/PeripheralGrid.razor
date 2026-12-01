@@ -1,0 +1,16 @@
+<div class="row g-3 mb-4">
+    @foreach (var item in Items)
+    {
+        <div class="col-xl-6" @key="item.Id"><div class="card custom-card h-100 mb-0"><div class="card-body">
+            <div class="d-flex gap-3 align-items-start mb-4"><span class="avatar avatar-md avatar-rounded bg-primary-transparent flex-shrink-0"><i aria-hidden="true" class="@item.Icon fs-22"></i></span><div class="flex-fill hardware-min-width"><h6 class="fs-14 fw-semibold mb-1">@item.Name</h6><div class="fs-11 text-muted">@item.Model · @HardwareLabels.Connection(item.Connection)</div></div><span class="badge rounded-pill bg-@item.StatusColor-transparent hardware-status"><span class="hardware-led @(item.Active && item.Connected ? "hardware-led-live" : "")"></span>@item.StatusLabel</span></div>
+            <div class="row g-3 mb-3"><div class="col-sm-4"><span class="fs-11 text-muted d-block">Estación / Ubicación</span><span class="fs-12 fw-medium"><i aria-hidden="true" class="ri-map-pin-line text-primary me-1"></i>@item.Station</span></div><div class="col-sm-4"><span class="fs-11 text-muted d-block">Último pulso</span><span class="fs-12">@(item.LastHeartbeatAtUtc.HasValue ? HardwareLabels.RelativeTime(item.LastHeartbeatAtUtc) : "Sin pulso registrado")</span></div><div class="col-sm-4"><span class="fs-11 text-muted d-block">Uso hoy</span><span class="fs-12">@item.UsageLabel</span></div></div>
+            <div class="d-flex align-items-center gap-2 flex-wrap border-top pt-3"><button type="button" class="btn btn-sm btn-primary-light" disabled="@(!item.Active)" @onclick="() => OnTest.InvokeAsync(item)"><i aria-hidden="true" class="@(item.IsPrinter ? "ri-printer-line" : "ri-scan-line") me-1"></i>Probar equipo</button><button type="button" class="btn btn-sm btn-light" @onclick="() => OnConfigure.InvokeAsync(item)"><i aria-hidden="true" class="ri-settings-3-line me-1"></i>Configurar</button><div class="form-check form-switch mb-0 ms-auto"><input id="@($"peripheral-{item.Id}")" type="checkbox" role="switch" class="form-check-input" checked="item.Active" @onchange="() => OnToggle.InvokeAsync(item)" /><label for="@($"peripheral-{item.Id}")" class="form-check-label fs-12">Activo<span class="visually-hidden">: @item.Name</span></label></div></div>
+        </div></div></div>
+    }
+</div>
+@code {
+    [Parameter] public IReadOnlyList<PeripheralCard> Items { get; set; } = [];
+    [Parameter] public EventCallback<PeripheralCard> OnTest { get; set; }
+    [Parameter] public EventCallback<PeripheralCard> OnConfigure { get; set; }
+    [Parameter] public EventCallback<PeripheralCard> OnToggle { get; set; }
+}

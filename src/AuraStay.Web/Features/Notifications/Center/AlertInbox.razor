@@ -1,0 +1,32 @@
+<div class="card custom-card mb-3"><div class="card-body py-3"><div class="notification-filters d-flex gap-2 flex-wrap align-items-center">
+    <div class="notification-search"><SearchField Small="true" Placeholder="Título, mensaje o código AUR-, EQ-, OP-…" AriaLabel="Buscar alertas" Value="@_search" ValueChanged="value => _search = value ?? string.Empty" /></div>
+    <select class="form-select form-select-sm" aria-label="Módulo" @bind="_module"><option value="">Todos los módulos</option>@foreach (var module in NotificationDisplay.Modules) { <option>@module</option> }</select>
+    <select class="form-select form-select-sm" aria-label="Estado de lectura" @bind="_read"><option value="">Todas las alertas</option><option value="unread">Sin leer</option><option value="read">Leídas</option></select>
+    <select class="form-select form-select-sm" aria-label="Prioridad" @bind="_priority"><option value="">Todas las prioridades</option><option value="Critical">Crítica / Acción requerida</option><option value="Operational">Operativa</option><option value="Informational">Informativa</option></select>
+    <button type="button" class="btn btn-sm btn-light" title="Limpiar filtros" aria-label="Limpiar filtros" @onclick="Clear"><i aria-hidden="true" class="ri-filter-off-line"></i></button>
+</div></div></div>
+<div class="card custom-card">
+    <div class="card-header justify-content-between"><div><h6 class="card-title mb-0 fs-14">Bandeja operativa</h6><span class="fs-11 text-muted">@Filtered.Count de @Alerts.Count alertas</span></div><span class="badge bg-primary-transparent"><i aria-hidden="true" class="ri-broadcast-line me-1"></i>Panel SignalR · Simulación</span></div>
+    <div class="card-body p-0">
+        @if (Filtered.Count == 0)
+        {
+            <div class="text-center py-5"><span class="avatar avatar-xl avatar-rounded bg-primary-transparent mb-3"><i aria-hidden="true" class="ri-notification-off-line fs-28"></i></span><h6>No hay alertas con estos filtros</h6><p class="text-muted fs-12">Cambia la búsqueda o revisa todos los módulos.</p><button type="button" class="btn btn-sm btn-primary-light" @onclick="Clear">Limpiar filtros</button></div>
+        }
+        @foreach (var alert in Filtered)
+        {
+            <article class="notification-alert @(alert.IsRead ? "" : "notification-unread")" @key="alert.Id">
+                <span class="avatar avatar-md avatar-rounded bg-@alert.Color-transparent flex-shrink-0"><i aria-hidden="true" class="@alert.Icon fs-20"></i></span>
+                <div class="notification-alert-content"><div class="d-flex gap-2 align-items-center flex-wrap mb-1"><strong class="fs-13 @(alert.IsRead ? "text-default fw-medium" : "")">@alert.Title</strong><span class="badge bg-@alert.Color-transparent">@alert.Module</span>@if (alert.Priority == AlertPriority.Critical) { <span class="badge bg-danger-transparent">Acción requerida</span> }<span class="fs-11 text-muted">@alert.RelativeTime</span></div><p class="fs-12 text-muted mb-1 notification-message" title="@alert.Message">@alert.Message</p><span class="font-monospace fs-11 text-muted">@alert.Code</span><span class="visually-hidden"> · @alert.PriorityLabel · @(alert.IsRead ? "Leída" : "Sin leer")</span></div>
+                <div class="d-flex gap-2 notification-alert-actions"><button type="button" class="btn btn-sm btn-light" @onclick="() => OnNavigate.InvokeAsync(alert)"><i aria-hidden="true" class="ri-arrow-right-up-line me-1"></i>Ir al registro</button><button type="button" class="btn btn-sm @(alert.IsRead ? "btn-light" : "btn-primary-light")" title="@(alert.IsRead ? "Marcar no leída" : "Marcar leída")" aria-label="@(alert.IsRead ? $"Marcar no leída: {alert.Title}" : $"Marcar leída: {alert.Title}")" @onclick="() => OnRead.InvokeAsync(alert)"><i aria-hidden="true" class="@(alert.IsRead ? "ri-mail-unread-line" : "ri-mail-open-line")"></i></button></div>
+            </article>
+        }
+    </div>
+</div>
+@code {
+    [Parameter] public IReadOnlyList<AlertCard> Alerts { get; set; } = [];
+    [Parameter] public EventCallback<AlertCard> OnRead { get; set; }
+    [Parameter] public EventCallback<AlertCard> OnNavigate { get; set; }
+    private string _search = "", _module = "", _read = "", _priority = "";
+    private IReadOnlyList<AlertCard> Filtered => Alerts.Where(x => (_module.Length == 0 || x.Module == _module) && (_read.Length == 0 || x.IsRead == (_read == "read")) && (_priority.Length == 0 || x.Priority.ToString() == _priority) && (string.IsNullOrWhiteSpace(_search) || $"{x.Title} {x.Message} {x.Code}".Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))).ToArray();
+    private void Clear() { _search = ""; _module = ""; _read = ""; _priority = ""; }
+}

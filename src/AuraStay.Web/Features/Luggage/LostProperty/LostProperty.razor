@@ -1,0 +1,105 @@
+@page "/luggage/lost-property"
+@page "/modulos/equipaje/objetos-perdidos"
+@rendermode InteractiveServer
+@inject IJSRuntime Js
+
+<PageTitle>Objetos perdidos · AuraStay</PageTitle>
+
+<div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3">
+    <div><h1 class="page-title fw-medium fs-18 mb-1">Objetos perdidos</h1><p class="fs-12 text-muted mb-0">Registro fotográfico de hallazgos, resguardo con etiqueta térmica QR y seguimiento hasta su devolución</p></div>
+    <div class="d-flex align-items-center gap-2 flex-wrap mt-md-0 mt-3 justify-content-md-end">
+        <nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Módulos</li><li class="breadcrumb-item">Equipaje</li><li class="breadcrumb-item active" aria-current="page">Objetos perdidos</li></ol></nav>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Modo de visualización"><button type="button" class="btn @(!_gallery ? "btn-primary" : "btn-light")" aria-pressed="@(!_gallery)" @onclick="() => _gallery = false"><i aria-hidden="true" class="ri-list-check me-1"></i>Tabla</button><button type="button" class="btn @(_gallery ? "btn-primary" : "btn-light")" aria-pressed="@_gallery" @onclick="() => _gallery = true"><i aria-hidden="true" class="ri-grid-line me-1"></i>Galería</button></div>
+        <button type="button" class="btn btn-sm btn-light" @onclick="OpenScan"><i aria-hidden="true" class="ri-qr-scan-2-line me-1"></i>Escanear etiqueta QR</button>
+        <button type="button" class="btn btn-sm btn-primary" @onclick="() => _draft = new()"><i aria-hidden="true" class="ri-add-line me-1"></i>Registrar objeto</button>
+    </div>
+</div>
+
+@if (_banner is not null) { <div class="alert alert-success py-2 fs-12 d-flex justify-content-between align-items-center" role="status"><span>@_banner</span><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _banner = null"></button></div> }
+<div class="card custom-card mb-3"><div class="card-body py-3 d-flex align-items-center gap-3 flex-wrap lost-hardware">
+    <div class="d-flex align-items-center gap-2"><i aria-hidden="true" class="ri-printer-line fs-20 text-muted"></i><div><div class="fs-11 text-muted">Impresora de Etiquetas QR (58/80 mm)</div><span class="badge bg-success-transparent rounded-pill">Lista · Papel OK</span></div></div>
+    <div class="d-flex align-items-center gap-2"><i aria-hidden="true" class="ri-whatsapp-line fs-20 text-primary"></i><div><div class="fs-11 text-muted">Avisos automáticos (n8n / WhatsApp)</div><span class="badge bg-primary-transparent rounded-pill">Conectado</span> <span class="fs-11 text-muted">Simulación local</span></div></div>
+    <div class="input-group input-group-sm lost-scan-console ms-lg-auto"><span class="input-group-text bg-transparent"><i aria-hidden="true" class="ri-qr-scan-line"></i></span><input class="form-control" aria-label="Escanear QR de bolsa" placeholder="Escanear QR de bolsa (ej. OP-0112)..." maxlength="32" @bind="_scanCode" @bind:event="oninput" @onkeydown="ScanKey" /><button type="button" class="btn btn-light" @onclick="SimulateScanAsync">Simular escaneo QR</button></div>
+    @if (_scanError is not null && !_scanOpen) { <span class="text-danger fs-12 w-100" role="alert">@_scanError</span> }
+</div></div>
+
+<div class="row g-3 mb-3">
+    @foreach (var kpi in Kpis)
+    {
+        <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100"><div class="card-body"><div class="d-flex align-items-center gap-3"><span class="avatar avatar-md avatar-rounded bg-@kpi.Color-transparent"><i aria-hidden="true" class="@kpi.Icon fs-22"></i></span><div><span class="text-muted fs-12 d-block">@kpi.Title</span><h5 class="fw-semibold mb-0">@kpi.Value</h5></div></div><span class="d-block fs-11 mt-2 text-muted">@kpi.Caption</span></div></div></div>
+    }
+</div>
+
+<div class="card custom-card mb-3"><div class="card-body py-3"><div class="d-flex gap-2 align-items-center flex-wrap lost-filter-bar">
+    <div class="lost-search"><SearchField Small="true" Placeholder="Folio, descripción, lugar, huésped o personal…" AriaLabel="Buscar objetos perdidos" Value="@_search" ValueChanged="value => _search = value ?? string.Empty" /></div>
+    <select class="form-select form-select-sm" aria-label="Estado" @bind="_status"><option value="pending">Pendientes (Encontrado y Notificado)</option><option value="Found">Encontrado</option><option value="Notified">Notificado</option><option value="Claimed">Reclamado</option><option value="Disposed">Descartado / Donado</option><option value="all">Todos</option></select>
+    <select class="form-select form-select-sm" aria-label="Categoría" @bind="_category"><option value="">Todas las categorías</option>@foreach (var category in PropertyOptions.Categories) { <option>@category</option> }</select>
+    <select class="form-select form-select-sm" aria-label="Lugar del hallazgo" @bind="_place"><option value="">Todos los lugares</option><option value="units">Unidades de alojamiento</option><option value="common">Áreas comunes</option></select>
+    <button type="button" class="btn btn-sm btn-light" title="Limpiar filtros" aria-label="Limpiar filtros" @onclick="ClearFilters"><i aria-hidden="true" class="ri-filter-off-line"></i></button>
+</div></div></div>
+<div class="d-flex justify-content-between mb-2 fs-12 text-muted"><span>@Filtered.Count objeto(s) · @(_gallery ? "Galería de hallazgos" : "Registro de hallazgos")</span><span>Datos de demostración · Cambios en memoria</span></div>
+<PropertyResults Items="Filtered" Total="_items.Count" Gallery="_gallery" OnAction="OpenAction" OnDetail="OpenDetail" OnLabel="OpenLabel" OnPhoto="OpenPhoto" OnClear="ClearFilters" />
+
+@if (_draft is not null) { <PropertyEditor @key="_draft" Draft="_draft" Stays="_stays" OnSave="SaveAsync" OnClose="() => _draft = null" /> }
+@if (_selected is not null && _draft is null && _label is null && _photo is null)
+{
+    <PropertyDetail @key="_selected.Code" Item="_selected" InitialAction="@_initialAction" Saved="_justSaved" Error="@_actionError" OnClose="CloseDetail" OnEdit="Edit" OnLabel="OpenLabel" OnPhoto="OpenPhoto" OnNotify="NotifyAsync" OnClaim="ClaimAsync" OnDispose="DisposeAsync" OnCopy="CopyAsync" />
+}
+@if (_label is not null) { <PropertyLabel Item="_label" OnClose="() => _label = null" OnPrint="PrintAsync" /> }
+@if (_photo is not null) { <PropertyDialog Title="@($"Fotografía · {_photo.Code}")" Size="modal-lg" OnClose="() => _photo = null"><ChildContent><img class="lost-expanded-photo" src="@_photo.Photo" alt="@_photo.Description" /><p class="text-muted fs-12 mt-2 mb-0">@_photo.Description</p></ChildContent></PropertyDialog> }
+@if (_scanOpen)
+{
+    <PropertyDialog Title="Escanear etiqueta QR" OnClose="() => _scanOpen = false"><ChildContent><label for="lost-scan" class="form-label">Código de la bolsa</label><div class="input-group"><input id="lost-scan" class="form-control font-monospace" placeholder="OP-0112" maxlength="32" @bind="_scanCode" @bind:event="oninput" @onkeydown="ScanKey" /><button type="button" class="btn btn-primary" @onclick="FindAsync">Buscar</button></div><p class="text-muted fs-12 mt-2">Usa un lector QR o escribe el folio y presiona Enter.</p>@if (_scanError is not null) { <div class="alert alert-warning py-2 fs-12" role="alert">@_scanError</div> }<button type="button" class="btn btn-sm btn-primary-light" @onclick="SimulateScanAsync">Simular escaneo QR de objeto en resguardo</button></ChildContent></PropertyDialog>
+}
+
+@code {
+    // El mock pertenece a esta pantalla; no requiere cambios en el contenedor ni en Program.cs.
+    private readonly LostPropertyMockService _store = new();
+    private IReadOnlyList<LostPropertyCard> _items = [];
+    private IReadOnlyList<RecentPropertyStay> _stays = [];
+    private LostPropertyCard? _selected, _draft, _label, _photo;
+    private string _search = "", _status = "pending", _category = "", _place = "", _scanCode = "", _initialAction = "";
+    private string? _banner, _scanError, _actionError;
+    private bool _gallery, _scanOpen, _justSaved;
+    protected override async Task OnInitializedAsync() { _stays = await _store.GetRecentStaysAsync(); await RefreshAsync(); }
+    private async Task RefreshAsync() => _items = await _store.GetItemsAsync();
+    private IReadOnlyList<LostPropertyCard> Filtered => _items.Where(x =>
+        (_status == "all" || (_status == "pending" ? x.Pending : x.Status.ToString() == _status)) &&
+        (_category.Length == 0 || x.Category == _category) && (_place.Length == 0 || x.CommonArea == (_place == "common")) &&
+        (string.IsNullOrWhiteSpace(_search) || $"{x.Code} {x.Description} {x.Location} {x.GuestName} {x.StayCode} {x.FoundBy}".Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))).ToArray();
+    private sealed record Kpi(string Title, int Value, string Caption, string Icon, string Color);
+    private IReadOnlyList<Kpi> Kpis => [
+        new("En resguardo (sin reclamar)", _items.Count(x => x.Pending), "Encontrados y notificados en almacén", "ri-archive-line", "primary"),
+        new("Pendientes de notificar", _items.Count(x => x.Status == PropertyStatus.Found), "Hallazgos sin aviso registrado", "ri-notification-3-line", "warning"),
+        new("Próximos a vencer resguardo", _items.Count(x => x.Pending && x.Deadline >= DateTime.Now && x.Deadline <= DateTime.Now.AddDays(7)), $"En los próximos 7 días · {_items.Count(x => x.Pending && x.Deadline < DateTime.Now)} vencido(s)", "ri-alarm-warning-line", "danger"),
+        new("Devueltos (este mes)", _items.Count(x => x.ClaimedAtUtc?.ToLocalTime().ToString("yyyyMM") == DateTime.Now.ToString("yyyyMM")), $"{(_items.Count == 0 ? 0 : 100m * _items.Count(x => x.Status == PropertyStatus.Claimed) / _items.Count):0}% de recuperación total", "ri-hand-heart-line", "success")
+    ];
+    private void ClearFilters() { _search = ""; _status = "pending"; _category = ""; _place = ""; }
+    private void OpenDetail(LostPropertyCard item) { _selected = item; _initialAction = ""; _justSaved = false; _actionError = null; }
+    private void OpenAction(LostPropertyCard item) { OpenDetail(item); _initialAction = item.Status == PropertyStatus.Found ? "notify" : "claim"; }
+    private void CloseDetail() { _selected = null; _actionError = null; _justSaved = false; }
+    private void OpenLabel(LostPropertyCard item) => _label = item;
+    private void OpenPhoto(LostPropertyCard item) => _photo = item;
+    private void Edit(LostPropertyCard item) => _draft = item with { };
+    private void OpenScan() { CloseDetail(); _scanError = null; _scanCode = ""; _scanOpen = true; }
+    private async Task SaveAsync(LostPropertyCard draft) { var item = await _store.SaveAsync(draft); _draft = null; OpenDetail(item); _justSaved = true; await RefreshAsync(); }
+    private async Task FindAsync()
+    {
+        var item = await _store.FindAsync(_scanCode);
+        if (item is null) { _scanError = "No encontramos ese folio. Prueba con OP-0112 u otro código registrado."; return; }
+        _scanError = null; _scanOpen = false; OpenDetail(item);
+    }
+    private async Task SimulateScanAsync() { var item = _items.FirstOrDefault(x => x.Pending); if (item is null) { _scanError = "No hay objetos en resguardo para simular la lectura."; return; } _scanCode = item.Code; await FindAsync(); }
+    private async Task ScanKey(KeyboardEventArgs e) { if (e.Key == "Enter") await FindAsync(); }
+    private async Task RunActionAsync(Func<Task> action, string success)
+    {
+        _actionError = null;
+        try { await action(); await RefreshAsync(); _banner = success; CloseDetail(); }
+        catch (InvalidOperationException ex) { _actionError = ex.Message; }
+    }
+    private Task NotifyAsync(PropertyDetail.NoticeRequest request) => RunActionAsync(() => _store.NotifyAsync(_selected!.Code, request.Channel, request.Message), "Aviso simulado registrado. El objeto está Notificado.");
+    private Task ClaimAsync(PropertyDetail.ClaimRequest request) => RunActionAsync(() => _store.ClaimAsync(_selected!.Code, request.Method, request.Receiver, request.Identification, request.Notes), "Entrega registrada. El objeto está Reclamado.");
+    private Task DisposeAsync(string reason) => RunActionAsync(() => _store.DisposeAsync(_selected!.Code, reason), "Resguardo cerrado por vencimiento. Motivo registrado.");
+    private async Task CopyAsync(string message) { try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", message); _banner = "Mensaje copiado."; } catch (JSException) { _actionError = "No pudimos acceder al portapapeles. Selecciona y copia el texto del mensaje."; } }
+    private async Task PrintAsync() => await Js.InvokeVoidAsync("window.print");
+}
