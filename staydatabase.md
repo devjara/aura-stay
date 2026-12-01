@@ -39,8 +39,15 @@ Este documento define el esquema relacional **normalizado en 3FN** para **SQL Se
 | `PasswordHash` | `string(255)` | NOT NULL | Hash PBKDF2 / Argon2 |
 | `Role` | `string(20)` | NOT NULL | `SuperAdmin`, `Admin`, `Staff` |
 | `IsActive` | `bool` | NOT NULL | Permite desactivar acceso |
-| `LastLoginAtUtc` | `DateTime?` | NULL | Último inicio de sesión |
+| `LastLoginAtUtc` | `DateTime?` | NULL | Último inicio de sesión. `NULL` = invitación pendiente |
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de alta |
+| `AccessRoleId` | `Guid?` | **FK** → `auth.AccessRoles` (`Restrict`) | Perfil de permisos por módulo. `NULL` en un Staff = ningún módulo |
+| `PinHash` | `string(255)` | NULL | PIN de mostrador cifrado con el hasher de Identity. Nunca en claro |
+| `InvitedAtUtc` | `DateTime?` | NULL | Alta con contraseña temporal |
+
+`AccessRoleId` va **junto** a `Role`: `Role` viaja en la cookie y decide el
+alcance; el perfil decide los módulos. Asignar el perfil de sistema pone
+`Role = Admin`, cualquier otro `Staff`. Cambiarlo rota el sello de seguridad.
 
 ### `auth.RefreshTokens`
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
@@ -52,6 +59,53 @@ Este documento define el esquema relacional **normalizado en 3FN** para **SQL Se
 | `RevokedAtUtc` | `DateTime?` | NULL | Fecha de revocación/logout |
 | `ReplacedByTokenId` | `Guid?` | **FK** → `auth.RefreshTokens` | Trazabilidad de rotación |
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de emisión |
+
+### `auth.AccessRoles`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
+| `Name` | `string(70)` | NOT NULL | `Recepción`, `Bell Desk / Equipaje` |
+| `Description` | `string(180)` | NOT NULL | |
+| `Color` | `string(20)` | NOT NULL | Clave del tema: `primary`, `info`, `purple`… |
+| `IsSystem` | `bool` | NOT NULL | «Administrador»: acceso total, no se edita ni se borra |
+| `CreatedAtUtc` | `DateTime` → `datetime2(3)` | DEFAULT `SYSUTCDATETIME()` | Orden de la pantalla |
+
+**UNIQUE** (`PropertyId`, `Name`). **UNIQUE** (`PropertyId`) `WHERE IsSystem = 1`:
+un solo perfil de sistema por propiedad. Filtro global por `PropertyId`.
+
+### `auth.AccessRoleGrants`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `RoleId` | `Guid` | **PK**, **FK** → `auth.AccessRoles` (`Cascade`) | |
+| `Module` | `string(40)` | **PK** | Clave de `ModuleAccess.Keys`: `bookings`, `payments`, `users`… |
+| `CanView` | `bool` | NOT NULL | |
+| `CanEdit` | `bool` | NOT NULL | |
+| `CanCritical` | `bool` | NOT NULL | |
+
+**CHECK** `CK_AccessRoleGrants_ViewFirst`: `CanView = 1 OR (CanEdit = 0 AND CanCritical = 0)`.
+Un módulo sin fila es un módulo sin acceso. `Module` no es FK: los módulos son
+código. Es la **sexta excepción** a la regla de no navegar en un filtro global.
+
+**Cómo se usa.** Cada pantalla lleva `[Authorize(Policy = "module:{clave}:view")]`.
+Un manejador lee la matriz del usuario de esta tabla (no de la cookie), con 30 s
+de caché que la pantalla de Usuarios invalida al guardar. Hoy se aplica Ver en
+todo el panel; Editar y Críticas, solo en Usuarios y roles.
+
+### `auth.AuditEntries`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
+| `ActorUserId` | `Guid?` | **FK** → `auth.Users` (`SetNull`) | `NULL` si la cuenta se borró |
+| `ActorName` | `string(150)` | NOT NULL | Copia al escribir |
+| `ActorRole` | `string(70)` | NOT NULL | Copia al escribir |
+| `Module` | `string(40)` | NOT NULL | `Usuarios` |
+| `Action` | `string(500)` | NOT NULL | |
+| `AtUtc` | `DateTime` → `datetime2(3)` | DEFAULT `SYSUTCDATETIME()` | |
+
+Índice (`PropertyId`, `AtUtc`). Filtro global por `PropertyId`. Hoy solo
+escribe Usuarios y roles.
 
 ---
 

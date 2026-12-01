@@ -1,4 +1,5 @@
 @page "/hospitality/manual-blocks"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
 @inject ManualBlockMockService Store
 
 @*

@@ -105,6 +105,7 @@ public class IdentitySessionTests
     [InlineData(nameof(User.IsActive))]
     [InlineData(nameof(User.Role))]
     [InlineData(nameof(User.PropertyId))]
+    [InlineData(nameof(User.AccessRoleId))]
     public void Changing_a_watched_field_rotates_the_security_stamp(string campo)
     {
         var user = Usuario();
@@ -117,6 +118,7 @@ public class IdentitySessionTests
             case nameof(User.IsActive): user.IsActive = false; break;
             case nameof(User.Role): user.Role = UserRole.Staff; break;
             case nameof(User.PropertyId): user.PropertyId = Guid.NewGuid(); break;
+            case nameof(User.AccessRoleId): user.AccessRoleId = Guid.NewGuid(); break;
         }
 
         Assert.Equal(1, Interceptor().Rotate(db));

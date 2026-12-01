@@ -1,4 +1,5 @@
 @page "/hospitality/bookings"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
 @inject IBookingStore Store
 
 @*

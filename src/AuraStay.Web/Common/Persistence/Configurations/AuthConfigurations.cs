@@ -69,6 +69,94 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .WithMany()
             .HasForeignKey(x => x.PropertyId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        b.Property(x => x.PinHash).HasMaxLength(255);
+        b.Property(x => x.InvitedAtUtc).HasColumnType("datetime2(3)");
+
+        // Restrict: un perfil con personas asignadas no se borra. La pantalla
+        // pide reasignarlas primero, y la base lo garantiza.
+        b.HasOne(x => x.AccessRole)
+            .WithMany()
+            .HasForeignKey(x => x.AccessRoleId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class AccessRoleConfiguration : IEntityTypeConfiguration<AccessRole>
+{
+    public void Configure(EntityTypeBuilder<AccessRole> b)
+    {
+        b.ToTable("AccessRoles", "auth");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.Name).HasMaxLength(70).IsRequired();
+        b.Property(x => x.Description).HasMaxLength(180).IsRequired();
+        b.Property(x => x.Color).HasMaxLength(20).IsRequired();
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
+
+        b.HasIndex(x => new { x.PropertyId, x.Name }).IsUnique();
+
+        // Un solo perfil de sistema por propiedad.
+        b.HasIndex(x => x.PropertyId)
+            .IsUnique()
+            .HasFilter("[IsSystem] = 1")
+            .HasDatabaseName("UX_AccessRoles_System");
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class AccessRoleGrantConfiguration : IEntityTypeConfiguration<AccessRoleGrant>
+{
+    public void Configure(EntityTypeBuilder<AccessRoleGrant> b)
+    {
+        b.ToTable("AccessRoleGrants", "auth", t =>
+            // Editar o hacer acciones críticas sin poder ver no tiene sentido.
+            t.HasCheckConstraint("CK_AccessRoleGrants_ViewFirst",
+                "[CanView] = 1 OR ([CanEdit] = 0 AND [CanCritical] = 0)"));
+
+        b.HasKey(x => new { x.RoleId, x.Module });
+        b.Property(x => x.Module).HasMaxLength(40);
+
+        // Cascade: una fila de la matriz no significa nada sin su perfil.
+        b.HasOne(x => x.Role)
+            .WithMany(x => x.Grants)
+            .HasForeignKey(x => x.RoleId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEntry>
+{
+    public void Configure(EntityTypeBuilder<AuditEntry> b)
+    {
+        b.ToTable("AuditEntries", "auth");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.ActorName).HasMaxLength(150).IsRequired();
+        b.Property(x => x.ActorRole).HasMaxLength(70).IsRequired();
+        b.Property(x => x.Module).HasMaxLength(40).IsRequired();
+        b.Property(x => x.Action).HasMaxLength(500).IsRequired();
+        b.Property(x => x.AtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
+
+        b.HasIndex(x => new { x.PropertyId, x.AtUtc });
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // SetNull: borrar una cuenta no borra lo que hizo. El nombre copiado
+        // sigue diciendo quién fue.
+        b.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.ActorUserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
 

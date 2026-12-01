@@ -1,5 +1,6 @@
 @page "/notifications"
 @page "/configuracion/notificaciones"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewNotifications)]
 @rendermode InteractiveServer
 @inject IJSRuntime Js
 @inject NotificationCenterService Store

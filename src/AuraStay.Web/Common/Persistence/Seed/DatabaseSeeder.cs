@@ -6,6 +6,7 @@ using AuraStay.Web.Features.Luggage.Storage.Services;
 using AuraStay.Web.Features.Luggage.LostProperty.Services;
 using AuraStay.Web.Features.Notifications.Center.Services;
 using AuraStay.Web.Features.Devices.Registry.Services;
+using AuraStay.Web.Features.Admin.Roles.Services;
 using Microsoft.AspNetCore.DataProtection;
 using ReusableTagKindView = AuraStay.Web.Features.Devices.Registry.Models.ReusableTagKind;
 using PlateDestinationView = AuraStay.Web.Features.Devices.Registry.Models.PlateDestination;
@@ -62,6 +63,7 @@ public static class DatabaseSeeder
             await CompleteLostPropertyAsync(db, log, ct);
             await CompleteNotificationsAsync(db, services, log, ct);
             await CompleteDevicesAsync(db, log, ct);
+            await CompleteStaffAccessAsync(db, log, ct);
             return;
         }
 
@@ -109,6 +111,9 @@ public static class DatabaseSeeder
 
         // Dispositivos despues del guardaequipaje: completa sus tags.
         await CompleteDevicesAsync(db, log, ct);
+
+        // Perfiles de acceso al final: se asignan a las cuentas ya creadas.
+        await CompleteStaffAccessAsync(db, log, ct);
     }
 
     // ───────────────────────── Propiedad y usuarios ─────────────────────────
@@ -2381,6 +2386,77 @@ public static class DatabaseSeeder
         log.LogInformation(
             "Notificaciones sembradas: {Rules} reglas · {Endpoints} endpoints · {Alerts} alertas · {Deliveries} entregas.",
             NotificationCatalog.Events.Count, endpoints.Count, alerts, (await mock.GetDeliveriesAsync()).Count);
+    }
+
+    // ─────────────────────────── Usuarios y roles ───────────────────────────
+
+    /// <summary>
+    /// Siembra los seis perfiles de <see cref="StaffAccessMockService"/> y se
+    /// los asigna a las cuentas que ya existen.
+    /// </summary>
+    /// <remarks>
+    /// <b>Las personas del mock no se siembran.</b> «Andrea Morales» o «Camila
+    /// Ruiz» serían cuentas de verdad en <c>auth.Users</c>, con las que alguien
+    /// podría intentar entrar. Las cuentas son las que ya había: Gerencia pasa
+    /// a Administrador y Recepción al perfil Recepción. La bitácora empieza
+    /// vacía: la del mock contaba cosas que nunca pasaron.
+    /// </remarks>
+    private static async Task CompleteStaffAccessAsync(
+        AppDbContext db,
+        ILogger log,
+        CancellationToken ct)
+    {
+        if (await db.AccessRoles.IgnoreQueryFilters().AnyAsync(r => r.PropertyId == SeedIds.Property, ct))
+        {
+            return;
+        }
+
+        var mock = new StaffAccessMockService();
+        var roles = new List<E.AccessRole>();
+        var created = DateTime.UtcNow;
+
+        foreach (var (card, i) in (await mock.GetRolesAsync()).Select((c, i) => (c, i)))
+        {
+            var role = new E.AccessRole
+            {
+                Id = Guid.CreateVersion7(),
+                PropertyId = SeedIds.Property,
+                Name = card.Name,
+                Description = card.Description,
+                Color = card.Color,
+                IsSystem = card.Protected,
+
+                // Un milisegundo de diferencia para que el orden de la
+                // pantalla sea el del mock.
+                CreatedAtUtc = created.AddMilliseconds(i)
+            };
+
+            if (!card.Protected)
+            {
+                foreach (var grant in card.Permissions.Where(p => p.View))
+                    role.Grants.Add(new E.AccessRoleGrant { Module = grant.Module, CanView = true, CanEdit = grant.Edit, CanCritical = grant.Critical });
+            }
+
+            roles.Add(role);
+        }
+
+        db.AccessRoles.AddRange(roles);
+
+        var admin = roles.Single(r => r.IsSystem);
+        var reception = roles.First(r => r.Name == "Recepción");
+
+        var accounts = await db.Users
+            .Where(u => u.PropertyId == SeedIds.Property && u.AccessRoleId == null && u.Id != SeedIds.SystemUser)
+            .ToListAsync(ct);
+
+        foreach (var user in accounts)
+            user.AccessRoleId = user.Role == UserRole.Admin ? admin.Id : reception.Id;
+
+        await db.SaveChangesAsync(ct);
+
+        log.LogInformation(
+            "Usuarios y roles sembrados: {Roles} perfiles · {Accounts} cuentas asignadas.",
+            roles.Count, accounts.Count);
     }
 
     // ─────────────────────────── Dispositivos ───────────────────────────

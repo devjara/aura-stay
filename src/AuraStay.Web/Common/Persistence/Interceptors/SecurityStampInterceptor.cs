@@ -55,7 +55,12 @@ public sealed class SecurityStampInterceptor(ILogger<SecurityStampInterceptor> l
         nameof(User.IsActive),
         nameof(User.Role),
         nameof(User.PropertyId),
-        nameof(User.PasswordHash)
+        nameof(User.PasswordHash),
+
+        // Cambiar de perfil cambia lo que la sesión puede abrir. Los permisos
+        // se leen de la base y no de la cookie, pero el menú y las pantallas
+        // abiertas se pintaron con el perfil anterior: mejor empezar de cero.
+        nameof(User.AccessRoleId)
     ];
 
     public override InterceptionResult<int> SavingChanges(

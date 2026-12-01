@@ -1,6 +1,7 @@
 @using FlatpickrBlazor
 @using FlatpickrBlazor.Components
 @page "/hospitality/pricing"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
 @inject RateRuleService Rates
 @inject AvailabilityMockService Availability
 @inject NavigationManager Nav

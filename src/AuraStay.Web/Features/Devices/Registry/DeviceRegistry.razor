@@ -1,5 +1,6 @@
 @page "/devices"
 @page "/configuracion/dispositivos"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewDevices)]
 @rendermode InteractiveServer
 @using System.Text
 @inject IJSRuntime Js

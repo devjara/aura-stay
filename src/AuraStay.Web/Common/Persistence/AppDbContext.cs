@@ -54,6 +54,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     // `Users` la declara IdentityUserContext, junto con UserClaims,
     // UserLogins y UserTokens.
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<AccessRole> AccessRoles => Set<AccessRole>();
+    public DbSet<AccessRoleGrant> AccessRoleGrants => Set<AccessRoleGrant>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     // core
     public DbSet<Property> Properties => Set<Property>();
@@ -223,6 +226,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         // en pausa, y una placa que se quita no deja historial que conservar.
         b.Entity<Peripheral>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<FixedPlate>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+
+        // Perfiles de acceso y bitácora del equipo.
+        b.Entity<AccessRole>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<AuditEntry>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+
+        // La matriz es la sexta excepción a la regla de no navegar: cuelga de
+        // su perfil sin PropertyId propio. La comprobación de permisos no pasa
+        // por aquí: lee con IgnoreQueryFilters y el id del usuario, porque se
+        // ejecuta en un ámbito propio sin sesión.
+        b.Entity<AccessRoleGrant>().HasQueryFilter(x =>
+            _tenant.IsSuperAdmin || x.Role!.PropertyId == _tenant.PropertyId);
 
         // Las fotos son la cuarta excepción a la regla de no navegar, por lo
         // mismo que las piezas: cuelgan de su objeto sin PropertyId propio, y

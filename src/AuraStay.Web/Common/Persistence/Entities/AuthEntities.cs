@@ -70,7 +70,107 @@ public class User : IdentityUser<Guid>
     public DateTime? LastLoginAtUtc { get; set; }
     public DateTime CreatedAtUtc { get; set; }
 
+    /// <summary>
+    /// El perfil de acceso: qué módulos ve, edita y en cuáles hace acciones críticas.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Va <b>junto</b> a <see cref="Role"/>, sin sustituirlo. <c>Role</c> sigue
+    /// siendo lo que viaja en la cookie y decide el alcance (SuperAdmin ve todas
+    /// las propiedades). <c>AccessRoleId</c> decide los módulos. Al asignar el
+    /// perfil de sistema «Administrador», <c>Role</c> pasa a <c>Admin</c>; con
+    /// cualquier otro, a <c>Staff</c>.
+    /// </para>
+    /// <para>
+    /// <c>null</c> en un Staff significa «sin acceso a ningún módulo», no
+    /// «acceso a todo».
+    /// </para>
+    /// </remarks>
+    public Guid? AccessRoleId { get; set; }
+
+    /// <summary>
+    /// El PIN de mostrador, cifrado como una contraseña. Nunca en claro.
+    /// </summary>
+    /// <remarks>
+    /// Todavía no hay pantalla que entre con PIN: se guarda para cuando la haya.
+    /// Cuatro dígitos son diez mil combinaciones, así que el hash solo impide
+    /// leerlo de la base; la protección de verdad será el bloqueo por intentos.
+    /// </remarks>
+    public string? PinHash { get; set; }
+
+    /// <summary>Cuándo se dio de alta con contraseña temporal. <c>null</c> en las cuentas sembradas.</summary>
+    public DateTime? InvitedAtUtc { get; set; }
+
+    public AccessRole? AccessRole { get; set; }
+
     public ICollection<RefreshToken> RefreshTokens { get; set; } = [];
+}
+
+/// <summary>Un perfil de acceso de la propiedad: «Recepción», «Bell Desk / Equipaje».</summary>
+/// <remarks>
+/// No es una tabla de roles de Identity: el rol de la cookie sigue siendo la
+/// columna <see cref="User.Role"/>. Esto es el catálogo de permisos por
+/// módulo que el administrador del hotel gestiona.
+/// </remarks>
+public class AccessRole
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+
+    /// <summary>Clave de color del tema: <c>primary</c>, <c>info</c>, <c>purple</c>…</summary>
+    public string Color { get; set; } = "primary";
+
+    /// <summary>
+    /// «Administrador»: acceso total, no se edita ni se borra.
+    /// </summary>
+    /// <remarks>Uno por propiedad, garantizado por un índice único filtrado.</remarks>
+    public bool IsSystem { get; set; }
+
+    public DateTime CreatedAtUtc { get; set; }
+
+    public ICollection<AccessRoleGrant> Grants { get; set; } = [];
+}
+
+/// <summary>Una fila de la matriz: qué puede hacer un perfil en un módulo.</summary>
+/// <remarks>
+/// <c>Module</c> es una clave del catálogo en código
+/// (<c>ModuleAccess.Modules</c>), no una FK: los módulos son código, no datos.
+/// Un módulo sin fila es un módulo sin acceso.
+/// </remarks>
+public class AccessRoleGrant
+{
+    public Guid RoleId { get; set; }
+    public string Module { get; set; } = "";
+    public bool CanView { get; set; }
+    public bool CanEdit { get; set; }
+    public bool CanCritical { get; set; }
+
+    public AccessRole? Role { get; set; }
+}
+
+/// <summary>Una entrada de la bitácora de actividad del equipo.</summary>
+/// <remarks>
+/// El nombre y el perfil del autor se copian al escribir: la bitácora tiene que
+/// seguir diciendo quién fue aunque esa persona cambie de perfil o se borre.
+/// </remarks>
+public class AuditEntry
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+
+    /// <summary><c>null</c> si la cuenta se borró después.</summary>
+    public Guid? ActorUserId { get; set; }
+
+    public string ActorName { get; set; } = "";
+    public string ActorRole { get; set; } = "";
+
+    /// <summary>Nombre corto del módulo: <c>Usuarios</c>, <c>Reservas</c>.</summary>
+    public string Module { get; set; } = "";
+
+    public string Action { get; set; } = "";
+    public DateTime AtUtc { get; set; }
 }
 
 /// <summary>Refresh token emitido a un usuario, con trazabilidad de rotación.</summary>

@@ -1,6 +1,7 @@
 @* La ruta la reservaba el menú desde el principio; se respeta la escrita en
    vez de cambiarla por la del documento de diseño. *@
 @page "/hospitality/ical-sync"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewIcal)]
 @inject IcalSyncService Store
 @inject IJSRuntime Js
 

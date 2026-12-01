@@ -2,6 +2,7 @@
    core.PromoCodes; el slice lleva el de la vista, como RateRules o
    ManualBlocks. Se respeta la ruta escrita en vez de cambiarla por gusto. *@
 @page "/hospitality/promo-codes"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
 @inject CouponService Store
 
 @*

@@ -1,13 +1,14 @@
-using System.ComponentModel.DataAnnotations;
-using System.Net.Mail;
-using System.Security.Cryptography;
-using System.Text.RegularExpressions;
-using AuraStay.Web.Common.Input;
 using AuraStay.Web.Features.Admin.Roles.Models;
 
 namespace AuraStay.Web.Features.Admin.Roles.Services;
 
 /// <summary>Equipo, permisos y bitácora en memoria. No cambia Identity, sesiones ni credenciales reales.</summary>
+/// <remarks>
+/// Ya no sirve la pantalla: la sirve <see cref="StaffAccessService"/>, sobre
+/// <c>auth.Users</c>. Sigue como fuente de los perfiles sembrados y banco de
+/// pruebas, con la validación en <see cref="StaffAccessRules"/>. Sus personas
+/// <b>no se siembran</b>: serían cuentas con las que alguien podría entrar.
+/// </remarks>
 public sealed class StaffAccessMockService
 {
     private readonly List<StaffMemberRow> _members = [];
@@ -50,10 +51,7 @@ public sealed class StaffAccessMockService
     public Task SaveMemberAsync(InviteMemberRequest request)
     {
         var draft = request.Member;
-        var saved = draft with { Name = InputSanitizer.PersonName(draft.Name, 100) ?? "", Email = draft.Email.Trim().ToLowerInvariant(), Phone = InputSanitizer.Text(draft.Phone, 30) ?? "", Pin = draft.Pin.Trim() };
-        if (saved.Name.Length == 0 || !new EmailAddressAttribute().IsValid(saved.Email) || !MailAddress.TryCreate(saved.Email, out var parsed) || parsed.Address != saved.Email || !parsed.Host.Contains('.')) throw new InvalidOperationException("Escribe un nombre y un correo electrónico válido.");
-        if (saved.Phone.Length > 0 && (!Regex.IsMatch(saved.Phone, "^\\+?[0-9 ()-]{7,30}$") || InputSanitizer.Digits(saved.Phone).Length is < 7 or > 15)) throw new InvalidOperationException("Indica un teléfono válido de 7 a 15 dígitos o deja el campo vacío.");
-        if (saved.Pin.Length > 0 && !Regex.IsMatch(saved.Pin, "^[0-9]{4}$")) throw new InvalidOperationException("El PIN rápido debe contener exactamente 4 dígitos.");
+        var saved = StaffAccessRules.NormalizeMember(draft);
         if (_members.Any(x => x.Id != saved.Id && x.Email == saved.Email)) throw new InvalidOperationException("Ya existe un miembro con ese correo electrónico.");
         var role = Role(saved.RoleId);
         var index = _members.FindIndex(x => x.Id == saved.Id);
@@ -103,8 +101,7 @@ public sealed class StaffAccessMockService
     public Task<RoleProfileCard> SaveRoleAsync(SaveRoleRequest request)
     {
         var draft = request.Role;
-        var saved = draft.Copy() with { Name = InputSanitizer.Text(draft.Name, 70) ?? "", Description = InputSanitizer.Text(draft.Description, 180) ?? "" };
-        if (saved.Name.Length == 0 || saved.Description.Length == 0 || !AccessCatalog.Colors.Any(x => x.Key == saved.Color)) throw new InvalidOperationException("Completa nombre, descripción y color del rol.");
+        var saved = StaffAccessRules.NormalizeRole(draft);
         if (_roles.Any(x => x.Id != saved.Id && x.Name.Equals(saved.Name, StringComparison.OrdinalIgnoreCase))) throw new InvalidOperationException("Ya existe un rol con ese nombre.");
         var index = _roles.FindIndex(x => x.Id == saved.Id);
         if (index >= 0)
@@ -124,8 +121,7 @@ public sealed class StaffAccessMockService
     {
         var role = Role(roleId);
         if (role.Protected) throw new InvalidOperationException("Administrador tiene acceso completo protegido.");
-        if (permissions.Count != AccessCatalog.Modules.Length || permissions.Select(x => x.Module).Distinct().Count() != AccessCatalog.Modules.Length || permissions.Any(x => !AccessCatalog.Modules.Any(m => m.Key == x.Module))) throw new InvalidOperationException("La matriz debe incluir todos los módulos, sin duplicados.");
-        if (permissions.Any(x => !x.View && (x.Edit || x.Critical))) throw new InvalidOperationException("Habilita Ver antes de conceder edición o acciones críticas.");
+        StaffAccessRules.ValidatePermissions(permissions);
         role.Permissions = permissions.Select(x => x with { }).ToList();
         Audit("Usuarios", $"Modificó permisos del rol {role.Name} · {role.Permissions.Count(x => x.View)} módulos visibles");
         return Task.CompletedTask;
@@ -137,7 +133,7 @@ public sealed class StaffAccessMockService
         if (_members.Any(x => x.RoleId == id)) throw new InvalidOperationException("Reasigna primero a los usuarios de este rol, incluidos los invitados y suspendidos.");
         _roles.Remove(role); Audit("Usuarios", $"Eliminó el rol {role.Name}"); return Task.CompletedTask;
     }
-    public static string GeneratePin() => RandomNumberGenerator.GetInt32(0, 10000).ToString("0000");
+    public static string GeneratePin() => StaffAccessRules.GeneratePin();
     private void Audit(string module, string action)
     {
         var actor = _members.First(x => x.IsCurrent);

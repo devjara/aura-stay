@@ -9,7 +9,11 @@ public sealed record StaffMemberRow
     public string Email { get; set; } = "";
     public string Phone { get; set; } = "";
     public Guid RoleId { get; set; }
+    /// <summary>Solo de ida: un PIN nuevo que guardar. El servicio real nunca lo devuelve, ni cifrado.</summary>
     public string Pin { get; set; } = "";
+
+    /// <summary>Si tiene PIN guardado, sin decir cuál.</summary>
+    public bool HasPin { get; init; }
     public bool AccessEnabled { get; set; } = true;
     public bool InvitationPending { get; set; }
     public bool IsOwner { get; init; }

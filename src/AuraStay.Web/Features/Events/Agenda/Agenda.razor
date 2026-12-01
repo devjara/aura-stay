@@ -1,4 +1,5 @@
 @page "/events/agenda"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewEvents)]
 @rendermode InteractiveServer
 
 @using AuraStay.Web.Common.Ui

@@ -1,4 +1,5 @@
 @page "/luggage/storage"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewLuggage)]
 @using AuraStay.Web.Common.Ui
 @inject LuggageService Store
 @inject IJSRuntime Js

@@ -28,6 +28,7 @@ using AuraStay.Web.Features.Luggage.Storage.Services;
 using AuraStay.Web.Features.Luggage.LostProperty.Services;
 using AuraStay.Web.Features.Notifications.Center.Services;
 using AuraStay.Web.Features.Devices.Registry.Services;
+using AuraStay.Web.Features.Admin.Roles.Services;
 using BlazorColorPicker;
 
 namespace AuraStay.Web
@@ -113,7 +114,9 @@ namespace AuraStay.Web
 
                     options.LoginPath = "/login";
                     options.LogoutPath = "/logout";
-                    options.AccessDeniedPath = "/login";
+                    // Con sesion pero sin permiso: mandarlo al login no le
+                    // dice nada a quien ya ha entrado.
+                    options.AccessDeniedPath = "/access-denied";
                     options.ExpireTimeSpan = TimeSpan.FromHours(8);
                     options.SlidingExpiration = true;
                     options.Events.OnRedirectToLogin = context =>
@@ -181,6 +184,14 @@ namespace AuraStay.Web
             });
 
             builder.Services.AddAuthorization();
+
+            // Permisos por modulo. Las politicas "module:{clave}:{nivel}" las
+            // construye el proveedor a partir del nombre, y el manejador las
+            // resuelve contra auth.AccessRoleGrants. La cache es singleton para
+            // que invalidarla al guardar llegue a todas las sesiones.
+            builder.Services.AddSingleton<IAuthorizationPolicyProvider, ModulePolicyProvider>();
+            builder.Services.AddSingleton<AccessGrantCache>();
+            builder.Services.AddSingleton<IAuthorizationHandler, ModuleAccessHandler>();
 
             // Hace llegar el usuario autenticado a AuthorizeRouteView y
             // AuthorizeView dentro del circuito.
@@ -313,6 +324,10 @@ builder.Services.AddScoped<IcalSyncService>();
             // abiertos igual que alli. Dos inventarios del mismo objeto fisico
             // acabarian contradiciendose.
             builder.Services.AddScoped<HardwareService>();
+
+            // Usuarios y roles, sobre auth.Users y con UserManager: las cuentas
+            // pasan por los validadores, el hash y la rotacion del sello.
+            builder.Services.AddScoped<StaffAccessService>();
 
             // Reglas de tarifa contra core.RateRules.
             // Scoped como los demas, y por un motivo extra: lleva una

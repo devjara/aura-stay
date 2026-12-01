@@ -1,0 +1,19 @@
+@page "/access-denied"
+
+@*
+    A dónde manda la cookie a quien tiene sesión pero no permiso, cuando se lo
+    deniega el servidor en la primera carga (antes de que exista el circuito).
+    Antes era /login, que a alguien con sesión no le dice nada. Dentro del
+    circuito el mismo mensaje lo pinta el NotAuthorized de Routes.razor.
+*@
+
+<PageTitle>Sin acceso · AuraStay</PageTitle>
+
+<div class="container-fluid py-5 text-center">
+    <i aria-hidden="true" class="ri-lock-2-line fs-32 text-muted"></i>
+    <h1 class="fs-18 fw-semibold mt-2">No tienes acceso a esta sección</h1>
+    <p class="text-muted fs-13">
+        Tu perfil no incluye esta vista. Pide acceso al administrador de la propiedad.
+    </p>
+    <a href="/" class="btn btn-primary btn-sm">Volver al panel</a>
+</div>

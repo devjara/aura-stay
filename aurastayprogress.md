@@ -1,14 +1,17 @@
 # AuraStay — Progreso
 
 **Última sesión:** 1 de diciembre de 2026
-**Estado al cierre:** compila con 0 errores y 0 warnings · 1050/1050 tests en verde
-**Último ajuste funcional:** **Objetos perdidos (36), Notificaciones (37) y
-Dispositivos (38) dejan de vivir en memoria.** Octava, novena y décima
-migración. Los webhooks se envían de verdad, firmados con HMAC y con bloqueo de
-destinos internos. El correo se encola pero no hay emisor. Dispositivos no crea
-un segundo inventario de tags: gestiona `ops.LuggageTags`, el mismo del
-guardaequipaje. **Falta la prueba pulsando en el navegador de las tres.**
-Usuarios y roles sigue sobre su mock.
+**Estado al cierre:** compila con 0 errores y 0 warnings · 1077/1077 tests en verde
+**Último ajuste funcional:** **las cuatro pantallas de Codex dejan de vivir en
+memoria**: Objetos perdidos (36), Notificaciones (37), Dispositivos (38) y
+Usuarios y roles (39). Migraciones octava a undécima.
+- Los webhooks se envían de verdad, firmados con HMAC y con bloqueo de destinos
+  internos. El correo se encola pero no hay emisor.
+- Dispositivos gestiona `ops.LuggageTags`, el mismo inventario del
+  guardaequipaje, sin crear otro.
+- **Por primera vez hay autorización por módulo**: cada pantalla pide su
+  permiso al servidor.
+- **Falta la prueba pulsando en el navegador de las cuatro.**
 
 **Entrega de frontend anterior:** cuatro vistas nuevas completas contra mocks locales:
 **Objetos perdidos, Notificaciones y webhooks, Dispositivos y hardware IoT,
@@ -75,7 +78,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 30 de noviembre de 2026 (noche) | 31 · Buscadores con freno en las trece barras · 32 · Guardaequipaje NFC/QR | Sobre `develop` |
 | 30 de noviembre de 2026 (madrugada) | 33 · Las tablas del guardaequipaje (esquema `ops`, séptima migración) y el README puesto al día · 34 · El guardaequipaje deja de vivir en memoria | Sobre `develop` |
 | 30 de noviembre de 2026 (noche, continuación con Codex) | 35 · Frontend de Objetos perdidos, Notificaciones, Dispositivos y Usuarios y roles; contratos para integrar | Sobre `develop`; commit de Claude el 1 de diciembre |
-| 1 de diciembre de 2026 | 36 · Objetos perdidos contra SQL (octava migración) · 37 · Notificaciones y webhooks contra SQL y n8n (novena) · 38 · Dispositivos contra SQL, sobre el inventario de tags del guardaequipaje (décima) | Sobre `develop` |
+| 1 de diciembre de 2026 | 36 · Objetos perdidos contra SQL (octava migración) · 37 · Notificaciones y webhooks contra SQL y n8n (novena) · 38 · Dispositivos contra SQL, sobre el inventario de tags del guardaequipaje (décima) · 39 · Usuarios y roles sobre `auth.Users`, con autorización por módulo (undécima) | Sobre `develop` |
 
 ---
 
@@ -4037,3 +4040,129 @@ Castro. Indicadores: 3/4 periféricos conectados, 52 tags vigentes, 15 en uso,
 
 0 errores, 0 warnings, **1050/1050 pruebas en verde** (24 nuevas en
 `HardwareRulesTests`) y el grep de idioma sin resultados.
+
+---
+
+## 39 · Usuarios y roles sobre `auth.Users`, y por fin autorización por módulo
+
+La cuarta y última pantalla de Codex. Undécima migración,
+**`20261201150651_StaffAccessTables`**.
+
+### Lo que había antes, y era peor de lo que parecía
+
+**Ninguna pantalla comprobaba nada más que «tiene sesión».** La recepcionista
+podía abrir Pagos, Propiedad o la gestión de usuarios igual que Gerencia: el
+rol `Staff`/`Admin` viajaba en la cookie y nadie lo leía. La matriz de permisos
+de Codex era, sobre un mock, una pantalla sobre algo que no existía.
+
+### El modelo
+
+| Tabla | Para qué |
+|---|---|
+| `auth.AccessRoles` | Los perfiles de la propiedad. Uno es de sistema, «Administrador» (índice único filtrado). |
+| `auth.AccessRoleGrants` | La matriz: perfil × módulo → ver / editar / críticas. CHECK: nada sin Ver. Un módulo sin fila es un módulo sin acceso. |
+| `auth.AuditEntries` | La bitácora. El nombre y el perfil del autor se copian al escribir; borrar la cuenta deja la FK en `NULL`, no la entrada. |
+| `auth.Users` + `AccessRoleId`, `PinHash`, `InvitedAtUtc` | El teléfono usa el `PhoneNumber` de Identity, que ya existía. |
+
+**`AccessRoleId` va junto a `Role`, no lo sustituye.** `Role` sigue siendo lo
+que viaja en la cookie y decide el alcance. Asignar «Administrador» pone
+`Role = Admin`; cualquier otro perfil, `Staff`. Sin tablas de roles de
+Identity: el apartado 12 ya explicó por qué.
+
+### La autorización
+
+- Una política por módulo y nivel, `module:{clave}:{nivel}`. **Las construye un
+  `IAuthorizationPolicyProvider` a partir del nombre**, sin registrarlas una a
+  una.
+- **Las 21 pantallas del panel llevan su `[Authorize(Policy = …)]`**, y una
+  prueba recorre todas las páginas con ruta y falla si alguna nueva queda sin
+  política.
+- **Los permisos se leen de la base, no de la cookie.** Si viajaran como
+  claims, quitarle un módulo a un perfil no surtiría efecto hasta que cada
+  persona volviera a entrar. Una caché de 30 s; al guardar desde la pantalla se
+  invalida y surte efecto al momento.
+- **La consulta abre su propio ámbito.** En un circuito el `AppDbContext` es uno
+  por pestaña y la pantalla puede estar usándolo. El ámbito nuevo no tiene
+  sesión, así que salta los filtros y busca por id de usuario.
+- Admin y SuperAdmin lo tienen todo sin consultar: su rol va firmado en la
+  cookie y cambiarlo rota el sello.
+- Cambiar de perfil rota el sello (`AccessRoleId` entra en los campos vigilados
+  del interceptor).
+- `AccessDeniedPath` deja de ser `/login`: era mandar a iniciar sesión a quien
+  ya la tiene. Ahora es `/access-denied`.
+
+**Lo que se aplica hoy y lo que no.** **Ver** se aplica en todas las pantallas.
+**Editar y Críticas** se aplican solo dentro de Usuarios y roles. En el resto de
+módulos se irán aplicando servicio a servicio. La pantalla de la matriz lo dice.
+
+### Dentro de Usuarios y roles
+
+- `users:view` para entrar; `users:edit` para dar de alta y editar;
+  `users:critical` para suspender, borrar, restablecer claves y tocar la matriz.
+  **Comprobado en el servicio**, no escondiendo botones.
+- **Solo un administrador nombra, edita, suspende o restablece a otro
+  administrador.** Sin esto, quien tuviera `users:edit` podría nombrarse
+  administrador, o cambiar el correo de uno y quedarse con su cuenta.
+- Nadie se suspende, se cambia de perfil ni se borra a sí mismo.
+- **La propiedad nunca se queda sin un administrador activo.** Es el
+  «propietario protegido» del mock, convertido en la regla que de verdad
+  importa.
+- **Las cuentas se tocan con `UserManager`**, así que pasan por la política de
+  contraseña, el hash de 600.000 iteraciones y la rotación del sello.
+
+**No hay correo de invitación.** Dar de alta, «Nueva clave temporal» y
+«Restablecer clave» generan una contraseña temporal. Cumple la política, no
+tiene caracteres ambiguos y **se enseña una sola vez** para entregarla en mano.
+Restablecer cierra las sesiones abiertas de esa persona y levanta un bloqueo
+por intentos.
+
+**Borrar solo cuentas que nunca entraron.** Quien ha entrado puede haber
+firmado reservas, cobros o cambios de estado, con FK `Restrict`. A esa cuenta
+se la suspende.
+
+**El PIN se guarda cifrado con el mismo hasher que las contraseñas, y nunca se
+devuelve**, ni siquiera el hash: la pantalla solo sabe si hay uno. Aún no hay
+pantalla que entre con PIN.
+
+### La semilla, y lo que no se sembró
+
+Se siembran los seis perfiles del mock con su matriz. **Sus ocho personas no se
+siembran**: «Andrea Morales» o «Camila Ruiz» serían cuentas reales en
+`auth.Users` con las que alguien podría intentar entrar. Las cuentas son las
+que ya había:
+
+- **Gerencia** pasa a Administrador.
+- **Recepción** pasa al perfil Recepción.
+- **Sistema**, la cuenta técnica que firma lo que entra por web o iCal, no sale
+  en la lista.
+
+La bitácora empieza vacía: la del mock contaba cosas que nunca pasaron.
+
+**Esto cambia lo que ve Recepción.** Antes lo veía todo. Ahora ve lo que su
+perfil le da: Reservas, Tarifas, Unidades, Pagos, Reportes, Equipaje y
+Notificaciones. **Ya no ve** iCal, Eventos, Restaurante, Dispositivos ni
+Usuarios. Si eso no es lo que se quiere, se ajusta en la matriz, sin tocar
+código.
+
+### Comprobado contra la base
+
+Una prueba temporal contra `localhost`, borrada después, comprobó tres cosas:
+
+- La caché de permisos lee la matriz real de Recepción módulo a módulo.
+- El servicio lista a Gerencia (protegida, única administradora) y a Recepción.
+- Sin sesión, el servicio rechaza una acción crítica.
+
+### Pendiente
+
+- La pantalla, pulsando en el navegador, como las otras tres.
+- **El menú lateral sigue enseñando todos los enlaces.** Abrir uno sin permiso
+  da «No tienes acceso»: es seguro pero tosco.
+- Editar y Críticas en los demás módulos.
+- Obligar a cambiar la contraseña temporal en el primer inicio de sesión.
+- La pantalla de acceso por PIN.
+
+### Estado
+
+0 errores, 0 warnings, **1077/1077 pruebas en verde**: 26 nuevas en
+`StaffAccessRulesTests` y un caso más en la prueba del sello. El grep de idioma
+sin resultados.
