@@ -12,6 +12,13 @@
         @if (Draft.Area == SupplyArea.Units) { <label class="form-label" for="supply-movement-unit">Unidad de alojamiento (opcional)</label><select id="supply-movement-unit" class="form-select mb-3" @bind="Draft.DestinationUnit"><option value="">Sin unidad específica</option>@foreach (var unit in Units) { <option value="@unit">@unit</option> }</select> }
     }
     <label class="form-label mt-3" for="supply-movement-reference">@(Draft.Kind == SupplyMovementKind.Entry ? "Proveedor / Referencia de compra" : Draft.Kind == SupplyMovementKind.Count ? "Motivo del ajuste de conteo" : "Motivo de la salida (opcional)")</label><input id="supply-movement-reference" class="form-control mb-3" maxlength="160" required="@(Draft.Kind != SupplyMovementKind.Exit)" @bind="Draft.Reference" @bind:event="oninput" placeholder="@(Draft.Kind == SupplyMovementKind.Entry ? "Compra semanal / Nota #402" : Draft.Kind == SupplyMovementKind.Count ? "Corrección por conteo físico" : "Reposición / consumo operativo")" />
+    @if (Draft.Kind == SupplyMovementKind.Entry)
+    {
+        <div class="row g-3 mb-3"><div class="col-sm-6"><label for="supply-purchase-cost" class="form-label">Costo unitario de esta compra</label><input id="supply-purchase-cost" type="number" class="form-control" min="0" max="1000000" step="0.01" required readonly="@(Draft.Payment == SupplyPayment.Courtesy)" @bind="Draft.PurchaseUnitCost" @bind:event="oninput" />
+        @if (CostPreview is { } preview && (preview.Increased || preview.Decreased)) { <span class="fs-12 text-@preview.VariationColor d-block mt-1" role="status">@(preview.Increased ? "Subió" : "Bajó") @preview.VariationLabel</span> }
+        </div><div class="col-sm-6"><label for="supply-purchase-payment" class="form-label">Forma de pago</label><select id="supply-purchase-payment" class="form-select" @bind="Draft.Payment" @bind:after="PaymentChanged">@foreach (var payment in Enum.GetValues<SupplyPayment>()) { <option value="@payment">@SupplyPurchaseLabels.Payment(payment)</option> }</select></div></div>
+        <div class="bg-light rounded p-3 mb-3 d-flex justify-content-between gap-2 fs-12" role="status"><span>Total de la compra <span class="text-muted">(@SupplyLabels.Quantity(Draft.Quantity ?? 0) × @SupplyPurchaseLabels.Money(Draft.PurchaseUnitCost ?? 0))</span></span><strong>@SupplyPurchaseLabels.Money(CostPreview?.Total ?? 0)</strong></div>
+    }
     <label class="form-label" for="supply-movement-notes">Notas breves (opcional)</label><textarea id="supply-movement-notes" class="form-control mb-3" rows="2" maxlength="500" @bind="Draft.Notes"></textarea>
     @if (Current is { } current && Result is { } result)
     {
@@ -29,6 +36,7 @@
     [Parameter] public EventCallback OnClose { get; set; }
     private string _search = "";
     private bool _attempted;
+    private SupplyPayment _previousPayment;
     private static readonly SupplyArea[] ExitAreas = [SupplyArea.Kitchen, SupplyArea.Cleaning, SupplyArea.Units, SupplyArea.Maintenance, SupplyArea.Reception];
     private IEnumerable<SupplyItemCard> Options => Items.Where(x => x.Active && $"{x.Name} {x.Sku}".Contains(_search, StringComparison.OrdinalIgnoreCase)).OrderBy(x => x.Sku);
     private SupplyItemCard? Current => Items.FirstOrDefault(x => x.Id == Draft.ItemId);
@@ -36,8 +44,15 @@
     private decimal? Result => Current is { } item && Draft.Quantity is { } quantity ? Draft.Kind switch { SupplyMovementKind.Entry => item.Stock + quantity, SupplyMovementKind.Exit => item.Stock - quantity, _ => quantity } : null;
     private string? ValidationError => SupplyMockService.ValidateMovement(Draft, Current);
     private string? InlineError => _attempted || Draft.Quantity < 0 || (Draft.Kind == SupplyMovementKind.Exit && Result < 0) ? ValidationError : null;
-    private void ItemChanged() { Draft.ExpectedVersion = Current?.Version ?? 0; Draft.Quantity = Draft.Kind == SupplyMovementKind.Count ? null : 1; }
+    private SupplyPurchaseRow? CostPreview => Current is { } item && Draft.PurchaseUnitCost is >= 0 and <= 1000000 && Draft.Quantity is >= 0 and <= 1000000 ? new(Guid.Empty, null, item.Id, DateTimeOffset.Now, item.Name, item.Sku, item.Category, item.Unit, Draft.Quantity.Value, item.UnitCost, Draft.PurchaseUnitCost.Value, Draft.Payment, Draft.Reference) : null;
+    private void PaymentChanged()
+    {
+        if (Draft.Payment == SupplyPayment.Courtesy) Draft.PurchaseUnitCost = 0;
+        else if (_previousPayment == SupplyPayment.Courtesy) Draft.PurchaseUnitCost = Current?.UnitCost;
+        _previousPayment = Draft.Payment;
+    }
+    private void ItemChanged() { Draft.ExpectedVersion = Current?.Version ?? 0; Draft.Quantity = Draft.Kind == SupplyMovementKind.Count ? null : 1; Draft.PurchaseUnitCost = Draft.Payment == SupplyPayment.Courtesy ? 0 : Current?.UnitCost; }
     private void SearchChanged(string? value) { _search = value ?? ""; if (!Options.Any(x => x.Id == Draft.ItemId)) { Draft.ItemId = Options.FirstOrDefault()?.Id ?? Guid.Empty; ItemChanged(); } }
-    private void ChangeKind(SupplyMovementKind kind) { Draft.Kind = kind; Draft.Area = kind == SupplyMovementKind.Exit ? SupplyArea.Kitchen : kind == SupplyMovementKind.Count ? SupplyArea.Count : SupplyArea.Purchase; Draft.Reference = ""; Draft.DestinationUnit = null; Draft.Quantity = kind == SupplyMovementKind.Count ? null : 1; _attempted = false; }
+    private void ChangeKind(SupplyMovementKind kind) { Draft.Kind = kind; Draft.Area = kind == SupplyMovementKind.Exit ? SupplyArea.Kitchen : kind == SupplyMovementKind.Count ? SupplyArea.Count : SupplyArea.Purchase; Draft.Reference = ""; Draft.DestinationUnit = null; Draft.Quantity = kind == SupplyMovementKind.Count ? null : 1; PaymentChanged(); _attempted = false; }
     private Task SubmitAsync() { _attempted = true; return ValidationError is null ? OnSave.InvokeAsync(Draft) : Task.CompletedTask; }
 }

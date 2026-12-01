@@ -27,8 +27,16 @@ public sealed record SupplyMovementRow(Guid Id, Guid ItemId, DateTimeOffset At, 
 public sealed record SupplyKpis(int ActiveItems, int LowItems, int ExhaustedItems, int EntriesToday, int ExitsToday, int CountsToday)
 {
     public int MovementsToday => EntriesToday + ExitsToday + CountsToday;
+    public decimal WarehouseValue { get; init; }
+    public decimal MonthlySpend { get; init; }
+    public decimal MonthlyCash { get; init; }
+    public decimal MonthlyBank { get; init; }
+    public int MonthlyIncreases { get; init; }
 }
-public sealed record SupplySnapshot(IReadOnlyList<SupplyItemCard> Items, IReadOnlyList<SupplyMovementRow> Movements, SupplyKpis Kpis);
+public sealed record SupplySnapshot(IReadOnlyList<SupplyItemCard> Items, IReadOnlyList<SupplyMovementRow> Movements, SupplyKpis Kpis)
+{
+    public IReadOnlyList<SupplyPurchaseRow> Purchases { get; init; } = [];
+}
 
 public sealed record SupplyDraft
 {
@@ -53,6 +61,8 @@ public sealed record SupplyDraft
 }
 public sealed record SupplyMovementDraft
 {
+    public decimal? PurchaseUnitCost { get; set; }
+    public SupplyPayment Payment { get; set; }
     public Guid ItemId { get; set; }
     public long ExpectedVersion { get; set; }
     public SupplyMovementKind Kind { get; set; }

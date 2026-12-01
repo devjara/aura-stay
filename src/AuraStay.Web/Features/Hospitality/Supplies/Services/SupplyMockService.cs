@@ -10,6 +10,7 @@ public sealed class SupplyMockService
     private readonly object _gate = new();
     private readonly List<SupplyItemCard> _items = [];
     private readonly List<SupplyMovementRow> _movements = [];
+    private readonly List<SupplyPurchaseRow> _purchases = [];
     private readonly IReadOnlyList<string> _units;
     private readonly TimeProvider _clock;
     private DateTimeOffset Now => _clock.GetUtcNow();
@@ -25,9 +26,16 @@ public sealed class SupplyMockService
         {
             var today = Now.ToLocalTime().Date;
             var movements = _movements.Where(x => x.At.LocalDateTime.Date == today).ToArray();
+            var month = _purchases.Where(x => new SupplyPurchaseFilter().Matches(x, DateOnly.FromDateTime(today))).ToArray();
             return Task.FromResult(new SupplySnapshot(_items.ToArray(), _movements.OrderByDescending(x => x.At).ToArray(),
                 new(_items.Count(x => x.Active), _items.Count(x => x.Active && x.Low), _items.Count(x => x.Active && x.Exhausted),
-                    movements.Count(x => x.Kind == SupplyMovementKind.Entry), movements.Count(x => x.Kind == SupplyMovementKind.Exit), movements.Count(x => x.Kind == SupplyMovementKind.Count))));
+                    movements.Count(x => x.Kind == SupplyMovementKind.Entry), movements.Count(x => x.Kind == SupplyMovementKind.Exit), movements.Count(x => x.Kind == SupplyMovementKind.Count))
+                {
+                    WarehouseValue = _items.Where(x => x.Active).Sum(x => x.Stock * (x.UnitCost ?? 0)),
+                    MonthlySpend = month.Sum(x => x.Total), MonthlyCash = month.Where(x => x.Payment == SupplyPayment.Cash).Sum(x => x.Total),
+                    MonthlyBank = month.Where(x => x.Payment is SupplyPayment.Transfer or SupplyPayment.Card).Sum(x => x.Total),
+                    MonthlyIncreases = month.Count(x => x.Increased)
+                }) { Purchases = _purchases.OrderByDescending(x => x.At).ToArray() });
         }
     }
     public Task<string> GetNextSkuAsync()
@@ -95,6 +103,13 @@ public sealed class SupplyMockService
         if (draft.Kind == SupplyMovementKind.Count && string.IsNullOrWhiteSpace(InputSanitizer.Text(draft.Reference))) return "Indica el motivo del ajuste de conteo.";
         if (draft.Kind == SupplyMovementKind.Exit && draft.Area is SupplyArea.Purchase or SupplyArea.Count) return "Selecciona el área de destino de la salida.";
         if (draft.Reference.Length > 160 || draft.Notes.Length > 500) return "La referencia admite 160 caracteres y las notas 500.";
+        if (draft.Kind == SupplyMovementKind.Entry)
+        {
+            if (draft.PurchaseUnitCost is not { } cost || cost < 0 || cost > 1000000 || decimal.Round(cost, 2) != cost)
+                return "Indica un costo unitario entre 0 y 1,000,000 con hasta dos decimales.";
+            if (!Enum.IsDefined(draft.Payment)) return "Selecciona una forma de pago válida.";
+            if (draft.Payment == SupplyPayment.Courtesy && cost != 0) return "Una cortesía debe tener costo cero.";
+        }
         return null;
     }
     public Task<SupplyItemCard> RegisterMovementAsync(SupplyMovementDraft draft, string staff)
@@ -110,8 +125,12 @@ public sealed class SupplyMockService
             var quantity = draft.Quantity!.Value;
             var after = draft.Kind switch { SupplyMovementKind.Entry => item!.Stock + quantity, SupplyMovementKind.Exit => item!.Stock - quantity, _ => quantity };
             var area = draft.Kind == SupplyMovementKind.Entry ? SupplyArea.Purchase : draft.Kind == SupplyMovementKind.Count ? SupplyArea.Count : draft.Area;
-            var updated = item! with { Stock = after, Version = item.Version + 1 };
-            _movements.Add(Movement(updated, draft.Kind, item.Stock, after, area, InputSanitizer.Text(draft.Reference, 160) ?? "Salida operativa", destination, InputSanitizer.Text(draft.Notes, 500) ?? "", actor));
+            var updated = item! with { Stock = after, UnitCost = draft.Kind == SupplyMovementKind.Entry ? draft.PurchaseUnitCost : item.UnitCost, Version = item.Version + 1 };
+            var movement = Movement(updated, draft.Kind, item.Stock, after, area, InputSanitizer.Text(draft.Reference, 160) ?? "Salida operativa", destination, InputSanitizer.Text(draft.Notes, 500) ?? "", actor);
+            _movements.Add(movement);
+            if (draft.Kind == SupplyMovementKind.Entry)
+                _purchases.Add(new(Guid.NewGuid(), movement.Id, item.Id, movement.At, item.Name, item.Sku, item.Category, item.Unit,
+                    quantity, item.UnitCost, draft.PurchaseUnitCost!.Value, draft.Payment, movement.Reference));
             _items[_items.FindIndex(x => x.Id == item.Id)] = updated;
             return Task.FromResult(updated);
         }
@@ -170,6 +189,19 @@ public sealed class SupplyMockService
             var after = item.Stock + (move.Kind == SupplyMovementKind.Entry ? move.Amount : -move.Amount);
             _movements.Add(Movement(item, move.Kind, item.Stock, after, move.Area, move.Reference, move.Unit, "", i % 2 == 0 ? "Recepción" : "Gerencia", start.AddTicks((now - start).Ticks * (i + 1) / 9)));
             _items[move.Index] = item with { Stock = after, Version = item.Version + 1 };
+            if (move.Kind == SupplyMovementKind.Entry)
+            {
+                var payment = move.Index == 1 ? SupplyPayment.Cash : move.Index == 6 ? SupplyPayment.Transfer : SupplyPayment.Card;
+                var previous = move.Index == 1 ? 7m : move.Index == 6 ? 44m : 60m;
+                var movement = _movements[^1];
+                _purchases.Add(new(Guid.NewGuid(), movement.Id, item.Id, movement.At, item.Name, item.Sku, item.Category, item.Unit, move.Amount, previous, item.UnitCost!.Value, payment, move.Reference));
+            }
+        }
+        // Compras históricas previas al saldo de apertura: no vuelven a sumar existencias.
+        foreach (var (index, quantity, previous, payment, days) in new[] { (0, 5m, 260m, SupplyPayment.Transfer, 10), (4, 16m, 360m, SupplyPayment.Card, 20), (9, 10m, 210m, SupplyPayment.Cash, 35) })
+        {
+            var item = _items[index];
+            _purchases.Add(new(Guid.NewGuid(), null, item.Id, Now.AddDays(-days), item.Name, item.Sku, item.Category, item.Unit, quantity, previous, item.UnitCost!.Value, payment, $"{item.Supplier} · Compra previa a apertura"));
         }
     }
 }

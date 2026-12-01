@@ -1166,3 +1166,12 @@ body:has(.access-modal) { overflow: hidden; }
     .supply-filters > .form-select { flex: 1; max-width: none; min-width: 140px; }
 }
 @media (prefers-reduced-motion: reduce) { .supply-stock-bar .progress-bar { transition: none; } }
+
+/* Compras de almacén y apertura inmediata del menú operativo. */
+.supply-page .row-actions-menu { animation: none !important; transition: none !important; }
+.supply-spend-track { height: 7px; background: var(--default-border); border-radius: 5px; overflow: hidden; }
+.supply-spend-track > div { height: 100%; border-radius: inherit; }
+.supply-purchase-reference { min-width: 150px; max-width: 220px; white-space: normal; overflow-wrap: anywhere; }
+.supply-purchase-table { font-size: 12px; }
+.supply-page .bg-purple-transparent { color: rgb(var(--purple-rgb)); background: rgba(var(--purple-rgb), .1); }
+.supply-purchase-summary .row > div { border-inline-start: 2px solid var(--default-border); padding-inline-start: 16px; }

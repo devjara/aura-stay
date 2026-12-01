@@ -17,7 +17,7 @@ public sealed class SupplyTests
     {
         ItemId = item.Id, ExpectedVersion = item.Version, Kind = kind, Quantity = quantity,
         Area = kind == SupplyMovementKind.Exit ? SupplyArea.Kitchen : kind == SupplyMovementKind.Count ? SupplyArea.Count : SupplyArea.Purchase,
-        Reference = "Movimiento de prueba"
+        Reference = "Movimiento de prueba", PurchaseUnitCost = item.UnitCost
     };
 
     [Fact]

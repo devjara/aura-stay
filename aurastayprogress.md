@@ -1,8 +1,12 @@
 # AuraStay — Progreso
 
 **Última sesión:** 1 de diciembre de 2026
-**Estado al cierre:** compila con 0 errores y 0 warnings · 1155/1155 tests en verde
-**Última entrega de frontend:** **Insumos y almacén** (apartado 46),
+**Estado al cierre:** compila con 0 errores y 0 warnings · 1167/1167 tests en verde
+**Última entrega de frontend:** **Compras y costos de Insumos y almacén** (apartado 47),
+con formas de pago, comparativo de costo, gasto por categoría y entradas que
+actualizan existencias, costo e historial de compras en la misma operación mock.
+
+**Entrega de frontend anterior:** **Insumos y almacén** (apartado 46),
 en **Hospitality → Inventario**, ruta `/hospitality/supplies` y alias
 `/hospitality/inventario/insumos`. Catálogo, mínimos, entradas/salidas y conteos
 con historial inmutable sobre datos en memoria; sin integración con POS ni EF.
@@ -4722,3 +4726,49 @@ entre servidores ni durabilidad tras un reinicio.
 El commit del menú contiene solo el nuevo enlace de Insumos y almacén;
 conserva fuera los cambios locales previos de Configuración y
 `frontendhandoff.md`.
+
+---
+
+## 47 · Compras y costos de Insumos y almacén — 1 de diciembre de 2026
+
+La tercera pestaña de `/hospitality/supplies` y su alias
+`/hospitality/inventario/insumos` agrega resumen de efectivo/caja chica,
+transferencias, tarjeta y total; filtros por periodo, insumo/SKU/proveedor,
+forma de pago y variación; barras CSS de gasto por categoría e historial
+con costo anterior, nuevo, porcentaje y pago. Todos los importes y barras
+usan el mismo conjunto filtrado y contemplan resultados vacíos.
+
+El modal de entradas agrega costo unitario prellenado, variación en vivo,
+forma de pago y total redondeado a centavos. Cambiar entre efectivo,
+transferencia y tarjeta conserva el costo escrito. Las cortesías fijan el
+costo en cero. Una entrada válida registra saldo, movimiento, nuevo costo
+y compra juntos bajo el lock del mock, con control de versión para impedir
+duplicados desde formularios viejos. Salidas, conteos y existencias iniciales
+no generan gasto de compra. Los registros conservan nombre, SKU, categoría,
+unidad y costos históricos aunque después cambie el catálogo.
+
+Los cuatro indicadores muestran valor de existencias activas, compras del
+mes con efectivo/banco, alertas de stock con agotados y subidas de costo
+mensuales. Sus subtextos conservan cantidad de insumos y movimientos de hoy.
+El menú `RowActions` de esta vista aparece sin la animación `slideIn` de
+Vyzor; su posicionamiento y las acciones existentes se conservan.
+
+Seis compras de ejemplo mezclan las tres formas de pago y aumentos,
+reducciones y costo sin cambio. Tres corresponden a entradas de hoy y
+tres son compras anteriores al saldo de apertura, sin volver a sumar stock.
+El periodo inicial es «Este mes»; «Todo» permite consultar las seis.
+
+**Validación:** 1167/1167 pruebas aprobadas, sin warnings de compilación.
+Doce casos nuevos verifican compras enlazadas a movimientos, actualización
+conjunta de costo/saldo/totales, versiones viejas, costo y pago inválidos,
+cortesías, preservación del historial, filtros, periodos, conciliación,
+variaciones con costo cero/desconocido y redondeo. Chromium comprueba compra
+realizada desde la fila, stock/costo/KPIs actualizados, filtros combinados,
+totales, estado vacío, campos exclusivos de entrada y acciones sin animación.
+También se repite el recorrido de catálogo y movimientos existentes y se
+revisa móvil a 390 px, sin desbordamiento ni errores JavaScript.
+
+Alcance: frontend con datos en memoria por página; sin EF, caja contable
+persistente, POS, recetas, CEDIS ni facturación de proveedores. La escritura
+conjunta deberá trasladarse a una transacción al conectar persistencia.
+Los cambios locales previos de menú y `frontendhandoff.md` quedan fuera.
