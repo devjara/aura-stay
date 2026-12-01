@@ -27,7 +27,7 @@ public interface ITenantContext
 
 /// <summary>
 /// Contexto de datos de AuraStay. Multi-esquema: <c>auth</c>, <c>core</c>,
-/// <c>cms</c>, <c>events</c>, <c>restaurant</c> y <c>notify</c>.
+/// <c>cms</c>, <c>events</c>, <c>restaurant</c>, <c>notify</c> y <c>ops</c>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -95,6 +95,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();
     public DbSet<Notification> Notifications => Set<Notification>();
 
+    // ops
+    public DbSet<StorageRack> StorageRacks => Set<StorageRack>();
+    public DbSet<LuggageTag> LuggageTags => Set<LuggageTag>();
+    public DbSet<LuggageTicket> LuggageTickets => Set<LuggageTicket>();
+    public DbSet<LuggagePiece> LuggagePieces => Set<LuggagePiece>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -134,6 +140,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         b.Entity<Addon>().HasQueryFilter(x => (_tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId) && !x.IsDeleted);
         b.Entity<PromoCode>().HasQueryFilter(x => (_tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId) && !x.IsDeleted);
         b.Entity<Restaurant>().HasQueryFilter(x => (_tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId) && !x.IsDeleted);
+        b.Entity<StorageRack>().HasQueryFilter(x => (_tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId) && !x.IsDeleted);
 
         // Operativas e historial: solo propiedad. Nada de soft delete en
         // reservas, pagos ni bitácoras.
@@ -150,6 +157,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         b.Entity<PrivateEventInquiry>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<NotificationTemplate>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<Notification>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+
+        // El pool de tags no lleva soft delete: un tag que se rompe se apaga
+        // con IsActive, no se borra, porque los folios viejos siguen
+        // nombrándolo. Los folios tampoco, como el resto del historial.
+        b.Entity<LuggageTag>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<LuggageTicket>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
 
         // La tabla de unión sí lleva filtro, navegando a sus dos padres.
         //
@@ -174,6 +187,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         // pasar es el que esconde al siguiente.
         b.Entity<InquiryGuest>().HasQueryFilter(x =>
             _tenant.IsSuperAdmin || x.Inquiry!.PropertyId == _tenant.PropertyId);
+
+        // Las piezas de un folio son la tercera excepción, y por lo mismo que
+        // los invitados: no tienen PropertyId —cuelgan de su folio— pero sí
+        // navegación obligatoria al padre. Sin este filtro, un
+        // `db.LuggagePieces` suelto —que es como se calcula el pool de tags—
+        // contaría los bultos de otra propiedad, y el mostrador vería tags
+        // ocupados que no son suyos.
+        b.Entity<LuggagePiece>().HasQueryFilter(x =>
+            _tenant.IsSuperAdmin || x.Ticket!.PropertyId == _tenant.PropertyId);
 
         // ── Sin filtro global, a propósito ──
         //

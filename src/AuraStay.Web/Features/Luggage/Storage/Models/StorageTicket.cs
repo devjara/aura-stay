@@ -176,7 +176,7 @@ public static class TicketKindFilterText
 /// Es la unidad de todo esta pantalla. El folio no se entrega: se entregan sus
 /// piezas, una a una, y por eso la verificación vive aquí y no arriba.
 /// </remarks>
-public sealed record LuggagePiece(
+public sealed record StoragePiece(
     Guid Id,
     string Tag,
     LuggagePieceKind Kind,
@@ -202,7 +202,7 @@ public sealed record LuggagePiece(
 }
 
 /// <summary>Una bodega o punto de resguardo.</summary>
-public sealed record StorageRack(Guid Id, string Name, string Area, int Capacity)
+public sealed record RackOption(Guid Id, string Name, string Area, int Capacity)
 {
     /// <summary>«Bodega Principal · Rack A».</summary>
     public string FullName => $"{Area} · {Name}";
@@ -211,14 +211,14 @@ public sealed record StorageRack(Guid Id, string Name, string Area, int Capacity
 /// <summary>
 /// Un folio: todo lo que un huésped dejó en una misma entrega.
 /// </summary>
-public sealed record LuggageTicket(
+public sealed record StorageTicket(
     Guid Id,
     string Code,
     string GuestName,
     Guid RackId,
     StorageMoment Moment,
     DateTime ReceivedAt,
-    IReadOnlyList<LuggagePiece> Pieces)
+    IReadOnlyList<StoragePiece> Pieces)
 {
     /// <summary>Teléfono para el comprobante por WhatsApp.</summary>
     public string? Phone { get; init; }
@@ -263,7 +263,7 @@ public sealed record LuggageTicket(
         : TicketStatusText.Label(Status);
 
     /// <summary>Las piezas que todavía no se han leído.</summary>
-    public IReadOnlyList<LuggagePiece> Missing => [.. Pieces.Where(p => !p.IsVerified)];
+    public IReadOnlyList<StoragePiece> Missing => [.. Pieces.Where(p => !p.IsVerified)];
 
     public bool IsComplete => PieceCount > 0 && VerifiedCount == PieceCount;
 
@@ -401,7 +401,7 @@ public sealed record LuggageKpis(
 }
 
 /// <summary>Ocupación de una bodega, para la tira de racks.</summary>
-public sealed record RackOccupancy(StorageRack Rack, int Tickets, int Pieces)
+public sealed record RackOccupancy(RackOption Rack, int Tickets, int Pieces)
 {
     public int Capacity => Rack.Capacity;
 

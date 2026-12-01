@@ -2,13 +2,16 @@
 
 **Última sesión:** 30 de noviembre de 2026 (noche)
 **Estado al cierre:** compila con 0 errores y 0 warnings · 958/958 tests en verde
-**Último ajuste funcional:** entra **Guardaequipaje NFC/QR**, la primera vista
-que no tiene ninguna tabla debajo —lo que le falta es una migración, no una
-semilla— con resguardo pieza por pieza, pool de 40 tags reutilizables y
-entrega verificada anti-olvidos (apartado 32). Antes, los **trece buscadores
-del panel** pasaron a filtrar al teclear con un freno de 350 ms y un
-`SearchField` compartido (apartado 31). Y antes, Reservas de mesa cerró el
-módulo Restaurante (apartado 30).
+**Último ajuste funcional:** entra la **séptima migración** con el esquema
+`ops` y las cuatro tablas del guardaequipaje, aplicadas y verificadas contra
+SQL Server; la pantalla sigue en su mock a propósito, porque cambiarla pide
+semilla. Con ella, el **README** deja de decir que el repositorio «contiene
+solo la estructura» y pasa a listar las 17 vistas con su origen de datos
+(apartado 33). Antes entró **Guardaequipaje NFC/QR**, la primera vista que no
+tenía ninguna tabla debajo, con resguardo pieza por pieza, pool de 40 tags
+reutilizables y entrega verificada anti-olvidos (apartado 32), y los **trece
+buscadores del panel** pasaron a filtrar al teclear con un freno de 350 ms y
+un `SearchField` compartido (apartado 31).
 **Entrega al repositorio:** integración en `main` y creación de `develop` desde
 la misma versión, en [devjara/aura-stay](https://github.com/devjara/aura-stay).
 La revisión y validación de esa entrega se documentan en el apartado 28; el
@@ -52,6 +55,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 30 de noviembre de 2026 (tarde) | 29 · Invitados en dos clases y Restaurantes y menús | `9659181`, sobre `develop` |
 | 30 de noviembre de 2026 (cierre) | 30 · Reservas de mesa; módulo Restaurante completo | Sobre `develop` |
 | 30 de noviembre de 2026 (noche) | 31 · Buscadores con freno en las trece barras · 32 · Guardaequipaje NFC/QR | Sobre `develop` |
+| 30 de noviembre de 2026 (madrugada) | 33 · Las tablas del guardaequipaje (esquema `ops`, séptima migración) y el README puesto al día | Sobre `develop` |
 
 ---
 
@@ -3247,7 +3251,127 @@ solo y el compilador no dijo nada. Se vio mirando la pantalla, no compilando.
 ### Pendiente
 
 - **La migración.** Es el único trabajo que separa esta vista de la base.
+  *(Hecha en el apartado 33; lo que queda es el servicio sobre `AppDbContext`
+  y su semilla.)*
 - **El generador de QR real**, si se quiere imprimir comprobantes escaneables.
 - **Objetos Perdidos** (`/luggage/lost-property`) sigue sin pantalla. Pasó de
   `type: "link"` a `type: "empty"`, que es la convención del fichero para lo
   que se enseña pero no navega: antes era un enlace a una página inexistente.
+
+---
+
+## 33 · Las tablas del guardaequipaje, y el README puesto al día
+
+El apartado 32 cerró diciendo que lo que faltaba era una migración. Esta es.
+Entra la séptima, **`20261201013747_LuggageStorageTables`**, con el esquema
+`ops` y cuatro tablas: `ops.StorageRacks`, `ops.LuggageTags`,
+`ops.LuggageTickets` y `ops.LuggagePieces`. Están **aplicadas** en la base
+local y verificadas con `sqlcmd` contra `sys.tables`. El apartado 11 de
+[`staydatabase.md`](staydatabase.md) pasa de describir una propuesta a
+describir un esquema, con sus columnas, índices y el por qué de cada decisión.
+
+### Lo primero fue renombrar la vista, no escribir la entidad
+
+El modelo de vista del apartado 32 se llamaba `LuggageTicket`. La tabla se
+llama `ops.LuggageTickets`, así que su entidad se llama `LuggageTicket`. Dos
+tipos con el mismo nombre en la misma solución.
+
+Compilan sin problema: viven en namespaces distintos. Pero el apartado 11 de
+esta bitácora lleva tiempo quejándose de que **hoy existen dos tipos llamados
+`Unit`**, y el apartado 30 ya aplicó la lección al revés —el modelo de vista se
+llamó `TableBooking` precisamente porque `RestaurantReservation` era la
+entidad—. Crear el caso otra vez, una sesión después de escribir la vista y
+con todo contenido en nueve ficheros, habría sido repetirlo a sabiendas en el
+momento más barato para evitarlo.
+
+Se renombró el lado de la vista, que es el menos autoritativo: `LuggageTicket`
+→ `StorageTicket`, `LuggagePiece` → `StoragePiece`, `StorageRack` →
+`RackOption`. 67 usos en nueve ficheros, con el patrón de CLAUDE.md —escribir
+a temporal, comprobar que no quedó vacío, mover encima— y una comprobación de
+número de líneas por fichero antes de cada movimiento. La entidad se queda con
+el nombre de su tabla, que es la que manda.
+
+### El pool de tags: la decisión se mantiene en SQL
+
+`ops.LuggageTags` **no tiene columna de estado**, igual que el mock. Si un tag
+está libre o tomado se deriva de los folios sin entregar. Una columna
+`IsInUse` que diga «en uso» sobre un folio ya cerrado es un tag perdido del
+inventario, y con cuarenta etiquetas eso deja al mostrador sin poder recibir
+equipaje en una semana sin que nadie sepa por qué. Derivándolo, liberarlos al
+entregar no es un paso que se pueda olvidar.
+
+Y `LuggagePieces.Tag` es una **copia** del código, no una FK a esa tabla: el
+tag se reutiliza, y el folio de hace tres meses tiene que seguir diciendo con
+qué etiqueta se guardó aunque esa etiqueta esté hoy en otra maleta. Es un
+*snapshot*, como `BookingNightlyRates.AppliedRuleName`.
+
+### Lo que sí es nuevo respecto al mock
+
+Tres cosas que la base puede y el mock no:
+
+- **Índice filtrado** en (`PropertyId`, `ReceivedAtUtc`) `WHERE DeliveredAtUtc
+  IS NULL`. La bandeja con la que se abre el turno es «lo que sigue en bodega»
+  y es casi toda la carga de la pantalla; el filtrado la resuelve sin recorrer
+  el histórico, que es lo que crece sin parar.
+- **`CHECK`** de que `DeliveredAtUtc >= ReceivedAtUtc`, y otro de que la
+  capacidad de una bodega sea al menos 1.
+- **Filtro global** en `LuggagePieces` navegando al folio. Es la **tercera
+  excepción** a la regla de no navegar, junto con `UnitAmenities` e
+  `InquiryGuests`, y por lo mismo que la segunda: la tabla no tiene
+  `PropertyId` pero sí navegación obligatoria al padre, y un
+  `db.LuggagePieces` suelto —que es justo como se calcula el pool— contaría
+  los bultos de otra propiedad. Sin él EF Core avisa con `EF10622`.
+
+`ops.StorageRacks` es la **séptima tabla con soft delete**, y amplía esa lista
+cerrada de las Convenciones Globales: una bodega que se cierra tiene folios
+viejos apuntándola.
+
+### La pantalla sigue en el mock, y es a propósito
+
+Las tablas existen; `LuggageMockService` no ha cambiado. Cambiarlo es el
+siguiente paso y necesita semilla —bodegas, los cuarenta tags, unos folios—.
+Separarlo deja la migración revisable por su cuenta, en vez de mezclada con un
+servicio nuevo en el mismo commit.
+
+### El README llevaba 25 sesiones mintiendo
+
+Decía, en su primer párrafo: «Este repositorio contiene **solo la estructura**
+… no hay entidades, handlers, `DbContext`, endpoints ni vistas operativas
+implementadas». Su tabla de estado daba **dos** vistas maquetadas, `Features/`
+como «vacío (`.gitkeep`)» y el `AppDbContext` como pendiente. Hay 17 vistas,
+35 entidades y siete migraciones.
+
+No se añadió una fila: lo que mentía era el marco. Ahora lleva la tabla de las
+**17 vistas con su ruta y de dónde sacan los datos** —12 de SQL, 5 de mock— y,
+debajo, **por qué cada una de las cinco sigue en maqueta**, que no es lo mismo
+en los cinco casos: dos esperan semilla, Restaurantes no tiene tabla de
+platillos, Reservas de mesa tiene la tabla pero no las filas de las que
+colgarían las mesas, y Guardaequipaje ya tiene sus tablas y solo le falta el
+servicio.
+
+Se corrigieron además el árbol de carpetas, el bloque de requisitos —que
+pedía Docker para unos Testcontainers que la suite ya no usa— y la desviación
+4 respecto al SPEC, que seguía hablando de «cuando se definan las 9 vistas».
+Se añadió la trampa de **compilar con la app levantada** (`MSB3027`/`MSB3021`)
+y una sección sobre `SearchField`, el freno y el `@` de los parámetros `string`
+en Razor, que es el fallo que el apartado 32 encontró mirando la pantalla.
+
+**Lo que el README no hace es documentar las 17 vistas una a una.** Eso es esta
+bitácora, y duplicarlo garantiza que las dos copias se separen. Lleva un aviso
+arriba diciendo dónde está cada cosa.
+
+### Una fila caducada en el mapa de enums
+
+Al tocar el apartado 9 de `staydatabase.md` para añadir `LuggagePieceKind` y
+`StorageMoment`, `EventGuestKind` seguía listando los siete valores
+—`unspecified`, `girl`, `boy`, `woman`, `man`, `senior_woman`, `senior_man`—
+que el apartado 29 retiró y migró a `adult` y `minor`. El mapa canónico es
+justo el documento donde una fila vieja hace daño, porque es el que alguien
+consulta para escribir una consulta a mano. Corregida.
+
+### Estado
+
+Compila con 0 errores y 0 warnings, **958/958 pruebas en verde** y el grep de
+idioma de identificadores de CLAUDE.md sin resultados. No hay pruebas nuevas:
+el renombrado no cambia comportamiento y la migración no tiene lógica propia
+—lo que la valida es que se aplique, y se aplicó—.

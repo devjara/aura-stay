@@ -1,6 +1,6 @@
 # Modelo Relacional de Base de Datos — AuraStay V1 (SQL Server + EF Core)
 
-Este documento define el esquema relacional **normalizado en 3FN** para **SQL Server + Entity Framework Core**, alineado al alcance de la **V1 (El Cerebro)** y a la arquitectura **Vertical Slice** multi-esquema (`auth`, `core`, `cms`, `events`, `restaurant`, `notify`).
+Este documento define el esquema relacional **normalizado en 3FN** para **SQL Server + Entity Framework Core**, alineado al alcance de la **V1 (El Cerebro)** y a la arquitectura **Vertical Slice** multi-esquema (`auth`, `core`, `cms`, `events`, `restaurant`, `notify`, `ops`).
 
 ### Decisiones Clave de Normalización
 1. **`core.Guests` separado de `core.Bookings`:** Evita duplicar información de huéspedes recurrentes y habilita historial.
@@ -15,7 +15,7 @@ Este documento define el esquema relacional **normalizado en 3FN** para **SQL Se
 * **Fechas de estancia / calendario:** `DateOnly` (`DATE`) — nunca `DateTime` para noches o fechas operativas.
 * **Auditoría / Timestamps:** `DateTime` en UTC (`DATETIME2(3)` con `SYSUTCDATETIME()`).
 * **Dinero:** `decimal(12, 2)`.
-* **Soft Delete:** `IsDeleted` (`BIT`) con *Global Query Filter*, **solo en las tablas listadas**: `core.Units`, `core.UnitCategories`, `core.Amenities`, `core.Addons`, `core.PromoCodes` y `restaurant.Restaurants`. Nunca en `Bookings`, `Payments`, `BookingNightlyRates`, `BookingAddons`, `BookingStatusHistory` ni `notify.Notifications`: son historial contable o bitácora. La lista es cerrada a propósito — «catálogos y entidades operativas» se interpreta distinto cada vez que alguien añade una tabla.
+* **Soft Delete:** `IsDeleted` (`BIT`) con *Global Query Filter*, **solo en las tablas listadas**: `core.Units`, `core.UnitCategories`, `core.Amenities`, `core.Addons`, `core.PromoCodes`, `restaurant.Restaurants` y `ops.StorageRacks`. Nunca en `Bookings`, `Payments`, `BookingNightlyRates`, `BookingAddons`, `BookingStatusHistory` ni `notify.Notifications`: son historial contable o bitácora. La lista es cerrada a propósito — «catálogos y entidades operativas» se interpreta distinto cada vez que alguien añade una tabla.
 * **Extremos de rango (hay dos convenios y conviven; esto es explícito):**
   * **Exclusivo** cuando el extremo marca una salida: `Bookings.CheckOut`, `BookingLocks.CheckOut`, `ManualBlocks.EndDate`. Quien se va el 12 no durmió el 12, y `EndDate = hoy` deja la unidad vendible **esa misma noche**.
   * **Inclusivo** cuando el extremo es la última noche cubierta: `RateRules.ThroughDate`, `PromoCodes.ValidTo`. «Del 18 de diciembre al 5 de enero» incluye la noche del 5.
@@ -537,6 +537,10 @@ La baja **no se aplica si la última pasada falló** (`LastSyncStatus = 'error'`
 | `Addons` → `BookingAddons` | `1 : N` | `Restrict` | Mantiene integridad referencial histórica. |
 | `Restaurants` → `RestaurantSchedules` | `1 : N` | `Cascade` | Horarios hijos del restaurante. |
 | `Restaurants` → `RestaurantReservations` | `1 : N` | `Restrict` | Preserva historial de mesas. |
+| `Properties` → `StorageRacks`, `LuggageTags`, `LuggageTickets` | `1 : N` | `Restrict` | Igual que el resto del esquema `core`. |
+| `StorageRacks` → `LuggageTickets` | `1 : N` | `Restrict` | Una bodega con folios no se borra: se cierra con `IsDeleted`. |
+| `Bookings` → `LuggageTickets` | `1 : N` *(opcional)* | `SetNull` | Por lo mismo que las reservas de mesa: borrar la reserva no puede borrar el registro de unas maletas que están en la bodega. |
+| `LuggageTickets` → `LuggagePieces` | `1 : N` | **`Cascade`** | Un bulto no significa nada sin su folio. |
 
 ---
 
@@ -588,11 +592,13 @@ La baja **no se aplica si la última pasada falló** (`LastSyncStatus = 'error'`
 | `SyncStatus` | `IcalFeeds.LastSyncStatus` | `ok`, `error` |
 | `EventType` | `PrivateEventInquiries.EventType` | `wedding`, `honeymoon`, `private_dinner`, `corporate` |
 | `InquiryStatus` | `PrivateEventInquiries.Status` | `new`, `in_review`, `confirmed`, `discarded` |
-| `EventGuestKind` | `InquiryGuests.Kind` | `unspecified`, `girl`, `boy`, `woman`, `man`, `senior_woman`, `senior_man` |
+| `EventGuestKind` | `InquiryGuests.Kind` | `adult`, `minor` |
 | `MealPeriod` | `RestaurantSchedules.MealPeriod` | `breakfast`, `lunch`, `dinner` |
 | `TableStatus` | `RestaurantReservations.Status` | `pending`, `confirmed`, `seated`, `cancelled`, `no_show` |
 | `NotifyChannel` | `Notifications.Channel`, `NotificationTemplates.Channel` | `email`, `whatsapp`, `in_app` |
 | `NotifyStatus` | `Notifications.Status` | `pending`, `sent`, `failed` |
+| `LuggagePieceKind` | `LuggagePieces.Kind` | `suitcase`, `bag`, `box`, `sports` *(`sports`, no `sports_gear`: la columna no gana nada con el sufijo)* |
+| `StorageMoment` | `LuggageTickets.Moment` | `pre_check_in`, `post_check_out`, `temporary` |
 
 **Los valores numéricos de los enums en C# dejan de importar.** Al persistir como cadena, renumerar un enum ya no reinterpreta datos guardados — que era el motivo por el que los tres `BlockKind` originales tenían sus números congelados. Lo que ahora no se puede romper son **estas cadenas**.
 
@@ -620,34 +626,146 @@ El mock de las cuatro vistas ya implementadas no es neutral respecto a este esqu
 
 ---
 
-## 11. Lo que el modelo todavía no tiene: el guardaequipaje
+## 11. Esquema `ops` (Operación del mostrador)
 
-Anotado el 30 de noviembre de 2026, al escribir `/luggage/storage`
-(apartado 32 de la bitácora).
+Añadido el 30 de noviembre de 2026 por la migración
+**`20261201013747_LuggageStorageTables`**, la séptima. Es el primer esquema
+que nace **después** que su pantalla: `/luggage/storage` se escribió contra un
+mock porque aquí no había nada (apartado 32 de la bitácora), y estas cuatro
+tablas son lo que esa pantalla pidió.
 
-**No hay ningún esquema que guarde equipaje.** Los cinco que existen son
-`auth`, `core`, `cms`, `events` y `restaurant`; ninguno tiene folios, bultos
-ni tags. La pantalla salió con su propio mock en memoria porque lo que le
-falta es una **migración**, no una semilla, y conviene no confundirlo con el
-caso de Reservas de mesa, donde la tabla sí existía y estaba vacía.
+Hoy el esquema solo cubre el **guardaequipaje**. Objetos perdidos vendrá aquí
+mismo cuando tenga pantalla.
 
-Lo que pediría, descrito en términos del esquema para que no se redescubra:
+### `ops.StorageRacks`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador de la bodega |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | Propiedad dueña |
+| `Area` | `string(80)` | NOT NULL | `Bodega Principal`, `Bell Desk`, `Cuarto Frágil` |
+| `Name` | `string(80)` | NOT NULL | `Rack A`, `Mostrador`, `VIP` |
+| `Capacity` | `int` | `CHECK >= 1` | **Bultos que caben, no folios** |
+| `IsActive` | `bool` | NOT NULL | |
+| `IsDeleted` | `bool` | NOT NULL | Soft delete con filtro global |
 
-| Tabla propuesta | Por qué, y qué no hacer |
-|---|---|
-| `ops.LuggageTickets` | El folio: `Code` único (`EQ-0049`), `GuestName`, `Phone`, `BookingId` **nullable** y `WristbandId` nullable, `StorageRackId`, `Moment`, `ReceivedAt`, `DeliveredAt` nullable, `PartialReason` nullable. El `BookingId` nullable no es un descuido: mucha gente deja equipaje **sin estar hospedada**, y la pantalla ya distingue ese caso |
-| `ops.LuggagePieces` | Un bulto, una fila: `LuggageTicketId`, `Tag`, `Kind`, `IsFragile`, `Description`, `VerifiedAt` nullable. **En su propia tabla y no en una columna JSON del folio**: la verificación es pieza por pieza, y es lo que la pantalla consulta y escribe todo el rato |
-| `ops.LuggageTags` | El pool físico: `Code` único y poco más. Sirve para saber qué etiquetas se grabaron, **no** para llevar su estado |
-| `ops.StorageRacks` | La bodega: `Area`, `Name`, `Capacity` |
+**UNIQUE** (`PropertyId`, `Area`, `Name`).
 
-**El estado de un tag no se guarda, se deriva** de los folios sin entregar, y
-lo mismo el estado del folio, que sale de sus piezas. Es deliberado y la
-implementación actual ya lo hace así: una columna `IsInUse` que diga «en uso»
-sobre un folio ya entregado es un tag perdido del inventario, y con cuarenta
-etiquetas físicas eso deja al mostrador sin poder recibir equipaje en una
-semana, sin que nadie sepa por qué.
+`Capacity` **se mide en bultos**. Una familia con seis maletas ocupa seis
+huecos del rack; contar folios diría que una bodega de veinte espacios aguanta
+veinte familias.
 
-Si llega la migración, `BookingId` querrá `DeleteBehavior.SetNull` por lo
-mismo que `restaurant.RestaurantReservations`: borrar una reserva no puede
-llevarse por delante el registro de unas maletas que están físicamente en la
-bodega.
+Es la **séptima tabla con soft delete**, y amplía la lista cerrada de las
+Convenciones Globales: una bodega que se cierra tiene folios viejos
+apuntándola, así que no se puede borrar de verdad.
+
+### `ops.LuggageTags`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
+| `Code` | `string(32)` | NOT NULL | `TAG-07` |
+| `IsActive` | `bool` | NOT NULL | Se apaga cuando el tag se pierde o se rompe |
+
+**UNIQUE** (`PropertyId`, `Code`) — y no global: dos hoteles pueden tener cada
+uno su `TAG-01` grabado, y lo normal es que los tengan.
+
+**No lleva columna de estado, y es la decisión central de este esquema.** Si un
+tag está libre o tomado **se deriva** de los folios sin entregar; lo mismo el
+estado de un folio, que sale de sus piezas. Una columna `IsInUse` que diga «en
+uso» sobre un folio ya entregado es un tag perdido del inventario, y con
+cuarenta etiquetas físicas eso deja al mostrador sin poder recibir equipaje en
+una semana sin que nadie sepa por qué. Derivándolo, **liberarlos al entregar no
+es un paso que se pueda olvidar**.
+
+Esta tabla existe para saber **qué etiquetas se grabaron** y poder dar una de
+baja cuando se rompa, no para llevar su estado momento a momento.
+
+### `ops.LuggageTickets`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
+| `Code` | `string(20)` | NOT NULL | `EQ-0048` |
+| `GuestName` | `string(150)` | NOT NULL | |
+| `GuestPhone` | `string(40)` | NULL | |
+| `BookingId` | `Guid?` | **FK** → `core.Bookings` (`SetNull`) | `NULL` si no está hospedado |
+| `WristbandId` | `string(32)` | NULL | Pulsera NFC, en resorts de todo incluido |
+| `StorageRackId` | `Guid` | **FK** → `ops.StorageRacks` (`Restrict`) | |
+| `Moment` | `string(20)` | NOT NULL | `pre_check_in`, `post_check_out`, `temporary` |
+| `ReceivedAtUtc` | `DateTime` | `DATETIME2(3)`, `SYSUTCDATETIME()` | |
+| `DeliveredAtUtc` | `DateTime?` | `DATETIME2(3)` | `NULL` mientras siga en bodega |
+| `PartialReason` | `string(300)` | NULL | Por qué se entregó incompleto |
+
+**UNIQUE** (`PropertyId`, `Code`).
+**CHECK** `CK_LuggageTickets_Delivered`: `DeliveredAtUtc IS NULL OR DeliveredAtUtc >= ReceivedAtUtc`.
+
+**Índice filtrado** (`PropertyId`, `ReceivedAtUtc`) `WHERE DeliveredAtUtc IS NULL`.
+La bandeja con la que se abre el turno es «lo que sigue en bodega», y es casi
+toda la carga de la pantalla: el filtrado la resuelve sin recorrer el
+histórico, que es lo que crece sin parar. Mismo recurso que
+`core.Units.IcalExportToken`, por un motivo distinto.
+
+**`BookingId` nullable no es un descuido.** Mucha gente deja equipaje **sin
+estar hospedada** —llega antes del check-in, o ni se aloja—, y la pantalla ya
+distingue ese caso. `SetNull` por lo mismo que
+`restaurant.RestaurantReservations`: borrar una reserva no puede llevarse por
+delante el registro de unas maletas que están físicamente en la bodega.
+
+**No hay columna de estado del folio.** Se deduce: sin piezas verificadas está
+`InStorage`; con algunas, `Verifying`; con `DeliveredAtUtc`, `Delivered`. Y que
+`PartialReason` esté lleno es lo único que distingue una entrega parcial de una
+completa — no hay un segundo campo que pueda contradecir al primero.
+
+### `ops.LuggagePieces`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `LuggageTicketId` | `Guid` | **FK** → `ops.LuggageTickets` (**`Cascade`**) | |
+| `Tag` | `string(32)` | NOT NULL | Copia del código grabado |
+| `Kind` | `string(20)` | NOT NULL | `suitcase`, `bag`, `box`, `sports` |
+| `IsFragile` | `bool` | NOT NULL | |
+| `Description` | `string(120)` | NULL | `Maleta rígida azul` |
+| `VerifiedAtUtc` | `DateTime?` | `DATETIME2(3)` | `NULL` mientras siga guardada |
+
+**UNIQUE** (`LuggageTicketId`, `Tag`) — un tag no se repite dentro del mismo
+folio, que es lo que pasaría si alguien acerca dos veces la misma maleta al
+lector. **Índice** en `Tag` suelto: de aquí sale el pool, y «qué folio tiene
+tomado este tag» se pregunta en cada lectura de la consola del mostrador.
+
+**Tabla propia y no una columna JSON del folio.** La verificación es pieza por
+pieza —es lo que la pantalla de entrega lee y escribe todo el rato— y el pool
+de tags se calcula de estas filas. En JSON ninguna de las dos cosas se puede
+indexar ni consultar.
+
+**`Tag` es una copia y no una FK a `ops.LuggageTags`.** El tag se reutiliza, y
+el folio de hace tres meses tiene que seguir diciendo con qué etiqueta se
+guardó aunque esa etiqueta esté hoy en otra maleta. Es un *snapshot*, igual que
+`core.BookingNightlyRates.AppliedRuleName`.
+
+**`Cascade`, y es la única FK del esquema `ops` que lo usa.** Encaja con el
+criterio del apartado 7: en cascada van las hijas que no significan nada sin su
+padre —`BookingNightlyRates`, `UnitImages`, `RestaurantSchedules`—, y en
+`Restrict` las que tienen valor propio, como un pago o una bitácora. Un bulto
+es de las primeras: no hay ningún caso en que se quiera conservar la fila de
+una maleta cuyo folio se borró.
+
+### Filtros globales
+
+`StorageRacks`, `LuggageTags` y `LuggageTickets` filtran por `PropertyId`; solo
+el primero añade `!IsDeleted`.
+
+`LuggagePieces` es la **tercera excepción** a la regla de no navegar en un
+filtro global, junto con `core.UnitAmenities` y `events.InquiryGuests`, y por
+lo mismo que la segunda: no tiene `PropertyId` —cuelga de su folio— pero sí
+navegación obligatoria al padre. Sin el filtro, un `db.LuggagePieces` suelto
+—que es justo como se calcula el pool de tags— contaría los bultos de otra
+propiedad, y el mostrador vería tags ocupados que no son suyos. Es además lo
+que pide EF Core: sin él avisa con `EF10622`, y la regla de esta solución es
+compilar con cero warnings.
+
+### Lo que todavía falta
+
+Las tablas están creadas y aplicadas; **la pantalla sigue leyendo del mock**.
+Cambiar `LuggageMockService` por un servicio sobre `AppDbContext` es el
+siguiente paso, y hace falta una semilla: bodegas, los cuarenta tags y unos
+folios de ejemplo. Lo que ya no hace falta es la migración.

@@ -148,8 +148,8 @@ else
 
     private LuggageFilter _filter = new();
 
-    private IReadOnlyList<StorageRack> _racks = [];
-    private IReadOnlyList<LuggageTicket> _tickets = [];
+    private IReadOnlyList<RackOption> _racks = [];
+    private IReadOnlyList<StorageTicket> _tickets = [];
     private IReadOnlyList<RackOccupancy> _occupancy = [];
     private IReadOnlyList<TagSlot> _tagPool = [];
     private LuggageKpis _kpis = LuggageKpis.Empty;
@@ -165,8 +165,8 @@ else
 
     private bool _showCreate;
     private bool _showTagPool;
-    private LuggageTicket? _handover;
-    private LuggageTicket? _ticket;
+    private StorageTicket? _handover;
+    private StorageTicket? _ticket;
 
     protected override async Task OnInitializedAsync()
     {
@@ -325,11 +325,11 @@ else
         _showTagPool = true;
     }
 
-    private void OpenHandover(LuggageTicket ticket) => _handover = ticket;
+    private void OpenHandover(StorageTicket ticket) => _handover = ticket;
 
-    private void OpenTicket(LuggageTicket ticket) => _ticket = ticket;
+    private void OpenTicket(StorageTicket ticket) => _ticket = ticket;
 
-    private async Task<string?> CreateAsync(LuggageTicket draft)
+    private async Task<string?> CreateAsync(StorageTicket draft)
     {
         var error = await Store.CreateAsync(draft);
 
@@ -372,7 +372,7 @@ else
     /// «ya estaba verificada», que son dos avisos distintos para quien tiene
     /// la maleta en la mano.
     /// </remarks>
-    private LuggagePiece? VerifyPiece(string tag)
+    private StoragePiece? VerifyPiece(string tag)
     {
         if (_handover is not { } ticket)
             return null;
@@ -451,7 +451,7 @@ else
 
     // ─────────────────────────────── comprobante ─────────────────────────────
 
-    private async Task ShareAsync(LuggageTicket ticket)
+    private async Task ShareAsync(StorageTicket ticket)
     {
         var copied = await Js.InvokeAsync<bool>("auraStayCopyText", Receipt(ticket));
 
@@ -472,7 +472,7 @@ else
     /// manda a un tercero a recoger, y un «6 piezas» sin desglose no sirve
     /// para comprobar nada en el mostrador.
     /// </remarks>
-    private string Receipt(LuggageTicket ticket)
+    private string Receipt(StorageTicket ticket)
     {
         var lines = new List<string>
         {

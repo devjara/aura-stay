@@ -172,7 +172,7 @@
                 </table>
             </div>
 
-            <TablePager TItem="LuggageTicket" Slice="_slice"
+            <TablePager TItem="StorageTicket" Slice="_slice"
                         Label="Páginas de folios de guardaequipaje"
                         PageChanged="GoTo" />
         }
@@ -186,7 +186,7 @@
     private const int PageSize = 10;
 
     [Parameter, EditorRequired]
-    public IReadOnlyList<LuggageTicket> Tickets { get; set; } = [];
+    public IReadOnlyList<StorageTicket> Tickets { get; set; } = [];
 
     /// <summary>La hora de la que habla toda la pantalla.</summary>
     [Parameter, EditorRequired]
@@ -199,27 +199,27 @@
     public bool IsFiltered { get; set; }
 
     [Parameter]
-    public EventCallback<LuggageTicket> OnHandover { get; set; }
+    public EventCallback<StorageTicket> OnHandover { get; set; }
 
     [Parameter]
-    public EventCallback<LuggageTicket> OnTicket { get; set; }
+    public EventCallback<StorageTicket> OnTicket { get; set; }
 
     [Parameter]
-    public EventCallback<LuggageTicket> OnShare { get; set; }
+    public EventCallback<StorageTicket> OnShare { get; set; }
 
-    private PageSlice<LuggageTicket> _slice = PageSlice<LuggageTicket>.Empty;
+    private PageSlice<StorageTicket> _slice = PageSlice<StorageTicket>.Empty;
     private int _page = 1;
 
     protected override void OnParametersSet()
     {
-        _slice = PageSlice<LuggageTicket>.Of(Tickets, _page, PageSize);
+        _slice = PageSlice<StorageTicket>.Of(Tickets, _page, PageSize);
         _page = _slice.Page;
     }
 
     private void GoTo(int page)
     {
         _page = page;
-        _slice = PageSlice<LuggageTicket>.Of(Tickets, _page, PageSize);
+        _slice = PageSlice<StorageTicket>.Of(Tickets, _page, PageSize);
     }
 
     /// <summary>Todas las piezas, para el tooltip de los chips.</summary>
@@ -228,10 +228,10 @@
     /// folio de seis piezas existe justo para no perder ninguna: el resto
     /// tiene que estar a un puntero de distancia.
     /// </remarks>
-    private static string AllTags(LuggageTicket ticket) =>
+    private static string AllTags(StorageTicket ticket) =>
         string.Join("\n", ticket.Pieces.Select(p => p.ShortLabel + (p.IsFragile ? " · Frágil" : "")));
 
-    private static string ChipClass(LuggagePiece piece) => piece.IsVerified
+    private static string ChipClass(StoragePiece piece) => piece.IsVerified
         ? "tag-chip-done"
         : piece.IsFragile ? "tag-chip-fragile" : "";
 }

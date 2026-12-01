@@ -293,7 +293,7 @@
     public bool IsOpen { get; set; }
 
     [Parameter, EditorRequired]
-    public IReadOnlyList<StorageRack> Racks { get; set; } = [];
+    public IReadOnlyList<RackOption> Racks { get; set; } = [];
 
     [Parameter]
     public IReadOnlyList<StayChoice> Stays { get; set; } = [];
@@ -311,7 +311,7 @@
 
     /// <summary>Guarda y devuelve el error, o nada si entró.</summary>
     [Parameter, EditorRequired]
-    public Func<LuggageTicket, Task<string?>> OnSubmit { get; set; } = _ => Task.FromResult<string?>(null);
+    public Func<StorageTicket, Task<string?>> OnSubmit { get; set; } = _ => Task.FromResult<string?>(null);
 
     private OverlayAnimator _overlay = null!;
 
@@ -328,7 +328,7 @@
     private string _description = "";
     private bool _isFragile;
 
-    private readonly List<LuggagePiece> _pieces = [];
+    private readonly List<StoragePiece> _pieces = [];
 
     private string? _error;
     private string? _pieceError;
@@ -437,7 +437,7 @@
             return;
         }
 
-        _pieces.Add(new LuggagePiece(
+        _pieces.Add(new StoragePiece(
             Guid.NewGuid(),
             tag,
             _kind,
@@ -493,7 +493,7 @@
 
         _saving = true;
 
-        var draft = new LuggageTicket(
+        var draft = new StorageTicket(
             Guid.NewGuid(),
             // El folio lo pone el servicio, que es quien conoce el último.
             Code: "",

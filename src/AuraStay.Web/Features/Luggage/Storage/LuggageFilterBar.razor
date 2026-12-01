@@ -71,7 +71,7 @@
 
     /// <summary>Para poblar el desplegable de bodegas.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<StorageRack> Racks { get; set; } = [];
+    public IReadOnlyList<RackOption> Racks { get; set; } = [];
 
     private Task OnSearchChanged(string? value) =>
         FilterChanged.InvokeAsync(Filter with { Search = value ?? "" });

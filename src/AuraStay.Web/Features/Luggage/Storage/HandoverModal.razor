@@ -226,7 +226,7 @@
     public bool IsOpen { get; set; }
 
     [Parameter]
-    public LuggageTicket? Ticket { get; set; }
+    public StorageTicket? Ticket { get; set; }
 
     [Parameter]
     public string RackName { get; set; } = "";
@@ -239,7 +239,7 @@
 
     /// <summary>Un tag se leyó: devuelve la pieza verificada, o nada si no era de aquí.</summary>
     [Parameter, EditorRequired]
-    public Func<string, LuggagePiece?> OnVerify { get; set; } = _ => null;
+    public Func<string, StoragePiece?> OnVerify { get; set; } = _ => null;
 
     [Parameter]
     public EventCallback<Guid> OnUnverify { get; set; }
@@ -281,10 +281,10 @@
 
     protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
 
-    private bool CanConfirm(LuggageTicket ticket) =>
+    private bool CanConfirm(StorageTicket ticket) =>
         ticket.IsComplete || (_allowPartial && !string.IsNullOrWhiteSpace(_reason));
 
-    private static string PieceClass(LuggagePiece piece) => piece.IsVerified
+    private static string PieceClass(StoragePiece piece) => piece.IsVerified
         ? "piece-row-done"
         : piece.IsFragile ? "piece-row-fragile" : "";
 

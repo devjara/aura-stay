@@ -1,12 +1,17 @@
 # AuraStay
 
-Andamiaje del **Sistema de Reservas Directas para Hospitalidad (V1 — "El Cerebro")** descrito en
+**Sistema de Reservas Directas para Hospitalidad (V1 — "El Cerebro")** descrito en
 [`SPEC.md`](SPEC.md).
 
-Este repositorio contiene **solo la estructura**: el chasis del tema Vyzor (Blazor Web App,
-`InteractiveServer`) funcionando, más el árbol de carpetas de la arquitectura Vertical Slice.
-Todas las carpetas de dominio están vacías (`.gitkeep`) — no hay entidades, handlers,
-`DbContext`, endpoints ni vistas operativas implementadas.
+Blazor Web App (`InteractiveServer`) sobre el tema Vyzor, arquitectura Vertical Slice. El panel
+tiene **17 vistas operativas**, de las cuales **12 leen y escriben en SQL Server** a través de
+`AppDbContext`; las otras cinco son maqueta a propósito, cada una por un motivo concreto que la
+tabla de abajo nombra.
+
+> **Dónde está cada cosa.** Esta referencia describe las **piezas compartidas** y entra en
+> detalle solo en los dos primeros slices, que son el molde de los demás. El **qué y el por qué
+> de cada vista** está en [`aurastayprogress.md`](aurastayprogress.md), la bitácora por sesiones,
+> y el **modelo relacional** en [`staydatabase.md`](staydatabase.md). No se duplica aquí.
 
 ---
 
@@ -15,16 +20,48 @@ Todas las carpetas de dominio están vacías (`.gitkeep`) — no hay entidades, 
 | Elemento | Estado |
 |---|---|
 | Tema Vyzor (layout, header, sidebar, switcher, footer, assets) | ✅ Funcionando |
-| Solución de 3 proyectos (`Web`, `Modules.Contracts`, `Tests`) | ✅ Compila sin warnings |
-| Paquetes del stack (EF Core SQL Server, MediatR, FluentValidation, xUnit, Testcontainers) | ✅ Referenciados |
-| Árbol `Common/` + `Features/` | ⬜ Vacío (`.gitkeep`), salvo `Hospitality/{Bookings,Availability}` |
-| Vista **Reservaciones** (`/hospitality/bookings`) | ✅ Maquetada con datos mock |
-| Vista **Disponibilidad** (`/hospitality/availability`) | ✅ Maquetada con datos mock |
+| Solución de 3 proyectos (`Web`, `Modules.Contracts`, `Tests`) | ✅ Compila con 0 errores y 0 warnings |
+| `AppDbContext` sobre 7 esquemas (`auth`, `core`, `cms`, `events`, `restaurant`, `notify`, `ops`), 35 entidades, 7 migraciones | ✅ Aplicado |
+| Autenticación con cookies, roles y aislamiento multi-propiedad | ✅ Funcionando |
 | Saneado de entradas (`Common/Input` + `Common/Ui/Forms`) | ✅ Funcionando |
-| `AppDbContext`, esquemas, migraciones | ⬜ Pendiente |
-| 7 vistas operativas restantes del panel | ⬜ Pendiente |
+| 17 vistas operativas del panel | ✅ Maquetadas y funcionando |
+| Suite de pruebas | ✅ 958 en verde |
 | Minimal APIs de las 4 pieles | ⬜ Pendiente |
-| Wiring en `Program.cs` (EF, MediatR, FluentValidation, SignalR) | ⬜ Pendiente |
+| Módulo CMS (Secciones, Multimedia) y Notificaciones | ⬜ Entradas inertes en el menú |
+
+### Las 17 vistas, y de dónde sacan los datos
+
+| Ruta | Vista | Datos |
+|---|---|---|
+| `/hospitality/properties` | Propiedades y configuración | SQL |
+| `/hospitality/units` | Unidades y galerías | SQL |
+| `/hospitality/bookings` | Reservaciones | SQL |
+| `/hospitality/availability` | Tape chart de disponibilidad | mock |
+| `/hospitality/rate-rules` | Reglas de tarifa | SQL |
+| `/hospitality/pricing` | Motor de precios | SQL |
+| `/hospitality/addons` | Servicios premium | SQL |
+| `/hospitality/promo-codes` | Cupones | SQL |
+| `/hospitality/manual-blocks` | Bloqueos manuales | mock |
+| `/hospitality/payments` | Pagos y reembolsos | SQL |
+| `/hospitality/ical-sync` | Sincronización iCal | SQL |
+| `/hospitality/reporting` | Reportes | SQL |
+| `/events/leads` | Solicitudes de eventos privados | SQL |
+| `/events/agenda` | Agenda de actividades | SQL |
+| `/restaurant/menus` | Restaurantes y cartas | mock |
+| `/restaurant/table-bookings` | Reservas de mesa | mock |
+| `/luggage/storage` | Guardaequipaje NFC/QR | mock |
+
+**Por qué cinco siguen en maqueta**, que no es lo mismo en los cinco casos:
+
+- **Disponibilidad** y **Bloqueos manuales** leen de tablas que sí existen; les falta semilla.
+- **Restaurantes y cartas**: `restaurant.Restaurants` existe, pero **no hay tabla de platillos**.
+  Repartir la pantalla dejaría media que persiste y media que no, sin nada que las distinga.
+- **Reservas de mesa**: `restaurant.RestaurantReservations` existe con todas sus columnas. Lo
+  que falta son las **filas**: una mesa cuelga de un restaurante, y mientras los centros vivan
+  en el mock de la carta no pueden ir a SQL sin colgar de una FK a filas que no existen.
+- **Guardaequipaje**: sus cuatro tablas ya están creadas —`ops.StorageRacks`, `ops.LuggageTags`,
+  `ops.LuggageTickets` y `ops.LuggagePieces`, migración `LuggageStorageTables`—; lo que falta es
+  cambiar el servicio para que lea de ellas.
 
 ---
 
@@ -43,36 +80,46 @@ AuraStay.sln
 │   │   ├── appsettings.json
 │   │   │
 │   │   ├── Common/
-│   │   │   ├── Persistence/                  # AppDbContext (multi-schema)
+│   │   │   ├── Domain/                       # ✅ Enums canónicos del dominio
+│   │   │   ├── Persistence/                  # ✅ AppDbContext multi-esquema
+│   │   │   │   ├── Entities/                 #    Auth, Core, Module, Ops
+│   │   │   │   ├── Configurations/           #    IEntityTypeConfiguration por entidad
 │   │   │   │   ├── Interceptors/
-│   │   │   │   └── Migrations/
+│   │   │   │   ├── Seed/
+│   │   │   │   ├── EnumMaps.cs               #    Mapa canónico enum ↔ cadena en BD
+│   │   │   │   ├── TenantContext.cs          #    Aislamiento multi-propiedad
+│   │   │   │   └── Migrations/               #    7 migraciones
 │   │   │   ├── Modules/                      # IFeatureModule, ModuleRegistry, EnabledModulesGuard
 │   │   │   ├── Events/                       # Domain Events (MediatR INotification)
 │   │   │   ├── Results/                      # Result<T>, Error
 │   │   │   ├── Input/                        # ✅ InputSanitizer, PhoneCountries
 │   │   │   ├── Validation/                   # ✅ [PhoneNumber], [PersonName], [Email]
-│   │   │   └── Ui/                           # ✅ OverlayAnimator
-│   │   │       └── Forms/                    # ✅ TextField, EmailField, CodeField,
-│   │   │                                     #    TextAreaField, PhoneField, PhoneInput
+│   │   │   └── Ui/                           # ✅ OverlayAnimator, Debouncer
+│   │   │       ├── Forms/                    # ✅ TextField, EmailField, CodeField,
+│   │   │       │                             #    TextAreaField, PhoneField, PhoneInput,
+│   │   │       │                             #    SearchField
+│   │   │       └── Paging/                   # ✅ TablePager, PageSlice
 │   │   │
 │   │   ├── Features/                         # Vertical slices por módulo
+│   │   │   ├── Auth/                         # ✅ Identity/ (login, logout), Services/
 │   │   │   ├── Hospitality/                  # [Core — siempre activo]
-│   │   │   │   ├── Properties/               # CRUD Propiedad & Config
-│   │   │   │   ├── Units/                    # CRUD Unidades & Galerías
-│   │   │   │   ├── RateRules/                # CRUD Reglas de Tarifa
-│   │   │   │   ├── Addons/                   # CRUD Servicios Premium
-│   │   │   │   ├── PromoCodes/               # CRUD Cupones
-│   │   │   │   ├── ManualBlocks/             # CRUD Bloqueos & Huéspedes
-│   │   │   │   ├── Availability/             # ✅ Tape chart maquetado (mock) — ver abajo
-│   │   │   │   ├── Pricing/                  # [ESP] PricingEngine
-│   │   │   │   ├── IcalSync/                 # [ESP] IcalSyncService + BackgroundService
-│   │   │   │   ├── Payments/                 # [ESP] PaymentService + Webhooks
-│   │   │   │   ├── Bookings/                 # ✅ Vista maquetada (mock) — ver abajo
-│   │   │   │   └── Reporting/                # [ESP] ReportingService + PDF Llegadas
-│   │   │   ├── Cms/                          # [Módulo CMS]
-│   │   │   ├── Events/                       # [Módulo Eventos]
-│   │   │   ├── Restaurant/                   # [Módulo Restaurante]
-│   │   │   └── Notifications/                # [ESP] NotificationService + SignalR Hub
+│   │   │   │   ├── Properties/               # ✅ Propiedad y configuración
+│   │   │   │   ├── Units/                    # ✅ Unidades y galerías
+│   │   │   │   ├── RateRules/                # ✅ Reglas de tarifa
+│   │   │   │   ├── Addons/                   # ✅ Servicios premium
+│   │   │   │   ├── Coupons/                  # ✅ Cupones (ruta /promo-codes)
+│   │   │   │   ├── ManualBlocks/             # ✅ Bloqueos manuales (mock)
+│   │   │   │   ├── Availability/             # ✅ Tape chart (mock) — ver abajo
+│   │   │   │   ├── Pricing/                  # ✅ PricingEngine
+│   │   │   │   ├── IcalSync/                 # ✅ IcalSyncService
+│   │   │   │   ├── Payments/                 # ✅ Pagos y reembolsos
+│   │   │   │   ├── Bookings/                 # ✅ Reservaciones — ver abajo
+│   │   │   │   └── Reporting/                # ✅ Reportes
+│   │   │   ├── Events/                       # ✅ Leads/, Agenda/
+│   │   │   ├── Restaurant/                   # ✅ Menus/ (mock), TableBookings/ (mock)
+│   │   │   ├── Luggage/                      # ✅ Storage/ — guardaequipaje NFC/QR (mock)
+│   │   │   ├── Cms/                          # ⬜ [Módulo CMS]
+│   │   │   └── Notifications/                # ⬜ [ESP] NotificationService + SignalR Hub
 │   │   │
 │   │   ├── Components/                       # Tema Vyzor
 │   │   │   ├── App.razor, Routes.razor, _Imports.razor
@@ -90,9 +137,11 @@ AuraStay.sln
 │       ├── Hospitality/  Cms/  Events/  Restaurant/  Notifications/
 │
 └── tests/
-    └── AuraStay.Tests/                       # xUnit + Testcontainers (SQL Server)
-        ├── Availability/  Pricing/  IcalSync/  Payments/
-        ├── Bookings/  Reporting/  Notifications/
+    └── AuraStay.Tests/                       # xUnit — 958 pruebas
+        ├── Addons/  Availability/  Bookings/  Common/  Events/
+        ├── IcalSync/  Luggage/  ManualBlocks/  Notifications/
+        ├── Payments/  Pricing/  Properties/  RateRules/
+        ├── Reporting/  Restaurant/  Units/
         └── Infrastructure/
 ```
 
@@ -101,8 +150,9 @@ AuraStay.sln
 ## Requisitos
 
 - **.NET 10 SDK** (ver nota abajo)
-- **SQL Server** (local, Express o contenedor) para cuando se añada la persistencia
-- **Docker** para los tests con Testcontainers
+- **SQL Server** (local, Express o contenedor). La cadena va en
+  `appsettings.Development.json`; las migraciones se aplican con
+  `dotnet ef database update --project src/AuraStay.Web`
 - **Node 22+ / npm 10+** solo si hay que recompilar el SCSS del tema
 
 ---
@@ -124,8 +174,15 @@ dotnet run --project src/AuraStay.Web --launch-profile http    # http://localhos
 Tests:
 
 ```bash
-dotnet test AuraStay.sln     # requiere Docker en marcha (Testcontainers)
+dotnet test AuraStay.sln     # 958 pruebas, sin dependencias externas
 ```
+
+> **La app levantada bloquea su propio `.exe` y su `.dll`**, y la compilación siguiente falla con
+> `MSB3027`/`MSB3021` hablando de un fichero en uso. Para iterar sin bajarla:
+> ```bash
+> dotnet build src/AuraStay.Web/AuraStay.Web.csproj -t:Compile   # compila Razor y C# sin copiar a bin/
+> ```
+> Para `dotnet test` y para `dotnet ef` **hay que detenerla**: las dos necesitan el `.dll` en su sitio.
 
 ---
 
@@ -215,6 +272,31 @@ así que entran en `EditForm` con `@bind-Value`, `ValidationMessage` y las clase
 `PhoneInput` es el que se usa normalmente, porque lleva el desplegable y
 reenvía `Value`/`ValueChanged`/`ValueExpression` para que la validación de
 `EditForm` siga apuntando a la propiedad del modelo.
+
+### El buscador y su freno
+
+`SearchField` es la caja de búsqueda de las **trece barras de filtros** del panel: la lupa, el
+campo y el freno en un solo sitio.
+
+```razor
+<SearchField MaxChars="60"
+             Placeholder="Nombre o identificador web"
+             AriaLabel="Buscar unidades por nombre o identificador web"
+             Value="@Filter.Search"
+             ValueChanged="OnSearchChanged" />
+```
+
+Filtra **al teclear**, no al salir del campo, pero espera `DebounceMs` (350 ms por defecto) desde
+la última pulsación; `Enter` no espera. El freno lo implementa `Common/Ui/Debouncer.cs`, y entra
+**apagado por defecto** en `TextField`: encenderlo para todos convertiría cada modal en una
+ráfaga de repintados. Desechar el componente **cancela lo pendiente**, que en Blazor Server es la
+diferencia entre un buscador y una excepción en el circuito del usuario cuando alguien cierra la
+pestaña a media escritura.
+
+> **Cuidado con el `@`.** En Razor, un parámetro de tipo `string` toma el valor del atributo
+> **literalmente**; los `bool`, `EventCallback` y `Func` de la misma etiqueta sí se evalúan como
+> C#. `Placeholder="Store.Hint"` compila sin una queja y pinta `Store.Hint` en pantalla. Los
+> parámetros `string` llevan arroba: `Placeholder="@Store.Hint"`.
 
 La validación del teléfono también es por país:
 `[PhoneNumber(CountryProperty = nameof(GuestPhoneCountry))]` lee la propiedad
@@ -468,9 +550,16 @@ calendario como estaba.
    (`aura-cabanas`, `auralps-beach`, `aurea`, `coastal-almanac`) dentro del host único, pero el árbol
    no les asigna ubicación. Queda por decidir dónde viven sus endpoints.
 
-4. **El menú expone una entrada por slice, no "9 vistas operativas".** El SPEC pide podar Vyzor a
-   9 vistas pero no las enumera, así que el sidebar refleja lo que sí está enumerado: los módulos y
-   sus vertical slices. Se poda en `Services/MenuData.Service.cs` cuando se definan las 9.
+4. **Son 17 vistas, no las "9 vistas operativas" del SPEC.** El SPEC pide podar Vyzor a 9 vistas
+   pero **no las enumera**, así que el sidebar se fue construyendo por slice en
+   `Services/MenuData.Service.cs`. Las nueve de las que hablaba el SPEC son, con toda
+   probabilidad, el núcleo de Hospitalidad; las otras ocho salen de los módulos CMS, Eventos,
+   Restaurante y Guardaequipaje, que el propio SPEC lista aparte.
+
+5. **Las rutas van en inglés, aunque el SPEC las escriba en castellano.** El SPEC nombra rutas
+   como `/modulos/equipaje/guardaequipaje`; la convención del repositorio
+   ([`CLAUDE.md`](CLAUDE.md)) es que **todo identificador va en inglés** —rutas y nombres de
+   fichero incluidos— y solo la prosa va en castellano. De ahí `/luggage/storage`.
 
 ---
 

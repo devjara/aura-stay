@@ -163,14 +163,14 @@
     public bool IsOpen { get; set; }
 
     [Parameter]
-    public LuggageTicket? Ticket { get; set; }
+    public StorageTicket? Ticket { get; set; }
 
     [Parameter]
     public string RackName { get; set; } = "";
 
     /// <summary>El texto que se manda por WhatsApp.</summary>
     [Parameter, EditorRequired]
-    public Func<LuggageTicket, string> Receipt { get; set; } = _ => "";
+    public Func<StorageTicket, string> Receipt { get; set; } = _ => "";
 
     [Parameter]
     public EventCallback OnClose { get; set; }

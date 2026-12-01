@@ -32,8 +32,8 @@ public sealed class LuggageMockService
     /// <summary>Cuántos tags físicos se grabaron para el mostrador.</summary>
     public const int TagPoolSize = 40;
 
-    private readonly List<StorageRack> _racks;
-    private readonly List<LuggageTicket> _tickets;
+    private readonly List<RackOption> _racks;
+    private readonly List<StorageTicket> _tickets;
 
     /// <summary>
     /// Los tags tomados, y por qué folio.
@@ -83,15 +83,15 @@ public sealed class LuggageMockService
 
     // ──────────────────────────────── lectura ────────────────────────────────
 
-    public Task<IReadOnlyList<StorageRack>> RacksAsync() =>
-        Task.FromResult<IReadOnlyList<StorageRack>>(_racks);
+    public Task<IReadOnlyList<RackOption>> RacksAsync() =>
+        Task.FromResult<IReadOnlyList<RackOption>>(_racks);
 
-    public StorageRack? Rack(Guid id) => _racks.FirstOrDefault(r => r.Id == id);
+    public RackOption? Rack(Guid id) => _racks.FirstOrDefault(r => r.Id == id);
 
     /// <summary>El nombre completo de una bodega, o un guion si ya no existe.</summary>
     public string RackName(Guid id) => Rack(id)?.FullName ?? "—";
 
-    public Task<IReadOnlyList<LuggageTicket>> QueryAsync(LuggageFilter filter)
+    public Task<IReadOnlyList<StorageTicket>> QueryAsync(LuggageFilter filter)
     {
         var now = Now;
 
@@ -117,7 +117,7 @@ public sealed class LuggageMockService
             .OrderByDescending(t => t.IsOverdue(now))
             .ThenByDescending(t => t.ReceivedAt);
 
-        return Task.FromResult<IReadOnlyList<LuggageTicket>>([.. ordered]);
+        return Task.FromResult<IReadOnlyList<StorageTicket>>([.. ordered]);
     }
 
     /// <summary>
@@ -127,7 +127,7 @@ public sealed class LuggageMockService
     /// El tag entra en la búsqueda a propósito: en el mostrador lo que se
     /// tiene en la mano es la maleta, no el nombre de quien la dejó.
     /// </remarks>
-    private static bool MatchesSearch(LuggageTicket ticket, string term)
+    private static bool MatchesSearch(StorageTicket ticket, string term)
     {
         const StringComparison Ci = StringComparison.OrdinalIgnoreCase;
 
@@ -220,12 +220,12 @@ public sealed class LuggageMockService
     }
 
     /// <summary>El folio que tiene tomado ese tag, si alguno lo tiene.</summary>
-    public LuggageTicket? TicketByTag(string tag) =>
+    public StorageTicket? TicketByTag(string tag) =>
         _tickets.FirstOrDefault(t =>
             !t.IsDelivered &&
             t.Pieces.Any(p => string.Equals(p.Tag, tag, StringComparison.OrdinalIgnoreCase)));
 
-    public LuggageTicket? Ticket(Guid id) => _tickets.FirstOrDefault(t => t.Id == id);
+    public StorageTicket? Ticket(Guid id) => _tickets.FirstOrDefault(t => t.Id == id);
 
     // ──────────────────────────────── hardware ───────────────────────────────
 
@@ -246,7 +246,7 @@ public sealed class LuggageMockService
     /// que el modal se abrió y se guarda, otro mostrador pudo haberse llevado
     /// el tag.
     /// </remarks>
-    public Task<string?> CreateAsync(LuggageTicket draft)
+    public Task<string?> CreateAsync(StorageTicket draft)
     {
         if (draft.PieceCount == 0)
             return Task.FromResult<string?>("Hay que escanear al menos una pieza.");
@@ -278,7 +278,7 @@ public sealed class LuggageMockService
     /// Marca una pieza como verificada al leer su tag.
     /// </summary>
     /// <returns>La pieza que se acaba de verificar, o nada si el tag no es de este folio.</returns>
-    public LuggagePiece? VerifyPiece(Guid ticketId, string tag)
+    public StoragePiece? VerifyPiece(Guid ticketId, string tag)
     {
         var index = _tickets.FindIndex(t => t.Id == ticketId);
 
@@ -372,14 +372,14 @@ public sealed class LuggageMockService
     /// pintar: el folio grande de seis piezas con frágil, uno a medio
     /// entregar, uno ya cerrado y uno olvidado de ayer.
     /// </remarks>
-    private IEnumerable<LuggageTicket> Seed(DateTime now)
+    private IEnumerable<StorageTicket> Seed(DateTime now)
     {
         var principal = _racks[0].Id;
         var bellDesk = _racks[1].Id;
         var fragile = _racks[2].Id;
 
         // El folio destacado: seis piezas, cuatro maletas y dos bolsas.
-        yield return new LuggageTicket(
+        yield return new StorageTicket(
             Guid.Parse("b1000000-0000-0000-0000-000000000001"),
             "EQ-0048",
             "Camila Toledo",
@@ -402,7 +402,7 @@ public sealed class LuggageMockService
         };
 
         // A medio entregar: dos de cuatro verificadas.
-        yield return new LuggageTicket(
+        yield return new StorageTicket(
             Guid.Parse("b1000000-0000-0000-0000-000000000002"),
             "EQ-0047",
             "Familia Lozano",
@@ -428,7 +428,7 @@ public sealed class LuggageMockService
         };
 
         // Frágil en el cuarto VIP, sin reserva vinculada.
-        yield return new LuggageTicket(
+        yield return new StorageTicket(
             Guid.Parse("b1000000-0000-0000-0000-000000000003"),
             "EQ-0046",
             "Giulia Santoro",
@@ -444,7 +444,7 @@ public sealed class LuggageMockService
         };
 
         // Olvidado: lleva más de un día y nadie ha venido.
-        yield return new LuggageTicket(
+        yield return new StorageTicket(
             Guid.Parse("b1000000-0000-0000-0000-000000000004"),
             "EQ-0042",
             "Thiago Ferrer",
@@ -462,7 +462,7 @@ public sealed class LuggageMockService
         };
 
         // Ya entregado hoy: sus tags volvieron al pool.
-        yield return new LuggageTicket(
+        yield return new StorageTicket(
             Guid.Parse("b1000000-0000-0000-0000-000000000005"),
             "EQ-0045",
             "Bruno Zamora",
@@ -488,7 +488,7 @@ public sealed class LuggageMockService
     }
 
     /// <summary>Una pieza sembrada, con id estable para que no baile entre recargas.</summary>
-    private static LuggagePiece Piece(
+    private static StoragePiece Piece(
         int seed, string tag, LuggagePieceKind kind, bool isFragile, string description) =>
         new(Guid.Parse($"c1000000-0000-0000-0000-{seed:000000000000}"), tag, kind, isFragile, description);
 }

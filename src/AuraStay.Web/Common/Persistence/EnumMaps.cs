@@ -120,6 +120,19 @@ public static class EnumMaps
         (Domain.TableStatus.Cancelled, "cancelled"),
         (Domain.TableStatus.NoShow, "no_show"));
 
+    // `sports` y no `sports_gear`: es la única de las cuatro cuyo nombre en
+    // C# lleva dos palabras, y la columna no gana nada con el sufijo.
+    public static readonly ValueConverter<LuggagePieceKind, string> LuggagePieceKind = For(
+        (Domain.LuggagePieceKind.Suitcase, "suitcase"),
+        (Domain.LuggagePieceKind.Bag, "bag"),
+        (Domain.LuggagePieceKind.Box, "box"),
+        (Domain.LuggagePieceKind.SportsGear, "sports"));
+
+    public static readonly ValueConverter<StorageMoment, string> StorageMoment = For(
+        (Domain.StorageMoment.PreCheckIn, "pre_check_in"),
+        (Domain.StorageMoment.PostCheckOut, "post_check_out"),
+        (Domain.StorageMoment.Temporary, "temporary"));
+
     public static readonly ValueConverter<NotifyChannel, string> NotifyChannel = For(
         (Domain.NotifyChannel.Email, "email"),
         (Domain.NotifyChannel.WhatsApp, "whatsapp"),

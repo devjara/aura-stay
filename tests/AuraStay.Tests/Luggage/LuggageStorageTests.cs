@@ -17,7 +17,7 @@ public class LuggageStorageTests
 {
     private static readonly DateTime Noon = new(2026, 11, 30, 12, 0, 0, DateTimeKind.Unspecified);
 
-    private static LuggagePiece Piece(
+    private static StoragePiece Piece(
         string tag,
         LuggagePieceKind kind = LuggagePieceKind.Suitcase,
         bool isFragile = false,
@@ -25,8 +25,8 @@ public class LuggageStorageTests
         DateTime? verifiedAt = null) =>
         new(Guid.NewGuid(), tag, kind, isFragile, description) { VerifiedAt = verifiedAt };
 
-    private static LuggageTicket Ticket(
-        params LuggagePiece[] pieces) =>
+    private static StorageTicket Ticket(
+        params StoragePiece[] pieces) =>
         new(Guid.NewGuid(), "EQ-0001", "Camila Toledo", Guid.NewGuid(),
             StorageMoment.PreCheckIn, Noon.AddHours(-1), pieces);
 
@@ -268,7 +268,7 @@ public class LuggageStorageTests
         var store = new LuggageMockService();
         var racks = await store.RacksAsync();
 
-        var draft = new LuggageTicket(
+        var draft = new StorageTicket(
             Guid.NewGuid(), "", "Noa Medina", racks[0].Id,
             StorageMoment.PreCheckIn, store.Now,
             [Piece("TAG-01")]);
@@ -293,7 +293,7 @@ public class LuggageStorageTests
         var racks = await store.RacksAsync();
         var free = store.NextFreeTag()!;
 
-        var draft = new LuggageTicket(
+        var draft = new StorageTicket(
             Guid.NewGuid(), "", "Noa Medina", racks[0].Id,
             StorageMoment.PreCheckIn, store.Now,
             [Piece(free), Piece(free)]);
@@ -313,7 +313,7 @@ public class LuggageStorageTests
         var store = new LuggageMockService();
         var racks = await store.RacksAsync();
 
-        var draft = new LuggageTicket(
+        var draft = new StorageTicket(
             Guid.NewGuid(), "", "Noa Medina", racks[0].Id,
             StorageMoment.PreCheckIn, store.Now, []);
 
@@ -711,7 +711,7 @@ public class LuggageStorageTests
     [Fact]
     public void An_empty_rack_reports_zero_and_does_not_divide_by_zero()
     {
-        var rack = new RackOccupancy(new StorageRack(Guid.NewGuid(), "A", "Bodega", 0), 0, 0);
+        var rack = new RackOccupancy(new RackOption(Guid.NewGuid(), "A", "Bodega", 0), 0, 0);
 
         Assert.Equal(0, rack.Percent);
         Assert.True(rack.IsEmpty);
@@ -725,7 +725,7 @@ public class LuggageStorageTests
     {
         Assert.Equal(
             "Bodega Principal · Rack A",
-            new StorageRack(Guid.NewGuid(), "Rack A", "Bodega Principal", 20).FullName);
+            new RackOption(Guid.NewGuid(), "Rack A", "Bodega Principal", 20).FullName);
     }
 
     // ──────────────────────────────── el folio ───────────────────────────────
@@ -740,7 +740,7 @@ public class LuggageStorageTests
         var racks = await store.RacksAsync();
         var free = store.NextFreeTag()!;
 
-        var draft = new LuggageTicket(
+        var draft = new StorageTicket(
             Guid.NewGuid(), "", "Noa Medina", racks[0].Id,
             StorageMoment.PreCheckIn, store.Now, [Piece(free)]);
 

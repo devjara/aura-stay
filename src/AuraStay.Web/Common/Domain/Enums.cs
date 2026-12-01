@@ -205,6 +205,33 @@ public enum TableStatus
     NoShow
 }
 
+/// <summary>Qué es cada bulto que se recibe en el guardaequipaje.</summary>
+/// <remarks>
+/// Vive aquí y no en el slice porque se persiste: es la columna
+/// <c>ops.LuggagePieces.Kind</c>. La misma precaución que
+/// <see cref="TableStatus"/>.
+/// </remarks>
+public enum LuggagePieceKind
+{
+    Suitcase,
+    Bag,
+    Box,
+    SportsGear
+}
+
+/// <summary>Por qué el huésped deja el equipaje.</summary>
+public enum StorageMoment
+{
+    /// <summary>Llegó antes de que su unidad estuviera lista.</summary>
+    PreCheckIn,
+
+    /// <summary>Ya entregó la unidad pero su transporte sale más tarde.</summary>
+    PostCheckOut,
+
+    /// <summary>Ni entra ni sale: lo deja unas horas.</summary>
+    Temporary
+}
+
 public enum NotifyChannel
 {
     Email,
