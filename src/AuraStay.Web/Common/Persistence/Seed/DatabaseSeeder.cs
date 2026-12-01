@@ -3,6 +3,7 @@ using AuraStay.Web.Features.Hospitality.Availability.Services;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using AuraStay.Web.Features.Hospitality.RateRules.Services;
 using AuraStay.Web.Features.Luggage.Storage.Services;
+using AuraStay.Web.Features.Luggage.LostProperty.Services;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
 using MAvail = AuraStay.Web.Features.Hospitality.Availability.Models;
@@ -53,6 +54,7 @@ public static class DatabaseSeeder
             await CompletePrivateEventInquiriesAsync(db, log, ct);
             await CompleteInquiryGuestsAsync(db, log, ct);
             await CompleteLuggageAsync(db, log, ct);
+            await CompleteLostPropertyAsync(db, log, ct);
             return;
         }
 
@@ -89,6 +91,10 @@ public static class DatabaseSeeder
         // antes no habria ninguna que encontrar y los cuatro vinculos
         // quedarian nulos.
         await CompleteLuggageAsync(db, log, ct);
+
+        // Objetos perdidos, por el mismo motivo: vinculan sus hallazgos con
+        // estancias reales.
+        await CompleteLostPropertyAsync(db, log, ct);
     }
 
     // ───────────────────────── Propiedad y usuarios ─────────────────────────
@@ -2062,5 +2068,124 @@ public static class DatabaseSeeder
             LuggageMockService.TagPoolSize,
             rows.Count,
             rows.Sum(r => r.Pieces.Count));
+    }
+
+    // ─────────────────────────── Objetos perdidos ───────────────────────────
+
+    /// <summary>
+    /// Siembra los ocho hallazgos de <see cref="LostPropertyMockService"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Las estancias del mock no se copian.</b> Cita códigos que en la base
+    /// son otra cosa: <c>AUR-2026-0093</c> y <c>AUR-2026-0095</c> son reservas
+    /// <i>futuras</i>, y nadie olvida un reloj en una cabaña en la que todavía
+    /// no ha dormido. Es el mismo problema que tuvo la semilla del
+    /// guardaequipaje con los nombres. Cada hallazgo vinculado se ata a una
+    /// estancia real que estaba en curso el día que se encontró —o, si no hay
+    /// ninguna, a la última que había terminado—, y su lugar pasa a ser la
+    /// unidad de esa estancia. Así el huésped, el teléfono y la unidad que
+    /// pinta la pantalla cuentan la misma historia.
+    /// </para>
+    /// <para>
+    /// Lo demás —descripción, categoría, antigüedad, estado, foto— sí sale del
+    /// mock, que es como se siembra todo en este proyecto.
+    /// </para>
+    /// <para>
+    /// Va después de las reservas por lo mismo que el guardaequipaje: sin
+    /// ellas no habría estancias con las que vincular.
+    /// </para>
+    /// </remarks>
+    private static async Task CompleteLostPropertyAsync(
+        AppDbContext db,
+        ILogger log,
+        CancellationToken ct)
+    {
+        if (await db.LostItems.AnyAsync(ct))
+        {
+            return;
+        }
+
+        var units = await db.Units
+            .Where(u => u.Status == UnitStatus.Active)
+            .OrderBy(u => u.Name)
+            .Select(u => new { u.Id, u.Name })
+            .ToListAsync(ct);
+
+        if (units.Count == 0)
+        {
+            log.LogWarning("Objetos perdidos sin sembrar: no hay unidades activas.");
+            return;
+        }
+
+        var stays = await db.Bookings
+            .Where(b => b.Status == BookingStatus.CheckedIn || b.Status == BookingStatus.CheckedOut)
+            .Select(b => new { b.Id, b.UnitId, b.CheckIn, b.CheckOut })
+            .ToListAsync(ct);
+
+        var used = new HashSet<Guid>();
+        var rows = new List<E.LostItem>();
+
+        foreach (var item in await new LostPropertyMockService().GetItemsAsync())
+        {
+            var found = DateOnly.FromDateTime(item.FoundAt);
+
+            var stay = item.StayCode is null
+                ? null
+                : stays.Where(s => !used.Contains(s.Id) && s.CheckIn <= found && s.CheckOut >= found).MaxBy(s => s.CheckOut)
+                  ?? stays.Where(s => !used.Contains(s.Id) && s.CheckOut <= found).MaxBy(s => s.CheckOut);
+
+            if (stay is not null)
+                used.Add(stay.Id);
+
+            Guid? unitId = item.CommonArea
+                ? null
+                : stay?.UnitId ?? units.FirstOrDefault(u => u.Name == item.Location)?.Id ?? units[0].Id;
+
+            var row = new E.LostItem
+            {
+                Id = Guid.CreateVersion7(),
+                PropertyId = SeedIds.Property,
+                Code = item.Code,
+                Description = item.Description,
+                Category = LostPropertyRules.Categories[item.Category],
+                IsHighValue = item.HighValue,
+                UnitId = unitId,
+                Area = item.CommonArea ? item.Location : null,
+                FoundBy = item.FoundBy,
+                FoundAtUtc = item.FoundAt.ToUniversalTime(),
+                RetentionDays = item.RetentionDays,
+                StorageLocation = item.Storage,
+                BookingId = stay?.Id,
+                NotifiedAtUtc = item.NotifiedAtUtc,
+
+                // El mock marca notificados sin decir por dónde; la base
+                // exige que un aviso diga su canal para poder auditarlo.
+                NotifyChannel = item.NotifiedAtUtc.HasValue ? NotifyChannel.WhatsApp : null,
+                NotificationMessage = item.NotifiedAtUtc.HasValue ? $"Hola, encontramos un objeto que podría ser tuyo: {item.Description}." : null,
+
+                ClaimedAtUtc = item.ClaimedAtUtc,
+                DeliveryMethod = item.ClaimedAtUtc.HasValue ? LostItemDelivery.InPerson : null,
+                ReceivedBy = item.ClaimedAtUtc.HasValue ? "Titular de la reserva" : null,
+                ReceiverIdentification = item.ClaimedAtUtc.HasValue ? "INE presentada en recepción" : null,
+                DisposedAtUtc = item.DisposedAtUtc,
+                DisposalReason = item.DisposalReason
+            };
+
+            if (item.Photo is { } photo)
+            {
+                var (type, data) = LostPropertyRules.DecodePhoto(photo);
+                row.Photo = new E.LostItemPhoto { LostItemId = row.Id, ContentType = type, Data = data };
+            }
+
+            rows.Add(row);
+        }
+
+        db.LostItems.AddRange(rows);
+        await db.SaveChangesAsync(ct);
+
+        log.LogInformation(
+            "Objetos perdidos sembrados: {Items} · {Linked} vinculados a una estancia real · {Photos} con foto.",
+            rows.Count, rows.Count(r => r.BookingId.HasValue), rows.Count(r => r.Photo is not null));
     }
 }

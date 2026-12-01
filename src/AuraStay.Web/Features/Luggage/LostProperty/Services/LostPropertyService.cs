@@ -1,0 +1,326 @@
+using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Input;
+using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Features.Luggage.LostProperty.Models;
+using Microsoft.EntityFrameworkCore;
+using E = AuraStay.Web.Common.Persistence.Entities;
+
+namespace AuraStay.Web.Features.Luggage.LostProperty.Services;
+
+/// <summary>
+/// Objetos perdidos contra SQL Server (<c>ops.LostItems</c>).
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>Misma superficie pública que <see cref="LostPropertyMockService"/></b>,
+/// más <see cref="GetUnitsAsync"/>: el mock tenía las unidades clavadas en
+/// <see cref="PropertyOptions.Units"/> y aquí salen de <c>core.Units</c>.
+/// </para>
+/// <para>
+/// <b>Las reglas no están aquí</b> sino en <see cref="LostPropertyRules"/>,
+/// compartidas con el mock. Este archivo solo traduce entre filas y tarjetas.
+/// </para>
+/// <para>
+/// <b>El aislamiento tampoco.</b> <c>LostItems</c> y sus fotos llevan filtro
+/// global por propiedad en <see cref="AppDbContext"/>; ninguna lectura nombra
+/// <c>PropertyId</c>. Al escribir sale de <see cref="ITenantContext"/>.
+/// </para>
+/// <para>
+/// <b>La base guarda UTC y la tarjeta habla en hora local</b> en
+/// <see cref="LostPropertyCard.FoundAt"/>. La conversión ocurre aquí y en
+/// ningún otro sitio. Las demás marcas de la tarjeta ya se llaman <c>…Utc</c>
+/// y pasan tal cual.
+/// </para>
+/// </remarks>
+public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, ILogger<LostPropertyService> log)
+{
+    /// <summary>Cuántos días atrás cuenta una estancia como «reciente» para vincular un hallazgo.</summary>
+    public const int RecentStayDays = 30;
+
+    // ──────────────────────────────── lectura ────────────────────────────────
+
+    public async Task<IReadOnlyList<LostPropertyCard>> GetItemsAsync(CancellationToken ct = default)
+    {
+        var rows = await Query(withPhoto: true)
+            .OrderByDescending(x => x.FoundAtUtc)
+            .ToListAsync(ct);
+
+        return [.. rows.Select(ToCard)];
+    }
+
+    /// <summary>Búsqueda por folio, la del lector QR. Con foto: abre el detalle.</summary>
+    public async Task<LostPropertyCard?> FindAsync(string code, CancellationToken ct = default)
+    {
+        var clean = code.Trim();
+        var row = await Query(withPhoto: true).FirstOrDefaultAsync(x => x.Code == clean, ct);
+        return row is null ? null : ToCard(row);
+    }
+
+    /// <summary>
+    /// Las estancias con las que se puede vincular un hallazgo.
+    /// </summary>
+    /// <remarks>
+    /// Las que ya empezaron y acabaron hace como mucho
+    /// <see cref="RecentStayDays"/> días: los huéspedes en casa y los que se
+    /// fueron hace poco. Una reserva futura no puede haber olvidado nada.
+    /// </remarks>
+    public async Task<IReadOnlyList<RecentPropertyStay>> GetRecentStaysAsync(CancellationToken ct = default)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var since = today.AddDays(-RecentStayDays);
+
+        var rows = await db.Bookings
+            .AsNoTracking()
+            .Where(b => b.Status != BookingStatus.Cancelled && b.CheckIn <= today && b.CheckOut >= since)
+            .OrderByDescending(b => b.CheckOut)
+            .Select(b => new
+            {
+                b.BookingCode,
+                Unit = b.Unit == null ? "" : b.Unit.Name,
+                First = b.Guest == null ? null : b.Guest.FirstName,
+                Last = b.Guest == null ? null : b.Guest.LastName,
+                Email = b.Guest == null ? null : b.Guest.Email,
+                Phone = b.Guest == null ? null : b.Guest.PhoneNational,
+                Country = b.Guest == null ? null : b.Guest.PhoneCountryCode
+            })
+            .ToListAsync(ct);
+
+        return
+        [
+            .. rows.Select(r => new RecentPropertyStay(
+                r.BookingCode,
+                $"{r.First} {r.Last}".Trim(),
+                r.Unit,
+                r.Email ?? "",
+                FormatPhone(r.Phone, r.Country)))
+        ];
+    }
+
+    /// <summary>Los nombres de las unidades activas, para el selector de lugar.</summary>
+    public async Task<IReadOnlyList<string>> GetUnitsAsync(CancellationToken ct = default) =>
+        await db.Units
+            .AsNoTracking()
+            .Where(u => u.Status == UnitStatus.Active)
+            .OrderBy(u => u.Name)
+            .Select(u => u.Name)
+            .ToListAsync(ct);
+
+    // ──────────────────────────────── escritura ──────────────────────────────
+
+    public async Task<LostPropertyCard> SaveAsync(LostPropertyCard draft, CancellationToken ct = default)
+    {
+        var units = await db.Units
+            .Where(u => u.Status == UnitStatus.Active)
+            .Select(u => new { u.Id, u.Name })
+            .ToListAsync(ct);
+
+        var clean = LostPropertyRules.Normalize(draft, [.. units.Select(u => u.Name)], DateTime.Now);
+
+        Guid? bookingId = null;
+        if (clean.StayCode is { Length: > 0 } stayCode)
+        {
+            bookingId = await db.Bookings
+                .Where(b => b.BookingCode == stayCode)
+                .Select(b => (Guid?)b.Id)
+                .FirstOrDefaultAsync(ct)
+                ?? throw new InvalidOperationException("La estancia seleccionada ya no existe.");
+        }
+
+        var photo = clean.Photo is { Length: > 0 } dataUrl ? LostPropertyRules.DecodePhoto(dataUrl) : ((string, byte[])?)null;
+
+        E.LostItem row;
+        if (clean.Code.Length == 0)
+        {
+            row = new E.LostItem
+            {
+                Id = Guid.CreateVersion7(),
+                PropertyId = tenant.PropertyId ?? Guid.Empty,
+                Code = await NextCodeAsync(ct)
+            };
+            db.LostItems.Add(row);
+        }
+        else
+        {
+            row = await db.LostItems.Include(x => x.Photo).FirstOrDefaultAsync(x => x.Code == clean.Code, ct)
+                ?? throw new InvalidOperationException("No se encontró el objeto.");
+        }
+
+        row.Description = clean.Description;
+        row.Category = LostPropertyRules.Categories[clean.Category];
+        row.IsHighValue = clean.HighValue;
+        row.UnitId = clean.CommonArea ? null : units.First(u => u.Name == clean.Location).Id;
+        row.Area = clean.CommonArea ? clean.Location : null;
+        row.FoundBy = clean.FoundBy;
+        row.FoundAtUtc = clean.FoundAt.ToUniversalTime();
+        row.RetentionDays = clean.RetentionDays;
+        row.StorageLocation = clean.Storage;
+        row.BookingId = bookingId;
+
+        if (photo is { } p)
+        {
+            row.Photo ??= new E.LostItemPhoto { LostItemId = row.Id };
+            row.Photo.ContentType = p.Item1;
+            row.Photo.Data = p.Item2;
+        }
+        else if (row.Photo is not null)
+        {
+            db.LostItemPhotos.Remove(row.Photo);
+        }
+
+        await SaveOrExplainAsync($"guardar el objeto {row.Code}", ct);
+
+        log.LogInformation("Objeto perdido guardado: {Code} · {Category} · {Place}.",
+            row.Code, row.Category, clean.Location);
+
+        return (await FindAsync(row.Code, ct))!;
+    }
+
+    public async Task NotifyAsync(string code, string channel, string message, CancellationToken ct = default)
+    {
+        var (row, card) = await RequireAsync(code, ct);
+        var clean = LostPropertyRules.NormalizeNotice(card, channel, message);
+
+        row.NotifiedAtUtc = DateTime.UtcNow;
+        row.NotifyChannel = LostPropertyRules.Channels[channel];
+        row.NotificationMessage = clean;
+
+        await SaveOrExplainAsync($"registrar el aviso de {code}", ct);
+        log.LogInformation("Objeto perdido notificado: {Code} por {Channel}.", code, row.NotifyChannel);
+    }
+
+    public async Task ClaimAsync(string code, string method, string receiver, string identification, string notes, CancellationToken ct = default)
+    {
+        var (row, card) = await RequireAsync(code, ct);
+        var (who, id, note) = LostPropertyRules.NormalizeClaim(card, method, receiver, identification, notes);
+
+        row.ClaimedAtUtc = DateTime.UtcNow;
+        row.DeliveryMethod = LostPropertyRules.DeliveryMethods[method];
+        row.ReceivedBy = who;
+        row.ReceiverIdentification = id;
+        row.ClaimNotes = note.Length == 0 ? null : note;
+
+        await SaveOrExplainAsync($"registrar la entrega de {code}", ct);
+        log.LogInformation("Objeto perdido entregado: {Code} · {Method}.", code, row.DeliveryMethod);
+    }
+
+    public async Task DisposeAsync(string code, string reason, CancellationToken ct = default)
+    {
+        var (row, card) = await RequireAsync(code, ct);
+        var clean = LostPropertyRules.NormalizeDisposal(card, reason, DateTime.Now);
+
+        row.DisposedAtUtc = DateTime.UtcNow;
+        row.DisposalReason = clean;
+
+        await SaveOrExplainAsync($"cerrar el resguardo de {code}", ct);
+        log.LogInformation("Objeto perdido descartado: {Code}.", code);
+    }
+
+    // ──────────────────────────────── internos ───────────────────────────────
+
+    private IQueryable<E.LostItem> Query(bool withPhoto)
+    {
+        var query = db.LostItems
+            .AsNoTracking()
+            .Include(x => x.Unit)
+            .Include(x => x.Booking!).ThenInclude(b => b.Guest)
+            .AsQueryable();
+
+        return withPhoto ? query.Include(x => x.Photo) : query;
+    }
+
+    /// <summary>
+    /// La fila para escribir y su tarjeta para validar.
+    /// </summary>
+    /// <remarks>
+    /// Las reglas se evalúan sobre la tarjeta —que es lo que conocen— y la
+    /// tarjeta sale de la misma fila, así que el correo o el teléfono contra
+    /// los que se valida un aviso son los de la reserva en este momento.
+    /// </remarks>
+    private async Task<(E.LostItem Row, LostPropertyCard Card)> RequireAsync(string code, CancellationToken ct)
+    {
+        var row = await db.LostItems
+            .Include(x => x.Unit)
+            .Include(x => x.Booking!).ThenInclude(b => b.Guest)
+            .FirstOrDefaultAsync(x => x.Code == code, ct)
+            ?? throw new InvalidOperationException("No se encontró el objeto.");
+
+        return (row, ToCard(row));
+    }
+
+    /// <summary>
+    /// El siguiente folio de la propiedad.
+    /// </summary>
+    /// <remarks>
+    /// Máximo más uno, leyendo solo los de esta propiedad por el filtro
+    /// global. Si dos recepcionistas registran a la vez, el índice único hace
+    /// fallar al segundo y <see cref="SaveOrExplainAsync"/> le pide repetir:
+    /// mejor eso que dos bolsas con el mismo QR.
+    /// </remarks>
+    private async Task<string> NextCodeAsync(CancellationToken ct)
+    {
+        var codes = await db.LostItems.Select(x => x.Code).ToListAsync(ct);
+        var max = codes
+            .Select(c => int.TryParse(c.AsSpan(3), out var n) ? n : 0)
+            .DefaultIfEmpty(0)
+            .Max();
+
+        return $"OP-{max + 1:0000}";
+    }
+
+    private async Task SaveOrExplainAsync(string what, CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+        {
+            log.LogWarning(ex, "No se pudo {What}.", what);
+            throw new InvalidOperationException($"No se pudo {what}. Inténtalo de nuevo.");
+        }
+    }
+
+    private static LostPropertyCard ToCard(E.LostItem row)
+    {
+        var guest = row.Booking?.Guest;
+
+        return new LostPropertyCard
+        {
+            Code = row.Code,
+            Description = row.Description,
+            Category = LostPropertyRules.Label(row.Category),
+            HighValue = row.IsHighValue,
+            Photo = row.Photo is { } photo ? LostPropertyRules.EncodePhoto(photo.ContentType, photo.Data) : null,
+            CommonArea = row.Area is not null,
+
+            // Si la unidad se dio de baja, el filtro global la esconde y la
+            // navegación llega nula: se dice en vez de pintar un hueco.
+            Location = row.Area ?? row.Unit?.Name ?? "Unidad dada de baja",
+
+            FoundBy = row.FoundBy,
+            FoundAt = DateTime.SpecifyKind(row.FoundAtUtc, DateTimeKind.Utc).ToLocalTime(),
+            RetentionDays = row.RetentionDays,
+            Storage = row.StorageLocation,
+            StayCode = row.Booking?.BookingCode,
+            GuestName = guest is null ? null : $"{guest.FirstName} {guest.LastName}".Trim(),
+            Email = string.IsNullOrWhiteSpace(guest?.Email) ? null : guest.Email,
+            Phone = guest?.PhoneNational is { Length: > 0 } ? FormatPhone(guest.PhoneNational, guest.PhoneCountryCode) : null,
+            Status = LostPropertyRules.Status(row.NotifiedAtUtc, row.ClaimedAtUtc, row.DisposedAtUtc),
+            NotifiedAtUtc = row.NotifiedAtUtc,
+            ClaimedAtUtc = row.ClaimedAtUtc,
+            DisposedAtUtc = row.DisposedAtUtc,
+            NotificationChannel = row.NotifyChannel is { } channel ? LostPropertyRules.Label(channel) : null,
+            NotificationMessage = row.NotificationMessage,
+            DeliveryMethod = row.DeliveryMethod is { } method ? LostPropertyRules.Label(method) : null,
+            Receiver = row.ReceivedBy,
+            Identification = row.ReceiverIdentification,
+            Notes = row.ClaimNotes,
+            DisposalReason = row.DisposalReason
+        };
+    }
+
+    private static string FormatPhone(string? national, string? country) =>
+        string.IsNullOrWhiteSpace(national)
+            ? ""
+            : InputSanitizer.FormatPhoneInternational(national, PhoneCountries.Find(country));
+}

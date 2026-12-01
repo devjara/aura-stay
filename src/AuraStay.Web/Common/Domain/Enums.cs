@@ -232,6 +232,27 @@ public enum StorageMoment
     Temporary
 }
 
+/// <summary>De qué tipo es un objeto olvidado.</summary>
+/// <remarks>
+/// <see cref="Documents"/> incluye cartera, pasaporte y tarjetas: lo que se
+/// trata como valor aunque nadie marque «alto valor».
+/// </remarks>
+public enum LostItemCategory
+{
+    Electronics,
+    Documents,
+    Clothing,
+    Jewelry,
+    Other
+}
+
+/// <summary>Cómo volvió un objeto olvidado a su dueño.</summary>
+public enum LostItemDelivery
+{
+    InPerson,
+    Courier
+}
+
 public enum NotifyChannel
 {
     Email,

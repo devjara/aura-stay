@@ -2,6 +2,7 @@
 @page "/modulos/equipaje/objetos-perdidos"
 @rendermode InteractiveServer
 @inject IJSRuntime Js
+@inject LostPropertyService Store
 
 <PageTitle>Objetos perdidos · AuraStay</PageTitle>
 
@@ -11,14 +12,14 @@
         <nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Módulos</li><li class="breadcrumb-item">Equipaje</li><li class="breadcrumb-item active" aria-current="page">Objetos perdidos</li></ol></nav>
         <div class="btn-group btn-group-sm" role="group" aria-label="Modo de visualización"><button type="button" class="btn @(!_gallery ? "btn-primary" : "btn-light")" aria-pressed="@(!_gallery)" @onclick="() => _gallery = false"><i aria-hidden="true" class="ri-list-check me-1"></i>Tabla</button><button type="button" class="btn @(_gallery ? "btn-primary" : "btn-light")" aria-pressed="@_gallery" @onclick="() => _gallery = true"><i aria-hidden="true" class="ri-grid-line me-1"></i>Galería</button></div>
         <button type="button" class="btn btn-sm btn-light" @onclick="OpenScan"><i aria-hidden="true" class="ri-qr-scan-2-line me-1"></i>Escanear etiqueta QR</button>
-        <button type="button" class="btn btn-sm btn-primary" @onclick="() => _draft = new()"><i aria-hidden="true" class="ri-add-line me-1"></i>Registrar objeto</button>
+        <button type="button" class="btn btn-sm btn-primary" @onclick="NewDraft"><i aria-hidden="true" class="ri-add-line me-1"></i>Registrar objeto</button>
     </div>
 </div>
 
 @if (_banner is not null) { <div class="alert alert-success py-2 fs-12 d-flex justify-content-between align-items-center" role="status"><span>@_banner</span><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _banner = null"></button></div> }
 <div class="card custom-card mb-3"><div class="card-body py-3 d-flex align-items-center gap-3 flex-wrap lost-hardware">
     <div class="d-flex align-items-center gap-2"><i aria-hidden="true" class="ri-printer-line fs-20 text-muted"></i><div><div class="fs-11 text-muted">Impresora de Etiquetas QR (58/80 mm)</div><span class="badge bg-success-transparent rounded-pill">Lista · Papel OK</span></div></div>
-    <div class="d-flex align-items-center gap-2"><i aria-hidden="true" class="ri-whatsapp-line fs-20 text-primary"></i><div><div class="fs-11 text-muted">Avisos automáticos (n8n / WhatsApp)</div><span class="badge bg-primary-transparent rounded-pill">Conectado</span> <span class="fs-11 text-muted">Simulación local</span></div></div>
+    <div class="d-flex align-items-center gap-2"><i aria-hidden="true" class="ri-whatsapp-line fs-20 text-primary"></i><div><div class="fs-11 text-muted">Avisos automáticos (n8n / WhatsApp)</div><span class="badge bg-warning-transparent rounded-pill">Sin conectar</span> <span class="fs-11 text-muted">El aviso se registra; el envío todavía no</span></div></div>
     <div class="input-group input-group-sm lost-scan-console ms-lg-auto"><span class="input-group-text bg-transparent"><i aria-hidden="true" class="ri-qr-scan-line"></i></span><input class="form-control" aria-label="Escanear QR de bolsa" placeholder="Escanear QR de bolsa (ej. OP-0112)..." maxlength="32" @bind="_scanCode" @bind:event="oninput" @onkeydown="ScanKey" /><button type="button" class="btn btn-light" @onclick="SimulateScanAsync">Simular escaneo QR</button></div>
     @if (_scanError is not null && !_scanOpen) { <span class="text-danger fs-12 w-100" role="alert">@_scanError</span> }
 </div></div>
@@ -37,10 +38,10 @@
     <select class="form-select form-select-sm" aria-label="Lugar del hallazgo" @bind="_place"><option value="">Todos los lugares</option><option value="units">Unidades de alojamiento</option><option value="common">Áreas comunes</option></select>
     <button type="button" class="btn btn-sm btn-light" title="Limpiar filtros" aria-label="Limpiar filtros" @onclick="ClearFilters"><i aria-hidden="true" class="ri-filter-off-line"></i></button>
 </div></div></div>
-<div class="d-flex justify-content-between mb-2 fs-12 text-muted"><span>@Filtered.Count objeto(s) · @(_gallery ? "Galería de hallazgos" : "Registro de hallazgos")</span><span>Datos de demostración · Cambios en memoria</span></div>
+<div class="d-flex justify-content-between mb-2 fs-12 text-muted"><span>@Filtered.Count objeto(s) · @(_gallery ? "Galería de hallazgos" : "Registro de hallazgos")</span><span>Guardado en la base de datos</span></div>
 <PropertyResults Items="Filtered" Total="_items.Count" Gallery="_gallery" OnAction="OpenAction" OnDetail="OpenDetail" OnLabel="OpenLabel" OnPhoto="OpenPhoto" OnClear="ClearFilters" />
 
-@if (_draft is not null) { <PropertyEditor @key="_draft" Draft="_draft" Stays="_stays" OnSave="SaveAsync" OnClose="() => _draft = null" /> }
+@if (_draft is not null) { <PropertyEditor @key="_draft" Draft="_draft" Stays="_stays" Units="_units"OnSave="SaveAsync" OnClose="() => _draft = null" /> }
 @if (_selected is not null && _draft is null && _label is null && _photo is null)
 {
     <PropertyDetail @key="_selected.Code" Item="_selected" InitialAction="@_initialAction" Saved="_justSaved" Error="@_actionError" OnClose="CloseDetail" OnEdit="Edit" OnLabel="OpenLabel" OnPhoto="OpenPhoto" OnNotify="NotifyAsync" OnClaim="ClaimAsync" OnDispose="DisposeAsync" OnCopy="CopyAsync" />
@@ -53,16 +54,21 @@
 }
 
 @code {
-    // El mock pertenece a esta pantalla; no requiere cambios en el contenedor ni en Program.cs.
-    private readonly LostPropertyMockService _store = new();
+    // Lee y escribe en ops.LostItems. El mock de Codex sigue existiendo como
+    // fuente de la semilla y banco de pruebas, pero ya no sirve esta pantalla.
     private IReadOnlyList<LostPropertyCard> _items = [];
     private IReadOnlyList<RecentPropertyStay> _stays = [];
+    private IReadOnlyList<string> _units = [];
     private LostPropertyCard? _selected, _draft, _label, _photo;
     private string _search = "", _status = "pending", _category = "", _place = "", _scanCode = "", _initialAction = "";
     private string? _banner, _scanError, _actionError;
     private bool _gallery, _scanOpen, _justSaved;
-    protected override async Task OnInitializedAsync() { _stays = await _store.GetRecentStaysAsync(); await RefreshAsync(); }
-    private async Task RefreshAsync() => _items = await _store.GetItemsAsync();
+    protected override async Task OnInitializedAsync() { _stays = await Store.GetRecentStaysAsync(); _units = await Store.GetUnitsAsync(); await RefreshAsync(); }
+
+    // El borrador nace en la primera unidad real: el valor por defecto de la
+    // tarjeta es un nombre del mock, que puede no existir en esta propiedad.
+    private void NewDraft() => _draft = new() { Location = _units.FirstOrDefault() ?? "" };
+    private async Task RefreshAsync() => _items = await Store.GetItemsAsync();
     private IReadOnlyList<LostPropertyCard> Filtered => _items.Where(x =>
         (_status == "all" || (_status == "pending" ? x.Pending : x.Status.ToString() == _status)) &&
         (_category.Length == 0 || x.Category == _category) && (_place.Length == 0 || x.CommonArea == (_place == "common")) &&
@@ -82,10 +88,10 @@
     private void OpenPhoto(LostPropertyCard item) => _photo = item;
     private void Edit(LostPropertyCard item) => _draft = item with { };
     private void OpenScan() { CloseDetail(); _scanError = null; _scanCode = ""; _scanOpen = true; }
-    private async Task SaveAsync(LostPropertyCard draft) { var item = await _store.SaveAsync(draft); _draft = null; OpenDetail(item); _justSaved = true; await RefreshAsync(); }
+    private async Task SaveAsync(LostPropertyCard draft) { var item = await Store.SaveAsync(draft); _draft = null; OpenDetail(item); _justSaved = true; await RefreshAsync(); }
     private async Task FindAsync()
     {
-        var item = await _store.FindAsync(_scanCode);
+        var item = await Store.FindAsync(_scanCode);
         if (item is null) { _scanError = "No encontramos ese folio. Prueba con OP-0112 u otro código registrado."; return; }
         _scanError = null; _scanOpen = false; OpenDetail(item);
     }
@@ -97,9 +103,9 @@
         try { await action(); await RefreshAsync(); _banner = success; CloseDetail(); }
         catch (InvalidOperationException ex) { _actionError = ex.Message; }
     }
-    private Task NotifyAsync(PropertyDetail.NoticeRequest request) => RunActionAsync(() => _store.NotifyAsync(_selected!.Code, request.Channel, request.Message), "Aviso simulado registrado. El objeto está Notificado.");
-    private Task ClaimAsync(PropertyDetail.ClaimRequest request) => RunActionAsync(() => _store.ClaimAsync(_selected!.Code, request.Method, request.Receiver, request.Identification, request.Notes), "Entrega registrada. El objeto está Reclamado.");
-    private Task DisposeAsync(string reason) => RunActionAsync(() => _store.DisposeAsync(_selected!.Code, reason), "Resguardo cerrado por vencimiento. Motivo registrado.");
+    private Task NotifyAsync(PropertyDetail.NoticeRequest request) => RunActionAsync(() => Store.NotifyAsync(_selected!.Code, request.Channel, request.Message), "Aviso registrado. El objeto está Notificado; el envío por n8n todavía no está conectado.");
+    private Task ClaimAsync(PropertyDetail.ClaimRequest request) => RunActionAsync(() => Store.ClaimAsync(_selected!.Code, request.Method, request.Receiver, request.Identification, request.Notes), "Entrega registrada. El objeto está Reclamado.");
+    private Task DisposeAsync(string reason) => RunActionAsync(() => Store.DisposeAsync(_selected!.Code, reason), "Resguardo cerrado por vencimiento. Motivo registrado.");
     private async Task CopyAsync(string message) { try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", message); _banner = "Mensaje copiado."; } catch (JSException) { _actionError = "No pudimos acceder al portapapeles. Selecciona y copia el texto del mensaje."; } }
     private async Task PrintAsync() => await Js.InvokeVoidAsync("window.print");
 }

@@ -1,9 +1,17 @@
 using AuraStay.Web.Features.Luggage.LostProperty.Models;
-using AuraStay.Web.Common.Input;
 
 namespace AuraStay.Web.Features.Luggage.LostProperty.Services;
 
-/// <summary>Datos locales por pantalla; el contrato asíncrono permite sustituir el almacén por persistencia.</summary>
+/// <summary>
+/// Los objetos de muestra con los que nació la pantalla.
+/// </summary>
+/// <remarks>
+/// Ya no la sirve: la pantalla lee de <see cref="LostPropertyService"/>. Sigue
+/// existiendo como <b>fuente de la semilla</b> —<c>DatabaseSeeder</c> la
+/// construye con <c>new</c>— y como banco de pruebas. Las reglas no están
+/// aquí sino en <see cref="LostPropertyRules"/>, compartidas con el servicio
+/// real, para que las pruebas de este mock cubran también lo que se ejecuta.
+/// </remarks>
 public sealed class LostPropertyMockService
 {
     private readonly List<LostPropertyCard> _items = [];
@@ -49,44 +57,30 @@ public sealed class LostPropertyMockService
     public Task<LostPropertyCard?> FindAsync(string code) => Task.FromResult(_items.FirstOrDefault(x => x.Code.Equals(code.Trim(), StringComparison.OrdinalIgnoreCase)));
     public Task<LostPropertyCard> SaveAsync(LostPropertyCard draft)
     {
-        draft = draft with { Description = InputSanitizer.Text(draft.Description, 120) ?? "", FoundBy = InputSanitizer.PersonName(draft.FoundBy, 80) ?? "", Storage = InputSanitizer.Text(draft.Storage, 120) ?? "" };
-        if (string.IsNullOrWhiteSpace(draft.Description) || string.IsNullOrWhiteSpace(draft.FoundBy) || string.IsNullOrWhiteSpace(draft.Storage))
-            throw new InvalidOperationException("Completa descripción, personal y ubicación de almacén.");
-        if (!PropertyOptions.Categories.Contains(draft.Category) || draft.RetentionDays is not (30 or 60 or 90) || !(draft.CommonArea ? PropertyOptions.Areas : PropertyOptions.Units).Contains(draft.Location))
-            throw new InvalidOperationException("Selecciona una categoría, lugar y plazo de resguardo válidos.");
-        if (draft.FoundAt > DateTime.Now.AddMinutes(1)) throw new InvalidOperationException("La fecha del hallazgo no puede estar en el futuro.");
-        if (draft.HighValue) draft.Storage = "Caja Fuerte";
-        var saved = draft with { Description = draft.Description.Trim(), FoundBy = draft.FoundBy.Trim(), Storage = draft.Storage.Trim() };
+        var saved = LostPropertyRules.Normalize(draft, PropertyOptions.Units, DateTime.Now);
         if (saved.Code.Length == 0) { saved.Code = $"OP-{_nextCode++:0000}"; _items.Insert(0, saved); }
         else { var index = _items.FindIndex(x => x.Code == saved.Code); if (index < 0) throw new InvalidOperationException("No se encontró el objeto."); _items[index] = saved; }
         return Task.FromResult(saved);
     }
     public Task NotifyAsync(string code, string channel, string message)
     {
-        message = InputSanitizer.MultilineText(message, 2000) ?? "";
         var item = Require(code);
-        if (channel is not ("Correo" or "WhatsApp (n8n)")) throw new InvalidOperationException("Selecciona un canal de aviso válido.");
-        if (!item.Pending || string.IsNullOrWhiteSpace(item.GuestName) || string.IsNullOrWhiteSpace(message) || (channel == "Correo" ? string.IsNullOrWhiteSpace(item.Email) : string.IsNullOrWhiteSpace(item.Phone)))
-            throw new InvalidOperationException("Vincula un huésped con datos de contacto y escribe el mensaje antes de notificar.");
-        item.Status = PropertyStatus.Notified; item.NotifiedAtUtc = DateTime.UtcNow; item.NotificationChannel = channel; item.NotificationMessage = message.Trim();
+        var clean = LostPropertyRules.NormalizeNotice(item, channel, message);
+        item.Status = PropertyStatus.Notified; item.NotifiedAtUtc = DateTime.UtcNow; item.NotificationChannel = channel; item.NotificationMessage = clean;
         return Task.CompletedTask;
     }
     public Task ClaimAsync(string code, string method, string receiver, string identification, string notes)
     {
-        receiver = InputSanitizer.PersonName(receiver, 100) ?? "";
-        identification = InputSanitizer.Text(identification, 100) ?? "";
-        notes = InputSanitizer.MultilineText(notes, 1000) ?? "";
         var item = Require(code);
-        if (!item.Pending || string.IsNullOrWhiteSpace(receiver) || string.IsNullOrWhiteSpace(identification)) throw new InvalidOperationException("Indica quién recibe y su identificación o número de guía.");
-        item.Status = PropertyStatus.Claimed; item.ClaimedAtUtc = DateTime.UtcNow; item.DeliveryMethod = method; item.Receiver = receiver.Trim(); item.Identification = identification.Trim(); item.Notes = notes.Trim();
+        var (who, id, note) = LostPropertyRules.NormalizeClaim(item, method, receiver, identification, notes);
+        item.Status = PropertyStatus.Claimed; item.ClaimedAtUtc = DateTime.UtcNow; item.DeliveryMethod = method; item.Receiver = who; item.Identification = id; item.Notes = note;
         return Task.CompletedTask;
     }
     public Task DisposeAsync(string code, string reason)
     {
-        reason = InputSanitizer.MultilineText(reason, 1000) ?? "";
         var item = Require(code);
-        if (!item.Pending || item.Deadline > DateTime.Now || string.IsNullOrWhiteSpace(reason)) throw new InvalidOperationException("Solo puedes cerrar un resguardo vencido e indicando el motivo.");
-        item.Status = PropertyStatus.Disposed; item.DisposedAtUtc = DateTime.UtcNow; item.DisposalReason = reason.Trim();
+        var clean = LostPropertyRules.NormalizeDisposal(item, reason, DateTime.Now);
+        item.Status = PropertyStatus.Disposed; item.DisposedAtUtc = DateTime.UtcNow; item.DisposalReason = clean;
         return Task.CompletedTask;
     }
     private LostPropertyCard Require(string code) => _items.FirstOrDefault(x => x.Code == code) ?? throw new InvalidOperationException("No se encontró el objeto.");

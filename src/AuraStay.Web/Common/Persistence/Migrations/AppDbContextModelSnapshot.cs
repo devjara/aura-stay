@@ -595,6 +595,140 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.ToTable("InquiryGuests", "events");
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.LostItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Area")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<Guid?>("BookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ClaimNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("ClaimedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("DeliveryMethod")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("DisposalReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("DisposedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<DateTime>("FoundAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("FoundBy")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<bool>("IsHighValue")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NotificationMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime?>("NotifiedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("NotifyChannel")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ReceivedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ReceiverIdentification")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("RetentionDays")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StorageLocation")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid?>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("UnitId");
+
+                    b.HasIndex("PropertyId", "Code")
+                        .IsUnique();
+
+                    b.HasIndex("PropertyId", "FoundAtUtc")
+                        .HasFilter("[ClaimedAtUtc] IS NULL AND [DisposedAtUtc] IS NULL");
+
+                    b.ToTable("LostItems", "ops", t =>
+                        {
+                            t.HasCheckConstraint("CK_LostItems_Claim", "[ClaimedAtUtc] IS NULL OR ([ReceivedBy] IS NOT NULL AND [ReceiverIdentification] IS NOT NULL AND [DeliveryMethod] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_LostItems_Closed", "[ClaimedAtUtc] IS NULL OR [DisposedAtUtc] IS NULL");
+
+                            t.HasCheckConstraint("CK_LostItems_Disposal", "[DisposedAtUtc] IS NULL OR [DisposalReason] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_LostItems_Place", "([UnitId] IS NULL AND [Area] IS NOT NULL) OR ([UnitId] IS NOT NULL AND [Area] IS NULL)");
+
+                            t.HasCheckConstraint("CK_LostItems_Retention", "[RetentionDays] IN (30, 60, 90)");
+                        });
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.LostItemPhoto", b =>
+                {
+                    b.Property<Guid>("LostItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.HasKey("LostItemId");
+
+                    b.ToTable("LostItemPhotos", "ops");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.LuggagePiece", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2023,6 +2157,40 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Navigation("Inquiry");
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.LostItem", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Booking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Unit", "Unit")
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("Unit");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.LostItemPhoto", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.LostItem", "Item")
+                        .WithOne("Photo")
+                        .HasForeignKey("AuraStay.Web.Common.Persistence.Entities.LostItemPhoto", "LostItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.LuggagePiece", b =>
                 {
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.LuggageTicket", "Ticket")
@@ -2045,7 +2213,7 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.LuggageTicket", b =>
                 {
-                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Booking", null)
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Booking", "Booking")
                         .WithMany()
                         .HasForeignKey("BookingId")
                         .OnDelete(DeleteBehavior.SetNull);
@@ -2061,6 +2229,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasForeignKey("StorageRackId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Booking");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ManualBlock", b =>
@@ -2371,6 +2541,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Navigation("Payments");
 
                     b.Navigation("StatusHistory");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.LostItem", b =>
+                {
+                    b.Navigation("Photo");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.LuggageTicket", b =>

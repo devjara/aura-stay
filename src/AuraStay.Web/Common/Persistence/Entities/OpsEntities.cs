@@ -154,3 +154,107 @@ public class LuggagePiece
 
     public LuggageTicket? Ticket { get; set; }
 }
+
+// ─────────────────────── ops: objetos perdidos ───────────────────────
+//
+// Distinto del guardaequipaje aunque compartan esquema y sección de menú: allí
+// se guarda lo que el huésped entrega a sabiendas, aquí lo que aparece
+// olvidado. Por eso no reutilizan tabla.
+
+/// <summary>Un objeto que alguien del personal encontró olvidado.</summary>
+/// <remarks>
+/// <para>
+/// <b>No lleva columna de estado.</b> Encontrado, notificado, reclamado o
+/// descartado se deduce de qué marcas de tiempo están llenas, igual que el
+/// folio del guardaequipaje. Una columna aparte que dijera «Notificado» con
+/// <see cref="ClaimedAtUtc"/> lleno sería un objeto devuelto que la bandeja
+/// sigue contando como pendiente.
+/// </para>
+/// <para>
+/// <b>El huésped no se copia.</b> Nombre, correo y teléfono salen de
+/// <see cref="Booking"/>: si recepción corrige el teléfono en la reserva, el
+/// aviso tiene que ir al teléfono corregido.
+/// </para>
+/// </remarks>
+public class LostItem
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+
+    /// <summary><c>OP-0112</c>. Único dentro de la propiedad; va impreso en el QR de la bolsa.</summary>
+    public string Code { get; set; } = "";
+
+    public string Description { get; set; } = "";
+    public LostItemCategory Category { get; set; }
+    public bool IsHighValue { get; set; }
+
+    /// <summary>La unidad donde apareció. <c>null</c> si fue en un área común.</summary>
+    public Guid? UnitId { get; set; }
+
+    /// <summary>
+    /// El área común donde apareció. <c>null</c> si fue en una unidad.
+    /// </summary>
+    /// <remarks>
+    /// Texto y no tabla: las áreas (<c>Beach Club</c>, <c>Lobby</c>…) no
+    /// existen en ningún otro sitio del modelo. Un CHECK obliga a que esté
+    /// llena exactamente una de las dos columnas de lugar.
+    /// </remarks>
+    public string? Area { get; set; }
+
+    /// <summary>Quién del personal lo encontró. Texto libre, como lo apunta recepción.</summary>
+    public string FoundBy { get; set; } = "";
+
+    public DateTime FoundAtUtc { get; set; }
+
+    /// <summary>30, 60 o 90 días. El vencimiento se calcula, no se guarda.</summary>
+    public int RetentionDays { get; set; }
+
+    /// <summary><c>Estante B · Bolsa 12</c> o <c>Caja Fuerte</c>.</summary>
+    public string StorageLocation { get; set; } = "";
+
+    /// <summary>La estancia de quien probablemente lo olvidó. <c>null</c> si no se sabe.</summary>
+    public Guid? BookingId { get; set; }
+
+    public DateTime? NotifiedAtUtc { get; set; }
+    public NotifyChannel? NotifyChannel { get; set; }
+    public string? NotificationMessage { get; set; }
+
+    public DateTime? ClaimedAtUtc { get; set; }
+    public LostItemDelivery? DeliveryMethod { get; set; }
+    public string? ReceivedBy { get; set; }
+
+    /// <summary>Identificación de quien recogió, o número de guía si se envió.</summary>
+    public string? ReceiverIdentification { get; set; }
+
+    public string? ClaimNotes { get; set; }
+
+    public DateTime? DisposedAtUtc { get; set; }
+
+    /// <summary>Obligatorio al descartar: dónde acabó el objeto y quién lo autorizó.</summary>
+    public string? DisposalReason { get; set; }
+
+    public Unit? Unit { get; set; }
+    public Booking? Booking { get; set; }
+    public LostItemPhoto? Photo { get; set; }
+}
+
+/// <summary>
+/// La foto de un objeto perdido.
+/// </summary>
+/// <remarks>
+/// <b>Tabla aparte y no una columna del objeto.</b> Una foto pesa cientos de KB
+/// y avisar, entregar o descartar no la tocan. Separada, esas escrituras no
+/// arrastran los bytes.
+/// </remarks>
+public class LostItemPhoto
+{
+    /// <summary>Es a la vez la PK y la FK: una foto por objeto.</summary>
+    public Guid LostItemId { get; set; }
+
+    /// <summary><c>image/jpeg</c>, <c>image/png</c>, <c>image/webp</c> o <c>image/svg+xml</c>.</summary>
+    public string ContentType { get; set; } = "";
+
+    public byte[] Data { get; set; } = [];
+
+    public LostItem? Item { get; set; }
+}

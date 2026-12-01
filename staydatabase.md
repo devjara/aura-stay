@@ -634,8 +634,9 @@ que nace **después** que su pantalla: `/luggage/storage` se escribió contra un
 mock porque aquí no había nada (apartado 32 de la bitácora), y estas cuatro
 tablas son lo que esa pantalla pidió.
 
-Hoy el esquema solo cubre el **guardaequipaje**. Objetos perdidos vendrá aquí
-mismo cuando tenga pantalla.
+Cubre el **guardaequipaje** y, desde la octava migración
+(`20261201142244_LostPropertyTables`), los **objetos perdidos**: dos tablas
+más, descritas al final de esta sección.
 
 ### `ops.StorageRacks`
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
@@ -779,3 +780,85 @@ porque ahí no hay con qué contrastarlo.
 
 El guardaequipaje se siembra **después de las reservas**: sus folios resuelven
 la estancia por el código, y antes no habría ninguna que encontrar.
+
+### `ops.LostItems`
+
+Añadida el 1 de diciembre de 2026 por `20261201142244_LostPropertyTables`, la
+octava migración. Es lo que pidió la pantalla `/luggage/lost-property`, que
+Codex construyó antes contra un mock.
+
+**No es el guardaequipaje**, aunque compartan esquema: allí se guarda lo que el
+huésped entrega a sabiendas y aquí lo que aparece olvidado.
+
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
+| `Code` | `string(20)` | NOT NULL | `OP-0112`, impreso en el QR de la bolsa |
+| `Description` | `string(120)` | NOT NULL | |
+| `Category` | `string(20)` | NOT NULL | `electronics`, `documents`, `clothing`, `jewelry`, `other` |
+| `IsHighValue` | `bool` | NOT NULL | Si es `true`, va a Caja Fuerte |
+| `UnitId` | `Guid?` | **FK** → `core.Units` (`Restrict`) | Dónde apareció, si fue en una unidad |
+| `Area` | `string(60)` | NULL | Dónde apareció, si fue en un área común |
+| `FoundBy` | `string(80)` | NOT NULL | Quién del personal lo encontró |
+| `FoundAtUtc` | `DateTime` | `DATETIME2(3)` | |
+| `RetentionDays` | `int` | `CHECK IN (30, 60, 90)` | El vencimiento se calcula, no se guarda |
+| `StorageLocation` | `string(120)` | NOT NULL | `Estante B · Bolsa 12`, `Caja Fuerte` |
+| `BookingId` | `Guid?` | **FK** → `core.Bookings` (`SetNull`) | Estancia de quien probablemente lo olvidó |
+| `NotifiedAtUtc` | `DateTime?` | `DATETIME2(3)` | |
+| `NotifyChannel` | `string(20)` | NULL | `email`, `whatsapp` (mismo mapa que `notify`) |
+| `NotificationMessage` | `string(2000)` | NULL | El texto que se avisó |
+| `ClaimedAtUtc` | `DateTime?` | `DATETIME2(3)` | |
+| `DeliveryMethod` | `string(20)` | NULL | `in_person`, `courier` |
+| `ReceivedBy` | `string(100)` | NULL | |
+| `ReceiverIdentification` | `string(100)` | NULL | Identificación, o número de guía si se envió |
+| `ClaimNotes` | `string(1000)` | NULL | |
+| `DisposedAtUtc` | `DateTime?` | `DATETIME2(3)` | |
+| `DisposalReason` | `string(1000)` | NULL | Obligatorio al descartar |
+
+**UNIQUE** (`PropertyId`, `Code`). **Índice filtrado** (`PropertyId`,
+`FoundAtUtc`) `WHERE ClaimedAtUtc IS NULL AND DisposedAtUtc IS NULL`: la bandeja
+abre en «en resguardo», que es lo único que se mueve.
+
+Cinco **CHECK**:
+
+- `CK_LostItems_Retention`: el plazo es 30, 60 o 90.
+- `CK_LostItems_Place`: hay exactamente un lugar, unidad o área.
+- `CK_LostItems_Closed`: un objeto se devuelve o se descarta, no las dos cosas.
+- `CK_LostItems_Claim`: una entrega lleva quién recibió, su identificación y el método.
+- `CK_LostItems_Disposal`: un descarte lleva su motivo.
+
+**Sin columna de estado**, por lo mismo que el folio del guardaequipaje:
+encontrado, notificado, reclamado o descartado se deduce de qué marca de tiempo
+está llena (`LostPropertyRules.Status`). **El huésped no se copia**: nombre,
+correo y teléfono salen de la reserva, así que el aviso va al teléfono que
+tenga la reserva hoy y no al que tenía cuando se registró el hallazgo.
+
+Un área común **sí** admite estancia: unas gafas olvidadas en el Beach Club
+tienen dueño si alguien lo identifica.
+
+### `ops.LostItemPhotos`
+
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `LostItemId` | `Guid` | **PK** y **FK** → `ops.LostItems` (**`Cascade`**) | Una foto por objeto |
+| `ContentType` | `string(40)` | NOT NULL | `image/jpeg`, `image/png`, `image/webp`, `image/svg+xml` |
+| `Data` | `varbinary(max)` | NOT NULL | Hasta 5 MB |
+
+Va en tabla aparte para que avisar, entregar o descartar no arrastren cientos
+de KB que esas escrituras no tocan. Es la **cuarta excepción** a la regla de no
+navegar en un filtro global: no tiene `PropertyId`, filtra por el de su objeto,
+y sin ese filtro EF Core avisa con `EF10622`.
+
+**Es la primera vez que la base guarda bytes de una imagen.** `core.UnitImages`
+solo guarda URLs. Si un día llega un almacén de ficheros, esta tabla es la que
+se migra a él.
+
+### La semilla de objetos perdidos
+
+`DatabaseSeeder.CompleteLostPropertyAsync` siembra los 8 hallazgos de
+`LostPropertyMockService`, 3 de ellos con foto. **Las estancias del mock no se
+copian**: citaba `AUR-2026-0093` y `AUR-2026-0095`, que en la base son reservas
+futuras. Cada hallazgo vinculado se ata a una estancia real que estaba en curso
+el día que se encontró (o, si no hay ninguna, a la última que había terminado),
+y su unidad pasa a ser la de esa estancia. Quedan 6 vinculados.

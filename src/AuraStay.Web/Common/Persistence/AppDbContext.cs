@@ -100,6 +100,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<LuggageTag> LuggageTags => Set<LuggageTag>();
     public DbSet<LuggageTicket> LuggageTickets => Set<LuggageTicket>();
     public DbSet<LuggagePiece> LuggagePieces => Set<LuggagePiece>();
+    public DbSet<LostItem> LostItems => Set<LostItem>();
+    public DbSet<LostItemPhoto> LostItemPhotos => Set<LostItemPhoto>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -196,6 +198,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         // ocupados que no son suyos.
         b.Entity<LuggagePiece>().HasQueryFilter(x =>
             _tenant.IsSuperAdmin || x.Ticket!.PropertyId == _tenant.PropertyId);
+
+        // Objetos perdidos: historial, así que sin soft delete. Un objeto
+        // devuelto o donado se queda como constancia.
+        b.Entity<LostItem>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+
+        // Las fotos son la cuarta excepción a la regla de no navegar, por lo
+        // mismo que las piezas: cuelgan de su objeto sin PropertyId propio, y
+        // sin filtro EF Core avisa con EF10622.
+        b.Entity<LostItemPhoto>().HasQueryFilter(x =>
+            _tenant.IsSuperAdmin || x.Item!.PropertyId == _tenant.PropertyId);
 
         // ── Sin filtro global, a propósito ──
         //

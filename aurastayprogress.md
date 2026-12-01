@@ -1,8 +1,14 @@
 # AuraStay — Progreso
 
-**Última sesión:** 30 de noviembre de 2026 (noche, continuación de frontend con Codex)
-**Estado al cierre:** compila con 0 errores y 0 warnings · 999/999 tests en verde
-**Último ajuste funcional:** cuatro vistas nuevas completas contra mocks locales:
+**Última sesión:** 1 de diciembre de 2026
+**Estado al cierre:** compila con 0 errores y 0 warnings · 1007/1007 tests en verde
+**Último ajuste funcional:** **Objetos perdidos deja de vivir en memoria**
+(apartado 36): `ops.LostItems` y `ops.LostItemPhotos`, octava migración,
+`LostPropertyService` y semilla. Las reglas se comparten con el mock en
+`LostPropertyRules`. **Falta la prueba pulsando en el navegador.** Las otras
+tres pantallas de Codex siguen sobre su mock.
+
+**Entrega de frontend anterior:** cuatro vistas nuevas completas contra mocks locales:
 **Objetos perdidos, Notificaciones y webhooks, Dispositivos y hardware IoT,
 y Usuarios y roles**. Menú habilitado, rutas compatibles, formularios,
 simuladores y pruebas de interacción; **todavía sin conexión a persistencia,
@@ -67,6 +73,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 30 de noviembre de 2026 (noche) | 31 · Buscadores con freno en las trece barras · 32 · Guardaequipaje NFC/QR | Sobre `develop` |
 | 30 de noviembre de 2026 (madrugada) | 33 · Las tablas del guardaequipaje (esquema `ops`, séptima migración) y el README puesto al día · 34 · El guardaequipaje deja de vivir en memoria | Sobre `develop` |
 | 30 de noviembre de 2026 (noche, continuación con Codex) | 35 · Frontend de Objetos perdidos, Notificaciones, Dispositivos y Usuarios y roles; contratos para integrar | Sobre `develop`; commit de Claude el 1 de diciembre |
+| 1 de diciembre de 2026 | 36 · Objetos perdidos contra SQL (octava migración) | Sobre `develop` |
 
 ---
 
@@ -3712,3 +3719,112 @@ usuario lo había pedido así; el usuario lo desmiente: la instrucción era
 subirlos. Los commitea Claude el 1 de diciembre de 2026, después de revisar
 la entrega, comprobar la regla del idioma y volver a pasar la suite
 (999/999).
+
+---
+
+## 36 · Objetos perdidos deja de vivir en memoria
+
+Primera de las cuatro pantallas de Codex conectada a la base. Va primero
+porque es la más limpia: una tabla nueva en `ops`, sin Identity de por medio.
+El orden de las otras tres está al final del apartado.
+
+### Las reglas, escritas una sola vez
+
+El apartado 34 dejó anotado un problema: en el guardaequipaje las reglas
+quedaron escritas dos veces, en el mock y en el servicio sobre SQL, y las
+pruebas, que ejercitan el mock, dejaron de cubrir el código que se ejecuta.
+Aquí no se repite. Todo lo que valida —campos obligatorios, plazos, lugar,
+caja fuerte para lo de alto valor, aviso con contacto, entrega con
+identificación, descarte solo vencido y con motivo— está en
+**`LostPropertyRules`**, una clase estática pura. El mock y
+`LostPropertyService` llaman a esas funciones, así que **las 7 pruebas de
+Codex prueban también el servicio real**. Las tablas de traducción entre las
+etiquetas de la pantalla («Correo», «Envío por paquetería») y los enums de la
+base viven en el mismo sitio, para que los dos no puedan discrepar.
+
+Al sacarlas se añadió una regla que el mock no tenía: el método de entrega
+tiene que ser uno de los dos conocidos. En el mock daba igual, pero en la base
+es un enum y una cadena desconocida no tiene a qué traducirse.
+
+### El esquema
+
+`ops.LostItems` y `ops.LostItemPhotos`; el detalle está en `staydatabase.md`,
+sección 11. Las decisiones que importan:
+
+- **Sin columna de estado**, como el folio del guardaequipaje: se deduce de qué
+  marca de tiempo está llena. Cinco CHECK impiden las combinaciones absurdas,
+  por ejemplo un objeto devuelto y además donado, o una entrega sin
+  identificación.
+- **El huésped no se copia.** Sale de la reserva, así que si recepción corrige
+  el teléfono, el aviso va al corregido.
+- **El lugar es una FK a `core.Units` o un texto de área común**, uno de los
+  dos. Las áreas (`Beach Club`, `Lobby`…) no existen en ningún otro sitio del
+  modelo y no justifican tabla.
+- **La foto va en tabla aparte, como bytes.** Es la primera vez que la base
+  guarda una imagen: `core.UnitImages` solo guarda URLs. Avisar, entregar o
+  descartar no la cargan. Si llega un almacén de ficheros, esta es la tabla
+  que se migra a él.
+
+### Un fallo mío, y lo destapó la semilla
+
+Al escribir las reglas puse que un hallazgo en un área común perdía el vínculo
+con la estancia: «en la alberca no hay huésped al que avisar». Es falso, y el
+propio mock de Codex lo decía: `OP-0113` son unas gafas del Beach Club con su
+dueño identificado. Lo vi al consultar las filas sembradas y lo quité. Un área
+común también admite estancia.
+
+### Lo que cambió en la pantalla
+
+- La página inyecta `LostPropertyService` en vez de construir el mock con `new`.
+- **Las unidades salen de `core.Units`.** El mock tenía cinco nombres fijos
+  («Habitación 204», «Loft Marea»…) que en la base no existen. `PropertyEditor`
+  las recibe por parámetro, y el borrador nuevo nace en la primera unidad real.
+- **Las estancias para vincular son reales**: las que ya empezaron y acabaron
+  hace como mucho 30 días. Una reserva futura no puede haber olvidado nada.
+- **Dos textos que mentían.** «Datos de demostración · Cambios en memoria»
+  pasa a «Guardado en la base de datos». El distintivo de n8n decía
+  «Conectado»; ahora dice «Sin conectar», porque el aviso queda registrado en
+  la fila pero **nadie lo envía todavía**.
+
+### La semilla
+
+8 hallazgos, 3 con foto, traducidos del mock. Lo que no se copió son las
+estancias: el mock citaba `AUR-2026-0093` y `AUR-2026-0095`, que en la base son
+reservas *futuras*. Cada hallazgo vinculado se ata a una estancia real que
+estaba en curso el día que se encontró y toma la unidad de esa estancia. Quedan
+6 vinculados. Es el mismo problema que tuvo la semilla del guardaequipaje con
+los nombres, resuelto con el mismo criterio. Se comprobó con `SELECT` que las
+fechas de hallazgo caen dentro de la estancia vinculada; en un caso cae dos
+días después de la salida, que es el criterio de respaldo («la última que
+había terminado»).
+
+### Lo que no se comprobó
+
+**La pantalla no se probó pulsando.** La extensión de Chrome no estaba
+conectada y la contraseña de desarrollo de `recepcion@aura-cabanas.test` no
+está apuntada en ningún sitio. Queda comprobado que compila, que la migración
+crea las dos tablas, que la semilla escribe lo esperado y que las 1007 pruebas
+pasan. **Falta registrar un objeto, recargar la página y ver que sigue ahí**,
+que es la única prueba que distingue esto de un mock.
+
+En el editor sigue el selector «Imágenes mock», que fue útil para la demo y en
+producción sobra. No se quitó porque es una decisión de diseño.
+
+### Siguientes, por este orden
+
+1. **Notificaciones.** `notify.Notifications` y `notify.NotificationTemplates`
+   existen. Faltan tablas para las reglas de evento, los endpoints de webhook y
+   sus entregas, que la pantalla de Codex pinta y la base no tiene.
+2. **Dispositivos.** Antes de crear tablas hay que decidir qué pasa con los
+   tags: `ops.LuggageTags` ya es el inventario real, y el mock de Dispositivos
+   lleva otro de 40 con estados propios. Dos inventarios acabarían
+   contradiciéndose.
+3. **Usuarios y roles.** Es la de más riesgo: roles personalizados y permisos
+   por módulo no existen en `auth`, y conectarla de verdad significa
+   autorización en el servidor, no solo chips en la pantalla. El PIN no puede
+   guardarse en texto plano.
+
+### Estado
+
+0 errores, 0 warnings, **1007/1007 pruebas en verde** (8 nuevas en
+`LostPropertyRulesTests`) y el grep de idioma sin resultados.

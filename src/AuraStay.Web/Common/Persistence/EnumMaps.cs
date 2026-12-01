@@ -133,6 +133,17 @@ public static class EnumMaps
         (Domain.StorageMoment.PostCheckOut, "post_check_out"),
         (Domain.StorageMoment.Temporary, "temporary"));
 
+    public static readonly ValueConverter<LostItemCategory, string> LostItemCategory = For(
+        (Domain.LostItemCategory.Electronics, "electronics"),
+        (Domain.LostItemCategory.Documents, "documents"),
+        (Domain.LostItemCategory.Clothing, "clothing"),
+        (Domain.LostItemCategory.Jewelry, "jewelry"),
+        (Domain.LostItemCategory.Other, "other"));
+
+    public static readonly ValueConverter<LostItemDelivery, string> LostItemDelivery = For(
+        (Domain.LostItemDelivery.InPerson, "in_person"),
+        (Domain.LostItemDelivery.Courier, "courier"));
+
     public static readonly ValueConverter<NotifyChannel, string> NotifyChannel = For(
         (Domain.NotifyChannel.Email, "email"),
         (Domain.NotifyChannel.WhatsApp, "whatsapp"),

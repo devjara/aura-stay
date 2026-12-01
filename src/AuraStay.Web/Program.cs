@@ -25,6 +25,7 @@ using AuraStay.Web.Features.Hospitality.Units.Services;
 using AuraStay.Web.Features.Restaurant.Menus.Services;
 using AuraStay.Web.Features.Restaurant.TableBookings.Services;
 using AuraStay.Web.Features.Luggage.Storage.Services;
+using AuraStay.Web.Features.Luggage.LostProperty.Services;
 using BlazorColorPicker;
 
 namespace AuraStay.Web
@@ -281,6 +282,12 @@ builder.Services.AddScoped<IcalSyncService>();
             // disponibilidad— y porque es el banco de pruebas de las reglas
             // del mostrador. Un registro que nadie resuelve es justo lo que
             // hace pensar que la pantalla sigue leyendo del mock.
+
+            // Objetos perdidos, contra ops.LostItems. Mismo caso que el
+            // guardaequipaje: LostPropertyMockService no se registra, solo lo
+            // construye la semilla. Las reglas viven en LostPropertyRules y las
+            // usan los dos, para que las pruebas del mock cubran tambien esto.
+            builder.Services.AddScoped<LostPropertyService>();
 
             // Reglas de tarifa contra core.RateRules.
             // Scoped como los demas, y por un motivo extra: lleva una

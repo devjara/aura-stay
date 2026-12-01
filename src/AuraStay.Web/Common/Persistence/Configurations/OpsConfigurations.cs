@@ -133,3 +133,100 @@ public sealed class LuggagePieceConfiguration : IEntityTypeConfiguration<Luggage
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+// ─────────────────────── ops: objetos perdidos ───────────────────────
+
+public sealed class LostItemConfiguration : IEntityTypeConfiguration<LostItem>
+{
+    public void Configure(EntityTypeBuilder<LostItem> b)
+    {
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.Code).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Description).HasMaxLength(120).IsRequired();
+        b.Property(x => x.Category).HasConversion(EnumMaps.LostItemCategory).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Area).HasMaxLength(60);
+        b.Property(x => x.FoundBy).HasMaxLength(80).IsRequired();
+        b.Property(x => x.StorageLocation).HasMaxLength(120).IsRequired();
+
+        b.Property(x => x.NotifyChannel).HasConversion(EnumMaps.NotifyChannel).HasMaxLength(20);
+        b.Property(x => x.NotificationMessage).HasMaxLength(2000);
+        b.Property(x => x.DeliveryMethod).HasConversion(EnumMaps.LostItemDelivery).HasMaxLength(20);
+        b.Property(x => x.ReceivedBy).HasMaxLength(100);
+        b.Property(x => x.ReceiverIdentification).HasMaxLength(100);
+        b.Property(x => x.ClaimNotes).HasMaxLength(1000);
+        b.Property(x => x.DisposalReason).HasMaxLength(1000);
+
+        b.Property(x => x.FoundAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.NotifiedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.ClaimedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.DisposedAtUtc).HasColumnType("datetime2(3)");
+
+        b.HasIndex(x => new { x.PropertyId, x.Code }).IsUnique();
+
+        // La bandeja abre en «en resguardo», que es lo único que se mueve; el
+        // histórico de devueltos y donados solo crece. Mismo recurso que los
+        // folios del guardaequipaje.
+        b.HasIndex(x => new { x.PropertyId, x.FoundAtUtc })
+            .HasFilter("[ClaimedAtUtc] IS NULL AND [DisposedAtUtc] IS NULL");
+
+        b.ToTable("LostItems", "ops", t =>
+        {
+            t.HasCheckConstraint("CK_LostItems_Retention", "[RetentionDays] IN (30, 60, 90)");
+
+            // Exactamente un lugar: o una unidad o un área común. Ninguno
+            // sería un hallazgo sin sitio; los dos, uno que no se sabe dónde
+            // fue.
+            t.HasCheckConstraint("CK_LostItems_Place",
+                "([UnitId] IS NULL AND [Area] IS NOT NULL) OR ([UnitId] IS NOT NULL AND [Area] IS NULL)");
+
+            // Un objeto se devuelve o se descarta, no las dos cosas.
+            t.HasCheckConstraint("CK_LostItems_Closed",
+                "[ClaimedAtUtc] IS NULL OR [DisposedAtUtc] IS NULL");
+
+            // Cada cierre lleva su justificante: sin él, la fila no explica
+            // dónde está el objeto.
+            t.HasCheckConstraint("CK_LostItems_Claim",
+                "[ClaimedAtUtc] IS NULL OR ([ReceivedBy] IS NOT NULL AND [ReceiverIdentification] IS NOT NULL AND [DeliveryMethod] IS NOT NULL)");
+            t.HasCheckConstraint("CK_LostItems_Disposal",
+                "[DisposedAtUtc] IS NULL OR [DisposalReason] IS NOT NULL");
+        });
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Restrict: las unidades no se borran, se dan de baja con soft delete.
+        b.HasOne(x => x.Unit)
+            .WithMany()
+            .HasForeignKey(x => x.UnitId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // SetNull, como el guardaequipaje: borrar una reserva no puede hacer
+        // desaparecer un objeto que está físicamente en el almacén.
+        b.HasOne(x => x.Booking)
+            .WithMany()
+            .HasForeignKey(x => x.BookingId)
+            .OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+public sealed class LostItemPhotoConfiguration : IEntityTypeConfiguration<LostItemPhoto>
+{
+    public void Configure(EntityTypeBuilder<LostItemPhoto> b)
+    {
+        b.ToTable("LostItemPhotos", "ops");
+
+        b.HasKey(x => x.LostItemId);
+        b.Property(x => x.ContentType).HasMaxLength(40).IsRequired();
+        b.Property(x => x.Data).IsRequired();
+
+        // Cascade: una foto no significa nada sin su objeto.
+        b.HasOne(x => x.Item)
+            .WithOne(x => x.Photo)
+            .HasForeignKey<LostItemPhoto>(x => x.LostItemId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
