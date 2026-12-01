@@ -94,6 +94,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     // notify
     public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<EventRule> EventRules => Set<EventRule>();
+    public DbSet<WebhookEndpoint> WebhookEndpoints => Set<WebhookEndpoint>();
+    public DbSet<WebhookSubscription> WebhookSubscriptions => Set<WebhookSubscription>();
+    public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
 
     // ops
     public DbSet<StorageRack> StorageRacks => Set<StorageRack>();
@@ -159,6 +163,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         b.Entity<PrivateEventInquiry>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<NotificationTemplate>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<Notification>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<EventRule>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<WebhookEndpoint>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<WebhookDelivery>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+
+        // Las suscripciones son la quinta excepción a la regla de no navegar:
+        // cuelgan de su endpoint sin PropertyId propio. Sin filtro, un
+        // `db.WebhookSubscriptions` suelto —que es como se busca a quién mandar
+        // un evento— devolvería los endpoints de otra propiedad.
+        b.Entity<WebhookSubscription>().HasQueryFilter(x =>
+            _tenant.IsSuperAdmin || x.Endpoint!.PropertyId == _tenant.PropertyId);
 
         // El pool de tags no lleva soft delete: un tag que se rompe se apaga
         // con IsActive, no se borra, porque los folios viejos siguen

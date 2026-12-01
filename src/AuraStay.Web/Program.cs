@@ -26,6 +26,7 @@ using AuraStay.Web.Features.Restaurant.Menus.Services;
 using AuraStay.Web.Features.Restaurant.TableBookings.Services;
 using AuraStay.Web.Features.Luggage.Storage.Services;
 using AuraStay.Web.Features.Luggage.LostProperty.Services;
+using AuraStay.Web.Features.Notifications.Center.Services;
 using BlazorColorPicker;
 
 namespace AuraStay.Web
@@ -288,6 +289,23 @@ builder.Services.AddScoped<IcalSyncService>();
             // construye la semilla. Las reglas viven en LostPropertyRules y las
             // usan los dos, para que las pruebas del mock cubran tambien esto.
             builder.Services.AddScoped<LostPropertyService>();
+
+            // Centro de notificaciones, contra notify.* y contra n8n de verdad.
+            //
+            // El cliente de webhooks NO sigue redirecciones y su ConnectCallback
+            // solo abre sockets contra IPs publicas: la URL la escribe quien da
+            // de alta el endpoint, y sin esa barrera el servidor se podria
+            // apuntar contra localhost, la red del hotel o los metadatos de la
+            // nube. Se comprueba al conectar y no antes, para que un DNS que
+            // cambia de respuesta no se cuele entre la comprobacion y el envio.
+            builder.Services.AddHttpClient(WebhookSender.ClientName, c => c.Timeout = WebhookSender.Timeout)
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+                {
+                    AllowAutoRedirect = false,
+                    ConnectCallback = WebhookSender.ConnectPublicOnlyAsync
+                });
+            builder.Services.AddScoped<WebhookSender>();
+            builder.Services.AddScoped<NotificationCenterService>();
 
             // Reglas de tarifa contra core.RateRules.
             // Scoped como los demas, y por un motivo extra: lleva una

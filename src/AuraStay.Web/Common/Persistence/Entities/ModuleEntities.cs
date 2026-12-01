@@ -235,8 +235,120 @@ public class Notification
     /// <summary>Reserva, evento o reserva de mesa, para navegar al clic.</summary>
     public Guid? RelatedEntityId { get; set; }
 
+    /// <summary>
+    /// El folio legible del registro: <c>AUR-2026-0087</c>, <c>OP-0112</c>.
+    /// </summary>
+    /// <remarks>
+    /// Añadido el 1 de diciembre de 2026 para el centro de notificaciones.
+    /// <see cref="RelatedEntityId"/> sirve para navegar pero no se puede
+    /// enseñar, y sacar el folio de él obligaría a saber en qué tabla buscar
+    /// según el tipo de evento. Es un <i>snapshot</i>: la alerta dice el folio
+    /// que tenía el registro cuando ocurrió.
+    /// </remarks>
+    public string? ReferenceCode { get; set; }
+
     public NotifyStatus Status { get; set; }
     public string? ErrorMessage { get; set; }
     public DateTime? ReadAtUtc { get; set; }
     public DateTime CreatedAtUtc { get; set; }
+}
+
+/// <summary>
+/// Qué canales tiene encendidos un evento en una propiedad.
+/// </summary>
+/// <remarks>
+/// Los eventos en sí no están en la base: son código
+/// (<c>NotificationCatalog</c>), porque solo existe un evento si algo del
+/// programa lo dispara. Sin fila para un evento valen los canales por defecto
+/// del catálogo; la fila aparece la primera vez que alguien toca un
+/// interruptor.
+/// </remarks>
+public class EventRule
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+
+    /// <summary><c>booking.confirmed</c>. Una sola fila por evento y propiedad.</summary>
+    public string EventType { get; set; } = "";
+
+    public bool PanelEnabled { get; set; }
+    public bool EmailEnabled { get; set; }
+    public bool WebhookEnabled { get; set; }
+}
+
+/// <summary>Un receptor de webhooks, normalmente un flujo de n8n.</summary>
+public class WebhookEndpoint
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public string Name { get; set; } = "";
+
+    /// <summary>Siempre HTTPS. Que no apunte a una dirección interna se comprueba al conectar.</summary>
+    public string Url { get; set; } = "";
+
+    /// <summary>
+    /// El secreto de firma, <b>cifrado</b> con Data Protection.
+    /// </summary>
+    /// <remarks>
+    /// Cifrado y no con hash, porque hay que poder recuperarlo para firmar
+    /// cada envío. Si las claves de Data Protection se pierden, el secreto
+    /// deja de poder leerse y hay que generar otro: es el precio de no tenerlo
+    /// en claro en una copia de seguridad.
+    /// </remarks>
+    public string ProtectedSecret { get; set; } = "";
+
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>Lo que respondió la última vez. <c>0</c> si no respondió; <c>null</c> si nunca se probó.</summary>
+    public int? LastHttpStatus { get; set; }
+
+    public DateTime? LastTriggeredAtUtc { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+
+    public ICollection<WebhookSubscription> Subscriptions { get; set; } = [];
+}
+
+/// <summary>Un evento al que está suscrito un endpoint.</summary>
+public class WebhookSubscription
+{
+    public Guid WebhookEndpointId { get; set; }
+    public string EventType { get; set; } = "";
+
+    public WebhookEndpoint? Endpoint { get; set; }
+}
+
+/// <summary>
+/// Un envío a un webhook, salga bien o mal.
+/// </summary>
+/// <remarks>
+/// <b>Sobrevive al endpoint.</b> Borrar un endpoint deja su historial con la FK
+/// en <c>null</c> y el nombre copiado en <see cref="EndpointName"/>: lo que se
+/// le mandó a n8n sigue siendo un hecho aunque el receptor ya no exista.
+/// </remarks>
+public class WebhookDelivery
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public Guid? WebhookEndpointId { get; set; }
+
+    /// <summary>Copia del nombre del endpoint en el momento del envío.</summary>
+    public string EndpointName { get; set; } = "";
+
+    public string EventType { get; set; } = "";
+
+    /// <summary>El cuerpo exacto que se envió y se firmó. Un reintento manda este mismo.</summary>
+    public string Payload { get; set; } = "";
+
+    /// <summary><c>0</c> si no hubo respuesta: caído, sin DNS, destino bloqueado o fuera de plazo.</summary>
+    public int HttpStatus { get; set; }
+
+    public int LatencyMs { get; set; }
+    public int Attempts { get; set; } = 1;
+
+    /// <summary>Qué respondió antes del último reintento.</summary>
+    public int? PreviousHttpStatus { get; set; }
+
+    public string? ErrorMessage { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime? RetriedAtUtc { get; set; }
 }

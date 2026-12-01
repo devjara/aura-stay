@@ -1,0 +1,502 @@
+using System.Security.Cryptography;
+using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Features.Notifications.Center.Models;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using E = AuraStay.Web.Common.Persistence.Entities;
+
+namespace AuraStay.Web.Features.Notifications.Center.Services;
+
+/// <summary>
+/// El centro de notificaciones contra SQL Server y contra n8n de verdad.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>Misma superficie pública que <see cref="NotificationCenterMockService"/></b>.
+/// Lo que cambia es que ya nada está simulado salvo lo que se dice:
+/// </para>
+/// <list type="bullet">
+/// <item><b>Panel:</b> filas <c>in_app</c> de <c>notify.Notifications</c>.</item>
+/// <item><b>Webhooks:</b> POST firmado de verdad, vía <see cref="WebhookSender"/>,
+/// y el resultado real queda en <c>notify.WebhookDeliveries</c>.</item>
+/// <item><b>Correo:</b> se encola como fila <c>email</c> en estado
+/// <c>pending</c>. <b>No hay emisor de correo todavía</b>: la fila espera a que
+/// lo haya, y la pantalla lo dice.</item>
+/// </list>
+/// <para>
+/// Ningún evento de los demás módulos se dispara todavía desde aquí: lo único
+/// que emite eventos hoy es el botón «Probar». Conectar cada módulo con
+/// <c>PublishAsync</c> es el paso siguiente.
+/// </para>
+/// </remarks>
+public sealed class NotificationCenterService(
+    AppDbContext db,
+    ITenantContext tenant,
+    IDataProtectionProvider protection,
+    WebhookSender sender,
+    ILogger<NotificationCenterService> log)
+{
+    /// <summary>A quién va el correo de un evento. No hay lista de destinatarios todavía.</summary>
+    public const string StaffRecipient = "rol: staff";
+
+    private readonly IDataProtector _secrets = protection.CreateProtector(SecretPurpose);
+
+    /// <summary>El propósito de Data Protection con el que se cifran los secretos. Cambiarlo los invalida todos.</summary>
+    public const string SecretPurpose = "AuraStay.Notifications.WebhookSecret.v1";
+
+    // ──────────────────────────────── lectura ────────────────────────────────
+
+    public async Task<IReadOnlyList<AlertCard>> GetAlertsAsync(CancellationToken ct = default)
+    {
+        var rows = await db.Notifications
+            .AsNoTracking()
+            .Where(n => n.Channel == NotifyChannel.InApp)
+            .OrderByDescending(n => n.CreatedAtUtc)
+            .ToListAsync(ct);
+
+        return [.. rows.Select(ToAlert)];
+    }
+
+    public async Task<IReadOnlyList<EventRuleRow>> GetRulesAsync(CancellationToken ct = default)
+    {
+        var rows = await db.EventRules.AsNoTracking().ToDictionaryAsync(r => r.EventType, ct);
+
+        return
+        [
+            .. NotificationCatalog.Events.Select(e =>
+            {
+                rows.TryGetValue(e.Key, out var row);
+                return new EventRuleRow
+                {
+                    Key = e.Key, Name = e.Name, Group = e.Group, Module = e.Module,
+                    Destination = e.Destination, Code = e.SampleCode, SampleJson = e.SampleJson,
+
+                    // Sin fila, los canales por defecto del catálogo.
+                    Panel = row?.PanelEnabled ?? e.Panel,
+                    Email = row?.EmailEnabled ?? e.Email,
+                    Webhook = row?.WebhookEnabled ?? e.Webhook
+                };
+            })
+        ];
+    }
+
+    public async Task<IReadOnlyList<WebhookEndpointCard>> GetEndpointsAsync(CancellationToken ct = default)
+    {
+        var rows = await db.WebhookEndpoints
+            .AsNoTracking()
+            .Include(x => x.Subscriptions)
+            .OrderBy(x => x.CreatedAtUtc)
+            .ToListAsync(ct);
+
+        return [.. rows.Select(ToCard)];
+    }
+
+    public async Task<IReadOnlyList<WebhookDeliveryRow>> GetDeliveriesAsync(CancellationToken ct = default)
+    {
+        var rows = await db.WebhookDeliveries
+            .AsNoTracking()
+            .OrderByDescending(x => x.RetriedAtUtc ?? x.CreatedAtUtc)
+            .Take(200)
+            .ToListAsync(ct);
+
+        return
+        [
+            .. rows.Select(x => new WebhookDeliveryRow
+            {
+                Id = x.Id,
+                EndpointId = x.WebhookEndpointId ?? Guid.Empty,
+                EndpointName = x.EndpointName,
+                Event = x.EventType,
+                Payload = x.Payload,
+                CreatedAtUtc = Utc(x.CreatedAtUtc),
+                HttpStatus = x.HttpStatus,
+                LatencyMs = x.LatencyMs,
+                Attempts = x.Attempts,
+                PreviousHttpStatus = x.PreviousHttpStatus,
+                RetriedAtUtc = x.RetriedAtUtc is { } r ? Utc(r) : null
+            })
+        ];
+    }
+
+    public async Task<NotificationKpis> GetKpisAsync(CancellationToken ct = default)
+    {
+        var since = DateTime.UtcNow.AddHours(-24);
+
+        var unread = await db.Notifications.CountAsync(n => n.Channel == NotifyChannel.InApp && n.ReadAtUtc == null, ct);
+        var rules = await GetRulesAsync(ct);
+        var endpoints = await db.WebhookEndpoints.Select(x => new { x.IsActive, x.LastHttpStatus }).ToListAsync(ct);
+        var recent = await db.WebhookDeliveries
+            .Where(x => (x.RetriedAtUtc ?? x.CreatedAtUtc) >= since)
+            .Select(x => x.HttpStatus)
+            .ToListAsync(ct);
+
+        return new NotificationKpis(
+            unread,
+            rules.Count(r => r.Active),
+            rules.Count,
+            endpoints.Count(x => x.IsActive && x.LastHttpStatus is >= 200 and < 300),
+            endpoints.Count,
+            recent.Count(s => s is >= 200 and < 300),
+            recent.Count(s => s is < 200 or >= 300));
+    }
+
+    // ──────────────────────────────── alertas ────────────────────────────────
+
+    public async Task SetReadAsync(Guid id, bool read, CancellationToken ct = default)
+    {
+        var row = await db.Notifications.FirstOrDefaultAsync(n => n.Id == id, ct)
+            ?? throw new InvalidOperationException("No se encontró la alerta.");
+
+        row.ReadAtUtc = read ? DateTime.UtcNow : null;
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task MarkAllReadAsync(CancellationToken ct = default)
+    {
+        // ExecuteUpdate y no cargar las filas: puede haber cientos, y aquí no
+        // hay interceptor ni regla que necesite verlas una a una.
+        await db.Notifications
+            .Where(n => n.Channel == NotifyChannel.InApp && n.ReadAtUtc == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(n => n.ReadAtUtc, DateTime.UtcNow), ct);
+    }
+
+    // ──────────────────────────────── reglas ────────────────────────────────
+
+    public async Task SetRuleChannelAsync(RuleChannelChange change, CancellationToken ct = default)
+    {
+        var definition = NotificationCatalog.Find(change.Event)
+            ?? throw new InvalidOperationException("No se encontró el evento.");
+
+        var row = await db.EventRules.FirstOrDefaultAsync(r => r.EventType == change.Event, ct);
+        if (row is null)
+        {
+            // La primera vez que se toca, la fila nace con los valores por
+            // defecto y luego se aplica el cambio: así no se apagan de golpe
+            // los otros dos canales.
+            row = new E.EventRule
+            {
+                Id = Guid.CreateVersion7(),
+                PropertyId = PropertyId,
+                EventType = definition.Key,
+                PanelEnabled = definition.Panel,
+                EmailEnabled = definition.Email,
+                WebhookEnabled = definition.Webhook
+            };
+            db.EventRules.Add(row);
+        }
+
+        switch (change.Channel)
+        {
+            case NotificationChannel.Panel: row.PanelEnabled = change.Enabled; break;
+            case NotificationChannel.Email: row.EmailEnabled = change.Enabled; break;
+            case NotificationChannel.Webhook: row.WebhookEnabled = change.Enabled; break;
+        }
+
+        await db.SaveChangesAsync(ct);
+        log.LogInformation("Regla de notificación {Event}: {Channel} = {Enabled}.", change.Event, change.Channel, change.Enabled);
+    }
+
+    /// <summary>
+    /// Dispara un evento de prueba por sus canales encendidos.
+    /// </summary>
+    /// <returns>A cuántos webhooks se envió.</returns>
+    public async Task<int> TestRuleAsync(string key, CancellationToken ct = default)
+    {
+        var rule = (await GetRulesAsync(ct)).FirstOrDefault(r => r.Key == key)
+            ?? throw new InvalidOperationException("No se encontró el evento.");
+
+        if (!rule.Active)
+            throw new InvalidOperationException("Activa al menos un canal para probar este evento.");
+
+        return await PublishAsync(rule, $"Prueba · {rule.Name}", $"Evento de prueba para {rule.Code}.", rule.Code, null, rule.SampleJson, isTest: true, ct);
+    }
+
+    /// <summary>
+    /// Emite un evento por los canales que tenga encendidos la propiedad.
+    /// </summary>
+    /// <remarks>
+    /// Es la puerta por la que deberán entrar los demás módulos. Hoy solo la
+    /// usa la prueba de la pantalla.
+    /// </remarks>
+    private async Task<int> PublishAsync(EventRuleRow rule, string title, string message, string? code, Guid? relatedId, string payload, bool isTest, CancellationToken ct)
+    {
+        if (rule.Panel)
+            db.Notifications.Add(NewNotification(NotifyChannel.InApp, NotifyStatus.Sent, rule.Key, title, message, code, relatedId));
+
+        if (rule.Email)
+            db.Notifications.Add(NewNotification(NotifyChannel.Email, NotifyStatus.Pending, rule.Key, title, message, code, relatedId));
+
+        await db.SaveChangesAsync(ct);
+
+        if (!rule.Webhook)
+            return 0;
+
+        var targets = await db.WebhookEndpoints
+            .Where(x => x.IsActive && x.Subscriptions.Any(s => s.EventType == rule.Key))
+            .ToListAsync(ct);
+
+        foreach (var endpoint in targets)
+            await DeliverAsync(endpoint, rule.Key, payload, ct);
+
+        log.LogInformation("Evento {Event}{Test} emitido: panel={Panel} correo={Email} webhooks={Hooks}.",
+            rule.Key, isTest ? " (prueba)" : "", rule.Panel, rule.Email, targets.Count);
+
+        return targets.Count;
+    }
+
+    // ──────────────────────────────── endpoints ────────────────────────────────
+
+    public async Task SetEndpointActiveAsync(Guid id, bool active, CancellationToken ct = default)
+    {
+        var row = await RequireEndpointAsync(id, ct);
+        row.IsActive = active;
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<WebhookEndpointCard> SaveEndpointAsync(WebhookEndpointCard draft, CancellationToken ct = default)
+    {
+        var clean = NotificationRules.NormalizeEndpoint(draft);
+
+        var row = await db.WebhookEndpoints.Include(x => x.Subscriptions).FirstOrDefaultAsync(x => x.Id == clean.Id, ct);
+        if (row is null)
+        {
+            row = new E.WebhookEndpoint { Id = clean.Id == Guid.Empty ? Guid.CreateVersion7() : clean.Id, PropertyId = PropertyId, CreatedAtUtc = DateTime.UtcNow };
+            db.WebhookEndpoints.Add(row);
+        }
+        else if (row.Url != clean.Url)
+        {
+            // Otro destino: lo que respondió el anterior ya no dice nada.
+            row.LastHttpStatus = null;
+            row.LastTriggeredAtUtc = null;
+        }
+
+        row.Name = clean.Name;
+        row.Url = clean.Url;
+        row.ProtectedSecret = _secrets.Protect(clean.Secret);
+
+        // Diferencia y no «vaciar y volver a llenar»: la clave es (endpoint,
+        // evento), y borrar y añadir la misma clave en un solo guardado choca
+        // con la identidad que EF ya tiene rastreada.
+        foreach (var gone in row.Subscriptions.Where(s => !clean.Events.Contains(s.EventType)).ToList())
+            row.Subscriptions.Remove(gone);
+        foreach (var key in clean.Events.Where(k => row.Subscriptions.All(s => s.EventType != k)))
+            row.Subscriptions.Add(new E.WebhookSubscription { WebhookEndpointId = row.Id, EventType = key });
+
+        await db.SaveChangesAsync(ct);
+        log.LogInformation("Webhook guardado: {Name} · {Count} eventos.", row.Name, clean.Events.Count);
+
+        return ToCard(row);
+    }
+
+    public async Task DeleteEndpointAsync(Guid id, CancellationToken ct = default)
+    {
+        var row = await RequireEndpointAsync(id, ct);
+        db.WebhookEndpoints.Remove(row);
+        await db.SaveChangesAsync(ct);
+        log.LogInformation("Webhook eliminado: {Name}. Su historial se conserva.", row.Name);
+    }
+
+    /// <summary>
+    /// Prueba un endpoint que todavía no se ha guardado.
+    /// </summary>
+    /// <remarks>
+    /// Envía un <c>ping</c> firmado con el secreto del formulario y <b>no lo
+    /// registra</b>: el endpoint aún no existe, y su historial no puede
+    /// empezar antes que él.
+    /// </remarks>
+    public async Task<EndpointProbeResult> ProbeDraftAsync(WebhookEndpointCard draft, CancellationToken ct = default)
+    {
+        NotificationRules.ValidateEndpoint(draft);
+
+        var body = NotificationDisplay.Payload("ping", new { message = "Prueba de conexión desde AuraStay" });
+        var response = await sender.SendAsync(draft.Url.Trim(), draft.Secret.Trim(), "ping", Guid.CreateVersion7(), body, ct);
+
+        return response.Error is { } error && response.HttpStatus == 0
+            ? throw new InvalidOperationException(error)
+            : new EndpointProbeResult(response.HttpStatus, response.LatencyMs);
+    }
+
+    public async Task<EndpointProbeResult> TestEndpointAsync(Guid id, CancellationToken ct = default)
+    {
+        var row = await db.WebhookEndpoints.Include(x => x.Subscriptions).FirstOrDefaultAsync(x => x.Id == id, ct)
+            ?? throw new InvalidOperationException("El webhook ya no está disponible. El historial se conserva para consulta.");
+
+        if (!row.IsActive)
+            throw new InvalidOperationException("Activa el webhook antes de enviar una prueba.");
+
+        var key = NotificationRules.FirstEvent(ToCard(row));
+        var response = await DeliverAsync(row, key, NotificationCatalog.Find(key)!.SampleJson, ct);
+
+        return new EndpointProbeResult(response.HttpStatus, response.LatencyMs);
+    }
+
+    /// <summary>Prueba todos los endpoints activos.</summary>
+    /// <returns>Cuántos respondieron bien.</returns>
+    public async Task<int> TestConnectionsAsync(CancellationToken ct = default)
+    {
+        var rows = await db.WebhookEndpoints.Include(x => x.Subscriptions).Where(x => x.IsActive).ToListAsync(ct);
+        var ok = 0;
+
+        foreach (var row in rows.Where(r => r.Subscriptions.Count > 0))
+        {
+            var key = NotificationRules.FirstEvent(ToCard(row));
+            if ((await DeliverAsync(row, key, NotificationCatalog.Find(key)!.SampleJson, ct)).Successful)
+                ok++;
+        }
+
+        return ok;
+    }
+
+    /// <summary>
+    /// Vuelve a enviar una entrega fallida, con el mismo cuerpo.
+    /// </summary>
+    /// <remarks>
+    /// Se reescribe la misma fila y no se crea otra: el historial enseña un
+    /// envío con varios intentos, que es lo que pasó. Si vuelve a fallar,
+    /// queda fallida con un intento más.
+    /// </remarks>
+    public async Task RetryAsync(Guid id, CancellationToken ct = default)
+    {
+        var delivery = await db.WebhookDeliveries.FirstOrDefaultAsync(x => x.Id == id, ct)
+            ?? throw new InvalidOperationException("No se encontró el envío.");
+
+        if (delivery.HttpStatus is >= 200 and < 300)
+            throw new InvalidOperationException("Este envío ya fue entregado.");
+
+        var endpoint = delivery.WebhookEndpointId is { } endpointId
+            ? await db.WebhookEndpoints.FirstOrDefaultAsync(x => x.Id == endpointId, ct)
+            : null;
+
+        if (endpoint is null)
+            throw new InvalidOperationException("El webhook ya no está disponible. El historial se conserva para consulta.");
+        if (!endpoint.IsActive)
+            throw new InvalidOperationException("Activa el webhook antes de reintentar.");
+
+        var response = await sender.SendAsync(endpoint.Url, ReadSecret(endpoint), delivery.EventType, delivery.Id, delivery.Payload, ct);
+
+        delivery.PreviousHttpStatus = delivery.HttpStatus;
+        delivery.HttpStatus = response.HttpStatus;
+        delivery.LatencyMs = response.LatencyMs;
+        delivery.ErrorMessage = response.Error;
+        delivery.Attempts++;
+        delivery.RetriedAtUtc = DateTime.UtcNow;
+
+        endpoint.LastHttpStatus = response.HttpStatus;
+        endpoint.LastTriggeredAtUtc = DateTime.UtcNow;
+
+        await db.SaveChangesAsync(ct);
+
+        if (!response.Successful)
+            throw new InvalidOperationException($"El reintento también falló: {response.Error ?? $"HTTP {response.HttpStatus}"}. Queda en el historial con un intento más.");
+    }
+
+    // ──────────────────────────────── internos ───────────────────────────────
+
+    private Guid PropertyId => tenant.PropertyId ?? throw new InvalidOperationException("Selecciona una propiedad antes de configurar notificaciones.");
+
+    private async Task<E.WebhookEndpoint> RequireEndpointAsync(Guid id, CancellationToken ct) =>
+        await db.WebhookEndpoints.FirstOrDefaultAsync(x => x.Id == id, ct)
+        ?? throw new InvalidOperationException("El webhook ya no está disponible. El historial se conserva para consulta.");
+
+    private async Task<WebhookResponse> DeliverAsync(E.WebhookEndpoint endpoint, string key, string payload, CancellationToken ct)
+    {
+        var id = Guid.CreateVersion7();
+        var response = await sender.SendAsync(endpoint.Url, ReadSecret(endpoint), key, id, payload, ct);
+
+        db.WebhookDeliveries.Add(new E.WebhookDelivery
+        {
+            Id = id,
+            PropertyId = endpoint.PropertyId,
+            WebhookEndpointId = endpoint.Id,
+            EndpointName = endpoint.Name,
+            EventType = key,
+            Payload = payload,
+            HttpStatus = response.HttpStatus,
+            LatencyMs = response.LatencyMs,
+            ErrorMessage = response.Error,
+            CreatedAtUtc = DateTime.UtcNow
+        });
+
+        endpoint.LastHttpStatus = response.HttpStatus;
+        endpoint.LastTriggeredAtUtc = DateTime.UtcNow;
+
+        await db.SaveChangesAsync(ct);
+        return response;
+    }
+
+    private E.Notification NewNotification(NotifyChannel channel, NotifyStatus status, string key, string title, string message, string? code, Guid? relatedId) => new()
+    {
+        Id = Guid.CreateVersion7(),
+        PropertyId = PropertyId,
+        Channel = channel,
+        Status = status,
+        EventType = key,
+        Recipient = StaffRecipient,
+        Title = title,
+        MessageBody = message,
+        ReferenceCode = code,
+        RelatedEntityId = relatedId,
+        CreatedAtUtc = DateTime.UtcNow,
+        ErrorMessage = channel == NotifyChannel.Email ? "Sin emisor de correo configurado todavía." : null
+    };
+
+    /// <summary>
+    /// El secreto en claro, o vacío si las claves de Data Protection cambiaron.
+    /// </summary>
+    /// <remarks>
+    /// Vacío y no una excepción: la pantalla tiene que poder abrir el
+    /// endpoint para generarle uno nuevo. Un envío con secreto vacío lleva una
+    /// firma que n8n rechazará, que es lo correcto.
+    /// </remarks>
+    private string ReadSecret(E.WebhookEndpoint endpoint)
+    {
+        try
+        {
+            return _secrets.Unprotect(endpoint.ProtectedSecret);
+        }
+        catch (CryptographicException ex)
+        {
+            log.LogWarning(ex, "No se pudo descifrar el secreto del webhook {Name}; hay que generar otro.", endpoint.Name);
+            return "";
+        }
+    }
+
+    private WebhookEndpointCard ToCard(E.WebhookEndpoint row) => new()
+    {
+        Id = row.Id,
+        Name = row.Name,
+        Url = row.Url,
+        Secret = ReadSecret(row),
+        Events = [.. row.Subscriptions.Select(s => s.EventType)],
+        Active = row.IsActive,
+        LastHttpStatus = row.LastHttpStatus,
+        LastTriggeredAtUtc = row.LastTriggeredAtUtc is { } t ? Utc(t) : null
+    };
+
+    private static AlertCard ToAlert(E.Notification row)
+    {
+        var e = NotificationCatalog.Find(row.EventType);
+        var isTest = row.Title.StartsWith("Prueba · ", StringComparison.Ordinal);
+
+        return new AlertCard
+        {
+            Id = row.Id,
+            Title = row.Title,
+            Message = row.MessageBody,
+            Module = e?.Module ?? "Sistema",
+            Code = row.ReferenceCode ?? "",
+            Destination = e?.Destination ?? "/",
+            EventKey = row.EventType,
+
+            // Una prueba nunca pide acción, aunque el evento real sí la pida.
+            Priority = isTest ? AlertPriority.Informational : e?.Priority ?? AlertPriority.Operational,
+
+            CreatedAtUtc = Utc(row.CreatedAtUtc),
+            IsRead = row.ReadAtUtc.HasValue
+        };
+    }
+
+    /// <summary>EF devuelve <c>Unspecified</c>; la tarjeta calcula «hace N min» contra <c>UtcNow</c>.</summary>
+    private static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
+}

@@ -13,6 +13,10 @@ public sealed record AlertCard
     public string Module { get; init; } = "";
     public string Code { get; init; } = "";
     public string Destination { get; init; } = "";
+
+    /// <summary>El evento que la produjo: <c>booking.confirmed</c>. La semilla lo necesita para no adivinarlo.</summary>
+    public string EventKey { get; init; } = "";
+
     public AlertPriority Priority { get; init; }
     public DateTime CreatedAtUtc { get; init; } = DateTime.UtcNow;
     public bool IsRead { get; set; }

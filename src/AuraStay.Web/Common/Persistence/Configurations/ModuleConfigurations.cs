@@ -293,5 +293,104 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
             .WithMany()
             .HasForeignKey(x => x.TargetUserId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        b.Property(x => x.ReferenceCode).HasMaxLength(40);
+    }
+}
+
+public sealed class EventRuleConfiguration : IEntityTypeConfiguration<EventRule>
+{
+    public void Configure(EntityTypeBuilder<EventRule> b)
+    {
+        b.ToTable("EventRules", "notify");
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.EventType).HasMaxLength(60).IsRequired();
+
+        b.HasIndex(x => new { x.PropertyId, x.EventType }).IsUnique();
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class WebhookEndpointConfiguration : IEntityTypeConfiguration<WebhookEndpoint>
+{
+    public void Configure(EntityTypeBuilder<WebhookEndpoint> b)
+    {
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.Name).HasMaxLength(120).IsRequired();
+        b.Property(x => x.Url).HasMaxLength(500).IsRequired();
+        b.Property(x => x.ProtectedSecret).HasMaxLength(1000).IsRequired();
+        b.Property(x => x.LastTriggeredAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
+
+        b.ToTable("WebhookEndpoints", "notify", t =>
+            t.HasCheckConstraint("CK_WebhookEndpoints_Https", "[Url] LIKE 'https://%'"));
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class WebhookSubscriptionConfiguration : IEntityTypeConfiguration<WebhookSubscription>
+{
+    public void Configure(EntityTypeBuilder<WebhookSubscription> b)
+    {
+        b.ToTable("WebhookSubscriptions", "notify");
+
+        b.HasKey(x => new { x.WebhookEndpointId, x.EventType });
+        b.Property(x => x.EventType).HasMaxLength(60).IsRequired();
+
+        // Al buscar a quién mandar un evento se pregunta por el evento, no
+        // por el endpoint.
+        b.HasIndex(x => x.EventType);
+
+        // Cascade: una suscripción no significa nada sin su endpoint.
+        b.HasOne(x => x.Endpoint)
+            .WithMany(x => x.Subscriptions)
+            .HasForeignKey(x => x.WebhookEndpointId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class WebhookDeliveryConfiguration : IEntityTypeConfiguration<WebhookDelivery>
+{
+    public void Configure(EntityTypeBuilder<WebhookDelivery> b)
+    {
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.EndpointName).HasMaxLength(120).IsRequired();
+        b.Property(x => x.EventType).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Payload).HasColumnType("nvarchar(max)").IsRequired();
+        b.Property(x => x.ErrorMessage).HasMaxLength(500);
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
+        b.Property(x => x.RetriedAtUtc).HasColumnType("datetime2(3)");
+
+        // El historial se lee de lo más reciente hacia atrás, y los KPI cuentan
+        // las últimas 24 horas.
+        b.HasIndex(x => new { x.PropertyId, x.CreatedAtUtc });
+
+        b.ToTable("WebhookDeliveries", "notify", t =>
+            t.HasCheckConstraint("CK_WebhookDeliveries_Attempts", "[Attempts] >= 1"));
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // SetNull: borrar el endpoint no borra lo que se le envió.
+        b.HasOne<WebhookEndpoint>()
+            .WithMany()
+            .HasForeignKey(x => x.WebhookEndpointId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

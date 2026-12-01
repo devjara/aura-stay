@@ -14,9 +14,9 @@
                 </div><div class="fs-11 text-muted mt-1">@Draft.Events.Count de @Rules.Count eventos seleccionados</div></div>
                 <div class="col-12"><div class="form-check form-switch"><input id="webhook-active" type="checkbox" role="switch" class="form-check-input" @bind="Draft.Active" /><label for="webhook-active" class="form-check-label">Webhook activo</label></div></div>
             </div>
-            @if (ProbeResult is not null && _probedUrl == Draft.Url) { <div class="alert alert-success py-2 fs-12 mt-3 mb-0" role="status"><i aria-hidden="true" class="ri-checkbox-circle-line me-1"></i>Respuesta simulada: @ProbeResult</div> }
+            @if (ProbeResult is not null && _probedUrl == Draft.Url) { var ok = Draft.LastHttpStatus is >= 200 and < 300; <div class="alert alert-@(ok ? "success" : "warning") py-2 fs-12 mt-3 mb-0" role="status"><i aria-hidden="true" class="@(ok ? "ri-checkbox-circle-line" : "ri-error-warning-line") me-1"></i>Respuesta del endpoint: @ProbeResult</div> }
             <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap border-top mt-4 pt-3"><button type="button" class="btn btn-sm btn-light" @onclick="ProbeAsync"><i aria-hidden="true" class="ri-flashlight-line me-1"></i>Probar endpoint</button><div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-light" @onclick="OnClose">Cancelar</button><button type="submit" class="btn btn-sm btn-primary">Guardar webhook</button></div></div>
-            <div class="fs-11 text-muted mt-2">Demostración local: la prueba no realiza solicitudes de red.</div>
+            <div class="fs-11 text-muted mt-2">La prueba envía un <code>ping</code> real firmado con este secreto y no queda en el historial.</div>
         </EditForm>
     </ChildContent>
 </NotificationDialog>

@@ -4,6 +4,8 @@ using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using AuraStay.Web.Features.Hospitality.RateRules.Services;
 using AuraStay.Web.Features.Luggage.Storage.Services;
 using AuraStay.Web.Features.Luggage.LostProperty.Services;
+using AuraStay.Web.Features.Notifications.Center.Services;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
 using MAvail = AuraStay.Web.Features.Hospitality.Availability.Models;
@@ -55,6 +57,7 @@ public static class DatabaseSeeder
             await CompleteInquiryGuestsAsync(db, log, ct);
             await CompleteLuggageAsync(db, log, ct);
             await CompleteLostPropertyAsync(db, log, ct);
+            await CompleteNotificationsAsync(db, services, log, ct);
             return;
         }
 
@@ -95,6 +98,10 @@ public static class DatabaseSeeder
         // Objetos perdidos, por el mismo motivo: vinculan sus hallazgos con
         // estancias reales.
         await CompleteLostPropertyAsync(db, log, ct);
+
+        // Notificaciones al final: sus alertas citan reservas, objetos y
+        // folios de equipaje, y toman de ellos los datos reales.
+        await CompleteNotificationsAsync(db, services, log, ct);
     }
 
     // ───────────────────────── Propiedad y usuarios ─────────────────────────
@@ -2187,5 +2194,184 @@ public static class DatabaseSeeder
         log.LogInformation(
             "Objetos perdidos sembrados: {Items} · {Linked} vinculados a una estancia real · {Photos} con foto.",
             rows.Count, rows.Count(r => r.BookingId.HasValue), rows.Count(r => r.Photo is not null));
+    }
+
+    // ─────────────────────────── Notificaciones ───────────────────────────
+
+    /// <summary>
+    /// Siembra el centro de notificaciones desde <see cref="NotificationCenterMockService"/>:
+    /// las 14 reglas, los 2 endpoints de n8n, las 10 alertas del panel y las
+    /// 12 entregas del historial.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Las alertas no se copian tal cual.</b> Nombran huéspedes y unidades
+    /// del mock que no cuadran con los folios que citan: «Camila Toledo en
+    /// Suite Aura» es, en la base, Camila Castro en Suite Poniente. El texto se
+    /// corrige con el dato real de cada folio, igual que hizo la semilla del
+    /// guardaequipaje con los nombres. La reserva de mesa no se toca porque
+    /// las mesas siguen en mock y no hay con qué contrastarla.
+    /// </para>
+    /// <para>
+    /// <b>Los endpoints apuntan a <c>*.aurastay.example</c>, que no existe.</b>
+    /// El historial sembrado dice que respondieron 200, y es solo muestra: en
+    /// cuanto alguien pulse «Probar», el envío real fallará por DNS y el
+    /// endpoint pasará a rojo, que es la verdad. Los secretos se guardan
+    /// cifrados con Data Protection, como los que se den de alta a mano.
+    /// </para>
+    /// </remarks>
+    private static async Task CompleteNotificationsAsync(
+        AppDbContext db,
+        IServiceProvider services,
+        ILogger log,
+        CancellationToken ct)
+    {
+        if (await db.EventRules.AnyAsync(ct) || await db.WebhookEndpoints.AnyAsync(ct))
+        {
+            return;
+        }
+
+        var mock = new NotificationCenterMockService();
+        var protector = services.GetRequiredService<IDataProtectionProvider>()
+            .CreateProtector(NotificationCenterService.SecretPurpose);
+
+        // ── Reglas ──
+        foreach (var rule in await mock.GetRulesAsync())
+        {
+            db.EventRules.Add(new E.EventRule
+            {
+                Id = Guid.CreateVersion7(),
+                PropertyId = SeedIds.Property,
+                EventType = rule.Key,
+                PanelEnabled = rule.Panel,
+                EmailEnabled = rule.Email,
+                WebhookEnabled = rule.Webhook
+            });
+        }
+
+        // ── Endpoints y suscripciones ──
+        var endpoints = await mock.GetEndpointsAsync();
+        foreach (var endpoint in endpoints)
+        {
+            db.WebhookEndpoints.Add(new E.WebhookEndpoint
+            {
+                Id = endpoint.Id,
+                PropertyId = SeedIds.Property,
+                Name = endpoint.Name,
+                Url = endpoint.Url,
+                ProtectedSecret = protector.Protect(endpoint.Secret),
+                IsActive = endpoint.Active,
+                LastHttpStatus = endpoint.LastHttpStatus,
+                LastTriggeredAtUtc = endpoint.LastTriggeredAtUtc,
+                CreatedAtUtc = DateTime.UtcNow,
+                Subscriptions = [.. endpoint.Events.Select(e => new E.WebhookSubscription { WebhookEndpointId = endpoint.Id, EventType = e })]
+            });
+        }
+
+        // ── Historial de entregas ──
+        foreach (var delivery in await mock.GetDeliveriesAsync())
+        {
+            db.WebhookDeliveries.Add(new E.WebhookDelivery
+            {
+                Id = delivery.Id,
+                PropertyId = SeedIds.Property,
+                WebhookEndpointId = delivery.EndpointId,
+                EndpointName = delivery.EndpointName,
+                EventType = delivery.Event,
+                Payload = delivery.Payload,
+                HttpStatus = delivery.HttpStatus,
+                LatencyMs = delivery.LatencyMs,
+                Attempts = delivery.Attempts,
+                ErrorMessage = delivery.Successful ? null : $"HTTP {delivery.HttpStatus}",
+                CreatedAtUtc = delivery.CreatedAtUtc
+            });
+        }
+
+        // ── Alertas del panel, con los datos reales de cada folio ──
+        var bookings = await db.Bookings
+            .Where(b => b.BookingCode == "AUR-2026-0087" || b.BookingCode == "AUR-2026-0091")
+            .Select(b => new { b.Id, b.BookingCode, b.CheckIn, Unit = b.Unit!.Name, Guest = b.Guest == null ? null : b.Guest.FirstName + " " + b.Guest.LastName })
+            .ToDictionaryAsync(b => b.BookingCode, ct);
+
+        // La alerta de cancelación cita AUR-2026-0091, que en la base está
+        // confirmada. Se ata a la última reserva que de verdad se canceló.
+        var cancelled = await db.Bookings
+            .Where(b => b.Status == BookingStatus.Cancelled)
+            .OrderByDescending(b => b.UpdatedAtUtc)
+            .Select(b => new { b.Id, b.BookingCode, b.CheckIn, Unit = b.Unit!.Name, Guest = (string?)null })
+            .FirstOrDefaultAsync(ct);
+
+        var spanish = System.Globalization.CultureInfo.GetCultureInfo("es-MX");
+
+        var lost = await db.LostItems
+            .Where(x => x.Code == "OP-0112")
+            .Select(x => new { x.Id, Place = x.Area ?? x.Unit!.Name })
+            .FirstOrDefaultAsync(ct);
+
+        var luggage = await db.LuggageTickets
+            .Where(x => x.Code == "EQ-0042")
+            .Select(x => new { x.Id, x.GuestName })
+            .FirstOrDefaultAsync(ct);
+
+        var alerts = 0;
+        foreach (var alert in await mock.GetAlertsAsync())
+        {
+            var message = alert.Message;
+            var code = alert.Code;
+            Guid? related = null;
+
+            var booking = alert.EventKey == "booking.cancelled"
+                ? cancelled
+                : bookings.GetValueOrDefault(alert.Code);
+
+            if (booking is not null)
+            {
+                related = booking.Id;
+                code = booking.BookingCode;
+                message = message
+                    .Replace("Suite Aura", booking.Unit)
+                    .Replace("Habitación 204", booking.Unit)
+                    .Replace("el 4 de diciembre", "el " + booking.CheckIn.ToString("d 'de' MMMM", spanish));
+                if (booking.Guest is { } guest)
+                    message = message.Replace("Camila Toledo", guest);
+            }
+            else if (alert.Code == "UNIT-0204" && bookings.TryGetValue("AUR-2026-0091", out var stay))
+            {
+                message = message.Replace("Habitación 204", stay.Unit);
+            }
+            else if (alert.Code == "OP-0112" && lost is not null)
+            {
+                related = lost.Id;
+                message = message.Replace("Suite Aura", lost.Place);
+            }
+            else if (alert.Code == "EQ-0042" && luggage is not null)
+            {
+                related = luggage.Id;
+                message = message.Replace("Diego Herrera", luggage.GuestName);
+            }
+
+            db.Notifications.Add(new E.Notification
+            {
+                Id = Guid.CreateVersion7(),
+                PropertyId = SeedIds.Property,
+                Channel = NotifyChannel.InApp,
+                Status = NotifyStatus.Sent,
+                EventType = alert.EventKey,
+                Recipient = NotificationCenterService.StaffRecipient,
+                Title = alert.Title,
+                MessageBody = message,
+                ReferenceCode = code,
+                RelatedEntityId = related,
+                ReadAtUtc = alert.IsRead ? alert.CreatedAtUtc : null,
+                CreatedAtUtc = alert.CreatedAtUtc
+            });
+            alerts++;
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        log.LogInformation(
+            "Notificaciones sembradas: {Rules} reglas · {Endpoints} endpoints · {Alerts} alertas · {Deliveries} entregas.",
+            NotificationCatalog.Events.Count, endpoints.Count, alerts, (await mock.GetDeliveriesAsync()).Count);
     }
 }

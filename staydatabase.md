@@ -514,6 +514,74 @@ La baja **no se aplica si la última pasada falló** (`LastSyncStatus = 'error'`
 | `ErrorMessage` | `string(500)?` | NULL | Detalle si falló el envío |
 | `ReadAtUtc` | `DateTime?` | NULL | Cuándo se leyó en la campana de Vyzor |
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de creación |
+| `ReferenceCode` | `string(40)` | NULL | Folio legible (`AUR-2026-0087`, `OP-0112`). Añadida el 1 dic 2026 |
+
+`ReferenceCode` existe porque `RelatedEntityId` sirve para navegar pero no se
+puede enseñar, y deducir el folio a partir de él obligaría a saber en qué tabla
+buscar según el evento. Es un *snapshot*. El panel lee las filas `in_app`. Las
+`email` se crean en estado `pending` y **no hay emisor de correo todavía**.
+
+Las cuatro tablas siguientes llegaron con la novena migración,
+`NotificationCenterTables`, para la pantalla `/configuracion/notificaciones`.
+
+### `notify.EventRules`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
+| `EventType` | `string(60)` | **UNIQUE (PropertyId, EventType)** | `booking.confirmed` |
+| `PanelEnabled` / `EmailEnabled` / `WebhookEnabled` | `bool` | NOT NULL | Canales encendidos |
+
+**Los eventos no están en la base.** Son código (`NotificationCatalog`), porque
+un evento solo existe si algo del programa lo dispara. Esta tabla guarda lo que
+es de cada propiedad: qué canales tiene encendidos. Si un evento no tiene fila,
+valen los canales por defecto del catálogo.
+
+### `notify.WebhookEndpoints`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
+| `Name` | `string(120)` | NOT NULL | |
+| `Url` | `string(500)` | `CHECK LIKE 'https://%'` | |
+| `ProtectedSecret` | `string(1000)` | NOT NULL | Secreto de firma **cifrado con Data Protection** |
+| `IsActive` | `bool` | NOT NULL | |
+| `LastHttpStatus` | `int?` | NULL | `0` = no respondió; `null` = nunca se probó |
+| `LastTriggeredAtUtc` | `DateTime?` | `DATETIME2(3)` | |
+| `CreatedAtUtc` | `DateTime` | `SYSUTCDATETIME()` | |
+
+El secreto va **cifrado y no con hash** porque hay que recuperarlo para firmar
+cada envío. Si se pierden las claves de Data Protection, deja de poder leerse y
+hay que generar otro. **En producción hay que persistir esas claves** (hoy usan
+el almacén por defecto de la máquina).
+
+### `notify.WebhookSubscriptions`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `WebhookEndpointId` | `Guid` | **PK** compuesta, **FK** (**`Cascade`**) | |
+| `EventType` | `string(60)` | **PK** compuesta, índice propio | |
+
+Es la **quinta excepción** a la regla de no navegar en un filtro global: no
+tiene `PropertyId` y filtra por el de su endpoint.
+
+### `notify.WebhookDeliveries`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Viaja en la cabecera `X-AuraStay-Delivery` |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
+| `WebhookEndpointId` | `Guid?` | **FK** (`SetNull`) | |
+| `EndpointName` | `string(120)` | NOT NULL | Copia: el historial sobrevive al endpoint |
+| `EventType` | `string(60)` | NOT NULL | |
+| `Payload` | `nvarchar(max)` | NOT NULL | El cuerpo exacto que se firmó; un reintento manda este mismo |
+| `HttpStatus` | `int` | NOT NULL | `0` = sin respuesta (caído, sin DNS, bloqueado o fuera de plazo) |
+| `LatencyMs` | `int` | NOT NULL | |
+| `Attempts` | `int` | `CHECK >= 1` | |
+| `PreviousHttpStatus` | `int?` | NULL | Lo que respondió antes del último reintento |
+| `ErrorMessage` | `string(500)` | NULL | |
+| `CreatedAtUtc` / `RetriedAtUtc` | `DateTime` / `DateTime?` | `DATETIME2(3)` | |
+
+**Índice** (`PropertyId`, `CreatedAtUtc`): el historial se lee de lo más reciente
+hacia atrás, y los indicadores cuentan las últimas 24 horas.
 
 ---
 

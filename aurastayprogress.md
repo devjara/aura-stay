@@ -1,12 +1,12 @@
 # AuraStay — Progreso
 
 **Última sesión:** 1 de diciembre de 2026
-**Estado al cierre:** compila con 0 errores y 0 warnings · 1007/1007 tests en verde
-**Último ajuste funcional:** **Objetos perdidos deja de vivir en memoria**
-(apartado 36): `ops.LostItems` y `ops.LostItemPhotos`, octava migración,
-`LostPropertyService` y semilla. Las reglas se comparten con el mock en
-`LostPropertyRules`. **Falta la prueba pulsando en el navegador.** Las otras
-tres pantallas de Codex siguen sobre su mock.
+**Estado al cierre:** compila con 0 errores y 0 warnings · 1026/1026 tests en verde
+**Último ajuste funcional:** **Objetos perdidos (36) y Notificaciones (37) dejan
+de vivir en memoria.** Octava y novena migración. Los webhooks se envían de
+verdad, firmados con HMAC y con bloqueo de destinos internos. El correo se
+encola pero no hay emisor. **Falta la prueba pulsando en el navegador de las
+dos.** Dispositivos y Usuarios y roles siguen sobre su mock.
 
 **Entrega de frontend anterior:** cuatro vistas nuevas completas contra mocks locales:
 **Objetos perdidos, Notificaciones y webhooks, Dispositivos y hardware IoT,
@@ -73,7 +73,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 30 de noviembre de 2026 (noche) | 31 · Buscadores con freno en las trece barras · 32 · Guardaequipaje NFC/QR | Sobre `develop` |
 | 30 de noviembre de 2026 (madrugada) | 33 · Las tablas del guardaequipaje (esquema `ops`, séptima migración) y el README puesto al día · 34 · El guardaequipaje deja de vivir en memoria | Sobre `develop` |
 | 30 de noviembre de 2026 (noche, continuación con Codex) | 35 · Frontend de Objetos perdidos, Notificaciones, Dispositivos y Usuarios y roles; contratos para integrar | Sobre `develop`; commit de Claude el 1 de diciembre |
-| 1 de diciembre de 2026 | 36 · Objetos perdidos contra SQL (octava migración) | Sobre `develop` |
+| 1 de diciembre de 2026 | 36 · Objetos perdidos contra SQL (octava migración) · 37 · Notificaciones y webhooks contra SQL y n8n (novena) | Sobre `develop` |
 
 ---
 
@@ -3828,3 +3828,98 @@ producción sobra. No se quitó porque es una decisión de diseño.
 
 0 errores, 0 warnings, **1007/1007 pruebas en verde** (8 nuevas en
 `LostPropertyRulesTests`) y el grep de idioma sin resultados.
+
+---
+
+## 37 · Notificaciones y webhooks, contra SQL y contra n8n de verdad
+
+Segunda pantalla de Codex conectada. Aquí el cambio no es solo de dónde salen
+las filas: **los webhooks dejan de estar simulados.**
+
+### Qué es real y qué no
+
+| Canal | Ahora | Antes (mock) |
+|---|---|---|
+| Panel | Filas `in_app` de `notify.Notifications` | Lista en memoria |
+| Webhook | **POST firmado de verdad**; el resultado real queda en `notify.WebhookDeliveries` | Siempre «200 OK · 128 ms» |
+| Correo | Fila `email` en estado `pending` | «Correo simulado» |
+| Tiempo real | No hay; el panel se ve al recargar | Se decía «SignalR» |
+
+**El correo sigue sin enviarse.** No hay emisor, así que la fila se queda en
+`pending` con el motivo escrito, y la pantalla lo dice («encolado, aún sin
+emisor»). **Ningún módulo dispara eventos todavía**: lo único que emite es el
+botón «Probar». `NotificationCenterService.PublishAsync` es la puerta por la que
+deberán entrar reservas, pagos, iCal y los demás, y queda privada hasta que
+alguno la use.
+
+### Seguridad del envío
+
+La URL del webhook la escribe quien lo da de alta. Sin barrera, el servidor se
+podría apuntar contra `localhost`, la red del hotel o los metadatos de la nube
+(`169.254.169.254`). Por eso:
+
+- El `HttpClient` de webhooks tiene un `ConnectCallback` que **solo abre sockets
+  contra IPs públicas**, comprobando la IP ya resuelta en el momento de
+  conectar. Si se comprobara el nombre antes de enviar, un DNS que cambia de
+  respuesta entre la comprobación y la conexión se colaría.
+- **Sin redirecciones**: un 302 hacia una dirección interna sería la otra
+  forma de saltarse la barrera.
+- Un n8n en la red local del hotel queda fuera a propósito: se publica con su
+  dominio HTTPS.
+- Cada envío lleva `X-AuraStay-Signature: sha256=<HMAC del cuerpo>`, el evento
+  y el id de la entrega, para que n8n compruebe el origen y descarte
+  duplicados. La firma se probó contra el vector del RFC 4231.
+- **El secreto se guarda cifrado con Data Protection**, no en claro. Si las
+  claves se pierden, la pantalla abre igual el endpoint para generar otro.
+
+Hay una prueba de punta a punta que manda a `https://127.0.0.1` y comprueba que
+vuelve «Destino no permitido» sin llegar a conectar.
+
+### Las reglas, otra vez una sola vez
+
+Como en el apartado 36: el catálogo de los 14 eventos pasa a
+`NotificationCatalog` y la validación de endpoints a `NotificationRules`, y el
+mock usa los dos. Las 10 pruebas de Codex siguen pasando y ahora cubren también
+lo que ejecuta el servicio real. La prioridad de una alerta sale del evento
+(un error de iCal siempre es crítico); a la tarjeta se le añadió `EventKey`
+para que la semilla no tuviera que adivinar de qué evento venía cada alerta.
+
+### Lo que cambió en la pantalla
+
+- Inyecta `NotificationCenterService`.
+- «Ir al registro» **navega de verdad** al destino; antes solo lo enseñaba en
+  un aviso.
+- Los avisos dicen el resultado real: «Sin respuesta», «503 Error», o cuántos
+  endpoints de cuántos respondieron bien.
+- Tras un fallo también se recarga: un reintento fallido escribe un intento
+  más, y sin recargar el historial enseñaría el anterior.
+- Fuera «Datos de demostración», «Simulación local», «Respuesta simulada» y
+  «Panel SignalR».
+
+### La semilla, y dos alertas que mentían
+
+Las 14 reglas, los 2 endpoints, las 10 alertas y las 12 entregas del mock. Los
+nombres de las alertas se corrigen con los de cada folio («Camila Toledo en
+Suite Aura» pasa a ser Camila Castro en Suite Poniente). Al leer las filas
+sembradas aparecieron **dos contradicciones más** que la sustitución de
+nombres no tapaba, y se arreglaron:
+
+- «confirmó su estancia… **para el 4 de diciembre**»: esa reserva fue del 2 al
+  4 de noviembre. Ahora la fecha sale de la reserva.
+- «Reserva cancelada» citaba `AUR-2026-0091`, que está **confirmada**. Ahora se
+  ata a la última reserva que de verdad se canceló (`AUR-2027-0103`).
+
+Los endpoints sembrados apuntan a `*.aurastay.example`, que no existe. Su
+historial dice 200 porque es muestra; **al primer «Probar» fallarán por DNS y
+se pondrán en rojo**, que es la verdad.
+
+### Lo que no se comprobó
+
+La pantalla, pulsando, por lo mismo que la de Objetos perdidos. Tampoco hay un
+n8n real contra el que mandar: se probó la firma, el bloqueo y el camino de
+fallo, no una entrega 200 de verdad.
+
+### Estado
+
+0 errores, 0 warnings, **1026/1026 pruebas en verde** (19 nuevas en
+`NotificationRulesTests`) y el grep de idioma sin resultados.
