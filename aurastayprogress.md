@@ -2,6 +2,13 @@
 
 **Última sesión:** 1 de diciembre de 2026
 **Estado al cierre:** compila con 0 errores y 0 warnings · 1167/1167 tests en verde
+**Última actualización documental:** traspaso de integración para Claude
+(apartado 48). Empezar por
+[Integraciones pendientes para Claude](frontendhandoff.md#integraciones-pendientes-para-claude):
+contratos, propuesta de mapeo y criterios de cierre para las tres vistas
+que siguen sobre mocks. La cifra de pruebas corresponde a la última entrega
+de código; esta sesión solo actualiza documentación.
+
 **Última entrega de frontend:** **Compras y costos de Insumos y almacén** (apartado 47),
 con formas de pago, comparativo de costo, gasto por categoría y entradas que
 actualizan existencias, costo e historial de compras en la misma operación mock.
@@ -4772,3 +4779,56 @@ Alcance: frontend con datos en memoria por página; sin EF, caja contable
 persistente, POS, recetas, CEDIS ni facturación de proveedores. La escritura
 conjunta deberá trasladarse a una transacción al conectar persistencia.
 Los cambios locales previos de menú y `frontendhandoff.md` quedan fuera.
+
+---
+
+## 48 · Traspaso actualizado para integraciones de Claude — 1 de diciembre de 2026
+
+Por solicitud del usuario se actualizan esta bitácora y `frontendhandoff.md`
+para que Claude encuentre el trabajo frontend posterior a la primera entrega.
+El handoff conservaba una ficha «por definir» y el cierre de 1089 pruebas:
+ahora quedan marcados como históricos y una sección vigente recoge los
+apartados 44–47. No se modificó código, EF, migraciones ni configuración.
+
+| Entrega frontend pendiente de conexión | Referencia | Punto de integración |
+|---|---|---|
+| Red local y offline | Apartado 44 · `Features/Configuration/Offline/` | Configuración, cola saliente persistente y deduplicación, mediciones reales, volumen y respaldos verificables; una única BD |
+| Atención al huésped | Apartado 45 · `Features/Services/GuestCare/` | Reservas reales, acceso temporal, conversaciones/lecturas, Hub SignalR, pedidos/líneas y cargo único al folio |
+| Insumos y almacén con Compras y costos | Apartados 46–47 · `Features/Hospitality/Supplies/` | Catálogo, movimientos, compras, costo de referencia, auditoría y concurrencia en SQL |
+
+Se contrastaron `staydatabase.md`, `AppDbContext` y los contratos y métodos
+actuales de los tres mocks. El modelo persistente no declara las tablas de
+insumos/compras ni las de conversaciones/pedidos de esta nueva operativa.
+La propuesta de `ops.SupplyItems`, `ops.SupplyMovements` y
+`ops.SupplyPurchases` está identificada como propuesta para revisión de Claude,
+no como esquema aprobado o migrado. Se permite evaluar una proyección de
+compras desde entradas si evita duplicar la fuente del gasto.
+
+El handoff especifica campos, relaciones y restricciones; índices únicos por
+propiedad/SKU y compra/entrada; autor obtenido de sesión; FK de destino a
+unidad real; `RowVersion`; tipos y precisión; aislamiento por propiedad e
+historial inmutable. Stock, movimiento, nuevo costo y compra deben confirmarse
+en una transacción. La cantidad de un conteo representa existencia final.
+Se advierte que el producto de los máximos del mock supera `decimal(12,2)`:
+Claude debe resolver precisión o límites antes de persistir.
+
+También se deja explícito que «Efectivo / Caja chica» clasifica una compra:
+no existe libro de caja ni saldo contable en el frontend. Una compra no es
+un ingreso en `core.Payments`. Los cargos de Atención al huésped tampoco
+equivalen a pagos y no deben duplicar extras. No sembrar Roberto Méndez sobre
+la reserva real AUR-2026-0087. La cola offline debe revisar el mecanismo de
+`notify.WebhookDeliveries` antes de crear otro dueño de los mismos envíos.
+
+La ficha incluye firmas de servicios, rutas y alias, políticas provisionales,
+dependencias de catálogos, pruebas de aceptación y qué sustituir al conectar.
+Los mocks se construyen desde las raíces: registrar un servicio en DI no
+basta para retirar la demostración. El cierre de cada integración debe
+registrar evidencia de SQL, persistencia tras recarga, concurrencia,
+aislamiento y, donde aplique, dos clientes SignalR y recuperación tras corte.
+
+**Validación documental:** referencias y contratos contrastados con los
+archivos actuales; última base funcional **1167/1167 pruebas**, commit
+`25f2bf6`. No se repite la suite por un cambio exclusivo de documentación.
+`frontendhandoff.md` conserva sus aportes locales anteriores y se incorpora
+a esta actualización solicitada. Los cambios previos de
+`MenuData.Service.cs` permanecen separados y sin modificar.

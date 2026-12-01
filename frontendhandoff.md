@@ -6,6 +6,12 @@ tocan las dos mitades**, para que podamos trabajar en paralelo sin pisarnos.
 
 Lo escribe Claude, que es la otra mitad del reparto.
 
+> **Estado al 1 de diciembre de 2026:** las cuatro pantallas de la primera
+> entrega están **conectadas a SQL Server y probadas**. Lo de abajo, hasta
+> «Cómo terminó», es el plan con el que se arrancó. Las entregas nuevas
+> pendientes de backend están en [«Integraciones pendientes para Claude»](#integraciones-pendientes-para-claude).
+> Última validación de código: **1167/1167 pruebas**, entrega `25f2bf6`.
+
 ---
 
 ## Las cuatro pantallas
@@ -274,3 +280,252 @@ lleva icono **y** texto, con el color de su tono. Solo se quedan en icono los
 controles: flechas de anterior/siguiente, los +/− de cantidad, el ojo de
 mostrar contraseña, cerrar un popover, el cambio tabla/tarjetas y el
 reordenado de fotos.
+
+---
+
+## Punto de partida de la siguiente entrega (histórico)
+
+**No queda nada pendiente de la primera entrega.** Este era el cierre previo
+a los apartados 44–47 de la bitácora. Las cuatro pantallas leen y
+escriben en la base, las 21 tablas usan `RowActions`, las pruebas pasan
+(1089/1089) y `develop` está subido. Se puede recibir una vista nueva sin
+arrastrar deuda.
+
+El reparto es el mismo de arriba: Codex hace la pantalla contra su mock y
+Claude la conecta. Cuando llegue, se rellena esta ficha:
+
+| Dato | Valor |
+|---|---|
+| Pantalla | _por definir_ |
+| Ruta | _por definir_ (kebab-case, como `/table-bookings`) |
+| Carpeta del slice | `Features/<Área>/<Slice>/` |
+| Módulo de permisos | _por definir_ (lo da de alta Claude en `ModuleAccess`) |
+| Qué hay ya en la base | _mirar [`staydatabase.md`](staydatabase.md) antes de pedir una migración_ |
+
+### Lista de comprobación para Codex antes de entregar
+
+Todo esto salió de la primera entrega. Cada punto le costó a alguien una
+corrección:
+
+1. **Subir el trabajo.** Hacer commit de lo entregado. La vez anterior no se
+   subió y hubo que reconstruirlo desde el árbol de trabajo.
+2. **0 warnings y las pruebas en verde.**
+3. **Componentes presentacionales.** Datos por `[Parameter]` y acciones por
+   `EventCallback`. Solo la página raíz inyecta el servicio.
+4. **Todo método del servicio que toque datos va `async`**, aunque el mock
+   responda al instante.
+5. **El modelo de vista no se llama como una entidad** (`DeviceRow`, no
+   `Device`).
+6. **Las acciones de fila van con `<RowActions>`.** Fuera de las tablas, toda
+   acción lleva icono y texto. Ver la convención de arriba.
+7. **`checked="@item.Active"`, siempre con `@`.**
+8. **Si la carpeta queda fuera de `Features/` o `Components/`, lleva su
+   propio `_Imports.razor`.**
+9. **La página lleva `[Authorize(Policy = …)]`.** Si el módulo no existe aún,
+   se pide y Claude lo crea. Hay una prueba que falla sin él.
+10. **Nada de textos de demostración** («simulado», «en memoria»). Si hacen
+    falta, que vivan en un solo sitio fácil de quitar.
+11. **El idioma:** identificadores en inglés y textos en castellano. Antes de
+    entregar, pasar el grep de [`CLAUDE.md`](CLAUDE.md).
+12. **El menú, `Program.cs` y la documentación no se tocan.** Se piden.
+
+### Lo que hace Claude al recibirla
+
+1. Revisar el modelo de vista contra la base y avisar **antes** si algún campo
+   no tiene de dónde salir.
+2. Escribir la migración o la semilla, a partir de los datos del mock, y el
+   servicio real.
+3. Hacer el cambio de servicio, dar de alta el módulo de permisos y la entrada
+   del menú.
+4. Probar la pantalla en el navegador, anotarla en la bitácora y actualizar
+   este documento.
+
+---
+
+## Integraciones pendientes para Claude
+
+Actualizado por Codex por instrucción del usuario el **1 de diciembre de 2026**.
+Esta sección sustituye la ficha «por definir» para las vistas ya entregadas.
+La bitácora general es [aurastayprogress.md](aurastayprogress.md), apartados
+44–48. La última ampliación funcional está en `25f2bf6`; el inventario base,
+en `69c220c`. La actualización documental no ejecuta migraciones ni conecta
+servicios reales.
+
+| Vista | Ruta canónica / alias solicitado | Slice bajo `src/AuraStay.Web/Features/` | Política provisional | Estado real |
+|---|---|---|---|---|
+| Red local y offline | `/configuration/offline` / `/configuracion/offline` | `Configuration/Offline/` | `ViewDevices` | Configuración, sondeos, cola y respaldos mock |
+| Atención al huésped | `/services/guest-care` / `/modulos/atencion-huesped` | `Services/GuestCare/` | `ViewBookings` | Chat, PINs, pedidos y cargos mock; sin Hub compartido |
+| Insumos y almacén, incluidas compras | `/hospitality/supplies` / `/hospitality/inventario/insumos` | `Hospitality/Supplies/` | `ViewUnits` | Catálogo, movimientos y compras mock por página |
+
+Las raíces construyen sus mocks; no basta con cambiar un registro de DI.
+Sustituir esas construcciones por servicios reales manteniendo los hijos
+presentacionales y sus contratos. Al conectar, separar reglas compartidas
+`*Rules` como en las entregas anteriores y comprobar permisos de escritura
+en servidor; las políticas de la tabla solo permiten entrar a la pantalla.
+
+### Insumos y almacén: contrato vigente de las tres pestañas
+
+Leer `Models/SupplyViews.cs`, `Models/SupplyPurchases.cs` y
+`Services/SupplyMockService.cs` dentro del slice. La raíz es `Supplies.razor`;
+`SupplyCatalog`, `SupplyHistory`, `SupplyPurchases`, `SupplyEditor` y
+`SupplyMovementEditor` reciben parámetros y emiten callbacks.
+
+| Método del mock | Responsabilidad que debe conservar el servicio real |
+|---|---|
+| `GetSnapshotAsync()` | Devuelve `SupplySnapshot`: `Items`, `Movements`, `Purchases` y `Kpis`; sin descartar el historial de inactivos |
+| `GetNextSkuAsync()` | Sugiere `INS-...`; no sustituye una restricción única ni resuelve concurrencia por sí solo |
+| `SaveAsync(SupplyDraft, staff)` | Alta/edición, apertura con movimiento si stock positivo y ajuste auditado si cambia el saldo |
+| `RegisterMovementAsync(SupplyMovementDraft, staff)` | Entrada/salida/conteo, saldo y versión; en entrada también compra y nuevo costo |
+| `SetActiveAsync(id, expectedVersion, active)` | Desactiva/reactiva conservando saldo, SKU e historial |
+
+`SupplyMovementDraft` agrega `PurchaseUnitCost` y `Payment`; la cantidad de
+conteo es el total físico, no un incremento. `SupplyPurchaseRow` contiene
+`Id`, `MovementId`, `ItemId`, fecha, nombre/SKU/categoría/medida históricos,
+cantidad, `PreviousCost`, `UnitCost`, pago y referencia. `Total` y variación
+son derivados; el porcentaje es nulo cuando el costo previo es cero o
+desconocido. `MovementId` admite nulo en tres compras de ejemplo anteriores
+al saldo de apertura; las entradas nuevas siempre lo informan.
+
+El argumento `staff` del mock es una etiqueta para la demostración. El
+servicio real debe obtener usuario y propiedad desde la sesión y conservar
+el identificador del autor; no confiar en un nombre enviado por el cliente.
+Las unidades de destino ahora se seleccionan por nombre desde
+`BookingMockService`; mapear a `core.Units.Id` y validar su propiedad.
+
+### Insumos y compras: propuesta de mapeo para revisar
+
+Contrastados `staydatabase.md` y los `DbSet` actuales de `AppDbContext`:
+no hay entidades de insumos, movimientos ni compras operativas. El
+«inventario» de `core.Units` describe disponibilidad de alojamiento y
+`ops.LuggageTags` pertenece a equipaje. No reutilizar ninguno como insumo.
+Los nombres siguientes son **propuestas**, no tablas ya creadas:
+
+| Tabla propuesta | Datos mínimos y relaciones |
+|---|---|
+| `ops.SupplyItems` | `PropertyId`, nombre, SKU, categoría, medida, ubicación, existencia, mínimo, costo opcional, proveedor de referencia, `IsActive`, auditoría y `RowVersion` |
+| `ops.SupplyMovements` | Propiedad, FK a insumo, tipo, fecha UTC, antes/después, área, FK opcional a unidad, referencia/notas, autor e instantáneas de nombre/SKU/medida |
+| `ops.SupplyPurchases` | Propiedad, FK a insumo y movimiento, cantidad, costo anterior nullable, nuevo costo, forma de pago, referencia e instantáneas del artículo/categoría; una compra por movimiento de entrada |
+
+Alternativamente se pueden guardar los datos de compra en la entrada y
+proyectar `SupplyPurchaseRow`, si Claude verifica que cubre el historial.
+No crear dos fuentes independientes del gasto. Para producción, decidir
+explícitamente si se admiten importaciones históricas sin movimiento.
+
+- Índice único `(PropertyId, Sku)` normalizado, incluyendo inactivos;
+  generación de folio segura ante dos altas simultáneas.
+- Aislamiento por propiedad en consultas y comandos, incluyendo FKs.
+  Desactivar no elimina historia: usar estado activo y `DeleteBehavior.Restrict`
+  para impedir borrar insumos referenciados. El esquema tiene una lista
+  cerrada de soft delete; ampliarla solo de forma explícita si se elige ese diseño.
+- Cantidades hasta tres decimales en litros/kg; enteros en las demás medidas.
+  Importes unitarios hasta dos decimales. El mock admite hasta un millón:
+  comprobar precisión de cantidades y totales. `1,000,000 × 1,000,000`
+  excede `decimal(12,2)`; ampliar la precisión del total o acotar y validar
+  el dominio antes de persistir. No truncar ni dejar fallar la escritura SQL.
+- Enums con conversión explícita según las convenciones de `staydatabase.md`.
+  Pagos del contrato: `Cash`, `Transfer`, `Card`, `Courtesy`.
+  No acoplarlos sin revisión al enum de cobros de reservas.
+- Una entrada debe confirmar en **una transacción** movimiento, existencia,
+  costo de referencia y compra, validando `RowVersion`. Reintentos del mismo
+  comando no pueden repetir stock ni gasto; proteger el vínculo de compra
+  con entrada y definir idempotencia del comando.
+- Salidas nunca dejan saldo negativo. Conteos y edición del saldo generan
+  ajustes auditados; apertura, conteo y salida no crean compras. La medida
+  queda fija tras el primer movimiento. Ningún campo del cliente decide
+  el saldo final o el costo anterior sin releer la fila vigente.
+- Una cortesía exige costo cero y total cero; la entrada actualiza igualmente
+  el costo de referencia a cero. Un precio anterior cero no permite calcular
+  porcentaje. Los precios históricos no se reescriben al editar el catálogo.
+
+Los KPIs globales no dependen de filtros: valor de existencias activas
+(`Stock × UnitCost`, costo desconocido aporta cero), compras del mes,
+efectivo frente a banco (transferencia + tarjeta), stock `<= mínimo`
+incluyendo cero una sola vez, y compras del mes con aumento de costo.
+El resumen y las barras de la tercera pestaña sí usan todos sus filtros.
+«Últimos 7/30 días» incluye hoy; «Este mes» excluye fechas futuras.
+El mock usa la fecha local de la máquina: al conectar, usar la zona horaria
+operativa de la propiedad de forma consistente con los timestamps UTC.
+
+**Caja chica hoy es clasificación del gasto por forma de pago.** No existe
+saldo inicial de caja, arqueo, retiro, comprobación fiscal ni libro contable.
+Una compra no se registra como cobro en `core.Payments`. Cualquier enlace
+futuro con caja/cortes necesita un asiento de egreso explícito y una sola
+referencia de origen, sin duplicar la compra ni ampliar el alcance sin petición.
+
+Los seis ejemplos incluyen tres compras de hoy enlazadas a entradas y tres
+previas a apertura; no volver a sumar sus cantidades al sembrar existencias.
+La muestra tiene doce insumos y saldo conciliable por movimientos.
+Mantener los filtros, el menú de acciones sin animación y las tres pestañas.
+
+### Atención al huésped: integración aún pendiente
+
+Contratos en `Services/GuestCare/Models/GuestCareViews.cs`; servicio de referencia
+`GuestCareMockService`. Superficie actual: `InitializeAsync`,
+`GetSnapshotAsync`, `MarkReadAsync`, `SendAsync`, `ReceiveGuestAsync`,
+`GetPortalMessagesAsync`, `RegeneratePinAsync`, `CheckoutAsync`,
+`CreateOrderAsync`, `AdvanceAsync` y `CancelAsync`.
+
+- Reutilizar reservas `checked_in`, unidades, huéspedes y `core.Addons`.
+  La carta se proyecta hoy de `MenuMockService`; revisar su fuente real
+  antes de duplicar productos. Faltan persistencia de conversaciones,
+  mensajes/lecturas, acceso temporal, pedidos/líneas y vínculo de cargo.
+- Proyectar `InHouseStay.Id` a una reserva real. La identidad ficticia
+  Roberto Méndez / AUR-2026-0087 no corresponde a esa reserva en SQL:
+  no sembrarla sobre una persona real (apartados 34 y 45 de la bitácora).
+- Implementar portal autenticado, protección de PIN y límite de intentos;
+  regenerar revoca el anterior y el check-out real revoca el acceso.
+  El PIN en claro del mock no define su almacenamiento persistente.
+- El servidor excluye notas internas del transcript del huésped y aísla
+  por estancia/propiedad también las suscripciones SignalR. El chat actual
+  solo comparte estado dentro del circuito de prueba; falta Hub y entrega
+  real entre dispositivos LAN/Web.
+- Recibida → En proceso → Entregada; cancelar exige motivo. Precio resuelto
+  desde catálogo, entrega no anterior a programación ni posterior al cierre
+  de la estancia según las reglas vigentes. Cargo autorizado al entregar,
+  **una vez por pedido**, asociado al folio; no equivale a pago recibido ni
+  debe duplicar `BookingAddons`. «Al entregar» requiere definir el registro
+  real del cobro; el mock solo confirma la acción.
+- Sin WhatsApp interno, KDS, POS, recetas ni descuento de insumos.
+
+### Red local y offline: integración aún pendiente
+
+Contratos `Configuration/Offline/Models/OfflineViews.cs`; superficie de
+`OfflineMockService`: `GetSnapshotAsync`, `SaveConfigurationAsync`,
+`SetInternetAsync`, `RetryAsync`, `CreateBackupAsync`, `ProbeLanAsync`,
+`ProbeDiskAsync`, `GetDailyOperationsAsync`. `SetInternetAsync` pertenece
+al simulador: no debe convertirse en una afirmación de conectividad real.
+
+- Persistir preferencias por propiedad y, donde corresponda, instalación;
+  la ubicación de la única BD es decisión de despliegue. No crear dos bases
+  operativas ni sincronización bidireccional al cambiar modo.
+- Revisar `notify.WebhookDeliveries`, `WebhookEndpoints`, notificaciones e
+  iCal existentes antes de modelar la cola general. Un solo dueño por envío;
+  persistencia de intentos/estado, orden, recuperación tras reinicio y claves
+  de idempotencia. No prometer entrega exactamente una vez solo por marcar
+  un estado: el receptor/proveedor debe permitir deduplicación de reintentos.
+- Implementar sondeos reales, túnel y verificación de volumen/capacidad;
+  las latencias, estaciones, placas y disco mostrados son mock. Un respaldo
+  real exige artefacto verificable, permisos y política de retención;
+  la descarga actual es ficha JSON, no una copia `.bak` válida.
+- Reutilizar medios y reservas para almacenamiento local y paquete diario.
+  La réplica R2/S3 es copia cifrada saliente; no una segunda BD editable.
+  Comprobar continuidad con internet caído y LAN disponible; el modo nube
+  no promete escrituras locales cuando el servidor no está accesible.
+
+### Criterio de cierre de la integración
+
+1. Confirmar el mapeo contra entidades, configuraciones, migraciones y
+   `staydatabase.md`; documentar decisiones y crear solo lo que falte.
+2. Servicios reales, DI y permisos de lectura/escritura, manteniendo rutas
+   y componentes. Eliminar indicadores de escenario local solo al conectar
+   el comportamiento que describen.
+3. Probar aislamiento por propiedad, concurrencia, reintentos, histórico,
+   reversión completa ante error, cortesías, cargo único y caducidad de PIN.
+4. Verificar saldo y compras en SQL, persistencia tras recarga y segundo
+   circuito; SignalR con dos dispositivos y recuperación de cola tras corte.
+5. Repetir el recorrido de navegador y actualizar esta ficha,
+   `staydatabase.md` y la bitácora con evidencia real, sin presentar el mock
+   como integración completada. Base previa: **1167/1167 pruebas**.
+
+El árbol conserva cambios locales del menú de Configuración que venían de
+antes; revisarlos por separado. Esta entrega documental no los modifica.
