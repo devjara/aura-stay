@@ -465,3 +465,109 @@ public class SupplyMovement
     public SupplyItem? Item { get; set; }
     public Unit? Unit { get; set; }
 }
+
+// ─────────────────────── ops: chat de Atención al huésped ───────────────────────
+//
+// Decisiones en guestcarechat.md. Mientras dura la estancia, un mensaje por
+// fila. Al check-out, más el periodo de gracia, el hilo entero pasa a
+// GuestConversationArchive como JSON comprimido, y las filas sueltas se
+// borran en la misma transacción.
+
+/// <summary>La conversación de una estancia. Una por reserva.</summary>
+public class GuestConversation
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public Guid BookingId { get; set; }
+
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime LastMessageAtUtc { get; set; }
+
+    /// <summary>Hasta cuándo leyó el personal. Lo posterior del huésped cuenta como no leído.</summary>
+    public DateTime? StaffReadAtUtc { get; set; }
+
+    /// <summary>Hasta cuándo leyó el huésped.</summary>
+    public DateTime? GuestReadAtUtc { get; set; }
+
+    public Booking? Booking { get; set; }
+    public ICollection<GuestMessage> Messages { get; set; } = [];
+}
+
+/// <summary>Un mensaje del chat.</summary>
+/// <remarks>
+/// El id lo genera quien escribe, antes de enviar. Un reintento llega con el
+/// mismo id y no se duplica.
+/// </remarks>
+public class GuestMessage
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public Guid ConversationId { get; set; }
+
+    public ChatAuthor Author { get; set; }
+
+    /// <summary>Nota interna: solo la ve el personal, nunca el huésped.</summary>
+    public bool IsInternal { get; set; }
+
+    public Guid? StaffUserId { get; set; }
+
+    /// <summary>Nombre del personal tal como se llamaba al escribir. Vacío si escribió el huésped.</summary>
+    public string StaffName { get; set; } = "";
+
+    public string Body { get; set; } = "";
+    public DateTime SentAtUtc { get; set; }
+
+    public GuestConversation? Conversation { get; set; }
+}
+
+/// <summary>
+/// El hilo de una estancia ya cerrada, en un solo bloque.
+/// </summary>
+/// <remarks>
+/// Se consulta desde la reserva, y se respalda con el resto de la base. El
+/// contenido va comprimido con gzip; el formato está en <c>ChatTranscript</c>.
+/// </remarks>
+public class GuestConversationArchive
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public Guid BookingId { get; set; }
+
+    public DateTime OpenedAtUtc { get; set; }
+    public DateTime ClosedAtUtc { get; set; }
+    public int MessageCount { get; set; }
+
+    public byte[] Transcript { get; set; } = [];
+
+    public Booking? Booking { get; set; }
+}
+
+/// <summary>
+/// El PIN con el que el huésped entra al portal. Uno por reserva.
+/// </summary>
+/// <remarks>
+/// Se guarda con hash: el personal lo ve una sola vez, al generarlo. Deja de
+/// servir solo, al hacer check-out, porque cada acceso comprueba que la
+/// reserva siga en casa.
+/// </remarks>
+public class GuestPortalAccess
+{
+    public Guid BookingId { get; set; }
+    public Guid PropertyId { get; set; }
+
+    public string PinHash { get; set; } = "";
+
+    /// <summary>
+    /// Cuándo se emitió el PIN vigente.
+    /// </summary>
+    /// <remarks>
+    /// Va dentro del token de sesión del portal: regenerar el PIN lo cambia y
+    /// expulsa a quien entró con el anterior.
+    /// </remarks>
+    public DateTime IssuedAtUtc { get; set; }
+
+    public int FailedAttempts { get; set; }
+    public DateTime? LockedUntilUtc { get; set; }
+
+    public Booking? Booking { get; set; }
+}

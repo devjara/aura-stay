@@ -218,6 +218,13 @@ public static class EnumMaps
         (Domain.StockPayment.Card, "card"),
         (Domain.StockPayment.Courtesy, "courtesy"));
 
+    // ops: chat de Atención al huésped.
+
+    public static readonly ValueConverter<ChatAuthor, string> ChatAuthor = For(
+        (Domain.ChatAuthor.Guest, "guest"),
+        (Domain.ChatAuthor.Staff, "staff"),
+        (Domain.ChatAuthor.System, "system"));
+
     public static readonly ValueConverter<NotifyChannel, string> NotifyChannel = For(
         (Domain.NotifyChannel.Email, "email"),
         (Domain.NotifyChannel.WhatsApp, "whatsapp"),

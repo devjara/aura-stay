@@ -1,0 +1,223 @@
+@page "/guest/{UnitSlug}"
+@page "/guest/{PropertySlug}/{UnitSlug}"
+@layout AuraStay.Web.Features.Auth.AuthLayout
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@rendermode InteractiveServer
+@implements IDisposable
+@using AuraStay.Web.Common.Domain
+@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
+@inject GuestPortalService Portal
+@inject ProtectedLocalStorage Storage
+@inject ILogger<GuestPortal> Log
+
+@*
+    El portal del huésped: el enlace de la placa QR/NFC de su unidad.
+
+    Sin sesión de personal ([AllowAnonymous]). Se entra con el PIN que da
+    recepción; el navegador guarda solo un token cifrado, y el servidor lo
+    vuelve a comprobar en cada acción. Las notas internas del personal nunca
+    llegan aquí: ni en la lectura ni en los avisos en vivo.
+*@
+
+<PageTitle>@(_unit?.UnitName ?? "Portal del huésped") · AuraStay</PageTitle>
+
+<main class="guest-portal">
+    <header class="guest-portal-header">
+        <span class="guest-portal-logo" aria-hidden="true"><i class="ri-moon-clear-line"></i></span>
+        <div>
+            <h1 class="fs-16 fw-semibold mb-0">@(_unit?.PropertyName ?? "AuraStay")</h1>
+            <span class="fs-12 text-muted">@(_unit is null ? "Portal del huésped" : $"{_unit.UnitName} · Recepción en línea")</span>
+        </div>
+    </header>
+
+    @if (!_ready)
+    {
+        <p class="text-muted fs-13 text-center py-5">Cargando…</p>
+    }
+    else if (_unit is null)
+    {
+        <div class="guest-portal-card text-center">
+            <i class="ri-error-warning-line fs-32 text-warning" aria-hidden="true"></i>
+            <h2 class="fs-16 fw-semibold mt-2">Enlace no válido</h2>
+            <p class="fs-13 text-muted mb-0">Este enlace no corresponde a ninguna unidad. Escanea de nuevo la placa o pide ayuda en recepción.</p>
+        </div>
+    }
+    else if (_session is null)
+    {
+        <form class="guest-portal-card" @onsubmit="SignInAsync" @onsubmit:preventDefault>
+            <h2 class="fs-16 fw-semibold">Bienvenido</h2>
+            <p class="fs-13 text-muted">Escribe el PIN de 4 dígitos que te dio recepción para hablar con nosotros.</p>
+            <label for="guest-pin" class="form-label">PIN de tu estancia</label>
+            <input id="guest-pin" class="form-control form-control-lg font-monospace text-center guest-portal-pin" inputmode="numeric" pattern="[0-9]*"
+                   maxlength="4" autocomplete="one-time-code" @bind="_pin" @bind:event="oninput" />
+            @if (_error is not null) { <div class="alert alert-danger fs-12 mt-3 mb-0" role="alert">@_error</div> }
+            @* Solo se desactiva mientras trabaja: un botón desactivado bloquea el
+               envío con Intro, y el PIN mal formado ya lo rechaza el servidor. *@
+            <button type="submit" class="btn btn-primary w-100 mt-3" disabled="@_busy"><i class="ri-login-circle-line me-1" aria-hidden="true"></i>Entrar</button>
+        </form>
+    }
+    else
+    {
+        <section class="guest-portal-card guest-portal-chat" aria-label="Conversación con recepción">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                <span class="fs-13">Hola@(_session.GuestName.Length > 0 ? $", {_session.GuestName}" : "")</span>
+                <button type="button" class="btn btn-sm btn-light" @onclick="SignOutAsync"><i class="ri-logout-box-r-line me-1" aria-hidden="true"></i>Salir</button>
+            </div>
+            <p class="fs-11 text-muted mb-2"><i class="ri-shield-check-line me-1" aria-hidden="true"></i>Este chat es solo para tu estancia. No compartas datos de tarjetas, contraseñas ni documentos de identidad por aquí.</p>
+
+            <div class="guest-portal-messages" role="log" aria-live="polite" aria-label="Mensajes">
+                @if (_messages.Count == 0)
+                {
+                    <p class="fs-12 text-muted text-center my-4">Aún no hay mensajes. Escríbenos lo que necesites.</p>
+                }
+                @foreach (var message in _messages)
+                {
+                    if (message.Author == ChatAuthor.System)
+                    {
+                        <div class="guest-portal-event fs-11 text-muted" @key="message.Id"><i class="ri-information-line me-1" aria-hidden="true"></i>@message.Body</div>
+                    }
+                    else
+                    {
+                        var mine = message.Author == ChatAuthor.Guest;
+                        <div class="guest-portal-bubble @(mine ? "mine" : "theirs")" @key="message.Id">
+                            <span class="d-block fs-10 fw-semibold mb-1">@(mine ? "Tú" : "Recepción")</span>
+                            <div>@message.Body</div>
+                            <time class="d-block fs-10 text-end mt-1 opacity-75">@DateTime.SpecifyKind(message.SentAtUtc, DateTimeKind.Utc).ToLocalTime().ToString("HH:mm")</time>
+                        </div>
+                    }
+                }
+            </div>
+
+            @if (_error is not null) { <div class="alert alert-warning fs-12 mt-2 mb-0" role="alert">@_error</div> }
+
+            <form class="d-flex gap-2 mt-3" @onsubmit="SendAsync" @onsubmit:preventDefault>
+                <label for="guest-message" class="visually-hidden">Mensaje</label>
+                <textarea id="guest-message" class="form-control" rows="2" maxlength="@ChatRules.MaxBody" placeholder="Escribe tu mensaje…" @bind="_text" @bind:event="oninput"></textarea>
+                <button type="submit" class="btn btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_text))"><i class="ri-send-plane-2-line me-1" aria-hidden="true"></i>Enviar</button>
+            </form>
+        </section>
+    }
+</main>
+
+@code {
+    [Parameter] public string? PropertySlug { get; set; }
+    [Parameter] public string UnitSlug { get; set; } = "";
+
+    private PortalUnit? _unit;
+    private PortalSession? _session;
+    private IReadOnlyList<StoredMessage> _messages = [];
+    private IDisposable? _subscription;
+    private bool _ready, _busy;
+    private string _pin = "", _text = "";
+    private string? _error;
+
+    // El id del mensaje que se está enviando. Se conserva si el envío falla,
+    // para que el reintento llegue con el mismo y no se duplique.
+    private Guid? _pendingId;
+
+    private string StorageKey => $"aurastay.guest.{_unit!.UnitId:N}";
+
+    protected override async Task OnInitializedAsync() => _unit = await Portal.ResolveAsync(PropertySlug, UnitSlug);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        if (_unit is not null)
+        {
+            try
+            {
+                var stored = await Storage.GetAsync<string>(StorageKey);
+                var session = stored.Success ? await Portal.ResumeAsync(stored.Value) : null;
+                if (session is not null && session.UnitId == _unit.UnitId) await OpenAsync(session);
+                else if (stored.Success) await Storage.DeleteAsync(StorageKey);
+            }
+            catch (System.Security.Cryptography.CryptographicException)
+            {
+                // Un token de otra instalación o de otra clave: se descarta.
+                await Storage.DeleteAsync(StorageKey);
+            }
+        }
+        _ready = true;
+        StateHasChanged();
+    }
+
+    private async Task SignInAsync()
+    {
+        if (_busy || _unit is null) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            var session = await Portal.SignInAsync(_unit, _pin.Trim());
+            await Storage.SetAsync(StorageKey, session.Token);
+            _pin = "";
+            await OpenAsync(session);
+        }
+        catch (InvalidOperationException ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+
+    private async Task OpenAsync(PortalSession session)
+    {
+        _session = session;
+        _subscription?.Dispose();
+        _subscription = Portal.Subscribe(session, _ => InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); }));
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (_session is null) return;
+        try
+        {
+            _messages = await Portal.GetMessagesAsync(_session);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // La estancia cerró o el PIN cambió: de vuelta a la puerta.
+            await CloseAsync(ex.Message);
+        }
+    }
+
+    private async Task SendAsync()
+    {
+        if (_busy || _session is null || string.IsNullOrWhiteSpace(_text)) return;
+        _busy = true;
+        _error = null;
+        _pendingId ??= Guid.CreateVersion7();
+        try
+        {
+            await Portal.SendAsync(_session, _pendingId.Value, _text);
+            _text = "";
+            _pendingId = null;
+            await ReloadAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Si el acceso ya no vale (PIN regenerado, check-out), de vuelta a
+            // la puerta; si no, era el límite de envíos o el texto.
+            if (await Portal.ResumeAsync(_session.Token) is null) await CloseAsync(ex.Message);
+            else _error = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning(ex, "El portal no pudo enviar un mensaje.");
+            _error = "No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.";
+        }
+        finally { _busy = false; }
+    }
+
+    private Task SignOutAsync() => CloseAsync(null);
+
+    private async Task CloseAsync(string? reason)
+    {
+        _subscription?.Dispose();
+        _subscription = null;
+        _session = null;
+        _messages = [];
+        _error = reason;
+        if (_unit is not null) await Storage.DeleteAsync(StorageKey);
+    }
+
+    public void Dispose() => _subscription?.Dispose();
+}

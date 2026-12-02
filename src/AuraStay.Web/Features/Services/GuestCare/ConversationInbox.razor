@@ -9,7 +9,7 @@
             <span class="d-flex justify-content-between gap-2"><strong>@stay.Unit</strong><small class="text-muted text-nowrap">@(conversation.LastMessage is { } last ? CareLabels.Relative(last.At) : "Sin mensajes")</small></span>
             <span class="d-flex justify-content-between align-items-center mt-1"><span class="fs-12">@stay.Guest</span>@if (conversation.Unread > 0) { <span class="badge rounded-pill bg-primary" aria-label="@($"{conversation.Unread} mensajes sin leer")">@conversation.Unread</span> }</span>
             <span class="d-block care-message-excerpt fs-12 text-muted my-2">@(conversation.LastMessage?.Kind == CareMessageKind.Internal ? "Nota interna · " : "")@(conversation.LastMessage?.Text ?? "Inicia una conversación con esta unidad.")</span>
-            <span class="d-flex justify-content-between gap-2 flex-wrap"><span class="fs-11 text-muted">@stay.BookingCode</span><span class="badge bg-primary-transparent">PIN: @stay.Pin</span></span>
+            <span class="d-flex justify-content-between gap-2 flex-wrap"><span class="fs-11 text-muted">@stay.BookingCode</span>@if (stay.Pin.Length > 0) { <span class="badge bg-primary-transparent">PIN: @stay.Pin</span> }</span>
         </button>
     }
     @if (!Filtered.Any()) { <p class="text-center text-muted fs-12 p-4">No hay conversaciones con estos filtros.</p> }
@@ -20,7 +20,7 @@
     [Parameter] public EventCallback<Guid> OnSelect { get; set; }
     private string _search = "", _filter = "all";
     private static readonly (string Key, string Label)[] Filters = [("all", "Todas"), ("unread", "Sin leer"), ("orders", "Con pedido activo")];
-    private IEnumerable<CareConversation> Filtered => Conversations.Where(x => x.Stay.HasAccess(DateTimeOffset.Now) &&
+    private IEnumerable<CareConversation> Filtered => Conversations.Where(x => x.Stay.CheckedIn &&
         (_filter != "unread" || x.Unread > 0) && (_filter != "orders" || x.HasActiveOrder) &&
         $"{x.Stay.Unit} {x.Stay.Guest} {x.Stay.BookingCode}".Contains(_search, StringComparison.OrdinalIgnoreCase)).OrderByDescending(x => x.LastMessage?.At);
     private void SearchChanged(string? value) => _search = value ?? "";

@@ -113,6 +113,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<FixedPlate> FixedPlates => Set<FixedPlate>();
     public DbSet<SupplyItem> SupplyItems => Set<SupplyItem>();
     public DbSet<SupplyMovement> SupplyMovements => Set<SupplyMovement>();
+    public DbSet<GuestConversation> GuestConversations => Set<GuestConversation>();
+    public DbSet<GuestMessage> GuestMessages => Set<GuestMessage>();
+    public DbSet<GuestConversationArchive> GuestConversationArchives => Set<GuestConversationArchive>();
+    public DbSet<GuestPortalAccess> GuestPortalAccess => Set<GuestPortalAccess>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -233,6 +237,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         // desactiva, y su historial de movimientos y compras se conserva.
         b.Entity<SupplyItem>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<SupplyMovement>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+
+        // Chat de Atención al huésped. El portal del huésped no tiene sesión
+        // de personal: sus consultas usan IgnoreQueryFilters y acotan por la
+        // reserva que resolvió el PIN, nunca por un id que mande el cliente.
+        b.Entity<GuestConversation>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<GuestMessage>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<GuestConversationArchive>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<GuestPortalAccess>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
 
         // Perfiles de acceso y bitácora del equipo.
         b.Entity<AccessRole>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);

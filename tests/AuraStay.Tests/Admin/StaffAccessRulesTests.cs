@@ -154,7 +154,10 @@ public class StaffAccessRulesTests
     [Fact]
     public void Every_panel_page_requires_a_module_policy()
     {
-        string[] open = ["/", "/home", "/index", "/login", "/logout", "/Error", "/error/error401", "/access-denied"];
+        // El portal del huésped no es del panel: se entra con el PIN de la
+        // estancia, sin sesión de personal.
+        string[] open = ["/", "/home", "/index", "/login", "/logout", "/Error", "/error/error401", "/access-denied",
+            "/guest/{UnitSlug}", "/guest/{PropertySlug}/{UnitSlug}"];
 
         var pages = typeof(AccessCatalog).Assembly.GetTypes()
             .Select(t => (Type: t, Routes: t.GetCustomAttributes<RouteAttribute>().Select(r => r.Template).ToList()))

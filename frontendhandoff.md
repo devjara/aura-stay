@@ -354,7 +354,7 @@ servicios reales.
 | Vista | Ruta | Slice bajo `src/AuraStay.Web/Features/` | Política provisional | Estado real |
 |---|---|---|---|---|
 | Red local y offline | `/configuration/offline` | `Configuration/Offline/` | `ViewDevices` | Mock. **Sin backend por decisión del usuario**: se revisa a fondo antes |
-| Atención al huésped | `/services/guest-care` | `Services/GuestCare/` | `ViewBookings` | Mock. **El chat espera a la integración con sockets**; pedidos y cargos, a decidir cómo se registra el cargo |
+| Atención al huésped | `/services/guest-care` | `Services/GuestCare/` | `ViewBookings` | **Chat conectado** (SQL + tiempo real, portal `/guest/{unidad}`, apartado 50). Pedidos y cargos siguen en mock, a decidir cómo se registra el cargo |
 | Insumos y almacén, incluidas compras | `/hospitality/supplies` | `Hospitality/Supplies/` | `ViewUnits` (escribir: `units:edit`) | **Conectado** a `ops.SupplyItems` y `ops.SupplyMovements` (apartado 49) |
 
 > **Insumos y almacén quedó conectado el 1 de diciembre de 2026.** Al final

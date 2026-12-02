@@ -414,3 +414,96 @@ public sealed class SupplyMovementConfiguration : IEntityTypeConfiguration<Suppl
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+// ─────────────────────── ops: chat de Atención al huésped ───────────────────────
+
+public sealed class GuestConversationConfiguration : IEntityTypeConfiguration<GuestConversation>
+{
+    public void Configure(EntityTypeBuilder<GuestConversation> b)
+    {
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.LastMessageAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.StaffReadAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.GuestReadAtUtc).HasColumnType("datetime2(3)");
+
+        // Una conversación por estancia: dos pestañas que abren a la vez la
+        // misma no pueden crear dos.
+        b.HasIndex(x => x.BookingId).IsUnique();
+        b.HasIndex(x => new { x.PropertyId, x.LastMessageAtUtc });
+
+        b.ToTable("GuestConversations", "ops");
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Booking).WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class GuestMessageConfiguration : IEntityTypeConfiguration<GuestMessage>
+{
+    public void Configure(EntityTypeBuilder<GuestMessage> b)
+    {
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Author).HasConversion(EnumMaps.ChatAuthor).HasMaxLength(20).IsRequired();
+        b.Property(x => x.StaffName).HasMaxLength(120).IsRequired();
+        b.Property(x => x.Body).HasMaxLength(1000).IsRequired();
+        b.Property(x => x.SentAtUtc).HasColumnType("datetime2(3)");
+
+        b.HasIndex(x => new { x.ConversationId, x.SentAtUtc });
+
+        b.ToTable("GuestMessages", "ops", t =>
+        {
+            // Solo el personal escribe notas internas, y solo el personal
+            // lleva usuario.
+            t.HasCheckConstraint("CK_GuestMessages_Internal", "[IsInternal] = 0 OR [Author] = 'staff'");
+            t.HasCheckConstraint("CK_GuestMessages_Staff", "[StaffUserId] IS NULL OR [Author] = 'staff'");
+        });
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+
+        // Cascade: al archivar se borra la conversación y sus mensajes con ella.
+        b.HasOne(x => x.Conversation).WithMany(x => x.Messages).HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.StaffUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class GuestConversationArchiveConfiguration : IEntityTypeConfiguration<GuestConversationArchive>
+{
+    public void Configure(EntityTypeBuilder<GuestConversationArchive> b)
+    {
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.OpenedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.ClosedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.Transcript).IsRequired();
+
+        // Un histórico por estancia: archivar dos veces no duplica.
+        b.HasIndex(x => x.BookingId).IsUnique();
+
+        b.ToTable("GuestConversationArchives", "ops");
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Booking).WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class GuestPortalAccessConfiguration : IEntityTypeConfiguration<GuestPortalAccess>
+{
+    public void Configure(EntityTypeBuilder<GuestPortalAccess> b)
+    {
+        b.HasKey(x => x.BookingId);
+        b.Property(x => x.PinHash).HasMaxLength(200).IsRequired();
+        b.Property(x => x.IssuedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.LockedUntilUtc).HasColumnType("datetime2(3)");
+
+        b.ToTable("GuestPortalAccess", "ops", t =>
+            t.HasCheckConstraint("CK_GuestPortalAccess_Attempts", "[FailedAttempts] >= 0"));
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+
+        // Cascade: el acceso no significa nada sin su reserva.
+        b.HasOne(x => x.Booking).WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

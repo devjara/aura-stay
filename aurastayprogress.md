@@ -1,7 +1,7 @@
 # AuraStay — Progreso
 
 **Última sesión:** 1 de diciembre de 2026
-**Estado al cierre:** compila con 0 errores y 0 warnings · 1184/1184 tests en verde · Insumos y almacén conectado (apartado 49)
+**Estado al cierre:** compila con 0 errores y 0 warnings · 1211/1211 tests en verde · Chat de Atención al huésped conectado (apartado 50)
 **Última actualización documental:** traspaso de integración para Claude
 (apartado 48). Empezar por
 [Integraciones pendientes para Claude](frontendhandoff.md#integraciones-pendientes-para-claude):
@@ -4938,3 +4938,118 @@ Ningún enlace del código los usaba: el menú ya apunta a las rutas en inglés.
 Las menciones de esas rutas en apartados anteriores de esta bitácora son
 historia y se dejan como están. Los comentarios en castellano del CSS son
 prosa y también se quedan.
+
+## 50 · Chat de Atención al huésped conectado: SQL y tiempo real — 1 de diciembre de 2026
+
+Rama `feature/guest-care-chat`. Las decisiones de fondo están en
+[`guestcarechat.md`](guestcarechat.md). Entra **solo el chat**: los pedidos y
+sus cargos siguen en el mock, montados ahora sobre las estancias reales.
+
+### Qué quedó
+
+- **Cuatro tablas en `ops`**: conversaciones, mensajes, histórico y acceso
+  del portal. Migración `GuestCareChat`. Detalle en `staydatabase.md`.
+- **`IChatMessageStore`**, con una sola implementación, `SqlChatMessageStore`.
+  Todo método recibe la propiedad y la aplica él mismo, porque el portal no
+  tiene sesión de personal.
+- **Tiempo real sin un Hub aparte.** El panel y el portal ya son circuitos de
+  Blazor Server sobre SignalR. `InMemoryChatBroadcaster` (singleton) avisa
+  entre circuitos, con el filtro puesto por el servidor: la propiedad del
+  personal, o la reserva sin notas internas del portal. El aviso lleva ids,
+  nunca texto, y quien lo recibe relee. Con varias instancias se cambia por
+  Redis o Azure SignalR.
+- **Primero se guarda y después se avisa.** El id del mensaje se genera antes
+  de enviar: un reintento no duplica.
+- **El portal del huésped** es `/guest/{unidad}`, el mismo enlace que ya
+  llevaban las placas QR/NFC. Se entra con un PIN de 4 dígitos guardado con
+  hash. Tras 5 fallos se bloquea 15 minutos, y el error no dice si falló el
+  PIN o la estancia. El navegador guarda solo un token cifrado con Data
+  Protection, que lleva la reserva y la marca de emisión del PIN, y que se
+  vuelve a comprobar en cada acción. Tiene un límite de 10 mensajes por minuto
+  y un aviso de no compartir tarjetas, contraseñas ni documentos.
+- **El PIN se ve una sola vez**, al generarlo. El panel lo recuerda en memoria
+  para copiarlo; si se recarga, ya no está, y eso es a propósito.
+- **Archivado.** `ChatArchiveService` pasa al histórico, 24 horas después de
+  la salida, los hilos de las estancias que ya no están en casa.
+- **El panel** toma las estancias de las reservas `checked_in` reales, y
+  mezcla por hora los mensajes de SQL con los avisos de pedidos del mock.
+  «Probar portal» abre el portal real en otra pestaña. `CarePortalPreview` se
+  borró.
+
+### Decisiones en el camino
+
+- **El hub `/_blazor` se abre sin sesión.** Sin eso el portal anónimo no
+  podía ser interactivo (la negociación devolvía 302 al login). El panel no
+  queda expuesto, porque `AuthorizeRouteView` comprueba el `[Authorize]` de
+  cada página dentro del circuito. Para que eso se sostenga:
+  - `Home`, `Error` y `AccessDenied` llevan ahora `[Authorize]` explícito;
+  - `Error401` lleva `[AllowAnonymous]`;
+  - `RouteAuthorizationTests` falla si una página interactiva no declara
+    ninguno de los dos, o si aparece una puerta anónima nueva.
+- **El PIN caduca a la hora de salida, aunque no se haga el check-out.** Es la
+  regla que ya tenía el mock (la prueba
+  `Pins_expire_at_checkout_time_even_without_a_manual_checkout`). Ahora
+  también la aplica el servidor (`ChatRules.PortalOpen`). Una salida vencida
+  sigue en la bandeja con «Salida vencida · PIN caducado», y no se le puede
+  dar PIN nuevo hasta que se amplíe la salida en la reserva.
+- **Regenerar el PIN avisa al portal abierto**, que relee y vuelve a pedir el
+  PIN al momento.
+
+### Comprobado en el navegador
+
+Con un PIN equivocado, el portal lo rechaza. Con el bueno, se entra. Lo que
+escribe el huésped llega al panel sin recargar, y la respuesta del personal
+llega al portal. La nota interna no aparece en el portal. Al recargar se
+conserva la sesión, y al reiniciar la app se conservan los mensajes.
+Regenerar el PIN expulsa la sesión anterior, y para una salida vencida el
+servidor se niega a generar PIN.
+
+En la base local quedaron dos mensajes y una nota de prueba en la
+conversación de Cabaña Marea. Se van al histórico solos cuando esa reserva
+salga.
+
+### Pendiente
+
+- La prueba de carga y el umbral, la retención del histórico, el HTTPS en la
+  red local, y cómo se registra el cargo al folio de un pedido
+  (`guestcarechat.md`, sección 9).
+- Las pruebas del almacén SQL (idempotencia y bloqueo por intentos) piden
+  base real; se cubrieron en el navegador. Las reglas puras sí tienen prueba
+  (`GuestCareChatTests`).
+- La campana de notificaciones todavía no se entera de los mensajes nuevos.
+
+
+### Revisión de seguridad antes de subir
+
+**Se corrigió:** el contador de intentos del PIN se podía saltar. Se leía, se
+sumaba y se guardaba sin control de concurrencia. Muchas pestañas en paralelo
+leían todas «0 fallos», y el bloqueo no llegaba nunca: fuerza bruta abierta
+sobre los 10 000 PINs. Ahora cada intento se reserva en SQL con un
+`ExecuteUpdate` atómico **antes** de verificar el PIN, y el bloqueo también se
+pone con un update condicionado. Se comprobó contra la base real:
+
+- con el PIN bueno se entra y el contador vuelve a 0;
+- cinco fallos ponen el bloqueo de 15 minutos;
+- el sexto intento, con el PIN bueno, también se rechaza.
+
+Revisado y sin hallazgos:
+
+- aislamiento por propiedad y por reserva en el panel, el portal y los avisos;
+- las notas internas nunca llegan al portal;
+- los permisos de escritura del personal;
+- los textos se codifican al pintarse;
+- el token cifrado se revalida contra la base en cada acción;
+- el PIN no se escribe en los logs.
+
+**Riesgos aceptados por ahora:**
+
+- Cualquiera puede abrir circuitos de Blazor sin sesión (como en la plantilla
+  de Blazor) y bloquear a propósito el portal de una estancia probando PINs.
+  Recepción lo libera regenerando el PIN. Si molesta, se añade un límite por
+  IP.
+- El límite de 10 mensajes por minuto cuenta y luego inserta, así que una
+  ráfaga en paralelo puede pasarse por unos pocos mensajes.
+- Un PIN de 4 dígitos con hash se rompe al instante si se filtrara la base.
+  Se acepta porque dura solo la estancia.
+
+1211/1211 pruebas, 0 warnings, la verificación de idioma sin resultados.

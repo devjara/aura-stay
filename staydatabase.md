@@ -1114,3 +1114,65 @@ compras). El saldo concilia con el historial. Las 3 compras «previas a la
 apertura» del mock **no se siembran**: no tienen movimiento, y sembrarlas
 obligaría a inventar entradas que sumarían existencias dos veces.
 
+
+### `ops.GuestConversations` *(Chat de Atención al huésped — una por estancia)*
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `Id` | `uniqueidentifier` | | PK |
+| `PropertyId` | `uniqueidentifier` | | FK → `core.Properties` |
+| `BookingId` | `uniqueidentifier` | | FK → `core.Bookings`. **Único**: una conversación por estancia |
+| `CreatedAtUtc` | `datetime2(3)` | | |
+| `LastMessageAtUtc` | `datetime2(3)` | | Ordena la bandeja |
+| `StaffReadAtUtc` | `datetime2(3)` | ✓ | Lo del huésped posterior cuenta como no leído |
+| `GuestReadAtUtc` | `datetime2(3)` | ✓ | |
+
+Índice: (`PropertyId`, `LastMessageAtUtc`).
+
+### `ops.GuestMessages` *(Un mensaje por fila mientras dura la estancia)*
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `Id` | `uniqueidentifier` | | PK. **Lo genera quien escribe**: un reintento no duplica |
+| `PropertyId` | `uniqueidentifier` | | FK → `core.Properties` |
+| `ConversationId` | `uniqueidentifier` | | FK → `ops.GuestConversations`, en cascada |
+| `Author` | `ChatAuthor` → `string(20)` | | `guest` / `staff` / `system` |
+| `IsInternal` | `bit` | | Nota interna: nunca llega al huésped |
+| `StaffUserId` | `uniqueidentifier` | ✓ | FK → `core.Users` |
+| `StaffName` | `nvarchar(120)` | | Nombre tal como era al escribir |
+| `Body` | `nvarchar(1000)` | | |
+| `SentAtUtc` | `datetime2(3)` | | |
+
+Índice: (`ConversationId`, `SentAtUtc`). **CHECK:** solo el personal escribe
+notas internas y solo el personal lleva usuario.
+
+### `ops.GuestConversationArchives` *(El hilo de una estancia ya cerrada)*
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `Id` | `uniqueidentifier` | | PK |
+| `PropertyId` | `uniqueidentifier` | | FK → `core.Properties` |
+| `BookingId` | `uniqueidentifier` | | FK → `core.Bookings`. **Único** |
+| `OpenedAtUtc` / `ClosedAtUtc` | `datetime2(3)` | | |
+| `MessageCount` | `int` | | |
+| `Transcript` | `varbinary(max)` | | JSON comprimido con gzip (`ChatRules.Compress`), notas internas incluidas |
+
+`ChatArchiveService` revisa cada 15 minutos: estancia que ya no está en casa
+y cuya salida, más `ChatStorage:ArchiveGraceHoursAfterCheckout` horas (24 por
+omisión), ya pasó. Se escribe el histórico y se borra la conversación con sus
+mensajes **en el mismo `SaveChanges`**.
+
+### `ops.GuestPortalAccess` *(El PIN del portal del huésped)*
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `BookingId` | `uniqueidentifier` | | PK y FK → `core.Bookings`, en cascada |
+| `PropertyId` | `uniqueidentifier` | | FK → `core.Properties` |
+| `PinHash` | `nvarchar(200)` | | Hash de Identity. El PIN solo se ve al generarlo |
+| `IssuedAtUtc` | `datetime2(3)` | | Va dentro del token del portal: regenerar expulsa al anterior |
+| `FailedAttempts` | `int` | | CHECK ≥ 0. A los 5 fallos se bloquea |
+| `LockedUntilUtc` | `datetime2(3)` | ✓ | 15 minutos de bloqueo |
+
+El portal vale mientras la reserva esté en `checked_in` **y** no haya llegado
+la hora de salida (la de la reserva o, si no hay, la de la casa). Sin semilla:
+los PINs y los mensajes nacen del uso.

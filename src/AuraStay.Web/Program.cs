@@ -30,6 +30,7 @@ using AuraStay.Web.Features.Notifications.Center.Services;
 using AuraStay.Web.Features.Devices.Registry.Services;
 using AuraStay.Web.Features.Admin.Roles.Services;
 using AuraStay.Web.Features.Hospitality.Supplies.Services;
+using AuraStay.Web.Features.Services.GuestCare.Chat;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using BlazorColorPicker;
 
@@ -337,6 +338,17 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.TryAddSingleton(TimeProvider.System);
             builder.Services.AddScoped<SupplyService>();
 
+            // Chat de Atención al huésped (guestcarechat.md). El repartidor es
+            // singleton porque une circuitos distintos: el panel y el portal.
+            // Con varias instancias se cambia por uno sobre Redis o Azure
+            // SignalR. El almacén es SQL; MongoDB solo entra si la prueba de
+            // carga lo justifica.
+            builder.Services.AddSingleton<IChatBroadcaster, InMemoryChatBroadcaster>();
+            builder.Services.AddScoped<IChatMessageStore, SqlChatMessageStore>();
+            builder.Services.AddScoped<GuestCareChatService>();
+            builder.Services.AddScoped<GuestPortalService>();
+            builder.Services.AddHostedService<ChatArchiveService>();
+
             // Reglas de tarifa contra core.RateRules.
             // Scoped como los demas, y por un motivo extra: lleva una
             // instantanea de reglas y unidades que dura el circuito, porque
@@ -474,9 +486,22 @@ builder.Services.AddScoped<IcalSyncService>();
             // MapStaticAssets, y el login se serviria sin CSS ni iconos.
             // Asi solo las paginas exigen sesion, y /login la salta con su
             // [AllowAnonymous].
+            //
+            // El hub del circuito (/_blazor) sí se abre sin sesión: el portal
+            // del huésped (/guest/{unidad}) es interactivo y anónimo. No
+            // destapa el panel, porque dentro del circuito AuthorizeRouteView
+            // vuelve a comprobar el [Authorize] de cada página. Que ninguna
+            // página routable se quede sin [Authorize] o [AllowAnonymous] lo
+            // vigila RouteAuthorizationTests.
             app.MapRazorComponents<App>()
                 .AddInteractiveServerRenderMode()
-                .RequireAuthorization();
+                .RequireAuthorization()
+                .Add(endpoint =>
+                {
+                    if (endpoint is RouteEndpointBuilder { RoutePattern.RawText: { } route }
+                        && route.StartsWith("/_blazor", StringComparison.OrdinalIgnoreCase))
+                        endpoint.Metadata.Add(new Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute());
+                });
 
             app.Run();
         }

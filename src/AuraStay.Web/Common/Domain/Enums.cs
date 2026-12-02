@@ -439,3 +439,11 @@ public enum StockPayment
     Card,
     Courtesy
 }
+
+/// <summary>Quién escribió un mensaje del chat de Atención al huésped.</summary>
+public enum ChatAuthor
+{
+    Guest,
+    Staff,
+    System
+}

@@ -9,7 +9,21 @@ public enum CareMessageKind { Guest, Staff, Internal, Phone, Order, System }
 public sealed record InHouseStay(Guid Id, string Unit, string Guest, string BookingCode,
     DateOnly Arrival, DateOnly Departure, DateTimeOffset CheckoutAt, string Pin, bool CheckedIn = true)
 {
+    /// <summary>
+    /// Si el PIN de la estancia vale todavía.
+    /// </summary>
+    /// <remarks>
+    /// Caduca con el check-out o al llegar la hora de salida, lo que ocurra
+    /// antes: quien se fue sin pasar por recepción no conserva el acceso. Para
+    /// dar más tiempo se amplía la hora de salida de la reserva.
+    /// </remarks>
     public bool HasAccess(DateTimeOffset now) => CheckedIn && now < CheckoutAt;
+
+    /// <summary>
+    /// La hora de salida ya pasó y aún no se hizo el check-out.
+    /// </summary>
+    /// <remarks>La estancia sigue en la bandeja del panel, pero su PIN ya no sirve.</remarks>
+    public bool IsOverdue(DateTimeOffset now) => CheckedIn && now >= CheckoutAt;
 }
 public sealed record CareCatalogItem(string Key, string Name, decimal Price, CareCategory Category, string Area, string Source);
 public sealed record CareOrderLine(string CatalogKey, string Name, decimal UnitPrice, int Quantity, CareCategory Category, string Area)

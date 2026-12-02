@@ -147,11 +147,13 @@ campana de notificaciones existente en vez de crear otra.
 
 ## 9. Pendiente de decidir
 
-- [ ] Si el portal del huésped es Blazor o una página ligera aparte.
+- [x] El portal del huésped es Blazor, en el mismo proyecto: `/guest/{unidad}`
+      (bitácora, apartado 50).
 - [ ] Umbral final de la prueba de carga (propuesta: p95 < 200 ms con 500
       huéspedes simultáneos).
 - [ ] Meses de retención del histórico y destino (disco cifrado o R2/S3).
 - [ ] Certificado HTTPS en la red local.
-- [ ] Texto de las reglas de uso que verá el huésped al entrar al chat.
+- [ ] Texto definitivo de las reglas de uso. Hoy el portal avisa de no
+      compartir tarjetas, contraseñas ni documentos de identidad.
 - [ ] Cómo se registra el cargo al folio de un pedido que nace en el chat: no
       es un pago ni debe duplicar los extras de la reserva (ver el traspaso).

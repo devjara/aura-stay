@@ -1,0 +1,91 @@
+/* Portal del huésped: una columna, pensada para el teléfono. */
+
+.guest-portal {
+    max-width: 34rem;
+    margin: 0 auto;
+    padding: 1rem;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.guest-portal-header {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.guest-portal-logo {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgb(var(--primary-rgb, 99 102 241) / .12);
+    color: rgb(var(--primary-rgb, 99 102 241));
+    font-size: 1.25rem;
+}
+
+.guest-portal-card {
+    background: var(--custom-white, #fff);
+    border: 1px solid var(--default-border, #e5e7eb);
+    border-radius: .75rem;
+    padding: 1.25rem;
+}
+
+.guest-portal-chat {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Colores explícitos: el layout de autenticación no carga las variables del
+   tema que pintan .form-control, y sin esto el campo quedaba invisible. */
+.guest-portal-pin,
+.guest-portal-chat textarea {
+    background: #fff;
+    color: #1f2937;
+    border: 1px solid #cbd5e1;
+}
+
+.guest-portal-pin {
+    letter-spacing: .5em;
+    font-size: 1.5rem;
+}
+
+.guest-portal-messages {
+    flex: 1;
+    min-height: 16rem;
+    max-height: 60dvh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    padding: .25rem;
+}
+
+.guest-portal-bubble {
+    max-width: 80%;
+    padding: .5rem .75rem;
+    border-radius: .75rem;
+    font-size: .875rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.guest-portal-bubble.mine {
+    align-self: flex-end;
+    background: rgb(var(--primary-rgb, 99 102 241));
+    color: #fff;
+}
+
+.guest-portal-bubble.theirs {
+    align-self: flex-start;
+    background: var(--light, #f3f4f6);
+}
+
+.guest-portal-event {
+    align-self: center;
+}
