@@ -35,7 +35,8 @@ public sealed class GuestCareChatTests
     public void A_message_over_the_limit_is_rejected_not_truncated()
     {
         Assert.Throws<InvalidOperationException>(() => ChatRules.CleanBody(new string('a', ChatRules.MaxBody + 1)));
-        Assert.Equal(ChatRules.MaxBody, ChatRules.CleanBody(new string('a', ChatRules.MaxBody)).Length);
+        var exact = string.Concat(Enumerable.Repeat("abcd", ChatRules.MaxBody / 4));
+        Assert.Equal(ChatRules.MaxBody, ChatRules.CleanBody(exact).Length);
     }
 
     [Fact]
@@ -270,6 +271,32 @@ public sealed class GuestCareChatTests
         Assert.DoesNotContain(conversation.Messages, m => m.Kind is CareMessageKind.Guest or CareMessageKind.Staff);
         Assert.All(snapshot.Orders, o => Assert.Equal(stay.Id, o.StayId));
         Assert.NotEmpty(snapshot.Orders);
+    }
+
+    /// <summary>
+    /// El PIN caduca a la hora de salida, pero el huésped sigue en casa hasta
+    /// el check-out: puede pedir hielo por teléfono aunque ya no entre al portal.
+    /// </summary>
+    [Fact]
+    public async Task An_overdue_stay_can_still_order_by_phone()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var overdue = new InHouseStay(Guid.NewGuid(), "Cabaña 1", "Huésped real", "BK-1", today.AddDays(-3), today.AddDays(-1),
+            DateTimeOffset.Now.AddDays(-1), Pin: "");
+        var mock = new GuestCareMockService(new MenuMockService(), new BookingMockService());
+        await mock.InitializeAsync([overdue]);
+        var catalog = (await mock.GetSnapshotAsync()).Catalog;
+
+        Assert.False(overdue.HasAccess(DateTimeOffset.Now));
+        var order = await mock.CreateOrderAsync(new CareOrderDraft
+        {
+            StayId = overdue.Id,
+            Channel = CareChannel.Phone,
+            Billing = CareBilling.Free,
+            Quantities = new() { [catalog.First(x => x.Name == "Hielo").Key] = 1 }
+        });
+
+        Assert.Equal(overdue.Id, order.StayId);
     }
 
     [Fact]

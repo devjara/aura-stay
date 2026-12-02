@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Identity;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using AuraStay.Web.Features.Hospitality.Availability.Services;
 using AuraStay.Web.Features.Hospitality.ManualBlocks.Services;
@@ -41,10 +42,38 @@ namespace AuraStay.Web
         public static void Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
-            builder.Services.AddRazorComponents().AddInteractiveServerComponents().AddCircuitOptions(options => 
+            builder.Services.AddRazorComponents().AddInteractiveServerComponents().AddCircuitOptions(options =>
             {
-                options.DetailedErrors = true;
+                // Solo en desarrollo: el hub admite circuitos anónimos (portal
+                // del huésped) y el detalle de una excepción no puede llegarle
+                // a un desconocido.
+                options.DetailedErrors = builder.Environment.IsDevelopment();
             });
+
+            // Claves de Data Protection: con ellas se cifran la cookie de
+            // sesión del personal, el token del portal del huésped y el estado
+            // que viaja del prerender al circuito.
+            //
+            // Sin configurarlas, según cómo se despliegue (servicio de Windows,
+            // IIS sin perfil, contenedor) quedan en memoria o en una carpeta
+            // temporal: cada reinicio cierra todas las sesiones, y dos
+            // instancias no se entienden. Por eso se fija el nombre de la app y
+            // una carpeta (DataProtection:KeysPath, por omisión App_Data/keys,
+            // fuera de git). En Windows además se cifran en disco con DPAPI de la
+            // máquina; para varias instancias o para mover las claves de
+            // servidor hace falta un certificado (ProtectKeysWithCertificate).
+            //
+            // Perder esta carpeta no rompe datos guardados: solo obliga a todos
+            // a volver a iniciar sesión y a pedir PIN nuevo. Por eso los mensajes
+            // NO se cifran con estas claves: perderlas dejaría ilegible el
+            // historial. El cifrado en reposo de la base es cosa de SQL Server
+            // (TDE y respaldos cifrados).
+            var keysPath = builder.Configuration["DataProtection:KeysPath"]
+                ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys");
+            var dataProtection = builder.Services.AddDataProtection()
+                .SetApplicationName("AuraStay")
+                .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+            if (OperatingSystem.IsWindows()) dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: true);
             builder.Services.AddColorPicker();
             builder.Services.AddSingleton<AppState>();
             builder.Services.AddScoped<StateService>();
@@ -344,6 +373,7 @@ builder.Services.AddScoped<IcalSyncService>();
             // SignalR. El almacén es SQL; MongoDB solo entra si la prueba de
             // carga lo justifica.
             builder.Services.AddSingleton<IChatBroadcaster, InMemoryChatBroadcaster>();
+            builder.Services.AddSingleton<ChatThrottle>();
             builder.Services.AddScoped<IChatMessageStore, SqlChatMessageStore>();
             builder.Services.AddScoped<GuestCareChatService>();
             builder.Services.AddScoped<GuestPortalService>();

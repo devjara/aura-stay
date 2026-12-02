@@ -45,6 +45,7 @@ public sealed class GuestPortalService(
     IChatMessageStore store,
     IChatBroadcaster broadcaster,
     IDataProtectionProvider protection,
+    ChatThrottle throttle,
     TimeProvider clock,
     ILogger<GuestPortalService> log)
 {
@@ -75,6 +76,9 @@ public sealed class GuestPortalService(
 
     public async Task<PortalSession> SignInAsync(PortalUnit unit, string pin, string? client = null, CancellationToken ct = default)
     {
+        // Primero el freno por conexión: cuenta también los PIN mal formados.
+        if (!throttle.TryPinAttempt(client))
+            throw new InvalidOperationException("Demasiados intentos desde esta conexión. Espera unos minutos o pide ayuda en recepción.");
         if (!ChatRules.IsPinShaped(pin)) throw new InvalidOperationException(Rejected);
 
         var stay = await InHouse(unit.PropertyId)
@@ -187,17 +191,64 @@ public sealed class GuestPortalService(
         return messages;
     }
 
+    /// <summary>
+    /// Envía un mensaje del huésped, si pasa los frenos y el filtro de basura.
+    /// </summary>
+    /// <remarks>
+    /// <para>Orden de los frenos, del más barato al más caro:</para>
+    /// <list type="number">
+    /// <item>la sesión sigue valiendo;</item>
+    /// <item>la estancia no está en pausa por basura;</item>
+    /// <item>turno de la conversación: un envío a la vez, así contar y guardar no se puede saltar en paralelo;</item>
+    /// <item>un reintento del mismo id ya guardado es un éxito, no un duplicado;</item>
+    /// <item>límite por minuto y por hora, contado en SQL;</item>
+    /// <item>filtro de contenido, comparando con lo último que mandó.</item>
+    /// </list>
+    /// </remarks>
     public async Task SendAsync(PortalSession session, Guid messageId, string text, CancellationToken ct = default)
     {
         var current = await RequireAsync(session, ct);
-        var body = ChatRules.CleanBody(text);
+        RejectIfPaused(current.BookingId);
 
-        if (await store.CountGuestMessagesSinceAsync(current.PropertyId, current.BookingId, Now.AddMinutes(-1), ct) >= ChatRules.GuestMessagesPerMinute)
-            throw new InvalidOperationException("Enviaste muchos mensajes seguidos. Espera un minuto, por favor.");
+        using (await throttle.EnterAsync(current.BookingId, ct))
+        {
+            var now = Now;
+            var lastHour = (await store.GetMessagesSinceAsync(current.PropertyId, [current.BookingId], now.AddHours(-1), ct))
+                .Where(m => m.Author == ChatAuthor.Guest)
+                .ToList();
 
-        var message = new StoredMessage(messageId, current.PropertyId, current.BookingId, ChatAuthor.Guest, false, null, "", body, Now);
-        if (await store.AppendAsync(message, ct))
-            await broadcaster.PublishAsync(new ChatEvent(current.PropertyId, current.BookingId, messageId, ChatAuthor.Guest, false));
+            if (lastHour.Any(m => m.Id == messageId)) return;
+
+            if (lastHour.Count(m => m.SentAtUtc >= now.AddMinutes(-1)) >= ChatRules.GuestMessagesPerMinute)
+                throw new InvalidOperationException("Enviaste muchos mensajes seguidos. Espera un minuto, por favor.");
+            if (lastHour.Count >= ChatRules.GuestMessagesPerHour)
+                throw new InvalidOperationException("Llegaste al límite de mensajes por hora. Si es urgente, llama a recepción.");
+
+            var recent = lastHour.Where(m => m.SentAtUtc >= now - ChatContentFilter.DuplicateWindow).Select(m => m.Body);
+            var verdict = ChatContentFilter.Inspect(text, ChatAuthor.Guest, recent);
+            if (!verdict.Accepted)
+            {
+                if (verdict.IsJunk && throttle.Strike(current.BookingId) is not null)
+                {
+                    log.LogWarning("Chat en pausa por mensajes basura: reserva {BookingId}.", current.BookingId);
+                    throw new InvalidOperationException($"Recibimos varios mensajes que no pudimos entender. Podrás escribir de nuevo en {ChatThrottle.Cooldown.TotalMinutes:0} minutos; si es urgente, llama a recepción.");
+                }
+                throw new InvalidOperationException(verdict.Reason);
+            }
+
+            var message = new StoredMessage(messageId, current.PropertyId, current.BookingId, ChatAuthor.Guest, false, null, "", verdict.Body!, now);
+            if (await store.AppendAsync(message, ct))
+                await broadcaster.PublishAsync(new ChatEvent(current.PropertyId, current.BookingId, messageId, ChatAuthor.Guest, false));
+        }
+    }
+
+    private void RejectIfPaused(Guid bookingId)
+    {
+        if (throttle.PausedUntil(bookingId) is { } until)
+        {
+            var minutes = Math.Max(1, (int)Math.Ceiling((until - Now).TotalMinutes));
+            throw new InvalidOperationException($"El chat está en pausa por mensajes que no pudimos entender. Podrás escribir en {minutes} min; si es urgente, llama a recepción.");
+        }
     }
 
     /// <summary>

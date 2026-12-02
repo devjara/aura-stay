@@ -1,11 +1,13 @@
+@using FlatpickrBlazor
+@using FlatpickrBlazor.Components
 <HardwareDialog Title="Registrar pedido / llamada" Size="modal-lg" OnClose="OnClose"><ChildContent>
 <form id="care-order-form" @onsubmit="() => OnSave.InvokeAsync(Draft)" @onsubmit:preventDefault>
-    <div class="row g-3 mb-3"><div class="col-md-7"><label for="care-order-stay" class="form-label">Unidad / reserva en casa</label><select id="care-order-stay" class="form-select" @bind="Draft.StayId">@foreach (var stay in Stays.Where(x => x.HasAccess(DateTimeOffset.Now))) { <option value="@stay.Id">@stay.Unit · @stay.Guest · @stay.BookingCode</option> }</select></div><div class="col-md-5"><label for="care-order-channel" class="form-label">Canal</label><select id="care-order-channel" class="form-select" @bind="Draft.Channel"><option value="Phone">Teléfono / Recepción</option><option value="Portal">Portal PIN (registro asistido)</option></select></div></div>
+    <div class="row g-3 mb-3"><div class="col-md-7"><label for="care-order-stay" class="form-label">Unidad / reserva en casa</label><select id="care-order-stay" class="form-select" @bind="Draft.StayId">@if (InHouse.Length == 0) { <option value="@Guid.Empty">No hay estancias en casa</option> }@foreach (var stay in InHouse) { <option value="@stay.Id">@stay.Unit · @stay.Guest · @stay.BookingCode@(stay.IsOverdue(DateTimeOffset.Now) ? " · salida vencida" : "")</option> }</select></div><div class="col-md-5"><label for="care-order-channel" class="form-label">Canal</label><select id="care-order-channel" class="form-select" @bind="Draft.Channel"><option value="Phone">Teléfono / Recepción</option><option value="Portal">Portal PIN (registro asistido)</option></select></div></div>
     <ul class="nav nav-tabs mb-3 care-editor-tabs" aria-label="Catálogo del pedido">@for (var i = 0; i < Tabs.Length; i++) { var index = i; <li class="nav-item"><button type="button" class="nav-link @(_tab == i ? "active" : "")" aria-pressed="@(_tab == i ? "true" : "false")" @onclick="() => _tab = index">@Tabs[i]</button></li> }</ul>
     @if (_tab != 2) { <SearchField Value="@_search" ValueChanged="SearchChanged" Placeholder="Buscar en el catálogo existente" AriaLabel="Buscar alimentos o servicios" MaxChars="80" Small="true" /> }
     <div class="care-catalog mt-2">@foreach (var item in VisibleCatalog) { <div class="d-flex align-items-center justify-content-between gap-2 border-bottom py-2"><div><strong class="fs-12">@item.Name</strong><span class="d-block text-muted fs-11">@item.Source · @Money.Format(item.Price)</span></div><button type="button" class="btn btn-sm btn-primary-light flex-shrink-0" aria-label="@($"Agregar {item.Name}")" @onclick="() => Add(item)"><i class="ri-add-line me-1" aria-hidden="true"></i>Agregar</button></div> }@if (!VisibleCatalog.Any()) { <p class="fs-12 text-muted py-3">No hay servicios con esa búsqueda.</p> }</div>
     <div class="mt-3 border rounded p-3"><h6 class="fs-13">Detalle del pedido</h6>@foreach (var item in Selected) { <div class="d-flex gap-2 align-items-center justify-content-between mb-2 care-cart-line" @key="item.Key"><span class="fs-12 flex-grow-1">@item.Name</span><label for="@($"care-qty-{Selected.ToList().IndexOf(item)}")" class="visually-hidden">Cantidad de @item.Name</label><input id="@($"care-qty-{Selected.ToList().IndexOf(item)}")" class="form-control form-control-sm care-quantity" type="number" min="1" max="20" value="@Draft.Quantities[item.Key]" @onchange="e => SetQuantity(item.Key, e.Value?.ToString())" /><span class="fs-12">@Money.Format(item.Price * Draft.Quantities[item.Key])</span><button type="button" class="btn btn-sm btn-danger-light" aria-label="@($"Quitar {item.Name}")" @onclick="() => Draft.Quantities.Remove(item.Key)"><i class="ri-close-line me-1" aria-hidden="true"></i>Quitar</button></div> }@if (!Selected.Any()) { <p class="fs-12 text-muted">Selecciona uno o más productos o servicios.</p> }<div class="border-top mt-2 pt-2 d-flex justify-content-between"><strong>Total</strong><strong class="text-primary">@Money.Format(Total)</strong></div></div>
-    <div class="row g-3 mt-1"><div class="col-md-6"><label for="care-order-billing" class="form-label">Forma de cobro</label><select id="care-order-billing" class="form-select" @bind="Draft.Billing"><option value="Room">Cargo a estancia</option><option value="OnDelivery">Al entregar</option><option value="Free">Sin costo</option></select><p class="fs-11 text-muted mt-1 mb-0">La asistencia gratuita no genera cargos. Los precios se toman del catálogo.</p></div><div class="col-md-6"><div class="form-check form-switch mt-1 mb-2"><input id="care-scheduled" class="form-check-input" type="checkbox" @bind="Draft.Scheduled" /><label for="care-scheduled" class="form-check-label fs-12">Entrega programada</label></div>@if (Draft.Scheduled) { <label for="care-scheduled-at" class="visually-hidden">Fecha y hora de entrega</label><input id="care-scheduled-at" class="form-control" type="datetime-local" @bind="Draft.ScheduledAt" /> } else { <span class="fs-12 text-muted">Entrega inmediata</span> }</div><div class="col-12"><label for="care-order-notes" class="form-label">Notas / indicaciones de llamada</label><textarea id="care-order-notes" class="form-control" rows="2" maxlength="1000" @bind="Draft.Notes"></textarea></div></div>
+    <div class="row g-3 mt-1"><div class="col-md-6"><label for="care-order-billing" class="form-label">Forma de cobro</label><select id="care-order-billing" class="form-select" @bind="Draft.Billing"><option value="Room">Cargo a estancia</option><option value="OnDelivery">Al entregar</option><option value="Free">Sin costo</option></select><p class="fs-11 text-muted mt-1 mb-0">La asistencia gratuita no genera cargos. Los precios se toman del catálogo.</p></div><div class="col-md-6"><div class="form-check form-switch mt-1 mb-2"><input id="care-scheduled" class="form-check-input" type="checkbox" @bind="Draft.Scheduled" /><label for="care-scheduled" class="form-check-label fs-12">Entrega programada</label></div>@if (Draft.Scheduled) { <div class="row g-2"><div class="col-7"><label for="care-scheduled-date" class="form-label fs-12 mb-1">Día</label><Flatpickr @key="Draft.StayId" id="care-scheduled-date" class="form-control" placeholder="Elige el día" Options="DateOptions" OnChange="OnDateChanged" /></div><div class="col-5"><label for="care-scheduled-time" class="form-label fs-12 mb-1">Hora</label><input id="care-scheduled-time" type="time" class="form-control" value="@_time.ToString("HH\\:mm")" @onchange="OnTimeChanged" /></div></div><span class="fs-11 text-muted d-block mt-1">@(CurrentStay is { } current && current.IsOverdue(DateTimeOffset.Now) ? "La salida de esta estancia ya venció: solo cabe entrega inmediata." : "Entre hoy y la salida de la estancia.")</span> } else { <span class="fs-12 text-muted">Entrega inmediata</span> }</div><div class="col-12"><label for="care-order-notes" class="form-label">Notas / indicaciones de llamada</label><textarea id="care-order-notes" class="form-control" rows="2" maxlength="1000" @bind="Draft.Notes"></textarea></div></div>
     <div class="alert alert-primary fs-12 py-2 mt-3 mb-0"><i class="ri-notification-3-line me-1" aria-hidden="true"></i>Aviso interno al área responsable: @(Selected.Any() ? string.Join(" · ", Selected.Select(x => x.Area).Distinct()) : "selecciona los servicios").</div>
 </form>
 </ChildContent><Footer><button type="button" class="btn btn-sm btn-light" @onclick="() => OnClose.InvokeAsync()"><i class="ri-close-line me-1" aria-hidden="true"></i>Cancelar</button><button type="submit" form="care-order-form" class="btn btn-sm btn-primary" disabled="@(Busy || !Selected.Any())"><i class="ri-save-line me-1" aria-hidden="true"></i>Registrar pedido</button></Footer></HardwareDialog>
@@ -25,4 +27,52 @@
     private void SearchChanged(string? value) => _search = value ?? "";
     private void Add(CareCatalogItem item) => Draft.Quantities[item.Key] = Math.Min(20, Draft.Quantities.GetValueOrDefault(item.Key) + 1);
     private void SetQuantity(string key, string? value) { if (int.TryParse(value, out var count)) Draft.Quantities[key] = Math.Clamp(count, 1, 20); }
+
+    // Los pedidos dependen de que la estancia siga en casa, no del PIN: una
+    // salida vencida sin check-out todavía puede pedir por teléfono.
+    private InHouseStay[] InHouse => [.. Stays.Where(x => x.CheckedIn)];
+    private InHouseStay? CurrentStay => InHouse.FirstOrDefault(x => x.Id == Draft.StayId);
+
+    // Entrega programada: día con el Flatpickr del tema, como el resto del
+    // panel, y hora con el selector del navegador (ActivityModal hace igual).
+    // El calendario solo deja elegir entre hoy y el día de salida.
+    private DateOnly? _date;
+    private TimeOnly _time = new(12, 0);
+    private Guid _optionsFor;
+    private FlatpickrOptions _dateOptions = new();
+
+    private FlatpickrOptions DateOptions
+    {
+        get
+        {
+            if (_optionsFor == Draft.StayId) return _dateOptions;
+            _optionsFor = Draft.StayId;
+            _date = null;
+            Compose();
+            _dateOptions = new FlatpickrOptions
+            {
+                DateFormat = "Y-m-d",
+                Locale = "es",
+                EnableTime = false,
+                MinDate = new DateTimeOffset(DateTime.Today),
+                MaxDate = new DateTimeOffset((CurrentStay?.Departure ?? DateOnly.FromDateTime(DateTime.Today)).ToDateTime(TimeOnly.MinValue))
+            };
+            return _dateOptions;
+        }
+    }
+
+    private void OnDateChanged(List<DateTimeOffset> dates)
+    {
+        _date = dates.Count == 0 ? null : DateOnly.FromDateTime(dates[0].Date);
+        Compose();
+    }
+
+    private void OnTimeChanged(ChangeEventArgs e)
+    {
+        if (TimeOnly.TryParse(e.Value?.ToString(), out var time)) _time = time;
+        Compose();
+    }
+
+    // La regla (después de ahora y antes del check-out) la decide el servicio.
+    private void Compose() => Draft.ScheduledAt = _date?.ToDateTime(_time);
 }

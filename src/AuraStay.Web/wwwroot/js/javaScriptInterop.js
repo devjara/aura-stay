@@ -385,7 +385,9 @@ window.interop = {
   },
   updateScrollVisibility : function(dotnetHelper) {
     window.onscroll = function() {
-        var scrollHeight = window.scrollY;
+        // Redondeado: con zoom o escalado de pantalla distinto de 100 % el
+        // scroll llega con decimales, y el método de .NET recibe un int.
+        var scrollHeight = Math.round(window.scrollY);
         dotnetHelper.invokeMethodAsync('UpdateScrollVisibility', scrollHeight);
     }
   },
@@ -397,22 +399,22 @@ window.interop = {
   },
   registerScrollListener: function (dotnetHelper) {
       window.addEventListener('scroll', function () {
-          var scrollY = window.scrollY || window.pageYOffset;
+          var scrollY = Math.round(window.scrollY || window.pageYOffset);
           dotnetHelper.invokeMethodAsync("SetStickyClass", scrollY);
       });
 
     // Trigger initial check
-    var scrollY = window.scrollY || window.pageYOffset;
+    var scrollY = Math.round(window.scrollY || window.pageYOffset);
     dotnetHelper.invokeMethodAsync("SetStickyClass", scrollY);
   },
   registerheaderScrollListener: function (dotnetHelper) {
       window.addEventListener('scroll', function () {
-          var scrollY = window.scrollY || window.pageYOffset;
+          var scrollY = Math.round(window.scrollY || window.pageYOffset);
           dotnetHelper.invokeMethodAsync("SetStickyClass1", scrollY);
       });
 
     // Trigger initial check
-    var scrollY = window.scrollY || window.pageYOffset;
+    var scrollY = Math.round(window.scrollY || window.pageYOffset);
     dotnetHelper.invokeMethodAsync("SetStickyClass1", scrollY);
   },
   initializeTooltips: function() {

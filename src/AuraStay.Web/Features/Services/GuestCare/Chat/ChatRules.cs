@@ -2,7 +2,6 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using AuraStay.Web.Common.Domain;
-using AuraStay.Web.Common.Input;
 
 namespace AuraStay.Web.Features.Services.GuestCare.Chat;
 
@@ -31,11 +30,17 @@ public static class ChatRules
 
     public const int DefaultArchiveGraceHours = 24;
 
-    /// <summary>El texto saneado de un mensaje, o el motivo por el que no se puede enviar.</summary>
+    /// <summary>Mensajes por hora que admite el portal a una misma estancia.</summary>
+    public const int GuestMessagesPerHour = 60;
+
+    /// <summary>
+    /// El texto saneado de un mensaje del personal, o el motivo por el que no se puede enviar.
+    /// </summary>
+    /// <remarks>Los del huésped pasan además el filtro de basura completo (<see cref="ChatContentFilter"/>).</remarks>
     public static string CleanBody(string? text)
     {
-        if (text is { Length: > MaxBody }) throw new InvalidOperationException($"El mensaje admite hasta {MaxBody} caracteres.");
-        return InputSanitizer.Text(text, MaxBody) ?? throw new InvalidOperationException("Escribe un mensaje antes de enviarlo.");
+        var verdict = ChatContentFilter.Inspect(text, ChatAuthor.Staff);
+        return verdict.Accepted ? verdict.Body! : throw new InvalidOperationException(verdict.Reason);
     }
 
     /// <summary>Un PIN de cuatro dígitos, sin ceros a la izquierda que se pierdan al dictarlo.</summary>

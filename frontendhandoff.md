@@ -7,7 +7,10 @@ tocan las dos mitades**, para que podamos trabajar en paralelo sin pisarnos.
 Lo escribe Claude, que es la otra mitad del reparto.
 
 > **Estado al 1 de diciembre de 2026:** las cuatro pantallas de la primera
-> entrega están **conectadas a SQL Server y probadas**. Lo de abajo, hasta
+> entrega están **conectadas a SQL Server y probadas**. Desde entonces se
+> conectaron también Insumos y almacén y **el chat de Atención al huésped**
+> ([qué cambió y qué cuidar](#atención-al-huésped-el-chat-ya-está-conectado-los-pedidos-siguen-pendientes)).
+> Lo de abajo, hasta
 > «Cómo terminó», es el plan con el que se arrancó. Las entregas nuevas
 > pendientes de backend están en [«Integraciones pendientes para Claude»](#integraciones-pendientes-para-claude).
 > Última validación de código: **1262/1262 pruebas**. Portal móvil dedicado y pedidos compartidos temporales: [entrega vigente](#portal-móvil-entrega-de-codex).
@@ -462,35 +465,147 @@ previas a apertura; no volver a sumar sus cantidades al sembrar existencias.
 La muestra tiene doce insumos y saldo conciliable por movimientos.
 Mantener los filtros, el menú de acciones sin animación y las tres pestañas.
 
-### Atención al huésped: integración aún pendiente
+### Atención al huésped: el chat ya está conectado; los pedidos siguen pendientes
 
-Contratos en `Services/GuestCare/Models/GuestCareViews.cs`; servicio de referencia
-`GuestCareMockService`. Superficie actual: `InitializeAsync`,
-`GetSnapshotAsync`, `MarkReadAsync`, `SendAsync`, `ReceiveGuestAsync`,
-`GetPortalMessagesAsync`, `RegeneratePinAsync`, `CheckoutAsync`,
-`CreateOrderAsync`, `AdvanceAsync` y `CancelAsync`.
+**Estado al 1 de diciembre de 2026** (`develop`, bitácora apartados 50 y 51):
+el chat corre sobre SQL Server y en tiempo real entre el panel y el portal del
+huésped. **Los pedidos, la carta y los cargos siguen en `GuestCareMockService`**,
+montados ahora sobre las estancias reales. Las decisiones de fondo están en
+[`guestcarechat.md`](guestcarechat.md).
 
-- Reutilizar reservas `checked_in`, unidades, huéspedes y `core.Addons`.
-  La carta se proyecta hoy de `MenuMockService`; revisar su fuente real
-  antes de duplicar productos. Faltan persistencia de conversaciones,
-  mensajes/lecturas, acceso temporal, pedidos/líneas y vínculo de cargo.
-- Proyectar `InHouseStay.Id` a una reserva real. La identidad ficticia
-  Roberto Méndez / AUR-2026-0087 no corresponde a esa reserva en SQL:
-  no sembrarla sobre una persona real (apartados 34 y 45 de la bitácora).
-- Implementar portal autenticado, protección de PIN y límite de intentos;
-  regenerar revoca el anterior y el check-out real revoca el acceso.
-  El PIN en claro del mock no define su almacenamiento persistente.
-- El servidor excluye notas internas del transcript del huésped y aísla
-  por estancia/propiedad también las suscripciones SignalR. El chat actual
-  solo comparte estado dentro del circuito de prueba; falta Hub y entrega
-  real entre dispositivos LAN/Web.
-- Recibida → En proceso → Entregada; cancelar exige motivo. Precio resuelto
-  desde catálogo, entrega no anterior a programación ni posterior al cierre
-  de la estancia según las reglas vigentes. Cargo autorizado al entregar,
-  **una vez por pedido**, asociado al folio; no equivale a pago recibido ni
-  debe duplicar `BookingAddons`. «Al entregar» requiere definir el registro
-  real del cobro; el mock solo confirma la acción.
-- Sin WhatsApp interno, KDS, POS, recetas ni descuento de insumos.
+#### Qué es de quién
+
+| Pieza | Dónde | Dueño |
+|---|---|---|
+| Panel del personal | `GuestCare.razor` y sus componentes `Care*` | Codex el marcado, Claude el `@code` que habla con el servicio |
+| Portal del huésped | `Chat/GuestPortal.razor`, `.razor.cs` y `.razor.css` (`/guest/{unidad}`) | Rediseño móvil de Codex; llamadas y seguridad del backend real conservadas |
+| Servicios y reglas | `Chat/*.cs` | Claude |
+
+El portal es el mismo enlace que llevan las placas QR/NFC de la unidad. Usa
+`GuestLayout` dedicado (sin menú ni topbar) y es **anónimo**: se entra con el PIN de la
+estancia, no con sesión de personal.
+
+#### Lo que cambió del contrato
+
+- `InHouseStay.Id` **es el id de la reserva real**. Las estancias salen de las
+  reservas `checked_in`; ya no hay huéspedes inventados.
+- `InHouseStay.Pin` llega **vacío**. El PIN se guarda con hash y **solo se ve
+  una vez, al generarlo**, en un diálogo propio. El panel lo recuerda en memoria
+  para copiarlo hasta que se recarga, y eso es a propósito. No diseñar nada
+  que «muestre el PIN vigente» después.
+- `CarePins` recibe `WithPin` (las estancias que ya tienen PIN emitido) y
+  pinta tres estados: el PIN recién generado, «Entregado · oculto» o «Sin PIN».
+  La acción dice «Generar PIN» o «Regenerar PIN» según el caso.
+- `HasAccess(now)` sigue siendo la regla: **el PIN caduca a la hora de salida
+  aunque no se haga el check-out**. Nuevo `IsOverdue(now)`: la estancia sigue
+  en la bandeja con «Salida vencida · PIN caducado», y el servidor no le da PIN
+  nuevo hasta que se amplíe la salida en la reserva.
+- `CarePortalPreview` **se borró**. «Probar portal» abre el portal real en
+  otra pestaña.
+- **`CareOrderEditor` lista las estancias `CheckedIn`**, no las que tienen el
+  PIN vigente. El PIN rige el portal, pero un huésped con la salida vencida que
+  sigue en casa puede pedir por teléfono. La opción lleva «· salida vencida»
+  cuando toca, y si no hay estancias lo dice.
+- **Entrega programada:** el día va con el `Flatpickr` del tema, limitado
+  entre hoy y la salida, y la hora con `<input type="time">`, como en
+  `ActivityModal`. Nada de `datetime-local`.
+- Arreglo ajeno al chat: `javaScriptInterop.js` redondea `window.scrollY`
+  antes de mandarlo a .NET. Con zoom distinto de 100 % llegaba con decimales y
+  rompía la conversión a `int` en cada scroll.
+
+#### Reglas que el frontend no debe romper
+
+1. **El id del mensaje lo genera la pantalla antes de enviar** (`Guid.CreateVersion7()`)
+   y se conserva si el envío falla. Un reintento con el mismo id no duplica.
+   Si se cambia el compositor, mantener eso.
+2. **No validar contenido en el cliente más allá de lo cómodo.** El servidor
+   decide si un mensaje es basura y devuelve el motivo en castellano como
+   `InvalidOperationException`. La pantalla solo lo enseña tal cual. Desactivar
+   «Enviar» con el cuadro vacío está bien; inventar otras reglas, no.
+3. **Un botón `submit` desactivado bloquea el envío con Intro.** En el formulario
+   del PIN el botón solo se desactiva mientras trabaja.
+4. **Las notas internas no salen del panel.** El portal nunca recibe
+   `CareMessageKind.Internal`; no hace falta ocultarlas en el marcado, pero
+   tampoco añadir nada que las pida.
+5. **Nada de JS para el tiempo real.** Los avisos llegan por el circuito de
+   Blazor (`IChatBroadcaster`): no hay Hub ni cliente SignalR propio que
+   enganchar.
+6. **El portal no depende de las variables del tema.** `GuestLayout` no aporta el CSS
+   de Vyzor que pinta `.form-control`, y por eso el campo del PIN salía
+   invisible. Los colores del portal van explícitos en su `.razor.css`.
+
+#### Lo que el servidor rechaza, para que el diseño tenga sitio donde decirlo
+
+Todos estos mensajes llegan como texto de error y caben en una alerta bajo el
+compositor:
+
+| Caso | Mensaje |
+|---|---|
+| Vacío, solo espacios o invisibles | «Escribe un mensaje antes de enviarlo.» |
+| Sin letras, cifras ni emoji («....», «???») | «El mensaje no tiene texto…» |
+| Tecleo al azar o repetitivo («asdfgh», «jajajajaja», «hola hola hola hola») | «No pudimos entender el mensaje…» |
+| Más de un enlace | «Por seguridad, envía como máximo un enlace por mensaje.» |
+| El mismo texto en los últimos 10 min | «Ya recibimos ese mensaje…» |
+| Más de 10 por minuto o 60 por hora | «Enviaste muchos mensajes seguidos…» / «…límite por hora…» |
+| Tres mensajes basura en 10 min | Pausa de 5 min: «El chat está en pausa…» |
+| PIN equivocado o estancia sin acceso | Mensaje genérico, sin decir cuál de los dos |
+| 5 fallos de PIN en una estancia | Bloqueo de 15 min |
+| 30 intentos de PIN desde la misma conexión | «Demasiados intentos desde esta conexión…» |
+
+Las tiradas de un mismo carácter se recortan a tres antes de guardar: «Holaaaaaa»
+queda «Holaaa» y trece emojis iguales quedan tres. Las cifras no se tocan.
+
+#### Encargo para Codex: mejorar el chat
+
+El chat funciona con datos reales; lo que falta es experiencia. Margen libre en
+el **marcado y el CSS**:
+
+- **Portal del huésped** (`GuestPortal.razor` / `.razor.css`). Hoy es
+  funcional y sobrio. Hace falta:
+  - pensarlo para el teléfono: el huésped llega escaneando la placa;
+  - estados claros: cargando, PIN, conversación, sesión terminada, pausa;
+  - autoscroll al último mensaje;
+  - indicador de enviando;
+  - el aviso de «no compartas datos sensibles» visible sin estorbar.
+- **Panel** (`CareChatThread`, `ConversationInbox`, `CarePins`):
+  - jerarquía de los no leídos;
+  - distinguir de un vistazo la nota interna del mensaje al huésped;
+  - el diálogo del PIN recién generado, que se ve una sola vez y tiene que
+    leerse bien para dictarlo;
+  - el estado «Salida vencida · PIN caducado».
+- **Rechazos del servidor:** que cada mensaje de la tabla de arriba tenga un
+  sitio digno (alerta junto al compositor) y que el texto escrito **no se
+  borre** al rechazarse, para que el huésped lo corrija.
+- **Accesibilidad:** `role="log"` y `aria-live` ya están; revisar foco tras
+  enviar, contraste de burbujas y etiquetas.
+
+**Sin tocar:**
+
+- el `@code` de los servicios (`Chat/*.cs`) y la forma de llamarlos;
+- la generación del id del mensaje antes de enviar;
+- el `[AllowAnonymous]` del portal; el encargo posterior del usuario sustituye expresamente `AuthLayout` por `GuestLayout`;
+- `[PersistentState] ClientIp`;
+- que el filtro decida el servidor.
+
+Si una mejora necesita un dato nuevo del servicio (por ejemplo «leído por el
+huésped» en el panel, que existe en `GuestReadAtUtc` pero no se proyecta),
+**se pide en la entrega y lo añade Claude**. No se lee la base desde la vista.
+
+Antes de entregar, la lista de comprobación de siempre: iconos con texto en las
+acciones, sin `checked` literal, `[Authorize]` o `[AllowAnonymous]` en toda
+página (lo vigila `RouteAuthorizationTests`), identificadores en inglés y
+prosa en castellano.
+
+#### Lo que falta y es de Claude
+
+- Pedidos, líneas y cargo al folio. Primero hay que decidir cómo se registra
+  el cargo: no es un pago y no debe duplicar `BookingAddons`.
+- Avisar a la campana de notificaciones cuando llega un mensaje.
+- Backplane (Redis o Azure SignalR) si se despliega en más de una instancia.
+- HTTPS en la red local: **sin él, los mensajes viajan en claro por la wifi
+  del hotel.**
+
+Sin WhatsApp interno, KDS, POS, recetas ni descuento de insumos.
 
 ### Red local y offline: integración aún pendiente
 

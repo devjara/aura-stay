@@ -118,6 +118,33 @@ bloquea reservas ni pedidos. El cuello de botella del tiempo real es SignalR
 - **Contra abuso:** límite de mensajes por minuto, tamaño máximo de mensaje y
   de adjunto, y tipos de archivo permitidos.
 
+### Cómo quedó implementado (bitácora, apartados 50 y 51)
+
+- **PIN:** hash de Identity. Cada intento se reserva con un `UPDATE` atómico
+  antes de verificar; a los 5 fallos, 15 minutos de bloqueo por estancia.
+  Además, 30 intentos por conexión cada 15 minutos, sumando todas las
+  unidades. El PIN caduca con el check-out o a la hora de salida, lo que
+  llegue antes.
+- **Mensajes:** 1000 caracteres; 10 por minuto y 60 por hora por estancia;
+  un envío a la vez por conversación, así que el límite no se salta en
+  paralelo.
+- **Basura** (`ChatContentFilter`, heurísticas locales sin internet): se
+  rechazan vacíos, sin contenido, tecleo al azar, repetitivos, más de un
+  enlace y repetidos en 10 minutos. Tres seguidos dan 5 minutos de pausa.
+  Ante la duda, pasa.
+- **Cifrado:**
+  - el token del portal y la cookie del personal van con Data Protection;
+  - las claves persisten en `DataProtection:KeysPath`, cifradas con DPAPI en
+    Windows;
+  - los mensajes no se cifran con esas claves, para no perder el historial si
+    se pierden;
+  - el cifrado en reposo de la base es de SQL Server (TDE);
+  - en tránsito hace falta HTTPS en la LAN, que sigue pendiente.
+- **Errores:** el detalle de las excepciones solo se muestra en desarrollo,
+  porque el hub admite circuitos anónimos.
+- **Aún sin adjuntos:** cuando lleguen, tamaño máximo y lista de tipos
+  permitidos.
+
 ---
 
 ## 6. Entrega fiable

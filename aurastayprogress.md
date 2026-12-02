@@ -5060,6 +5060,105 @@ Revisado y sin hallazgos:
 
 1211/1211 pruebas, 0 warnings, la verificación de idioma sin resultados.
 
+## 51 · Chat: filtro de basura, frenos y cifrado — 1 de diciembre de 2026
+
+Petición: cuidar el rate limiting, el cifrado y los ataques de mensajes; no
+admitir mensajes en blanco, y que el chat distinga el texto basura de las
+peticiones reales.
+
+### Filtro de basura (`ChatContentFilter`)
+
+Son heurísticas locales, sin servicios externos, porque el chat corre en la
+red del hotel y tiene que funcionar sin internet. Un modelo de lenguaje se
+puede añadir después detrás de la misma función. Se rechaza:
+
+- lo vacío, que incluye solo espacios o caracteres invisibles;
+- lo que no tiene ni una letra, cifra o emoji;
+- más de un enlace;
+- lo repetitivo («jajajajaja», «hola hola hola hola»);
+- el tecleo al azar: cinco consonantes seguidas, menos de 20 % de vocales o
+  una fila del teclado;
+- lo repetido: el mismo texto en los últimos 10 minutos, comparado sin
+  mayúsculas, tildes ni signos.
+
+Las tiradas de un carácter se recortan a tres, salvo las cifras.
+
+**Se equivoca a favor del huésped.** Para ser basura, lo raro tiene que ser
+el 60 % de las letras: «hace un ruido raro tipo brrrrrzzz» pasa. Las pruebas
+llevan una lista de peticiones reales que nunca deben rechazarse (inglés,
+horas, enlaces de mapas, emojis, «ok»).
+
+Al personal solo se le aplican vacío y sin contenido, porque sus respuestas
+rápidas se repiten a propósito.
+
+### Frenos (`ChatThrottle`, singleton)
+
+- **Un envío a la vez por conversación**, con 64 cerrojos repartidos por hash.
+  Contar los mensajes del último minuto y después guardar ya no se puede
+  saltar con una ráfaga en paralelo. Era el riesgo que había quedado
+  aceptado en el apartado 50.
+- **10 mensajes por minuto y 60 por hora**, contados en SQL.
+- **Pausa de 5 minutos** tras tres mensajes basura en 10 minutos.
+- **30 intentos de PIN por conexión cada 15 minutos**, sumando todas las
+  unidades. La IP se lee en el prerender y viaja al circuito con
+  `[PersistentState]`, que va protegido por el servidor. Sin IP conocida no
+  se limita.
+- Un reintento con un id ya guardado cuenta como éxito, antes que como
+  duplicado.
+
+### Cifrado
+
+- **Las claves de Data Protection no estaban configuradas.** De ellas dependen
+  la cookie del personal, el token del portal y el estado del prerender. Según
+  el despliegue podían vivir en memoria, y cada reinicio cerraba todas las
+  sesiones. Ahora llevan nombre de app fijo, están en
+  `DataProtection:KeysPath` (por omisión `App_Data/keys`, fuera de git) y, en
+  Windows, cifradas con DPAPI de la máquina. **Al desplegar esto, todos
+  vuelven a iniciar sesión una vez** y los portales abiertos piden el PIN de
+  nuevo.
+- **`DetailedErrors` solo en desarrollo.** Con el hub abierto a anónimos, un
+  desconocido podía ver el detalle de una excepción.
+- **Los mensajes no se cifran con esas claves**, a propósito. Si se pierde la
+  carpeta, solo hay que volver a iniciar sesión; si los mensajes dependieran de
+  ella, el historial quedaría ilegible. El cifrado en reposo de la base es de
+  SQL Server (TDE y respaldos cifrados).
+- **Sin HTTPS en la red local, los mensajes viajan en claro por la wifi.**
+  Sigue pendiente en `guestcarechat.md`.
+
+### Comprobado contra la base real
+
+Para esto se extendió un momento la salida de Cabaña Marea y luego se
+restauró. En el portal:
+
+- «asdfghjkl», «....» y «jajajajajaja» se rechazan cada uno con su motivo,
+  y al tercero la estancia queda en pausa;
+- «Necesito hielo, por favor» también se frena mientras dura la pausa;
+- al intento 31 de PIN desde la misma conexión salió el aviso por conexión.
+
+Ningún mensaje basura llegó a la tabla. La clave nueva quedó cifrada con DPAPI
+y git no ve la carpeta.
+
+1249/1249 pruebas, 0 warnings.
+
+### Retoques en «Registrar pedido / llamada»
+
+- **La lista de estancias salía vacía.** Filtraba con `HasAccess(now)`, que es
+  la regla del PIN, y las cinco reservas en casa tienen la salida vencida. Los
+  pedidos dependen de que la estancia siga en casa, no del PIN. Ahora lista
+  las `CheckedIn` y marca «salida vencida» cuando toca; el mock acepta el
+  pedido con `RequireInHouse`. Si no hay estancias, lo dice.
+- **Entrega programada con el calendario del tema.** El día se elige con
+  Flatpickr, limitado entre hoy y la salida, y la hora con el selector del
+  navegador, igual que en la Agenda. La regla «después de ahora y antes del
+  check-out» la sigue decidiendo el servicio.
+- **Error de consola `JsonException … System.Int32`.** No era del chat. El JS
+  del tema mandaba `window.scrollY` a métodos de .NET que esperan un `int`,
+  y con zoom o escalado de pantalla distinto de 100 % el scroll llega con
+  decimales. Saltaba en cada scroll, en cualquier página. Ahora se redondea en
+  `javaScriptInterop.js`.
+
+1250/1250 pruebas.
+
 ---
 
 ## 52 · Portal móvil del huésped sobre chat real — 1 de diciembre de 2026

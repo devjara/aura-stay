@@ -124,6 +124,11 @@ public sealed class GuestCareMockService(MenuMockService menus, BookingMockServi
     }
     private InHouseStay RequireStay(Guid id) => _stays.FirstOrDefault(x => x.Id == id && x.HasAccess(Now))
         ?? throw new InvalidOperationException("La estancia ya no está en casa o su PIN ha caducado al check-out.");
+    // Los pedidos dependen de que la estancia siga en casa, no del PIN: quien
+    // tiene la salida vencida y aún no hace el check-out puede pedir hielo por
+    // teléfono aunque ya no pueda entrar al portal.
+    private InHouseStay RequireInHouse(Guid id) => _stays.FirstOrDefault(x => x.Id == id && x.CheckedIn)
+        ?? throw new InvalidOperationException("La estancia ya no está en casa.");
     public Task MarkReadAsync(Guid stayId)
     {
         for (var i = 0; i < _messages.Count; i++) if (_messages[i].StayId == stayId && !_messages[i].Read) _messages[i] = _messages[i] with { Read = true };
@@ -171,7 +176,7 @@ public sealed class GuestCareMockService(MenuMockService menus, BookingMockServi
     }
     public Task<CareOrderRow> CreateOrderAsync(CareOrderDraft draft)
     {
-        var stay = RequireStay(draft.StayId);
+        var stay = RequireInHouse(draft.StayId);
         if (!Enum.IsDefined(draft.Channel) || !Enum.IsDefined(draft.Billing)) throw new InvalidOperationException("Selecciona canal y forma de cobro válidos.");
         var lines = new List<CareOrderLine>();
         foreach (var (key, count) in draft.Quantities)
@@ -204,7 +209,7 @@ public sealed class GuestCareMockService(MenuMockService menus, BookingMockServi
         if (index < 0) throw new InvalidOperationException("El pedido ya no existe.");
         var order = _orders[index];
         if (order.State != expected || !order.Active) throw new InvalidOperationException("El pedido ya cambió de estado. Revisa la bandeja actualizada.");
-        RequireStay(order.StayId);
+        RequireInHouse(order.StayId);
         var delivered = order.State == CareState.InProgress;
         if (delivered && order.Total > 0 && !chargeConfirmed) throw new InvalidOperationException("Confirma el cargo o el cobro antes de entregar.");
         if (delivered && order.ScheduledAt > Now) throw new InvalidOperationException("Aún no llega la hora programada de este servicio.");

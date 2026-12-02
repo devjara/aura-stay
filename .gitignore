@@ -78,3 +78,6 @@ src/AuraStay.Web/wwwroot/assets/video/
 
 # Notas locales de desarrollo (credenciales de prueba de esta maquina).
 *.local.md
+
+# Claves de Data Protection: nunca al repositorio.
+**/App_Data/keys/
