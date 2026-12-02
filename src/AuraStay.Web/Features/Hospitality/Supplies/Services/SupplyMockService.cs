@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using AuraStay.Web.Common.Input;
 using AuraStay.Web.Features.Hospitality.Supplies.Models;
 
@@ -24,18 +23,11 @@ public sealed class SupplyMockService
     {
         lock (_gate)
         {
-            var today = Now.ToLocalTime().Date;
-            var movements = _movements.Where(x => x.At.LocalDateTime.Date == today).ToArray();
-            var month = _purchases.Where(x => new SupplyPurchaseFilter().Matches(x, DateOnly.FromDateTime(today))).ToArray();
-            return Task.FromResult(new SupplySnapshot(_items.ToArray(), _movements.OrderByDescending(x => x.At).ToArray(),
-                new(_items.Count(x => x.Active), _items.Count(x => x.Active && x.Low), _items.Count(x => x.Active && x.Exhausted),
-                    movements.Count(x => x.Kind == SupplyMovementKind.Entry), movements.Count(x => x.Kind == SupplyMovementKind.Exit), movements.Count(x => x.Kind == SupplyMovementKind.Count))
-                {
-                    WarehouseValue = _items.Where(x => x.Active).Sum(x => x.Stock * (x.UnitCost ?? 0)),
-                    MonthlySpend = month.Sum(x => x.Total), MonthlyCash = month.Where(x => x.Payment == SupplyPayment.Cash).Sum(x => x.Total),
-                    MonthlyBank = month.Where(x => x.Payment is SupplyPayment.Transfer or SupplyPayment.Card).Sum(x => x.Total),
-                    MonthlyIncreases = month.Count(x => x.Increased)
-                }) { Purchases = _purchases.OrderByDescending(x => x.At).ToArray() });
+            var today = DateOnly.FromDateTime(Now.ToLocalTime().Date);
+            var items = _items.ToArray();
+            var movements = _movements.OrderByDescending(x => x.At).ToArray();
+            var purchases = _purchases.OrderByDescending(x => x.At).ToArray();
+            return Task.FromResult(new SupplySnapshot(items, movements, SupplyRules.Kpis(items, movements, purchases, today)) { Purchases = purchases });
         }
     }
     public Task<string> GetNextSkuAsync()
@@ -46,35 +38,19 @@ public sealed class SupplyMockService
             return Task.FromResult($"INS-{next:000}");
         }
     }
-    public static string? ValidateItem(SupplyDraft draft)
-    {
-        if (string.IsNullOrWhiteSpace(InputSanitizer.Text(draft.Name)) || draft.Name.Length > 120) return "Escribe un nombre de hasta 120 caracteres.";
-        if (!Regex.IsMatch(draft.Sku.Trim().ToUpperInvariant(), "^[A-Z0-9][A-Z0-9_-]{1,29}$")) return "El SKU admite de 2 a 30 letras, números, guiones o guiones bajos.";
-        if (!Enum.IsDefined(draft.Category) || !Enum.IsDefined(draft.Unit) || !Enum.IsDefined(draft.Location)) return "Selecciona categoría, unidad y ubicación válidas.";
-        if (!ValidAmount(draft.Stock) || !ValidAmount(draft.Minimum)) return "Existencia y mínimo deben estar entre 0 y 1,000,000, con hasta tres decimales.";
-        if (!IsFractional(draft.Unit) && (decimal.Truncate(draft.Stock) != draft.Stock || decimal.Truncate(draft.Minimum) != draft.Minimum)) return "Esta unidad de medida requiere cantidades enteras.";
-        if (draft.UnitCost is { } cost && (cost < 0 || cost > 1000000 || decimal.Round(cost, 2) != cost)) return "El costo admite un importe no negativo con hasta dos decimales.";
-        if (draft.Supplier.Length > 120) return "El proveedor admite hasta 120 caracteres.";
-        return null;
-    }
-    private static bool ValidAmount(decimal value) => value >= 0 && value <= 1000000 && decimal.Round(value, 3) == value;
-    private static bool IsFractional(SupplyUnit unit) => unit is SupplyUnit.Kilogram or SupplyUnit.Liter;
-    private static string Actor(string name) => InputSanitizer.Text(name, 120) ?? throw new InvalidOperationException("No se pudo identificar al personal que registra el cambio.");
+    public static string? ValidateItem(SupplyDraft draft) => SupplyRules.ValidateItem(draft);
+    private static string Actor(string name) => SupplyRules.Actor(name);
     public Task<SupplyItemCard> SaveAsync(SupplyDraft draft, string staff)
     {
         lock (_gate)
         {
             if (ValidateItem(draft) is { } error) throw new InvalidOperationException(error);
             var actor = Actor(staff);
-            var sku = draft.Sku.Trim().ToUpperInvariant();
+            var sku = SupplyRules.NormalizeSku(draft.Sku);
             if (_items.Any(x => x.Id != draft.Id && x.Sku.Equals(sku, StringComparison.OrdinalIgnoreCase))) throw new InvalidOperationException("Ya existe un insumo con ese SKU, incluso entre los inactivos.");
             var existing = draft.Id is { } id ? _items.FirstOrDefault(x => x.Id == id) ?? throw new InvalidOperationException("El insumo ya no existe.") : null;
-            if (existing is not null)
-            {
-                CheckVersion(existing, draft.ExpectedVersion);
-                if (existing.Unit != draft.Unit && _movements.Any(x => x.ItemId == existing.Id)) throw new InvalidOperationException("La unidad de medida no se puede cambiar después de registrar movimientos. Crea otro insumo para una presentación distinta.");
-                if (!draft.Active && draft.Stock != existing.Stock) throw new InvalidOperationException("Reactiva el insumo antes de modificar sus existencias.");
-            }
+            if (existing is not null && SupplyRules.ValidateEdit(existing, draft, _movements.Any(x => x.ItemId == existing.Id)) is { } editError)
+                throw new InvalidOperationException(editError);
             var item = new SupplyItemCard(existing?.Id ?? Guid.NewGuid(), InputSanitizer.Text(draft.Name, 120)!, sku, draft.Category, draft.Unit,
                 draft.Location, draft.Stock, draft.Minimum, draft.UnitCost, InputSanitizer.Text(draft.Supplier, 120) ?? "", draft.Active, (existing?.Version ?? 0) + 1);
             var before = existing?.Stock ?? 0;
@@ -87,31 +63,9 @@ public sealed class SupplyMockService
     }
     private static void CheckVersion(SupplyItemCard item, long version)
     {
-        if (item.Version != version) throw new InvalidOperationException("La existencia cambió desde que abriste el formulario. Ciérralo y vuelve a intentarlo con el saldo actualizado.");
+        if (item.Version != version) throw new InvalidOperationException(SupplyRules.VersionConflict);
     }
-    public static string? ValidateMovement(SupplyMovementDraft draft, SupplyItemCard? item)
-    {
-        if (item is null) return "Selecciona un insumo del catálogo.";
-        if (!item.Active) return "El insumo está inactivo. Reactívalo antes de registrar un movimiento.";
-        if (!Enum.IsDefined(draft.Kind) || !Enum.IsDefined(draft.Area)) return "Selecciona un tipo y área válidos.";
-        if (draft.Quantity is not { } quantity || !ValidAmount(quantity) || (draft.Kind != SupplyMovementKind.Count && quantity == 0)) return draft.Kind == SupplyMovementKind.Count ? "Indica el total contado: cero o una cantidad positiva con hasta tres decimales." : "La cantidad debe ser mayor que cero y tener hasta tres decimales.";
-        if (!item.Fractional && decimal.Truncate(quantity) != quantity) return "Esta unidad de medida requiere cantidades enteras.";
-        if (draft.Kind == SupplyMovementKind.Exit && quantity > item.Stock) return "La salida excede la existencia disponible. No se permiten saldos negativos.";
-        if (draft.Kind == SupplyMovementKind.Entry && item.Stock + quantity > 1000000) return "La existencia resultante excede el límite de 1,000,000.";
-        if (draft.Kind == SupplyMovementKind.Count && quantity == item.Stock) return "El conteo coincide con la existencia actual; no hay ajuste que registrar.";
-        if (draft.Kind == SupplyMovementKind.Entry && string.IsNullOrWhiteSpace(InputSanitizer.Text(draft.Reference))) return "Indica el proveedor o referencia de la entrada.";
-        if (draft.Kind == SupplyMovementKind.Count && string.IsNullOrWhiteSpace(InputSanitizer.Text(draft.Reference))) return "Indica el motivo del ajuste de conteo.";
-        if (draft.Kind == SupplyMovementKind.Exit && draft.Area is SupplyArea.Purchase or SupplyArea.Count) return "Selecciona el área de destino de la salida.";
-        if (draft.Reference.Length > 160 || draft.Notes.Length > 500) return "La referencia admite 160 caracteres y las notas 500.";
-        if (draft.Kind == SupplyMovementKind.Entry)
-        {
-            if (draft.PurchaseUnitCost is not { } cost || cost < 0 || cost > 1000000 || decimal.Round(cost, 2) != cost)
-                return "Indica un costo unitario entre 0 y 1,000,000 con hasta dos decimales.";
-            if (!Enum.IsDefined(draft.Payment)) return "Selecciona una forma de pago válida.";
-            if (draft.Payment == SupplyPayment.Courtesy && cost != 0) return "Una cortesía debe tener costo cero.";
-        }
-        return null;
-    }
+    public static string? ValidateMovement(SupplyMovementDraft draft, SupplyItemCard? item) => SupplyRules.ValidateMovement(draft, item);
     public Task<SupplyItemCard> RegisterMovementAsync(SupplyMovementDraft draft, string staff)
     {
         lock (_gate)
@@ -123,8 +77,8 @@ public sealed class SupplyMockService
             var destination = draft.Kind == SupplyMovementKind.Exit && draft.Area == SupplyArea.Units ? draft.DestinationUnit : null;
             if (!string.IsNullOrEmpty(destination) && !_units.Contains(destination)) throw new InvalidOperationException("Selecciona una unidad válida o deja el destino sin unidad específica.");
             var quantity = draft.Quantity!.Value;
-            var after = draft.Kind switch { SupplyMovementKind.Entry => item!.Stock + quantity, SupplyMovementKind.Exit => item!.Stock - quantity, _ => quantity };
-            var area = draft.Kind == SupplyMovementKind.Entry ? SupplyArea.Purchase : draft.Kind == SupplyMovementKind.Count ? SupplyArea.Count : draft.Area;
+            var after = SupplyRules.After(draft.Kind, item!.Stock, quantity);
+            var area = SupplyRules.Area(draft);
             var updated = item! with { Stock = after, UnitCost = draft.Kind == SupplyMovementKind.Entry ? draft.PurchaseUnitCost : item.UnitCost, Version = item.Version + 1 };
             var movement = Movement(updated, draft.Kind, item.Stock, after, area, InputSanitizer.Text(draft.Reference, 160) ?? "Salida operativa", destination, InputSanitizer.Text(draft.Notes, 500) ?? "", actor);
             _movements.Add(movement);

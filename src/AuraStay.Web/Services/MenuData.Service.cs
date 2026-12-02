@@ -278,22 +278,29 @@ public class MenuDataService
         new MainMenuItems(
             type: "link",
             title: "Notificaciones",
-            path: "/configuracion/notificaciones",
+            path: "/configuration/notifications",
             icon: "ti ti-bell"
         ),
 
         new MainMenuItems(
             type: "link",
             title: "Dispositivos",
-            path: "/configuracion/dispositivos",
+            path: "/configuration/devices",
             icon: "ti ti-devices"
         ),
 
         new MainMenuItems(
             type: "link",
             title: "Usuarios y Roles",
-            path: "/configuracion/usuarios-y-roles",
+            path: "/configuration/users-and-roles",
             icon: "ti ti-user-shield"
+        ),
+
+        new MainMenuItems(
+            type: "link",
+            title: "Local Offline",
+            path: "/configuration/offline",
+            icon: "ti ti-server-2"
         )
     };
 

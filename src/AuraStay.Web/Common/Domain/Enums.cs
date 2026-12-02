@@ -367,3 +367,75 @@ public static class RuleDaysMaskExtensions
     public static bool Includes(this RuleDaysMask mask, DayOfWeek day) =>
         (mask & Of(day)) != RuleDaysMask.None;
 }
+
+// ─────────────────────── ops: insumos y almacén ───────────────────────
+//
+// Los mismos miembros, en el mismo orden, que los enums de la pantalla
+// (Features/Hospitality/Supplies/Models). Nombres distintos a propósito: un
+// tipo de dominio no se llama como uno de vista. Una prueba compara los
+// nombres de cada par, que es lo que permite convertir entre ellos.
+
+/// <summary>Familia de un insumo del almacén.</summary>
+public enum StockCategory
+{
+    Food,
+    Cleaning,
+    Linen,
+    Maintenance
+}
+
+/// <summary>En qué se cuenta un insumo. Queda fija tras el primer movimiento.</summary>
+public enum StockMeasure
+{
+    Piece,
+    Bottle,
+    Liter,
+    Kilogram,
+    Box,
+    Package,
+    Load
+}
+
+/// <summary>Dónde se guarda físicamente un insumo.</summary>
+public enum StockPlace
+{
+    General,
+    Kitchen,
+    Cleaning,
+    Reception
+}
+
+/// <summary>Entrada, salida o conteo físico.</summary>
+public enum StockMovementType
+{
+    Entry,
+    Exit,
+    Count
+}
+
+/// <summary>Hacia dónde sale o de dónde viene un movimiento.</summary>
+public enum StockArea
+{
+    Kitchen,
+    Cleaning,
+    Units,
+    Maintenance,
+    Reception,
+    Purchase,
+    Count
+}
+
+/// <summary>
+/// Cómo se pagó una compra de insumos.
+/// </summary>
+/// <remarks>
+/// Clasifica el gasto, nada más: no es un cobro de <c>core.Payments</c> ni
+/// un asiento de caja.
+/// </remarks>
+public enum StockPayment
+{
+    Cash,
+    Transfer,
+    Card,
+    Courtesy
+}

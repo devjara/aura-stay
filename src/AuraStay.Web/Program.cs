@@ -29,6 +29,8 @@ using AuraStay.Web.Features.Luggage.LostProperty.Services;
 using AuraStay.Web.Features.Notifications.Center.Services;
 using AuraStay.Web.Features.Devices.Registry.Services;
 using AuraStay.Web.Features.Admin.Roles.Services;
+using AuraStay.Web.Features.Hospitality.Supplies.Services;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using BlazorColorPicker;
 
 namespace AuraStay.Web
@@ -328,6 +330,12 @@ builder.Services.AddScoped<IcalSyncService>();
             // Usuarios y roles, sobre auth.Users y con UserManager: las cuentas
             // pasan por los validadores, el hash y la rotacion del sello.
             builder.Services.AddScoped<StaffAccessService>();
+
+            // Insumos y almacén, contra ops.SupplyItems y ops.SupplyMovements.
+            // Como en las demás, SupplyMockService no se registra: lo construye
+            // la semilla y lo usan las pruebas de SupplyRules.
+            builder.Services.TryAddSingleton(TimeProvider.System);
+            builder.Services.AddScoped<SupplyService>();
 
             // Reglas de tarifa contra core.RateRules.
             // Scoped como los demas, y por un motivo extra: lleva una

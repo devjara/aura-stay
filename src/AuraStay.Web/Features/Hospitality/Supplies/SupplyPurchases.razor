@@ -7,11 +7,11 @@
     <div class="col-sm-6 col-xl-3"><span class="fs-12 text-muted d-block">Total compras del periodo</span><strong class="fs-18 text-primary d-block">@Money(Total)</strong><span class="fs-11 text-muted">@Filtered.Length compras · Según filtros activos</span></div>
 </div></div></div>
 <div class="card custom-card mb-3"><div class="card-body py-3"><div class="d-flex gap-2 flex-wrap supply-filters">
-    <div class="flex-grow-1"><SearchField Value="@_filter.Search" ValueChanged="value => _filter.Search = value ?? string.Empty" Placeholder="Insumo, SKU o proveedor" AriaLabel="Buscar compras" Small="true" MaxChars="120" /></div>
-    <select class="form-select form-select-sm" aria-label="Periodo de compras" @bind="_filter.Period"><option value="month">Este mes</option><option value="week">Últimos 7 días</option><option value="days">Últimos 30 días</option><option value="">Todo</option></select>
-    <select class="form-select form-select-sm" aria-label="Forma de pago de compras" @bind="_filter.Payment"><option value="">Todas las formas de pago</option>@foreach (var payment in Enum.GetValues<SupplyPayment>()) { <option value="@payment">@SupplyPurchaseLabels.Payment(payment)</option> }</select>
-    <select class="form-select form-select-sm" aria-label="Variación de precio" @bind="_filter.Variation"><option value="">Todas las variaciones</option><option value="up">Solo subidas ↑</option><option value="down">Solo bajadas ↓</option></select>
-    <button type="button" class="btn btn-sm btn-light" title="Limpiar filtros de compras" aria-label="Limpiar filtros de compras" @onclick="() => _filter = new()"><i class="ri-filter-off-line me-1" aria-hidden="true"></i>Limpiar</button>
+    <div class="flex-grow-1"><SearchField Value="@_filter.Search" ValueChanged="SearchChanged" Placeholder="Insumo, SKU o proveedor" AriaLabel="Buscar compras" Small="true" MaxChars="120" /></div>
+    <select class="form-select form-select-sm" aria-label="Periodo de compras" @bind="_filter.Period" @bind:after="ResetPage"><option value="month">Este mes</option><option value="week">Últimos 7 días</option><option value="days">Últimos 30 días</option><option value="">Todo</option></select>
+    <select class="form-select form-select-sm" aria-label="Forma de pago de compras" @bind="_filter.Payment" @bind:after="ResetPage"><option value="">Todas las formas de pago</option>@foreach (var payment in Enum.GetValues<SupplyPayment>()) { <option value="@payment">@SupplyPurchaseLabels.Payment(payment)</option> }</select>
+    <select class="form-select form-select-sm" aria-label="Variación de precio" @bind="_filter.Variation" @bind:after="ResetPage"><option value="">Todas las variaciones</option><option value="up">Solo subidas ↑</option><option value="down">Solo bajadas ↓</option></select>
+    <button type="button" class="btn btn-sm btn-light" title="Limpiar filtros de compras" aria-label="Limpiar filtros de compras" @onclick="Clear"><i class="ri-filter-off-line me-1" aria-hidden="true"></i>Limpiar</button>
 </div></div></div>
 <div class="row g-3"><div class="col-lg-5"><div class="card custom-card h-100 mb-0"><div class="card-header"><div class="card-title">Gasto por categoría</div></div><div class="card-body">
     @foreach (var category in Enum.GetValues<SupplyCategory>())
@@ -22,16 +22,25 @@
     }
     <p class="fs-11 text-muted mb-0">Importes de compras registradas según los filtros. Las cortesías no generan gasto.</p>
 </div></div></div><div class="col-lg-7"><div class="card custom-card mb-0"><div class="card-header justify-content-between"><div class="card-title">Historial de compras y variaciones</div><span class="badge bg-primary-transparent">@Filtered.Length compras</span></div><div class="table-responsive"><table class="table text-nowrap align-middle mb-0 supply-purchase-table"><thead><tr><th>Fecha / Insumo</th><th>Proveedor</th><th>Costo anterior → Nuevo</th><th>Total / Pago</th></tr></thead><tbody>
-    @foreach (var purchase in Filtered)
+    @foreach (var purchase in Slice.Items)
     {
         <tr @key="purchase.Id"><td><span class="fs-11 text-muted d-block">@purchase.At.LocalDateTime.ToString("dd/MM/yyyy · HH:mm")</span><strong class="d-block">@purchase.ItemName</strong><span class="fs-11 text-muted">@purchase.Sku · @SupplyLabels.Quantity(purchase.Quantity) @SupplyLabels.Unit(purchase.Unit)</span></td><td class="supply-purchase-reference fs-12">@purchase.Reference</td><td><span class="d-block mb-1">@(purchase.PreviousCost is { } cost ? Money(cost) : "—") → <strong>@Money(purchase.UnitCost)</strong></span><span class="badge bg-@purchase.VariationColor-transparent">@purchase.VariationLabel</span></td><td><strong class="d-block mb-1">@Money(purchase.Total)</strong><span class="badge bg-@SupplyPurchaseLabels.Color(purchase.Payment)-transparent">@SupplyPurchaseLabels.Payment(purchase.Payment)</span></td></tr>
     }
     @if (Filtered.Length == 0) { <tr><td colspan="4" class="text-center text-muted py-5"><i class="ri-shopping-bag-line fs-24 d-block mb-2" aria-hidden="true"></i>No hay compras con estos filtros.</td></tr> }
-</tbody></table></div></div></div></div>
+</tbody></table></div><div class="card-footer"><TablePager TItem="SupplyPurchaseRow" Slice="@Slice" PageChanged="ChangePage" Label="Páginas de compras" /></div></div></div></div>
 @code {
     [Parameter] public IReadOnlyList<SupplyPurchaseRow> Items { get; set; } = [];
     private SupplyPurchaseFilter _filter = new();
     private SupplyPurchaseRow[] Filtered => Items.Where(x => _filter.Matches(x, DateOnly.FromDateTime(DateTime.Today))).OrderByDescending(x => x.At).ToArray();
     private decimal Total => Filtered.Sum(x => x.Total);
+
+    // Diez por página, como el historial de movimientos. El resumen y las
+    // barras siguen sumando todo lo filtrado, no solo la página visible.
+    private int _page = 1;
+    private PageSlice<SupplyPurchaseRow> Slice => PageSlice<SupplyPurchaseRow>.Of(Filtered, _page, 10);
+    private void SearchChanged(string? value) { _filter.Search = value ?? ""; ResetPage(); }
+    private void ResetPage() => _page = 1;
+    private void ChangePage(int value) => _page = value;
+    private void Clear() { _filter = new(); ResetPage(); }
     private static string Money(decimal value) => SupplyPurchaseLabels.Money(value);
 }

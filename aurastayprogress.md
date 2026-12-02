@@ -1,7 +1,7 @@
 # AuraStay — Progreso
 
 **Última sesión:** 1 de diciembre de 2026
-**Estado al cierre:** compila con 0 errores y 0 warnings · 1167/1167 tests en verde
+**Estado al cierre:** compila con 0 errores y 0 warnings · 1184/1184 tests en verde · Insumos y almacén conectado (apartado 49)
 **Última actualización documental:** traspaso de integración para Claude
 (apartado 48). Empezar por
 [Integraciones pendientes para Claude](frontendhandoff.md#integraciones-pendientes-para-claude):
@@ -4832,3 +4832,91 @@ archivos actuales; última base funcional **1167/1167 pruebas**, commit
 `frontendhandoff.md` conserva sus aportes locales anteriores y se incorpora
 a esta actualización solicitada. Los cambios previos de
 `MenuData.Service.cs` permanecen separados y sin modificar.
+
+
+---
+
+## 49 · Insumos y almacén conectado a SQL Server — 1 de diciembre de 2026
+
+Primera de las tres entregas de Codex que se conecta. Las otras dos quedan
+fuera por decisión del usuario: **Red local y offline no lleva backend todavía**
+(hay que revisarla con lupa) y **el chat de Atención al huésped espera a la
+integración con sockets**.
+
+### Qué se creó
+
+| Pieza | Dónde |
+|---|---|
+| Tablas `ops.SupplyItems` y `ops.SupplyMovements` | Migración `SupplyTables` |
+| Enums de dominio `StockCategory`, `StockMeasure`, `StockPlace`, `StockMovementType`, `StockArea`, `StockPayment` | `Common/Domain/Enums.cs` y `EnumMaps` |
+| Reglas compartidas mock / real | `Supplies/Services/SupplyRules.cs` |
+| Servicio real | `Supplies/Services/SupplyService.cs` |
+| Semilla | `DatabaseSeeder.CompleteSuppliesAsync` |
+
+### Decisiones
+
+- **Dos tablas y no tres.** Codex proponía `ops.SupplyPurchases` y dejaba
+  abierta la proyección. Se eligió la proyección: una compra es una entrada con
+  `Payment`, costo y costo anterior. Así el gasto tiene una sola fuente.
+- **El total no se guarda.** El riesgo de `1,000,000 × 1,000,000` contra
+  `decimal(12,2)` que señaló Codex desaparece: cantidades `decimal(12,3)`,
+  importes `decimal(12,2)`, y el total se calcula en memoria.
+- **Concurrencia con el `Version` que ya usaba la pantalla**, como token de EF.
+  Dos personas sobre el mismo insumo: la segunda recibe «La existencia
+  cambió…». Repetir un comando falla por versión y no duplica stock ni gasto.
+- **Quién registra sale de la sesión** (`StaffUserId` + `StaffName`). El
+  servicio real ya no recibe el nombre como texto.
+- **El costo anterior se lee de la fila**, no del formulario.
+- **Escribir pide `units:edit`** en el servidor. Se mantiene el módulo
+  `units` («Unidades e inventario») que eligió Codex: uno nuevo dejaría sin
+  acceso a los perfiles personalizados que ya existen.
+- **Enums de dominio con nombres propios.** Mismos miembros y orden que los de
+  la vista, y una prueba compara los nombres de cada par.
+- **Las 3 compras «previas a la apertura» del mock no se siembran.** No tienen
+  movimiento, y en este modelo eso obligaría a inventar entradas.
+- **Destino de una salida:** el nombre de la unidad se resuelve contra
+  `core.Units` y se guarda `UnitId`. Antes salía de `BookingMockService`.
+- Fuera de la página quedó el aviso «Escenario local de almacén».
+
+### Verificado
+
+- 1184/1184 pruebas y 0 warnings, con 7 pruebas nuevas en `SupplyRulesTests`.
+- Migración aplicada y semilla corrida en la base local: 12 insumos, 20
+  movimientos y 3 compras.
+- En el navegador, una entrada de Café en grano: 1 kg a $300 en efectivo, con
+  referencia «Prueba de conexión · Nota #900». Resultado:
+  - existencia de 3 a 4 kg
+  - costo de referencia de $280 a $300
+  - gasto del mes de $532 a $832
+  - una compra nueva en la pestaña, «$280.00 → $300.00 ↑ +7.1%»
+- Todo sigue igual tras recargar. **Esa entrada de prueba queda en la base
+  local**: los movimientos son inmutables y no se borran.
+
+### Pendiente
+
+- Red local y offline: sin backend, a revisar a fondo.
+- Atención al huésped: el chat espera a sockets. Pedidos, PIN y cargos al folio
+  necesitan antes decidir cómo se registra el cargo (ver el traspaso).
+- Los cambios del menú de Configuración que había en el árbol de trabajo
+  (rutas en inglés y la entrada «Local Offline») coinciden con las rutas de
+  las páginas.
+
+### Revisión de las vistas nuevas antes de subir
+
+- **Paginador en «Historial de compras y variaciones»**: diez por página, como
+  el historial de movimientos. Cambiar un filtro vuelve a la primera página. El
+  resumen por forma de pago y las barras por categoría siguen sumando todo lo
+  filtrado, no solo la página visible.
+- **Sin paginador, a propósito:**
+  - los PINs activos: solo hay tantos como unidades ocupadas, y se ven en un
+    modal;
+  - la hoja de operación diaria de Local Offline: se imprime y tiene que salir
+    completa.
+- Las demás tablas nuevas ya lo tenían: catálogo y movimientos de insumos,
+  pedidos de Atención al huésped, cola y respaldos de Local Offline.
+- Los formularios de Insumos validan con `SupplyRules` y ya no con el mock.
+- Sin `checked` literal y sin botones de acción solo con icono. Las tres páginas
+  llevan `[Authorize]`.
+- Atención al huésped y Local Offline siguen diciendo «de prueba» en sus
+  avisos, y está bien: todavía corren sobre mock.
+- 1184/1184 pruebas y 0 warnings. Las tres páginas cargan en el navegador.

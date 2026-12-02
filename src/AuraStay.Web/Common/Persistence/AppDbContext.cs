@@ -111,6 +111,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<LostItemPhoto> LostItemPhotos => Set<LostItemPhoto>();
     public DbSet<Peripheral> Peripherals => Set<Peripheral>();
     public DbSet<FixedPlate> FixedPlates => Set<FixedPlate>();
+    public DbSet<SupplyItem> SupplyItems => Set<SupplyItem>();
+    public DbSet<SupplyMovement> SupplyMovements => Set<SupplyMovement>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -226,6 +228,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         // en pausa, y una placa que se quita no deja historial que conservar.
         b.Entity<Peripheral>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<FixedPlate>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+
+        // Insumos. Sin soft delete: un insumo que ya no se compra se
+        // desactiva, y su historial de movimientos y compras se conserva.
+        b.Entity<SupplyItem>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<SupplyMovement>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
 
         // Perfiles de acceso y bitácora del equipo.
         b.Entity<AccessRole>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);

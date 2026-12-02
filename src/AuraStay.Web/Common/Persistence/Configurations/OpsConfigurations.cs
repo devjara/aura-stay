@@ -299,3 +299,118 @@ public sealed class FixedPlateConfiguration : IEntityTypeConfiguration<FixedPlat
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+// ─────────────────────── ops: insumos y almacén ───────────────────────
+
+public sealed class SupplyItemConfiguration : IEntityTypeConfiguration<SupplyItem>
+{
+    public void Configure(EntityTypeBuilder<SupplyItem> b)
+    {
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.Name).HasMaxLength(120).IsRequired();
+        b.Property(x => x.Sku).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Category).HasConversion(EnumMaps.StockCategory).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Measure).HasConversion(EnumMaps.StockMeasure).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Place).HasConversion(EnumMaps.StockPlace).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Supplier).HasMaxLength(120).IsRequired();
+
+        // Hasta 1,000,000 con tres decimales (litros y kilos), y los importes
+        // con dos. El total de una compra no se guarda: se calcula, así que no
+        // hay columna que pueda desbordarse con cantidad × costo.
+        b.Property(x => x.Stock).HasPrecision(12, 3);
+        b.Property(x => x.Minimum).HasPrecision(12, 3);
+        b.Property(x => x.UnitCost).HasPrecision(12, 2);
+
+        b.Property(x => x.Version).IsConcurrencyToken();
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
+
+        b.HasIndex(x => new { x.PropertyId, x.Sku }).IsUnique();
+
+        b.ToTable("SupplyItems", "ops", t =>
+        {
+            t.HasCheckConstraint("CK_SupplyItems_Stock", "[Stock] >= 0 AND [Stock] <= 1000000");
+            t.HasCheckConstraint("CK_SupplyItems_Minimum", "[Minimum] >= 0 AND [Minimum] <= 1000000");
+            t.HasCheckConstraint("CK_SupplyItems_UnitCost", "[UnitCost] IS NULL OR ([UnitCost] >= 0 AND [UnitCost] <= 1000000)");
+        });
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class SupplyMovementConfiguration : IEntityTypeConfiguration<SupplyMovement>
+{
+    public void Configure(EntityTypeBuilder<SupplyMovement> b)
+    {
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.Type).HasConversion(EnumMaps.StockMovementType).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Area).HasConversion(EnumMaps.StockArea).HasMaxLength(20).IsRequired();
+        b.Property(x => x.AtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.Before).HasPrecision(12, 3);
+        b.Property(x => x.After).HasPrecision(12, 3);
+        b.Property(x => x.Reference).HasMaxLength(160).IsRequired();
+        b.Property(x => x.Notes).HasMaxLength(500).IsRequired();
+        b.Property(x => x.StaffName).HasMaxLength(120).IsRequired();
+
+        b.Property(x => x.ItemName).HasMaxLength(120).IsRequired();
+        b.Property(x => x.ItemSku).HasMaxLength(30).IsRequired();
+        b.Property(x => x.ItemCategory).HasConversion(EnumMaps.StockCategory).HasMaxLength(20).IsRequired();
+        b.Property(x => x.ItemMeasure).HasConversion(EnumMaps.StockMeasure).HasMaxLength(20).IsRequired();
+
+        b.Property(x => x.PurchaseUnitCost).HasPrecision(12, 2);
+        b.Property(x => x.PreviousUnitCost).HasPrecision(12, 2);
+        b.Property(x => x.Payment).HasConversion(EnumMaps.StockPayment).HasMaxLength(20);
+
+        // El historial y las compras se leen por fecha, más recientes primero.
+        b.HasIndex(x => new { x.PropertyId, x.AtUtc });
+        b.HasIndex(x => x.SupplyItemId);
+
+        b.ToTable("SupplyMovements", "ops", t =>
+        {
+            t.HasCheckConstraint("CK_SupplyMovements_Balance", "[Before] >= 0 AND [After] >= 0 AND [After] <= 1000000");
+
+            // Cada tipo mueve el saldo en su sentido. Un conteo puede subir o
+            // bajar, pero no quedarse igual: sin diferencia no hay ajuste.
+            t.HasCheckConstraint("CK_SupplyMovements_Direction",
+                "([Type] = 'entry' AND [After] > [Before]) OR ([Type] = 'exit' AND [After] < [Before]) OR ([Type] = 'count' AND [After] <> [Before])");
+
+            // Solo una entrada puede ser compra, y una compra lleva costo y
+            // pago a la vez. Una cortesía, costo cero.
+            t.HasCheckConstraint("CK_SupplyMovements_Purchase",
+                "([Payment] IS NULL AND [PurchaseUnitCost] IS NULL AND [PreviousUnitCost] IS NULL) OR " +
+                "([Payment] IS NOT NULL AND [Type] = 'entry' AND [PurchaseUnitCost] >= 0 AND [PurchaseUnitCost] <= 1000000 AND ([Payment] <> 'courtesy' OR [PurchaseUnitCost] = 0))");
+
+            // Solo una salida a unidades nombra una unidad.
+            t.HasCheckConstraint("CK_SupplyMovements_Unit", "[UnitId] IS NULL OR ([Type] = 'exit' AND [Area] = 'units')");
+        });
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Restrict: un insumo con historial no se borra, se desactiva.
+        b.HasOne(x => x.Item)
+            .WithMany()
+            .HasForeignKey(x => x.SupplyItemId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Restrict: las unidades se dan de baja con soft delete, no se borran.
+        b.HasOne(x => x.Unit)
+            .WithMany()
+            .HasForeignKey(x => x.UnitId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        b.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.StaffUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

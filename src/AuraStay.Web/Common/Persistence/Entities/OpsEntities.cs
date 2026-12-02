@@ -358,3 +358,110 @@ public class FixedPlate
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAtUtc { get; set; }
 }
+
+// ─────────────────────── ops: insumos y almacén ───────────────────────
+//
+// Dos tablas y no tres. Una compra es una entrada que lleva costo y forma de
+// pago: guardarla aparte sería una segunda fuente del mismo gasto, y las dos
+// acabarían sumando distinto. La pestaña «Compras y costos» es una
+// proyección de las entradas con pago.
+
+/// <summary>Un insumo del almacén: café, jabón, toallas, leña.</summary>
+public class SupplyItem
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+
+    public string Name { get; set; } = "";
+
+    /// <summary><c>INS-013</c>. Único dentro de la propiedad, también entre los inactivos.</summary>
+    public string Sku { get; set; } = "";
+
+    public StockCategory Category { get; set; }
+    public StockMeasure Measure { get; set; }
+    public StockPlace Place { get; set; }
+
+    /// <summary>
+    /// Existencia actual.
+    /// </summary>
+    /// <remarks>
+    /// Es una caché del último <see cref="SupplyMovement.After"/>: solo cambia
+    /// junto con un movimiento, en la misma transacción.
+    /// </remarks>
+    public decimal Stock { get; set; }
+
+    public decimal Minimum { get; set; }
+
+    /// <summary>Costo de referencia: el de la última compra. <c>null</c> si nunca se supo.</summary>
+    public decimal? UnitCost { get; set; }
+
+    public string Supplier { get; set; } = "";
+
+    /// <summary>Desactivar no borra: el historial sigue nombrando el insumo.</summary>
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>
+    /// Contador de concurrencia: sube con cada cambio.
+    /// </summary>
+    /// <remarks>
+    /// Un entero y no un <c>rowversion</c> porque la pantalla ya razona con
+    /// él (<c>ExpectedVersion</c>) y lo devuelve en cada formulario. Repetir
+    /// el mismo comando falla por versión y no duplica stock ni gasto.
+    /// </remarks>
+    public long Version { get; set; } = 1;
+
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime UpdatedAtUtc { get; set; }
+}
+
+/// <summary>
+/// Un cambio de existencia: entrada, salida o conteo.
+/// </summary>
+/// <remarks>
+/// Inmutable. Guarda una foto del nombre, SKU, categoría y medida del insumo
+/// en ese momento: renombrarlo después no reescribe el historial ni las
+/// compras.
+/// </remarks>
+public class SupplyMovement
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public Guid SupplyItemId { get; set; }
+
+    public StockMovementType Type { get; set; }
+    public DateTime AtUtc { get; set; }
+
+    public decimal Before { get; set; }
+    public decimal After { get; set; }
+
+    public StockArea Area { get; set; }
+
+    /// <summary>La unidad de alojamiento a la que salió, si se dijo.</summary>
+    public Guid? UnitId { get; set; }
+
+    public string Reference { get; set; } = "";
+    public string Notes { get; set; } = "";
+
+    /// <summary>Quién lo registró. <c>null</c> en la semilla.</summary>
+    public Guid? StaffUserId { get; set; }
+
+    /// <summary>El nombre de quien lo registró, tal como se llamaba entonces.</summary>
+    public string StaffName { get; set; } = "";
+
+    public string ItemName { get; set; } = "";
+    public string ItemSku { get; set; } = "";
+    public StockCategory ItemCategory { get; set; }
+    public StockMeasure ItemMeasure { get; set; }
+
+    /// <summary>Costo unitario de la compra. Solo en entradas que son compra.</summary>
+    public decimal? PurchaseUnitCost { get; set; }
+
+    /// <summary>El costo de referencia que tenía el insumo antes de esta compra.</summary>
+    public decimal? PreviousUnitCost { get; set; }
+
+    /// <summary>Cómo se pagó. Su presencia es lo que hace de una entrada una compra.</summary>
+    public StockPayment? Payment { get; set; }
+
+    public SupplyItem? Item { get; set; }
+    public Unit? Unit { get; set; }
+}

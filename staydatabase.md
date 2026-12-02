@@ -1051,3 +1051,66 @@ dañado o extraviado si ningún folio los tiene. Se añaden 12 pulseras. Qué ta
 está en uso no se siembra: lo dicen los folios.
 
 `Peripherals` y `FixedPlates` filtran por `PropertyId`, sin soft delete.
+
+### `ops.SupplyItems` *(Insumos del almacén)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | Filtro global por propiedad |
+| `Name` | `string(120)` | NOT NULL | `Café en grano 1 kg` |
+| `Sku` | `string(30)` | NOT NULL | `INS-013`, en mayúsculas |
+| `Category` | `StockCategory` → `string(20)` | NOT NULL | `food` / `cleaning` / `linen` / `maintenance` |
+| `Measure` | `StockMeasure` → `string(20)` | NOT NULL | `piece` / `bottle` / `liter` / `kilogram` / `box` / `package` / `load`. Fija tras el primer movimiento |
+| `Place` | `StockPlace` → `string(20)` | NOT NULL | `general` / `kitchen` / `cleaning` / `reception` |
+| `Stock` | `decimal(12,3)` | CHECK 0–1,000,000 | Caché del último saldo; solo cambia junto con un movimiento |
+| `Minimum` | `decimal(12,3)` | CHECK 0–1,000,000 | |
+| `UnitCost` | `decimal(12,2)?` | CHECK 0–1,000,000 | Costo de referencia: el de la última compra |
+| `Supplier` | `string(120)` | NOT NULL | Proveedor habitual, texto libre |
+| `IsActive` | `bool` | NOT NULL | Desactivar no borra: el historial lo sigue nombrando |
+| `Version` | `long` | Token de concurrencia | Sube con cada cambio; la pantalla lo devuelve como `ExpectedVersion` |
+| `CreatedAtUtc` / `UpdatedAtUtc` | `DateTime` → `datetime2(3)` | NOT NULL | |
+
+**UNIQUE** (`PropertyId`, `Sku`), también entre inactivos. Sin soft delete.
+
+### `ops.SupplyMovements` *(Entradas, salidas y conteos — y las compras)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | Filtro global por propiedad |
+| `SupplyItemId` | `Guid` | **FK** → `ops.SupplyItems` (`Restrict`) | |
+| `Type` | `StockMovementType` → `string(20)` | NOT NULL | `entry` / `exit` / `count` |
+| `AtUtc` | `DateTime` → `datetime2(3)` | NOT NULL | |
+| `Before` / `After` | `decimal(12,3)` | CHECK ≥ 0, `After` ≤ 1,000,000 | Saldo antes y después. Un conteo guarda el total contado |
+| `Area` | `StockArea` → `string(20)` | NOT NULL | `kitchen` / `cleaning` / `units` / `maintenance` / `reception` / `purchase` / `count` |
+| `UnitId` | `Guid?` | **FK** → `core.Units` (`Restrict`) | Solo en salidas a unidades |
+| `Reference` | `string(160)` | NOT NULL | Proveedor, nota o motivo del ajuste |
+| `Notes` | `string(500)` | NOT NULL | |
+| `StaffUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | De la sesión. Nulo en la semilla |
+| `StaffName` | `string(120)` | NOT NULL | Nombre de quien registró, tal como se llamaba entonces |
+| `ItemName` / `ItemSku` / `ItemCategory` / `ItemMeasure` | snapshot | NOT NULL | Foto del insumo: renombrarlo no reescribe el historial |
+| `PurchaseUnitCost` | `decimal(12,2)?` | | Solo en compras |
+| `PreviousUnitCost` | `decimal(12,2)?` | | Costo de referencia antes de la compra, leído de la fila |
+| `Payment` | `StockPayment?` → `string(20)` | | `cash` / `transfer` / `card` / `courtesy`. Su presencia hace de la entrada una compra |
+
+Índices: (`PropertyId`, `AtUtc`) y (`SupplyItemId`).
+
+**CHECK de dirección:** una entrada sube el saldo, una salida lo baja y un
+conteo lo cambia. **CHECK de compra:** costo y pago van juntos, solo en
+entradas, y una cortesía cuesta cero. **CHECK de unidad:** `UnitId` solo en
+salidas con área `units`.
+
+**No hay tabla de compras.** Una compra es una entrada con pago, y la pestaña
+«Compras y costos» la proyecta de aquí. Una segunda tabla sería otra fuente
+del mismo gasto. El total (cantidad × costo) se calcula y no se guarda, así
+que no hay columna que pueda desbordar `decimal(12,2)`. Una compra **no** es
+un cobro de `core.Payments` ni un asiento de caja: «Efectivo / Caja chica»
+solo clasifica el gasto.
+
+### La semilla del almacén
+
+`DatabaseSeeder.CompleteSuppliesAsync`: los 12 insumos de `SupplyMockService`,
+su saldo de apertura y los 8 movimientos de hoy (20 movimientos, 3 de ellos
+compras). El saldo concilia con el historial. Las 3 compras «previas a la
+apertura» del mock **no se siembran**: no tienen movimiento, y sembrarlas
+obligaría a inventar entradas que sumarían existencias dos veces.
+

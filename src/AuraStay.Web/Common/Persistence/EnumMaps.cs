@@ -175,6 +175,49 @@ public static class EnumMaps
         (Domain.PlateAction.Concierge, "concierge"),
         (Domain.PlateAction.ResortAgenda, "resort_agenda"));
 
+    // ops: insumos y almacén.
+
+    public static readonly ValueConverter<StockCategory, string> StockCategory = For(
+        (Domain.StockCategory.Food, "food"),
+        (Domain.StockCategory.Cleaning, "cleaning"),
+        (Domain.StockCategory.Linen, "linen"),
+        (Domain.StockCategory.Maintenance, "maintenance"));
+
+    public static readonly ValueConverter<StockMeasure, string> StockMeasure = For(
+        (Domain.StockMeasure.Piece, "piece"),
+        (Domain.StockMeasure.Bottle, "bottle"),
+        (Domain.StockMeasure.Liter, "liter"),
+        (Domain.StockMeasure.Kilogram, "kilogram"),
+        (Domain.StockMeasure.Box, "box"),
+        (Domain.StockMeasure.Package, "package"),
+        (Domain.StockMeasure.Load, "load"));
+
+    public static readonly ValueConverter<StockPlace, string> StockPlace = For(
+        (Domain.StockPlace.General, "general"),
+        (Domain.StockPlace.Kitchen, "kitchen"),
+        (Domain.StockPlace.Cleaning, "cleaning"),
+        (Domain.StockPlace.Reception, "reception"));
+
+    public static readonly ValueConverter<StockMovementType, string> StockMovementType = For(
+        (Domain.StockMovementType.Entry, "entry"),
+        (Domain.StockMovementType.Exit, "exit"),
+        (Domain.StockMovementType.Count, "count"));
+
+    public static readonly ValueConverter<StockArea, string> StockArea = For(
+        (Domain.StockArea.Kitchen, "kitchen"),
+        (Domain.StockArea.Cleaning, "cleaning"),
+        (Domain.StockArea.Units, "units"),
+        (Domain.StockArea.Maintenance, "maintenance"),
+        (Domain.StockArea.Reception, "reception"),
+        (Domain.StockArea.Purchase, "purchase"),
+        (Domain.StockArea.Count, "count"));
+
+    public static readonly ValueConverter<StockPayment, string> StockPayment = For(
+        (Domain.StockPayment.Cash, "cash"),
+        (Domain.StockPayment.Transfer, "transfer"),
+        (Domain.StockPayment.Card, "card"),
+        (Domain.StockPayment.Courtesy, "courtesy"));
+
     public static readonly ValueConverter<NotifyChannel, string> NotifyChannel = For(
         (Domain.NotifyChannel.Email, "email"),
         (Domain.NotifyChannel.WhatsApp, "whatsapp"),

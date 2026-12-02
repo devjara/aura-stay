@@ -18,5 +18,5 @@
     [Parameter] public EventCallback OnClose { get; set; }
     private string? _localError;
     private string Step => Draft.Unit is SupplyUnit.Liter or SupplyUnit.Kilogram ? "0.001" : "1";
-    private Task SubmitAsync() { _localError = SupplyMockService.ValidateItem(Draft); return _localError is null ? OnSave.InvokeAsync(Draft) : Task.CompletedTask; }
+    private Task SubmitAsync() { _localError = SupplyRules.ValidateItem(Draft); return _localError is null ? OnSave.InvokeAsync(Draft) : Task.CompletedTask; }
 }

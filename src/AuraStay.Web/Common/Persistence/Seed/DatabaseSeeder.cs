@@ -7,6 +7,7 @@ using AuraStay.Web.Features.Luggage.LostProperty.Services;
 using AuraStay.Web.Features.Notifications.Center.Services;
 using AuraStay.Web.Features.Devices.Registry.Services;
 using AuraStay.Web.Features.Admin.Roles.Services;
+using AuraStay.Web.Features.Hospitality.Supplies.Services;
 using Microsoft.AspNetCore.DataProtection;
 using ReusableTagKindView = AuraStay.Web.Features.Devices.Registry.Models.ReusableTagKind;
 using PlateDestinationView = AuraStay.Web.Features.Devices.Registry.Models.PlateDestination;
@@ -64,6 +65,7 @@ public static class DatabaseSeeder
             await CompleteNotificationsAsync(db, services, log, ct);
             await CompleteDevicesAsync(db, log, ct);
             await CompleteStaffAccessAsync(db, log, ct);
+            await CompleteSuppliesAsync(db, log, ct);
             return;
         }
 
@@ -114,6 +116,9 @@ public static class DatabaseSeeder
 
         // Perfiles de acceso al final: se asignan a las cuentas ya creadas.
         await CompleteStaffAccessAsync(db, log, ct);
+
+        // Almacén: sus salidas a unidades nombran unidades reales.
+        await CompleteSuppliesAsync(db, log, ct);
     }
 
     // ───────────────────────── Propiedad y usuarios ─────────────────────────
@@ -2207,6 +2212,106 @@ public static class DatabaseSeeder
         log.LogInformation(
             "Objetos perdidos sembrados: {Items} · {Linked} vinculados a una estancia real · {Photos} con foto.",
             rows.Count, rows.Count(r => r.BookingId.HasValue), rows.Count(r => r.Photo is not null));
+    }
+
+
+    // ─────────────────────────── Insumos y almacén ───────────────────────────
+
+    /// <summary>
+    /// Siembra el almacén desde <see cref="SupplyMockService"/>: doce insumos,
+    /// sus saldos de apertura, los movimientos de hoy y sus compras.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>El saldo concilia.</b> Cada insumo abre con una entrada y los
+    /// movimientos de después lo llevan hasta la existencia que se guarda: la
+    /// suma del historial y la columna <c>Stock</c> dicen lo mismo.
+    /// </para>
+    /// <para>
+    /// <b>Las tres compras «previas a la apertura» del mock no se siembran.</b>
+    /// No tienen movimiento, y en la base una compra es una entrada con pago:
+    /// sembrarlas obligaría a inventar entradas que sumarían existencias que
+    /// ya están en el saldo de apertura. Las importaciones históricas sin
+    /// movimiento quedan fuera hasta que alguien las pida.
+    /// </para>
+    /// <para>
+    /// Las salidas a unidades se atan a una unidad real por su nombre: el mock
+    /// se construye con los nombres de la base.
+    /// </para>
+    /// </remarks>
+    private static async Task CompleteSuppliesAsync(AppDbContext db, ILogger log, CancellationToken ct)
+    {
+        if (await db.SupplyItems.AnyAsync(ct))
+        {
+            return;
+        }
+
+        var units = await db.Units
+            .Where(u => u.Status == UnitStatus.Active)
+            .OrderBy(u => u.Name)
+            .Select(u => new { u.Id, u.Name })
+            .ToListAsync(ct);
+
+        var mock = new SupplyMockService([.. units.Select(u => u.Name)]);
+        var snapshot = await mock.GetSnapshotAsync();
+        var purchases = snapshot.Purchases.Where(p => p.MovementId.HasValue).ToDictionary(p => p.MovementId!.Value);
+        var now = DateTime.UtcNow;
+
+        var items = snapshot.Items.Select(item => new E.SupplyItem
+        {
+            Id = item.Id,
+            PropertyId = SeedIds.Property,
+            Name = item.Name,
+            Sku = item.Sku,
+            Category = SupplyRules.ToStock(item.Category),
+            Measure = SupplyRules.ToStock(item.Unit),
+            Place = SupplyRules.ToStock(item.Location),
+            Stock = item.Stock,
+            Minimum = item.Minimum,
+            UnitCost = item.UnitCost,
+            Supplier = item.Supplier,
+            IsActive = item.Active,
+            Version = 1,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        }).ToList();
+
+        var categories = snapshot.Items.ToDictionary(i => i.Id, i => SupplyRules.ToStock(i.Category));
+
+        var movements = snapshot.Movements.Select(m =>
+        {
+            var purchase = purchases.GetValueOrDefault(m.Id);
+            return new E.SupplyMovement
+            {
+                Id = m.Id,
+                PropertyId = SeedIds.Property,
+                SupplyItemId = m.ItemId,
+                Type = SupplyRules.ToStock(m.Kind),
+                AtUtc = m.At.UtcDateTime,
+                Before = m.Before,
+                After = m.After,
+                Area = SupplyRules.ToStock(m.Area),
+                UnitId = m.DestinationUnit is null ? null : units.FirstOrDefault(u => u.Name == m.DestinationUnit)?.Id,
+                Reference = m.Reference,
+                Notes = m.Notes,
+                StaffName = m.Staff,
+                ItemName = m.ItemName,
+                ItemSku = m.Sku,
+                ItemCategory = categories[m.ItemId],
+                ItemMeasure = SupplyRules.ToStock(m.Unit),
+                PurchaseUnitCost = purchase?.UnitCost,
+                PreviousUnitCost = purchase?.PreviousCost,
+                Payment = purchase is null ? null : SupplyRules.ToStock(purchase.Payment)
+            };
+        }).ToList();
+
+        db.SupplyItems.AddRange(items);
+        db.SupplyMovements.AddRange(movements);
+        await db.SaveChangesAsync(ct);
+
+        log.LogInformation(
+            "Almacén sembrado: {Items} insumos · {Movements} movimientos · {Purchases} compras.",
+            items.Count, movements.Count, movements.Count(m => m.Payment.HasValue));
     }
 
     // ─────────────────────────── Notificaciones ───────────────────────────

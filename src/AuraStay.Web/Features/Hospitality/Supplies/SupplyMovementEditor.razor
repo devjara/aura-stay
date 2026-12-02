@@ -42,7 +42,7 @@
     private SupplyItemCard? Current => Items.FirstOrDefault(x => x.Id == Draft.ItemId);
     private string Step => Current?.Fractional == true ? "0.001" : "1";
     private decimal? Result => Current is { } item && Draft.Quantity is { } quantity ? Draft.Kind switch { SupplyMovementKind.Entry => item.Stock + quantity, SupplyMovementKind.Exit => item.Stock - quantity, _ => quantity } : null;
-    private string? ValidationError => SupplyMockService.ValidateMovement(Draft, Current);
+    private string? ValidationError => SupplyRules.ValidateMovement(Draft, Current);
     private string? InlineError => _attempted || Draft.Quantity < 0 || (Draft.Kind == SupplyMovementKind.Exit && Result < 0) ? ValidationError : null;
     private SupplyPurchaseRow? CostPreview => Current is { } item && Draft.PurchaseUnitCost is >= 0 and <= 1000000 && Draft.Quantity is >= 0 and <= 1000000 ? new(Guid.Empty, null, item.Id, DateTimeOffset.Now, item.Name, item.Sku, item.Category, item.Unit, Draft.Quantity.Value, item.UnitCost, Draft.PurchaseUnitCost.Value, Draft.Payment, Draft.Reference) : null;
     private void PaymentChanged()

@@ -353,9 +353,14 @@ servicios reales.
 
 | Vista | Ruta canónica / alias solicitado | Slice bajo `src/AuraStay.Web/Features/` | Política provisional | Estado real |
 |---|---|---|---|---|
-| Red local y offline | `/configuration/offline` / `/configuracion/offline` | `Configuration/Offline/` | `ViewDevices` | Configuración, sondeos, cola y respaldos mock |
-| Atención al huésped | `/services/guest-care` / `/modulos/atencion-huesped` | `Services/GuestCare/` | `ViewBookings` | Chat, PINs, pedidos y cargos mock; sin Hub compartido |
-| Insumos y almacén, incluidas compras | `/hospitality/supplies` / `/hospitality/inventario/insumos` | `Hospitality/Supplies/` | `ViewUnits` | Catálogo, movimientos y compras mock por página |
+| Red local y offline | `/configuration/offline` / `/configuracion/offline` | `Configuration/Offline/` | `ViewDevices` | Mock. **Sin backend por decisión del usuario**: se revisa a fondo antes |
+| Atención al huésped | `/services/guest-care` / `/modulos/atencion-huesped` | `Services/GuestCare/` | `ViewBookings` | Mock. **El chat espera a la integración con sockets**; pedidos y cargos, a decidir cómo se registra el cargo |
+| Insumos y almacén, incluidas compras | `/hospitality/supplies` / `/hospitality/inventario/insumos` | `Hospitality/Supplies/` | `ViewUnits` (escribir: `units:edit`) | **Conectado** a `ops.SupplyItems` y `ops.SupplyMovements` (apartado 49) |
+
+> **Insumos y almacén quedó conectado el 1 de diciembre de 2026.** Al final
+> se eligió la proyección: no hay `ops.SupplyPurchases`, porque una compra es
+> una entrada con pago. Los detalles están en el apartado 49 de la bitácora y
+> en `staydatabase.md`. La propuesta de abajo se conserva como contexto.
 
 Las raíces construyen sus mocks; no basta con cambiar un registro de DI.
 Sustituir esas construcciones por servicios reales manteniendo los hijos
