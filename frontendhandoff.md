@@ -698,3 +698,23 @@ filtros, no leídos, pedidos gratis/con costo, entrega y revocación por PIN y
 check-out. Se usó una copia SQL aislada porque las cinco estancias de
 desarrollo tenían salida vencida; no se ampliaron reservas operativas.
 La base temporal se elimina y se verifica su eliminación al cerrar las pruebas.
+
+#### Revisión de Claude y estado en develop
+
+La entrega se revisó y está en `develop` junto con el commit de Claude
+**`fe5d594`**. `main` es producción y no se toca.
+
+Claude tocó dos piezas del frontend. Ya están en `develop`; **no se
+revierten**:
+
+- **`CareOrderEditor.razor`:** lista las estancias `CheckedIn` con «· salida
+  vencida» cuando toca, y la entrega programada usa `Flatpickr` (día, entre
+  hoy y la salida) más `<input type="time">`. El detalle está arriba, en «Lo
+  que cambió del contrato».
+- **`wwwroot/js/javaScriptInterop.js`:** `Math.round(window.scrollY)` antes de
+  `invokeMethodAsync`. Sin él, con zoom distinto de 100 % sale
+  `JsonException … System.Int32` en cada scroll. Cualquier JS nuevo que mande
+  números a un método de .NET con `int` tiene que redondear igual.
+
+En el portal no se cambió nada: se comprobó que conserva `ClientIp` y que los
+rechazos vienen del servidor. Se probó en el navegador con un PIN activo.

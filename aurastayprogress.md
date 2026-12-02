@@ -1,8 +1,8 @@
 # AuraStay — Progreso
 
 **Última sesión:** 1 de diciembre de 2026
-**Commit de la última entrega de Codex:** `63f3df7` · Portal móvil del huésped.
-**Estado al cierre:** compila con 0 errores y 0 warnings · 1262/1262 tests en verde · Portal móvil con chat real y pedidos temporales compartidos (apartado 52)
+**Último commit en develop:** `fe5d594` · Chat: filtro de basura, frenos y claves de cifrado (apartado 53). `main` es producción y no se toca.
+**Estado al cierre:** compila con 0 errores y 0 warnings · 1262/1262 tests en verde · develop subido y limpio · portal probado con PIN activo (apartado 53)
 **Última actualización documental:** portal móvil y contrato de pedidos
 (apartado 52). Empezar por
 [Integraciones pendientes para Claude](frontendhandoff.md#integraciones-pendientes-para-claude):
@@ -5245,3 +5245,51 @@ La siguiente integración es persistir los pedidos y definir el cargo al
 folio, manteniendo la separación respecto a pagos recibidos. Contratos y
 límites vigentes: sección «Portal móvil: entrega de Codex» de
 `frontendhandoff.md` y apartado 10 de `guestcarechat.md`.
+
+---
+
+## 53 · Revisión de la entrega de Codex y subida a develop — 1 de diciembre de 2026
+
+### Revisión del portal móvil (`63f3df7`, `0868da1`)
+
+Antes de subir se comprobó que la entrega de Codex no rompiera lo del
+apartado 51:
+
+- `GuestPortal.razor.cs` conserva `[PersistentState] ClientIp` y pasa la IP a
+  `SignInAsync`, así que el límite de intentos por conexión sigue activo;
+- el filtro y los frenos siguen en el servidor; la vista solo enseña el rechazo;
+- compila sin advertencias, **1262/1262 pruebas** y la comprobación de idioma
+  sin resultados.
+
+### Subida
+
+- Commit **`fe5d594`**: filtro de basura, frenos, claves de Data Protection,
+  retoques de «Registrar pedido / llamada», redondeo del scroll y documentación.
+- `develop` subido con los dos commits de Codex y el mío; local y
+  `origin/develop` en el mismo commit, árbol limpio.
+- `App_Data/keys` queda fuera del repositorio (`.gitignore`).
+- **`main` no se toca: es producción.** Pasar el chat a `main` es una decisión
+  del usuario, con PR.
+
+### Datos de prueba en la base local (no van en el repositorio)
+
+Para que el usuario viera el portal con un PIN activo:
+
+- **Cabaña Marea (AUR-2026-0010):** salida ampliada del 27/11 al **8/12**.
+- PIN nuevo con hash V3 de Identity escrito en `ops.GuestPortalAccess`,
+  intentos a 0 y sin bloqueo. El PIN se le dio al usuario en el chat; aquí no
+  se apunta. Las sesiones con el PIN anterior quedan fuera.
+- Probado en el navegador: entra, carga el hilo real y un mensaje del huésped
+  se guarda y aparece.
+
+Tropiezo a no repetir: Windows PowerShell 5.1 no carga las librerías de
+.NET 10, y un `UPDATE` en el mismo script se ejecutó con el hash vacío. Con un
+hash vacío nadie entra, así que no hubo riesgo, y se corrigió calculando el
+formato V3 a mano (PBKDF2-SHA256). Para la próxima vez, comprobar que el hash
+existe **antes** del `UPDATE`, o generar el PIN desde el panel.
+
+### Pendiente (sin cambios)
+
+Persistir los pedidos y decidir cómo se registra el cargo al folio, HTTPS en
+la red local, retención del histórico, campana de avisos y backplane si hay
+varias instancias.
