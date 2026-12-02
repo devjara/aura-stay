@@ -4920,3 +4920,21 @@ integración con sockets**.
 - Atención al huésped y Local Offline siguen diciendo «de prueba» en sus
   avisos, y está bien: todavía corren sobre mock.
 - 1184/1184 pruebas y 0 warnings. Las tres páginas cargan en el navegador.
+
+### Rutas solo en inglés
+
+Por regla del repositorio las rutas son identificadores y van en inglés, así
+que se quitaron los siete alias en castellano que quedaban:
+
+- `/configuracion/usuarios-y-roles`
+- `/configuracion/offline`
+- `/configuracion/dispositivos`
+- `/configuracion/notificaciones`
+- `/hospitality/inventario/insumos`
+- `/modulos/equipaje/objetos-perdidos`
+- `/modulos/atencion-huesped`
+
+Ningún enlace del código los usaba: el menú ya apunta a las rutas en inglés.
+Las menciones de esas rutas en apartados anteriores de esta bitácora son
+historia y se dejan como están. Los comentarios en castellano del CSS son
+prosa y también se quedan.

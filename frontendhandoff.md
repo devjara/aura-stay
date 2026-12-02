@@ -351,11 +351,11 @@ La bitácora general es [aurastayprogress.md](aurastayprogress.md), apartados
 en `69c220c`. La actualización documental no ejecuta migraciones ni conecta
 servicios reales.
 
-| Vista | Ruta canónica / alias solicitado | Slice bajo `src/AuraStay.Web/Features/` | Política provisional | Estado real |
+| Vista | Ruta | Slice bajo `src/AuraStay.Web/Features/` | Política provisional | Estado real |
 |---|---|---|---|---|
-| Red local y offline | `/configuration/offline` / `/configuracion/offline` | `Configuration/Offline/` | `ViewDevices` | Mock. **Sin backend por decisión del usuario**: se revisa a fondo antes |
-| Atención al huésped | `/services/guest-care` / `/modulos/atencion-huesped` | `Services/GuestCare/` | `ViewBookings` | Mock. **El chat espera a la integración con sockets**; pedidos y cargos, a decidir cómo se registra el cargo |
-| Insumos y almacén, incluidas compras | `/hospitality/supplies` / `/hospitality/inventario/insumos` | `Hospitality/Supplies/` | `ViewUnits` (escribir: `units:edit`) | **Conectado** a `ops.SupplyItems` y `ops.SupplyMovements` (apartado 49) |
+| Red local y offline | `/configuration/offline` | `Configuration/Offline/` | `ViewDevices` | Mock. **Sin backend por decisión del usuario**: se revisa a fondo antes |
+| Atención al huésped | `/services/guest-care` | `Services/GuestCare/` | `ViewBookings` | Mock. **El chat espera a la integración con sockets**; pedidos y cargos, a decidir cómo se registra el cargo |
+| Insumos y almacén, incluidas compras | `/hospitality/supplies` | `Hospitality/Supplies/` | `ViewUnits` (escribir: `units:edit`) | **Conectado** a `ops.SupplyItems` y `ops.SupplyMovements` (apartado 49) |
 
 > **Insumos y almacén quedó conectado el 1 de diciembre de 2026.** Al final
 > se eligió la proyección: no hay `ops.SupplyPurchases`, porque una compra es
