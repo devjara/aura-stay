@@ -1,6 +1,7 @@
 # AuraStay — Progreso
 
 **Última sesión:** 1 de diciembre de 2026
+**Commit de la última entrega de Codex:** `63f3df7` · Portal móvil del huésped.
 **Estado al cierre:** compila con 0 errores y 0 warnings · 1262/1262 tests en verde · Portal móvil con chat real y pedidos temporales compartidos (apartado 52)
 **Última actualización documental:** portal móvil y contrato de pedidos
 (apartado 52). Empezar por
@@ -5127,3 +5128,21 @@ configurar extensiones reales en lugar del directorio inicial solicitado;
 definir limpieza y límites de los pedidos temporales, y backplane si hay
 varias instancias. El archivado comprimido del chat permanece en backend.
 Sin adjuntos, audio, vídeo, WhatsApp, POS ni cambios de esquema.
+
+### Cierre de entrega para Claude
+
+Implementación guardada en **`63f3df7`**. Se confirmó la eliminación de las
+dos bases SQL temporales usadas en las comprobaciones; no queda una
+instancia de prueba del portal corriendo. Las reservas operativas no se
+ampliaron ni se cerraron para validar la vista.
+
+El commit separa los cambios de Codex de los ajustes de Claude que ya
+estaban pendientes en el árbol. Esos ajustes siguen conservados, incluidos
+filtros antiabuso, protección de claves y sus pruebas; el árbol no está
+limpio por ese trabajo previo. **1262/1262 corresponde al árbol completo
+validado**, no a una ejecución aislada del commit sin esos ajustes.
+
+La siguiente integración es persistir los pedidos y definir el cargo al
+folio, manteniendo la separación respecto a pagos recibidos. Contratos y
+límites vigentes: sección «Portal móvil: entrega de Codex» de
+`frontendhandoff.md` y apartado 10 de `guestcarechat.md`.
