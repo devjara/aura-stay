@@ -1,15 +1,20 @@
 # AuraStay — Progreso
 
 **Última sesión:** 1 de diciembre de 2026
-**Estado al cierre:** compila con 0 errores y 0 warnings · 1211/1211 tests en verde · Chat de Atención al huésped conectado (apartado 50)
-**Última actualización documental:** traspaso de integración para Claude
-(apartado 48). Empezar por
+**Estado al cierre:** compila con 0 errores y 0 warnings · 1262/1262 tests en verde · Portal móvil con chat real y pedidos temporales compartidos (apartado 52)
+**Última actualización documental:** portal móvil y contrato de pedidos
+(apartado 52). Empezar por
 [Integraciones pendientes para Claude](frontendhandoff.md#integraciones-pendientes-para-claude):
-contratos, propuesta de mapeo y criterios de cierre para las tres vistas
-que siguen sobre mocks. La cifra de pruebas corresponde a la última entrega
-de código; esta sesión solo actualiza documentación.
+contratos y criterios de cierre. Insumos ya está conectado a SQL (49), y
+el chat y PINs del huésped también (50–51). Offline sigue sobre mock; los
+pedidos y cargos de Atención al huésped siguen temporales. El apartado 48
+describe el traspaso anterior a esas integraciones.
 
-**Última entrega de frontend:** **Compras y costos de Insumos y almacén** (apartado 47),
+**Última entrega de frontend:** **Portal móvil del huésped** (apartado 52),
+en `/guest/{UnitSlug}` y `/guest/{PropertySlug}/{UnitSlug}`, con `GuestLayout`,
+acceso real, chat SQL, revocación y servicios compartidos temporalmente.
+
+**Entrega de frontend anterior:** **Compras y costos de Insumos y almacén** (apartado 47),
 con formas de pago, comparativo de costo, gasto por categoría y entradas que
 actualizan existencias, costo e historial de compras en la misma operación mock.
 
@@ -21,8 +26,8 @@ con historial inmutable sobre datos en memoria; sin integración con POS ni EF.
 **Entrega de frontend anterior:** **Atención al huésped** (apartado 45),
 con menú **Servicios → Atención al huésped**, ruta `/services/guest-care`
 y alias solicitado `/modulos/atencion-huesped`. Inbox, pedidos mixtos,
-PINs temporales, cargos a folio y tickets sobre memoria local; transporte
-SignalR entre dispositivos y persistencia pendientes de Claude.
+PINs temporales, cargos a folio y tickets sobre memoria local en esa entrega;
+chat y acceso conectados posteriormente en 50–51. Los cargos siguen pendientes.
 
 **Entrega de frontend anterior:** **Red local y modo offline** (apartado 44),
 en `/configuration/offline`, con alias `/configuracion/offline`. Simulador
@@ -5053,3 +5058,72 @@ Revisado y sin hallazgos:
   Se acepta porque dura solo la estancia.
 
 1211/1211 pruebas, 0 warnings, la verificación de idioma sin resultados.
+
+---
+
+## 52 · Portal móvil del huésped sobre chat real — 1 de diciembre de 2026
+
+Se leyeron las actualizaciones de Claude (49–51), `frontendhandoff.md` y
+`guestcarechat.md` antes de intervenir. Se conservan la mensajería SQL,
+el PIN con hash, el token protegido, el freno por IP y el filtro del servidor.
+No se agregan mensajes de bienvenida persistidos ni respuestas automáticas.
+
+`Chat/GuestLayout` sustituye al layout de autenticación por petición del
+usuario. El portal usa colores explícitos teal, 100dvh ajustado al teclado,
+máximo 480 px sobre fondo neutro y ningún componente de navegación Vyzor.
+Cabecera, pestañas y compositor quedan visibles mientras el hilo o catálogo
+se desplazan. Las hojas inferiores son `<dialog>` nativos con foco modal y
+cierre por Escape; el directorio no contiene llamadas ni enlaces externos.
+
+Tres estados: unidad sin estancia vigente (sin PIN), formulario de PIN y
+sesión autenticada con Chat/Pedir servicios. `HasActiveStayAsync` consulta
+reservas `checked_in` y la salida pactada; no revela nombre del huésped
+antes del PIN. `GetStayAsync` valida token y expone al portal su reserva real.
+El `ClientIp` persistido y el id de mensaje generado antes del envío se
+mantienen en `GuestPortal.razor.cs`. Un rechazo conserva texto y conexión;
+los chips de solicitudes pasan por el mismo `Portal.SendAsync` real.
+
+Las notas internas se filtran en el servicio y defensivamente en la vista.
+Los avisos entre circuitos siguen pasando por `IChatBroadcaster`, sin Hub
+ni cliente SignalR nuevo. Regenerar PIN expulsa inmediatamente. Tras guardar
+una transición de reserva que deja `checked_in`, `BookingService` publica
+también el aviso de invalidación; un vencimiento por hora programa la
+revalidación exacta. El refresco de 15 segundos y la reconexión respaldan
+la comprobación de sesión. JS solo maneja DOM, scroll, foco, altura de
+viewport y el estado nativo de reconexión de Blazor.
+
+Catálogo de alimentos, spa/extras y asistencia; selección con cantidades,
+total vivo, notas y entrega inmediata o programada. `GuestOrderService`
+separa el handler temporal de la futura integración al folio. Valida el
+token y obtiene propiedad/reserva del backend antes de registrar.
+`GuestOrderMemoryStore` comparte pedidos entre portal y personal en el
+mismo proceso, sin sembrar pedidos de ejemplo en el portal, con aislamiento
+por propiedad/reserva, comando idempotente y estados revisados bajo lock.
+Recepción los incorpora al hilo/bandeja y los atiende con `bookings:edit`;
+el portal ve esos estados en vivo. Salida, catálogo y horario se validan
+en servidor. No escribe en `Payments`, `BookingAddons` ni crea un cargo
+contable al entregar: los consumos quedan pendientes de confirmar al folio.
+
+**Verificación:** 1262/1262 pruebas, doce casos nuevos de pedidos compartidos:
+precio de catálogo, reserva, idempotencia, aislamiento, cantidades, acceso,
+asistencia gratis, confirmación/estado, programación y cancelación.
+Compilación del proyecto sin warnings. La utilidad temporal de prueba tuvo
+un aviso NU1900 al consultar vulnerabilidades de NuGet; no afecta al build
+ni a la suite del repositorio y no se incorporó al código entregado.
+
+Las cinco estancias locales estaban vencidas. Para no ampliar reservas
+operativas se creó una copia SQL aislada, con una estancia de prueba vigente.
+Chromium con dos sesiones verificó PIN real, mensajes persistidos tras
+recarga, ida/vuelta en vivo, notas internas excluidas, rechazo de basura
+con texto conservado, chips reales, indicador de no leídos, pedidos gratis
+y con costo, avance de recepción, directorio, aviso offline/reconexión,
+revocación por PIN y **check-out desde Reservaciones**. También unidad sin
+estancia/enlace inválido, 320/390 px y escritorio con ancho 480 px, sin
+desbordamiento ni errores JavaScript. La copia SQL se elimina y se comprueba
+su eliminación al cerrar. Las reservas de desarrollo no se modificaron.
+
+Pendiente para Claude: persistir pedidos/líneas y resolver el cargo al folio;
+configurar extensiones reales en lugar del directorio inicial solicitado;
+definir limpieza y límites de los pedidos temporales, y backplane si hay
+varias instancias. El archivado comprimido del chat permanece en backend.
+Sin adjuntos, audio, vídeo, WhatsApp, POS ni cambios de esquema.

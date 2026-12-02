@@ -41,6 +41,7 @@ public sealed class BookingService : IBookingStore
     private readonly ITenantContext _tenant;
     private readonly SessionUser _user;
     private readonly ILogger<BookingService> _log;
+    private readonly AuraStay.Web.Features.Services.GuestCare.Chat.IChatBroadcaster? _chat;
 
     /// <summary>
     /// La política de la propiedad —impuesto, moneda y horario—, leída una
@@ -58,12 +59,14 @@ public sealed class BookingService : IBookingStore
         AppDbContext db,
         ITenantContext tenant,
         SessionUser user,
-        ILogger<BookingService> log)
+        ILogger<BookingService> log,
+        AuraStay.Web.Features.Services.GuestCare.Chat.IChatBroadcaster? chat = null)
     {
         _db = db;
         _tenant = tenant;
         _user = user;
         _log = log;
+        _chat = chat;
     }
 
     public DateOnly Today { get; } = DateOnly.FromDateTime(DateTime.Today);
@@ -253,6 +256,8 @@ public sealed class BookingService : IBookingStore
             target,
             _user.Id?.ToString() ?? "sesion sin usuario");
 
+        if (_chat is not null && target != BookingStatus.CheckedIn)
+            await _chat.PublishAsync(new(row.PropertyId, row.Id, Guid.Empty, D.ChatAuthor.System, false));
         return await SingleAsync(row, ct);
     }
 

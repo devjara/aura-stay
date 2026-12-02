@@ -1,223 +1,103 @@
 @page "/guest/{UnitSlug}"
 @page "/guest/{PropertySlug}/{UnitSlug}"
-@layout AuraStay.Web.Features.Auth.AuthLayout
+@layout GuestLayout
 @attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
 @rendermode InteractiveServer
-@implements IDisposable
+@implements IAsyncDisposable
 @using AuraStay.Web.Common.Domain
-@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
-@inject GuestPortalService Portal
-@inject ProtectedLocalStorage Storage
-@inject ILogger<GuestPortal> Log
-
-@*
-    El portal del huésped: el enlace de la placa QR/NFC de su unidad.
-
-    Sin sesión de personal ([AllowAnonymous]). Se entra con el PIN que da
-    recepción; el navegador guarda solo un token cifrado, y el servidor lo
-    vuelve a comprobar en cada acción. Las notas internas del personal nunca
-    llegan aquí: ni en la lectura ni en los avisos en vivo.
-*@
 
 <PageTitle>@(_unit?.UnitName ?? "Portal del huésped") · AuraStay</PageTitle>
-
-<main class="guest-portal">
-    <header class="guest-portal-header">
-        <span class="guest-portal-logo" aria-hidden="true"><i class="ri-moon-clear-line"></i></span>
-        <div>
-            <h1 class="fs-16 fw-semibold mb-0">@(_unit?.PropertyName ?? "AuraStay")</h1>
-            <span class="fs-12 text-muted">@(_unit is null ? "Portal del huésped" : $"{_unit.UnitName} · Recepción en línea")</span>
-        </div>
-    </header>
-
-    @if (!_ready)
+<main id="guest-portal" class="guest-portal @(_session is null ? "is-gate" : "is-authenticated")">
+@if (!_ready)
+{
+    <div class="guest-gate"><div class="guest-brand"><i class="ri-bubble-chart-fill" aria-hidden="true"></i>AuraStay</div><span class="spinner-border guest-spinner" role="status"><span class="visually-hidden">Cargando tu unidad…</span></span></div>
+}
+else if (_session is null)
+{
+    <section class="guest-gate" aria-label="Acceso a tu unidad">
+        <div class="guest-brand"><i class="ri-bubble-chart-fill" aria-hidden="true"></i>AuraStay</div>
+        @if (_unit is not null) { <p class="guest-property">@_unit.PropertyName</p> }
+        <span class="guest-unit-pill"><i class="@(_active ? "ri-door-open-line" : "ri-door-closed-line")" aria-hidden="true"></i>@(_unit?.UnitName ?? UnitSlug)</span>
+        @if (_notice is not null) { <div class="guest-alert" role="status">@_notice</div> }
+        @if (_unit is null)
+        {
+            <div class="guest-gate-icon"><i class="ri-map-pin-line" aria-hidden="true"></i></div><h1>Este enlace no está disponible</h1><p>Escanea de nuevo la placa de tu unidad o solicita apoyo en recepción.</p>
+        }
+        else if (!_active)
+        {
+            <div class="guest-gate-icon"><i class="ri-door-closed-line" aria-hidden="true"></i></div><h1>Por ahora, no hay una estancia activa</h1><p>Esta unidad no tiene una estancia activa en este momento. Si ya realizaste tu check-in, solicita apoyo en recepción.</p>
+        }
+        else
+        {
+            <div class="guest-gate-icon"><i class="ri-lock-password-line" aria-hidden="true"></i></div><h1>Ingresa el PIN de tu estancia</h1><p>Solicítalo en recepción al realizar tu check-in para proteger tus mensajes y solicitudes.</p>
+            <form class="guest-pin-form" @onsubmit="SignInAsync" @onsubmit:preventDefault>
+                <label for="guest-pin">PIN de tu estancia</label><input id="guest-pin" class="guest-pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" aria-describedby="guest-pin-help" @bind="_pin" @bind:event="oninput" />
+                @if (_error is not null) { <div class="guest-alert is-error" role="alert">@_error</div> }
+                <button type="submit" class="guest-primary" disabled="@_busy">@if (_busy) { <span class="spinner-border guest-spinner" aria-hidden="true"></span> } else { <i class="ri-lock-unlock-line" aria-hidden="true"></i> }Acceder a mi unidad</button>
+            </form>
+            <p id="guest-pin-help" class="guest-help">¿Olvidaste tu PIN? Marca la <strong>Ext. 0</strong> desde el teléfono de tu unidad o acude a recepción.</p>
+        }
+        @if (!_active || _unit is null) { <button type="button" class="guest-text-button" @onclick="OpenExtensions"><i class="ri-phone-line" aria-hidden="true"></i>Directorio de extensiones</button> }
+        <div class="guest-gate-footer"><i class="ri-shield-check-line" aria-hidden="true"></i>Un espacio privado durante tu estancia</div>
+    </section>
+}
+else
+{
+    <header class="guest-header"><div class="guest-header-unit"><span class="guest-mini-brand" aria-hidden="true"><i class="ri-bubble-chart-fill"></i></span><div><h1>@_session.UnitName</h1><span class="guest-connection" role="status"><span class="guest-led" aria-hidden="true"></span><span class="guest-connected-label">Recepción en línea</span><span class="guest-reconnecting-label">Reconectando…</span></span></div></div><div class="guest-header-actions"><button type="button" class="guest-icon-button" @onclick="OpenExtensions" aria-label="Extensiones" title="Extensiones"><i class="ri-phone-line" aria-hidden="true"></i></button><button type="button" class="guest-icon-button" @onclick="SignOutAsync" aria-label="Cerrar sesión" title="Cerrar sesión"><i class="ri-logout-box-r-line" aria-hidden="true"></i></button></div></header>
+    <nav class="guest-tabs" role="tablist" aria-label="Portal del huésped"><button id="guest-chat-tab" type="button" role="tab" aria-selected="@(_tab == 0 ? "true" : "false")" aria-controls="guest-chat-panel" class="@(_tab == 0 ? "active" : "")" @onclick="OpenChat"><i class="ri-chat-1-line" aria-hidden="true"></i>Chat con recepción @if (_unread) { <span class="guest-unread" aria-label="Hay mensajes nuevos"></span> }</button><button id="guest-services-tab" type="button" role="tab" aria-selected="@(_tab == 1 ? "true" : "false")" aria-controls="guest-services-panel" class="@(_tab == 1 ? "active" : "")" @onclick="() => _tab = 1"><i class="ri-shopping-bag-3-line" aria-hidden="true"></i>Pedir servicios @if (ItemCount > 0) { <span class="guest-count">@ItemCount</span> }</button></nav>
+    @if (_tab == 0)
     {
-        <p class="text-muted fs-13 text-center py-5">Cargando…</p>
-    }
-    else if (_unit is null)
-    {
-        <div class="guest-portal-card text-center">
-            <i class="ri-error-warning-line fs-32 text-warning" aria-hidden="true"></i>
-            <h2 class="fs-16 fw-semibold mt-2">Enlace no válido</h2>
-            <p class="fs-13 text-muted mb-0">Este enlace no corresponde a ninguna unidad. Escanea de nuevo la placa o pide ayuda en recepción.</p>
-        </div>
-    }
-    else if (_session is null)
-    {
-        <form class="guest-portal-card" @onsubmit="SignInAsync" @onsubmit:preventDefault>
-            <h2 class="fs-16 fw-semibold">Bienvenido</h2>
-            <p class="fs-13 text-muted">Escribe el PIN de 4 dígitos que te dio recepción para hablar con nosotros.</p>
-            <label for="guest-pin" class="form-label">PIN de tu estancia</label>
-            <input id="guest-pin" class="form-control form-control-lg font-monospace text-center guest-portal-pin" inputmode="numeric" pattern="[0-9]*"
-                   maxlength="4" autocomplete="one-time-code" @bind="_pin" @bind:event="oninput" />
-            @if (_error is not null) { <div class="alert alert-danger fs-12 mt-3 mb-0" role="alert">@_error</div> }
-            @* Solo se desactiva mientras trabaja: un botón desactivado bloquea el
-               envío con Intro, y el PIN mal formado ya lo rechaza el servidor. *@
-            <button type="submit" class="btn btn-primary w-100 mt-3" disabled="@_busy"><i class="ri-login-circle-line me-1" aria-hidden="true"></i>Entrar</button>
-        </form>
+        <section id="guest-chat-panel" class="guest-chat-panel" role="tabpanel" aria-labelledby="guest-chat-tab">
+            <div id="guest-message-list" class="guest-messages" role="log" aria-live="polite" aria-relevant="additions text" aria-label="Mensajes con recepción">
+                <span class="guest-thread-date">Tu estancia · @_unit?.PropertyName</span>
+                @if (_messages.Count == 0 && _orders.Count == 0) { <div class="guest-empty"><span><i class="ri-chat-smile-2-line" aria-hidden="true"></i></span><h2>Estamos para ayudarte</h2><p>Hola @_session.GuestName, bienvenido a @_session.UnitName. Escríbenos aquí si necesitas apoyo durante tu estancia.</p></div> }
+                @foreach (var entry in Timeline)
+                {
+                    if (entry.Message is { } message)
+                    {
+                        if (message.IsInternal) { continue; }
+                        if (message.Author == ChatAuthor.System) { <p @key="message.Id" class="guest-event"><i class="ri-information-line" aria-hidden="true"></i>@message.Body</p> }
+                        else
+                        {
+                            var mine = message.Author == ChatAuthor.Guest;
+                            <div @key="message.Id" class="guest-message-row @(mine ? "mine" : "theirs")">@if (!mine) { <span class="guest-avatar" aria-hidden="true">AS</span> }<div class="guest-bubble"><span class="guest-message-author">@(mine ? "Tú" : "Recepción")</span><p>@message.Body</p><time datetime="@message.SentAtUtc.ToString("O")">@LocalTime(message.SentAtUtc).ToString("HH:mm")</time></div></div>
+                        }
+                    }
+                    else if (entry.Order is { } order)
+                    {
+                        <article @key="order.Id" class="guest-order-card" aria-label="@($"Pedido {order.Code}")"><div class="guest-order-title"><span><i class="ri-shopping-bag-3-line" aria-hidden="true"></i>@order.Code</span><span class="guest-state state-@order.State.ToString().ToLowerInvariant()">@CareLabels.State(order.State)</span></div><p>@order.Summary</p>@if (order.ScheduledAt is { } at) { <span class="guest-order-note"><i class="ri-time-line" aria-hidden="true"></i>Programado @at.ToLocalTime().ToString("dd/MM · HH:mm")</span> }<div class="guest-order-total"><strong>@Money(order.Total)</strong><span>@(order.Total > 0 ? "Cargo pendiente de confirmar al folio" : "Sin costo")</span></div><time>@order.CreatedAt.ToLocalTime().ToString("HH:mm")</time></article>
+                    }
+                }
+            </div>
+            <footer class="guest-composer"><div class="guest-quick-actions" aria-label="Solicitudes rápidas">@foreach (var text in QuickRequests) { <button type="button" disabled="@_busy" @onclick="() => QuickSendAsync(text)">@text</button> }</div><p class="guest-privacy"><i class="ri-shield-check-line" aria-hidden="true"></i>No compartas tarjetas, contraseñas ni documentos.</p>
+                @if (_error is not null) { <div class="guest-alert" role="alert">@_error</div> }
+                <form @onsubmit="SendAsync" @onsubmit:preventDefault><label for="guest-message" class="visually-hidden">Mensaje a recepción</label><input id="guest-message" maxlength="@ChatRules.MaxBody" autocomplete="off" placeholder="Escribe un mensaje a recepción…" @bind="_text" @bind:event="oninput" /><button type="submit" class="guest-send" disabled="@(_busy || string.IsNullOrWhiteSpace(_text))" aria-label="Enviar mensaje">@if (_busy) { <span class="spinner-border guest-spinner" aria-hidden="true"></span> } else { <i class="ri-send-plane-2-fill" aria-hidden="true"></i> }</button></form><span class="guest-offline-hint" role="status">Reconectando con recepción. Tu texto se conserva.</span>
+            </footer>
+        </section>
     }
     else
     {
-        <section class="guest-portal-card guest-portal-chat" aria-label="Conversación con recepción">
-            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                <span class="fs-13">Hola@(_session.GuestName.Length > 0 ? $", {_session.GuestName}" : "")</span>
-                <button type="button" class="btn btn-sm btn-light" @onclick="SignOutAsync"><i class="ri-logout-box-r-line me-1" aria-hidden="true"></i>Salir</button>
-            </div>
-            <p class="fs-11 text-muted mb-2"><i class="ri-shield-check-line me-1" aria-hidden="true"></i>Este chat es solo para tu estancia. No compartas datos de tarjetas, contraseñas ni documentos de identidad por aquí.</p>
-
-            <div class="guest-portal-messages" role="log" aria-live="polite" aria-label="Mensajes">
-                @if (_messages.Count == 0)
-                {
-                    <p class="fs-12 text-muted text-center my-4">Aún no hay mensajes. Escríbenos lo que necesites.</p>
-                }
-                @foreach (var message in _messages)
-                {
-                    if (message.Author == ChatAuthor.System)
-                    {
-                        <div class="guest-portal-event fs-11 text-muted" @key="message.Id"><i class="ri-information-line me-1" aria-hidden="true"></i>@message.Body</div>
-                    }
-                    else
-                    {
-                        var mine = message.Author == ChatAuthor.Guest;
-                        <div class="guest-portal-bubble @(mine ? "mine" : "theirs")" @key="message.Id">
-                            <span class="d-block fs-10 fw-semibold mb-1">@(mine ? "Tú" : "Recepción")</span>
-                            <div>@message.Body</div>
-                            <time class="d-block fs-10 text-end mt-1 opacity-75">@DateTime.SpecifyKind(message.SentAtUtc, DateTimeKind.Utc).ToLocalTime().ToString("HH:mm")</time>
-                        </div>
-                    }
-                }
-            </div>
-
-            @if (_error is not null) { <div class="alert alert-warning fs-12 mt-2 mb-0" role="alert">@_error</div> }
-
-            <form class="d-flex gap-2 mt-3" @onsubmit="SendAsync" @onsubmit:preventDefault>
-                <label for="guest-message" class="visually-hidden">Mensaje</label>
-                <textarea id="guest-message" class="form-control" rows="2" maxlength="@ChatRules.MaxBody" placeholder="Escribe tu mensaje…" @bind="_text" @bind:event="oninput"></textarea>
-                <button type="submit" class="btn btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_text))"><i class="ri-send-plane-2-line me-1" aria-hidden="true"></i>Enviar</button>
-            </form>
-        </section>
-    }
-</main>
-
-@code {
-    [Parameter] public string? PropertySlug { get; set; }
-    [Parameter] public string UnitSlug { get; set; } = "";
-
-    private PortalUnit? _unit;
-    private PortalSession? _session;
-    private IReadOnlyList<StoredMessage> _messages = [];
-    private IDisposable? _subscription;
-    private bool _ready, _busy;
-    private string _pin = "", _text = "";
-    private string? _error;
-
-    // El id del mensaje que se está enviando. Se conserva si el envío falla,
-    // para que el reintento llegue con el mismo y no se duplique.
-    private Guid? _pendingId;
-
-    private string StorageKey => $"aurastay.guest.{_unit!.UnitId:N}";
-
-    protected override async Task OnInitializedAsync() => _unit = await Portal.ResolveAsync(PropertySlug, UnitSlug);
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender) return;
-        if (_unit is not null)
-        {
-            try
+        <section id="guest-services-panel" class="guest-services-panel" role="tabpanel" aria-labelledby="guest-services-tab"><div class="guest-service-heading"><span class="guest-eyebrow">A TU UNIDAD</span><h2>Disfruta tu estancia</h2><p>Elige lo que necesitas. Recepción atenderá tu solicitud.</p></div><div class="guest-category-filters" role="group" aria-label="Categorías de servicios">@foreach (var category in Categories) { <button type="button" aria-pressed="@(_category == category.Key ? "true" : "false")" class="@(_category == category.Key ? "active" : "")" @onclick="() => _category = category.Key">@category.Label</button> }</div><div class="guest-catalog">
+            @foreach (var item in VisibleCatalog)
             {
-                var stored = await Storage.GetAsync<string>(StorageKey);
-                var session = stored.Success ? await Portal.ResumeAsync(stored.Value) : null;
-                if (session is not null && session.UnitId == _unit.UnitId) await OpenAsync(session);
-                else if (stored.Success) await Storage.DeleteAsync(StorageKey);
+                <article class="guest-service-card" @key="item.Key"><span class="guest-service-icon" aria-hidden="true"><i class="@(item.Category == CareCategory.Food ? "ri-restaurant-2-line" : item.Category == CareCategory.Spa ? "ri-sparkling-2-line" : "ri-hand-heart-line")"></i></span><div class="guest-service-info"><h3>@item.Name</h3><p>@item.Source</p><span class="guest-service-tag">@(item.Price == 0 ? "Sin costo" : item.Category == CareCategory.Spa && item.Name.Contains("60") ? "60 min" : item.Area)</span><strong>@(item.Price == 0 ? "Cortesía" : Money(item.Price))</strong></div><div class="guest-item-controls">@if (Quantity(item.Key) == 0) { <button type="button" class="guest-add" @onclick="() => ChangeQuantity(item.Key, 1)"><i class="ri-add-line" aria-hidden="true"></i>Agregar</button> } else { <div class="guest-stepper"><button type="button" aria-label="@($"Quitar {item.Name}")" @onclick="() => ChangeQuantity(item.Key, -1)">−</button><span aria-live="polite">@Quantity(item.Key)</span><button type="button" aria-label="@($"Agregar {item.Name}")" disabled="@(Quantity(item.Key) >= 20)" @onclick="() => ChangeQuantity(item.Key, 1)">+</button></div> }</div></article>
             }
-            catch (System.Security.Cryptography.CryptographicException)
-            {
-                // Un token de otra instalación o de otra clave: se descarta.
-                await Storage.DeleteAsync(StorageKey);
-            }
-        }
-        _ready = true;
-        StateHasChanged();
+            @if (!VisibleCatalog.Any()) { <p class="guest-empty-category">Por ahora no hay servicios disponibles en esta categoría.</p> }
+        </div></section>
+        @if (ItemCount > 0) { <div class="guest-cart-bar"><button type="button" class="guest-primary" @onclick="OpenOrderSheet"><span><i class="ri-shopping-bag-3-line" aria-hidden="true"></i>Revisar pedido (@ItemCount ítems)</span><strong>@Money(CartTotal)</strong><i class="ri-arrow-right-line" aria-hidden="true"></i></button></div> }
     }
-
-    private async Task SignInAsync()
-    {
-        if (_busy || _unit is null) return;
-        _busy = true;
-        _error = null;
-        try
-        {
-            var session = await Portal.SignInAsync(_unit, _pin.Trim());
-            await Storage.SetAsync(StorageKey, session.Token);
-            _pin = "";
-            await OpenAsync(session);
-        }
-        catch (InvalidOperationException ex) { _error = ex.Message; }
-        finally { _busy = false; }
-    }
-
-    private async Task OpenAsync(PortalSession session)
-    {
-        _session = session;
-        _subscription?.Dispose();
-        _subscription = Portal.Subscribe(session, _ => InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); }));
-        await ReloadAsync();
-    }
-
-    private async Task ReloadAsync()
-    {
-        if (_session is null) return;
-        try
-        {
-            _messages = await Portal.GetMessagesAsync(_session);
-        }
-        catch (InvalidOperationException ex)
-        {
-            // La estancia cerró o el PIN cambió: de vuelta a la puerta.
-            await CloseAsync(ex.Message);
-        }
-    }
-
-    private async Task SendAsync()
-    {
-        if (_busy || _session is null || string.IsNullOrWhiteSpace(_text)) return;
-        _busy = true;
-        _error = null;
-        _pendingId ??= Guid.CreateVersion7();
-        try
-        {
-            await Portal.SendAsync(_session, _pendingId.Value, _text);
-            _text = "";
-            _pendingId = null;
-            await ReloadAsync();
-        }
-        catch (InvalidOperationException ex)
-        {
-            // Si el acceso ya no vale (PIN regenerado, check-out), de vuelta a
-            // la puerta; si no, era el límite de envíos o el texto.
-            if (await Portal.ResumeAsync(_session.Token) is null) await CloseAsync(ex.Message);
-            else _error = ex.Message;
-        }
-        catch (Exception ex)
-        {
-            Log.LogWarning(ex, "El portal no pudo enviar un mensaje.");
-            _error = "No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.";
-        }
-        finally { _busy = false; }
-    }
-
-    private Task SignOutAsync() => CloseAsync(null);
-
-    private async Task CloseAsync(string? reason)
-    {
-        _subscription?.Dispose();
-        _subscription = null;
-        _session = null;
-        _messages = [];
-        _error = reason;
-        if (_unit is not null) await Storage.DeleteAsync(StorageKey);
-    }
-
-    public void Dispose() => _subscription?.Dispose();
 }
+@if (_extensionsOpen || _orderOpen)
+{
+    <dialog id="guest-sheet" class="guest-sheet" aria-labelledby="guest-sheet-title"><div class="guest-sheet-handle" aria-hidden="true"></div><header><div><span class="guest-eyebrow">@(_extensionsOpen ? "DIRECTORIO INTERNO" : _session?.UnitName)</span><h2 id="guest-sheet-title">@(_extensionsOpen ? "Extensiones" : "Confirmar pedido a tu unidad")</h2></div><button type="button" class="guest-icon-button" aria-label="Cerrar" @onclick="CloseSheet"><i class="ri-close-line" aria-hidden="true"></i></button></header>
+    @if (_extensionsOpen)
+    {
+        <p>Marca directamente desde el teléfono de tu unidad.</p><ul class="guest-directory">@foreach (var line in Extensions) { <li><span><i class="@line.Icon" aria-hidden="true"></i>@line.Name</span><strong>Ext. @line.Number</strong></li> }</ul><p class="guest-sheet-footnote">Este directorio es informativo. Si necesitas apoyo, acude a recepción.</p>
+    }
+    else
+    {
+        <form id="guest-order-form" @onsubmit="SubmitOrderAsync" @onsubmit:preventDefault><div class="guest-review-items">@foreach (var item in CartItems) { <div class="guest-review-item"><div><strong>@item.Name</strong><span>@Money(item.Price) por servicio</span></div><div class="guest-stepper"><button type="button" disabled="@_busy" aria-label="@($"Quitar {item.Name}")" @onclick="() => ChangeQuantity(item.Key, -1)">−</button><span>@Quantity(item.Key)</span><button type="button" disabled="@(_busy || Quantity(item.Key) >= 20)" aria-label="@($"Agregar {item.Name}")" @onclick="() => ChangeQuantity(item.Key, 1)">+</button></div><strong>@Money(item.Price * Quantity(item.Key))</strong></div> }</div><div class="guest-review-total"><span>Total del pedido</span><strong>@Money(CartTotal)</strong></div><label for="guest-delivery">¿Cuándo lo necesitas?</label><select id="guest-delivery" @bind="_scheduled"><option value="false">Lo antes posible</option><option value="true">Programar hora</option></select>@if (_scheduled) { <div class="guest-schedule"><div><label for="guest-delivery-date">Fecha</label><input id="guest-delivery-date" type="date" min="@DateTime.Today.ToString("yyyy-MM-dd")" max="@_stay?.Departure.ToString("yyyy-MM-dd")" @bind="_scheduledDate" /></div><div><label for="guest-delivery-time">Hora</label><input id="guest-delivery-time" type="time" required @bind="_scheduledTime" /></div></div> }<label for="guest-order-notes">Notas o indicaciones <span>(opcional)</span></label><textarea id="guest-order-notes" maxlength="500" rows="2" placeholder="¿Hay algo que debamos saber?" @bind="_notes"></textarea><div class="guest-order-advice"><i class="ri-information-line" aria-hidden="true"></i><p>@(CartTotal > 0 ? $"Los consumos con costo se cargan a tu estancia ({_stay?.BookingCode}) para liquidarse al check-out." : "Solicitud de cortesía sin costo adicional.")<span>Recepción confirmará la disponibilidad y cualquier cargo al folio.</span></p></div>@if (_orderError is not null) { <div class="guest-alert" role="alert">@_orderError</div> }<button type="submit" class="guest-primary" disabled="@(_busy || ItemCount == 0)">@if (_busy) { <span class="spinner-border guest-spinner" aria-hidden="true"></span> } else { <i class="ri-send-plane-2-line" aria-hidden="true"></i> }Confirmar y enviar a recepción</button></form>
+    }
+    </dialog>
+}
+</main>

@@ -10,7 +10,7 @@ Lo escribe Claude, que es la otra mitad del reparto.
 > entrega están **conectadas a SQL Server y probadas**. Lo de abajo, hasta
 > «Cómo terminó», es el plan con el que se arrancó. Las entregas nuevas
 > pendientes de backend están en [«Integraciones pendientes para Claude»](#integraciones-pendientes-para-claude).
-> Última validación de código: **1167/1167 pruebas**, entrega `25f2bf6`.
+> Última validación de código: **1262/1262 pruebas**. Portal móvil dedicado y pedidos compartidos temporales: [entrega vigente](#portal-móvil-entrega-de-codex).
 
 ---
 
@@ -534,3 +534,52 @@ al simulador: no debe convertirse en una afirmación de conectividad real.
 
 El árbol conserva cambios locales del menú de Configuración que venían de
 antes; revisarlos por separado. Esta entrega documental no los modifica.
+
+### Portal móvil: entrega de Codex
+
+Actualización del 1 de diciembre de 2026, posterior al encargo de mejorar el
+chat. Se mantiene la autenticación y el almacenamiento reales de Claude;
+no se agregan respuestas automáticas ni un cliente SignalR aparte.
+
+- `GuestLayout` y estilos explícitos: 100dvh, máximo 480 px, sin navegación
+  del panel, cabecera/compositor fijos por flex y scroll independiente.
+  Estados sin acceso vigente, PIN y Chat/Pedir servicios. Extensiones en
+  diálogo nativo solo informativo, sin enlaces telefónicos ni WhatsApp.
+- El código de la raíz pasa a `GuestPortal.razor.cs`. Se conservan
+  `[PersistentState] ClientIp`, token protegido, `Guid` previo al envío y
+  reintentos con el mismo id. Rechazos del servidor conservan texto y se
+  muestran junto al compositor; las solicitudes rápidas usan `Portal.SendAsync`.
+- `GuestPortalService.HasActiveStayAsync` comprueba `checked_in` y salida
+  futura antes de mostrar PIN, sin exponer huésped. `GetStayAsync` exige
+  token y devuelve la reserva real para catálogo/pedidos. No hay lectura
+  directa de SQL desde el componente.
+- Regeneración sigue usando el aviso existente. `BookingService` publica
+  un `ChatEvent` tras confirmar una transición que deja `checked_in`, para
+  expulsar sin esperar al sondeo. La hora de salida programa una revalidación
+  exacta; el refresco de 15 segundos y la reconexión revalidan como respaldo.
+- `guest-portal.js` solo resuelve DOM, scroll, foco, teclado y estado de
+  reconexión nativo de Blazor. No transporta mensajes ni valida PINs.
+- Pedidos del portal: `GuestOrderService` es la costura para persistirlos
+  después; valida el token y relee la estancia antes de operar. Usa los
+  catálogos existentes sin sembrar pedidos de ejemplo en el portal.
+  `GuestOrderMemoryStore` singleton comparte pedidos entre circuitos,
+  aislados por propiedad/reserva, con idempotencia del comando. Recepción
+  los incorpora al hilo y bandeja, y actualiza sus estados con permiso
+  `bookings:edit`. Los avisos usan `IChatBroadcaster`.
+- Ninguno de estos pedidos escribe `Payments`, `BookingAddons` ni
+  `CareChargeRow`. Incluso entregados quedan con cargo pendiente de confirmar
+  al folio. Los ejemplos antiguos del panel siguen separados en
+  `GuestCareMockService`; su cargo de prueba no es un cobro real.
+
+Pendiente para Claude: persistir pedidos y resolver el cargo al folio sin
+duplicar extras; sustituir el directorio inicial de extensiones (0/102/105/911)
+por configuración real; decidir retención y límites del almacén temporal
+antes de producción. El almacén de pedidos se pierde al reiniciar y no cruza
+procesos, igual que el repartidor actual necesita backplane para escalar.
+
+Validado: **1262/1262 pruebas**, navegador a 320/390 px y escritorio 480 px,
+PIN real, intercambio SQL entre dos circuitos, privacidad de notas internas,
+filtros, no leídos, pedidos gratis/con costo, entrega y revocación por PIN y
+check-out. Se usó una copia SQL aislada porque las cinco estancias de
+desarrollo tenían salida vencida; no se ampliaron reservas operativas.
+La base temporal se elimina y se verifica su eliminación al cerrar las pruebas.

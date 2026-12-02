@@ -1,5 +1,11 @@
 # Chat interno de Atención al huésped — decisiones
 
+> **Portal móvil actualizado (apartado 52 de la bitácora):** el chat y el
+> acceso siguen siendo reales; la presentación usa `GuestLayout` y los
+> pedidos del portal se comparten temporalmente con recepción mediante
+> `GuestOrderService`/`GuestOrderMemoryStore`. No se registran cargos en Pagos.
+> El detalle vigente y los pendientes están al final de este documento.
+
 Rama: `feature/guest-care-chat`. Este documento **no lleva código**: recoge lo
 que se decidió antes de escribirlo, para que la implementación no lo vuelva a
 discutir. Nace de un borrador del usuario trabajado con Gemini y revisado con
@@ -157,3 +163,32 @@ campana de notificaciones existente en vez de crear otra.
       compartir tarjetas, contraseñas ni documentos de identidad.
 - [ ] Cómo se registra el cargo al folio de un pedido que nace en el chat: no
       es un pago ni debe duplicar los extras de la reserva (ver el traspaso).
+
+---
+
+## 10. Portal móvil y pedidos temporales — entrega de Codex
+
+`GuestPortal.razor` y su código separado conservan acceso, mensajes SQL y
+suscripción de Claude. Se agrega `GuestLayout`, tres estados por vigencia
+real, dos pestañas, autoscroll, rechazos inline, directorio informativo y
+confirmación de servicios. El JS solo opera el DOM y observa la reconexión
+nativa de Blazor; no transporta chat ni comprueba identidad.
+
+`GuestPortalService.HasActiveStayAsync` resuelve si se ofrece el PIN;
+`GetStayAsync` obtiene la reserva para pedidos, tras validar el token.
+`BookingService` emite invalidación tras abandonar `checked_in`; la hora
+de salida y la reconexión también revalidan la sesión.
+
+Los pedidos nuevos del portal usan `GuestOrderService` y
+`GuestOrderMemoryStore`, compartidos con el panel e identificados por la
+propiedad y el `BookingId` reales. Los comandos son idempotentes; precios
+y entrega se validan en servidor. Cada avance de recepción se publica por
+el repartidor existente y actualiza la tarjeta del huésped. No son mensajes
+SQL inventados: el hilo intercala tarjetas temporales con mensajes reales.
+La entrega no crea cargos ni pagos; el importe sigue pendiente de confirmar
+al folio. La persistencia y el asiento correspondiente siguen por decidir.
+
+Pruebas y límites en `aurastayprogress.md`, apartado 52, y en la sección
+«Portal móvil: entrega de Codex» de `frontendhandoff.md`. Extensiones iniciales
+configurables y retención del almacén de pedidos quedan pendientes. El
+archivado de mensajes y sus reglas de privacidad permanecen en backend.

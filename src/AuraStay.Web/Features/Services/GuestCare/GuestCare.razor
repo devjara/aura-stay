@@ -6,6 +6,7 @@
 @inject AuraStay.Web.Features.Hospitality.Bookings.Services.BookingMockService BookingCatalog
 @using AuraStay.Web.Features.Services.GuestCare.Chat
 @inject GuestCareChatService Chat
+@inject GuestOrderService PortalOrders
 @inject IJSRuntime Js
 
 <PageTitle>Atención al huésped · AuraStay</PageTitle>
@@ -37,6 +38,7 @@
 
 @code {
     private GuestCareMockService _store = default!;
+    private IReadOnlyList<CareOrderRow> _portalOrders = [];
     private StaffChatSnapshot _chat = new([], new Dictionary<Guid, string>(), new HashSet<Guid>(), 0);
     private CareSnapshot _snapshot = new([], [], [], [], new(0, 0, 0, 0));
     private readonly CancellationTokenSource _lifetime = new();
@@ -111,7 +113,9 @@
             _chat = await Chat.GetSnapshotAsync();
             _store.SyncStays(_chat.Conversations.Select(c => c.Stay).ToArray());
         }
-        _snapshot = Merge(_chat, await _store.GetSnapshotAsync());
+        _portalOrders = await PortalOrders.GetStaffAsync(_chat.Conversations.Select(x => x.Stay).ToArray());
+        var orders = await _store.GetSnapshotAsync();
+        _snapshot = Merge(_chat, orders with { Orders = orders.Orders.Concat(_portalOrders).ToArray(), Kpis = orders.Kpis with { ActiveOrders = orders.Kpis.ActiveOrders + _portalOrders.Count(x => x.Active) } });
     }
 
     // Los mensajes del chat salen de SQL; los avisos de pedidos (pedido,
@@ -123,8 +127,9 @@
         {
             var stay = c.Stay with { Pin = _freshPins.GetValueOrDefault(c.Stay.Id, "") };
             if (!extras.TryGetValue(stay.Id, out var extra)) return c with { Stay = stay };
-            var messages = c.Messages.Concat(extra.Messages).OrderBy(m => m.At).ToArray();
-            return new CareConversation(stay, messages, c.Unread, extra.HasActiveOrder);
+            var portalOrders = _portalOrders.Where(x => x.StayId == stay.Id).ToArray();
+            var messages = c.Messages.Concat(extra.Messages).Concat(portalOrders.Select(x => new CareMessageRow(x.Id, x.StayId, x.CreatedAt, CareMessageKind.Order, x.Notes, x.Id))).OrderBy(m => m.At).ToArray();
+            return new CareConversation(stay, messages, c.Unread, extra.HasActiveOrder || portalOrders.Any(x => x.Active));
         }).ToArray();
         return new CareSnapshot(conversations, orders.Orders, orders.Catalog, orders.Charges,
             new(conversations.Count(x => x.Unread > 0), orders.Kpis.ActiveOrders, chat.ResponseMinutes, orders.Kpis.RoomCharges));
@@ -151,13 +156,14 @@
     {
         if (_busy) return;
         if (order.State == CareState.InProgress && order.Total > 0) { _confirm = order; _chargeApproved = false; return; }
-        await RunAsync(async () => { await _store.AdvanceAsync(order.Id, order.State); _feedback = order.State == CareState.Received ? $"{order.Code} en proceso." : $"{order.Code} entregado sin costo."; _scrollPending = true; });
+        await RunAsync(async () => { if (IsPortalOrder(order)) await PortalOrders.AdvanceAsync(order); else await _store.AdvanceAsync(order.Id, order.State); _feedback = order.State == CareState.Received ? $"{order.Code} en proceso." : $"{order.Code} entregado sin costo."; _scrollPending = true; });
     }
-    private Task ConfirmDeliveryAsync() => RunAsync(async () => { if (_confirm is not { } order || !_chargeApproved) return; await _store.AdvanceAsync(order.Id, order.State, true); _confirm = null; _feedback = order.Billing == CareBilling.Room ? $"{order.Code} entregado. Cargo único de {Money.Format(order.Total)} registrado en el folio de prueba." : $"{order.Code} entregado; cobro confirmado."; _scrollPending = true; });
+    private bool IsPortalOrder(CareOrderRow order) => _portalOrders.Any(x => x.Id == order.Id);
+    private Task ConfirmDeliveryAsync() => RunAsync(async () => { if (_confirm is not { } order || !_chargeApproved) return; if (IsPortalOrder(order)) await PortalOrders.AdvanceAsync(order, true); else await _store.AdvanceAsync(order.Id, order.State, true); _confirm = null; _feedback = IsPortalOrder(order) ? $"{order.Code} entregado. Cargo pendiente de confirmar al folio; aún no se registra en Pagos." : order.Billing == CareBilling.Room ? $"{order.Code} entregado. Cargo único de {Money.Format(order.Total)} registrado en el folio de prueba." : $"{order.Code} entregado; cobro confirmado."; _scrollPending = true; });
     private void ShowTicket(CareOrderRow order) => _ticket = order;
     private Task PrintTicketAsync() => RunAsync(async () => await Js.InvokeVoidAsync("auraStayPrint", "care-thermal-ticket"));
     private void ShowDetail(CareOrderRow order) { _detail = order; _cancelReason = ""; }
-    private Task CancelOrderAsync() => RunAsync(async () => { if (_detail is not { } order) return; await _store.CancelAsync(order.Id, _cancelReason); _detail = null; _feedback = $"{order.Code} cancelado; motivo guardado en el hilo."; _scrollPending = true; });
+    private Task CancelOrderAsync() => RunAsync(async () => { if (_detail is not { } order) return; if (IsPortalOrder(order)) await PortalOrders.CancelAsync(order, _cancelReason); else await _store.CancelAsync(order.Id, _cancelReason); _detail = null; _feedback = $"{order.Code} cancelado; motivo guardado en el hilo."; _scrollPending = true; });
 
     // El PIN solo se conoce al generarlo. Se guarda en memoria de esta
     // pantalla para poder copiarlo; al recargar ya no está, a propósito.

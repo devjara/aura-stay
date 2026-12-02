@@ -3,6 +3,7 @@ using AuraStay.Web.Common.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using AuraStay.Web.Features.Services.GuestCare.Models;
 
 namespace AuraStay.Web.Features.Services.GuestCare.Chat;
 
@@ -72,7 +73,7 @@ public sealed class GuestPortalService(
         return units.Count == 1 ? new PortalUnit(units[0].PropertyId, units[0].Id, units[0].Name, units[0].PropertyName) : null;
     }
 
-    public async Task<PortalSession> SignInAsync(PortalUnit unit, string pin, CancellationToken ct = default)
+    public async Task<PortalSession> SignInAsync(PortalUnit unit, string pin, string? client = null, CancellationToken ct = default)
     {
         if (!ChatRules.IsPinShaped(pin)) throw new InvalidOperationException(Rejected);
 
@@ -117,6 +118,26 @@ public sealed class GuestPortalService(
 
         var token = _protector.Protect($"{stay.Id:N}|{access.IssuedAtUtc.Ticks}");
         return await ResumeAsync(token, ct) ?? throw new InvalidOperationException(Rejected);
+    }
+
+    /// <summary>Comprueba acceso vigente antes de ofrecer el formulario; no expone datos del huésped.</summary>
+    public async Task<bool> HasActiveStayAsync(PortalUnit unit, CancellationToken ct = default)
+    {
+        var stays = await InHouse(unit.PropertyId).AsNoTracking().Where(b => b.UnitId == unit.UnitId)
+            .Select(b => new { b.CheckOut, b.CheckOutTime, HouseTime = db.Properties.IgnoreQueryFilters().Where(p => p.Id == b.PropertyId).Select(p => p.CheckOutTime).First() })
+            .ToListAsync(ct);
+        return stays.Any(b => Now < ChatRules.CheckoutUtc(b.CheckOut, b.CheckOutTime, b.HouseTime));
+    }
+
+    /// <summary>Datos de la estancia real para los pedidos temporales; siempre exige token vigente.</summary>
+    public async Task<InHouseStay> GetStayAsync(PortalSession session, CancellationToken ct = default)
+    {
+        var current = await RequireAsync(session, ct);
+        var row = await InHouse(current.PropertyId).AsNoTracking().Where(b => b.Id == current.BookingId)
+            .Select(b => new { b.BookingCode, b.CheckIn, b.CheckOut, b.CheckOutTime, HouseTime = db.Properties.IgnoreQueryFilters().Where(p => p.Id == b.PropertyId).Select(p => p.CheckOutTime).First() })
+            .SingleAsync(ct);
+        return new(current.BookingId, current.UnitName, current.GuestName, row.BookingCode, row.CheckIn, row.CheckOut,
+            new DateTimeOffset(ChatRules.CheckoutUtc(row.CheckOut, row.CheckOutTime, row.HouseTime)), "");
     }
 
     /// <summary>

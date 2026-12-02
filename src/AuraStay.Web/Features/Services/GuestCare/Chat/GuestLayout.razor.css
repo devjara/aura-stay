@@ -1,0 +1,7 @@
+.guest-layout { min-height: 100dvh; background: #f1f5f4; color: #203b37; font-family: Inter, system-ui, sans-serif; }
+.guest-reconnect { display: none; position: fixed; inset: auto 0 0; margin: auto; max-width: 480px; background: #fff3d9; color: #80571c; padding: 10px 16px max(10px, env(safe-area-inset-bottom)); border-top: 1px solid #e9d39e; z-index: 1100; font: 12px/1.5 system-ui, sans-serif; text-align: center; }
+.guest-reconnect.components-reconnect-show, .guest-reconnect.components-reconnect-failed, .guest-reconnect.components-reconnect-rejected { display: block; }
+.guest-reconnect-ended { display: none; }
+.components-reconnect-failed .guest-reconnect-progress, .components-reconnect-rejected .guest-reconnect-progress { display: none; }
+.components-reconnect-failed .guest-reconnect-ended, .components-reconnect-rejected .guest-reconnect-ended { display: inline; }
+.guest-reconnect a { color: #735017; font-weight: 600; text-decoration: underline; }

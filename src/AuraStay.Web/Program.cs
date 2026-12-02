@@ -347,6 +347,8 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddScoped<IChatMessageStore, SqlChatMessageStore>();
             builder.Services.AddScoped<GuestCareChatService>();
             builder.Services.AddScoped<GuestPortalService>();
+            builder.Services.AddSingleton<AuraStay.Web.Features.Services.GuestCare.Services.GuestOrderMemoryStore>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Services.GuestCare.Services.GuestOrderService>();
             builder.Services.AddHostedService<ChatArchiveService>();
 
             // Reglas de tarifa contra core.RateRules.
