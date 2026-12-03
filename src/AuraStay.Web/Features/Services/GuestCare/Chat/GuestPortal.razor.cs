@@ -48,6 +48,12 @@ public partial class GuestPortal
     // Directorio informativo inicial. No inicia llamadas ni reemplaza la configuración de telefonía.
     private static readonly (string Name, string Number, string Icon)[] Extensions = [("Recepción", "0", "ri-customer-service-2-line"), ("Alimentos y bebidas", "102", "ri-restaurant-2-line"), ("Spa / Concierge", "105", "ri-sparkling-line"), ("Emergencias 24h", "911", "ri-shield-cross-line")];
     private int ItemCount => _cart.Values.Sum();
+    // El selector nativo usa texto; el pedido conserva su indicador booleano.
+    private string DeliveryTiming
+    {
+        get => _scheduled ? "scheduled" : "asap";
+        set => _scheduled = value == "scheduled";
+    }
     private int Quantity(string key) => _cart.GetValueOrDefault(key);
     private IEnumerable<CareCatalogItem> CartItems => _catalog.Where(x => Quantity(x.Key) > 0);
     private decimal CartTotal => CartItems.Sum(x => x.Price * Quantity(x.Key));
@@ -229,6 +235,11 @@ public partial class GuestPortal
         {
             if (await Portal.ResumeAsync(current.Token, _lifetime.Token) is null) await CloseAsync("Tu sesión expiró o el PIN fue actualizado por recepción.");
             else _orderError = ex.Message;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.LogWarning(ex, "El portal no pudo confirmar un pedido.");
+            _orderError = "No se pudo confirmar el pedido. Conservamos tu selección para que puedas reintentar.";
         }
         finally { _busy = false; }
     }

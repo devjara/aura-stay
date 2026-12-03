@@ -90,6 +90,13 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             from g in guests.DefaultIfEmpty()
             join r in db.Users.AsNoTracking() on p.RecordedByUserId equals r.Id into staff
             from r in staff.DefaultIfEmpty()
+
+            // Un cobro puede venir de entregar un pedido de servicio. El
+            // vínculo lo guarda el pedido, así que se busca desde ahí y no
+            // leyendo la referencia tecleada.
+            join s in db.ServiceOrders.AsNoTracking() on p.Id equals s.PaymentId into services
+            from s in services.DefaultIfEmpty()
+
             orderby p.PaidAtUtc descending, b.BookingCode
             select new
             {
@@ -109,6 +116,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
                 p.RefundsPaymentId,
                 p.RefundReason,
                 RecordedBy = r != null ? r.FullName : null,
+                ServiceOrderCode = s != null ? s.Code : null,
                 p.PaidAtUtc
             }).ToListAsync(ct);
 
@@ -129,6 +137,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             RefundsPaymentId = r.RefundsPaymentId,
             RefundReason = r.RefundReason,
             RecordedByName = r.RecordedBy,
+            ServiceOrderCode = r.ServiceOrderCode,
             PaidAtUtc = r.PaidAtUtc,
 
             // La conversión ocurre aquí, una vez, y no en el modelo: así el

@@ -19,7 +19,7 @@ public sealed record EventDefinition(
     string SampleJson);
 
 /// <summary>
-/// Los catorce eventos que puede emitir AuraStay.
+/// Los dieciséis eventos que puede emitir AuraStay.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -55,7 +55,18 @@ public static class NotificationCatalog
         Define("restaurant.reservation_created", "Nueva reserva de mesa", "Eventos & Restaurante", "Restaurante", "/table-bookings", "REST-0128", true, false, true, new { reservationCode = "REST-0128", guestName = "Valeria Ríos", partySize = 4, time = "20:30" }),
         Define("ops.luggage_updated", "Equipaje registrado / entregado", "Equipaje & Resguardo", "Equipaje", "/luggage/storage", "EQ-0042", true, false, true, new { ticketCode = "EQ-0042", guestName = "Diego Herrera", pieces = 2, status = "delivered" }),
         Define("ops.lost_item_found", "Objeto perdido hallado", "Equipaje & Resguardo", "Equipaje", "/luggage/lost-property", "OP-0112", true, true, true, new { itemCode = "OP-0112", description = "Cargador USB-C Apple", location = "Suite Aura", storage = "Estante B · Bolsa 12" }),
-        Define("ops.storage_expiring", "Resguardo próximo a vencer", "Equipaje & Resguardo", "Equipaje", "/luggage/lost-property", "OP-0113", false, false, false, new { itemCode = "OP-0113", daysRemaining = 3, location = "Beach Club" })
+        Define("ops.storage_expiring", "Resguardo próximo a vencer", "Equipaje & Resguardo", "Equipaje", "/luggage/lost-property", "OP-0113", false, false, false, new { itemCode = "OP-0113", daysRemaining = 3, location = "Beach Club" }),
+
+        // El texto del huésped nunca viaja en estos dos eventos: el aviso dice
+        // la unidad y el folio, y el hilo se lee en la pantalla. Copiarlo aquí
+        // lo sacaría de las reglas de retención del chat (`guestcarechat.md`,
+        // sección 2).
+        //
+        // El webhook llega apagado a propósito: estos dos eventos se emiten
+        // dentro de la petición del huésped, así que encenderlo hace que su
+        // mensaje espere al POST (hasta WebhookSender.Timeout, 5 s).
+        Define("guestcare.message_received", "Mensaje nuevo del huésped", "Atención al huésped", "Atención al huésped", "/services/guest-care", "AUR-2026-0010", true, false, false, new { bookingCode = "AUR-2026-0010", unit = "Cabaña Marea" }),
+        Define("guestcare.service_requested", "Servicio pedido desde el portal", "Atención al huésped", "Atención al huésped", "/services/guest-care", "SRV-8001", true, false, false, new { orderCode = "SRV-8001", bookingCode = "AUR-2026-0010", unit = "Cabaña Marea" })
     ];
 
     public static EventDefinition? Find(string key) => Events.FirstOrDefault(x => x.Key == key);

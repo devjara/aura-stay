@@ -1175,3 +1175,188 @@ body:has(.access-modal) { overflow: hidden; }
 .supply-purchase-table { font-size: 12px; }
 .supply-page .bg-purple-transparent { color: rgb(var(--purple-rgb)); background: rgba(var(--purple-rgb), .1); }
 .supply-purchase-summary .row > div { border-inline-start: 2px solid var(--default-border); padding-inline-start: 16px; }
+
+/* Chat de recepción: mosaico de cabañas y hospitalidad sobre arena suave. */
+.care-thread .care-messages {
+    background-color: #f5f2e9;
+    background-image: url("../images/aurastay/hospitality-chat-pattern.svg");
+    background-repeat: repeat;
+    background-size: 420px 360px;
+}
+[data-theme-mode="dark"] .care-thread .care-messages {
+    background-color: #202823;
+}
+.care-thread .care-event {
+    align-self: center;
+    background-color: var(--custom-white);
+    border-radius: 8px;
+    padding: .35rem .65rem;
+}
+
+/* Cabecera del chat: estancia a la izquierda y acciones agrupadas a la derecha. */
+.care-thread > .card-header {
+    align-items: flex-start;
+    justify-content: space-between;
+}
+.care-thread > .card-header > div:first-child {
+    flex: 1 1 260px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.care-thread > .card-header > div:last-child {
+    margin-inline-start: auto;
+    justify-content: flex-end;
+    max-width: 100%;
+}
+.care-thread > .card-header > div:last-child > .btn {
+    white-space: nowrap;
+}
+
+/* Arqueo de turnos: conteo protagonista y conciliación con el lenguaje visual del panel. */
+.cash-numeric, .cash-count-summary strong, .cash-bank-input { font-variant-numeric: tabular-nums; }
+.cash-count-section { padding: 12px; border: 1px solid var(--default-border); border-radius: 8px; }
+.cash-denominations th, .cash-denominations td { padding: .45rem .4rem; font-size: 12px; }
+.cash-denominations td:last-child { min-width: 95px; }
+.cash-count-input { width: 85px; margin-inline: auto; min-height: 34px; }
+.cash-denomination-icon { display: inline-grid; place-items: center; width: 28px; height: 25px; border-radius: 5px; margin-inline-end: 8px; font-size: 15px; }
+.cash-count-summary { padding: 16px; border: 1px solid var(--default-border); border-radius: 8px; background: rgba(var(--primary-rgb), .035); }
+.cash-count-summary > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 5px; font-size: 12px; }
+.cash-count-summary .cash-count-total { border-block: 1px solid var(--default-border); margin-block: 8px; padding-block: 12px; font-size: 17px; }
+.cash-bank-table th, .cash-bank-table td { padding: .55rem .35rem; }
+.cash-bank-table thead { font-size: 10px; }
+.cash-bank-input { width: 110px; min-height: 34px; }
+.cash-match { font-size: 10px; padding: .15rem .4rem; }
+.cash-cut-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cash-audit-header strong { overflow-wrap: anywhere; }
+.cash-ticket-preview { padding: 20px 8px; background: rgba(var(--light-rgb), .65); border-radius: 8px; max-width: 100%; }
+.cash-thermal-ticket { box-sizing: border-box; margin-inline: auto; padding: 4mm; background: #fff; color: #111; font: 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; max-width: 100%; overflow-wrap: anywhere; box-shadow: 0 2px 10px #0000000d; }
+.cash-thermal-ticket.paper-58 { width: 58mm; font-size: 10px; }
+.cash-thermal-ticket.paper-80 { width: 80mm; }
+.cash-thermal-ticket header { text-align: center; margin-bottom: 14px; }
+.cash-thermal-ticket header > strong:first-child { font-size: 17px; letter-spacing: 2px; }
+.cash-thermal-ticket section { border-top: 1px dashed #777; padding-top: 10px; margin-top: 12px; break-inside: avoid; }
+.cash-thermal-ticket h3 { font: bold 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; color: #111; margin: 0 0 7px; }
+.cash-thermal-ticket p { margin: 8px 0; }
+.cash-ticket-line { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding-block: 2px; }
+.cash-ticket-line > :first-child { min-width: 0; }
+.cash-ticket-line > :last-child { text-align: right; flex-shrink: 0; }
+.cash-ticket-dots > :first-child { flex: 1; border-bottom: 1px dotted #888; }
+.cash-ticket-bank { margin-block: 8px; }
+.cash-ticket-signature { margin-top: 30px; border-top: 1px solid #111; padding-top: 6px; margin-bottom: 12px; }
+@media (min-width: 992px) {
+    .cash-close-layout > .col-lg-6 { max-height: calc(100dvh - 240px); overflow-y: auto; scrollbar-width: thin; padding-bottom: 2px; }
+    .cash-close-layout .cash-count-summary { position: sticky; bottom: 0; background: var(--custom-white); box-shadow: 0 -6px 14px rgba(0, 0, 0, .04); z-index: 1; }
+}
+@media (max-width: 575.98px) {
+    .cash-close-layout { --bs-gutter-x: 1rem; }
+    .cash-count-section { padding: 8px; }
+    .cash-count-input { width: 70px; }
+    .cash-denomination-icon { display: none; }
+    .cash-count-summary .cash-count-total { font-size: 15px; }
+}
+@media print {
+    html.aurastay-printing:has(#cash-cut-ticket) body { background: #fff !important; }
+    html.aurastay-printing #cash-cut-ticket,
+    html.aurastay-printing #cash-cut-ticket * { visibility: visible !important; }
+    html.aurastay-printing .hardware-modal:has(#cash-cut-ticket) { position: absolute; inset: 0; overflow: visible !important; }
+    html.aurastay-printing .hardware-modal:has(#cash-cut-ticket) .modal-dialog { margin: 0; min-height: 0; max-width: none; transform: none; display: block; }
+    html.aurastay-printing .hardware-modal:has(#cash-cut-ticket) .modal-content,
+    html.aurastay-printing .hardware-modal:has(#cash-cut-ticket) .modal-body { position: static; overflow: visible; max-height: none; height: auto; padding: 0; border: 0; display: block; }
+    html.aurastay-printing .hardware-modal:has(#cash-cut-ticket) .modal-header,
+    html.aurastay-printing .hardware-modal:has(#cash-cut-ticket) .modal-footer,
+    html.aurastay-printing .hardware-modal:has(#cash-cut-ticket) .modal-body > :not(.cash-ticket-preview) { display: none; }
+    html.aurastay-printing .cash-ticket-preview { padding: 0; background: none; }
+    html.aurastay-printing #cash-cut-ticket { max-width: none; padding: 3mm; box-shadow: none; }
+    html.aurastay-printing #cash-cut-ticket.paper-58 { width: 58mm; }
+    html.aurastay-printing #cash-cut-ticket.paper-80 { width: 80mm; }
+}
+
+/* Pagos y arqueos por pestañas, con totales visibles y navegación compacta. */
+.payment-section-nav .nav-link { border: 0; border-radius: 6px; padding: .8rem 1.15rem; color: var(--text-muted); }
+.payment-section-nav .nav-link.active { background: rgba(var(--primary-rgb), .1); color: var(--primary-color); font-weight: 600; }
+.cash-section-tabs { flex-wrap: nowrap; overflow-x: auto; gap: 6px; scrollbar-width: thin; }
+.cash-section-tabs .nav-link { white-space: nowrap; padding: .8rem 1rem; border: 0; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; color: var(--text-muted); }
+.cash-section-tabs .nav-link.active { border-bottom-color: var(--primary-color); background: rgba(var(--primary-rgb), .07); color: var(--primary-color); font-weight: 600; }
+.cash-tab-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cash-tab-summary > div { padding: 12px 16px; background: rgba(var(--light-rgb), .5); border: 1px solid var(--default-border); border-radius: 8px; min-width: 0; }
+.cash-tab-summary span { display: block; font-size: 11px; margin-bottom: 5px; }
+.cash-tab-summary strong { display: block; font-size: 18px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cash-tab-summary > div:first-child { border-inline-start: 3px solid var(--primary-color); }
+.cash-section-subtotal { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; border-top: 1px solid var(--default-border); padding-top: 12px; font-size: 12px; }
+.cash-responsibility-form { max-width: 760px; margin-inline: auto; }
+.cash-tab-panels { min-height: 240px; }
+#cash-audit-overview-panel:not([hidden]) + .cash-tab-panels { min-height: 0; }
+@media (max-width: 575.98px) {
+    .cash-tab-summary { gap: 6px; }
+    .cash-tab-summary > div { padding: 9px; }
+    .cash-tab-summary strong { font-size: 13px; }
+    .cash-tab-summary span { font-size: 10px; }
+    .cash-section-tabs .nav-link { padding: .7rem .8rem; font-size: 12px; }
+    .payment-section-nav .nav-link { padding: .7rem .8rem; font-size: 12px; }
+}
+
+/* Conteo rápido de bodega: captura compacta, auditoría y hoja de trabajo nativa. */
+.ri-clipboard-check-line::before { content: ""; display: inline-block; width: 1em; height: 1em; vertical-align: -.12em; background-color: currentColor; mask: url("../images/aurastay/clipboard-check.svg") center / contain no-repeat; }
+.supply-count-context { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(145px, 1fr) minmax(140px, 1fr) 80px auto; align-items: end; gap: 10px; }
+.supply-count-context .form-label { margin-bottom: 5px; }
+.supply-count-context .btn { white-space: nowrap; font-size: 11px; }
+.supply-count-mini { display: flex; align-items: center; gap: 12px; border: 1px solid var(--default-border); border-radius: 8px; padding: 12px; height: 100%; background: var(--custom-white); }
+.supply-count-mini strong { font-size: 14px; font-variant-numeric: tabular-nums; }
+.supply-count-mini-icon { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 10px; font-size: 20px; flex-shrink: 0; }
+.supply-count-capture-table { max-height: min(48dvh, 470px); border: 1px solid var(--default-border); border-radius: 8px; }
+.supply-count-capture-table thead { position: sticky; top: 0; z-index: 1; background: var(--custom-white); font-size: 11px; }
+.supply-count-capture-table th, .supply-count-capture-table td { padding: 10px 9px; }
+.supply-count-capture-table th:first-child { min-width: 155px; }
+.supply-count-quantity { width: 100px; min-height: 34px; font-variant-numeric: tabular-nums; }
+.supply-count-reason { min-width: 165px; min-height: 34px; font-size: 11px; }
+.supply-count-footer-note { max-width: 460px; }
+.supply-count-detail-reason { white-space: normal; min-width: 160px; overflow-wrap: anywhere; }
+.supply-count-sheet { padding: 24px; background: #fff; color: #111; font: 12px/1.45 Arial, sans-serif; }
+.supply-count-sheet header { display: flex; justify-content: space-between; align-items: start; gap: 15px; margin-bottom: 20px; }
+.supply-count-sheet h2 { font-size: 20px; color: #111; margin: 0 0 5px; }
+.supply-count-sheet p { margin: 0; }
+.supply-count-sheet-context { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-block: 12px; border-block: 1px solid #777; margin-bottom: 18px; }
+.supply-count-sheet table { border-collapse: collapse; width: 100%; font-size: 11px; }
+.supply-count-sheet th, .supply-count-sheet td { border: 1px solid #999; padding: 8px; color: #111; }
+.supply-count-sheet thead th { background: #f3f3f3; }
+.supply-count-sheet tbody th { width: 28%; font-weight: normal; }
+.supply-count-sheet code { display: block; color: #444; font-size: 10px; }
+.supply-count-sheet-blank { min-width: 70px; }
+.supply-count-sheet-note { width: 22%; }
+.supply-count-sheet footer { margin-top: 22px; }
+.supply-count-sheet footer > div { margin-block: 24px; }
+@media (max-width: 1199.98px) {
+    .supply-count-context { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .supply-count-context > :last-child { grid-column: span 2; }
+}
+@media (max-width: 575.98px) {
+    .supply-count-context { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .supply-count-context > :last-child { grid-column: 1 / -1; }
+    .supply-count-mini { padding: 9px 12px; }
+    .supply-count-mini strong { font-size: 13px; }
+    .supply-count-footer-note { flex-basis: 100%; }
+    .supply-count-sheet { padding: 8px; }
+    .supply-count-mini { padding: 9px 7px; align-items: start; }
+    .supply-count-mini-icon { display: none; }
+    .supply-count-mini strong { font-size: 11px; line-height: 1.4; display: block; }
+    .supply-count-mini .fs-11 { font-size: 10px; }
+    .hardware-modal:has(#supply-count-form) .modal-footer { gap: 6px; }
+    .hardware-modal:has(#supply-count-form) .modal-footer > .btn { margin: 0; font-size: 11px; }
+    .hardware-modal:has(#supply-count-form) .modal-footer > .btn[form] { flex: 1; min-width: 0; white-space: normal; }
+    .hardware-modal:has(#supply-count-form) .supply-count-footer-note { font-size: 10px; line-height: 1.4; }
+}
+@media print {
+    html.aurastay-printing:has(#supply-count-sheet) body { background: #fff !important; }
+    html.aurastay-printing #supply-count-sheet,
+    html.aurastay-printing #supply-count-sheet * { visibility: visible !important; }
+    html.aurastay-printing .hardware-modal:has(#supply-count-sheet) { position: absolute; inset: 0; overflow: visible !important; }
+    html.aurastay-printing .hardware-modal:has(#supply-count-sheet) .modal-dialog { margin: 0; min-height: 0; max-width: none; transform: none; display: block; }
+    html.aurastay-printing .hardware-modal:has(#supply-count-sheet) .modal-content,
+    html.aurastay-printing .hardware-modal:has(#supply-count-sheet) .modal-body { position: static; overflow: visible; max-height: none; height: auto; padding: 0; border: 0; display: block; }
+    html.aurastay-printing .hardware-modal:has(#supply-count-sheet) .modal-header,
+    html.aurastay-printing .hardware-modal:has(#supply-count-sheet) .modal-footer,
+    html.aurastay-printing .hardware-modal:has(#supply-count-sheet) .modal-body > :not(#supply-count-sheet) { display: none; }
+    html.aurastay-printing #supply-count-sheet { width: 100%; padding: 0; box-shadow: none; }
+    html.aurastay-printing #supply-count-sheet thead { display: table-header-group; }
+    html.aurastay-printing #supply-count-sheet tr { break-inside: avoid; }
+}

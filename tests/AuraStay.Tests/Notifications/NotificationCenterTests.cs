@@ -13,8 +13,8 @@ public sealed class NotificationCenterTests
         var store = new NotificationCenterMockService();
         var kpis = await store.GetKpisAsync();
         Assert.Equal(5, kpis.Unread);
-        Assert.Equal(11, kpis.ActiveRules);
-        Assert.Equal(14, kpis.TotalRules);
+        Assert.Equal(13, kpis.ActiveRules);
+        Assert.Equal(16, kpis.TotalRules);
         Assert.Equal(2, kpis.HealthyEndpoints);
         Assert.Equal(11, kpis.SuccessfulDeliveries);
         Assert.Equal(1, kpis.FailedDeliveries);
@@ -46,7 +46,7 @@ public sealed class NotificationCenterTests
         Assert.Equal(6, (await store.GetKpisAsync()).Unread);
         Assert.Equal(14, (await store.GetDeliveriesAsync()).Count);
         foreach (var channel in Enum.GetValues<NotificationChannel>()) await store.SetRuleChannelAsync(new("ops.lost_item_found", channel, false));
-        Assert.Equal(10, (await store.GetKpisAsync()).ActiveRules);
+        Assert.Equal(12, (await store.GetKpisAsync()).ActiveRules);
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.TestRuleAsync("ops.lost_item_found"));
         await store.SetRuleChannelAsync(new("ops.lost_item_found", NotificationChannel.Panel, true));
         Assert.Equal(0, await store.TestRuleAsync("ops.lost_item_found"));

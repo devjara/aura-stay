@@ -273,30 +273,52 @@ public sealed class GuestCareChatTests
         Assert.NotEmpty(snapshot.Orders);
     }
 
+    // ──────────────────────────── quién sigue en casa ────────────────────────
+
     /// <summary>
-    /// El PIN caduca a la hora de salida, pero el huésped sigue en casa hasta
-    /// el check-out: puede pedir hielo por teléfono aunque ya no entre al portal.
+    /// Una sola regla decide si el portal abre y si la conversación se pinta.
+    /// </summary>
+    /// <remarks>
+    /// Si fueran dos, recepción podría contestar a las 12:05 un mensaje de las
+    /// 11:55 que el huésped ya no puede leer, porque su portal cerró a las 12.
+    /// </remarks>
+    [Theory]
+    [InlineData(BookingStatus.CheckedIn, 60, true)]
+    [InlineData(BookingStatus.CheckedIn, 1, true)]
+    [InlineData(BookingStatus.CheckedIn, 0, false)]
+    [InlineData(BookingStatus.CheckedIn, -1, false)]
+    [InlineData(BookingStatus.CheckedOut, 60, false)]
+    [InlineData(BookingStatus.Confirmed, 60, false)]
+    [InlineData(BookingStatus.Cancelled, 60, false)]
+    public void The_same_rule_opens_the_portal_and_shows_the_thread(BookingStatus status, int minutesToCheckout, bool expected)
+    {
+        var checkout = T0.AddMinutes(minutesToCheckout);
+
+        Assert.Equal(expected, ChatRules.StillInHouse(status, checkout, T0));
+        Assert.Equal(ChatRules.StillInHouse(status, checkout, T0), ChatRules.PortalOpen(status, checkout, T0));
+    }
+
+    /// <summary>
+    /// La vista y el servidor dicen lo mismo: quien tiene la salida vencida sale
+    /// de la bandeja igual que quien ya hizo el check-out.
     /// </summary>
     [Fact]
-    public async Task An_overdue_stay_can_still_order_by_phone()
+    public void An_overdue_stay_counts_as_departed_on_both_sides()
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var overdue = new InHouseStay(Guid.NewGuid(), "Cabaña 1", "Huésped real", "BK-1", today.AddDays(-3), today.AddDays(-1),
-            DateTimeOffset.Now.AddDays(-1), Pin: "");
-        var mock = new GuestCareMockService(new MenuMockService(), new BookingMockService());
-        await mock.InitializeAsync([overdue]);
-        var catalog = (await mock.GetSnapshotAsync()).Catalog;
+        var now = new DateTimeOffset(T0);
+        var today = DateOnly.FromDateTime(T0);
+        var overdue = new InHouseStay(Guid.NewGuid(), "Cabaña 1", "Huésped real", "BK-1", today.AddDays(-3), today,
+            now.AddMinutes(-1), Pin: "");
 
-        Assert.False(overdue.HasAccess(DateTimeOffset.Now));
-        var order = await mock.CreateOrderAsync(new CareOrderDraft
-        {
-            StayId = overdue.Id,
-            Channel = CareChannel.Phone,
-            Billing = CareBilling.Free,
-            Quantities = new() { [catalog.First(x => x.Name == "Hielo").Key] = 1 }
-        });
+        Assert.False(overdue.HasAccess(now));
+        Assert.True(overdue.IsOverdue(now));
+        Assert.False(ChatRules.StillInHouse(BookingStatus.CheckedIn, overdue.CheckoutAt.UtcDateTime, T0));
 
-        Assert.Equal(overdue.Id, order.StayId);
+        // Y el que sí sigue en casa, al contrario en las tres.
+        var inHouse = overdue with { CheckoutAt = now.AddHours(2) };
+        Assert.True(inHouse.HasAccess(now));
+        Assert.False(inHouse.IsOverdue(now));
+        Assert.True(ChatRules.StillInHouse(BookingStatus.CheckedIn, inHouse.CheckoutAt.UtcDateTime, T0));
     }
 
     [Fact]

@@ -22,7 +22,7 @@ Este documento define el esquema relacional **normalizado en 3FN** para **SQL Se
   * Por eso la columna inclusiva **no se llama `EndDate`**: el nombre distinto obliga a pensar en el punto de uso. Reutilizar el nombre con los dos significados es la forma más rápida de cobrar una noche de más sin que nadie lo note.
 * **Semana y bitmask:** `RateRules.DaysOfWeekMask` es `Monday = 1`, `Tuesday = 2`, `Wednesday = 4`, `Thursday = 8`, `Friday = 16`, `Saturday = 32`, `Sunday = 64` — lunes en el bit 0. **Nunca convertir desde `System.DayOfWeek` con un desplazamiento directo:** en .NET `Sunday = 0`, así que `1 << (int)dow` rota la máscara un día entero y cobra la tarifa del día equivocado sin fallar nada. `restaurant.RestaurantSchedules.DayOfWeek` sí usa el convenio de .NET (`0` = domingo) porque guarda un día suelto y no una máscara; son dos convenios deliberados y por eso se escriben aquí.
 * **Enums:** se persisten como **cadena** (`HasConversion<string>()`), no como entero: el valor se lee en SQL sin diccionario y renumerar el enum en C# no reinterpreta datos ya guardados. El mapa canónico está en la **sección 9** y es la única fuente de verdad; las cadenas van en `snake_case` (`checked_in`, no `CheckedIn`).
-* **Columnas derivadas (denormalización deliberada, no 3FN):** `Bookings.SubtotalAmount`, `AddonsAmount`, `DiscountAmount`, `TaxAmount`, `TotalAmount`, `PaidAmount` y `PromoCodes.CurrentUses` son agregados que mantiene la aplicación, para que el folio y los reportes no recalculen en cada lectura. **Se escriben en la misma transacción que la fila que los mueve** —el `Payment` que suma a `PaidAmount`, el `BookingAddon` que suma a `AddonsAmount`— con el `RowVersion` del agregado como testigo. Si se dejan a dos caminos distintos, el primer bug es un `PaidAmount` que no cuadra con la suma de sus pagos.
+* **Columnas derivadas (denormalización deliberada, no 3FN):** `Bookings.SubtotalAmount`, `AddonsAmount`, `DiscountAmount`, `TaxAmount`, `ServicesAmount`, `TotalAmount`, `PaidAmount` y `PromoCodes.CurrentUses` son agregados que mantiene la aplicación, para que el folio y los reportes no recalculen en cada lectura. **Se escriben en la misma transacción que la fila que los mueve** —el `Payment` que suma a `PaidAmount`, el `BookingAddon` que suma a `AddonsAmount`— con el `RowVersion` del agregado como testigo. Si se dejan a dos caminos distintos, el primer bug es un `PaidAmount` que no cuadra con la suma de sus pagos.
 * **`PropertyId` denormalizado en tablas hijas:** `RateRules`, `IcalFeeds` y `BookingLocks` lo llevan aunque sea alcanzable por `Unit`. El motivo está en la sección 8.3.
 
 ---
@@ -273,7 +273,8 @@ escribe Usuarios y roles.
 | `AddonsAmount` | `decimal(12,2)` | NOT NULL | Suma de extras |
 | `DiscountAmount` | `decimal(12,2)` | NOT NULL | Descuento aplicado |
 | `TaxAmount` | `decimal(12,2)` | NOT NULL | Impuestos |
-| `TotalAmount` | `decimal(12,2)` | NOT NULL | Total final |
+| `ServicesAmount` | `decimal(12,2)` | NOT NULL | Pedidos de `ops.ServiceOrders` entregados con cargo a la estancia. Columna propia y no sumada a extras: un extra se contrató al reservar, un desayuno se pidió el martes |
+| `TotalAmount` | `decimal(12,2)` | NOT NULL | Total final. **Incluye `ServicesAmount`**: el saldo que cobra recepción es `TotalAmount - PaidAmount`, y si los servicios no entraran se cobrarían de menos |
 | `PaidAmount` | `decimal(12,2)` | NOT NULL | Total cobrado (actualizado con `Payments`) |
 | `SpecialRequests` | `string(1000)?` | NULL | Notas de la estancia |
 | `CreatedByUserId` | `Guid?` | **FK** → `auth.Users` | `NULL` si fue web/iCal |
@@ -721,6 +722,10 @@ hacia atrás, y los indicadores cuentan las últimas 24 horas.
 | `NotifyStatus` | `Notifications.Status` | `pending`, `sent`, `failed` |
 | `LuggagePieceKind` | `LuggagePieces.Kind` | `suitcase`, `bag`, `box`, `sports` *(`sports`, no `sports_gear`: la columna no gana nada con el sufijo)* |
 | `StorageMoment` | `LuggageTickets.Moment` | `pre_check_in`, `post_check_out`, `temporary` |
+| `ServiceOrderState` | `ServiceOrders.State` | `received`, `in_progress`, `delivered`, `cancelled` |
+| `ServiceOrderChannel` | `ServiceOrders.Channel` | `portal`, `phone` |
+| `ServiceOrderBilling` | `ServiceOrders.Billing` | `room`, `on_delivery`, `free` |
+| `ServiceCategory` | `ServiceOrderLines.Category` | `food`, `spa`, `assistance`, `maintenance` |
 
 **Los valores numéricos de los enums en C# dejan de importar.** Al persistir como cadena, renumerar un enum ya no reinterpreta datos guardados — que era el motivo por el que los tres `BlockKind` originales tenían sus números congelados. Lo que ahora no se puede romper son **estas cadenas**.
 
@@ -1176,3 +1181,60 @@ mensajes **en el mismo `SaveChanges`**.
 El portal vale mientras la reserva esté en `checked_in` **y** no haya llegado
 la hora de salida (la de la reserva o, si no hay, la de la casa). Sin semilla:
 los PINs y los mensajes nacen del uso.
+
+### `ops.ServiceOrders` *(Pedidos de servicio a la unidad)*
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `Id` | `uniqueidentifier` | | PK |
+| `PropertyId` | `uniqueidentifier` | | FK → `core.Properties` |
+| `BookingId` | `uniqueidentifier` | | FK → `core.Bookings`, `Restrict`: un folio con cargos no se borra por detrás |
+| `Code` | `nvarchar(20)` | | Folio `SRV-0012`. **Único por propiedad** |
+| `CommandId` | `uniqueidentifier` | | El envío del cliente. **Único** por (`PropertyId`, `BookingId`, `CommandId`): la idempotencia |
+| `Channel` | `ServiceOrderChannel` → `string(20)` | | `portal` / `phone` |
+| `Billing` | `ServiceOrderBilling` → `string(20)` | | `room` / `on_delivery` / `free` |
+| `State` | `ServiceOrderState` → `string(20)` | | `received` / `in_progress` / `delivered` / `cancelled` |
+| `Notes` | `nvarchar(500)` | | Lo que escribió quien pidió |
+| `ScheduledAtUtc` | `datetime2(3)` | ✓ | Hora pactada; antes de ella no se entrega |
+| `Total` | `decimal(12,2)` | | Suma de las líneas, congelada al crear. CHECK ≥ 0 |
+| `ChargeReference` | `nvarchar(40)` | ✓ | El folio del cargo. **Su presencia es la prueba** de que se escribió en la reserva |
+| `PaymentId` | `uniqueidentifier` | ✓ | FK → `core.Payments` si se cobró al entregar |
+| `CreatedByUserId` | `uniqueidentifier` | ✓ | FK → `auth.Users`. `null` cuando lo pidió el huésped |
+| `ClosedByUserId` | `uniqueidentifier` | ✓ | Quien lo entregó o lo canceló |
+| `CancelReason` | `nvarchar(300)` | ✓ | Solo en los cancelados |
+| `CreatedAtUtc` | `datetime2(3)` | | |
+| `DeliveredAtUtc` / `CancelledAtUtc` | `datetime2(3)` | ✓ | |
+| `RowVersion` | `rowversion` | | Testigo: dos entregas simultáneas no cargan el folio dos veces |
+
+Índices: (`PropertyId`, `Code`) único, (`PropertyId`, `BookingId`,
+`CommandId`) único, (`BookingId`, `CreatedAtUtc`) y (`PropertyId`, `State`).
+**CHECK:** el cargo y el cobro solo existen en los entregados; entregado lleva
+hora de entrega; cancelado lleva motivo y hora, y lo no cancelado no los lleva.
+
+### `ops.ServiceOrderLines` *(Las líneas, con el precio del día que se pidió)*
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `Id` | `uniqueidentifier` | | PK |
+| `PropertyId` | `uniqueidentifier` | | FK → `core.Properties` |
+| `ServiceOrderId` | `uniqueidentifier` | | FK → `ops.ServiceOrders`, en cascada |
+| `CatalogKey` | `nvarchar(60)` | | **Copia, no FK**: el catálogo puede dejar de tener la clave |
+| `Name` | `nvarchar(120)` | | El nombre con el que se pidió |
+| `Category` | `ServiceCategory` → `string(20)` | | `food` / `spa` / `assistance` / `maintenance` |
+| `Area` | `nvarchar(60)` | | Quién lo prepara |
+| `UnitPrice` / `LineTotal` | `decimal(12,2)` | | CHECK ≥ 0 |
+| `Quantity` | `int` | | CHECK entre 1 y 20 |
+
+**Por qué el precio se copia:** el pedido de ayer costó lo que costó. Si la
+línea apuntara al catálogo, subir la carta reescribiría folios cerrados.
+
+**Lo que escribe la entrega.** En un solo `SaveChanges`, y con el
+`RowVersion` de las dos filas como testigo:
+
+1. el pedido pasa a `delivered` y toma su `ChargeReference`;
+2. `core.Bookings.ServicesAmount` y `TotalAmount` suben el importe;
+3. si se cobró en el momento, nace la fila de `core.Payments` (`balance`,
+   `succeeded`) y `PaidAmount` sube con ella.
+
+Cortesías y pedidos sin importe no tocan nada de lo anterior. Sin semilla: los
+pedidos nacen del uso.

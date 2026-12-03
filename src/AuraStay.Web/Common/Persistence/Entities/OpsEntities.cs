@@ -571,3 +571,123 @@ public class GuestPortalAccess
 
     public Booking? Booking { get; set; }
 }
+
+// ─────────────────── ops: pedidos de servicio a la unidad ───────────────────
+//
+// Lo que el huésped pide desde el portal, y lo que recepción levanta por
+// teléfono. Antes vivía en memoria (`GuestOrderMemoryStore`): se perdía al
+// reiniciar y no podía cargarse al folio, porque un cargo que desaparece con
+// el proceso no es un cargo. Decisiones en guestcarechat.md, sección 10.
+
+/// <summary>Un pedido de servicio de una estancia.</summary>
+/// <remarks>
+/// <para>
+/// Las líneas guardan <b>copia</b> del nombre y del precio con los que se
+/// pidió: el catálogo cambia de precio y el pedido de ayer siguió costando lo
+/// que costó. Por eso <see cref="ServiceOrderLine"/> no es una FK al catálogo.
+/// </para>
+/// <para>
+/// <see cref="CommandId"/> es la idempotencia: lo genera quien pide, antes de
+/// enviar, y un reintento con el mismo valor no crea un segundo pedido. El
+/// índice único está por propiedad y reserva, que es el alcance donde dos
+/// envíos del mismo formulario pueden competir.
+/// </para>
+/// </remarks>
+public class ServiceOrder
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public Guid BookingId { get; set; }
+
+    /// <summary>El folio legible: <c>SRV-0012</c>. Único por propiedad.</summary>
+    public string Code { get; set; } = "";
+
+    /// <summary>El comando del cliente, para que un reintento no duplique.</summary>
+    public Guid CommandId { get; set; }
+
+    public ServiceOrderChannel Channel { get; set; }
+    public ServiceOrderBilling Billing { get; set; }
+    public ServiceOrderState State { get; set; }
+
+    /// <summary>Lo que escribió quien pidió. Nunca lo rellena el personal por él.</summary>
+    public string Notes { get; set; } = "";
+
+    /// <summary>Hora de entrega pactada, si se pidió para más tarde.</summary>
+    public DateTime? ScheduledAtUtc { get; set; }
+
+    /// <summary>
+    /// Suma de las líneas, congelada al crear el pedido.
+    /// </summary>
+    /// <remarks>
+    /// Columna derivada, como los agregados del folio (<c>staydatabase.md</c>,
+    /// sección 1): se escribe en la misma transacción que las líneas. Sin ella
+    /// la bandeja tendría que sumar las líneas de cada pedido para pintar una
+    /// lista.
+    /// </remarks>
+    public decimal Total { get; set; }
+
+    /// <summary>
+    /// El folio al que se cargó, cuando se entregó con cargo a la estancia.
+    /// </summary>
+    /// <remarks>
+    /// Es la prueba de que el cargo se escribió: mientras sea <c>null</c>, la
+    /// pantalla no puede decir «cargado al folio». Lo rellena la misma
+    /// transacción que mueve <c>Bookings.ServicesAmount</c>.
+    /// </remarks>
+    public string? ChargeReference { get; set; }
+
+    /// <summary>El cobro de <c>core.Payments</c>, si se pagó al entregar.</summary>
+    public Guid? PaymentId { get; set; }
+
+    /// <summary>Quién lo levantó, si lo levantó el personal. El portal no tiene usuario.</summary>
+    public Guid? CreatedByUserId { get; set; }
+
+    /// <summary>Quién lo entregó o lo canceló.</summary>
+    public Guid? ClosedByUserId { get; set; }
+
+    public string? CancelReason { get; set; }
+
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime? DeliveredAtUtc { get; set; }
+    public DateTime? CancelledAtUtc { get; set; }
+
+    /// <summary>
+    /// Testigo de concurrencia.
+    /// </summary>
+    /// <remarks>
+    /// Dos recepciones entregando el mismo pedido a la vez cargarían el folio
+    /// dos veces. Con esto la segunda falla y la pantalla lo dice.
+    /// </remarks>
+    public byte[] RowVersion { get; set; } = [];
+
+    public Booking? Booking { get; set; }
+    public Payment? Payment { get; set; }
+    public ICollection<ServiceOrderLine> Lines { get; set; } = [];
+}
+
+/// <summary>Una línea de un pedido, con el precio que tenía al pedirse.</summary>
+public class ServiceOrderLine
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public Guid ServiceOrderId { get; set; }
+
+    /// <summary>La clave del catálogo. Copia y no FK: el catálogo puede dejar de tenerla.</summary>
+    public string CatalogKey { get; set; } = "";
+
+    /// <summary>El nombre con el que se pidió.</summary>
+    public string Name { get; set; } = "";
+
+    public ServiceCategory Category { get; set; }
+
+    /// <summary>Quién lo prepara: cocina, spa, mantenimiento.</summary>
+    public string Area { get; set; } = "";
+
+    public decimal UnitPrice { get; set; }
+    public int Quantity { get; set; }
+
+    /// <summary>Precio por cantidad, congelado igual que el precio.</summary>
+    public decimal LineTotal { get; set; }
+
+    public ServiceOrder? Order { get; set; }
+}

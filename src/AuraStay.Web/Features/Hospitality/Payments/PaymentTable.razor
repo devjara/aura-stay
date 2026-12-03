@@ -1,4 +1,4 @@
-﻿@* Libro de movimientos. Siete columnas y dos acciones.
+@* Libro de movimientos. Siete columnas y dos acciones.
 
    Cada fila es un hecho contable, así que no hay edición ni borrado en
    ninguna: un cobro mal registrado se corrige con un reembolso, que deja las
@@ -27,12 +27,7 @@ else
                 Movimientos
                 <span class="badge bg-light text-muted ms-1 fs-11">@Movements.Count</span>
             </div>
-            @if (Movements.Count > PageSize)
-            {
-                <span class="text-muted fs-12">
-                    @(FirstIndex + 1)–@(FirstIndex + _page.Count) de @Movements.Count
-                </span>
-            }
+            <span class="text-muted fs-12">@Slice.RangeLabel</span>
         </div>
 
         <div class="card-body p-0">
@@ -51,7 +46,7 @@ else
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var m in _page)
+                        @foreach (var m in Slice.Items)
                         {
                             <tr @key="m.Id">
 
@@ -149,137 +144,24 @@ else
             </div>
         </div>
 
-        @if (TotalPages > 1)
-        {
-            <div class="card-footer d-flex justify-content-end">
-                <nav aria-label="Paginación de movimientos">
-                    <ul class="pagination mb-0">
-
-                        <li class="page-item @(CurrentPage == 1 ? "disabled" : "")">
-                            <button class="page-link" type="button"
-                                    @onclick="() => GoTo(CurrentPage - 1)">Anterior</button>
-                        </li>
-
-                        @* A diferencia de Bloqueos y Reglas, aquí no se pintan
-                           todos los números. Esas dos listas las acota el
-                           inventario —hay tantas reglas como temporadas—, pero
-                           el libro de cobros solo crece: un año de operación
-                           son miles de movimientos y cientos de botones que no
-                           caben en la fila. Se enseña una ventana alrededor de
-                           la página actual, con la primera y la última siempre
-                           a mano, que son los dos saltos que de verdad se
-                           piden en un cuadre. *@
-                        @if (PageWindow.First() > 1)
-                        {
-                            <li class="page-item">
-                                <button class="page-link" type="button"
-                                        @onclick="() => GoTo(1)">1</button>
-                            </li>
-
-                            @if (PageWindow.First() > 2)
-                            {
-                                <li class="page-item disabled">
-                                    <span class="page-link">…</span>
-                                </li>
-                            }
-                        }
-
-                        @foreach (var pageNumber in PageWindow)
-                        {
-                            <li class="page-item @(pageNumber == CurrentPage ? "active" : "")"
-                                @key="pageNumber">
-                                <button class="page-link" type="button"
-                                        @onclick="() => GoTo(pageNumber)">@pageNumber</button>
-                            </li>
-                        }
-
-                        @if (PageWindow.Last() < TotalPages)
-                        {
-                            @if (PageWindow.Last() < TotalPages - 1)
-                            {
-                                <li class="page-item disabled">
-                                    <span class="page-link">…</span>
-                                </li>
-                            }
-
-                            <li class="page-item">
-                                <button class="page-link" type="button"
-                                        @onclick="() => GoTo(TotalPages)">@TotalPages</button>
-                            </li>
-                        }
-
-                        <li class="page-item @(CurrentPage == TotalPages ? "disabled" : "")">
-                            <button class="page-link" type="button"
-                                    @onclick="() => GoTo(CurrentPage + 1)">Siguiente</button>
-                        </li>
-                    </ul>
-                </nav>
-            </div>
-        }
+        <TablePager TItem="PaymentMovement" Slice="Slice" PageChanged="GoTo" Label="Paginación de movimientos" />
     </div>
 }
 
 @code {
     private const int PageSize = 10;
-
-    /// <summary>Páginas a cada lado de la actual en la ventana de números.</summary>
-    private const int WindowSpan = 2;
-
-    [Parameter, EditorRequired]
-    public IReadOnlyList<PaymentMovement> Movements { get; set; } = [];
-
-    [Parameter]
-    public EventCallback<PaymentMovement> OnDetail { get; set; }
-
-    [Parameter]
-    public EventCallback<PaymentMovement> OnRefund { get; set; }
-
-    private int CurrentPage { get; set; } = 1;
-
-    private IReadOnlyList<PaymentMovement> _page = [];
-    private int _lastSignature;
-
-    private int TotalPages => Math.Max(1, (int)Math.Ceiling(Movements.Count / (double)PageSize));
-
-    private int FirstIndex => (CurrentPage - 1) * PageSize;
-
-    /// <summary>Los números que se pintan: la actual y sus vecinas.</summary>
-    private IEnumerable<int> PageWindow
-    {
-        get
-        {
-            var from = Math.Max(1, CurrentPage - WindowSpan);
-            var to = Math.Min(TotalPages, CurrentPage + WindowSpan);
-
-            return Enumerable.Range(from, to - from + 1);
-        }
-    }
-
+    [Parameter, EditorRequired] public IReadOnlyList<PaymentMovement> Movements { get; set; } = [];
+    [Parameter] public EventCallback<PaymentMovement> OnDetail { get; set; }
+    [Parameter] public EventCallback<PaymentMovement> OnRefund { get; set; }
+    private int _currentPage = 1;
+    private IReadOnlyList<PaymentMovement>? _lastMovements;
+    private PageSlice<PaymentMovement> Slice => PageSlice<PaymentMovement>.Of(Movements, _currentPage, PageSize);
     protected override void OnParametersSet()
     {
-        // Si cambió el resultado del filtro se vuelve a la primera página:
-        // quedarse en la 8 de un listado que ahora tiene 2 deja la tabla en
-        // blanco y parece que el filtro no encontró nada. Mismo criterio que
-        // en Bloqueos y Reglas.
-        var signature = HashCode.Combine(
-            Movements.Count,
-            Movements.Count > 0 ? Movements[0].Id : Guid.Empty);
-
-        if (signature != _lastSignature)
-        {
-            _lastSignature = signature;
-            CurrentPage = 1;
-        }
-
-        if (CurrentPage > TotalPages)
-            CurrentPage = TotalPages;
-
-        _page = [.. Movements.Skip(FirstIndex).Take(PageSize)];
+        // Un filtro o una recarga entrega otra lista: se vuelve a la primera página.
+        if (!ReferenceEquals(_lastMovements, Movements)) _currentPage = 1;
+        _lastMovements = Movements;
+        _currentPage = Slice.Page;
     }
-
-    private void GoTo(int page)
-    {
-        CurrentPage = Math.Clamp(page, 1, TotalPages);
-        _page = [.. Movements.Skip(FirstIndex).Take(PageSize)];
-    }
+    private void GoTo(int value) => _currentPage = Math.Clamp(value, 1, Slice.TotalPages);
 }

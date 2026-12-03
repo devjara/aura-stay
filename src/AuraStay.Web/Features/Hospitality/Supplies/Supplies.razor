@@ -1,12 +1,16 @@
 @page "/hospitality/supplies"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewUnits)]
+@page "/hospitality/inventario/insumos"
 @rendermode InteractiveServer
+@implements IAsyncDisposable
 @inject SupplyService Store
 @inject AuraStay.Web.Common.Security.SessionUser CurrentUser
+@inject IJSRuntime Js
 
 <PageTitle>Insumos y almacén · AuraStay</PageTitle>
 <div class="supply-page">
-<div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Insumos y almacén</h1><p class="fs-12 text-muted mb-0">Control de existencias de cocina, bebidas, amenidades, blancos y mantenimiento del alojamiento</p></div><div class="d-flex gap-2 flex-wrap align-items-center justify-content-md-end mt-3 mt-md-0"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Hospitality</li><li class="breadcrumb-item">Inventario</li><li class="breadcrumb-item active" aria-current="page">Insumos y almacén</li></ol></nav><button type="button" class="btn btn-sm btn-light" disabled="@(_busy || !_snapshot.Items.Any(x => x.Active))" @onclick="() => OpenMovement(null, SupplyMovementKind.Entry)"><i class="ri-arrow-left-right-line me-1" aria-hidden="true"></i>Registrar movimiento</button><button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="NewItemAsync"><i class="ri-add-line me-1" aria-hidden="true"></i>Nuevo insumo</button></div></div>
+<div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Insumos y almacén</h1><p class="fs-12 text-muted mb-0">Control de existencias de cocina, bebidas, amenidades, blancos y mantenimiento del alojamiento</p></div><div class="d-flex gap-2 flex-wrap align-items-center justify-content-md-end mt-3 mt-md-0"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Hospitality</li><li class="breadcrumb-item">Inventario</li><li class="breadcrumb-item active" aria-current="page">Insumos y almacén</li></ol></nav><button type="button" class="btn btn-sm btn-light" disabled="@_busy" @onclick="OpenCountAsync"><i class="ri-clipboard-check-line me-1" aria-hidden="true"></i>Conteo físico</button><button type="button" class="btn btn-sm btn-light" disabled="@(_busy || !_snapshot.Items.Any(x => x.Active))" @onclick="() => OpenMovement(null, SupplyMovementKind.Entry)"><i class="ri-arrow-left-right-line me-1" aria-hidden="true"></i>Registrar movimiento</button><button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="NewItemAsync"><i class="ri-add-line me-1" aria-hidden="true"></i>Nuevo insumo</button></div></div>
+@if (_previewActive) { <div class="alert alert-info d-flex align-items-center justify-content-between gap-2 flex-wrap fs-12" role="status"><span><i class="ri-flask-line me-1" aria-hidden="true"></i>@SupplyCountLabels.PreviewNotice Las altas y movimientos de esta vista previa también son temporales.</span><button type="button" class="btn btn-sm btn-info-light" disabled="@_busy" title="Descarta los cambios de la vista previa y vuelve a leer el inventario operativo" @onclick="ExitCountPreviewAsync"><i class="ri-arrow-go-back-line me-1" aria-hidden="true"></i>Salir de vista previa</button></div> }
 @if (_feedback is not null) { <div class="supply-toast toast show border-0" role="status" aria-live="polite"><div class="toast-header"><i class="ri-information-line text-@_feedbackColor me-2" aria-hidden="true"></i><strong class="me-auto">AuraStay</strong><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _feedback = null"></button></div><div class="toast-body">@_feedback</div></div> }
 <div class="row g-3 mb-3">@foreach (var kpi in Kpis) { <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><div class="d-flex gap-3 align-items-center"><span class="avatar avatar-md avatar-rounded bg-@kpi.Color-transparent flex-shrink-0"><i class="@kpi.Icon fs-22" aria-hidden="true"></i></span><div><span class="fs-12 text-muted d-block">@kpi.Title</span><h5 class="fw-semibold mb-0">@kpi.Value</h5></div></div><span class="fs-11 text-muted d-block mt-2">@kpi.Caption</span></div></div></div> }</div>
 <ul class="nav nav-tabs mb-3 supply-tabs" role="tablist" aria-label="Almacén"><li class="nav-item" role="presentation"><button id="supply-tab-catalog" type="button" class="nav-link @(_tab == 0 ? "active" : "")" role="tab" aria-selected="@(_tab == 0 ? "true" : "false")" aria-controls="supply-panel-catalog" @onclick="() => _tab = 0"><i class="ri-archive-line me-1" aria-hidden="true"></i>Catálogo y existencias @if (_snapshot.Kpis.LowItems > 0) { <span class="badge bg-warning-transparent ms-1">@_snapshot.Kpis.LowItems</span> }</button></li><li class="nav-item" role="presentation"><button id="supply-tab-history" type="button" class="nav-link @(_tab == 1 ? "active" : "")" role="tab" aria-selected="@(_tab == 1 ? "true" : "false")" aria-controls="supply-panel-history" @onclick="() => _tab = 1"><i class="ri-history-line me-1" aria-hidden="true"></i>Movimientos (Entradas y Salidas)</button></li><li class="nav-item" role="presentation"><button id="supply-tab-purchases" type="button" class="nav-link @(_tab == 2 ? "active" : "")" role="tab" aria-selected="@(_tab == 2 ? "true" : "false")" aria-controls="supply-panel-purchases" @onclick="() => _tab = 2"><i class="ri-shopping-bag-line me-1" aria-hidden="true"></i>Compras y costos</button></li></ul>
@@ -20,6 +24,8 @@
 </div>
 @if (_draft is not null) { <SupplyEditor @key="_draft" Draft="@_draft" HasMovements="@(_draft.Id is { } id && _snapshot.Movements.Any(x => x.ItemId == id))" Busy="@_busy" Error="@_editorError" OnSave="SaveItemAsync" OnClose="() => _draft = null" /> }
 @if (_movement is not null) { <SupplyMovementEditor @key="_movement" Draft="@_movement" Items="@_snapshot.Items" Units="@_units" Busy="@_busy" Error="@_movementError" OnSave="SaveMovementAsync" OnClose="() => _movement = null" /> }
+@if (_countDraft is { } countDraft && _countSheet is null) { <SupplyCountModal @key="countDraft" Draft="countDraft" CurrentStaff="CountSessionStaff" Staff="CountStaff" History="_countHistory" Busy="_busy" Error="@_countError" OnClose="CloseCount" OnSave="ApplyCountAsync" OnPrint="ShowCountSheet" /> }
+@if (_countSheet is { } countSheet) { <SupplyCountSheetModal Sheet="countSheet" OnClose="() => _countSheet = null" OnPrint="PrintCountSheetAsync" /> }
 
 @code {
     private SupplySnapshot _snapshot = new([], [], new(0, 0, 0, 0, 0, 0));
@@ -30,6 +36,72 @@
     private int _tab, _alertRequest;
     private string? _feedback, _editorError, _movementError;
     private string _feedbackColor = "success";
+    private SupplyMockService? _previewStore;
+    private bool _previewActive;
+    private SupplyCountDraft? _countDraft;
+    private SupplyCountSheet? _countSheet;
+    private IReadOnlyList<SupplyCountHistoryRow> _countHistory = [];
+    private string? _countError;
+    private IJSObjectReference? _countKeyboard;
+    private SupplyCountStaff CountSessionStaff => new(CurrentUser.Id?.ToString() ?? "session", CurrentUser.FullName ?? "Usuario actual");
+    private IReadOnlyList<SupplyCountStaff> CountStaff => [CountSessionStaff, new("sample-ana", "Ana López"), new("sample-carlos", "Carlos Ruiz"), new("sample-sofia", "Sofía Vega")];
+    private async Task OpenCountAsync()
+    {
+        if (_busy) return;
+        _previewStore ??= new SupplyMockService(_units, initialSnapshot: _snapshot);
+        _previewActive = true;
+        await RefreshAsync();
+        _countHistory = await _previewStore.GetCountHistoryAsync();
+        _countError = null;
+        _countDraft = new() { CounterId = CountSessionStaff.Id, Lines = _snapshot.Items.Where(x => x.Active).OrderBy(x => x.Name).Select(x => new SupplyCountLineDraft(x)).ToArray() };
+    }
+    private void CloseCount()
+    {
+        if (_busy) return;
+        if (_countDraft is not null) _countDraft.CounterPin = "";
+        _countDraft = null; _countError = null;
+    }
+    private async Task ExitCountPreviewAsync()
+    {
+        if (_busy) return;
+        CloseCount(); _countSheet = null; _busy = true;
+        try
+        {
+            // No se habilitan acciones operativas hasta sustituir toda la copia de prueba.
+            var live = await Store.GetSnapshotAsync();
+            _snapshot = live; _previewActive = false; _previewStore = null; _countHistory = [];
+            _feedbackColor = "info"; _feedback = "Vista previa descartada. Se muestran de nuevo las existencias operativas, sin cambios por el conteo de prueba.";
+        }
+        catch (InvalidOperationException ex) { _feedbackColor = "warning"; _feedback = ex.Message; }
+        finally { _busy = false; }
+    }
+    private Task ApplyCountAsync(SupplyCountDraft draft) => RunAsync(async () =>
+    {
+        var counter = CountStaff.FirstOrDefault(x => x.Id == draft.CounterId)
+            ?? throw new InvalidOperationException("Selecciona un responsable válido.");
+        var saved = await _previewStore!.ApplyCountAsync(draft, counter, CountSessionStaff);
+        _countHistory = await _previewStore.GetCountHistoryAsync();
+        _countDraft = null; _countError = null;
+        _feedbackColor = "success";
+        _feedback = $"{saved.Code} cerrado por {saved.Counter.Name}: {saved.Reviewed} insumos revisados, {saved.AdjustmentCount} ajustes. Catálogo y movimientos actualizados en la vista previa.";
+    });
+    private void ShowCountSheet(SupplyCountPrintRequest request) => _countSheet = new(request.Draft.Visible.Select(x => x.Item).ToArray(), request.Counter, request.Draft.Blind, request.Draft.OpenedAt);
+    private Task PrintCountSheetAsync() => Js.InvokeVoidAsync("auraStayPrint", "supply-count-sheet").AsTask();
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_countDraft is not null && _countKeyboard is null)
+        {
+            _countKeyboard = await Js.InvokeAsync<IJSObjectReference>("import", "./js/supply-count.js");
+            await _countKeyboard.InvokeVoidAsync("mount");
+        }
+    }
+    public async ValueTask DisposeAsync()
+    {
+        if (_countDraft is not null) _countDraft.CounterPin = "";
+        if (_countKeyboard is null) return;
+        try { await _countKeyboard.InvokeVoidAsync("unmount"); await _countKeyboard.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
     // Solo para el aviso: quien firma el movimiento lo decide el servicio
     // a partir de la sesión, no este texto.
     private string Actor => CurrentUser.FullName ?? "ti";
@@ -40,16 +112,16 @@
         new("Alertas de stock", _snapshot.Kpis.LowItems.ToString(), $"Stock bajo o agotado · {_snapshot.Kpis.ExhaustedItems} agotados", "ri-alert-line", _snapshot.Kpis.LowItems > 0 ? "warning" : "success"),
         new("Subidas de costo (mes)", _snapshot.Kpis.MonthlyIncreases.ToString(), $"Compras con aumento · {_snapshot.Kpis.MovementsToday} movimientos hoy", "ri-line-chart-line", _snapshot.Kpis.MonthlyIncreases > 0 ? "warning" : "success")];
     protected override async Task OnInitializedAsync() { _units = await Store.GetUnitsAsync(); await RefreshAsync(); }
-    private async Task RefreshAsync() => _snapshot = await Store.GetSnapshotAsync();
+    private async Task RefreshAsync() => _snapshot = _previewActive ? await _previewStore!.GetSnapshotAsync() : await Store.GetSnapshotAsync();
     private async Task RunAsync(Func<Task> action)
     {
         if (_busy) return;
         _busy = true; _editorError = _movementError = null;
         try { await action(); }
-        catch (InvalidOperationException ex) { _feedback = ex.Message; _feedbackColor = "warning"; if (_draft is not null) _editorError = ex.Message; if (_movement is not null) _movementError = ex.Message; }
+        catch (InvalidOperationException ex) { _feedback = ex.Message; _feedbackColor = "warning"; if (_draft is not null) _editorError = ex.Message; if (_movement is not null) _movementError = ex.Message; if (_countDraft is not null) _countError = ex.Message; }
         finally { _busy = false; await RefreshAsync(); }
     }
-    private async Task NewItemAsync() { _editorError = null; _draft = new() { Sku = await Store.GetNextSkuAsync() }; }
+    private async Task NewItemAsync() { _editorError = null; _draft = new() { Sku = _previewActive ? await _previewStore!.GetNextSkuAsync() : await Store.GetNextSkuAsync() }; }
     private void EditItem(SupplyItemCard item) { _editorError = null; _draft = SupplyDraft.From(item); }
     private void OpenMovement(SupplyItemCard? item, SupplyMovementKind kind)
     {
@@ -63,7 +135,7 @@
         _feedbackColor = item.Active && item.Low ? item.Exhausted ? "danger" : "warning" : "success";
         _feedback = item.Active && item.Low ? $"{success} {item.Name}: {(item.Exhausted ? "agotado" : "stock bajo")} · {SupplyLabels.Quantity(item.Stock)} {SupplyLabels.Unit(item.Unit)}, mínimo {SupplyLabels.Quantity(item.Minimum)}." : success;
     }
-    private Task SaveItemAsync(SupplyDraft draft) => RunAsync(async () => { var item = await Store.SaveAsync(draft); _draft = null; NotifyStock(item, "Insumo guardado. Existencias e historial actualizados."); });
-    private Task SaveMovementAsync(SupplyMovementDraft draft) => RunAsync(async () => { var item = await Store.RegisterMovementAsync(draft); _movement = null; NotifyStock(item, $"{SupplyLabels.Kind(draft.Kind)} registrada por {Actor}."); });
-    private Task ToggleAsync(SupplyItemCard item) => RunAsync(async () => { await Store.SetActiveAsync(item.Id, item.Version, !item.Active); _feedbackColor = "success"; _feedback = item.Active ? "Insumo desactivado; su historial se conserva. Activa «Incluir inactivos» para reactivarlo." : "Insumo reactivado. Existencia e historial conservados."; });
+    private Task SaveItemAsync(SupplyDraft draft) => RunAsync(async () => { var item = _previewActive ? await _previewStore!.SaveAsync(draft, CountSessionStaff.Name) : await Store.SaveAsync(draft); _draft = null; NotifyStock(item, "Insumo guardado. Existencias e historial actualizados."); });
+    private Task SaveMovementAsync(SupplyMovementDraft draft) => RunAsync(async () => { var item = _previewActive ? await _previewStore!.RegisterMovementAsync(draft, CountSessionStaff.Name) : await Store.RegisterMovementAsync(draft); _movement = null; NotifyStock(item, $"{SupplyLabels.Kind(draft.Kind)} registrada por {Actor}."); });
+    private Task ToggleAsync(SupplyItemCard item) => RunAsync(async () => { if (_previewActive) await _previewStore!.SetActiveAsync(item.Id, item.Version, !item.Active); else await Store.SetActiveAsync(item.Id, item.Version, !item.Active); _feedbackColor = "success"; _feedback = item.Active ? "Insumo desactivado; su historial se conserva. Activa «Incluir inactivos» para reactivarlo." : "Insumo reactivado. Existencia e historial conservados."; });
 }

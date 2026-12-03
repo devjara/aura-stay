@@ -447,3 +447,56 @@ public enum ChatAuthor
     Staff,
     System
 }
+
+// ─────────────────────── Pedidos de Atención al huésped ───────────────────────
+//
+// Los enums de la pantalla (`CareState`, `CareChannel`, `CareBilling`,
+// `CareCategory`) se quedan donde están: son el modelo de vista que ya usan el
+// panel y el portal. Estos son los que se escriben en `ops.ServiceOrders`, y
+// viven aquí porque una entidad no puede depender de una carpeta de Features.
+
+/// <summary>En qué va un pedido de servicio a la unidad.</summary>
+/// <remarks>
+/// <c>Delivered</c> y <c>Cancelled</c> son terminales: lo entregado no se
+/// devuelve a proceso, y lo cancelado no revive. Deshacer una entrega es
+/// devolver dinero, y eso es otra operación con su propia autorización.
+/// </remarks>
+public enum ServiceOrderState
+{
+    Received,
+    InProgress,
+    Delivered,
+    Cancelled
+}
+
+/// <summary>Por dónde llegó el pedido.</summary>
+public enum ServiceOrderChannel
+{
+    /// <summary>Lo pidió el huésped desde el portal con su PIN.</summary>
+    Portal,
+
+    /// <summary>Lo levantó recepción por teléfono o en persona.</summary>
+    Phone
+}
+
+/// <summary>Cómo se paga un pedido.</summary>
+/// <remarks>
+/// <c>Room</c> suma al folio de la reserva al entregar; <c>OnDelivery</c>
+/// escribe además el cobro en <c>core.Payments</c>, así que el saldo no se
+/// mueve; <c>Free</c> no toca dinero.
+/// </remarks>
+public enum ServiceOrderBilling
+{
+    Room,
+    OnDelivery,
+    Free
+}
+
+/// <summary>De qué es la línea de un pedido, para repartir el trabajo.</summary>
+public enum ServiceCategory
+{
+    Food,
+    Spa,
+    Assistance,
+    Maintenance
+}

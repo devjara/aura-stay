@@ -507,3 +507,106 @@ public sealed class GuestPortalAccessConfiguration : IEntityTypeConfiguration<Gu
         b.HasOne(x => x.Booking).WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+// ─────────────────── ops: pedidos de servicio a la unidad ───────────────────
+
+public sealed class ServiceOrderConfiguration : IEntityTypeConfiguration<ServiceOrder>
+{
+    public void Configure(EntityTypeBuilder<ServiceOrder> b)
+    {
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.Code).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Channel).HasConversion(EnumMaps.ServiceOrderChannel).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Billing).HasConversion(EnumMaps.ServiceOrderBilling).HasMaxLength(20).IsRequired();
+        b.Property(x => x.State).HasConversion(EnumMaps.ServiceOrderState).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Notes).HasMaxLength(500).IsRequired();
+        b.Property(x => x.CancelReason).HasMaxLength(300);
+        b.Property(x => x.ChargeReference).HasMaxLength(40);
+        b.Property(x => x.Total).HasPrecision(12, 2);
+
+        b.Property(x => x.ScheduledAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.DeliveredAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.CancelledAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.RowVersion).IsRowVersion();
+
+        // El folio no se repite en una propiedad, y el comando del cliente no
+        // crea dos pedidos de la misma estancia: los dos índices son lo que
+        // sostiene la idempotencia, no la comprobación en C#, que pierde la
+        // carrera entre dos envíos simultáneos.
+        b.HasIndex(x => new { x.PropertyId, x.Code }).IsUnique();
+        b.HasIndex(x => new { x.PropertyId, x.BookingId, x.CommandId }).IsUnique();
+
+        // La bandeja lee por estancia y por fecha; el tablero, lo que sigue
+        // abierto en la propiedad.
+        b.HasIndex(x => new { x.BookingId, x.CreatedAtUtc });
+        b.HasIndex(x => new { x.PropertyId, x.State });
+
+        b.ToTable("ServiceOrders", "ops", t =>
+        {
+            t.HasCheckConstraint("CK_ServiceOrders_Total", "[Total] >= 0");
+
+            // Un pedido entregado con cargo a la estancia tiene que decir a
+            // qué folio se cargó: es la prueba del cargo.
+            t.HasCheckConstraint("CK_ServiceOrders_Charge",
+                "[ChargeReference] IS NULL OR [State] = 'delivered'");
+
+            // Lo cancelado lleva motivo, y lo que no está cancelado no lo
+            // lleva: un motivo suelto en un pedido vivo es un dato huérfano
+            // que alguien acabará enseñando.
+            t.HasCheckConstraint("CK_ServiceOrders_Cancel",
+                "([State] = 'cancelled' AND [CancelReason] IS NOT NULL AND [CancelledAtUtc] IS NOT NULL) "
+                + "OR ([State] <> 'cancelled' AND [CancelReason] IS NULL AND [CancelledAtUtc] IS NULL)");
+
+            // Entregado lleva hora de entrega, y solo entregado la lleva.
+            t.HasCheckConstraint("CK_ServiceOrders_Delivered",
+                "([State] = 'delivered' AND [DeliveredAtUtc] IS NOT NULL) "
+                + "OR ([State] <> 'delivered' AND [DeliveredAtUtc] IS NULL)");
+
+            // El cobro al entregar solo existe si se entregó.
+            t.HasCheckConstraint("CK_ServiceOrders_Payment",
+                "[PaymentId] IS NULL OR [State] = 'delivered'");
+        });
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+
+        // Restrict: una reserva con pedidos entregados es un folio con
+        // cargos. No se borra por detrás de la contabilidad.
+        b.HasOne(x => x.Booking).WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Restrict);
+
+        b.HasOne(x => x.Payment).WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.ClosedByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class ServiceOrderLineConfiguration : IEntityTypeConfiguration<ServiceOrderLine>
+{
+    public void Configure(EntityTypeBuilder<ServiceOrderLine> b)
+    {
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.CatalogKey).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(120).IsRequired();
+        b.Property(x => x.Category).HasConversion(EnumMaps.ServiceCategory).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Area).HasMaxLength(60).IsRequired();
+        b.Property(x => x.UnitPrice).HasPrecision(12, 2);
+        b.Property(x => x.LineTotal).HasPrecision(12, 2);
+
+        b.HasIndex(x => x.ServiceOrderId);
+
+        b.ToTable("ServiceOrderLines", "ops", t =>
+        {
+            t.HasCheckConstraint("CK_ServiceOrderLines_Quantity", "[Quantity] BETWEEN 1 AND 20");
+            t.HasCheckConstraint("CK_ServiceOrderLines_Price", "[UnitPrice] >= 0 AND [LineTotal] >= 0");
+        });
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+
+        // Cascade: una línea no significa nada sin su pedido.
+        b.HasOne(x => x.Order).WithMany(x => x.Lines).HasForeignKey(x => x.ServiceOrderId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

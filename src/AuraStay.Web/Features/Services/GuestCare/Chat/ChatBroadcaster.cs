@@ -2,8 +2,32 @@ using AuraStay.Web.Common.Domain;
 
 namespace AuraStay.Web.Features.Services.GuestCare.Chat;
 
+/// <summary>
+/// Qué clase de cambio avisa un <see cref="ChatEvent"/>.
+/// </summary>
+/// <remarks>
+/// Sin esto, un pedido que acaba de nacer y un PIN revocado llegaban igual
+/// (<c>ChatAuthor.System</c>), y quien escucha no podía decidir si suena la
+/// campana o no.
+/// </remarks>
+public enum ChatEventKind
+{
+    /// <summary>Un mensaje nuevo en el hilo.</summary>
+    Message,
+
+    /// <summary>El huésped pidió un servicio desde el portal.</summary>
+    OrderPlaced,
+
+    /// <summary>Recepción movió o canceló un pedido.</summary>
+    OrderUpdated,
+
+    /// <summary>El acceso del portal cambió: PIN nuevo, o la estancia dejó de estar en casa.</summary>
+    Session
+}
+
 /// <summary>Aviso de que un hilo cambió. Lleva ids, nunca el texto: quien lo recibe relee.</summary>
-public sealed record ChatEvent(Guid PropertyId, Guid BookingId, Guid MessageId, ChatAuthor Author, bool IsInternal);
+public sealed record ChatEvent(Guid PropertyId, Guid BookingId, Guid MessageId, ChatAuthor Author, bool IsInternal,
+    ChatEventKind Kind = ChatEventKind.Message);
 
 /// <summary>
 /// Reparte los avisos del chat a las pantallas abiertas: el panel y el portal.

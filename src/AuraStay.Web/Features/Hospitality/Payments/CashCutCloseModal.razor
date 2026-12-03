@@ -1,0 +1,89 @@
+<HardwareDialog Title="@(Draft.Kind == CashCutKind.Final ? "Cerrar turno y arquear caja (Corte Z)" : "Corte parcial (X)")" Size="modal-xl" OnClose="OnClose">
+    <ChildContent>
+        <form id="cash-cut-form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+            <fieldset disabled="@Busy" class="border-0 p-0 m-0">
+                @if (Error is not null) { <div class="alert alert-danger fs-12" role="alert">@Error</div> }
+                <div class="cash-tab-summary mb-3" aria-live="polite"><div><span>Efectivo contado</span><strong>@CashDisplay.Money(Draft.CountedCash)</strong></div><div><span>Esperado en caja</span><strong>@CashDisplay.Money(Shift.ExpectedCash)</strong></div><div class="bg-@CashDisplay.Tone(CashDifference)-transparent"><span>Diferencia de efectivo</span><strong>@CashDisplay.Difference(CashDifference)</strong></div></div>
+                <div class="nav nav-tabs cash-section-tabs mb-4" role="tablist" aria-label="Secciones del arqueo">
+                    <button id="cash-count-tab" type="button" class="nav-link @(_section == 0 ? "active" : "")" role="tab" aria-selected="@(_section == 0 ? "true" : "false")" aria-controls="cash-count-panel" @onclick="() => _section = 0"><i class="ri-money-dollar-box-line me-2" aria-hidden="true"></i>1. Efectivo</button>
+                    <button id="cash-banks-tab" type="button" class="nav-link @(_section == 1 ? "active" : "")" role="tab" aria-selected="@(_section == 1 ? "true" : "false")" aria-controls="cash-banks-panel" @onclick="() => _section = 1"><i class="ri-bank-line me-2" aria-hidden="true"></i>2. Bancos y POS @if (HasBankDifference) { <i class="ri-alert-line ms-2 text-warning" aria-label="Hay diferencias"></i> }</button>
+                    <button id="cash-responsibility-tab" type="button" class="nav-link @(_section == 2 ? "active" : "")" role="tab" aria-selected="@(_section == 2 ? "true" : "false")" aria-controls="cash-responsibility-panel" @onclick="() => _section = 2"><i class="ri-user-follow-line me-2" aria-hidden="true"></i>3. Responsables y cierre</button>
+                </div>
+                <div class="cash-tab-panels">
+                    <section id="cash-count-panel" role="tabpanel" aria-labelledby="cash-count-tab" hidden="@(_section != 0)"><fieldset class="border-0 p-0 m-0" disabled="@(_section != 0)">
+                        <div class="d-flex justify-content-between align-items-center mb-3"><h6 class="mb-0"><i class="ri-money-dollar-box-line text-primary me-2" aria-hidden="true"></i>Conteo físico de efectivo</h6><span class="badge bg-primary-transparent">MXN</span></div>
+                        <p class="text-muted fs-11 mb-3">Cuenta cada pieza. Usa Tab o Intro para pasar a la siguiente denominación.</p>
+                        <div class="row g-3"><div class="col-md-6"><section class="cash-count-section h-100"><h6 class="fs-12 mb-2"><i class="ri-bank-card-line me-1" aria-hidden="true"></i>Billetes</h6><CashDenominationTable Title="Conteo de billetes" Rows="@Draft.Denominations.Where(x => x.IsBill).ToArray()" OnChanged="RefreshTotals" /><div class="cash-section-subtotal"><span>Subtotal billetes</span><strong>@CashDisplay.Money(Draft.BillTotal)</strong></div></section></div>
+                        <div class="col-md-6"><section class="cash-count-section h-100"><h6 class="fs-12 mb-2"><i class="ri-coin-line me-1" aria-hidden="true"></i>Monedas</h6><CashDenominationTable Title="Conteo de monedas" Rows="@Draft.Denominations.Where(x => !x.IsBill).ToArray()" OnChanged="RefreshTotals" /><div class="cash-section-subtotal"><span>Subtotal monedas</span><strong>@CashDisplay.Money(Draft.CoinTotal)</strong></div></section></div></div>
+                    </fieldset></section>
+                    <section id="cash-banks-panel" role="tabpanel" aria-labelledby="cash-banks-tab" hidden="@(_section != 1)"><fieldset class="border-0 p-0 m-0" disabled="@(_section != 1)">
+                        <section class="cash-reconciliation mb-4">
+                            <h6><i class="ri-bank-line text-primary me-2" aria-hidden="true"></i>Bancos y terminal POS</h6>
+                            <p class="text-muted fs-11">Confirma transferencias en banco y compara la terminal con los vouchers físicos.</p>
+                            <div class="table-responsive"><table class="table table-sm align-middle cash-bank-table"><caption class="visually-hidden">Conciliación por método del turno</caption><thead><tr><th scope="col">Método</th><th scope="col" class="text-end">Esperado</th><th scope="col">Confirmado</th><th scope="col" class="text-end">Diferencia</th></tr></thead><tbody>
+                            @foreach (var bank in Shift.Banks)
+                            {
+                                var confirmed = Confirmed(bank);
+                                <tr><th scope="row" class="fw-normal fs-12">@bank.Label<small class="d-block text-muted">@(bank.Automatic ? "Webhook" : "Sistema")</small></th><td class="text-end cash-numeric fs-12">@CashDisplay.Money(bank.Expected)</td>
+                                    <td>@if (bank.Automatic) { <span class="cash-numeric fs-12">@CashDisplay.Money(bank.Expected)</span><span class="badge bg-success-transparent d-block mt-1">Automático</span> }
+                                        else {
+                                            <label class="visually-hidden" for="@($"cash-confirmed-{bank.Method}")">@(bank.Method == CashBankMethod.Transfer ? "Confirmado en banco" : "Suma de vouchers físicos")</label>
+                                            @if (bank.Method == CashBankMethod.Transfer) { <input id="cash-confirmed-Transfer" class="form-control form-control-sm cash-bank-input" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" @bind="Draft.TransferConfirmed" @bind:event="oninput" /> }
+                                            else { <input id="cash-confirmed-Pos" class="form-control form-control-sm cash-bank-input" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" @bind="Draft.PosConfirmed" @bind:event="oninput" /> }
+                                            <button type="button" class="btn btn-sm btn-success-light mt-1 cash-match" @onclick="() => Match(bank)"><i class="ri-check-line me-1" aria-hidden="true"></i>Igualar</button>
+                                        }</td><td class="text-end fs-12 text-@CashDisplay.Tone(confirmed - bank.Expected)">@CashDisplay.Money(confirmed - bank.Expected)</td></tr>
+                            }
+                            </tbody></table></div>
+                            @if (HasBankDifference) { <div class="alert alert-warning fs-12 mb-0" role="status"><i class="ri-alert-line me-1" aria-hidden="true"></i>Hay diferencias en transferencias o terminal POS. Revisa los comprobantes y registra el motivo.</div> }
+                        </section>
+                    </fieldset></section>
+                    <section id="cash-responsibility-panel" role="tabpanel" aria-labelledby="cash-responsibility-tab" hidden="@(_section != 2)"><fieldset class="border-0 p-0 m-0" disabled="@(_section != 2)">
+                        <section class="cash-responsibility-form">
+                            <h6><i class="ri-user-follow-line text-primary me-2" aria-hidden="true"></i>Responsables y entrega</h6>
+                            <div class="bg-light rounded p-3 fs-12 mb-3"><span class="text-muted d-block">Turno abierto por</span><strong>@Shift.OpenedBy.Name</strong> · @Shift.OpenedBy.At.ToString("dd/MM HH:mm")<small class="d-block text-muted mt-1">Registro desde la sesión de @CurrentStaff.Name</small></div>
+                            <label class="form-label fs-12" for="cash-counter">Contado y cerrado por</label><select id="cash-counter" class="form-select form-select-sm mb-2" @bind="Draft.CountedById" @bind:after="CounterChanged">@foreach (var person in Staff) { <option value="@person.Id">@person.Name@(person.Id == CurrentStaff.Id ? " · sesión actual" : "")</option> }</select>
+                            @if (Draft.CountedById != CurrentStaff.Id)
+                            {
+                                <label class="form-label fs-12" for="cash-counter-pin">PIN de mostrador <span class="text-muted">(opcional, 4 dígitos)</span></label><input id="cash-counter-pin" class="form-control form-control-sm" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" @bind="Draft.CounterPin" />
+                                <p class="text-muted fs-11 mt-1">Identidad declarada. La validación del PIN requiere conexión al servicio de personal; no se guarda el PIN.</p>
+                            }
+                            <label class="form-label fs-12 mt-2" for="cash-receiver">Recibido / Auditado por @(Draft.Kind == CashCutKind.Final ? "*" : "(opcional)")</label><select id="cash-receiver" class="form-select form-select-sm mb-3" required="@(Draft.Kind == CashCutKind.Final)" @bind="Draft.ReceiverId"><option value="">Selecciona un responsable</option>@foreach (var person in Staff.Where(x => x.Id != Draft.CountedById)) { <option value="@person.Id">@person.Name</option> }</select>
+                            <label class="form-label fs-12" for="cash-float">Fondo que queda para siguiente turno</label><div class="input-group input-group-sm mb-2"><span class="input-group-text">$</span><input id="cash-float" class="form-control" type="number" min="0" max="@Draft.CountedCash" step="0.01" inputmode="decimal" @bind="Draft.RetainedFloat" @bind:event="oninput" /><span class="input-group-text">MXN</span></div>
+                            <div class="d-flex justify-content-between gap-2 fs-12 bg-primary-transparent rounded p-3 mb-3"><span>@(Draft.Kind == CashCutKind.Final ? "Efectivo a retirar / entregar a gerencia" : "Retiro previsto al cierre Z")</span><strong>@CashDisplay.Money(Draft.Withdrawal)</strong></div>
+                            <label class="form-label fs-12" for="cash-notes">Observaciones / Motivo de diferencia @(HasDifference ? "*" : "(opcional)")</label><textarea id="cash-notes" class="form-control fs-12" rows="3" maxlength="1000" required="@HasDifference" @bind="Draft.Notes" @bind:event="oninput" placeholder="Explica las diferencias o agrega indicaciones de entrega."></textarea>
+                            @if (Draft.Kind == CashCutKind.Partial) { <p class="text-muted fs-11 mt-3 mb-0"><i class="ri-information-line me-1" aria-hidden="true"></i>El corte X guarda una fotografía acumulada. No cierra el turno ni ejecuta un retiro.</p> }
+                        </section>
+                    </fieldset></section>
+                </div>
+            </fieldset>
+        </form>
+    </ChildContent>
+    <Footer><button type="button" class="btn btn-light me-auto" disabled="@Busy" @onclick="OnClose"><i class="ri-close-line me-1" aria-hidden="true"></i>Cancelar</button>@if (_section > 0) { <button type="button" class="btn btn-light" disabled="@Busy" @onclick="() => _section--"><i class="ri-arrow-left-line me-1" aria-hidden="true"></i>Anterior</button> }<button type="submit" form="cash-cut-form" class="btn btn-primary" disabled="@Busy"><i class="@(_section < 2 ? "ri-arrow-right-line" : "ri-safe-2-line") me-1" aria-hidden="true"></i>@(Busy ? "Guardando…" : _section == 0 ? "Continuar a bancos" : _section == 1 ? "Continuar a responsables" : Draft.Kind == CashCutKind.Final ? "Confirmar cierre Z" : "Guardar corte X")</button></Footer>
+</HardwareDialog>
+@code {
+    [Parameter, EditorRequired] public CashShiftRow Shift { get; set; } = default!;
+    [Parameter, EditorRequired] public CashCutDraft Draft { get; set; } = default!;
+    [Parameter, EditorRequired] public CashStaffCard CurrentStaff { get; set; } = default!;
+    [Parameter] public IReadOnlyList<CashStaffCard> Staff { get; set; } = [];
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<CashCutDraft> OnSubmit { get; set; }
+    private int _section;
+    private decimal CashDifference => Draft.CountedCash - Shift.ExpectedCash;
+    private bool HasBankDifference => Shift.Banks.Any(x => Confirmed(x) != x.Expected);
+    private bool HasDifference => CashDifference != 0 || HasBankDifference;
+    private decimal Confirmed(CashBankRow row) => row.Method switch { CashBankMethod.Transfer => Draft.TransferConfirmed, CashBankMethod.Pos => Draft.PosConfirmed, _ => row.Expected };
+    private void Match(CashBankRow bank) { if (bank.Method == CashBankMethod.Transfer) Draft.TransferConfirmed = bank.Expected; else Draft.PosConfirmed = bank.Expected; }
+    private void RefreshTotals() => StateHasChanged();
+    private void CounterChanged()
+    {
+        Draft.CounterPin = "";
+        if (Draft.ReceiverId == Draft.CountedById) Draft.ReceiverId = "";
+    }
+    private Task SubmitAsync()
+    {
+        if (_section < 2) { _section++; return Task.CompletedTask; }
+        return OnSubmit.InvokeAsync(Draft);
+    }
+}

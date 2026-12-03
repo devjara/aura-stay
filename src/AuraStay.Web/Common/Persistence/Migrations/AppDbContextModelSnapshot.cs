@@ -278,6 +278,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<decimal>("ServicesAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -2086,6 +2090,172 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ServiceOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Billing")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ChargeReference")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid?>("ClosedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("CommandId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DeliveredAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("PaymentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime?>("ScheduledAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClosedByUserId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("PaymentId");
+
+                    b.HasIndex("BookingId", "CreatedAtUtc");
+
+                    b.HasIndex("PropertyId", "Code")
+                        .IsUnique();
+
+                    b.HasIndex("PropertyId", "State");
+
+                    b.HasIndex("PropertyId", "BookingId", "CommandId")
+                        .IsUnique();
+
+                    b.ToTable("ServiceOrders", "ops", t =>
+                        {
+                            t.HasCheckConstraint("CK_ServiceOrders_Cancel", "([State] = 'cancelled' AND [CancelReason] IS NOT NULL AND [CancelledAtUtc] IS NOT NULL) OR ([State] <> 'cancelled' AND [CancelReason] IS NULL AND [CancelledAtUtc] IS NULL)");
+
+                            t.HasCheckConstraint("CK_ServiceOrders_Charge", "[ChargeReference] IS NULL OR [State] = 'delivered'");
+
+                            t.HasCheckConstraint("CK_ServiceOrders_Delivered", "([State] = 'delivered' AND [DeliveredAtUtc] IS NOT NULL) OR ([State] <> 'delivered' AND [DeliveredAtUtc] IS NULL)");
+
+                            t.HasCheckConstraint("CK_ServiceOrders_Payment", "[PaymentId] IS NULL OR [State] = 'delivered'");
+
+                            t.HasCheckConstraint("CK_ServiceOrders_Total", "[Total] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ServiceOrderLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Area")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("CatalogKey")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("LineTotal")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ServiceOrderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PropertyId");
+
+                    b.HasIndex("ServiceOrderId");
+
+                    b.ToTable("ServiceOrderLines", "ops", t =>
+                        {
+                            t.HasCheckConstraint("CK_ServiceOrderLines_Price", "[UnitPrice] >= 0 AND [LineTotal] >= 0");
+
+                            t.HasCheckConstraint("CK_ServiceOrderLines_Quantity", "[Quantity] BETWEEN 1 AND 20");
+                        });
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.StorageRack", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3328,6 +3498,57 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ServiceOrder", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Booking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ClosedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Payment", "Payment")
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("Payment");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ServiceOrderLine", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.ServiceOrder", "Order")
+                        .WithMany("Lines")
+                        .HasForeignKey("ServiceOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.StorageRack", b =>
                 {
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
@@ -3551,6 +3772,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Restaurant", b =>
                 {
                     b.Navigation("Schedules");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ServiceOrder", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Unit", b =>

@@ -1,9 +1,14 @@
 ﻿@page "/hospitality/payments"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPayments)]
+@page "/operacion/pagos"
 @using System.Globalization
 @using System.Text
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@implements IAsyncDisposable
 @inject PaymentService Store
 @inject IJSRuntime Js
+@inject AuthenticationStateProvider AuthState
 
 @*
     Vista de Pagos y cortes (Features/Hospitality/Payments).
@@ -18,10 +23,9 @@
     foráneas en Restrict que impiden que una fila de dinero se borre por
     arrastre—.
 
-    La ruta es /hospitality/payments y no la que pedía el SPEC
-    (/operacion/pagos): el menú ya la declaraba así y las diez rutas del
-    módulo son en inglés. La migaja sí dice «Operación», que es el grupo del
-    menú donde vive.
+    El menú conserva /hospitality/payments; /operacion/pagos es un alias
+    de esta misma vista. Los movimientos usan SQL y los cortes de turno
+    tienen un contrato mock independiente, pendiente de persistencia.
 
     Dos cosas la separan de las demás vistas del módulo:
 
@@ -47,12 +51,14 @@
                 Control de cobros de hospedaje, anticipos, saldos en recepción y reembolsos.
             </span>
         </div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
             <ol class="breadcrumb mb-0">
                 <li class="breadcrumb-item"><a href="javascript:void(0);">Operación</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Pagos</li>
             </ol>
 
+            @if (_paymentTab == 0)
+            {
             <button type="button" class="btn btn-light btn-sm"
                     disabled="@(_movements.Count == 0)"
                     title="@(_movements.Count == 0 ? "No hay movimientos que exportar" : "Descargar el corte en CSV")"
@@ -63,6 +69,7 @@
             <button type="button" class="btn btn-primary btn-sm" @onclick="() => _showRegister = true">
                 <i class="ti ti-plus me-1"></i>Registrar pago
             </button>
+            }
         </div>
     </div>
 </div>
@@ -77,6 +84,13 @@
     </div>
 }
 
+<div class="card custom-card payment-section-nav mb-3"><div class="nav nav-tabs gap-2 p-2 border-0" role="tablist" aria-label="Pagos y cortes">
+    <button id="payment-movements-tab" type="button" class="nav-link @(_paymentTab == 0 ? "active" : "")" role="tab" aria-selected="@(_paymentTab == 0 ? "true" : "false")" aria-controls="payment-movements-panel" disabled="@_switchingTab" @onclick="() => ChangePaymentTabAsync(0)"><i class="ri-exchange-dollar-line me-1" aria-hidden="true"></i>Movimientos de pagos</button>
+    <button id="payment-shifts-tab" type="button" class="nav-link @(_paymentTab == 1 ? "active" : "")" role="tab" aria-selected="@(_paymentTab == 1 ? "true" : "false")" aria-controls="payment-shifts-panel" disabled="@_switchingTab" @onclick="() => ChangePaymentTabAsync(1)"><i class="ri-safe-2-line me-1" aria-hidden="true"></i>Cortes de turno y caja</button>
+</div></div>
+@if (_paymentTab == 0)
+{
+<section id="payment-movements-panel" role="tabpanel" aria-labelledby="payment-movements-tab">
 <PaymentKpiRow Kpis="_kpis" Period="_filter.Period" />
 
 <PaymentMethodStrip Cuts="_cuts"
@@ -117,8 +131,97 @@ else
              Refundable="_refundable"
              OnClose="() => _showRefund = false"
              OnSubmit="RefundAsync" />
+</section>
+}
+else
+{
+    <section id="payment-shifts-panel" role="tabpanel" aria-labelledby="payment-shifts-tab">
+        <CashShiftPanel Snapshot="_cashSnapshot" OnCount="OpenCashCountAsync" OnDetail="@(cut => _cashDetail = cut)" OnTicket="ShowCashTicket" />
+    </section>
+}
+@if (_cashDraft is { } cashDraft && _cashSnapshot.Active is { } activeShift)
+{
+    <CashCutCloseModal Shift="activeShift" Draft="cashDraft" Staff="_cashSnapshot.Staff" CurrentStaff="_cashStaff" Busy="_cashBusy" Error="@_cashError" OnClose="CloseCashCount" OnSubmit="SaveCashCutAsync" />
+}
+@if (_cashDetail is { } detailCut)
+{
+    <CashCutDetailModal Cut="detailCut" OnClose="() => _cashDetail = null" OnTicket="ShowCashTicket" />
+}
+@if (_cashTicket is { } ticketCut)
+{
+    <CashCutTicketModal Cut="ticketCut" OnClose="() => _cashTicket = null" OnPrint="PrintCashTicketAsync" />
+}
 
 @code {
+    private int _paymentTab;
+    private bool _switchingTab;
+    private async Task ChangePaymentTabAsync(int tab)
+    {
+        if (_switchingTab || tab == _paymentTab) return;
+        _switchingTab = true;
+        try
+        {
+            await ReloadAsync();
+            // El monitor conserva su fuente de vista previa hasta que exista el contrato de turnos.
+            if (tab == 1) _cashSnapshot = await _cashStore.GetSnapshotAsync(_cashStaff);
+            _paymentTab = tab;
+        }
+        catch (Exception)
+        {
+            _banner = new("No se pudieron actualizar los pagos. Inténtalo de nuevo antes de revisar el corte.", "warning", "ri-alert-line");
+        }
+        finally { _switchingTab = false; _loading = false; }
+    }
+    private readonly CashShiftMockService _cashStore = new();
+    private CashShiftSnapshot _cashSnapshot = new(null, [], []);
+    private CashStaffCard _cashStaff = new("session", "Usuario actual");
+    private CashCutDraft? _cashDraft;
+    private CashCutRow? _cashDetail, _cashTicket;
+    private string? _cashError;
+    private bool _cashBusy;
+    private IJSObjectReference? _cashKeyboard;
+
+    private async Task OpenCashCountAsync(CashCutKind kind)
+    {
+        _cashError = null;
+        _cashDraft = await _cashStore.CreateDraftAsync(kind);
+    }
+    private void CloseCashCount()
+    {
+        if (_cashBusy) return;
+        if (_cashDraft is not null) _cashDraft.CounterPin = "";
+        _cashDraft = null; _cashError = null;
+    }
+    private async Task SaveCashCutAsync(CashCutDraft draft)
+    {
+        if (_cashBusy) return;
+        _cashBusy = true; _cashError = null;
+        try
+        {
+            var saved = await _cashStore.SaveAsync(draft);
+            _cashSnapshot = await _cashStore.GetSnapshotAsync(_cashStaff);
+            _cashDraft = null; _cashDetail = saved;
+        }
+        catch (InvalidOperationException ex) { _cashError = ex.Message; }
+        finally { _cashBusy = false; }
+    }
+    private void ShowCashTicket(CashCutRow cut) { _cashDetail = null; _cashTicket = cut; }
+    private Task PrintCashTicketAsync() => Js.InvokeVoidAsync("auraStayPrint", "cash-cut-ticket").AsTask();
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_cashDraft is not null && _cashKeyboard is null)
+        {
+            _cashKeyboard = await Js.InvokeAsync<IJSObjectReference>("import", "./js/cash-count.js");
+            await _cashKeyboard.InvokeVoidAsync("mount");
+        }
+    }
+    public async ValueTask DisposeAsync()
+    {
+        if (_cashDraft is not null) _cashDraft.CounterPin = "";
+        if (_cashKeyboard is null) return;
+        try { await _cashKeyboard.InvokeVoidAsync("unmount"); await _cashKeyboard.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
     private PaymentFilter _filter = new();
 
     /// <summary>Todo el libro. El filtro trabaja en memoria sobre esto.</summary>
@@ -154,7 +257,13 @@ else
     /// </remarks>
     private DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
 
-    protected override Task OnInitializedAsync() => ReloadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        _cashStaff = new(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "session", user.FindFirstValue(AuraStay.Web.Common.Security.AuthClaims.FullName) ?? user.Identity?.Name ?? "Usuario actual");
+        _cashSnapshot = await _cashStore.GetSnapshotAsync(_cashStaff);
+        await ReloadAsync();
+    }
 
     private async Task ReloadAsync()
     {

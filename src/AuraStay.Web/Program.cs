@@ -112,12 +112,35 @@ namespace AuraStay.Web
             // abajo por la sobrecarga que recibe el proveedor de servicios.
             builder.Services.AddSingleton<SecurityStampInterceptor>();
 
-            builder.Services.AddDbContext<AppDbContext>((services, options) =>
+            void ConfigureDb(IServiceProvider services, DbContextOptionsBuilder options) =>
                 options
                     .UseSqlServer(
                         builder.Configuration.GetConnectionString("AuraStay"),
                         sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", "core"))
-                    .AddInterceptors(services.GetRequiredService<SecurityStampInterceptor>()));
+                    .AddInterceptors(services.GetRequiredService<SecurityStampInterceptor>());
+
+            builder.Services.AddDbContext<AppDbContext>(ConfigureDb);
+
+            // ── Un contexto aparte para quien consulta fuera del turno de la
+            //    pantalla ──
+            //
+            // `AddDbContext` da un contexto scoped, y en Blazor Server eso es
+            // uno por circuito: el mismo para la pagina y para todo lo que
+            // viva en el layout. La campana de la barra superior consulta por
+            // su cuenta -al iniciar, cada 60 s y cuando el huesped escribe-,
+            // asi que antes o despues cae en medio de una consulta de la
+            // pagina y EF levanta «A second operation was started on this
+            // context instance». Pasaba de verdad: quedo anotado en la
+            // bitacora del frontend al abrir Pagos.
+            //
+            // La fabrica es `Scoped` y no `Singleton` a proposito: asi los
+            // contextos que crea siguen resolviendo `ITenantContext` del
+            // circuito. Con un ambito nuevo -el apaño de `CreateScope()`-
+            // `SessionTenantContext` nace sin `PrincipalAccessor`, `PropertyId`
+            // sale null y los filtros globales no fallan: devuelven cero
+            // filas. Una campana vacia sin un solo error en el log es peor que
+            // una campana desactualizada.
+            builder.Services.AddDbContextFactory<AppDbContext>(ConfigureDb, ServiceLifetime.Scoped);
 
             // ── Autenticacion: ASP.NET Core Identity con cookie HttpOnly ──
             //
@@ -377,7 +400,13 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddScoped<IChatMessageStore, SqlChatMessageStore>();
             builder.Services.AddScoped<GuestCareChatService>();
             builder.Services.AddScoped<GuestPortalService>();
-            builder.Services.AddSingleton<AuraStay.Web.Features.Services.GuestCare.Services.GuestOrderMemoryStore>();
+
+            // Lo que el huésped pide entra al centro de notificaciones por
+            // aquí, para que la campana del panel suene y lo recuerde.
+            builder.Services.AddScoped<GuestCareAlertService>();
+            // Scoped y no singleton: ya no guarda pedidos en memoria, los lee
+            // y los escribe en `ops.ServiceOrders` con el contexto del ámbito.
+            builder.Services.AddScoped<AuraStay.Web.Features.Services.GuestCare.Services.GuestOrderStore>();
             builder.Services.AddScoped<AuraStay.Web.Features.Services.GuestCare.Services.GuestOrderService>();
             builder.Services.AddHostedService<ChatArchiveService>();
 

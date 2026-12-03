@@ -4,7 +4,7 @@ using AuraStay.Web.Features.Hospitality.Supplies.Models;
 namespace AuraStay.Web.Features.Hospitality.Supplies.Services;
 
 /// <summary>Inventario ligero por página. Cada cambio de saldo conserva su movimiento.</summary>
-public sealed class SupplyMockService
+public sealed partial class SupplyMockService
 {
     private readonly object _gate = new();
     private readonly List<SupplyItemCard> _items = [];
@@ -13,11 +13,18 @@ public sealed class SupplyMockService
     private readonly IReadOnlyList<string> _units;
     private readonly TimeProvider _clock;
     private DateTimeOffset Now => _clock.GetUtcNow();
-    public SupplyMockService(IReadOnlyList<string>? units = null, TimeProvider? clock = null)
+    public SupplyMockService(IReadOnlyList<string>? units = null, TimeProvider? clock = null, SupplySnapshot? initialSnapshot = null)
     {
         _units = units ?? [];
         _clock = clock ?? TimeProvider.System;
         Seed();
+        if (initialSnapshot is not null)
+        {
+            _items.Clear(); _items.AddRange(initialSnapshot.Items);
+            _movements.Clear(); _movements.AddRange(initialSnapshot.Movements);
+            _purchases.Clear(); _purchases.AddRange(initialSnapshot.Purchases);
+        }
+        SeedCountHistory();
     }
     public Task<SupplySnapshot> GetSnapshotAsync()
     {

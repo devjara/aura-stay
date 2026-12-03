@@ -187,6 +187,54 @@ public sealed class BookingService : IBookingStore
         return mapped[0];
     }
 
+    /// <summary>
+    /// Los pedidos de servicio que ya se cargaron al folio de una reserva.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Solo los entregados <b>con</b> referencia de cargo: la referencia es la
+    /// prueba de que el importe se escribió en la reserva. Un pedido en
+    /// proceso, uno cancelado o una cortesía no están en el folio y no se
+    /// enseñan como si lo estuvieran.
+    /// </para>
+    /// <para>
+    /// Consulta aparte y no un <c>Include</c> de la reserva: la tabla de
+    /// reservas no enseña esto, y pedir las líneas de cada pedido de cada fila
+    /// de la lista sería un recorrido entero para una columna que no existe.
+    /// Lo llama quien abre el detalle.
+    /// </para>
+    /// </remarks>
+    public async Task<IReadOnlyList<BookingServiceCharge>> GetServiceChargesAsync(
+        Guid bookingId,
+        CancellationToken ct = default)
+    {
+        var rows = await _db.ServiceOrders
+            .AsNoTracking()
+            .Where(o => o.BookingId == bookingId
+                && o.State == D.ServiceOrderState.Delivered
+                && o.ChargeReference != null)
+            .OrderBy(o => o.DeliveredAtUtc)
+            .Select(o => new
+            {
+                o.Code,
+                o.Total,
+                o.DeliveredAtUtc,
+                o.PaymentId,
+                Lines = o.Lines.OrderBy(l => l.Name).Select(l => new { l.Quantity, l.Name }).ToList()
+            })
+            .ToListAsync(ct);
+
+        return
+        [
+            .. rows.Select(o => new BookingServiceCharge(
+                o.Code,
+                string.Join(" · ", o.Lines.Select(l => $"{l.Quantity}× {l.Name}")),
+                o.Total,
+                DateOnly.FromDateTime(o.DeliveredAtUtc!.Value),
+                o.PaymentId is not null))
+        ];
+    }
+
     // ───────────────────────── Comandos ─────────────────────────
 
     public async Task<Booking?> TransitionAsync(
@@ -256,9 +304,52 @@ public sealed class BookingService : IBookingStore
             target,
             _user.Id?.ToString() ?? "sesion sin usuario");
 
-        if (_chat is not null && target != BookingStatus.CheckedIn)
-            await _chat.PublishAsync(new(row.PropertyId, row.Id, Guid.Empty, D.ChatAuthor.System, false));
+        if (target != BookingStatus.CheckedIn)
+        {
+            await RevokePortalAccessAsync(row, ct);
+
+            if (_chat is not null)
+                await _chat.PublishAsync(new(row.PropertyId, row.Id, Guid.Empty, D.ChatAuthor.System, false,
+                    AuraStay.Web.Features.Services.GuestCare.Chat.ChatEventKind.Session));
+        }
+
         return await SingleAsync(row, ct);
+    }
+
+    /// <summary>
+    /// Borra el acceso al portal de una reserva que deja de estar en casa.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>El PIN muere con la estancia.</b> Sin esto el hash se queda en
+    /// <c>guest.GuestPortalAccess</c> para siempre: hoy lo tapa la condición de
+    /// <c>checked_in</c> del portal, pero cualquier arreglo de estado en la base
+    /// —o un «deshacer check-out» que algún día se añada— volvería a abrir la
+    /// puerta con el papelito que el huésped se llevó. Borrada la fila no hay
+    /// nada que verificar.
+    /// </para>
+    /// <para>
+    /// Va después de guardar la transición y fuera de su transacción, a
+    /// propósito: si falla, el check-out ya está hecho y el portal sigue
+    /// cerrado por estado, así que solo se avisa al registro. Lo que no puede
+    /// pasar es que un fallo al limpiar deje la salida sin registrar.
+    /// </para>
+    /// </remarks>
+    private async Task RevokePortalAccessAsync(E.Booking row, CancellationToken ct)
+    {
+        try
+        {
+            var revoked = await _db.GuestPortalAccess
+                .Where(a => a.BookingId == row.Id && a.PropertyId == row.PropertyId)
+                .ExecuteDeleteAsync(ct);
+
+            if (revoked > 0)
+                _log.LogInformation("Reserva {Codigo}: acceso al portal revocado al dejar de estar en casa.", row.BookingCode);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.LogError(ex, "Reserva {Codigo}: no se pudo borrar el acceso al portal. El portal sigue cerrado por estado, pero el hash del PIN quedó en la base.", row.BookingCode);
+        }
     }
 
     public async Task<Booking?> RegisterPaymentAsync(

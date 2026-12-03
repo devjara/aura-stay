@@ -1,0 +1,69 @@
+<HardwareDialog Title="Conteo físico rápido de bodega" Size="modal-xl" OnClose="CloseAsync">
+    <ChildContent>
+        <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap mb-3"><span class="badge bg-info-transparent"><i class="ri-flask-line me-1" aria-hidden="true"></i>Vista previa de conteo</span><div class="nav nav-pills gap-1" role="tablist" aria-label="Conteo de bodega"><button id="supply-count-capture-tab" type="button" class="nav-link py-1 px-2 fs-12 @(!_history ? "active" : "")" role="tab" aria-selected="@(!_history ? "true" : "false")" aria-controls="supply-count-capture-panel" @onclick="() => _history = false"><i class="ri-clipboard-check-line me-1" aria-hidden="true"></i>Captura rápida</button><button id="supply-count-history-tab" type="button" class="nav-link py-1 px-2 fs-12 @(_history ? "active" : "")" role="tab" aria-selected="@(_history ? "true" : "false")" aria-controls="supply-count-history-panel" @onclick="() => _history = true"><i class="ri-history-line me-1" aria-hidden="true"></i>Historial de conteos <span class="badge bg-light text-muted ms-1">@History.Count</span></button></div></div>
+        @if (Error is not null) { <div class="alert alert-danger fs-12" role="alert">@Error</div> }
+        @if (_blindReview && !Draft.Blind) { <div class="alert alert-info py-2 fs-12" role="status"><i class="ri-scales-3-line me-1" aria-hidden="true"></i>Captura ciega terminada. Revisa las diferencias y completa sus motivos antes de confirmar los ajustes.</div> }
+        <section id="supply-count-capture-panel" role="tabpanel" aria-labelledby="supply-count-capture-tab" hidden="@_history">
+            <form id="supply-count-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+                <fieldset class="border-0 p-0 m-0" disabled="@(Busy || _history)">
+                    <div class="supply-count-context mb-3">
+                        <div><label class="form-label fs-11" for="supply-count-location">Bodega / Ubicación</label><select id="supply-count-location" class="form-select form-select-sm" @bind="Draft.Location"><option value="">Todas las bodegas</option>@foreach (var location in Enum.GetValues<SupplyLocation>()) { <option value="@location">@SupplyLabels.Location(location)</option> }</select></div>
+                        <div><label class="form-label fs-11" for="supply-count-category">Categoría</label><select id="supply-count-category" class="form-select form-select-sm" @bind="Draft.Category"><option value="">Todas las categorías</option>@foreach (var category in Enum.GetValues<SupplyCategory>()) { <option value="@category">@SupplyLabels.Category(category)</option> }</select></div>
+                        <div><label class="form-label fs-11" for="supply-count-staff">Responsable del conteo</label><select id="supply-count-staff" class="form-select form-select-sm" @bind="Draft.CounterId" @bind:after="CounterChanged">@foreach (var staff in Staff) { <option value="@staff.Id">@staff.Name@(staff.Id == CurrentStaff.Id ? " · tú" : "")</option> }</select></div>
+                        <div class="supply-count-pin"><label class="form-label fs-11" for="supply-count-pin">PIN opcional</label><input id="supply-count-pin" class="form-control form-control-sm" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" aria-label="PIN opcional de cuatro dígitos" @bind="Draft.CounterPin" /></div>
+                        <div class="d-flex gap-2 align-items-end flex-wrap"><button type="button" class="btn btn-sm btn-success-light" disabled="@(Draft.Blind || Draft.Visible.Count == 0)" title="@(Draft.Blind ? "Desactiva el conteo ciego para igualar al sistema" : "Rellena únicamente las filas visibles")" @onclick="MatchVisible"><i class="ri-check-double-line me-1" aria-hidden="true"></i>Igualar al sistema</button><button type="button" class="btn btn-sm btn-light" disabled="@(Draft.Visible.Count == 0)" @onclick="PrintAsync"><i class="ri-printer-line me-1" aria-hidden="true"></i>Hoja para imprimir</button></div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3"><div class="form-check form-switch mb-0"><input id="supply-count-blind" type="checkbox" class="form-check-input" @bind="Draft.Blind" @bind:after="BlindChanged" /><label for="supply-count-blind" class="form-check-label fs-12"><i class="ri-eye-off-line me-1" aria-hidden="true"></i>Conteo ciego</label></div><small class="text-muted fs-11">PIN e identidad declarados; validación de personal pendiente de backend.</small></div>
+                    <div class="row g-2 mb-3" aria-live="polite">
+                        <div class="col-4"><div class="supply-count-mini"><span class="bg-primary-transparent supply-count-mini-icon"><i class="ri-clipboard-check-line" aria-hidden="true"></i></span><div><span class="text-muted fs-11 d-block">Insumos capturados</span><strong>@Draft.Visible.Count(x => x.Counted.HasValue) / @Draft.Visible.Count capturados</strong></div></div></div>
+                        <div class="col-4"><div class="supply-count-mini"><span class="bg-@(Draft.Blind ? "light" : Draft.Visible.Any(x => x.HasDifference) ? "warning" : "success")-transparent supply-count-mini-icon"><i class="ri-scales-3-line" aria-hidden="true"></i></span><div><span class="text-muted fs-11 d-block">Con diferencia</span><strong>@(Draft.Blind ? "Oculto en conteo ciego" : Draft.Visible.Count(x => x.HasDifference).ToString())</strong></div></div></div>
+                        <div class="col-4"><div class="supply-count-mini"><span class="bg-light supply-count-mini-icon"><i class="ri-money-dollar-circle-line" aria-hidden="true"></i></span><div><span class="text-muted fs-11 d-block">Impacto neto estimado</span><strong class="@(Draft.Blind ? "text-muted" : VisibleImpact < 0 ? "text-danger" : VisibleImpact > 0 ? "text-success" : "text-muted")">@(Draft.Blind ? "Oculto en conteo ciego" : SupplyCountLabels.Impact(VisibleImpact))</strong></div></div></div>
+                    </div>
+                    @if (Draft.CapturedOutsideFilter > 0) { <div class="alert alert-info fs-12 py-2"><i class="ri-filter-3-line me-1" aria-hidden="true"></i>@Draft.CapturedOutsideFilter insumos capturados fuera de estos filtros también se incluirán al cerrar. <button type="button" class="btn btn-sm btn-info-light ms-1" @onclick="ShowAll"><i class="ri-eye-line me-1" aria-hidden="true"></i>Ver todos</button></div> }
+                    <div class="table-responsive supply-count-capture-table"><table class="table table-hover align-middle mb-0"><caption class="visually-hidden">Captura de existencias físicas por insumo</caption><thead><tr><th scope="col">Insumo / SKU</th><th scope="col">Bodega</th>@if (!Draft.Blind) { <th scope="col" class="text-end">Stock sistema</th> }<th scope="col">Conteo físico</th>@if (!Draft.Blind) { <th scope="col">Diferencia</th><th scope="col" class="text-end">Impacto ($)</th> }<th scope="col">Motivo / Observación</th></tr></thead><tbody>
+                    @foreach (var row in Draft.Visible)
+                    {
+                        <tr @key="row.Item.Id"><th scope="row" class="fw-normal"><strong class="d-block fs-12">@row.Item.Name</strong><span class="d-block fs-11 text-muted"><code>@row.Item.Sku</code> · @SupplyLabels.Unit(row.Item.Unit)</span></th><td><span class="badge bg-light text-muted fw-normal">@SupplyLabels.Location(row.Item.Location)</span></td>@if (!Draft.Blind) { <td class="text-end fs-12 cash-numeric">@SupplyLabels.Quantity(row.Item.Stock)</td> }
+                            <td><input id="@($"supply-count-value-{row.Item.Id:N}")" class="form-control form-control-sm supply-count-quantity" type="number" min="0" max="1000000" step="any" inputmode="decimal" placeholder="Sin contar" data-supply-count aria-label="@($"Conteo físico de {row.Item.Name}")" @bind="row.Counted" @bind:event="oninput" /></td>
+                            @if (!Draft.Blind) { <td><span class="badge bg-@SupplyCountLabels.Tone(row.Difference)-transparent @(row.Difference is null ? "text-muted" : "")">@SupplyCountLabels.Difference(row.Difference)</span></td><td class="text-end fs-12 cash-numeric @(row.Impact < 0 ? "text-danger" : row.Impact > 0 ? "text-success" : "text-muted")">@(row.Counted is null ? "—" : SupplyCountLabels.Impact(row.Impact ?? 0))@if (row.Item.UnitCost is null && row.Counted.HasValue) { <small class="d-block text-muted">Sin costo de referencia</small> }</td> }
+                            <td><input class="form-control form-control-sm supply-count-reason @(!Draft.Blind && row.HasDifference && string.IsNullOrWhiteSpace(row.Reason) ? "border-warning" : "")" aria-label="@($"Motivo de la diferencia de {row.Item.Name}")" placeholder="@(Draft.Blind ? "Observación de bodega" : row.HasDifference ? "Motivo obligatorio" : "Opcional")" required="@(!Draft.Blind && row.HasDifference)" maxlength="500" @bind="row.Reason" @bind:event="oninput" /></td></tr>
+                    }
+                    @if (Draft.Visible.Count == 0) { <tr><td colspan="7" class="text-muted text-center py-4">No hay insumos activos con estos filtros.</td></tr> }
+                    </tbody></table></div>
+                    @if (Draft.Blind) { <p class="text-muted fs-11 mt-2 mb-0">El conteo ciego oculta saldos, diferencias e importes. Puedes anotar el motivo de cualquier incidencia antes de conciliar.</p> }
+                </fieldset>
+            </form>
+        </section>
+        <section id="supply-count-history-panel" role="tabpanel" aria-labelledby="supply-count-history-tab" hidden="@(!_history)">
+            <SupplyCountHistory Rows="History" />
+        </section>
+    </ChildContent>
+    <Footer><div class="supply-count-footer-note text-muted fs-11 me-auto">Solo se generarán movimientos de ajuste para los insumos con diferencia; los campos vacíos conservarán su existencia actual.</div><button type="button" class="btn btn-light" disabled="@Busy" @onclick="CloseAsync"><i class="ri-close-line me-1" aria-hidden="true"></i>Cerrar</button>@if (!_history) { <button type="submit" form="supply-count-form" class="btn btn-primary" disabled="@(Busy || Draft.Captured.Count == 0)"><i class="ri-check-line me-1" aria-hidden="true"></i>@(Busy ? "Aplicando…" : Draft.Blind ? "Conciliar y cerrar conteo" : Draft.AdjustmentCount == 0 ? "Confirmar conteo sin diferencias" : $"Aplicar {Draft.AdjustmentCount} ajustes y cerrar conteo")</button> }</Footer>
+</HardwareDialog>
+@code {
+    [Parameter, EditorRequired] public SupplyCountDraft Draft { get; set; } = default!;
+    [Parameter, EditorRequired] public SupplyCountStaff CurrentStaff { get; set; } = default!;
+    [Parameter] public IReadOnlyList<SupplyCountStaff> Staff { get; set; } = [];
+    [Parameter] public IReadOnlyList<SupplyCountHistoryRow> History { get; set; } = [];
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<SupplyCountDraft> OnSave { get; set; }
+    [Parameter] public EventCallback<SupplyCountPrintRequest> OnPrint { get; set; }
+    private bool _history;
+    private bool _blindReview;
+    private decimal VisibleImpact => Draft.Visible.Sum(x => x.Impact ?? 0);
+    private void MatchVisible() { if (!Draft.Blind) foreach (var row in Draft.Visible) row.Counted = row.Item.Stock; }
+    private void ShowAll() { Draft.Location = Draft.Category = ""; }
+    private void CounterChanged() => Draft.CounterPin = "";
+    private void BlindChanged() { Draft.WasBlind |= Draft.Blind; _blindReview = false; }
+    private Task CloseAsync() => Busy ? Task.CompletedTask : OnClose.InvokeAsync();
+    private Task PrintAsync() => OnPrint.InvokeAsync(new(Draft, Staff.First(x => x.Id == Draft.CounterId)));
+    private Task SaveAsync()
+    {
+        // La conciliación final revela los faltantes para pedir su motivo sin sesgar la captura.
+        if (Draft.Blind && Draft.AdjustmentCount > 0) { Draft.WasBlind = true; Draft.Blind = false; _blindReview = true; ShowAll(); return Task.CompletedTask; }
+        if (Draft.Captured.Any(x => x.HasDifference && string.IsNullOrWhiteSpace(x.Reason))) ShowAll();
+        return OnSave.InvokeAsync(Draft);
+    }
+}

@@ -1,0 +1,30 @@
+@* Lo que diga esta etiqueta tiene que estar escrito en la base, no supuesto. *@
+<span class="badge bg-@Color-transparent" title="@Hint">@Label</span>
+
+@code {
+    [Parameter, EditorRequired] public CareOrderRow Order { get; set; } = default!;
+
+    // `ChargeReference` y `PaymentId` los escribe la entrega, en la misma
+    // transacción que mueve el folio. Son la prueba: sin ellos la etiqueta
+    // habla de lo que va a pasar, nunca de lo que pasó.
+    private bool Charged => Order.ChargeReference is not null;
+    private bool Collected => Order.PaymentId is not null;
+
+    private string Label => Order.State == CareState.Cancelled ? "Cancelado · Sin cargo"
+        : Order.Total == 0 || Order.Billing == CareBilling.Free ? "Sin costo / Cortesía"
+        : Collected ? "Cobrado al entregar"
+        : Charged ? "Cargado al folio"
+        : Order.Billing == CareBilling.Room ? "Por cargar al folio" : "Cobrar al entregar";
+
+    private string Color => Order.State == CareState.Cancelled ? "danger"
+        : Order.Total == 0 || Order.Billing == CareBilling.Free ? "dark"
+        : Collected || Charged ? "success"
+        : Order.Billing == CareBilling.OnDelivery ? "warning" : "info";
+
+    private string Hint => Order.State == CareState.Cancelled ? "El pedido se canceló antes de entregarse: no hay cargo."
+        : Order.Total == 0 || Order.Billing == CareBilling.Free ? "Sin importe: no toca el folio."
+        : Collected ? $"Cobro registrado en Pagos y cortes al entregar. Cargo {Order.ChargeReference} en el folio."
+        : Charged ? $"Cargo {Order.ChargeReference} escrito en el folio de la reserva. Se liquida con el resto de la estancia."
+        : Order.Billing == CareBilling.Room ? "Al entregar se cargará una sola vez al folio de la reserva."
+        : "Al entregar se cargará al folio; el cobro en el momento se registra en recepción.";
+}

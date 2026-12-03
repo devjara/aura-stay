@@ -1,3 +1,5 @@
+using AuraStay.Web.Common.Domain;
+
 namespace AuraStay.Web.Features.Services.GuestCare.Models;
 
 public enum CareCategory { Food, Spa, Assistance, Maintenance }
@@ -22,7 +24,13 @@ public sealed record InHouseStay(Guid Id, string Unit, string Guest, string Book
     /// <summary>
     /// La hora de salida ya pasó y aún no se hizo el check-out.
     /// </summary>
-    /// <remarks>La estancia sigue en la bandeja del panel, pero su PIN ya no sirve.</remarks>
+    /// <remarks>
+    /// <b>Sale de la bandeja del panel igual que si hubiera hecho el
+    /// check-out</b>, porque su portal ya cerró: dejarla visible permitiría
+    /// contestar a un huésped que ya no puede leer la respuesta. Lo que quede
+    /// pendiente —un pedido sin entregar— sí se puede cerrar. Para seguir
+    /// atendiéndola se amplía la hora de salida en la reserva.
+    /// </remarks>
     public bool IsOverdue(DateTimeOffset now) => CheckedIn && now >= CheckoutAt;
 }
 public sealed record CareCatalogItem(string Key, string Name, decimal Price, CareCategory Category, string Area, string Source);
@@ -35,7 +43,8 @@ public sealed record CareMessageRow(Guid Id, Guid StayId, DateTimeOffset At, Car
 public sealed record CareOrderRow(Guid Id, string Code, Guid StayId, DateTimeOffset CreatedAt,
     CareChannel Channel, CareBilling Billing, IReadOnlyList<CareOrderLine> Lines, string Notes,
     DateTimeOffset? ScheduledAt = null, CareState State = CareState.Received,
-    DateTimeOffset? DeliveredAt = null, string? ChargeReference = null)
+    DateTimeOffset? DeliveredAt = null, string? ChargeReference = null,
+    Guid? PaymentId = null, string? CancelReason = null)
 {
     public decimal Total => Lines.Sum(x => x.Total);
     public bool Active => State is CareState.Received or CareState.InProgress;
@@ -43,6 +52,35 @@ public sealed record CareOrderRow(Guid Id, string Code, Guid StayId, DateTimeOff
     public string Areas => string.Join(" · ", Lines.Select(x => x.Area).Distinct());
 }
 public sealed record CareChargeRow(Guid OrderId, Guid StayId, decimal Amount, DateTimeOffset At, string Reference);
+
+/// <summary>
+/// Cómo se recibió el dinero de un pedido que se cobra al entregar.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Solo las tres formas que se cobran en recepción. Stripe y Mercado Pago no
+/// entran: esos llegan por webhook y no los teclea nadie.
+/// </para>
+/// <para>
+/// Entregar <b>sin</b> esto es válido y es lo que hace la pantalla hoy: el
+/// importe queda cargado al folio y se liquida con el resto de la estancia. Lo
+/// que no se hace nunca es dar un cobro por hecho sin que alguien diga cómo
+/// entró el dinero.
+/// </para>
+/// </remarks>
+public sealed record CareCollection(PaymentProvider Method, string? Reference);
+
+/// <summary>
+/// Lo que quedó escrito al entregar un pedido.
+/// </summary>
+/// <param name="Charged">Lo que se sumó al folio. Cero en las cortesías.</param>
+/// <param name="ChargeReference">El folio del cargo, o <c>null</c> si no hubo.</param>
+/// <param name="PaymentId">El cobro de <c>core.Payments</c>, si se pagó al entregar.</param>
+/// <remarks>
+/// La pantalla puede decir «cargado al folio» o «cobrado al entregar» porque
+/// esto lo devuelve la misma operación que lo escribió, no porque lo suponga.
+/// </remarks>
+public sealed record CareDelivery(CareOrderRow Order, decimal Charged, string? ChargeReference, Guid? PaymentId);
 public sealed record CareConversation(InHouseStay Stay, IReadOnlyList<CareMessageRow> Messages, int Unread, bool HasActiveOrder)
 {
     public CareMessageRow? LastMessage => Messages.LastOrDefault();

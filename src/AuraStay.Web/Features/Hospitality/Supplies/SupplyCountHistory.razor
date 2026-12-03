@@ -1,0 +1,23 @@
+@if (_detail is { } count)
+{
+    <button type="button" class="btn btn-sm btn-light mb-3" @onclick="() => _detail = null"><i class="ri-arrow-left-line me-1" aria-hidden="true"></i>Volver al historial</button>
+    <div class="d-flex justify-content-between gap-2 flex-wrap mb-3"><div><h6 class="mb-1">@count.Code · @count.LocationLabel</h6><span class="fs-12 text-muted">@count.At.ToLocalTime().ToString("dd/MM/yyyy HH:mm") · Responsable: <strong>@count.Counter.Name</strong></span><span class="d-block fs-11 text-muted">Registró: @count.RecordedBy.Name · @(count.Blind ? "Captura ciega" : "Captura con stock visible")</span></div><span class="badge bg-@(count.NetImpact < 0 ? "danger" : count.NetImpact > 0 ? "success" : "light")-transparent align-self-start">@SupplyCountLabels.Impact(count.NetImpact)</span></div>
+    <p class="text-muted fs-12">@count.Reviewed insumos revisados · @count.AdjustmentCount ajustes. El detalle muestra únicamente las partidas con diferencia.</p>
+    <div class="table-responsive"><table class="table table-sm align-middle"><caption class="visually-hidden">Partidas ajustadas del conteo</caption><thead><tr><th scope="col">Insumo / SKU</th><th scope="col" class="text-end">Sistema</th><th scope="col" class="text-end">Contado</th><th scope="col">Diferencia</th><th scope="col" class="text-end">Impacto</th><th scope="col">Motivo</th></tr></thead><tbody>
+    @foreach (var row in count.Adjusted) { <tr><th scope="row" class="fw-normal fs-12"><strong>@row.Name</strong><code class="d-block">@row.Sku · @SupplyLabels.Unit(row.Unit)</code></th><td class="text-end">@SupplyLabels.Quantity(row.SystemStock)</td><td class="text-end">@SupplyLabels.Quantity(row.Counted)</td><td><span class="badge bg-@SupplyCountLabels.Tone(row.Difference)-transparent">@SupplyCountLabels.Difference(row.Difference)</span></td><td class="text-end">@SupplyCountLabels.Impact(row.Impact)</td><td class="fs-12 supply-count-detail-reason">@row.Reason</td></tr> }
+    @if (count.AdjustmentCount == 0) { <tr><td colspan="6" class="text-center py-4 text-success"><i class="ri-checkbox-circle-line me-1" aria-hidden="true"></i>Conteo cuadrado. No se generaron movimientos de ajuste.</td></tr> }
+    </tbody></table></div>
+}
+else
+{
+    <div class="table-responsive"><table class="table table-hover align-middle text-nowrap mb-0"><caption class="visually-hidden">Historial de conteos físicos de bodega</caption><thead><tr><th scope="col">Folio / Fecha</th><th scope="col">Bodega</th><th scope="col">Responsable</th><th scope="col" class="text-center">Revisados</th><th scope="col" class="text-center">Con diferencia</th><th scope="col" class="text-end">Impacto neto</th><th scope="col">Acciones</th></tr></thead><tbody>
+    @foreach (var row in Slice.Items) { <tr @key="row.Id"><td><strong>@row.Code</strong>@if (row.IsExample) { <span class="badge bg-info-transparent ms-1">Ejemplo</span> }<small class="d-block text-muted">@row.At.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small></td><td class="fs-12">@row.LocationLabel</td><td class="fs-12">@row.Counter.Name</td><td class="text-center">@row.Reviewed</td><td class="text-center"><span class="badge bg-@(row.AdjustmentCount > 0 ? "warning" : "success")-transparent">@row.AdjustmentCount</span></td><td class="text-end fs-12 @(row.NetImpact < 0 ? "text-danger" : row.NetImpact > 0 ? "text-success" : "text-muted")">@(row.AdjustmentCount == 0 ? "Cuadrado $0" : SupplyCountLabels.Impact(row.NetImpact))</td><td><RowActions MenuLabel="@($"Acciones del conteo {row.Code}")" Actions="@([new("Ver detalle", "ri-eye-line", ActionTone.View, () => ShowDetail(row))])" /></td></tr> }
+    </tbody></table></div><TablePager TItem="SupplyCountHistoryRow" Slice="Slice" PageChanged="@(value => _page = value)" Label="Páginas del historial de conteos" />
+}
+@code {
+    [Parameter] public IReadOnlyList<SupplyCountHistoryRow> Rows { get; set; } = [];
+    private SupplyCountHistoryRow? _detail;
+    private int _page = 1;
+    private PageSlice<SupplyCountHistoryRow> Slice => PageSlice<SupplyCountHistoryRow>.Of(Rows, _page, 10);
+    private Task ShowDetail(SupplyCountHistoryRow row) { _detail = row; StateHasChanged(); return Task.CompletedTask; }
+}

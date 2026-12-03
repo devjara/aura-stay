@@ -52,6 +52,20 @@ public sealed record PaymentMovement
 
     public string? RefundReason { get; init; }
 
+    /// <summary>
+    /// El folio del pedido de servicio que se cobró con este movimiento.
+    /// </summary>
+    /// <remarks>
+    /// Sale del vínculo de <c>ops.ServiceOrders.PaymentId</c>, no de leer
+    /// <see cref="Reference"/>: la referencia es texto libre que teclea
+    /// recepción, y adivinar la relación a partir de ella falla justo en los
+    /// cobros en efectivo, que son los que no traen referencia.
+    /// </remarks>
+    public string? ServiceOrderCode { get; init; }
+
+    /// <summary>Este cobro liquidó un servicio a la unidad, no la estancia.</summary>
+    public bool IsServiceOrder => ServiceOrderCode is not null;
+
     /// <summary>El instante tal y como está guardado. Es el dato que no miente.</summary>
     public required DateTime PaidAtUtc { get; init; }
 

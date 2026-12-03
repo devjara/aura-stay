@@ -14,6 +14,16 @@ public sealed record AlertCard
     public string Code { get; init; } = "";
     public string Destination { get; init; } = "";
 
+    /// <summary>
+    /// El registro del que habla el aviso: la reserva, el evento, la mesa.
+    /// </summary>
+    /// <remarks>
+    /// Es <c>Notification.RelatedEntityId</c>, que ya se guardaba y no se
+    /// proyectaba. No se enseña —para eso está <see cref="Code"/>, el folio—;
+    /// sirve para que <see cref="Destination"/> abra el registro exacto.
+    /// </remarks>
+    public Guid? RelatedId { get; init; }
+
     /// <summary>El evento que la produjo: <c>booking.confirmed</c>. La semilla lo necesita para no adivinarlo.</summary>
     public string EventKey { get; init; } = "";
 
@@ -21,8 +31,8 @@ public sealed record AlertCard
     public DateTime CreatedAtUtc { get; init; } = DateTime.UtcNow;
     public bool IsRead { get; set; }
     public string PriorityLabel => Priority switch { AlertPriority.Critical => "Crítica / Acción requerida", AlertPriority.Operational => "Operativa", _ => "Informativa" };
-    public string Icon => Module switch { "Reservas" => "ri-calendar-check-line", "Pagos" => "ri-bank-card-line", "Sincronización iCal" => "ri-calendar-close-line", "Eventos" => "ri-calendar-event-line", "Restaurante" => "ri-restaurant-line", _ => "ri-luggage-cart-line" };
-    public string Color => Priority == AlertPriority.Critical ? "danger" : Module switch { "Pagos" => "success", "Eventos" => "info", "Restaurante" => "warning", _ => "primary" };
+    public string Icon => Module switch { "Reservas" => "ri-calendar-check-line", "Pagos" => "ri-bank-card-line", "Sincronización iCal" => "ri-calendar-close-line", "Eventos" => "ri-calendar-event-line", "Restaurante" => "ri-restaurant-line", "Atención al huésped" => "ri-chat-3-line", _ => "ri-luggage-cart-line" };
+    public string Color => Priority == AlertPriority.Critical ? "danger" : Module switch { "Pagos" => "success", "Eventos" => "info", "Restaurante" => "warning", "Atención al huésped" => "secondary", _ => "primary" };
     public string RelativeTime => NotificationDisplay.RelativeTime(CreatedAtUtc);
 }
 
@@ -84,7 +94,7 @@ public sealed record NotificationKpis(int Unread, int ActiveRules, int TotalRule
 
 public static class NotificationDisplay
 {
-    public static readonly string[] Modules = ["Reservas", "Pagos", "Sincronización iCal", "Eventos", "Restaurante", "Equipaje"];
+    public static readonly string[] Modules = ["Reservas", "Pagos", "Sincronización iCal", "Eventos", "Restaurante", "Equipaje", "Atención al huésped"];
     public static string RelativeTime(DateTime timestamp)
     {
         var elapsed = DateTime.UtcNow - timestamp;

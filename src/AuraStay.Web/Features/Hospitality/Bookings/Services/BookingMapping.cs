@@ -194,6 +194,10 @@ public static class BookingMapping
             RatePerNight = nights > 0 ? Math.Round(row.SubtotalAmount / nights, 2) : 0m,
             RoomSubtotal = row.SubtotalAmount,
 
+            // Lo que se pidió durante la estancia. Va en el total porque está
+            // en el total de la fila: lo escribió la entrega del pedido.
+            ServicesTotal = row.ServicesAmount,
+
             Addons = [.. row.Addons
                 .OrderBy(a => a.AddonNameSnapshot, StringComparer.Ordinal)
                 .Select(a => new BookingAddon(a.AddonNameSnapshot, a.UnitPriceSnapshot, a.Quantity))],

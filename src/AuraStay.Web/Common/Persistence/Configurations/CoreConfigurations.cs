@@ -310,7 +310,7 @@ public sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
         b.Property(x => x.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
         b.Property(x => x.SpecialRequests).HasMaxLength(1000);
 
-        foreach (var money in new[] { "SubtotalAmount", "AddonsAmount", "DiscountAmount", "TaxAmount", "TotalAmount", "PaidAmount" })
+        foreach (var money in new[] { "SubtotalAmount", "AddonsAmount", "DiscountAmount", "TaxAmount", "ServicesAmount", "TotalAmount", "PaidAmount" })
             b.Property(money).HasPrecision(12, 2);
 
         b.Property(x => x.IcalLastSeenAtUtc).HasColumnType("datetime2(3)");

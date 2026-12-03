@@ -1,0 +1,91 @@
+@* La campana del panel: los avisos reales de notify.Notifications. *@
+@if (_allowed)
+{
+    <li class="header-element notifications-dropdown dropdown">
+        <a href="javascript:void(0);" class="header-link dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="true"
+           id="headerAlerts" aria-expanded="false" aria-label="@AriaLabel">
+            <svg xmlns="http://www.w3.org/2000/svg" class="header-link-icon" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" fill="none" /><path d="M56,104a72,72,0,0,1,144,0c0,35.82,8.3,64.6,14.9,76A8,8,0,0,1,208,192H48a8,8,0,0,1-6.88-12C47.71,168.6,56,139.81,56,104Z" opacity="0.2" /><path d="M96,192a32,32,0,0,0,64,0" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16" /><path d="M56,104a72,72,0,0,1,144,0c0,35.82,8.3,64.6,14.9,76A8,8,0,0,1,208,192H48a8,8,0,0,1-6.88-12C47.71,168.6,56,139.81,56,104Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16" /></svg>
+            @if (_unread > 0)
+            {
+                <span class="badge bg-danger rounded-pill header-icon-badge">@(_unread > 9 ? "9+" : _unread.ToString())</span>
+            }
+        </a>
+        <div class="main-header-dropdown dropdown-menu dropdown-menu-end" data-popper-placement="none" aria-labelledby="headerAlerts">
+            <div class="p-3 bg-primary text-fixed-white">
+                <div class="d-flex align-items-center justify-content-between">
+                    <p class="mb-0 fs-16">
+                        Avisos
+                        @if (_unread > 0)
+                        {
+                            <span class="badge bg-light text-default ms-2 fs-11">@_unread sin leer</span>
+                        }
+                    </p>
+                    @if (_unread > 0)
+                    {
+                        <button type="button" class="badge bg-light text-default border" disabled="@_busy" @onclick="MarkAllReadAsync">
+                            Marcar todo leído
+                        </button>
+                    }
+                </div>
+            </div>
+            <div class="dropdown-divider"></div>
+
+            @if (_alerts.Count == 0)
+            {
+                <div class="p-5">
+                    <div class="text-center">
+                        <span class="avatar avatar-xl avatar-rounded bg-secondary-transparent">
+                            <i class="ri-notification-off-line fs-2" aria-hidden="true"></i>
+                        </span>
+                        <h6 class="fw-medium mt-3 mb-0">Sin avisos</h6>
+                        <p class="fs-12 text-muted mb-0">@(_events is null ? "Aquí entran los mensajes y pedidos del huésped, y lo que avisen los demás módulos." : "Aquí entran los mensajes y los servicios que piden los huéspedes.")</p>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <ul class="list-unstyled mb-0" id="header-notification-scroll">
+                    @foreach (var alert in _alerts)
+                    {
+                        <li class="dropdown-item position-relative" @key="alert.Id">
+                            <button type="button" class="btn btn-link p-0 border-0 text-start w-100 text-decoration-none text-default"
+                                    disabled="@_busy" @onclick="() => OpenAsync(alert)">
+                                <div class="d-flex align-items-start gap-3">
+                                    <div class="lh-1">
+                                        <span class="avatar avatar-sm avatar-rounded bg-@(AlertColor(alert))-transparent text-@AlertColor(alert)">
+                                            <i class="@AlertIcon(alert) fs-16" aria-hidden="true"></i>
+                                        </span>
+                                    </div>
+                                    <div class="flex-fill overflow-hidden">
+                                        <span class="d-block fw-semibold">@alert.Title</span>
+                                        @if (IsService(alert) && !string.IsNullOrWhiteSpace(alert.Code)) { <span class="badge bg-warning-transparent font-monospace my-1">@alert.Code</span> }
+                                        <span class="d-block text-muted fs-12 text-truncate" title="@alert.Message">@alert.Message</span>
+                                    </div>
+                                    <div class="text-end">
+                                        <span class="d-block mb-1 fs-12 text-muted">@alert.RelativeTime</span>
+                                        @if (!alert.IsRead)
+                                        {
+                                            <span class="d-block text-@alert.Color"><i class="ri-circle-fill fs-9" aria-hidden="true"></i></span>
+                                        }
+                                    </div>
+                                </div>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+
+            @if (_error is not null) { <div class="alert alert-warning fs-12 mx-2 mb-2" role="alert">@_error</div> }
+            <div class="dropdown-divider mb-0"></div>
+            <div class="p-2 d-flex align-items-center justify-content-between gap-2">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="chime-muted"
+                           checked="@_muted" @onchange="ToggleMuteAsync" />
+                    <label class="form-check-label fs-12" for="chime-muted">Silenciar el aviso</label>
+                </div>
+                @* Quien no ve el centro de notificaciones no se manda allí: su «ver todos» es el panel del chat. *@
+                <a class="btn btn-sm btn-light" href="@(_events is null ? "/notifications" : "/services/guest-care")">Ver todos</a>
+            </div>
+        </div>
+    </li>
+}

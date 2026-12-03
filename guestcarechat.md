@@ -107,7 +107,9 @@ bloquea reservas ni pedidos. El cuello de botella del tiempo real es SignalR
   - se guarda con hash, nunca en claro;
   - límite de intentos con bloqueo temporal;
   - regenerarlo invalida el anterior al instante;
-  - el check-out revoca el acceso.
+  - **revocarlo cierra el portal sin dar otro**, para el PIN perdido o
+    compartido;
+  - el check-out **borra la fila entera**, no solo cierra la puerta.
 - **Grupos de SignalR por estancia y por propiedad**, comprobados en el
   servidor al unirse y en cada envío. Nunca se confía en el id que mande el
   cliente.
@@ -125,6 +127,21 @@ bloquea reservas ni pedidos. El cuello de botella del tiempo real es SignalR
   Además, 30 intentos por conexión cada 15 minutos, sumando todas las
   unidades. El PIN caduca con el check-out o a la hora de salida, lo que
   llegue antes.
+- **Las tres formas de cerrar un PIN** (bitácora, apartado 55):
+  - *regenerar* cambia `IssuedAtUtc`, con lo que el token guardado en el
+    navegador deja de cuadrar y el anterior muere;
+  - *revocar* (`RevokePinAsync`) borra la fila de `guest.GuestPortalAccess`:
+    no queda hash que verificar y el portal de esa unidad no abre hasta que
+    recepción genere otro. Es la única acción en rojo del diálogo de PINs;
+  - *el check-out* borra la fila también, desde `BookingService`. Antes solo
+    lo tapaba la condición `checked_in` de las consultas del portal, y el
+    hash se quedaba en la base para siempre: un arreglo de estado —o un
+    «deshacer check-out» que algún día se añada— habría vuelto a abrir la
+    puerta con el papel que se llevó el huésped.
+  En los tres casos se publica un `ChatEventKind.Session` y el portal abierto
+  vuelve a pedir PIN **sin recargar**; el borrado va fuera de la transacción
+  del check-out, porque un fallo al limpiar no puede dejar la salida sin
+  registrar.
 - **Mensajes:** 1000 caracteres; 10 por minuto y 60 por hora por estancia;
   un envío a la vez por conversación, así que el límite no se salta en
   paralelo.
@@ -176,20 +193,64 @@ Un mensaje nuevo tiene que verse aunque nadie esté en la pantalla del chat:
 contador en la barra superior del panel y aviso sonoro opcional. Reutilizar la
 campana de notificaciones existente en vez de crear otra.
 
+### Cómo quedó implementado (bitácora, apartado 54)
+
+- **Se reutilizó la campana**, como pedía esta sección. Lee
+  `notify.Notifications`, las mismas filas que el centro de notificaciones:
+  no hay una segunda lista. Las tres tarjetas de ejemplo de la plantilla
+  («New Message from John Doe» y compañía) se fueron, y con ellas el carrito
+  y el engrane del tema.
+- **Dos eventos nuevos en el catálogo:** `guestcare.message_received` y
+  `guestcare.service_requested`. El panel llega encendido; el webhook,
+  apagado, porque se emiten dentro de la petición del huésped y encenderlo
+  haría que su mensaje espere al POST.
+- **El aviso no repite lo que escribió el huésped.** Dice la unidad y el
+  folio, y manda al hilo. Copiar el texto a `notify.Notifications` lo sacaría
+  de las reglas de retención de la sección 2.
+- **Se escribe antes de repartir** el aviso por `IChatBroadcaster`, así la
+  campana ya encuentra la fila cuando relee. `ChatEventKind` distingue por fin
+  un pedido nuevo de un PIN revocado, que antes llegaban igual.
+- **Un aviso sin leer por conversación.** Diez mensajes seguidos del mismo
+  huésped no dejan diez filas; el sonido sí vuelve a sonar.
+- **El sonido** son dos notas de WebAudio, sin fichero ni licencia, y se puede
+  silenciar desde la propia campana. El navegador no lo permite hasta que
+  alguien haya tocado la pestaña: si se niega, el contador se ve igual.
+- **Quién la oye** (decidido en el apartado 55). Con `módulo notificaciones:
+  ver`, la campana entera. Con solo `módulo bookings: ver` —el caso de
+  recepción— acotada a los dos eventos del chat: oye lo que tiene que
+  atender, y no se le enseñan los pagos ni los errores de iCal. Quien no
+  tenga ninguno de los dos no la ve. Pedir solo `notifications` dejaba sin
+  avisar justo a quien contesta; dar la campana entera filtraba avisos de
+  módulos que esa persona no puede abrir.
+
 ---
 
 ## 9. Pendiente de decidir
 
 - [x] El portal del huésped es Blazor, en el mismo proyecto: `/guest/{unidad}`
       (bitácora, apartado 50).
+- [x] Quién oye la campana: `notifications: ver` la entera, `bookings: ver`
+      acotada al chat (apartado 55).
+- [x] Cuándo deja de verse una conversación: a la hora de salida, la misma
+      regla que cierra el portal (apartado 55).
+- [x] Cómo se cierra un PIN: regenerar, revocar o el check-out, y los tres
+      borran o invalidan de verdad (apartado 55).
 - [ ] Umbral final de la prueba de carga (propuesta: p95 < 200 ms con 500
       huéspedes simultáneos).
 - [ ] Meses de retención del histórico y destino (disco cifrado o R2/S3).
 - [ ] Certificado HTTPS en la red local.
 - [ ] Texto definitivo de las reglas de uso. Hoy el portal avisa de no
       compartir tarjetas, contraseñas ni documentos de identidad.
-- [ ] Cómo se registra el cargo al folio de un pedido que nace en el chat: no
-      es un pago ni debe duplicar los extras de la reserva (ver el traspaso).
+- [x] Cómo se registra el cargo al folio de un pedido que nace en el chat:
+      columna propia `Bookings.ServicesAmount`, dentro de `TotalAmount` y
+      fuera de los extras, escrita por la entrega en la misma transacción
+      (apartado 11).
+- [ ] Devolver una entrega: anular un pedido ya entregado y revertir su cargo
+      —y su cobro, si lo hubo— con autorización crítica. Hoy lo entregado es
+      terminal, y deshacerlo se hace con un reembolso en Pagos.
+- [ ] Catálogo propio de servicios. Hoy se proyecta de la carta del
+      restaurante y de los extras; las líneas ya guardan copia del nombre y
+      del precio, así que cambiarlo no reescribe pedidos viejos.
 
 ---
 
@@ -206,16 +267,80 @@ nativa de Blazor; no transporta chat ni comprueba identidad.
 `BookingService` emite invalidación tras abandonar `checked_in`; la hora
 de salida y la reconexión también revalidan la sesión.
 
-Los pedidos nuevos del portal usan `GuestOrderService` y
-`GuestOrderMemoryStore`, compartidos con el panel e identificados por la
-propiedad y el `BookingId` reales. Los comandos son idempotentes; precios
+Los pedidos nuevos del portal usan `GuestOrderService` y —desde el 3 de
+diciembre, ver el apartado 11— `GuestOrderStore` contra SQL, compartidos con
+el panel e identificados por la propiedad y el `BookingId` reales. Los comandos son idempotentes; precios
 y entrega se validan en servidor. Cada avance de recepción se publica por
 el repartidor existente y actualiza la tarjeta del huésped. No son mensajes
 SQL inventados: el hilo intercala tarjetas temporales con mensajes reales.
-La entrega no crea cargos ni pagos; el importe sigue pendiente de confirmar
-al folio. La persistencia y el asiento correspondiente siguen por decidir.
+La entrega no creaba cargos ni pagos cuando se escribió esto; desde el
+apartado 11 sí los crea, en una sola transacción.
 
 Pruebas y límites en `aurastayprogress.md`, apartado 52, y en la sección
 «Portal móvil: entrega de Codex» de `frontendhandoff.md`. Extensiones iniciales
 configurables y retención del almacén de pedidos quedan pendientes. El
 archivado de mensajes y sus reglas de privacidad permanecen en backend.
+
+---
+
+## 11. Los pedidos dejan de ser temporales
+
+El 3 de diciembre de 2026 los pedidos pasan de memoria a
+`ops.ServiceOrders` y `ops.ServiceOrderLines`. El esquema y sus índices
+están en [`staydatabase.md`](staydatabase.md).
+
+### Por qué había que persistirlos antes que nada
+
+`GuestOrderMemoryStore` guardaba los pedidos en un diccionario estático. Eso
+tenía tres consecuencias que no se arreglaban desde la pantalla:
+
+1. **No se podía cargar nada al folio.** Un cargo que desaparece al reiniciar
+   el proceso no es un cargo, así que el panel decía «folio de prueba» en
+   cada aviso y recepción tenía que apuntar el consumo aparte.
+2. **El panel tenía dos listas.** Los pedidos de teléfono vivían en el mock de
+   la pantalla y los del portal en el almacén compartido; cada botón
+   preguntaba primero de dónde venía el pedido antes de saber a quién
+   llamar.
+3. **Un reinicio borraba lo que la cocina estaba preparando.**
+
+### Lo que escribe una entrega
+
+Todo en un `SaveChanges`, con el `RowVersion` del pedido y el de la reserva
+como testigos:
+
+| Forma de pago | Pedido | `Bookings` | `Payments` |
+|---|---|---|---|
+| Cargo a la estancia | `delivered` + `ChargeReference` | `ServicesAmount` y `TotalAmount` suben | — |
+| Cobro al entregar | lo anterior + `PaymentId` | además `PaidAmount` sube | fila `balance` / `succeeded` |
+| Cortesía o sin importe | `delivered` | — | — |
+
+**El cargo entra siempre, también cuando se cobra en el momento.** Si solo se
+escribiera el cobro, el folio diría que el huésped pagó algo que nunca se le
+cargó. Con las dos filas el saldo no se mueve y el consumo queda escrito.
+
+**El saldo es `TotalAmount - PaidAmount`**, y es lo que Pagos enseña y cobra.
+Por eso los servicios entran en el total: si no, recepción liquidaría la
+estancia y el desayuno se quedaría fuera sin que nadie lo notara.
+
+Entregar **sin** decir cómo se recibió el dinero es válido y es lo que hace la
+pantalla hoy: el importe queda cargado y se liquida con el resto de la
+estancia. Nunca se da por hecho un cobro que nadie declaró.
+
+### Dónde están las decisiones, y qué se puede probar
+
+`ServiceOrderRules` no toca la base: cantidades, hora programada, estado
+siguiente, confirmación de la entrega y qué va al folio. Es lo que cubren las
+pruebas (`ServiceOrderRulesTests`), porque el proyecto de pruebas no levanta
+SQL.
+
+Lo que **no** se puede probar hoy, y hay que saberlo: que un reintento no
+cree dos pedidos y que dos recepciones no cobren el mismo dos veces. Eso lo
+sostienen el índice único de `CommandId`, el del folio y el `RowVersion`; se
+comprobó a mano contra SQL. Una base de pruebas de verdad —LocalDB o
+Testcontainers— es el siguiente paso si se quiere automatizar.
+
+### Lo que sigue siendo temporal
+
+Solo el **catálogo**: se proyecta de la carta del restaurante y de los extras
+de la reserva. Las líneas guardan copia del nombre y del precio, así que el
+día que haya catálogo propio los pedidos viejos no cambian de importe.

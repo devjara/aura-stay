@@ -44,6 +44,7 @@ public sealed class GuestPortalService(
     AppDbContext db,
     IChatMessageStore store,
     IChatBroadcaster broadcaster,
+    GuestCareAlertService alerts,
     IDataProtectionProvider protection,
     ChatThrottle throttle,
     TimeProvider clock,
@@ -238,7 +239,12 @@ public sealed class GuestPortalService(
 
             var message = new StoredMessage(messageId, current.PropertyId, current.BookingId, ChatAuthor.Guest, false, null, "", verdict.Body!, now);
             if (await store.AppendAsync(message, ct))
+            {
+                // El aviso al personal se escribe antes de repartir, para que
+                // la campana encuentre la fila cuando relea.
+                await alerts.GuestMessageAsync(current.PropertyId, current.BookingId, ct);
                 await broadcaster.PublishAsync(new ChatEvent(current.PropertyId, current.BookingId, messageId, ChatAuthor.Guest, false));
+            }
         }
     }
 

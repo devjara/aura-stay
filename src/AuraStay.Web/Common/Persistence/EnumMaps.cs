@@ -225,6 +225,29 @@ public static class EnumMaps
         (Domain.ChatAuthor.Staff, "staff"),
         (Domain.ChatAuthor.System, "system"));
 
+    // ops: pedidos de servicio a la unidad.
+
+    public static readonly ValueConverter<ServiceOrderState, string> ServiceOrderState = For(
+        (Domain.ServiceOrderState.Received, "received"),
+        (Domain.ServiceOrderState.InProgress, "in_progress"),
+        (Domain.ServiceOrderState.Delivered, "delivered"),
+        (Domain.ServiceOrderState.Cancelled, "cancelled"));
+
+    public static readonly ValueConverter<ServiceOrderChannel, string> ServiceOrderChannel = For(
+        (Domain.ServiceOrderChannel.Portal, "portal"),
+        (Domain.ServiceOrderChannel.Phone, "phone"));
+
+    public static readonly ValueConverter<ServiceOrderBilling, string> ServiceOrderBilling = For(
+        (Domain.ServiceOrderBilling.Room, "room"),
+        (Domain.ServiceOrderBilling.OnDelivery, "on_delivery"),
+        (Domain.ServiceOrderBilling.Free, "free"));
+
+    public static readonly ValueConverter<ServiceCategory, string> ServiceCategory = For(
+        (Domain.ServiceCategory.Food, "food"),
+        (Domain.ServiceCategory.Spa, "spa"),
+        (Domain.ServiceCategory.Assistance, "assistance"),
+        (Domain.ServiceCategory.Maintenance, "maintenance"));
+
     public static readonly ValueConverter<NotifyChannel, string> NotifyChannel = For(
         (Domain.NotifyChannel.Email, "email"),
         (Domain.NotifyChannel.WhatsApp, "whatsapp"),

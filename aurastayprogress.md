@@ -5293,3 +5293,411 @@ existe **antes** del `UPDATE`, o generar el PIN desde el panel.
 Persistir los pedidos y decidir cómo se registra el cargo al folio, HTTPS en
 la red local, retención del histórico, campana de avisos y backplane si hay
 varias instancias.
+
+---
+
+## 54 · La campana se entera: avisos del huésped, con sonido — 2 de diciembre de 2026
+
+Petición: que cada petición que nace en el chat del huésped suene en el panel
+y se vea arriba; quitar el carrito y el engrane del header; y que las
+notificaciones de ejemplo de la plantilla dejen sitio a las nuestras.
+
+Cierra el pendiente que venía desde el apartado 50: «la campana de
+notificaciones todavía no se entera de los mensajes nuevos».
+
+### El header, limpio
+
+- **Fuera el carrito.** Se fue la lista `<li class="header-element
+  cart-dropdown">` entera y su bloque `@code` con `CartItem`, los cinco
+  productos de muestra y los botones de cantidad. Era una tienda que este
+  producto no tiene.
+- **Fuera el engrane**, el `switcher-icon` que abría el panel de temas de
+  Vyzor. El `<Switcher />` sigue montado en `MainLayout`: ya no se abre desde
+  el header, pero no se tocó por no mover la configuración del tema.
+- **Fuera «New Message from John Doe»**, «Task Reminder» y «File Uploaded».
+  En su sitio va `<HeaderAlerts />`.
+
+### La campana, con los avisos de verdad
+
+`Components/Layout/HeaderAlerts.razor`. Lee `notify.Notifications`, las
+**mismas filas** que enseña el centro de notificaciones: no hay una segunda
+lista que acabe discrepando. Trae ocho y cuenta las que faltan en la base
+(`GetBellAsync`), en vez de traerlas todas para contarlas en memoria.
+
+- Contador rojo en el icono, con «9+» a partir de diez.
+- Cada aviso lleva al módulo que lo emitió y se marca leído al abrirlo;
+  «Marcar todo leído» vacía el contador.
+- Interruptor para silenciar el sonido, guardado en `localStorage`.
+- Pide **`módulo notificaciones: ver`**. Quien no lo tenga no ve la campana ni
+  la oye: un aviso que no se puede abrir solo molestaría.
+- Se refresca sola cada 60 s, por si un aviso se pierde o lo emite un módulo
+  que no pasa por el chat.
+
+### Dos eventos nuevos en el catálogo
+
+`guestcare.message_received` y `guestcare.service_requested`. Con ellos, el
+catálogo pasa de catorce a dieciséis y los dos salen en Notificaciones, con
+sus interruptores por canal.
+
+- **El panel llega encendido; el webhook, apagado.** Estos dos se emiten
+  **dentro de la petición del huésped**, así que encender el webhook haría
+  que su mensaje espere al POST (hasta los 5 s de `WebhookSender.Timeout`).
+  Se puede encender, pero que se sepa lo que cuesta.
+- **El aviso no repite lo que escribió el huésped.** Dice la unidad y el
+  folio y manda al hilo. Copiar el texto a `notify.Notifications` lo sacaría
+  de las reglas de retención del chat (`guestcarechat.md`, sección 2), que
+  son las que archivan y borran.
+
+### `ChatEventKind`: lo que no se podía distinguir
+
+El aviso del chat llevaba autor pero no clase, así que **un pedido nuevo y un
+PIN revocado llegaban igual** (`ChatAuthor.System`) y era imposible decidir si
+sonaba. Ahora `ChatEvent` lleva `Kind`: `Message`, `OrderPlaced`,
+`OrderUpdated` y `Session`. Suena lo que nace del huésped; lo que hace
+recepción, no.
+
+### El orden importa: primero escribir, después repartir
+
+`GuestCareAlertService` escribe la fila **antes** de que el repartidor avise.
+Al revés había carrera: la campana relee cuando recibe el aviso, y habría
+leído una base que todavía no tenía la fila.
+
+Para el pedido hizo falta una costura: el que reparte es
+`GuestOrderMemoryStore`, que es singleton y no puede depender de un servicio
+con base. `CreateAsync` admite ahora un `onPlaced` que corre dentro del mismo
+camino y **solo cuando el pedido es nuevo de verdad**, así que un reintento
+del mismo comando no avisa dos veces, igual que no repartía dos veces.
+
+También se abrió la puerta que el propio centro de notificaciones anunciaba
+como pendiente: `PublishAsync(propertyId, eventKey, …)` es pública y recibe la
+propiedad a mano, porque el portal del huésped corre en un circuito anónimo y
+no tiene sesión con la que filtrar. Las consultas de reglas y endpoints saltan
+los filtros globales y llevan la propiedad explícita.
+
+**Un aviso sin leer por conversación.** Diez mensajes seguidos del mismo
+huésped no dejan diez filas; mientras nadie haya leído el primero, los demás
+no dicen nada nuevo. El sonido sí vuelve a sonar, porque eso lo decide la
+pantalla y no la base.
+
+**Si el aviso falla, el mensaje no se cae.** El mensaje del huésped ya está
+guardado cuando se intenta avisar: un fallo ahí se registra en el log y el
+chat sigue.
+
+### El sonido
+
+`wwwroot/js/alert-chime.js`: dos notas con WebAudio, sin fichero que
+descargar ni licencia que revisar, y suena igual en la intranet sin internet.
+El navegador no deja sonar nada hasta que alguien haya tocado la pestaña, así
+que el contexto se crea al primer clic o tecla; si aun así se niega, no se
+insiste y el contador se ve igual.
+
+### Comprobado en el navegador
+
+Con el panel en el Dashboard —ni siquiera en Atención al huésped— y el portal
+de Cabaña Marea en otra pestaña:
+
+- el header ya solo tiene idioma, modo oscuro, campana, pantalla completa y
+  perfil;
+- un mensaje del huésped sube el contador de **5 a 6** al momento, sin
+  recargar, y el aviso aparece arriba de la campana;
+- un **segundo** mensaje deja el contador en 6: es la regla de uno sin leer
+  por conversación;
+- un servicio pedido desde el portal lo sube a **7**, con su propio aviso;
+- `chime()` devolvió `true` y `isMuted()` `false`; sin errores de JavaScript.
+
+En la base local quedaron esos dos mensajes y el pedido de prueba en Cabaña
+Marea, con sus dos avisos. El pedido vive en memoria y desaparece al
+reiniciar, que es justo el pendiente de persistirlos.
+
+1271/1271 pruebas, 0 warnings, la comprobación de idioma sin resultados. Nueve
+casos nuevos: siete de qué suena y qué no, y dos de que el pedido avisa una
+sola vez y antes de repartir.
+
+### Pendiente
+
+Sigue igual que en el apartado 53, menos la campana: persistir los pedidos y
+decidir el cargo al folio, HTTPS en la red local, retención del histórico y
+backplane si hay varias instancias. Del aviso en sí queda el correo, que
+sigue sin emisor, y decidir si recepción debería oír la campana con
+`módulo bookings: ver` en vez de `módulo notificaciones: ver`.
+
+---
+
+## 55. Quien ya salió desaparece del chat, y el PIN se puede cerrar de verdad
+
+Dos encargos en una frase: cubrir las decisiones que el apartado anterior dejó
+abiertas, con cuidado en la revocación de los PINs, y que una conversación cuyo
+huésped ya salió deje de verse.
+
+### Lo que había en la base
+
+El panel listaba las reservas en `checked_in`, sin mirar la hora. La base local
+tenía cinco: Cabaña Marea, con salida el 8 de diciembre, y **cuatro con la
+salida vencida desde el 28 y el 30 de noviembre**. Esas cuatro llevaban días en
+la bandeja como si hubiera alguien dentro. No era una sospecha: era lo que se
+veía al abrir la pantalla.
+
+### La regla, que ahora es una sola
+
+`ChatRules.StillInHouse(status, salida, ahora)` decide a la vez si el portal
+abre y si la conversación se pinta. `PortalOpen` quedó como un alias suyo.
+
+Tenerlas separadas no era solo desorden. El portal ya cerraba a la hora de
+salida; la bandeja no. En esa franja recepción podía contestar a las 12:05 un
+mensaje de las 11:55 **que el huésped no iba a poder leer nunca**, porque su
+portal había cerrado a las 12:00. Nadie se habría enterado: en el panel la
+respuesta se veía enviada.
+
+Así que lo mismo que esconde la conversación impide escribirla:
+`RequireInHouseAsync` comprueba ahora el estado *y* la hora, y de paso absorbió
+la comprobación que `RegeneratePinAsync` hacía por su cuenta con tres consultas.
+
+Para seguir atendiendo a quien sigue ahí a las 12:20 se amplía la hora de salida
+en la reserva, que es la puerta que ya existía y que documenta `IsOverdue`.
+
+### Lo que no podía desaparecer con ella
+
+Un desayuno pedido a las 11:50 con salida a las 12:00 sigue en la cocina a las
+12:05. Si la estancia se esfuma del panel, ese pedido se queda sin unidad, sin
+nombre y sin botón de «entregado»: alguien lo prepara y nadie lo puede cerrar.
+
+Por eso `StaffChatSnapshot` tiene ahora dos listas. `Conversations` son las que
+se pintan. `Departed` son las que ya salieron hoy: sin mensajes —no se leen de
+SQL—, sin PIN y sin enlace de portal, solo lo justo para poner nombre a un
+pedido pendiente y dejar que `GuestOrderService` lo entregue o lo cancele. La
+consulta se acota a `CheckOut >= hoy`: una reserva sin check-out desde la semana
+pasada no es trabajo abierto, es un descuadre de recepción.
+
+El promedio de respuesta del día sí cuenta a quien ya se fue. Contestarle a las
+11:30 fue trabajo hecho hoy.
+
+### Los PINs: tres formas de cerrarlos, y las tres cierran
+
+Había una sola, y además mentía a medias.
+
+**Regenerar** ya funcionaba: cambia `IssuedAtUtc` y el token guardado en el
+navegador deja de cuadrar. Pero es lo único que había, y entrega un PIN nuevo
+que funciona. Para el PIN que se perdió, o que el huésped le dictó a alguien,
+hacía falta poder cerrar la puerta sin abrir otra.
+
+**Revocar** (`RevokePinAsync`) borra la fila de `guest.GuestPortalAccess`. No es
+un detalle de implementación: `ResumeAsync` cruza la reserva con esa tabla, así
+que sin fila no hay sesión que resumir. Es la única acción en rojo del diálogo
+de PINs y no exige que la estancia siga en casa —revocar el acceso de quien ya
+salió es justo lo que hay que poder hacer—. También olvida el PIN que quedaba en
+memoria de la pantalla para copiar: ya no abre nada y copiarlo engañaría.
+
+**El check-out** borra la fila también, desde `BookingService`. Antes el hash se
+quedaba en la base para siempre y lo único que lo tapaba era la condición
+`checked_in` de las consultas del portal. Hoy `checked_out` es terminal y nadie
+vuelve atrás, así que no era explotable; pero bastaba un `UPDATE` de arreglo en
+la base —o un «deshacer check-out» que algún día se añada— para que el papelito
+que el huésped se llevó volviera a abrir la puerta. El borrado va **después** de
+guardar la transición y fuera de su transacción, a propósito: si falla, la salida
+ya quedó registrada y el portal sigue cerrado por estado. Se registra como error
+y se sigue. Lo que no puede pasar es que limpiar un hash deje un check-out sin
+escribir.
+
+Las tres publican `ChatEventKind.Session`. Comprobado con el portal abierto en
+otra pestaña: al revocar, **sin recargar**, volvió a la pantalla del PIN con «Tu
+acceso terminó»; el PIN viejo devolvió «PIN incorrecto o estancia sin acceso»; y
+el nuevo entró con el hilo intacto.
+
+### La campana de recepción
+
+Quedaba decidir si recepción debía oírla con `módulo bookings: ver`. Las dos
+respuestas simples eran malas: exigir `notifications: ver` deja sin avisar justo
+a quien contesta el chat, y regalar la campana entera le enseña los pagos y los
+errores de iCal de módulos que no puede abrir.
+
+Así que la campana se acota. Con `notifications: ver`, entera. Con solo
+`bookings: ver`, los dos eventos del chat y nada más —también al marcar todo
+leído, que si no marcaría lo que no ve—, y su «Ver todos» lleva a Atención al
+huésped en vez de a una pantalla que no puede abrir. `GuestCareAlerts.Events`
+es la lista, y una prueba obliga a decidir si un tercer evento del chat entra
+también ahí.
+
+### Código muerto que quedó al descubierto
+
+`CareChatThread` pintaba «Salida vencida · PIN caducado» y el editor de pedidos
+ofrecía «solo cabe entrega inmediata». Ninguna de las dos ramas puede ejecutarse
+ya: a la bandeja no llega una estancia vencida. Fuera las dos, y el hilo dice
+ahora hasta cuándo está abierto el portal.
+
+1281/1281 pruebas, 0 warnings, la comprobación de idioma sin resultados. Cinco
+casos nuevos: la tabla de la regla única, que la vista y el servidor coinciden,
+que un pedido pendiente se cierra aunque su estancia ya salió, que uno con
+check-out hecho solo se puede cancelar, y el alcance de la campana de recepción.
+
+### Pendiente
+
+Igual que en el apartado 54, menos las tres decisiones cerradas aquí: persistir
+los pedidos y decidir el cargo al folio, HTTPS en la red local, retención del
+histórico, backplane si hay varias instancias y el canal de correo, que sigue
+sin emisor.
+
+Queda una decisión nueva, pequeña: las cuatro reservas con la salida vencida en
+la base local ya no se ven, pero siguen en `checked_in`. Sus conversaciones no
+se archivarán hasta que alguien les haga el check-out, porque `ShouldArchive`
+exige salir de ese estado. Recepción tiene que cerrarlas, o hace falta decidir
+qué pasa con una estancia que lleva días vencida sin check-out.
+
+## Cierre frontend · 2026-12-02
+
+Se dejó el traspaso de la jornada a Claude/backend en `frontendhandoff.md`,
+apartado «Cierre de jornada · 2026-12-02 · Mensaje para Claude / Backend».
+Incluye cambios de UI, límites actuales y orden de integración pendiente.
+
+Atención al huésped admite enlaces a hilo/pedido, detalle y resaltado; se
+reforzaron spinners, bloqueo durante envío y errores inline. Se ajustaron los
+estados financieros visibles, la presentación de la campana y la recarga de
+Pagos al cambiar de pestaña. **Pedidos persistidos, cargo/cobro/reversión,
+proyecciones financieras y monitor real de caja siguen pendientes de backend**;
+no se presentan como completados. La campana reproduce un conflicto de
+`AppDbContext` compartido, detallado para Claude en el traspaso.
+
+Validación: compilación sin advertencias, 1311/1311 pruebas y navegación
+comprobada con Playwright. Instancia temporal detenida. Esta intervención no
+modificó backend ni ejecutó migraciones. El usuario hará el push; no se realizó
+commit ni push de cierre.
+
+---
+
+## 56. Pedidos de servicio en SQL, el cargo al folio y la campana que ya no choca
+
+*3 de diciembre de 2026.* Codex dejó en `frontendhandoff.md` diez pendientes
+de backend y un orden sugerido. Esta sesión resuelve los cinco primeros y
+explica por qué los otros no se tocan todavía.
+
+### 56.1 El contexto compartido de la campana
+
+Codex reprodujo dos veces, al abrir Pagos, un
+`A second operation was started on this context instance` desde
+`NotificationCenterService.GetBellAsync`. Era un defecto de diseño de
+`HeaderAlerts`, escrito en el apartado 55: `AppDbContext` es *scoped*, y en
+Blazor Server eso es **uno por circuito**; la campana vive en el layout y
+consulta por su cuenta —al abrir, cada 60 s y cuando el huésped escribe—, así
+que antes o después cae en medio de una consulta de la pantalla. El `_busy`
+de la campana solo la protegía de sí misma.
+
+Se registra `AddDbContextFactory<AppDbContext>` con vida **scoped** y la
+campana crea su contexto corto para las tres operaciones suyas: leer, marcar
+una y marcar todas.
+
+**La fábrica es scoped a propósito.** El apaño obvio —`CreateScope()`— habría
+sido peor: `SessionTenantContext` depende del `PrincipalAccessor` del
+circuito, así que un ámbito nuevo nace sin principal, `PropertyId` sale `null`
+y los filtros globales **no fallan, devuelven cero filas**. Una campana vacía
+sin un solo error en el log es más difícil de encontrar que una
+desactualizada.
+
+### 56.2 El aviso lleva al hilo exacto
+
+El pendiente 5 de Codex estaba medio resuelto sin que lo supieran: la fila de
+`notify.Notifications` ya guardaba la reserva en `RelatedEntityId` —la escribe
+`GuestCareAlertService` y la usa para no repetir avisos sin leer—, pero
+`AlertCard` no la proyectaba. Ahora sí, y `GuestCareAlerts.Destination`
+construye `/services/guest-care?bookingId=…`, con `&tab=orders` para los
+pedidos: los parámetros que el frontend ya sabe leer.
+
+Del pedido solo se abre la pestaña, no el pedido: mientras su identificador
+cambiara en cada arranque, guardarlo en un aviso que dura semanas era mandar a
+recepción a algo que ya no existe. Con los pedidos en la base eso ya se puede
+añadir.
+
+De paso se fueron tres comparaciones muertas de `HeaderAlerts` contra
+`guest.message_received` y `guest.service_order_created`: esos eventos no los
+emite nadie.
+
+### 56.3 Los pedidos dejan de vivir en memoria
+
+Es la pieza que sostenía cinco de los diez pendientes. `ops.ServiceOrders` y
+`ops.ServiceOrderLines`, con el detalle en `staydatabase.md` y las decisiones
+en `guestcarechat.md`, apartado 11.
+
+- **El cargo al folio es una columna propia**, `Bookings.ServicesAmount`,
+  dentro de `TotalAmount` y fuera de `AddonsAmount`. Un extra se contrató al
+  reservar y un desayuno se pidió el martes a las once: mezclarlos los haría
+  indistinguibles en los reportes. Y entra en el total porque el saldo que
+  cobra recepción es `TotalAmount - PaidAmount`: si no entrara, se liquidaría
+  la estancia y el consumo se quedaría fuera.
+- **Una transacción por entrega**: estado, cargo y —si se cobró en el
+  momento— la fila de `core.Payments` con su `PaidAmount`, todo en un
+  `SaveChanges`, con el `RowVersion` del pedido y el de la reserva como
+  testigos. Partirlo dejaría pedidos entregados sin cargo, o al revés, y eso
+  solo se arregla entrando a la base a mano.
+- **Idempotencia en el índice**, no en el `if`: `CommandId` único por
+  propiedad y reserva. La comprobación en C# está por cortesía con el
+  reintento normal; la carrera de dos envíos simultáneos la gana el índice.
+- **El panel y el portal pasaron a tener una sola lista.** Antes los pedidos
+  de teléfono vivían en el mock de la pantalla y los del portal en el almacén
+  compartido, y cada botón preguntaba de dónde venía el pedido. `GuestCare`
+  ya no construye `GuestCareMockService`: de ahí solo sale el catálogo, que
+  es lo único temporal que queda.
+- **Las líneas copian nombre y precio.** El pedido de ayer costó lo que
+  costó; si apuntaran al catálogo, subir la carta reescribiría folios
+  cerrados.
+
+Lo entregado es terminal. Deshacer una entrega es devolver dinero, y eso pide
+autorización crítica y una reversión atómica: queda escrito como pendiente, no
+improvisado.
+
+### 56.4 El cobro y el pedido, unidos
+
+`PaymentMovement.ServiceOrderCode` sale del vínculo
+`ops.ServiceOrders.PaymentId`, no de leer la referencia tecleada: adivinar la
+relación por texto libre falla justo en los cobros en efectivo, que son los
+que no traen referencia. Con eso Pagos puede etiquetar el movimiento, que era
+la mitad del pendiente 9.
+
+Y `BookingService.GetServiceChargesAsync` proyecta, solo al abrir una reserva,
+los pedidos entregados **con** referencia de cargo —la referencia es la prueba
+de que el importe se escribió—, para el `SRV-… · resumen` que pedía el
+pendiente 8. Consulta aparte y no un `Include`: la tabla de reservas no enseña
+esto y no vale recorrer las líneas de cada fila para una columna que no
+existe.
+
+### 56.5 Lo que se corrigió de la pantalla, y por qué
+
+Tres textos de Codex pasaron a ser falsos con este cambio y decían al usuario
+lo contrario de lo que ocurre: «Confirmar entrega de prueba», «la entrega no
+registra cargos ni pagos reales» y «cargo registrado en el folio de prueba».
+Se reescribieron, y `CareFinancialStatus` ahora decide la etiqueta por lo que
+está escrito —`ChargeReference` y `PaymentId`— y no por lo que se supone.
+
+### 56.6 Lo que no se hizo, y hay que decirlo
+
+- **No hay base de datos en las pruebas.** Las 1320 que pasan cubren las
+  reglas puras (`ServiceOrderRules`), no la atomicidad, la idempotencia ni la
+  concurrencia, que es justo lo que los tres contratos pendientes exigen. Se
+  comprobó a mano contra SQL y con el navegador. Mientras no haya LocalDB o
+  Testcontainers, «atómico e idempotente» es prosa.
+- **Cortes de caja y conteo físico de insumos siguen en mock.** Son dos
+  módulos enteros; el conteo es el más pequeño y tiene medio esquema hecho
+  (`ops.SupplyMovements` ya admite conteos), pero le falta una cabecera para
+  los conteos cuadrados, que no dejan movimiento.
+- **El PIN declarado de las dos entregas de Codex no autentica a nadie.**
+  Escribe «contó Ana López» en una auditoría sin comprobarlo. O se implementa
+  el directorio de personal con verificación, o el campo se oculta: una
+  auditoría que afirma lo que no verificó es peor que no tenerla.
+- **El extracto del mensaje en la campana no es un pendiente, es una decisión
+  tomada**: copiar el texto del huésped a `notify.Notifications` lo sacaría de
+  las reglas de retención del chat.
+
+### 56.7 Comprobación
+
+Compilación sin advertencias y **1320/1320 pruebas** (se retiraron las 15 del
+almacén en memoria, que ya no existe, y entraron 22 de reglas y dos del
+folio). Migración `ServiceOrders` aplicada a la base de desarrollo.
+
+En el navegador, con sesión real: pedido levantado desde el panel, atendido y
+entregado con confirmación; `ServicesAmount` 390,00 y `TotalAmount` 5.130,70
+en `AUR-2026-0010`, saldo exacto de 390,00. Pedido pedido desde el portal con
+PIN: llega al panel en tiempo real por el repartidor y escribe su aviso con
+`ReferenceCode` SRV-0003. El aviso de la campana abre
+`/services/guest-care?bookingId=…` con el hilo seleccionado. Ni un
+`A second operation` en el log tras recorrer Pagos, Reservas y Atención.
+
+Los pedidos de prueba se borraron y el folio de `AUR-2026-0010` quedó como
+estaba (4.740,70 / 4.740,70): la base de desarrollo no se queda con cargos
+inventados.

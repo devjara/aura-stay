@@ -1,0 +1,20 @@
+<div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 cash-denominations">
+        <caption class="visually-hidden">@Title</caption>
+        <thead><tr><th scope="col">Denominación</th><th scope="col" class="text-center">Cantidad</th><th scope="col" class="text-end">Subtotal</th></tr></thead>
+        <tbody>
+        @foreach (var row in Rows)
+        {
+            <tr @key="row.Value"><th scope="row" class="fw-medium"><span class="cash-denomination-icon bg-@(row.IsBill ? "success" : "warning")-transparent"><i class="@(row.IsBill ? "ri-bank-card-line" : "ri-coin-line")" aria-hidden="true"></i></span>@CashDisplay.Money(row.Value)</th>
+                <td><input id="@($"cash-count-{row.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture).Replace('.', '-')}")" class="form-control form-control-sm text-center cash-count-input" type="number" min="0" max="1000000" step="1" inputmode="numeric" data-cash-count aria-label="@($"Cantidad de {(row.IsBill ? "billetes" : "monedas")} de {CashDisplay.Money(row.Value)}")" @bind="row.Quantity" @bind:event="oninput" @bind:after="ChangedAsync" /></td>
+                <td class="text-end cash-numeric">@CashDisplay.Money(row.Subtotal)</td></tr>
+        }
+        </tbody>
+    </table>
+</div>
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public IReadOnlyList<CashDenominationDraft> Rows { get; set; } = [];
+    [Parameter] public EventCallback OnChanged { get; set; }
+    private Task ChangedAsync() => OnChanged.InvokeAsync();
+}

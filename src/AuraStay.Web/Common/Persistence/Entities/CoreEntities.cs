@@ -303,6 +303,29 @@ public class Booking
     public decimal AddonsAmount { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal TaxAmount { get; set; }
+
+    /// <summary>
+    /// Los pedidos de servicio entregados con cargo a la estancia.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Columna propia y no sumada a <see cref="AddonsAmount"/>: un extra se
+    /// contrató al reservar y un desayuno se pidió el martes a las once. Para
+    /// los reportes no es lo mismo, y mezclarlos los haría indistinguibles sin
+    /// recorrer dos tablas.
+    /// </para>
+    /// <para>
+    /// <b>Entra en <see cref="TotalAmount"/>.</b> Si no entrara, recepción
+    /// cobraría el saldo del folio y el pedido quedaría invisible: el saldo
+    /// que enseña Pagos es <c>TotalAmount - PaidAmount</c>. La escribe la misma
+    /// transacción que entrega el pedido, con el <c>RowVersion</c> de la
+    /// reserva como testigo, y el alta y la edición de la reserva la
+    /// <b>conservan</b> en vez de recalcularla: el navegador no sabe lo que se
+    /// pidió desde el portal.
+    /// </para>
+    /// </remarks>
+    public decimal ServicesAmount { get; set; }
+
     public decimal TotalAmount { get; set; }
     public decimal PaidAmount { get; set; }
 

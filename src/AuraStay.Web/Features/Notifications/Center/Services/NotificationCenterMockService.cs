@@ -39,6 +39,11 @@ public sealed class NotificationCenterMockService
         AddAlert("Reserva cancelada", "Se liberó la disponibilidad de Habitación 204 por cambio de fechas.", "booking.cancelled", 125, true);
         AddAlert("Evento privado confirmado", "Cena privada para 28 personas confirmada en Beach Club.", "events.confirmed", 180, true);
 
+        // Los dos del chat del huésped nombran la unidad y el folio, y mandan
+        // al hilo: lo que escribió el huésped no se copia aquí.
+        AddAlert("Mensaje del huésped · Cabaña Marea", "Cabaña Marea escribió en el chat. El mensaje está en Atención al huésped, reserva AUR-2026-0010.", "guestcare.message_received", 31, true);
+        AddAlert("Servicio pedido · Cabaña Marea", "Cabaña Marea pidió un servicio desde el portal. El detalle está en Atención al huésped, reserva AUR-2026-0010.", "guestcare.service_requested", 54, true);
+
         for (var i = 0; i < 12; i++)
         {
             var rule = _rules.Where(x => x.Webhook).ElementAt(i % 10);

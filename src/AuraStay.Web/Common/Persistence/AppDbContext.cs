@@ -117,6 +117,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<GuestMessage> GuestMessages => Set<GuestMessage>();
     public DbSet<GuestConversationArchive> GuestConversationArchives => Set<GuestConversationArchive>();
     public DbSet<GuestPortalAccess> GuestPortalAccess => Set<GuestPortalAccess>();
+    public DbSet<ServiceOrder> ServiceOrders => Set<ServiceOrder>();
+    public DbSet<ServiceOrderLine> ServiceOrderLines => Set<ServiceOrderLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -245,6 +247,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         b.Entity<GuestMessage>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<GuestConversationArchive>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<GuestPortalAccess>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+
+        // Pedidos de servicio. El portal los lee igual que el chat: sin sesión
+        // de personal, con IgnoreQueryFilters y acotando por la reserva que
+        // resolvió el PIN.
+        b.Entity<ServiceOrder>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<ServiceOrderLine>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
 
         // Perfiles de acceso y bitácora del equipo.
         b.Entity<AccessRole>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);

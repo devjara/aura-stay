@@ -59,14 +59,26 @@ public static class ChatRules
         checkOut.ToDateTime(bookingTime ?? propertyTime, DateTimeKind.Local).ToUniversalTime();
 
     /// <summary>
-    /// Si el portal de una estancia admite entrar.
+    /// Si la estancia sigue en casa: no ha salido y aún no llegó su hora.
     /// </summary>
     /// <remarks>
-    /// Mientras siga en casa y no haya llegado la hora de salida. Es la misma
-    /// regla que <c>InHouseStay.HasAccess</c>, del lado del servidor.
+    /// <para>
+    /// <b>Una sola regla para los dos lados.</b> Decide a la vez si el portal
+    /// abre y si la conversación sale en la bandeja del panel. Si fueran dos
+    /// reglas, recepción podría contestar a las 12:05 un mensaje de las 11:55
+    /// que el huésped ya no puede leer, porque su portal cerró a las 12:00.
+    /// </para>
+    /// <para>
+    /// Para dar más tiempo se amplía la hora de salida en la reserva. Es la
+    /// misma regla que <c>InHouseStay.HasAccess</c>, del lado del servidor.
+    /// </para>
     /// </remarks>
-    public static bool PortalOpen(BookingStatus status, DateTime checkoutUtc, DateTime nowUtc) =>
+    public static bool StillInHouse(BookingStatus status, DateTime checkoutUtc, DateTime nowUtc) =>
         status == BookingStatus.CheckedIn && nowUtc < checkoutUtc;
+
+    /// <summary>Si el portal de una estancia admite entrar. Es <see cref="StillInHouse"/>.</summary>
+    public static bool PortalOpen(BookingStatus status, DateTime checkoutUtc, DateTime nowUtc) =>
+        StillInHouse(status, checkoutUtc, nowUtc);
 
     /// <summary>Si una conversación de una estancia que ya no está en casa toca archivarse.</summary>
     public static bool ShouldArchive(BookingStatus status, DateTime checkoutUtc, DateTime nowUtc, int graceHours) =>

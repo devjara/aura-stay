@@ -1,0 +1,36 @@
+<section aria-label="Cortes de turno y caja" class="cash-shift-panel">
+    <div class="alert alert-info fs-12" role="note"><i class="ri-information-line me-2" aria-hidden="true"></i>@CashDisplay.PreviewNotice</div>
+    @if (Snapshot.Active is { } shift)
+    {
+        <div class="card custom-card"><div class="card-header justify-content-between gap-3"><div><h2 class="card-title mb-1">Turno abierto <span class="badge bg-success-transparent ms-2">En curso</span></h2><span class="text-muted fs-12">@shift.Code · Abrió @shift.OpenedBy.Name · @shift.OpenedBy.At.ToString("dd/MM/yyyy HH:mm")</span></div><div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-sm btn-info-light" @onclick="() => OnCount.InvokeAsync(CashCutKind.Partial)"><i class="ri-file-list-3-line me-1" aria-hidden="true"></i>Corte parcial X</button><button type="button" class="btn btn-sm btn-primary" @onclick="() => OnCount.InvokeAsync(CashCutKind.Final)"><i class="ri-safe-2-line me-1" aria-hidden="true"></i>Cerrar turno y arquear</button></div></div>
+            <div class="card-body"><div class="row g-3">
+                <div class="col-6 col-xl"><span class="text-muted fs-11 d-block">Fondo de apertura</span><strong class="fs-18">@CashDisplay.Money(shift.OpeningFloat)</strong></div>
+                <div class="col-6 col-xl"><span class="text-muted fs-11 d-block">Cobros en efectivo</span><strong class="fs-18 text-success">@CashDisplay.Money(shift.CashReceipts)</strong></div>
+                <div class="col-6 col-xl"><span class="text-muted fs-11 d-block">Reembolsos</span><strong class="fs-18">@CashDisplay.Money(shift.CashRefunds)</strong></div>
+                <div class="col-6 col-xl"><span class="text-muted fs-11 d-block">Salidas y retiros</span><strong class="fs-18">@CashDisplay.Money(shift.Outflows.Sum(x => x.Amount))</strong></div>
+                <div class="col-12 col-xl"><div class="bg-primary-transparent rounded p-2"><span class="fs-11 d-block">Efectivo esperado en caja</span><strong class="fs-20">@CashDisplay.Money(shift.ExpectedCash)</strong></div></div>
+            </div></div>
+        </div>
+    }
+    else { <div class="card custom-card"><div class="card-body text-center py-4"><i class="ri-checkbox-circle-line text-success fs-32" aria-hidden="true"></i><h2 class="fs-16 mt-2">Turno cerrado</h2><p class="text-muted mb-0 fs-12">El arqueo quedó en el historial de esta sesión. Consulta el detalle o imprime su ticket.</p></div></div> }
+    <div class="card custom-card"><div class="card-header"><h2 class="card-title">Historial de cortes</h2><span class="badge bg-primary-transparent ms-auto">@Snapshot.History.Count registros</span></div><div class="table-responsive"><table class="table table-hover align-middle text-nowrap mb-0"><caption class="visually-hidden">Cortes de turno con responsables y diferencias</caption><thead><tr><th scope="col">Corte / Fecha</th><th scope="col">Responsables</th><th scope="col" class="text-end">Esperado</th><th scope="col" class="text-end">Contado</th><th scope="col">Diferencia</th><th scope="col">Acciones</th></tr></thead><tbody>
+    @foreach (var row in Slice.Items)
+    {
+        <tr @key="row.Id"><td><strong>@row.Code</strong><span class="badge bg-@(row.Kind == CashCutKind.Final ? "primary" : "info")-transparent ms-2">@row.KindLabel</span><small class="text-muted d-block">@row.CountedBy.At.ToString("dd/MM/yyyy HH:mm") · @row.Shift.Code</small></td>
+            <td title="@($"Abrió: {row.Shift.OpenedBy.Name}")"><strong class="fs-12">Contó: @row.CountedBy.Name</strong><small class="text-muted d-block">Recibió: @(row.ReceivedBy?.Name ?? "Sin asignar · parcial X")</small></td><td class="text-end cash-numeric">@CashDisplay.Money(row.Shift.ExpectedCash)</td><td class="text-end cash-numeric">@CashDisplay.Money(row.CountedCash)</td>
+            <td><span class="badge bg-@CashDisplay.Tone(row.Difference)-transparent">Efectivo · @CashDisplay.Difference(row.Difference)</span>@if (row.HasBankDifference) { <small class="d-block text-warning mt-1"><i class="ri-alert-line me-1" aria-hidden="true"></i>Diferencia en bancos / POS</small> }</td>
+            <td><RowActions MenuLabel="@($"Acciones del corte {row.Code}")" Actions="@([
+                new("Ver detalle", "ri-eye-line", ActionTone.View, () => OnDetail.InvokeAsync(row)),
+                new("Ticket", "ri-printer-line", ActionTone.Utility, () => OnTicket.InvokeAsync(row))
+            ])" /></td></tr>
+    }
+    </tbody></table></div><TablePager TItem="CashCutRow" Slice="Slice" PageChanged="@(value => _page = value)" Label="Páginas del historial de cortes" /></div>
+</section>
+@code {
+    [Parameter, EditorRequired] public CashShiftSnapshot Snapshot { get; set; } = default!;
+    [Parameter] public EventCallback<CashCutKind> OnCount { get; set; }
+    [Parameter] public EventCallback<CashCutRow> OnDetail { get; set; }
+    [Parameter] public EventCallback<CashCutRow> OnTicket { get; set; }
+    private int _page = 1;
+    private PageSlice<CashCutRow> Slice => PageSlice<CashCutRow>.Of(Snapshot.History, _page, 10);
+}

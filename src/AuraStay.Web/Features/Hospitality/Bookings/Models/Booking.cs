@@ -8,6 +8,27 @@ public sealed record BookingAddon(string Name, decimal UnitPrice, int Quantity)
     public decimal Total => UnitPrice * Quantity;
 }
 
+/// <summary>
+/// Un pedido de servicio entregado y cargado al folio.
+/// </summary>
+/// <param name="Code">El folio del pedido: <c>SRV-0012</c>.</param>
+/// <param name="Summary">Lo que se consumió: <c>2× Desayuno continental</c>.</param>
+/// <param name="Paid">
+/// Si se cobró al entregar. Entonces el importe está también en los cobros, y
+/// el saldo no se mueve.
+/// </param>
+/// <remarks>
+/// No se llena en las listas, solo al abrir una reserva: pedirlo en cada
+/// consulta de tabla sería un recorrido más de líneas para una columna que la
+/// tabla no enseña. Lo trae <c>BookingService.GetServiceChargesAsync</c>.
+/// </remarks>
+public sealed record BookingServiceCharge(
+    string Code,
+    string Summary,
+    decimal Amount,
+    DateOnly DeliveredOn,
+    bool Paid);
+
 /// <summary>Cobro aplicado al folio de la reserva.</summary>
 public sealed record BookingPayment(
     Guid Id,
@@ -218,7 +239,23 @@ public sealed record Booking
 
     public decimal Taxes => Math.Round(TaxableBase * TaxRate, 2);
 
-    public decimal Total => TaxableBase + Taxes;
+    /// <summary>
+    /// Los pedidos de servicio entregados con cargo a la estancia.
+    /// </summary>
+    /// <remarks>
+    /// Es <c>Bookings.ServicesAmount</c>, y <b>entra en
+    /// <see cref="Total"/></b>: lo que el huésped consumió durante la estancia
+    /// se paga igual que la habitación. Al cotizar una reserva nueva es cero,
+    /// porque todavía no ha pedido nada.
+    ///
+    /// No lleva impuesto encima: los precios del catálogo de servicios son los
+    /// que se le enseñan al huésped en el portal, ya finales. El día que los
+    /// servicios se coticen con impuesto aparte, esto se parte en base e
+    /// impuesto como el alojamiento.
+    /// </remarks>
+    public decimal ServicesTotal { get; init; }
+
+    public decimal Total => TaxableBase + Taxes + ServicesTotal;
 
     public decimal Paid => Payments.Sum(p => p.Amount);
 

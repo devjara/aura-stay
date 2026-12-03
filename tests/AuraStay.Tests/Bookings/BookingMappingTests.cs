@@ -98,6 +98,50 @@ public class BookingMappingTests
     }
 
     /// <summary>
+    /// <b>Un servicio entregado sube el folio y el saldo</b>, y las dos cuentas
+    /// siguen cuadrando.
+    /// </summary>
+    /// <remarks>
+    /// Es lo que escribe la entrega de un pedido de Atención al huésped:
+    /// <c>ServicesAmount</c> y <c>TotalAmount</c> en la misma transacción. Si
+    /// el modelo no lo sumara, la pantalla cotizaría un total menor que el de
+    /// la fila, <see cref="BookingMapping.Reconcile"/> avisaría en cada
+    /// lectura, y —peor— recepción cobraría un saldo que se come el desayuno.
+    /// </remarks>
+    [Fact]
+    public void A_delivered_service_raises_the_folio_and_the_balance()
+    {
+        var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m, payments: [500m]);
+        var before = row.TotalAmount;
+
+        // Dos desayunos entregados y cargados a la estancia.
+        row.ServicesAmount = 240m;
+        Recalcular(row, 0m, 0.16m);
+
+        var model = BookingMapping.ToModel(row, promo: null, 0.16m);
+
+        Assert.Equal(before + 240m, row.TotalAmount);
+        Assert.Equal(240m, model.ServicesTotal);
+        Assert.Equal(row.TotalAmount, model.Total);
+        Assert.Equal(row.TotalAmount - 500m, model.Balance);
+        Assert.Null(BookingMapping.Reconcile(model, row));
+    }
+
+    /// <summary>
+    /// Una reserva recién cotizada no tiene servicios, y el total no cambia.
+    /// </summary>
+    [Fact]
+    public void A_fresh_booking_has_no_services_in_its_total()
+    {
+        var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
+        var model = BookingMapping.ToModel(row, promo: null, 0.16m);
+
+        Assert.Equal(0m, model.ServicesTotal);
+        Assert.Equal(model.TaxableBase + model.Taxes, model.Total);
+        Assert.Null(BookingMapping.Reconcile(model, row));
+    }
+
+    /// <summary>
     /// Noches distintas entre sí: el modelo solo sabe de una tarifa, así que
     /// reparte el subtotal y el alojamiento sigue cuadrando. Es el caso para el
     /// que existe el aviso.
@@ -529,7 +573,10 @@ public class BookingMappingTests
         var taxable = row.SubtotalAmount - discount + row.AddonsAmount;
 
         row.TaxAmount = Math.Round(taxable * taxRate, 2);
-        row.TotalAmount = taxable + row.TaxAmount;
+
+        // Los servicios entregados entran en el total sin impuesto encima: los
+        // precios del catálogo son los que ve el huésped en el portal.
+        row.TotalAmount = taxable + row.TaxAmount + row.ServicesAmount;
         row.PaidAmount = row.Payments
             .Where(p => p.Status == D.PaymentStatus.Succeeded && p.PaymentType != D.PaymentType.Refund)
             .Sum(p => p.Amount);

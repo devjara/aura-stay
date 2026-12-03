@@ -1,0 +1,17 @@
+<HardwareDialog Title="Hoja de conteo para imprimir" Size="modal-xl" OnClose="OnClose">
+    <ChildContent>
+        <p class="text-muted fs-12"><i class="ri-printer-line me-1" aria-hidden="true"></i>Los campos físicos se imprimen en blanco, listos para capturar en bodega.</p>
+        <article id="supply-count-sheet" class="supply-count-sheet">
+            <header><div><h2>Hoja de conteo físico de bodega</h2><p>AuraStay · @(Sheet.Blind ? "Conteo ciego · sin existencias teóricas" : "Existencias de referencia")</p></div><span>@Sheet.At.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span></header>
+            <div class="supply-count-sheet-context"><span>Responsable: <strong>@Sheet.Counter.Name</strong></span><span>Insumos: <strong>@Sheet.Items.Count</strong></span><span>Fecha de captura: __________________</span></div>
+            <table><caption class="visually-hidden">Hoja en blanco para el conteo de bodega</caption><thead><tr><th scope="col">Insumo / SKU</th><th scope="col">Bodega</th><th scope="col">Unidad</th>@if (!Sheet.Blind) { <th scope="col">Stock sistema</th> }<th scope="col">Conteo físico</th><th scope="col">Observación</th></tr></thead><tbody>@foreach (var item in Sheet.Items) { <tr><th scope="row"><strong>@item.Name</strong><code>@item.Sku</code></th><td>@SupplyLabels.Location(item.Location)</td><td>@SupplyLabels.Unit(item.Unit)</td>@if (!Sheet.Blind) { <td class="supply-count-theoretical">@SupplyLabels.Quantity(item.Stock)</td> }<td class="supply-count-sheet-blank"></td><td class="supply-count-sheet-note"></td></tr> }</tbody></table>
+            <footer><p>Cuenta cada artículo en su unidad de medida. Deja en blanco los insumos no revisados.</p><div>Firma del responsable: _____________________________________</div><small>Hoja de captura. Su impresión no aplica ajustes ni modifica existencias.</small></footer>
+        </article>
+    </ChildContent>
+    <Footer><button type="button" class="btn btn-light" @onclick="OnClose"><i class="ri-arrow-left-line me-1" aria-hidden="true"></i>Volver al conteo</button><button type="button" class="btn btn-primary" @onclick="OnPrint"><i class="ri-printer-line me-1" aria-hidden="true"></i>Imprimir hoja</button></Footer>
+</HardwareDialog>
+@code {
+    [Parameter, EditorRequired] public SupplyCountSheet Sheet { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnPrint { get; set; }
+}

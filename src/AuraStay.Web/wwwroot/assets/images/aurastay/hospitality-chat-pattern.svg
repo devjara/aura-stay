@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="360" viewBox="0 0 420 360" fill="none">
+  <g stroke="#829681" stroke-opacity=".30" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Cabañas, hospitalidad y descanso en un mosaico sin bordes visibles. -->
+    <g transform="translate(24 22) rotate(-8 28 28)">
+      <path d="M2 28 28 4l26 24M9 23v30h38V23M21 53V35h14v18M14 20l14-13 14 13M17 26h6m10 0h6"/>
+      <path d="M0 57h56M26 43h1"/>
+    </g>
+    <g transform="translate(133 23) rotate(12 24 24)">
+      <path d="M5 39h40M9 35a16 16 0 0 1 32 0H9Zm16-16v-4m-4 0h8M5 44h40"/>
+      <path d="m39 9 3-4m4 13 5-1M10 10 7 6"/>
+    </g>
+    <g transform="translate(247 22) rotate(-16 24 24)">
+      <circle cx="15" cy="16" r="10"/><circle cx="15" cy="16" r="3"/>
+      <path d="m22 23 23 23 6-6-6-6-5 5m-5-15 5-5"/>
+    </g>
+    <g transform="translate(351 27)">
+      <circle cx="20" cy="20" r="10"/>
+      <path d="M20 2V0m0 40v-2M2 20H0m40 0h-2M7 7 4 4m32 32-3-3M7 33l-3 3M36 4l-3 3"/>
+    </g>
+    <g transform="translate(72 118) rotate(9 26 30)">
+      <path d="M23 58c5-13 7-29 5-44M28 16C16 2 3 9 2 19c10-6 17-5 26-3Zm0 0C31 1 49 2 55 13c-11-3-18-2-27 3Zm0 0C15 15 10 25 13 34c3-9 8-13 15-18Zm0 0c13-4 23 5 24 15-8-7-14-11-24-15ZM13 60c10-4 21-4 32 0"/>
+    </g>
+    <g transform="translate(189 121) rotate(-10 26 24)">
+      <path d="M7 18h31v15a12 12 0 0 1-12 12h-7A12 12 0 0 1 7 33V18Zm31 3h5a7 7 0 0 1 0 14h-5M2 50h44M17 10c-5-5 5-6 0-11m12 11c-5-5 5-6 0-11"/>
+    </g>
+    <g transform="translate(310 118) rotate(8 27 24)">
+      <path d="M2 45h54M8 39h42V25H8v14Zm21-14V9m0 0C15 9 7 16 3 23h52C51 16 43 9 29 9Zm0 0c-6 4-9 9-10 14M29 9c6 4 9 9 10 14M13 39l-4 6m36-6 4 6"/>
+    </g>
+    <g transform="translate(22 247) rotate(10 27 23)">
+      <path d="M2 43V16m0 19h53v8M2 29h53v6M9 29V16h40a6 6 0 0 1 6 6v7M9 19h14v10M29 19h20v10"/>
+    </g>
+    <g transform="translate(137 239) rotate(-9 27 28)">
+      <path d="M3 30 27 7l24 23M9 25v28h36V25M22 53V36h10v17M13 29h6v7h-6m23-7h5v7h-5M37 14V5h7v16M1 57h52"/>
+    </g>
+    <g transform="translate(250 244) rotate(13 25 25)">
+      <path d="M5 41h42M8 38l7-25h18l10 25M17 13l3-7h8l3 7M21 19v10m8-10v10M3 47c5-4 9 4 14 0s9 4 14 0 9 4 14 0"/>
+    </g>
+    <g transform="translate(355 253) rotate(-12 20 22)">
+      <path d="M20 42V20M20 30C5 31 1 20 3 10c12 0 19 8 17 20Zm0-7C19 9 27 2 39 3c1 13-7 21-19 20Z"/>
+    </g>
+    <!-- Pequeños acentos espaciados para mantener el fondo ligero. -->
+    <path d="M105 81v8m-4-4h8M223 88v6m-3-3h6M376 203v8m-4-4h8M29 191v6m-3-3h6M113 320v8m-4-4h8M308 332v6m-3-3h6"/>
+    <path d="M182 208c4-3 6-3 10 0s6 3 10 0M273 197c4-3 6-3 10 0s6 3 10 0"/>
+    <circle cx="100" cy="224" r="2"/><circle cx="333" cy="89" r="2"/><circle cx="215" cy="328" r="2"/>
+  </g>
+</svg>

@@ -1,9 +1,8 @@
 @page "/services/guest-care"
+@page "/modulos/atencion-huesped"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
 @rendermode InteractiveServer
 @implements IAsyncDisposable
-@inject AuraStay.Web.Features.Restaurant.Menus.Services.MenuMockService MenuCatalog
-@inject AuraStay.Web.Features.Hospitality.Bookings.Services.BookingMockService BookingCatalog
 @using AuraStay.Web.Features.Services.GuestCare.Chat
 @inject GuestCareChatService Chat
 @inject GuestOrderService PortalOrders
@@ -12,23 +11,23 @@
 <PageTitle>Atención al huésped · AuraStay</PageTitle>
 <div class="care-page">
 <div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Atención al huésped</h1><p class="fs-12 text-muted mb-0">Mensajería interna en vivo por unidad, registro telefónico y servicios en estancia (alimentos, spa y asistencia)</p></div><div class="d-flex align-items-center gap-2 flex-wrap justify-content-md-end mt-3 mt-md-0"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Módulos</li><li class="breadcrumb-item active" aria-current="page">Atención al huésped</li></ol></nav><span class="badge bg-success-transparent" title="Mensajes en tiempo real entre el panel y el portal del huésped"><span class="care-live-led me-1" aria-hidden="true"></span>SignalR LAN/Web activo</span><button type="button" class="btn btn-sm btn-light" @onclick="() => _pinsOpen = true"><i class="ri-key-2-line me-1" aria-hidden="true"></i>Ver PINs activos</button><button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="() => NewOrder(null)"><i class="ri-add-line me-1" aria-hidden="true"></i>Registrar pedido / llamada</button></div></div>
-<div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3"><span class="badge bg-info-transparent"><i class="ri-flask-line me-1" aria-hidden="true"></i>Pedidos de prueba</span><span class="fs-11 text-muted">Mensajes y PINs reales · Los pedidos y sus cargos aún no se guardan ni llegan a Pagos</span></div>
+<div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3"><span class="badge bg-success-transparent"><i class="ri-database-2-line me-1" aria-hidden="true"></i>Pedidos guardados</span><span class="fs-11 text-muted">Mensajes, PINs y pedidos reales · Al entregar, el importe se carga al folio de la reserva; el cobro en el momento aún se registra en recepción</span></div>
 @if (_feedback is not null) { <div class="care-toast toast show border-0" role="status" aria-live="polite"><div class="toast-header"><i class="ri-information-line text-primary me-2" aria-hidden="true"></i><strong class="me-auto">AuraStay</strong><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _feedback = null"></button></div><div class="toast-body">@_feedback</div></div> }
 <div class="row g-3 mb-3">@foreach (var kpi in Kpis) { <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><div class="d-flex align-items-center gap-3"><span class="avatar avatar-md avatar-rounded bg-@kpi.Color-transparent flex-shrink-0"><i class="@kpi.Icon fs-22" aria-hidden="true"></i></span><div><span class="fs-12 text-muted d-block">@kpi.Title</span><h5 class="fw-semibold mb-0">@kpi.Value</h5></div></div><span class="fs-11 text-muted d-block mt-2">@kpi.Caption</span></div></div></div> }</div>
 <ul class="nav nav-tabs mb-3 care-tabs" role="tablist" aria-label="Atención al huésped"><li class="nav-item" role="presentation"><button id="care-tab-chat" type="button" class="nav-link @(_tab == 0 ? "active" : "")" role="tab" aria-selected="@(_tab == 0 ? "true" : "false")" aria-controls="care-panel-chat" @onclick="OpenChatTab"><i class="ri-chat-3-line me-1" aria-hidden="true"></i>Mensajería interna @if (_snapshot.Kpis.UnreadConversations > 0) { <span class="badge bg-warning-transparent ms-1">@_snapshot.Kpis.UnreadConversations</span> }</button></li><li class="nav-item" role="presentation"><button id="care-tab-orders" type="button" class="nav-link @(_tab == 1 ? "active" : "")" role="tab" aria-selected="@(_tab == 1 ? "true" : "false")" aria-controls="care-panel-orders" @onclick="() => _tab = 1"><i class="ri-shopping-bag-3-line me-1" aria-hidden="true"></i>Pedidos y servicios en estancia <span class="badge bg-primary-transparent ms-1">@_snapshot.Kpis.ActiveOrders</span></button></li></ul>
-<div id="care-panel-chat" role="tabpanel" aria-labelledby="care-tab-chat" hidden="@(_tab != 0)"><div class="care-inbox-layout"><ConversationInbox Conversations="@_snapshot.Conversations" SelectedId="@_selectedId" OnSelect="SelectAsync" /><CareChatThread Conversation="@Selected" Orders="@_snapshot.Orders" Busy="@_busy" OnSend="SendAsync" OnAdvance="AdvanceAsync" OnCreate="id => NewOrder(id)" OnRegenerate="RegeneratePinAsync" OnPortal="ShowPortal" /></div></div>
-<div id="care-panel-orders" role="tabpanel" aria-labelledby="care-tab-orders" hidden="@(_tab != 1)"><CareOrders Snapshot="@_snapshot" Busy="@_busy" OnAdvance="AdvanceAsync" OnChat="SelectAsync" OnTicket="ShowTicket" OnDetail="ShowDetail" /></div>
+<div id="care-panel-chat" role="tabpanel" aria-labelledby="care-tab-chat" hidden="@(_tab != 0)"><div class="care-inbox-layout"><ConversationInbox Conversations="@_snapshot.Conversations" SelectedId="@_selectedId" OnSelect="SelectAsync" /><CareChatThread Conversation="@Selected" Orders="@_snapshot.Orders" Busy="@_busy" BusyOrderId="@_pendingOrderId" OnSend="SendAsync" OnAdvance="AdvanceAsync" OnCreate="id => NewOrder(id)" OnRegenerate="RegeneratePinAsync" OnPortal="ShowPortal" /></div></div>
+<div id="care-panel-orders" role="tabpanel" aria-labelledby="care-tab-orders" hidden="@(_tab != 1)"><CareOrders Snapshot="@_snapshot" Busy="@_busy" BusyOrderId="@_pendingOrderId" HighlightedOrderId="@_highlightedOrderId" OnAdvance="AdvanceAsync" OnChat="SelectAsync" OnTicket="ShowTicket" OnDetail="ShowDetail" /></div>
 </div>
-@if (_draft is not null) { <CareOrderEditor @key="_draft" Draft="@_draft" Stays="@Stays" Catalog="@_snapshot.Catalog" Busy="@_busy" OnSave="CreateOrderAsync" OnClose="() => _draft = null" /> }
+@if (_draft is not null) { <CareOrderEditor @key="_draft" Draft="@_draft" Stays="@Stays" Catalog="@_snapshot.Catalog" Busy="@_busy" Error="@_actionError" OnSave="CreateOrderAsync" OnClose="() => _draft = null" /> }
 @if (_ticket is { } ticket && StayFor(ticket.StayId) is { } ticketStay) { <CareTicket Order="@ticket" Stay="@ticketStay" OnPrint="PrintTicketAsync" OnClose="() => _ticket = null" /> }
-@if (_pinsOpen) { <CarePins Stays="@Stays" WithPin="@_chat.WithPin" Busy="@_busy" OnCopy="CopyPinAsync" OnRegenerate="RegeneratePinAsync" OnClose="() => _pinsOpen = false" /> }
+@if (_pinsOpen) { <CarePins Stays="@Stays" WithPin="@_chat.WithPin" Busy="@_busy" OnCopy="CopyPinAsync" OnRegenerate="RegeneratePinAsync" OnRevoke="RevokePinAsync" OnClose="() => _pinsOpen = false" /> }
 @if (_confirm is { } delivery)
 {
-    <HardwareDialog Title="Confirmar entrega y cobro" OnClose="() => _confirm = null"><ChildContent><p><strong>@delivery.Code · @StayFor(delivery.StayId)?.Unit</strong></p><p class="fs-12">@delivery.Summary</p><div class="alert alert-primary fs-12"><strong>@Money.Format(delivery.Total)</strong> · @CareLabels.Billing(delivery.Billing)<br />@(delivery.Billing == CareBilling.Room ? "Se agregará una sola vez al folio de esta estancia en el escenario local. No representa un pago recibido." : "Confirma que el cobro al entregar fue recibido.")</div><div class="form-check"><input id="care-confirm-charge" type="checkbox" class="form-check-input" @bind="_chargeApproved" /><label for="care-confirm-charge" class="form-check-label fs-12">@(delivery.Billing == CareBilling.Room ? "El huésped autorizó el cargo a su estancia" : "Confirmo el cobro al entregar")</label></div></ChildContent><Footer><button type="button" class="btn btn-sm btn-light" @onclick="() => _confirm = null"><i class="ri-close-line me-1" aria-hidden="true"></i>Cancelar</button><button type="button" class="btn btn-sm btn-success" disabled="@(!_chargeApproved || _busy)" @onclick="ConfirmDeliveryAsync"><i class="ri-check-double-line me-1" aria-hidden="true"></i>Confirmar entrega</button></Footer></HardwareDialog>
+    <HardwareDialog Title="Confirmar entrega" OnClose="CloseDelivery"><ChildContent><p><strong>@delivery.Code · @StayFor(delivery.StayId)?.Unit</strong></p><p class="fs-12">@delivery.Summary</p><div class="alert alert-primary fs-12"><strong>@Money.Format(delivery.Total)</strong> · @CareLabels.Billing(delivery.Billing)<br />@(delivery.Billing == CareBilling.Room ? "Se cargará una sola vez al folio de la reserva y se liquidará con el resto de la estancia." : "Se cargará al folio de la reserva. El cobro en el momento se registra en Pagos y cortes.")</div><div class="form-check"><input id="care-confirm-charge" type="checkbox" class="form-check-input" @bind="_chargeApproved" /><label for="care-confirm-charge" class="form-check-label fs-12">@(delivery.Billing == CareBilling.Room ? "El huésped autorizó el cargo a su estancia" : "Confirmo la entrega y el cargo al folio")</label></div>@if (_actionError is not null) { <div class="alert alert-danger fs-12 mt-3 mb-0" role="alert">@_actionError</div> }</ChildContent><Footer><button type="button" class="btn btn-sm btn-light" disabled="@_busy" @onclick="CloseDelivery"><i class="ri-close-line me-1" aria-hidden="true"></i>Cancelar</button><button type="button" class="btn btn-sm btn-success" disabled="@(!_chargeApproved || _busy)" @onclick="ConfirmDeliveryAsync">@if (_busy) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> } else { <i class="ri-check-double-line me-1" aria-hidden="true"></i> }Confirmar entrega</button></Footer></HardwareDialog>
 }
 @if (_detail is { } detail)
 {
-    <HardwareDialog Title="@($"Detalle del pedido {detail.Code}")" OnClose="() => _detail = null"><ChildContent><p><strong>@StayFor(detail.StayId)?.Unit · @StayFor(detail.StayId)?.Guest</strong></p><p class="fs-12">@detail.Summary</p><p class="fs-12">@detail.Notes</p><p class="fs-12">Área responsable: @detail.Areas</p><p class="fs-12">@CareLabels.State(detail.State) · @CareLabels.Billing(detail.Billing) · <strong>@Money.Format(detail.Total)</strong></p>@if (detail.ChargeReference is { } reference) { <div class="alert alert-success fs-12">Cargo @reference registrado una sola vez en el folio de prueba. La integración con Pagos y cortes queda pendiente.</div> }@if (detail.Active) { <label class="form-label" for="care-cancel-reason">Motivo para cancelar el pedido</label><input id="care-cancel-reason" class="form-control" maxlength="300" @bind="_cancelReason" @bind:event="oninput" /> }</ChildContent><Footer><button type="button" class="btn btn-sm btn-light" @onclick="() => _detail = null"><i class="ri-close-line me-1" aria-hidden="true"></i>Cerrar</button>@if (detail.Active) { <button type="button" class="btn btn-sm btn-danger-light" disabled="@(_busy || string.IsNullOrWhiteSpace(_cancelReason))" @onclick="CancelOrderAsync"><i class="ri-close-circle-line me-1" aria-hidden="true"></i>Cancelar pedido</button> }</Footer></HardwareDialog>
+    <HardwareDialog Title="@($"Detalle del pedido {detail.Code}")" OnClose="CloseOrderDetail"><ChildContent><p><strong>@StayFor(detail.StayId)?.Unit · @StayFor(detail.StayId)?.Guest</strong></p><p class="fs-12">@detail.Summary</p><p class="fs-12">@detail.Notes</p><p class="fs-12">Área responsable: @detail.Areas</p><p class="fs-12">@CareLabels.State(detail.State) · @CareLabels.Billing(detail.Billing) · <strong>@Money.Format(detail.Total)</strong></p>@if (detail.ChargeReference is { } reference) { <div class="alert alert-success fs-12">Cargo @reference escrito una sola vez en el folio de la reserva.@(detail.PaymentId is null ? " Se liquida con el resto de la estancia." : " Cobrado al entregar: el movimiento está en Pagos y cortes.")</div> }@if (detail.CancelReason is { } motive) { <div class="alert alert-danger fs-12">Cancelado: @motive</div> }@if (detail.Active) { <label class="form-label" for="care-cancel-reason">Motivo para cancelar el pedido</label><input id="care-cancel-reason" class="form-control" maxlength="300" @bind="_cancelReason" @bind:event="oninput" /> }</ChildContent><Footer><button type="button" class="btn btn-sm btn-light" disabled="@_busy" @onclick="CloseOrderDetail"><i class="ri-close-line me-1" aria-hidden="true"></i>Cerrar</button>@if (detail.Active) { <button type="button" class="btn btn-sm btn-danger-light" disabled="@(_busy || string.IsNullOrWhiteSpace(_cancelReason))" @onclick="CancelOrderAsync"><i class="ri-close-circle-line me-1" aria-hidden="true"></i>Cancelar pedido</button> }</Footer></HardwareDialog>
 }
 
 @if (_freshPin is { } fresh)
@@ -37,9 +36,16 @@
 }
 
 @code {
-    private GuestCareMockService _store = default!;
-    private IReadOnlyList<CareOrderRow> _portalOrders = [];
-    private StaffChatSnapshot _chat = new([], new Dictionary<Guid, string>(), new HashSet<Guid>(), 0);
+    [SupplyParameterFromQuery(Name = "bookingId")] public string? BookingLink { get; set; }
+    [SupplyParameterFromQuery(Name = "tab")] public string? TabLink { get; set; }
+    [SupplyParameterFromQuery(Name = "orderId")] public string? OrderLink { get; set; }
+    private bool _initialized;
+    private (string?, string?, string?)? _appliedLink;
+    private Guid? _highlightedOrderId, _pendingOrderId;
+    private string? _actionError;
+    private IReadOnlyList<CareCatalogItem> _catalog = [];
+    private IReadOnlyList<CareOrderRow> _orders = [];
+    private StaffChatSnapshot _chat = new([], [], new Dictionary<Guid, string>(), new HashSet<Guid>(), 0);
     private CareSnapshot _snapshot = new([], [], [], [], new(0, 0, 0, 0));
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Dictionary<Guid, string> _freshPins = [];
@@ -55,24 +61,31 @@
     private CareOrderRow? _ticket, _confirm, _detail;
     private (InHouseStay Stay, string Pin)? _freshPin;
     private CareConversation? Selected => _snapshot.Conversations.FirstOrDefault(x => x.Stay.Id == _selectedId);
+    // `Stays` son las que se pueden atender: las que siguen en casa. Las que ya
+    // salieron solo entran en `StayFor`, para ponerle nombre a un pedido que
+    // quedó pendiente, y en lo que el almacén necesita para cerrarlo.
     private IReadOnlyList<InHouseStay> Stays => _snapshot.Conversations.Select(x => x.Stay).ToArray();
-    private InHouseStay? StayFor(Guid id) => Stays.FirstOrDefault(x => x.Id == id);
+
+    // Sale de `_chat`, no de `_snapshot`: se usa para rearmar `_snapshot` y
+    // leerlo aquí daría el del refresco anterior.
+    private IReadOnlyList<InHouseStay> ServableStays => [.. _chat.Conversations.Select(x => x.Stay), .. _chat.Departed];
+    private InHouseStay? StayFor(Guid id) => Stays.FirstOrDefault(x => x.Id == id) ?? _chat.Departed.FirstOrDefault(x => x.Id == id);
     private sealed record Kpi(string Title, string Value, string Caption, string Icon, string Color);
     private IReadOnlyList<Kpi> Kpis => [
         new("Mensajes sin leer", _snapshot.Kpis.UnreadConversations.ToString(), "Conversaciones con mensajes nuevos", "ri-chat-3-line", _snapshot.Kpis.UnreadConversations > 0 ? "warning" : "success"),
         new("Pedidos activos", _snapshot.Kpis.ActiveOrders.ToString(), "Recibidos o en proceso · Todas las áreas", "ri-shopping-bag-3-line", "info"),
         new("Tiempo promedio de respuesta", $"{_snapshot.Kpis.ResponseMinutes} min", "Hoy · Mensajería interna", "ri-time-line", "primary"),
-        new("Cargos a estancia (hoy)", Money.Format(_snapshot.Kpis.RoomCharges), "Consumos entregados · Folio de prueba", "ri-wallet-3-line", "success")];
+        new("Cargos a estancia (hoy)", Money.Format(_snapshot.Kpis.RoomCharges), "Consumos entregados · Cargados al folio", "ri-wallet-3-line", "success")];
 
     protected override async Task OnInitializedAsync()
     {
-        // El chat es real (SQL); los pedidos siguen en el mock, montados sobre
-        // las mismas estancias reales.
-        _store = new(MenuCatalog, BookingCatalog);
+        // Chat, PINs y pedidos salen de SQL. El catálogo de servicios es lo
+        // único que todavía viene de la carta y del mock de extras.
+        _catalog = await PortalOrders.GetCatalogAsync();
         _chat = await Chat.GetSnapshotAsync();
-        await _store.InitializeAsync(_chat.Conversations.Select(c => c.Stay).ToArray());
         await RefreshAsync(reloadChat: false);
-        if (Stays.FirstOrDefault() is { } first) await SelectAsync(first.Id);
+        _initialized = true;
+        if (string.IsNullOrWhiteSpace(BookingLink) && string.IsNullOrWhiteSpace(OrderLink) && Stays.FirstOrDefault() is { } first) await SelectAsync(first.Id);
 
         // Un mensaje del portal llega por aquí al instante. El refresco de 30 s
         // queda de respaldo, por si se pierde un aviso.
@@ -80,11 +93,38 @@
         _clockTask = RefreshClockAsync();
     }
 
+    protected override async Task OnParametersSetAsync()
+    {
+        var link = (BookingLink, TabLink, OrderLink);
+        if (!_initialized || _appliedLink == link) return;
+        _appliedLink = link;
+        _highlightedOrderId = null;
+        _detail = null;
+        _actionError = null;
+        if (string.Equals(TabLink, "orders", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrWhiteSpace(OrderLink))
+        {
+            _tab = 1;
+            if (string.IsNullOrWhiteSpace(OrderLink)) return;
+            if (Guid.TryParse(OrderLink, out var orderId) && _snapshot.Orders.FirstOrDefault(x => x.Id == orderId) is { } order)
+            {
+                _highlightedOrderId = order.Id;
+                ShowDetail(order);
+            }
+            else _feedback = "El pedido del aviso ya no está disponible en esta propiedad. Revisa la lista actualizada.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(BookingLink)) return;
+        _tab = 0;
+        _selectedId = null;
+        if (Guid.TryParse(BookingLink, out var bookingId) && Stays.Any(x => x.Id == bookingId)) await SelectAsync(bookingId);
+        else _feedback = "La estancia del aviso ya no está disponible para mensajería. Puede haber finalizado.";
+    }
+
     private Task OnChatEventAsync(ChatEvent chatEvent) => InvokeAsync(async () =>
     {
         if (_lifetime.IsCancellationRequested) return;
-        if (chatEvent.BookingId == _selectedId && _tab == 0) await Chat.MarkReadAsync(chatEvent.BookingId);
         if (_busy) return;
+        if (chatEvent.BookingId == _selectedId && _tab == 0 && chatEvent.Kind == ChatEventKind.Message) await Chat.MarkReadAsync(chatEvent.BookingId);
         await RefreshAsync();
         if (chatEvent.BookingId == _selectedId) _scrollPending = true;
         StateHasChanged();
@@ -108,41 +148,62 @@
 
     private async Task RefreshAsync(bool reloadChat = true)
     {
-        if (reloadChat)
-        {
-            _chat = await Chat.GetSnapshotAsync();
-            _store.SyncStays(_chat.Conversations.Select(c => c.Stay).ToArray());
-        }
-        _portalOrders = await PortalOrders.GetStaffAsync(_chat.Conversations.Select(x => x.Stay).ToArray());
-        var orders = await _store.GetSnapshotAsync();
-        _snapshot = Merge(_chat, orders with { Orders = orders.Orders.Concat(_portalOrders).ToArray(), Kpis = orders.Kpis with { ActiveOrders = orders.Kpis.ActiveOrders + _portalOrders.Count(x => x.Active) } });
+        if (reloadChat) _chat = await Chat.GetSnapshotAsync();
+
+        // Se piden los de quien ya salió también: un servicio pedido antes de
+        // la hora se entrega o se cancela, no desaparece con la conversación.
+        _orders = await PortalOrders.GetStaffAsync(ServableStays);
+        _snapshot = Build(_chat, _orders);
+        if (_detail is { } detail) _detail = _snapshot.Orders.FirstOrDefault(x => x.Id == detail.Id);
+
+        // La estancia abierta pudo salir mientras la pantalla seguía puesta.
+        // Se suelta la selección en vez de dejar un hilo que ya no está.
+        if (_selectedId is { } open && _snapshot.Conversations.All(c => c.Stay.Id != open)) _selectedId = null;
     }
 
-    // Los mensajes del chat salen de SQL; los avisos de pedidos (pedido,
-    // llamada, sistema) salen del mock. Se intercalan por hora.
-    private CareSnapshot Merge(StaffChatSnapshot chat, CareSnapshot orders)
+    // Mensajes y pedidos salen los dos de SQL, y se intercalan por hora: un
+    // pedido en el hilo se lee como lo que es, algo que el huésped pidió a esa
+    // hora. Antes la mitad venía de un mock, y había dos listas de pedidos que
+    // no sabían la una de la otra.
+    private CareSnapshot Build(StaffChatSnapshot chat, IReadOnlyList<CareOrderRow> orders)
     {
-        var extras = orders.Conversations.ToDictionary(c => c.Stay.Id);
         var conversations = chat.Conversations.Select(c =>
         {
             var stay = c.Stay with { Pin = _freshPins.GetValueOrDefault(c.Stay.Id, "") };
-            if (!extras.TryGetValue(stay.Id, out var extra)) return c with { Stay = stay };
-            var portalOrders = _portalOrders.Where(x => x.StayId == stay.Id).ToArray();
-            var messages = c.Messages.Concat(extra.Messages).Concat(portalOrders.Select(x => new CareMessageRow(x.Id, x.StayId, x.CreatedAt, CareMessageKind.Order, x.Notes, x.Id))).OrderBy(m => m.At).ToArray();
-            return new CareConversation(stay, messages, c.Unread, extra.HasActiveOrder || portalOrders.Any(x => x.Active));
+            var own = orders.Where(x => x.StayId == stay.Id).ToArray();
+            var messages = c.Messages
+                .Concat(own.Select(x => new CareMessageRow(x.Id, x.StayId, x.CreatedAt, CareMessageKind.Order, x.Notes, x.Id)))
+                .OrderBy(m => m.At).ToArray();
+            return new CareConversation(stay, messages, c.Unread, own.Any(x => x.Active));
         }).ToArray();
-        return new CareSnapshot(conversations, orders.Orders, orders.Catalog, orders.Charges,
-            new(conversations.Count(x => x.Unread > 0), orders.Kpis.ActiveOrders, chat.ResponseMinutes, orders.Kpis.RoomCharges));
+
+        // Los cargos del día son los pedidos entregados que de verdad
+        // escribieron en el folio: los que tienen referencia de cargo.
+        var today = DateTimeOffset.Now.Date;
+        var charges = orders
+            .Where(x => x.ChargeReference is not null && x.DeliveredAt?.ToLocalTime().Date == today)
+            .Select(x => new CareChargeRow(x.Id, x.StayId, x.Total, x.DeliveredAt!.Value, x.ChargeReference!))
+            .ToArray();
+
+        return new CareSnapshot(conversations, orders, _catalog, charges,
+            new(conversations.Count(x => x.Unread > 0), orders.Count(x => x.Active), chat.ResponseMinutes,
+                charges.Sum(x => x.Amount)));
     }
 
     private async Task RunAsync(Func<Task> action)
     {
         if (_busy) return;
         _busy = true;
+        _actionError = null;
+        StateHasChanged();
         try { await action(); }
-        catch (InvalidOperationException ex) { _feedback = ex.Message; }
+        catch (InvalidOperationException ex) { _actionError = _feedback = ex.Message; }
         catch (JSException) { _feedback = "El navegador no pudo completar la acción. Inténtalo de nuevo."; }
-        finally { _busy = false; await RefreshAsync(); }
+        finally
+        {
+            try { await RefreshAsync(); }
+            finally { _pendingOrderId = null; _busy = false; StateHasChanged(); }
+        }
     }
     private async Task SelectAsync(Guid id) { _selectedId = id; _tab = 0; await Chat.MarkReadAsync(id); await RefreshAsync(); _scrollPending = true; }
     private async Task OpenChatTab() { _tab = 0; if (_selectedId is { } id) await SelectAsync(id); }
@@ -150,20 +211,38 @@
     // El id del mensaje se genera aquí, antes de enviar: si el envío se
     // reintenta, el servidor reconoce el mismo id y no lo duplica.
     private Task SendAsync(CareSendRequest request) => RunAsync(async () => { if (_selectedId is not { } id) return; await Chat.SendAsync(id, Guid.CreateVersion7(), request.Text, request.Internal); _scrollPending = true; });
-    private void NewOrder(Guid? stayId) => _draft = new() { StayId = stayId ?? _selectedId ?? Stays.FirstOrDefault()?.Id ?? Guid.Empty };
-    private Task CreateOrderAsync(CareOrderDraft draft) => RunAsync(async () => { var order = await _store.CreateOrderAsync(draft); _draft = null; await SelectAsync(order.StayId); _feedback = $"{order.Code} registrado. Aviso interno a {order.Areas}."; });
+    private void NewOrder(Guid? stayId) { if (_busy) return; _actionError = null; _draft = new() { StayId = stayId ?? _selectedId ?? Stays.FirstOrDefault()?.Id ?? Guid.Empty }; }
+    // El id del envío se genera aquí, igual que en los mensajes: si el guardado
+    // se reintenta, el servidor reconoce el mismo id y no registra dos pedidos.
+    private Task CreateOrderAsync(CareOrderDraft draft) => RunAsync(async () => { var order = await PortalOrders.CreateStaffAsync(Guid.CreateVersion7(), draft); _draft = null; await SelectAsync(order.StayId); _feedback = $"{order.Code} registrado. Aviso interno a {order.Areas}."; });
     private async Task AdvanceAsync(CareOrderRow order)
     {
         if (_busy) return;
-        if (order.State == CareState.InProgress && order.Total > 0) { _confirm = order; _chargeApproved = false; return; }
-        await RunAsync(async () => { if (IsPortalOrder(order)) await PortalOrders.AdvanceAsync(order); else await _store.AdvanceAsync(order.Id, order.State); _feedback = order.State == CareState.Received ? $"{order.Code} en proceso." : $"{order.Code} entregado sin costo."; _scrollPending = true; });
+        if (order.State == CareState.InProgress && order.Total > 0) { _confirm = order; _chargeApproved = false; _actionError = null; return; }
+        await RunAsync(async () => { _pendingOrderId = order.Id; await PortalOrders.AdvanceAsync(order); _feedback = order.State == CareState.Received ? $"{order.Code} en proceso." : $"{order.Code} entregado sin costo."; _scrollPending = true; });
     }
-    private bool IsPortalOrder(CareOrderRow order) => _portalOrders.Any(x => x.Id == order.Id);
-    private Task ConfirmDeliveryAsync() => RunAsync(async () => { if (_confirm is not { } order || !_chargeApproved) return; if (IsPortalOrder(order)) await PortalOrders.AdvanceAsync(order, true); else await _store.AdvanceAsync(order.Id, order.State, true); _confirm = null; _feedback = IsPortalOrder(order) ? $"{order.Code} entregado. Cargo pendiente de confirmar al folio; aún no se registra en Pagos." : order.Billing == CareBilling.Room ? $"{order.Code} entregado. Cargo único de {Money.Format(order.Total)} registrado en el folio de prueba." : $"{order.Code} entregado; cobro confirmado."; _scrollPending = true; });
+
+    // El texto sale de lo que devolvió la operación, no de lo que la pantalla
+    // supone: si el cargo se escribió, viene su folio.
+    private Task ConfirmDeliveryAsync() => RunAsync(async () =>
+    {
+        if (_confirm is not { } order || !_chargeApproved) return;
+        _pendingOrderId = order.Id;
+        var done = await PortalOrders.AdvanceAsync(order, true);
+        _confirm = null;
+        _feedback = done.ChargeReference is null
+            ? $"{order.Code} entregado."
+            : done.Order.Billing == CareBilling.OnDelivery && done.PaymentId is null
+                ? $"{order.Code} entregado. {Money.Format(done.Charged)} cargados al folio: cóbralo en recepción y quedará liquidado con la estancia."
+                : $"{order.Code} entregado. {Money.Format(done.Charged)} cargados al folio de la reserva.";
+        _scrollPending = true;
+    });
+    private void CloseDelivery() { if (!_busy) { _confirm = null; _actionError = null; } }
+    private void CloseOrderDetail() { if (!_busy) { _detail = null; _actionError = null; } }
     private void ShowTicket(CareOrderRow order) => _ticket = order;
     private Task PrintTicketAsync() => RunAsync(async () => await Js.InvokeVoidAsync("auraStayPrint", "care-thermal-ticket"));
-    private void ShowDetail(CareOrderRow order) { _detail = order; _cancelReason = ""; }
-    private Task CancelOrderAsync() => RunAsync(async () => { if (_detail is not { } order) return; if (IsPortalOrder(order)) await PortalOrders.CancelAsync(order, _cancelReason); else await _store.CancelAsync(order.Id, _cancelReason); _detail = null; _feedback = $"{order.Code} cancelado; motivo guardado en el hilo."; _scrollPending = true; });
+    private void ShowDetail(CareOrderRow order) { _detail = order; _cancelReason = ""; _actionError = null; StateHasChanged(); }
+    private Task CancelOrderAsync() => RunAsync(async () => { if (_detail is not { } order) return; await PortalOrders.CancelAsync(order, _cancelReason); _detail = null; _feedback = $"{order.Code} cancelado; el motivo queda guardado con el pedido."; _scrollPending = true; });
 
     // El PIN solo se conoce al generarlo. Se guarda en memoria de esta
     // pantalla para poder copiarlo; al recargar ya no está, a propósito.
@@ -175,6 +254,18 @@
         _freshPin = (stay, pin);
         _feedback = hadPin ? $"PIN de {stay.Unit} regenerado. El anterior dejó de funcionar." : $"PIN de {stay.Unit} generado.";
     });
+    // Revocar cierra el portal sin dar otro PIN. También se olvida el que
+    // quedaba en memoria para copiar: ya no abre nada y copiarlo engañaría.
+    private Task RevokePinAsync(InHouseStay stay) => RunAsync(async () =>
+    {
+        var revoked = await Chat.RevokePinAsync(stay.Id);
+        _freshPins.Remove(stay.Id);
+        if (_freshPin?.Stay.Id == stay.Id) _freshPin = null;
+        _feedback = revoked
+            ? $"Acceso al portal de {stay.Unit} revocado. Genera un PIN nuevo cuando el huésped lo necesite."
+            : $"{stay.Unit} no tenía ningún acceso que revocar.";
+    });
+
     private Task CopyPinAsync(InHouseStay stay) => RunAsync(async () =>
     {
         if (!_freshPins.TryGetValue(stay.Id, out var pin)) throw new InvalidOperationException("El PIN solo se puede copiar justo después de generarlo. Genera uno nuevo.");
