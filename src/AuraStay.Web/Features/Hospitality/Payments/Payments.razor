@@ -1,4 +1,4 @@
-﻿@page "/hospitality/payments"
+@page "/hospitality/payments"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPayments)]
 @page "/operacion/pagos"
 @using System.Globalization
@@ -7,6 +7,9 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @implements IAsyncDisposable
 @inject PaymentService Store
+@inject CashShiftService CashStore
+@using AuraStay.Web.Common.Security
+@inject AccessGrantCache Grants
 @inject IJSRuntime Js
 @inject AuthenticationStateProvider AuthState
 
@@ -25,7 +28,7 @@
 
     El menú conserva /hospitality/payments; /operacion/pagos es un alias
     de esta misma vista. Los movimientos usan SQL y los cortes de turno
-    tienen un contrato mock independiente, pendiente de persistencia.
+    se guardan en SQL con su instantánea de arqueo.
 
     Dos cosas la separan de las demás vistas del módulo:
 
@@ -136,12 +139,16 @@ else
 else
 {
     <section id="payment-shifts-panel" role="tabpanel" aria-labelledby="payment-shifts-tab">
-        <CashShiftPanel Snapshot="_cashSnapshot" OnCount="OpenCashCountAsync" OnDetail="@(cut => _cashDetail = cut)" OnTicket="ShowCashTicket" />
+        <CashShiftPanel CanEdit="_canEditCash" Busy="_cashBusy" OnOpen="OpenShiftDialogAsync" OnOutflow="OpenOutflowDialog" Snapshot="_cashSnapshot" OnCount="OpenCashCountAsync" OnDetail="@(cut => _cashDetail = cut)" OnTicket="ShowCashTicket" />
     </section>
 }
 @if (_cashDraft is { } cashDraft && _cashSnapshot.Active is { } activeShift)
 {
     <CashCutCloseModal Shift="activeShift" Draft="cashDraft" Staff="_cashSnapshot.Staff" CurrentStaff="_cashStaff" Busy="_cashBusy" Error="@_cashError" OnClose="CloseCashCount" OnSubmit="SaveCashCutAsync" />
+}
+@if (_cashOperation is { } operation)
+{
+    <CashOperationModal @key="operation" IsOutflow="_cashOutflow" SuggestedAmount="_cashOpeningFloat" Busy="_cashBusy" Error="@_cashError" OnClose="CloseCashOperation" OnSubmit="SaveCashOperationAsync" />
 }
 @if (_cashDetail is { } detailCut)
 {
@@ -162,8 +169,8 @@ else
         try
         {
             await ReloadAsync();
-            // El monitor conserva su fuente de vista previa hasta que exista el contrato de turnos.
-            if (tab == 1) _cashSnapshot = await _cashStore.GetSnapshotAsync(_cashStaff);
+            // Relee el turno y sus movimientos al entrar en caja.
+            if (tab == 1) _cashSnapshot = await _cashStore.GetSnapshotAsync();
             _paymentTab = tab;
         }
         catch (Exception)
@@ -172,7 +179,47 @@ else
         }
         finally { _switchingTab = false; _loading = false; }
     }
-    private readonly CashShiftMockService _cashStore = new();
+    private CashShiftService _cashStore => CashStore;
+    private bool _canEditCash;
+    private Guid? _cashOperation, _outflowShiftId;
+    private bool _cashOutflow;
+    private decimal _cashOpeningFloat;
+    private async Task OpenShiftDialogAsync()
+    {
+        if (_cashBusy || !_canEditCash) return;
+        _cashBusy = true;
+        try
+        {
+            _cashOpeningFloat = await CashStore.SuggestedOpeningFloatAsync();
+            _cashOutflow = false; _cashError = null; _cashOperation = Guid.NewGuid();
+        }
+        catch (InvalidOperationException ex) { _banner = new(ex.Message, "warning", "ri-alert-line"); }
+        finally { _cashBusy = false; }
+    }
+    private void OpenOutflowDialog()
+    {
+        if (_cashBusy || !_canEditCash || _cashSnapshot.Active is not { } shift) return;
+        _outflowShiftId = shift.Id;
+        _cashOpeningFloat = 0; _cashOutflow = true; _cashError = null; _cashOperation = Guid.NewGuid();
+    }
+    private void CloseCashOperation() { if (!_cashBusy) { _cashOperation = null; _cashError = null; } }
+    private async Task SaveCashOperationAsync((decimal Amount, string Concept) value)
+    {
+        if (_cashBusy || _cashOperation is not { } command) return;
+        _cashBusy = true; _cashError = null;
+        try
+        {
+            if (_cashOutflow && _outflowShiftId is { } shift)
+                await CashStore.RegisterOutflowAsync(shift, command, value.Concept, value.Amount);
+            else await CashStore.OpenAsync(command, value.Amount);
+            _cashOperation = null;
+            _banner = new(_cashOutflow ? "Salida de efectivo registrada." : "Turno de caja abierto.", "success", "ri-checkbox-circle-line");
+            _cashSnapshot = await CashStore.GetSnapshotAsync();
+        }
+        catch (InvalidOperationException ex) { _cashError = ex.Message; _cashSnapshot = await CashStore.GetSnapshotAsync(); }
+        catch (Exception) { _cashError = "No se pudo confirmar la operación. Reintenta para comprobar su resultado sin duplicarla."; }
+        finally { _cashBusy = false; }
+    }
     private CashShiftSnapshot _cashSnapshot = new(null, [], []);
     private CashStaffCard _cashStaff = new("session", "Usuario actual");
     private CashCutDraft? _cashDraft;
@@ -183,8 +230,16 @@ else
 
     private async Task OpenCashCountAsync(CashCutKind kind)
     {
+        if (_cashBusy || !_canEditCash) return;
+        _cashBusy = true;
         _cashError = null;
-        _cashDraft = await _cashStore.CreateDraftAsync(kind);
+        try
+        {
+            _cashSnapshot = await _cashStore.GetSnapshotAsync();
+            _cashDraft = await _cashStore.CreateDraftAsync(kind);
+        }
+        catch (InvalidOperationException ex) { _banner = new(ex.Message, "warning", "ri-alert-line"); }
+        finally { _cashBusy = false; }
     }
     private void CloseCashCount()
     {
@@ -199,10 +254,21 @@ else
         try
         {
             var saved = await _cashStore.SaveAsync(draft);
-            _cashSnapshot = await _cashStore.GetSnapshotAsync(_cashStaff);
+            _cashSnapshot = await _cashStore.GetSnapshotAsync();
             _cashDraft = null; _cashDetail = saved;
         }
-        catch (InvalidOperationException ex) { _cashError = ex.Message; }
+        catch (InvalidOperationException ex)
+        {
+            _cashError = ex.Message;
+            if (ex.Message.StartsWith("Alguien más registró", StringComparison.Ordinal) || ex.Message.StartsWith("El turno ya no está abierto", StringComparison.Ordinal))
+            {
+                _cashSnapshot = await _cashStore.GetSnapshotAsync();
+                draft.CounterPin = "";
+                _cashDraft = null;
+                _banner = new(ex.Message + " Abre un nuevo arqueo para volver a contar con los importes actuales.", "warning", "ri-alert-line");
+            }
+        }
+        catch (Exception) { _cashError = "No se pudo confirmar el corte. Reintenta para comprobar su resultado sin duplicarlo."; }
         finally { _cashBusy = false; }
     }
     private void ShowCashTicket(CashCutRow cut) { _cashDetail = null; _cashTicket = cut; }
@@ -260,8 +326,9 @@ else
     protected override async Task OnInitializedAsync()
     {
         var user = (await AuthState.GetAuthenticationStateAsync()).User;
-        _cashStaff = new(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "session", user.FindFirstValue(AuraStay.Web.Common.Security.AuthClaims.FullName) ?? user.Identity?.Name ?? "Usuario actual");
-        _cashSnapshot = await _cashStore.GetSnapshotAsync(_cashStaff);
+        _cashStaff = CashStore.SessionStaff;
+        _canEditCash = (await Grants.ForAsync(user)).Allows(ModuleAccess.Payments, AccessLevel.Edit);
+        _cashSnapshot = await _cashStore.GetSnapshotAsync();
         await ReloadAsync();
     }
 

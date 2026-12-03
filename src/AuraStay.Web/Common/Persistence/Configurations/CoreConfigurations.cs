@@ -593,6 +593,14 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
             .WithMany()
             .HasForeignKey(x => x.RecordedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // El corte suma por turno: es la consulta que más se repite del monitor.
+        b.HasIndex(x => x.CashShiftId).HasFilter("[CashShiftId] IS NOT NULL");
+
+        b.HasOne<CashShift>()
+            .WithMany()
+            .HasForeignKey(x => x.CashShiftId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 

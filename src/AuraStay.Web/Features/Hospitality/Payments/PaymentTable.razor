@@ -88,6 +88,7 @@ else
                                     <span class="badge bg-light text-muted fw-normal">
                                         @m.Concept.Label()
                                     </span>
+                                    @if (m.IsServiceOrder) { <small class="d-block text-primary fs-11">Servicio a la unidad · @m.ServiceOrderCode</small> }
                                 </td>
 
                                 <!-- Monto -->

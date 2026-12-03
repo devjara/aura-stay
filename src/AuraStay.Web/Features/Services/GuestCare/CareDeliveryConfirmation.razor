@@ -1,0 +1,40 @@
+@using AuraStay.Web.Common.Domain
+<HardwareDialog Title="Confirmar entrega" Busy="Busy" OnClose="CloseAsync">
+    <ChildContent>
+        <form id="care-delivery-form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+            <fieldset disabled="@Busy" class="border-0 p-0 m-0">
+                <p><strong>@Order.Code · @Unit</strong></p><p class="fs-12">@Order.Summary</p>
+                <div class="alert alert-primary fs-12"><strong>@Money.Format(Order.Total)</strong> · @CareLabels.Billing(Order.Billing)<br />El importe se carga una sola vez al folio. Si recibes el dinero ahora, registra el método en esta misma entrega.</div>
+                <div class="form-check mb-3"><input id="care-collect-now" type="checkbox" class="form-check-input" disabled="@(!CanCollect || Busy)" @bind="_collect" /><label for="care-collect-now" class="form-check-label fs-12">Cobrar al entregar</label></div>
+                @if (!CanCollect) { <p class="text-muted fs-12">Tu perfil no permite registrar cobros. La entrega quedará cargada al folio.</p> }
+                @if (_collect)
+                {
+                    <label for="care-collection-method" class="form-label fs-12">Método recibido</label>
+                    <select id="care-collection-method" class="form-select mb-3" @bind="_method"><option value="@PaymentProvider.Cash">Efectivo</option><option value="@PaymentProvider.PosTerminal">Terminal POS</option><option value="@PaymentProvider.Transfer">Transferencia</option></select>
+                    <label for="care-collection-reference" class="form-label fs-12">Referencia (opcional)</label>
+                    <input id="care-collection-reference" class="form-control mb-3" maxlength="120" @bind="_reference" />
+                }
+                <div class="form-check"><input id="care-confirm-charge" type="checkbox" class="form-check-input" required @bind="_approved" /><label for="care-confirm-charge" class="form-check-label fs-12">@(_collect ? "Confirmo la entrega y que recibí el importe completo" : "El huésped autorizó el cargo a su estancia")</label></div>
+                @if (Error is not null) { <div class="alert alert-danger fs-12 mt-3 mb-0" role="alert">@Error</div> }
+            </fieldset>
+        </form>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn btn-sm btn-light" disabled="@Busy" @onclick="CloseAsync"><i class="ri-close-line me-1" aria-hidden="true"></i>Cancelar</button>
+        <button type="submit" form="care-delivery-form" class="btn btn-sm btn-success" disabled="@(!_approved || Busy)">@if (Busy) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> } else { <i class="ri-check-double-line me-1" aria-hidden="true"></i> }@(_collect ? "Entregar y cobrar" : "Entregar y cargar al folio")</button>
+    </Footer>
+</HardwareDialog>
+@code {
+    [Parameter, EditorRequired] public CareOrderRow Order { get; set; } = default!;
+    [Parameter] public string? Unit { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool CanCollect { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<CareCollection?> OnConfirm { get; set; }
+    private bool _collect, _approved;
+    private PaymentProvider _method = PaymentProvider.Cash;
+    private string _reference = "";
+    private Task CloseAsync() => Busy ? Task.CompletedTask : OnClose.InvokeAsync();
+    private Task SubmitAsync() => Busy || !_approved ? Task.CompletedTask : OnConfirm.InvokeAsync(_collect && CanCollect ? new(_method, _reference) : null);
+}

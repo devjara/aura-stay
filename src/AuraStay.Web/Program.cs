@@ -311,6 +311,11 @@ namespace AuraStay.Web
 // Pagos y cortes. Scoped como los demás: lleva el AppDbContext del circuito,
 // y además SessionUser, porque cada cobro de recepción guarda quién lo tecleó.
 builder.Services.AddScoped<PaymentService>();
+
+// Turnos y cortes de caja en `ops.CashShifts`. El almacén recibe la propiedad
+// explícita y el servicio pone la sesión y los permisos, como los pedidos.
+builder.Services.AddScoped<CashShiftStore>();
+builder.Services.AddScoped<CashShiftService>();
 builder.Services.AddScoped<ReportingService>();
 builder.Services.AddScoped<AgendaService>();
 builder.Services.AddScoped<LeadService>();
@@ -389,6 +394,11 @@ builder.Services.AddScoped<IcalSyncService>();
             // la semilla y lo usan las pruebas de SupplyRules.
             builder.Services.TryAddSingleton(TimeProvider.System);
             builder.Services.AddScoped<SupplyService>();
+
+            // Conteos físicos en `ops.SupplyCounts`: el lote entero en una
+            // transacción, con el mismo patrón almacén/servicio que caja.
+            builder.Services.AddScoped<SupplyCountStore>();
+            builder.Services.AddScoped<SupplyCountService>();
 
             // Chat de Atención al huésped (guestcarechat.md). El repartidor es
             // singleton porque une circuitos distintos: el panel y el portal.

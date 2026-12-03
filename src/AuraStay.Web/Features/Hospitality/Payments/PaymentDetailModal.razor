@@ -59,6 +59,12 @@
                         <dt class="col-5 text-muted fw-normal">Concepto</dt>
                         <dd class="col-7">@m.Concept.Label()</dd>
 
+                        @if (m.IsServiceOrder)
+                        {
+                            <dt class="col-5 text-muted fw-normal">Servicio a la unidad</dt>
+                            <dd class="col-7">@m.ServiceOrderCode</dd>
+                        }
+
                         <dt class="col-5 text-muted fw-normal">Método</dt>
                         <dd class="col-7">
                             <i class="@m.Provider.Icon() me-1 text-muted"></i>@m.Provider.Label()

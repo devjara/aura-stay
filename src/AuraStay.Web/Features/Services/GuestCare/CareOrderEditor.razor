@@ -1,6 +1,6 @@
 @using FlatpickrBlazor
 @using FlatpickrBlazor.Components
-<HardwareDialog Title="Registrar pedido / llamada" Size="modal-lg" OnClose="CloseAsync"><ChildContent>
+<HardwareDialog Title="Registrar pedido / llamada" Size="modal-lg" Busy="Busy" OnClose="CloseAsync"><ChildContent>
 <form id="care-order-form" @onsubmit="() => OnSave.InvokeAsync(Draft)" @onsubmit:preventDefault>
 <fieldset disabled="@Busy" class="border-0 p-0 m-0">
     <div class="row g-3 mb-3"><div class="col-md-7"><label for="care-order-stay" class="form-label">Unidad / reserva en casa</label><select id="care-order-stay" class="form-select" @bind="Draft.StayId">@if (InHouse.Length == 0) { <option value="@Guid.Empty">No hay estancias en casa</option> }@foreach (var stay in InHouse) { <option value="@stay.Id">@stay.Unit · @stay.Guest · @stay.BookingCode</option> }</select></div><div class="col-md-5"><label for="care-order-channel" class="form-label">Canal</label><select id="care-order-channel" class="form-select" @bind="Draft.Channel"><option value="Phone">Teléfono / Recepción</option><option value="Portal">Portal PIN (registro asistido)</option></select></div></div>

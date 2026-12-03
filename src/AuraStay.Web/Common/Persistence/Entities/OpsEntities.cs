@@ -647,9 +647,27 @@ public class ServiceOrder
 
     public string? CancelReason { get; set; }
 
+    /// <summary>
+    /// Por qué se anuló una entrega ya cargada. Solo en <see cref="ServiceOrderState.Reversed"/>.
+    /// </summary>
+    public string? ReverseReason { get; set; }
+
+    /// <summary>Quién anuló la entrega. Lo exige la autorización crítica de Pagos.</summary>
+    public Guid? ReversedByUserId { get; set; }
+
+    /// <summary>
+    /// El reembolso de <c>core.Payments</c>, si la entrega se había cobrado.
+    /// </summary>
+    /// <remarks>
+    /// Junto con <see cref="PaymentId"/> deja escrito el viaje completo del
+    /// dinero: entró por un cobro y salió por este reembolso.
+    /// </remarks>
+    public Guid? RefundPaymentId { get; set; }
+
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? DeliveredAtUtc { get; set; }
     public DateTime? CancelledAtUtc { get; set; }
+    public DateTime? ReversedAtUtc { get; set; }
 
     /// <summary>
     /// Testigo de concurrencia.

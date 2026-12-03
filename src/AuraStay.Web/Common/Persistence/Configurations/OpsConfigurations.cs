@@ -523,6 +523,8 @@ public sealed class ServiceOrderConfiguration : IEntityTypeConfiguration<Service
         b.Property(x => x.State).HasConversion(EnumMaps.ServiceOrderState).HasMaxLength(20).IsRequired();
         b.Property(x => x.Notes).HasMaxLength(500).IsRequired();
         b.Property(x => x.CancelReason).HasMaxLength(300);
+        b.Property(x => x.ReverseReason).HasMaxLength(300);
+        b.Property(x => x.ReversedAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.ChargeReference).HasMaxLength(40);
         b.Property(x => x.Total).HasPrecision(12, 2);
 
@@ -549,9 +551,10 @@ public sealed class ServiceOrderConfiguration : IEntityTypeConfiguration<Service
             t.HasCheckConstraint("CK_ServiceOrders_Total", "[Total] >= 0");
 
             // Un pedido entregado con cargo a la estancia tiene que decir a
-            // qué folio se cargó: es la prueba del cargo.
+            // qué folio se cargó: es la prueba del cargo. Una entrega anulada
+            // la conserva, porque el cargo existió y se retiró después.
             t.HasCheckConstraint("CK_ServiceOrders_Charge",
-                "[ChargeReference] IS NULL OR [State] = 'delivered'");
+                "[ChargeReference] IS NULL OR [State] IN ('delivered', 'reversed')");
 
             // Lo cancelado lleva motivo, y lo que no está cancelado no lo
             // lleva: un motivo suelto en un pedido vivo es un dato huérfano
@@ -560,14 +563,20 @@ public sealed class ServiceOrderConfiguration : IEntityTypeConfiguration<Service
                 "([State] = 'cancelled' AND [CancelReason] IS NOT NULL AND [CancelledAtUtc] IS NOT NULL) "
                 + "OR ([State] <> 'cancelled' AND [CancelReason] IS NULL AND [CancelledAtUtc] IS NULL)");
 
-            // Entregado lleva hora de entrega, y solo entregado la lleva.
+            // Entregado lleva hora de entrega, y solo lo entregado la lleva;
+            // una entrega anulada se entregó, así que también.
             t.HasCheckConstraint("CK_ServiceOrders_Delivered",
-                "([State] = 'delivered' AND [DeliveredAtUtc] IS NOT NULL) "
-                + "OR ([State] <> 'delivered' AND [DeliveredAtUtc] IS NULL)");
+                "([State] IN ('delivered', 'reversed') AND [DeliveredAtUtc] IS NOT NULL) "
+                + "OR ([State] NOT IN ('delivered', 'reversed') AND [DeliveredAtUtc] IS NULL)");
 
             // El cobro al entregar solo existe si se entregó.
             t.HasCheckConstraint("CK_ServiceOrders_Payment",
-                "[PaymentId] IS NULL OR [State] = 'delivered'");
+                "[PaymentId] IS NULL OR [State] IN ('delivered', 'reversed')");
+
+            // La anulación lleva motivo, hora y autor, y solo la anulación.
+            t.HasCheckConstraint("CK_ServiceOrders_Reversed",
+                "([State] = 'reversed' AND [ReverseReason] IS NOT NULL AND [ReversedAtUtc] IS NOT NULL AND [ReversedByUserId] IS NOT NULL) "
+                + "OR ([State] <> 'reversed' AND [ReverseReason] IS NULL AND [ReversedAtUtc] IS NULL AND [ReversedByUserId] IS NULL AND [RefundPaymentId] IS NULL)");
         });
 
         b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
@@ -577,8 +586,10 @@ public sealed class ServiceOrderConfiguration : IEntityTypeConfiguration<Service
         b.HasOne(x => x.Booking).WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Restrict);
 
         b.HasOne(x => x.Payment).WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Payment>().WithMany().HasForeignKey(x => x.RefundPaymentId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.ClosedByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.ReversedByUserId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

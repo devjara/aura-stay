@@ -52,31 +52,12 @@ public sealed class CashShiftMockService
         if (draft.Kind == CashCutKind.Final) _active = null;
         return Task.FromResult(row);
     }
-    public static IReadOnlyList<CashBankRow> Reconcile(CashShiftRow shift, CashCutDraft draft) => shift.Banks.Select(x => x with
-    {
-        Confirmed = x.Method switch { CashBankMethod.Transfer => draft.TransferConfirmed, CashBankMethod.Pos => draft.PosConfirmed, _ => x.Expected }
-    }).ToArray();
-    public static string? Validate(CashShiftRow shift, CashCutDraft draft, IReadOnlyList<CashStaffCard> staff)
-    {
-        if (!Enum.IsDefined(draft.Kind)) return "El tipo de corte no es válido.";
-        var canonical = new CashCutDraft().Denominations;
-        if (draft.Denominations.Count != canonical.Count || canonical.Any(x => draft.Denominations.Count(y => y.Value == x.Value && y.IsBill == x.IsBill) != 1))
-            return "El desglose debe incluir todas las denominaciones, sin duplicados.";
-        if (draft.Denominations.Any(x => x.Quantity < 0 || x.Quantity > 1_000_000)) return "Cada cantidad debe ser un entero entre cero y un millón.";
-        if (staff.All(x => x.Id != draft.CountedById)) return "Selecciona quién contó el efectivo.";
-        if (draft.Kind == CashCutKind.Final && string.IsNullOrEmpty(draft.ReceiverId)) return "Selecciona quién recibe o audita el cierre Z.";
-        if (!string.IsNullOrEmpty(draft.ReceiverId) && staff.All(x => x.Id != draft.ReceiverId)) return "El responsable que recibe no es válido.";
-        if (draft.ReceiverId == draft.CountedById) return "Quien recibe o audita debe ser distinto de quien cuenta.";
-        if (draft.CounterPin.Length > 0 && (draft.CounterPin.Length != 4 || draft.CounterPin.Any(c => c is < '0' or > '9')))
-            return "El PIN de mostrador debe tener cuatro dígitos.";
-        decimal[] amounts = [draft.TransferConfirmed, draft.PosConfirmed, draft.RetainedFloat];
-        if (amounts.Any(x => x < 0 || x > 1_000_000_000 || decimal.Round(x, 2) != x)) return "Los importes deben ser positivos o cero y tener hasta dos decimales.";
-        if (draft.RetainedFloat > draft.CountedCash) return "El fondo para el siguiente turno no puede superar el efectivo contado.";
-        if ((draft.CountedCash != shift.ExpectedCash || Reconcile(shift, draft).Any(x => x.Difference != 0)) && string.IsNullOrWhiteSpace(draft.Notes))
-            return "Escribe el motivo de las diferencias de efectivo, transferencias o terminal POS.";
-        if (draft.Notes.Length > 1000) return "Las observaciones admiten hasta 1000 caracteres.";
-        return null;
-    }
+    // Las reglas viven en `CashCutRules`, que es lo que usa el servidor. Estos
+    // dos alias quedan para que la vista previa no cambie mientras la pantalla
+    // no se conecte a `CashShiftService`.
+    public static IReadOnlyList<CashBankRow> Reconcile(CashShiftRow shift, CashCutDraft draft) => CashCutRules.Reconcile(shift, draft);
+    public static string? Validate(CashShiftRow shift, CashCutDraft draft, IReadOnlyList<CashStaffCard> staff) =>
+        CashCutRules.Validate(shift, draft, staff);
     private void Seed()
     {
         var today = new DateTimeOffset(DateTime.Today, TimeZoneInfo.Local.GetUtcOffset(DateTime.Today));

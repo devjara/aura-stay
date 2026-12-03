@@ -104,6 +104,23 @@ public sealed class GuestOrderService(GuestPortalService portal, GuestOrderStore
         await store.CancelAsync(PropertyId, order.Id, reason, session.Id);
     }
 
+    /// <summary>
+    /// Anula una entrega ya cargada: retira el cargo y, si se cobró, lo reembolsa.
+    /// </summary>
+    /// <remarks>
+    /// Pide <c>Pagos y cortes · crítico</c>, no el permiso de atender pedidos:
+    /// es devolver dinero. No exige que la estancia siga en casa —una queja
+    /// puede llegar después del check-out—.
+    /// </remarks>
+    public async Task<CareOrderRow> ReverseAsync(CareOrderRow order, string reason)
+    {
+        if (principal.Current is not { } user || !(await grants.ForAsync(user)).Allows(ModuleAccess.Payments, AccessLevel.Critical))
+            throw new InvalidOperationException("Anular una entrega cobrada pide autorización crítica de Pagos.");
+
+        var staff = session.Id ?? throw new InvalidOperationException("No hay un usuario de sesión válido.");
+        return await store.ReverseAsync(PropertyId, order.Id, reason, staff);
+    }
+
     // ──────────────────────────────── interno ────────────────────────────────
 
     private Guid PropertyId => tenant.PropertyId ?? throw new InvalidOperationException("No hay una propiedad activa.");

@@ -135,6 +135,27 @@ public sealed class GuestCareAlertsTests
     }
 
     /// <summary>
+    /// El aviso de un pedido abre el pedido exacto, no solo la pestaña.
+    /// </summary>
+    /// <remarks>
+    /// Posible desde que los pedidos viven en la base y su id no cambia al
+    /// reiniciar. Un mensaje no lleva pedido aunque se le pase uno.
+    /// </remarks>
+    [Fact]
+    public void A_service_alert_opens_its_exact_order()
+    {
+        const string page = "/services/guest-care";
+        var booking = Guid.NewGuid();
+        var order = Guid.NewGuid();
+
+        Assert.Equal($"{page}?bookingId={booking:D}&tab=orders&orderId={order:D}",
+            GuestCareAlerts.Destination(GuestCareAlerts.ServiceEvent, page, booking, order));
+
+        Assert.Equal($"{page}?bookingId={booking:D}",
+            GuestCareAlerts.Destination(GuestCareAlerts.MessageEvent, page, booking, order));
+    }
+
+    /// <summary>
     /// Sin reserva que abrir, el destino del catálogo y nada inventado.
     /// </summary>
     /// <remarks>

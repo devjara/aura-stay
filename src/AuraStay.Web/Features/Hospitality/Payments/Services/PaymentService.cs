@@ -97,6 +97,10 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             join s in db.ServiceOrders.AsNoTracking() on p.Id equals s.PaymentId into services
             from s in services.DefaultIfEmpty()
 
+            // Y el reembolso de una entrega anulada, por el vínculo inverso.
+            join v in db.ServiceOrders.AsNoTracking() on p.Id equals v.RefundPaymentId into reversals
+            from v in reversals.DefaultIfEmpty()
+
             orderby p.PaidAtUtc descending, b.BookingCode
             select new
             {
@@ -116,7 +120,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
                 p.RefundsPaymentId,
                 p.RefundReason,
                 RecordedBy = r != null ? r.FullName : null,
-                ServiceOrderCode = s != null ? s.Code : null,
+                ServiceOrderCode = s != null ? s.Code : v != null ? v.Code : null,
                 p.PaidAtUtc
             }).ToListAsync(ct);
 
@@ -291,7 +295,12 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             Currency = booking.Currency,
             Status = PaymentStatus.Succeeded,
             RecordedByUserId = session.Id,
-            PaidAtUtc = LocalDayToUtc(draft.PaidOn)
+            PaidAtUtc = LocalDayToUtc(draft.PaidOn),
+
+            // El turno se sella al registrar, no se deduce de `PaidOn`: un
+            // cobro de ayer tecleado hoy entra en la caja de hoy, que es
+            // donde está el dinero.
+            CashShiftId = await CashShiftStamp.ForAsync(db, propertyId, draft.Provider, ct)
         };
 
         db.Payments.Add(payment);
@@ -374,7 +383,11 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
 
             PaidAtUtc = DateTime.UtcNow,
             RefundsPaymentId = original.Id,
-            RefundReason = Trim(reason, 300)
+            RefundReason = Trim(reason, 300),
+
+            // El reembolso sale de la caja abierta ahora, aunque el cobro
+            // entrara en otro turno.
+            CashShiftId = await CashShiftStamp.ForAsync(db, propertyId, original.Provider, ct)
         };
 
         db.Payments.Add(refund);

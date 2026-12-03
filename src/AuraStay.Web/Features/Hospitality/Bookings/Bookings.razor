@@ -2,6 +2,7 @@
 @page "/hospitality/reservas"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
 @inject IBookingStore Store
+@inject BookingService ServiceCharges
 
 @*
     Vista de Reservaciones (Features/Hospitality/Bookings).
@@ -69,7 +70,7 @@ else
                   OnTransition="ApplyTransitionAsync" />
 }
 
-<BookingDetailPanel Booking="_selected"
+<BookingDetailPanel Booking="_selected" Charges="_serviceCharges" ChargesLoading="_chargesLoading" ChargesError="@_chargesError" OnRetryCharges="LoadServiceChargesAsync"
                     OnClose="CloseDetail"
                     OnTransition="ApplyTransitionAsync"
                     OnRegisterPayment="RegisterPaymentAsync"
@@ -217,10 +218,32 @@ else
 
     // El panel y el modal son excluyentes: dos overlays a la vez dejan dos
     // backdrops apilados y recepción no sabe cuál está respondiendo.
-    private void OpenDetail(Booking booking)
+    private IReadOnlyList<BookingServiceCharge> _serviceCharges = [];
+    private bool _chargesLoading;
+    private string? _chargesError;
+    private async Task OpenDetail(Booking booking)
     {
+        if (_chargesLoading) return;
         _showNewBooking = false;
         _selected = booking;
+        await LoadServiceChargesAsync();
+    }
+    private async Task LoadServiceChargesAsync()
+    {
+        if (_selected is not { } booking) return;
+        _serviceCharges = []; _chargesError = null; _chargesLoading = true;
+        try
+        {
+            var current = await Store.FindByIdAsync(booking.Id);
+            var charges = await ServiceCharges.GetServiceChargesAsync(booking.Id);
+            if (_selected?.Id == booking.Id)
+            {
+                if (current is not null) _selected = current;
+                _serviceCharges = charges;
+            }
+        }
+        catch (Exception) { if (_selected?.Id == booking.Id) _chargesError = "No se pudieron cargar los servicios. Inténtalo de nuevo."; }
+        finally { _chargesLoading = false; }
     }
 
     private void CloseDetail() => _selected = null;

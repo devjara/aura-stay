@@ -271,7 +271,11 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
                     Currency = booking.Currency,
                     Status = PaymentStatus.Succeeded,
                     RecordedByUserId = staffUserId,
-                    PaidAtUtc = now.UtcDateTime
+                    PaidAtUtc = now.UtcDateTime,
+
+                    // Lo cobrado al entregar entra en la caja abierta.
+                    CashShiftId = await Hospitality.Payments.Services.CashShiftStamp.ForAsync(
+                        db, propertyId, received.Method, ct)
                 };
 
                 db.Payments.Add(payment);
@@ -330,6 +334,110 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
         return cancelled;
     }
 
+    /// <summary>
+    /// Anula una entrega ya cargada: retira el cargo del folio y, si se cobró,
+    /// lo reembolsa.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Todo en un <c>SaveChanges</c></b>, igual que la entrega: el estado del
+    /// pedido, la resta en <c>Bookings.ServicesAmount</c> y
+    /// <c>TotalAmount</c>, y el reembolso en <c>core.Payments</c> con la resta
+    /// en <c>PaidAmount</c>. Partirlo dejaría un folio que dice que se devolvió
+    /// algo que sigue cargado, o al revés.
+    /// </para>
+    /// <para>
+    /// <b>El reembolso sale por donde entró el dinero</b>, como en Pagos, y se
+    /// sella con la caja abierta: es efectivo que sale hoy.
+    /// </para>
+    /// <para>
+    /// Si el cobro ya tiene reembolsos hechos desde Pagos, no se toca: el
+    /// importe a devolver ya no es el del pedido y decidirlo es de quien hizo
+    /// aquellos reembolsos. La autorización crítica la pone quien llama.
+    /// </para>
+    /// </remarks>
+    public async Task<CareOrderRow> ReverseAsync(Guid propertyId, Guid id, string reason, Guid staffUserId,
+        CancellationToken ct = default)
+    {
+        var motive = ServiceOrderRules.Reason(reason);
+        var now = clock.GetUtcNow().UtcDateTime;
+
+        var order = await Query(propertyId).Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id, ct)
+            ?? throw new InvalidOperationException("El pedido ya no está disponible.");
+
+        if (order.State != ServiceOrderState.Delivered)
+            throw new InvalidOperationException("Solo se anula un pedido entregado.");
+
+        if (order.ChargeReference is null)
+            throw new InvalidOperationException("Este pedido se entregó sin cargo: no hay nada que devolver.");
+
+        var charge = Math.Round(order.Total, 2);
+
+        var booking = await db.Bookings.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(b => b.Id == order.BookingId && b.PropertyId == propertyId, ct)
+            ?? throw new InvalidOperationException("La reserva del pedido ya no existe.");
+
+        if (booking.ServicesAmount < charge)
+        {
+            log.LogError("El folio {BookingId} tiene {Services} en servicios y el pedido {Code} cargó {Charge}.",
+                booking.Id, booking.ServicesAmount, order.Code, charge);
+
+            throw new InvalidOperationException("El folio no cuadra con el cargo del pedido. Revísalo en Pagos antes de anular.");
+        }
+
+        booking.ServicesAmount = Math.Round(booking.ServicesAmount - charge, 2);
+        booking.TotalAmount = Math.Round(booking.TotalAmount - charge, 2);
+        booking.UpdatedAtUtc = now;
+
+        if (order.PaymentId is { } paymentId)
+        {
+            var original = await db.Payments.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(p => p.Id == paymentId && p.PropertyId == propertyId, ct)
+                ?? throw new InvalidOperationException("El cobro del pedido ya no existe.");
+
+            if (await db.Payments.IgnoreQueryFilters().AnyAsync(p => p.RefundsPaymentId == paymentId, ct))
+                throw new InvalidOperationException("El cobro de este pedido ya tiene reembolsos en Pagos. Termina la devolución desde allí.");
+
+            var refund = new E.Payment
+            {
+                Id = Guid.CreateVersion7(),
+                PropertyId = propertyId,
+                BookingId = booking.Id,
+                Provider = original.Provider,
+                ProviderEventId = null,
+                ProviderPaymentRef = original.ProviderPaymentRef,
+                PaymentType = PaymentType.Refund,
+                Amount = charge,
+                Currency = original.Currency,
+                Status = PaymentStatus.Succeeded,
+                RecordedByUserId = staffUserId,
+                PaidAtUtc = now,
+                RefundsPaymentId = original.Id,
+                RefundReason = Truncate($"Anulación de {order.Code}: {motive}", 300),
+                CashShiftId = await Hospitality.Payments.Services.CashShiftStamp.ForAsync(db, propertyId, original.Provider, ct)
+            };
+
+            db.Payments.Add(refund);
+            original.Status = PaymentStatus.Refunded;
+            booking.PaidAmount = Math.Round(booking.PaidAmount - charge, 2);
+            order.RefundPaymentId = refund.Id;
+        }
+
+        order.State = ServiceOrderState.Reversed;
+        order.ReverseReason = motive;
+        order.ReversedAtUtc = now;
+        order.ReversedByUserId = staffUserId;
+
+        await SaveAsync(ct);
+
+        log.LogInformation("Entrega del pedido {Code} anulada en la reserva {BookingId}; se retiran {Charge}.",
+            order.Code, booking.Id, charge);
+
+        var reversed = ServiceOrderMapping.ToRow(order);
+        await NotifyAsync(propertyId, reversed, ChatEventKind.OrderUpdated);
+        return reversed;
+    }
+
     // ──────────────────────────────── interno ────────────────────────────────
 
     private IQueryable<E.ServiceOrder> Query(Guid propertyId) =>
@@ -374,6 +482,8 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
 
     private Task NotifyAsync(Guid propertyId, CareOrderRow order, ChatEventKind kind) =>
         broadcaster.PublishAsync(new(propertyId, order.StayId, order.Id, ChatAuthor.System, false, kind));
+
+    private static string Truncate(string text, int max) => text.Length > max ? text[..max] : text;
 
     private static bool IsDuplicate(DbUpdateException ex) =>
         ex.InnerException is SqlException sql && Duplicate.Contains(sql.Number);

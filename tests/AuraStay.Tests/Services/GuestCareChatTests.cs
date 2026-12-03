@@ -249,6 +249,27 @@ public sealed class GuestCareChatTests
         Assert.True(delivered);
     }
 
+    /// <summary>
+    /// Una pantalla que no contesta —un circuito desconectado esperando a su
+    /// navegador— no cuelga a quien publica, y las demás se enteran igual.
+    /// </summary>
+    [Fact]
+    public async Task A_hanging_subscriber_does_not_hold_the_publisher()
+    {
+        var broadcaster = new InMemoryChatBroadcaster(NullLogger<InMemoryChatBroadcaster>.Instance) { Patience = TimeSpan.FromMilliseconds(100) };
+        var never = new TaskCompletionSource();
+        var delivered = false;
+        using var stuck = broadcaster.Subscribe(_ => true, _ => never.Task);
+        using var good = broadcaster.Subscribe(_ => true, _ => { delivered = true; return Task.CompletedTask; });
+
+        var publish = broadcaster.PublishAsync(Event(Booking));
+        var finished = await Task.WhenAny(publish, Task.Delay(TimeSpan.FromSeconds(5)));
+
+        Assert.Same(publish, finished);
+        Assert.True(delivered);
+        never.SetResult();
+    }
+
     // ──────────────────────────────── pedidos sobre estancias reales ─────────
 
     /// <summary>

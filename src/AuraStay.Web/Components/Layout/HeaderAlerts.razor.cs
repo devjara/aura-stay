@@ -149,7 +149,9 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
         if (_module is null || _muted) return;
         try
         {
-            await _module.InvokeVoidAsync("chime");
+            // Plazo corto: en un circuito desconectado la llamada no vuelve
+            // hasta el minuto, y un aviso sonoro tardío ya no avisa de nada.
+            await _module.InvokeVoidAsync("chime", TimeSpan.FromSeconds(3));
         }
         catch (JSDisconnectedException) { }
         catch (Exception ex)

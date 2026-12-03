@@ -72,13 +72,25 @@ public sealed class InMemoryChatBroadcaster(ILogger<InMemoryChatBroadcaster> log
         return subscription;
     }
 
+    /// <summary>
+    /// Cuánto espera quien publica a que las pantallas terminen.
+    /// </summary>
+    /// <remarks>
+    /// Una pestaña recargada deja su circuito anterior desconectado pero vivo
+    /// unos minutos, y todavía suscrito: su llamada a JavaScript espera hasta el
+    /// plazo de Blazor, un minuto. Esperarla entera colgaba a la recepción que
+    /// acababa de crear un pedido. Pasado este plazo, la pantalla lenta sigue en
+    /// segundo plano y quien publica vuelve.
+    /// </remarks>
+    public TimeSpan Patience { get; init; } = TimeSpan.FromSeconds(2);
+
     public async Task PublishAsync(ChatEvent chatEvent)
     {
         Subscription[] targets;
         lock (_gate) targets = [.. _subscriptions.Where(s => s.Filter(chatEvent))];
 
         // Una pantalla que falla no puede impedir que las demás se enteren.
-        await Task.WhenAll(targets.Select(async s =>
+        var all = Task.WhenAll(targets.Select(async s =>
         {
             try
             {
@@ -89,6 +101,9 @@ public sealed class InMemoryChatBroadcaster(ILogger<InMemoryChatBroadcaster> log
                 log.LogWarning(ex, "Una pantalla no pudo procesar el aviso del mensaje {MessageId}.", chatEvent.MessageId);
             }
         }));
+
+        if (await Task.WhenAny(all, Task.Delay(Patience)) != all)
+            log.LogInformation("Una pantalla tarda en procesar el aviso del mensaje {MessageId}; se sigue sin esperarla.", chatEvent.MessageId);
     }
 
     /// <summary>Cuántas pantallas escuchan ahora. Para las pruebas.</summary>

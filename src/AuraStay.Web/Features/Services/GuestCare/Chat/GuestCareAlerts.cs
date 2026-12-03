@@ -52,20 +52,23 @@ public static class GuestCareAlerts
     /// tiene.
     /// </para>
     /// <para>
-    /// <b>Del pedido solo se puede abrir la pestaña, no el pedido.</b> Mientras
-    /// los pedidos vivan en memoria, su identificador cambia en cada arranque:
-    /// guardarlo en un aviso que durará semanas sería mandar a recepción a un
-    /// pedido que ya no existe. Cuando estén en la base se añade
-    /// <c>&amp;orderId=…</c>, que la pantalla ya sabe leer.
+    /// <b>El aviso de un pedido abre el pedido</b> con <c>&amp;orderId=…</c>,
+    /// que la pantalla ya sabe leer. Desde que los pedidos viven en
+    /// <c>ops.ServiceOrders</c> su id no cambia al reiniciar; quien llama lo
+    /// resuelve por el folio. Sin él, el aviso abre solo la pestaña.
     /// </para>
     /// </remarks>
-    public static string Destination(string eventKey, string fallback, Guid? bookingId)
+    public static string Destination(string eventKey, string fallback, Guid? bookingId, Guid? orderId = null)
     {
         if (bookingId is not { } id || id == Guid.Empty) return fallback;
         if (eventKey != MessageEvent && eventKey != ServiceEvent) return fallback;
 
         var thread = $"{fallback}?bookingId={id:D}";
-        return eventKey == ServiceEvent ? $"{thread}&tab=orders" : thread;
+        if (eventKey != ServiceEvent) return thread;
+
+        return orderId is { } order && order != Guid.Empty
+            ? $"{thread}&tab=orders&orderId={order:D}"
+            : $"{thread}&tab=orders";
     }
 
     /// <summary>

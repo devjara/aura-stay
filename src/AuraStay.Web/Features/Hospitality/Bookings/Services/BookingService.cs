@@ -401,7 +401,10 @@ public sealed class BookingService : IBookingStore
             // Cobrado en recepción salvo que haya entrado por pasarela.
             RecordedByUserId = provider == D.PaymentProvider.Stripe ? null : _user.Id,
 
-            PaidAtUtc = now
+            PaidAtUtc = now,
+
+            // El anticipo cobrado en recepción entra en la caja abierta.
+            CashShiftId = await Payments.Services.CashShiftStamp.ForAsync(_db, row.PropertyId, provider, ct)
         });
 
         // Derivado y mantenido en la misma transacción que la fila que lo

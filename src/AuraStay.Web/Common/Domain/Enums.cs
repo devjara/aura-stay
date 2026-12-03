@@ -457,16 +457,20 @@ public enum ChatAuthor
 
 /// <summary>En qué va un pedido de servicio a la unidad.</summary>
 /// <remarks>
-/// <c>Delivered</c> y <c>Cancelled</c> son terminales: lo entregado no se
-/// devuelve a proceso, y lo cancelado no revive. Deshacer una entrega es
-/// devolver dinero, y eso es otra operación con su propia autorización.
+/// <c>Cancelled</c> y <c>Reversed</c> son terminales; <c>Delivered</c> solo
+/// sale hacia <c>Reversed</c>. Deshacer una entrega es devolver dinero: lo
+/// hace otra operación, con autorización crítica, que retira el cargo del
+/// folio y reembolsa el cobro en la misma transacción.
 /// </remarks>
 public enum ServiceOrderState
 {
     Received,
     InProgress,
     Delivered,
-    Cancelled
+    Cancelled,
+
+    /// <summary>Se entregó y se cargó, y después se anuló con reembolso.</summary>
+    Reversed
 }
 
 /// <summary>Por dónde llegó el pedido.</summary>
@@ -499,4 +503,31 @@ public enum ServiceCategory
     Spa,
     Assistance,
     Maintenance
+}
+
+// ─────────────────────────── Turnos y cortes de caja ───────────────────────────
+//
+// El modelo de la pantalla (`CashCutKind`) vive en Features; estos son los que
+// se escriben en `ops.CashShifts` y `ops.CashCuts`.
+
+/// <summary>Si el turno de caja sigue recibiendo dinero.</summary>
+/// <remarks>
+/// Solo un turno abierto por propiedad, y lo sostiene un índice filtrado: dos
+/// cajas abiertas a la vez harían que un cobro no supiera a cuál pertenece.
+/// </remarks>
+public enum CashShiftStatus
+{
+    Open,
+    Closed
+}
+
+/// <summary>Qué clase de corte es.</summary>
+/// <remarks>
+/// <c>Partial</c> (corte X) cuenta y deja el turno abierto; <c>Final</c>
+/// (corte Z) cuenta y lo cierra.
+/// </remarks>
+public enum CashCutType
+{
+    Partial,
+    Final
 }

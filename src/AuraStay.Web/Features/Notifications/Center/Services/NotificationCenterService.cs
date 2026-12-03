@@ -57,7 +57,8 @@ public sealed class NotificationCenterService(
             .OrderByDescending(n => n.CreatedAtUtc)
             .ToListAsync(ct);
 
-        return [.. rows.Select(ToAlert)];
+        var orders = await OrderLinksAsync(db, rows, ct);
+        return [.. rows.Select(r => ToAlert(r, orders))];
     }
 
     public Task<IReadOnlyList<EventRuleRow>> GetRulesAsync(CancellationToken ct = default) => GetRulesAsync(PropertyId, ct);
@@ -134,8 +135,9 @@ public sealed class NotificationCenterService(
             .ToListAsync(ct);
 
         var unread = await scoped.CountAsync(n => n.ReadAtUtc == null, ct);
+        var orders = await OrderLinksAsync(bell, rows, ct);
 
-        return ([.. rows.Select(ToAlert)], unread);
+        return ([.. rows.Select(r => ToAlert(r, orders))], unread);
     }
 
     public async Task<IReadOnlyList<WebhookEndpointCard>> GetEndpointsAsync(CancellationToken ct = default)
@@ -597,7 +599,32 @@ public sealed class NotificationCenterService(
         LastTriggeredAtUtc = row.LastTriggeredAtUtc is { } t ? Utc(t) : null
     };
 
-    private static AlertCard ToAlert(E.Notification row)
+    /// <summary>
+    /// El pedido de cada aviso de servicio, buscado por su folio.
+    /// </summary>
+    /// <remarks>
+    /// El aviso guarda el folio <c>SRV-…</c> en <c>ReferenceCode</c> desde que
+    /// nació, y el folio es único por propiedad: no hace falta otra columna.
+    /// Una consulta para toda la lista, no una por aviso. Un pedido que ya no
+    /// exista se queda sin enlace y el aviso abre la pestaña, como antes.
+    /// </remarks>
+    private static async Task<IReadOnlyDictionary<string, Guid>> OrderLinksAsync(AppDbContext context,
+        IReadOnlyList<E.Notification> rows, CancellationToken ct)
+    {
+        var codes = rows
+            .Where(r => r.EventType == GuestCareAlerts.ServiceEvent && !string.IsNullOrEmpty(r.ReferenceCode))
+            .Select(r => r.ReferenceCode!)
+            .Distinct()
+            .ToArray();
+
+        if (codes.Length == 0) return new Dictionary<string, Guid>();
+
+        return await context.ServiceOrders.AsNoTracking()
+            .Where(o => codes.Contains(o.Code))
+            .ToDictionaryAsync(o => o.Code, o => o.Id, ct);
+    }
+
+    private static AlertCard ToAlert(E.Notification row, IReadOnlyDictionary<string, Guid> orders)
     {
         var e = NotificationCatalog.Find(row.EventType);
         var isTest = row.Title.StartsWith("Prueba · ", StringComparison.Ordinal);
@@ -613,7 +640,8 @@ public sealed class NotificationCenterService(
 
             // El aviso del chat abre el hilo de esa estancia; los demás, por
             // ahora, su pantalla. Ver `GuestCareAlerts.Destination`.
-            Destination = GuestCareAlerts.Destination(row.EventType, e?.Destination ?? "/", row.RelatedEntityId),
+            Destination = GuestCareAlerts.Destination(row.EventType, e?.Destination ?? "/", row.RelatedEntityId,
+                row.ReferenceCode is { } code && orders.TryGetValue(code, out var orderId) ? orderId : null),
             EventKey = row.EventType,
 
             // Una prueba nunca pide acción, aunque el evento real sí la pida.

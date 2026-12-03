@@ -119,6 +119,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<GuestPortalAccess> GuestPortalAccess => Set<GuestPortalAccess>();
     public DbSet<ServiceOrder> ServiceOrders => Set<ServiceOrder>();
     public DbSet<ServiceOrderLine> ServiceOrderLines => Set<ServiceOrderLine>();
+    public DbSet<SupplyCount> SupplyCounts => Set<SupplyCount>();
+    public DbSet<SupplyCountLine> SupplyCountLines => Set<SupplyCountLine>();
+    public DbSet<CashShift> CashShifts => Set<CashShift>();
+    public DbSet<CashOutflow> CashOutflows => Set<CashOutflow>();
+    public DbSet<CashCut> CashCuts => Set<CashCut>();
+    public DbSet<CashCutDenomination> CashCutDenominations => Set<CashCutDenomination>();
+    public DbSet<CashCutOutflow> CashCutOutflows => Set<CashCutOutflow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -239,6 +246,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         // desactiva, y su historial de movimientos y compras se conserva.
         b.Entity<SupplyItem>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<SupplyMovement>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<SupplyCount>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<SupplyCountLine>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
 
         // Chat de Atención al huésped. El portal del huésped no tiene sesión
         // de personal: sus consultas usan IgnoreQueryFilters y acotan por la
@@ -253,6 +262,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         // resolvió el PIN.
         b.Entity<ServiceOrder>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<ServiceOrderLine>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+
+        // Turnos y cortes de caja.
+        b.Entity<CashShift>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<CashOutflow>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<CashCut>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<CashCutDenomination>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<CashCutOutflow>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
 
         // Perfiles de acceso y bitácora del equipo.
         b.Entity<AccessRole>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);

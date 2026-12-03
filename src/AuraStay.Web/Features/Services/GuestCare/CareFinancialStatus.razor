@@ -10,18 +10,25 @@
     private bool Charged => Order.ChargeReference is not null;
     private bool Collected => Order.PaymentId is not null;
 
-    private string Label => Order.State == CareState.Cancelled ? "Cancelado · Sin cargo"
+    // Una entrega anulada conserva su `ChargeReference` y su `PaymentId`: el
+    // cargo y el cobro existieron. Por eso va primero, antes de que las ramas
+    // de abajo la lean como cargada o cobrada.
+    private bool Reversed => Order.State == CareState.Reversed;
+
+    private string Label => Reversed ? (Order.RefundPaymentId is not null ? "Anulado · Reembolsado" : "Anulado · Cargo retirado")
+        : Order.State == CareState.Cancelled ? "Cancelado · Sin cargo"
         : Order.Total == 0 || Order.Billing == CareBilling.Free ? "Sin costo / Cortesía"
         : Collected ? "Cobrado al entregar"
         : Charged ? "Cargado al folio"
         : Order.Billing == CareBilling.Room ? "Por cargar al folio" : "Cobrar al entregar";
 
-    private string Color => Order.State == CareState.Cancelled ? "danger"
+    private string Color => Reversed || Order.State == CareState.Cancelled ? "danger"
         : Order.Total == 0 || Order.Billing == CareBilling.Free ? "dark"
         : Collected || Charged ? "success"
         : Order.Billing == CareBilling.OnDelivery ? "warning" : "info";
 
-    private string Hint => Order.State == CareState.Cancelled ? "El pedido se canceló antes de entregarse: no hay cargo."
+    private string Hint => Reversed ? $"La entrega se anuló: el cargo {Order.ChargeReference} salió del folio{(Order.RefundPaymentId is not null ? " y el cobro se reembolsó en Pagos y cortes" : "")}. Motivo: {Order.ReverseReason}"
+        : Order.State == CareState.Cancelled ? "El pedido se canceló antes de entregarse: no hay cargo."
         : Order.Total == 0 || Order.Billing == CareBilling.Free ? "Sin importe: no toca el folio."
         : Collected ? $"Cobro registrado en Pagos y cortes al entregar. Cargo {Order.ChargeReference} en el folio."
         : Charged ? $"Cargo {Order.ChargeReference} escrito en el folio de la reserva. Se liquida con el resto de la estancia."

@@ -515,6 +515,23 @@ public class Payment
     public Guid? RecordedByUserId { get; set; }
 
     public DateTime PaidAtUtc { get; set; }
+
+    /// <summary>
+    /// El turno de caja que estaba abierto cuando recepción registró el movimiento.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Se sella al escribir y no se deduce por la fecha: <see cref="PaidAtUtc"/>
+    /// la puede elegir quien cobra —un pago de ayer registrado hoy—, y por
+    /// fecha caería en un turno ya cerrado y no lo contaría nadie.
+    /// </para>
+    /// <para>
+    /// <c>null</c> en lo que llega por webhook, en lo sembrado y en lo que se
+    /// cobró sin turno abierto. Las pasarelas se cuentan en el corte por la
+    /// ventana del turno, porque nadie las teclea.
+    /// </para>
+    /// </remarks>
+    public Guid? CashShiftId { get; set; }
 }
 
 /// <summary>Feed iCal de una unidad con una OTA, en los dos sentidos.</summary>

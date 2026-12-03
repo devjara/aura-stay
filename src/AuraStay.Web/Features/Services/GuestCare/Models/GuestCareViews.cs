@@ -4,7 +4,14 @@ namespace AuraStay.Web.Features.Services.GuestCare.Models;
 
 public enum CareCategory { Food, Spa, Assistance, Maintenance }
 public enum CareChannel { Portal, Phone }
-public enum CareState { Received, InProgress, Delivered, Cancelled }
+/// <summary>
+/// En qué va un pedido, como lo enseña la pantalla.
+/// </summary>
+/// <remarks>
+/// <c>Reversed</c>: se entregó, se cargó y después se anuló con reembolso.
+/// No es una cancelación —el servicio sí se dio— y no debe pintarse como tal.
+/// </remarks>
+public enum CareState { Received, InProgress, Delivered, Cancelled, Reversed }
 public enum CareBilling { Room, OnDelivery, Free }
 public enum CareMessageKind { Guest, Staff, Internal, Phone, Order, System }
 
@@ -44,7 +51,8 @@ public sealed record CareOrderRow(Guid Id, string Code, Guid StayId, DateTimeOff
     CareChannel Channel, CareBilling Billing, IReadOnlyList<CareOrderLine> Lines, string Notes,
     DateTimeOffset? ScheduledAt = null, CareState State = CareState.Received,
     DateTimeOffset? DeliveredAt = null, string? ChargeReference = null,
-    Guid? PaymentId = null, string? CancelReason = null)
+    Guid? PaymentId = null, string? CancelReason = null,
+    DateTimeOffset? ReversedAt = null, string? ReverseReason = null, Guid? RefundPaymentId = null)
 {
     public decimal Total => Lines.Sum(x => x.Total);
     public bool Active => State is CareState.Received or CareState.InProgress;
@@ -118,8 +126,9 @@ public static class CareLabels
 {
     public static string Category(CareCategory value) => value switch { CareCategory.Food => "Alimentos", CareCategory.Spa => "Spa / Extras", CareCategory.Assistance => "Asistencia", _ => "Mantenimiento" };
     public static string CategoryColor(CareCategory value) => value switch { CareCategory.Food => "primary", CareCategory.Spa => "purple", CareCategory.Assistance => "info", _ => "warning" };
-    public static string State(CareState value) => value switch { CareState.Received => "Recibida", CareState.InProgress => "En proceso", CareState.Delivered => "Entregada", _ => "Cancelada" };
-    public static string StateColor(CareState value) => value switch { CareState.Received => "warning", CareState.InProgress => "info", CareState.Delivered => "success", _ => "dark" };
+    // «Anulada» y no «Cancelada»: el servicio se dio y el dinero se devolvió.
+    public static string State(CareState value) => value switch { CareState.Received => "Recibida", CareState.InProgress => "En proceso", CareState.Delivered => "Entregada", CareState.Reversed => "Anulada", _ => "Cancelada" };
+    public static string StateColor(CareState value) => value switch { CareState.Received => "warning", CareState.InProgress => "info", CareState.Delivered => "success", CareState.Reversed => "danger", _ => "dark" };
     public static string Billing(CareBilling value) => value switch { CareBilling.Room => "Cargo a estancia", CareBilling.OnDelivery => "Cobrar al entregar", _ => "Sin costo" };
     public static string Channel(CareChannel value) => value == CareChannel.Portal ? "Portal PIN" : "Teléfono";
     public static string Relative(DateTimeOffset value)

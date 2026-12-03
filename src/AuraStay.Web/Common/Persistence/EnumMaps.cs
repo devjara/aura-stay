@@ -231,11 +231,20 @@ public static class EnumMaps
         (Domain.ServiceOrderState.Received, "received"),
         (Domain.ServiceOrderState.InProgress, "in_progress"),
         (Domain.ServiceOrderState.Delivered, "delivered"),
-        (Domain.ServiceOrderState.Cancelled, "cancelled"));
+        (Domain.ServiceOrderState.Cancelled, "cancelled"),
+        (Domain.ServiceOrderState.Reversed, "reversed"));
 
     public static readonly ValueConverter<ServiceOrderChannel, string> ServiceOrderChannel = For(
         (Domain.ServiceOrderChannel.Portal, "portal"),
         (Domain.ServiceOrderChannel.Phone, "phone"));
+
+    public static readonly ValueConverter<CashShiftStatus, string> CashShiftStatus = For(
+        (Domain.CashShiftStatus.Open, "open"),
+        (Domain.CashShiftStatus.Closed, "closed"));
+
+    public static readonly ValueConverter<CashCutType, string> CashCutType = For(
+        (Domain.CashCutType.Partial, "partial"),
+        (Domain.CashCutType.Final, "final"));
 
     public static readonly ValueConverter<ServiceOrderBilling, string> ServiceOrderBilling = For(
         (Domain.ServiceOrderBilling.Room, "room"),

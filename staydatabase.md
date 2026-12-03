@@ -383,6 +383,7 @@ Con `EndDate` exclusivo, `EndDate = hoy` deja la unidad vendible **esa misma noc
 | `Status` | `string(20)` | NOT NULL | `pending`, `succeeded`, `failed`, `refunded` |
 | `RecordedByUserId` | `Guid?` | **FK** → `auth.Users` | `NULL` si fue webhook; staff si fue en recepción |
 | `PaidAtUtc` | `DateTime` | NOT NULL | Fecha efectiva del pago |
+| `CashShiftId` | `Guid?` | **FK** → `ops.CashShifts`, `Restrict` | El turno de caja abierto cuando recepción lo registró (efectivo, transferencia, terminal). **Se sella al escribir, no se deduce de `PaidAtUtc`**, que quien cobra puede fechar en el pasado. `null` en pasarelas, semilla y lo cobrado sin caja abierta. Índice filtrado `IS NOT NULL`. Añadida el 3 de diciembre de 2026 |
 
 ### `core.IcalFeeds` *(Sincronización OTAs)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
@@ -722,7 +723,9 @@ hacia atrás, y los indicadores cuentan las últimas 24 horas.
 | `NotifyStatus` | `Notifications.Status` | `pending`, `sent`, `failed` |
 | `LuggagePieceKind` | `LuggagePieces.Kind` | `suitcase`, `bag`, `box`, `sports` *(`sports`, no `sports_gear`: la columna no gana nada con el sufijo)* |
 | `StorageMoment` | `LuggageTickets.Moment` | `pre_check_in`, `post_check_out`, `temporary` |
-| `ServiceOrderState` | `ServiceOrders.State` | `received`, `in_progress`, `delivered`, `cancelled` |
+| `ServiceOrderState` | `ServiceOrders.State` | `received`, `in_progress`, `delivered`, `cancelled`, `reversed` |
+| `CashShiftStatus` | `CashShifts.Status` | `open`, `closed` |
+| `CashCutType` | `CashCuts.Type` | `partial` (corte X), `final` (corte Z) |
 | `ServiceOrderChannel` | `ServiceOrders.Channel` | `portal`, `phone` |
 | `ServiceOrderBilling` | `ServiceOrders.Billing` | `room`, `on_delivery`, `free` |
 | `ServiceCategory` | `ServiceOrderLines.Category` | `food`, `spa`, `assistance`, `maintenance` |
@@ -1202,14 +1205,26 @@ los PINs y los mensajes nacen del uso.
 | `CreatedByUserId` | `uniqueidentifier` | ✓ | FK → `auth.Users`. `null` cuando lo pidió el huésped |
 | `ClosedByUserId` | `uniqueidentifier` | ✓ | Quien lo entregó o lo canceló |
 | `CancelReason` | `nvarchar(300)` | ✓ | Solo en los cancelados |
+| `ReverseReason` | `nvarchar(300)` | ✓ | Solo en `reversed`: por qué se anuló una entrega cargada |
+| `ReversedByUserId` | `uniqueidentifier` | ✓ | FK → `auth.Users`. Quien anuló, con autorización crítica de Pagos |
+| `RefundPaymentId` | `uniqueidentifier` | ✓ | FK → `core.Payments`: el reembolso, si la entrega se había cobrado |
 | `CreatedAtUtc` | `datetime2(3)` | | |
-| `DeliveredAtUtc` / `CancelledAtUtc` | `datetime2(3)` | ✓ | |
+| `DeliveredAtUtc` / `CancelledAtUtc` / `ReversedAtUtc` | `datetime2(3)` | ✓ | |
 | `RowVersion` | `rowversion` | | Testigo: dos entregas simultáneas no cargan el folio dos veces |
 
 Índices: (`PropertyId`, `Code`) único, (`PropertyId`, `BookingId`,
 `CommandId`) único, (`BookingId`, `CreatedAtUtc`) y (`PropertyId`, `State`).
-**CHECK:** el cargo y el cobro solo existen en los entregados; entregado lleva
-hora de entrega; cancelado lleva motivo y hora, y lo no cancelado no los lleva.
+**CHECK:** el cargo y el cobro solo existen en los entregados **y en los
+anulados**, que los conservan como prueba de lo que pasó; los dos llevan hora
+de entrega; cancelado lleva motivo y hora, y lo no cancelado no los lleva;
+anulado lleva motivo, hora y autor, y solo anulado los lleva.
+
+**Anular una entrega** (`reversed`, desde el 3 de diciembre de 2026) es la
+única salida de `delivered`. En una transacción: resta el cargo de
+`ServicesAmount` y `TotalAmount`, y si se cobró, crea el reembolso
+(`refund`, mismo canal, `RefundsPaymentId` al cobro), pasa el cobro a
+`refunded` y resta `PaidAmount`. Si el cobro ya tenía reembolsos hechos desde
+Pagos, se niega.
 
 ### `ops.ServiceOrderLines` *(Las líneas, con el precio del día que se pidió)*
 
@@ -1238,3 +1253,67 @@ línea apuntara al catálogo, subir la carta reescribiría folios cerrados.
 
 Cortesías y pedidos sin importe no tocan nada de lo anterior. Sin semilla: los
 pedidos nacen del uso.
+
+### `ops.CashShifts` *(Turnos de caja)* — 3 de diciembre de 2026
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `Id` | `uniqueidentifier` | | PK |
+| `PropertyId` | `uniqueidentifier` | | FK → `core.Properties` |
+| `Code` | `nvarchar(20)` | | `T-20261203-01`. Único por propiedad |
+| `CommandId` | `uniqueidentifier` | | Único por propiedad: un doble clic no abre dos turnos |
+| `Status` | `CashShiftStatus` → `string(10)` | | `open` / `closed` |
+| `OpeningFloat` | `decimal(12,2)` | | Fondo de apertura. CHECK ≥ 0 |
+| `OpenedByUserId` / `OpenedByName` | `uniqueidentifier` / `nvarchar(120)` | | El usuario de la sesión, con su nombre copiado |
+| `OpenedAtUtc` / `ClosedAtUtc` | `datetime2(3)` | `ClosedAtUtc` ✓ | Cerrado lleva hora de cierre y solo cerrado (CHECK) |
+| `UpdatedAtUtc` | `datetime2(3)` | | Lo toca cada corte y cada salida, para mover el `RowVersion` |
+| `RowVersion` | `rowversion` | | Una salida registrada mientras se cuenta hace fallar el corte |
+
+**`UX_CashShifts_OneOpen`**: índice único filtrado por `Status = 'open'`. Una
+sola caja abierta por propiedad, y lo sostiene el índice, no el `if`.
+
+El turno no guarda sumas. Su esperado sale de los cobros sellados con su id en
+`core.Payments.CashShiftId` (efectivo, transferencia, terminal), de las
+pasarelas por la ventana del turno, de `ops.CashOutflows` y de las compras de
+Insumos pagadas en efectivo (`ops.SupplyMovements`, leídas de su fila y nunca
+copiadas). Un cobro reembolsado entero sigue contando como cobro: el reembolso
+se resta aparte.
+
+### `ops.CashOutflows` *(Salidas de efectivo que no son reembolsos)*
+
+`Id`, `PropertyId`, `CashShiftId` (FK, `Restrict`), `CommandId` (único por
+propiedad), `Concept` `nvarchar(200)`, `Amount` `decimal(12,2)` CHECK > 0,
+`RegisteredByUserId` (FK) y `RegisteredByName`, `AtUtc`. No se deja sacar más
+de lo que debería haber en caja.
+
+### `ops.CashCuts` *(Arqueos X y Z, congelados)*
+
+Todos los importes se copian al guardar, en `decimal(14,2)`: `OpeningFloat`,
+`CashReceipts`, `CashRefunds`, `OutflowsTotal`, `ExpectedCash`,
+`CountedCash`, `RetainedFloat`, y esperado/confirmado de transferencia y
+terminal; Stripe y Mercado Pago solo esperado. Identidades:
+`CountedByUserId`/`Name` (**declarado**), `ReceivedByUserId`/`Name`
+(obligatorio en Z, distinto de quien cuenta, CHECK), `RecordedByUserId`/`Name`
+(**la sesión**, comprobado) e `IdentitySource` en palabras para el ticket.
+`Code` `X-0004` / `Z-0005` con numeración compartida, único por propiedad;
+`CommandId` único por propiedad. **`UX_CashCuts_OneFinal`**: un solo Z por
+turno. El PIN de mostrador no se guarda.
+
+### `ops.CashCutDenominations` y `ops.CashCutOutflows`
+
+El desglose del conteo —(`CashCutId`, `Value`, `IsBill`) único, `Quantity`
+entre 0 y un millón— y las salidas tal como estaban al cortar, con
+`SourceId` e `IsSupplyPurchase` en vez de FK: el ticket se reimprime igual
+aunque la fuente cambie. Las dos en `Cascade` desde su corte.
+
+### `ops.SupplyCounts` y `ops.SupplyCountLines` *(Conteos físicos de bodega)*
+
+La cabecera que faltaba: un conteo en el que todo cuadró no dejaba ningún
+movimiento y desaparecía sin rastro. `SupplyCounts`: `Code` `CNT-0001` y
+`CommandId`, únicos por propiedad; `Blind`; `CounterUserId`/`Name`
+(declarado) y `RecordedByUserId`/`Name` (sesión). `SupplyCountLines`: una por
+insumo y conteo, con nombre, SKU, medida, ubicación y costo copiados,
+`SystemStock` leído de la fila al guardar, `Counted`, `Reason` y
+`SupplyMovementId`. **CHECK:** sin diferencia no hay movimiento, y con
+diferencia tiene que haberlo. Los ajustes siguen siendo movimientos `count`
+de `ops.SupplyMovements` con `Reference = Code`.

@@ -1,15 +1,18 @@
 # AuraStay — Progreso
 
-**Última sesión:** 1 de diciembre de 2026
-**Último commit en develop:** `fe5d594` · Chat: filtro de basura, frenos y claves de cifrado (apartado 53). `main` es producción y no se toca.
-**Estado al cierre:** compila con 0 errores y 0 warnings · 1262/1262 tests en verde · develop subido y limpio · portal probado con PIN activo (apartado 53)
-**Última actualización documental:** portal móvil y contrato de pedidos
-(apartado 52). Empezar por
-[Integraciones pendientes para Claude](frontendhandoff.md#integraciones-pendientes-para-claude):
-contratos y criterios de cierre. Insumos ya está conectado a SQL (49), y
-el chat y PINs del huésped también (50–51). Offline sigue sobre mock; los
-pedidos y cargos de Atención al huésped siguen temporales. El apartado 48
-describe el traspaso anterior a esas integraciones.
+**Última sesión:** 3 de diciembre de 2026 (tarde), apartado 58
+**Último commit en develop:** `f3d9802` · pendientes de mañana (apartado 57). El trabajo del apartado 58 **está sin commit**. `main` es producción y no se toca.
+**Estado al cierre:** compila con 0 errores y 0 warnings · **1361/1361 tests**, ahora con SQL Server real en las pruebas (LocalDB) · migraciones `CashShifts`, `SupplyCounts` y `ServiceOrderReversal` aplicadas a la base de desarrollo
+**Dónde empezar:** el apartado 58 y, para conectar pantallas,
+[Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
+Pedidos y cargo al folio en SQL desde el 56. **Cortes de caja y conteo de
+insumos tienen backend** desde el 58, pero sus pantallas siguen sobre mock
+hasta que Codex las conecte. Offline sigue sobre mock. Lo que queda está al
+final del apartado 58.
+
+> **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
+> en adelante, son el historial de cabeceras anteriores. Para el estado actual
+> vale la línea de arriba.
 
 **Última entrega de frontend:** **Portal móvil del huésped** (apartado 52),
 en `/guest/{UnitSlug}` y `/guest/{PropertySlug}/{UnitSlug}`, con `GuestLayout`,
@@ -122,6 +125,10 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 30 de noviembre de 2026 (noche, continuación con Codex) | 35 · Frontend de Objetos perdidos, Notificaciones, Dispositivos y Usuarios y roles; contratos para integrar | Sobre `develop`; commit de Claude el 1 de diciembre |
 | 1 de diciembre de 2026 | 36 · Objetos perdidos contra SQL (octava migración) · 37 · Notificaciones y webhooks contra SQL y n8n (novena) · 38 · Dispositivos contra SQL, sobre el inventario de tags del guardaequipaje (décima) · 39 · Usuarios y roles sobre `auth.Users`, con autorización por módulo (undécima) | Sobre `develop` |
 | 1 de diciembre de 2026 (continuación) | 40–43 · Pruebas de navegador, paginación y acciones compartidas · 44 · Red local y offline contra mock; rutas inglesas de Configuración · 45 · Atención al huésped y menú Servicios · 46 · Insumos y almacén | Sobre `develop` |
+| 1 de diciembre de 2026 (noche) | 47 · Compras de Insumos · 48 · Traspaso · 49 · Insumos en SQL · 50–51 · Chat en SQL, filtros y cifrado · 52 · Portal móvil · 53 · Revisión y subida | `fe5d594`, `1718ab6` |
+| 2 de diciembre de 2026 | 54 · Campana con avisos reales · 55 · Salidas del chat y cierre de PINs · Cierre frontend | Sin commit propio; entra en `aad745e` |
+| 3 de diciembre de 2026 | 56 · Pedidos en SQL, cargo al folio y campana sin conflictos · 57 · Pendientes por mano | `aad745e`, `f3d9802` |
+| 3 de diciembre de 2026 (tarde) | 58 · SQL Server en las pruebas, cortes de caja, conteo físico, anulación de entregas y aviso al pedido exacto | Sin commit |
 
 ---
 
@@ -5713,6 +5720,9 @@ distintas: lo de backend lo hace Claude, lo de pantalla lo hace Codex, y
 
 ### 57.1 Backend — en este orden
 
+> **Actualizado en el apartado 58, la misma tarde:** del 1 al 5, hechos. Queda
+> el 6.
+
 1. **Base de datos en las pruebas.** Es lo primero porque es lo que falta
    para poder *afirmar* lo que ya está escrito. Hoy las 1320 pruebas cubren
    reglas puras; la atomicidad de la entrega, la idempotencia del
@@ -5758,3 +5768,142 @@ Lo primero de la lista ya tiene el servidor hecho: no hay que pedir nada.
 5. **Que la pantalla no prometa lo que sigue en mock.** Cortes de caja y
    conteo de insumos deben seguir marcados como vista previa hasta que los
    puntos 2 y 3 de backend estén.
+
+---
+
+## 58. SQL Server en las pruebas, y el backend de cortes, conteos y anulaciones
+
+*3 de diciembre de 2026, tarde.* El usuario decidió no trabajar en paralelo
+con Codex para no arriesgar conflictos: primero el backend entero, después la
+bitácora, y que la pantalla quede lista para conectarse. Se hicieron los
+puntos 1 a 5 de la lista 57.1, en su orden.
+
+### 58.1 Una base de datos de verdad en las pruebas
+
+`Testcontainers.MsSql` estaba en el `.csproj` desde el andamiaje y no lo usaba
+nadie; Docker no estaba levantado en esta máquina. Se usa **LocalDB**, que
+viene con Visual Studio: `Support/Database/SqlTestDatabase` crea una base con
+nombre único, le aplica **las migraciones del proyecto** y la semilla, y la
+borra al terminar. `AURASTAY_TEST_SQL` la cambia por otro servidor.
+
+- **Por qué no el proveedor en memoria de EF:** no tiene índices únicos, ni
+  `rowversion`, ni transacciones, que es justo lo que había que probar. Las
+  pruebas habrían pasado sin demostrar nada.
+- **Las carreras se escriben, no se sortean.** `BeforeSaveInterceptor` hace
+  que la otra recepción termine su trabajo en el hueco entre leer y guardar.
+  Dos tareas lanzadas a la vez casi nunca se cruzan donde importa; así la
+  prueba falla siempre que falte la defensa.
+- De paso queda probado algo que no lo estaba: **la semilla corre sobre una
+  base recién migrada**.
+
+Las tres cosas que el 56.6 dejó como «prosa» ya están probadas: la entrega
+escribe estado, cargo y cobro juntos o nada; un reintento no crea dos pedidos
+**aunque los dos envíos lleguen a la vez**; y dos recepciones no cobran dos
+veces el mismo pedido.
+
+### 58.2 Cortes de caja
+
+Cinco tablas nuevas en `ops` (`CashShifts`, `CashOutflows`, `CashCuts`,
+`CashCutDenominations`, `CashCutOutflows`) y una columna en `core.Payments`.
+`CashShiftStore` sirve el mismo contrato que `CashShiftMockService`; la
+pantalla no está conectada.
+
+- **El cobro se sella con el turno al escribirse**, en
+  `core.Payments.CashShiftId`. Deducirlo de `PaidAtUtc` fallaba en silencio:
+  Pagos deja fechar un cobro en el pasado, y un pago de ayer registrado hoy
+  habría caído en un turno ya cerrado sin que lo contara nadie. Son cuatro
+  los sitios que escriben cobros desde recepción —alta de reserva, cobro y
+  reembolso en Pagos, y entrega de pedido cobrada— y los cuatro sellan.
+- **Una caja abierta por propiedad**, con un índice único filtrado. La carrera
+  de dos aperturas la gana el índice, no el `if`.
+- **El corte congela.** Esperado, contado, bancos, salidas e identidades se
+  copian al guardar. El esperado lo recalcula el servidor; del navegador solo
+  vale el conteo.
+- **Las compras de Insumos en efectivo son egreso, leídas de su movimiento**,
+  no copiadas: el traspaso pedía una sola fuente y era el sitio donde más
+  fácil se duplicaba el dinero.
+- **Una salida registrada mientras otro cuenta hace fallar el corte**, por el
+  `RowVersion` del turno. El Z habría congelado un esperado sin ella.
+- **Los nombres de muestra desaparecen.** Quien cuenta o recibe tiene que
+  tener cuenta en la propiedad. Lo único comprobado es la sesión; si contó
+  otra persona, el corte lo dice: «identidad declarada».
+
+Tropiezo: SQL Server traduce `Guid.ToString()` **en mayúsculas**, y el
+personal no casaba con el id de la sesión. Se convierte en memoria.
+
+### 58.3 Conteo físico de insumos
+
+`ops.SupplyCounts` y `ops.SupplyCountLines`: la cabecera que faltaba para
+que un conteo cuadrado deje rastro. Cabecera, partidas, ajustes y existencias
+van en un `SaveChanges`; una partida mal capturada rechaza el conteo entero.
+El saldo y el costo se releen de la fila, y la versión de cada insumo tiene
+que coincidir con la que tenía la pantalla.
+
+### 58.4 Anular una entrega cargada
+
+Estado nuevo, `reversed`. Retira el cargo del folio y, si se cobró,
+reembolsa por el mismo canal, todo en una transacción; pide
+`Pagos y cortes · crítico`. **No es una cancelación** —el servicio se dio—
+y por eso conserva `ChargeReference` y `PaymentId`: el cargo y el cobro
+existieron. Si el cobro ya tenía reembolsos hechos desde Pagos, se niega en
+vez de adivinar cuánto falta devolver.
+
+Se tocaron dos sitios de pantalla, a sabiendas: `CareLabels` y
+`CareFinancialStatus.razor`. Sin ellos, un pedido anulado se habría pintado
+«Cancelada» o «Cobrado al entregar». Queda anotado en el traspaso para que
+Codex los revise.
+
+### 58.5 La campana abre el pedido
+
+El aviso guardaba el folio `SRV-…` en `ReferenceCode` desde el apartado 54, y
+el folio es único: se resuelve a su id al leer la campana, con una consulta
+por lista. No hizo falta columna nueva.
+
+### 58.6 Comprobación
+
+**1360/1360 pruebas** (eran 1320): 13 de pedidos contra SQL, 13 de caja contra
+SQL, 7 de conteo, 6 de reglas de caja y 1 de destino de la campana.
+Compilación sin advertencias, la comprobación de idioma sin resultados y
+ninguna base temporal sobrante en LocalDB. Las tres migraciones están
+aplicadas a la base de desarrollo, sin datos nuevos.
+
+**Lo que no se hizo:** no se probó en el navegador, porque ninguna pantalla
+nueva está conectada; lo que se probó es el servidor, contra SQL.
+
+**Sin commit, a propósito.** El usuario decidió que el backend de este
+apartado se suba **junto con la conexión de las pantallas**, cuando Codex
+termine. Codex quedó avisado en el traspaso de que el trabajo vive en el
+árbol sin commit y de que no lo descarte.
+
+**Cierre (noche):** Codex conectó caja, conteo, cobro al entregar,
+anulación, cargos en la reserva y la etiqueta en Pagos. Se recorrió en
+Chrome sobre la base de desarrollo —apertura, salida, pedido cobrado,
+corte X, anulación con reembolso— y la caja cuadró en cada paso. La espera
+que Codex observó al crear pedidos era real: el repartidor esperaba a la
+campana de circuitos desconectados, cuyo aviso sonoro tardaba un minuto en
+rendirse. Ahora espera 2 s como mucho y el aviso tiene su propio plazo.
+**1361/1361.** Subido a `develop` junto con lo de Codex. Quedó un turno de
+prueba abierto en la base de desarrollo.
+
+### 58.7 Lo que queda
+
+**Backend:**
+
+1. **Catálogo propio de servicios** (punto 6 del 57.1). No corre prisa: las
+   líneas copian nombre y precio.
+2. **El precio del alta de reservas.** Sigue cotizando con
+   `PricingEngineMock` y su `+25 %` fijo, y es lo único que **escribe**
+   importes equivocados en la base. No estaba en la lista del 57 y debería
+   ir delante del catálogo. Toca `NewBookingModal.razor`, así que mejor
+   cuando Codex no esté en `Bookings`.
+3. **Un hueco conocido en caja:** un cobro que se sella en el mismo
+   milisegundo en que se guarda el Z queda en un turno cerrado. Nadie lo
+   pierde de la base, pero no sale en ningún corte. Se cierra haciendo que
+   el cobro también toque el turno.
+
+**Frontend (Codex), en el traspaso:** conectar caja y conteo, botón y
+diálogo de anulación, y quitar los avisos de «vista previa» al conectar.
+
+**Del usuario:** el PIN «declarado». El servidor ya no lo guarda en ningún
+sitio; falta decidir si el campo se oculta o se construye el directorio de
+personal con verificación.

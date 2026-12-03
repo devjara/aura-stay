@@ -37,7 +37,10 @@ public static class ServiceOrderMapping
         order.DeliveredAtUtc is { } delivered ? Utc(delivered) : null,
         order.ChargeReference,
         order.PaymentId,
-        order.CancelReason);
+        order.CancelReason,
+        order.ReversedAtUtc is { } reversed ? Utc(reversed) : null,
+        order.ReverseReason,
+        order.RefundPaymentId);
 
     public static CareOrderLine ToLine(E.ServiceOrderLine line) =>
         new(line.CatalogKey, line.Name, line.UnitPrice, line.Quantity, ToView(line.Category), line.Area);
@@ -47,6 +50,7 @@ public static class ServiceOrderMapping
         ServiceOrderState.Received => CareState.Received,
         ServiceOrderState.InProgress => CareState.InProgress,
         ServiceOrderState.Delivered => CareState.Delivered,
+        ServiceOrderState.Reversed => CareState.Reversed,
         _ => CareState.Cancelled
     };
 
