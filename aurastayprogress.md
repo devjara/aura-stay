@@ -5701,3 +5701,60 @@ PIN: llega al panel en tiempo real por el repartidor y escribe su aviso con
 Los pedidos de prueba se borraron y el folio de `AUR-2026-0010` quedó como
 estaba (4.740,70 / 4.740,70): la base de desarrollo no se queda con cargos
 inventados.
+
+---
+
+## 57. Lo que queda para mañana
+
+Escrito al cerrar la sesión del 3 de diciembre de 2026, para no empezar
+mañana decidiendo por dónde. Dos listas separadas porque son dos manos
+distintas: lo de backend lo hace Claude, lo de pantalla lo hace Codex, y
+**ninguna de las dos se bloquea con la otra**.
+
+### 57.1 Backend — en este orden
+
+1. **Base de datos en las pruebas.** Es lo primero porque es lo que falta
+   para poder *afirmar* lo que ya está escrito. Hoy las 1320 pruebas cubren
+   reglas puras; la atomicidad de la entrega, la idempotencia del
+   `CommandId` y la carrera de dos recepciones entregando el mismo pedido
+   solo se han revisado a mano. Con LocalDB o Testcontainers se prueban las
+   tres. Mientras no exista, cualquier módulo nuevo que mueva dinero nace
+   con el mismo agujero.
+2. **Cortes de caja.** `CashShiftMockService` es lo único que sostiene hoy
+   el panel de turno. Hace falta el esquema del turno con sus
+   denominaciones, el vínculo con los cobros en efectivo del periodo —los
+   de `core.Payments` y los de pedidos cobrados al entregar— y el monitor
+   del turno abierto. Es el módulo más grande de los que quedan.
+3. **Conteo físico de insumos.** El más barato: `ops.SupplyMovements` ya
+   admite conteos y solo falta la cabecera para los conteos **cuadrados**,
+   que no dejan movimiento y hoy desaparecen sin rastro. Mientras no esté,
+   la vista de Codex seguirá siendo vista previa.
+4. **Anular una entrega ya cargada.** Reembolso atómico —cargo, cobro y
+   estado— con autorización crítica. Va después de la base de pruebas a
+   propósito: es exactamente el caso que no se puede entregar sin poder
+   probarlo.
+5. **`orderId` en el aviso de la campana.** Ya se puede, porque el pedido
+   dejó de ser efímero; abrir el pedido exacto y no solo la pestaña.
+6. **Catálogo propio de servicios.** El último: las líneas ya copian nombre
+   y precio, así que no corre prisa y nada se rompe por esperar.
+
+### 57.2 Frontend — lo que tiene backend esperándolo
+
+Lo primero de la lista ya tiene el servidor hecho: no hay que pedir nada.
+
+1. **Modal de cobro al entregar.** `AdvanceAsync(order, confirmed: true,
+   new CareCollection(method, reference))` escribe el pago y sube
+   `PaidAmount` en la misma transacción. Entregar sin él sigue siendo
+   válido —el importe queda cargado al folio—, así que es una mejora, no un
+   arreglo.
+2. **La etiqueta del movimiento en Pagos.** `ServiceOrderCode` e
+   `IsServiceOrder` ya vienen en la proyección.
+3. **Los cargos `SRV-…` en el detalle de la reserva.**
+   `BookingService.GetServiceChargesAsync(bookingId)`, llamado al abrir el
+   detalle y no en las listas.
+4. **El PIN «declarado» de las dos entregas de ayer.** Hoy escribe «contó
+   Ana López» en una auditoría sin comprobar nada. Ocultarlo o esperar al
+   directorio de personal: lo decide el usuario, no cualquiera de los dos.
+5. **Que la pantalla no prometa lo que sigue en mock.** Cortes de caja y
+   conteo de insumos deben seguir marcados como vista previa hasta que los
+   puntos 2 y 3 de backend estén.

@@ -1369,3 +1369,26 @@ Validación: compilación sin advertencias, 1320/1320 pruebas, migración
 aplicada y recorrido de navegador con sesión real (panel, portal con PIN,
 campana, Pagos). Los pedidos de prueba se borraron y el folio de
 `AUR-2026-0010` quedó como estaba.
+
+### Para mañana, 4 de diciembre
+
+Codex: estos cuatro ya tienen el backend hecho y no dependen de nada mío.
+Están en orden de lo que más cambia para recepción.
+
+1. **Modal de cobro al entregar.**
+   `AdvanceAsync(order, confirmed: true, new CareCollection(method, reference))`.
+   Entregar sin él sigue siendo válido, así que no es un arreglo: es la
+   diferencia entre cargar al folio y cobrar en el momento.
+2. **Etiqueta «Servicio a la unidad · SRV-…» en Pagos.** `ServiceOrderCode`
+   e `IsServiceOrder` ya vienen en `PaymentMovement`.
+3. **Los cargos en el detalle de la reserva.**
+   `BookingService.GetServiceChargesAsync(bookingId)` → `BookingServiceCharge`.
+   Al abrir el detalle; en las listas no.
+4. **El PIN «declarado» de tus dos entregas.** Decide el usuario; mi
+   recomendación sigue siendo ocultarlo hasta que haya directorio de
+   personal con verificación.
+
+Y lo que **no** te va a llegar mañana, para que no lo cuentes: cortes de
+caja y conteo de insumos siguen en mock —van después de montar la base de
+datos en las pruebas— y anular una entrega cargada tampoco existe todavía.
+Mantén las dos vistas marcadas como vista previa.
