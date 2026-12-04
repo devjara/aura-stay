@@ -6674,3 +6674,18 @@ aplicadas a la base de desarrollo.
   - Ver el traspaso.
 - **En espera del usuario:** iCal (exportación recortada e importación) y
   Offline.
+
+### 65.6 Cierre del 4 de diciembre de 2026
+
+- **Subido a `develop`:** `0a9808b` (apartado 63), `290383e` (64) y
+  `7c8bbe6` (65). `main` no se tocó. `debug.log` sigue fuera del repositorio
+  a propósito: es anterior a la sesión.
+- **Traspaso a Codex:** `frontendhandoff.md` termina con «Mejoras visuales
+  pendientes · lista única», una lista de verificación por pantalla. Junta
+  los bloques 1 a 3, el perfil de solo ver en Restaurante y en Mesas, los
+  controles del PDF (con la confirmación al quitarlo), el modal del QR, la
+  carta pública y el catálogo de servicios.
+- **Backend:** no queda nada pendiente fuera de lo que está en espera.
+- **En espera de indicaciones del usuario:** iCal (exportación recortada e
+  importación) y Offline. Siguen sobre mock y no se tocan hasta que el
+  usuario diga.

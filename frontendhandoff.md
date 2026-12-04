@@ -2454,3 +2454,77 @@ están probadas; lo que sigue es diseño.
 ### Sigue en espera
 
 iCal y Offline, sobre mock, sin tocar.
+
+## Mejoras visuales pendientes · lista única al cierre del 4 de diciembre de 2026
+
+Para Codex. Junta en un solo sitio lo que está repartido en las tres
+secciones de arriba, ordenado por pantalla. **Todo es frontend:** el backend
+de cada punto ya está hecho y probado. No cambies contratos ni claves. Si
+necesitas un dato que la pantalla no recibe, anótalo aquí y lo expongo.
+
+### Reservaciones y Tarifas
+
+- [ ] **Bloque 1 · Tarifas y descuento.** Pulir la presentación del
+  descuento por estancia larga y de los cupones en el ticket.
+- [ ] **Bloque 2 · Metas.** Pulido visual de la pantalla.
+- [ ] **Bloque 3 · Recuperación al cambiar tarifas.**
+  - El modal de alta enseña el importe nuevo con `GetQuoteInputsAsync()` y
+    espera a que el usuario confirme.
+  - No se reenvía solo. Lo capturado no se toca.
+- [ ] **Modal de alta.** La cantidad de cada extra se propone según su tipo
+  de cobro: por noche, las noches; por huésped, los huéspedes.
+
+### Restaurantes y menús (`/restaurant/menus`)
+
+- [ ] **Perfil de solo ver.** Ocultar o deshabilitar las acciones de edición
+  de restaurantes, platillos y PDF. El servidor ya las rechaza.
+- [ ] **PDF:**
+  - pedir confirmación antes de quitarlo, porque hoy la papelera borra al
+    primer clic;
+  - estilo de «Subir PDF» / «Actualizar PDF», de la papelera y del estado
+    «Sin PDF».
+  - Si quieres enseñar el nombre del archivo y la fecha de subida, dímelo y
+    expongo los dos campos.
+- [ ] **Ficha del restaurante (`VenueModal`).** El aviso «Se sube o se
+  cambia en la pestaña…» que sustituye al campo del PDF quedó con estilo
+  mínimo.
+- [ ] **Modal del QR (`MenuQrModal`).** Revisar el diseño: imagen, dirección
+  con «Abrir», avisos de `localhost` y de restaurante desactivado, y
+  «Descargar PNG».
+
+### Reservas de mesa (`/restaurant/table-bookings`)
+
+- [ ] **Perfil de solo ver.** Igual que en la carta: ocultar alta, edición y
+  cambios de estado.
+
+### Carta pública (`/menu/{id}`, `PublicMenuPage.razor`)
+
+- [ ] **Diseño *mobile first*:**
+  - cabecera del restaurante;
+  - horarios como chips;
+  - categorías, precios y etiquetas de dieta;
+  - botón «Ver la carta en PDF»;
+  - la página de «Esta carta no está disponible».
+- [ ] **Sin interacción de servidor.** Es estática (sin circuito), así que
+  `@onclick` no funciona aquí. Solo HTML o JavaScript.
+
+### Catálogo de servicios (`/services/catalog`)
+
+- [ ] **Formulario.** Pasarlo a un modal como `AddonModal`, con
+  `OverlayAnimator`.
+- [ ] **Indicadores.** Si suman, una fila: activos, con cargo, sin cargo.
+- [ ] **Buscador**, si el catálogo crece.
+- [ ] Mantener el ocultado de botones con `CanEditAsync()`.
+
+### Atención al huésped
+
+- [ ] **Pestaña de spa del modal «Registrar pedido».** Ahora trae los
+  servicios del catálogo, y bajo el nombre enseña el área («Spa ·
+  $1,200»). Si prefieres la descripción del servicio (`Description`), dímelo
+  y la paso al catálogo de pedidos.
+
+### No tocar
+
+- iCal y Offline: siguen sobre mock a propósito.
+- Las claves de pedido (`dish:{id}`, `service:{id}`) y los mensajes de error
+  del servidor, que ya llegan en castellano.
