@@ -1,0 +1,151 @@
+@using System.Globalization
+
+<section class="property-charts" aria-label="Gráficas de desempeño de la propiedad">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div><h6 class="mb-1">La propiedad, de un vistazo</h6><p class="text-muted fs-12 mb-0">Cuánto generas, cuánto ocupas y de dónde llegan tus reservas.</p></div>
+        <span class="badge bg-primary-transparent fw-normal"><i aria-hidden="true" class="ri-calendar-line me-1"></i>@Data.Range.Label()</span>
+    </div>
+    <div class="row g-3">
+        <div class="col-xl-6">
+            <article class="card custom-card h-100" aria-labelledby="property-revenue-title">
+                <div class="card-header d-flex align-items-center gap-2"><span class="avatar avatar-sm bg-primary-transparent avatar-rounded"><i aria-hidden="true" class="ri-bar-chart-grouped-line"></i></span><h6 id="property-revenue-title" class="card-title mb-0">¿Cómo van los ingresos?</h6></div>
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-2"><div><span class="property-chart-headline">@Money.Format(Data.Kpis.Revenue)</span><span class="d-block text-muted fs-12">Ingresos del periodo actual</span></div>
+                        @if (Data.Kpis.DeltaPct is { } delta)
+                        { <span class="badge @(delta > 0 ? "bg-success-transparent" : delta < 0 ? "bg-danger-transparent" : "bg-light text-muted")"><i aria-hidden="true" class="@(delta > 0 ? "ri-arrow-right-up-line" : delta < 0 ? "ri-arrow-right-down-line" : "ri-subtract-line") me-1"></i>@(delta > 0 ? "+" : "")@delta.ToString("0.#", Money.Culture)% vs. anterior</span> }
+                        else { <span class="badge bg-light text-muted">Sin base anterior para comparar</span> }
+                    </div>
+                    <div class="property-chart-visual"><PropertyComparisonChart Title="Ingresos del periodo actual y anterior" FirstLabel="Periodo actual" FirstValue="Data.Kpis.Revenue" SecondLabel="Periodo anterior" SecondValue="Data.Kpis.PreviousRevenue" /></div>
+                    <PropertyMetricSummary Items="RevenueMetrics" />
+                    @if (Data.Buckets.Count > 0)
+                    {
+                        <div class="property-chart-breakdown">
+                            <h6 class="fs-13 mb-1">Hospedaje y extras por @BucketLabel</h6><p class="text-muted fs-12 mb-2">Antes de descuentos · últimos @Math.Min(DetailLimit, Data.Buckets.Count) tramos del periodo.</p>
+                            <PropertyRevenueBreakdown Buckets="Data.Buckets.TakeLast(DetailLimit)" />
+                            @if (Data.Buckets.Count > DetailLimit)
+                            { <details class="property-chart-explanation"><summary>Ver @((Data.Buckets.Count - DetailLimit).ToString("N0", Money.Culture)) tramos anteriores</summary><PropertyRevenueBreakdown Buckets="Data.Buckets.Take(Data.Buckets.Count - DetailLimit)" /></details> }
+                        </div>
+                    }
+                    <div class="property-chart-insight"><i aria-hidden="true" class="ri-information-line"></i><span>@RevenueInsight</span></div>
+                    <details class="property-chart-explanation"><summary>Qué incluye esta gráfica</summary><p>Hospedaje y extras, menos descuentos. Los ingresos se reconocen por noche de estancia; no son los cobros recibidos. Se compara con las @Data.Range.Nights noches anteriores: @Data.Range.Previous.Label().</p></details>
+                </div>
+            </article>
+        </div>
+        <div class="col-xl-6">
+            <article class="card custom-card h-100" aria-labelledby="property-occupancy-title">
+                <div class="card-header d-flex align-items-center gap-2"><span class="avatar avatar-sm bg-primary-transparent avatar-rounded"><i aria-hidden="true" class="ri-hotel-bed-line"></i></span><h6 id="property-occupancy-title" class="card-title mb-0">¿Cuánto se está ocupando?</h6></div>
+                <div class="card-body d-flex flex-column">
+                    <div><span class="property-chart-headline">@(HasInventory ? Percent(Data.Kpis.OccupancyPct) : "—")</span><span class="d-block text-muted fs-12">Ocupación de la propiedad</span></div>
+                    <div class="property-chart-visual property-occupancy-visual">
+                        @if (HasInventory)
+                        {
+                            <div class="property-chart-ring"><PropertyApexChart Points="OccupancyPoints" Kind="PropertyChartKind.Donut" Title="Ocupación de la propiedad" CenterValue="@Percent(Data.Kpis.OccupancyPct)" CenterLabel="Ocupación" Height="240" /></div>
+                            <div class="property-chart-legend">
+                                <div><span class="property-chart-dot property-chart-primary"></span><span>Noches vendidas</span><strong>@Data.Kpis.NightsSold.ToString("N0", Money.Culture)</strong></div>
+                                <div><span class="property-chart-dot property-chart-track"></span><span>Noches sin vender</span><strong>@UnsoldNights.ToString("N0", Money.Culture)</strong></div>
+                                <div class="border-top pt-2"><span>Inventario disponible</span><strong>@Data.Kpis.NightsAvailable.ToString("N0", Money.Culture)</strong></div>
+                            </div>
+                        }
+                        else { <div class="property-chart-empty"><i aria-hidden="true" class="ri-hotel-bed-line"></i><strong>Sin inventario disponible</strong><span>No hay noches disponibles para calcular la ocupación en este alcance.</span></div> }
+                    </div>
+                    <PropertyMetricSummary Items="OccupancyMetrics" />
+                    @if (Data.Units.Count > 0)
+                    {
+                        <div class="property-chart-breakdown">
+                            <h6 class="fs-13 mb-2">Ocupación por unidad</h6>
+                            <PropertyUnitBreakdown Units="RankedUnits.Take(DetailLimit)" />
+                            @if (Data.Units.Count > DetailLimit)
+                            { <details class="property-chart-explanation"><summary>Ver las otras @(Data.Units.Count - DetailLimit) unidades</summary><PropertyUnitBreakdown Units="RankedUnits.Skip(DetailLimit)" /></details> }
+                        </div>
+                    }
+                    <div class="property-chart-insight"><i aria-hidden="true" class="ri-information-line"></i><span>@(HasInventory ? $"Se vendieron {Data.Kpis.NightsSold:N0} de {Data.Kpis.NightsAvailable:N0} noches disponibles." : "Prueba otro periodo o categoría de unidad.")</span></div>
+                    <details class="property-chart-explanation"><summary>Cómo leer la ocupación</summary><p>Una noche disponible equivale a una unidad vendible durante una noche. El porcentaje divide las noches vendidas entre las disponibles, según los mismos filtros del reporte. El tramo gris representa noches sin vender, no una meta pendiente.</p></details>
+                </div>
+            </article>
+        </div>
+        <div class="col-xl-6">
+            <article class="card custom-card h-100" aria-labelledby="property-rate-title">
+                <div class="card-header d-flex align-items-center gap-2"><span class="avatar avatar-sm bg-info-transparent avatar-rounded"><i aria-hidden="true" class="ri-price-tag-3-line"></i></span><h6 id="property-rate-title" class="card-title mb-0">¿Cuánto rinde cada noche?</h6></div>
+                <div class="card-body d-flex flex-column">
+                    <div><span class="property-chart-headline">@(HasInventory ? Money.Format(Data.Kpis.RevPar) : "—")</span><span class="d-block text-muted fs-12">Ingreso por noche disponible · RevPAR</span></div>
+                    <div class="property-chart-visual">
+                        @if (Data.Kpis.HasNights)
+                        { <PropertyComparisonChart Title="Tarifa media e ingreso por noche disponible" FirstLabel="Tarifa de una noche vendida · ADR" FirstValue="Data.Kpis.Adr" SecondLabel="Ingreso por noche disponible · RevPAR" SecondValue="Data.Kpis.RevPar" Horizontal="true" /> }
+                        else { <div class="property-chart-empty"><i aria-hidden="true" class="ri-price-tag-3-line"></i><strong>Sin noches vendidas</strong><span>La tarifa promedio aparecerá cuando haya noches vendidas en el periodo.</span></div> }
+                    </div>
+                    <PropertyMetricSummary Items="RateMetrics" />
+                    @if (Categories.Count > 0)
+                    {
+                        <div class="property-chart-breakdown">
+                            <h6 class="fs-13 mb-2">Rendimiento por categoría</h6>
+                            <PropertyCategoryBreakdown Categories="Categories.Take(DetailLimit)" />
+                            @if (Categories.Count > DetailLimit)
+                            { <details class="property-chart-explanation"><summary>Ver las otras @(Categories.Count - DetailLimit) categorías</summary><PropertyCategoryBreakdown Categories="Categories.Skip(DetailLimit)" /></details> }
+                        </div>
+                    }
+                    <div class="property-chart-insight"><i aria-hidden="true" class="ri-information-line"></i><span>@(Data.Kpis.HasNights ? $"Cada noche vendida dejó {Money.Format(Data.Kpis.Adr)} de hospedaje; al incluir el inventario sin vender, el ingreso es {Money.Format(Data.Kpis.RevPar)} por noche disponible." : "Sin ventas no hay una tarifa promedio que comparar.")</span></div>
+                    <details class="property-chart-explanation"><summary>Qué diferencia hay entre ADR y RevPAR</summary><p>Ambos usan solo ingresos de hospedaje. ADR divide entre las noches vendidas. RevPAR divide entre todas las noches disponibles y refleja también el efecto de la ocupación. Las barras comparten la misma escala en pesos.</p></details>
+                </div>
+            </article>
+        </div>
+        <div class="col-xl-6">
+            <article class="card custom-card h-100" aria-labelledby="property-direct-title">
+                <div class="card-header d-flex align-items-center gap-2"><span class="avatar avatar-sm bg-success-transparent avatar-rounded"><i aria-hidden="true" class="ri-global-line"></i></span><h6 id="property-direct-title" class="card-title mb-0">¿De dónde llegan las reservas?</h6></div>
+                <div class="card-body d-flex flex-column">
+                    <div><span class="property-chart-headline">@(HasBookings ? Percent(Data.Kpis.DirectPct) : "—")</span><span class="d-block text-muted fs-12">Reservas desde la web directa</span></div>
+                    <div class="property-chart-visual property-channel-visual">
+                        @if (HasBookings)
+                        {
+                            <PropertyApexChart Points="ChannelPoints" Kind="PropertyChartKind.Donut" Title="Reservas por canal" CenterValue="@Data.Kpis.TotalBookings.ToString("N0", Money.Culture)" CenterLabel="Reservas" />
+                        }
+                        else { <div class="property-chart-empty"><i aria-hidden="true" class="ri-global-line"></i><strong>Sin reservas en el periodo</strong><span>La distribución por canal aparecerá cuando haya reservas con noches en este alcance.</span></div> }
+                    </div>
+                    <PropertyMetricSummary Items="DirectMetrics" />
+                    <div class="property-chart-breakdown">
+                        <h6 class="fs-13 mb-2">Reservas e ingresos por canal</h6>
+                        @foreach (var channel in AllChannels)
+                        {
+                            <div class="property-channel-data-row">
+                                <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-2"><strong class="fs-12"><span class="property-chart-dot @ChannelClass(channel) me-2"></span>@channel.Label</strong><span class="text-muted fs-12">@(HasBookings ? Percent(channel.Bookings * 100d / Data.Kpis.TotalBookings) : "—") de las reservas</span></div>
+                                <PropertyMetricSummary Items="ChannelMetrics(channel)" />
+                            </div>
+                        }
+                    </div>
+                    <div class="property-chart-insight"><i aria-hidden="true" class="ri-information-line"></i><span>@(HasBookings ? $"{Data.Kpis.DirectBookings} de {Data.Kpis.TotalBookings} reservas por web directa · {Money.Format(Data.Kpis.CommissionSaved)} de comisión evitada estimada." : "Sin reservas no se calcula un porcentaje de venta directa.")</span></div>
+                    <details class="property-chart-explanation"><summary>Cómo se cuenta la venta directa</summary><p>Participación por número de reservas con noches dentro del periodo, no por ingresos. Las reservas manuales se muestran por separado. La comisión evitada estima un 15% sobre los ingresos de web directa; no es una comisión cobrada.</p></details>
+                </div>
+            </article>
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ReportData Data { get; set; } = default!;
+    private bool HasInventory => Data.Kpis.NightsAvailable > 0;
+    private bool HasBookings => Data.Kpis.TotalBookings > 0;
+    private int UnsoldNights => Math.Max(0, Data.Kpis.NightsAvailable - Data.Kpis.NightsSold);
+    private const int DetailLimit = 3;
+    private string BucketLabel => Data.Bucket switch { BucketSize.Daily => "día", BucketSize.Weekly => "semana", _ => "mes" };
+    private IEnumerable<UnitPerformance> RankedUnits => Data.Units.OrderByDescending(u => u.OccupancyPct).ThenBy(u => u.UnitName);
+    private List<IGrouping<string, UnitPerformance>> Categories => Data.Units.GroupBy(u => u.CategoryName).OrderByDescending(g => g.Sum(u => u.Lodging)).ToList();
+    private IEnumerable<ChannelPerformance> AllChannels => Data.Channels.OrderBy(c => c.Channel == D.BookingSource.WebDirect ? 0 : 1).ThenByDescending(c => c.Bookings);
+    private IReadOnlyList<PropertyChartPoint> OccupancyPoints => [new("Noches vendidas", Data.Kpis.NightsSold, "#0f7b75"), new("Noches sin vender", UnsoldNights, "#cbd5e1")];
+    private IReadOnlyList<PropertyChartPoint> ChannelPoints => AllChannels.Select(c => new PropertyChartPoint(c.Label, c.Bookings, c.Channel switch { D.BookingSource.WebDirect => "#0f7b75", D.BookingSource.BookingIcal => "#06b6d4", D.BookingSource.AirbnbIcal => "#f59e0b", _ => "#a855f7" })).ToArray();
+    private IReadOnlyList<PropertyMetricSummary.Item> RevenueMetrics => [new("Hospedaje", Money.Format(Data.Kpis.Lodging)), new("Extras", Money.Format(Data.Buckets.Sum(b => b.Addons))), new("Descuentos (se restan)", Money.Format(Data.Finance.Discounts))];
+    private IReadOnlyList<PropertyMetricSummary.Item> OccupancyMetrics => [new("Unidades en alcance", Data.Units.Count.ToString("N0", Money.Culture)), new("Noches del periodo", Data.Range.Nights.ToString("N0", Money.Culture)), new("Noches bloqueadas", Data.Totals.NightsBlocked.ToString("N0", Money.Culture))];
+    private IReadOnlyList<PropertyMetricSummary.Item> RateMetrics => [new("Ingresos de hospedaje", Money.Format(Data.Kpis.Lodging)), new("Noches vendidas", Data.Kpis.NightsSold.ToString("N0", Money.Culture)), new("Noches disponibles", Data.Kpis.NightsAvailable.ToString("N0", Money.Culture))];
+    private IReadOnlyList<PropertyMetricSummary.Item> DirectMetrics => [new("Reservas totales", Data.Kpis.TotalBookings.ToString("N0", Money.Culture)), new("Ingresos de web directa", Money.Format(Data.Kpis.DirectRevenue)), new("Comisión evitada estimada", Money.Format(Data.Kpis.CommissionSaved))];
+    private static IReadOnlyList<PropertyMetricSummary.Item> ChannelMetrics(ChannelPerformance channel) => [new("Reservas", channel.Bookings.ToString("N0", Money.Culture)), new("Noches", channel.Nights.ToString("N0", Money.Culture)), new("Ingresos netos", Money.Format(channel.Revenue))];
+    private string RevenueInsight => Data.Kpis.Revenue == 0 && Data.Kpis.PreviousRevenue == 0
+        ? "No hay ingresos en ninguno de los dos periodos."
+        : Data.Kpis.Revenue == Data.Kpis.PreviousRevenue ? "Los ingresos se mantienen frente al periodo anterior."
+        : $"{Money.Format(Math.Abs(Data.Kpis.Revenue - Data.Kpis.PreviousRevenue))} {(Data.Kpis.Revenue > Data.Kpis.PreviousRevenue ? "más" : "menos")} que en el periodo anterior, de igual duración.";
+    private static string Percent(double value) => $"{value.ToString("0.#", Money.Culture)}%";
+    private static string ChannelClass(ChannelPerformance channel) => channel.Channel switch
+    {
+        D.BookingSource.WebDirect => "property-chart-primary",
+        D.BookingSource.BookingIcal => "property-channel-booking",
+        D.BookingSource.AirbnbIcal => "property-channel-airbnb",
+        _ => "property-channel-manual"
+    };
+}

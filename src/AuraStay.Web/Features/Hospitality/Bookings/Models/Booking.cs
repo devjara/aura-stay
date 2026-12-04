@@ -154,7 +154,7 @@ public sealed record Booking
     /// </summary>
     /// <remarks>
     /// Hoy es el 8 % por estancia de 7 noches o más que aplica
-    /// <c>PricingEngineMock</c>. Está aparte de <see cref="CouponPercent"/>
+    /// <c>BookingQuoteEngine</c>. Está aparte de <see cref="CouponPercent"/>
     /// porque la etiqueta de la vista nombra el cupón y este descuento no
     /// tiene cupón que nombrar; y existe porque sin él el modal cotizaba un
     /// total y la reserva guardaba otro: el borrador solo llevaba el
@@ -162,6 +162,18 @@ public sealed record Booking
     /// </remarks>
     public decimal LongStayPercent { get; init; }
     public decimal TaxRate { get; init; } = 0.16m;
+
+    /// <summary>
+    /// Las tarifas noche a noche con las que se cotizó el alta.
+    /// </summary>
+    /// <remarks>
+    /// Solo la usa el alta: <c>BookingService</c> escribe una fila de
+    /// <c>core.BookingNightlyRates</c> por cada una y comprueba antes que las
+    /// reglas sigan diciendo lo mismo. Las reservas leídas de la base no la
+    /// cargan.
+    /// </remarks>
+    public IReadOnlyList<Services.QuotedNight> NightRates { get; init; } = [];
+
     public IReadOnlyList<BookingPayment> Payments { get; init; } = [];
 
     public DateOnly CreatedOn { get; init; }

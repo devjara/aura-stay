@@ -405,7 +405,12 @@ public sealed class RateRuleService(
         return rows.ToDictionary(u => u.Name, u => u.Id, StringComparer.Ordinal);
     }
 
-    private M.RateRule ToModel(E.RateRule row, string unitName, string? authorName) => new()
+    /// <remarks>
+    /// Interna y estática porque el alta de reservas la usa para recotizar
+    /// contra las mismas reglas: dos traducciones de la fila acabarían
+    /// diciendo precios distintos.
+    /// </remarks>
+    internal static M.RateRule ToModel(E.RateRule row, string unitName, string? authorName) => new()
     {
         Id = row.Id,
         Name = row.Name,

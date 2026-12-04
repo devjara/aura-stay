@@ -1,0 +1,13 @@
+<div class="property-revenue-breakdown">
+    @foreach (var bucket in Buckets)
+    {
+        <div class="property-revenue-row">
+            <strong class="d-block mb-2 fs-12">@bucket.Hint</strong>
+            <PropertyMetricSummary Items="@(new PropertyMetricSummary.Item[] { new("Hospedaje", Money.Format(bucket.Lodging)), new("Extras", Money.Format(bucket.Addons)) })" />
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public IEnumerable<RevenueBucket> Buckets { get; set; } = [];
+}

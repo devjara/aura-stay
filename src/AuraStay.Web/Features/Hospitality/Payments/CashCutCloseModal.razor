@@ -4,11 +4,7 @@
             <fieldset disabled="@Busy" class="border-0 p-0 m-0">
                 @if (Error is not null) { <div class="alert alert-danger fs-12" role="alert">@Error</div> }
                 <div class="cash-tab-summary mb-3" aria-live="polite"><div><span>Efectivo contado</span><strong>@CashDisplay.Money(Draft.CountedCash)</strong></div><div><span>Esperado en caja</span><strong>@CashDisplay.Money(Shift.ExpectedCash)</strong></div><div class="bg-@CashDisplay.Tone(CashDifference)-transparent"><span>Diferencia de efectivo</span><strong>@CashDisplay.Difference(CashDifference)</strong></div></div>
-                <div class="nav nav-tabs cash-section-tabs mb-4" role="tablist" aria-label="Secciones del arqueo">
-                    <button id="cash-count-tab" type="button" class="nav-link @(_section == 0 ? "active" : "")" role="tab" aria-selected="@(_section == 0 ? "true" : "false")" aria-controls="cash-count-panel" @onclick="() => _section = 0"><i class="ri-money-dollar-box-line me-2" aria-hidden="true"></i>1. Efectivo</button>
-                    <button id="cash-banks-tab" type="button" class="nav-link @(_section == 1 ? "active" : "")" role="tab" aria-selected="@(_section == 1 ? "true" : "false")" aria-controls="cash-banks-panel" @onclick="() => _section = 1"><i class="ri-bank-line me-2" aria-hidden="true"></i>2. Bancos y POS @if (HasBankDifference) { <i class="ri-alert-line ms-2 text-warning" aria-label="Hay diferencias"></i> }</button>
-                    <button id="cash-responsibility-tab" type="button" class="nav-link @(_section == 2 ? "active" : "")" role="tab" aria-selected="@(_section == 2 ? "true" : "false")" aria-controls="cash-responsibility-panel" @onclick="() => _section = 2"><i class="ri-user-follow-line me-2" aria-hidden="true"></i>3. Responsables y cierre</button>
-                </div>
+                <AppTabs TValue="int" Id="cash-count-tabs" Label="Secciones del arqueo" Items="UnifiedTabs" Value="_section" ValueChanged="value => _section = value" Disabled="Busy" />
                 <div class="cash-tab-panels">
                     <section id="cash-count-panel" role="tabpanel" aria-labelledby="cash-count-tab" hidden="@(_section != 0)"><fieldset class="border-0 p-0 m-0" disabled="@(_section != 0)">
                         <div class="d-flex justify-content-between align-items-center mb-3"><h6 class="mb-0"><i class="ri-money-dollar-box-line text-primary me-2" aria-hidden="true"></i>Conteo físico de efectivo</h6><span class="badge bg-primary-transparent">MXN</span></div>
@@ -61,6 +57,12 @@
     <Footer><button type="button" class="btn btn-light me-auto" disabled="@Busy" @onclick="OnClose"><i class="ri-close-line me-1" aria-hidden="true"></i>Cancelar</button>@if (_section > 0) { <button type="button" class="btn btn-light" disabled="@Busy" @onclick="() => _section--"><i class="ri-arrow-left-line me-1" aria-hidden="true"></i>Anterior</button> }<button type="submit" form="cash-cut-form" class="btn btn-primary" disabled="@Busy"><i class="@(_section < 2 ? "ri-arrow-right-line" : "ri-safe-2-line") me-1" aria-hidden="true"></i>@(Busy ? "Guardando…" : _section == 0 ? "Continuar a bancos" : _section == 1 ? "Continuar a responsables" : Draft.Kind == CashCutKind.Final ? "Confirmar cierre Z" : "Guardar corte X")</button></Footer>
 </HardwareDialog>
 @code {
+    private IReadOnlyList<TabOption<int>> UnifiedTabs => [
+        new(0, "1. Efectivo", "ri-money-dollar-box-line", Id: "cash-count-tab", PanelId: "cash-count-panel"),
+        new(1, "2. Bancos y POS", "ri-bank-line", Id: "cash-banks-tab", PanelId: "cash-banks-panel", Attention: HasBankDifference),
+        new(2, "3. Responsables y cierre", "ri-user-follow-line", Id: "cash-responsibility-tab", PanelId: "cash-responsibility-panel"),
+    ];
+
     [Parameter, EditorRequired] public CashShiftRow Shift { get; set; } = default!;
     [Parameter, EditorRequired] public CashCutDraft Draft { get; set; } = default!;
     [Parameter, EditorRequired] public CashStaffCard CurrentStaff { get; set; } = default!;

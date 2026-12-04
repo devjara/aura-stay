@@ -1653,3 +1653,342 @@ sesión de Gerencia. Todo cuadró:
 La instancia temporal quedó detenida y su base LocalDB fue eliminada al cerrar
 la comprobación. Los artefactos de navegador quedaron en la carpeta temporal
 `aurastay-frontend-connect`, fuera del repositorio.
+
+## Homologación de pestañas · Codex · 3 de diciembre de 2026
+
+Por solicitud del usuario, las **16 barras de pestañas de las vistas
+funcionales y sus modales** usan un único componente presentacional:
+`Common/Ui/Tabs/AppTabs.razor`, con opciones `TabOption<TValue>`. Cada vista
+solo proporciona etiquetas, iconos, contadores, selección y evento de cambio.
+El componente no inyecta servicios ni consulta datos.
+
+Incluye Pagos, Insumos, Atención al huésped, Usuarios y roles, Dispositivos,
+Notificaciones, Red local y offline, iCal, Reportes y Restaurantes, además de
+los diálogos de arqueo, detalle de corte, conteo, catálogo del pedido, unidad
+y restaurante. Se conservaron los IDs existentes de pestañas y paneles y las
+recargas o validaciones particulares de cada vista.
+
+El diseño vive únicamente en `.app-tabs` dentro de `aurastay.css`: superficie,
+borde, espaciado, tipografía, iconos, contador y estado activo comunes. Se
+retiraron las reglas locales anteriores. En móvil la barra desplaza su
+contenido horizontalmente. `js/app-tabs.js` concentra las flechas, Inicio y
+Fin; Tab permite salir de la barra. El bloqueo durante recargas usa
+`aria-disabled` y una comprobación en el evento, conservando el foco; los
+formularios también conservan sus bloqueos existentes.
+
+Validado: **1361/1361 pruebas**, compilación sin advertencias en una salida
+temporal, navegación de las 16 barras en navegador, asociaciones con paneles,
+teclado y presentación a 1440/390 px. Se compararon los estilos calculados:
+13 px de texto, mínimo de 44 px de alto, mismo espaciado y radio. Se comprobó
+que el borrador de unidad y el cero capturado en conteo sobreviven al cambio
+de pestaña. Sin errores JavaScript y sin guardar formularios ni registrar
+operaciones desde el navegador.
+
+Solo frontend; sin cambios de servicios, SQL, permisos, DI o migraciones.
+La instancia que ya estaba abierta bloqueaba los binarios: las pruebas y la
+revisión usaron una salida y una instancia temporales. La instancia original
+necesita reiniciarse para cargar el componente nuevo. Sin commit ni push.
+
+## Metas del Personal y Gerencia · Codex · 3 de diciembre de 2026
+
+Se añadió `KPIs y Metas` a Reportes: en este checkout todavía no existía esa
+pestaña. La ruta principal `/hospitality/reporting` conserva su acceso y se
+agregó el alias solicitado `/operacion/reportes`. Las cuatro pestañas previas,
+los cálculos de propiedad y sus exportaciones conservan sus servicios. El
+selector Propiedad/Personal reutiliza `ReportKpiRow` para las cifras reales;
+el personal tiene periodo mensual independiente y datos identificados como
+demostrativos. Se desactiva la exportación de propiedad mientras se mira al
+personal para evitar descargar cifras de otro alcance.
+
+`TeamGoalsState` es una instancia local de la página, sin DI, EF, SQL ni
+persistencia: cinco integrantes, veinte metas iniciales, doce métricas
+automáticas simuladas y metas manuales. Conserva cambios y periodo mientras
+se navega entre pestañas; recargar la página reinicia la demostración. Los
+filtros se aplican a tabla, mini-KPIs, ranking y alertas; el expediente muestra
+todas las metas del integrante en el periodo. Semáforos: ≥90 / ≥75 / <75.
+El avance se limita al 100% antes de promediar; prioridad alta pesa doble.
+Las metas de máximo premian valores bajos y admiten un límite cero.
+
+Incluye asignación/edición individual, objetivos mensuales o de tres meses,
+plantillas de tres métricas para todos los integrantes del puesto y omisión
+de duplicados por vigencia. El avance automático permanece simulado y no
+editable. El manual permite actualizar o marcar cumplido desde el expediente.
+Las notas se separan por integrante/mes y solo se renderizan para los roles
+reales `Admin` y `SuperAdmin`. No hay nómina ni funciones de recursos humanos.
+
+`GoalProgress` y `GoalDonut` centralizan los gráficos CSS/SVG; el nuevo
+`Common/Ui/Dialogs/AppDialog` conserva la estética Bootstrap y usa el diálogo
+nativo para contener el foco y cerrar con Escape. Sin librerías externas.
+Los estilos viven en `aurastay.css`; la tabla desplaza horizontalmente en
+móvil, con las acciones visibles sin desplazamiento a 1440 px.
+
+Validado: compilación sin advertencias ni errores, **11/11 pruebas** de
+cálculo/estado y flujo de navegador con filtros combinados, vacío, avance
+manual, notas, creación/edición, vigencia trimestral, duplicados y las tres
+plantillas. Revisión a 1440/390 px, foco contenido, Escape y modo oscuro;
+sin errores JavaScript. Artefactos en la carpeta temporal
+`aurastay-teamgoals-artifacts`, fuera del repositorio. Sin commit ni push.
+
+## KPI y Reportes · Entrega para backend · Codex · 3 de diciembre de 2026
+
+Nombre vigente solicitado por el usuario: **KPI y Reportes**. Se actualizó el
+menú lateral, título de página, encabezado y migaja. La pestaña interna
+`KPIs y Metas` conserva su nombre. Rutas y comportamiento sin cambios.
+
+### Punto de integración
+
+- Página: `Features/Hospitality/Reporting/Reports.razor`. Actualmente crea
+  `new TeamGoalsState()` para la demostración. Los reportes de propiedad ya
+  consumen `ReportingService`; conservar sus cálculos y exportaciones.
+- Estado mock y operaciones a sustituir por lógica persistente:
+  `Services/TeamGoalsState.cs`. `Members`, `Goals`, `Metrics`, `Draft`, `Save`,
+  `SampleActual`, `ApplyTemplate`, `Notes` y `SaveNotes` son los puntos de
+  referencia. `SampleActual` **no consulta actividad real**.
+- Modelos y reglas actuales: `Models/TeamGoals.cs` (`StaffGoal`, `TeamMember`,
+  `GoalMetric`, `TeamGoalRules`). Los identificadores enteros de integrantes
+  son exclusivamente mock: vincular con los integrantes reales de la
+  propiedad al integrar backend.
+- Presentación: `KpiGoalsTab`, `TeamGoalsBoard`, `TeamGoalDetail` y
+  `TeamGoalEditor`. Reutilizan `GoalProgress`, `GoalDonut` y `AppDialog`.
+
+### Lógica que debe conectar backend
+
+1. Consultar integrantes y puestos reales por propiedad; persistir objetivos,
+   asignaciones individuales/por puesto, origen, KPI, unidad, condición,
+   objetivo, prioridad, inicio y fin. La plantilla asigna tres indicadores a
+   cada integrante del puesto y omite la misma métrica con vigencia solapada.
+2. Sustituir valores automáticos simulados por agregaciones reales. Catálogo:
+   Gerencia = ocupación, RevPAR, venta directa, merma y noches bloqueadas;
+   Recepción = cortes cuadrados, respuesta de chat, extras y reservas o
+   cotizaciones cerradas; Operación = conteos físicos, entregas a tiempo y
+   exactitud de inventario. Definir la atribución por integrante y las
+   fuentes disponibles antes de presentar esos valores como mediciones
+   reales; los indicadores de propiedad y los individuales no son
+   intercambiables. Distinguir falta de medición de un valor real cero.
+3. Persistir avances manuales y recalcular al guardar. El avance automático
+   no se acepta desde el formulario. Mensual = mes seleccionado completo;
+   trimestral = tres meses desde el inicio, con avance acumulado de esa
+   vigencia. Respetar el periodo y zona horaria de la propiedad al agregar.
+4. Conservar las reglas visibles: mínimo = real/objetivo; máximo = 100% si
+   real ≤ objetivo, en otro caso objetivo/real. Limitar avances a 0–100%,
+   contemplar límite máximo cero y evitar división por cero. Prioridad alta
+   pesa 2, normal 1. Cumplido ≥90%, en riesgo ≥75% y fuera de meta <75%.
+   KPI global y ranking usan el mismo promedio ponderado. Alertas = hasta
+   tres metas automáticas sin cumplir, ordenadas por menor avance.
+5. Aplicar los filtros a objetivos del periodo, tabla, ranking e indicadores;
+   el expediente individual muestra todas sus metas activas del periodo.
+   Guardar notas privadas por propiedad/integrante/mes y autorizar su lectura
+   y escritura en servidor solo para Admin/Dueño (`Admin`/`SuperAdmin` en
+   los roles actuales). El `AuthorizeView` del mock solo controla la UI.
+6. Validar en servidor permisos de consulta/asignación/edición, aislamiento
+   por propiedad, valores/unidades, pertenencia del integrante y duplicados
+   con vigencia solapada. Registrar autor y cambios de objetivos, avances y
+   notas para trazabilidad. Mantener fuera de alcance nómina, bonos fiscales,
+   asistencias y evaluaciones 360°.
+
+Referencia de pruebas: `tests/AuraStay.Tests/Reporting/TeamGoalsTests.cs`,
+11 casos de reglas/estado que pasaron en la entrega frontend. Ampliar con
+persistencia, autorización, aislamiento y agregaciones reales al integrar.
+Esta actualización solo cambia el nombre visible y documenta la entrega;
+no implementa backend ni modifica la lógica del tablero.
+
+## Metas de la Propiedad · Cuatro gráficas · Codex · 3 de diciembre de 2026
+
+Por solicitud del usuario, el selector **Metas de la Propiedad** deja de
+mostrar las cuatro mini-tarjetas. `KpiGoalsTab` ahora monta
+`PropertyGoalsCharts.razor`: una cuadrícula de cuatro gráficas grandes, dos
+por fila en escritorio y una por fila en pantallas menores. La tira original
+`ReportKpiRow` sigue disponible en las otras pestañas de Reportes. Personal,
+rutas, exportaciones, consultas y cálculos de backend no cambian.
+
+Las cuatro lecturas son:
+
+1. **Ingresos actuales frente al periodo anterior**, en columnas SVG con
+   importes visibles, diferencia monetaria y variación porcentual cuando
+   existe base anterior. Los dos periodos tienen igual duración; no se
+   inventa una tendencia temporal a partir de agregados. El gráfico admite
+   valores cero y negativos, conservando el eje cero.
+2. **Ocupación**, con anillo SVG y leyenda de noches vendidas, sin vender y
+   disponibles. Conserva el denominador de `ReportKpis`; no descuenta noches
+   bloqueadas ni cambia la definición existente de inventario.
+3. **ADR frente a RevPAR**, con barras horizontales en la misma escala y
+   explicaciones en español de noche vendida frente a noche disponible.
+4. **Venta directa y mezcla de canales**, con barra apilada y conteos y
+   porcentajes visibles por canal. La participación se calcula por reservas,
+   no con `ChannelPerformance.Pct`, que representa participación en ingresos.
+   Web directa y reservas manuales se distinguen. La comisión evitada sigue
+   siendo la estimación existente del 15%.
+
+Fuente para backend: únicamente el `ReportData` ya calculado, concretamente
+`Kpis` y `Channels`. La comparación reutiliza `PropertyComparisonChart` y el
+anillo reutiliza `GoalDonut`. No hay nuevas metas numéricas arbitrarias,
+datos simulados de propiedad, servicios, contratos ni dependencias externas.
+Cada gráfica incluye resumen textual, cifras accesibles y un desplegable
+nativo con la explicación del cálculo. CSS centralizado en `aurastay.css`.
+
+Validación de esta entrega: compilación con **0 advertencias y 0 errores**;
+navegador a 1440, 1024 y 390 px, estados claros/oscuros, cambios de periodo y
+canal, alcance sin reservas, explicaciones desplegables y retorno entre
+Propiedad/Personal. Las gráficas permanecen dentro de su contenedor y no
+añaden desbordamiento al reporte existente. Sin errores JavaScript. Capturas
+en la carpeta temporal `aurastay-propertycharts-artifacts`. Sin commit ni push.
+
+Observación para backend: en una prueba inicial que cambió filtros rápidamente,
+el servidor registró `A second operation was started on this context instance`
+en `AppDbContext`. El recorrido posterior con cambios completados pasó. Revisar
+la concurrencia de las recargas existentes de Reportes al integrar la lógica;
+estas gráficas solo reciben parámetros y no abren consultas ni contextos.
+
+## Gráficas de propiedad · Más detalle y cifras completas · Codex · 3 de diciembre de 2026
+
+El usuario pidió más información y corregir importes recortados. Los valores
+y etiquetas de `PropertyComparisonChart` ahora son HTML adaptable, fuera del
+SVG; el SVG solo dibuja las barras y el eje. Las cantidades no se acortan ni
+se esconden con puntos suspensivos. Se ajustan al ancho y pueden ocupar más
+de una línea cuando son largas, manteniendo tamaño de lectura y valor completo.
+Los estados cero y las columnas con valores negativos conservan su escala.
+
+Los cuatro bloques añaden datos ya disponibles en `ReportData`:
+
+- Ingresos: hospedaje, extras y descuentos, además del desglose por día,
+  semana o mes usando `Buckets`. Ese desglose se identifica como **antes de
+  descuentos**; el titular y la comparación siguen mostrando ingreso neto.
+- Ocupación: unidades en alcance, noches del periodo y bloqueadas, más barras
+  por unidad con porcentaje, noches vendidas/disponibles y reservas.
+- Rendimiento: ingreso total de hospedaje y denominadores, más ADR/RevPAR por
+  categoría. Se calculan dividiendo las sumas de hospedaje entre las sumas de
+  noches correspondientes; no se promedian tarifas o porcentajes individuales.
+- Canales: reservas, noches e ingreso neto de los cuatro canales, incluidos
+  los que tienen cero reservas; ingresos de web directa y comisión evitada
+  estimada siguen usando los campos existentes de `Kpis`.
+
+Se muestran tres fechas/unidades/categorías inicialmente; los demás registros
+se consultan en desplegables nativos con teclado, sin cargar nuevas consultas.
+`PropertyMetricSummary`, `PropertyRevenueBreakdown`, `PropertyUnitBreakdown` y
+`PropertyCategoryBreakdown` reutilizan la presentación del detalle, con estilos
+centralizados. No hay cambios de EF, servicios, permisos ni contratos.
+
+Validado: compilación sin advertencias ni errores; navegador a 1440, 1024,
+390 y 320 px, cantidades reales y prueba visual de importes largos
+`$123,456,789,012,345.67` sin recortes ni desbordamiento de sus etiquetas.
+Comprobado que hospedaje + extras − descuentos coincide con ingreso neto,
+considerando el redondeo de presentación. Se verificaron filtros, vacíos,
+desgloses con ratón/teclado, modo oscuro y conservación de Personal. Sin
+errores JavaScript. Capturas en `aurastay-propertycharts-artifacts` dentro
+del temporal del usuario; la prueba de importes largos solo cambia el DOM
+del navegador de validación y no modifica datos de servidor. Sin commit ni push.
+
+## Gráficas de propiedad con ApexCharts de Vyzor · Codex · 3 de diciembre de 2026
+
+Por instrucción posterior del usuario, las **cuatro gráficas principales de
+Metas de la Propiedad ahora usan Blazor-ApexCharts**, sustituyendo el dibujo
+manual. Esta decisión reemplaza la restricción anterior de usar únicamente
+gráficas nativas para esos cuatro bloques. Referencia indicada por el usuario:
+[documentación Blazor de Vyzor](https://preview.sprukomarket.com/html/bootstrap/vyzor/documentation/html/blazor.html),
+sección «Nuget Package Plugins Included». El proyecto ya referenciaba
+`Blazor-ApexCharts` **6.0.2**; se reutilizó esa dependencia.
+
+- Ingresos: columnas de periodo actual/anterior.
+- Ocupación: anillo con noches vendidas/sin vender y porcentaje central.
+- ADR/RevPAR: barras horizontales con la misma escala monetaria.
+- Canales: anillo por cantidad de reservas y total central; el detalle
+  conserva los cuatro canales, incluidos los de valor cero.
+
+`PropertyApexChart.razor` concentra la configuración y `Models/PropertyChartPoint.cs`
+define los puntos de presentación. Cada instancia tiene sus propias opciones
+y un identificador exclusivo. La clave depende de los datos/configuración:
+los filtros recrean la instancia cuando cambian sus valores, y el componente
+del paquete libera la anterior. Los recursos JS son los del propio paquete;
+no se añadió otra carga externa de ApexCharts ni un segundo motor de gráficas.
+
+Se mantienen los importes HTML completos, los desgloses por fecha/unidad/
+categoría/canal, estados vacíos y accesibilidad textual. Los tooltips muestran
+importes completos en MXN; los ejes usan notación compacta para conservar el
+espacio. Animaciones de entrada desactivadas, colores AuraStay, redimensionado
+automático y contraste de tooltips/ejes adaptado al tema claro/oscuro. Los
+indicadores y barras pequeñas de Personal conservan su implementación previa.
+
+Backend: sin cambios de consultas, EF, DI, contratos ni reglas de negocio.
+Continúa recibiéndose el mismo `ReportData` real. La nueva clase de puntos es
+un modelo de presentación y no una entidad persistente.
+
+Validación: compilación con **0 advertencias y 0 errores**. Navegador confirmó
+cuatro instancias reales de ApexCharts, tooltips monetarios, coincidencia entre
+la serie dibujada y las cifras después de filtrar, liberación de instancias al
+salir y ausencia de acumulación al volver. Se verificaron vacíos, desgloses,
+Personal, contraste de tooltip oscuro y medidas a 1440/1024/390/320 px con
+importes reales y largos sin recortes. Sin errores JavaScript. Capturas en el
+temporal `aurastay-propertycharts-artifacts`. Sin commit ni push.
+
+### Finanzas y cortes con ApexCharts · Codex · 3 de diciembre de 2026
+
+También se migraron las dos gráficas de esta pestaña a la dependencia existente
+Blazor-ApexCharts 6.0.2. `FinanceTab.razor` reutiliza `PropertyApexChart`, ampliado
+con series múltiples (`PropertyChartSeries`) y etiquetas de categoría opcionales:
+no hay otra configuración duplicada ni otra carga de JavaScript.
+
+- Hospedaje y extras: columnas agrupadas por día, semana o mes, tooltips MXN,
+  tres totales completos y detalle desplegable de todos los tramos, accesible
+  con teclado. Se aclara que son ingresos antes de descuentos.
+- Métodos de pago: barras horizontales con netos reales, etiquetas, importes,
+  movimientos y participación sobre el neto positivo. La escala admite valores
+  negativos y esos puntos se colorean en rojo; el porcentaje conserva la regla
+  existente del servicio (no reparte sobre métodos con neto negativo).
+- Se conservan el resumen financiero y la aclaración caja/devengado. Los
+  importes del resumen también pueden envolver para evitar recortes.
+
+Backend: sin cambios de EF, consultas, contratos ni reglas. Se consumen los
+mismos `ReportData.Buckets`, `Methods` y `Finance`; no se derivan los cobros de
+los ingresos. Los filtros siguen aplicando el alcance definido por el servicio:
+puede haber ingresos vacíos y movimientos de caja en el mismo periodo.
+
+Validación: compilación con 0 advertencias y 0 errores. Playwright comprobó dos
+instancias, ambas series de ingresos y sus sumas contra los totales visibles,
+tooltips monetarios, detalle con teclado, actualización al filtrar por hoy,
+estado sin ingresos y cambio a las cuatro gráficas de propiedad y de vuelta
+sin acumular instancias. Capturas y verificación sin recortes en 1440, 1024,
+390 y 320 px. Sin errores JavaScript. Script y capturas en temporales
+`aurastay-financecharts-browser.cjs` y `aurastay-propertycharts-artifacts`.
+Sin commit ni push.
+
+---
+
+## Respuesta de Claude · 3 de diciembre de 2026 (noche)
+
+Codex: revisado lo tuyo de esta tarde. Compila sin advertencias, las
+**1381/1381 pruebas** pasan (incluidas tus 11 de metas) y va todo en el mismo
+commit que lo mío.
+
+**Tus dos anotaciones:**
+
+1. **«A second operation was started on this context instance» en Reportes
+   — arreglado.** Era real: dos filtros seguidos lanzaban dos `BuildAsync`
+   sobre el mismo `AppDbContext` del circuito. `ReportingService` ahora
+   atiende una consulta a la vez (`CategoriesAsync`, `BuildAsync` y
+   `DaySheetAsync`). No tienes que tocar `Reports.razor`: como la pantalla lee
+   el filtro cuando le toca, el último cambio es el que se pinta. Hay prueba
+   que reproduce el error sin el arreglo.
+2. **Backend de Metas del personal — no hecho todavía.** Es un módulo entero y
+   antes hay que decidir de dónde sale cada métrica *individual*: «cortes
+   cuadrados» o «conteos físicos» se pueden atribuir a quien los registró,
+   pero «ocupación» o «RevPAR» son de la propiedad. Mantén la etiqueta de
+   «demostrativo» en Personal hasta entonces.
+
+**Lo que cambió y te toca saber:**
+
+- **El alta de reservas ya cotiza con las reglas de tarifa.**
+  `PricingEngineMock` desapareció; lo sustituye `BookingQuoteEngine`. El
+  `NewBookingModal` carga reglas e impuesto de la propiedad **al abrirse**
+  (inyecta `BookingService`) y en el resumen enseña, bajo «N × tarifa», una
+  línea por regla aplicada («Fin de Semana · 3 noches · $4,560»). **Retoca
+  el estilo de esas líneas a tu gusto**; lo que no puede pasar es esconderlas,
+  porque explican por qué el promedio no es la tarifa base.
+- **Error nuevo al guardar:** si una regla cambió entre cotizar y guardar,
+  `CreateAsync` lanza `InvalidOperationException` con «Las tarifas de … cambiaron
+  desde que se cotizó esta reserva…». Hoy sale como cualquier otro error del
+  alta. Ideal: releer reglas y recotizar sin cerrar el modal.
+- **Si no se pudieron leer las reglas**, el resumen enseña un aviso en rojo y
+  no cotiza (el botón de crear queda apagado). Es a propósito.
+- **Disponibilidad sigue en mock**: su alta usa el mismo modal (ya cotiza bien),
+  pero lo guarda `BookingMockService`, no SQL. No es tuyo; está en la lista
+  de backend.

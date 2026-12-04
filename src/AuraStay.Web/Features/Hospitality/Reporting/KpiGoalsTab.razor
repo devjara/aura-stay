@@ -1,0 +1,28 @@
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-3">
+    <div class="btn-group staff-goal-toggle" role="group" aria-label="Vista de KPIs y metas">
+        <button type="button" class="btn @(Personnel ? "btn-light" : "btn-primary")" aria-pressed="@(Personnel ? "false" : "true")" @onclick="() => PersonnelChanged.InvokeAsync(false)">Metas de la Propiedad</button>
+        <button type="button" class="btn @(Personnel ? "btn-primary" : "btn-light")" aria-pressed="@(Personnel ? "true" : "false")" @onclick="() => PersonnelChanged.InvokeAsync(true)">Metas del Personal</button>
+    </div>
+    @if (Personnel)
+    {
+        <button type="button" class="btn btn-primary" @onclick="() => _team!.Assign()"><i aria-hidden="true" class="ri-add-line me-1"></i>Asignar meta</button>
+    }
+</div>
+@if (Personnel)
+{
+    <TeamGoalsBoard @ref="_team" State="State" />
+}
+else
+{
+    @PropertyFilters
+    <PropertyGoalsCharts Data="Data" />
+}
+
+@code {
+    [Parameter, EditorRequired] public ReportData Data { get; set; } = default!;
+    [Parameter, EditorRequired] public TeamGoalsState State { get; set; } = default!;
+    [Parameter] public RenderFragment? PropertyFilters { get; set; }
+    [Parameter] public bool Personnel { get; set; }
+    [Parameter] public EventCallback<bool> PersonnelChanged { get; set; }
+    private TeamGoalsBoard? _team;
+}

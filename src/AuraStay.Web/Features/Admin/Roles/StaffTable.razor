@@ -1,12 +1,12 @@
-<div class="card custom-card mb-3"><div class="card-body py-3 d-flex gap-2 align-items-center flex-wrap access-filters"><div class="access-search"><SearchField Small="true" Placeholder="Nombre, correo o teléfono…" AriaLabel="Buscar miembros del equipo" Value="@_search" ValueChanged="value => _search = value ?? string.Empty" /></div><select class="form-select form-select-sm" aria-label="Rol del usuario" @bind="_role"><option value="">Todos los roles</option>@foreach (var role in Roles) { <option value="@role.Id">@role.Name</option> }</select><select class="form-select form-select-sm" aria-label="Estado del usuario" @bind="_status"><option value="active">Activos</option><option value="pending">Invitación pendiente</option><option value="suspended">Suspendidos</option><option value="all">Todos</option></select><button type="button" class="btn btn-sm btn-light" aria-label="Limpiar filtros de usuarios" title="Limpiar filtros" @onclick="Clear"><i aria-hidden="true" class="ri-filter-off-line me-1"></i>Limpiar</button></div></div>
+<div class="card custom-card mb-3"><div class="card-body py-3 d-flex gap-2 align-items-center flex-wrap access-filters"><div class="access-search"><SearchField Small="true" Placeholder="Nombre, correo o teléfono…" AriaLabel="Buscar miembros del equipo" Value="@_search" ValueChanged="SearchChanged" /></div><select class="form-select form-select-sm" aria-label="Rol del usuario" @bind="_role" @bind:after="ResetPage"><option value="">Todos los roles</option>@foreach (var role in Roles) { <option value="@role.Id">@role.Name</option> }</select><select class="form-select form-select-sm" aria-label="Estado del usuario" @bind="_status" @bind:after="ResetPage"><option value="active">Activos</option><option value="pending">Invitación pendiente</option><option value="suspended">Suspendidos</option><option value="all">Todos</option></select><button type="button" class="btn btn-sm btn-light" aria-label="Limpiar filtros de usuarios" title="Limpiar filtros" @onclick="Clear"><i aria-hidden="true" class="ri-filter-off-line me-1"></i>Limpiar</button></div></div>
 <div class="card custom-card"><div class="card-header justify-content-between"><h6 class="card-title fs-14 mb-0">Equipo de la propiedad</h6><span class="fs-11 text-muted">@Filtered.Count de @Members.Count miembros</span></div><div class="table-responsive"><table class="table align-middle text-nowrap mb-0 access-staff-table"><thead><tr><th>Usuario</th><th>Rol</th><th>Acceso a módulos</th><th>Último acceso</th><th>Estado</th><th>Activo</th><th>Acciones</th></tr></thead><tbody>
-    @foreach (var member in Filtered)
+    @foreach (var member in Slice.Items)
     {
         var role = RoleOf(member);
         <tr @key="member.Id"><td><div class="d-flex align-items-center gap-2"><span class="avatar avatar-md avatar-rounded bg-@role.Color-transparent fs-12 fw-semibold">@member.Initials</span><div><strong class="fs-13">@member.Name</strong>@if (member.IsCurrent) { <span class="badge bg-primary-transparent ms-1">Tú</span> }<span class="d-block fs-11 text-muted">@member.Email</span></div></div></td><td><span class="badge bg-@role.Color-transparent">@role.Name</span></td><td><div class="d-flex gap-1">@if (role.Protected) { <span class="badge bg-primary-transparent"><i aria-hidden="true" class="ri-shield-check-line me-1"></i>Acceso total</span> } else { @foreach (var module in role.VisibleModules.Take(2)) { <span class="badge bg-light text-muted">@module</span> }@if (role.VisibleModules.Count > 2) { <span class="badge bg-light text-muted" title="@string.Join(", ", role.VisibleModules.Skip(2))">+@(role.VisibleModules.Count - 2)</span> }@if (role.VisibleModules.Count == 0) { <span class="fs-11 text-muted">Sin acceso a módulos</span> } }</div></td><td class="fs-12 text-muted">@member.LastAccessLabel</td><td><span class="badge rounded-pill bg-@member.StatusColor-transparent">@member.StatusLabel</span></td><td><span title="@(member.Protected ? ProtectedReason(member) : "Habilitar o suspender acceso")"><span class="form-check form-switch mb-0"><input type="checkbox" role="switch" class="form-check-input" checked="@member.AccessEnabled" disabled="@member.Protected" aria-label="Acceso activo: @member.Name" @onchange="() => OnToggle.InvokeAsync(member)" /></span></span></td><td><RowActions MenuLabel="@($"Acciones de {member.Name}")" Actions="ActionsFor(member)" /></td></tr>
     }
     @if (Filtered.Count == 0) { <tr><td colspan="7" class="text-center py-5"><i aria-hidden="true" class="ri-user-search-line fs-28 text-primary"></i><p class="fs-12 text-muted mt-2">No hay miembros con estos filtros.</p><button type="button" class="btn btn-sm btn-primary-light" @onclick="Clear">Limpiar filtros</button></td></tr> }
-</tbody></table></div></div>
+</tbody></table></div><TablePager TItem="StaffMemberRow" Slice="Slice" PageChanged="value => _page = value" Label="Páginas de miembros del equipo" /></div>
 @code {
     [Parameter] public IReadOnlyList<StaffMemberRow> Members { get; set; } = [];
     [Parameter] public IReadOnlyList<RoleProfileCard> Roles { get; set; } = [];
@@ -15,15 +15,23 @@
     [Parameter] public EventCallback<StaffMemberRow> OnResend { get; set; }
     [Parameter] public EventCallback<StaffMemberRow> OnReset { get; set; }
     [Parameter] public EventCallback<StaffMemberRow> OnDelete { get; set; }
+    private int _page = 1;
+    private PageSlice<StaffMemberRow> Slice => PageSlice<StaffMemberRow>.Of(Filtered, _page, 10);
+    private void ResetPage() => _page = 1;
+    private void SearchChanged(string? value) { _search = value ?? string.Empty; ResetPage(); }
     private string _search = "", _role = "", _status = "active";
     private IReadOnlyList<StaffMemberRow> Filtered => Members.Where(x => (_role.Length == 0 || x.RoleId.ToString() == _role) && (_status == "all" || x.Status == _status) && (string.IsNullOrWhiteSpace(_search) || $"{x.Name} {x.Email} {x.Phone}".Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))).ToArray();
-    protected override void OnParametersSet() { if (_role.Length > 0 && Roles.All(x => x.Id.ToString() != _role)) _role = ""; }
+    protected override void OnParametersSet()
+    {
+        if (_role.Length > 0 && Roles.All(x => x.Id.ToString() != _role)) { _role = ""; ResetPage(); }
+        _page = Slice.Page;
+    }
     // Una cuenta puede no tener perfil (creada antes de esta pantalla): se
     // pinta como «Sin perfil» en vez de romper la tabla.
     private static string ProtectedReason(StaffMemberRow member) => member.IsCurrent ? "No puedes suspender ni borrar tu propia cuenta" : "Es el único administrador activo de la propiedad";
     private static readonly RoleProfileCard NoRole = new() { Id = Guid.Empty, Name = "Sin perfil", Color = "secondary" };
     private RoleProfileCard RoleOf(StaffMemberRow member) => Roles.FirstOrDefault(x => x.Id == member.RoleId) ?? NoRole;
-    private void Clear() { _search = ""; _role = ""; _status = "active"; }
+    private void Clear() { _search = ""; _role = ""; _status = "active"; ResetPage(); }
     private IEnumerable<RowAction?> ActionsFor(StaffMemberRow member) =>
     [
         new("Editar", "ri-edit-line", ActionTone.Edit, () => OnEdit.InvokeAsync(member), AriaLabel: $"Editar a {member.Name}"),

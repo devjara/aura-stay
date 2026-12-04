@@ -1,4 +1,5 @@
 @page "/hospitality/reporting"
+@page "/operacion/reportes"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewReports)]
 @using System.Globalization
 @using System.Text
@@ -6,17 +7,16 @@
 @inject IJSRuntime Js
 
 @*
-    Vista de Reportes y analítica (Features/Hospitality/Reporting).
+    Vista de KPI y Reportes (Features/Hospitality/Reporting).
 
     Duodécima vista del módulo, y la única que solo lee: no tiene entidad
     propia, no hizo falta migración y no escribe una sola fila. Agrega lo que
     las once anteriores fueron dejando —reservas, noches tarifadas, extras,
     cupones, bloqueos y pagos— y lo cruza.
 
-    La ruta es /hospitality/reporting y no la que pedía el SPEC
-    (/operacion/reportes): el menú ya la declaraba así y las once rutas del
-    módulo son en inglés. La migaja sí dice «Operación», que es el grupo del
-    menú donde vive.
+    La ruta principal /hospitality/reporting conserva el enlace del menú.
+    /operacion/reportes es el alias solicitado para acceder al mismo reporte.
+    La migaja dice «Operación», que es el grupo del menú donde vive.
 
     Dos decisiones sostienen toda la pantalla:
 
@@ -34,13 +34,13 @@
     imprime cada mañana y tiene su propia fecha, sin obedecer a los filtros.
 *@
 
-<PageTitle>Reportes y analítica · AuraStay</PageTitle>
+<PageTitle>KPI y Reportes · AuraStay</PageTitle>
 
 <!-- Start::page-header -->
 <div class="page-header-breadcrumb mb-3">
     <div class="d-flex align-center justify-content-between flex-wrap gap-2">
         <div>
-            <h1 class="page-title fw-medium fs-18 mb-0">Reportes y analítica</h1>
+            <h1 class="page-title fw-medium fs-18 mb-0">KPI y Reportes</h1>
             <span class="text-muted fs-12">
                 Ocupación, ingresos de hospedaje y extras, desempeño por canal y respaldo operativo.
             </span>
@@ -48,7 +48,7 @@
         <div class="d-flex align-items-center gap-2">
             <ol class="breadcrumb mb-0">
                 <li class="breadcrumb-item"><a href="javascript:void(0);">Operación</a></li>
-                <li class="breadcrumb-item active" aria-current="page">Reportes</li>
+                <li class="breadcrumb-item active" aria-current="page">KPI y Reportes</li>
             </ol>
 
             @* Dos formatos tras un solo botón. Excel va primero y es el que
@@ -57,8 +57,8 @@
                sistema, donde un xlsx estorba. *@
             <div class="btn-group">
                 <button type="button" class="btn btn-light btn-sm"
-                        disabled="@(_loading || !HasData)"
-                        title="@(HasData ? "Descargar el reporte en Excel" : "No hay datos que exportar")"
+                        disabled="@(_loading || !CanExport)"
+                        title="@(PersonnelGoalsActive ? "La exportación corresponde a los reportes de la propiedad" : HasData ? "Descargar el reporte en Excel" : "No hay datos que exportar")"
                         @onclick="ExportExcelAsync">
                     <i class="ti ti-file-spreadsheet me-1"></i>Exportar Excel
                 </button>
@@ -66,7 +66,7 @@
                 <button type="button"
                         class="btn btn-light btn-sm dropdown-toggle dropdown-toggle-split px-2"
                         data-bs-toggle="dropdown" aria-expanded="false"
-                        disabled="@(_loading || !HasData)">
+                        disabled="@(_loading || !CanExport)">
                     <span class="visually-hidden">Otros formatos</span>
                 </button>
 
@@ -104,29 +104,20 @@
     </div>
 }
 
+@if (_tab != ReportTab.Goals)
+{
 <ReportFilterBar Filter="_filter"
                  Categories="_categories"
                  Range="_data.Range"
                  FilterChanged="OnFilterChangedAsync" />
 
 <ReportKpiRow Kpis="_data.Kpis" Range="_data.Range" />
+}
 
 <!-- Start::tabs -->
-<ul class="nav nav-tabs tab-style-2 mb-3" role="tablist">
-    @foreach (var tab in Tabs)
-    {
-        <li class="nav-item" role="presentation" @key="tab.Id">
-            <button type="button"
-                    class="nav-link @(_tab == tab.Id ? "active" : "")"
-                    role="tab"
-                    aria-selected="@(_tab == tab.Id)"
-                    @onclick="() => _tab = tab.Id">
-                <i class="@tab.Icon me-1 align-middle"></i>@tab.Title
-            </button>
-        </li>
-    }
-</ul>
+<AppTabs TValue="ReportTab" Id="report-tabs" Label="Secciones de reportes" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" />
 <!-- End::tabs -->
+<div id="report-panel" role="tabpanel" aria-labelledby="@($"report-tabs-tab-{Array.FindIndex(Tabs, tab => tab.Id == _tab)}")">
 
 @if (_loading)
 {
@@ -141,7 +132,7 @@
 else
 {
     @* Lo que se manda a la impresora: la pestaña que está a la vista. No el
-       panel entero, porque imprimir cuatro pestañas de las que se ve una
+       panel entero, porque imprimir todas las pestañas de las que se ve una
        sola sorprende, y no un modal de vista previa, porque el navegador ya
        enseña una en su propio diálogo. *@
     <div id="aurastay-report">
@@ -171,12 +162,26 @@ else
                                DayChanged="OnDayChangedAsync"
                                Printing="_printing" />
                 break;
+
+            case ReportTab.Goals:
+                <KpiGoalsTab Data="_data" State="_teamGoals" @bind-Personnel="_personnelGoals">
+                    <PropertyFilters><ReportFilterBar Filter="_filter" Categories="_categories" Range="_data.Range" FilterChanged="OnFilterChangedAsync" /></PropertyFilters>
+                </KpiGoalsTab>
+                break;
         }
     </div>
 }
 
+</div>
 @code {
-    private enum ReportTab { Finance, Occupancy, Channels, DailySheet }
+    private IReadOnlyList<TabOption<ReportTab>> UnifiedTabs => Tabs.Select(tab => new TabOption<ReportTab>(tab.Id, tab.Title, tab.Icon, PanelId: "report-panel")).ToArray();
+
+    private enum ReportTab { Finance, Occupancy, Channels, DailySheet, Goals }
+
+    private readonly TeamGoalsState _teamGoals = new();
+    private bool _personnelGoals;
+    private bool PersonnelGoalsActive => _tab == ReportTab.Goals && _personnelGoals;
+    private bool CanExport => HasData && !PersonnelGoalsActive;
 
     private sealed record TabDef(ReportTab Id, string Title, string Icon);
 
@@ -185,7 +190,8 @@ else
         new(ReportTab.Finance, "Finanzas y cortes", "ti ti-chart-bar"),
         new(ReportTab.Occupancy, "Ocupación por unidad", "ti ti-bed"),
         new(ReportTab.Channels, "Canales", "ti ti-affiliate"),
-        new(ReportTab.DailySheet, "Operación diaria", "ti ti-clipboard-list")
+        new(ReportTab.DailySheet, "Operación diaria", "ti ti-clipboard-list"),
+        new(ReportTab.Goals, "KPIs y Metas", "ri-focus-3-line")
     ];
 
     private sealed record Banner(string Kind, string Icon, string Message);

@@ -1,0 +1,22 @@
+<div class="property-comparison" role="group" aria-label="@Title">
+    <div class="property-comparison-values">
+        @for (var index = 0; index < 2; index++)
+        {
+            <div class="property-comparison-value">
+                <span class="property-comparison-caption"><span class="property-chart-dot @(index == 0 ? "property-chart-primary" : "property-chart-secondary")"></span>@(index == 0 ? FirstLabel : SecondLabel)</span>
+                <strong class="property-full-number">@Money.Format(index == 0 ? FirstValue : SecondValue)</strong>
+            </div>
+        }
+    </div>
+    <PropertyApexChart Points="Points" Kind="@(Horizontal ? PropertyChartKind.Bars : PropertyChartKind.Columns)" Title="@Title" Currency="true" />
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; } = "Comparación de importes";
+    [Parameter] public string FirstLabel { get; set; } = "";
+    [Parameter] public string SecondLabel { get; set; } = "";
+    [Parameter] public decimal FirstValue { get; set; }
+    [Parameter] public decimal SecondValue { get; set; }
+    [Parameter] public bool Horizontal { get; set; }
+    private IReadOnlyList<PropertyChartPoint> Points => [new(Horizontal ? "ADR" : "Actual", FirstValue, "#0f7b75"), new(Horizontal ? "RevPAR" : "Anterior", SecondValue, "#06b6d4")];
+}

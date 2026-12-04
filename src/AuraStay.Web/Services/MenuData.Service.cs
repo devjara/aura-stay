@@ -160,7 +160,7 @@ public class MenuDataService
         // Features/Hospitality/Reporting · ReportingService + PDF Llegadas
         new MainMenuItems(
             type: "link",
-            title: "Reportes",
+            title: "KPI y Reportes",
             path: "/hospitality/reporting",
             icon: "ti ti-file-analytics"
         ),

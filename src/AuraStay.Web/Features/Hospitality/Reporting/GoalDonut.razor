@@ -1,0 +1,11 @@
+<svg class="staff-goal-donut" viewBox="0 0 48 48" role="img" aria-label="@($"{Label}: {TeamGoalRules.Percent(Value)}")">
+    <circle class="staff-goal-donut-track" cx="24" cy="24" r="19" fill="none" stroke-width="5" />
+    <circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="5" pathLength="100"
+            stroke-dasharray="@($"{Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} 100")" stroke-linecap="round" transform="rotate(-90 24 24)" />
+    <text x="24" y="27" text-anchor="middle" class="staff-goal-donut-label">@TeamGoalRules.Percent(Value)</text>
+</svg>
+
+@code {
+    [Parameter] public decimal Value { get; set; }
+    [Parameter] public string Label { get; set; } = "Cumplimiento";
+}

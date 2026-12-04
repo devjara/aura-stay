@@ -1,6 +1,6 @@
 # AuraStay — Progreso
 
-**Última sesión:** 3 de diciembre de 2026 (tarde), apartado 58
+**Última sesión:** 3 de diciembre de 2026 (noche), apartado 59 · el alta cotiza con las reglas de tarifa · 1381/1381 pruebas
 **Último commit en develop:** `f3d9802` · pendientes de mañana (apartado 57). El trabajo del apartado 58 **está sin commit**. `main` es producción y no se toca.
 **Estado al cierre:** compila con 0 errores y 0 warnings · **1361/1361 tests**, ahora con SQL Server real en las pruebas (LocalDB) · migraciones `CashShifts`, `SupplyCounts` y `ServiceOrderReversal` aplicadas a la base de desarrollo
 **Dónde empezar:** el apartado 58 y, para conectar pantallas,
@@ -128,7 +128,8 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 1 de diciembre de 2026 (noche) | 47 · Compras de Insumos · 48 · Traspaso · 49 · Insumos en SQL · 50–51 · Chat en SQL, filtros y cifrado · 52 · Portal móvil · 53 · Revisión y subida | `fe5d594`, `1718ab6` |
 | 2 de diciembre de 2026 | 54 · Campana con avisos reales · 55 · Salidas del chat y cierre de PINs · Cierre frontend | Sin commit propio; entra en `aad745e` |
 | 3 de diciembre de 2026 | 56 · Pedidos en SQL, cargo al folio y campana sin conflictos · 57 · Pendientes por mano | `aad745e`, `f3d9802` |
-| 3 de diciembre de 2026 (tarde) | 58 · SQL Server en las pruebas, cortes de caja, conteo físico, anulación de entregas y aviso al pedido exacto | Sin commit |
+| 3 de diciembre de 2026 (tarde) | 58 · SQL Server en las pruebas, cortes de caja, conteo físico, anulación de entregas y aviso al pedido exacto | `75a7eee` |
+| 3 de diciembre de 2026 (noche) | 59 · El alta cotiza con las reglas de tarifa · Reportes sin choques de contexto · Pestañas, metas y gráficas de Codex | Ver `git log` |
 
 ---
 
@@ -5907,3 +5908,80 @@ diálogo de anulación, y quitar los avisos de «vista previa» al conectar.
 **Del usuario:** el PIN «declarado». El servidor ya no lo guarda en ningún
 sitio; falta decidir si el campo se oculta o se construye el directorio de
 personal con verificación.
+
+---
+
+## 59. El alta de reservas cotiza con las reglas de tarifa
+
+*3 de diciembre de 2026, noche.* El pendiente que más tiempo llevaba en la
+lista —desde el apartado 15— y el único que **escribía** importes equivocados
+en la base.
+
+### 59.1 Qué cambió
+
+`PricingEngineMock` desapareció. Cobraba un `+25 %` fijo los viernes y sábados
+y no miraba `core.RateRules`: para la misma estancia el simulador de tarifas
+decía un precio y el alta guardaba otro, y cambiar una regla no cambiaba lo
+que se cobraba. Lo sustituye **`BookingQuoteEngine`**, estático y puro:
+
+- **Cada noche la resuelve `PricingSimulator.Contenders`**, el criterio que ya
+  enseñaba `/hospitality/pricing`: mayor prioridad, a igual prioridad la más
+  reciente, y fuera las reglas que piden más noches de las que tiene la
+  estancia. Un solo criterio para las dos pantallas.
+- **La cotización trae el desglose noche a noche** (`QuotedNight`: fecha,
+  tarifa, regla) y el modal enseña qué regla puso qué precio.
+- **`core.BookingNightlyRates` guarda la verdad.** Antes escribía la tarifa
+  promedio en todas las noches con «Tarifa Base».
+- **El impuesto sale de la propiedad** (`TaxRatePercent`), no de un 16 % fijo
+  en el modal. Hoy es 16 % y el precio no cambia, pero ya no depende de ello.
+- **El servidor comprueba al guardar.** `BookingService.CreateAsync` vuelve a
+  resolver las noches con las reglas de ese momento y **se niega** si alguien
+  cambió una regla entre cotizar y guardar. No recotiza para cambiar el
+  precio: lo guardado sigue siendo lo que se enseñó.
+
+Comprobado en Chrome: Suite Aura del viernes 11 al lunes 14 de diciembre
+cotiza 3 × $4,560 con «Fin de Semana · 3 noches»; una sola noche de viernes
+cobra la base, $3,800, porque la regla pide dos. El mock habría dicho $4,750
+por esa noche.
+
+### 59.2 Lo que se dejó igual, a propósito
+
+- **El 8 % por estancia de siete noches** sigue siendo una constante del
+  código (`BookingQuoteEngine.LongStayPercentFor`). Cambiarla o quitarla
+  cambia precios: **decisión de gerencia**, no de código.
+- **Los cupones** siguen en porcentaje, con su mínimo de noches. Los de
+  importe fijo no existen todavía.
+
+### 59.3 Las anotaciones de Codex
+
+- **«A second operation was started on this context instance» en Reportes**:
+  era real. Dos filtros seguidos lanzaban dos `BuildAsync` sobre el mismo
+  contexto del circuito. `ReportingService` ahora atiende una consulta a la
+  vez; la pantalla lee el filtro cuando le toca, así que gana el último
+  cambio. La prueba nueva reproduce el error exacto sin el arreglo, y pasa
+  con él.
+- **Metas del personal** (`TeamGoalsState`): demostración en memoria, con
+  contrato detallado para backend en el traspaso. **No se hizo**: es un
+  módulo entero —tablas, atribución por integrante, agregaciones reales,
+  permisos y notas privadas— y necesita decisiones antes de modelarlo (ver
+  59.5).
+- Homologación de pestañas, gráficas con ApexCharts y Finanzas: solo frontend,
+  revisados por compilación y pruebas.
+
+### 59.4 Comprobación
+
+**1381/1381 pruebas** (1361 + 11 de metas de Codex + 9 mías: 6 del motor,
+2 del alta contra SQL y 1 de concurrencia de Reportes). Compilación sin
+advertencias y comprobación de idioma limpia.
+
+### 59.5 Lo que queda
+
+1. **Metas del personal, backend.** Antes de modelar, el usuario tiene que
+   decidir de dónde sale cada métrica individual: «cortes cuadrados» o
+   «conteos físicos» se pueden atribuir a quien los registró, pero
+   «ocupación» o «RevPAR» son de la propiedad y no de una persona.
+2. **Disponibilidad sigue en mock**, y el alta que se hace desde su
+   calendario se guarda en `BookingMockService`, **no en SQL**. El modal ya
+   cotiza bien también ahí, pero lo creado desde esa pantalla se pierde.
+3. Catálogo propio de servicios, sin prisa.
+4. El 8 % de estancia larga: ¿columna de la propiedad, regla, o se quita?

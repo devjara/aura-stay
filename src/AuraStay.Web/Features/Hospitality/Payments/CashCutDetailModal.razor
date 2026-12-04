@@ -1,12 +1,7 @@
 <HardwareDialog Title="@($"Detalle del corte {Cut.Code} · Auditoría completa")" Size="modal-xl" OnClose="OnClose">
     <ChildContent>
         <div class="d-flex justify-content-between gap-2 mb-3 flex-wrap"><span class="badge bg-primary-transparent">@Cut.KindLabel · @Cut.Shift.Code</span><span class="badge bg-@CashDisplay.Tone(Cut.Difference)-transparent">@CashDisplay.Difference(Cut.Difference)</span></div>
-        <div class="nav nav-tabs cash-section-tabs mb-4" role="tablist" aria-label="Secciones del detalle del corte">
-            <button id="cash-audit-overview-tab" type="button" class="nav-link @(_section == 0 ? "active" : "")" role="tab" aria-selected="@(_section == 0 ? "true" : "false")" aria-controls="cash-audit-overview-panel" @onclick="() => _section = 0"><i class="ri-user-follow-line me-2" aria-hidden="true"></i>Responsables</button>
-            <button id="cash-audit-count-tab" type="button" class="nav-link @(_section == 1 ? "active" : "")" role="tab" aria-selected="@(_section == 1 ? "true" : "false")" aria-controls="cash-audit-count-panel" @onclick="() => _section = 1"><i class="ri-money-dollar-box-line me-2" aria-hidden="true"></i>Efectivo</button>
-            <button id="cash-audit-bank-tab" type="button" class="nav-link @(_section == 2 ? "active" : "")" role="tab" aria-selected="@(_section == 2 ? "true" : "false")" aria-controls="cash-audit-bank-panel" @onclick="() => _section = 2"><i class="ri-bank-line me-2" aria-hidden="true"></i>Bancos y POS</button>
-            <button id="cash-audit-outflow-tab" type="button" class="nav-link @(_section == 3 ? "active" : "")" role="tab" aria-selected="@(_section == 3 ? "true" : "false")" aria-controls="cash-audit-outflow-panel" @onclick="() => _section = 3"><i class="ri-arrow-right-up-line me-2" aria-hidden="true"></i>Salidas y retiros <span class="badge bg-light text-muted ms-2">@Cut.Shift.Outflows.Count</span></button>
-        </div>
+        <AppTabs TValue="int" Id="cash-audit-tabs" Label="Secciones del detalle del corte" Items="UnifiedTabs" Value="_section" ValueChanged="value => _section = value" />
         <section id="cash-audit-overview-panel" role="tabpanel" aria-labelledby="cash-audit-overview-tab" hidden="@(_section != 0)">
         <div class="row g-3 mb-4 cash-audit-header">
             <div class="col-md-4"><div class="bg-light rounded p-3 h-100"><i class="ri-door-open-line text-primary me-1" aria-hidden="true"></i><span class="text-muted fs-11">Abierto por</span><strong class="d-block mt-1">@Cut.Shift.OpenedBy.Name</strong><small class="text-muted">@Cut.Shift.OpenedBy.At.ToString("dd/MM/yyyy HH:mm")</small></div></div>
@@ -33,6 +28,13 @@
     <Footer><button type="button" class="btn btn-light" @onclick="OnClose"><i class="ri-close-line me-1" aria-hidden="true"></i>Cerrar</button><button type="button" class="btn btn-primary" @onclick="() => OnTicket.InvokeAsync(Cut)"><i class="ri-printer-line me-1" aria-hidden="true"></i>Ticket térmico</button></Footer>
 </HardwareDialog>
 @code {
+    private IReadOnlyList<TabOption<int>> UnifiedTabs => [
+        new(0, "Responsables", "ri-user-follow-line", Id: "cash-audit-overview-tab", PanelId: "cash-audit-overview-panel"),
+        new(1, "Efectivo", "ri-money-dollar-box-line", Id: "cash-audit-count-tab", PanelId: "cash-audit-count-panel"),
+        new(2, "Bancos y POS", "ri-bank-line", Id: "cash-audit-bank-tab", PanelId: "cash-audit-bank-panel"),
+        new(3, "Salidas y retiros", "ri-arrow-right-up-line", Id: "cash-audit-outflow-tab", PanelId: "cash-audit-outflow-panel", Count: Cut.Shift.Outflows.Count),
+    ];
+
     [Parameter, EditorRequired] public CashCutRow Cut { get; set; } = default!;
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback<CashCutRow> OnTicket { get; set; }

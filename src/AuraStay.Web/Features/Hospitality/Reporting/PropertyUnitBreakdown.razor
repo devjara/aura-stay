@@ -1,0 +1,14 @@
+<div class="property-unit-breakdown">
+    @foreach (var unit in Units)
+    {
+        <div class="property-unit-row">
+            <div class="d-flex justify-content-between align-items-start gap-3"><span class="fw-medium">@unit.UnitName</span><strong class="property-full-number">@unit.OccupancyPct.ToString("0.#", Money.Culture)%</strong></div>
+            <div class="property-unit-track" role="img" aria-label="@($"{unit.UnitName}: {unit.NightsSold} de {unit.NightsAvailable} noches, {unit.OccupancyPct:0.#}% de ocupación")"><div class="property-chart-primary" style="width: @(Math.Clamp(unit.OccupancyPct, 0, 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%"></div></div>
+            <div class="text-muted fs-12">@unit.NightsSold.ToString("N0", Money.Culture) de @unit.NightsAvailable.ToString("N0", Money.Culture) noches · @unit.BookingsLabel · @unit.NightsBlocked.ToString("N0", Money.Culture) bloqueadas</div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public IEnumerable<UnitPerformance> Units { get; set; } = [];
+}

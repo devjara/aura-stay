@@ -105,23 +105,9 @@
     </div>
 }
 
-<ul class="nav nav-tabs tab-style-2 nav-justified mb-3 d-sm-flex d-block" role="tablist">
-    <li class="nav-item" role="presentation">
-        <button type="button" class="nav-link @(_tab == Tab.Import ? "active" : "")"
-                role="tab" aria-selected="@(_tab == Tab.Import)"
-                @onclick="() => _tab = Tab.Import">
-            <i class="ti ti-download me-1 align-middle"></i>Calendarios importados
-        </button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button type="button" class="nav-link @(_tab == Tab.Export ? "active" : "")"
-                role="tab" aria-selected="@(_tab == Tab.Export)"
-                @onclick="() => _tab = Tab.Export">
-            <i class="ti ti-upload me-1 align-middle"></i>Enlaces de exportación
-        </button>
-    </li>
-</ul>
+<AppTabs TValue="Tab" Id="ical-tabs" Label="Sincronización de calendarios" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" />
 
+<div id="ical-panel" role="tabpanel" aria-labelledby="@($"ical-tabs-tab-{(_tab == Tab.Import ? 0 : 1)}")">
 @if (_loading)
 {
     <div class="card custom-card">
@@ -167,7 +153,13 @@ else
                   OnClose="ClosePreview"
                   OnConfirm="RegenerateAsync" />
 
+</div>
 @code {
+    private IReadOnlyList<TabOption<Tab>> UnifiedTabs => [
+        new(Tab.Import, "Calendarios importados", "ti ti-download", PanelId: "ical-panel"),
+        new(Tab.Export, "Enlaces de exportación", "ti ti-upload", PanelId: "ical-panel")
+    ];
+
     private enum Tab { Import, Export }
 
     private Tab _tab = Tab.Import;

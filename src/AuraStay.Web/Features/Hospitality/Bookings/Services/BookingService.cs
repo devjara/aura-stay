@@ -442,6 +442,7 @@ public sealed class BookingService : IBookingStore
                 $"La unidad '{draft.UnitName}' no existe en esta propiedad.");
 
         await GuardAvailabilityAsync(unit, draft.CheckIn, draft.CheckOut, ct);
+        var nightRates = await VerifyNightRatesAsync(draft, unit, ct);
 
         var guest = await ResolveGuestAsync(propertyId, draft, ct);
         var promo = await ResolvePromoAsync(draft.CouponCode, ct);
@@ -515,18 +516,17 @@ public sealed class BookingService : IBookingStore
             });
         }
 
-        // Una fila por noche con la tarifa que se cobró. El borrador trae una
-        // sola tarifa plana, así que todas salen iguales; el día que el motor
-        // devuelva el desglose por noche, es aquí donde entra.
-        for (var night = draft.CheckIn; night < draft.CheckOut; night = night.AddDays(1))
+        // Una fila por noche con la tarifa que se cobró y la regla que la
+        // fijó: el desglose del motor, ya comprobado contra las reglas.
+        foreach (var night in nightRates)
         {
             _db.BookingNightlyRates.Add(new E.BookingNightlyRate
             {
                 Id = Guid.CreateVersion7(),
                 BookingId = bookingId,
-                StayDate = night,
-                RateAmount = draft.RatePerNight,
-                AppliedRuleName = "Tarifa Base"
+                StayDate = night.Date,
+                RateAmount = night.Rate,
+                AppliedRuleName = night.RuleName
             });
         }
 
@@ -781,6 +781,71 @@ public sealed class BookingService : IBookingStore
     /// </remarks>
     public async Task<decimal> GetDepositRateAsync(CancellationToken ct = default) =>
         (await PolicyAsync(ct)).DepositRate;
+
+    /// <summary>El impuesto de la propiedad, en fracción (0.16 = 16 %).</summary>
+    /// <remarks>
+    /// Lo pide el modal de alta para cotizar. Antes cotizaba con un 16 % fijo
+    /// y la reserva se guardaba con él aunque la propiedad tuviera otro.
+    /// </remarks>
+    public async Task<decimal> GetTaxRateAsync(CancellationToken ct = default) =>
+        (await PolicyAsync(ct)).TaxRate;
+
+    /// <summary>
+    /// Las reglas de tarifa vigentes para cotizar el alta.
+    /// </summary>
+    /// <remarks>
+    /// Todas las de la propiedad; las apagadas las descarta la propia
+    /// resolución. El filtro de propiedad lo pone la consulta global.
+    /// </remarks>
+    public async Task<IReadOnlyList<RateRules.Models.RateRule>> GetRateRulesAsync(CancellationToken ct = default)
+    {
+        var rows = await (
+            from r in _db.RateRules.AsNoTracking()
+            join u in _db.Units.AsNoTracking() on r.UnitId equals u.Id
+            select new { Rule = r, UnitName = u.Name }).ToListAsync(ct);
+
+        return [.. rows.Select(x => RateRules.Services.RateRuleService.ToModel(x.Rule, x.UnitName, null))];
+    }
+
+    /// <summary>
+    /// Comprueba que la cotización del borrador sigue siendo la de las reglas
+    /// de ahora, y devuelve las noches a guardar.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>No recotiza para cambiar el precio</b>: lo que se guarda es lo que
+    /// el modal enseñó y se aceptó. Lo que hace es negarse si, entre cotizar y
+    /// guardar, alguien cambió una regla que afecta a la estancia. Sin esto,
+    /// la reserva quedaría con un precio que ya no dice ninguna regla, y nadie
+    /// lo notaría.
+    /// </para>
+    /// <para>
+    /// Un borrador sin desglose —una llamada que no pasó por el motor— se
+    /// cotiza aquí, con las reglas de ahora, para que la fila de cada noche
+    /// diga la tarifa y la regla verdaderas y no la promedio.
+    /// </para>
+    /// </remarks>
+    private async Task<IReadOnlyList<QuotedNight>> VerifyNightRatesAsync(
+        Booking draft, E.Unit unit, CancellationToken ct)
+    {
+        var current = BookingQuoteEngine.NightsFor(
+            await GetRateRulesAsync(ct), BookingMapping.ToModel(unit), draft.CheckIn, draft.CheckOut);
+
+        if (draft.NightRates.Count == 0)
+            return current;
+
+        var unchanged = draft.NightRates.Count == current.Count
+            && draft.NightRates.Zip(current).All(p => p.First.Date == p.Second.Date && p.First.Rate == p.Second.Rate);
+
+        if (!unchanged)
+        {
+            throw new InvalidOperationException(
+                $"Las tarifas de {unit.Name} cambiaron desde que se cotizó esta reserva. " +
+                "Revisa la cotización: el precio se actualizó con las reglas vigentes.");
+        }
+
+        return draft.NightRates;
+    }
 
     /// <summary>Si la propiedad ofrece concierge por WhatsApp.</summary>
     /// <remarks>

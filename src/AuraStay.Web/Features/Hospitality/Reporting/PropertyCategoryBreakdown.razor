@@ -1,0 +1,21 @@
+<div class="property-category-breakdown">
+    @foreach (var category in Categories)
+    {
+        <div class="property-category-row">
+            <div class="d-flex flex-wrap justify-content-between gap-1 mb-2"><strong>@category.Key</strong><span class="text-muted fs-12">@category.Sum(u => u.NightsSold).ToString("N0", Money.Culture) noches vendidas</span></div>
+            <PropertyMetricSummary Items="Metrics(category)" />
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public IEnumerable<IGrouping<string, UnitPerformance>> Categories { get; set; } = [];
+    private static IReadOnlyList<PropertyMetricSummary.Item> Metrics(IEnumerable<UnitPerformance> units)
+    {
+        var rows = units.ToArray();
+        var lodging = rows.Sum(u => u.Lodging);
+        var sold = rows.Sum(u => u.NightsSold);
+        var available = rows.Sum(u => u.NightsAvailable);
+        return [new("Tarifa promedio · ADR", sold == 0 ? "Sin ventas" : Money.Format(lodging / sold)), new("Por noche disponible · RevPAR", available == 0 ? "Sin inventario" : Money.Format(lodging / available))];
+    }
+}

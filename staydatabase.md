@@ -304,6 +304,13 @@ La lista puede estar **incompleta** a propósito: los nombres se capturan cuando
 | `RateAmount` | `decimal(12,2)` | NOT NULL | Tarifa cobrada esa noche |
 | `AppliedRuleName` | `string(120)` | NOT NULL | `Tarifa Base` o nombre de la `RateRule` |
 
+**Desde el 3 de diciembre de 2026 dice la verdad para las altas nuevas.** Antes
+el alta escribía la tarifa promedio en todas las noches con «Tarifa Base».
+Ahora cada noche guarda lo que cotizó `BookingQuoteEngine` con
+`core.RateRules` —la regla ganadora y su importe— y `BookingService` se niega
+a guardar si las reglas cambiaron entre cotizar y dar de alta. Las reservas
+sembradas y las anteriores conservan sus filas planas.
+
 ### `core.BookingAddons` *(Extras contratados en la reserva — N:M con snapshot)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|

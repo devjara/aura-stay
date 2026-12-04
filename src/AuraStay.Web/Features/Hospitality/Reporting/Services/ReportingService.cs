@@ -57,8 +57,51 @@ public sealed class ReportingService(AppDbContext db)
         BookingStatus.CheckedIn
     ];
 
+    /// <summary>
+    /// Una consulta a la vez sobre el contexto del circuito.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// En Blazor Server un manejador que espera a SQL deja pasar el siguiente
+    /// evento. Cambiar dos filtros seguidos lanzaba dos <see cref="BuildAsync"/>
+    /// sobre el mismo <see cref="AppDbContext"/>, y EF rechaza el segundo con
+    /// «A second operation was started on this context instance».
+    /// </para>
+    /// <para>
+    /// Esperar el turno basta: la pantalla lee el filtro cuando le toca, así que
+    /// el último cambio es el que acaba pintándose. Sin <c>Dispose</c>: un
+    /// <see cref="SemaphoreSlim"/> que nunca pidió su <c>WaitHandle</c> no
+    /// retiene nada del sistema.
+    /// </para>
+    /// </remarks>
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    private async Task<T> OneAtATimeAsync<T>(Func<Task<T>> work, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            return await work();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     /// <summary>Las categorías que existen, para el desplegable.</summary>
-    public async Task<IReadOnlyList<CategoryOption>> CategoriesAsync(CancellationToken ct = default) =>
+    public Task<IReadOnlyList<CategoryOption>> CategoriesAsync(CancellationToken ct = default) =>
+        OneAtATimeAsync(() => CategoriesCoreAsync(ct), ct);
+
+    /// <summary>Todo el reporte de un tirón. Ver <see cref="BuildCoreAsync"/>.</summary>
+    public Task<ReportData> BuildAsync(ReportFilter filter, DateOnly today, CancellationToken ct = default) =>
+        OneAtATimeAsync(() => BuildCoreAsync(filter, today, ct), ct);
+
+    /// <summary>La hoja del día. Ver <see cref="DaySheetCoreAsync"/>.</summary>
+    public Task<DaySheet> DaySheetAsync(DateOnly day, CancellationToken ct = default) =>
+        OneAtATimeAsync(() => DaySheetCoreAsync(day, ct), ct);
+
+    private async Task<IReadOnlyList<CategoryOption>> CategoriesCoreAsync(CancellationToken ct) =>
         await db.UnitCategories
             .OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
             .Select(c => new CategoryOption(c.Id, c.Name))
@@ -73,8 +116,8 @@ public sealed class ReportingService(AppDbContext db)
     /// a SQL, y deja que las cuatro pestañas salgan del mismo juego de datos,
     /// que es lo que garantiza que no se contradigan.
     /// </remarks>
-    public async Task<ReportData> BuildAsync(
-        ReportFilter filter, DateOnly today, CancellationToken ct = default)
+    private async Task<ReportData> BuildCoreAsync(
+        ReportFilter filter, DateOnly today, CancellationToken ct)
     {
         var range = filter.Resolve(today);
 
@@ -604,7 +647,7 @@ public sealed class ReportingService(AppDbContext db)
     /// mañana, y recortarla por canal o por categoría la dejaría incompleta
     /// justo el día que se cae internet y es lo único que hay.
     /// </remarks>
-    public async Task<DaySheet> DaySheetAsync(DateOnly day, CancellationToken ct = default)
+    private async Task<DaySheet> DaySheetCoreAsync(DateOnly day, CancellationToken ct)
     {
         var rows = await (
             from booking in db.Bookings

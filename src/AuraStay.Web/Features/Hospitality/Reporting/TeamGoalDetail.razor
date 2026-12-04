@@ -1,0 +1,84 @@
+<AppDialog Id="staff-goal-detail" Title="Expediente de Metas del Colaborador" SizeClass="app-dialog-lg" OnClose="OnClose">
+    <div class="modal-body">
+        <div class="d-flex align-items-center gap-3 mb-3">
+            <span class="avatar avatar-lg avatar-rounded bg-@Member.Tone-transparent">@Member.Initials</span>
+            <div class="flex-grow-1"><h5 class="mb-1">@Member.Name</h5><span class="text-muted fs-12">@Member.Role · @Month.ToString("MMMM yyyy", TeamGoalRules.Culture)</span><p class="fs-11 text-muted mb-0">Expediente completo del periodo, sin filtros de la tabla.</p></div>
+            <span class="text-primary"><GoalDonut Value="TeamGoalRules.Average(Goals)" /></span>
+        </div>
+        @if (_error is not null) { <div class="alert alert-danger py-2" role="alert">@_error</div> }
+        @if (_message is not null) { <div class="alert alert-success py-2" role="status">@_message</div> }
+        @foreach (var goal in Goals)
+        {
+            <article class="border rounded p-3 mb-3" @key="goal.Id">
+                <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                    <div><h6 class="fs-13 mb-1">@goal.Title</h6><span class="badge @(goal.Origin == GoalOrigin.Automatic ? "bg-primary-transparent" : "bg-light text-muted")"><i aria-hidden="true" class="@(goal.Origin == GoalOrigin.Automatic ? "ri-cpu-line" : "ri-edit-line") me-1"></i>@(goal.Origin == GoalOrigin.Automatic ? "Automática" : "Manual")</span><span class="text-muted fs-11 ms-2">Prioridad @(goal.Priority == GoalPriority.High ? "alta" : "normal") · @(goal.Quarterly ? "Trimestral" : "Mensual")</span></div>
+                    <button type="button" class="btn btn-sm btn-light" aria-label="@($"Editar objetivo: {goal.Title}")" @onclick="() => OnEdit.InvokeAsync(goal)"><i aria-hidden="true" class="ri-edit-line"></i><span class="ms-1">Editar</span></button>
+                </div>
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2"><span class="fs-12">Real: <strong>@TeamGoalRules.Number(goal.Actual, goal.Unit)</strong> · Meta: <strong>@(goal.Rule == GoalRule.Minimum ? "≥" : "≤") @TeamGoalRules.Number(goal.Target, goal.Unit)</strong></span><span class="badge bg-@TeamGoalRules.Tone(goal.Status)-transparent">@TeamGoalRules.Label(goal.Status)</span></div>
+                <GoalProgress Value="goal.Progress" Label="@goal.Title" />
+                <p class="text-muted fs-11 mt-1 mb-0">Vigencia: @goal.Start.ToString("dd MMM", TeamGoalRules.Culture) – @goal.End.ToString("dd MMM yyyy", TeamGoalRules.Culture)@(goal.Quarterly ? " · Avance acumulado de la vigencia trimestral." : ".")</p>
+                @if (goal.Origin == GoalOrigin.Manual)
+                {
+                    <div class="d-flex align-items-end flex-wrap gap-2 mt-3">
+                        <div><label class="form-label fs-12 mb-1" for="@($"actual-{goal.Id}")">Actualizar avance (@goal.Unit)</label>
+                            @if (goal.Unit == "Sí/No")
+                            { <select id="@($"actual-{goal.Id}")" class="form-select form-select-sm" @bind="_actual[goal.Id]"><option value="0">No</option><option value="1">Sí</option></select> }
+                            else
+                            { <input id="@($"actual-{goal.Id}")" type="number" class="form-control form-control-sm staff-goal-actual" min="0" max="@(goal.Unit == "%" ? 100 : 100000000)" step="any" @bind="_actual[goal.Id]" /> }
+                        </div>
+                        <button type="button" class="btn btn-sm btn-primary" @onclick="() => Update(goal, false)">Actualizar</button>
+                        <button type="button" class="btn btn-sm btn-success-light" @onclick="() => Update(goal, true)"><i aria-hidden="true" class="ri-check-line me-1"></i>Marcar cumplida</button>
+                    </div>
+                }
+            </article>
+        }
+        @if (Goals.Count == 0) { <p class="text-muted">Sin metas activas en este periodo.</p> }
+        <AuthorizeView Roles="SuperAdmin,Admin">
+            <Authorized>
+                <div class="bg-light rounded p-3">
+                    <label class="form-label fs-12" for="staff-goal-notes"><i aria-hidden="true" class="ri-lock-line me-1"></i>Notas privadas de gerencia / dueño</label>
+                    <textarea id="staff-goal-notes" class="form-control" rows="3" maxlength="2000" placeholder="Acuerdos o retroalimentación del mes…" @bind="_notes"></textarea>
+                    <div class="d-flex align-items-center justify-content-between gap-2 mt-2"><span class="text-muted fs-11">Solo Admin / Dueño · En memoria durante esta visita.</span><button type="button" class="btn btn-sm btn-light" @onclick="SaveNotes">Guardar nota</button></div>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-light" @onclick="OnClose">Cerrar</button><button type="button" class="btn btn-primary" @onclick="OnAdd"><i aria-hidden="true" class="ri-add-line me-1"></i>Agregar meta a @Member.Name.Split(' ')[0]</button></div>
+</AppDialog>
+
+@code {
+    [Parameter, EditorRequired] public TeamGoalsState State { get; set; } = default!;
+    [Parameter, EditorRequired] public TeamMember Member { get; set; } = default!;
+    [Parameter] public DateOnly Month { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnAdd { get; set; }
+    [Parameter] public EventCallback<StaffGoal> OnEdit { get; set; }
+    [Parameter] public EventCallback<string> OnChanged { get; set; }
+    private Dictionary<Guid, decimal?> _actual = [];
+    private string _notes = "";
+    private string? _error, _message;
+    private List<StaffGoal> Goals => State.Goals.Where(g => g.MemberId == Member.Id && g.ActiveIn(Month)).ToList();
+    protected override void OnInitialized()
+    {
+        _actual = Goals.ToDictionary(g => g.Id, g => (decimal?)g.Actual);
+        _notes = State.Notes(Member.Id, Month);
+    }
+    private async Task Update(StaffGoal goal, bool complete)
+    {
+        _message = null; _error = null;
+        if (!complete && _actual[goal.Id] is null) { _error = "Escribe un avance válido."; return; }
+        var draft = goal.Copy();
+        draft.Actual = complete ? draft.Target : _actual[goal.Id]!.Value;
+        _error = State.Save(draft);
+        if (_error is not null) return;
+        _actual[goal.Id] = draft.Actual;
+        _message = "Avance actualizado. Los indicadores del equipo se recalcularon.";
+        await OnChanged.InvokeAsync(_message);
+    }
+    private async Task SaveNotes()
+    {
+        State.SaveNotes(Member.Id, Month, _notes);
+        _message = "Nota privada guardada durante esta visita.";
+        await OnChanged.InvokeAsync(_message);
+    }
+}

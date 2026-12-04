@@ -1,0 +1,104 @@
+<AppDialog Id="staff-goal-editor" Title="@(IsNew ? "Asignar meta individual o por puesto" : "Editar meta individual")" SizeClass="app-dialog-lg" OnClose="OnClose">
+    <form @onsubmit="Save" @onsubmit:preventDefault>
+        <div class="modal-body">
+            @if (_error is not null) { <div class="alert alert-danger py-2" role="alert">@_error</div> }
+            <label class="form-label" for="goal-recipient">A quién aplica</label>
+            <select id="goal-recipient" class="form-select mb-3" @bind="_recipient" @bind:after="RecipientChanged" disabled="@(!IsNew)">
+                @foreach (var member in State.Members) { <option value="@member.Id">@member.Name — @member.Role</option> }
+                @if (IsNew) { <option value="0">Aplicar plantilla por puesto</option> }
+            </select>
+            @if (_recipient == 0)
+            {
+                <label class="form-label" for="goal-template">Plantilla de puesto</label>
+                <select id="goal-template" class="form-select mb-3" @bind="_template"><option value="Management">Plantilla Gerencia</option><option value="Reception">Plantilla Recepción</option><option value="Operations">Plantilla Operación/Bodega</option></select>
+                <div class="bg-primary-transparent rounded p-3">
+                    <h6 class="fs-13">3 metas sugeridas · @State.Members.Count(m => m.Area == _template) integrantes</h6>
+                    @foreach (var metric in TemplateMetrics)
+                    { <div class="d-flex justify-content-between gap-2 fs-12 mb-2"><span>@metric.Title</span><strong>@(metric.Rule == GoalRule.Minimum ? "≥" : "≤") @TeamGoalRules.Number(metric.Target, metric.Unit)</strong></div> }
+                </div>
+                <p class="text-muted fs-12 mt-3 mb-0">Se asignan estas tres metas a cada integrante del puesto durante @_monthLabel. Se conservan los objetivos ya asignados y se omiten duplicados.</p>
+            }
+            else
+            {
+                <fieldset class="mb-3"><legend class="form-label fs-13">Tipo de meta</legend><div class="d-flex flex-wrap gap-3">
+                    <label class="form-check"><input class="form-check-input" type="radio" name="goal-origin" checked="@(Draft.Origin == GoalOrigin.Automatic)" @onchange="() => ChangeOrigin(GoalOrigin.Automatic)" /><span class="form-check-label"><i aria-hidden="true" class="ri-cpu-line me-1"></i>Métrica automática de AuraStay</span></label>
+                    <label class="form-check"><input class="form-check-input" type="radio" name="goal-origin" checked="@(Draft.Origin == GoalOrigin.Manual)" @onchange="() => ChangeOrigin(GoalOrigin.Manual)" /><span class="form-check-label"><i aria-hidden="true" class="ri-edit-line me-1"></i>Meta manual / personalizada</span></label>
+                </div></fieldset>
+                @if (Draft.Origin == GoalOrigin.Automatic)
+                {
+                    <label class="form-label" for="goal-metric">KPI del sistema</label>
+                    <select id="goal-metric" class="form-select mb-2" @bind="Draft.MetricKey" @bind:after="MetricChanged">@foreach (var metric in AvailableMetrics) { <option value="@metric.Key">@metric.Title (@metric.Unit)</option> }</select>
+                    <p class="text-muted fs-12 mb-3"><i aria-hidden="true" class="ri-information-line me-1"></i>Valor simulado del sistema: @TeamGoalRules.Number(Draft.Actual, Draft.Unit). El valor real automático no se edita manualmente.</p>
+                }
+                else
+                {
+                    <div class="row g-3 mb-3"><div class="col-md-8"><label class="form-label" for="goal-title">Nombre de la meta</label><input id="goal-title" class="form-control" required maxlength="120" @bind="Draft.Title" /></div><div class="col-md-4"><label class="form-label" for="goal-unit">Unidad</label><select id="goal-unit" class="form-select" @bind="Draft.Unit" @bind:after="UnitChanged"><option value="%">Porcentaje (%)</option><option value="$">Monto ($)</option><option value="#">Cantidad (#)</option><option value="Sí/No">Sí / No</option></select></div></div>
+                }
+                <div class="row g-3">
+                    <div class="col-md-6"><label class="form-label" for="goal-rule">Condición</label><select id="goal-rule" class="form-select" @bind="Draft.Rule" disabled="@(Draft.Unit == "Sí/No")"><option value="Minimum">Al menos ≥</option><option value="Maximum">Máximo ≤</option></select></div>
+                    <div class="col-md-6"><label class="form-label" for="goal-target">Valor meta (@Draft.Unit)</label><input id="goal-target" class="form-control" type="number" required min="0" max="@(Draft.Unit is "%" or "Sí/No" ? (Draft.Unit == "%" ? 100 : 1) : 100000000)" step="any" @bind="Draft.Target" readonly="@(Draft.Unit == "Sí/No")" /></div>
+                    <div class="col-md-6"><label class="form-label" for="goal-priority">Peso / Prioridad</label><select id="goal-priority" class="form-select" @bind="Draft.Priority"><option value="Normal">Normal (×1)</option><option value="High">Alta (×2)</option></select></div>
+                    <div class="col-md-6"><label class="form-label" for="goal-duration">Vigencia</label><select id="goal-duration" class="form-select" @bind="_duration"><option value="1">Este mes</option><option value="3">Trimestral</option></select></div>
+                </div>
+                <p class="text-muted fs-12 mt-3 mb-0">Inicio: @(IsNew ? Month.ToString("MMMM yyyy", TeamGoalRules.Culture) : Draft.Start.ToString("MMMM yyyy", TeamGoalRules.Culture)). La vigencia trimestral comprende tres meses desde el inicio. Las metas manuales comienzan en 0 y se actualizan en el expediente.</p>
+            }
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button><button type="submit" class="btn btn-primary"><i aria-hidden="true" class="ri-check-line me-1"></i>@(_recipient == 0 ? "Aplicar plantilla" : "Guardar meta")</button></div>
+    </form>
+</AppDialog>
+
+@code {
+    [Parameter, EditorRequired] public TeamGoalsState State { get; set; } = default!;
+    [Parameter, EditorRequired] public StaffGoal Draft { get; set; } = default!;
+    [Parameter] public DateOnly Month { get; set; }
+    [Parameter] public bool IsNew { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnSaved { get; set; }
+    private int _recipient;
+    private int _duration;
+    private TeamArea _template;
+    private string? _error;
+    private string _monthLabel => Month.ToString("MMMM yyyy", TeamGoalRules.Culture);
+    private IEnumerable<GoalMetric> AvailableMetrics => TeamGoalsState.Metrics.Where(m => m.Area == State.Members.Single(m => m.Id == Draft.MemberId).Area);
+    private IEnumerable<GoalMetric> TemplateMetrics => TeamGoalsState.TemplateMetrics(_template);
+    protected override void OnInitialized() { _recipient = Draft.MemberId; _duration = Draft.Quarterly ? 3 : 1; }
+    private void RecipientChanged()
+    {
+        _error = null;
+        if (_recipient == 0) return;
+        Draft.MemberId = _recipient;
+        if (Draft.Origin == GoalOrigin.Automatic) { Draft.MetricKey = AvailableMetrics.First().Key; MetricChanged(); }
+    }
+    private void ChangeOrigin(GoalOrigin origin)
+    {
+        Draft.Origin = origin;
+        _error = null;
+        if (Draft.Origin == GoalOrigin.Automatic) { Draft.MetricKey = AvailableMetrics.First().Key; MetricChanged(); }
+        else { Draft.MetricKey = null; Draft.Title = ""; Draft.Unit = "%"; Draft.Target = 100; Draft.Actual = 0; Draft.Rule = GoalRule.Minimum; }
+    }
+    private void MetricChanged()
+    {
+        var metric = AvailableMetrics.First(m => m.Key == Draft.MetricKey);
+        Draft.Title = metric.Title; Draft.Unit = metric.Unit; Draft.Rule = metric.Rule; Draft.Target = metric.Target;
+        Draft.Actual = State.SampleActual(Draft.MemberId, metric.Key);
+    }
+    private void UnitChanged()
+    {
+        if (Draft.Unit == "Sí/No") { Draft.Target = 1; Draft.Rule = GoalRule.Minimum; Draft.Actual = 0; }
+        else { Draft.Target = Draft.Unit == "%" ? 100 : 1; Draft.Actual = 0; }
+    }
+    private async Task Save()
+    {
+        _error = null;
+        if (_recipient == 0)
+        {
+            var count = State.ApplyTemplate(_template, Month);
+            await OnSaved.InvokeAsync(count == 0 ? "El puesto ya tiene las tres métricas de la plantilla en esta vigencia. Se conservaron sus objetivos." : $"Plantilla aplicada: {count} metas asignadas. Indicadores actualizados.");
+            return;
+        }
+        Draft.Quarterly = _duration == 3;
+        Draft.End = Draft.Start.AddMonths(_duration).AddDays(-1);
+        _error = State.Save(Draft);
+        if (_error is null) await OnSaved.InvokeAsync(IsNew ? "Meta asignada. Indicadores del equipo actualizados." : "Meta actualizada. Indicadores del equipo recalculados.");
+    }
+}

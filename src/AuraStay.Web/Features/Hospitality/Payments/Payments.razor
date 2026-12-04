@@ -87,10 +87,7 @@
     </div>
 }
 
-<div class="card custom-card payment-section-nav mb-3"><div class="nav nav-tabs gap-2 p-2 border-0" role="tablist" aria-label="Pagos y cortes">
-    <button id="payment-movements-tab" type="button" class="nav-link @(_paymentTab == 0 ? "active" : "")" role="tab" aria-selected="@(_paymentTab == 0 ? "true" : "false")" aria-controls="payment-movements-panel" disabled="@_switchingTab" @onclick="() => ChangePaymentTabAsync(0)"><i class="ri-exchange-dollar-line me-1" aria-hidden="true"></i>Movimientos de pagos</button>
-    <button id="payment-shifts-tab" type="button" class="nav-link @(_paymentTab == 1 ? "active" : "")" role="tab" aria-selected="@(_paymentTab == 1 ? "true" : "false")" aria-controls="payment-shifts-panel" disabled="@_switchingTab" @onclick="() => ChangePaymentTabAsync(1)"><i class="ri-safe-2-line me-1" aria-hidden="true"></i>Cortes de turno y caja</button>
-</div></div>
+<AppTabs TValue="int" Id="payment-tabs" Label="Pagos y cortes" Items="UnifiedTabs" Value="_paymentTab" ValueChanged="ChangePaymentTabAsync" Disabled="_switchingTab" />
 @if (_paymentTab == 0)
 {
 <section id="payment-movements-panel" role="tabpanel" aria-labelledby="payment-movements-tab">
@@ -160,6 +157,11 @@ else
 }
 
 @code {
+    private IReadOnlyList<TabOption<int>> UnifiedTabs => [
+        new(0, "Movimientos de pagos", "ri-exchange-dollar-line", Id: "payment-movements-tab", PanelId: "payment-movements-panel"),
+        new(1, "Cortes de turno y caja", "ri-safe-2-line", Id: "payment-shifts-tab", PanelId: "payment-shifts-panel"),
+    ];
+
     private int _paymentTab;
     private bool _switchingTab;
     private async Task ChangePaymentTabAsync(int tab)

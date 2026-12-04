@@ -35,10 +35,17 @@ public static class BookingPricing
     /// ninguno. Aquí no se decide si vale: eso lo sabe el store, que es quien
     /// ve la vigencia y los usos.
     /// </param>
+    /// <param name="taxRate">
+    /// El impuesto con el que se cotizó, en fracción. Viaja con la cotización
+    /// porque <see cref="Booking.Taxes"/> se recalcula con él: si la reserva se
+    /// quedara con su 16 % por defecto y la propiedad cobrara otro, el modal y
+    /// el folio guardado no valdrían lo mismo.
+    /// </param>
     public static Booking WithQuote(
         this Booking draft,
         PricingQuote quote,
-        Coupon? coupon) =>
+        Coupon? coupon,
+        decimal taxRate) =>
         draft with
         {
             RatePerNight = quote.RatePerNight,
@@ -55,6 +62,13 @@ public static class BookingPricing
             // El descuento por estancia larga viaja aparte del cupón porque no
             // tiene cupón que lo nombre. Sin él, la cotización que se acaba de
             // aceptar y la reserva que se guarda no valen lo mismo.
-            LongStayPercent = PricingEngineMock.LongStayPercentFor(quote.Nights)
+            LongStayPercent = BookingQuoteEngine.LongStayPercentFor(quote.Nights),
+
+            // Lo que se cobra cada noche y qué regla lo puso. Sin esto la
+            // reserva guardaba la tarifa promedio en todas las noches con
+            // «Tarifa Base», aunque una temporada hubiera fijado el precio.
+            NightRates = quote.NightRates,
+
+            TaxRate = taxRate
         };
 }

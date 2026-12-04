@@ -1,0 +1,81 @@
+@using ApexCharts
+@using System.Text.Json
+
+<div class="property-apex-chart" role="img" aria-label="@Description" data-chart-kind="@Kind">
+    <ApexChart TItem="PropertyChartPoint" @key="_key" Options="_options" Height="@Height" Width="@("100%")">
+        @if (Series.Count > 0)
+        {
+            @foreach (var series in Series)
+            {
+                <ApexPointSeries TItem="PropertyChartPoint" @key="series.Name" Items="series.Points" Name="@series.Name" SeriesType="SeriesType.Bar"
+                                 XValue="point => point.Label" YValue="point => point.Value" />
+            }
+        }
+        else
+        {
+        <ApexPointSeries TItem="PropertyChartPoint" Items="Points" Name="@(Currency ? "Importe" : "Cantidad")" SeriesType="@(Kind == PropertyChartKind.Donut ? SeriesType.Donut : SeriesType.Bar)"
+                         XValue="point => point.Label" YValue="point => point.Value" PointColor="point => point.Color" />
+        }
+    </ApexChart>
+    @if (!string.IsNullOrWhiteSpace(CenterValue))
+    {
+        <div class="property-apex-center" aria-hidden="true"><strong>@CenterValue</strong><span>@CenterLabel</span></div>
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<PropertyChartPoint> Points { get; set; } = [];
+    [Parameter] public IReadOnlyList<PropertyChartSeries> Series { get; set; } = [];
+    [Parameter] public bool ShowCategoryLabels { get; set; }
+    [Parameter] public PropertyChartKind Kind { get; set; }
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public bool Currency { get; set; }
+    [Parameter] public int Height { get; set; } = 260;
+    [Parameter] public string? CenterValue { get; set; }
+    [Parameter] public string? CenterLabel { get; set; }
+    private string _key = "";
+    private ApexChartOptions<PropertyChartPoint> _options = new();
+    private IEnumerable<PropertyChartPoint> AllPoints => Series.Count > 0 ? Series.SelectMany(s => s.Points.Select(p => p with { Label = $"{s.Name}, {p.Label}" })) : Points;
+    private string Description => $"{Title}. {string.Join(". ", AllPoints.Select(p => $"{p.Label}: {(Currency ? Money.Format(p.Value) : p.Value.ToString("N0", Money.Culture))}"))}";
+    private const string MoneyFormatter = "function(value) { return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 2 }).format(value); }";
+    private const string AxisMoneyFormatter = "function(value) { return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', notation: 'compact', maximumFractionDigits: 1 }).format(value); }";
+    private const string CountFormatter = "function(value) { return new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 }).format(value); }";
+
+    protected override void OnParametersSet()
+    {
+        var next = JsonSerializer.Serialize(new { Points, Series, Kind, Currency, Height, Title, ShowCategoryLabels });
+        if (next == _key) return;
+        _key = next;
+        _options = new()
+        {
+            Chart = new()
+            {
+                Id = $"property-{Guid.NewGuid():N}", Background = "transparent", ForeColor = "#667085", FontFamily = "inherit",
+                ParentHeightOffset = 0, RedrawOnParentResize = true, RedrawOnWindowResize = true,
+                Animations = new() { Enabled = false }, Toolbar = new() { Show = false }, Zoom = new() { Enabled = false }
+            },
+            Colors = Series.Count > 0 ? Series.Select(s => s.Color).ToList() : Points.Select(p => p.Color).ToList(),
+            DataLabels = new() { Enabled = false },
+            Legend = new() { Show = false },
+            PlotOptions = new()
+            {
+                Bar = new() { Horizontal = Kind == PropertyChartKind.Bars, Distributed = Series.Count == 0, BorderRadius = 4, ColumnWidth = "45%" },
+                Pie = new() { Donut = new() { Size = "72%" }, ExpandOnClick = false }
+            },
+            Grid = new() { BorderColor = "#e4e7ec" },
+            Stroke = new() { Width = Kind == PropertyChartKind.Donut ? 2 : 0 },
+            Tooltip = new() { Shared = Series.Count > 0, Intersect = false, Y = new() { Formatter = Currency ? MoneyFormatter : CountFormatter } },
+            Xaxis = new()
+            {
+                Labels = new() { Rotate = 0, Trim = false, Formatter = Kind == PropertyChartKind.Bars && Currency ? AxisMoneyFormatter : null },
+                Tooltip = new() { Enabled = false }
+            },
+            Yaxis = [new()
+            {
+                Min = AllPoints.All(p => p.Value >= 0) ? 0 : null,
+                TickAmount = 4,
+                Labels = new() { Show = ShowCategoryLabels || Kind != PropertyChartKind.Bars || !Currency, Formatter = Kind == PropertyChartKind.Columns && Currency ? AxisMoneyFormatter : null }
+            }]
+        };
+    }
+}

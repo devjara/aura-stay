@@ -1,144 +1,54 @@
-@* Pestaña 1 · Finanzas y cortes.
-
-   Arriba, 60/40: la gráfica de hospedaje contra extras y el reparto por
-   método de pago. Abajo, el resumen financiero.
-
-   La gráfica es CSS puro, sin librería. Son dos barras por tramo y como
-   mucho una docena de tramos: traerse una dependencia de 200 KB para esto
-   costaría más de lo que resuelve, y el tema ya da los colores. *@
-
-<div class="row g-3 mb-3">
-
-    <!-- ───────────────── gráfica: hospedaje vs. extras ───────────────── -->
+@* Finanzas: ingresos devengados y movimientos de caja conservan sus fuentes independientes. *@
+<div class="row g-3 mb-3 finance-charts">
     <div class="col-xl-7">
         <div class="card custom-card h-100">
-            <div class="card-header justify-content-between">
-                <div class="card-title">
-                    Hospedaje y servicios premium
-                    <span class="text-muted fs-11 fw-normal ms-2">@BucketCaption</span>
-                </div>
-                <div class="d-flex align-items-center gap-3 fs-11">
-                    <span><i class="ti ti-square-filled text-primary me-1"></i>Hospedaje</span>
-                    <span><i class="ti ti-square-filled text-warning me-1"></i>Extras</span>
+            <div class="card-header flex-wrap justify-content-between gap-2">
+                <div class="card-title">Hospedaje y servicios premium <span class="text-muted fs-11 fw-normal ms-2">@BucketCaption</span></div>
+                <div class="d-flex gap-3 fs-12">
+                    <span><i class="ri-checkbox-blank-fill text-primary me-1"></i>Hospedaje</span>
+                    <span><i class="ri-checkbox-blank-fill text-warning me-1"></i>Extras</span>
                 </div>
             </div>
-
-            @* El cuerpo es una columna flexible y la gráfica crece con ella.
-               Con una altura fija la tarjeta se estiraba hasta igualar a la
-               de métodos —`h-100` en una fila de Bootstrap— pero el gráfico
-               se quedaba corto y dejaba una banda blanca de más de 150 px
-               debajo de las barras. *@
-            <div class="card-body d-flex flex-column">
-                @if (Data.Buckets.Count == 0 || Peak <= 0m)
+            <div class="card-body">
+                @if (!Data.Buckets.Any(b => b.Lodging != 0m || b.Addons != 0m))
                 {
-                    <div class="text-center my-auto py-4">
-                        <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
-                            <i class="ti ti-chart-bar fs-3 text-muted"></i>
-                        </span>
-                        <h6 class="fw-semibold mb-1">Sin ingresos en el periodo</h6>
-                        <p class="text-muted fs-12 mb-0">
-                            No hay noches vendidas en el tramo elegido.
-                        </p>
-                    </div>
+                    <div class="text-center py-5"><i class="ri-bar-chart-box-line fs-2 text-muted"></i><h6 class="mt-3">Sin ingresos en el periodo</h6><p class="text-muted fs-12 mb-0">No hay ingresos registrados en el tramo elegido.</p></div>
                 }
                 else
                 {
-                    <div class="d-flex align-items-end justify-content-between gap-2 flex-fill"
-                         style="min-height: 240px;">
-                        @foreach (var bucket in Data.Buckets)
-                        {
-                            <div class="d-flex flex-column align-items-center flex-fill h-100"
-                                 style="min-width: 0;"
-                                 @key="bucket.Label">
-
-                                @* El total encima de la barra: sin él hay que
-                                   estimar la altura a ojo, que es justo lo que
-                                   una gráfica debería ahorrar. *@
-                                <span class="fs-11 text-muted mb-1 text-truncate w-100 text-center"
-                                      title="@bucket.Hint">
-                                    @(bucket.Total > 0m ? Money.Format(bucket.Total) : "")
-                                </span>
-
-                                <div class="d-flex align-items-end justify-content-center gap-1 flex-fill w-100"
-                                     title="@Tooltip(bucket)">
-                                    <div class="bg-primary rounded-top"
-                                         style="width: 42%; height: @Height(bucket.Lodging); min-height: @MinHeight(bucket.Lodging);"
-                                         role="img"
-                                         aria-label="Hospedaje @Money.Format(bucket.Lodging) en @bucket.Hint"></div>
-
-                                    <div class="bg-warning rounded-top"
-                                         style="width: 42%; height: @Height(bucket.Addons); min-height: @MinHeight(bucket.Addons);"
-                                         role="img"
-                                         aria-label="Extras @Money.Format(bucket.Addons) en @bucket.Hint"></div>
-                                </div>
-
-                                <span class="fs-11 text-muted mt-2 text-truncate w-100 text-center"
-                                      title="@bucket.Hint">@bucket.Label</span>
-                            </div>
-                        }
-                    </div>
+                    <PropertyMetricSummary Items="@RevenueSummary" />
+                    <PropertyApexChart Series="@RevenueSeries" Kind="PropertyChartKind.Columns" Currency="true" Height="300" Title="Hospedaje y extras por periodo" />
+                    <p class="text-muted fs-11">Ingresos antes de descuentos, según la fecha de cada noche.</p>
+                    <details class="mt-3">
+                        <summary class="fs-12 fw-semibold">Ver importes por @BucketDetailLabel (@Data.Buckets.Count)</summary>
+                        <div class="mt-3"><PropertyRevenueBreakdown Buckets="Data.Buckets" /></div>
+                    </details>
                 }
             </div>
         </div>
     </div>
-
-    <!-- ───────────────── desglose por método de pago ───────────────── -->
     <div class="col-xl-5">
         <div class="card custom-card h-100">
-            <div class="card-header">
-                <div class="card-title">
-                    Desglose por método de pago
-                    <span class="text-muted fs-11 fw-normal ms-2">Cobrado menos devuelto</span>
-                </div>
-            </div>
-
-            <div class="card-body d-flex flex-column">
+            <div class="card-header"><div class="card-title">Desglose por método de pago <span class="text-muted fs-11 fw-normal ms-2">Cobrado menos devuelto</span></div></div>
+            <div class="card-body">
                 @if (Data.Methods.All(m => m.Count == 0))
                 {
-                    <div class="text-center my-auto py-4">
-                        <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
-                            <i class="ti ti-credit-card-off fs-3 text-muted"></i>
-                        </span>
-                        <h6 class="fw-semibold mb-1">Sin cobros en el periodo</h6>
-                        <p class="text-muted fs-12 mb-0">
-                            Ningún movimiento con fecha dentro del tramo.
-                        </p>
-                    </div>
+                    <div class="text-center py-5"><i class="ri-bank-card-line fs-2 text-muted"></i><h6 class="mt-3">Sin cobros en el periodo</h6><p class="text-muted fs-12 mb-0">Ningún movimiento con fecha dentro del tramo.</p></div>
                 }
                 else
                 {
-                    @* Los cinco métodos se reparten el alto en vez de
-                       amontonarse arriba: son siempre cinco, así que el
-                       reparto es estable y no baila al cambiar el filtro. *@
-                    <div class="flex-fill d-flex flex-column justify-content-between">
-                    @foreach (var method in Data.Methods)
-                    {
-                        <div @key="method.Provider">
-                            <div class="d-flex align-items-center justify-content-between mb-1">
-                                <span class="fs-12">
-                                    <i class="@method.Icon me-1 text-muted"></i>@method.Label
-                                </span>
-                                <span class="fs-12">
-                                    <span class="fw-semibold @(method.Count == 0 ? "text-muted" : "")">
-                                        @method.NetLabel
-                                    </span>
-                                    <span class="text-muted ms-2">@($"{method.Pct:0.#} %")</span>
-                                </span>
+                    <PropertyMetricSummary Items="@(new PropertyMetricSummary.Item[] { new("Cobrado neto", Money.Format(Data.Finance.NetCollected)), new("Movimientos", Data.Methods.Sum(m => m.Count).ToString("N0", Money.Culture)) })" />
+                    <PropertyApexChart Points="@PaymentPoints" Kind="PropertyChartKind.Bars" Currency="true" ShowCategoryLabels="true" Height="300" Title="Cobrado neto por método de pago" />
+                    <div class="d-flex flex-column gap-3 mt-3">
+                        @foreach (var method in Data.Methods)
+                        {
+                            <div class="d-flex flex-wrap justify-content-between gap-2 border-bottom pb-2" @key="method.Provider">
+                                <div><span class="fs-12 fw-semibold"><i class="@method.Icon text-muted me-1"></i>@method.Label</span><span class="d-block text-muted fs-11">@method.CountLabel</span></div>
+                                <div class="text-end"><strong class="property-full-number fs-12 @(method.Net < 0m ? "text-danger" : "")">@method.NetLabel</strong><span class="d-block text-muted fs-11">@($"{method.Pct:0.#} %") del neto positivo</span></div>
                             </div>
-
-                            <div class="progress progress-xs">
-                                <div class="progress-bar bg-primary"
-                                     style="width: @($"{method.Pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}%");"
-                                     role="progressbar"
-                                     aria-valuenow="@method.Pct"
-                                     aria-valuemin="0" aria-valuemax="100"
-                                     aria-label="Participación de @method.Label"></div>
-                            </div>
-
-                            <span class="text-muted fs-11">@method.CountLabel</span>
-                        </div>
-                    }
+                        }
                     </div>
+                    <p class="text-muted fs-11 mt-3 mb-0">Un importe negativo indica que los reembolsos superaron los cobros de ese método.</p>
                 }
             </div>
         </div>
@@ -158,7 +68,7 @@
                     <span class="text-muted fs-12 d-block">
                         <i class="ti ti-cash-banknote me-1 text-success"></i>Cobrado
                     </span>
-                    <h5 class="fw-semibold mb-0 mt-1">@Money.Format(Data.Finance.NetCollected)</h5>
+                    <h5 class="fw-semibold mb-0 mt-1 property-full-number">@Money.Format(Data.Finance.NetCollected)</h5>
                     <span class="text-muted fs-11">
                         @Money.Format(Data.Finance.Collected) entrados
                         @if (Data.Finance.Refunded > 0m)
@@ -174,7 +84,7 @@
                     <span class="text-muted fs-12 d-block">
                         <i class="ti ti-clock-dollar me-1 text-warning"></i>Saldo por cobrar
                     </span>
-                    <h5 class="fw-semibold mb-0 mt-1">@Money.Format(Data.Finance.Outstanding)</h5>
+                    <h5 class="fw-semibold mb-0 mt-1 property-full-number">@Money.Format(Data.Finance.Outstanding)</h5>
                     <span class="text-muted fs-11">
                         Pendiente en reservas vivas. No depende del periodo
                     </span>
@@ -186,7 +96,7 @@
                     <span class="text-muted fs-12 d-block">
                         <i class="ti ti-ticket me-1 text-info"></i>Descuentos por cupones
                     </span>
-                    <h5 class="fw-semibold mb-0 mt-1">@Money.Format(Data.Finance.Discounts)</h5>
+                    <h5 class="fw-semibold mb-0 mt-1 property-full-number">@Money.Format(Data.Finance.Discounts)</h5>
                     <span class="text-muted fs-11">@CouponCaption</span>
                 </div>
             </div>
@@ -196,7 +106,7 @@
                     <span class="text-muted fs-12 d-block">
                         <i class="ti ti-arrow-back-up me-1 text-danger"></i>Reembolsos
                     </span>
-                    <h5 class="fw-semibold mb-0 mt-1">@Money.Format(Data.Finance.Refunded)</h5>
+                    <h5 class="fw-semibold mb-0 mt-1 property-full-number">@Money.Format(Data.Finance.Refunded)</h5>
                     <span class="text-muted fs-11">
                         Devuelto con fecha dentro del periodo
                     </span>
@@ -219,56 +129,37 @@
 </div>
 
 @code {
-    [Parameter, EditorRequired]
-    public ReportData Data { get; set; } = ReportData.Empty(default);
+    [Parameter, EditorRequired] public ReportData Data { get; set; } = ReportData.Empty(default);
 
-    /// <summary>
-    /// La barra más alta del periodo, que fija la escala.
-    /// </summary>
-    /// <remarks>
-    /// Se mide contra el mayor de los dos conceptos por separado y no contra
-    /// el total del tramo: las dos barras van una al lado de la otra, no
-    /// apiladas, así que lo que tiene que caber es la más alta de las dos.
-    /// </remarks>
-    private decimal Peak =>
-        Data.Buckets.Count == 0
-            ? 0m
-            : Data.Buckets.Max(b => Math.Max(b.Lodging, b.Addons));
-
+    private IReadOnlyList<PropertyChartSeries> RevenueSeries =>
+    [
+        new("Hospedaje", "#0f7b75", Data.Buckets.Select(b => new PropertyChartPoint(b.Label, b.Lodging, "#0f7b75")).ToArray()),
+        new("Extras", "#f59e0b", Data.Buckets.Select(b => new PropertyChartPoint(b.Label, b.Addons, "#f59e0b")).ToArray())
+    ];
+    private IReadOnlyList<PropertyChartPoint> PaymentPoints => Data.Methods
+        .Select(m => new PropertyChartPoint(m.Label, m.Net, m.Net < 0m ? "#ef4444" : "#0f7b75")).ToArray();
+    private IReadOnlyList<PropertyMetricSummary.Item> RevenueSummary =>
+    [
+        new("Hospedaje", Money.Format(Data.Buckets.Sum(b => b.Lodging))),
+        new("Extras", Money.Format(Data.Buckets.Sum(b => b.Addons))),
+        new("Total del periodo", Money.Format(Data.Buckets.Sum(b => b.Total)))
+    ];
     private string BucketCaption => Data.Bucket switch
     {
         BucketSize.Daily => "Por día",
         BucketSize.Weekly => "Por semana",
         _ => "Por mes"
     };
-
+    private string BucketDetailLabel => Data.Bucket switch
+    {
+        BucketSize.Daily => "día",
+        BucketSize.Weekly => "semana",
+        _ => "mes"
+    };
     private string CouponCaption => Data.Finance.CouponBookings switch
     {
         0 => "Ninguna reserva del periodo usó cupón",
         1 => "1 reserva del periodo usó cupón",
         var n => $"{n:N0} reservas del periodo usaron cupón"
     };
-
-    private string Height(decimal amount)
-    {
-        if (Peak <= 0m)
-            return "0%";
-
-        var pct = (double)(amount / Peak) * 100d;
-
-        return pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
-    }
-
-    /// <summary>
-    /// Deja un hilo visible a lo que no es cero.
-    /// </summary>
-    /// <remarks>
-    /// Una semana con cien pesos de extras contra una con cincuenta mil de
-    /// hospedaje daría una barra de medio píxel, que se lee como «no hubo».
-    /// Dos píxeles dicen «hubo, pero poco», que es la verdad.
-    /// </remarks>
-    private static string MinHeight(decimal amount) => amount > 0m ? "2px" : "0";
-
-    private static string Tooltip(RevenueBucket bucket) =>
-        $"{bucket.Hint} · hospedaje {Money.Format(bucket.Lodging)} · extras {Money.Format(bucket.Addons)}";
 }

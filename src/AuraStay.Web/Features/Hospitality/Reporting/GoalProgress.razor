@@ -1,0 +1,11 @@
+<div class="d-flex align-items-center gap-2">
+    <div class="progress flex-grow-1 staff-goal-progress" role="progressbar" aria-label="@Label" aria-valuenow="@Value" aria-valuemin="0" aria-valuemax="100">
+        <div class="progress-bar bg-@TeamGoalRules.Tone(TeamGoalRules.Status(Value))" style="width: @(Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+    </div>
+    <strong class="fs-12">@TeamGoalRules.Percent(Value)</strong>
+</div>
+
+@code {
+    [Parameter] public decimal Value { get; set; }
+    [Parameter] public string Label { get; set; } = "Avance de la meta";
+}

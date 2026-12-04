@@ -269,7 +269,8 @@ namespace AuraStay.Web
             builder.Services.AddScoped<SessionUser>();
 
             // ── Slices de dominio ──
-            builder.Services.AddSingleton<PricingEngineMock>();      // sin estado
+            // El motor de cotización del alta es estático (BookingQuoteEngine):
+            // no se registra.
 
             // Reservaciones ya no lee del mock: lee y escribe en SQL Server. La
             // vista inyecta IBookingStore, asi que pasar de uno a otro es esta

@@ -16,7 +16,7 @@
 @if (_feedback is not null) { <div class="offline-toast toast show border-0" role="status" aria-live="polite"><div class="toast-header"><i class="ri-information-line text-primary me-2" aria-hidden="true"></i><strong class="me-auto">AuraStay</strong><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _feedback = null"></button></div><div class="toast-body">@_feedback</div></div> }
 <div class="row g-3 mb-3">@foreach (var item in Kpis) { <div class="col-xl-3 col-sm-6" @key="item.Title"><OfflineKpi Title="@item.Title" Value="@item.Value" Caption="@item.Caption" Icon="@item.Icon" Color="@item.Color" Motion="@item.Motion" Active="@item.Active" /></div> }</div>
 <NetworkTopology Snapshot="@_snapshot" />
-<ul class="nav nav-tabs mb-3 offline-tabs" role="tablist" aria-label="Configuración de continuidad">@for (var i = 0; i < Tabs.Length; i++) { var index = i; <li class="nav-item" role="presentation"><button type="button" id="@($"offline-tab-{i}")" class="nav-link @(_tab == i ? "active" : "")" role="tab" aria-selected="@(_tab == i)" aria-controls="@($"offline-panel-{i}")" @onclick="() => _tab = index"><i class="@Tabs[i].Icon me-1" aria-hidden="true"></i>@Tabs[i].Title @if (i == 1 && _snapshot.Pending > 0) { <span class="badge bg-warning-transparent ms-1">@_snapshot.Pending</span> }</button></li> }</ul>
+<AppTabs TValue="int" Id="offline-tabs" Label="Configuración de continuidad" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" />
 <div role="tabpanel" id="offline-panel-0" aria-labelledby="offline-tab-0" hidden="@(_tab != 0)"><OperationSettings Draft="@_draft" Busy="@_busy" OnSave="SaveAsync" OnProbe="ProbeLanAsync" /><GuestContinuity Snapshot="@_snapshot" /></div>
 <div role="tabpanel" id="offline-panel-1" aria-labelledby="offline-tab-1" hidden="@(_tab != 1)"><SyncQueue Items="@_snapshot.Events" CanSend="@_snapshot.CanSend" Busy="@_busy" OnRetry="RetryAsync" OnDetail="ShowDetail" /></div>
 <div role="tabpanel" id="offline-panel-2" aria-labelledby="offline-tab-2" hidden="@(_tab != 2)"><LocalStorage Draft="@_draft" Snapshot="@_snapshot" Busy="@_busy" OnSave="SaveAsync" OnProbe="ProbeDiskAsync" OnBackup="BackupAsync" OnPrint="PrintAsync" OnCsv="ExportCsvAsync" OnDownload="DownloadBackupAsync" /></div>
@@ -30,6 +30,8 @@
 }
 
 @code {
+    private IReadOnlyList<TabOption<int>> UnifiedTabs => Tabs.Select((tab, index) => new TabOption<int>(index, tab.Title, tab.Icon, Id: $"offline-tab-{index}", PanelId: $"offline-panel-{index}", Count: index == 1 && _snapshot.Pending > 0 ? _snapshot.Pending : null)).ToArray();
+
     private readonly OfflineMockService _store = new();
     private readonly CancellationTokenSource _lifetime = new();
     private OfflineSnapshot _snapshot = new(new(), true, [], [], 184);

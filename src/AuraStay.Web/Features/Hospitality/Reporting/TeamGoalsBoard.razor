@@ -1,0 +1,117 @@
+<section class="staff-goals" aria-label="Metas del personal y gerencia">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+        <div><h6 class="mb-1">Metas del Personal y Gerencia</h6><span class="text-muted fs-12">Objetivos operativos · <span class="badge bg-info-transparent">Datos de demostración</span> · Cambios en memoria durante esta visita.</span></div>
+        <div class="d-flex align-items-center gap-2"><label for="team-goals-month" class="form-label mb-0 fs-12">Periodo mensual</label><input id="team-goals-month" type="month" class="form-control form-control-sm staff-goal-month" value="@_month.ToString("yyyy-MM")" @onchange="ChangeMonth" /></div>
+    </div>
+
+    @if (_toast is not null)
+    {
+        <div class="toast show staff-goal-toast" role="status" aria-live="polite" aria-atomic="true"><div class="toast-body d-flex align-items-center justify-content-between gap-3"><span><i aria-hidden="true" class="ri-checkbox-circle-line text-success me-1"></i>@_toast</span><button type="button" class="btn-close flex-shrink-0" aria-label="Cerrar confirmación" @onclick="() => _toast = null"></button></div></div>
+    }
+
+    <div class="row g-3 mb-3">
+        <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100"><div class="card-body d-flex align-items-center gap-3"><span class="avatar avatar-md avatar-rounded bg-primary-transparent"><i aria-hidden="true" class="ri-team-line fs-5"></i></span><div><span class="text-muted fs-12">Personal evaluado</span><h5 class="mb-0">@Rows.Count integrantes</h5><span class="fs-11 text-muted">Con metas activas en el alcance</span></div></div></div></div>
+        <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100"><div class="card-body d-flex align-items-center gap-3"><span class="text-primary"><GoalDonut Value="GlobalProgress" Label="Cumplimiento global del equipo" /></span><div><span class="text-muted fs-12">Cumplimiento global del equipo</span><h5 class="mb-0">@(VisibleGoals.Count == 0 ? "—" : TeamGoalRules.Percent(GlobalProgress))</h5><span class="fs-11 text-muted">Promedio ponderado de objetivos</span></div></div></div></div>
+        <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100"><div class="card-body d-flex align-items-center gap-3"><span class="avatar avatar-md avatar-rounded bg-warning-transparent"><i aria-hidden="true" class="ri-alarm-warning-line fs-5"></i></span><div><span class="text-muted fs-12">En riesgo / Fuera de meta</span><h5 class="mb-0">@VisibleGoals.Count(g => g.Status != GoalStatus.Achieved) objetivos en alerta</h5><span class="fs-11 text-muted">Requieren seguimiento</span></div></div></div></div>
+        <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100"><div class="card-body d-flex align-items-center gap-3"><span class="avatar avatar-md avatar-rounded bg-success-transparent"><i aria-hidden="true" class="ri-medal-line fs-5"></i></span><div><span class="text-muted fs-12">Mejor desempeño del mes</span><h6 class="mb-1">@(Ranking.FirstOrDefault()?.Member.Name ?? "Sin datos") · @(Ranking.Count == 0 ? "—" : TeamGoalRules.Percent(Ranking[0].Progress))</h6><span class="fs-11 text-muted">@(Ranking.FirstOrDefault()?.Member.Role ?? "Asigna metas para comenzar")</span></div></div></div></div>
+    </div>
+
+    <div class="card custom-card mb-3"><div class="card-body py-3">
+        <div class="staff-goal-filters">
+            <div><label class="visually-hidden" for="team-goals-search">Buscar colaborador o meta</label><input id="team-goals-search" class="form-control form-control-sm" type="search" placeholder="Buscar colaborador o meta…" @bind="_search" @bind:event="oninput" maxlength="120" /></div>
+            <div><label class="visually-hidden" for="team-goals-area">Puesto / Área</label><select id="team-goals-area" class="form-select form-select-sm" @bind="_area"><option value="">Puesto / Área: Todos</option>@foreach (var area in Enum.GetValues<TeamArea>()) { <option value="@area">@AreaLabel(area)</option> }</select></div>
+            <div><label class="visually-hidden" for="team-goals-status">Semáforo</label><select id="team-goals-status" class="form-select form-select-sm" @bind="_status"><option value="">Semáforo: Todos</option>@foreach (var status in Enum.GetValues<GoalStatus>()) { <option value="@status">@TeamGoalRules.Label(status)</option> }</select></div>
+            <div><label class="visually-hidden" for="team-goals-origin">Tipo de métrica</label><select id="team-goals-origin" class="form-select form-select-sm" @bind="_origin"><option value="">Tipo de métrica: Todas</option><option value="Automatic">Automáticas (Sistema)</option><option value="Manual">Manuales / Gerenciales</option></select></div>
+            <button type="button" class="btn btn-light btn-sm" title="Limpiar filtros" aria-label="Limpiar filtros del personal" @onclick="ClearFilters"><i aria-hidden="true" class="ri-filter-off-line"></i></button>
+        </div>
+        <p class="text-muted fs-11 mt-2 mb-0">Tabla, indicadores y ranking según los filtros. Semáforo: cumplido ≥ 90% · en riesgo ≥ 75% · fuera de meta &lt; 75%. Prioridad alta pesa doble.</p>
+    </div></div>
+
+    <div class="row g-3">
+        <div class="col-lg-8"><div class="card custom-card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center"><h6 class="card-title mb-0">Personal y cumplimiento</h6><span class="text-muted fs-12">@_month.ToString("MMMM yyyy", TeamGoalRules.Culture)</span></div>
+            <div class="table-responsive"><table class="table table-hover align-middle mb-0 staff-goal-table"><thead><tr><th scope="col">Colaborador / Puesto</th><th scope="col">Metas asignadas</th><th scope="col">Indicador clave</th><th scope="col">Avance general</th><th scope="col">Semáforo</th><th scope="col">Acciones</th></tr></thead><tbody>
+                @foreach (var row in Rows)
+                {
+                    <tr @key="row.Member.Id">
+                        <td><div class="d-flex gap-2 align-items-center"><span class="avatar avatar-sm avatar-rounded bg-@row.Member.Tone-transparent flex-shrink-0">@row.Member.Initials</span><div><strong class="d-block">@row.Member.Name</strong><span class="d-block fs-11 text-muted">@row.Member.Role</span><span class="badge bg-@row.Member.Tone-transparent mt-1">@row.Member.AreaLabel</span></div></div></td>
+                        <td class="fs-12">@row.Goals.Count(g => g.Status == GoalStatus.Achieved) de @row.Goals.Count cumplidas</td>
+                        <td class="fs-12 staff-goal-key">@string.Join(" · ", row.Goals.Where(g => g.Origin == GoalOrigin.Automatic).Take(2).Select(g => $"{g.Title}: {TeamGoalRules.Number(g.Actual, g.Unit)}"))@if (row.Goals.All(g => g.Origin == GoalOrigin.Manual)) { <span>@row.Goals[0].Title: @TeamGoalRules.Number(row.Goals[0].Actual, row.Goals[0].Unit)</span> }</td>
+                        <td><GoalProgress Value="row.Progress" Label="@($"Avance de {row.Member.Name}")" /></td>
+                        <td><span class="badge bg-@TeamGoalRules.Tone(TeamGoalRules.Status(row.Progress))-transparent">@TeamGoalRules.Label(TeamGoalRules.Status(row.Progress))</span></td>
+                        <td><div class="d-flex flex-column align-items-start gap-1"><button type="button" class="btn btn-sm btn-primary-light text-nowrap" aria-label="@($"Ver metas de {row.Member.Name}")" @onclick="() => _selected = row.Member">Ver metas</button><button type="button" class="btn btn-sm btn-light text-nowrap" aria-label="@($"Agregar meta a {row.Member.Name}")" @onclick="() => Assign(row.Member.Id)"><i aria-hidden="true" class="ri-add-line"></i> Meta</button></div></td>
+                    </tr>
+                }
+                @if (Rows.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center py-5"><i aria-hidden="true" class="ri-search-line fs-3 text-muted"></i><p class="mb-2">No hay metas para este periodo y filtros.</p><button type="button" class="btn btn-sm btn-light me-2" @onclick="ClearFilters">Limpiar filtros</button><button type="button" class="btn btn-sm btn-primary" @onclick="() => Assign()">Asignar meta</button></td></tr>
+                }
+            </tbody></table></div>
+        </div></div>
+        <div class="col-lg-4">
+            <div class="card custom-card"><div class="card-header"><h6 class="card-title mb-0">Cumplimiento por integrante</h6></div><div class="card-body">
+                @foreach (var row in Ranking)
+                {
+                    <div class="mb-3"><div class="d-flex justify-content-between gap-2 mb-1"><button type="button" class="btn btn-link p-0 text-start fs-12 text-body" @onclick="() => _selected = row.Member">@row.Member.Name</button><span class="text-muted fs-11">@row.Member.AreaLabel</span></div><GoalProgress Value="row.Progress" Label="@($"Cumplimiento de {row.Member.Name}")" /></div>
+                }
+                @if (Ranking.Count == 0) { <p class="text-muted fs-12 mb-0">Sin integrantes en este alcance.</p> }
+            </div></div>
+            <div class="card custom-card"><div class="card-header"><h6 class="card-title mb-0">Seguimiento prioritario</h6></div><div class="card-body">
+                @foreach (var goal in Alerts)
+                {
+                    var member = State.Members.Single(m => m.Id == goal.MemberId);
+                    <div class="staff-goal-alert mb-3 border-start border-3 border-@TeamGoalRules.Tone(goal.Status) ps-3"><strong class="fs-12">@member.Name</strong><p class="fs-12 mb-1">@goal.Title: @TeamGoalRules.Number(goal.Actual, goal.Unit) <span class="text-muted">(Meta: @(goal.Rule == GoalRule.Minimum ? "≥" : "≤") @TeamGoalRules.Number(goal.Target, goal.Unit))</span></p><button type="button" class="btn btn-link p-0 fs-12" @onclick="() => _selected = member">Revisar metas <i aria-hidden="true" class="ri-arrow-right-line"></i></button></div>
+                }
+                @if (Alerts.Count == 0) { <p class="text-muted fs-12 mb-0"><i aria-hidden="true" class="ri-checkbox-circle-line text-success me-1"></i>Sin alertas automáticas en este alcance.</p> }
+            </div></div>
+        </div>
+    </div>
+</section>
+
+@if (_editing is not null)
+{
+    <TeamGoalEditor State="State" Draft="_editing" Month="_month" IsNew="_isNew" OnClose="CloseEditor" OnSaved="Saved" />
+}
+else if (_selected is not null)
+{
+    <TeamGoalDetail State="State" Member="_selected" Month="_month" OnClose="() => _selected = null" OnAdd="() => Assign(_selected.Id)" OnEdit="Edit" OnChanged="Notify" />
+}
+
+@code {
+    [Parameter, EditorRequired] public TeamGoalsState State { get; set; } = default!;
+    private DateOnly _month { get => State.ActiveMonth; set => State.ActiveMonth = value; }
+    private string _search = "";
+    private TeamArea? _area;
+    private GoalStatus? _status;
+    private GoalOrigin? _origin;
+    private string? _toast;
+    private TeamMember? _selected;
+    private StaffGoal? _editing;
+    private bool _isNew;
+    private sealed record PersonRow(TeamMember Member, List<StaffGoal> Goals)
+    {
+        public decimal Progress => TeamGoalRules.Average(Goals);
+    }
+    private List<StaffGoal> VisibleGoals => State.Goals.Where(g => g.ActiveIn(_month))
+        .Where(g => !_origin.HasValue || g.Origin == _origin).Where(g => !_status.HasValue || g.Status == _status)
+        .Where(g => !_area.HasValue || State.Members.Single(m => m.Id == g.MemberId).Area == _area)
+        .Where(g => string.IsNullOrWhiteSpace(_search) || g.Title.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase) || State.Members.Single(m => m.Id == g.MemberId).Name.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase)).ToList();
+    private List<PersonRow> Rows => VisibleGoals.GroupBy(g => g.MemberId).Select(group => new PersonRow(State.Members.Single(m => m.Id == group.Key), group.ToList())).ToList();
+    private List<PersonRow> Ranking => Rows.OrderByDescending(r => r.Progress).ThenBy(r => r.Member.Name).ToList();
+    private List<StaffGoal> Alerts => VisibleGoals.Where(g => g.Origin == GoalOrigin.Automatic && g.Status != GoalStatus.Achieved).OrderBy(g => g.Progress).ThenByDescending(g => g.Priority).Take(3).ToList();
+    private decimal GlobalProgress => TeamGoalRules.Average(VisibleGoals);
+    private static string AreaLabel(TeamArea area) => area switch { TeamArea.Management => "Gerencia", TeamArea.Reception => "Recepción", _ => "Operación y Bodega" };
+    private void ClearFilters() { _search = ""; _area = null; _status = null; _origin = null; }
+    private void ChangeMonth(ChangeEventArgs args)
+    {
+        if (DateOnly.TryParseExact($"{args.Value}-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var month)) _month = month;
+    }
+    public void Assign(int? memberId = null)
+    {
+        _editing = State.Draft(memberId ?? State.Members[0].Id, _month); _isNew = true;
+    }
+    private void Edit(StaffGoal goal) { _editing = goal.Copy(); _isNew = false; }
+    private void CloseEditor() => _editing = null;
+    private void Saved(string message) { _editing = null; Notify(message); }
+    private void Notify(string message) => _toast = message;
+}

@@ -1,0 +1,11 @@
+<dl class="property-metric-summary">
+    @foreach (var item in Items)
+    {
+        <div><dt>@item.Label</dt><dd class="property-full-number">@item.Value</dd></div>
+    }
+</dl>
+
+@code {
+    [Parameter] public IReadOnlyList<Item> Items { get; set; } = [];
+    public sealed record Item(string Label, string Value);
+}

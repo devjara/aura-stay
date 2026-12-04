@@ -39,28 +39,9 @@
                         </div>
                     }
 
-                    <ul class="nav nav-tabs mb-3" role="tablist">
-                        <li class="nav-item" role="presentation">
-                            <button type="button" role="tab"
-                                    class="nav-link @(_tab == VenueTab.General ? "active" : "")"
-                                    aria-selected="@(_tab == VenueTab.General)"
-                                    @onclick="() => _tab = VenueTab.General">
-                                <i class="ti ti-info-circle me-1"></i>Datos generales
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button type="button" role="tab"
-                                    class="nav-link @(_tab == VenueTab.Schedules ? "active" : "")"
-                                    aria-selected="@(_tab == VenueTab.Schedules)"
-                                    @onclick="() => _tab = VenueTab.Schedules">
-                                <i class="ti ti-clock-hour-4 me-1"></i>Horarios por turno
-                                <span class="badge bg-primary-transparent ms-1 fs-10 fw-normal">
-                                    @_shifts.Count
-                                </span>
-                            </button>
-                        </li>
-                    </ul>
+                    <AppTabs TValue="VenueTab" Id="venue-tabs" Label="Datos del centro de consumo" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" />
 
+                    <div id="venue-panel" role="tabpanel" aria-labelledby="@($"venue-tabs-tab-{(_tab == VenueTab.General ? 0 : 1)}")">
                     @* ═══════════ 1. Datos generales ═══════════ *@
                     @if (_tab == VenueTab.General)
                     {
@@ -277,6 +258,7 @@
                     }
                 </div>
 
+                </div>
                 <div class="modal-footer justify-content-between">
                     <span class="text-muted fs-11">
                         Los cambios se guardan en los dos apartados a la vez.
@@ -298,6 +280,11 @@
 }
 
 @code {
+    private IReadOnlyList<TabOption<VenueTab>> UnifiedTabs => [
+        new(VenueTab.General, "Datos generales", "ti ti-info-circle", PanelId: "venue-panel"),
+        new(VenueTab.Schedules, "Horarios por turno", "ti ti-clock-hour-4", PanelId: "venue-panel", Count: _shifts.Count)
+    ];
+
     private static readonly string[] DressCodes =
     [
         "Casual",

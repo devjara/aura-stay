@@ -4,13 +4,14 @@
 @using AuraStay.Web.Common.Ui
 @using FlatpickrBlazor
 @using FlatpickrBlazor.Components
-@inject PricingEngineMock Pricing
+@inject BookingService PricingSource
 
 @*
     Alta asistida en recepción, en 2 columnas.
 
-    La columna derecha nunca es editable: el total lo calcula PricingEngineMock,
-    igual que haría la web pública. Recepción elige qué vender, no cuánto cuesta.
+    La columna derecha nunca es editable: el total lo calcula BookingQuoteEngine
+    con las reglas de tarifa de la propiedad, el mismo criterio que el simulador
+    de tarifas. Recepción elige qué vender, no cuánto cuesta.
 
     Las fechas usan el calendario del tema (Flatpickr) en modo rango: en un hotel
     se piensa en estancias, no en dos fechas sueltas.
@@ -366,7 +367,11 @@
                                         </div>
                                     </div>
                                     <div class="card-body">
-                                        @if (!_quote.IsValid)
+                                        @if (_pricingError is not null)
+                                        {
+                                            <p class="text-danger fs-12 mb-0" role="alert">@_pricingError</p>
+                                        }
+                                        else if (!_quote.IsValid)
                                         {
                                             <p class="text-muted fs-12 mb-0">
                                                 Elige unidad y fechas para ver la cotización.
@@ -381,6 +386,17 @@
                                                     </span>
                                                     <span>@Money.FormatExact(_quote.RoomSubtotal)</span>
                                                 </li>
+                                                @if (RuledNights.Count > 0)
+                                                {
+                                                    @* Por qué el promedio no es la tarifa base: qué regla puso cada precio. *@
+                                                    @foreach (var group in RuledNights.GroupBy(n => (n.RuleName, n.Rate)))
+                                                    {
+                                                        <li class="d-flex justify-content-between mb-1 ps-2 text-muted fs-11">
+                                                            <span>@group.Key.RuleName · @group.Count() @(group.Count() == 1 ? "noche" : "noches")</span>
+                                                            <span>@Money.Format(group.Key.Rate)</span>
+                                                        </li>
+                                                    }
+                                                }
                                                 @if (_quote.AddonsTotal > 0)
                                                 {
                                                     <li class="d-flex justify-content-between mb-2">
@@ -601,6 +617,13 @@
     private NewBookingDraft _draft = new();
     private List<AddonOption> _addonOptions = [];
     private PricingQuote _quote = PricingQuote.Empty;
+    private IReadOnlyList<AuraStay.Web.Features.Hospitality.RateRules.Models.RateRule>? _rateRules;
+    private decimal _taxRate = 0.16m;
+    private string? _pricingError;
+
+    /// <summary>Noches que fijó una regla y no la tarifa base, para explicarlas.</summary>
+    private IReadOnlyList<QuotedNight> RuledNights =>
+        [.. _quote.NightRates.Where(n => n.RuleName != BookingQuoteEngine.BaseRateName)];
     private FlatpickrOptions _stayOptions = new();
 
     /// <summary>Cómo fue el último intento de alta. Se enseña dentro del modal.</summary>
@@ -660,6 +683,22 @@
             // anterior es una fuente clásica de reservas duplicadas.
             if (!_overlay.IsMounted)
             {
+                // Reglas e impuesto se releen en cada apertura: una temporada
+                // creada hace un minuto tiene que cotizar ya.
+                try
+                {
+                    _rateRules = await PricingSource.GetRateRulesAsync();
+                    _taxRate = await PricingSource.GetTaxRateAsync();
+                    _pricingError = null;
+                }
+                catch (Exception)
+                {
+                    // Sin reglas no se cotiza: un precio de tarifa base dicho
+                    // como si fuera el bueno es peor que no dejar guardar.
+                    _rateRules = null;
+                    _pricingError = "No se pudieron leer las tarifas de la propiedad. Cierra y vuelve a abrir el alta.";
+                }
+
                 ResetDraft();
                 _overlay.RequestOpen();
             }
@@ -975,12 +1014,16 @@
     {
         var unit = Units.FirstOrDefault(u => u.Name == _draft.UnitName);
 
-        _quote = Pricing.Quote(
-            unit,
-            _draft.CheckIn,
-            _draft.CheckOut,
-            SelectedAddons(),
-            ResolvedCoupon?.Percent ?? 0m);
+        _quote = _rateRules is null
+            ? PricingQuote.Empty
+            : BookingQuoteEngine.Quote(
+                _rateRules,
+                unit,
+                _draft.CheckIn,
+                _draft.CheckOut,
+                SelectedAddons(),
+                ResolvedCoupon?.Percent ?? 0m,
+                _taxRate);
 
         // El anticipo sugerido sale de la propiedad, no de una constante.
         if (_draft.RegisterDeposit && _quote.IsValid)
@@ -1073,7 +1116,7 @@
         // Todo el dinero lo pone WithQuote, de una vez y en un solo sitio.
         // Repartirlo entre varias asignaciones aquí es como se perdió el
         // descuento por estancia larga: el campo que falta no da error.
-        .WithQuote(_quote, ResolvedCoupon);
+        .WithQuote(_quote, ResolvedCoupon, _taxRate);
 
         var deposit = _draft.RegisterDeposit && _draft.DepositAmount > 0
             ? (_draft.DepositAmount, _draft.DepositMethod)

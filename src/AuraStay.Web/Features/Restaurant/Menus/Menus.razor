@@ -87,26 +87,9 @@
 
 <MenuKpiRow Kpis="_kpis" />
 
-<ul class="nav nav-tabs mb-3" role="tablist">
-    <li class="nav-item" role="presentation">
-        <button type="button" role="tab"
-                class="nav-link @(_tab == MenuTab.Venues ? "active" : "")"
-                aria-selected="@(_tab == MenuTab.Venues)"
-                @onclick="() => _tab = MenuTab.Venues">
-            <i class="ti ti-tools-kitchen-2 me-1"></i>Centros de consumo y horarios
-            <span class="badge bg-primary-transparent ms-1 fs-10 fw-normal">@_venues.Count</span>
-        </button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button type="button" role="tab"
-                class="nav-link @(_tab == MenuTab.Menu ? "active" : "")"
-                aria-selected="@(_tab == MenuTab.Menu)"
-                @onclick="GoToMenuTab">
-            <i class="ti ti-book me-1"></i>Carta digital y platillos
-        </button>
-    </li>
-</ul>
+<AppTabs TValue="MenuTab" Id="menu-tabs" Label="Restaurante y carta" Items="UnifiedTabs" Value="_tab" ValueChanged="ChangeMenuTab" />
 
+<div id="menu-panel" role="tabpanel" aria-labelledby="@($"menu-tabs-tab-{(_tab == MenuTab.Venues ? 0 : 1)}")">
 @if (_loading)
 {
     <div class="card custom-card">
@@ -231,6 +214,7 @@ else
     </div>
 }
 
+</div>
 <VenueModal IsOpen="_showVenueModal"
             Editing="_editingVenue"
             StartOnSchedules="_venueModalOnSchedules"
@@ -249,6 +233,12 @@ else
              OnClose="() => _showQr = false" />
 
 @code {
+    private IReadOnlyList<TabOption<MenuTab>> UnifiedTabs => [
+        new(MenuTab.Venues, "Centros de consumo y horarios", "ti ti-tools-kitchen-2", PanelId: "menu-panel", Count: _venues.Count),
+        new(MenuTab.Menu, "Carta digital y platillos", "ti ti-book", PanelId: "menu-panel")
+    ];
+    private void ChangeMenuTab(MenuTab value) { if (value == MenuTab.Menu) GoToMenuTab(); else _tab = value; }
+
     private enum MenuTab { Venues, Menu }
 
     private MenuTab _tab = MenuTab.Venues;

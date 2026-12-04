@@ -43,36 +43,9 @@
                     <DataAnnotationsValidator />
 
                     @* ─────────────── Pestañas ─────────────── *@
-                    <ul class="nav nav-tabs nav-tabs-header px-3 pt-2" role="tablist">
-                        @foreach (var tab in Tabs)
-                        {
-                            <li class="nav-item" role="presentation" @key="tab">
-                                <button type="button"
-                                        class="nav-link @(_tab == tab ? "active" : "")"
-                                        role="tab"
-                                        aria-selected="@(_tab == tab)"
-                                        @onclick="() => _tab = tab">
-                                    <i class="@TabIcon(tab) me-1"></i>@TabLabel(tab)
+                    <AppTabs TValue="UnitTab" Id="unit-tabs" Label="Datos de la unidad" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" Disabled="_saving" />
 
-                                    @if (tab == UnitTab.Gallery && _draft.Photos.Count > 0)
-                                    {
-                                        <span class="badge bg-primary-transparent ms-1 fs-10 fw-normal">
-                                            @_draft.Photos.Count
-                                        </span>
-                                    }
-
-                                    @if (tab == UnitTab.Amenities && _draft.AmenityIds.Count > 0)
-                                    {
-                                        <span class="badge bg-primary-transparent ms-1 fs-10 fw-normal">
-                                            @_draft.AmenityIds.Count
-                                        </span>
-                                    }
-                                </button>
-                            </li>
-                        }
-                    </ul>
-
-                    <div class="modal-body">
+                    <div id="unit-panel" class="modal-body" role="tabpanel" aria-labelledby="@($"unit-tabs-tab-{Array.IndexOf(Tabs, _tab)}")">
 
                         @if (_error is { } error)
                         {
@@ -493,6 +466,8 @@
 }
 
 @code {
+    private IReadOnlyList<TabOption<UnitTab>> UnifiedTabs => Tabs.Select(tab => new TabOption<UnitTab>(tab, TabLabel(tab), TabIcon(tab), PanelId: "unit-panel", Count: tab == UnitTab.Gallery && _draft.Photos.Count > 0 ? _draft.Photos.Count : tab == UnitTab.Amenities && _draft.AmenityIds.Count > 0 ? _draft.AmenityIds.Count : null)).ToArray();
+
     private static readonly UnitTab[] Tabs = Enum.GetValues<UnitTab>();
     private static readonly D.UnitStatus[] Statuses = Enum.GetValues<D.UnitStatus>();
 
