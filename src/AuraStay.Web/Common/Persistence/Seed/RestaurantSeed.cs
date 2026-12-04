@@ -35,14 +35,14 @@ public static class RestaurantSeed
 
     public static readonly IReadOnlyList<Venue> Venues =
     [
-        new(BrasaId, "Brasa & Mar", "Parrilla y Mar", "Resort Elegante", 48, "/assets/menus/brasa-y-mar.pdf", true,
+        new(BrasaId, "Brasa & Mar", "Parrilla y Mar", "Resort Elegante", 48, null, true,
             [
                 new VenueSchedule(MealPeriod.Lunch, EveryDay, At(13, 0), At(16, 30)),
                 new VenueSchedule(MealPeriod.Dinner, EveryDay, At(18, 30), At(23, 0))
             ],
             HasTableHistory: false),
 
-        new(OlivoId, "Olivo", "Mediterránea", "Casual Elegante", 36, "/assets/menus/olivo.pdf", true,
+        new(OlivoId, "Olivo", "Mediterránea", "Casual Elegante", 36, null, true,
             [
                 new VenueSchedule(MealPeriod.Lunch, EveryDay, At(13, 30), At(17, 0)),
                 new VenueSchedule(MealPeriod.Dinner, WednesdayToSunday, At(19, 0), At(23, 30))
@@ -50,11 +50,11 @@ public static class RestaurantSeed
             HasTableHistory: false),
 
         // Solo cena y cerrado lunes y martes: es el de plazas contadas.
-        new(KojiId, "Kōji", "Alta Cocina Asiática", "Resort Elegante", 24, "/assets/menus/koji.pdf", true,
+        new(KojiId, "Kōji", "Alta Cocina Asiática", "Resort Elegante", 24, null, true,
             [new VenueSchedule(MealPeriod.Dinner, WednesdayToSunday, At(19, 30), At(23, 0))],
             HasTableHistory: false),
 
-        new(AlbaId, "Terraza Alba", "Desayunos y Panadería", "Casual", 60, "/assets/menus/terraza-alba.pdf", true,
+        new(AlbaId, "Terraza Alba", "Desayunos y Panadería", "Casual", 60, null, true,
             [
                 new VenueSchedule(MealPeriod.Breakfast, EveryDay, At(7, 0), At(11, 30)),
                 new VenueSchedule(MealPeriod.Lunch, EveryDay, At(12, 30), At(17, 30))

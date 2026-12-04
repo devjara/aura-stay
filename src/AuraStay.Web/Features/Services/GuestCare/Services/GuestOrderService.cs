@@ -18,11 +18,10 @@ namespace AuraStay.Web.Features.Services.GuestCare.Services;
 /// se lee aquí.
 /// </para>
 /// <para>
-/// <b>El catálogo es una proyección de la carta y de los extras de la
-/// base</b> (<see cref="GuestCareCatalog"/>), desde el 4 de diciembre de 2026;
-/// antes salía de las maquetas. Cuando exista un catálogo propio de servicios,
-/// lo que cambia es esta proyección; las líneas de los pedidos ya guardados no,
-/// porque guardan copia del nombre y del precio.
+/// <b>El catálogo es la carta del restaurante más el catálogo propio de
+/// servicios</b> (<see cref="GuestCareCatalog"/>), los dos de la base desde el
+/// 4 de diciembre de 2026. Cambiarlo no toca los pedidos ya guardados: sus
+/// líneas guardan copia del nombre y del precio.
 /// </para>
 /// </remarks>
 public sealed class GuestOrderService(GuestPortalService portal, GuestOrderStore store,
@@ -45,9 +44,10 @@ public sealed class GuestOrderService(GuestPortalService portal, GuestOrderStore
         var property = propertyId ?? PropertyId;
         if (_catalog is not null && _catalogProperty == property) return _catalog;
 
-        var source = new PropertyMenuCatalog(dbFactory, property);
+        var menu = new PropertyMenuCatalog(dbFactory, property);
+        var services = await Catalog.Services.ServiceCatalogService.ActiveForAsync(dbFactory, property);
         _catalogProperty = property;
-        return _catalog = await GuestCareCatalog.BuildAsync(source, await source.AddonsAsync());
+        return _catalog = await GuestCareCatalog.BuildAsync(menu, services);
     }
 
     // ───────────────────────────── portal del huésped ─────────────────────────────

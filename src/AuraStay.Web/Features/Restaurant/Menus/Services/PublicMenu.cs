@@ -54,6 +54,49 @@ public sealed class PublicMenuReader(IDbContextFactory<AppDbContext> factory)
     }
 }
 
+/// <summary>El PDF de la carta, listo para servirse.</summary>
+public sealed record MenuPdfFile(string FileName, byte[] Content);
+
+/// <summary>
+/// El PDF de la carta, para la ruta <c>/menu/{id}/pdf</c>.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Sin sesión se sirve el de un restaurante <b>activo</b>, igual que la carta
+/// pública. Con sesión del personal, también el de uno apagado: quien lo acaba
+/// de subir a un restaurante que abre el mes que viene tiene que poder verlo.
+/// </para>
+/// <para>
+/// El caso con sesión usa el contexto con filtro por propiedad, así que nadie
+/// ve el PDF de un restaurante de otra propiedad por adivinar su id.
+/// </para>
+/// </remarks>
+public static class MenuPdfEndpoint
+{
+    public static async Task<MenuPdfFile?> ReadAsync(Guid venueId, bool isStaff,
+        IDbContextFactory<AppDbContext> factory, AppDbContext scoped, CancellationToken ct)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+
+        var file = await (
+                from d in db.RestaurantMenuDocuments.IgnoreQueryFilters().AsNoTracking()
+                join r in db.Restaurants.IgnoreQueryFilters() on d.RestaurantId equals r.Id
+                where d.RestaurantId == venueId && r.IsActive && !r.IsDeleted
+                select new MenuPdfFile(d.FileName, d.Content))
+            .FirstOrDefaultAsync(ct);
+
+        if (file is not null || !isStaff)
+            return file;
+
+        return await (
+                from d in scoped.RestaurantMenuDocuments.AsNoTracking()
+                join r in scoped.Restaurants on d.RestaurantId equals r.Id
+                where d.RestaurantId == venueId
+                select new MenuPdfFile(d.FileName, d.Content))
+            .FirstOrDefaultAsync(ct);
+    }
+}
+
 /// <summary>
 /// El código QR de la carta, generado con QRCoder.
 /// </summary>
@@ -61,6 +104,9 @@ public static class MenuQr
 {
     /// <summary>La ruta de la carta pública de un restaurante, relativa a la raíz del sitio.</summary>
     public static string PathFor(Guid venueId) => $"menu/{venueId}";
+
+    /// <summary>La ruta del PDF de la carta, desde la raíz del sitio.</summary>
+    public static string PdfPathFor(Guid venueId) => $"/menu/{venueId}/pdf";
 
     /// <summary>
     /// El QR de una dirección como PNG en <c>data:</c>, listo para un

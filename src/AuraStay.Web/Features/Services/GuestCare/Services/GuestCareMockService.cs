@@ -31,7 +31,7 @@ public sealed class GuestCareMockService(IMenuCatalog menus, IBookingStore booki
     public async Task InitializeAsync(IReadOnlyList<InHouseStay>? stays = null)
     {
         if (_initialized) return;
-        _catalog.AddRange(await GuestCareCatalog.BuildAsync(menus, await bookings.GetAddonsAsync()));
+        _catalog.AddRange(await GuestCareCatalog.LegacyBuildAsync(menus, await bookings.GetAddonsAsync()));
 
         var today = DateOnly.FromDateTime(Now.ToLocalTime().DateTime);
         DateTimeOffset Checkout(int days) => new(today.AddDays(days).ToDateTime(new TimeOnly(12, 0), DateTimeKind.Local));

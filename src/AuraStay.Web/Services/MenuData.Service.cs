@@ -179,6 +179,12 @@ public class MenuDataService
                     title: "Atención al huésped",
                     path: "/services/guest-care",
                     icon: "ri-chat-heart-line"
+                ),
+                new MainMenuItems(
+                    type: "link",
+                    title: "Catálogo de servicios",
+                    path: "/services/catalog",
+                    icon: "ri-list-check-2"
                 )
             }
         ),

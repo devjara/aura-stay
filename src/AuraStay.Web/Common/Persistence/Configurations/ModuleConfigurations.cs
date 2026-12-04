@@ -260,6 +260,28 @@ public sealed class DishDietTagConfiguration : IEntityTypeConfiguration<DishDiet
     }
 }
 
+public sealed class RestaurantMenuDocumentConfiguration : IEntityTypeConfiguration<RestaurantMenuDocument>
+{
+    public void Configure(EntityTypeBuilder<RestaurantMenuDocument> b)
+    {
+        b.HasKey(x => x.RestaurantId);
+        b.Property(x => x.RestaurantId).ValueGeneratedNever();
+
+        b.Property(x => x.FileName).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Content).HasColumnType("varbinary(max)").IsRequired();
+        b.Property(x => x.UploadedAtUtc).HasColumnType("datetime2(3)");
+
+        b.HasIndex(x => x.PropertyId);
+
+        b.ToTable("RestaurantMenuDocuments", "restaurant", t =>
+            t.HasCheckConstraint("CK_RestaurantMenuDocuments_Size", "[SizeBytes] > 0 AND [SizeBytes] <= 10485760"));
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Restaurant>().WithOne().HasForeignKey<RestaurantMenuDocument>(x => x.RestaurantId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.UploadedByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public sealed class RestaurantReservationConfiguration : IEntityTypeConfiguration<RestaurantReservation>
 {
     public void Configure(EntityTypeBuilder<RestaurantReservation> b)

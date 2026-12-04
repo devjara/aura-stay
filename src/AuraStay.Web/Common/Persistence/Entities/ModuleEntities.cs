@@ -209,6 +209,34 @@ public class DishDietTag
     public AuraStay.Web.Features.Restaurant.Menus.Models.DietTag Tag { get; set; }
 }
 
+/// <summary>
+/// El PDF de la carta de un restaurante, guardado en la base.
+/// </summary>
+/// <remarks>
+/// <para>
+/// En la base y no en disco: la aplicación no tiene almacén de archivos, y
+/// un PDF en <c>wwwroot</c> no sobrevive a un despliegue ni se respalda con
+/// la base. Una carta pesa unos cientos de KB; el límite es 10 MB.
+/// </para>
+/// <para>
+/// Uno por restaurante: subir otro lo sustituye. Se sirve en
+/// <c>/menu/{id}/pdf</c>, sin sesión, igual que la carta pública.
+/// </para>
+/// </remarks>
+public class RestaurantMenuDocument
+{
+    public Guid RestaurantId { get; set; }
+    public Guid PropertyId { get; set; }
+
+    /// <summary>El nombre con que se subió, para descargarlo con el mismo.</summary>
+    public string FileName { get; set; } = "";
+
+    public byte[] Content { get; set; } = [];
+    public int SizeBytes { get; set; }
+    public DateTime UploadedAtUtc { get; set; }
+    public Guid? UploadedByUserId { get; set; }
+}
+
 /// <summary>Reserva de mesa.</summary>
 public class RestaurantReservation
 {

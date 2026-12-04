@@ -95,6 +95,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<RestaurantReservation> RestaurantReservations => Set<RestaurantReservation>();
     public DbSet<Dish> Dishes => Set<Dish>();
     public DbSet<DishDietTag> DishDietTags => Set<DishDietTag>();
+    public DbSet<RestaurantMenuDocument> RestaurantMenuDocuments => Set<RestaurantMenuDocument>();
 
     // notify
     public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();
@@ -121,6 +122,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<GuestPortalAccess> GuestPortalAccess => Set<GuestPortalAccess>();
     public DbSet<ServiceOrder> ServiceOrders => Set<ServiceOrder>();
     public DbSet<ServiceOrderLine> ServiceOrderLines => Set<ServiceOrderLine>();
+    public DbSet<ServiceCatalogItem> ServiceCatalogItems => Set<ServiceCatalogItem>();
     public DbSet<SupplyCount> SupplyCounts => Set<SupplyCount>();
     public DbSet<SupplyCountLine> SupplyCountLines => Set<SupplyCountLine>();
     public DbSet<StaffGoal> StaffGoals => Set<StaffGoal>();
@@ -176,6 +178,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         // reservas, pagos ni bitácoras.
         b.Entity<RateRule>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<Dish>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<RestaurantMenuDocument>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<ServiceCatalogItem>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<Guest>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<Booking>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<BookingLock>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);

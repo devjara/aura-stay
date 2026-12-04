@@ -2,6 +2,7 @@ using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Hospitality.Bookings.Models;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
 using AuraStay.Web.Features.Restaurant.Menus.Services;
+using AuraStay.Web.Features.Services.Catalog.Services;
 using AuraStay.Web.Features.Services.GuestCare.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,27 +13,42 @@ namespace AuraStay.Web.Features.Services.GuestCare.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Platillos disponibles de los restaurantes activos, servicios premium y las
-/// cinco asistencias rápidas. Las claves (<c>dish:{id}</c>,
-/// <c>addon:{nombre}</c>, <c>assist:{nombre}</c>) son las que guarda cada
-/// línea de pedido.
+/// Dos fuentes, cada una con su dueño. Los alimentos son los platillos
+/// disponibles de los restaurantes activos (<c>dish:{id}</c>). El resto es el
+/// catálogo propio de servicios (<c>service:{id}</c>, desde el 4 de
+/// diciembre de 2026): spa, asistencia y mantenimiento, que gerencia
+/// administra en su pantalla.
 /// </para>
 /// <para>
-/// No es el catálogo propio de servicios (pendiente 8 de la bitácora): es una
-/// proyección de la carta y de los extras. Las líneas de pedido copian nombre
-/// y precio, así que cambiar esto no reescribe pedidos ya guardados.
+/// Antes los servicios se proyectaban de los extras de reserva y de cinco
+/// asistencias escritas en el código. Esas claves viejas (<c>addon:…</c> y
+/// <c>assist:…</c>) siguen en las líneas de los pedidos ya guardados, que
+/// guardan copia de clave, nombre y precio. Nadie las vuelve a leer del
+/// catálogo.
 /// </para>
 /// </remarks>
 public static class GuestCareCatalog
 {
     public static async Task<IReadOnlyList<CareCatalogItem>> BuildAsync(
+        IMenuCatalog menus, IReadOnlyList<ServiceItem> services)
+    {
+        var catalog = new List<CareCatalogItem>(await DishesAsync(menus));
+        catalog.AddRange(ServiceCatalogRules.ToCatalog(services));
+        return catalog;
+    }
+
+    /// <summary>
+    /// La proyección anterior: platillos, extras de reserva como spa y cinco
+    /// asistencias fijas.
+    /// </summary>
+    /// <remarks>
+    /// Solo la usa <c>GuestCareMockService</c>, que existe para las pruebas y
+    /// conserva sus pedidos de ejemplo con las claves de entonces.
+    /// </remarks>
+    public static async Task<IReadOnlyList<CareCatalogItem>> LegacyBuildAsync(
         IMenuCatalog menus, IReadOnlyList<BookingAddon> addons)
     {
-        var catalog = new List<CareCatalogItem>();
-
-        foreach (var venue in (await menus.VenuesAsync()).Where(x => x.IsActive))
-            foreach (var dish in (await menus.DishesAsync(venue.Id)).Where(x => x.IsAvailableToday))
-                catalog.Add(new("dish:" + dish.Id, dish.Name, dish.Price, CareCategory.Food, "Cocina", venue.Name));
+        var catalog = new List<CareCatalogItem>(await DishesAsync(menus));
 
         foreach (var addon in addons)
             catalog.Add(new("addon:" + addon.Name, addon.Name == "Masaje en suite" ? "Masaje relajante 60 min" : addon.Name,
@@ -44,10 +60,21 @@ public static class GuestCareCatalog
 
         return catalog;
     }
+
+    private static async Task<IReadOnlyList<CareCatalogItem>> DishesAsync(IMenuCatalog menus)
+    {
+        var dishes = new List<CareCatalogItem>();
+
+        foreach (var venue in (await menus.VenuesAsync()).Where(x => x.IsActive))
+            foreach (var dish in (await menus.DishesAsync(venue.Id)).Where(x => x.IsAvailableToday))
+                dishes.Add(new("dish:" + dish.Id, dish.Name, dish.Price, CareCategory.Food, "Cocina", venue.Name));
+
+        return dishes;
+    }
 }
 
 /// <summary>
-/// La carta y los extras de una propiedad concreta, sin pedir permisos.
+/// La carta de una propiedad concreta, sin pedir permisos.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -55,11 +82,6 @@ public static class GuestCareCatalog
 /// global por propiedad no tiene sesión de la que sacarla. Por eso la propiedad
 /// es explícita y las consultas ignoran el filtro: <b>solo lectura</b>, y solo
 /// lo que el huésped puede pedir.
-/// </para>
-/// <para>
-/// Sustituye, para este uso, a <c>MenuMockService</c> y a los extras de
-/// <c>BookingMockService</c>: antes el portal ofrecía la carta y los extras de
-/// la maqueta, no los de la base.
 /// </para>
 /// </remarks>
 public sealed class PropertyMenuCatalog(IDbContextFactory<AppDbContext> factory, Guid propertyId) : IMenuCatalog
@@ -89,17 +111,5 @@ public sealed class PropertyMenuCatalog(IDbContextFactory<AppDbContext> factory,
 
         return [.. rows.Select(d => new Dish(d.Id, d.RestaurantId, d.Name, d.Description, d.Category, d.Price,
             [.. d.Tags.Select(t => t.Tag)], d.PhotoUrl, d.IsAvailableToday))];
-    }
-
-    /// <summary>Los servicios premium activos de la propiedad, de <c>core.Addons</c>.</summary>
-    public async Task<IReadOnlyList<BookingAddon>> AddonsAsync()
-    {
-        await using var db = await factory.CreateDbContextAsync();
-
-        return await db.Addons.IgnoreQueryFilters().AsNoTracking()
-            .Where(a => a.PropertyId == propertyId && a.IsActive && !a.IsDeleted)
-            .OrderBy(a => a.Name)
-            .Select(a => new BookingAddon(a.Name, a.Price, 1))
-            .ToListAsync();
     }
 }

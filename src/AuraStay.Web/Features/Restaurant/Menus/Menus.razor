@@ -150,11 +150,32 @@ else if (SelectedVenue is { } selected)
                         </span>
                     }
 
-                    <button type="button" class="btn btn-sm btn-light"
-                            title="Se cambia en la ficha del restaurante"
-                            @onclick="() => OpenEditVenue(selected)">
-                        <i class="ti ti-refresh me-1"></i>Actualizar PDF
-                    </button>
+                    @* El selector de archivo va dentro de la etiqueta: el botón
+                       visible es la etiqueta, y el input real queda oculto. *@
+                    <label class="btn btn-sm btn-light mb-0 @(_uploadingPdf ? "disabled" : "")"
+                           for="mn-pdf-upload">
+                        @if (_uploadingPdf)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                            <span>Subiendo…</span>
+                        }
+                        else
+                        {
+                            <i class="ti ti-upload me-1"></i>@(selected.MenuPdfUrl is { Length: > 0 } ? "Actualizar PDF" : "Subir PDF")
+                        }
+                    </label>
+                    <InputFile id="mn-pdf-upload" class="d-none" accept="application/pdf,.pdf"
+                               disabled="@_uploadingPdf"
+                               OnChange="e => UploadPdfAsync(selected, e)" />
+
+                    @if (selected.MenuPdfUrl is { Length: > 0 })
+                    {
+                        <button type="button" class="btn btn-sm btn-light text-danger"
+                                aria-label="Quitar el PDF de la carta de @selected.Name"
+                                @onclick="() => RemovePdfAsync(selected)">
+                            <i class="ti ti-trash"></i>
+                        </button>
+                    }
 
                     <button type="button" class="btn btn-sm btn-light" @onclick="() => _showQr = true">
                         <i class="ti ti-qrcode me-1"></i>Código QR de carta
@@ -312,6 +333,43 @@ else
         _banner = new Banner(okMessage, "success", "ti ti-circle-check");
         return null;
     }
+
+    // ───────────────────────── PDF de la carta ─────────────────────────
+
+    private bool _uploadingPdf;
+
+    /// <summary>
+    /// Sube el PDF elegido. El tamaño se corta en el navegador y en el
+    /// servidor: el límite de <c>OpenReadStream</c> evita mandar por el
+    /// circuito un archivo que de todos modos se rechazaría.
+    /// </summary>
+    private async Task UploadPdfAsync(Venue venue, InputFileChangeEventArgs e)
+    {
+        if (e.File.Size > MenuService.MaxPdfBytes)
+        {
+            _banner = new Banner("El PDF pesa más de 10 MB. Redúcelo antes de subirlo.", "danger", "ti ti-alert-circle");
+            return;
+        }
+
+        _uploadingPdf = true;
+        try
+        {
+            await using var stream = e.File.OpenReadStream(MenuService.MaxPdfBytes);
+            var error = await Store.UploadPdfAsync(venue.Id, e.File.Name, stream);
+            await AfterWriteAsync(error, $"El PDF de la carta de {venue.Name} quedó publicado.");
+        }
+        catch (IOException)
+        {
+            _banner = new Banner("No se pudo subir el archivo. Vuelve a intentarlo.", "danger", "ti ti-alert-circle");
+        }
+        finally
+        {
+            _uploadingPdf = false;
+        }
+    }
+
+    private async Task RemovePdfAsync(Venue venue) =>
+        await AfterWriteAsync(await Store.RemovePdfAsync(venue.Id), $"Se quitó el PDF de la carta de {venue.Name}.");
 
     // ───────────────────────── Filtros y pestañas ─────────────────────────
 

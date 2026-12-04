@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 4 de diciembre de 2026, apartado 64 · Restaurante en SQL y mocks fuera del contenedor · QR de la carta · 1440/1440 pruebas
+**Última sesión:** 4 de diciembre de 2026, apartado 65 · catálogo propio de servicios y PDF de la carta · 1450/1450 pruebas
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** compila con 0 errores · **1440/1440 tests**, con SQL Server real en las pruebas (LocalDB) · migración `RestaurantMenu` y semilla de restaurantes aplicadas a la base de desarrollo
-**Dónde empezar:** el apartado 64.6. Los pendientes 1, 2, 6 y 7 del 62.2 están hechos. Para conectar
+**Estado al cierre:** compila con 0 errores y 0 warnings · **1450/1450 tests**, con SQL Server real en las pruebas (LocalDB) · migraciones `RestaurantMenu` y `ServiceCatalogAndMenuPdf` aplicadas a la base de desarrollo
+**Dónde empezar:** el apartado 65.5. Del 62.2 solo quedan iCal (3, 4) y Offline (5), en espera del usuario. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -133,7 +133,8 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 3 de diciembre de 2026 (noche) | 61 · Descuento por estancia larga en la propiedad · Disponibilidad y Bloqueos manuales en SQL | `2b83d37` |
 | 3 de diciembre de 2026 (cierre) | 62 · Calendario mensual y filtros de Codex en Disponibilidad · Pendientes de backend para el 4 | `fd6a81a`, `a60be1f` |
 | 4 de diciembre de 2026 | 63 · Error tipado de cotización vieja · Tarifas cotiza con el motor del alta | `0a9808b` |
-| 4 de diciembre de 2026 | 64 · Restaurante en SQL (carta, mesas, catálogo del huésped) · mocks que solo siembran fuera del contenedor | Ver `git log` |
+| 4 de diciembre de 2026 | 64 · Restaurante en SQL (carta, mesas, catálogo del huésped) · mocks que solo siembran fuera del contenedor | `290383e` |
+| 4 de diciembre de 2026 (tarde) | 65 · Catálogo propio de servicios · PDF de la carta | Ver `git log` |
 
 ---
 
@@ -6547,3 +6548,129 @@ existen en `wwwroot`, así que apuntar ahí habría sido el mismo 404.
   mientras el panel sigue pidiendo sesión (302).
 - Queda: «Ver PDF» y «Actualizar PDF» apuntan a archivos que no existen.
   Subir PDFs de verdad no formaba parte de esto.
+
+---
+
+## 65. Catálogo propio de servicios y PDF de la carta
+
+*4 de diciembre de 2026, tarde.* Pedido del usuario: el pendiente 8 y el que
+dejó abierto el 64.7 («Ver PDF» y «Actualizar PDF»). iCal y Offline siguen
+sobre mock, sin tocar, mientras el usuario los investiga.
+
+### 65.1 Lista de pendientes entregada al empezar
+
+Se pasó a `frontendhandoff.md` («Pendientes al cierre del 4 de diciembre de
+2026 · lista para Codex»):
+
+- **Codex:**
+  - los bloques 1, 2 y 3;
+  - la cantidad de extras según su tipo de cobro en el alta;
+  - ocultar las acciones de edición a quien solo puede ver Restaurante;
+  - el diseño de la carta pública y del modal del QR.
+- **Backend:** el catálogo de servicios y el PDF, que son este apartado.
+- **En espera:** iCal (exportación e importación) y Offline.
+
+### 65.2 Catálogo propio de servicios
+
+Antes, el spa salía de los extras de reserva, y las asistencias de una lista
+de cinco escrita en el código. Los extras sembrados incluían «Traslado
+aeropuerto» y «Cuna para bebé», que el portal ofrecía bajo «Spa».
+
+- **Tabla `ops.ServiceCatalogItems`** (migración `ServiceCatalogAndMenuPdf`):
+  - nombre único por propiedad;
+  - categoría spa, asistencia o mantenimiento, con un CHECK que impide
+    `food`, porque los alimentos son de la carta;
+  - área, precio ≥ 0, descripción, activo y orden.
+  - Borrar es físico. Las líneas de pedido copian clave, nombre y precio,
+    así que retirar un servicio no reescribe ningún folio.
+- **La semilla** (`ServiceCatalogSeed`, por propiedad sin catálogo) trae:
+  - 4 servicios de spa de verdad; el masaje de 60 minutos conserva sus 1 200;
+  - las 4 asistencias con los nombres de antes;
+  - «Falla de luz / agua».
+- **`ServiceCatalogService`:** un contexto por operación y auditoría con
+  módulo `services`.
+  - Verlo pide `Reservaciones · ver`, el mismo permiso que Atención al
+    huésped.
+  - Cambiarlo pide `Tarifas · editar`, porque son precios y los fija quien
+    fija los de los extras.
+- **Atención al huésped** arma su catálogo con la carta (`dish:{id}`) más este
+  catálogo (`service:{id}`). El portal lo lee con la propiedad explícita
+  (`ActiveForAsync`).
+  - La proyección vieja (`addon:…`, `assist:…`) queda solo en
+    `GuestCareMockService`, que usan las pruebas.
+- **Pantalla `/services/catalog`**, en el menú bajo Servicios.
+  - Versión funcional: tabla por categoría, formulario, interruptor de
+    «se ofrece» y borrado con confirmación.
+  - Sin permiso de edición, esconde los botones y lo dice.
+  - El pulido es de Codex.
+
+### 65.3 PDF de la carta
+
+La semilla del 64 había escrito rutas `/assets/menus/*.pdf` que nunca
+existieron.
+
+- **Tabla `restaurant.RestaurantMenuDocuments`:** un PDF por restaurante,
+  guardado en la base como `varbinary`, de hasta 10 MB (CHECK).
+  - En la base porque la aplicación no tiene almacén de archivos, y un PDF en
+    `wwwroot` no sobrevive a un despliegue ni se respalda.
+  - La migración vacía las rutas falsas, y la semilla ya no las escribe.
+- **`MenuService.UploadPdfAsync` / `RemovePdfAsync`:**
+  - comprueban la firma `%PDF-`, no la extensión;
+  - cortan a 10 MB mientras leen;
+  - limpian el nombre de descarga;
+  - auditan.
+  - `MenuPdfUrl` pasa a `/menu/{id}/pdf?v={ticks}`, para que un PDF
+    sustituido no salga de la caché.
+- **La ficha del restaurante ya no escribe `MenuPdfUrl`.** Si lo hiciera, un
+  formulario abierto antes de subir el PDF lo borraría al guardar. Su campo
+  de texto se cambió por un aviso de dónde se sube.
+- **La ruta `/menu/{id}/pdf`** (`MenuPdfEndpoint`):
+  - Sin sesión, sirve solo el de un restaurante activo. Con sesión, también
+    el de uno apagado, filtrado por propiedad.
+  - Se sirve `inline`, con su nombre y `nosniff`.
+- **En pantalla:** «Subir PDF» o «Actualizar PDF» sube el archivo, y la
+  papelera lo quita. La carta pública enlaza el PDF si existe.
+
+### 65.4 Comprobación
+
+**1450/1450 pruebas** (eran 1440). Son 0 warnings en una compilación completa,
+la comprobación de idioma no da resultados, y la migración y la semilla están
+aplicadas a la base de desarrollo.
+
+- **`ServiceCatalogSqlTests` (5):**
+  - semilla;
+  - alta ofrecida y apagado con su auditoría;
+  - nombre repetido, alimento y precio negativo;
+  - cambio de precio y borrado;
+  - sin `Tarifas · editar` no se escribe.
+- **`RestaurantSqlTests` (+3):**
+  - el PDF se sirve y sobrevive a guardar la ficha;
+  - un archivo que no es PDF o pasa de 10 MB se rechaza;
+  - el PDF de un restaurante apagado solo lo ve el personal, y quitarlo lo
+    borra.
+- La prueba del catálogo del huésped ahora exige claves `service:`.
+- **`MenuRulesTests` (+2):** firma PDF y nombre de descarga, que también
+  limpia rutas con `\` en Linux.
+
+**En el navegador** (localhost:5152):
+
+- El catálogo carga 9 servicios en tres grupos, y el Facial queda en $990
+  tras editarlo.
+- En «Registrar pedido», la pestaña de spa ofrece los 4 servicios nuevos con
+  ese precio.
+- **PDF:** se subió uno de prueba a Brasa & Mar.
+  - Aviso de publicado, indicador en 1/4 y botones «Ver PDF» y «Actualizar
+    PDF».
+  - Sin sesión, `/menu/…/pdf` devolvió el mismo archivo, con
+    `application/pdf` e `inline`.
+  - La carta pública lo enlaza, y un restaurante sin PDF da 404.
+  - Después se quitó con la papelera, para no dejar una carta falsa.
+- Sin errores en el log del servidor.
+
+### 65.5 Lo que queda
+
+- **Codex:** pulir `/services/catalog` y los controles del PDF.
+  - La papelera del PDF hoy no pide confirmación.
+  - Ver el traspaso.
+- **En espera del usuario:** iCal (exportación recortada e importación) y
+  Offline.

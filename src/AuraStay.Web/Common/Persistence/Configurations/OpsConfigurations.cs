@@ -621,3 +621,34 @@ public sealed class ServiceOrderLineConfiguration : IEntityTypeConfiguration<Ser
         b.HasOne(x => x.Order).WithMany(x => x.Lines).HasForeignKey(x => x.ServiceOrderId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+// ─────────────────────── ops: catálogo de servicios ───────────────────────
+
+public sealed class ServiceCatalogItemConfiguration : IEntityTypeConfiguration<ServiceCatalogItem>
+{
+    public void Configure(EntityTypeBuilder<ServiceCatalogItem> b)
+    {
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.Name).HasMaxLength(120).IsRequired();
+        b.Property(x => x.Description).HasMaxLength(300);
+        b.Property(x => x.Category).HasConversion(EnumMaps.ServiceCategory).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Area).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Price).HasPrecision(12, 2);
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
+
+        // El huésped no distingue dos «Toallas»: el nombre es único en la propiedad.
+        b.HasIndex(x => new { x.PropertyId, x.Name }).IsUnique();
+
+        b.ToTable("ServiceCatalogItems", "ops", t =>
+        {
+            t.HasCheckConstraint("CK_ServiceCatalogItems_Price", "[Price] >= 0");
+
+            // Los alimentos son de la carta del restaurante.
+            t.HasCheckConstraint("CK_ServiceCatalogItems_Category", "[Category] <> 'food'");
+        });
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

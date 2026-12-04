@@ -153,7 +153,9 @@ public sealed class MenuService(
         row.CuisineType = venue.CuisineType?.Trim() ?? "";
         row.DressCode = string.IsNullOrWhiteSpace(venue.DressCode) ? null : venue.DressCode.Trim();
         row.MaxCapacityPerSlot = venue.MaxCapacityPerSlot;
-        row.MenuPdfUrl = string.IsNullOrWhiteSpace(venue.MenuPdfUrl) ? null : venue.MenuPdfUrl.Trim();
+        // MenuPdfUrl no se toca aquí: lo escriben UploadPdfAsync y RemovePdfAsync.
+        // Si la ficha lo guardara, un formulario abierto antes de subir el PDF
+        // lo borraría al guardar.
         row.IsActive = venue.IsActive;
 
         foreach (var schedule in venue.Schedules)
@@ -219,6 +221,103 @@ public sealed class MenuService(
         row.IsDeleted = true;
         row.IsActive = false;
         Audit(db, actor, $"Borró el restaurante «{row.Name}»");
+
+        return await SaveAsync(db, null);
+    }
+
+    // ───────────────────────── PDF de la carta ─────────────────────────
+
+    /// <summary>El PDF más grande que se acepta: 10 MB.</summary>
+    public const int MaxPdfBytes = 10 * 1024 * 1024;
+
+    /// <summary>
+    /// Sube o sustituye el PDF de la carta de un restaurante. Devuelve el
+    /// error, o <c>null</c>.
+    /// </summary>
+    /// <remarks>
+    /// Se comprueba la firma <c>%PDF-</c> y no solo la extensión: un archivo
+    /// renombrado a .pdf se descargaría en el teléfono del huésped como algo
+    /// que no abre.
+    /// </remarks>
+    public async Task<string?> UploadPdfAsync(Guid venueId, string fileName, Stream content, CancellationToken ct = default)
+    {
+        if (await ActorAsync() is not { } actor)
+            return NoEditMessage;
+
+        byte[] bytes;
+        try
+        {
+            using var buffer = new MemoryStream();
+            var chunk = new byte[81920];
+            int read;
+
+            while ((read = await content.ReadAsync(chunk, ct)) > 0)
+            {
+                if (buffer.Length + read > MaxPdfBytes)
+                    return "El PDF pesa más de 10 MB. Redúcelo antes de subirlo.";
+
+                buffer.Write(chunk, 0, read);
+            }
+
+            bytes = buffer.ToArray();
+        }
+        catch (IOException)
+        {
+            return "No se pudo leer el archivo. Vuelve a intentarlo.";
+        }
+
+        if (!MenuRules.IsPdf(bytes))
+            return "El archivo no es un PDF.";
+
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var venue = await db.Restaurants.FirstOrDefaultAsync(r => r.Id == venueId, ct);
+
+        if (venue is null)
+            return "Ese restaurante ya no está en la lista.";
+
+        var document = await db.RestaurantMenuDocuments.FirstOrDefaultAsync(d => d.RestaurantId == venueId, ct);
+
+        if (document is null)
+        {
+            document = new E.RestaurantMenuDocument { RestaurantId = venueId, PropertyId = venue.PropertyId };
+            db.RestaurantMenuDocuments.Add(document);
+        }
+
+        var name = MenuRules.SafePdfName(fileName);
+        document.FileName = name;
+        document.Content = bytes;
+        document.SizeBytes = bytes.Length;
+        document.UploadedAtUtc = DateTime.UtcNow;
+        document.UploadedByUserId = actor.UserId;
+
+        // La versión en la dirección hace que el navegador y el teléfono pidan
+        // el PDF nuevo en vez de enseñar el que tenían en caché.
+        venue.MenuPdfUrl = $"{MenuQr.PdfPathFor(venueId)}?v={document.UploadedAtUtc.Ticks}";
+
+        Audit(db, actor, $"Subió el PDF de la carta de «{venue.Name}» ({name}, {bytes.Length / 1024} KB)");
+
+        return await SaveAsync(db, null);
+    }
+
+    /// <summary>Quita el PDF de la carta. Devuelve el error, o <c>null</c>.</summary>
+    public async Task<string?> RemovePdfAsync(Guid venueId)
+    {
+        if (await ActorAsync() is not { } actor)
+            return NoEditMessage;
+
+        await using var db = await factory.CreateDbContextAsync();
+        var venue = await db.Restaurants.FirstOrDefaultAsync(r => r.Id == venueId);
+
+        if (venue is null)
+            return "Ese restaurante ya no está en la lista.";
+
+        var document = await db.RestaurantMenuDocuments.FirstOrDefaultAsync(d => d.RestaurantId == venueId);
+
+        if (document is not null)
+            db.RestaurantMenuDocuments.Remove(document);
+
+        venue.MenuPdfUrl = null;
+        Audit(db, actor, $"Quitó el PDF de la carta de «{venue.Name}»");
 
         return await SaveAsync(db, null);
     }

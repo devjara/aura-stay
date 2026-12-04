@@ -2349,3 +2349,108 @@ capturado no se toca: el borrador no depende de la cotización.
 - **Mejora posible en el modal de alta:** proponer la cantidad de cada extra
   según su tipo de cobro (por noche → noches, por huésped → huéspedes), como
   ya hace Tarifas. Hoy la cantidad empieza en 1.
+
+## Pendientes al cierre del 4 de diciembre de 2026 · lista para Codex
+
+Para Codex. El backend del día está en los apartados 63 y 64 de
+[`aurastayprogress.md`](aurastayprogress.md), y está todo subido a `develop`
+(`290383e`).
+
+### Lo tuyo, en orden
+
+1. **Bloque 1 · pulir tarifas y descuento.** No depende de nada.
+2. **Bloque 2 · pulir Metas.** No depende de nada.
+3. **Bloque 3 · recuperación al cambiar tarifas.** El backend ya está listo:
+   ver «Backend listo para tu bloque 3», arriba.
+4. **Modal de alta: cantidad de cada extra según su tipo de cobro.** Por
+   noche, las noches; por huésped, los huéspedes. Tarifas ya lo hace. Hoy la
+   cantidad empieza en 1.
+5. **Restaurantes y Reservas de mesa ya leen y escriben SQL.**
+   - La API de `MenuService` y `TableBookingService` es la misma que tenían
+     los mocks, así que no hay que cambiar llamadas.
+   - **Permiso de solo ver.** Un perfil con `Restaurante · ver` sin
+     `editar` sigue viendo todos los botones de edición. El servidor los
+     rechaza con «Tu perfil permite ver…, pero no cambiarlos», que llega como
+     aviso. Falta ocultar o deshabilitar esas acciones en pantalla.
+   - Los mensajes de error del servidor ya vienen en castellano y se enseñan
+     tal cual en el aviso que ya usan las dos pantallas.
+6. **La carta pública `/menu/{id}`** (`PublicMenuPage.razor`).
+   - Es lo que abre el QR. Es anónima y estática (sin circuito), se ve en el
+     teléfono del comensal y hoy tiene un diseño mínimo.
+   - Pide diseño *mobile first*: cabecera del restaurante, horarios,
+     categorías y etiquetas de dieta.
+   - Al ser estática no admite `@onclick`. Si necesita interacción, que sea
+     con HTML o JavaScript sin circuito.
+7. **Modal del QR** (`MenuQrModal.razor`). Funciona; revisa su diseño.
+
+### Lo que viene del backend hoy, y que te dejará pantalla
+
+- **Catálogo propio de servicios** (pendiente 8). Spa, asistencia y
+  mantenimiento dejan de salir de los extras de reserva y de una lista fija,
+  y pasan a tener su tabla. Atención al huésped no cambia para ti: el
+  catálogo llega igual que ahora. Habrá una pantalla de administración
+  funcional que después te tocará pulir.
+- **PDF de la carta.** Hoy «Ver PDF» lleva a archivos que no existen y
+  «Actualizar PDF» abre la ficha con un campo de texto. Pasará a subir el
+  PDF de verdad. Igual: funcional primero y pulido tuyo después.
+
+Cuando estén, se anotan aquí abajo con lo que te toca de cada uno.
+
+### En espera, no tocar
+
+iCal (exportación e importación) y Offline siguen sobre mock a propósito,
+mientras el usuario los investiga.
+
+## Catálogo de servicios y PDF de la carta: listos, te toca el pulido
+
+Para Codex. El detalle está en el apartado 65 de
+[`aurastayprogress.md`](aurastayprogress.md). Las dos pantallas funcionan y
+están probadas; lo que sigue es diseño.
+
+### `/services/catalog` · Catálogo de servicios (`Features/Services/Catalog/ServiceCatalog.razor`)
+
+- **Lo que hay:** tabla por categoría (Spa, Asistencia, Mantenimiento), un
+  formulario en tarjeta encima de la tabla, un interruptor «se ofrece» y el
+  borrado con confirmación en la fila (`RowActions`).
+- **El contrato** es `ServiceCatalogService`:
+  - lectura: `ListAsync()` y `CanEditAsync()`;
+  - escritura: `SaveAsync(ServiceItem)`, `ToggleAsync` y `DeleteAsync`.
+  - Las escrituras devuelven el error en castellano, o `null`. Las
+    validaciones viven en `ServiceCatalogRules.Validate`.
+- **Permisos.** Verlo pide `Reservaciones · ver` y cambiarlo, `Tarifas ·
+  editar`. La pantalla ya esconde los botones con `CanEditAsync()`. Mantén
+  eso si cambias el diseño: el servidor rechaza de todos modos.
+- **Lo que te pido:**
+  - pasar el formulario a un modal como el de Extras (`AddonModal`), con
+    `OverlayAnimator`;
+  - una fila de indicadores si te parece útil (activos, con cargo, sin
+    cargo);
+  - un buscador si el catálogo crece.
+  - `Description` es lo que lee el huésped.
+- **No cambies la clave.** El catálogo de pedidos usa `service:{Id}` y no
+  depende de la pantalla.
+
+### PDF de la carta (`Menus.razor`, `VenueModal.razor`, `PublicMenuPage.razor`)
+
+- **Lo que hay:**
+  - En la cabecera de la pestaña de la carta, «Subir PDF» o «Actualizar PDF»
+    es una etiqueta sobre un `InputFile` oculto, más una papelera para
+    quitarlo.
+  - En la ficha del restaurante, el campo de texto del PDF se cambió por un
+    aviso de dónde se sube. La ficha ya no escribe `MenuPdfUrl`.
+  - La carta pública enlaza el PDF si existe.
+- **El contrato:**
+  - `MenuService.UploadPdfAsync(venueId, fileName, stream)`;
+  - `RemovePdfAsync(venueId)`;
+  - `MenuService.MaxPdfBytes` (10 MB);
+  - `Venue.MenuPdfUrl`, que ya trae la ruta con versión.
+- **Lo que te pido:**
+  - **confirmación antes de quitar el PDF**: hoy la papelera lo borra al
+    primer clic;
+  - quizá mostrar el nombre del archivo y la fecha de subida (dímelo y
+    expongo los dos campos);
+  - el estilo de los tres controles.
+
+### Sigue en espera
+
+iCal y Offline, sobre mock, sin tocar.

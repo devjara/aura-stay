@@ -54,6 +54,30 @@ public static class MenuRules
         return null;
     }
 
+    /// <summary>Si los bytes empiezan con la firma de un PDF, <c>%PDF-</c>.</summary>
+    public static bool IsPdf(ReadOnlySpan<byte> bytes) =>
+        bytes.Length > 5 && bytes[..5].SequenceEqual("%PDF-"u8);
+
+    /// <summary>
+    /// El nombre con que se guarda y se descarga: sin ruta, sin caracteres que
+    /// rompan la cabecera de descarga, con extensión .pdf y de 200 como máximo.
+    /// </summary>
+    public static string SafePdfName(string? fileName)
+    {
+        // Las dos barras y no Path.GetFileName: en Linux «\» no es separador, y
+        // el nombre llega del navegador de alguien con Windows.
+        var name = (fileName ?? "").Split('/', '\\')[^1];
+        name = new string([.. name.Where(c => !char.IsControl(c) && c is not ('"' or '\\' or '/' or ';'))]).Trim();
+
+        if (name.Length == 0)
+            name = "carta.pdf";
+
+        if (!name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+            name += ".pdf";
+
+        return name.Length <= 200 ? name : name[..196] + ".pdf";
+    }
+
     /// <summary>«Pulpo a la brasa (copia 2)» si «(copia)» ya existe.</summary>
     /// <remarks>
     /// Sin esto, duplicar dos veces chocaría contra el nombre repetido y el

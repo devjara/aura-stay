@@ -102,25 +102,15 @@
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label fs-12" for="vn-pdf">
-                                    Menú en PDF
-                                    <span class="text-muted fw-normal">(opcional)</span>
-                                </label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-transparent">
-                                        <i class="ti ti-file-type-pdf text-muted"></i>
-                                    </span>
-                                    <TextField id="vn-pdf" class="form-control" MaxChars="300"
-                                               Placeholder="/assets/menus/brasa-y-mar.pdf"
-                                               AriaLabel="Ruta o enlace del menú en PDF"
-                                               Value="@_pdf"
-                                               ValueChanged="OnPdfChanged"
-                                               ValueExpression="() => _pdf" />
-                                </div>
-                                <span class="text-muted fs-11 d-block mt-1">
-                                    <i class="ti ti-info-circle me-1"></i>
-                                    Por ahora es la ruta del archivo. La zona de carga llega
-                                    con el módulo de Multimedia, que es el dueño de los archivos.
+                                @* El PDF ya no se escribe aquí: se sube desde la pestaña de
+                                   la carta y lo guarda MenuService. Esta ficha lo ignoraba
+                                   al guardar, así que un campo editable habría mentido. *@
+                                <span class="form-label fs-12 d-block">Menú en PDF</span>
+                                <span class="text-muted fs-12 d-block">
+                                    <i class="ti ti-file-type-pdf me-1"></i>
+                                    @(string.IsNullOrWhiteSpace(_pdf) ? "Sin PDF." : "Publicado.")
+                                    Se sube o se cambia en la pestaña «Carta digital y platillos»,
+                                    con «Subir PDF».
                                 </span>
                             </div>
 
@@ -483,7 +473,6 @@
 
     private void OnCuisineChanged(string? value) => _cuisine = value ?? "";
 
-    private void OnPdfChanged(string? value) => _pdf = value;
 
     private void OnCapacityChanged(ChangeEventArgs e)
     {

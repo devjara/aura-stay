@@ -709,3 +709,53 @@ public class ServiceOrderLine
 
     public ServiceOrder? Order { get; set; }
 }
+
+// ─────────────────────── ops: catálogo de servicios ───────────────────────
+
+/// <summary>
+/// Un servicio que el huésped puede pedir en su estancia: spa, asistencia o
+/// mantenimiento.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Los alimentos no están aquí: salen de la carta del restaurante
+/// (<c>restaurant.Dishes</c>), que es su dueña. Un CHECK lo impide.
+/// </para>
+/// <para>
+/// Antes este catálogo se proyectaba de los extras de reserva
+/// (<c>core.Addons</c>) y de cinco asistencias escritas en el código. Los
+/// extras son otra cosa —se contratan con la reserva y tienen tipo de
+/// cobro—, y una lista en el código no la puede cambiar gerencia.
+/// </para>
+/// <para>
+/// Borrar es físico y no hace falta <c>IsDeleted</c>: las líneas de pedido
+/// guardan copia de la clave, del nombre y del precio, así que un servicio
+/// retirado no reescribe ningún folio. Para dejar de ofrecerlo sin perderlo,
+/// se apaga.
+/// </para>
+/// </remarks>
+public class ServiceCatalogItem
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+
+    public string Name { get; set; } = "";
+
+    /// <summary>Lo que lee el huésped debajo del nombre.</summary>
+    public string? Description { get; set; }
+
+    public ServiceCategory Category { get; set; }
+
+    /// <summary>Quién lo atiende: Spa, Limpieza, Recepción, Mantenimiento.</summary>
+    public string Area { get; set; } = "";
+
+    /// <summary>Cero es gratuito: las asistencias no generan cargo.</summary>
+    public decimal Price { get; set; }
+
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>El orden dentro de su categoría, de menor a mayor.</summary>
+    public int SortOrder { get; set; }
+
+    public DateTime CreatedAtUtc { get; set; }
+}

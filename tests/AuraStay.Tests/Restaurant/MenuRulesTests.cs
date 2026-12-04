@@ -61,6 +61,28 @@ public class MenuRulesTests
         Assert.NotNull(MenuRules.ValidateDish(dish with { Category = (DishCategory)99 }));
     }
 
+    /// <summary>Se reconoce un PDF por su firma, no por la extensión.</summary>
+    [Fact]
+    public void A_pdf_is_recognized_by_its_signature()
+    {
+        Assert.True(MenuRules.IsPdf("%PDF-1.4\n"u8));
+        Assert.False(MenuRules.IsPdf("PK\u0003\u0004"u8));
+        Assert.False(MenuRules.IsPdf("%PDF"u8));
+    }
+
+    /// <summary>
+    /// El nombre del PDF pierde la ruta y lo que rompería la cabecera de
+    /// descarga, y siempre termina en .pdf.
+    /// </summary>
+    [Fact]
+    public void The_pdf_name_is_cleaned_for_download()
+    {
+        Assert.Equal("Carta.pdf", MenuRules.SafePdfName("C:\\temp\\Carta.pdf"));
+        Assert.Equal("carta invierno.pdf", MenuRules.SafePdfName("carta \"invierno\""));
+        Assert.Equal("carta.pdf", MenuRules.SafePdfName("   "));
+        Assert.Equal(200, MenuRules.SafePdfName(new string('a', 300) + ".pdf").Length);
+    }
+
     /// <summary>
     /// El QR es un PNG de verdad, y la ruta que codifica es la de la carta
     /// pública que sirve la aplicación.

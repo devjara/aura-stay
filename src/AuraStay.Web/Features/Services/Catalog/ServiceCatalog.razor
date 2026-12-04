@@ -1,0 +1,337 @@
+@page "/services/catalog"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
+@using AuraStay.Web.Common.Ui
+@using AuraStay.Web.Features.Services.Catalog.Services
+@using AuraStay.Web.Features.Services.GuestCare.Models
+@inject ServiceCatalogService Store
+
+@*
+    Catálogo de servicios (Features/Services/Catalog).
+
+    Lo que el huésped puede pedir aparte de la comida: spa, asistencia y
+    mantenimiento. Atención al huésped y el portal lo leen junto con la carta
+    del restaurante. Hasta el 4 de diciembre de 2026 era una proyección de los
+    extras de reserva y de una lista fija en el código.
+
+    Versión funcional de backend: la tabla y el formulario cumplen su trabajo
+    y el pulido de diseño es de Codex (ver frontendhandoff.md).
+*@
+
+<PageTitle>Catálogo de servicios · AuraStay</PageTitle>
+
+<div class="page-header-breadcrumb mb-3">
+    <div class="d-flex align-center justify-content-between flex-wrap gap-2">
+        <div>
+            <h1 class="page-title fw-medium fs-18 mb-0">Catálogo de servicios</h1>
+            <span class="text-muted fs-12">
+                Spa, asistencia y mantenimiento que el huésped pide desde el portal o por teléfono.
+                Los alimentos salen de la carta del restaurante.
+            </span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Módulos</a></li>
+                <li class="breadcrumb-item"><a href="/services/guest-care">Servicios</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Catálogo</li>
+            </ol>
+            @if (_canEdit)
+            {
+                <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNew">
+                    <i class="ti ti-plus me-1"></i>Nuevo servicio
+                </button>
+            }
+        </div>
+    </div>
+</div>
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
+        <i class="@banner.Icon me-2"></i>@banner.Message
+        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => _banner = null"></button>
+    </div>
+}
+
+@if (!_canEdit && !_loading)
+{
+    <div class="alert alert-light fs-12 py-2" role="status">
+        <i class="ti ti-lock me-1"></i>Puedes consultar el catálogo. Cambiarlo pide «Tarifas · editar».
+    </div>
+}
+
+@if (_draft is { } draft)
+{
+    <div class="card custom-card">
+        <div class="card-header">
+            <div class="card-title">@(_isNew ? "Nuevo servicio" : $"Editar «{_editingName}»")</div>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fs-12" for="sc-name">Nombre</label>
+                    <input id="sc-name" class="form-control form-control-sm" maxlength="120" @bind="draft.Name" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fs-12" for="sc-category">Categoría</label>
+                    <select id="sc-category" class="form-select form-select-sm" @bind="draft.Category">
+                        @foreach (var category in ServiceCatalogRules.Categories)
+                        {
+                            <option value="@category">@CareLabels.Category(category)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fs-12" for="sc-price">Precio</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text">$</span>
+                        <input id="sc-price" type="number" min="0" step="0.01" class="form-control" @bind="draft.Price" />
+                    </div>
+                    <span class="text-muted fs-11">0 = sin cargo</span>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fs-12" for="sc-area">Área que lo atiende</label>
+                    <input id="sc-area" class="form-control form-control-sm" maxlength="60" list="sc-areas"
+                           placeholder="Spa, Limpieza, Recepción…" @bind="draft.Area" />
+                    <datalist id="sc-areas">
+                        @foreach (var area in _items.Select(i => i.Area).Distinct().Order())
+                        {
+                            <option value="@area"></option>
+                        }
+                    </datalist>
+                </div>
+                <div class="col-md-8">
+                    <label class="form-label fs-12" for="sc-description">Descripción <span class="text-muted fw-normal">(opcional)</span></label>
+                    <input id="sc-description" class="form-control form-control-sm" maxlength="300" @bind="draft.Description" />
+                </div>
+                <div class="col-12">
+                    <div class="form-check form-switch">
+                        <input id="sc-active" class="form-check-input" type="checkbox" role="switch" @bind="draft.IsActive" />
+                        <label class="form-check-label fs-12" for="sc-active">Se ofrece al huésped</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="card-footer d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-light btn-sm" @onclick="() => _draft = null">Cancelar</button>
+            <button type="button" class="btn btn-primary btn-sm" disabled="@_saving" @onclick="SaveAsync">
+                <i class="ti ti-device-floppy me-1"></i>Guardar
+            </button>
+        </div>
+    </div>
+}
+
+@if (_loading)
+{
+    <div class="card custom-card">
+        <div class="card-body text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando el catálogo…</span>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    @foreach (var category in ServiceCatalogRules.Categories)
+    {
+        var rows = _items.Where(i => i.Category == category).ToList();
+
+        <div class="card custom-card">
+            <div class="card-header">
+                <div class="card-title">
+                    @CareLabels.Category(category)
+                    <span class="badge bg-light text-default ms-1">@rows.Count</span>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                @if (rows.Count == 0)
+                {
+                    <p class="text-muted fs-12 p-3 mb-0">Sin servicios en esta categoría.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table text-nowrap mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Servicio</th>
+                                    <th scope="col">Área</th>
+                                    <th scope="col" class="text-end">Precio</th>
+                                    <th scope="col">Se ofrece</th>
+                                    @if (_canEdit)
+                                    {
+                                        <th scope="col" class="text-end">Acciones</th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in rows)
+                                {
+                                    <tr @key="item.Id" class="@(item.IsActive ? "" : "opacity-50")">
+                                        <td>
+                                            <div class="fw-medium">@item.Name</div>
+                                            @if (!string.IsNullOrWhiteSpace(item.Description))
+                                            {
+                                                <div class="text-muted fs-11 text-wrap">@item.Description</div>
+                                            }
+                                        </td>
+                                        <td class="fs-12">@item.Area</td>
+                                        <td class="text-end fw-semibold">
+                                            @(item.Price == 0m ? "Sin cargo" : item.Price.ToString("C2"))
+                                        </td>
+                                        <td>
+                                            <div class="form-check form-switch mb-0">
+                                                <input class="form-check-input" type="checkbox" role="switch"
+                                                       aria-label="@($"Ofrecer {item.Name}")"
+                                                       checked="@item.IsActive" disabled="@(!_canEdit)"
+                                                       @onchange="e => ToggleAsync(item, e.Value is true)" />
+                                            </div>
+                                        </td>
+                                        @if (_canEdit)
+                                        {
+                                            <td class="text-end">
+                                                @if (_pendingDelete == item.Id)
+                                                {
+                                                    <span class="fs-12 me-2">¿Borrarlo del catálogo?</span>
+                                                    <button type="button" class="btn btn-sm btn-danger" @onclick="() => DeleteAsync(item)">Borrar</button>
+                                                    <button type="button" class="btn btn-sm btn-light" @onclick="() => _pendingDelete = null">No</button>
+                                                }
+                                                else
+                                                {
+                                                    <RowActions MenuLabel="@($"Acciones de {item.Name}")" Actions="@([
+                                                        new("Editar", "ti ti-pencil", ActionTone.Edit, () => OpenEdit(item), AriaLabel: $"Editar {item.Name}"),
+                                                        new("Eliminar", "ti ti-trash", ActionTone.Danger, () => AskDelete(item.Id), AriaLabel: $"Eliminar {item.Name}"),
+                                                    ])" />
+                                                }
+                                            </td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    <p class="text-muted fs-11">
+        Cambiar un precio no afecta pedidos ya hechos: cada pedido guarda el nombre y el precio con que se pidió.
+    </p>
+}
+
+@code {
+    private IReadOnlyList<ServiceItem> _items = [];
+    private bool _loading = true;
+    private bool _canEdit;
+    private bool _saving;
+    private Banner? _banner;
+    private Guid? _pendingDelete;
+
+    private Draft? _draft;
+    private bool _isNew;
+    private string _editingName = "";
+
+    private sealed record Banner(string Message, string Kind, string Icon);
+
+    /// <summary>El formulario: mutable para el <c>@bind</c>, se vuelve <see cref="ServiceItem"/> al guardar.</summary>
+    private sealed class Draft
+    {
+        public Guid Id { get; set; }
+        public string Name { get; set; } = "";
+        public string? Description { get; set; }
+        public CareCategory Category { get; set; } = CareCategory.Spa;
+        public string Area { get; set; } = "";
+        public decimal Price { get; set; }
+        public bool IsActive { get; set; } = true;
+        public int SortOrder { get; set; }
+
+        public ServiceItem ToItem() => new(Id, Name, Description, Category, Area, Price, IsActive, SortOrder);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _canEdit = await Store.CanEditAsync();
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            _items = await Store.ListAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            _banner = new Banner(ex.Message, "danger", "ti ti-alert-circle");
+        }
+
+        _loading = false;
+    }
+
+    private void OpenNew()
+    {
+        _isNew = true;
+        _draft = new Draft { Id = Guid.NewGuid() };
+    }
+
+    private Task OpenEdit(ServiceItem item)
+    {
+        _isNew = false;
+        _editingName = item.Name;
+        _draft = new Draft
+        {
+            Id = item.Id, Name = item.Name, Description = item.Description, Category = item.Category,
+            Area = item.Area, Price = item.Price, IsActive = item.IsActive, SortOrder = item.SortOrder
+        };
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_draft is not { } draft)
+            return;
+
+        _saving = true;
+        var error = await Store.SaveAsync(draft.ToItem());
+        _saving = false;
+
+        if (error is not null)
+        {
+            _banner = new Banner(error, "danger", "ti ti-alert-circle");
+            return;
+        }
+
+        _banner = new Banner($"«{draft.Name.Trim()}» quedó guardado.", "success", "ti ti-circle-check");
+        _draft = null;
+        await ReloadAsync();
+    }
+
+    private async Task ToggleAsync(ServiceItem item, bool active)
+    {
+        var error = await Store.ToggleAsync(item.Id, active);
+        _banner = error is null
+            ? new Banner(active ? $"«{item.Name}» se ofrece otra vez." : $"«{item.Name}» dejó de ofrecerse.", "success", "ti ti-circle-check")
+            : new Banner(error, "danger", "ti ti-alert-circle");
+        await ReloadAsync();
+    }
+
+    // RowActions: sin StateHasChanged la fila no enseña la confirmación.
+    private Task AskDelete(Guid id)
+    {
+        _pendingDelete = id;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private async Task DeleteAsync(ServiceItem item)
+    {
+        _pendingDelete = null;
+        var error = await Store.DeleteAsync(item.Id);
+        _banner = error is null
+            ? new Banner($"«{item.Name}» salió del catálogo.", "success", "ti ti-circle-check")
+            : new Banner(error, "danger", "ti ti-alert-circle");
+        await ReloadAsync();
+    }
+}

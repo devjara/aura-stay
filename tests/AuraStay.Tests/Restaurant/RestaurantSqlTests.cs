@@ -9,6 +9,7 @@ using AuraStay.Web.Features.Restaurant.Menus.Models;
 using AuraStay.Web.Features.Restaurant.Menus.Services;
 using AuraStay.Web.Features.Restaurant.TableBookings.Models;
 using AuraStay.Web.Features.Restaurant.TableBookings.Services;
+using AuraStay.Web.Features.Services.Catalog.Services;
 using AuraStay.Web.Features.Services.GuestCare.Models;
 using AuraStay.Web.Features.Services.GuestCare.Services;
 using Microsoft.AspNetCore.Http;
@@ -224,11 +225,12 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
     // ───────────────────────── atención al huésped ─────────────────────────
 
     /// <summary>
-    /// El portal pide de la carta de la base: un platillo agotado no aparece y
-    /// los extras salen de <c>core.Addons</c>.
+    /// El portal pide de la carta de la base y del catálogo propio de
+    /// servicios: un platillo agotado no aparece, y los servicios ya no salen
+    /// de los extras de reserva.
     /// </summary>
     [Fact]
-    public async Task The_guest_catalog_comes_from_the_database_menu_and_addons()
+    public async Task The_guest_catalog_comes_from_the_database_menu_and_service_catalog()
     {
         var menu = Menu();
         var venue = NewVenue();
@@ -240,13 +242,14 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         Assert.Null(await menu.SaveDishAsync(soldOut));
 
         var source = new PropertyMenuCatalog(new Factory(database), SeedIds.Property);
-        var addons = await source.AddonsAsync();
-        var catalog = await GuestCareCatalog.BuildAsync(source, addons);
+        var services = await ServiceCatalogService.ActiveForAsync(new Factory(database), SeedIds.Property);
+        var catalog = await GuestCareCatalog.BuildAsync(source, services);
 
         Assert.Contains(catalog, x => x.Key == "dish:" + served.Id && x.Price == 95m && x.Source == venue.Name);
         Assert.DoesNotContain(catalog, x => x.Key == "dish:" + soldOut.Id);
-        Assert.NotEmpty(addons);
-        Assert.Equal(addons.Count, catalog.Count(x => x.Category == CareCategory.Spa));
+        Assert.NotEmpty(services);
+        Assert.All(catalog.Where(x => x.Category != CareCategory.Food), x => Assert.StartsWith("service:", x.Key));
+        Assert.DoesNotContain(catalog, x => x.Key.StartsWith("addon:") || x.Key.StartsWith("assist:"));
     }
 
     // ───────────────────────────── carta pública ─────────────────────────────
@@ -279,6 +282,87 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         Assert.Null(await menu.ToggleVenueAsync(venue.Id, false));
         Assert.Null(await reader.ReadAsync(venue.Id));
         Assert.Null(await reader.ReadAsync(Guid.NewGuid()));
+    }
+
+    // ───────────────────────────── PDF de la carta ─────────────────────────────
+
+    private static byte[] FakePdf(int size = 2048)
+    {
+        var bytes = new byte[size];
+        "%PDF-1.7\n"u8.CopyTo(bytes);
+        return bytes;
+    }
+
+    /// <summary>
+    /// El PDF subido queda en la base, la ficha apunta a su ruta con versión y
+    /// la ruta lo sirve sin sesión. Guardar la ficha después no lo borra.
+    /// </summary>
+    [Fact]
+    public async Task An_uploaded_pdf_is_served_and_survives_saving_the_venue()
+    {
+        var menu = Menu();
+        var venue = NewVenue();
+        Assert.Null(await menu.SaveVenueAsync(venue));
+
+        var pdf = FakePdf();
+        Assert.Null(await menu.UploadPdfAsync(venue.Id, "C:\\carpeta\\Carta \"invierno\".pdf", new MemoryStream(pdf)));
+
+        var read = Assert.Single(await menu.VenuesAsync(), v => v.Id == venue.Id);
+        Assert.StartsWith($"/menu/{venue.Id}/pdf?v=", read.MenuPdfUrl);
+
+        // La ficha se guarda con el modelo de antes de subir (sin PDF): no lo pisa.
+        Assert.Null(await menu.SaveVenueAsync(venue with { CuisineType = "Otra cocina" }));
+        Assert.NotNull(Assert.Single(await menu.VenuesAsync(), v => v.Id == venue.Id).MenuPdfUrl);
+
+        await using var scoped = database.CreateContext();
+        var file = await MenuPdfEndpoint.ReadAsync(venue.Id, isStaff: false, new Factory(database), scoped, default);
+        Assert.NotNull(file);
+        Assert.Equal("Carta invierno.pdf", file.FileName);
+        Assert.Equal(pdf, file.Content);
+    }
+
+    /// <summary>
+    /// Un archivo que no es PDF o que pasa de 10 MB se rechaza y no toca la
+    /// ficha.
+    /// </summary>
+    [Fact]
+    public async Task A_non_pdf_or_oversized_file_is_refused()
+    {
+        var menu = Menu();
+        var venue = NewVenue();
+        Assert.Null(await menu.SaveVenueAsync(venue));
+
+        Assert.Equal("El archivo no es un PDF.",
+            await menu.UploadPdfAsync(venue.Id, "carta.pdf", new MemoryStream("no soy un pdf"u8.ToArray())));
+        Assert.Contains("10 MB",
+            await menu.UploadPdfAsync(venue.Id, "carta.pdf", new MemoryStream(FakePdf(MenuService.MaxPdfBytes + 1))));
+
+        Assert.Null(Assert.Single(await menu.VenuesAsync(), v => v.Id == venue.Id).MenuPdfUrl);
+    }
+
+    /// <summary>
+    /// El PDF de un restaurante apagado no se sirve sin sesión, pero el
+    /// personal sí lo ve. Quitarlo lo borra y vacía la ficha.
+    /// </summary>
+    [Fact]
+    public async Task A_closed_venue_pdf_is_staff_only_and_can_be_removed()
+    {
+        var menu = Menu();
+        var venue = NewVenue() with { IsActive = false };
+        Assert.Null(await menu.SaveVenueAsync(venue));
+        Assert.Null(await menu.UploadPdfAsync(venue.Id, "carta.pdf", new MemoryStream(FakePdf())));
+
+        await using (var scoped = database.CreateContext())
+        {
+            Assert.Null(await MenuPdfEndpoint.ReadAsync(venue.Id, isStaff: false, new Factory(database), scoped, default));
+            Assert.NotNull(await MenuPdfEndpoint.ReadAsync(venue.Id, isStaff: true, new Factory(database), scoped, default));
+        }
+
+        Assert.Null(await menu.RemovePdfAsync(venue.Id));
+        Assert.Null(Assert.Single(await menu.VenuesAsync(), v => v.Id == venue.Id).MenuPdfUrl);
+
+        await using var check = database.CreateContext();
+        Assert.False(await check.RestaurantMenuDocuments.AnyAsync(d => d.RestaurantId == venue.Id));
     }
 
     // ───────────────────────────── apoyo ─────────────────────────────

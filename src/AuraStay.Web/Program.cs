@@ -341,6 +341,11 @@ builder.Services.AddScoped<IcalSyncService>();
             // disponible hoy.
             builder.Services.AddScoped<PublicMenuReader>();
 
+            // Catálogo propio de servicios (ops.ServiceCatalogItems): spa,
+            // asistencia y mantenimiento. Atención al huésped lo lee junto con
+            // la carta; verlo pide Reservaciones y cambiarlo, Tarifas · editar.
+            builder.Services.AddScoped<AuraStay.Web.Features.Services.Catalog.Services.ServiceCatalogService>();
+
             // Guardaequipaje NFC/QR, contra el esquema ops. Nacio como mock
             // porque no habia tabla ninguna; la migracion
             // LuggageStorageTables las creo y esto ya lee y escribe en ellas.
@@ -557,6 +562,34 @@ builder.Services.AddScoped<IcalSyncService>();
             app.UseAntiforgery();
 
             app.MapStaticAssets();
+
+            // El PDF de la carta: lo abre el huésped desde la carta pública,
+            // sin sesión, y el personal desde el panel. Las reglas de quién ve
+            // cuál están en MenuPdfEndpoint. Sin caché compartida: la dirección
+            // lleva ?v= con la hora de subida, y un PDF sustituido no debe
+            // quedarse en un proxy.
+            app.MapGet("/menu/{venueId:guid}/pdf", async (Guid venueId, HttpContext http,
+                    Microsoft.EntityFrameworkCore.IDbContextFactory<AuraStay.Web.Common.Persistence.AppDbContext> factory,
+                    AuraStay.Web.Common.Persistence.AppDbContext scoped, CancellationToken ct) =>
+                {
+                    var file = await MenuPdfEndpoint.ReadAsync(venueId, http.User.Identity?.IsAuthenticated == true,
+                        factory, scoped, ct);
+
+                    if (file is null)
+                        return Results.NotFound();
+
+                    http.Response.Headers.CacheControl = "private, max-age=300";
+                    http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+
+                    // inline: se abre en el visor del teléfono en lugar de
+                    // descargarse, y si se guarda, se guarda con su nombre.
+                    var disposition = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue("inline");
+                    disposition.SetHttpFileName(file.FileName);
+                    http.Response.Headers.ContentDisposition = disposition.ToString();
+
+                    return Results.Bytes(file.Content, "application/pdf");
+                })
+                .AllowAnonymous();
 
             // RequireAuthorization aqui y no una politica de respaldo global:
             // una politica de respaldo alcanzaria tambien a los endpoints de

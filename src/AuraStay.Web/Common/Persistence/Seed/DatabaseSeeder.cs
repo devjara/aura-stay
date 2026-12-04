@@ -69,6 +69,7 @@ public static class DatabaseSeeder
             await CompleteStaffAccessAsync(db, log, ct);
             await CompleteSuppliesAsync(db, log, ct);
             await CompleteRestaurantsAsync(db, log, ct);
+            await CompleteServiceCatalogAsync(db, log, ct);
             return;
         }
 
@@ -126,6 +127,7 @@ public static class DatabaseSeeder
         // Restaurantes después de las reservas: algunas mesas de hoy se
         // vinculan con huéspedes que de verdad están en casa.
         await CompleteRestaurantsAsync(db, log, ct);
+        await CompleteServiceCatalogAsync(db, log, ct);
     }
 
     // ───────────────────────── Restaurantes ─────────────────────────
@@ -146,6 +148,52 @@ public static class DatabaseSeeder
     /// luego alguien busca en Reservaciones y no encuentra.
     /// </para>
     /// </remarks>
+    /// <summary>
+    /// Siembra el catálogo de servicios en cada propiedad que todavía no tiene
+    /// ninguno. Corre también sobre una base existente: es como llegó el
+    /// catálogo a las propiedades que ya operaban.
+    /// </summary>
+    private static async Task CompleteServiceCatalogAsync(AppDbContext db, ILogger log, CancellationToken ct)
+    {
+        var withCatalog = await db.ServiceCatalogItems.IgnoreQueryFilters()
+            .Select(i => i.PropertyId).Distinct().ToListAsync(ct);
+
+        var pending = await db.Properties.IgnoreQueryFilters()
+            .Where(p => !withCatalog.Contains(p.Id))
+            .Select(p => p.Id)
+            .ToListAsync(ct);
+
+        if (pending.Count == 0)
+            return;
+
+        var now = DateTime.UtcNow;
+
+        foreach (var propertyId in pending)
+        {
+            var order = 0;
+
+            foreach (var item in ServiceCatalogSeed.Items)
+            {
+                db.ServiceCatalogItems.Add(new E.ServiceCatalogItem
+                {
+                    Id = Guid.CreateVersion7(),
+                    PropertyId = propertyId,
+                    Name = item.Name,
+                    Description = item.Description,
+                    Category = item.Category,
+                    Area = item.Area,
+                    Price = item.Price,
+                    IsActive = true,
+                    SortOrder = order += 10,
+                    CreatedAtUtc = now
+                });
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+        log.LogInformation("Catálogo de servicios sembrado en {Count} propiedades.", pending.Count);
+    }
+
     private static async Task CompleteRestaurantsAsync(AppDbContext db, ILogger log, CancellationToken ct)
     {
         if (await db.Restaurants.IgnoreQueryFilters().AnyAsync(ct))

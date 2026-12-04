@@ -29,7 +29,7 @@ tabla de abajo nombra.
 | Minimal APIs de las 4 pieles | ⬜ Pendiente |
 | Módulo CMS (Secciones, Multimedia) y Notificaciones | ⬜ Entradas inertes en el menú |
 
-### Las 17 vistas, y de dónde sacan los datos
+### Las 19 vistas, y de dónde sacan los datos
 
 | Ruta | Vista | Datos |
 |---|---|---|
@@ -49,6 +49,8 @@ tabla de abajo nombra.
 | `/events/agenda` | Agenda de actividades | SQL |
 | `/restaurant/menus` | Restaurantes y cartas | SQL |
 | `/restaurant/table-bookings` | Reservas de mesa | SQL |
+| `/menu/{id}` | Carta pública del restaurante (la abre el QR; sin sesión) | SQL |
+| `/services/catalog` | Catálogo de servicios (spa, asistencia, mantenimiento) | SQL |
 | `/luggage/storage` | Guardaequipaje NFC/QR | SQL |
 
 **Ninguna de estas pantallas sigue en maqueta.** Las últimas fueron Disponibilidad y Bloqueos

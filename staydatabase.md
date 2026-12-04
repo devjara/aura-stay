@@ -557,6 +557,23 @@ La baja **no se aplica si la última pasada falló** (`LastSyncStatus = 'error'`
 | `DishId` | `Guid` | **PK** compuesta, **FK** → `restaurant.Dishes` | Platillo |
 | `Tag` | `string(20)` | **PK** compuesta | `gluten_free`, `vegan`, `vegetarian`, `lactose_free`, `contains_nuts`, `shellfish` |
 
+### `restaurant.RestaurantMenuDocuments` *(El PDF de la carta; migración `ServiceCatalogAndMenuPdf`)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `RestaurantId` | `Guid` | **PK**, **FK** → `restaurant.Restaurants` (cascada) | Uno por restaurante: subir otro lo sustituye |
+| `PropertyId` | `Guid` | **FK** → `core.Properties`, **INDEX** | Propiedad (filtro global) |
+| `FileName` | `string(200)` | NOT NULL | Nombre con que se descarga, ya limpio |
+| `Content` | `varbinary(max)` | NOT NULL | El PDF; se comprueba la firma `%PDF-` |
+| `SizeBytes` | `int` | NOT NULL, `CHECK > 0 AND <= 10485760` | Hasta 10 MB |
+| `UploadedAtUtc` | `DateTime` | NOT NULL | Va en `?v=` de `MenuPdfUrl` para saltar la caché |
+| `UploadedByUserId` | `Guid?` | **FK** → `auth.Users` | Quién lo subió |
+
+En la base y no en disco: la aplicación no tiene almacén de archivos, y un
+PDF en `wwwroot` no sobrevive a un despliegue ni se respalda con la base. Se
+sirve en `/menu/{id}/pdf`: sin sesión, solo si el restaurante está activo;
+con sesión del personal, también apagado. `Restaurants.MenuPdfUrl` la
+escriben solo la subida y la baja del PDF, nunca la ficha del restaurante.
+
 ### `restaurant.RestaurantReservations`
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|
@@ -1267,6 +1284,27 @@ anulado lleva motivo, hora y autor, y solo anulado los lleva.
 (`refund`, mismo canal, `RefundsPaymentId` al cobro), pasa el cobro a
 `refunded` y resta `PaidAmount`. Si el cobro ya tenía reembolsos hechos desde
 Pagos, se niega.
+
+### `ops.ServiceCatalogItems` *(Catálogo propio de servicios; migración `ServiceCatalogAndMenuPdf`)*
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `Id` | `uniqueidentifier` | | PK. La clave en los pedidos es `service:{Id}` |
+| `PropertyId` | `uniqueidentifier` | | FK → `core.Properties`; filtro global |
+| `Name` | `nvarchar(120)` | | Único por (`PropertyId`, `Name`) |
+| `Description` | `nvarchar(300)` | ✓ | Lo que lee el huésped debajo del nombre |
+| `Category` | `ServiceCategory` → `string(20)` | | `spa` / `assistance` / `maintenance`. **CHECK:** nunca `food` |
+| `Area` | `nvarchar(60)` | | Quién lo atiende |
+| `Price` | `decimal(12,2)` | | CHECK ≥ 0; cero es sin cargo |
+| `IsActive` | `bit` | | Apagado = no se ofrece, pero no se pierde |
+| `SortOrder` | `int` | | Orden dentro de la categoría |
+| `CreatedAtUtc` | `datetime2(3)` | | `SYSUTCDATETIME()` |
+
+Los alimentos no están aquí: son de `restaurant.Dishes`. Borrar es físico,
+sin `IsDeleted` (no entra en la lista cerrada de borrado lógico): las líneas
+de pedido copian clave, nombre y precio, así que retirar un servicio no
+reescribe ningún folio. Las claves viejas `addon:…` y `assist:…` siguen en
+las líneas guardadas antes del 4 de diciembre de 2026.
 
 ### `ops.ServiceOrderLines` *(Las líneas, con el precio del día que se pidió)*
 
