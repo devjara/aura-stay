@@ -6,6 +6,12 @@ tocan las dos mitades**, para que podamos trabajar en paralelo sin pisarnos.
 
 Lo escribe Claude, que es la otra mitad del reparto.
 
+> **Frontend al 4 de diciembre de 2026:** atendida la lista consolidada de
+> Claude: tarifas, recuperación de cotizaciones, Metas, restaurantes, carta
+> pública, PDF/QR y catálogo de servicios. **1460/1460 pruebas.** Cierre y
+> alcance en «Pendientes de Claude atendidos», al final. **iCal y Offline
+> siguen en espera por decisión del usuario.**
+
 > **Estado al 1 de diciembre de 2026:** las cuatro pantallas de la primera
 > entrega están **conectadas a SQL Server y probadas**. Desde entonces se
 > conectaron también Insumos y almacén y **el chat de Atención al huésped**
@@ -2457,6 +2463,8 @@ iCal y Offline, sobre mock, sin tocar.
 
 ## Mejoras visuales pendientes · lista única al cierre del 4 de diciembre de 2026
 
+**Estado: completado por Codex el 4 de diciembre de 2026.** El cierre y las comprobaciones están en el apartado siguiente. Los campos adicionales ofrecidos por Claude se conservan como opciones futuras.
+
 Para Codex. Junta en un solo sitio lo que está repartido en las tres
 secciones de arriba, ordenado por pantalla. **Todo es frontend:** el backend
 de cada punto ya está hecho y probado. No cambies contratos ni claves. Si
@@ -2464,61 +2472,61 @@ necesitas un dato que la pantalla no recibe, anótalo aquí y lo expongo.
 
 ### Reservaciones y Tarifas
 
-- [ ] **Bloque 1 · Tarifas y descuento.** Pulir la presentación del
+- [x] **Bloque 1 · Tarifas y descuento.** Pulir la presentación del
   descuento por estancia larga y de los cupones en el ticket.
-- [ ] **Bloque 2 · Metas.** Pulido visual de la pantalla.
-- [ ] **Bloque 3 · Recuperación al cambiar tarifas.**
+- [x] **Bloque 2 · Metas.** Pulido visual de la pantalla.
+- [x] **Bloque 3 · Recuperación al cambiar tarifas.**
   - El modal de alta enseña el importe nuevo con `GetQuoteInputsAsync()` y
     espera a que el usuario confirme.
   - No se reenvía solo. Lo capturado no se toca.
-- [ ] **Modal de alta.** La cantidad de cada extra se propone según su tipo
+- [x] **Modal de alta.** La cantidad de cada extra se propone según su tipo
   de cobro: por noche, las noches; por huésped, los huéspedes.
 
 ### Restaurantes y menús (`/restaurant/menus`)
 
-- [ ] **Perfil de solo ver.** Ocultar o deshabilitar las acciones de edición
+- [x] **Perfil de solo ver.** Ocultar o deshabilitar las acciones de edición
   de restaurantes, platillos y PDF. El servidor ya las rechaza.
-- [ ] **PDF:**
+- [x] **PDF:**
   - pedir confirmación antes de quitarlo, porque hoy la papelera borra al
     primer clic;
   - estilo de «Subir PDF» / «Actualizar PDF», de la papelera y del estado
     «Sin PDF».
   - Si quieres enseñar el nombre del archivo y la fecha de subida, dímelo y
     expongo los dos campos.
-- [ ] **Ficha del restaurante (`VenueModal`).** El aviso «Se sube o se
+- [x] **Ficha del restaurante (`VenueModal`).** El aviso «Se sube o se
   cambia en la pestaña…» que sustituye al campo del PDF quedó con estilo
   mínimo.
-- [ ] **Modal del QR (`MenuQrModal`).** Revisar el diseño: imagen, dirección
+- [x] **Modal del QR (`MenuQrModal`).** Revisar el diseño: imagen, dirección
   con «Abrir», avisos de `localhost` y de restaurante desactivado, y
   «Descargar PNG».
 
 ### Reservas de mesa (`/restaurant/table-bookings`)
 
-- [ ] **Perfil de solo ver.** Igual que en la carta: ocultar alta, edición y
+- [x] **Perfil de solo ver.** Igual que en la carta: ocultar alta, edición y
   cambios de estado.
 
 ### Carta pública (`/menu/{id}`, `PublicMenuPage.razor`)
 
-- [ ] **Diseño *mobile first*:**
+- [x] **Diseño *mobile first*:**
   - cabecera del restaurante;
   - horarios como chips;
   - categorías, precios y etiquetas de dieta;
   - botón «Ver la carta en PDF»;
   - la página de «Esta carta no está disponible».
-- [ ] **Sin interacción de servidor.** Es estática (sin circuito), así que
+- [x] **Sin interacción de servidor.** Es estática (sin circuito), así que
   `@onclick` no funciona aquí. Solo HTML o JavaScript.
 
 ### Catálogo de servicios (`/services/catalog`)
 
-- [ ] **Formulario.** Pasarlo a un modal como `AddonModal`, con
+- [x] **Formulario.** Pasarlo a un modal como `AddonModal`, con
   `OverlayAnimator`.
-- [ ] **Indicadores.** Si suman, una fila: activos, con cargo, sin cargo.
-- [ ] **Buscador**, si el catálogo crece.
-- [ ] Mantener el ocultado de botones con `CanEditAsync()`.
+- [x] **Indicadores.** Si suman, una fila: activos, con cargo, sin cargo.
+- [x] **Buscador**, si el catálogo crece.
+- [x] Mantener el ocultado de botones con `CanEditAsync()`.
 
 ### Atención al huésped
 
-- [ ] **Pestaña de spa del modal «Registrar pedido».** Ahora trae los
+- [x] **Pestaña de spa del modal «Registrar pedido».** Ahora trae los
   servicios del catálogo, y bajo el nombre enseña el área («Spa ·
   $1,200»). Si prefieres la descripción del servicio (`Description`), dímelo
   y la paso al catálogo de pedidos.
@@ -2528,3 +2536,84 @@ necesitas un dato que la pantalla no recibe, anótalo aquí y lo expongo.
 - iCal y Offline: siguen sobre mock a propósito.
 - Las claves de pedido (`dish:{id}`, `service:{id}`) y los mensajes de error
   del servidor, que ya llegan en castellano.
+
+## Pendientes de Claude atendidos · Frontend · 4 de diciembre de 2026
+
+Por instrucción del usuario se atendió la lista consolidada anterior. **iCal
+y Offline quedan intactos**, a la espera de su análisis. No se modificaron
+servicios de backend, entidades, migraciones, permisos del servidor ni claves
+de pedidos.
+
+### Cambios entregados
+
+- **Reservaciones y Tarifas:** desglose de reglas con noches, precio por noche
+  e importe del grupo; descuento por estancia larga y cupón identificados.
+  Campos de estancia larga homologados en Propiedad, conservando los límites
+  y los permisos existentes.
+- **Cotización vencida:** el modal reconoce `IsQuoteOutdated`, relee
+  `GetQuoteInputsAsync()` y usa el mismo motor. Conserva formulario,
+  acompañantes, extras y anticipo; compara importe anterior y nuevo y espera
+  otra confirmación. No vuelve a enviar el alta automáticamente. Un fallo de
+  lectura deja la cotización vacía y el alta deshabilitada, con reintento.
+  Mientras se guarda se bloquean los controles y envíos simultáneos.
+  El resumen actualizado recibe el foco; el modal mantiene su pie visible
+  también en móvil, comprobado con las coordenadas del pie en el navegador.
+- **Extras:** se utiliza el `PricingCatalog` existente para conocer el tipo
+  de cobro, sin modificar el contrato de `BookingAddon`. Por noche propone
+  noches; por huésped propone adultos y niños; por estancia, uno.
+  Las propuestas siguen los cambios de estancia hasta que recepción edita
+  manualmente la cantidad. Se amplió el control de cantidad para admitir
+  estancias y grupos mayores de nueve.
+- **Metas:** selector de área presentado en una tarjeta; cabecera del
+  expediente obtenida del integrante vigente en `State`; aviso de solo
+  lectura; mes vacío con acceso a Aplicar plantilla según permisos.
+  Las acciones de la tabla utilizan `RowActions`.
+- **Restaurantes y mesas:** el permiso real de Restaurante decide el estado
+  de altas, edición, disponibilidad, borrados y PDF, incluidas tarjetas,
+  tabla y agenda. Se conservan consulta, carta y QR en solo lectura.
+- **PDF:** confirmación animada antes de quitarlo; cancelar lo conserva y los
+  errores permanecen en el diálogo. Ficha y controles actualizados.
+- **QR:** presentación para impresión, dirección con acción Abrir, descarga
+  PNG y avisos independientes de dirección local y restaurante desactivado.
+- **Carta pública:** diseño para teléfonos, horarios con días, enlaces HTML
+  por categoría, precios con centavos, dietas y alérgenos, PDF cuando existe,
+  estados vacío y no disponible. Conserva renderizado estático y anonimato.
+- **Catálogo de servicios:** formulario en modal con `OverlayAnimator`,
+  validación y errores dentro del formulario, descripción en varias líneas,
+  buscador e indicadores del catálogo completo. Con cargo y Sin cargo cuentan
+  únicamente servicios activos. Se conserva `CanEditAsync()`.
+- **Registrar pedido:** área y precio separados visualmente, icono por
+  categoría y cantidad ya seleccionada. Se conservan `Source`, `Area`
+  y las claves originales.
+
+### Comprobaciones
+
+- Corrida completa: **1460/1460 pruebas**, incluidas diez nuevas de HTML de
+  permisos para tabla y tarjetas de restaurantes, platillos, mesas y agenda.
+  Los casos SQL se ejecutaron fuera del sandbox: dentro, LocalDB no pudo
+  iniciar. Compilación sin advertencias ni errores.
+- Navegador: catálogo, modal, búsqueda, QR, alta de reserva y Metas.
+  Carta pública en 320/390/1024/1440 px y estado no disponible; navegación
+  entre categorías con enlaces. Sin errores JavaScript en los recorridos.
+- Dos sesiones: cambio de impuesto y descuento mientras el alta estaba
+  abierta; recotización, conservación de datos y anticipo, y espera de una
+  nueva confirmación. Extras por huésped y noche, y cantidades manuales.
+- Expediente: cambio de área reflejado sin cerrar; área original restaurada.
+  Mes sin metas abre el editor de plantilla sin asignar objetivos.
+- PDF: subida temporal, cancelación del borrado conservándolo y confirmación
+  quitándolo. Se restauró el estado inicial sin PDF.
+- Los ajustes de propiedad usados en las comprobaciones también se
+  restauraron. No se confirmó ninguna reserva desde los recorridos.
+- Se revisó en código la protección existente de `ExternalIcal` y su
+  exclusión de los motivos seleccionables; no se modificó ese flujo.
+- Scripts de navegador: `%TEMP%/aurastay-handoff-browser.cjs` y
+  `%TEMP%/aurastay-handoff-flows.cjs`; capturas en
+  `%TEMP%/aurastay-handoff-artifacts`.
+
+### Opciones que no requieren ampliar el backend ahora
+
+No se añadieron nombre/fecha del PDF ni `Description` al catálogo de pedidos:
+Claude los ofreció como mejoras opcionales que requieren exponer esos datos.
+La presentación funciona con el contrato actual. No se inyectó una caída de
+SQL en el navegador para probar el reintento de lectura; ese estado conserva
+el bloqueo de guardado por código y no se afirma como recorrido realizado.

@@ -49,8 +49,8 @@
                             @* Un centro apagado se atenúa entero: si no se
                                puede reservar, no compite por la atención con
                                los que sí. *@
-                            <tr @key="venue.Id" class="cursor-pointer @(venue.IsActive ? "" : "opacity-50")"
-                                @onclick="() => OnEdit.InvokeAsync(venue)">
+                            <tr @key="venue.Id" class="@(CanEdit ? "cursor-pointer" : "") @(venue.IsActive ? "" : "opacity-50")"
+                                @onclick="() => CanEdit ? OnEdit.InvokeAsync(venue) : Task.CompletedTask">
 
                                 <!-- Restaurante -->
                                 <td>
@@ -127,13 +127,14 @@
                                                id="@($"rv-active-{venue.Id}")"
                                                aria-label="@($"Activar el restaurante {venue.Name}")"
                                                checked="@venue.IsActive"
+                                               disabled="@(!CanEdit)" title="@ReadOnlyHint"
                                                @onchange="e => ToggleAsync(venue, e)" />
                                     </div>
                                 </td>
 
                                 <!-- Acciones -->
                                 <td class="text-end" @onclick:stopPropagation="true">
-                                    @if (confirming)
+                                    @if (confirming && CanEdit)
                                     {
                                         <div class="btn-list justify-content-end align-items-center">
                                             <span class="fs-11 text-muted me-1">¿Eliminar?</span>
@@ -156,10 +157,10 @@
                                            de mesa. *@
                                         <RowActions MenuLabel="@($"Acciones de {venue.Name}")" Actions="@([
                                             new("Ver carta", "ti ti-book", ActionTone.View, () => OnViewMenu.InvokeAsync(venue), Hint: "Ir a la carta de este restaurante", AriaLabel: $"Ver la carta de {venue.Name}"),
-                                            new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(venue), AriaLabel: $"Editar {venue.Name}"),
-                                            new("Horarios", "ti ti-clock-hour-4", ActionTone.Edit, () => OnEditSchedules.InvokeAsync(venue), Hint: "Horarios por turno", AriaLabel: $"Editar los horarios de {venue.Name}"),
+                                            new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(venue), !CanEdit, ReadOnlyHint, AriaLabel: $"Editar {venue.Name}"),
+                                            new("Horarios", "ti ti-clock-hour-4", ActionTone.Edit, () => OnEditSchedules.InvokeAsync(venue), !CanEdit, ReadOnlyHint ?? "Horarios por turno", AriaLabel: $"Editar los horarios de {venue.Name}"),
                                             new("Eliminar", "ti ti-trash", ActionTone.Danger, () => AskDelete(venue.Id),
-                                                !venue.CanDelete, venue.CanDelete ? null : "Tiene reservas de mesa registradas; desactívalo en su lugar", $"Eliminar {venue.Name}"),
+                                                !CanEdit || !venue.CanDelete, ReadOnlyHint ?? (venue.CanDelete ? null : "Tiene reservas de mesa registradas; desactívalo en su lugar"), $"Eliminar {venue.Name}"),
                                         ])" />
                                     }
                                 </td>
@@ -173,6 +174,8 @@
 </div>
 
 @code {
+    [Parameter] public bool CanEdit { get; set; }
+    private string? ReadOnlyHint => CanEdit ? null : "Solo lectura: los cambios requieren Restaurante · editar";
     [Parameter, EditorRequired]
     public IReadOnlyList<Venue> Venues { get; set; } = [];
 

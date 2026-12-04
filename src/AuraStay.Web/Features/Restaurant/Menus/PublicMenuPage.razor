@@ -4,102 +4,99 @@
 @attribute [Microsoft.AspNetCore.Components.ExcludeFromInteractiveRouting]
 @inject PublicMenuReader Reader
 
-@*
-    La carta pública de un restaurante: lo que abre el QR de la mesa.
-
-    Renderizado estático, sin circuito: se lee en el teléfono de alguien que
-    acaba de sentarse, a veces con la red del restaurante, y no hay nada que
-    pulsar. Una página que se pinta una vez y no necesita websocket es lo que
-    mejor aguanta eso.
-*@
-
+@* Carta estática: los enlaces de categorías funcionan también sin JavaScript. *@
 <PageTitle>@(_menu?.Venue.Name ?? "Carta") · AuraStay</PageTitle>
 
-<main id="public-menu" class="container py-4" style="max-width: 720px;">
+<main id="public-menu" class="public-menu-page">
     @if (_menu is not { } menu)
     {
-        <div class="text-center py-5">
-            <i class="ti ti-tools-kitchen-2 fs-1 text-muted" aria-hidden="true"></i>
-            <h1 class="fs-18 mt-3">Esta carta no está disponible</h1>
-            <p class="text-muted fs-13 mb-0">
-                El restaurante no está abierto al público en este momento. Pregunta
-                en recepción o a tu mesero.
-            </p>
-        </div>
+        <section class="public-menu-unavailable">
+            <span class="public-menu-brand">AURASTAY · RESTAURANTES</span>
+            <span class="public-menu-emblem"><i class="ti ti-tools-kitchen-2-off" aria-hidden="true"></i></span>
+            <h1>Esta carta no está disponible</h1>
+            <p>Consulta con tu mesero o en recepción para conocer las opciones disponibles.</p>
+            <span class="public-menu-footnote">Gracias por acompañarnos.</span>
+        </section>
     }
     else
     {
-        <header class="text-center mb-4">
-            <h1 class="fs-22 fw-semibold mb-1">@menu.Venue.Name</h1>
-            <p class="text-muted fs-13 mb-2">@menu.Venue.CuisineType</p>
-
-            @foreach (var schedule in menu.Venue.Schedules.OrderBy(s => s.OpenTime))
+        <header class="public-menu-hero">
+            <span class="public-menu-brand">AURASTAY · A LA MESA</span>
+            <span class="public-menu-emblem"><i class="ti ti-tools-kitchen-2" aria-hidden="true"></i></span>
+            <p class="public-menu-eyebrow">@menu.Venue.CuisineType</p>
+            <h1>@menu.Venue.Name</h1>
+            <p class="public-menu-intro">Elige algo para disfrutar hoy.</p>
+            @if (menu.Venue.Schedules.Count > 0)
             {
-                <span class="badge bg-light text-default fs-11 me-1 mb-1">
-                    @schedule.Period.Label() · @schedule.OpenTime.ToString("HH\\:mm")–@schedule.CloseTime.ToString("HH\\:mm")
-                </span>
+                <div class="public-menu-schedules" aria-label="Horarios de servicio">
+                    @foreach (var schedule in menu.Venue.OrderedSchedules)
+                    {
+                        <div class="public-menu-schedule">
+                            <strong><i class="@schedule.Period.Icon()" aria-hidden="true"></i> @schedule.Period.Label()</strong>
+                            <span>@schedule.Range</span>
+                            <small>@WeekDays.Describe(schedule.Days)</small>
+                        </div>
+                    }
+                </div>
             }
-
             @if (!string.IsNullOrWhiteSpace(menu.Venue.DressCode))
             {
-                <p class="fs-12 text-muted mt-2 mb-0">Código de vestimenta: @menu.Venue.DressCode</p>
+                <p class="public-menu-dress"><i class="ti ti-shirt" aria-hidden="true"></i> Vestimenta: @menu.Venue.DressCode</p>
             }
-
             @if (menu.Venue.MenuPdfUrl is { Length: > 0 } pdf)
             {
-                <a class="btn btn-sm btn-light mt-3" href="@pdf" target="_blank" rel="noopener">
-                    <i class="ti ti-file-type-pdf me-1"></i>Ver la carta en PDF
-                </a>
+                <a class="public-menu-pdf" href="@pdf" target="_blank" rel="noopener"><i class="ti ti-file-type-pdf" aria-hidden="true"></i> Ver la carta en PDF <i class="ti ti-arrow-up-right" aria-hidden="true"></i></a>
             }
         </header>
 
         @if (menu.Dishes.Count == 0)
         {
-            <p class="text-center text-muted fs-13">La carta de hoy se está actualizando.</p>
+            <section class="public-menu-empty"><i class="ti ti-book" aria-hidden="true"></i><h2>Estamos preparando la carta de hoy</h2><p>Tu mesero puede orientarte sobre los platillos disponibles.</p></section>
         }
-
-        @foreach (var group in menu.Dishes.GroupBy(d => d.Category))
+        else
         {
-            <section class="mb-4" aria-labelledby="cat-@group.Key">
-                <h2 id="cat-@group.Key" class="fs-15 fw-semibold border-bottom pb-2 mb-3">@group.Key.Label()</h2>
-
-                @foreach (var dish in group)
+            <nav class="public-menu-categories" aria-label="Categorías de la carta">
+                @foreach (var category in menu.Dishes.Select(d => d.Category).Distinct())
                 {
-                    <article class="d-flex justify-content-between gap-3 mb-3">
-                        <div>
-                            <div class="fw-medium fs-14">@dish.Name</div>
-                            @if (!string.IsNullOrWhiteSpace(dish.Description))
-                            {
-                                <div class="text-muted fs-12">@dish.Description</div>
-                            }
-                            @foreach (var tag in dish.Tags)
-                            {
-                                <span class="badge @tag.BadgeClass() fs-10 me-1 mt-1">@tag.Label()</span>
-                            }
-                        </div>
-                        @* Precio cero es cortesía de la estancia, no un error de captura:
-                           se dice como en el panel. *@
-                        <div class="fw-semibold fs-14 text-nowrap">
-                            @(dish.Price == 0m ? "Incluido en estancia" : dish.Price.ToString("C0", Mx))
-                        </div>
-                    </article>
+                    <a href="#cat-@category">@category.Label()</a>
                 }
-            </section>
+            </nav>
+            <div class="public-menu-content">
+                @foreach (var group in menu.Dishes.GroupBy(d => d.Category))
+                {
+                    <section class="public-menu-category" aria-labelledby="cat-@group.Key">
+                        <div class="public-menu-category-title"><h2 id="cat-@group.Key">@group.Key.Label()</h2><span>@group.Count() opciones</span></div>
+                        @foreach (var dish in group)
+                        {
+                            <article class="public-menu-dish">
+                                <div class="public-menu-dish-top"><h3>@dish.Name</h3><strong class="public-menu-price">@(dish.Price == 0m ? "Incluido en estancia" : dish.Price.ToString("C2", Mx))</strong></div>
+                                @if (!string.IsNullOrWhiteSpace(dish.Description)) { <p>@dish.Description</p> }
+                                @if (dish.Tags.Count > 0)
+                                {
+                                    <ul class="public-menu-diet-tags" aria-label="Dietas y alérgenos">
+                                        @foreach (var tag in dish.Tags)
+                                        {
+                                            <li class="@(tag is DietTag.ContainsNuts or DietTag.Shellfish ? "public-menu-allergen" : "")"><i class="@tag.Icon()" aria-hidden="true"></i>@tag.Label()</li>
+                                        }
+                                    </ul>
+                                }
+                            </article>
+                        }
+                    </section>
+                }
+            </div>
         }
-
-        <p class="text-center text-muted fs-11 mt-4 mb-0">
-            Precios en pesos mexicanos. Avisa a tu mesero de cualquier alergia.
-        </p>
+        <footer class="public-menu-footer">
+            <i class="ti ti-info-circle" aria-hidden="true"></i>
+            <p>Precios en pesos mexicanos.<br /><strong>Cuéntanos si tienes alguna alergia antes de ordenar.</strong></p>
+            <span>AuraStay · Buen provecho</span>
+        </footer>
     }
 </main>
 
 @code {
     private static readonly System.Globalization.CultureInfo Mx = new("es-MX");
-
-    [Parameter]
-    public Guid VenueId { get; set; }
-
+    [Parameter] public Guid VenueId { get; set; }
     private PublicMenuView? _menu;
-
     protected override async Task OnInitializedAsync() => _menu = await Reader.ReadAsync(VenueId);
 }

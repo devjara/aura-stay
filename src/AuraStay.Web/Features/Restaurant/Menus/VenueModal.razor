@@ -105,13 +105,11 @@
                                 @* El PDF ya no se escribe aquí: se sube desde la pestaña de
                                    la carta y lo guarda MenuService. Esta ficha lo ignoraba
                                    al guardar, así que un campo editable habría mentido. *@
-                                <span class="form-label fs-12 d-block">Menú en PDF</span>
-                                <span class="text-muted fs-12 d-block">
-                                    <i class="ti ti-file-type-pdf me-1"></i>
-                                    @(string.IsNullOrWhiteSpace(_pdf) ? "Sin PDF." : "Publicado.")
-                                    Se sube o se cambia en la pestaña «Carta digital y platillos»,
-                                    con «Subir PDF».
-                                </span>
+                                <div class="menu-pdf-info">
+                                    <span class="avatar avatar-md avatar-rounded bg-primary-transparent"><i class="ti ti-file-type-pdf fs-4" aria-hidden="true"></i></span>
+                                    <div><strong class="fs-12 d-block">@(string.IsNullOrWhiteSpace(_pdf) ? "Carta en PDF pendiente" : "Carta en PDF publicada")</strong>
+                                        <p class="text-muted fs-12 mb-0">Después de guardar, abre «Carta digital y platillos» para subir o actualizar el archivo. Admite PDF de hasta 10 MB.</p></div>
+                                </div>
                             </div>
 
                             <div class="col-12">

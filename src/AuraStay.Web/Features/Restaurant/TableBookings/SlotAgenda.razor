@@ -144,8 +144,8 @@
                                    obligaría a reescribir lo que la pantalla ya
                                    sabe. *@
                                 <button type="button" class="btn btn-sm btn-primary-light flex-shrink-0"
-                                        disabled="@slot.Capacity.IsFull"
-                                        title="@(slot.Capacity.IsFull
+                                        disabled="@(!CanEdit || slot.Capacity.IsFull)"
+                                        title="@(!CanEdit ? "Solo lectura: los cambios requieren Restaurante · editar" : slot.Capacity.IsFull
                                             ? "Este horario está lleno"
                                             : $"Nueva reserva en {group.Venue.Name} a las {slot.Capacity.Slot:HH\\:mm}")"
                                         aria-label="@($"Nueva reserva en {group.Venue.Name} a las {slot.Capacity.Slot:HH\\:mm}")"
@@ -265,6 +265,8 @@
                                                 </div>
                                             }
 
+                                            @if (CanEdit)
+                                            {
                                             <div class="btn-list d-flex gap-1">
                                                 @if (row.QuickTarget is { } target)
                                                 {
@@ -292,6 +294,8 @@
                                                     <i class="ti ti-pencil me-1"></i>Editar
                                                 </button>
                                             </div>
+                                            }
+                                            else { <span class="text-muted fs-11"><i class="ti ti-lock me-1" aria-hidden="true"></i>Solo lectura</span> }
                                         </div>
                                     </div>
                                 }
@@ -305,6 +309,7 @@
 }
 
 @code {
+    [Parameter] public bool CanEdit { get; set; }
     /// <summary>Un restaurante con sus horarios del día.</summary>
     public sealed record VenueGroup(Venue Venue, IReadOnlyList<SlotGroup> Slots)
     {

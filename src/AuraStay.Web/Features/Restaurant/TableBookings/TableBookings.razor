@@ -3,6 +3,9 @@
 @using AuraStay.Web.Common.Ui
 @inject TableBookingService Store
 @inject NavigationManager Nav
+@using AuraStay.Web.Common.Security
+@inject AccessGrantCache Grants
+@inject PrincipalAccessor Principal
 
 @*
     Reservas de mesa.
@@ -55,7 +58,7 @@
         </div>
 
         <button type="button" class="btn btn-sm btn-primary"
-                disabled="@(_venues.Count == 0)"
+                disabled="@(!_canEdit || _venues.Count == 0)" title="@ReadOnlyHint"
                 @onclick="() => StartCreate(null, null)">
             <i class="ti ti-plus me-1"></i>Nueva reserva de mesa
         </button>
@@ -72,6 +75,10 @@
 }
 
 <TableKpiRow Kpis="_kpis" IsToday="_filter.Date == Store.Today" />
+@if (!_loading && !_canEdit)
+{
+    <div class="alert alert-info py-2 fs-12" role="status"><i class="ti ti-lock me-1" aria-hidden="true"></i>Acceso de solo lectura. Puedes consultar la tabla y la agenda. Crear reservas o cambiar su estado requiere «Restaurante · editar».</div>
+}
 
 <OccupancyStrip Occupancy="_occupancy"
                 SelectedVenueId="_filter.VenueId"
@@ -94,7 +101,7 @@
 }
 else if (_mode == TableViewMode.Table)
 {
-    <TableBookingTable Bookings="_bookings"
+    <TableBookingTable Bookings="_bookings" CanEdit="_canEdit"
                        Venues="_venues"
                        IsFiltered="_filter.HasFilters"
                        OnEdit="StartEdit"
@@ -102,7 +109,7 @@ else if (_mode == TableViewMode.Table)
 }
 else
 {
-    <SlotAgenda Groups="_groups"
+    <SlotAgenda Groups="_groups" CanEdit="_canEdit"
                 OnEdit="StartEdit"
                 OnTransition="TransitionAsync"
                 OnQuickAdd="OnQuickAdd" />
@@ -142,6 +149,8 @@ else
     private TimeOnly? _now;
 
     private bool _loading = true;
+    private bool _canEdit;
+    private string? ReadOnlyHint => _canEdit ? null : "Solo lectura: los cambios requieren Restaurante · editar";
     private Banner? _banner;
 
     // Modal
@@ -154,6 +163,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        _canEdit = Principal.Current is { } user && (await Grants.ForAsync(user)).Allows(ModuleAccess.Restaurant, AccessLevel.Edit);
         _filter = new TableBookingFilter { Date = Store.Today };
         _venues = await Store.VenuesAsync();
         await ReloadAsync();
@@ -284,6 +294,7 @@ else
 
     private void StartCreate(Guid? venueId, TimeOnly? slot)
     {
+        if (!_canEdit) return;
         _editing = null;
         _defaultVenueId = venueId ?? _filter.VenueId ?? _venues.FirstOrDefault()?.Id ?? Guid.Empty;
         _defaultSlot = slot;
@@ -293,6 +304,7 @@ else
 
     private void StartEdit(TableBooking booking)
     {
+        if (!_canEdit) return;
         _editing = booking;
         _defaultVenueId = booking.VenueId;
         _defaultSlot = booking.Slot;

@@ -9,7 +9,7 @@
         <div class="card-title fs-13">Resumen financiero</div>
     </div>
     <div class="card-body">
-        <ul class="list-unstyled fs-13 mb-0">
+        <ul class="list-unstyled fs-13 mb-0 booking-quote-lines">
             <li class="d-flex justify-content-between mb-2">
                 <span class="text-muted">
                     Hospedaje
@@ -34,8 +34,8 @@
             @if (Quote.Discount > 0m)
             {
                 @* Estancia larga, cupón o los dos: los mismos que descuenta el alta. *@
-                <li class="d-flex justify-content-between mb-2 text-success">
-                    <span>@PricingEngine.DiscountLabel(Quote)</span>
+                <li class="booking-discount-line mb-2 text-success">
+                    <span><strong>Descuentos aplicados</strong>@if (Quote.LongStayPercent > 0) { <small>Estancia larga · −@Quote.LongStayPercent.ToString("0.##", Money.Culture)%</small> }@if (Quote.CouponPercent > 0) { <small>Cupón @Quote.Coupon?.Code · −@Quote.CouponPercent.ToString("0.##", Money.Culture)%</small> }</span>
                     <span>−@Money.FormatExact(Quote.Discount)</span>
                 </li>
             }

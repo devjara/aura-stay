@@ -1,6 +1,9 @@
 @page "/restaurant/menus"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewRestaurant)]
 @inject MenuService Store
+@using AuraStay.Web.Common.Security
+@inject AccessGrantCache Grants
+@inject PrincipalAccessor Principal
 
 @*
     Vista de Restaurantes y menús (Features/Restaurant/Menus).
@@ -49,7 +52,7 @@
                title="Agenda de mesas por turno">
                 <i class="ti ti-armchair me-1"></i>Reservas de mesa
             </a>
-            <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNewVenue">
+            <button type="button" class="btn btn-primary btn-sm" disabled="@(!_canEdit)" title="@ReadOnlyHint" @onclick="OpenNewVenue">
                 <i class="ti ti-plus me-1"></i>Nuevo restaurante
             </button>
         </div>
@@ -67,6 +70,10 @@
 }
 
 <MenuKpiRow Kpis="_kpis" />
+@if (!_loading && !_canEdit)
+{
+    <div class="alert alert-info py-2 fs-12" role="status"><i class="ti ti-lock me-1" aria-hidden="true"></i>Acceso de solo lectura. Puedes consultar restaurantes, cartas y códigos QR. Los cambios requieren «Restaurante · editar».</div>
+}
 
 <AppTabs TValue="MenuTab" Id="menu-tabs" Label="Restaurante y carta" Items="UnifiedTabs" Value="_tab" ValueChanged="ChangeMenuTab" />
 
@@ -89,7 +96,7 @@ else if (_tab == MenuTab.Venues)
 
     @if (_venueFilter.Layout == VenueLayout.Table)
     {
-        <VenueTable Venues="VisibleVenues"
+        <VenueTable Venues="VisibleVenues" CanEdit="_canEdit"
                     DishCounts="_dishCounts"
                     OnEdit="OpenEditVenue"
                     OnEditSchedules="OpenVenueSchedules"
@@ -99,7 +106,7 @@ else if (_tab == MenuTab.Venues)
     }
     else
     {
-        <VenueCards Venues="VisibleVenues"
+        <VenueCards Venues="VisibleVenues" CanEdit="_canEdit"
                     DishCounts="_dishCounts"
                     OnEdit="OpenEditVenue"
                     OnViewMenu="OpenMenuOf" />
@@ -152,7 +159,7 @@ else if (SelectedVenue is { } selected)
 
                     @* El selector de archivo va dentro de la etiqueta: el botón
                        visible es la etiqueta, y el input real queda oculto. *@
-                    <label class="btn btn-sm btn-light mb-0 @(_uploadingPdf ? "disabled" : "")"
+                    <label class="btn btn-sm btn-primary-light mb-0 @(_uploadingPdf || !_canEdit ? "disabled" : "")"
                            for="mn-pdf-upload">
                         @if (_uploadingPdf)
                         {
@@ -165,15 +172,15 @@ else if (SelectedVenue is { } selected)
                         }
                     </label>
                     <InputFile id="mn-pdf-upload" class="d-none" accept="application/pdf,.pdf"
-                               disabled="@_uploadingPdf"
+                               disabled="@(_uploadingPdf || !_canEdit)"
                                OnChange="e => UploadPdfAsync(selected, e)" />
 
                     @if (selected.MenuPdfUrl is { Length: > 0 })
                     {
-                        <button type="button" class="btn btn-sm btn-light text-danger"
+                        <button type="button" class="btn btn-sm btn-danger-light" disabled="@(!_canEdit || _uploadingPdf)" title="@ReadOnlyHint"
                                 aria-label="Quitar el PDF de la carta de @selected.Name"
-                                @onclick="() => RemovePdfAsync(selected)">
-                            <i class="ti ti-trash"></i>
+                                @onclick="() => _pdfToRemove = selected">
+                            <i class="ti ti-trash me-1" aria-hidden="true"></i>Quitar PDF
                         </button>
                     }
 
@@ -181,7 +188,7 @@ else if (SelectedVenue is { } selected)
                         <i class="ti ti-qrcode me-1"></i>Código QR de carta
                     </button>
 
-                    <button type="button" class="btn btn-sm btn-primary" @onclick="OpenNewDish">
+                    <button type="button" class="btn btn-sm btn-primary" disabled="@(!_canEdit)" title="@ReadOnlyHint" @onclick="OpenNewDish">
                         <i class="ti ti-plus me-1"></i>Nuevo platillo
                     </button>
                 </div>
@@ -191,7 +198,7 @@ else if (SelectedVenue is { } selected)
 
     <DishFilterBar Filter="_dishFilter" FilterChanged="OnDishFilterChanged" />
 
-    <DishTable Dishes="VisibleDishes"
+    <DishTable Dishes="VisibleDishes" CanEdit="_canEdit"
                VenueName="@selected.Name"
                OnEdit="OpenEditDish"
                OnDuplicate="DuplicateDishAsync"
@@ -209,7 +216,7 @@ else
             <p class="text-muted fs-12 mb-3">
                 La carta se escribe por restaurante, así que primero hace falta uno.
             </p>
-            <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNewVenue">
+            <button type="button" class="btn btn-primary btn-sm" disabled="@(!_canEdit)" title="@ReadOnlyHint" @onclick="OpenNewVenue">
                 <i class="ti ti-plus me-1"></i>Nuevo restaurante
             </button>
         </div>
@@ -234,6 +241,11 @@ else
              Venue="SelectedVenue"
              OnClose="() => _showQr = false" />
 
+@if (_pdfToRemove is { } pendingPdf)
+{
+    <MenuPdfRemovalModal Venue="pendingPdf" Busy="_removingPdf" Error="@_pdfError" OnClose="ClosePdfRemoval" OnConfirm="ConfirmPdfRemovalAsync" />
+}
+
 @code {
     private IReadOnlyList<TabOption<MenuTab>> UnifiedTabs => [
         new(MenuTab.Venues, "Centros de consumo y horarios", "ti ti-tools-kitchen-2", PanelId: "menu-panel", Count: _venues.Count),
@@ -245,6 +257,11 @@ else
 
     private MenuTab _tab = MenuTab.Venues;
     private bool _loading = true;
+    private bool _canEdit;
+    private string? ReadOnlyHint => _canEdit ? null : "Tu perfil permite consultar, pero los cambios requieren Restaurante · editar";
+    private Venue? _pdfToRemove;
+    private bool _removingPdf;
+    private string? _pdfError;
 
     private IReadOnlyList<Venue> _venues = [];
     private IReadOnlyList<Dish> _dishes = [];
@@ -286,7 +303,11 @@ else
     private IReadOnlyList<Dish> VisibleDishes =>
         [.. _dishes.Where(_dishFilter.Matches)];
 
-    protected override Task OnInitializedAsync() => ReloadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        _canEdit = Principal.Current is { } user && (await Grants.ForAsync(user)).Allows(ModuleAccess.Restaurant, AccessLevel.Edit);
+        await ReloadAsync();
+    }
 
     /// <summary>
     /// Vuelve a leerlo todo: centros, carta del seleccionado e indicadores.
@@ -345,6 +366,7 @@ else
     /// </summary>
     private async Task UploadPdfAsync(Venue venue, InputFileChangeEventArgs e)
     {
+        if (!_canEdit || _uploadingPdf) return;
         if (e.File.Size > MenuService.MaxPdfBytes)
         {
             _banner = new Banner("El PDF pesa más de 10 MB. Redúcelo antes de subirlo.", "danger", "ti ti-alert-circle");
@@ -368,8 +390,24 @@ else
         }
     }
 
-    private async Task RemovePdfAsync(Venue venue) =>
-        await AfterWriteAsync(await Store.RemovePdfAsync(venue.Id), $"Se quitó el PDF de la carta de {venue.Name}.");
+    private void ClosePdfRemoval()
+    {
+        if (_removingPdf) return;
+        _pdfToRemove = null;
+        _pdfError = null;
+    }
+
+    private async Task ConfirmPdfRemovalAsync()
+    {
+        if (!_canEdit || _removingPdf || _pdfToRemove is not { } venue) return;
+        _removingPdf = true;
+        try
+        {
+            _pdfError = await AfterWriteAsync(await Store.RemovePdfAsync(venue.Id), $"Se quitó el PDF de la carta de {venue.Name}.");
+            if (_pdfError is null) _pdfToRemove = null;
+        }
+        finally { _removingPdf = false; }
+    }
 
     // ───────────────────────── Filtros y pestañas ─────────────────────────
 
@@ -406,6 +444,7 @@ else
 
     private void OpenNewVenue()
     {
+        if (!_canEdit) return;
         _editingVenue = null;
         _venueModalOnSchedules = false;
         _showVenueModal = true;
@@ -413,6 +452,7 @@ else
 
     private void OpenEditVenue(Venue venue)
     {
+        if (!_canEdit) return;
         _editingVenue = venue;
         _venueModalOnSchedules = false;
         _showVenueModal = true;
@@ -420,6 +460,7 @@ else
 
     private void OpenVenueSchedules(Venue venue)
     {
+        if (!_canEdit) return;
         _editingVenue = venue;
         _venueModalOnSchedules = true;
         _showVenueModal = true;
@@ -481,12 +522,14 @@ else
 
     private void OpenNewDish()
     {
+        if (!_canEdit) return;
         _editingDish = null;
         _showDishModal = true;
     }
 
     private void OpenEditDish(Dish dish)
     {
+        if (!_canEdit) return;
         _editingDish = dish;
         _showDishModal = true;
     }

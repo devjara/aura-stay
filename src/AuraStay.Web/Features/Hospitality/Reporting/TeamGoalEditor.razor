@@ -52,6 +52,7 @@
     [Parameter, EditorRequired] public StaffGoal Draft { get; set; } = default!;
     [Parameter] public DateOnly Month { get; set; }
     [Parameter] public bool IsNew { get; set; }
+    [Parameter] public TeamArea TemplateArea { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback<string> OnSaved { get; set; }
     private Guid _recipient;
@@ -67,7 +68,7 @@
     private IEnumerable<GoalMetric> AvailableMetrics => TeamGoalsState.Metrics.Where(m => m.Area == RecipientArea);
     private IEnumerable<GoalMetric> TemplateMetrics => TeamGoalsState.TemplateMetrics(_template);
 
-    protected override void OnInitialized() { _recipient = Draft.MemberId; _duration = Draft.Quarterly ? 3 : 1; }
+    protected override void OnInitialized() { _recipient = Draft.MemberId; _duration = Draft.Quarterly ? 3 : 1; _template = TemplateArea; }
 
     private void RecipientChanged()
     {

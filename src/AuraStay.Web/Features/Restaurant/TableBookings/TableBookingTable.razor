@@ -140,6 +140,8 @@
                                        —el siguiente paso, editar, no-show y
                                        cancelar— y va al menú. Una cerrada solo
                                        se edita. *@
+                                    @if (CanEdit)
+                                    {
                                     <RowActions MenuLabel="@($"Acciones de la mesa de {row.GuestName}")" Actions="@([
                                         row.QuickTarget is { } target
                                             ? new(row.QuickLabel ?? "Siguiente paso", row.QuickIcon ?? "ti ti-arrow-right", ActionTone.Positive, () => OnTransition.InvokeAsync((row.Id, target)), AriaLabel: $"{row.QuickLabel} la mesa de {row.GuestName}")
@@ -152,6 +154,8 @@
                                             ? new("Cancelar", "ti ti-ban", ActionTone.Danger, () => OnTransition.InvokeAsync((row.Id, TableStatus.Cancelled)), Hint: "Cancelar la reserva", AriaLabel: $"Cancelar la mesa de {row.GuestName}")
                                             : null,
                                     ])" />
+                                    }
+                                    else { <span class="text-muted fs-11"><i class="ti ti-lock me-1" aria-hidden="true"></i>Solo lectura</span> }
                                 </td>
                             </tr>
                         }
@@ -167,6 +171,7 @@
 </div>
 
 @code {
+    [Parameter] public bool CanEdit { get; set; }
     /// <summary>
     /// Filas por página.
     /// </summary>

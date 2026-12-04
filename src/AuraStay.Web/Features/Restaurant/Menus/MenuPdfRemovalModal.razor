@@ -1,0 +1,30 @@
+@using AuraStay.Web.Common.Ui
+
+@if (_overlay.IsMounted)
+{
+    <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
+    <div class="modal fade @_overlay.ModalClass" style="display:block" role="dialog" aria-modal="true" aria-labelledby="menu-pdf-removal-title" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <div class="modal-header"><h6 id="menu-pdf-removal-title" class="modal-title">Quitar PDF de la carta</h6><button type="button" class="btn-close" disabled="@Busy" aria-label="Cerrar" @onclick="CloseAsync"></button></div>
+            <div class="modal-body">
+                <span class="avatar avatar-lg avatar-rounded bg-danger-transparent mb-3"><i class="ti ti-file-type-pdf fs-3" aria-hidden="true"></i></span>
+                <p>¿Quieres quitar el PDF de <strong>@Venue.Name</strong>?</p>
+                <p class="text-muted fs-12 mb-0">Dejará de estar disponible para los comensales. La carta digital y sus platillos se conservan. Puedes subir otro PDF después.</p>
+                @if (Error is not null) { <div class="alert alert-danger mt-3 mb-0" role="alert">@Error</div> }
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" disabled="@Busy" @onclick="CloseAsync"><i class="ti ti-x me-1" aria-hidden="true"></i>Cancelar</button><button type="button" class="btn btn-danger" disabled="@Busy" @onclick="OnConfirm"><i class="ti ti-trash me-1" aria-hidden="true"></i>@(Busy ? "Quitando…" : "Quitar PDF")</button></div>
+        </div></div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Venue Venue { get; set; } = default!;
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    private OverlayAnimator _overlay = null!;
+    protected override void OnInitialized() { _overlay = new(() => InvokeAsync(StateHasChanged)); _overlay.RequestOpen(); }
+    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+    private async Task CloseAsync() { if (Busy) return; await _overlay.LeaveAsync(); await OnClose.InvokeAsync(); }
+}

@@ -44,8 +44,8 @@
                             @* Un platillo agotado se atenúa entero: hoy no se
                                puede pedir, así que no compite por la atención
                                con los que sí. *@
-                            <tr @key="dish.Id" class="cursor-pointer @(dish.IsAvailableToday ? "" : "opacity-50")"
-                                @onclick="() => OnEdit.InvokeAsync(dish)">
+                            <tr @key="dish.Id" class="@(CanEdit ? "cursor-pointer" : "") @(dish.IsAvailableToday ? "" : "opacity-50")"
+                                @onclick="() => CanEdit ? OnEdit.InvokeAsync(dish) : Task.CompletedTask">
 
                                 <!-- Platillo -->
                                 <td>
@@ -132,6 +132,7 @@
                                                id="@($"ds-available-{dish.Id}")"
                                                aria-label="@($"Marcar {dish.Name} como disponible hoy")"
                                                checked="@dish.IsAvailableToday"
+                                               disabled="@(!CanEdit)" title="@ReadOnlyHint"
                                                @onchange="e => ToggleAsync(dish, e)" />
                                     </div>
 
@@ -143,7 +144,7 @@
 
                                 <!-- Acciones -->
                                 <td class="text-end" @onclick:stopPropagation="true">
-                                    @if (confirming)
+                                    @if (confirming && CanEdit)
                                     {
                                         <div class="btn-list justify-content-end align-items-center">
                                             <span class="fs-11 text-muted me-1">¿Eliminar?</span>
@@ -160,9 +161,9 @@
                                     else
                                     {
                                         <RowActions MenuLabel="@($"Acciones de {dish.Name}")" Actions="@([
-                                            new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(dish), AriaLabel: $"Editar {dish.Name}"),
-                                            new("Duplicar", "ti ti-copy", ActionTone.Utility, () => OnDuplicate.InvokeAsync(dish), Hint: "La copia entra agotada para que se pueda terminar de editar", AriaLabel: $"Duplicar {dish.Name}"),
-                                            new("Eliminar", "ti ti-trash", ActionTone.Danger, () => AskDelete(dish.Id), AriaLabel: $"Eliminar {dish.Name}"),
+                                            new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(dish), !CanEdit, ReadOnlyHint, AriaLabel: $"Editar {dish.Name}"),
+                                            new("Duplicar", "ti ti-copy", ActionTone.Utility, () => OnDuplicate.InvokeAsync(dish), !CanEdit, ReadOnlyHint ?? "La copia entra agotada para que se pueda terminar de editar", AriaLabel: $"Duplicar {dish.Name}"),
+                                            new("Eliminar", "ti ti-trash", ActionTone.Danger, () => AskDelete(dish.Id), !CanEdit, ReadOnlyHint, AriaLabel: $"Eliminar {dish.Name}"),
                                         ])" />
                                     }
                                 </td>
@@ -176,6 +177,8 @@
 </div>
 
 @code {
+    [Parameter] public bool CanEdit { get; set; }
+    private string? ReadOnlyHint => CanEdit ? null : "Solo lectura: los cambios requieren Restaurante · editar";
     [Parameter, EditorRequired]
     public IReadOnlyList<Dish> Dishes { get; set; } = [];
 

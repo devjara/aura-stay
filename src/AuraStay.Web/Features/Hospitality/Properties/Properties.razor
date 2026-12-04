@@ -252,7 +252,7 @@ else
                                 </div>
                             </div>
 
-                            <div class="col-md-3 col-6">
+                            <div class="col-md-3 col-6 property-longstay-field">
                                 <label class="form-label fs-12" for="pr-longstay">Descuento por estancia larga</label>
                                 <div class="input-group">
                                     <input type="number" id="pr-longstay" class="form-control"
@@ -264,10 +264,11 @@ else
                                            @onchange="OnLongStayPercentChanged" />
                                     <span class="input-group-text">%</span>
                                 </div>
+                                <span class="text-muted fs-11 d-block mt-1">De 0 a 50 %. Con 0 se desactiva.</span>
                             </div>
 
-                            <div class="col-md-3 col-6">
-                                <label class="form-label fs-12" for="pr-longstay-nights">Desde</label>
+                            <div class="col-md-3 col-6 property-longstay-field">
+                                <label class="form-label fs-12" for="pr-longstay-nights">Estancia mínima</label>
                                 <div class="input-group">
                                     <input type="number" id="pr-longstay-nights" class="form-control"
                                            min="2" max="365" step="1"
@@ -278,6 +279,7 @@ else
                                            @onchange="OnLongStayNightsChanged" />
                                     <span class="input-group-text">noches</span>
                                 </div>
+                                <span class="text-muted fs-11 d-block mt-1">Desde 2 hasta 365 noches.</span>
                             </div>
 
                             <div class="col-md-6 d-flex align-items-end">

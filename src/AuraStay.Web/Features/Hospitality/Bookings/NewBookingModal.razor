@@ -5,6 +5,8 @@
 @using FlatpickrBlazor
 @using FlatpickrBlazor.Components
 @inject BookingService PricingSource
+@using AuraStay.Web.Features.Hospitality.Pricing.Models
+@inject AuraStay.Web.Features.Hospitality.Pricing.Services.PricingCatalog AddonCatalog
 
 @*
     Alta asistida en recepción, en 2 columnas.
@@ -28,13 +30,13 @@
 
                 <div class="modal-header">
                     <h6 class="modal-title fw-semibold">Nueva reserva</h6>
-                    <button type="button" class="btn-close" aria-label="Cerrar" @onclick="CloseAsync"></button>
+                    <button type="button" class="btn-close" aria-label="Cerrar" disabled="@_submitting" @onclick="CloseAsync"></button>
                 </div>
 
-                <EditForm Model="_draft" OnValidSubmit="SubmitAsync" FormName="new-booking">
+                <EditForm Model="_draft" OnValidSubmit="SubmitAsync" FormName="new-booking" class="frontend-modal-form">
                     <DataAnnotationsValidator />
 
-                    <div class="modal-body">
+                    <div class="modal-body" inert="@(_submitting ? string.Empty : null)" aria-busy="@(_submitting ? "true" : "false")">
                         <div class="row g-4">
 
                             @* ─────────────── Columna izquierda: qué se vende ─────────────── *@
@@ -289,7 +291,7 @@
                                                 <label class="form-check-label flex-fill fs-12" for="@($"addon-{option.Slug}")">
                                                     @option.Name
                                                     <span class="d-block text-muted fs-11">
-                                                        @Money.Format(option.UnitPrice)
+                                                        @Money.Format(option.UnitPrice) @option.ChargeLabel
                                                     </span>
                                                 </label>
                                                 @if (option.Selected)
@@ -298,6 +300,7 @@
                                                        class="form-control form-control-sm"
                                                        style="width: 4.5rem;"
                                                        min="1"
+                                                       max="9999"
                                                        step="1"
                                                        aria-label="Cantidad de @option.Name"
                                                        @key="@($"addon-qty-{option.Slug}-{_addonGeneration}")"
@@ -366,10 +369,11 @@
                                             </span>
                                         </div>
                                     </div>
-                                    <div class="card-body">
+                                    <div class="card-body" tabindex="-1" aria-label="Resumen de cotización" @ref="_summaryElement">
                                         @if (_pricingError is not null)
                                         {
-                                            <p class="text-danger fs-12 mb-0" role="alert">@_pricingError</p>
+                                            <p class="text-danger fs-12 mb-2" role="alert">@_pricingError</p>
+                                            <button type="button" class="btn btn-sm btn-primary-light" disabled="@_loadingPricing" @onclick="RetryPricingAsync"><i class="ti ti-refresh me-1" aria-hidden="true"></i>@(_loadingPricing ? "Leyendo tarifas…" : "Reintentar tarifas")</button>
                                         }
                                         else if (!_quote.IsValid)
                                         {
@@ -379,7 +383,16 @@
                                         }
                                         else
                                         {
-                                            <ul class="list-unstyled fs-12 mb-0">
+                                            @if (_quoteNotice is not null)
+                                            {
+                                                <div class="booking-quote-update mb-3" role="status" aria-live="polite">
+                                                    <strong><i class="ti ti-refresh me-1" aria-hidden="true"></i>Cotización actualizada</strong>
+                                                    <p class="mb-2">@_quoteNotice</p>
+                                                    <div class="booking-quote-comparison"><span>Importe anterior <b>@Money.FormatExact(_previousQuoteTotal)</b></span><span>Nuevo importe <b>@Money.FormatExact(_quote.Total)</b></span></div>
+                                                    <p class="mt-2 mb-0">Revisa el importe y confirma de nuevo para crear la reserva. Tus datos se conservaron.</p>
+                                                </div>
+                                            }
+                                            <ul class="list-unstyled fs-12 mb-0 booking-quote-lines">
                                                 <li class="d-flex justify-content-between mb-2">
                                                     <span class="text-muted">
                                                         @_quote.Nights × @Money.Format(_quote.RatePerNight)
@@ -391,9 +404,9 @@
                                                     @* Por qué el promedio no es la tarifa base: qué regla puso cada precio. *@
                                                     @foreach (var group in RuledNights.GroupBy(n => (n.RuleName, n.Rate)))
                                                     {
-                                                        <li class="d-flex justify-content-between mb-1 ps-2 text-muted fs-11">
-                                                            <span>@group.Key.RuleName · @group.Count() @(group.Count() == 1 ? "noche" : "noches")</span>
-                                                            <span>@Money.Format(group.Key.Rate)</span>
+                                                        <li class="booking-rate-line">
+                                                            <span><strong>@group.Key.RuleName</strong><small>@group.Count() @(group.Count() == 1 ? "noche" : "noches") · @Money.Format(group.Key.Rate) por noche</small></span>
+                                                            <span>@Money.FormatExact(group.Sum(n => n.Rate))</span>
                                                         </li>
                                                     }
                                                 }
@@ -406,8 +419,8 @@
                                                 }
                                                 @if (_quote.Discount > 0)
                                                 {
-                                                    <li class="d-flex justify-content-between mb-2 text-success">
-                                                        <span>Descuentos@(_quote.LongStayPercent > 0 ? $" (estancia larga −{_quote.LongStayPercent:0.##} %)" : "")</span>
+                                                    <li class="booking-discount-line mb-2 text-success">
+                                                        <span><strong>Descuentos aplicados</strong>@if (_quote.LongStayPercent > 0) { <small>Estancia larga · −@_quote.LongStayPercent.ToString("0.##", Money.Culture)%</small> }@if (ResolvedCoupon is { } appliedCoupon) { <small>Cupón @appliedCoupon.Code · −@appliedCoupon.Percent.ToString("0.##", Money.Culture)%</small> }</span>
                                                         <span>−@Money.FormatExact(_quote.Discount)</span>
                                                     </li>
                                                 }
@@ -518,11 +531,11 @@
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-light" @onclick="CloseAsync">
+                        <button type="button" class="btn btn-light" disabled="@_submitting" @onclick="CloseAsync">
                             @(_outcome?.Ok == true ? "Cerrar" : "Cancelar")
                         </button>
-                        <button type="submit" class="btn btn-primary" disabled="@(!_quote.IsValid)">
-                            <i class="ti ti-calendar-plus me-1"></i>Crear reserva
+                        <button type="submit" class="btn btn-primary" disabled="@(!_quote.IsValid || _submitting || _loadingPricing)">
+                            <i class="ti ti-calendar-plus me-1"></i>@(_submitting ? "Guardando…" : _quoteNotice is not null ? "Confirmar nuevo importe y crear" : "Crear reserva")
                         </button>
                     </div>
                 </EditForm>
@@ -623,6 +636,12 @@
     // El que administra quien opera, en la pantalla de Propiedad.
     private LongStayPolicy _longStay = LongStayPolicy.None;
     private string? _pricingError;
+    private bool _submitting, _loadingPricing;
+    private string? _quoteNotice;
+    private decimal _previousQuoteTotal;
+    private IReadOnlyList<PremiumAddon> _addonCatalog = [];
+    private ElementReference _summaryElement;
+    private bool _focusSummary;
 
     /// <summary>Noches que fijó una regla y no la tarifa base, para explicarlas.</summary>
     private IReadOnlyList<QuotedNight> RuledNights =>
@@ -688,20 +707,7 @@
             {
                 // Reglas e impuesto se releen en cada apertura: una temporada
                 // creada hace un minuto tiene que cotizar ya.
-                try
-                {
-                    _rateRules = await PricingSource.GetRateRulesAsync();
-                    _taxRate = await PricingSource.GetTaxRateAsync();
-                    _longStay = await PricingSource.GetLongStayPolicyAsync();
-                    _pricingError = null;
-                }
-                catch (Exception)
-                {
-                    // Sin reglas no se cotiza: un precio de tarifa base dicho
-                    // como si fuera el bueno es peor que no dejar guardar.
-                    _rateRules = null;
-                    _pricingError = "No se pudieron leer las tarifas de la propiedad. Cierra y vuelve a abrir el alta.";
-                }
+                await LoadPricingAsync();
 
                 ResetDraft();
                 _overlay.RequestOpen();
@@ -713,7 +719,15 @@
         }
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await _overlay.RunPendingAsync();
+        if (_focusSummary && _overlay.IsMounted)
+        {
+            _focusSummary = false;
+            await _summaryElement.FocusAsync();
+        }
+    }
 
     /// <summary>
     /// Deja el formulario como recién abierto. <paramref name="keepPreset"/>
@@ -728,6 +742,9 @@
 
         _occupancyNotice = null;
         _sheetNotice = null;
+        _outcome = null;
+        _quoteNotice = null;
+        _focusSummary = false;
         _formGeneration++;
 
         // Si viene preset, manda; si no, dos noches desde hoy.
@@ -762,7 +779,7 @@
         };
 
         _addonOptions = AvailableAddons
-            .Select(a => new AddonOption(a.Name, a.UnitPrice))
+            .Select(a => new AddonOption(a.Name, a.UnitPrice, _addonCatalog.FirstOrDefault(c => c.Name == a.Name)?.Charge ?? AddonCharge.PerStay))
             .ToList();
 
         Recalculate();
@@ -790,6 +807,7 @@
         var allowed = Math.Max(0, _draft.GuestCount - 1);
         if (_draft.Companions.Count > allowed)
             _draft.Companions.RemoveRange(allowed, _draft.Companions.Count - allowed);
+        Recalculate();
     }
 
     // ───────────────────────── Horas de la estancia ─────────────────────────
@@ -1016,6 +1034,8 @@
 
     private void Recalculate()
     {
+        foreach (var option in _addonOptions.Where(o => !o.QuantityEdited))
+            option.Quantity = SuggestedQuantity(option);
         var unit = Units.FirstOrDefault(u => u.Name == _draft.UnitName);
 
         _quote = _rateRules is null
@@ -1065,8 +1085,9 @@
 
     private void ChangeAddonQuantity(AddonOption option, string? value)
     {
+        option.QuantityEdited = true;
         option.Quantity = int.TryParse(value, out var qty)
-            ? Math.Clamp(qty, 1, 9)
+            ? Math.Clamp(qty, 1, 9999)
             : 1;
 
         _addonGeneration++;
@@ -1084,7 +1105,7 @@
 
     private async Task SubmitAsync()
     {
-        if (!_quote.IsValid)
+        if (!_quote.IsValid || _submitting || _loadingPricing || _pricingError is not null)
             return;
 
         var unit = Units.FirstOrDefault(u => u.Name == _draft.UnitName);
@@ -1134,17 +1155,29 @@
 
         _outcome = null;
 
-        var outcome = await OnCreate(new NewBookingResult(booking, deposit));
-
-        if (outcome.Ok)
+        _submitting = true;
+        try
         {
-            // Limpio para la siguiente: recepción da de alta un grupo entero
-            // sin cerrar y volver a abrir. El preset no se conserva porque
-            // valía para la reserva que ya entró.
-            ResetDraft(keepPreset: false);
+            var outcome = await OnCreate(new NewBookingResult(booking, deposit));
+            if (outcome.IsQuoteOutdated)
+            {
+                _previousQuoteTotal = _quote.Total;
+                _quoteNotice = outcome.Message;
+                await RetryPricingAsync();
+            }
+            else if (outcome.Ok)
+            {
+                ResetDraft(keepPreset: false);
+            }
+            _outcome = outcome;
         }
-
-        _outcome = outcome;
+        catch (Exception)
+        {
+            _outcome = CreateOutcome.Failed("No se pudo confirmar el resultado del alta. Revisa Reservaciones antes de volver a intentar para evitar duplicados.");
+            _rateRules = null;
+            _quote = PricingQuote.Empty;
+        }
+        finally { _submitting = false; }
 
         // OnCreate es un Func<>, no un EventCallback: nadie redibuja por
         // nosotros.
@@ -1153,6 +1186,7 @@
 
     private async Task CloseAsync()
     {
+        if (_submitting) return;
         await _overlay.LeaveAsync();
         await OnClose.InvokeAsync();
     }
@@ -1203,11 +1237,56 @@
     /// <summary>Unidad y fechas con las que abrir el modal ya rellenado.</summary>
     public sealed record BookingPreset(string? UnitName, DateOnly? CheckIn, DateOnly? CheckOut);
 
+    /// <summary>Propone la cantidad según la estancia, salvo que recepción ya la haya ajustado.</summary>
+    private int SuggestedQuantity(AddonOption option) => Math.Clamp(option.Charge switch
+    {
+        AddonCharge.PerNight => _draft.Nights,
+        AddonCharge.PerGuest => _draft.GuestCount,
+        _ => 1
+    }, 1, 9999);
+
+    private async Task LoadPricingAsync()
+    {
+        _loadingPricing = true;
+        _rateRules = null;
+        _quote = PricingQuote.Empty;
+        try
+        {
+            var inputs = await PricingSource.GetQuoteInputsAsync();
+            _addonCatalog = await AddonCatalog.GetAddonsAsync();
+            foreach (var option in _addonOptions)
+                option.Charge = _addonCatalog.FirstOrDefault(a => a.Name == option.Name)?.Charge ?? AddonCharge.PerStay;
+            _rateRules = inputs.Rules;
+            _taxRate = inputs.TaxRate;
+            _longStay = inputs.LongStay;
+            _pricingError = null;
+        }
+        catch (Exception)
+        {
+            _pricingError = "No se pudieron leer las tarifas de la propiedad. Reintenta para obtener una cotización vigente; tus datos se conservan.";
+        }
+        finally { _loadingPricing = false; }
+    }
+
+    private async Task RetryPricingAsync()
+    {
+        if (_loadingPricing) return;
+        var deposit = _draft.DepositAmount;
+        await LoadPricingAsync();
+        Recalculate();
+        // La recuperación de tarifas conserva también el anticipo capturado.
+        _draft.DepositAmount = deposit;
+        _focusSummary = true;
+    }
+
     /// <summary>Extra en pantalla, con su selección y cantidad.</summary>
-    private sealed class AddonOption(string name, decimal unitPrice)
+    private sealed class AddonOption(string name, decimal unitPrice, AddonCharge charge)
     {
         public string Name { get; } = name;
         public decimal UnitPrice { get; } = unitPrice;
+        public AddonCharge Charge { get; set; } = charge;
+        public bool QuantityEdited { get; set; }
+        public string ChargeLabel => Charge switch { AddonCharge.PerNight => "por noche", AddonCharge.PerGuest => "por huésped", _ => "por estancia" };
         public bool Selected { get; set; }
         public int Quantity { get; set; } = 1;
         public string Slug => Name.Replace(' ', '-').ToLowerInvariant();

@@ -1,18 +1,19 @@
 <AppDialog Id="staff-goal-detail" Title="Expediente de Metas del Colaborador" SizeClass="app-dialog-lg" OnClose="OnClose">
     <div class="modal-body">
         <div class="d-flex align-items-center gap-3 mb-3">
-            <span class="avatar avatar-lg avatar-rounded bg-@Member.Tone-transparent">@Member.Initials</span>
-            <div class="flex-grow-1"><h5 class="mb-1">@Member.Name</h5><span class="text-muted fs-12">@Member.Role · @Member.AreaLabel · @Month.ToString("MMMM yyyy", TeamGoalRules.Culture)</span><p class="fs-11 text-muted mb-0">Expediente completo del periodo, sin filtros de la tabla.</p></div>
+            <span class="avatar avatar-lg avatar-rounded bg-@CurrentMember.Tone-transparent">@CurrentMember.Initials</span>
+            <div class="flex-grow-1"><h5 class="mb-1">@CurrentMember.Name</h5><span class="text-muted fs-12">@CurrentMember.Role · @CurrentMember.AreaLabel · @Month.ToString("MMMM yyyy", TeamGoalRules.Culture)</span><p class="fs-11 text-muted mb-0">Expediente completo del periodo, sin filtros de la tabla.</p></div>
             <span class="text-primary"><GoalDonut Value="TeamGoalRules.Average(Goals)" /></span>
         </div>
         @if (_error is not null) { <div class="alert alert-danger py-2" role="alert">@_error</div> }
         @if (_message is not null) { <div class="alert alert-success py-2" role="status">@_message</div> }
         @if (State.Access.IsOwner)
         {
-            <div class="d-flex align-items-end gap-2 mb-3">
-                <div><label class="form-label fs-12 mb-1" for="staff-goal-area">Área del puesto (decide su plantilla)</label>
-                    <select id="staff-goal-area" class="form-select form-select-sm" @bind="_area" disabled="@_busy"><option value="Management">Gerencia</option><option value="Reception">Recepción</option><option value="Operations">Operación y Bodega</option></select></div>
-                <button type="button" class="btn btn-sm btn-light" disabled="@(_busy || _area == (State.Member(Member.Id)?.Area ?? Member.Area))" @onclick="SaveArea">Cambiar área</button>
+            <div class="staff-goal-area-editor mb-3">
+                <div><label class="form-label mb-1" for="staff-goal-area">Área del puesto</label>
+                    <p class="text-muted fs-12 mb-2" id="staff-goal-area-help">Define la plantilla de las próximas metas. Las metas actuales se conservan.</p>
+                    <select id="staff-goal-area" class="form-select" aria-describedby="staff-goal-area-help" @bind="_area" disabled="@_busy"><option value="Management">Gerencia</option><option value="Reception">Recepción</option><option value="Operations">Operación y Bodega</option></select></div>
+                <button type="button" class="btn btn-primary-light" disabled="@(_busy || _area == CurrentMember.Area)" @onclick="SaveArea"><i class="ti ti-switch-horizontal me-1" aria-hidden="true"></i>Cambiar área</button>
             </div>
         }
         @if (!CanManage && State.Access.CanManage)
@@ -41,7 +42,7 @@
                             else
                             { <input id="@($"actual-{goal.Id}")" type="number" class="form-control form-control-sm staff-goal-actual" min="0" max="@(goal.Unit == "%" ? 100 : 100000000)" step="any" @bind="_actual[goal.Id]" /> }
                         </div>
-                        <button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="() => Update(goal, false)">Actualizar</button>
+                        <button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="() => Update(goal, false)"><i class="ti ti-check me-1" aria-hidden="true"></i>Actualizar</button>
                         @if (goal.Rule == GoalRule.Minimum)
                         {
                             <button type="button" class="btn btn-sm btn-success-light" disabled="@_busy" @onclick="() => Update(goal, true)"><i aria-hidden="true" class="ri-check-line me-1"></i>Marcar cumplida</button>
@@ -56,7 +57,7 @@
             <div class="bg-light rounded p-3">
                 <label class="form-label fs-12" for="staff-goal-notes"><i aria-hidden="true" class="ri-lock-line me-1"></i>Notas privadas de gerencia / dueño</label>
                 <textarea id="staff-goal-notes" class="form-control" rows="3" maxlength="2000" placeholder="Acuerdos o retroalimentación del mes…" @bind="_notes"></textarea>
-                <div class="d-flex align-items-center justify-content-between gap-2 mt-2"><span class="text-muted fs-11">Solo Admin / Dueño · Una nota por persona y mes.</span><button type="button" class="btn btn-sm btn-light" disabled="@_busy" @onclick="SaveNotes">Guardar nota</button></div>
+                <div class="d-flex align-items-center justify-content-between gap-2 mt-2"><span class="text-muted fs-11">Solo Admin / Dueño · Una nota por persona y mes.</span><button type="button" class="btn btn-sm btn-primary-light" disabled="@_busy" @onclick="SaveNotes"><i class="ti ti-device-floppy me-1" aria-hidden="true"></i>Guardar nota</button></div>
             </div>
         }
     </div>
@@ -82,6 +83,7 @@
     private bool _busy;
     private string? _error, _message;
     private bool CanManage => State.Access.CanManageMember(Member.Id);
+    private TeamMember CurrentMember => State.Member(Member.Id) ?? Member;
     private List<StaffGoal> Goals => State.Goals.Where(g => g.MemberId == Member.Id && g.ActiveIn(Month)).ToList();
 
     protected override async Task OnInitializedAsync()
@@ -122,11 +124,14 @@
 
     private async Task SaveArea()
     {
+        if (_busy || !State.Access.IsOwner) return;
         _message = null; _error = null;
         _busy = true;
         try { _error = await State.SetAreaAsync(Member.Id, _area); }
         finally { _busy = false; }
         if (_error is not null) return;
+        _area = CurrentMember.Area;
+        ResetActuals();
         _message = $"Área cambiada a {TeamGoalRules.AreaLabel(_area)}. Las plantillas nuevas usarán esta área.";
         await OnChanged.InvokeAsync(_message);
     }
