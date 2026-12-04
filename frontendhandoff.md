@@ -2651,3 +2651,40 @@ binarios; se detuvo y se restableció con el perfil `https` en los puertos
 7201 y 5152. Permanece abierta para revisión del usuario. Script temporal:
 `%TEMP%/aurastay-service-cards-browser.cjs`; capturas:
 `%TEMP%/aurastay-service-cards-artifacts`.
+
+## Carta pública del QR rediseñada · 4 de diciembre de 2026
+
+Solicitud del usuario: renovar la página que abre el QR del restaurante,
+`/menu/{VenueId}`. Se conserva el enlace y la lectura existente del backend.
+
+- Nueva cabecera verde y crema con nombre, cocina y acceso a la carta.
+  Horarios y vestimenta usan un desplegable nativo; se conserva el PDF
+  cuando el restaurante tiene uno publicado.
+- Categorías en una barra fija con desplazamiento horizontal en móvil.
+  Tarjetas con descripción, foto cuando existe, precio en MXN, opciones
+  incluidas en la estancia y etiquetas de dietas y alérgenos.
+- Buscador por nombre, descripción y categoría, tolerante a acentos, y
+  filtro de dieta combinable. Contadores, limpieza y estado sin resultados.
+  Todo filtra localmente mediante `public-menu.js`, sin nuevas solicitudes.
+- La carta sigue siendo SSR estático, anónima y sin circuito Blazor. Sin
+  JavaScript, los platillos, categorías y horarios permanecen disponibles;
+  los controles de filtrado solo aparecen después de inicializar el script.
+- Los enlaces internos incluyen la ruta de la carta para que el `<base>`
+  de la aplicación no los envíe al inicio y después al login.
+- Estados de carta vacía y no disponible, aviso de alergias, etiquetas
+  accesibles y foco visible. Backend, iCal y Offline sin cambios.
+
+Validación: **1460/1460 pruebas aprobadas**, compilación sin advertencias ni
+errores y sintaxis JavaScript verificada. Playwright sobre los 13 platillos
+publicados de Brasa & Mar: búsqueda sin acento, filtro vegano, combinación
+sin resultados, limpieza, navegación por categoría, horarios, carta no
+disponible y ausencia de errores JavaScript y circuito Blazor. También se
+comprobaron categorías, regreso al inicio y horarios sin JavaScript.
+Capturas a 1440/1024/768/390/320 px, sin desbordamiento horizontal de página.
+No se modificaron datos del restaurante. El restaurante revisado no tenía
+PDF ni fotos: su presentación condicional se conserva, sin afirmar un
+recorrido con esos archivos. La carta vacía se revisó en código.
+
+Aplicación restablecida en https://localhost:7201 y http://localhost:5152.
+Script temporal: `%TEMP%/aurastay-public-menu-after.cjs`; capturas:
+`%TEMP%/aurastay-public-menu-redesign`.

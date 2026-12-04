@@ -4,99 +4,137 @@
 @attribute [Microsoft.AspNetCore.Components.ExcludeFromInteractiveRouting]
 @inject PublicMenuReader Reader
 
-@* Carta estática: los enlaces de categorías funcionan también sin JavaScript. *@
+@* Carta estática: categorías, horarios y PDF funcionan también sin JavaScript. *@
 <PageTitle>@(_menu?.Venue.Name ?? "Carta") · AuraStay</PageTitle>
 
-<main id="public-menu" class="public-menu-page">
+<main id="public-menu" class="public-menu-page public-menu-page--restaurant">
+    <div id="public-menu-top"></div>
     @if (_menu is not { } menu)
     {
-        <section class="public-menu-unavailable">
-            <span class="public-menu-brand">AURASTAY · RESTAURANTES</span>
-            <span class="public-menu-emblem"><i class="ti ti-tools-kitchen-2-off" aria-hidden="true"></i></span>
-            <h1>Esta carta no está disponible</h1>
-            <p>Consulta con tu mesero o en recepción para conocer las opciones disponibles.</p>
-            <span class="public-menu-footnote">Gracias por acompañarnos.</span>
+        <section class="restaurant-menu-unavailable">
+            <a class="restaurant-menu-wordmark" href="@($"{MenuPath}#public-menu-top")"><i class="ti ti-leaf" aria-hidden="true"></i>AuraStay<span>RESTAURANTES</span></a>
+            <div class="restaurant-menu-unavailable-card">
+                <span class="restaurant-menu-state-icon"><i class="ti ti-book-off" aria-hidden="true"></i></span>
+                <span class="restaurant-menu-eyebrow">Nos vemos a la mesa</span>
+                <h1>Esta carta no está disponible</h1>
+                <p>Consulta con tu mesero o en recepción para conocer las opciones disponibles durante tu visita.</p>
+                <span>Gracias por acompañarnos.</span>
+            </div>
         </section>
     }
     else
     {
-        <header class="public-menu-hero">
-            <span class="public-menu-brand">AURASTAY · A LA MESA</span>
-            <span class="public-menu-emblem"><i class="ti ti-tools-kitchen-2" aria-hidden="true"></i></span>
-            <p class="public-menu-eyebrow">@menu.Venue.CuisineType</p>
-            <h1>@menu.Venue.Name</h1>
-            <p class="public-menu-intro">Elige algo para disfrutar hoy.</p>
-            @if (menu.Venue.Schedules.Count > 0)
-            {
-                <div class="public-menu-schedules" aria-label="Horarios de servicio">
-                    @foreach (var schedule in menu.Venue.OrderedSchedules)
-                    {
-                        <div class="public-menu-schedule">
-                            <strong><i class="@schedule.Period.Icon()" aria-hidden="true"></i> @schedule.Period.Label()</strong>
-                            <span>@schedule.Range</span>
-                            <small>@WeekDays.Describe(schedule.Days)</small>
-                        </div>
-                    }
+        <a class="restaurant-menu-skip" href="@($"{MenuPath}#public-menu-selection")">Ir a la carta</a>
+        <header class="restaurant-menu-hero">
+            <div class="restaurant-menu-masthead"><a class="restaurant-menu-wordmark" href="@($"{MenuPath}#public-menu-top")"><i class="ti ti-leaf" aria-hidden="true"></i>AuraStay</a><span>CARTA DEL RESTAURANTE</span></div>
+            <div class="restaurant-menu-hero-content">
+                <div class="restaurant-menu-welcome">
+                    <span class="restaurant-menu-eyebrow"><span aria-hidden="true"></span>@menu.Venue.CuisineType</span>
+                    <h1>@menu.Venue.Name</h1>
+                    <p>Una buena mesa.<br />Un momento para disfrutar.</p>
+                    <div class="restaurant-menu-hero-actions">
+                        @if (menu.Dishes.Count > 0)
+                        {
+                            <a class="restaurant-menu-explore" href="@($"{MenuPath}#public-menu-selection")">Explorar la carta <i class="ti ti-arrow-down" aria-hidden="true"></i></a>
+                        }
+                        @if (menu.Venue.MenuPdfUrl is { Length: > 0 } pdf)
+                        {
+                            <a class="restaurant-menu-document" href="@pdf" target="_blank" rel="noopener"><i class="ti ti-file-type-pdf" aria-hidden="true"></i>Ver la carta en PDF <i class="ti ti-arrow-up-right" aria-hidden="true"></i></a>
+                        }
+                    </div>
                 </div>
-            }
-            @if (!string.IsNullOrWhiteSpace(menu.Venue.DressCode))
-            {
-                <p class="public-menu-dress"><i class="ti ti-shirt" aria-hidden="true"></i> Vestimenta: @menu.Venue.DressCode</p>
-            }
-            @if (menu.Venue.MenuPdfUrl is { Length: > 0 } pdf)
-            {
-                <a class="public-menu-pdf" href="@pdf" target="_blank" rel="noopener"><i class="ti ti-file-type-pdf" aria-hidden="true"></i> Ver la carta en PDF <i class="ti ti-arrow-up-right" aria-hidden="true"></i></a>
-            }
+                <aside class="restaurant-menu-visit" aria-label="Información del restaurante">
+                    <div class="restaurant-menu-visit-art" aria-hidden="true"><span></span><i class="ti ti-tools-kitchen-2"></i><span></span></div>
+                    @if (menu.Venue.Schedules.Count > 0 || !string.IsNullOrWhiteSpace(menu.Venue.DressCode))
+                    {
+                        <details class="restaurant-menu-visit-details">
+                            <summary><span><i class="ti ti-clock" aria-hidden="true"></i>Horarios y vestimenta</span><i class="ti ti-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="restaurant-menu-visit-body">
+                                @foreach (var schedule in menu.Venue.OrderedSchedules)
+                                {
+                                    <div class="restaurant-menu-schedule"><div><strong>@schedule.Period.Label()</strong><span>@schedule.Range</span></div><small>@WeekDays.Describe(schedule.Days)</small></div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(menu.Venue.DressCode))
+                                {
+                                    <div class="restaurant-menu-dress"><i class="ti ti-shirt" aria-hidden="true"></i><div><span>Vestimenta</span><strong>@menu.Venue.DressCode</strong></div></div>
+                                }
+                            </div>
+                        </details>
+                    }
+                </aside>
+            </div>
+            <div class="restaurant-menu-hero-foot"><span><i class="ti ti-book" aria-hidden="true"></i>La carta para tu visita</span><span>Precios en pesos mexicanos · MXN</span></div>
         </header>
 
-        @if (menu.Dishes.Count == 0)
+        @if (menu.Dishes.Count > 0)
         {
-            <section class="public-menu-empty"><i class="ti ti-book" aria-hidden="true"></i><h2>Estamos preparando la carta de hoy</h2><p>Tu mesero puede orientarte sobre los platillos disponibles.</p></section>
-        }
-        else
-        {
-            <nav class="public-menu-categories" aria-label="Categorías de la carta">
-                @foreach (var category in menu.Dishes.Select(d => d.Category).Distinct())
-                {
-                    <a href="#cat-@category">@category.Label()</a>
-                }
-            </nav>
-            <div class="public-menu-content">
-                @foreach (var group in menu.Dishes.GroupBy(d => d.Category))
-                {
-                    <section class="public-menu-category" aria-labelledby="cat-@group.Key">
-                        <div class="public-menu-category-title"><h2 id="cat-@group.Key">@group.Key.Label()</h2><span>@group.Count() opciones</span></div>
-                        @foreach (var dish in group)
-                        {
-                            <article class="public-menu-dish">
-                                <div class="public-menu-dish-top"><h3>@dish.Name</h3><strong class="public-menu-price">@(dish.Price == 0m ? "Incluido en estancia" : dish.Price.ToString("C2", Mx))</strong></div>
-                                @if (!string.IsNullOrWhiteSpace(dish.Description)) { <p>@dish.Description</p> }
-                                @if (dish.Tags.Count > 0)
-                                {
-                                    <ul class="public-menu-diet-tags" aria-label="Dietas y alérgenos">
-                                        @foreach (var tag in dish.Tags)
-                                        {
-                                            <li class="@(tag is DietTag.ContainsNuts or DietTag.Shellfish ? "public-menu-allergen" : "")"><i class="@tag.Icon()" aria-hidden="true"></i>@tag.Label()</li>
-                                        }
-                                    </ul>
-                                }
-                            </article>
-                        }
-                    </section>
-                }
+            <div class="restaurant-menu-navigation">
+                <nav class="restaurant-menu-category-links" aria-label="Categorías de la carta">
+                    @foreach (var category in menu.Dishes.Select(d => d.Category).Distinct())
+                    {
+                        <a href="@($"{MenuPath}#cat-{category}")" data-menu-category="@category">@category.Label()</a>
+                    }
+                </nav>
             </div>
         }
-        <footer class="public-menu-footer">
-            <i class="ti ti-info-circle" aria-hidden="true"></i>
-            <p>Precios en pesos mexicanos.<br /><strong>Cuéntanos si tienes alguna alergia antes de ordenar.</strong></p>
-            <span>AuraStay · Buen provecho</span>
-        </footer>
+        <div id="public-menu-selection" class="restaurant-menu-selection">
+            @if (menu.Dishes.Count == 0)
+            {
+                <section class="restaurant-menu-empty"><span class="restaurant-menu-state-icon"><i class="ti ti-tools-kitchen-2" aria-hidden="true"></i></span><span class="restaurant-menu-eyebrow">En preparación</span><h2>Estamos preparando la carta de hoy</h2><p>Tu mesero puede orientarte sobre los platillos disponibles.</p></section>
+            }
+            else
+            {
+                <div class="restaurant-menu-selection-header"><div><span class="restaurant-menu-eyebrow">Para compartir, para disfrutar</span><h2>Elige tu próximo antojo.</h2></div><span data-menu-result role="status" aria-live="polite" aria-atomic="true">@menu.Dishes.Count platillos disponibles</span></div>
+                <div class="restaurant-menu-tools" data-menu-tools hidden>
+                    <div class="restaurant-menu-search"><i class="ti ti-search" aria-hidden="true"></i><label class="visually-hidden" for="public-menu-search">Buscar en la carta</label><input id="public-menu-search" type="search" maxlength="120" placeholder="¿Qué se te antoja? Busca un platillo…" autocomplete="off" /></div>
+                    <div class="restaurant-menu-diet-filter"><i class="ti ti-leaf" aria-hidden="true"></i><label class="visually-hidden" for="public-menu-diet">Preferencia de dieta</label><select id="public-menu-diet"><option value="">Todas las opciones</option>@foreach (var tag in DietTagText.Filterable) { <option value="@tag">@tag.Label()</option> }</select></div>
+                    <button type="button" class="restaurant-menu-reset" data-menu-reset hidden><i class="ti ti-x" aria-hidden="true"></i>Limpiar</button>
+                </div>
+
+                var number = 0;
+                @foreach (var group in menu.Dishes.GroupBy(d => d.Category))
+                {
+                    number++;
+                    <section class="restaurant-menu-category" data-menu-section="@group.Key" aria-labelledby="cat-@group.Key">
+                        <div class="restaurant-menu-category-heading"><div><span class="restaurant-menu-category-number" aria-hidden="true">@number.ToString("00")</span><h2 id="cat-@group.Key">@group.Key.Label()</h2></div><span data-menu-category-count>@group.Count() @(group.Count() == 1 ? "platillo" : "platillos")</span></div>
+                        <div class="restaurant-menu-dishes">
+                            @foreach (var dish in group)
+                            {
+                                <article class="restaurant-menu-dish" data-menu-dish data-menu-search="@($"{dish.Name} {dish.Description} {group.Key.Label()}")" data-menu-tags="@string.Join(",", dish.Tags)">
+                                    <div class="restaurant-menu-dish-main">
+                                        <div class="restaurant-menu-dish-copy"><h3>@dish.Name</h3>@if (!string.IsNullOrWhiteSpace(dish.Description)) { <p>@dish.Description</p> }</div>
+                                        @if (dish.HasPhoto)
+                                        {
+                                            <img class="restaurant-menu-dish-image" src="@dish.PhotoUrl" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+                                        }
+                                    </div>
+                                    <div class="restaurant-menu-dish-bottom">
+                                        <ul class="restaurant-menu-tags" aria-label="Dietas y alérgenos">
+                                            @foreach (var tag in dish.Tags)
+                                            {
+                                                <li class="@(tag is DietTag.ContainsNuts or DietTag.Shellfish ? "restaurant-menu-tag--allergen" : "")"><i class="@tag.Icon()" aria-hidden="true"></i>@tag.Label()</li>
+                                            }
+                                        </ul>
+                                        <div class="restaurant-menu-dish-price @(dish.Price == 0 ? "restaurant-menu-dish-price--included" : "")"><strong>@(dish.Price == 0 ? "Incluido" : dish.Price.ToString("C2", Mx))</strong><span>@(dish.Price == 0 ? "en tu estancia" : "MXN")</span></div>
+                                    </div>
+                                </article>
+                            }
+                        </div>
+                    </section>
+                }
+                <section class="restaurant-menu-no-results" data-menu-no-results hidden><span class="restaurant-menu-state-icon"><i class="ti ti-search" aria-hidden="true"></i></span><h2>No encontramos ese antojo</h2><p>Prueba con otro nombre o cambia tu preferencia de dieta.</p><button type="button" class="restaurant-menu-explore" data-menu-reset><i class="ti ti-filter-off" aria-hidden="true"></i>Ver toda la carta</button></section>
+            }
+            <aside class="restaurant-menu-allergy-note"><span><i class="ti ti-heart-handshake" aria-hidden="true"></i></span><div><strong>Queremos que disfrutes cada bocado.</strong><p>Si tienes alguna alergia, cuéntaselo a tu mesero antes de ordenar.</p></div></aside>
+        </div>
+        <footer class="restaurant-menu-footer"><span>AuraStay</span><p>Buen provecho.</p><a href="@($"{MenuPath}#public-menu-top")">Volver al inicio <i class="ti ti-arrow-up" aria-hidden="true"></i></a></footer>
     }
 </main>
+<script src="@Assets["assets/js/public-menu.js"]" defer></script>
 
 @code {
     private static readonly System.Globalization.CultureInfo Mx = new("es-MX");
     [Parameter] public Guid VenueId { get; set; }
     private PublicMenuView? _menu;
+    private string MenuPath => $"/menu/{VenueId:D}";
     protected override async Task OnInitializedAsync() => _menu = await Reader.ReadAsync(VenueId);
 }
