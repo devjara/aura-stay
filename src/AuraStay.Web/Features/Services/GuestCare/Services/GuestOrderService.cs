@@ -1,10 +1,9 @@
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
-using AuraStay.Web.Features.Hospitality.Bookings.Services;
-using AuraStay.Web.Features.Restaurant.Menus.Services;
 using AuraStay.Web.Features.Services.GuestCare.Chat;
 using AuraStay.Web.Features.Services.GuestCare.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace AuraStay.Web.Features.Services.GuestCare.Services;
 
@@ -19,28 +18,36 @@ namespace AuraStay.Web.Features.Services.GuestCare.Services;
 /// se lee aquí.
 /// </para>
 /// <para>
-/// <b>El catálogo sigue siendo el de la carta del restaurante y el mock de
-/// servicios.</b> Es lo único que queda temporal de esta pantalla: los
-/// pedidos, sus importes y su cargo al folio ya son filas. Cuando exista un
-/// catálogo propio, lo que cambia es esta proyección; las líneas de los
-/// pedidos ya guardados no, porque guardan copia del nombre y del precio.
+/// <b>El catálogo es una proyección de la carta y de los extras de la
+/// base</b> (<see cref="GuestCareCatalog"/>), desde el 4 de diciembre de 2026;
+/// antes salía de las maquetas. Cuando exista un catálogo propio de servicios,
+/// lo que cambia es esta proyección; las líneas de los pedidos ya guardados no,
+/// porque guardan copia del nombre y del precio.
 /// </para>
 /// </remarks>
 public sealed class GuestOrderService(GuestPortalService portal, GuestOrderStore store,
-    MenuMockService menus, BookingMockService bookings, ITenantContext tenant,
+    IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant,
     SessionUser session, PrincipalAccessor principal, AccessGrantCache grants, GuestCareChatService chat,
     GuestCareAlertService alerts)
 {
     private IReadOnlyList<CareCatalogItem>? _catalog;
+    private Guid _catalogProperty;
 
-    /// <summary>Lo que se puede pedir. La lista de estancias vacía evita sembrar pedidos del mock.</summary>
-    public async Task<IReadOnlyList<CareCatalogItem>> GetCatalogAsync()
+    /// <summary>
+    /// Lo que se puede pedir en la propiedad: carta y extras de la base.
+    /// </summary>
+    /// <param name="propertyId">
+    /// La del portal, que no tiene sesión del personal. Sin ella, la de la
+    /// sesión.
+    /// </param>
+    public async Task<IReadOnlyList<CareCatalogItem>> GetCatalogAsync(Guid? propertyId = null)
     {
-        if (_catalog is not null) return _catalog;
+        var property = propertyId ?? PropertyId;
+        if (_catalog is not null && _catalogProperty == property) return _catalog;
 
-        var source = new GuestCareMockService(menus, bookings);
-        await source.InitializeAsync([]);
-        return _catalog = (await source.GetSnapshotAsync()).Catalog;
+        var source = new PropertyMenuCatalog(dbFactory, property);
+        _catalogProperty = property;
+        return _catalog = await GuestCareCatalog.BuildAsync(source, await source.AddonsAsync());
     }
 
     // ───────────────────────────── portal del huésped ─────────────────────────────
@@ -57,7 +64,7 @@ public sealed class GuestOrderService(GuestPortalService portal, GuestOrderStore
         var current = await Resume(session);
         var stay = await portal.GetStayAsync(current);
 
-        return await store.CreateAsync(current.PropertyId, stay, command, await GetCatalogAsync(), draft,
+        return await store.CreateAsync(current.PropertyId, stay, command, await GetCatalogAsync(current.PropertyId), draft,
             ServiceOrderChannel.Portal, staffUserId: null,
             order => alerts.ServiceRequestedAsync(current.PropertyId, stay.Id, order.Code));
     }

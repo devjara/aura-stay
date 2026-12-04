@@ -1,4 +1,5 @@
 using Goals = AuraStay.Web.Features.Hospitality.Reporting.Models;
+using Menu = AuraStay.Web.Features.Restaurant.Menus.Models;
 using AuraStay.Web.Common.Domain;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -120,6 +121,22 @@ public static class EnumMaps
         (Domain.TableStatus.Seated, "seated"),
         (Domain.TableStatus.Cancelled, "cancelled"),
         (Domain.TableStatus.NoShow, "no_show"));
+
+    public static readonly ValueConverter<Menu.DishCategory, string> DishCategory = For(
+        (Menu.DishCategory.Breakfast, "breakfast"),
+        (Menu.DishCategory.Starters, "starters"),
+        (Menu.DishCategory.MainCourses, "main_courses"),
+        (Menu.DishCategory.Grill, "grill"),
+        (Menu.DishCategory.Desserts, "desserts"),
+        (Menu.DishCategory.Drinks, "drinks"));
+
+    public static readonly ValueConverter<Menu.DietTag, string> DietTag = For(
+        (Menu.DietTag.GlutenFree, "gluten_free"),
+        (Menu.DietTag.Vegan, "vegan"),
+        (Menu.DietTag.Vegetarian, "vegetarian"),
+        (Menu.DietTag.LactoseFree, "lactose_free"),
+        (Menu.DietTag.ContainsNuts, "contains_nuts"),
+        (Menu.DietTag.Shellfish, "shellfish"));
 
     // `sports` y no `sports_gear`: es la única de las cuatro cuyo nombre en
     // C# lleva dos palabras, y la columna no gana nada con el sufijo.

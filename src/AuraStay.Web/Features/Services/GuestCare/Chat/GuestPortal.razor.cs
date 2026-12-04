@@ -130,7 +130,7 @@ public partial class GuestPortal
             if (_busy && change.MessageId != Guid.Empty) return;
             await ReloadAsync(); StateHasChanged();
         }));
-        _catalog = await Orders.GetCatalogAsync();
+        _catalog = await Orders.GetCatalogAsync(session.PropertyId);
         await ReloadAsync();
     }
     private async Task ReloadAsync()

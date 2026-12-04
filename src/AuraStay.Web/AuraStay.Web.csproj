@@ -13,6 +13,7 @@
     <PackageReference Include="Blazor-ApexCharts" Version="6.0.2" />
     <PackageReference Include="BlazorColorPicker" Version="4.0.2" />
     <PackageReference Include="ClosedXML" Version="0.105.1" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
     <PackageReference Include="WMBlazorOverlayScrollbars" Version="1.0.0" />
     <PackageReference Include="WMBlazorSlickCarousel" Version="1.0.1" />
     <PackageReference Include="BlazorCalendar" Version="2.7.1" />

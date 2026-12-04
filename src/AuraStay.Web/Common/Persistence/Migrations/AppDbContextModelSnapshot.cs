@@ -915,6 +915,75 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Dish", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsAvailableToday")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("PhotoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RestaurantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PropertyId");
+
+                    b.HasIndex("RestaurantId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Dishes", "restaurant", t =>
+                        {
+                            t.HasCheckConstraint("CK_Dishes_Price", "[Price] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.DishDietTag", b =>
+                {
+                    b.Property<Guid>("DishId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Tag")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("DishId", "Tag");
+
+                    b.ToTable("DishDietTags", "restaurant");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.EventRule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2351,7 +2420,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PropertyId");
+                    b.HasIndex("PropertyId", "Name")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("Restaurants", "restaurant", t =>
                         {
@@ -3860,6 +3931,30 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Dish", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Restaurant", null)
+                        .WithMany()
+                        .HasForeignKey("RestaurantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.DishDietTag", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Dish", null)
+                        .WithMany("Tags")
+                        .HasForeignKey("DishId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.EventRule", b =>
                 {
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
@@ -4640,6 +4735,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Navigation("Cuts");
 
                     b.Navigation("Outflows");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Dish", b =>
+                {
+                    b.Navigation("Tags");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.GuestConversation", b =>

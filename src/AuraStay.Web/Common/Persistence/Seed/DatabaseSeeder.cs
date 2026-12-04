@@ -8,6 +8,8 @@ using AuraStay.Web.Features.Notifications.Center.Services;
 using AuraStay.Web.Features.Devices.Registry.Services;
 using AuraStay.Web.Features.Admin.Roles.Services;
 using AuraStay.Web.Features.Hospitality.Supplies.Services;
+using AuraStay.Web.Features.Restaurant.Menus.Models;
+using AuraStay.Web.Features.Restaurant.TableBookings.Models;
 using Microsoft.AspNetCore.DataProtection;
 using ReusableTagKindView = AuraStay.Web.Features.Devices.Registry.Models.ReusableTagKind;
 using PlateDestinationView = AuraStay.Web.Features.Devices.Registry.Models.PlateDestination;
@@ -66,6 +68,7 @@ public static class DatabaseSeeder
             await CompleteDevicesAsync(db, log, ct);
             await CompleteStaffAccessAsync(db, log, ct);
             await CompleteSuppliesAsync(db, log, ct);
+            await CompleteRestaurantsAsync(db, log, ct);
             return;
         }
 
@@ -119,6 +122,161 @@ public static class DatabaseSeeder
 
         // Almacén: sus salidas a unidades nombran unidades reales.
         await CompleteSuppliesAsync(db, log, ct);
+
+        // Restaurantes después de las reservas: algunas mesas de hoy se
+        // vinculan con huéspedes que de verdad están en casa.
+        await CompleteRestaurantsAsync(db, log, ct);
+    }
+
+    // ───────────────────────── Restaurantes ─────────────────────────
+
+    /// <summary>
+    /// Los cuatro restaurantes con sus turnos, su carta y una agenda de mesas.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Hasta el 4 de diciembre de 2026 la carta y las mesas vivían en memoria,
+    /// y <c>restaurant.Restaurants</c> estaba vacía. Por eso es un «Complete»:
+    /// las bases ya sembradas también los reciben.
+    /// </para>
+    /// <para>
+    /// Las mesas son de ayer, hoy y mañana respecto al día en que se siembra,
+    /// y algunas de hoy se vinculan con estancias en casa, copiando nombre y
+    /// contacto de la reserva: un código de alojamiento inventado es lo que
+    /// luego alguien busca en Reservaciones y no encuentra.
+    /// </para>
+    /// </remarks>
+    private static async Task CompleteRestaurantsAsync(AppDbContext db, ILogger log, CancellationToken ct)
+    {
+        if (await db.Restaurants.IgnoreQueryFilters().AnyAsync(ct))
+            return;
+
+        var propertyId = await db.Properties.OrderBy(p => p.Name).Select(p => p.Id).FirstAsync(ct);
+        var now = DateTime.UtcNow;
+
+        foreach (var venue in RestaurantSeed.Venues)
+        {
+            db.Restaurants.Add(new E.Restaurant
+            {
+                Id = venue.Id,
+                PropertyId = propertyId,
+                Name = venue.Name,
+                CuisineType = venue.CuisineType,
+                DressCode = venue.DressCode,
+                MaxCapacityPerSlot = venue.MaxCapacityPerSlot,
+                MenuPdfUrl = venue.MenuPdfUrl,
+                IsActive = venue.IsActive,
+                Schedules =
+                [
+                    .. venue.Schedules.SelectMany(s => s.Days.Select(d => new E.RestaurantSchedule
+                    {
+                        Id = Guid.CreateVersion7(),
+                        RestaurantId = venue.Id,
+                        DayOfWeek = (byte)d,
+                        MealPeriod = s.Period,
+                        OpenTime = s.OpenTime,
+                        CloseTime = s.CloseTime
+                    }))
+                ]
+            });
+        }
+
+        foreach (var dish in RestaurantSeed.Dishes)
+        {
+            db.Dishes.Add(new E.Dish
+            {
+                Id = dish.Id,
+                PropertyId = propertyId,
+                RestaurantId = dish.VenueId,
+                Name = dish.Name,
+                Description = dish.Description,
+                Category = dish.Category,
+                Price = dish.Price,
+                PhotoUrl = dish.PhotoUrl,
+                IsAvailableToday = dish.IsAvailableToday,
+                CreatedAtUtc = now,
+                Tags = [.. dish.Tags.Select(t => new E.DishDietTag { DishId = dish.Id, Tag = t })]
+            });
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var venues = RestaurantSeed.Venues.ToDictionary(v => v.Id);
+        var tables = new List<E.RestaurantReservation>();
+
+        foreach (var t in RestaurantSeed.Tables)
+        {
+            var venue = venues[t.VenueId];
+            var date = t.VenueId == RestaurantSeed.KojiId ? FirstOpen(venue, today) : today.AddDays(t.DayOffset);
+            var slot = new TimeOnly(t.Hour, t.Minute);
+
+            if (date is not { } day || !SlotPlan.For(venue, day).Any(s => s.Slot == slot))
+                continue;
+
+            tables.Add(new E.RestaurantReservation
+            {
+                Id = Guid.CreateVersion7(),
+                RestaurantId = t.VenueId,
+                ReservationDate = day,
+                TimeSlot = slot,
+                PartySize = t.Party,
+                GuestName = t.Name,
+                GuestEmail = t.Email,
+                GuestPhone = t.Phone,
+                DietaryNotes = t.Notes,
+                Status = t.Status,
+                CreatedAtUtc = now
+            });
+        }
+
+        // Repartidas por el día y no las primeras: si todas las estancias
+        // cayeran en el desayuno, parecería que los de casa no cenan.
+        var stays = await (
+                from b in db.Bookings
+                join g in db.Guests on b.GuestId equals g.Id
+                where (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.CheckedIn)
+                      && b.CheckIn <= today && today <= b.CheckOut
+                orderby g.FirstName, g.LastName
+                select new { b.Id, FullName = g.FirstName + " " + g.LastName, g.Email, Phone = g.PhoneNational })
+            .ToListAsync(ct);
+
+        var active = tables
+            .Where(r => r.ReservationDate == today
+                        && r.Status is TableStatus.Pending or TableStatus.Confirmed or TableStatus.Seated)
+            .OrderBy(r => r.TimeSlot)
+            .ToList();
+
+        if (stays.Count > 0 && active.Count > 0)
+        {
+            var stride = Math.Max(1, active.Count / stays.Count);
+
+            for (var i = 0; i < stays.Count && i * stride < active.Count; i++)
+            {
+                var table = active[i * stride];
+                table.BookingId = stays[i].Id;
+                table.GuestName = stays[i].FullName;
+                table.GuestEmail = stays[i].Email ?? table.GuestEmail;
+                table.GuestPhone = stays[i].Phone ?? table.GuestPhone;
+            }
+        }
+
+        db.RestaurantReservations.AddRange(tables);
+
+        await db.SaveChangesAsync(ct);
+
+        log.LogInformation(
+            "Restaurantes sembrados: {Venues} centros, {Dishes} platillos y {Tables} reservas de mesa.",
+            RestaurantSeed.Venues.Count, RestaurantSeed.Dishes.Count, tables.Count);
+
+        static DateOnly? FirstOpen(Venue venue, DateOnly from)
+        {
+            for (var i = 0; i < 7; i++)
+            {
+                if (SlotPlan.For(venue, from.AddDays(i)).Count > 0)
+                    return from.AddDays(i);
+            }
+
+            return null;
+        }
     }
 
     // ───────────────────────── Propiedad y usuarios ─────────────────────────

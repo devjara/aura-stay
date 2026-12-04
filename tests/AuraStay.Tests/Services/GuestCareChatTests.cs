@@ -1,6 +1,6 @@
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
-using AuraStay.Web.Features.Restaurant.Menus.Services;
+using AuraStay.Tests.Support;
 using AuraStay.Web.Features.Services.GuestCare.Chat;
 using AuraStay.Web.Features.Services.GuestCare.Models;
 using AuraStay.Web.Features.Services.GuestCare.Services;
@@ -282,7 +282,7 @@ public sealed class GuestCareChatTests
         var today = DateOnly.FromDateTime(DateTime.Today);
         var stay = new InHouseStay(Guid.NewGuid(), "Cabaña 1", "Huésped real", "BK-1", today, today.AddDays(2),
             DateTimeOffset.Now.AddDays(2), Pin: "");
-        var mock = new GuestCareMockService(new MenuMockService(), new BookingMockService());
+        var mock = new GuestCareMockService(new SeedMenuCatalog(), new BookingMockService());
 
         await mock.InitializeAsync([stay]);
         var snapshot = await mock.GetSnapshotAsync();
@@ -345,7 +345,7 @@ public sealed class GuestCareChatTests
     [Fact]
     public async Task The_mock_with_no_real_stays_has_no_orders()
     {
-        var mock = new GuestCareMockService(new MenuMockService(), new BookingMockService());
+        var mock = new GuestCareMockService(new SeedMenuCatalog(), new BookingMockService());
 
         await mock.InitializeAsync([]);
 

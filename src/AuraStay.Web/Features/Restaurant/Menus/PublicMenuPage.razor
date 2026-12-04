@@ -1,0 +1,98 @@
+@page "/menu/{VenueId:guid}"
+@layout AuraStay.Web.Features.Services.GuestCare.Chat.GuestLayout
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@attribute [Microsoft.AspNetCore.Components.ExcludeFromInteractiveRouting]
+@inject PublicMenuReader Reader
+
+@*
+    La carta pública de un restaurante: lo que abre el QR de la mesa.
+
+    Renderizado estático, sin circuito: se lee en el teléfono de alguien que
+    acaba de sentarse, a veces con la red del restaurante, y no hay nada que
+    pulsar. Una página que se pinta una vez y no necesita websocket es lo que
+    mejor aguanta eso.
+*@
+
+<PageTitle>@(_menu?.Venue.Name ?? "Carta") · AuraStay</PageTitle>
+
+<main id="public-menu" class="container py-4" style="max-width: 720px;">
+    @if (_menu is not { } menu)
+    {
+        <div class="text-center py-5">
+            <i class="ti ti-tools-kitchen-2 fs-1 text-muted" aria-hidden="true"></i>
+            <h1 class="fs-18 mt-3">Esta carta no está disponible</h1>
+            <p class="text-muted fs-13 mb-0">
+                El restaurante no está abierto al público en este momento. Pregunta
+                en recepción o a tu mesero.
+            </p>
+        </div>
+    }
+    else
+    {
+        <header class="text-center mb-4">
+            <h1 class="fs-22 fw-semibold mb-1">@menu.Venue.Name</h1>
+            <p class="text-muted fs-13 mb-2">@menu.Venue.CuisineType</p>
+
+            @foreach (var schedule in menu.Venue.Schedules.OrderBy(s => s.OpenTime))
+            {
+                <span class="badge bg-light text-default fs-11 me-1 mb-1">
+                    @schedule.Period.Label() · @schedule.OpenTime.ToString("HH\\:mm")–@schedule.CloseTime.ToString("HH\\:mm")
+                </span>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(menu.Venue.DressCode))
+            {
+                <p class="fs-12 text-muted mt-2 mb-0">Código de vestimenta: @menu.Venue.DressCode</p>
+            }
+        </header>
+
+        @if (menu.Dishes.Count == 0)
+        {
+            <p class="text-center text-muted fs-13">La carta de hoy se está actualizando.</p>
+        }
+
+        @foreach (var group in menu.Dishes.GroupBy(d => d.Category))
+        {
+            <section class="mb-4" aria-labelledby="cat-@group.Key">
+                <h2 id="cat-@group.Key" class="fs-15 fw-semibold border-bottom pb-2 mb-3">@group.Key.Label()</h2>
+
+                @foreach (var dish in group)
+                {
+                    <article class="d-flex justify-content-between gap-3 mb-3">
+                        <div>
+                            <div class="fw-medium fs-14">@dish.Name</div>
+                            @if (!string.IsNullOrWhiteSpace(dish.Description))
+                            {
+                                <div class="text-muted fs-12">@dish.Description</div>
+                            }
+                            @foreach (var tag in dish.Tags)
+                            {
+                                <span class="badge @tag.BadgeClass() fs-10 me-1 mt-1">@tag.Label()</span>
+                            }
+                        </div>
+                        @* Precio cero es cortesía de la estancia, no un error de captura:
+                           se dice como en el panel. *@
+                        <div class="fw-semibold fs-14 text-nowrap">
+                            @(dish.Price == 0m ? "Incluido en estancia" : dish.Price.ToString("C0", Mx))
+                        </div>
+                    </article>
+                }
+            </section>
+        }
+
+        <p class="text-center text-muted fs-11 mt-4 mb-0">
+            Precios en pesos mexicanos. Avisa a tu mesero de cualquier alergia.
+        </p>
+    }
+</main>
+
+@code {
+    private static readonly System.Globalization.CultureInfo Mx = new("es-MX");
+
+    [Parameter]
+    public Guid VenueId { get; set; }
+
+    private PublicMenuView? _menu;
+
+    protected override async Task OnInitializedAsync() => _menu = await Reader.ReadAsync(VenueId);
+}

@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 4 de diciembre de 2026, apartado 63 · error tipado de cotización vieja y Tarifas alineado con el alta · 1425/1425 pruebas
+**Última sesión:** 4 de diciembre de 2026, apartado 64 · Restaurante en SQL y mocks fuera del contenedor · QR de la carta · 1440/1440 pruebas
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** compila con 0 errores y 0 warnings · **1425/1425 tests**, con SQL Server real en las pruebas (LocalDB) · migración `PropertyLongStay` aplicada a la base de desarrollo
-**Dónde empezar:** el apartado 63.4. Los pendientes 1 y 2 del 62.2 están hechos. Para conectar
+**Estado al cierre:** compila con 0 errores · **1440/1440 tests**, con SQL Server real en las pruebas (LocalDB) · migración `RestaurantMenu` y semilla de restaurantes aplicadas a la base de desarrollo
+**Dónde empezar:** el apartado 64.6. Los pendientes 1, 2, 6 y 7 del 62.2 están hechos. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -132,7 +132,8 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 3 de diciembre de 2026 (noche) | 60 · Metas del personal en SQL: asignadas por gerencia, con permisos en el servidor | `99655f3` |
 | 3 de diciembre de 2026 (noche) | 61 · Descuento por estancia larga en la propiedad · Disponibilidad y Bloqueos manuales en SQL | `2b83d37` |
 | 3 de diciembre de 2026 (cierre) | 62 · Calendario mensual y filtros de Codex en Disponibilidad · Pendientes de backend para el 4 | `fd6a81a`, `a60be1f` |
-| 4 de diciembre de 2026 | 63 · Error tipado de cotización vieja · Tarifas cotiza con el motor del alta | Ver `git log` |
+| 4 de diciembre de 2026 | 63 · Error tipado de cotización vieja · Tarifas cotiza con el motor del alta | `0a9808b` |
+| 4 de diciembre de 2026 | 64 · Restaurante en SQL (carta, mesas, catálogo del huésped) · mocks que solo siembran fuera del contenedor | Ver `git log` |
 
 ---
 
@@ -6394,3 +6395,155 @@ unidad está ocupada; la igualdad de importes la cubren las pruebas.
   (los mocks que solo siembran).
 - Sigue esperando el visto bueno del usuario: iCal (exportación recortada e
   importación), Offline y catálogo de servicios.
+
+---
+
+## 64. Restaurante en SQL, y fuera del contenedor los mocks que solo siembran
+
+*4 de diciembre de 2026.* Pendientes 6 y 7 del 62.2.
+
+### 64.1 La carta tiene tabla
+
+La migración `RestaurantMenu` crea `restaurant.Dishes` y
+`restaurant.DishDietTags`, que eran lo único que faltaba. `Restaurants` y
+`RestaurantSchedules` existían desde la migración inicial, pero vacías.
+
+- **`Dishes`:** nombre (120), descripción (500), categoría en snake_case,
+  precio `(10,2)` con `CHECK >= 0`, foto opcional y `IsAvailableToday`.
+  - Su nombre es único dentro de su restaurante.
+  - Tiene filtro global por propiedad y borrado en cascada con su restaurante.
+- **`DishDietTags`:** clave compuesta (platillo, etiqueta). Las seis etiquetas
+  se guardan en snake_case.
+- **`Restaurants`** gana un índice único por (propiedad, nombre), filtrado a
+  los no borrados. Sustituye al índice simple por propiedad.
+- **La semilla** (`RestaurantSeed` + `DatabaseSeeder.CompleteRestaurantsAsync`)
+  siembra 4 restaurantes, 44 platillos y 23 reservas de mesa con fechas
+  relativas a hoy.
+  - Corre también sobre una base existente, solo si no hay ningún
+    restaurante.
+  - Las horas se validan contra `SlotPlan`.
+  - Kōji, que no abre todos los días, recibe sus reservas en su primer día
+    abierto.
+  - Algunas reservas de hoy se vinculan a estancias en casa.
+
+### 64.2 Los servicios
+
+`MenuService` y `TableBookingService` sustituyen a `MenuMockService` y a
+`TableBookingMockService` con la misma API. Las pantallas solo cambian el
+`@inject`. Los dos mocks se borraron.
+
+- **Un contexto por operación**, de la fábrica.
+- **Los permisos se comprueban en el servidor.** Leer pide
+  `Restaurante · ver`; escribir pide `Restaurante · editar`. Sin permiso, cada
+  escritura devuelve el motivo y no toca la base.
+- **Bitácora de auditoría** con módulo `restaurant` en cada cambio.
+- **Un turno de la pantalla son varias filas de la base**, una por día. Se
+  agrupan al leer y se reparten al guardar.
+- **Borrar un restaurante es lógico** (`IsDeleted`). Si tiene reservas de
+  mesa, se niega y se pide desactivarlo.
+- **Las reservas de mesa no tienen `PropertyId`.** Toda lectura se une a
+  `Restaurants`, que sí tiene filtro, y la tabla nunca se consulta suelta.
+- **El cupo se comprueba en una transacción serializable.** Dos hostess que
+  reservan a la vez el último lugar no pasan las dos. El servicio también
+  rechaza una hora en que el restaurante no abre y una estancia vinculada de
+  otra propiedad.
+- **Las reglas puras salen del mock** a `MenuRules` (validación y «(copia
+  N)») y a `TableBookingRules` (cupo, ocupación, indicadores, búsqueda). Las
+  aplica el servicio y las prueban las pruebas sin base.
+- Se quitó el aviso de «maqueta» de las dos pantallas: ya no es cierto.
+
+### 64.3 Atención al huésped pide de la base
+
+Antes, el catálogo del portal y del panel salía de las dos maquetas:
+`MenuMockService` para los platillos y `BookingMockService` para los extras.
+
+- **`GuestCareCatalog.BuildAsync`** arma ahora el catálogo con las mismas
+  claves de siempre (`dish:`, `addon:` y `assist:`).
+- **`PropertyMenuCatalog`** lee los restaurantes y platillos de la base y los
+  extras activos de `core.Addons`, con la propiedad explícita.
+  - El portal no tiene sesión del personal, así que esa propiedad sale de la
+    sesión del portal.
+  - Solo lee.
+- **No es el pendiente 8.** Sigue siendo una proyección de la carta y los
+  extras, no un catálogo propio de servicios.
+- `GuestCareMockService` recibe ahora `IMenuCatalog` + `IBookingStore`. Las
+  pruebas le pasan `SeedMenuCatalog`, la carta de la semilla en memoria, para
+  que lo probado y lo sembrado no se separen.
+
+### 64.4 Mocks fuera del contenedor
+
+`BookingMockService`, `AvailabilityMockService` y `RateRuleMockService` ya no
+se registran en `Program.cs`, porque ninguna pantalla los pedía. Siguen como
+clases: `DatabaseSeeder` los construye con `new` para generar la semilla y
+algunas pruebas los usan como datos.
+
+### 64.5 Comprobación
+
+**1438/1438 pruebas** (eran 1425). La comprobación de idioma no da
+resultados. La migración y la semilla están aplicadas a la base de
+desarrollo.
+
+- **`RestaurantSqlTests` (9, contra LocalDB):**
+  - semilla completa;
+  - turno por día que vuelve como uno;
+  - nombre repetido;
+  - etiquetas y copias numeradas que entran agotadas, con su auditoría;
+  - borrado con y sin historial;
+  - sin permiso de edición no se escribe;
+  - cupo que rechaza y cancelación que libera;
+  - hora fuera de turno;
+  - catálogo del huésped desde la base (un platillo agotado no aparece).
+- **`MenuRulesTests` (4, puras).**
+- **Detalle de las pruebas:** `HttpContextAccessor` guarda el contexto en un
+  `AsyncLocal`. Si se fija dentro de un método `async`, el que llama no lo
+  ve, así que el constructor del servicio en las pruebas tiene que ser
+  síncrono.
+
+**En el navegador** (localhost:5152, como Gerencia):
+
+- **Restaurantes y menús** carga los 4 centros y los 44 platillos de SQL.
+- **Reservas de mesa** enseña la agenda de hoy con las estancias vinculadas y
+  su código. «Sentar» persiste tras recargar y queda en la auditoría.
+- **Atención al huésped** ofrece en «Registrar pedido» los platillos de la
+  base.
+- El log del servidor quedó limpio, salvo un `ObjectDisposedException` que
+  provoqué yo: navegué justo después de un clic y cerré el circuito mientras
+  recargaba. Repetido sin navegar, no se reproduce.
+
+### 64.6 Lo que queda
+
+- Siguen esperando el visto bueno del usuario: iCal (exportación recortada e
+  importación), Offline y catálogo de servicios (pendiente 8).
+
+### 64.7 El QR de la carta funciona
+
+Lo pidió el usuario el mismo día. Antes el modal enseñaba un dibujo, a
+propósito: no había carta pública que escanear, y un QR impreso que lleva a un
+404 es peor que ninguno. Los PDF de la carta (`/assets/menus/*.pdf`) tampoco
+existen en `wwwroot`, así que apuntar ahí habría sido el mismo 404.
+
+- **QRCoder 1.9.0** (NuGet, MIT, sin dependencias nativas) genera el PNG.
+  Usa corrección de errores Q (25 %), para que un QR manchado en la mesa siga
+  leyéndose.
+- **La carta pública, `/menu/{id}`** (`PublicMenuPage` + `PublicMenuReader`):
+  - Es anónima, estática (sin circuito ni websocket) y de solo lectura.
+  - Solo muestra un restaurante activo y sus platillos disponibles hoy. Un
+    restaurante apagado o un id que no existe muestran «Esta carta no está
+    disponible».
+  - Un precio cero se lee «Incluido en estancia», igual que en el panel.
+- **Una puerta anónima nueva.** `RouteAuthorizationTests` y
+  `StaffAccessRulesTests` la añaden a sus listas blancas a propósito.
+- **El modal:**
+  - El QR se arma con la raíz del sitio que se está usando, así que en
+    producción apunta al dominio publicado sin configurar nada.
+  - Tiene botones «Abrir» y «Descargar PNG» (`qr-carta-brasa-mar.png`).
+  - En `localhost` avisa que ese QR solo abre en el equipo de desarrollo. Si
+    el restaurante está desactivado, avisa que hoy llevaría a «no
+    disponible».
+- **Pruebas:** dos nuevas (carta pública contra LocalDB y PNG válido). Pasan
+  **1440/1440**.
+- **En el navegador:** el modal muestra el QR real de Brasa & Mar. Sin
+  sesión, `/menu/…` responde 200 con 13 platillos (14 menos el agotado),
+  mientras el panel sigue pidiendo sesión (302).
+- Queda: «Ver PDF» y «Actualizar PDF» apuntan a archivos que no existen.
+  Subir PDFs de verdad no formaba parte de esto.

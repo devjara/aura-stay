@@ -1,0 +1,350 @@
+using System.Security.Claims;
+using AuraStay.Tests.Support.Database;
+using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Persistence.Seed;
+using AuraStay.Web.Common.Security;
+using AuraStay.Web.Features.Hospitality.Bookings.Services;
+using AuraStay.Web.Features.Restaurant.Menus.Models;
+using AuraStay.Web.Features.Restaurant.Menus.Services;
+using AuraStay.Web.Features.Restaurant.TableBookings.Models;
+using AuraStay.Web.Features.Restaurant.TableBookings.Services;
+using AuraStay.Web.Features.Services.GuestCare.Models;
+using AuraStay.Web.Features.Services.GuestCare.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace AuraStay.Tests.Restaurant;
+
+/// <summary>
+/// La carta y la agenda de mesas contra SQL Server.
+/// </summary>
+/// <remarks>
+/// Cada prueba da de alta su propio restaurante con un nombre único: la base
+/// es compartida y los cuatro de la semilla los usan otras pruebas.
+/// </remarks>
+[Collection(SqlCollection.Name)]
+public sealed class RestaurantSqlTests(SqlTestDatabase database)
+{
+    private static readonly DayOfWeek[] EveryDay = [.. Enum.GetValues<DayOfWeek>()];
+
+    // ───────────────────────────── carta ─────────────────────────────
+
+    /// <summary>La semilla deja los cuatro restaurantes y su carta completa.</summary>
+    [Fact]
+    public async Task The_seed_leaves_the_four_venues_and_their_menu()
+    {
+        var menu = Menu();
+        var venues = await menu.VenuesAsync();
+
+        foreach (var seeded in RestaurantSeed.Venues)
+        {
+            var venue = Assert.Single(venues, v => v.Id == seeded.Id);
+            Assert.Equal(seeded.Name, venue.Name);
+            Assert.Equal(seeded.Schedules.Count, venue.Schedules.Count);
+
+            var dishes = await menu.DishesAsync(seeded.Id);
+            Assert.Equal(RestaurantSeed.Dishes.Count(d => d.VenueId == seeded.Id), dishes.Count);
+        }
+    }
+
+    /// <summary>
+    /// Un turno de la pantalla son varias filas, una por día: al releerlo
+    /// vuelve a ser un solo turno con sus días.
+    /// </summary>
+    [Fact]
+    public async Task A_shift_is_stored_per_day_and_read_back_as_one()
+    {
+        var menu = Menu();
+        var venue = NewVenue(new VenueSchedule(MealPeriod.Dinner,
+            [DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday], new(19, 0), new(23, 0)));
+
+        Assert.Null(await menu.SaveVenueAsync(venue));
+
+        await using (var db = database.CreateContext())
+            Assert.Equal(3, await db.RestaurantSchedules.CountAsync(s => s.RestaurantId == venue.Id));
+
+        var read = Assert.Single(await menu.VenuesAsync(), v => v.Id == venue.Id);
+        var shift = Assert.Single(read.Schedules);
+        Assert.Equal(3, shift.Days.Count);
+        Assert.Equal(new TimeOnly(19, 0), shift.OpenTime);
+    }
+
+    /// <summary>Dos restaurantes con el mismo nombre confundirían la agenda: el segundo se rechaza.</summary>
+    [Fact]
+    public async Task A_repeated_venue_name_is_refused()
+    {
+        var menu = Menu();
+        var venue = NewVenue();
+        Assert.Null(await menu.SaveVenueAsync(venue));
+
+        var twin = NewVenue() with { Name = venue.Name.ToUpperInvariant() };
+        var error = await menu.SaveVenueAsync(twin);
+
+        Assert.NotNull(error);
+        Assert.Contains("Ya hay un restaurante", error);
+    }
+
+    /// <summary>
+    /// Un platillo entra con sus etiquetas; duplicarlo dos veces numera las
+    /// copias y cada copia entra agotada.
+    /// </summary>
+    [Fact]
+    public async Task A_dish_keeps_its_tags_and_its_copies_start_sold_out()
+    {
+        var menu = Menu();
+        var venue = NewVenue();
+        Assert.Null(await menu.SaveVenueAsync(venue));
+
+        var dish = new Dish(Guid.NewGuid(), venue.Id, "Ceviche", "Pesca del día", DishCategory.Starters, 240m,
+            [DietTag.GlutenFree, DietTag.Shellfish], null, true);
+        Assert.Null(await menu.SaveDishAsync(dish));
+
+        Assert.Null(await menu.DuplicateDishAsync(dish.Id));
+        Assert.Null(await menu.DuplicateDishAsync(dish.Id));
+
+        var dishes = await menu.DishesAsync(venue.Id);
+        Assert.Equal(
+            new[] { "Ceviche", "Ceviche (copia)", "Ceviche (copia 2)" }.Order(StringComparer.Ordinal),
+            dishes.Select(d => d.Name).Order(StringComparer.Ordinal));
+
+        var original = Assert.Single(dishes, d => d.Name == "Ceviche");
+        Assert.Equal([DietTag.GlutenFree, DietTag.Shellfish], original.Tags.Order());
+        Assert.All(dishes.Where(d => d.Name != "Ceviche"), d =>
+        {
+            Assert.False(d.IsAvailableToday);
+            Assert.Equal(2, d.Tags.Count);
+        });
+
+        await using var db = database.CreateContext();
+        Assert.True(await db.AuditEntries.AnyAsync(a => a.Module == "restaurant" && a.Action == "Duplicó «Ceviche» como «Ceviche (copia 2)»"));
+    }
+
+    /// <summary>
+    /// Un restaurante con reservas de mesa no se borra: se desactiva. Uno sin
+    /// historial se retira y deja de aparecer.
+    /// </summary>
+    [Fact]
+    public async Task A_venue_with_table_history_cannot_be_deleted()
+    {
+        var menu = Menu();
+        var busy = NewVenue();
+        var empty = NewVenue();
+        Assert.Null(await menu.SaveVenueAsync(busy));
+        Assert.Null(await menu.SaveVenueAsync(empty));
+
+        var tables = Tables();
+        var slot = (await tables.SlotsAsync(busy.Id, Tomorrow))[0].Slot;
+        Assert.Null(await tables.SaveAsync(Table(busy.Id, slot, 2)));
+
+        var refused = await menu.DeleteVenueAsync(busy.Id);
+        Assert.NotNull(refused);
+        Assert.Contains("Desactívalo", refused);
+
+        Assert.Null(await menu.DeleteVenueAsync(empty.Id));
+
+        var venues = await menu.VenuesAsync();
+        Assert.True(Assert.Single(venues, v => v.Id == busy.Id).HasTableHistory);
+        Assert.DoesNotContain(venues, v => v.Id == empty.Id);
+
+        await using var db = database.CreateContext();
+        Assert.True(await db.Restaurants.IgnoreQueryFilters().AnyAsync(r => r.Id == empty.Id && r.IsDeleted));
+    }
+
+    /// <summary>
+    /// Sin permiso de edición, cada escritura devuelve el motivo y la base no
+    /// cambia: el permiso se comprueba en el servidor, no en el botón.
+    /// </summary>
+    [Fact]
+    public async Task Without_edit_permission_nothing_is_written()
+    {
+        var menu = Menu(Anonymous);
+        var tables = Tables(Anonymous);
+        var venue = NewVenue();
+
+        Assert.Equal(MenuService.NoEditMessage, await menu.SaveVenueAsync(venue));
+        Assert.Equal(MenuService.NoEditMessage, await menu.ToggleDishAsync(RestaurantSeed.Dishes[0].Id, false));
+        Assert.Equal(TableBookingService.NoEditMessage,
+            await tables.SaveAsync(Table(RestaurantSeed.BrasaId, new TimeOnly(13, 0), 2)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => menu.VenuesAsync());
+
+        await using var db = database.CreateContext();
+        Assert.False(await db.Restaurants.IgnoreQueryFilters().AnyAsync(r => r.Id == venue.Id));
+        Assert.True((await db.Dishes.SingleAsync(d => d.Id == RestaurantSeed.Dishes[0].Id)).IsAvailableToday);
+    }
+
+    // ───────────────────────────── mesas ─────────────────────────────
+
+    /// <summary>
+    /// El cupo del turno manda: lo que no cabe se rechaza con lo que queda, y
+    /// una cancelación libera los lugares.
+    /// </summary>
+    [Fact]
+    public async Task The_slot_capacity_refuses_what_does_not_fit_and_a_cancellation_frees_it()
+    {
+        var menu = Menu();
+        var venue = NewVenue() with { MaxCapacityPerSlot = 6 };
+        Assert.Null(await menu.SaveVenueAsync(venue));
+
+        var tables = Tables();
+        var slot = (await tables.SlotsAsync(venue.Id, Tomorrow))[0].Slot;
+
+        var first = Table(venue.Id, slot, 4);
+        Assert.Null(await tables.SaveAsync(first));
+
+        var error = await tables.SaveAsync(Table(venue.Id, slot, 3));
+        Assert.NotNull(error);
+        Assert.Contains("Solo quedan 2 lugares", error);
+
+        Assert.Null(await tables.TransitionAsync(await IdOfAsync(venue.Id), TableStatus.Cancelled));
+        Assert.Null(await tables.SaveAsync(Table(venue.Id, slot, 6)));
+
+        var capacity = Assert.Single(await tables.SlotsAsync(venue.Id, Tomorrow), s => s.Slot == slot);
+        Assert.Equal(6, capacity.Booked);
+    }
+
+    /// <summary>Un horario en que el restaurante no abre no se reserva.</summary>
+    [Fact]
+    public async Task A_time_outside_the_shifts_is_refused()
+    {
+        var menu = Menu();
+        var venue = NewVenue();
+        Assert.Null(await menu.SaveVenueAsync(venue));
+
+        var tables = Tables();
+        var error = await tables.SaveAsync(Table(venue.Id, new TimeOnly(4, 0), 2));
+
+        Assert.NotNull(error);
+        Assert.Contains("no abre", error);
+    }
+
+    // ───────────────────────── atención al huésped ─────────────────────────
+
+    /// <summary>
+    /// El portal pide de la carta de la base: un platillo agotado no aparece y
+    /// los extras salen de <c>core.Addons</c>.
+    /// </summary>
+    [Fact]
+    public async Task The_guest_catalog_comes_from_the_database_menu_and_addons()
+    {
+        var menu = Menu();
+        var venue = NewVenue();
+        Assert.Null(await menu.SaveVenueAsync(venue));
+
+        var served = new Dish(Guid.NewGuid(), venue.Id, "Tostada", "", DishCategory.Starters, 95m, [], null, true);
+        var soldOut = new Dish(Guid.NewGuid(), venue.Id, "Langosta", "", DishCategory.Grill, 890m, [], null, false);
+        Assert.Null(await menu.SaveDishAsync(served));
+        Assert.Null(await menu.SaveDishAsync(soldOut));
+
+        var source = new PropertyMenuCatalog(new Factory(database), SeedIds.Property);
+        var addons = await source.AddonsAsync();
+        var catalog = await GuestCareCatalog.BuildAsync(source, addons);
+
+        Assert.Contains(catalog, x => x.Key == "dish:" + served.Id && x.Price == 95m && x.Source == venue.Name);
+        Assert.DoesNotContain(catalog, x => x.Key == "dish:" + soldOut.Id);
+        Assert.NotEmpty(addons);
+        Assert.Equal(addons.Count, catalog.Count(x => x.Category == CareCategory.Spa));
+    }
+
+    // ───────────────────────────── carta pública ─────────────────────────────
+
+    /// <summary>
+    /// Lo que abre el QR: solo los platillos disponibles hoy, y nada si el
+    /// restaurante está apagado. Se lee sin sesión.
+    /// </summary>
+    [Fact]
+    public async Task The_public_menu_shows_today_dishes_and_nothing_for_a_closed_venue()
+    {
+        var menu = Menu();
+        var venue = NewVenue();
+        Assert.Null(await menu.SaveVenueAsync(venue));
+
+        var served = new Dish(Guid.NewGuid(), venue.Id, "Aguachile", "", DishCategory.Starters, 210m, [DietTag.Shellfish], null, true);
+        var soldOut = new Dish(Guid.NewGuid(), venue.Id, "Pulpo", "", DishCategory.Grill, 480m, [], null, false);
+        Assert.Null(await menu.SaveDishAsync(served));
+        Assert.Null(await menu.SaveDishAsync(soldOut));
+
+        var reader = new PublicMenuReader(new Factory(database));
+
+        var view = await reader.ReadAsync(venue.Id);
+        Assert.NotNull(view);
+        Assert.Equal(venue.Name, view.Venue.Name);
+        var dish = Assert.Single(view.Dishes);
+        Assert.Equal("Aguachile", dish.Name);
+        Assert.Equal([DietTag.Shellfish], dish.Tags);
+
+        Assert.Null(await menu.ToggleVenueAsync(venue.Id, false));
+        Assert.Null(await reader.ReadAsync(venue.Id));
+        Assert.Null(await reader.ReadAsync(Guid.NewGuid()));
+    }
+
+    // ───────────────────────────── apoyo ─────────────────────────────
+
+    private static readonly DateOnly Tomorrow = DateOnly.FromDateTime(DateTime.Today).AddDays(1);
+
+    private static Venue NewVenue(params VenueSchedule[] schedules) => new(
+        Guid.NewGuid(),
+        $"Prueba {Guid.NewGuid():N}"[..20],
+        "Cocina de prueba",
+        "",
+        20,
+        null,
+        true,
+        schedules.Length > 0 ? schedules : [new VenueSchedule(MealPeriod.Dinner, EveryDay, new(18, 0), new(22, 0))],
+        false);
+
+    private static TableBooking Table(Guid venueId, TimeOnly slot, int party) =>
+        new(Guid.NewGuid(), venueId, Tomorrow, slot, party, "Comensal de prueba", null, null, null,
+            TableStatus.Confirmed, DateTime.UtcNow);
+
+    /// <summary>El id con que quedó la única reserva de un restaurante de prueba.</summary>
+    private async Task<Guid> IdOfAsync(Guid venueId)
+    {
+        await using var db = database.CreateContext();
+        return await db.RestaurantReservations.Where(r => r.RestaurantId == venueId).Select(r => r.Id).SingleAsync();
+    }
+
+    private static ClaimsPrincipal Admin => new(new ClaimsIdentity(
+    [
+        new Claim(ClaimTypes.NameIdentifier, SeedIds.Management.ToString()),
+        new Claim(ClaimTypes.Role, nameof(UserRole.Admin))
+    ], "test"));
+
+    private static ClaimsPrincipal Anonymous => new(new ClaimsIdentity());
+
+    private MenuService Menu(ClaimsPrincipal? user = null)
+    {
+        var principal = Principal(user ?? Admin);
+        return new MenuService(new Factory(database), new FixedProperty(), new SessionUser(principal), principal, Grants());
+    }
+
+    private TableBookingService Tables(ClaimsPrincipal? user = null)
+    {
+        var principal = Principal(user ?? Admin);
+        var bookings = new BookingService(database.CreateContext(), new FixedProperty(), new SessionUser(principal),
+            NullLogger<BookingService>.Instance);
+        return new TableBookingService(new Factory(database), bookings, new FixedProperty(), new SessionUser(principal), principal, Grants());
+    }
+
+    private static PrincipalAccessor Principal(ClaimsPrincipal user) =>
+        new(new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = user } },
+            new ServiceCollection().BuildServiceProvider(), NullLogger<PrincipalAccessor>.Instance);
+
+    // Admin y anónimo se resuelven sin base: no hace falta proveedor de servicios.
+    private static AccessGrantCache Grants() =>
+        new(new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), NullLogger<AccessGrantCache>.Instance);
+
+    private sealed class Factory(SqlTestDatabase database) : IDbContextFactory<AppDbContext>
+    {
+        public AppDbContext CreateDbContext() => database.CreateContext();
+    }
+
+    private sealed class FixedProperty : ITenantContext
+    {
+        public Guid? PropertyId => SeedIds.Property;
+        public bool IsSuperAdmin => false;
+    }
+}

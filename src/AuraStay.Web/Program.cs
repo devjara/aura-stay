@@ -328,21 +328,18 @@ builder.Services.AddScoped<AgendaService>();
 builder.Services.AddScoped<LeadService>();
 builder.Services.AddScoped<IcalSyncService>();
 
-            // Restaurantes y menús. Es un mock y no EF a propósito:
-            // restaurant.Restaurants existe, pero los PLATILLOS no tienen
-            // tabla, y la carta es la mitad grande de esa pantalla. Servir los
-            // centros desde SQL y la carta desde memoria dejaría una vista
-            // donde apagar un restaurante persiste y agotar un platillo no.
-            // Scoped, una copia por circuito, como los demas mocks.
-            builder.Services.AddScoped<MenuMockService>();
+            // Restaurantes, carta y reservas de mesa contra el esquema
+            // restaurant (migracion RestaurantMenu). Los dos abren un contexto
+            // por operacion y comprueban el permiso de Restaurante en el
+            // servidor. La agenda de mesas lee los centros de la misma tabla
+            // que la carta: una sola lista de restaurantes.
+            builder.Services.AddScoped<MenuService>();
+            builder.Services.AddScoped<TableBookingService>();
 
-            // Reservas de mesa. Tambien mock, y por una razon distinta:
-            // restaurant.RestaurantReservations existe con todas sus columnas,
-            // pero una mesa cuelga de un restaurante y restaurant.Restaurants
-            // esta VACIA. Lo que falta para conectarla es una semilla, no una
-            // migracion. Depende de MenuMockService para no tener una segunda
-            // lista de centros que acabe discrepando de la carta.
-            builder.Services.AddScoped<TableBookingMockService>();
+            // La carta pública que abre el QR de la mesa (/menu/{id}). Sin
+            // sesión y solo lectura: un restaurante concreto, activo, con lo
+            // disponible hoy.
+            builder.Services.AddScoped<PublicMenuReader>();
 
             // Guardaequipaje NFC/QR, contra el esquema ops. Nacio como mock
             // porque no habia tabla ninguna; la migracion
@@ -445,15 +442,10 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddScoped<AvailabilityService>();
             builder.Services.AddScoped<ManualBlockService>();
 
-            // Los mocks siguen registrados porque no son solo datos de prueba:
-            // son el GENERADOR de la semilla. Ya no los lee ninguna pantalla.
-            builder.Services.AddScoped<BookingMockService>();
-            builder.Services.AddScoped<AvailabilityMockService>();
-
-            // Ya no lo lee ninguna pantalla: Reglas de tarifa y Motor de
-            // precios pasaron a RateRuleService. Se queda solo porque
-            // DatabaseSeeder le pide la jerarquia que siembra.
-            builder.Services.AddScoped<RateRuleMockService>();
+            // BookingMockService, AvailabilityMockService y RateRuleMockService
+            // ya no se registran: no los lee ninguna pantalla. Siguen como
+            // clases porque DatabaseSeeder los construye con `new` para generar
+            // la semilla, y las pruebas los usan como datos de ejemplo.
 
             builder.Services.AddHttpContextAccessor();    
             builder.Services.AddDistributedMemoryCache();  

@@ -1,13 +1,18 @@
 @using AuraStay.Web.Common.Ui
+@inject NavigationManager Nav
 
 @*
-    Vista previa del código QR de la carta, para imprimir y poner en las mesas
-    o en las habitaciones.
+    El código QR de la carta, para imprimir y poner en las mesas o en las
+    habitaciones.
 
-    El QR es un dibujo y no una imagen generada: no hay todavía una carta
-    pública que escanear —la URL de abajo no responde— y un QR de verdad que
-    lleva a un 404 impreso en cuarenta mesas es peor que ninguno. El bloque
-    dice qué falta y enseña el formato que tendrá.
+    Lo genera QRCoder y lleva a /menu/{id}, la carta pública que sirve esta
+    misma aplicación: estática, sin sesión, con los platillos disponibles hoy
+    según la base. La dirección se arma con la raíz del sitio que se está
+    usando, así que en producción el QR apunta al dominio de producción sin
+    configurar nada.
+
+    Un restaurante apagado también tiene QR —se imprime antes de abrir—, pero
+    el modal avisa que hoy llevaría a «carta no disponible».
 *@
 
 @if (_overlay.IsMounted && Venue is { } venue)
@@ -32,17 +37,13 @@
 
                 <div class="modal-body text-center">
 
-                    <div class="border rounded d-inline-flex align-items-center justify-content-center mb-3"
-                         style="width: 180px; height: 180px;"
-                         role="img"
-                         aria-label="Vista previa del código QR, todavía sin generar">
-                        <i class="ti ti-qrcode" style="font-size: 7rem;" aria-hidden="true"></i>
-                    </div>
+                    <img src="@_qr" width="200" height="200" class="border rounded mb-3 p-1 bg-white"
+                         alt="Código QR que abre la carta de @venue.Name" />
 
                     <p class="fs-12 text-muted mb-2">
                         Se imprime y se coloca en las mesas o en el directorio de la
-                        habitación. Al escanearlo se abrirá la carta de @venue.Name en el
-                        teléfono del huésped.
+                        habitación. Al escanearlo se abre la carta de @venue.Name en el
+                        teléfono del huésped, con lo disponible hoy.
                     </p>
 
                     <div class="input-group input-group-sm mb-3">
@@ -51,29 +52,37 @@
                         </span>
                         <input class="form-control fs-11" readonly
                                aria-label="Dirección de la carta digital"
-                               value="@PublicUrl"
+                               value="@_url"
                                onfocus="this.select()" />
+                        <a class="btn btn-light" href="@_url" target="_blank" rel="noopener"
+                           aria-label="Abrir la carta pública">
+                            <i class="ti ti-external-link"></i>
+                        </a>
                     </div>
 
-                    <div class="alert alert-warning py-2 fs-12 mb-0 text-start" role="alert">
-                        <i class="ti ti-alert-triangle me-1"></i>
-                        <b>Todavía no se puede imprimir.</b> La carta pública del huésped
-                        llega con el módulo CMS, que es el dueño del sitio web. Hasta
-                        entonces esto es la maqueta del formato, no un QR que funcione.
-                    </div>
+                    @if (!venue.IsActive)
+                    {
+                        <div class="alert alert-warning py-2 fs-12 mb-0 text-start" role="alert">
+                            <i class="ti ti-alert-triangle me-1"></i>
+                            <b>@venue.Name está desactivado.</b> El QR sirve, pero hasta
+                            que lo actives quien lo escanee verá «carta no disponible».
+                        </div>
+                    }
+                    else if (_isLocal)
+                    {
+                        <div class="alert alert-info py-2 fs-12 mb-0 text-start" role="alert">
+                            <i class="ti ti-info-circle me-1"></i>
+                            Estás en un equipo de desarrollo: este QR lleva a
+                            <code>localhost</code> y solo abre en esta computadora. Imprime
+                            el que se genera desde el sitio publicado.
+                        </div>
+                    }
                 </div>
 
                 <div class="modal-footer justify-content-between">
-                    @if (venue.MenuPdfUrl is { Length: > 0 } pdf)
-                    {
-                        <a class="btn btn-light btn-sm" href="@pdf" target="_blank" rel="noopener">
-                            <i class="ti ti-file-type-pdf me-1"></i>Ver el PDF mientras tanto
-                        </a>
-                    }
-                    else
-                    {
-                        <span class="text-muted fs-11">Este restaurante no tiene PDF cargado.</span>
-                    }
+                    <a class="btn btn-primary btn-sm" href="@_qr" download="@FileName(venue)">
+                        <i class="ti ti-download me-1"></i>Descargar PNG
+                    </a>
 
                     <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">
                         Cerrar
@@ -95,22 +104,26 @@
     public EventCallback OnClose { get; set; }
 
     private OverlayAnimator _overlay = null!;
-
-    /// <summary>La dirección que llevará el QR cuando exista la carta pública.</summary>
-    /// <remarks>
-    /// Se deriva del <c>Id</c> y no de un código guardado, por lo mismo que la
-    /// referencia de las invitaciones: enseñar la dirección no tiene por qué
-    /// escribir nada en la base ni pedir una migración.
-    /// </remarks>
-    private string PublicUrl => Venue is { } venue
-        ? $"https://aurastay.mx/carta/{venue.Id:N}"
-        : "";
+    private Guid _rendered;
+    private string _url = "";
+    private string _qr = "";
+    private bool _isLocal;
 
     protected override void OnInitialized() =>
         _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
 
     protected override async Task OnParametersSetAsync()
     {
+        // Se genera una vez por restaurante: el PNG no cambia mientras no
+        // cambie la dirección, y regenerarlo en cada render no aporta nada.
+        if (Venue is { } venue && venue.Id != _rendered)
+        {
+            _rendered = venue.Id;
+            _url = Nav.ToAbsoluteUri(MenuQr.PathFor(venue.Id)).ToString();
+            _qr = MenuQr.PngDataUri(_url);
+            _isLocal = new Uri(_url).IsLoopback;
+        }
+
         if (IsOpen)
         {
             if (!_overlay.IsMounted)
@@ -123,4 +136,16 @@
     }
 
     protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+
+    /// <summary>«qr-carta-brasa-mar.png»: el nombre con que lo recibe la imprenta.</summary>
+    private static string FileName(Venue venue)
+    {
+        var slug = new string([.. venue.Name.ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD)
+            .Where(c => char.IsAsciiLetterOrDigit(c) || c == ' ')]).Trim().Replace(' ', '-');
+
+        while (slug.Contains("--"))
+            slug = slug.Replace("--", "-");
+
+        return $"qr-carta-{(slug.Length == 0 ? "restaurante" : slug)}.png";
+    }
 }

@@ -170,6 +170,45 @@ public class RestaurantSchedule
     public TimeOnly CloseTime { get; set; }
 }
 
+/// <summary>Un platillo de la carta de un restaurante.</summary>
+/// <remarks>
+/// Lleva <c>PropertyId</c> aunque se alcance por el restaurante: los
+/// indicadores de la carta cuentan platillos de toda la propiedad sin pasar
+/// por uno, y el filtro global necesita la columna (sección 8.3).
+/// </remarks>
+public class Dish
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+    public Guid RestaurantId { get; set; }
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    public AuraStay.Web.Features.Restaurant.Menus.Models.DishCategory Category { get; set; }
+
+    /// <summary>0 = incluido en la estancia.</summary>
+    public decimal Price { get; set; }
+
+    public string? PhotoUrl { get; set; }
+
+    /// <summary>Falso = agotado hoy: sigue en la carta, pero no se ofrece.</summary>
+    public bool IsAvailableToday { get; set; } = true;
+
+    public DateTime CreatedAtUtc { get; set; }
+
+    public ICollection<DishDietTag> Tags { get; set; } = [];
+}
+
+/// <summary>Una etiqueta de dieta o alérgeno de un platillo.</summary>
+/// <remarks>
+/// Tabla hija y no una máscara de bits: la solución ya tiene dos convenios de
+/// días incompatibles y no necesita un tercero de etiquetas.
+/// </remarks>
+public class DishDietTag
+{
+    public Guid DishId { get; set; }
+    public AuraStay.Web.Features.Restaurant.Menus.Models.DietTag Tag { get; set; }
+}
+
 /// <summary>Reserva de mesa.</summary>
 public class RestaurantReservation
 {

@@ -1,5 +1,5 @@
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
-using AuraStay.Web.Features.Restaurant.Menus.Services;
+using AuraStay.Tests.Support;
 using AuraStay.Web.Features.Services.GuestCare.Models;
 using AuraStay.Web.Features.Services.GuestCare.Services;
 using Microsoft.Extensions.Time.Testing;
@@ -13,7 +13,7 @@ public sealed class GuestCareTests
     {
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 18, 0, 0, TimeSpan.Zero));
         clock.SetLocalTimeZone(TimeZoneInfo.Local);
-        var service = new GuestCareMockService(new MenuMockService(), new BookingMockService(), clock);
+        var service = new GuestCareMockService(new SeedMenuCatalog(), new BookingMockService(), clock);
         await service.InitializeAsync();
         return (service, clock);
     }
@@ -42,7 +42,7 @@ public sealed class GuestCareTests
     public async Task Catalog_prices_come_from_the_existing_menu_and_addon_sources()
     {
         var (store, _) = await CreateAsync(); var snapshot = await store.GetSnapshotAsync();
-        var menu = new MenuMockService();
+        var menu = new SeedMenuCatalog();
         foreach (var venue in (await menu.VenuesAsync()).Where(x => x.IsActive))
             foreach (var dish in (await menu.DishesAsync(venue.Id)).Where(x => x.IsAvailableToday))
                 Assert.Contains(snapshot.Catalog, x => x.Name == dish.Name && x.Price == dish.Price);
@@ -64,8 +64,8 @@ public sealed class GuestCareTests
     [Fact]
     public async Task Closing_all_restaurants_does_not_break_the_care_inbox_or_invent_dishes()
     {
-        var menu = new MenuMockService();
-        foreach (var venue in await menu.VenuesAsync()) await menu.ToggleVenueAsync(venue.Id, false);
+        var menu = new SeedMenuCatalog();
+        menu.CloseAll();
         var store = new GuestCareMockService(menu, new BookingMockService());
         await store.InitializeAsync();
         var snapshot = await store.GetSnapshotAsync();

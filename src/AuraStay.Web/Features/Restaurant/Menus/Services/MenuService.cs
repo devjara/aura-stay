@@ -1,0 +1,462 @@
+using System.Security.Claims;
+using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Security;
+using AuraStay.Web.Features.Restaurant.Menus.Models;
+using Microsoft.EntityFrameworkCore;
+using E = AuraStay.Web.Common.Persistence.Entities;
+
+namespace AuraStay.Web.Features.Restaurant.Menus.Services;
+
+/// <summary>
+/// Lo que la carta y las mesas leen de los restaurantes.
+/// </summary>
+/// <remarks>
+/// Existe para que Atención al huésped y las pruebas puedan pedir centros y
+/// platillos sin depender de SQL: el portal arma su catálogo con esto.
+/// </remarks>
+public interface IMenuCatalog
+{
+    Task<IReadOnlyList<Venue>> VenuesAsync();
+
+    Task<IReadOnlyList<Dish>> DishesAsync(Guid venueId);
+}
+
+/// <summary>
+/// Los centros de consumo y su carta contra SQL Server.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Sustituye a <c>MenuMockService</c> con su misma API, así que las pantallas
+/// no cambian. Lee y escribe <c>restaurant.Restaurants</c>,
+/// <c>RestaurantSchedules</c>, <c>Dishes</c> y <c>DishDietTags</c>.
+/// </para>
+/// <para>
+/// <b>Un contexto por operación</b>, de la fábrica: la carta convive con la
+/// agenda de mesas y con la campana del layout, y compartir el contexto del
+/// circuito es lo que dio los «A second operation was started» de Reportes y
+/// Pagos.
+/// </para>
+/// <para>
+/// <b>Los permisos se comprueban aquí</b>, no en la pantalla: leer pide
+/// <c>Restaurante · ver</c> y cualquier cambio <c>Restaurante · editar</c>.
+/// Sin permiso de edición, cada escritura devuelve el motivo en vez de
+/// guardar.
+/// </para>
+/// <para>
+/// Un turno de la pantalla (días + horario) son varias filas de la base, una
+/// por día: se agrupan al leer y se reparten al guardar.
+/// </para>
+/// </remarks>
+public sealed class MenuService(
+    IDbContextFactory<AppDbContext> factory,
+    ITenantContext tenant,
+    SessionUser session,
+    PrincipalAccessor principal,
+    AccessGrantCache grants) : IMenuCatalog
+{
+    public const string NoEditMessage = "Tu perfil permite ver los restaurantes, pero no cambiarlos.";
+
+    private const string AuditModule = "restaurant";
+
+    // ───────────────────────── Lectura ─────────────────────────
+
+    public async Task<IReadOnlyList<Venue>> VenuesAsync()
+    {
+        await RequireViewAsync();
+        await using var db = await factory.CreateDbContextAsync();
+        return await LoadVenuesAsync(db);
+    }
+
+    public async Task<IReadOnlyList<Dish>> DishesAsync(Guid venueId)
+    {
+        await RequireViewAsync();
+        await using var db = await factory.CreateDbContextAsync();
+
+        var rows = await db.Dishes.AsNoTracking()
+            .Include(d => d.Tags)
+            .Where(d => d.RestaurantId == venueId)
+            .ToListAsync();
+
+        return [.. rows.Select(ToModel).OrderBy(d => d.Category).ThenBy(d => d.Name)];
+    }
+
+    /// <summary>
+    /// Los indicadores de la cabecera.
+    /// </summary>
+    /// <remarks>
+    /// La capacidad suma solo los centros activos: uno apagado no sienta a
+    /// nadie. Los platillos se cuentan de la carta entera, porque la de un
+    /// centro apagado sigue existiendo y se puede editar.
+    /// </remarks>
+    public async Task<MenuKpis> KpisAsync()
+    {
+        await RequireViewAsync();
+        await using var db = await factory.CreateDbContextAsync();
+
+        var venues = await db.Restaurants.AsNoTracking()
+            .Select(r => new { r.Id, r.IsActive, r.MaxCapacityPerSlot, r.MenuPdfUrl })
+            .ToListAsync();
+
+        var ids = venues.Select(v => v.Id).ToList();
+        var dishes = await db.Dishes.AsNoTracking()
+            .Where(d => ids.Contains(d.RestaurantId))
+            .Select(d => d.IsAvailableToday)
+            .ToListAsync();
+
+        return new MenuKpis(
+            ActiveVenues: venues.Count(v => v.IsActive),
+            TotalVenues: venues.Count,
+            CapacityPerSlot: venues.Where(v => v.IsActive).Sum(v => v.MaxCapacityPerSlot),
+            PublishedDishes: dishes.Count,
+            SoldOutDishes: dishes.Count(available => !available),
+            VenuesWithPdf: venues.Count(v => !string.IsNullOrWhiteSpace(v.MenuPdfUrl)));
+    }
+
+    // ───────────────────────── Centros ─────────────────────────
+
+    /// <summary>Devuelve el error, o <c>null</c> si entró.</summary>
+    public async Task<string?> SaveVenueAsync(Venue venue)
+    {
+        if (await ActorAsync() is not { } actor)
+            return NoEditMessage;
+
+        if (MenuRules.ValidateVenue(venue) is { } invalid)
+            return invalid;
+
+        await using var db = await factory.CreateDbContextAsync();
+
+        var name = venue.Name.Trim();
+        var lowered = name.ToLower();
+        var clash = await db.Restaurants.AsNoTracking()
+            .Where(r => r.Id != venue.Id && r.Name.ToLower() == lowered)
+            .Select(r => r.Name)
+            .FirstOrDefaultAsync();
+
+        if (clash is not null)
+            return $"Ya hay un restaurante llamado «{clash}».";
+
+        var row = await db.Restaurants.Include(r => r.Schedules).FirstOrDefaultAsync(r => r.Id == venue.Id);
+        var created = row is null;
+
+        if (row is null)
+        {
+            row = new E.Restaurant { Id = venue.Id == Guid.Empty ? Guid.CreateVersion7() : venue.Id, PropertyId = actor.PropertyId };
+            db.Restaurants.Add(row);
+        }
+        else
+        {
+            db.RestaurantSchedules.RemoveRange(row.Schedules);
+            row.Schedules.Clear();
+        }
+
+        row.Name = name;
+        row.CuisineType = venue.CuisineType?.Trim() ?? "";
+        row.DressCode = string.IsNullOrWhiteSpace(venue.DressCode) ? null : venue.DressCode.Trim();
+        row.MaxCapacityPerSlot = venue.MaxCapacityPerSlot;
+        row.MenuPdfUrl = string.IsNullOrWhiteSpace(venue.MenuPdfUrl) ? null : venue.MenuPdfUrl.Trim();
+        row.IsActive = venue.IsActive;
+
+        foreach (var schedule in venue.Schedules)
+        {
+            foreach (var day in schedule.Days.Distinct())
+            {
+                db.RestaurantSchedules.Add(new E.RestaurantSchedule
+                {
+                    Id = Guid.CreateVersion7(),
+                    RestaurantId = row.Id,
+                    DayOfWeek = (byte)day,
+                    MealPeriod = schedule.Period,
+                    OpenTime = schedule.OpenTime,
+                    CloseTime = schedule.CloseTime
+                });
+            }
+        }
+
+        Audit(db, actor, created ? $"Alta del restaurante «{name}»" : $"Edición del restaurante «{name}»");
+
+        return await SaveAsync(db, $"Ya hay un restaurante llamado «{name}».");
+    }
+
+    public async Task<string?> ToggleVenueAsync(Guid venueId, bool active)
+    {
+        if (await ActorAsync() is not { } actor)
+            return NoEditMessage;
+
+        await using var db = await factory.CreateDbContextAsync();
+        var row = await db.Restaurants.FirstOrDefaultAsync(r => r.Id == venueId);
+
+        if (row is null)
+            return "Ese restaurante ya no está en la lista.";
+
+        row.IsActive = active;
+        Audit(db, actor, $"{(active ? "Activó" : "Desactivó")} el restaurante «{row.Name}»");
+
+        return await SaveAsync(db, null);
+    }
+
+    /// <summary>
+    /// Retira el centro y su carta.
+    /// </summary>
+    /// <remarks>
+    /// Un centro con reservas de mesa no se retira: se apaga. El borrado es
+    /// lógico (<c>IsDeleted</c>), así que su carta queda en la base pero sin
+    /// camino para leerla, igual que el centro.
+    /// </remarks>
+    public async Task<string?> DeleteVenueAsync(Guid venueId)
+    {
+        if (await ActorAsync() is not { } actor)
+            return NoEditMessage;
+
+        await using var db = await factory.CreateDbContextAsync();
+        var row = await db.Restaurants.FirstOrDefaultAsync(r => r.Id == venueId);
+
+        if (row is null)
+            return "Ese restaurante ya no está en la lista.";
+
+        if (await db.RestaurantReservations.AnyAsync(r => r.RestaurantId == venueId))
+            return $"«{row.Name}» tiene reservas de mesa registradas. Desactívalo en lugar de borrarlo.";
+
+        row.IsDeleted = true;
+        row.IsActive = false;
+        Audit(db, actor, $"Borró el restaurante «{row.Name}»");
+
+        return await SaveAsync(db, null);
+    }
+
+    // ───────────────────────── Platillos ─────────────────────────
+
+    public async Task<string?> SaveDishAsync(Dish dish)
+    {
+        if (await ActorAsync() is not { } actor)
+            return NoEditMessage;
+
+        if (MenuRules.ValidateDish(dish) is { } invalid)
+            return invalid;
+
+        await using var db = await factory.CreateDbContextAsync();
+
+        if (!await db.Restaurants.AnyAsync(r => r.Id == dish.VenueId))
+            return "Ese restaurante ya no está en la lista.";
+
+        var name = dish.Name.Trim();
+        var lowered = name.ToLower();
+        var clash = await db.Dishes.AsNoTracking()
+            .Where(d => d.Id != dish.Id && d.RestaurantId == dish.VenueId && d.Name.ToLower() == lowered)
+            .Select(d => d.Name)
+            .FirstOrDefaultAsync();
+
+        if (clash is not null)
+            return $"Ese restaurante ya tiene un platillo llamado «{clash}».";
+
+        var row = await db.Dishes.Include(d => d.Tags).FirstOrDefaultAsync(d => d.Id == dish.Id);
+        var created = row is null;
+
+        if (row is null)
+        {
+            row = new E.Dish
+            {
+                Id = dish.Id == Guid.Empty ? Guid.CreateVersion7() : dish.Id,
+                PropertyId = actor.PropertyId,
+                CreatedAtUtc = DateTime.UtcNow
+            };
+            db.Dishes.Add(row);
+        }
+        else
+        {
+            db.DishDietTags.RemoveRange(row.Tags);
+            row.Tags.Clear();
+        }
+
+        row.RestaurantId = dish.VenueId;
+        row.Name = name;
+        row.Description = dish.Description?.Trim() ?? "";
+        row.Category = dish.Category;
+        row.Price = dish.Price;
+        row.PhotoUrl = string.IsNullOrWhiteSpace(dish.PhotoUrl) ? null : dish.PhotoUrl.Trim();
+        row.IsAvailableToday = dish.IsAvailableToday;
+
+        foreach (var tag in dish.Tags.Distinct())
+            db.DishDietTags.Add(new E.DishDietTag { DishId = row.Id, Tag = tag });
+
+        Audit(db, actor, created ? $"Alta del platillo «{name}»" : $"Edición del platillo «{name}»");
+
+        return await SaveAsync(db, $"Ese restaurante ya tiene un platillo llamado «{name}».");
+    }
+
+    public async Task<string?> ToggleDishAsync(Guid dishId, bool available)
+    {
+        if (await ActorAsync() is not { } actor)
+            return NoEditMessage;
+
+        await using var db = await factory.CreateDbContextAsync();
+        var row = await db.Dishes.FirstOrDefaultAsync(d => d.Id == dishId);
+
+        if (row is null)
+            return "Ese platillo ya no está en la carta.";
+
+        row.IsAvailableToday = available;
+        Audit(db, actor, $"Marcó «{row.Name}» como {(available ? "disponible" : "agotado")}");
+
+        return await SaveAsync(db, null);
+    }
+
+    /// <summary>
+    /// Duplica un platillo. <b>La copia entra agotada</b>: se duplica para
+    /// escribir una variante, y publicarla antes de terminarla es la comanda de
+    /// algo que no existe.
+    /// </summary>
+    public async Task<string?> DuplicateDishAsync(Guid dishId)
+    {
+        if (await ActorAsync() is not { } actor)
+            return NoEditMessage;
+
+        await using var db = await factory.CreateDbContextAsync();
+        var original = await db.Dishes.AsNoTracking().Include(d => d.Tags).FirstOrDefaultAsync(d => d.Id == dishId);
+
+        if (original is null)
+            return "Ese platillo ya no está en la carta.";
+
+        var siblings = await db.Dishes.AsNoTracking()
+            .Where(d => d.RestaurantId == original.RestaurantId)
+            .Select(d => d.Name)
+            .ToListAsync();
+
+        var copyId = Guid.CreateVersion7();
+        var name = MenuRules.NextCopyName(original.Name, siblings);
+
+        db.Dishes.Add(new E.Dish
+        {
+            Id = copyId,
+            PropertyId = original.PropertyId,
+            RestaurantId = original.RestaurantId,
+            Name = name,
+            Description = original.Description,
+            Category = original.Category,
+            Price = original.Price,
+            PhotoUrl = original.PhotoUrl,
+            IsAvailableToday = false,
+            CreatedAtUtc = DateTime.UtcNow,
+            Tags = [.. original.Tags.Select(t => new E.DishDietTag { DishId = copyId, Tag = t.Tag })]
+        });
+
+        Audit(db, actor, $"Duplicó «{original.Name}» como «{name}»");
+
+        return await SaveAsync(db, $"Ese restaurante ya tiene un platillo llamado «{name}».");
+    }
+
+    public async Task<string?> DeleteDishAsync(Guid dishId)
+    {
+        if (await ActorAsync() is not { } actor)
+            return NoEditMessage;
+
+        await using var db = await factory.CreateDbContextAsync();
+        var row = await db.Dishes.FirstOrDefaultAsync(d => d.Id == dishId);
+
+        if (row is null)
+            return "Ese platillo ya no está en la carta.";
+
+        db.Dishes.Remove(row);
+        Audit(db, actor, $"Borró el platillo «{row.Name}»");
+
+        return await SaveAsync(db, null);
+    }
+
+    // ───────────────────────── Apoyo ─────────────────────────
+
+    internal static async Task<IReadOnlyList<Venue>> LoadVenuesAsync(AppDbContext db)
+    {
+        var rows = await db.Restaurants.AsNoTracking()
+            .Include(r => r.Schedules)
+            .OrderBy(r => r.Name)
+            .ToListAsync();
+
+        var ids = rows.Select(r => r.Id).ToList();
+        var withHistory = (await db.RestaurantReservations.AsNoTracking()
+                .Where(r => ids.Contains(r.RestaurantId))
+                .Select(r => r.RestaurantId)
+                .Distinct()
+                .ToListAsync())
+            .ToHashSet();
+
+        return [.. rows.Select(r => ToModel(r, withHistory.Contains(r.Id)))];
+    }
+
+    internal static Venue ToModel(E.Restaurant row, bool hasHistory) => new(
+        row.Id,
+        row.Name,
+        row.CuisineType,
+        row.DressCode ?? "",
+        row.MaxCapacityPerSlot,
+        row.MenuPdfUrl,
+        row.IsActive,
+        [
+            .. row.Schedules
+                .GroupBy(s => (s.MealPeriod, s.OpenTime, s.CloseTime))
+                .Select(g => new VenueSchedule(
+                    g.Key.MealPeriod,
+                    [.. g.Select(s => (DayOfWeek)s.DayOfWeek).OrderBy(d => Array.IndexOf(WeekDays.MondayFirst, d))],
+                    g.Key.OpenTime,
+                    g.Key.CloseTime))
+        ],
+        hasHistory);
+
+    private static Dish ToModel(E.Dish row) => new(
+        row.Id,
+        row.RestaurantId,
+        row.Name,
+        row.Description,
+        row.Category,
+        row.Price,
+        [.. row.Tags.Select(t => t.Tag).OrderBy(t => t)],
+        row.PhotoUrl,
+        row.IsAvailableToday);
+
+    private static async Task<string?> SaveAsync(AppDbContext db, string? duplicateMessage)
+    {
+        try
+        {
+            await db.SaveChangesAsync();
+            return null;
+        }
+        catch (DbUpdateException) when (duplicateMessage is not null)
+        {
+            // La carrera de dos altas con el mismo nombre la gana el índice
+            // único, no la comprobación de arriba.
+            return duplicateMessage;
+        }
+    }
+
+    private void Audit(AppDbContext db, Actor actor, string action) =>
+        db.AuditEntries.Add(new E.AuditEntry
+        {
+            Id = Guid.CreateVersion7(),
+            PropertyId = actor.PropertyId,
+            ActorUserId = actor.UserId,
+            ActorName = actor.Name,
+            ActorRole = actor.Role,
+            Module = AuditModule,
+            Action = action.Length > 500 ? action[..500] : action,
+            AtUtc = DateTime.UtcNow
+        });
+
+    private async Task RequireViewAsync()
+    {
+        if (principal.Current is not { } user || !(await grants.ForAsync(user)).Allows(ModuleAccess.Restaurant, AccessLevel.View))
+            throw new InvalidOperationException("Tu perfil no permite ver los restaurantes.");
+    }
+
+    /// <summary>Quien escribe, si puede editar y hay propiedad activa; si no, <c>null</c>.</summary>
+    private async Task<Actor?> ActorAsync()
+    {
+        if (principal.Current is not { } user || !(await grants.ForAsync(user)).Allows(ModuleAccess.Restaurant, AccessLevel.Edit))
+            return null;
+
+        if (session.Id is not { } id || tenant.PropertyId is not { } propertyId)
+            return null;
+
+        return new Actor(propertyId, id, string.IsNullOrWhiteSpace(session.FullName) ? "Usuario" : session.FullName!,
+            user.FindFirstValue(ClaimTypes.Role) ?? "");
+    }
+
+    private sealed record Actor(Guid PropertyId, Guid UserId, string Name, string Role);
+}

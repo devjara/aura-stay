@@ -1,7 +1,7 @@
 @page "/restaurant/table-bookings"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewRestaurant)]
 @using AuraStay.Web.Common.Ui
-@inject TableBookingMockService Store
+@inject TableBookingService Store
 @inject NavigationManager Nav
 
 @*
@@ -61,23 +61,6 @@
         </button>
     </div>
 </div>
-
-@* El aviso de maqueta va en la pantalla y no solo en el código: quien la
-   enseñe en una demo tiene que saber que sentar una mesa no sobrevive a un
-   recargado. *@
-@if (_showMockNotice)
-{
-    <div class="alert alert-info alert-dismissible fade show py-2 fs-12" role="alert">
-        <i class="ti ti-flask me-2"></i>
-        <b>Las mesas viven en memoria.</b> La tabla
-        <code>restaurant.RestaurantReservations</code> ya existe con estas
-        mismas columnas, pero los restaurantes todavía no están sembrados en la
-        base: hasta que lo estén, los cambios se ven al momento y se pierden al
-        recargar. Las estancias del desplegable sí son reales.
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _showMockNotice = false"></button>
-    </div>
-}
 
 @if (_banner is { } banner)
 {
@@ -159,7 +142,6 @@ else
     private TimeOnly? _now;
 
     private bool _loading = true;
-    private bool _showMockNotice = true;
     private Banner? _banner;
 
     // Modal

@@ -1,6 +1,6 @@
 @page "/restaurant/menus"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewRestaurant)]
-@inject MenuMockService Store
+@inject MenuService Store
 
 @*
     Vista de Restaurantes y menús (Features/Restaurant/Menus).
@@ -13,15 +13,11 @@
     mañana para marcar lo que se agotó.
 
     ─────────────────────────────────────────────────────────────────────
-    ESTA VISTA ES MAQUETA, Y NO POR NO HABER LLEGADO A EF.
-
-    `restaurant.Restaurants` y `restaurant.RestaurantSchedules` existen en la
-    base desde la migración inicial. Lo que no existe es la tabla de
-    platillos, y la carta digital es la mitad grande de la pantalla. Partirla
-    —centros desde SQL, carta desde memoria— dejaría una pantalla donde apagar
-    un restaurante persiste y agotar un platillo se pierde al recargar, sin
-    nada a la vista que lo distinga. Hasta que la carta tenga tabla, las dos
-    pestañas mienten igual, que es lo honesto.
+    Las dos pestañas leen y escriben SQL desde el 4 de diciembre de 2026
+    (MenuService): `restaurant.Restaurants`, `RestaurantSchedules`, `Dishes` y
+    `DishDietTags`. Hasta entonces eran maqueta, y lo eran las dos a la vez
+    para que apagar un restaurante y agotar un platillo no se comportaran
+    distinto.
 
     El alcance es el de V1 a propósito: nada de comandas, POS, recetas con
     gramajes, inventarios de insumos, mermas ni facturación por consumo.
@@ -60,21 +56,6 @@
     </div>
 </div>
 <!-- End::page-header -->
-
-@* El aviso de maqueta va en la pantalla y no solo en el código: quien la
-   enseñe en una demo tiene que saber que apagar un platillo no sobrevive a
-   un recargado. *@
-@if (_showMockNotice)
-{
-    <div class="alert alert-info alert-dismissible fade show py-2 fs-12" role="alert">
-        <i class="ti ti-flask me-2"></i>
-        <b>Vista en maqueta.</b> Los centros, horarios y platillos viven en memoria
-        mientras la carta no tenga tabla en la base: los cambios se ven al momento
-        pero se pierden al recargar.
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _showMockNotice = false"></button>
-    </div>
-}
 
 @if (_banner is { } banner)
 {
@@ -243,7 +224,6 @@ else
 
     private MenuTab _tab = MenuTab.Venues;
     private bool _loading = true;
-    private bool _showMockNotice = true;
 
     private IReadOnlyList<Venue> _venues = [];
     private IReadOnlyList<Dish> _dishes = [];

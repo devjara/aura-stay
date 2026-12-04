@@ -166,6 +166,12 @@ public sealed class RestaurantConfiguration : IEntityTypeConfiguration<Restauran
         b.Property(x => x.DressCode).HasMaxLength(80);
         b.Property(x => x.MenuPdfUrl).HasMaxLength(500);
 
+        // Un nombre por propiedad entre los vivos: uno borrado no ocupa el
+        // nombre, para poder volver a dar de alta «Olivo».
+        b.HasIndex(x => new { x.PropertyId, x.Name })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
         b.ToTable("Restaurants", "restaurant", t =>
             t.HasCheckConstraint("CK_Restaurants_Capacity", "[MaxCapacityPerSlot] >= 1"));
 
@@ -198,6 +204,58 @@ public sealed class RestaurantScheduleConfiguration : IEntityTypeConfiguration<R
         b.HasOne<Restaurant>()
             .WithMany(r => r.Schedules)
             .HasForeignKey(x => x.RestaurantId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class DishConfiguration : IEntityTypeConfiguration<Dish>
+{
+    public void Configure(EntityTypeBuilder<Dish> b)
+    {
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.Name).HasMaxLength(120).IsRequired();
+        b.Property(x => x.Description).HasMaxLength(500).IsRequired();
+        b.Property(x => x.Category).HasConversion(EnumMaps.DishCategory).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Price).HasPrecision(10, 2);
+        b.Property(x => x.PhotoUrl).HasMaxLength(500);
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
+
+        // Un nombre por carta: dos «Pulpo a las brasas» en el mismo
+        // restaurante no se distinguen en la comanda.
+        b.HasIndex(x => new { x.RestaurantId, x.Name }).IsUnique();
+        b.HasIndex(x => x.PropertyId);
+
+        b.ToTable("Dishes", "restaurant", t =>
+            t.HasCheckConstraint("CK_Dishes_Price", "[Price] >= 0"));
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Cascade: un platillo no vive sin su restaurante. Los pedidos que lo
+        // nombran copian nombre y precio, así que no pierden nada.
+        b.HasOne<Restaurant>()
+            .WithMany()
+            .HasForeignKey(x => x.RestaurantId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class DishDietTagConfiguration : IEntityTypeConfiguration<DishDietTag>
+{
+    public void Configure(EntityTypeBuilder<DishDietTag> b)
+    {
+        b.HasKey(x => new { x.DishId, x.Tag });
+        b.Property(x => x.Tag).HasConversion(EnumMaps.DietTag).HasMaxLength(20).IsRequired();
+
+        b.ToTable("DishDietTags", "restaurant");
+
+        b.HasOne<Dish>()
+            .WithMany(d => d.Tags)
+            .HasForeignKey(x => x.DishId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

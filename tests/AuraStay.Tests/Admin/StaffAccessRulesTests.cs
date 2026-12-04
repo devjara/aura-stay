@@ -155,9 +155,10 @@ public class StaffAccessRulesTests
     public void Every_panel_page_requires_a_module_policy()
     {
         // El portal del huésped no es del panel: se entra con el PIN de la
-        // estancia, sin sesión de personal.
+        // estancia, sin sesión de personal. La carta pública tampoco: es lo
+        // que abre el QR de la mesa, y solo lee.
         string[] open = ["/", "/home", "/index", "/login", "/logout", "/Error", "/error/error401", "/access-denied",
-            "/guest/{UnitSlug}", "/guest/{PropertySlug}/{UnitSlug}"];
+            "/guest/{UnitSlug}", "/guest/{PropertySlug}/{UnitSlug}", "/menu/{VenueId:guid}"];
 
         var pages = typeof(AccessCatalog).Assembly.GetTypes()
             .Select(t => (Type: t, Routes: t.GetCustomAttributes<RouteAttribute>().Select(r => r.Template).ToList()))

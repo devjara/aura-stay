@@ -36,37 +36,31 @@ tabla de abajo nombra.
 | `/hospitality/properties` | Propiedades y configuración | SQL |
 | `/hospitality/units` | Unidades y galerías | SQL |
 | `/hospitality/bookings` | Reservaciones | SQL |
-| `/hospitality/availability` | Tape chart de disponibilidad | mock |
+| `/hospitality/availability` | Tape chart de disponibilidad | SQL |
 | `/hospitality/rate-rules` | Reglas de tarifa | SQL |
 | `/hospitality/pricing` | Motor de precios | SQL |
 | `/hospitality/addons` | Servicios premium | SQL |
 | `/hospitality/promo-codes` | Cupones | SQL |
-| `/hospitality/manual-blocks` | Bloqueos manuales | mock |
+| `/hospitality/manual-blocks` | Bloqueos manuales | SQL |
 | `/hospitality/payments` | Pagos y reembolsos | SQL |
 | `/hospitality/ical-sync` | Sincronización iCal | SQL |
 | `/hospitality/reporting` | Reportes | SQL |
 | `/events/leads` | Solicitudes de eventos privados | SQL |
 | `/events/agenda` | Agenda de actividades | SQL |
-| `/restaurant/menus` | Restaurantes y cartas | mock |
-| `/restaurant/table-bookings` | Reservas de mesa | mock |
+| `/restaurant/menus` | Restaurantes y cartas | SQL |
+| `/restaurant/table-bookings` | Reservas de mesa | SQL |
 | `/luggage/storage` | Guardaequipaje NFC/QR | SQL |
 
-**Por qué cuatro siguen en maqueta**, que no es lo mismo en los cuatro casos:
+**Ninguna de estas pantallas sigue en maqueta.** Las últimas fueron Disponibilidad y Bloqueos
+manuales (apartado 61 de la bitácora), y Restaurantes y Reservas de mesa (apartado 64), que
+pasaron juntas: la agenda de mesas lee los restaurantes de la misma tabla que la carta.
 
-- **Disponibilidad** y **Bloqueos manuales** leen de tablas que sí existen; les falta semilla.
-- **Restaurantes y cartas**: `restaurant.Restaurants` existe, pero **no hay tabla de platillos**.
-  Repartir la pantalla dejaría media que persiste y media que no, sin nada que las distinga.
-- **Reservas de mesa**: `restaurant.RestaurantReservations` existe con todas sus columnas. Lo
-  que falta son las **filas**: una mesa cuelga de un restaurante, y mientras los centros vivan
-  en el mock de la carta no pueden ir a SQL sin colgar de una FK a filas que no existen.
-
-> **Los servicios `*MockService` que quedan no son todos lo mismo.** Unos sirven una vista
-> —`AvailabilityMockService`, `ManualBlockMockService`, `MenuMockService`,
-> `TableBookingMockService`—, y otros ya solo son la **fuente de la semilla**:
-> `BookingMockService`, `RateRuleMockService` y `LuggageMockService` no los inyecta ninguna
-> pantalla, pero `DatabaseSeeder` los construye y traduce sus datos a filas. Así lo que devuelve
-> un `SELECT` es exactamente lo que la vista pintaba antes de migrar, y no hay dos datasets
-> parecidos sin forma de saber cuál está mal.
+> **Los servicios `*MockService` que quedan no son todos lo mismo.** `BookingMockService`,
+> `AvailabilityMockService`, `RateRuleMockService` y `LuggageMockService` ya no están en el
+> contenedor: solo son la **fuente de la semilla**. `DatabaseSeeder` los construye con `new` y
+> traduce sus datos a filas, así que lo que devuelve un `SELECT` es exactamente lo que la vista
+> pintaba antes de migrar. `GuestCareMockService` solo lo usan las pruebas. Offline sigue sobre
+> su mock.
 
 ---
 

@@ -8,7 +8,7 @@ using AuraStay.Web.Features.Services.GuestCare.Models;
 namespace AuraStay.Web.Features.Services.GuestCare.Services;
 
 /// <summary>Atención local por página; reutiliza los catálogos existentes y nunca escribe en SQL.</summary>
-public sealed class GuestCareMockService(MenuMockService menus, BookingMockService bookings, TimeProvider? clock = null)
+public sealed class GuestCareMockService(IMenuCatalog menus, IBookingStore bookings, TimeProvider? clock = null)
 {
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly List<InHouseStay> _stays = [];
@@ -31,15 +31,7 @@ public sealed class GuestCareMockService(MenuMockService menus, BookingMockServi
     public async Task InitializeAsync(IReadOnlyList<InHouseStay>? stays = null)
     {
         if (_initialized) return;
-        foreach (var venue in (await menus.VenuesAsync()).Where(x => x.IsActive))
-            foreach (var dish in (await menus.DishesAsync(venue.Id)).Where(x => x.IsAvailableToday))
-                _catalog.Add(new("dish:" + dish.Id, dish.Name, dish.Price, CareCategory.Food, "Cocina", venue.Name));
-        foreach (var addon in await bookings.GetAddonsAsync())
-            _catalog.Add(new("addon:" + addon.Name, addon.Name == "Masaje en suite" ? "Masaje relajante 60 min" : addon.Name,
-                addon.UnitPrice, CareCategory.Spa, "Spa", "Servicios premium · " + addon.Name));
-        foreach (var name in new[] { "Toallas", "Limpieza", "Hielo", "Pedir cuenta", "Falla de luz / agua" })
-            _catalog.Add(new("assist:" + name, name, 0, name.StartsWith("Falla") ? CareCategory.Maintenance : CareCategory.Assistance,
-                name.StartsWith("Falla") ? "Mantenimiento" : name == "Pedir cuenta" ? "Recepción" : "Limpieza", "Asistencia rápida"));
+        _catalog.AddRange(await GuestCareCatalog.BuildAsync(menus, await bookings.GetAddonsAsync()));
 
         var today = DateOnly.FromDateTime(Now.ToLocalTime().DateTime);
         DateTimeOffset Checkout(int days) => new(today.AddDays(days).ToDateTime(new TimeOnly(12, 0), DateTimeKind.Local));

@@ -537,6 +537,26 @@ La baja **no se aplica si la última pasada falló** (`LastSyncStatus = 'error'`
 | `OpenTime` | `TimeOnly` | NOT NULL | Hora apertura |
 | `CloseTime` | `TimeOnly` | NOT NULL | Hora cierre |
 
+### `restaurant.Dishes` *(La carta; migración `RestaurantMenu`)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties`, **INDEX** | Propiedad (filtro global) |
+| `RestaurantId` | `Guid` | **FK** → `restaurant.Restaurants` | Restaurante |
+| `Name` | `string(120)` | NOT NULL, **UNIQUE** con `RestaurantId` | Nombre en la carta |
+| `Description` | `string(500)` | NOT NULL | Descripción |
+| `Category` | `string(20)` | NOT NULL | `breakfast`, `starters`, `main_courses`, `grill`, `desserts`, `drinks` |
+| `Price` | `decimal(10,2)` | NOT NULL, `CHECK >= 0` | Precio |
+| `PhotoUrl` | `string(500)?` | NULL | Foto |
+| `IsAvailableToday` | `bool` | NOT NULL | `false` = agotado hoy |
+| `CreatedAtUtc` | `DateTime` | NOT NULL, `SYSUTCDATETIME()` | Alta |
+
+### `restaurant.DishDietTags`
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `DishId` | `Guid` | **PK** compuesta, **FK** → `restaurant.Dishes` | Platillo |
+| `Tag` | `string(20)` | **PK** compuesta | `gluten_free`, `vegan`, `vegetarian`, `lactose_free`, `contains_nuts`, `shellfish` |
+
 ### `restaurant.RestaurantReservations`
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|
@@ -676,6 +696,7 @@ hacia atrás, y los indicadores cuentan las últimas 24 horas.
 | `Addons` → `BookingAddons` | `1 : N` | `Restrict` | Mantiene integridad referencial histórica. |
 | `Restaurants` → `RestaurantSchedules` | `1 : N` | `Cascade` | Horarios hijos del restaurante. |
 | `Restaurants` → `RestaurantReservations` | `1 : N` | `Restrict` | Preserva historial de mesas. |
+| `Restaurants` → `Dishes` → `DishDietTags` | `1 : N` | `Cascade` | La carta es hija del restaurante. El borrado de un restaurante es lógico (`IsDeleted`), así que la cascada solo actúa en un borrado físico. |
 | `Properties` → `StorageRacks`, `LuggageTags`, `LuggageTickets` | `1 : N` | `Restrict` | Igual que el resto del esquema `core`. |
 | `StorageRacks` → `LuggageTickets` | `1 : N` | `Restrict` | Una bodega con folios no se borra: se cierra con `IsDeleted`. |
 | `Bookings` → `LuggageTickets` | `1 : N` *(opcional)* | `SetNull` | Por lo mismo que las reservas de mesa: borrar la reserva no puede borrar el registro de unas maletas que están en la bodega. |
@@ -734,6 +755,8 @@ hacia atrás, y los indicadores cuentan las últimas 24 horas.
 | `EventGuestKind` | `InquiryGuests.Kind` | `adult`, `minor` |
 | `MealPeriod` | `RestaurantSchedules.MealPeriod` | `breakfast`, `lunch`, `dinner` |
 | `TableStatus` | `RestaurantReservations.Status` | `pending`, `confirmed`, `seated`, `cancelled`, `no_show` |
+| `DishCategory` | `Dishes.Category` | `breakfast`, `starters`, `main_courses`, `grill`, `desserts`, `drinks` |
+| `DietTag` | `DishDietTags.Tag` | `gluten_free`, `vegan`, `vegetarian`, `lactose_free`, `contains_nuts`, `shellfish` |
 | `NotifyChannel` | `Notifications.Channel`, `NotificationTemplates.Channel` | `email`, `whatsapp`, `in_app` |
 | `NotifyStatus` | `Notifications.Status` | `pending`, `sent`, `failed` |
 | `LuggagePieceKind` | `LuggagePieces.Kind` | `suitcase`, `bag`, `box`, `sports` *(`sports`, no `sports_gear`: la columna no gana nada con el sufijo)* |

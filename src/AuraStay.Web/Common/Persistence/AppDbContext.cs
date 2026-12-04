@@ -93,6 +93,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<Restaurant> Restaurants => Set<Restaurant>();
     public DbSet<RestaurantSchedule> RestaurantSchedules => Set<RestaurantSchedule>();
     public DbSet<RestaurantReservation> RestaurantReservations => Set<RestaurantReservation>();
+    public DbSet<Dish> Dishes => Set<Dish>();
+    public DbSet<DishDietTag> DishDietTags => Set<DishDietTag>();
 
     // notify
     public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();
@@ -173,6 +175,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         // Operativas e historial: solo propiedad. Nada de soft delete en
         // reservas, pagos ni bitácoras.
         b.Entity<RateRule>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<Dish>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<Guest>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<Booking>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<BookingLock>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);

@@ -46,6 +46,8 @@ public sealed class RouteAuthorizationTests
             .Order()
             .ToArray();
 
-        Assert.Equal(["Error401", "GuestPortal", "Login"], anonymous);
+        // PublicMenuPage es la carta que abre el QR de la mesa: solo lectura,
+        // un restaurante activo y sus platillos disponibles hoy.
+        Assert.Equal(["Error401", "GuestPortal", "Login", "PublicMenuPage"], anonymous);
     }
 }
