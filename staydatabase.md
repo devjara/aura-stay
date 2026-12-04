@@ -44,6 +44,7 @@ Este documento define el esquema relacional **normalizado en 3FN** para **SQL Se
 | `AccessRoleId` | `Guid?` | **FK** → `auth.AccessRoles` (`Restrict`) | Perfil de permisos por módulo. `NULL` en un Staff = ningún módulo |
 | `PinHash` | `string(255)` | NULL | PIN de mostrador cifrado con el hasher de Identity. Nunca en claro |
 | `InvitedAtUtc` | `DateTime?` | NULL | Alta con contraseña temporal |
+| `TeamArea` | `string(20)` | NULL | Área del puesto para Metas del personal: `management`, `reception`, `operations`. Decide la plantilla y los indicadores que le tocan. `NULL` = Admin/SuperAdmin cuentan como Gerencia, los demás como Recepción. Añadida el 3 de diciembre de 2026 |
 
 `AccessRoleId` va **junto** a `Role`: `Role` viaja en la cookie y decide el
 alcance; el perfil decide los módulos. Asignar el perfil de sistema pone
@@ -733,6 +734,10 @@ hacia atrás, y los indicadores cuentan las últimas 24 horas.
 | `ServiceOrderState` | `ServiceOrders.State` | `received`, `in_progress`, `delivered`, `cancelled`, `reversed` |
 | `CashShiftStatus` | `CashShifts.Status` | `open`, `closed` |
 | `CashCutType` | `CashCuts.Type` | `partial` (corte X), `final` (corte Z) |
+| `TeamArea` | `Users.TeamArea` | `management`, `reception`, `operations` |
+| `GoalOrigin` | `StaffGoals.Origin` | `catalog` (indicador sugerido del puesto), `custom` (escrita por gerencia) |
+| `GoalRule` | `StaffGoals.Rule` | `minimum` (al menos), `maximum` (como máximo) |
+| `GoalPriority` | `StaffGoals.Priority` | `normal` (×1), `high` (×2) |
 | `ServiceOrderChannel` | `ServiceOrders.Channel` | `portal`, `phone` |
 | `ServiceOrderBilling` | `ServiceOrders.Billing` | `room`, `on_delivery`, `free` |
 | `ServiceCategory` | `ServiceOrderLines.Category` | `food`, `spa`, `assistance`, `maintenance` |
@@ -1260,6 +1265,50 @@ línea apuntara al catálogo, subir la carta reescribiría folios cerrados.
 
 Cortesías y pedidos sin importe no tocan nada de lo anterior. Sin semilla: los
 pedidos nacen del uso.
+
+### `ops.StaffGoals` *(Metas del personal)* — 3 de diciembre de 2026
+Objetivos que **gerencia asigna** a cada persona del equipo. El sistema no
+mide a nadie por su cuenta: el avance (`Actual`) también lo registra gerencia.
+
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties`, `Restrict` | Propiedad |
+| `UserId` | `Guid` | **FK** → `auth.Users`, `Restrict` | A quién se le asignó |
+| `Title` | `string(120)` | NOT NULL | Del catálogo, el título del indicador; si no, el de gerencia |
+| `Origin` | `string(10)` | NOT NULL | `catalog` o `custom` |
+| `MetricKey` | `string(40)` | NULL | Clave del indicador del catálogo. Obligatoria en `catalog` y prohibida en `custom` (`CK_StaffGoals_Origin`) |
+| `Unit` | `string(10)` | NOT NULL | `%`, `$`, `#`, `Sí/No`, `min` |
+| `Rule` | `string(10)` | NOT NULL | `minimum` / `maximum` |
+| `Target`, `Actual` | `decimal(14,2)` | 0–100,000,000; ≤ 100 si es `%` | Objetivo y avance registrado |
+| `Priority` | `string(10)` | NOT NULL | `normal` / `high` (pesa doble en el promedio) |
+| `StartDate`, `EndDate` | `DateOnly` | Inicio el día 1; fin ≥ inicio | Vigencia mensual o trimestral |
+| `Quarterly` | `bool` | NOT NULL | Tres meses desde el inicio |
+| `CreatedByUserId`, `UpdatedByUserId` | `Guid` | **FK** → `auth.Users`, `Restrict` | Quién la asignó y quién la tocó por última vez |
+| `CreatedAtUtc`, `UpdatedAtUtc` | `datetime2(3)` | NOT NULL | |
+| `RowVersion` | `rowversion` | | Quien guarda con una versión vieja recibe aviso en vez de pisar |
+
+Índices: `(PropertyId, StartDate, EndDate)`, `(PropertyId, UserId)`, y
+**`UX_StaffGoals_MetricStart`**, único en
+`(PropertyId, UserId, MetricKey, StartDate)` filtrado a `MetricKey IS NOT NULL`.
+El traslape con otra vigencia (una trimestral y una mensual que empieza dentro
+de ella) lo comprueba `StaffGoalStore` en una transacción serializable. Cada
+escritura deja línea en `auth.AuditEntries`, módulo `reports`.
+
+### `ops.StaffGoalNotes` *(Notas privadas de gerencia)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties`, `Restrict` | Propiedad |
+| `UserId` | `Guid` | **FK** → `auth.Users`, `Restrict` | De quién es la nota |
+| `Month` | `DateOnly` | Día 1 (`CK_StaffGoalNotes_Month`); **UNIQUE (PropertyId, UserId, Month)** | Mes |
+| `Body` | `string(2000)` | NOT NULL | Texto. Guardarla vacía la borra |
+| `UpdatedByUserId` | `Guid` | **FK** → `auth.Users`, `Restrict` | Última persona que la escribió |
+| `UpdatedAtUtc` | `datetime2(3)` | NOT NULL | |
+| `RowVersion` | `rowversion` | | |
+
+Solo Admin o SuperAdmin la leen o escriben. La bitácora registra que se
+guardó, **sin copiar el texto**.
 
 ### `ops.CashShifts` *(Turnos de caja)* — 3 de diciembre de 2026
 

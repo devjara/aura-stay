@@ -67,6 +67,16 @@ public class User : IdentityUser<Guid>
     /// </remarks>
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// El área de su puesto para las metas: decide qué plantilla le toca.
+    /// </summary>
+    /// <remarks>
+    /// <c>null</c> mientras gerencia no la fije: entonces Admin y SuperAdmin
+    /// cuentan como Gerencia y el resto como Recepción. No da permisos; los
+    /// permisos siguen saliendo del perfil de acceso.
+    /// </remarks>
+    public AuraStay.Web.Features.Hospitality.Reporting.Models.TeamArea? TeamArea { get; set; }
+
     public DateTime? LastLoginAtUtc { get; set; }
     public DateTime CreatedAtUtc { get; set; }
 

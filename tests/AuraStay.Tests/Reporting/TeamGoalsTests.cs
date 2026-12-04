@@ -4,9 +4,17 @@ using Xunit;
 
 namespace AuraStay.Tests.Reporting;
 
+/// <summary>
+/// Reglas puras de Metas del personal: estado, avance, ponderación y validación.
+/// </summary>
+/// <remarks>
+/// Lo que toca la base —duplicados, versiones, plantillas, notas— está en
+/// <see cref="StaffGoalStoreSqlTests"/>.
+/// </remarks>
 public sealed class TeamGoalsTests
 {
     private static readonly DateOnly Month = new(2026, 12, 1);
+    private static readonly TeamMember Clerk = new(Guid.CreateVersion7(), "Ana Recepción", "Recepción", TeamArea.Reception);
 
     [Theory]
     [InlineData(90, GoalStatus.Achieved)]
@@ -29,6 +37,9 @@ public sealed class TeamGoalsTests
         Assert.Equal(100, goal.Progress);
     }
 
+    /// <summary>
+    /// La prioridad alta pesa doble, y pasarse en una meta no tapa la que falta.
+    /// </summary>
     [Fact]
     public void Priority_changes_weight_without_allowing_excess_to_hide_shortfalls()
     {
@@ -38,67 +49,124 @@ public sealed class TeamGoalsTests
     }
 
     [Fact]
-    public void Demo_instances_are_isolated_and_seed_twenty_goals_for_five_members()
-    {
-        var state = new TeamGoalsState(Month);
-        Assert.Equal(5, state.Members.Count);
-        Assert.Equal(20, state.Goals.Count);
-        Assert.All(state.Members, m => Assert.Equal(4, state.Goals.Count(g => g.MemberId == m.Id)));
-        Assert.All(Enum.GetValues<GoalStatus>(), status => Assert.Contains(state.Goals, g => g.Status == status));
-        state.Goals.Clear();
-        Assert.Equal(20, new TeamGoalsState(Month).Goals.Count);
-    }
-
-    [Fact]
-    public void Templates_apply_to_every_member_of_the_role_and_skip_duplicates()
-    {
-        var state = new TeamGoalsState(Month);
-        var next = Month.AddMonths(1);
-        Assert.Equal(9, state.ApplyTemplate(TeamArea.Reception, next));
-        Assert.Equal(0, state.ApplyTemplate(TeamArea.Reception, next));
-        Assert.All(state.Goals.Where(g => g.ActiveIn(next)), g => Assert.Equal(TeamArea.Reception, state.Members.Single(m => m.Id == g.MemberId).Area));
-        Assert.Equal(0, state.ApplyTemplate(TeamArea.Management, Month));
-    }
-
-    [Fact]
-    public void Saving_manual_progress_recalculates_and_rejects_invalid_percentages()
-    {
-        var state = new TeamGoalsState(Month);
-        var goal = state.Goals.Single(g => g.MemberId == 5 && g.Origin == GoalOrigin.Manual).Copy();
-        var before = TeamGoalRules.Average(state.Goals);
-        goal.Actual = 101;
-        Assert.NotNull(state.Save(goal));
-        Assert.Equal(65, state.Goals.Single(g => g.Id == goal.Id).Actual);
-        goal.Actual = 100;
-        Assert.Null(state.Save(goal));
-        Assert.True(TeamGoalRules.Average(state.Goals) > before);
-        goal.Actual = 0;
-        Assert.Equal(100, state.Goals.Single(g => g.Id == goal.Id).Actual);
-    }
-
-    [Fact]
-    public void Automatic_goals_keep_simulated_measurements_and_reject_cross_role_metrics()
-    {
-        var state = new TeamGoalsState(Month);
-        var goal = state.Goals.First(g => g.MetricKey == "waste").Copy();
-        goal.Actual = 0;
-        Assert.Null(state.Save(goal));
-        Assert.Equal(2.8m, state.Goals.Single(g => g.Id == goal.Id).Actual);
-        goal.MemberId = 2;
-        Assert.NotNull(state.Save(goal));
-    }
-
-    [Fact]
-    public void Quarterly_goals_overlap_three_months_and_notes_are_month_scoped()
+    public void Quarterly_goals_cover_three_months()
     {
         var goal = new StaffGoal { Start = Month, End = Month.AddMonths(3).AddDays(-1) };
         Assert.True(goal.ActiveIn(Month.AddMonths(2)));
         Assert.False(goal.ActiveIn(Month.AddMonths(3)));
         Assert.False(goal.ActiveIn(Month.AddMonths(-1)));
-        var state = new TeamGoalsState(Month);
-        state.SaveNotes(1, Month, "Acuerdo del mes");
-        Assert.Equal("", state.Notes(2, Month));
-        Assert.Equal("", state.Notes(1, Month.AddMonths(1)));
-        Assert.Equal("Acuerdo del mes", state.Notes(1, Month));
     }
+
+    /// <summary>
+    /// Cada plantilla de puesto trae tres indicadores, todos de ese puesto.
+    /// </summary>
+    [Theory]
+    [InlineData(TeamArea.Management)]
+    [InlineData(TeamArea.Reception)]
+    [InlineData(TeamArea.Operations)]
+    public void Each_template_has_three_metrics_of_its_area(TeamArea area)
+    {
+        var metrics = StaffGoalCatalog.Template(area).ToArray();
+        Assert.Equal(3, metrics.Length);
+        Assert.All(metrics, m => Assert.Equal(area, m.Area));
+        Assert.Equal(metrics.Length, metrics.Select(m => m.Key).Distinct().Count());
+    }
+
+    [Fact]
+    public void A_valid_catalog_goal_passes()
+    {
+        Assert.Null(TeamGoalRules.Validate(Catalog("chat"), Clerk));
+    }
+
+    [Fact]
+    public void A_metric_from_another_area_is_rejected()
+    {
+        Assert.NotNull(TeamGoalRules.Validate(Catalog("revpar"), Clerk));
+    }
+
+    [Fact]
+    public void A_catalog_metric_keeps_its_unit()
+    {
+        var goal = Catalog("chat");
+        goal.Unit = "%";
+        Assert.NotNull(TeamGoalRules.Validate(goal, Clerk));
+    }
+
+    [Theory]
+    [InlineData(101, 0)]
+    [InlineData(50, 101)]
+    [InlineData(-1, 0)]
+    public void Percentages_outside_range_are_rejected(double target, double actual)
+    {
+        var goal = Custom("%");
+        goal.Target = (decimal)target;
+        goal.Actual = (decimal)actual;
+        Assert.NotNull(TeamGoalRules.Validate(goal, Clerk));
+    }
+
+    [Fact]
+    public void Yes_no_goals_only_accept_yes_as_target_and_zero_or_one_as_progress()
+    {
+        var goal = Custom("Sí/No");
+        goal.Target = 1;
+        Assert.Null(TeamGoalRules.Validate(goal, Clerk));
+        goal.Actual = 0.5m;
+        Assert.NotNull(TeamGoalRules.Validate(goal, Clerk));
+        goal.Actual = 1; goal.Rule = GoalRule.Maximum;
+        Assert.NotNull(TeamGoalRules.Validate(goal, Clerk));
+    }
+
+    /// <summary>
+    /// Una meta personalizada no puede colarse como si fuera del catálogo.
+    /// </summary>
+    [Fact]
+    public void A_custom_goal_cannot_carry_a_catalog_key()
+    {
+        var goal = Custom("#");
+        goal.MetricKey = "chat";
+        Assert.NotNull(TeamGoalRules.Validate(goal, Clerk));
+    }
+
+    [Fact]
+    public void A_blank_title_and_a_period_not_starting_on_day_one_are_rejected()
+    {
+        var blank = Custom("#");
+        blank.Title = "   ";
+        Assert.NotNull(TeamGoalRules.Validate(blank, Clerk));
+
+        var shifted = Custom("#");
+        shifted.Start = Month.AddDays(3);
+        Assert.NotNull(TeamGoalRules.Validate(shifted, Clerk));
+    }
+
+    [Fact]
+    public void Access_never_lets_staff_manage_their_own_goals()
+    {
+        var self = Guid.CreateVersion7();
+        var supervisor = new StaffGoalAccess(self, CanManage: true, IsOwner: false);
+        Assert.False(supervisor.CanManageMember(self));
+        Assert.True(supervisor.CanManageMember(Guid.CreateVersion7()));
+
+        var owner = supervisor with { IsOwner = true };
+        Assert.True(owner.CanManageMember(self));
+
+        var reader = new StaffGoalAccess(self, CanManage: false, IsOwner: true);
+        Assert.False(reader.CanManageMember(Guid.CreateVersion7()));
+    }
+
+    private static StaffGoal Catalog(string key)
+    {
+        var metric = StaffGoalCatalog.Find(key)!;
+        return new StaffGoal
+        {
+            MemberId = Clerk.Id, Origin = GoalOrigin.Catalog, MetricKey = key, Title = metric.Title,
+            Unit = metric.Unit, Rule = metric.Rule, Target = metric.Target, Start = Month, End = Month.AddMonths(1).AddDays(-1)
+        };
+    }
+
+    private static StaffGoal Custom(string unit) => new()
+    {
+        MemberId = Clerk.Id, Origin = GoalOrigin.Custom, Title = "Meta del mes", Unit = unit,
+        Rule = GoalRule.Minimum, Target = 10, Start = Month, End = Month.AddMonths(1).AddDays(-1)
+    };
 }

@@ -1,14 +1,13 @@
 # AuraStay — Progreso
 
-**Última sesión:** 3 de diciembre de 2026 (noche), apartado 59 · el alta cotiza con las reglas de tarifa · 1381/1381 pruebas
-**Último commit en develop:** `f3d9802` · pendientes de mañana (apartado 57). El trabajo del apartado 58 **está sin commit**. `main` es producción y no se toca.
-**Estado al cierre:** compila con 0 errores y 0 warnings · **1361/1361 tests**, ahora con SQL Server real en las pruebas (LocalDB) · migraciones `CashShifts`, `SupplyCounts` y `ServiceOrderReversal` aplicadas a la base de desarrollo
-**Dónde empezar:** el apartado 58 y, para conectar pantallas,
+**Última sesión:** 3 de diciembre de 2026 (noche), apartado 60 · metas del personal en SQL, asignadas desde arriba · 1399/1399 pruebas
+**Último commit en develop:** ver `git log`. `main` es producción y no se toca.
+**Estado al cierre:** compila con 0 errores y 0 warnings · **1399/1399 tests**, con SQL Server real en las pruebas (LocalDB) · migración `StaffGoals` aplicada a la base de desarrollo
+**Dónde empezar:** el apartado 60 y su lista de pendientes. Para conectar
+pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
-Pedidos y cargo al folio en SQL desde el 56. **Cortes de caja y conteo de
-insumos tienen backend** desde el 58, pero sus pantallas siguen sobre mock
-hasta que Codex las conecte. Offline sigue sobre mock. Lo que queda está al
-final del apartado 58.
+Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
+SQL. Disponibilidad y Offline siguen sobre mock.
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -129,7 +128,8 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 2 de diciembre de 2026 | 54 · Campana con avisos reales · 55 · Salidas del chat y cierre de PINs · Cierre frontend | Sin commit propio; entra en `aad745e` |
 | 3 de diciembre de 2026 | 56 · Pedidos en SQL, cargo al folio y campana sin conflictos · 57 · Pendientes por mano | `aad745e`, `f3d9802` |
 | 3 de diciembre de 2026 (tarde) | 58 · SQL Server en las pruebas, cortes de caja, conteo físico, anulación de entregas y aviso al pedido exacto | `75a7eee` |
-| 3 de diciembre de 2026 (noche) | 59 · El alta cotiza con las reglas de tarifa · Reportes sin choques de contexto · Pestañas, metas y gráficas de Codex | Ver `git log` |
+| 3 de diciembre de 2026 (noche) | 59 · El alta cotiza con las reglas de tarifa · Reportes sin choques de contexto · Pestañas, metas y gráficas de Codex | `84e0b18` |
+| 3 de diciembre de 2026 (noche) | 60 · Metas del personal en SQL: asignadas por gerencia, con permisos en el servidor | Ver `git log` |
 
 ---
 
@@ -5985,3 +5985,124 @@ advertencias y comprobación de idioma limpia.
    cotiza bien también ahí, pero lo creado desde esa pantalla se pierde.
 3. Catálogo propio de servicios, sin prisa.
 4. El 8 % de estancia larga: ¿columna de la propiedad, regla, o se quita?
+
+---
+
+## 60. Metas del personal en SQL, asignadas desde arriba
+
+El usuario lo resolvió así: **las metas son los objetivos que gerencia asigna**
+desde arriba. Con eso dejó de importar la pregunta del 59.5 (de dónde sale cada
+métrica individual): el sistema no mide a nadie por su cuenta. Gerencia asigna
+el objetivo y gerencia registra el avance.
+
+### 60.1 Qué cambió de modelo
+
+- **Ya no hay métricas «automáticas» ni valores simulados.** `GoalOrigin` pasa
+  de `Automatic/Manual` a `Catalog/Custom`. *Del catálogo* toma un indicador
+  sugerido para el puesto (los mismos doce de Codex, ahora en
+  `StaffGoalCatalog`). *Personalizada* es texto libre de gerencia. En las dos,
+  el avance se captura en el expediente. Desaparecieron `SampleActual` y los
+  avisos de «Valor simulado» y «Datos de demostración».
+- **El equipo son los usuarios activos de la propiedad**, no cinco personas
+  de ejemplo. `TeamMember.Id` y `StaffGoal.MemberId` pasan a `Guid` (el id del
+  usuario). El puesto que se lee es el nombre del perfil de acceso, o el rol si
+  no tiene perfil.
+- **El área del puesto** (`auth.Users.TeamArea`, anulable) decide qué
+  indicadores y qué plantilla le tocan a cada persona. Sin área fijada, Admin y
+  SuperAdmin cuentan como Gerencia y los demás como Recepción. Solo Admin o
+  Dueño la cambian, desde el expediente.
+- `TeamGoalRules.Validate` es la validación de Codex sacada a una función
+  pura. La llama el servidor antes de escribir, y las pruebas la usan sin
+  base.
+
+### 60.2 Tablas
+
+`ops.StaffGoals` y `ops.StaffGoalNotes`, migración `StaffGoals`. El detalle
+está en [`staydatabase.md`](staydatabase.md). Lo que sostiene la base por su
+cuenta:
+
+- Montos entre 0 y 100,000,000; los porcentajes, hasta 100.
+- Unidad dentro de la lista.
+- La vigencia empieza el día 1 y su fin no queda antes del inicio.
+- Las metas de catálogo llevan clave y las personalizadas no.
+- Un índice único filtrado impide asignar el mismo indicador con el mismo
+  inicio dos veces, aunque lleguen dos pestañas a la vez.
+- Una nota por persona y mes.
+- `RowVersion` en las dos tablas.
+- Filtro de propiedad en `AppDbContext`.
+
+### 60.3 Seguridad (en el servidor)
+
+`StaffGoalService` comprueba cada llamada; la pantalla solo esconde botones.
+
+| Acción | Quién |
+|---|---|
+| Ver equipo y metas | `KPI y Reportes · ver` |
+| Asignar, editar, aplicar plantilla, registrar avance | `KPI y Reportes · editar` |
+| Tocar **sus propias** metas | Solo Admin o SuperAdmin: nadie se asigna ni se califica a sí mismo |
+| Notas privadas y área del puesto | Solo Admin o SuperAdmin |
+
+El almacén (`StaffGoalStore`) sostiene además lo que no depende de la sesión:
+
+- La persona tiene que ser un usuario activo de esa propiedad.
+- Una meta no cambia de persona ni de indicador.
+- No se repite un indicador en vigencias que se cruzan. Lo mira dentro de una
+  transacción serializable, que cubre también el caso que el índice no ve: una
+  trimestral y una mensual que empieza dentro de ella.
+- Quien guarda con una versión vieja recibe un aviso en vez de pisar el
+  cambio de otro.
+
+Cada escritura deja una línea en `auth.AuditEntries`, módulo `reports`. La de
+la nota no copia su texto, porque la bitácora la leen más perfiles que la nota.
+
+El almacén abre **un contexto propio por operación**, de la fábrica: comparte
+pantalla con Reportes, y el choque de contexto del 59 no debe repetirse.
+
+### 60.4 Pantalla
+
+- `TeamGoalsState` ya no es una demostración: es el estado de la página,
+  inyectado (transient). Se carga al abrir *Metas del Personal* y al cambiar
+  de mes, y se relee de SQL después de cada cambio.
+- Sin `KPI y Reportes · editar` la vista es de solo lectura.
+- Quien no es Admin no se ve a sí mismo como destinatario posible.
+- Las alertas de *Seguimiento prioritario* ahora toman cualquier meta fuera de
+  objetivo, no solo las que eran automáticas.
+
+Comprobado en Chrome como Gerencia:
+
+1. Plantilla de Recepción aplicada: 3 metas.
+2. Avance de $8,500 en «Ventas de extras»: 71 %.
+3. Nota privada guardada.
+
+Las tres cosas quedaron en SQL y en la bitácora. **Esos datos siguen en la
+base de desarrollo** (diciembre de 2026, usuario Recepción).
+
+### 60.5 Comprobación
+
+**1399/1399 pruebas.**
+
+- `TeamGoalsTests` se reescribió entero: las 11 de Codex dependían de la
+  demostración. Ahora son reglas, validación y permisos puros.
+- `StaffGoalStoreSqlTests` son 9 contra LocalDB:
+  - alta y bitácora;
+  - traslape con una trimestral;
+  - indicador de otra área;
+  - nadie se califica a sí mismo;
+  - versión vieja;
+  - plantilla sin duplicados;
+  - otra propiedad;
+  - notas;
+  - cambio de área.
+
+Comprobación de idioma limpia.
+
+### 60.6 Lo que queda
+
+1. **Disponibilidad sigue en mock**, y el alta desde su calendario no llega a
+   SQL.
+2. El 8 % de estancia larga: ¿columna de la propiedad, regla, o se quita?
+3. Catálogo propio de servicios, sin prisa.
+4. Si gerencia quiere que algún indicador se llene solo (por ejemplo «cortes
+   cuadrados» de quien abrió el turno), se puede añadir después como
+   *sugerencia* de avance. El objetivo y la última palabra siguen siendo de
+   gerencia.

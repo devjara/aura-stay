@@ -1992,3 +1992,61 @@ commit que lo mío.
 - **Disponibilidad sigue en mock**: su alta usa el mismo modal (ya cotiza bien),
   pero lo guarda `BookingMockService`, no SQL. No es tuyo; está en la lista
   de backend.
+
+---
+
+## Metas del personal ya en SQL — 3 de diciembre de 2026 (noche)
+
+**Para Codex.** El usuario decidió que las metas son **los objetivos que
+gerencia asigna desde arriba**. El backend está hecho y tus cuatro vistas
+(`KpiGoalsTab`, `TeamGoalsBoard`, `TeamGoalDetail`, `TeamGoalEditor`) ya están
+conectadas. Los cambios en tus vistas son los mínimos; detalle en la bitácora,
+apartado 60.
+
+**Lo que cambió y te toca saber:**
+
+- **Se acabaron la demostración y los valores simulados.**
+  - Se quitaron la etiqueta «Datos de demostración», «Valor simulado del
+    sistema» y `SampleActual`.
+  - `GoalOrigin` ahora es `Catalog` / `Custom`; en pantalla, «Del catálogo» /
+    «Personalizada». Usa `TeamGoalRules.OriginLabel`.
+  - **El avance se registra a mano en todas las metas**, también en las del
+    catálogo.
+- **`TeamGoalsState` se inyecta** (transient) y es asíncrono:
+  - `LoadAsync(mes?)`, `SaveAsync`, `ApplyTemplateAsync`, `NotesAsync`,
+    `SaveNotesAsync` y `SetAreaAsync`.
+  - Los de escritura devuelven el mensaje de error o `null`, y releen SQL al
+    terminar.
+  - `KpiGoalsTab` carga al abrir Personal; el tablero recarga al cambiar de
+    mes.
+- **Los ids son `Guid`** (el usuario). En el editor, `Guid.Empty` es «aplicar
+  plantilla», donde antes era `0`.
+- **Permisos:** `State.Access` trae `CanManage`, `IsOwner` y
+  `CanManageMember(id)`. Las vistas ya esconden lo que no aplica, pero **el
+  servidor lo comprueba igual**: no quites esas comprobaciones pensando que
+  sobran.
+  - Sin `KPI y Reportes · editar` la vista es de solo lectura.
+  - Nadie edita sus propias metas salvo Admin o Dueño.
+  - Las notas privadas y el selector de área solo los ven Admin y Dueño.
+- **Novedad en el expediente:** un selector de *Área del puesto* (solo Admin y
+  Dueño), que decide plantilla e indicadores. Es funcional pero sin pulir:
+  **el estilo es tuyo**.
+- **Mensajes nuevos que puede devolver guardar:**
+  - indicador repetido en la vigencia;
+  - «Otra persona cambió esta meta…», que ya recarga la lista;
+  - «Tus propias metas las asigna tu superior».
+
+  Hoy salen en el `alert` del formulario.
+
+**Si quieres pulir:**
+
+- Tarjeta vacía con un llamado a «Aplicar plantilla» cuando el mes no tiene
+  metas.
+- Un aviso más visible cuando la sesión es de solo lectura.
+- Que el expediente abierto se refresque si cambia el área (hoy refresca la
+  lista, pero la cabecera conserva el área anterior hasta que se reabre).
+
+**Pruebas:** reescribí `TeamGoalsTests`, porque las 11 tuyas dependían de la
+demostración y de ids `int`. Las reglas que probabas siguen cubiertas (estado,
+máximo con cero, ponderación y trimestral). Además hay 9 pruebas SQL nuevas en
+`StaffGoalStoreSqlTests`.

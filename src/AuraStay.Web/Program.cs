@@ -318,6 +318,12 @@ builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<CashShiftStore>();
 builder.Services.AddScoped<CashShiftService>();
 builder.Services.AddScoped<ReportingService>();
+
+// Metas del personal en `ops.StaffGoals`: almacén con contexto propio por
+// operación, servicio con sesión y permisos, y el estado de la pantalla.
+builder.Services.AddScoped<StaffGoalStore>();
+builder.Services.AddScoped<StaffGoalService>();
+builder.Services.AddTransient<TeamGoalsState>();
 builder.Services.AddScoped<AgendaService>();
 builder.Services.AddScoped<LeadService>();
 builder.Services.AddScoped<IcalSyncService>();

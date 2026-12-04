@@ -1,3 +1,4 @@
+using Goals = AuraStay.Web.Features.Hospitality.Reporting.Models;
 using AuraStay.Web.Common.Domain;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -245,6 +246,26 @@ public static class EnumMaps
     public static readonly ValueConverter<CashCutType, string> CashCutType = For(
         (Domain.CashCutType.Partial, "partial"),
         (Domain.CashCutType.Final, "final"));
+
+    // Metas del personal. Los enums viven en Reporting.Models porque son de esa
+    // pantalla; las cadenas, como todas, se fijan aquí.
+
+    public static readonly ValueConverter<Goals.TeamArea, string> TeamArea = For(
+        (Goals.TeamArea.Management, "management"),
+        (Goals.TeamArea.Reception, "reception"),
+        (Goals.TeamArea.Operations, "operations"));
+
+    public static readonly ValueConverter<Goals.GoalOrigin, string> GoalOrigin = For(
+        (Goals.GoalOrigin.Catalog, "catalog"),
+        (Goals.GoalOrigin.Custom, "custom"));
+
+    public static readonly ValueConverter<Goals.GoalRule, string> GoalRule = For(
+        (Goals.GoalRule.Minimum, "minimum"),
+        (Goals.GoalRule.Maximum, "maximum"));
+
+    public static readonly ValueConverter<Goals.GoalPriority, string> GoalPriority = For(
+        (Goals.GoalPriority.Normal, "normal"),
+        (Goals.GoalPriority.High, "high"));
 
     public static readonly ValueConverter<ServiceOrderBilling, string> ServiceOrderBilling = For(
         (Domain.ServiceOrderBilling.Room, "room"),

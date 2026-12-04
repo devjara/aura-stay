@@ -26,6 +26,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
 
         b.Property(x => x.FullName).HasMaxLength(150).IsRequired();
         b.Property(x => x.Role).HasConversion(EnumMaps.UserRole).HasMaxLength(20).IsRequired();
+        b.Property(x => x.TeamArea).HasConversion(EnumMaps.TeamArea).HasMaxLength(20);
         b.Property(x => x.LastLoginAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
 

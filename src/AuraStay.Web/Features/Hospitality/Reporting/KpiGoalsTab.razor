@@ -3,7 +3,7 @@
         <button type="button" class="btn @(Personnel ? "btn-light" : "btn-primary")" aria-pressed="@(Personnel ? "false" : "true")" @onclick="() => PersonnelChanged.InvokeAsync(false)">Metas de la Propiedad</button>
         <button type="button" class="btn @(Personnel ? "btn-primary" : "btn-light")" aria-pressed="@(Personnel ? "true" : "false")" @onclick="() => PersonnelChanged.InvokeAsync(true)">Metas del Personal</button>
     </div>
-    @if (Personnel)
+    @if (Personnel && State.Access.CanManage)
     {
         <button type="button" class="btn btn-primary" @onclick="() => _team!.Assign()"><i aria-hidden="true" class="ri-add-line me-1"></i>Asignar meta</button>
     }
@@ -25,4 +25,11 @@ else
     [Parameter] public bool Personnel { get; set; }
     [Parameter] public EventCallback<bool> PersonnelChanged { get; set; }
     private TeamGoalsBoard? _team;
+
+    // Se carga aquí y no en el tablero: este componente pinta también el botón
+    // «Asignar meta», que depende de los permisos que trae la carga.
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Personnel && !State.Loaded) await State.LoadAsync();
+    }
 }

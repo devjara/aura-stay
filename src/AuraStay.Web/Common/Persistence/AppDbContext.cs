@@ -121,6 +121,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<ServiceOrderLine> ServiceOrderLines => Set<ServiceOrderLine>();
     public DbSet<SupplyCount> SupplyCounts => Set<SupplyCount>();
     public DbSet<SupplyCountLine> SupplyCountLines => Set<SupplyCountLine>();
+    public DbSet<StaffGoal> StaffGoals => Set<StaffGoal>();
+    public DbSet<StaffGoalNote> StaffGoalNotes => Set<StaffGoalNote>();
     public DbSet<CashShift> CashShifts => Set<CashShift>();
     public DbSet<CashOutflow> CashOutflows => Set<CashOutflow>();
     public DbSet<CashCut> CashCuts => Set<CashCut>();
@@ -262,6 +264,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         // resolvió el PIN.
         b.Entity<ServiceOrder>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<ServiceOrderLine>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+
+        // Metas del personal: cada propiedad ve solo las suyas.
+        b.Entity<StaffGoal>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<StaffGoalNote>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
 
         // Turnos y cortes de caja.
         b.Entity<CashShift>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);

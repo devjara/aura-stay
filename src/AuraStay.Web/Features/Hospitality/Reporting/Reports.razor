@@ -4,6 +4,7 @@
 @using System.Globalization
 @using System.Text
 @inject ReportingService Store
+@inject TeamGoalsState TeamGoals
 @inject IJSRuntime Js
 
 @*
@@ -178,7 +179,8 @@ else
 
     private enum ReportTab { Finance, Occupancy, Channels, DailySheet, Goals }
 
-    private readonly TeamGoalsState _teamGoals = new();
+    // Metas del personal: SQL vía StaffGoalService. Se cargan al abrir Personal.
+    private TeamGoalsState _teamGoals => TeamGoals;
     private bool _personnelGoals;
     private bool PersonnelGoalsActive => _tab == ReportTab.Goals && _personnelGoals;
     private bool CanExport => HasData && !PersonnelGoalsActive;
