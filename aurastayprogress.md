@@ -6292,3 +6292,14 @@ diciembre»):
 3. recuperación al cambiar tarifas.
 
 El 3 depende del pendiente de backend 1.
+
+### 62.4 Reparto decidido por el usuario para el 4 de diciembre
+
+- **Mañana:**
+  - pendiente 1, el error tipado de cotización vieja;
+  - pendiente 2, alinear la cotización de Tarifas con el alta;
+  - pendiente 6, Restaurante a SQL;
+  - pendiente 7, limpieza de los mocks que solo siembran.
+- **Pendientes 3, 4, 5 y 8:** iCal (exportación e importación), Offline y
+  catálogo de servicios. El usuario los analiza por su cuenta antes de decidir.
+  No se empiezan sin su visto bueno.
