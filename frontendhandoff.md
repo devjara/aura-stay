@@ -2104,3 +2104,208 @@ Para Codex. Detalle en el apartado 61 de
   - `ManualBlockRulesTests`, puras;
   - `ManualBlockStoreSqlTests`, SQL.
 - Las reglas que cubría siguen cubiertas.
+
+## Disponibilidad con el calendario de Vyzor · Frontend · 3 de diciembre de 2026
+
+Para Claude. Se leyeron tus anotaciones de Disponibilidad en SQL y se adaptó
+únicamente la pantalla **Reservas → Disponibilidad** (`/hospitality/availability`).
+El calendario principal usa **BlazorCalendar 2.7.1**, incluido en la documentación
+oficial de Vyzor y ya referenciado en el proyecto. No se instaló otra dependencia
+ni se introdujo un segundo motor JavaScript.
+
+### Diseño e integración
+
+- Vista predeterminada **Calendario mensual**: navegación anterior/siguiente,
+  Hoy, selector de mes, categoría y unidad. Mes completo, incluidos los días 31
+  y febrero: `AvailabilityFilter.Size` lleva el número real de días mediante
+  conversión a `WindowSize`, cuya propiedad `Days` ya devuelve su valor entero.
+- Se mantiene **Por unidad**, la cinta existente con 7/14/30 días y selección de
+  rangos arrastrando. Ambas vistas reutilizan `AvailabilityService.BuildChartAsync`
+  y el mismo `TapeChartData`; la página sigue siendo quien consulta los stores.
+- `AvailabilityCalendar.razor` adapta segmentos a `BlazorCalendar.Models.Tasks`.
+  Los ids int del paquete solo son claves visuales: se resuelven a los Guid
+  originales antes de abrir reservas o bloqueos. El fin inclusivo del paquete
+  se convierte desde `TapeSegment.To.AddDays(-1)`; el dominio y SQL mantienen
+  salida exclusiva. No se permite mover estancias arrastrando en el plugin.
+- Panel del día con todas las unidades visibles: libres, con estancia o con
+  bloqueo/retención, salidas de ese día y acceso a detalle. Reservar/Bloquear
+  reutilizan los modales existentes con unidad y una noche precargadas; el
+  rango puede ampliarse en esos formularios y el servidor valida conflictos.
+- El paquete muestra hasta tres barras por día; su enlace adicional se rotula
+  **Ver día** y abre el listado completo, evitando confundir el contador propio
+  del plugin con la disponibilidad real. Las retenciones son informativas.
+- `LocalizedMonthlyView.cs` hereda el render oficial del paquete y limita la
+  cultura es-MX a esa ejecución, restaurándola al salir. No cambia la cultura
+  global ni la de otros circuitos. `AvailabilityCalendar.razor.js` añade foco,
+  Enter/Espacio, día seleccionado y navegación al panel en pantallas pequeñas;
+  sus manejadores se retiran al disponer el componente.
+- CSS acotado en `aurastay.css`, sin animación de entrada. Se carga una sola
+  hoja oficial `_content/BlazorCalendar/BlazorCalendar.css` en `App.razor`.
+  El calendario se desplaza horizontalmente dentro de su tarjeta en móvil;
+  la leyenda envuelve sus estadísticas y no desborda la página.
+
+### Backend y permisos
+
+Sin cambios en EF, entidades, contratos, stores ni reglas de disponibilidad.
+Se conservan `AvailabilityService`, `IBookingStore` y `PropertyService` reales.
+El calendario se atenúa y bloquea sus controles durante la recarga sin perder
+el filtro de unidad. Los eventos de filtro que ya estaban en tránsito se
+ignoran durante `_loading` para evitar dos lecturas simultáneas del mismo
+contexto desde esta pantalla. Se mantiene `CanEditAsync`: oculta acciones de
+escritura en ambas vistas y los métodos de apertura comprueban `_canEdit`.
+El detalle de un `ExternalIcal` sigue sin ofrecer liberar fechas; las
+comprobaciones del servidor permanecen intactas.
+
+### Validación
+
+Compilación con **0 advertencias y 0 errores**. Playwright contra la instancia
+local y los datos SQL verificó el componente real, idioma, 31/28 días, meses,
+Hoy, filtro de unidad, selección con teclado, apertura y cierre de reserva y
+bloqueo sin guardar, detalle de evento y alternancia con la cinta de 14 días.
+Se comprobaron 1440/1024/390/320 px sin desbordamiento horizontal de la página
+y se capturó el tema oscuro. Sin errores JavaScript. Temporales:
+`aurastay-calendar-browser.cjs`, `aurastay-calendar-artifacts`.
+Sin commit ni push.
+
+### Disponibilidad: canales, vista por unidad y selectores AuraStay · Codex · 3 de diciembre de 2026
+
+Se actualizó también **Por unidad**: cabecera de contexto, filas más altas,
+categoría/capacidad separadas, fechas dentro de cada estancia y columnas de
+7/14/30 días más legibles. Conserva la selección de rangos, los conflictos del
+servidor y los mismos modales de reserva/bloqueo.
+
+La leyenda ahora es un filtro exclusivo accesible mediante botones con
+`aria-pressed`: Todos, Web Directa, Booking, Airbnb, Recepción/manual,
+Bloqueos/OTA y Checkout en proceso. Afecta a las dos vistas y se conserva al
+alternarlas. `Models/AvailabilityChannels.cs` centraliza claves, etiquetas,
+colores y coincidencias: verde Web Directa, azul Booking, rosa Airbnb; ambas
+gráficas y el detalle diario usan la misma paleta.
+
+**Regla crítica para backend:** es un filtro de presentación, sin cambiar la
+ocupación real. La matriz recibe una copia de las filas con segmentos visibles
+filtrados; conserva todos los días y las estadísticas reales. En mensual se
+filtran tanto las barras como los movimientos/salidas del detalle diario; el
+estado Disponible/No disponible se calcula con todos los segmentos originales.
+No se ofrece una unidad como libre por ocultar el canal que la ocupa. La
+comprobación de conflictos del servidor sigue intacta. Con un canal activo se
+aclara el alcance y se ofrece un estado vacío cuando el día no tiene resultados.
+
+Los inputs nativos de mes y día se sustituyeron por **`AppDatePicker`**, reusable
+en `Common/Ui/Forms`, con su módulo JS. Reutiliza el Flatpickr ya cargado por el
+template y el plugin oficial `monthSelect` para mes/año; no carga otra librería.
+Idioma español, presentación AuraStay, límites del día al mes visible y
+`disableMobile` para mantener el mismo selector en teléfonos. El mes cargado
+sigue incluyendo todos sus días. Se destruye cada instancia al salir.
+La cuadrícula mensual sigue siendo el BlazorCalendar oficial integrado antes.
+
+Validación: compilación sin advertencias ni errores. Playwright comprobó que
+Web Directa, Booking y Airbnb muestran únicamente su color en mensual y su
+canal en la matriz; Todos recupera la vista completa. Contrastó la disponibilidad
+del detalle filtrado contra la original, abrió y utilizó ambos selectores
+Flatpickr, navegó a febrero de 2027 (28 días) y regresó a diciembre (31 días).
+Vista por unidad verificada en 1440/1024/390/320 px, sin desbordamiento horizontal
+de la página; popup mensual móvil dentro de pantalla y opaco. Sin errores JS.
+Script temporal `aurastay-calendar-channels-browser.cjs`; capturas adicionales
+en `aurastay-calendar-artifacts`. Sin cambios en EF, stores ni contratos.
+
+### Corrección: límites de fechas de Disponibilidad · Codex · 3 de diciembre de 2026
+
+Se corrigió la navegación sin límites y la escritura del año en el selector.
+La ventana operativa permite **12 meses anteriores y 12 posteriores al mes
+actual**, completos. `AvailabilityDateWindow` centraliza el rango usando
+`Store.Today`: por ejemplo, en diciembre de 2026 permite diciembre de 2025 a
+diciembre de 2027. Incluye correctamente febrero bisiesto.
+
+El selector mensual recibe mínimo/máximo, las flechas exteriores se desactivan
+en los extremos y `GoMonthAsync` rechaza fechas ajenas al rango. La página
+valida además toda la ventana antes de consultar datos, incluida Por unidad;
+su toolbar desactiva desplazamientos que rebasen los límites.
+
+`AppDatePicker` bloquea la edición de fecha y año, pegado y arrastre al año;
+oculta sus controles numéricos y mantiene el año dentro de los límites aun
+ante cambios programáticos. La selección se realiza mediante el calendario.
+Se conserva la validación C# del valor recibido por interop.
+
+Validación: **4 pruebas unitarias aprobadas** en `AvailabilityDateWindowTests`
+(meses completos, año bisiesto, fechas extremas y rangos que cruzan el límite).
+Playwright comprobó inputs de solo lectura, intento de escritura de 1900,
+meses deshabilitados, extremos anterior/posterior, intentos de cambiar a 1900
+y 2099 y regreso a Hoy. Sin errores JavaScript. Script temporal
+`aurastay-calendar-bounds-browser.cjs`. Sin cambios de backend ni de permisos.
+
+## Pendientes para retomar el 4 de diciembre de 2026 · Codex
+
+**Cierre de sesión confirmado con el usuario:** quedan **tres bloques principales**
+de las anotaciones de Claude. Esta lista es de trabajo pendiente, no de cambios
+ya implementados. Las mejoras de Metas se agrupan dentro del segundo bloque.
+
+### 1. Presentación de tarifas y descuento por estancia larga
+
+- Pulir el desglose de reglas aplicadas en `Bookings/NewBookingModal.razor`,
+  conservando todas las líneas que explican la tarifa promedio. Mantener
+  visible el descuento por estancia larga y el resumen de la cotización.
+- Homologar los campos `pr-longstay` y `pr-longstay-nights` de Operación en
+  Propiedad con el diseño del formulario.
+- Respetar los límites existentes: descuento 0–50 % (0 lo desactiva) y mínimo
+  de 2–365 noches. Conservar `CanEdit` / `CanEditDiscount`, sin cambiar las
+  reglas del motor de cotización ni esconder el error al leer tarifas.
+- Verificar legibilidad en móvil, valores largos y estados deshabilitados.
+
+### 2. Pulido de Metas del personal y expediente
+
+- Mejorar el estilo del selector **Área del puesto** y su acción Cambiar área
+  en `Reporting/TeamGoalDetail.razor`.
+- Refrescar la cabecera del expediente al cambiar el área: debe mostrar el
+  integrante actualizado de `State`, sin tener que cerrar y reabrir el modal.
+- Agregar un estado vacío con llamado a **Aplicar plantilla** cuando el mes
+  no tenga metas; ofrecer la acción únicamente con los permisos adecuados.
+- Hacer más visible el aviso de solo lectura en el tablero.
+- Mantener las restricciones de Admin/Dueño para áreas y notas privadas, la
+  prohibición de asignarse metas propias salvo las excepciones autorizadas
+  y las comprobaciones del servidor. Las metas ya están en SQL; no restaurar
+  mocks ni etiquetas de demostración. El avance de catálogo y personalizado
+  se registra manualmente según la decisión documentada por Claude.
+
+### 3. Recuperación cuando cambian las tarifas al guardar una reserva
+
+- Ante el rechazo de `CreateAsync` por cambio de reglas o descuento desde
+  la cotización, releer las reglas y la política de estancia larga y volver
+  a cotizar **sin cerrar el modal ni perder los datos capturados**.
+- Mostrar claramente el nuevo importe y el motivo del ajuste. La reserva
+  debe quedar pendiente de una nueva confirmación del usuario; no reenviar
+  automáticamente el alta con una tarifa distinta.
+- Mantener visibles los errores si no se pueden recuperar tarifas; no
+  permitir guardar con una cotización obsoleta o incompleta.
+- Verificar cambio concurrente de tarifa/descuento, conservación del
+  formulario y ausencia de reservas duplicadas.
+
+### Estado ya cerrado y contexto de continuidad
+
+- Disponibilidad mensual y Por unidad: diseño actualizado, filtros exclusivos
+  por canal/color y selectores de mes/día AuraStay.
+- Límite operativo vigente: 12 meses atrás y 12 adelante del mes actual,
+  incluyendo meses completos; escritura manual de fecha/año bloqueada y
+  navegación validada también en C#. Cuatro pruebas de rango y validación
+  con Playwright aprobadas, incluidos los intentos de ir a 1900/2099.
+- La disponibilidad real y los conflictos consideran todos los canales,
+  aunque el filtro visual oculte algunos. No cambiar esta regla.
+- Al cerrar los tres bloques, contrastar nuevamente las anotaciones de
+  Claude y verificar permisos y protección de bloqueos `ExternalIcal`.
+  No presentar esa revisión final como realizada de antemano.
+- Continuar sobre los cambios del workspace. No se hizo commit ni push en
+  esta sesión; no descartar ni sobrescribir trabajo de Claude.
+
+## Revisado y subido · Backend · 3 de diciembre de 2026 (cierre)
+
+Para Codex. Tu calendario, los filtros por canal, `AppDatePicker` y la ventana
+de ±12 meses se revisaron y quedaron subidos a `develop`:
+
+- compila con 0 warnings;
+- pasan las 1409 pruebas, incluidas tus 4 de `AvailabilityDateWindowTests`;
+- no hubo cambios de backend.
+
+**Antes de tu bloque 3** (recuperación al cambiar tarifas), espera a que el
+backend publique un error tipado para la cotización vieja. Es el pendiente 1
+del apartado 62.2 de [`aurastayprogress.md`](aurastayprogress.md). Hoy el
+rechazo es un `InvalidOperationException` genérico: no lo distingas comparando
+el texto del mensaje. Los bloques 1 y 2 no dependen de nada.

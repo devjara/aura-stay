@@ -44,16 +44,39 @@
     </div>
 }
 
+<div class="availability-view-controls d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <AppTabs TValue="bool" Id="availability-view" Label="Vista de disponibilidad" Items="ViewOptions" Value="_monthlyView" ValueChanged="SetViewAsync" Disabled="_loading" />
+    @if (_monthlyView && _canEdit)
+    {
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-light" disabled="@_loading" @onclick="OpenQuickBlock"><i class="ri-lock-line me-1"></i>Bloqueo rápido</button>
+            <button type="button" class="btn btn-sm btn-primary" disabled="@_loading" @onclick="OpenNewBooking"><i class="ri-add-line me-1"></i>Nueva reserva</button>
+        </div>
+    }
+</div>
+
+@if (!_monthlyView)
+{
 <AvailabilityToolbar Filter="_filter"
                      FilterChanged="OnFilterChangedAsync"
                      Families="Store.Families"
                      Today="Store.Today"
+                     CanEdit="_canEdit"
+                     DateWindow="AvailabilityDateWindow.Around(Store.Today)"
                      OnNewBooking="OpenNewBooking"
                      OnQuickBlock="OpenQuickBlock" />
+}
 
-<AvailabilityLegend Summary="_data.Summary" />
+<AvailabilityLegend Summary="_data.Summary" Channel="@_channel" ChannelChanged="SetChannel" />
+@if (_channel is not null)
+{
+    <div class="alert alert-light border py-2 fs-12 mb-3" role="status">
+        <i class="ri-filter-3-line me-1"></i>Mostrando @AvailabilityChannel.LabelFor(_channel).
+        La disponibilidad y la validación de fechas consideran todos los canales.
+    </div>
+}
 
-@if (_loading)
+@if (_loading && _data.Days.Count == 0)
 {
     <div class="card custom-card">
         <div class="card-body text-center py-5">
@@ -63,13 +86,22 @@
         </div>
     </div>
 }
+else if (_monthlyView)
+{
+    <div aria-busy="@(_loading ? "true" : "false")" inert="@(_loading ? "" : null)" class="@(_loading ? "opacity-50" : null)">
+    <AvailabilityCalendar Data="_data" Channel="@_channel" Filter="_filter" Families="Store.Families" Today="Store.Today" CanEdit="_canEdit"
+                          FilterChanged="OnFilterChangedAsync" OnBookingSelected="OpenDetailAsync" OnBlockSelected="OpenBlockDetailAsync"
+                          OnCreateHere="OnCreateHereAsync" OnBlockHere="OnBlockHereAsync" />
+    </div>
+}
 else
 {
     @* La key fuerza un componente nuevo al cambiar la ventana: el ancho de
        columna y el número de celdas cambian, y con ellos lo que el JS tiene
        enganchado. Es más honesto remontar que parchear el estado del DOM. *@
     <TapeChart @key="_chartKey"
-               Data="_data"
+               Data="FilteredTapeData"
+               CanEdit="_canEdit"
                OnBookingSelected="OpenDetailAsync"
                OnBlockSelected="OpenBlockDetailAsync"
                OnCreateHere="OnCreateHereAsync"
@@ -176,6 +208,18 @@ else
 
     // Solo para no ofrecer lo que va a fallar: el servidor lo vuelve a comprobar.
     private bool _canEdit;
+    private bool _monthlyView = true;
+    private string? _channel;
+    private void SetChannel(string? channel) => _channel = channel;
+    private TapeChartData FilteredTapeData => _channel is null ? _data : _data with
+    {
+        Rows = _data.Rows.Select(row => row with { Segments = row.Segments.Where(s => AvailabilityChannel.Matches(s, _channel)).ToArray() }).ToArray()
+    };
+    private static readonly TabOption<bool>[] ViewOptions =
+    [
+        new(true, "Calendario mensual", "ri-calendar-2-line"),
+        new(false, "Por unidad", "ri-layout-row-line")
+    ];
 
     private AvailabilityFilter _filter = new();
     private TapeChartData _data = TapeChartData.Empty;
@@ -205,8 +249,8 @@ else
     {
         _filter = new AvailabilityFilter
         {
-            Anchor = Store.Today,
-            Size = WindowSize.Fortnight
+            Anchor = new DateOnly(Store.Today.Year, Store.Today.Month, 1),
+            Size = (WindowSize)DateTime.DaysInMonth(Store.Today.Year, Store.Today.Month)
         };
 
         try
@@ -243,8 +287,23 @@ else
 
     private async Task OnFilterChangedAsync(AvailabilityFilter filter)
     {
+        // Puede llegar un segundo evento antes de que el navegador reciba el
+        // estado inerte. No se solapan lecturas sobre el contexto del circuito.
+        if (_loading || !AvailabilityDateWindow.Around(Store.Today).Contains(filter)) return;
         _filter = filter;
         await ReloadAsync();
+    }
+
+    private async Task SetViewAsync(bool monthly)
+    {
+        if (_monthlyView == monthly) return;
+        _monthlyView = monthly;
+        var anchor = monthly ? new DateOnly(_filter.Anchor.Year, _filter.Anchor.Month, 1) : _filter.Anchor;
+        await OnFilterChangedAsync(_filter with
+        {
+            Anchor = anchor,
+            Size = monthly ? (WindowSize)DateTime.DaysInMonth(anchor.Year, anchor.Month) : WindowSize.Fortnight
+        });
     }
 
     // ── Overlays. Son excluyentes: dos backdrops apilados dejan a recepción
@@ -275,6 +334,7 @@ else
 
     private void OpenNewBooking()
     {
+        if (!_canEdit || _loading) return;
         CloseAllOverlays();
         _bookingPreset = null;
         _showNewBooking = true;
@@ -288,6 +348,7 @@ else
 
     private void OpenQuickBlock()
     {
+        if (!_canEdit || _loading) return;
         CloseAllOverlays();
         _blockPreset = null;
         _showQuickBlock = true;
@@ -315,6 +376,7 @@ else
 
     private void OnCreateHereAsync((string UnitName, DateOnly From, DateOnly To) cell)
     {
+        if (!_canEdit) return;
         CloseAllOverlays();
         _bookingPreset = new NewBookingModal.BookingPreset(cell.UnitName, cell.From, cell.To);
         _showNewBooking = true;
@@ -322,6 +384,7 @@ else
 
     private void OnBlockHereAsync((string UnitName, DateOnly From, DateOnly To) cell)
     {
+        if (!_canEdit) return;
         CloseAllOverlays();
         _blockPreset = new QuickBlockModal.BlockPreset(cell.UnitName, cell.From, cell.To);
         _showQuickBlock = true;

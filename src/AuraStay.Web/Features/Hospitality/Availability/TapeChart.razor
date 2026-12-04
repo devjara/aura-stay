@@ -14,14 +14,18 @@
     llega el rango ya resuelto, una vez, al soltar.
 *@
 
-<div class="card custom-card overflow-hidden">
+<div class="card custom-card overflow-hidden availability-timeline">
+    <div class="card-header flex-wrap justify-content-between gap-2">
+        <div><div class="card-title">Disponibilidad por unidad</div><span class="text-muted fs-12">Cada fila es una unidad. Selecciona una estancia o marca las noches que necesitas.</span></div>
+        <div class="d-flex gap-2"><span class="badge bg-primary-transparent">@Data.Rows.Count unidades</span><span class="badge bg-light text-muted">@Data.Days.Count días</span></div>
+    </div>
     <div class="tape" style="--tape-day-w: @(DayWidth)px; --tape-days: @Data.Days.Count"
          @ref="_grid">
 
         <!-- ───────── Encabezado: días ───────── -->
         <div class="tape-head">
             <div class="tape-corner">
-                <span class="fs-11 text-muted">@Data.Rows.Count unidades</span>
+                <span class="fs-11 fw-semibold">Unidad / capacidad</span>
             </div>
 
             <div class="tape-track">
@@ -72,9 +76,8 @@
                             }
                             <span class="tape-unit__name">@row.Unit.Name</span>
                         </div>
-                        <span class="tape-unit__meta">
-                            @row.Unit.Category · @row.CapacityLabel
-                        </span>
+                        <span class="tape-unit__meta">@row.Unit.Category</span>
+                        <span class="tape-unit__capacity"><i class="ri-group-line" aria-hidden="true"></i> @row.CapacityLabel</span>
                     </div>
 
                     <!-- Pista: celdas de fondo + barras -->
@@ -91,8 +94,9 @@
                         {
                             <button type="button"
                                     class="tape-bar @segment.ToneClass @BarEdgeClass(segment)"
-                                    style="--tape-off: @Css(segment.Offset); --tape-w: @Css(segment.Width)"
+                                    style="--tape-off: @Css(segment.Offset); --tape-w: @Css(segment.Width); --segment-color: @AvailabilityChannel.ColorFor(segment)"
                                     data-segment="@segment.Kind"
+                                    data-channel="@segment.ToneClass"
                                     title="@segment.Tooltip"
                                     aria-label="@segment.Tooltip"
                                     @key="segment.SourceId"
@@ -108,7 +112,7 @@
                                     <i class="@icon tape-bar__icon"></i>
                                 }
 
-                                <span class="tape-bar__label">@segment.Label</span>
+                                <span class="tape-bar__content"><span class="tape-bar__label">@segment.Label</span><span class="tape-bar__dates">@segment.From.ToString("dd MMM", Money.Culture) – @segment.To.ToString("dd MMM", Money.Culture)</span></span>
 
                                 @if (segment.Flagged)
                                 {
@@ -143,7 +147,7 @@
                                         </ul>
                                     </div>
                                 }
-                                else
+                                else if (CanEdit)
                                 {
                                     <button type="button" class="tape-pop__action"
                                             @onclick="() => RaiseCreateAsync(pending)">
@@ -153,6 +157,10 @@
                                             @onclick="() => RaiseBlockAsync(pending)">
                                         <i class="ti ti-tool"></i>Bloquear fechas
                                     </button>
+                                }
+                                @if (!CanEdit)
+                                {
+                                    <span class="d-block fs-12 text-muted p-2">Acceso de solo lectura</span>
                                 }
 
                                 <button type="button" class="tape-pop__close"
@@ -167,8 +175,10 @@
         }
     </div>
 </div>
+<div class="text-muted fs-11 d-flex flex-wrap justify-content-between gap-2 mt-2"><span><i class="ri-drag-move-line me-1"></i>Desplázate horizontalmente para explorar las fechas.</span><span>La salida libera la unidad para esa noche.</span></div>
 
 @code {
+    [Parameter] public bool CanEdit { get; set; } = true;
     /// <summary>Rango que el usuario acaba de marcar, con su veredicto ya resuelto.</summary>
     public sealed record PendingRange(
         string UnitName,
@@ -222,9 +232,9 @@
     /// </summary>
     private int DayWidth => Data.Days.Count switch
     {
-        <= 7 => 112,
-        <= 14 => 72,
-        _ => 46
+        <= 7 => 120,
+        <= 14 => 88,
+        _ => 64
     };
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

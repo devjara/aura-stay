@@ -1,0 +1,67 @@
+const pickers = new WeakMap();
+
+function lockYear(picker) {
+    const year = picker.currentYearElement;
+    if (!year) return;
+    year.readOnly = true;
+    year.setAttribute('aria-readonly', 'true');
+    year.setAttribute('inputmode', 'none');
+}
+
+function clampYear(picker) {
+    const year = Math.max(picker.config.minDate?.getFullYear() ?? picker.currentYear,
+        Math.min(picker.config.maxDate?.getFullYear() ?? picker.currentYear, picker.currentYear));
+    if (picker.currentYear !== year) picker.changeYear(year);
+    lockYear(picker);
+}
+
+// Reutiliza Flatpickr y su plugin de meses, cargados una sola vez por Vyzor.
+export function sync(root, receiver, options) {
+    let entry = pickers.get(root);
+    if (entry && entry.monthOnly !== options.monthOnly) {
+        disconnect(root);
+        entry = null;
+    }
+    if (!entry) {
+        const input = root.querySelector('input');
+        const picker = window.flatpickr(input, {
+            locale: 'es', disableMobile: true, allowInput: false,
+            dateFormat: 'Y-m-d', altInput: true, altFormat: options.monthOnly ? 'F Y' : 'd M Y',
+            plugins: options.monthOnly ? [new window.monthSelectPlugin({ shorthand: false, dateFormat: 'Y-m-d', altFormat: 'F Y' })] : [],
+            minDate: options.min || undefined, maxDate: options.max || undefined,
+            defaultDate: options.value,
+            onOpen: (_, __, picker) => lockYear(picker),
+            onYearChange: (_, __, picker) => clampYear(picker),
+            onChange: dates => {
+                if (dates.length && !entry?.disposed) receiver.invokeMethodAsync('SelectAsync', picker.formatDate(dates[0], 'Y-m-d'));
+            }
+        });
+        picker.altInput.setAttribute('aria-label', options.label);
+        picker.altInput.readOnly = true;
+        picker.altInput.setAttribute('inputmode', 'none');
+        lockYear(picker);
+        const preventYearEdit = event => {
+            if (event.target === picker.currentYearElement &&
+                (event.type !== 'keydown' || !['Tab', 'Escape'].includes(event.key))) event.preventDefault();
+        };
+        for (const type of ['beforeinput', 'paste', 'drop', 'keydown']) picker.calendarContainer.addEventListener(type, preventYearEdit, true);
+        picker.calendarContainer.classList.add('aurastay-date-popup');
+        picker.altInput.id = `${input.id}-display`;
+        entry = { picker, monthOnly: options.monthOnly, disposed: false, preventYearEdit };
+        pickers.set(root, entry);
+    }
+    entry.picker.set('minDate', options.min || undefined);
+    entry.picker.set('maxDate', options.max || undefined);
+    clampYear(entry.picker);
+    const current = entry.picker.selectedDates[0];
+    if (!current || entry.picker.formatDate(current, 'Y-m-d') !== options.value) entry.picker.setDate(options.value, false, 'Y-m-d');
+}
+
+export function disconnect(root) {
+    const entry = pickers.get(root);
+    if (!entry) return;
+    entry.disposed = true;
+    for (const type of ['beforeinput', 'paste', 'drop', 'keydown']) entry.picker.calendarContainer.removeEventListener(type, entry.preventYearEdit, true);
+    entry.picker.destroy();
+    pickers.delete(root);
+}

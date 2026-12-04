@@ -1456,3 +1456,65 @@ html:has(.app-dialog[open]) { overflow: hidden; }
 @media print { .property-charts .card { break-inside: avoid; } .property-chart-explanation { display: none; } }
 @media (max-width: 1199.98px) { .staff-goal-filters { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; } .staff-goal-filters > div:first-child { grid-column: span 2; } }
 @media (max-width: 575.98px) { .staff-goal-filters { grid-template-columns: minmax(0, 1fr) auto; } .staff-goal-filters > div { grid-column: 1 / -1; } .staff-goal-filters > div:first-child { grid-column: 1 / -1; } .staff-goal-filters > button { justify-self: end; grid-column: 2; } .staff-goal-toggle { width: 100%; } .staff-goal-toggle .btn { font-size: 12px; padding-inline: .5rem; } }
+/* Disponibilidad: adaptación del calendario BlazorCalendar incluido en Vyzor. */
+.availability-channel { display: inline-flex; align-items: center; gap: .4rem; padding: .4rem .6rem; background: transparent; border: 1px solid transparent; border-radius: .4rem; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.availability-channel.active { background: color-mix(in srgb, var(--channel-color, var(--primary-color)) 10%, transparent); border-color: var(--channel-color, var(--primary-color)); color: var(--default-text-color); font-weight: 600; }
+.availability-channel:hover { background: rgba(var(--primary-rgb), .05); }
+.availability-channel:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.availability-channel-swatch { width: 10px; height: 10px; border-radius: 3px; background: var(--channel-color); flex-shrink: 0; }
+.availability-calendar .app-date-picker { width: 178px; max-width: 100%; }
+.availability-calendar .app-date-picker input { min-width: 0; }
+.flatpickr-calendar.aurastay-date-popup { background: var(--custom-white); color: var(--default-text-color); border: 1px solid var(--default-border); max-width: calc(100vw - 16px); box-shadow: 0 8px 28px rgba(0,0,0,.12); }
+.flatpickr-calendar.aurastay-date-popup.open { animation: none; }
+.aurastay-date-popup .numInputWrapper > .arrowUp, .aurastay-date-popup .numInputWrapper > .arrowDown { display: none; }
+.aurastay-date-popup .flatpickr-monthSelect-month { color: var(--default-text-color); }
+.aurastay-date-popup .flatpickr-monthSelect-month.selected { background: var(--primary-color); color: white; border-color: var(--primary-color); }
+[data-theme-mode=dark] .availability-timeline .tape-bar { color: color-mix(in srgb, var(--segment-color) 70%, white); }
+.availability-timeline .tape { --tape-unit-w: 205px; --tape-row-h: 74px; max-height: 650px; min-height: 280px; scrollbar-width: thin; }
+.availability-timeline .tape-head .tape-track { height: 72px; }
+.availability-timeline .tape-day__num { font-size: 17px; }
+.availability-timeline .tape-day__dow { font-size: 10px; margin-bottom: 3px; }
+.availability-timeline .tape-day__occ { font-size: 10px; margin-top: 4px; }
+.availability-timeline .tape-unit { padding: .7rem 1rem; gap: 4px; }
+.availability-timeline .tape-unit__name { font-size: 13px; }
+.availability-timeline .tape-unit__capacity { color: var(--text-muted); font-size: 11px; }
+.availability-timeline .tape-bar { top: 10px; bottom: 10px; padding-inline: .6rem; border-radius: 6px; background: color-mix(in srgb, var(--segment-color) 12%, var(--custom-white)); color: var(--segment-color); box-shadow: inset 3px 0 0 var(--segment-color); }
+.availability-timeline .tape-bar.tape-block { background-image: repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(100,116,139,.08) 5px, rgba(100,116,139,.08) 8px); }
+.availability-timeline .tape-bar__content { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
+.availability-timeline .tape-bar__label { font-size: 12px; font-weight: 600; }
+.availability-timeline .tape-bar__dates { font-size: 10px; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 575.98px) { .availability-timeline .tape { --tape-unit-w: 142px; } .availability-calendar .availability-calendar-tools .app-date-picker { flex: 1; min-width: 130px; } }
+.availability-calendar-tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.availability-calendar-tools > .form-control, .availability-calendar-tools > .form-select { width: auto; max-width: 100%; }
+.availability-month-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.availability-view-controls > .app-tabs { width: auto; flex: 1; min-width: 0; margin-bottom: 0; }
+.tape-legend .tape-legend__stats { flex-wrap: wrap; white-space: normal; }
+.availability-calendar .monthly-calendar { min-width: 630px; grid-template-columns: repeat(7, minmax(90px, 1fr)); grid-template-rows: 42px; grid-auto-rows: 140px; overflow: visible; }
+.availability-calendar .header-name { background: var(--custom-white); color: var(--text-muted); line-height: 42px; font-size: 11px; font-weight: 600; border-color: var(--default-border); }
+.availability-calendar .monthly-day { color: var(--default-text-color); font-size: 12px; padding: 9px 10px; border-color: var(--default-border); cursor: pointer; }
+.availability-calendar .monthly-day--disabled { cursor: default; background-color: var(--custom-white); opacity: .45; }
+.availability-calendar .monthly-today { border: 0; border-bottom: 1px solid var(--default-border); border-right: 1px solid var(--default-border); border-radius: 0; color: var(--primary-color); font-weight: 700; }
+.availability-calendar .monthly-day[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--primary-color); background: rgba(var(--primary-rgb), .08) !important; }
+.availability-calendar .monthly-day:focus-visible, .availability-calendar .monthly-task:focus-visible, .availability-calendar .monthly-more-tasks:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+.availability-calendar .monthly-task { height: 22px; line-height: 18px; padding: 2px 6px; margin-inline: 4px; font-size: 11px; border-radius: 5px; border: 0 !important; white-space: nowrap; }
+.availability-calendar .monthly-task-first { margin-top: 32px; }
+.availability-calendar .monthly-task-second { align-self: start; margin-top: 58px; }
+.availability-calendar .monthly-task-bottom { align-self: start; margin-top: 84px; margin-bottom: 0; }
+.availability-calendar .monthly-more-tasks { align-self: start; font-size: 11px; color: var(--primary-color); margin: 111px 6px 0; padding: 2px 4px; background: var(--custom-white) !important; border-radius: 4px; z-index: 2; }
+.availability-calendar .fade-in { animation: none; }
+.availability-day-panel .card-header input { width: auto; max-width: 100%; }
+.availability-day-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.availability-day-summary > div { display: flex; flex-direction: column; gap: .25rem; padding: .75rem .5rem; border-radius: .5rem; background: rgba(var(--primary-rgb), .04); }
+.availability-day-summary strong { font-size: 22px; line-height: 1.2; }
+.availability-day-list { display: flex; flex-direction: column; gap: .75rem; max-height: 620px; overflow-y: auto; scrollbar-width: thin; }
+.availability-unit-day { padding: .875rem; border: 1px solid var(--default-border); border-radius: .5rem; overflow-wrap: anywhere; }
+.availability-day-event { display: block; width: 100%; text-align: start; padding: .625rem .75rem; margin-top: .625rem; border: 1px solid var(--default-border); border-inline-start: 3px solid var(--event-color); border-radius: .375rem; background: rgba(var(--primary-rgb), .035); color: var(--default-text-color); font-size: 12px; overflow-wrap: anywhere; }
+.availability-day-event:not(:disabled):hover { border-color: var(--event-color); }
+.availability-day-event:disabled { opacity: 1; cursor: default; }
+.tape-legend__swatch--manual { background: rgba(var(--secondary-rgb), .16); box-shadow: inset 3px 0 0 rgb(var(--secondary-rgb)); }
+@media (max-width: 575.98px) {
+    .availability-calendar-tools { width: 100%; }
+    .availability-calendar-tools > .form-select { width: 100%; }
+    .availability-calendar-tools > input { flex: 1; min-width: 0; }
+    .availability-day-list { max-height: none; }
+}

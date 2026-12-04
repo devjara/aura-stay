@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 3 de diciembre de 2026 (noche), apartado 61 · descuento por estancia larga administrado por la propiedad y Disponibilidad en SQL · 1405/1405 pruebas
+**Última sesión:** 3 de diciembre de 2026 (cierre), apartado 62 · calendario de Codex subido y pendientes de backend para el 4 de diciembre · 1409/1409 pruebas
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** compila con 0 errores y 0 warnings · **1405/1405 tests**, con SQL Server real en las pruebas (LocalDB) · migración `PropertyLongStay` aplicada a la base de desarrollo
-**Dónde empezar:** el apartado 61 y su lista de pendientes. Para conectar
+**Estado al cierre:** compila con 0 errores y 0 warnings · **1409/1409 tests**, con SQL Server real en las pruebas (LocalDB) · migración `PropertyLongStay` aplicada a la base de desarrollo
+**Dónde empezar:** el apartado 62.2, la lista de pendientes de backend. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -130,7 +130,8 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 3 de diciembre de 2026 (tarde) | 58 · SQL Server en las pruebas, cortes de caja, conteo físico, anulación de entregas y aviso al pedido exacto | `75a7eee` |
 | 3 de diciembre de 2026 (noche) | 59 · El alta cotiza con las reglas de tarifa · Reportes sin choques de contexto · Pestañas, metas y gráficas de Codex | `84e0b18` |
 | 3 de diciembre de 2026 (noche) | 60 · Metas del personal en SQL: asignadas por gerencia, con permisos en el servidor | `99655f3` |
-| 3 de diciembre de 2026 (noche) | 61 · Descuento por estancia larga en la propiedad · Disponibilidad y Bloqueos manuales en SQL | Ver `git log` |
+| 3 de diciembre de 2026 (noche) | 61 · Descuento por estancia larga en la propiedad · Disponibilidad y Bloqueos manuales en SQL | `2b83d37` |
+| 3 de diciembre de 2026 (cierre) | 62 · Calendario mensual y filtros de Codex en Disponibilidad · Pendientes de backend para el 4 | Ver `git log` |
 
 ---
 
@@ -6203,3 +6204,91 @@ En el navegador (localhost:5152):
    y sus reglas ya están listos para cuando lo haga.
 2. Offline sigue en mock.
 3. Catálogo propio de servicios, sin prisa.
+
+## 62. Cierre del 3 de diciembre: subida del calendario de Codex y pendientes de backend
+
+### 62.1 Qué se subió
+
+El trabajo de Codex en **Reservas → Disponibilidad**, revisado antes de subirlo.
+Está en su bitácora, `frontendhandoff.md`:
+
+- **Calendario mensual** con BlazorCalendar (el de Vyzor) y panel del día.
+- **Vista «Por unidad»**: la cinta de siempre, rediseñada.
+- **Filtro por canal** en la leyenda.
+- **`AppDatePicker`** reutilizable, sobre el Flatpickr del template.
+- **Ventana de ±12 meses** (`AvailabilityDateWindow`, con 4 pruebas).
+
+Lo que se comprobó del lado del backend:
+
+- **Sigue sobre el backend del 61:**
+  - usa `AvailabilityService` / `IBookingStore` reales;
+  - no toca EF, stores ni contratos;
+  - respeta `_canEdit` en las dos vistas;
+  - el detalle de `ExternalIcal` sigue sin «Liberar».
+- **El filtro de canal es solo de presentación:** la disponibilidad del día se
+  calcula con todos los segmentos. Esa regla no se cambia.
+- **No hay dos lecturas a la vez del mismo contexto:** ignora los filtros que
+  llegan durante `_loading`.
+
+**Comprobación:**
+
+- 0 errores y 0 warnings;
+- **1409/1409 pruebas**;
+- comprobación de idioma limpia.
+
+### 62.2 Pendientes de backend para el 4 de diciembre
+
+Ordenados por lo que más estorba hoy.
+
+1. **Error tipado cuando la cotización quedó vieja.** Es el bloque 3 de
+   Codex: al rechazar el alta por tarifas o descuento cambiados, el modal
+   tiene que volver a cotizar sin perder lo capturado. Hoy `CreateAsync`
+   lanza un `InvalidOperationException` genérico, y la pantalla solo podría
+   distinguirlo comparando el texto. El plan:
+   - una `QuoteOutdatedException` (o un resultado tipado) que diga qué cambió:
+     reglas de noche o política de estancia larga;
+   - un método para volver a cotizar con lo fresco.
+
+   Codex lo necesita antes de empezar su bloque 3.
+2. **Motor de precios (Tarifas) desalineado con el alta.** `PricingSimulator`
+   no aplica el descuento por estancia larga de la propiedad, y saca extras y
+   cupones de `PricingCatalog`, que es estático. El resultado: la cotización
+   de Tarifas y la del alta pueden dar importes distintos para la misma
+   estancia. El plan:
+   - que use `LongStayPolicy`;
+   - idealmente, que use el mismo `BookingQuoteEngine`.
+3. **La exportación iCal está recortada.** `IcalSyncService` solo exporta 6
+   reservas (`Take(6)`) y 2 bloqueos (`Take(2)`) por unidad. Una OTA que lea el
+   feed no vería el resto de fechas ocupadas, así que se podría sobrevender. Hay
+   que exportar todo lo futuro y no cancelado, más los bloqueos con
+   `ExportToIcal`.
+4. **La importación iCal sigue simulada.** No descarga el `.ics` remoto.
+   Cuando se conecte de verdad:
+   - escribirá en `core.ManualBlocks` con `ExternalIcal`, que ya tiene sus
+     reglas: no se elige a mano, no se edita y no se libera;
+   - en cada sincronización tendrá que reemplazar los bloqueos de ese feed;
+   - necesitará columna de origen (`IcalFeedId`) y UID del evento para no
+     duplicar.
+
+   Es la pieza más grande; requiere migración.
+5. **Offline sigue en mock** (`OfflineMockService`).
+6. **Restaurante sigue en mock** (`MenuMockService`, `TableBookingMockService`).
+   - Los platillos no tienen tabla.
+   - `restaurant.Restaurants` está vacía: para las reservas de mesa falta una
+     semilla, no una migración.
+7. **Mocks que solo siembran.** `BookingMockService`, `AvailabilityMockService`
+   y `RateRuleMockService` ya no los lee ninguna pantalla; quedan registrados
+   porque `DatabaseSeeder` los usa. Se puede pasar la semilla a datos propios y
+   retirarlos del contenedor. Es limpieza, sin prisa.
+8. **Catálogo propio de servicios**, sin prisa (viene del 60.6).
+
+### 62.3 Lo que queda del lado de Codex
+
+Sus tres bloques, en `frontendhandoff.md` («Pendientes para retomar el 4 de
+diciembre»):
+
+1. pulir tarifas y descuento;
+2. pulir Metas;
+3. recuperación al cambiar tarifas.
+
+El 3 depende del pendiente de backend 1.

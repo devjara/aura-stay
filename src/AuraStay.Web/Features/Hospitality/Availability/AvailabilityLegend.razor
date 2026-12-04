@@ -8,12 +8,13 @@
 
 <div class="tape-legend">
     <div class="tape-legend__keys">
-        @foreach (var key in Keys)
+        <button type="button" class="availability-channel @(Channel is null ? "active" : null)" aria-pressed="@(Channel is null ? "true" : "false")" @onclick="() => ChannelChanged.InvokeAsync(null)">Todos</button>
+        @foreach (var key in AvailabilityChannel.All)
         {
-            <span class="tape-legend__key" @key="key.Label">
-                <span class="tape-legend__swatch @key.Css"></span>
+            <button type="button" class="availability-channel @(Channel == key.Key ? "active" : null)" style="--channel-color: @key.Color" aria-pressed="@(Channel == key.Key ? "true" : "false")" @key="key.Key" @onclick="() => ChannelChanged.InvokeAsync(key.Key)">
+                <span class="availability-channel-swatch" aria-hidden="true"></span>
                 @key.Label
-            </span>
+            </button>
         }
     </div>
 
@@ -36,16 +37,8 @@
 </div>
 
 @code {
-    private sealed record LegendKey(string Css, string Label);
-
-    private static readonly LegendKey[] Keys =
-    [
-        new("tape-legend__swatch--web", "Web Directa"),
-        new("tape-legend__swatch--booking", "Booking"),
-        new("tape-legend__swatch--airbnb", "Airbnb"),
-        new("tape-legend__swatch--block", "Bloqueo manual"),
-        new("tape-legend__swatch--hold", "Checkout en proceso")
-    ];
+    [Parameter] public string? Channel { get; set; }
+    [Parameter] public EventCallback<string?> ChannelChanged { get; set; }
 
     [Parameter, EditorRequired]
     public AvailabilitySummary Summary { get; set; } = AvailabilitySummary.Empty;

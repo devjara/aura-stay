@@ -6,14 +6,14 @@
     el calendario.
 *@
 
-<div class="card custom-card mb-2">
-    <div class="card-body p-2">
+<div class="card custom-card mb-3 availability-timeline-toolbar">
+    <div class="card-body p-3">
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
 
             <!-- ── Dónde estoy ── -->
             <div class="d-flex align-items-center gap-2">
-                <span class="avatar avatar-sm bg-primary-transparent">
-                    <i class="ti ti-calendar-stats fs-16"></i>
+                <span class="avatar bg-primary-transparent avatar-rounded">
+                    <i class="ri-calendar-2-line fs-20"></i>
                 </span>
                 <div class="lh-1">
                     <div class="fw-semibold fs-14">@Filter.MonthCaption(Money.Culture)</div>
@@ -22,10 +22,11 @@
             </div>
 
             <!-- ── Navegación ── -->
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
                 <div class="btn-group btn-group-sm" role="group" aria-label="Navegar fechas">
                     <button type="button" class="btn btn-outline-light"
                             aria-label="Ventana anterior"
+                            disabled="@(!DateWindow.Contains(Filter.Shift(-1)))"
                             @onclick="() => ShiftAsync(-1)">
                         <i class="ti ti-chevron-left"></i>
                     </button>
@@ -35,6 +36,7 @@
                     </button>
                     <button type="button" class="btn btn-outline-light"
                             aria-label="Ventana siguiente"
+                            disabled="@(!DateWindow.Contains(Filter.Shift(1)))"
                             @onclick="() => ShiftAsync(1)">
                         <i class="ti ti-chevron-right"></i>
                     </button>
@@ -54,7 +56,7 @@
             </div>
 
             <!-- ── Filtrar y actuar ── -->
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
                 <select class="form-select form-select-sm w-auto"
                         aria-label="Filtrar por categoría"
                         value="@(Filter.Family?.ToString() ?? "")"
@@ -66,6 +68,8 @@
                     }
                 </select>
 
+                @if (CanEdit)
+                {
                 <button type="button" class="btn btn-sm btn-outline-light" @onclick="OnQuickBlock">
                     <i class="ti ti-tool me-1"></i>Bloqueo rápido
                 </button>
@@ -73,12 +77,15 @@
                 <button type="button" class="btn btn-sm btn-primary" @onclick="OnNewBooking">
                     <i class="ti ti-plus me-1"></i>Nueva reserva
                 </button>
+                }
             </div>
         </div>
     </div>
 </div>
 
 @code {
+    [Parameter] public AvailabilityDateWindow DateWindow { get; set; }
+    [Parameter] public bool CanEdit { get; set; }
     private static readonly WindowSize[] Sizes =
         [WindowSize.Week, WindowSize.Fortnight, WindowSize.Month];
 
