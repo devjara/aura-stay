@@ -1,0 +1,112 @@
+@using AuraStay.Web.Features.Services.Catalog.Services
+@using AuraStay.Web.Features.Services.GuestCare.Models
+@using AuraStay.Web.Features.Hospitality.Bookings.Models
+
+<section class="card custom-card service-category-card service-category-card--@Tone" aria-labelledby="@($"sc-category-{Category}")" data-category="@Category">
+    <header class="service-category-header">
+        <div class="service-category-heading">
+            <span class="service-category-icon"><i class="@Icon" aria-hidden="true"></i></span>
+            <div><div class="d-flex align-items-center gap-2 flex-wrap"><h2 id="@($"sc-category-{Category}")">@Title</h2><span class="service-category-count">@_categoryItems.Count</span></div><p>@Description</p></div>
+        </div>
+        <div class="service-category-header-actions">
+            <span class="service-category-active"><span aria-hidden="true"></span>@_categoryItems.Count(i => i.IsActive) @(_categoryItems.Count(i => i.IsActive) == 1 ? "activo" : "activos")</span>
+            @if (CanEdit)
+            {
+                <button type="button" class="btn btn-sm btn-primary-light" aria-label="@($"Agregar servicio en {Title}")" @onclick="() => OnAdd.InvokeAsync(Category)"><i class="ti ti-plus me-1" aria-hidden="true"></i>Agregar servicio</button>
+            }
+        </div>
+    </header>
+
+    <div class="service-category-toolbar">
+        <div class="service-category-search"><SearchField Value="@_search" ValueChanged="SearchChanged" Placeholder="Nombre, descripción o área…" AriaLabel="@($"Buscar en {Title}")" Small="true" /></div>
+        <div class="service-category-page-size"><label for="@($"sc-page-size-{Category}")">Por página</label><select id="@($"sc-page-size-{Category}")" class="form-select form-select-sm" @bind="_pageSize" @bind:after="ResetPage"><option value="3">3</option><option value="6">6</option><option value="12">12</option></select></div>
+        @if (!string.IsNullOrWhiteSpace(_search))
+        {
+            <button type="button" class="btn btn-sm btn-light" aria-label="@($"Limpiar búsqueda en {Title}")" @onclick="() => SearchChanged(null)"><i class="ti ti-filter-off me-1" aria-hidden="true"></i>Limpiar</button>
+        }
+    </div>
+
+    @if (_slice.TotalItems == 0)
+    {
+        <div class="service-category-empty">
+            <span><i class="@(string.IsNullOrWhiteSpace(_search) ? Icon : "ti ti-search")" aria-hidden="true"></i></span>
+            <h3>@(string.IsNullOrWhiteSpace(_search) ? "El primer servicio empieza aquí" : "Sin servicios con esa búsqueda")</h3>
+            <p>@(string.IsNullOrWhiteSpace(_search) ? $"Agrega los servicios de {Title.ToLowerInvariant()} que podrá solicitar el huésped." : "Prueba con otro nombre, descripción o área de atención.")</p>
+            @if (!string.IsNullOrWhiteSpace(_search))
+            {
+                <button type="button" class="btn btn-sm btn-light" @onclick="() => SearchChanged(null)"><i class="ti ti-filter-off me-1" aria-hidden="true"></i>Limpiar búsqueda</button>
+            }
+            else if (CanEdit)
+            {
+                <button type="button" class="btn btn-sm btn-primary-light" @onclick="() => OnAdd.InvokeAsync(Category)"><i class="ti ti-plus me-1" aria-hidden="true"></i>Agregar servicio</button>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="service-catalog-grid">
+            @foreach (var item in _slice.Items)
+            {
+                <article class="service-catalog-item @(item.IsActive ? "" : "service-catalog-item--paused")" @key="item.Id" aria-labelledby="@($"sc-service-{item.Id}")">
+                    <div class="service-catalog-item-top"><span class="service-catalog-item-symbol"><i class="@Icon" aria-hidden="true"></i></span><span class="service-catalog-status @(item.IsActive ? "" : "service-catalog-status--paused")"><i class="@(item.IsActive ? "ti ti-circle-check" : "ti ti-player-pause")" aria-hidden="true"></i>@(item.IsActive ? "Disponible" : "En pausa")</span></div>
+                    <h3 id="@($"sc-service-{item.Id}")">@item.Name</h3>
+                    <p class="service-catalog-description">@(string.IsNullOrWhiteSpace(item.Description) ? "Sin descripción para el huésped." : item.Description)</p>
+                    <div class="service-catalog-price"><strong>@(item.Price == 0 ? "Sin cargo" : Money.FormatExact(item.Price))</strong><span>@(item.Price == 0 ? "Cortesía para el huésped" : "Por servicio")</span></div>
+                    <div class="service-catalog-item-meta"><span><i class="ti ti-users-group" aria-hidden="true"></i>@item.Area</span><label class="service-catalog-switch form-switch"><input class="form-check-input" type="checkbox" role="switch" checked="@item.IsActive" disabled="@(!CanEdit)" aria-label="@($"Ofrecer {item.Name}")" @onchange="e => OnToggle.InvokeAsync((item, e.Value is true))" /><span>Se ofrece</span></label></div>
+                    @if (CanEdit)
+                    {
+                        <footer class="service-catalog-item-actions">
+                            @if (_pendingDelete == item.Id)
+                            {
+                                <span class="fs-12">¿Eliminar este servicio?</span>
+                                <div class="d-flex gap-1"><button type="button" class="btn btn-sm btn-danger" @onclick="() => DeleteAsync(item)"><i class="ti ti-trash me-1" aria-hidden="true"></i>Eliminar</button><button type="button" class="btn btn-sm btn-light" @onclick="() => _pendingDelete = null"><i class="ti ti-x me-1" aria-hidden="true"></i>Cancelar</button></div>
+                            }
+                            else
+                            {
+                                <RowActions MenuLabel="@($"Acciones de {item.Name}")" Actions="@([
+                                    new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(item), AriaLabel: $"Editar {item.Name}"),
+                                    new("Eliminar", "ti ti-trash", ActionTone.Danger, () => AskDeleteAsync(item.Id), AriaLabel: $"Eliminar {item.Name}")
+                                ])" />
+                            }
+                        </footer>
+                    }
+                </article>
+            }
+        </div>
+    }
+    <TablePager TItem="ServiceItem" Slice="_slice" PageChanged="ChangePage" Label="@($"Páginas de {Title}")" />
+</section>
+
+@code {
+    [Parameter, EditorRequired] public CareCategory Category { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<ServiceItem> Items { get; set; } = [];
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public EventCallback<CareCategory> OnAdd { get; set; }
+    [Parameter] public EventCallback<ServiceItem> OnEdit { get; set; }
+    [Parameter] public EventCallback<(ServiceItem Item, bool Active)> OnToggle { get; set; }
+    [Parameter] public EventCallback<ServiceItem> OnDelete { get; set; }
+    private string _search = "";
+    private int _page = 1, _pageSize = 3;
+    private Guid? _pendingDelete;
+    private IReadOnlyList<ServiceItem> _categoryItems = [];
+    private PageSlice<ServiceItem> _slice = PageSlice<ServiceItem>.Empty;
+    private string Title => Category switch { CareCategory.Spa => "Spa y bienestar", CareCategory.Assistance => "Asistencia al huésped", _ => "Mantenimiento" };
+    private string Description => Category switch { CareCategory.Spa => "Tratamientos y experiencias para disfrutar la estancia.", CareCategory.Assistance => "Atenciones y apoyo para el día a día del huésped.", _ => "Soluciones para que cada espacio esté en orden." };
+    private string Icon => Category switch { CareCategory.Spa => "ti ti-sparkles", CareCategory.Assistance => "ti ti-heart-handshake", _ => "ti ti-tool" };
+    private string Tone => Category switch { CareCategory.Spa => "spa", CareCategory.Assistance => "assistance", _ => "maintenance" };
+
+    protected override void OnParametersSet() => RefreshSlice();
+    private void RefreshSlice()
+    {
+        _categoryItems = Items.Where(i => i.Category == Category).ToArray();
+        var matching = _categoryItems.Where(i => string.IsNullOrWhiteSpace(_search) || $"{i.Name} {i.Description} {i.Area}".Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase)).ToArray();
+        _slice = PageSlice<ServiceItem>.Of(matching, _page, _pageSize);
+        _page = _slice.Page;
+        if (_pendingDelete is { } id && !_slice.Items.Any(i => i.Id == id)) _pendingDelete = null;
+    }
+    private void SearchChanged(string? value) { _search = value ?? ""; ResetPage(); }
+    private void ResetPage() { _page = 1; _pendingDelete = null; RefreshSlice(); }
+    private void ChangePage(int page) { _page = page; _pendingDelete = null; RefreshSlice(); }
+    private Task AskDeleteAsync(Guid id) { _pendingDelete = id; StateHasChanged(); return Task.CompletedTask; }
+    private async Task DeleteAsync(ServiceItem item) { _pendingDelete = null; await OnDelete.InvokeAsync(item); }
+}

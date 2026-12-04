@@ -141,103 +141,23 @@
 }
 else
 {
-    <div class="row g-3 mb-3" aria-label="Indicadores del catálogo completo">
+    <div class="service-catalog-overview" aria-label="Indicadores del catálogo completo">
         @foreach (var indicator in Indicators)
         {
-            <div class="col-sm-4"><div class="card custom-card h-100 mb-0"><div class="card-body d-flex align-items-center gap-3"><span class="avatar avatar-md avatar-rounded bg-primary-transparent"><i class="@indicator.Icon fs-4" aria-hidden="true"></i></span><div><span class="text-muted fs-12">@indicator.Label</span><strong class="d-block fs-20">@indicator.Count</strong></div></div></div></div>
+            <div class="service-catalog-kpi service-catalog-kpi--@indicator.Tone">
+                <div class="service-catalog-kpi-top"><span>@indicator.Label</span><span class="service-catalog-kpi-icon"><i class="@indicator.Icon" aria-hidden="true"></i></span></div>
+                <strong>@indicator.Count.ToString("N0")</strong>
+                <p>@indicator.Description</p>
+            </div>
         }
     </div>
-    <div class="card custom-card"><div class="card-body d-flex align-items-end gap-3 flex-wrap">
-        <div class="flex-grow-1"><span class="form-label fs-12 d-block">Buscar en el catálogo</span><SearchField Placeholder="Servicio, descripción o área…" AriaLabel="Buscar servicio, descripción o área" @bind-Value="_search" /></div>
-        <button type="button" class="btn btn-light" @onclick="() => _search = string.Empty"><i class="ti ti-filter-off me-1" aria-hidden="true"></i>Limpiar búsqueda</button>
-        <span class="text-muted fs-12">@VisibleItems.Count() de @_items.Count servicios</span>
-    </div></div>
+    <div class="service-catalog-section-label"><span>Servicios por categoría</span><span>@_items.Count servicios en el catálogo</span></div>
     @foreach (var category in ServiceCatalogRules.Categories)
     {
-        var rows = VisibleItems.Where(i => i.Category == category).ToList();
-
-        <div class="card custom-card">
-            <div class="card-header">
-                <div class="card-title">
-                    @CareLabels.Category(category)
-                    <span class="badge bg-light text-default ms-1">@rows.Count</span>
-                </div>
-            </div>
-            <div class="card-body p-0">
-                @if (rows.Count == 0)
-                {
-                    <p class="text-muted fs-12 p-3 mb-0">@(string.IsNullOrWhiteSpace(_search) ? "Sin servicios en esta categoría." : "Sin resultados para esta búsqueda en la categoría.")</p>
-                }
-                else
-                {
-                    <div class="table-responsive">
-                        <table class="table text-nowrap mb-0">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Servicio</th>
-                                    <th scope="col">Área</th>
-                                    <th scope="col" class="text-end">Precio</th>
-                                    <th scope="col">Se ofrece</th>
-                                    @if (_canEdit)
-                                    {
-                                        <th scope="col" class="text-end">Acciones</th>
-                                    }
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var item in rows)
-                                {
-                                    <tr @key="item.Id" class="@(item.IsActive ? "" : "opacity-50")">
-                                        <td>
-                                            <div class="fw-medium">@item.Name</div>
-                                            @if (!string.IsNullOrWhiteSpace(item.Description))
-                                            {
-                                                <div class="text-muted fs-11 text-wrap">@item.Description</div>
-                                            }
-                                        </td>
-                                        <td class="fs-12">@item.Area</td>
-                                        <td class="text-end fw-semibold">
-                                            @(item.Price == 0m ? "Sin cargo" : item.Price.ToString("C2"))
-                                        </td>
-                                        <td>
-                                            <div class="form-check form-switch mb-0">
-                                                <input class="form-check-input" type="checkbox" role="switch"
-                                                       aria-label="@($"Ofrecer {item.Name}")"
-                                                       checked="@item.IsActive" disabled="@(!_canEdit)"
-                                                       @onchange="e => ToggleAsync(item, e.Value is true)" />
-                                            </div>
-                                        </td>
-                                        @if (_canEdit)
-                                        {
-                                            <td class="text-end">
-                                                @if (_pendingDelete == item.Id)
-                                                {
-                                                    <span class="fs-12 me-2">¿Borrarlo del catálogo?</span>
-                                                    <button type="button" class="btn btn-sm btn-danger" @onclick="() => DeleteAsync(item)"><i class="ti ti-trash me-1" aria-hidden="true"></i>Borrar</button>
-                                                    <button type="button" class="btn btn-sm btn-light" @onclick="() => _pendingDelete = null"><i class="ti ti-x me-1" aria-hidden="true"></i>Cancelar</button>
-                                                }
-                                                else
-                                                {
-                                                    <RowActions MenuLabel="@($"Acciones de {item.Name}")" Actions="@([
-                                                        new("Editar", "ti ti-pencil", ActionTone.Edit, () => OpenEdit(item), AriaLabel: $"Editar {item.Name}"),
-                                                        new("Eliminar", "ti ti-trash", ActionTone.Danger, () => AskDelete(item.Id), AriaLabel: $"Eliminar {item.Name}"),
-                                                    ])" />
-                                                }
-                                            </td>
-                                        }
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                }
-            </div>
-        </div>
+        <ServiceCategoryCard @key="category" Category="category" Items="_items" CanEdit="_canEdit"
+                             OnAdd="StartNew" OnEdit="OpenEdit" OnToggle="ToggleFromCardAsync" OnDelete="DeleteAsync" />
     }
-
-    <p class="text-muted fs-11">
-        Cambiar un precio no afecta pedidos ya hechos: cada pedido guarda el nombre y el precio con que se pidió.
-    </p>
+    <div class="service-catalog-note"><i class="ti ti-info-circle" aria-hidden="true"></i><p>Los cambios de precio aplican a los pedidos nuevos. Los pedidos ya registrados conservan su nombre y precio original.</p></div>
 }
 
 @code {
@@ -246,19 +166,16 @@ else
     private bool _canEdit;
     private bool _saving;
     private Banner? _banner;
-    private Guid? _pendingDelete;
 
     private Draft? _draft;
     private bool _isNew;
     private string _editingName = "";
-    private string _search = "";
     private string? _editorError;
     private OverlayAnimator _editorOverlay = null!;
-    private IEnumerable<ServiceItem> VisibleItems => _items.Where(i => string.IsNullOrWhiteSpace(_search) || $"{i.Name} {i.Description} {i.Area}".Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase));
-    private IEnumerable<(string Label, string Icon, int Count)> Indicators => [
-        ("Servicios activos", "ti ti-circle-check", _items.Count(i => i.IsActive)),
-        ("Con cargo", "ti ti-currency-dollar", _items.Count(i => i.IsActive && i.Price > 0)),
-        ("Sin cargo", "ti ti-gift", _items.Count(i => i.IsActive && i.Price == 0))
+    private IEnumerable<(string Label, string Icon, int Count, string Tone, string Description)> Indicators => [
+        ("Servicios activos", "ti ti-circle-check", _items.Count(i => i.IsActive), "active", $"De {_items.Count} servicios en el catálogo"),
+        ("Con cargo", "ti ti-currency-dollar", _items.Count(i => i.IsActive && i.Price > 0), "paid", "Servicios activos con precio establecido"),
+        ("Sin cargo", "ti ti-gift", _items.Count(i => i.IsActive && i.Price == 0), "free", "Atenciones activas de cortesía para el huésped")
     ];
 
     private sealed record Banner(string Message, string Kind, string Icon);
@@ -300,11 +217,14 @@ else
     }
 
     private void OpenNew()
+        => StartNew(CareCategory.Spa);
+
+    private void StartNew(CareCategory category)
     {
         if (!_canEdit || _saving) return;
         _editorError = null;
         _isNew = true;
-        _draft = new Draft { Id = Guid.NewGuid() };
+        _draft = new Draft { Id = Guid.NewGuid(), Category = category };
         _editorOverlay.RequestOpen();
     }
 
@@ -365,17 +285,10 @@ else
         await ReloadAsync();
     }
 
-    // RowActions: sin StateHasChanged la fila no enseña la confirmación.
-    private Task AskDelete(Guid id)
-    {
-        _pendingDelete = id;
-        StateHasChanged();
-        return Task.CompletedTask;
-    }
+    private Task ToggleFromCardAsync((ServiceItem Item, bool Active) change) => ToggleAsync(change.Item, change.Active);
 
     private async Task DeleteAsync(ServiceItem item)
     {
-        _pendingDelete = null;
         var error = await Store.DeleteAsync(item.Id);
         _banner = error is null
             ? new Banner($"«{item.Name}» salió del catálogo.", "success", "ti ti-circle-check")

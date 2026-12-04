@@ -2617,3 +2617,37 @@ Claude los ofreció como mejoras opcionales que requieren exponer esos datos.
 La presentación funciona con el contrato actual. No se inyectó una caída de
 SQL en el navegador para probar el reintento de lectura; ese estado conserva
 el bloqueo de guardado por código y no se afirma como recorrido realizado.
+
+## Catálogo de servicios: tarjetas y navegación por categoría · 4 de diciembre de 2026
+
+Solicitud posterior del usuario: mejorar las tarjetas y dar a cada categoría
+su propio buscador y paginador.
+
+- Spa y bienestar, Asistencia al huésped y Mantenimiento tienen estado de
+  búsqueda y página independiente en `ServiceCategoryCard`. El componente es
+  presentacional: recibe datos y emite acciones por `EventCallback`.
+- Cada buscador consulta nombre, descripción y área. Cambiar la búsqueda o
+  el tamaño vuelve a la primera página de esa categoría. Se reutilizan
+  `SearchField`, `PageSlice` y `TablePager`; opciones de 3, 6 y 12 servicios.
+  Las recargas conservan los filtros y ajustan las páginas al rango válido.
+- Las filas se sustituyeron por tarjetas con descripción, precio, área,
+  disponibilidad e interruptor. Editar y Eliminar conservan `RowActions`
+  y la confirmación antes de borrar. Cada categoría tiene color, icono y
+  contador propios. Sus altas abren el modal con la categoría preseleccionada.
+- Se renovaron también las tres tarjetas de indicadores. Los contadores
+  siguen describiendo el catálogo completo, sin variar al buscar o paginar.
+- Se conservan los permisos SQL existentes y no se modificó el backend.
+  iCal y Offline permanecen intactos.
+
+Validación: **1460/1460 pruebas aprobadas**. Compilación final sin advertencias
+ni errores. Recorrido con Playwright de búsquedas por nombre y descripción,
+páginas y tamaños independientes, reinicio de página, estados vacíos, altas
+por categoría, edición, cancelación de borrado y activación con restauración
+del estado original. Revisado en 1440/1024/768/390/320 px, sin desbordamiento
+horizontal de la página ni errores JavaScript.
+
+La aplicación estaba abierta durante la primera compilación y bloqueaba sus
+binarios; se detuvo y se restableció con el perfil `https` en los puertos
+7201 y 5152. Permanece abierta para revisión del usuario. Script temporal:
+`%TEMP%/aurastay-service-cards-browser.cjs`; capturas:
+`%TEMP%/aurastay-service-cards-artifacts`.
