@@ -3,7 +3,7 @@
 @page "/hospitality/pricing"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
 @inject RateRuleService Rates
-@inject AvailabilityMockService Availability
+@inject AvailabilityService Availability
 @inject NavigationManager Nav
 @inject IJSRuntime Js
 
@@ -583,9 +583,18 @@
             Rates.Today,
             _settings);
 
-        _conflicts = _quote.IsValid && _unitName is { } unit
-            ? await Availability.FindConflictsAsync(unit, _checkIn, _checkOut)
-            : [];
+        // La disponibilidad real, de SQL. Quien ve Tarifas pero no Reservas
+        // cotiza igual; solo se queda sin el aviso de ocupación.
+        try
+        {
+            _conflicts = _quote.IsValid && _unitName is { } unit
+                ? await Availability.FindConflictsAsync(unit, _checkIn, _checkOut)
+                : [];
+        }
+        catch (InvalidOperationException)
+        {
+            _conflicts = [];
+        }
     }
 
     // ───────────────────────── Acciones ─────────────────────────

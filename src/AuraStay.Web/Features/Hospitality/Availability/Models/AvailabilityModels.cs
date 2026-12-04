@@ -21,7 +21,25 @@ public enum BlockKind
     PrivateEvent = 4,
 
     /// <summary>Cierre de temporada: la unidad sale del inventario unas semanas.</summary>
-    SeasonalClosure = 5
+    SeasonalClosure = 5,
+
+    /// <summary>
+    /// Fechas traídas del calendario de una OTA por la sincronización iCal.
+    /// </summary>
+    /// <remarks>
+    /// Se pintan y cuentan como ocupación, pero <b>no se crean, editan ni
+    /// liberan a mano</b>: las escribe la sincronización y la siguiente pasada
+    /// desharía cualquier cambio. Por eso no aparecen entre los motivos que se
+    /// ofrecen al bloquear (<see cref="BlockKindRules.Selectable"/>).
+    /// </remarks>
+    ExternalIcal = 6
+}
+
+public static class BlockKindRules
+{
+    /// <summary>Los motivos que una persona puede elegir al bloquear.</summary>
+    public static readonly BlockKind[] Selectable =
+        [.. Enum.GetValues<BlockKind>().Where(k => k != BlockKind.ExternalIcal)];
 }
 
 /// <summary>
@@ -180,6 +198,7 @@ public static class AvailabilityDisplay
         BlockKind.DeepCleaning => "Limpieza profunda",
         BlockKind.PrivateEvent => "Evento privado",
         BlockKind.SeasonalClosure => "Cierre de temporada",
+        BlockKind.ExternalIcal => "Calendario de OTA",
         _ => kind.ToString()
     };
 
@@ -191,6 +210,7 @@ public static class AvailabilityDisplay
         BlockKind.DeepCleaning => "ti ti-spray",
         BlockKind.PrivateEvent => "ti ti-confetti",
         BlockKind.SeasonalClosure => "ti ti-calendar-off",
+        BlockKind.ExternalIcal => "ti ti-calendar-share",
         _ => "ti ti-point"
     };
 

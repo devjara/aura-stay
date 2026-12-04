@@ -1,12 +1,13 @@
 @page "/hospitality/manual-blocks"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
-@inject ManualBlockMockService Store
+@inject ManualBlockService Store
 
 @*
     Vista de Bloqueos manuales (Features/Hospitality/ManualBlocks).
 
     Es la cara de tabla de lo que el tape chart enseña en forma de cinta: los
-    mismos bloqueos, leídos del mismo dueño (AvailabilityMockService). Aquí se
+    mismos bloqueos, leídos del mismo dueño (AvailabilityService, contra
+    core.ManualBlocks). Aquí se
     busca, se filtra por motivo y se mide el inventario perdido; allí se ve
     cómo queda el calendario. Ninguna de las dos guarda una copia.
 
@@ -31,9 +32,12 @@
             <a class="btn btn-light btn-sm" href="/hospitality/availability">
                 <i class="ti ti-calendar-search me-1"></i>Ver en calendario
             </a>
-            <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNewBlock">
-                <i class="ti ti-plus me-1"></i>Nuevo bloqueo
-            </button>
+            @if (_canEdit)
+            {
+                <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNewBlock">
+                    <i class="ti ti-plus me-1"></i>Nuevo bloqueo
+                </button>
+            }
         </div>
     </div>
 </div>
@@ -84,11 +88,11 @@ else
                  OnSubmit="SubmitBlockAsync" />
 
 @code {
-    /// <summary>
-    /// Quién firma los bloqueos creados aquí. Hardcodeado mientras no haya
-    /// autenticación: en cuanto la haya, sale del usuario de la sesión.
-    /// </summary>
-    private const string CurrentStaff = "Recepción";
+    /// <summary>Se ignora: el servidor firma con el usuario de la sesión.</summary>
+    private const string CurrentStaff = "";
+
+    // Solo para no ofrecer lo que va a fallar: el servidor lo vuelve a comprobar.
+    private bool _canEdit;
 
     private ManualBlockFilter _filter = new();
     private IReadOnlyList<ManualBlock> _blocks = [];
@@ -103,7 +107,22 @@ else
 
     private sealed record Banner(string Message, string Kind, string Icon);
 
-    protected override Task OnInitializedAsync() => ReloadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await Store.LoadAsync();
+            _canEdit = await Store.CanEditAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            _banner = new Banner(ex.Message, "danger", "ti ti-alert-triangle");
+            _loading = false;
+            return;
+        }
+
+        await ReloadAsync();
+    }
 
     private async Task ReloadAsync()
     {
@@ -144,6 +163,12 @@ else
 
     // ── Modal ──
 
+    /// <summary>Por qué este bloqueo no se toca desde aquí, o <c>null</c>.</summary>
+    private string? Unmanageable(ManualBlock block) =>
+        !_canEdit ? AvailabilityService.NoEditMessage
+        : block.Kind == BlockKind.ExternalIcal ? ManualBlockStore.ExternalMessage
+        : null;
+
     private void OpenNewBlock()
     {
         _editing = null;
@@ -152,6 +177,12 @@ else
 
     private void OpenEdit(ManualBlock block)
     {
+        if (Unmanageable(block) is { } reason)
+        {
+            _banner = new Banner(reason, "warning", "ti ti-lock");
+            return;
+        }
+
         _editing = block;
         _showModal = true;
     }
@@ -231,8 +262,18 @@ else
         var phase = block.Phase(Store.Today);
         var shortened = phase is BlockPhase.InProgress && block.From < Store.Today;
 
-        if (!await Store.ReleaseAsync(block.Id))
+        if (Unmanageable(block) is { } reason)
+        {
+            _banner = new Banner(reason, "warning", "ti ti-lock");
             return;
+        }
+
+        if (!await Store.ReleaseAsync(block.Id))
+        {
+            _banner = new Banner("No se pudo liberar el bloqueo. Recarga la lista.", "warning", "ti ti-alert-triangle");
+            await ReloadAsync();
+            return;
+        }
 
         _banner = shortened
             ? new Banner(

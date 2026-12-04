@@ -30,12 +30,30 @@ public sealed class PropertyService
     private readonly AppDbContext _db;
     private readonly ITenantContext _tenant;
     private readonly ILogger<PropertyService> _log;
+    private readonly PrincipalAccessor _principal;
+    private readonly AccessGrantCache _grants;
 
-    public PropertyService(AppDbContext db, ITenantContext tenant, ILogger<PropertyService> log)
+    public PropertyService(AppDbContext db, ITenantContext tenant, ILogger<PropertyService> log,
+        PrincipalAccessor principal, AccessGrantCache grants)
     {
         _db = db;
         _tenant = tenant;
         _log = log;
+        _principal = principal;
+        _grants = grants;
+    }
+
+    /// <summary>Qué puede tocar la sesión en esta pantalla.</summary>
+    /// <returns>
+    /// <c>CanEdit</c>: guardar ajustes (Inventario · editar).
+    /// <c>CanEditDiscount</c>: además, el descuento por estancia larga (Tarifas · editar), que es precio.
+    /// </returns>
+    public async Task<(bool CanEdit, bool CanEditDiscount)> AccessAsync()
+    {
+        if (_principal.Current is not { } user) return (false, false);
+        var grants = await _grants.ForAsync(user);
+        var canEdit = grants.Allows(ModuleAccess.Units, AccessLevel.Edit);
+        return (canEdit, canEdit && grants.Allows(ModuleAccess.Pricing, AccessLevel.Edit));
     }
 
     /// <summary>
@@ -90,6 +108,8 @@ public sealed class PropertyService
             CheckOutTime = row.CheckOutTime,
             TaxRatePercent = row.TaxRatePercent,
             DepositPercent = row.DepositPercent,
+            LongStayMinNights = row.LongStayMinNights,
+            LongStayPercent = row.LongStayPercent,
             WhatsAppEnabled = row.WhatsAppEnabled,
             WhatsAppNumber = row.WhatsAppNumber,
             IsActive = row.IsActive
@@ -141,6 +161,16 @@ public sealed class PropertyService
                         || row.CheckOutTime != draft.CheckOutTime;
 
         var taxChanged = row.TaxRatePercent != draft.TaxRatePercent;
+        var longStayChanged = row.LongStayMinNights != draft.LongStayMinNights
+                           || row.LongStayPercent != draft.LongStayPercent;
+
+        // Se comprueba aquí y no solo en la pantalla: el formulario apagado no
+        // impide que alguien mande el circuito con otros valores.
+        var (canEdit, canEditDiscount) = await AccessAsync();
+        if (!canEdit)
+            return PropertyResult.Failed("Tu perfil permite ver la propiedad, pero no cambiar sus ajustes.");
+        if (longStayChanged && !canEditDiscount)
+            return PropertyResult.Failed("El descuento por estancia larga es precio: cambiarlo pide Tarifas · editar.");
 
         row.Name = draft.Name;
         row.Slug = draft.Slug;
@@ -151,6 +181,8 @@ public sealed class PropertyService
         row.CheckOutTime = draft.CheckOutTime;
         row.TaxRatePercent = draft.TaxRatePercent;
         row.DepositPercent = draft.DepositPercent;
+        row.LongStayMinNights = draft.LongStayMinNights;
+        row.LongStayPercent = draft.LongStayPercent;
         row.WhatsAppEnabled = draft.WhatsAppEnabled;
 
         // Un switch apagado no borra el número. Volver a encenderlo tendría
@@ -177,6 +209,13 @@ public sealed class PropertyService
         // sale con otro impuesto, esta línea del log es la que lo explica.
         if (taxChanged)
             _log.LogInformation("Impuesto de la propiedad: {Tax}%.", draft.TaxRatePercent);
+
+        if (longStayChanged)
+        {
+            _log.LogInformation(
+                "Descuento por estancia larga: {Percent}% desde {Nights} noches. Afecta a las altas siguientes.",
+                draft.LongStayPercent, draft.LongStayMinNights);
+        }
 
         if (timesChanged)
         {
@@ -229,6 +268,12 @@ public sealed class PropertyService
         if (draft.DepositPercent is < 0m or > 100m)
             return "El anticipo va entre 0 y 100.";
 
+        if (draft.LongStayPercent is < 0m or > 50m)
+            return "El descuento por estancia larga va entre 0 y 50 %. Con 0 queda apagado.";
+
+        if (draft.LongStayMinNights is < 2 or > 365)
+            return "La estancia larga empieza entre 2 y 365 noches.";
+
         // El switch encendido sin número deja a las cuatro pieles públicas con
         // un botón de WhatsApp que no lleva a ningún sitio, y ahí no hay nadie
         // mirando el log.
@@ -263,7 +308,9 @@ public sealed record PropertyDraft(
     decimal TaxRatePercent,
     decimal DepositPercent,
     bool WhatsAppEnabled,
-    string? WhatsAppNumber);
+    string? WhatsAppNumber,
+    int LongStayMinNights = 7,
+    decimal LongStayPercent = 8m);
 
 /// <summary>Resultado de guardar: los ajustes, o por qué no pudo ser.</summary>
 public sealed record PropertyResult(bool Ok, string? Error, PropertySettings? Settings)

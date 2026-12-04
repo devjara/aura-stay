@@ -444,6 +444,17 @@ public sealed class BookingService : IBookingStore
         await GuardAvailabilityAsync(unit, draft.CheckIn, draft.CheckOut, ct);
         var nightRates = await VerifyNightRatesAsync(draft, unit, ct);
 
+        // El descuento por estancia larga viaja en el borrador. Si quien opera
+        // lo cambió entre cotizar y guardar, no se guarda un precio que la
+        // propiedad ya no ofrece (ni uno que el cliente del circuito inventó).
+        var longStay = (await GetLongStayPolicyAsync(ct)).PercentFor(draft.CheckOut.DayNumber - draft.CheckIn.DayNumber);
+        if (draft.LongStayPercent != longStay)
+        {
+            throw new InvalidOperationException(
+                "El descuento por estancia larga de la propiedad cambió desde que se cotizó esta reserva. " +
+                "Revisa la cotización antes de guardar.");
+        }
+
         var guest = await ResolveGuestAsync(propertyId, draft, ct);
         var promo = await ResolvePromoAsync(draft.CouponCode, ct);
         var addonIds = await AddonIdsAsync(draft, ct);
@@ -789,6 +800,28 @@ public sealed class BookingService : IBookingStore
     /// </remarks>
     public async Task<decimal> GetTaxRateAsync(CancellationToken ct = default) =>
         (await PolicyAsync(ct)).TaxRate;
+
+    /// <summary>
+    /// El descuento por estancia larga de la propiedad, leído de la base.
+    /// </summary>
+    /// <remarks>
+    /// Sin la caché del circuito a propósito: lo cambia quien opera desde la
+    /// pantalla de Propiedad, quizá en otra sesión, y el alta lo vuelve a
+    /// pedir al guardar para comprobar que no cambió entre cotizar y guardar.
+    /// Sin propiedad, ningún descuento.
+    /// </remarks>
+    public async Task<LongStayPolicy> GetLongStayPolicyAsync(CancellationToken ct = default)
+    {
+        if (_tenant.PropertyId is not { } propertyId)
+            return LongStayPolicy.None;
+
+        var row = await _db.Properties.AsNoTracking()
+            .Where(p => p.Id == propertyId)
+            .Select(p => new { p.LongStayMinNights, p.LongStayPercent })
+            .FirstOrDefaultAsync(ct);
+
+        return row is null ? LongStayPolicy.None : new LongStayPolicy(row.LongStayMinNights, row.LongStayPercent);
+    }
 
     /// <summary>
     /// Las reglas de tarifa vigentes para cotizar el alta.

@@ -62,7 +62,7 @@ public static class BookingPricing
             // El descuento por estancia larga viaja aparte del cupón porque no
             // tiene cupón que lo nombre. Sin él, la cotización que se acaba de
             // aceptar y la reserva que se guarda no valen lo mismo.
-            LongStayPercent = BookingQuoteEngine.LongStayPercentFor(quote.Nights),
+            LongStayPercent = quote.LongStayPercent,
 
             // Lo que se cobra cada noche y qué regla lo puso. Sin esto la
             // reserva guardaba la tarifa promedio en todas las noches con

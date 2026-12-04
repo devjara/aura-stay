@@ -8,7 +8,12 @@ public sealed class PropertyConfiguration : IEntityTypeConfiguration<Property>
 {
     public void Configure(EntityTypeBuilder<Property> b)
     {
-        b.ToTable("Properties", "core");
+        b.ToTable("Properties", "core", t =>
+        {
+            // Más de la mitad ya no es un descuento por estancia larga, es un error de dedo.
+            t.HasCheckConstraint("CK_Properties_LongStay",
+                "[LongStayPercent] >= 0 AND [LongStayPercent] <= 50 AND [LongStayMinNights] BETWEEN 2 AND 365");
+        });
 
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
@@ -20,6 +25,13 @@ public sealed class PropertyConfiguration : IEntityTypeConfiguration<Property>
         b.Property(x => x.DefaultLanguage).HasMaxLength(2).IsFixedLength().IsRequired();
         b.Property(x => x.TaxRatePercent).HasPrecision(5, 2);
         b.Property(x => x.DepositPercent).HasPrecision(5, 2);
+
+        // Por defecto, lo que el código cobraba antes de ser configurable: las
+        // propiedades existentes no cambian de precio con la migración.
+        // El centinela −1 hace que EF mande siempre el valor al insertar: sin él,
+        // un 0 (descuento apagado) se tomaría por «sin valor» y la base pondría 8.
+        b.Property(x => x.LongStayMinNights).HasDefaultValue(7).HasSentinel(-1);
+        b.Property(x => x.LongStayPercent).HasPrecision(5, 2).HasDefaultValue(8m).HasSentinel(-1m);
         b.Property(x => x.WhatsAppNumber).HasMaxLength(30);
 
         b.HasIndex(x => x.Slug).IsUnique();

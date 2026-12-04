@@ -2099,6 +2099,17 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<int>("LongStayMinNights")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(7);
+
+                    b.Property<decimal>("LongStayPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)")
+                        .HasDefaultValue(8m);
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -2130,7 +2141,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasIndex("Slug")
                         .IsUnique();
 
-                    b.ToTable("Properties", "core");
+                    b.ToTable("Properties", "core", t =>
+                        {
+                            t.HasCheckConstraint("CK_Properties_LongStay", "[LongStayPercent] >= 0 AND [LongStayPercent] <= 50 AND [LongStayMinNights] BETWEEN 2 AND 365");
+                        });
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertyModule", b =>

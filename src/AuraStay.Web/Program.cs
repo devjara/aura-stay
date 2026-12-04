@@ -433,15 +433,18 @@ builder.Services.AddScoped<IcalSyncService>();
             // resolver "quien cobra esta noche" se pregunta una vez por noche.
             builder.Services.AddScoped<RateRuleService>();
 
+            // Disponibilidad, Bloqueos manuales y el simulador de tarifas leen
+            // SQL: reservas por IBookingStore, bloqueos y retenciones web por
+            // ManualBlockStore. Los tres comparten AvailabilityService, así
+            // que un bloqueo liberado en una pantalla se ve en las otras.
+            builder.Services.AddScoped<ManualBlockStore>();
+            builder.Services.AddScoped<AvailabilityService>();
+            builder.Services.AddScoped<ManualBlockService>();
+
             // Los mocks siguen registrados porque no son solo datos de prueba:
-            // son el GENERADOR de la semilla. Lo que queda leyendo de ellos
-            // son Disponibilidad y Bloqueos manuales, que comparten el mismo
-            // almacen de bloqueos y por eso tienen que pasar juntas. Esas dos
-            // pantallas enseñan fechas que se recalculan en cada arranque, asi
-            // que se separan de Reservaciones un dia mas cada dia.
-            builder.Services.AddScoped<BookingMockService>();        // una copia por circuito
-            builder.Services.AddScoped<AvailabilityMockService>();   // depende del de reservas
-            builder.Services.AddScoped<ManualBlockMockService>();    // lee los bloqueos del de disponibilidad
+            // son el GENERADOR de la semilla. Ya no los lee ninguna pantalla.
+            builder.Services.AddScoped<BookingMockService>();
+            builder.Services.AddScoped<AvailabilityMockService>();
 
             // Ya no lo lee ninguna pantalla: Reglas de tarifa y Motor de
             // precios pasaron a RateRuleService. Se queda solo porque

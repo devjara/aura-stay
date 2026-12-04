@@ -31,6 +31,29 @@ public sealed record PricingQuote(
     /// El desglose noche a noche que suma <see cref="RoomSubtotal"/>.
     /// </summary>
     public IReadOnlyList<QuotedNight> NightRates { get; init; } = [];
+
+    /// <summary>El porcentaje por estancia larga que entró en <see cref="Discount"/>; 0 si no aplicó.</summary>
+    public decimal LongStayPercent { get; init; }
+}
+
+/// <summary>
+/// El descuento por estancia larga de la propiedad: desde cuántas noches y cuánto.
+/// </summary>
+/// <remarks>
+/// Lo administra quien opera la propiedad, en la pantalla de Propiedad
+/// (<c>core.Properties.LongStayMinNights</c> y <c>LongStayPercent</c>).
+/// Porcentaje 0 = apagado.
+/// </remarks>
+public sealed record LongStayPolicy(int MinNights, decimal Percent)
+{
+    /// <summary>Sin descuento.</summary>
+    public static readonly LongStayPolicy None = new(0, 0m);
+
+    /// <summary>Lo que el código cobraba antes de que fuera configurable: 8 % desde 7 noches.</summary>
+    public static readonly LongStayPolicy Legacy = new(7, 8m);
+
+    public decimal PercentFor(int nights) =>
+        Percent > 0m && MinNights > 0 && nights >= MinNights ? Percent : 0m;
 }
 
 /// <summary>
@@ -60,17 +83,6 @@ public static class BookingQuoteEngine
 {
     /// <summary>Lo que se anota en una noche que no cubre ninguna regla.</summary>
     public const string BaseRateName = "Tarifa Base";
-
-    /// <summary>
-    /// El descuento por estancia larga que corresponde a esas noches.
-    /// </summary>
-    /// <remarks>
-    /// Sigue siendo una constante del código, no una columna: 8 % desde siete
-    /// noches. Se conserva tal cual estaba para no cambiar precios sin que lo
-    /// decida gerencia; pasarlo a la propiedad o a las reglas es una decisión
-    /// pendiente, anotada en la bitácora.
-    /// </remarks>
-    public static decimal LongStayPercentFor(int nights) => nights >= 7 ? 8m : 0m;
 
     /// <summary>
     /// Las tarifas noche a noche de una estancia.
@@ -106,7 +118,8 @@ public static class BookingQuoteEngine
         DateOnly? checkOut,
         IReadOnlyList<BookingAddon> addons,
         decimal couponPercent,
-        decimal taxRate)
+        decimal taxRate,
+        LongStayPolicy longStay)
     {
         if (unit is null || checkIn is null || checkOut is null)
             return PricingQuote.Empty;
@@ -118,7 +131,7 @@ public static class BookingQuoteEngine
         var roomSubtotal = Math.Round(lines.Sum(l => l.Rate), 2);
         var ratePerNight = Math.Round(roomSubtotal / lines.Count, 2);
 
-        var longStayPercent = LongStayPercentFor(lines.Count);
+        var longStayPercent = longStay.PercentFor(lines.Count);
         var discount = Math.Round(roomSubtotal * ((longStayPercent + couponPercent) / 100m), 2);
 
         var addonsTotal = addons.Sum(a => a.Total);
@@ -134,7 +147,8 @@ public static class BookingQuoteEngine
             taxes,
             taxableBase + taxes)
         {
-            NightRates = lines
+            NightRates = lines,
+            LongStayPercent = longStayPercent
         };
     }
 }

@@ -260,7 +260,7 @@
 }
 
 @code {
-    private static readonly BlockKind[] Kinds = Enum.GetValues<BlockKind>();
+    private static readonly BlockKind[] Kinds = BlockKindRules.Selectable;
 
     [Parameter]
     public bool IsOpen { get; set; }

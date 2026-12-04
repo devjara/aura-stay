@@ -53,6 +53,12 @@ public sealed record PropertySettings
     /// <summary>Anticipo sugerido en por ciento, ej. <c>30.00</c>.</summary>
     public required decimal DepositPercent { get; init; }
 
+    /// <summary>Desde cuántas noches aplica el descuento por estancia larga.</summary>
+    public int LongStayMinNights { get; init; } = 7;
+
+    /// <summary>Descuento por estancia larga en por ciento. 0 = apagado.</summary>
+    public decimal LongStayPercent { get; init; } = 8m;
+
     // ───────────────────────── Contacto ─────────────────────────
 
     public bool WhatsAppEnabled { get; init; }
@@ -142,6 +148,12 @@ public static class AppliedFields
 
     /// <summary>El anticipo sugerido del alta de reservas.</summary>
     public const string DepositState = Live;
+
+    /// <summary>
+    /// El descuento por estancia larga del alta de reservas. El servidor lo
+    /// vuelve a comprobar al guardar.
+    /// </summary>
+    public const string LongStayState = Live;
 
     /// <summary>El horario de la casa, que resuelve las reservas sin hora pactada.</summary>
     public const string TimesState = Live;

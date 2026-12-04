@@ -2050,3 +2050,57 @@ apartado 60.
 demostración y de ids `int`. Las reglas que probabas siguen cubiertas (estado,
 máximo con cero, ponderación y trimestral). Además hay 9 pruebas SQL nuevas en
 `StaffGoalStoreSqlTests`.
+
+## Descuento por estancia larga y Disponibilidad en SQL · Backend · 3 de diciembre de 2026 (noche)
+
+Para Codex. Detalle en el apartado 61 de
+[`aurastayprogress.md`](aurastayprogress.md).
+
+**Propiedad (`/hospitality/properties`):**
+
+- Dos campos nuevos en Operación:
+  - `pr-longstay`: porcentaje, 0–50; 0 lo apaga;
+  - `pr-longstay-nights`: desde N noches, 2–365.
+- `PropertySettings` y `PropertyDraft` traen `LongStayMinNights` y
+  `LongStayPercent`.
+- `PropertyService.AccessAsync()` devuelve `(CanEdit, CanEditDiscount)`:
+  - sin *Unidades · editar* la página es de solo lectura;
+  - sin *Tarifas · editar*, el descuento queda deshabilitado.
+- **El estilo de esos dos campos es tuyo.**
+
+**Alta de reservas:**
+
+- `BookingQuoteEngine.Quote(...)` lleva un último parámetro
+  `LongStayPolicy`. Se pide con `BookingService.GetLongStayPolicyAsync()`.
+- `PricingQuote.LongStayPercent` da el porcentaje aplicado. El modal ya
+  muestra «(estancia larga −X %)».
+- Si gerencia cambia el descuento entre cotizar y guardar, `CreateAsync`
+  rechaza con un mensaje que sale en el aviso del modal.
+
+**Disponibilidad y Bloqueos manuales:**
+
+- Inyecta **`AvailabilityService`** en lugar de `AvailabilityMockService`. La
+  misma API y además:
+  - `LoadAsync()`, a llamar al abrir;
+  - `CanEditAsync()`;
+  - `ReleaseBlockAsync` devuelve `bool`;
+  - `UpdateBlockAsync` devuelve `BlockBatchResult`.
+- Las reservas van por `IBookingStore`. `BookingMockService` ya no lo usa
+  ninguna pantalla.
+- `ManualBlockService` sustituye a `ManualBlockMockService` (borrado), con la
+  misma API más `LoadAsync()` y `CanEditAsync()`.
+- **Motivo nuevo `BlockKind.ExternalIcal`** («Calendario de OTA», icono
+  `ti ti-calendar-share`). Para los selectores usa `BlockKindRules.Selectable`,
+  que lo excluye. Esos bloqueos no se editan ni se liberan: hoy la página avisa
+  con un banner. Si quieres, deshabilita ahí los botones Editar/Liberar de la
+  tabla.
+- Sin *Reservas · editar* se esconden «Nuevo bloqueo» y «Liberar fechas».
+- Errores nuevos que pueden salir en el banner: sin permiso, bloqueo externo y
+  «No se pudo liberar el bloqueo».
+
+**Pruebas:**
+
+- `ManualBlockServiceTests` se partió en dos:
+  - `ManualBlockRulesTests`, puras;
+  - `ManualBlockStoreSqlTests`, SQL.
+- Las reglas que cubría siguen cubiertas.

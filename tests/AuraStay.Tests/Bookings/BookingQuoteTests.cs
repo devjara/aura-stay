@@ -68,8 +68,9 @@ public class BookingQuoteTests
         };
 
     private static PricingQuote Quote(IReadOnlyList<RateRule> rules, int nights, decimal couponPercent = 0m,
-        IReadOnlyList<BookingAddon>? addons = null, decimal taxRate = 0.16m) =>
-        BookingQuoteEngine.Quote(rules, Loft, Monday, Monday.AddDays(nights), addons ?? [], couponPercent, taxRate);
+        IReadOnlyList<BookingAddon>? addons = null, decimal taxRate = 0.16m, LongStayPolicy? longStay = null) =>
+        BookingQuoteEngine.Quote(rules, Loft, Monday, Monday.AddDays(nights), addons ?? [], couponPercent, taxRate,
+            longStay ?? LongStayPolicy.Legacy);
 
     // ─────────────────────────────── las reglas ───────────────────────────────
 
@@ -199,7 +200,7 @@ public class BookingQuoteTests
         var quote = Quote(Rules, 7);
         var draft = Borrador(7, [], null, quote);
 
-        Assert.Equal(8m, BookingQuoteEngine.LongStayPercentFor(7));
+        Assert.Equal(8m, LongStayPolicy.Legacy.PercentFor(7));
         Assert.Equal(8m, draft.LongStayPercent);
         Assert.True(draft.DiscountAmount > 0m);
         Assert.Equal(quote.Total, draft.Total);
@@ -208,13 +209,40 @@ public class BookingQuoteTests
     [Fact]
     public void Six_nights_get_no_long_stay_discount()
     {
-        Assert.Equal(0m, BookingQuoteEngine.LongStayPercentFor(6));
+        Assert.Equal(0m, LongStayPolicy.Legacy.PercentFor(6));
 
         var draft = Borrador(6, [], null, Quote(Rules, 6));
 
         Assert.Equal(0m, draft.LongStayPercent);
         Assert.False(draft.HasNonCouponDiscount);
         Assert.Equal(0m, draft.DiscountAmount);
+    }
+
+    /// <summary>
+    /// El descuento lo fija quien opera: otro porcentaje y otro umbral cotizan distinto.
+    /// </summary>
+    [Fact]
+    public void The_property_policy_sets_the_long_stay_discount()
+    {
+        var policy = new LongStayPolicy(MinNights: 4, Percent: 10m);
+
+        var four = Quote(Rules, 4, longStay: policy);
+        var three = Quote(Rules, 3, longStay: policy);
+
+        Assert.Equal(10m, four.LongStayPercent);
+        Assert.Equal(Math.Round(four.RoomSubtotal * 0.10m, 2), four.Discount);
+        Assert.Equal(0m, three.LongStayPercent);
+        Assert.Equal(10m, Borrador(4, [], null, four).LongStayPercent);
+    }
+
+    /// <summary>Con porcentaje 0 el descuento queda apagado, por largas que sean las noches.</summary>
+    [Fact]
+    public void A_zero_percent_policy_turns_the_discount_off()
+    {
+        var quote = Quote(Rules, 30, longStay: new LongStayPolicy(7, 0m));
+
+        Assert.Equal(0m, quote.LongStayPercent);
+        Assert.Equal(0m, quote.Discount);
     }
 
     /// <summary>

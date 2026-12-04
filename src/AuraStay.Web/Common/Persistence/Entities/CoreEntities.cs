@@ -22,6 +22,14 @@ public class Property
     public decimal TaxRatePercent { get; set; }
 
     public decimal DepositPercent { get; set; }
+
+    /// <summary>Desde cuántas noches aplica el descuento por estancia larga.</summary>
+    public int LongStayMinNights { get; set; } = 7;
+
+    /// <summary>Descuento por estancia larga en por ciento, ej. <c>8.00</c>. 0 = apagado.</summary>
+    /// <remarks>Lo administra quien opera la propiedad. No toca reservas ya guardadas.</remarks>
+    public decimal LongStayPercent { get; set; } = 8m;
+
     public bool WhatsAppEnabled { get; set; }
     public string? WhatsAppNumber { get; set; }
     public TimeOnly CheckInTime { get; set; }

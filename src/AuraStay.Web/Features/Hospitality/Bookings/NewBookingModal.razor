@@ -407,7 +407,7 @@
                                                 @if (_quote.Discount > 0)
                                                 {
                                                     <li class="d-flex justify-content-between mb-2 text-success">
-                                                        <span>Descuentos</span>
+                                                        <span>Descuentos@(_quote.LongStayPercent > 0 ? $" (estancia larga −{_quote.LongStayPercent:0.##} %)" : "")</span>
                                                         <span>−@Money.FormatExact(_quote.Discount)</span>
                                                     </li>
                                                 }
@@ -619,6 +619,9 @@
     private PricingQuote _quote = PricingQuote.Empty;
     private IReadOnlyList<AuraStay.Web.Features.Hospitality.RateRules.Models.RateRule>? _rateRules;
     private decimal _taxRate = 0.16m;
+
+    // El que administra quien opera, en la pantalla de Propiedad.
+    private LongStayPolicy _longStay = LongStayPolicy.None;
     private string? _pricingError;
 
     /// <summary>Noches que fijó una regla y no la tarifa base, para explicarlas.</summary>
@@ -689,6 +692,7 @@
                 {
                     _rateRules = await PricingSource.GetRateRulesAsync();
                     _taxRate = await PricingSource.GetTaxRateAsync();
+                    _longStay = await PricingSource.GetLongStayPolicyAsync();
                     _pricingError = null;
                 }
                 catch (Exception)
@@ -1023,7 +1027,8 @@
                 _draft.CheckOut,
                 SelectedAddons(),
                 ResolvedCoupon?.Percent ?? 0m,
-                _taxRate);
+                _taxRate,
+                _longStay);
 
         // El anticipo sugerido sale de la propiedad, no de una constante.
         if (_draft.RegisterDeposit && _quote.IsValid)

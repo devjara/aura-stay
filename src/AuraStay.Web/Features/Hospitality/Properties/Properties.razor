@@ -252,6 +252,51 @@ else
                                 </div>
                             </div>
 
+                            <div class="col-md-3 col-6">
+                                <label class="form-label fs-12" for="pr-longstay">Descuento por estancia larga</label>
+                                <div class="input-group">
+                                    <input type="number" id="pr-longstay" class="form-control"
+                                           min="0" max="50" step="0.01"
+                                           aria-label="Porcentaje de descuento por estancia larga"
+                                           disabled="@(!_canEditDiscount)"
+                                           @key="@($"pr-longstay-{_numberGeneration}")"
+                                           value="@_form.LongStayPercent"
+                                           @onchange="OnLongStayPercentChanged" />
+                                    <span class="input-group-text">%</span>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3 col-6">
+                                <label class="form-label fs-12" for="pr-longstay-nights">Desde</label>
+                                <div class="input-group">
+                                    <input type="number" id="pr-longstay-nights" class="form-control"
+                                           min="2" max="365" step="1"
+                                           aria-label="Noches mínimas para el descuento por estancia larga"
+                                           disabled="@(!_canEditDiscount)"
+                                           @key="@($"pr-longstay-nights-{_numberGeneration}")"
+                                           value="@_form.LongStayMinNights"
+                                           @onchange="OnLongStayNightsChanged" />
+                                    <span class="input-group-text">noches</span>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6 d-flex align-items-end">
+                                <span class="text-muted fs-11">
+                                    @if (_form.LongStayPercent <= 0)
+                                    {
+                                        <span>Descuento por estancia larga <strong>apagado</strong>.</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Las altas de <strong>@_form.LongStayMinNights noches o más</strong> llevan −@_form.LongStayPercent.ToString("0.##", CultureInfo.InvariantCulture) % sobre el hospedaje, sumado al cupón.</span>
+                                    }
+                                    @if (!_canEditDiscount)
+                                    {
+                                        <span class="d-block">Cambiarlo pide <em>Tarifas · editar</em>.</span>
+                                    }
+                                </span>
+                            </div>
+
                             <div class="col-12">
                                 <span class="text-muted fs-11">
                                     <i class="ti ti-info-circle me-1"></i>
@@ -320,12 +365,12 @@ else
 
                 <div class="d-flex justify-content-end align-items-center gap-2 mt-3 mb-4">
                     <button type="button" class="btn btn-light border d-inline-flex align-items-center"
-                            disabled="@(!IsDirty || _saving)"
+                            disabled="@(!IsDirty || _saving || !_canEdit)"
                             @onclick="Revert">
                         Descartar cambios
                     </button>
                     <button type="submit" class="btn btn-primary d-inline-flex align-items-center"
-                            disabled="@(!IsDirty || _saving)">
+                            disabled="@(!IsDirty || _saving || !_canEdit)">
                         @if (_saving)
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status"></span>
@@ -371,8 +416,13 @@ else
     /// </remarks>
     private bool IsDirty => _saved is { } saved && _form is { } form && !form.Matches(saved);
 
+    // Solo para no ofrecer lo que va a fallar: el servicio lo vuelve a comprobar al guardar.
+    private bool _canEdit;
+    private bool _canEditDiscount;
+
     protected override async Task OnInitializedAsync()
     {
+        (_canEdit, _canEditDiscount) = await Store.AccessAsync();
         _saved = await Store.GetAsync();
         _form = _saved is null ? null : PropertyForm.From(_saved);
         _loading = false;
@@ -451,6 +501,19 @@ else
     /// más no deje el campo en un estado que el servicio luego niegue sin que
     /// se vea por qué.
     /// </remarks>
+    private void OnLongStayPercentChanged(ChangeEventArgs e)
+    {
+        _form!.LongStayPercent = Math.Min(50m, ClampPercent(e.Value?.ToString(), _form.LongStayPercent));
+        _numberGeneration++;
+    }
+
+    private void OnLongStayNightsChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var nights))
+            _form!.LongStayMinNights = Math.Clamp(nights, 2, 365);
+        _numberGeneration++;
+    }
+
     private static decimal ClampPercent(string? raw, decimal fallback) =>
         decimal.TryParse(raw, NumberStyles.Number, CultureInfo.InvariantCulture, out var value)
             ? Math.Clamp(Math.Round(value, 2), 0m, 100m)
@@ -581,6 +644,10 @@ else
 
         public decimal DepositPercent { get; set; }
 
+        public int LongStayMinNights { get; set; } = 7;
+
+        public decimal LongStayPercent { get; set; } = 8m;
+
         public bool WhatsAppEnabled { get; set; }
 
         public string? WhatsAppNumber { get; set; }
@@ -596,6 +663,8 @@ else
             CheckOutTime = s.CheckOutTime,
             TaxRatePercent = s.TaxRatePercent,
             DepositPercent = s.DepositPercent,
+            LongStayMinNights = s.LongStayMinNights,
+            LongStayPercent = s.LongStayPercent,
             WhatsAppEnabled = s.WhatsAppEnabled,
             WhatsAppNumber = s.WhatsAppNumber
         };
@@ -611,7 +680,9 @@ else
             TaxRatePercent: TaxRatePercent,
             DepositPercent: DepositPercent,
             WhatsAppEnabled: WhatsAppEnabled,
-            WhatsAppNumber: string.IsNullOrWhiteSpace(WhatsAppNumber) ? null : WhatsAppNumber);
+            WhatsAppNumber: string.IsNullOrWhiteSpace(WhatsAppNumber) ? null : WhatsAppNumber,
+            LongStayMinNights: LongStayMinNights,
+            LongStayPercent: LongStayPercent);
 
         /// <summary>Lo que el resumen de la derecha pinta mientras se teclea.</summary>
         public PropertySettings ToSettings(Guid id) => new()
@@ -626,6 +697,8 @@ else
             CheckOutTime = CheckOutTime,
             TaxRatePercent = TaxRatePercent,
             DepositPercent = DepositPercent,
+            LongStayMinNights = LongStayMinNights,
+            LongStayPercent = LongStayPercent,
             WhatsAppEnabled = WhatsAppEnabled,
             WhatsAppNumber = WhatsAppNumber
         };
@@ -641,6 +714,8 @@ else
             && CheckOutTime == s.CheckOutTime
             && TaxRatePercent == s.TaxRatePercent
             && DepositPercent == s.DepositPercent
+            && LongStayMinNights == s.LongStayMinNights
+            && LongStayPercent == s.LongStayPercent
             && WhatsAppEnabled == s.WhatsAppEnabled
             && (WhatsAppNumber ?? "") == (s.WhatsAppNumber ?? "");
     }

@@ -84,6 +84,44 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
             .AnyAsync(b => b.Unit!.Name == unit.Name && b.CheckIn == checkIn));
     }
 
+    /// <summary>
+    /// Si quien opera cambia el descuento por estancia larga entre cotizar y
+    /// guardar, el alta se niega en vez de guardar un descuento que ya no existe.
+    /// </summary>
+    [Fact]
+    public async Task A_long_stay_discount_changed_after_quoting_refuses_the_booking()
+    {
+        var checkIn = FarAway(40);
+        var (unit, _) = await RuleAsync(checkIn, checkIn.AddDays(1), 2_500m);
+
+        await using var db = database.CreateContext();
+        var service = Service(db);
+        var draft = await DraftAsync(service, db, unit, checkIn, checkIn.AddDays(8));
+        Assert.True(draft.LongStayPercent > 0m);
+
+        decimal original;
+        await using (var other = database.CreateContext())
+        {
+            var property = await other.Properties.SingleAsync(p => p.Id == SeedIds.Property);
+            original = property.LongStayPercent;
+            property.LongStayPercent = original + 2m;
+            await other.SaveChangesAsync();
+        }
+
+        try
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateAsync(draft));
+            Assert.Contains("estancia larga", error.Message);
+        }
+        finally
+        {
+            await using var restore = database.CreateContext();
+            var property = await restore.Properties.SingleAsync(p => p.Id == SeedIds.Property);
+            property.LongStayPercent = original;
+            await restore.SaveChangesAsync();
+        }
+    }
+
     // ─────────────────────────────── ayudas ───────────────────────────────
 
     private static BookingService Service(AppDbContext db)
@@ -137,7 +175,8 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
         DateOnly checkIn, DateOnly checkOut)
     {
         var tax = await service.GetTaxRateAsync();
-        var quote = BookingQuoteEngine.Quote(await service.GetRateRulesAsync(), unit, checkIn, checkOut, [], 0m, tax);
+        var quote = BookingQuoteEngine.Quote(await service.GetRateRulesAsync(), unit, checkIn, checkOut, [], 0m, tax,
+            await service.GetLongStayPolicyAsync());
 
         return new Booking
         {

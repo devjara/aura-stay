@@ -128,6 +128,13 @@ escribe Usuarios y roles.
 | `CheckInTime` | `TimeOnly` | NOT NULL | Ej. `15:00` |
 | `CheckOutTime` | `TimeOnly` | NOT NULL | Ej. `12:00` |
 | `IsActive` | `bool` | NOT NULL | Estado de la propiedad |
+| `LongStayMinNights` | `int` | NOT NULL, default `7`, 2–365 | Noches desde las que aplica el descuento por estancia larga |
+| `LongStayPercent` | `decimal(5,2)` | NOT NULL, default `8.00`, 0–50 | Descuento por estancia larga sobre el hospedaje; `0` lo apaga |
+
+`CK_Properties_LongStay` acota las dos columnas. Las escribe la pantalla
+Propiedad: los ajustes piden *Unidades · editar* y el descuento además
+*Tarifas · editar*. El alta de reservas lo vuelve a leer al guardar y rechaza
+una cotización hecha con otro porcentaje.
 
 ### `core.PropertyModules` *(Feature flags normalizados por cliente)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |

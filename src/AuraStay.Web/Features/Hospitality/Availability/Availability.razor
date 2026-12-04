@@ -1,8 +1,7 @@
 @page "/hospitality/availability"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
 @using AuraStay.Web.Features.Hospitality.Properties.Services
-@inject AvailabilityMockService Store
-@inject BookingMockService Bookings
+@inject AvailabilityService Store
 @inject PropertyService Property
 @inject IBookingStore BookingStore
 @*
@@ -93,7 +92,7 @@ else
                     WhatsAppEnabled="WhatsAppEnabled" />
 
 <NewBookingModal IsOpen="_showNewBooking"
-                 Units="Bookings.Units"
+                 Units="Store.Units"
                  AvailableAddons="_addons"
                  Preset="_bookingPreset"
                  OnClose="CloseNewBooking"
@@ -150,10 +149,13 @@ else
                             @onclick="() => _blockDetail = null">
                         Cerrar
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-danger"
-                            @onclick="() => ReleaseBlockAsync(block)">
-                        <i class="ti ti-lock-open me-1"></i>Liberar fechas
-                    </button>
+                    @if (_canEdit && block.Kind != BlockKind.ExternalIcal)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                @onclick="() => ReleaseBlockAsync(block)">
+                            <i class="ti ti-lock-open me-1"></i>Liberar fechas
+                        </button>
+                    }
                 </div>
             </div>
         </div>
@@ -165,18 +167,15 @@ else
     /// Switch <c>whatsapp_enabled</c> de la propiedad, igual que en Reservaciones.
     /// </summary>
     /// <remarks>
-    /// Sale de <c>PropertyService</c> y no del mock que sirve a esta pantalla:
-    /// el ajuste vive en <c>core.Properties</c>, que ya está en SQL, aunque
-    /// las reservas y los bloqueos de esta vista sigan en memoria. Leerlo del
-    /// mock obligaría a inventarle una propiedad que no tiene.
+    /// Sale de <c>PropertyService</c>: el ajuste vive en <c>core.Properties</c>.
     /// </remarks>
     private bool WhatsAppEnabled { get; set; } = true;
 
-    /// <summary>
-    /// Quién firma los bloqueos creados desde aquí. Hardcodeado mientras no
-    /// haya autenticación: en cuanto la haya, sale del usuario de la sesión.
-    /// </summary>
-    private const string CurrentStaff = "Recepción";
+    /// <summary>Se ignora: el servidor firma con el usuario de la sesión.</summary>
+    private const string CurrentStaff = "";
+
+    // Solo para no ofrecer lo que va a fallar: el servidor lo vuelve a comprobar.
+    private bool _canEdit;
 
     private AvailabilityFilter _filter = new();
     private TapeChartData _data = TapeChartData.Empty;
@@ -210,6 +209,18 @@ else
             Size = WindowSize.Fortnight
         };
 
+        try
+        {
+            await Store.LoadAsync();
+            _canEdit = await Store.CanEditAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            _banner = new Banner(ex.Message, "danger", "ti ti-alert-triangle");
+            _loading = false;
+            return;
+        }
+
         _addons = await BookingStore.GetAddonsAsync();
 
         // Sin propiedad en la sesión se deja encendido, que es como venía
@@ -242,7 +253,7 @@ else
     private async Task OpenDetailAsync(Guid bookingId)
     {
         CloseAllOverlays();
-        _selected = Bookings.FindById(bookingId);
+        _selected = await BookingStore.FindByIdAsync(bookingId);
 
         // Abrir el detalle de algo que ya no está sería peor que no abrir nada.
         if (_selected is null)
@@ -374,7 +385,13 @@ else
         _blockDetail = null;
 
         if (!await Store.ReleaseBlockAsync(block.Id))
+        {
+            _banner = new Banner(
+                _canEdit ? "No se pudo liberar el bloqueo. Se recargó el calendario." : AvailabilityService.NoEditMessage,
+                "warning", "ti ti-alert-triangle");
+            await ReloadAsync();
             return;
+        }
 
         _banner = new Banner(
             $"{block.UnitName} vuelve a estar disponible desde el "
@@ -386,7 +403,13 @@ else
 
     private async Task ApplyTransitionAsync((Booking Booking, BookingStatus Target) args)
     {
-        var updated = await Bookings.TransitionAsync(args.Booking.Id, args.Target);
+        Booking? updated;
+        try { updated = await BookingStore.TransitionAsync(args.Booking.Id, args.Target); }
+        catch (InvalidOperationException ex)
+        {
+            _banner = new Banner(ex.Message, "warning", "ti ti-alert-triangle");
+            return;
+        }
         if (updated is null)
             return;
 
@@ -404,8 +427,17 @@ else
     private async Task RegisterPaymentAsync(
         (Booking Booking, decimal Amount, PaymentMethod Method, string? Reference) args)
     {
-        var updated = await Bookings.RegisterPaymentAsync(
-            args.Booking.Id, args.Amount, args.Method, args.Reference);
+        Booking? updated;
+        try
+        {
+            updated = await BookingStore.RegisterPaymentAsync(
+                args.Booking.Id, args.Amount, args.Method, args.Reference);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _banner = new Banner(ex.Message, "warning", "ti ti-alert-triangle");
+            return;
+        }
 
         if (updated is null)
             return;
@@ -432,12 +464,23 @@ else
     private async Task<NewBookingModal.CreateOutcome> CreateBookingAsync(
         NewBookingModal.NewBookingResult result)
     {
-        var created = await Bookings.CreateAsync(result.Booking);
-
-        if (result.Deposit is { } deposit)
+        // Ahora sí se guarda en SQL, por el mismo BookingService que
+        // Reservaciones: con sus comprobaciones de disponibilidad, tarifas y
+        // descuento. Sus negativas vuelven al modal, que sigue abierto.
+        Booking created;
+        try
         {
-            created = await Bookings.RegisterPaymentAsync(
-                created.Id, deposit.Amount, deposit.Method, reference: null) ?? created;
+            created = await BookingStore.CreateAsync(result.Booking);
+
+            if (result.Deposit is { } deposit)
+            {
+                created = await BookingStore.RegisterPaymentAsync(
+                    created.Id, deposit.Amount, deposit.Method, reference: null) ?? created;
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            return NewBookingModal.CreateOutcome.Failed(ex.Message);
         }
 
         CloseNewBooking();

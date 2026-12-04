@@ -1,13 +1,13 @@
 # AuraStay — Progreso
 
-**Última sesión:** 3 de diciembre de 2026 (noche), apartado 60 · metas del personal en SQL, asignadas desde arriba · 1399/1399 pruebas
+**Última sesión:** 3 de diciembre de 2026 (noche), apartado 61 · descuento por estancia larga administrado por la propiedad y Disponibilidad en SQL · 1405/1405 pruebas
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** compila con 0 errores y 0 warnings · **1399/1399 tests**, con SQL Server real en las pruebas (LocalDB) · migración `StaffGoals` aplicada a la base de desarrollo
-**Dónde empezar:** el apartado 60 y su lista de pendientes. Para conectar
+**Estado al cierre:** compila con 0 errores y 0 warnings · **1405/1405 tests**, con SQL Server real en las pruebas (LocalDB) · migración `PropertyLongStay` aplicada a la base de desarrollo
+**Dónde empezar:** el apartado 61 y su lista de pendientes. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
-SQL. Disponibilidad y Offline siguen sobre mock.
+SQL, y también Disponibilidad y Bloqueos manuales. Offline sigue sobre mock.
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -129,7 +129,8 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 3 de diciembre de 2026 | 56 · Pedidos en SQL, cargo al folio y campana sin conflictos · 57 · Pendientes por mano | `aad745e`, `f3d9802` |
 | 3 de diciembre de 2026 (tarde) | 58 · SQL Server en las pruebas, cortes de caja, conteo físico, anulación de entregas y aviso al pedido exacto | `75a7eee` |
 | 3 de diciembre de 2026 (noche) | 59 · El alta cotiza con las reglas de tarifa · Reportes sin choques de contexto · Pestañas, metas y gráficas de Codex | `84e0b18` |
-| 3 de diciembre de 2026 (noche) | 60 · Metas del personal en SQL: asignadas por gerencia, con permisos en el servidor | Ver `git log` |
+| 3 de diciembre de 2026 (noche) | 60 · Metas del personal en SQL: asignadas por gerencia, con permisos en el servidor | `99655f3` |
+| 3 de diciembre de 2026 (noche) | 61 · Descuento por estancia larga en la propiedad · Disponibilidad y Bloqueos manuales en SQL | Ver `git log` |
 
 ---
 
@@ -6106,3 +6107,99 @@ Comprobación de idioma limpia.
    cuadrados» de quien abrió el turno), se puede añadir después como
    *sugerencia* de avance. El objetivo y la última palabra siguen siendo de
    gerencia.
+
+## 61. El descuento por estancia larga lo administra la propiedad; Disponibilidad en SQL
+
+El usuario resolvió el 60.6 así: «esos descuentos los administra el que va a
+operar», y pidió atender también el mock de Disponibilidad.
+
+### 61.1 Descuento por estancia larga
+
+- **Dos columnas en `core.Properties`** (migración `PropertyLongStay`):
+  `LongStayMinNights` (2–365, default 7) y `LongStayPercent` (0–50, default
+  8). El check `CK_Properties_LongStay` las acota. Con el default, nada
+  cambia para la propiedad sembrada. `0` apaga el descuento. El sentinel de EF
+  (`-1`) evita que guardar un 0 se confunda con «sin valor».
+- **`LongStayPolicy(MinNights, Percent)`** sustituye a `LongStayPercentFor`, que
+  tenía el 8 % fijo. `BookingQuoteEngine.Quote` la recibe como último
+  parámetro, y `PricingQuote.LongStayPercent` dice qué porcentaje se aplicó.
+- **Pantalla Propiedad:** dos campos nuevos en Operación, «Descuento por
+  estancia larga» y «Desde N noches».
+- **Permisos en el servidor.** Hasta ahora `PropertyService.SaveAsync` no
+  comprobaba nada:
+  - guardar pide *Unidades · editar*;
+  - cambiar el descuento pide además *Tarifas · editar*;
+  - la pantalla deshabilita lo que el perfil no puede tocar.
+- **El alta vuelve a comprobarlo.** `BookingService.CreateAsync` lee la
+  política fresca de la base. Si difiere de la cotizada, rechaza: «El descuento
+  por estancia larga de la propiedad cambió desde que se cotizó esta reserva».
+  Es la misma idea que las tarifas por noche del 59.
+
+### 61.2 Disponibilidad y Bloqueos manuales en SQL
+
+- **`ManualBlockStore`** (con fábrica de contextos y `propertyId` explícito)
+  lee y escribe `core.ManualBlocks`. Los conflictos se buscan en tres sitios:
+  - reservas vivas (Pending, Confirmed, CheckedIn), con su folio;
+  - otros bloqueos;
+  - retenciones web sin caducar en `core.BookingLocks`.
+
+  El alta en lote es serializable y todo-o-nada. Liberar sigue la tabla de
+  `staydatabase.md`: en curso se acorta a hoy y se marca `ReleasedAtUtc`;
+  lo demás se borra. Todo queda en la bitácora (módulo `bookings`).
+- **`AvailabilityService`** reúne en la sesión el store de reservas
+  (`IBookingStore`, SQL) y el de bloqueos. Pide *Reservas · ver* y, para
+  escribir, *Reservas · editar*. El autor del bloqueo es el usuario de la
+  sesión: se acabó el «Recepción» fijo.
+- **`TapeChartBuilder`** es la construcción del tape chart sacada del mock a
+  una función estática. La usan el servicio real y el mock (que se queda para
+  el seeder y sus pruebas).
+- **`ManualBlockService`** mantiene la API de la pantalla. Su orden, filtro y
+  KPIs están en `ManualBlockRules`, que son funciones puras.
+  `ManualBlockMockService` se borró.
+- **El alta de reservas desde el calendario ya llega a SQL**, por
+  `IBookingStore.CreateAsync`. Pasa por las mismas comprobaciones que
+  Reservaciones (disponibilidad, tarifas, descuento) y sus negativas vuelven al
+  modal. Las transiciones y pagos desde el panel también van a SQL.
+- **Motivo nuevo `BlockKind.ExternalIcal`** («Calendario de OTA»), para lo que
+  traiga la sincronización iCal:
+  - no se ofrece en el modal (`BlockKindRules.Selectable`);
+  - no se edita ni se libera a mano (`ManualBlockStore.ExternalMessage`).
+- **Tarifas** consulta la ocupación real. Quien ve Tarifas sin permiso de
+  Reservas cotiza igual, solo que sin el aviso de ocupación.
+
+### 61.3 Comprobación
+
+**1405/1405 pruebas**, 0 warnings, comprobación de idioma limpia.
+
+- `BookingQuoteTests`: política de la propiedad, y 0 % que apaga.
+- `BookingCreateSqlTests`: descuento cambiado tras cotizar → rechazo.
+- `ManualBlockRulesTests` (puras): orden, alcance por defecto, KPIs, semilla,
+  y que ExternalIcal no se pueda elegir.
+- `ManualBlockStoreSqlTests` (15, LocalDB):
+  - lote completo;
+  - todo-o-nada;
+  - entradas inválidas;
+  - choque con reserva (con folio);
+  - retención viva sí, caducada no;
+  - alargar sin chocar consigo mismo;
+  - editar campos;
+  - editar sobre una reserva;
+  - inexistente;
+  - liberar en curso, futuro, finalizado e inexistente;
+  - ExternalIcal intocable;
+  - otra propiedad.
+
+En el navegador (localhost:5152):
+
+- Se guardó 10 % desde 5 noches en Propiedad y quedó en SQL. Después se volvió
+  a 8 % / 7 en la base de desarrollo.
+- Desde Disponibilidad se creó un bloqueo, que llegó a `core.ManualBlocks`
+  con la bitácora, y se liberó desde el panel.
+- Bloqueos manuales lista lo de SQL.
+
+### 61.4 Lo que queda
+
+1. La sincronización iCal todavía no escribe bloqueos `ExternalIcal`: el motivo
+   y sus reglas ya están listos para cuando lo haga.
+2. Offline sigue en mock.
+3. Catálogo propio de servicios, sin prisa.
