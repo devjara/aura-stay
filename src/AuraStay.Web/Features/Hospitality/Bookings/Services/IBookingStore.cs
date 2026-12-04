@@ -102,8 +102,14 @@ public interface IBookingStore
     /// <summary>
     /// Da de alta la reserva del borrador y le asigna id y código.
     /// </summary>
+    /// <exception cref="QuoteOutdatedException">
+    /// Si desde que se cotizó cambiaron las tarifas, el descuento por estancia
+    /// larga o el impuesto. Hereda de <see cref="InvalidOperationException"/>;
+    /// atrápese antes para poder volver a cotizar.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
-    /// Si la sesión no tiene propiedad, o si la unidad del borrador no existe.
+    /// Si la sesión no tiene propiedad, si la unidad del borrador no existe o
+    /// si las fechas chocan con otra reserva o un bloqueo.
     /// </exception>
     Task<Booking> CreateAsync(Booking draft, CancellationToken ct = default);
 }

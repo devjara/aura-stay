@@ -31,13 +31,11 @@
                 </li>
             }
 
-            @if (Quote.Discount > 0m && Quote.Coupon is { } applied)
+            @if (Quote.Discount > 0m)
             {
+                @* Estancia larga, cupón o los dos: los mismos que descuenta el alta. *@
                 <li class="d-flex justify-content-between mb-2 text-success">
-                    <span>
-                        Descuento cupón
-                        <span class="fs-11">(@applied.Code, −@applied.Percent.ToString("0.#", Money.Culture)%)</span>
-                    </span>
+                    <span>@PricingEngine.DiscountLabel(Quote)</span>
                     <span>−@Money.FormatExact(Quote.Discount)</span>
                 </li>
             }

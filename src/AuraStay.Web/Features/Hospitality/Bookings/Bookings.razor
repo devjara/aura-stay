@@ -358,6 +358,12 @@ else
                     created.Id, deposit.Amount, deposit.Method, reference: null) ?? created;
             }
         }
+        catch (QuoteOutdatedException ex)
+        {
+            // Antes que la genérica: el modal necesita saber qué cambió para
+            // volver a cotizar, no solo el texto.
+            return NewBookingModal.CreateOutcome.QuoteOutdated(ex);
+        }
         catch (InvalidOperationException ex)
         {
             // Aquí caen las negativas del servicio: unidad ocupada o bloqueada,

@@ -1,66 +1,72 @@
+using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Hospitality.Pricing.Models;
+using Microsoft.EntityFrameworkCore;
+using D = AuraStay.Web.Common.Domain;
 
 namespace AuraStay.Web.Features.Hospitality.Pricing.Services;
 
 /// <summary>
-/// Los extras y los cupones con los que se simula, mientras no existan sus
-/// pantallas.
+/// Los extras y los cupones con los que simula Tarifas, leídos de la base.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Son datos de diseño, no una fuente de verdad.</b> Los cinco extras son
-/// los mismos que siembra <c>BookingMockService</c> y los tres cupones los
-/// mismos de <c>core.PromoCodes</c>; lo que se añade aquí —el tipo de cobro de
-/// cada extra y la vigencia de cada cupón— es lo que esas tablas todavía no
-/// guardan y la simulación necesita para no mentir.
+/// Sustituye al catálogo estático de diseño que vivía en este fichero: cinco
+/// extras y cuatro cupones escritos a mano. Con él, un extra dado de alta en
+/// Servicios premium o un cupón nuevo no existían para el simulador, y la
+/// cotización de Tarifas y la del alta podían dar importes distintos.
 /// </para>
 /// <para>
-/// Cuando existan <c>/hospitality/addons</c> y <c>/hospitality/promo-codes</c>,
-/// esto se sustituye por sus servicios. Está en un solo fichero para que ese
-/// día no haya que ir a buscarlo por la vista.
+/// Lee lo mismo que el alta (<c>core.Addons</c> y <c>core.PromoCodes</c>) pero
+/// <b>trae también los cupones que el alta no ofrece</b> —caducados, que aún
+/// no empiezan o sin usos—, para poder decir por qué no aplican en vez de un
+/// genérico «no reconocido». Que aplique o no lo decide
+/// <see cref="PricingSimulator.JudgeCoupon"/> con el mismo criterio del alta.
+/// </para>
+/// <para>
+/// El filtro de propiedad lo pone la consulta global del contexto.
 /// </para>
 /// </remarks>
-public static class PricingCatalog
+public sealed class PricingCatalog(AppDbContext db)
 {
-    /// <summary>
-    /// Los cinco extras de la semilla, con el tipo de cobro que les
-    /// corresponde.
-    /// </summary>
-    /// <remarks>
-    /// El tipo no es decorativo: el desayuno se cobra por huésped y noche en
-    /// medio sector, y la cuna una sola vez. Mientras <c>core.Addons</c> no
-    /// tenga la columna, el reparto de aquí es el que hace que la simulación
-    /// se parezca a la factura.
-    /// </remarks>
-    public static readonly IReadOnlyList<PremiumAddon> Addons =
-    [
-        new("Desayuno buffet", 320m, AddonCharge.PerGuest),
-        new("Traslado aeropuerto", 850m, AddonCharge.PerStay),
-        new("Masaje en suite", 1_200m, AddonCharge.PerStay),
-        new("Cena romántica", 1_800m, AddonCharge.PerStay),
-        new("Limpieza diaria", 180m, AddonCharge.PerNight)
-    ];
+    /// <summary>Los extras activos, con su forma de cobro.</summary>
+    public async Task<IReadOnlyList<PremiumAddon>> GetAddonsAsync(CancellationToken ct = default)
+    {
+        var rows = await db.Addons
+            .AsNoTracking()
+            .Where(a => a.IsActive && !a.IsDeleted)
+            .OrderBy(a => a.Name)
+            .Select(a => new { a.Name, a.Price, a.PricingType })
+            .ToListAsync(ct);
+
+        return [.. rows.Select(a => new PremiumAddon(a.Name, a.Price, ToCharge(a.PricingType)))];
+    }
 
     /// <summary>
-    /// Los tres cupones sembrados más uno caducado.
+    /// Los cupones de porcentaje que no están apagados ni borrados, vigentes o no.
     /// </summary>
     /// <remarks>
-    /// El caducado está a propósito: una pantalla que solo sabe enseñar el
-    /// caso bueno no deja ver cómo avisa del malo, y «cupón expirado» es la
-    /// respuesta que recepción más necesita entender.
+    /// Los de importe fijo quedan fuera porque el alta tampoco los acepta: un
+    /// cupón que aquí descuenta y allí no es una cotización que no se puede
+    /// cobrar.
     /// </remarks>
-    public static readonly IReadOnlyList<PromoCoupon> Coupons =
-    [
-        new("AURA10", 10m, MinNights: 1, ExpiresOn: new DateOnly(2027, 12, 31)),
-        new("VERANO15", 15m, MinNights: 3, ExpiresOn: new DateOnly(2027, 9, 30)),
-        new("RESIDENTE20", 20m, MinNights: 2, ExpiresOn: new DateOnly(2027, 12, 31)),
-        new("INVIERNO25", 25m, MinNights: 2, ExpiresOn: new DateOnly(2026, 3, 31))
-    ];
+    public async Task<IReadOnlyList<PromoCoupon>> GetCouponsAsync(CancellationToken ct = default) =>
+        await db.PromoCodes
+            .AsNoTracking()
+            .Where(p => p.IsActive && !p.IsDeleted && p.DiscountType == D.DiscountType.Percentage)
+            .OrderBy(p => p.Code)
+            .Select(p => new PromoCoupon(
+                p.Code,
+                p.DiscountValue,
+                p.MinNights,
+                p.ValidFrom,
+                p.ValidTo,
+                p.MaxUses != null && p.CurrentUses >= p.MaxUses))
+            .ToListAsync(ct);
 
-    /// <summary>Busca por código sin distinguir mayúsculas ni espacios de más.</summary>
-    public static PromoCoupon? Find(string? code) =>
-        string.IsNullOrWhiteSpace(code)
-            ? null
-            : Coupons.FirstOrDefault(c =>
-                string.Equals(c.Code, code.Trim(), StringComparison.OrdinalIgnoreCase));
+    public static AddonCharge ToCharge(D.AddonPricingType type) => type switch
+    {
+        D.AddonPricingType.PerNight => AddonCharge.PerNight,
+        D.AddonPricingType.PerGuest => AddonCharge.PerGuest,
+        _ => AddonCharge.PerStay
+    };
 }

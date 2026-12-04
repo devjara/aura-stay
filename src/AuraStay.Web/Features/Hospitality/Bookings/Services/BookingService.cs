@@ -442,18 +442,7 @@ public sealed class BookingService : IBookingStore
                 $"La unidad '{draft.UnitName}' no existe en esta propiedad.");
 
         await GuardAvailabilityAsync(unit, draft.CheckIn, draft.CheckOut, ct);
-        var nightRates = await VerifyNightRatesAsync(draft, unit, ct);
-
-        // El descuento por estancia larga viaja en el borrador. Si quien opera
-        // lo cambió entre cotizar y guardar, no se guarda un precio que la
-        // propiedad ya no ofrece (ni uno que el cliente del circuito inventó).
-        var longStay = (await GetLongStayPolicyAsync(ct)).PercentFor(draft.CheckOut.DayNumber - draft.CheckIn.DayNumber);
-        if (draft.LongStayPercent != longStay)
-        {
-            throw new InvalidOperationException(
-                "El descuento por estancia larga de la propiedad cambió desde que se cotizó esta reserva. " +
-                "Revisa la cotización antes de guardar.");
-        }
+        var nightRates = await VerifyQuoteAsync(draft, unit, ct);
 
         var guest = await ResolveGuestAsync(propertyId, draft, ct);
         var promo = await ResolvePromoAsync(draft.CouponCode, ct);
@@ -841,16 +830,61 @@ public sealed class BookingService : IBookingStore
     }
 
     /// <summary>
-    /// Comprueba que la cotización del borrador sigue siendo la de las reglas
-    /// de ahora, y devuelve las noches a guardar.
+    /// Lo necesario para cotizar un alta, leído ahora de la base: reglas,
+    /// impuesto y descuento por estancia larga.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Es lo que pide el modal para <b>volver a cotizar</b> cuando el alta se
+    /// negó con <see cref="QuoteOutdatedException"/>: las tres cosas que el
+    /// alta comprueba, en el estado en que las comprueba. Por eso no pasa por
+    /// la caché del circuito, que podría seguir con el impuesto de antes.
+    /// </para>
+    /// <para>
+    /// De paso olvida esa caché, para que lo demás de la sesión (el anticipo,
+    /// las cifras de la tabla) deje de usar los valores viejos.
+    /// </para>
+    /// </remarks>
+    public async Task<QuoteInputs> GetQuoteInputsAsync(CancellationToken ct = default)
+    {
+        InvalidatePolicy();
+
+        var rules = await GetRateRulesAsync(ct);
+
+        if (_tenant.PropertyId is not { } propertyId)
+            return new QuoteInputs(rules, PropertyPolicy.Default.TaxRate, LongStayPolicy.None);
+
+        var row = await _db.Properties.AsNoTracking()
+            .Where(p => p.Id == propertyId)
+            .Select(p => new { p.TaxRatePercent, p.LongStayMinNights, p.LongStayPercent })
+            .FirstOrDefaultAsync(ct);
+
+        return row is null
+            ? new QuoteInputs(rules, PropertyPolicy.Default.TaxRate, LongStayPolicy.None)
+            : new QuoteInputs(
+                rules,
+                row.TaxRatePercent / 100m,
+                new LongStayPolicy(row.LongStayMinNights, row.LongStayPercent));
+    }
+
+    /// <summary>
+    /// Comprueba que la cotización del borrador sigue siendo la vigente, y
+    /// devuelve las noches a guardar.
     /// </summary>
     /// <remarks>
     /// <para>
     /// <b>No recotiza para cambiar el precio</b>: lo que se guarda es lo que
     /// el modal enseñó y se aceptó. Lo que hace es negarse si, entre cotizar y
-    /// guardar, alguien cambió una regla que afecta a la estancia. Sin esto,
-    /// la reserva quedaría con un precio que ya no dice ninguna regla, y nadie
-    /// lo notaría.
+    /// guardar, cambió algo que mueve el importe: una regla de tarifa, el
+    /// descuento por estancia larga o el impuesto de la propiedad. Sin esto,
+    /// la reserva quedaría con un precio que ya no dice nadie, y nadie lo
+    /// notaría.
+    /// </para>
+    /// <para>
+    /// <b>Mira las tres cosas antes de negarse</b> y las nombra todas en
+    /// <see cref="QuoteOutdatedException.Changes"/>. Parar en la primera haría
+    /// que el usuario recotizara por la tarifa y se encontrara después con el
+    /// descuento también distinto, sin que nadie se lo hubiera dicho.
     /// </para>
     /// <para>
     /// Un borrador sin desglose —una llamada que no pasó por el motor— se
@@ -858,26 +892,35 @@ public sealed class BookingService : IBookingStore
     /// diga la tarifa y la regla verdaderas y no la promedio.
     /// </para>
     /// </remarks>
-    private async Task<IReadOnlyList<QuotedNight>> VerifyNightRatesAsync(
+    /// <exception cref="QuoteOutdatedException">Si algo de lo cotizado cambió.</exception>
+    private async Task<IReadOnlyList<QuotedNight>> VerifyQuoteAsync(
         Booking draft, E.Unit unit, CancellationToken ct)
     {
+        var inputs = await GetQuoteInputsAsync(ct);
         var current = BookingQuoteEngine.NightsFor(
-            await GetRateRulesAsync(ct), BookingMapping.ToModel(unit), draft.CheckIn, draft.CheckOut);
+            inputs.Rules, BookingMapping.ToModel(unit), draft.CheckIn, draft.CheckOut);
 
-        if (draft.NightRates.Count == 0)
-            return current;
+        var changes = QuoteChange.None;
 
-        var unchanged = draft.NightRates.Count == current.Count
-            && draft.NightRates.Zip(current).All(p => p.First.Date == p.Second.Date && p.First.Rate == p.Second.Rate);
+        var nightsUnchanged = draft.NightRates.Count == 0
+            || (draft.NightRates.Count == current.Count
+                && draft.NightRates.Zip(current).All(p => p.First.Date == p.Second.Date && p.First.Rate == p.Second.Rate));
 
-        if (!unchanged)
-        {
-            throw new InvalidOperationException(
-                $"Las tarifas de {unit.Name} cambiaron desde que se cotizó esta reserva. " +
-                "Revisa la cotización: el precio se actualizó con las reglas vigentes.");
-        }
+        if (!nightsUnchanged)
+            changes |= QuoteChange.NightRates;
 
-        return draft.NightRates;
+        // El descuento viaja en el borrador: no se guarda uno que la propiedad
+        // ya no ofrece, ni uno que el cliente del circuito inventó.
+        if (draft.LongStayPercent != inputs.LongStay.PercentFor(draft.Nights))
+            changes |= QuoteChange.LongStay;
+
+        if (draft.TaxRate != inputs.TaxRate)
+            changes |= QuoteChange.TaxRate;
+
+        if (changes != QuoteChange.None)
+            throw new QuoteOutdatedException(changes, QuoteOutdatedException.Describe(changes, unit.Name));
+
+        return draft.NightRates.Count == 0 ? current : draft.NightRates;
     }
 
     /// <summary>Si la propiedad ofrece concierge por WhatsApp.</summary>

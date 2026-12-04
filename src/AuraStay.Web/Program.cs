@@ -433,6 +433,10 @@ builder.Services.AddScoped<IcalSyncService>();
             // resolver "quien cobra esta noche" se pregunta una vez por noche.
             builder.Services.AddScoped<RateRuleService>();
 
+            // Extras y cupones del simulador de Tarifas, de core.Addons y
+            // core.PromoCodes: los mismos que ve el alta.
+            builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Pricing.Services.PricingCatalog>();
+
             // Disponibilidad, Bloqueos manuales y el simulador de tarifas leen
             // SQL: reservas por IBookingStore, bloqueos y retenciones web por
             // ManualBlockStore. Los tres comparten AvailabilityService, así

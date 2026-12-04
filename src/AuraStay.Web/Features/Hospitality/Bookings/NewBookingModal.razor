@@ -1179,9 +1179,25 @@
     /// <param name="Message">Texto ya en español, listo para pintar.</param>
     public sealed record CreateOutcome(bool Ok, string Message)
     {
+        /// <summary>
+        /// Qué dejó de valer de la cotización, si el alta se negó por eso;
+        /// <see cref="QuoteChange.None"/> en cualquier otro caso.
+        /// </summary>
+        /// <remarks>
+        /// Lo que permite al modal volver a cotizar (con
+        /// <see cref="BookingService.GetQuoteInputsAsync"/>) sin comparar el
+        /// texto del mensaje.
+        /// </remarks>
+        public QuoteChange QuoteChanges { get; init; }
+
+        public bool IsQuoteOutdated => QuoteChanges != QuoteChange.None;
+
         public static CreateOutcome Succeeded(string message) => new(true, message);
 
         public static CreateOutcome Failed(string message) => new(false, message);
+
+        public static CreateOutcome QuoteOutdated(QuoteOutdatedException error) =>
+            new(false, error.Message) { QuoteChanges = error.Changes };
     }
 
     /// <summary>Unidad y fechas con las que abrir el modal ya rellenado.</summary>

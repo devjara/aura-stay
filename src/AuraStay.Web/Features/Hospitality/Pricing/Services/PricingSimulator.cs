@@ -1,3 +1,5 @@
+using AuraStay.Web.Features.Hospitality.Bookings.Models;
+using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using AuraStay.Web.Features.Hospitality.Pricing.Models;
 using AuraStay.Web.Features.Hospitality.RateRules.Models;
 
@@ -13,12 +15,11 @@ namespace AuraStay.Web.Features.Hospitality.Pricing.Services;
 /// en cada tecla sin pensárselo, y una prueba puede llamarlo sin montar nada.
 /// </para>
 /// <para>
-/// <b>No comparte código con <c>PricingEngineMock</c> y es a propósito.</b>
-/// Aquel cotiza con un <c>+25 %</c> de fin de semana escrito a mano y no mira
-/// las reglas; este resuelve contra <c>RateRuleMockService</c>. Que los dos
-/// convivan es exactamente lo que esta pantalla sirve para ver: hasta que el
-/// alta use las reglas, el precio que se simula aquí y el que cobra el modal
-/// de Reservaciones pueden no coincidir.
+/// <b>Cotiza igual que el alta.</b> Las noches las resuelve
+/// <see cref="Contenders"/>, que también usa <c>BookingQuoteEngine</c>, y el
+/// dinero —descuentos, impuesto y total— lo cuenta ese mismo motor. Extras y
+/// cupones salen de la base, no de un catálogo de diseño. Lo que añade el
+/// simulador es la explicación, no otra cuenta.
 /// </para>
 /// </remarks>
 public static class PricingSimulator
@@ -64,8 +65,16 @@ public static class PricingSimulator
     /// <param name="guests">Adultos más niños; multiplica los extras por huésped.</param>
     /// <param name="addons">Extras contratados.</param>
     /// <param name="couponCode">Cupón tal y como se escribió.</param>
+    /// <param name="coupons">Los cupones de la propiedad, de <c>core.PromoCodes</c>.</param>
     /// <param name="today">Fecha contra la que se juzga la vigencia del cupón.</param>
     /// <param name="settings">Impuesto y anticipo vigentes.</param>
+    /// <param name="longStay">El descuento por estancia larga de la propiedad.</param>
+    /// <remarks>
+    /// <b>El dinero lo cuenta <see cref="BookingQuoteEngine.Quote(IReadOnlyList{RateRule}, string?, decimal, DateOnly?, DateOnly?, IReadOnlyList{BookingAddon}, decimal, decimal, LongStayPolicy)"/></b>,
+    /// el mismo motor que el alta. El simulador solo añade lo que la
+    /// auditoría necesita: la regla que perdió cada noche, los mínimos no
+    /// alcanzados y por qué no aplicó un cupón.
+    /// </remarks>
     public static QuoteBreakdown Simulate(
         IReadOnlyList<RateRule> rules,
         string? unitName,
@@ -75,8 +84,10 @@ public static class PricingSimulator
         int guests,
         IReadOnlyList<PremiumAddon> addons,
         string? couponCode,
+        IReadOnlyList<PromoCoupon> coupons,
         DateOnly today,
-        EngineSettings settings)
+        EngineSettings settings,
+        LongStayPolicy longStay)
     {
         if (string.IsNullOrWhiteSpace(unitName) || checkIn is not { } from || checkOut is not { } to)
         {
@@ -108,28 +119,46 @@ public static class PricingSimulator
             .Select(a => new AddonLine(a, a.TotalFor(nightCount, guests)))
             .ToList();
 
-        var (verdict, coupon) = JudgeCoupon(couponCode, nightCount, today);
+        var (verdict, coupon) = JudgeCoupon(couponCode, coupons, nightCount, today);
 
-        var draft = new QuoteBreakdown
+        // Cada extra ya multiplicado va al motor como cantidad: es como el
+        // alta los recibe (precio por cantidad).
+        var engineAddons = addonLines
+            .Select(a => new BookingAddon(a.Addon.Name, a.Addon.Price, Multiplier(a.Addon.Charge, nightCount, guests)))
+            .ToList();
+
+        var quote = BookingQuoteEngine.Quote(
+            rules,
+            unitName,
+            baseRate,
+            from,
+            to,
+            engineAddons,
+            verdict == CouponVerdict.Applied && coupon is not null ? coupon.Percent : 0m,
+            settings.TaxRate,
+            longStay);
+
+        return new QuoteBreakdown
         {
             Nights = lines,
             Addons = addonLines,
             UnmetMinimums = UnmetMinimums(rules, unitName, from, to, nightCount),
             Verdict = verdict,
-            Coupon = coupon
-        };
-
-        // El impuesto y el anticipo se calculan sobre el borrador ya armado
-        // porque dependen de la base gravable, que el propio registro deriva.
-        var taxes = Math.Round(draft.TaxableBase * settings.TaxRate, 2);
-        var total = draft.TaxableBase + taxes;
-
-        return draft with
-        {
-            Taxes = taxes,
-            Deposit = Math.Round(total * settings.DepositRate, 2)
+            Coupon = coupon,
+            Discount = quote.Discount,
+            LongStayPercent = quote.LongStayPercent,
+            Taxes = quote.Taxes,
+            Deposit = Math.Round(quote.Total * settings.DepositRate, 2)
         };
     }
+
+    /// <summary>Cuántas veces se cobra un extra: lo mismo que <see cref="PremiumAddon.TotalFor"/>.</summary>
+    private static int Multiplier(AddonCharge charge, int nights, int guests) => charge switch
+    {
+        AddonCharge.PerNight => Math.Max(0, nights),
+        AddonCharge.PerGuest => Math.Max(0, guests),
+        _ => 1
+    };
 
     /// <summary>
     /// Qué pasó con el cupón escrito.
@@ -141,6 +170,7 @@ public static class PricingSimulator
     /// </remarks>
     public static (CouponVerdict Verdict, PromoCoupon? Coupon) JudgeCoupon(
         string? code,
+        IReadOnlyList<PromoCoupon> coupons,
         int nights,
         DateOnly today)
     {
@@ -149,7 +179,9 @@ public static class PricingSimulator
             return (CouponVerdict.None, null);
         }
 
-        var coupon = PricingCatalog.Find(code);
+        // Sin distinguir mayúsculas ni espacios de más, como el modal de alta.
+        var coupon = coupons.FirstOrDefault(c =>
+            string.Equals(c.Code, code.Trim(), StringComparison.OrdinalIgnoreCase));
 
         if (coupon is null)
         {
@@ -159,6 +191,16 @@ public static class PricingSimulator
         if (coupon.IsExpired(today))
         {
             return (CouponVerdict.Expired, coupon);
+        }
+
+        if (coupon.IsNotYetValid(today))
+        {
+            return (CouponVerdict.NotYetValid, coupon);
+        }
+
+        if (coupon.IsExhausted)
+        {
+            return (CouponVerdict.Exhausted, coupon);
         }
 
         return coupon.CoversStay(nights)

@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 3 de diciembre de 2026 (cierre), apartado 62 · calendario de Codex subido y pendientes de backend para el 4 de diciembre · 1409/1409 pruebas
+**Última sesión:** 4 de diciembre de 2026, apartado 63 · error tipado de cotización vieja y Tarifas alineado con el alta · 1425/1425 pruebas
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** compila con 0 errores y 0 warnings · **1409/1409 tests**, con SQL Server real en las pruebas (LocalDB) · migración `PropertyLongStay` aplicada a la base de desarrollo
-**Dónde empezar:** el apartado 62.2, la lista de pendientes de backend. Para conectar
+**Estado al cierre:** compila con 0 errores y 0 warnings · **1425/1425 tests**, con SQL Server real en las pruebas (LocalDB) · migración `PropertyLongStay` aplicada a la base de desarrollo
+**Dónde empezar:** el apartado 63.4. Los pendientes 1 y 2 del 62.2 están hechos. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -131,7 +131,8 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 3 de diciembre de 2026 (noche) | 59 · El alta cotiza con las reglas de tarifa · Reportes sin choques de contexto · Pestañas, metas y gráficas de Codex | `84e0b18` |
 | 3 de diciembre de 2026 (noche) | 60 · Metas del personal en SQL: asignadas por gerencia, con permisos en el servidor | `99655f3` |
 | 3 de diciembre de 2026 (noche) | 61 · Descuento por estancia larga en la propiedad · Disponibilidad y Bloqueos manuales en SQL | `2b83d37` |
-| 3 de diciembre de 2026 (cierre) | 62 · Calendario mensual y filtros de Codex en Disponibilidad · Pendientes de backend para el 4 | Ver `git log` |
+| 3 de diciembre de 2026 (cierre) | 62 · Calendario mensual y filtros de Codex en Disponibilidad · Pendientes de backend para el 4 | `fd6a81a`, `a60be1f` |
+| 4 de diciembre de 2026 | 63 · Error tipado de cotización vieja · Tarifas cotiza con el motor del alta | Ver `git log` |
 
 ---
 
@@ -6303,3 +6304,93 @@ El 3 depende del pendiente de backend 1.
 - **Pendientes 3, 4, 5 y 8:** iCal (exportación e importación), Offline y
   catálogo de servicios. El usuario los analiza por su cuenta antes de decidir.
   No se empiezan sin su visto bueno.
+
+## 63. La cotización vieja tiene tipo, y Tarifas cotiza igual que el alta
+
+*4 de diciembre de 2026.* Pendientes 1 y 2 del 62.2.
+
+### 63.1 `QuoteOutdatedException`
+
+- **Un tipo propio**, `QuoteOutdatedException`, con `Changes`, una
+  combinación de `QuoteChange`: `NightRates`, `LongStay` y `TaxRate`.
+- **Hereda de `InvalidOperationException` a propósito.** Las pantallas que ya
+  atrapaban esa excepción siguen enseñando el mensaje igual; la que quiera
+  recuperarse la atrapa antes, por su tipo.
+- **El alta mira las tres cosas antes de negarse** y las nombra todas.
+  Antes paraba en la primera: quien recotizaba por la tarifa se encontraba
+  después con que también había cambiado el descuento, sin que nadie se lo
+  hubiera dicho.
+- **El impuesto entra en la comprobación.** No estaba: el impuesto de la
+  propiedad se cachea por circuito, así que si alguien lo cambiaba en
+  Propiedad desde otra sesión, el alta guardaba sin protestar un impuesto que
+  la propiedad ya no cobraba.
+- **`BookingService.GetQuoteInputsAsync()`** devuelve reglas, impuesto y
+  descuento leídos en ese momento, sin caché, en un `QuoteInputs`. Es el
+  método para volver a cotizar, y es el mismo que usa el alta para
+  comprobar. De paso vacía la caché de la propiedad del circuito.
+- **Fontanería mínima de pantalla**, para que el tipo llegue al modal:
+  `CreateOutcome.QuoteChanges` / `IsQuoteOutdated` y la fábrica
+  `CreateOutcome.QuoteOutdated(ex)`. Reservaciones y Disponibilidad atrapan la
+  excepción tipada antes que la genérica. **El modal no cambia de
+  comportamiento**: la recuperación es el bloque 3 de Codex.
+
+### 63.2 Tarifas y el alta, una sola cuenta
+
+`PricingSimulator.Simulate` ya no hace sus propias cuentas de dinero: llama a
+`BookingQuoteEngine.Quote`, el motor del alta, con una sobrecarga que recibe
+la unidad por nombre y tarifa base, porque Tarifas trabaja con el otro tipo
+`Unit`. El simulador se queda con lo que solo él explica: la regla que perdió
+cada noche, los mínimos que no se alcanzan y por qué no entró un cupón.
+
+- **El descuento por estancia larga de la propiedad** entra en Tarifas.
+- **Extras y cupones salen de la base.** `PricingCatalog` deja de ser una
+  lista escrita a mano y pasa a ser un servicio *scoped* que lee
+  `core.Addons` (con su tipo de cobro) y `core.PromoCodes`.
+- **Cupones: «aplicado» significa lo mismo en las dos pantallas.** Solo se
+  aplican los de porcentaje, activos, vigentes y con usos disponibles, igual
+  que en `GetCouponsAsync` del alta. Hay dos veredictos nuevos,
+  `NotYetValid` y `Exhausted`, cada uno con su aviso: antes, un cupón agotado
+  se habría aplicado en Tarifas y el alta lo habría rechazado.
+- **El impuesto y el anticipo arrancan con los de la propiedad.** Los
+  «Parámetros del motor» siguen dejando cambiarlos solo para simular, y
+  «Volver a los de la casa» vuelve a los de la propiedad, no al 16/30 fijo.
+- **La línea de descuento** del ticket y del texto para WhatsApp nombra lo
+  que entró: «Descuento estancia larga 8 % + AURA10 10 %».
+
+Diferencia que queda **a propósito**: en Tarifas los extras se multiplican
+solos según su tipo de cobro, y en el alta la cantidad la pone recepción. Con
+la misma cantidad, las dos pantallas dan el mismo importe (la prueba lo
+comprueba). Que el modal proponga la cantidad según el tipo de cobro es una
+mejora de pantalla, anotada para Codex.
+
+### 63.3 Comprobación
+
+**1425/1425 pruebas** (eran 1409), 0 warnings en una recompilación completa y
+comprobación de idioma limpia.
+
+- `BookingCreateSqlTests`: las dos pruebas existentes ahora esperan el tipo y
+  su bandera. Hay tres nuevas contra LocalDB: cambio de impuesto, dos
+  cambios a la vez informados juntos, y la recuperación completa (negativa,
+  recotizar con `GetQuoteInputsAsync`, guardar), que deja una sola reserva y
+  con la tarifa nueva.
+- `PricingSimulatorTests` (13, puras): el simulador y el motor del alta dan
+  el mismo hospedaje, extras, descuento, impuesto y total a 3, 7 y 10 noches;
+  estancia larga sin cupón; los seis veredictos de cupón; y la traducción de
+  los tres tipos de cobro.
+
+**En el navegador** (localhost:5152, como Gerencia), Tarifas carga los 7
+extras activos de `core.Addons`, incluidos los dos que el catálogo de diseño
+no tenía, y el 16 % / 30 % de la propiedad. Suite Aura del 14 al 22 de
+diciembre (8 noches) con `aura10`: hospedaje $23,520.00, «Descuento estancia
+larga 8 % + AURA10 10 %» −$4,233.60, impuesto $3,085.82 y total $22,372.22,
+que es la cuenta del motor del alta. Sin errores en la consola ni en el log
+del servidor. El alta desde Tarifas no se probó con esas fechas porque la
+unidad está ocupada; la igualdad de importes la cubren las pruebas.
+
+### 63.4 Lo que queda
+
+- **Codex, bloque 3:** ya puede empezar. Ver el traspaso.
+- **Hoy, del reparto del 62.4:** pendiente 6 (Restaurante a SQL) y pendiente 7
+  (los mocks que solo siembran).
+- Sigue esperando el visto bueno del usuario: iCal (exportación recortada e
+  importación), Offline y catálogo de servicios.

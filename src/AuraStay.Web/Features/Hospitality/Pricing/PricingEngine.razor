@@ -4,6 +4,8 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
 @inject RateRuleService Rates
 @inject AvailabilityService Availability
+@inject PricingCatalog Catalog
+@inject AuraStay.Web.Features.Hospitality.Bookings.Services.BookingService Property
 @inject NavigationManager Nav
 @inject IJSRuntime Js
 
@@ -18,9 +20,10 @@
     Igual que en el resto del slice, esta página es el único punto que habla
     con los servicios y los hijos son presentacionales.
 
-    Lo que todavía no es real: los extras y los cupones salen de
-    PricingCatalog, con el tipo de cobro y la vigencia que sus tablas aún no
-    guardan. Las reglas y las unidades sí son las de verdad.
+    Cotiza igual que el alta de Reservaciones: reglas, extras, cupones,
+    impuesto, anticipo y descuento por estancia larga salen de la base, y el
+    dinero lo cuenta BookingQuoteEngine, el mismo motor. Impuesto y anticipo
+    se pueden cambiar en «Parámetros del motor», solo para simular.
 *@
 
 <PageTitle>Motor de precios · AuraStay</PageTitle>
@@ -175,7 +178,13 @@
 
                 <label class="form-label">Servicios premium</label>
                 <div class="mb-3">
-                    @foreach (var addon in PricingCatalog.Addons)
+                    @if (_addons.Count == 0)
+                    {
+                        <span class="text-muted fs-11 d-block">
+                            La propiedad no tiene servicios premium activos.
+                        </span>
+                    }
+                    @foreach (var addon in _addons)
                     {
                         @* Sin la clase form-check en el contenedor: lleva un
                            padding izquierdo que la casilla compensa con margen
@@ -229,6 +238,20 @@
                         <span class="text-danger fs-11">
                             <i class="ti ti-alert-circle me-1"></i>
                             @old.Code expiró el @old.ExpiresOn.ToString("dd MMM yyyy", Money.Culture).
+                        </span>
+                        break;
+
+                    case CouponVerdict.NotYetValid when _quote.Coupon is { } early:
+                        <span class="text-warning fs-11">
+                            <i class="ti ti-alert-triangle me-1"></i>
+                            @early.Code vale a partir del @early.ValidFrom.ToString("dd MMM yyyy", Money.Culture).
+                        </span>
+                        break;
+
+                    case CouponVerdict.Exhausted when _quote.Coupon is { } spent:
+                        <span class="text-danger fs-11">
+                            <i class="ti ti-alert-circle me-1"></i>
+                            @spent.Code ya no tiene usos disponibles.
                         </span>
                         break;
 
@@ -354,8 +377,8 @@
                     @* Se dice en voz alta: un parámetro que parece guardarse y
                        no se guarda es peor que uno que avisa de que no. *@
                     <p class="text-muted fs-11 mb-0 mt-3">
-                        Cambiarlos afecta solo a esta simulación. La configuración
-                        de la propiedad se edita en su propia pantalla, que aún no existe.
+                        Cambiarlos afecta solo a esta simulación: el alta cobra
+                        los de la propiedad, que se editan en Propiedad.
                     </p>
                 </div>
                 <div class="modal-footer">
@@ -378,6 +401,14 @@
     private sealed record Banner(string Message, string Kind, string Icon);
 
     private EngineSettings _settings = EngineSettings.Current;
+
+    /// <summary>Los de la propiedad, a los que vuelve «Volver a los de la casa».</summary>
+    private EngineSettings _houseSettings = EngineSettings.Current;
+
+    private AuraStay.Web.Features.Hospitality.Bookings.Services.LongStayPolicy _longStay =
+        AuraStay.Web.Features.Hospitality.Bookings.Services.LongStayPolicy.None;
+    private IReadOnlyList<PremiumAddon> _addons = [];
+    private IReadOnlyList<PromoCoupon> _coupons = [];
 
     private string? _unitName;
     private DateOnly _checkIn;
@@ -420,6 +451,30 @@
         // esto las dos listas llegan vacías y el simulador concluye que no hay
         // ninguna regla: cotizaría todo a tarifa base sin avisar de nada.
         await Rates.EnsureLoadedAsync();
+
+        // Lo mismo con lo que cotiza el alta. Uno detrás de otro: comparten
+        // el contexto del circuito y dos lecturas a la vez chocan.
+        try
+        {
+            var inputs = await Property.GetQuoteInputsAsync();
+            var deposit = await Property.GetDepositRateAsync();
+            _houseSettings = EngineSettings.Current with
+            {
+                TaxPercent = inputs.TaxRate * 100m,
+                DepositPercent = deposit * 100m
+            };
+            _settings = _houseSettings;
+            _longStay = inputs.LongStay;
+            _addons = await Catalog.GetAddonsAsync();
+            _coupons = await Catalog.GetCouponsAsync();
+        }
+        catch (InvalidOperationException)
+        {
+            _banner = new Banner(
+                "No se pudieron leer los ajustes de la propiedad: la simulación usa 16 % de impuesto, 30 % de anticipo y ningún descuento.",
+                "warning",
+                "ti ti-alert-triangle");
+        }
 
         _checkIn = Rates.Today.AddDays(1);
         _checkOut = _checkIn.AddDays(3);
@@ -554,7 +609,7 @@
             ? Apply(_settings with { Currency = currency })
             : Task.CompletedTask;
 
-    private Task ResetSettings() => Apply(EngineSettings.Current);
+    private Task ResetSettings() => Apply(_houseSettings);
 
     private Task Apply(EngineSettings settings)
     {
@@ -578,10 +633,12 @@
             _checkIn,
             _checkOut,
             Guests,
-            [.. PricingCatalog.Addons.Where(a => _selectedAddons.Contains(a.Name))],
+            [.. _addons.Where(a => _selectedAddons.Contains(a.Name))],
             _couponApplied,
+            _coupons,
             Rates.Today,
-            _settings);
+            _settings,
+            _longStay);
 
         // La disponibilidad real, de SQL. Quien ve Tarifas pero no Reservas
         // cotiza igual; solo se queda sin el aviso de ocupación.
@@ -643,9 +700,9 @@
             lines.Add($"{addon.Addon.Name}: {Money.FormatExact(addon.Total)}");
         }
 
-        if (_quote.Discount > 0m && _quote.Coupon is { } coupon)
+        if (_quote.Discount > 0m)
         {
-            lines.Add($"Descuento {coupon.Code}: -{Money.FormatExact(_quote.Discount)}");
+            lines.Add($"{DiscountLabel(_quote)}: -{Money.FormatExact(_quote.Discount)}");
         }
 
         lines.Add($"Impuestos: {Money.FormatExact(_quote.Taxes)}");
@@ -655,6 +712,20 @@
         lines.Add($"Saldo al llegar: {Money.FormatExact(_quote.Balance)}");
 
         return string.Join('\n', lines);
+    }
+
+    /// <summary>«Descuento estancia larga 8 % + AURA10 10 %», con lo que haya entrado.</summary>
+    internal static string DiscountLabel(QuoteBreakdown quote)
+    {
+        var parts = new List<string>(2);
+
+        if (quote.LongStayPercent > 0m)
+            parts.Add($"estancia larga {quote.LongStayPercent.ToString("0.#", Money.Culture)} %");
+
+        if (quote.CouponPercent > 0m && quote.Coupon is { } coupon)
+            parts.Add($"{coupon.Code} {coupon.Percent.ToString("0.#", Money.Culture)} %");
+
+        return "Descuento " + string.Join(" + ", parts);
     }
 
     /// <summary>

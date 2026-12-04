@@ -76,8 +76,8 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
             await other.SaveChangesAsync();
         }
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateAsync(draft));
-        Assert.Contains("cambiaron", error.Message);
+        var error = await Assert.ThrowsAsync<QuoteOutdatedException>(() => service.CreateAsync(draft));
+        Assert.Equal(QuoteChange.NightRates, error.Changes);
 
         await using var check = database.CreateContext();
         Assert.False(await check.Bookings.IgnoreQueryFilters()
@@ -110,7 +110,8 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
 
         try
         {
-            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateAsync(draft));
+            var error = await Assert.ThrowsAsync<QuoteOutdatedException>(() => service.CreateAsync(draft));
+            Assert.Equal(QuoteChange.LongStay, error.Changes);
             Assert.Contains("estancia larga", error.Message);
         }
         finally
@@ -122,7 +123,123 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
         }
     }
 
+    /// <summary>
+    /// El impuesto también mueve el importe: si la propiedad lo cambia entre
+    /// cotizar y guardar, el alta se niega igual que con una tarifa.
+    /// </summary>
+    [Fact]
+    public async Task A_tax_rate_changed_after_quoting_refuses_the_booking()
+    {
+        var checkIn = FarAway(60);
+        var (unit, _) = await RuleAsync(checkIn, checkIn.AddDays(1), 2_400m);
+
+        await using var db = database.CreateContext();
+        var service = Service(db);
+        var draft = await DraftAsync(service, db, unit, checkIn, checkIn.AddDays(2));
+
+        await WithPropertyAsync(p => p.TaxRatePercent += 1m, async () =>
+        {
+            var error = await Assert.ThrowsAsync<QuoteOutdatedException>(() => service.CreateAsync(draft));
+            Assert.Equal(QuoteChange.TaxRate, error.Changes);
+        });
+    }
+
+    /// <summary>
+    /// Si cambian dos cosas, la negativa nombra las dos: parar en la primera
+    /// dejaría al usuario aceptando un importe nuevo sin saber todo el porqué.
+    /// </summary>
+    [Fact]
+    public async Task Every_change_is_reported_at_once()
+    {
+        var checkIn = FarAway(80);
+        var (unit, rule) = await RuleAsync(checkIn, checkIn.AddDays(1), 2_600m);
+
+        await using var db = database.CreateContext();
+        var service = Service(db);
+        var draft = await DraftAsync(service, db, unit, checkIn, checkIn.AddDays(8));
+
+        await using (var other = database.CreateContext())
+        {
+            var row = await other.RateRules.IgnoreQueryFilters().SingleAsync(r => r.Name == rule);
+            row.PriceOverride = 2_700m;
+            await other.SaveChangesAsync();
+        }
+
+        await WithPropertyAsync(p => p.LongStayPercent += 2m, async () =>
+        {
+            var error = await Assert.ThrowsAsync<QuoteOutdatedException>(() => service.CreateAsync(draft));
+            Assert.Equal(QuoteChange.NightRates | QuoteChange.LongStay, error.Changes);
+            Assert.Contains("tarifas", error.Message);
+            Assert.Contains("estancia larga", error.Message);
+        });
+    }
+
+    /// <summary>
+    /// La recuperación que hará el modal: tras la negativa, volver a cotizar
+    /// con lo que da <see cref="BookingService.GetQuoteInputsAsync"/> y
+    /// guardar. Entra una sola reserva, con la tarifa nueva.
+    /// </summary>
+    [Fact]
+    public async Task Requoting_with_fresh_inputs_lets_the_booking_through()
+    {
+        var checkIn = FarAway(100);
+        var (unit, rule) = await RuleAsync(checkIn, checkIn.AddDays(2), 2_800m);
+
+        await using var db = database.CreateContext();
+        var service = Service(db);
+        var stale = await DraftAsync(service, db, unit, checkIn, checkIn.AddDays(2));
+
+        await using (var other = database.CreateContext())
+        {
+            var row = await other.RateRules.IgnoreQueryFilters().SingleAsync(r => r.Name == rule);
+            row.PriceOverride = 3_000m;
+            await other.SaveChangesAsync();
+        }
+
+        await Assert.ThrowsAsync<QuoteOutdatedException>(() => service.CreateAsync(stale));
+
+        var inputs = await service.GetQuoteInputsAsync();
+        var quote = BookingQuoteEngine.Quote(inputs.Rules, unit, checkIn, checkIn.AddDays(2), [], 0m,
+            inputs.TaxRate, inputs.LongStay);
+        var created = await service.CreateAsync(stale.WithQuote(quote, null, inputs.TaxRate));
+
+        await using var check = database.CreateContext();
+        var bookings = await check.Bookings.IgnoreQueryFilters()
+            .Where(b => b.Unit!.Name == unit.Name && b.CheckIn == checkIn)
+            .ToListAsync();
+
+        var only = Assert.Single(bookings);
+        Assert.Equal(created.Id, only.Id);
+        Assert.Equal(6_000m, only.SubtotalAmount);
+    }
+
     // ─────────────────────────────── ayudas ───────────────────────────────
+
+    /// <summary>Cambia la propiedad sembrada mientras dura la prueba, y la deja como estaba.</summary>
+    private async Task WithPropertyAsync(Action<E.Property> change, Func<Task> body)
+    {
+        decimal tax, longStay;
+        await using (var db = database.CreateContext())
+        {
+            var property = await db.Properties.SingleAsync(p => p.Id == SeedIds.Property);
+            (tax, longStay) = (property.TaxRatePercent, property.LongStayPercent);
+            change(property);
+            await db.SaveChangesAsync();
+        }
+
+        try
+        {
+            await body();
+        }
+        finally
+        {
+            await using var restore = database.CreateContext();
+            var property = await restore.Properties.SingleAsync(p => p.Id == SeedIds.Property);
+            property.TaxRatePercent = tax;
+            property.LongStayPercent = longStay;
+            await restore.SaveChangesAsync();
+        }
+    }
 
     private static BookingService Service(AppDbContext db)
     {

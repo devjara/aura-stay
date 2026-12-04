@@ -541,6 +541,10 @@ else
                     created.Id, deposit.Amount, deposit.Method, reference: null) ?? created;
             }
         }
+        catch (QuoteOutdatedException ex)
+        {
+            return NewBookingModal.CreateOutcome.QuoteOutdated(ex);
+        }
         catch (InvalidOperationException ex)
         {
             return NewBookingModal.CreateOutcome.Failed(ex.Message);

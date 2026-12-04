@@ -92,6 +92,22 @@ public static class BookingQuoteEngine
         IReadOnlyList<RateRule> rules,
         Unit unit,
         DateOnly checkIn,
+        DateOnly checkOut) =>
+        NightsFor(rules, unit.Name, unit.BaseRate, checkIn, checkOut);
+
+    /// <summary>
+    /// Las tarifas noche a noche, con la unidad dada por nombre y tarifa base.
+    /// </summary>
+    /// <remarks>
+    /// Existe para el simulador de Tarifas, que trabaja con el otro tipo
+    /// <c>Unit</c> (el de Reglas de tarifa): lo único que el motor necesita de
+    /// la unidad son esos dos datos.
+    /// </remarks>
+    public static IReadOnlyList<QuotedNight> NightsFor(
+        IReadOnlyList<RateRule> rules,
+        string unitName,
+        decimal baseRate,
+        DateOnly checkIn,
         DateOnly checkOut)
     {
         var nights = checkOut.DayNumber - checkIn.DayNumber;
@@ -102,9 +118,9 @@ public static class BookingQuoteEngine
         for (var i = 0; i < nights; i++)
         {
             var night = checkIn.AddDays(i);
-            var winner = PricingSimulator.Contenders(rules, unit.Name, night, nights).FirstOrDefault();
+            var winner = PricingSimulator.Contenders(rules, unitName, night, nights).FirstOrDefault();
             lines.Add(winner is null
-                ? new QuotedNight(night, unit.BaseRate, BaseRateName)
+                ? new QuotedNight(night, baseRate, BaseRateName)
                 : new QuotedNight(night, winner.RatePerNight, winner.Name));
         }
 
@@ -119,12 +135,34 @@ public static class BookingQuoteEngine
         IReadOnlyList<BookingAddon> addons,
         decimal couponPercent,
         decimal taxRate,
+        LongStayPolicy longStay) =>
+        unit is null
+            ? PricingQuote.Empty
+            : Quote(rules, unit.Name, unit.BaseRate, checkIn, checkOut, addons, couponPercent, taxRate, longStay);
+
+    /// <summary>
+    /// La cotización, con la unidad dada por nombre y tarifa base.
+    /// </summary>
+    /// <remarks>
+    /// <b>Es la única cuenta de dinero de una estancia.</b> La usan el alta y
+    /// el simulador de Tarifas, para que la misma estancia dé el mismo importe
+    /// en las dos pantallas.
+    /// </remarks>
+    public static PricingQuote Quote(
+        IReadOnlyList<RateRule> rules,
+        string? unitName,
+        decimal baseRate,
+        DateOnly? checkIn,
+        DateOnly? checkOut,
+        IReadOnlyList<BookingAddon> addons,
+        decimal couponPercent,
+        decimal taxRate,
         LongStayPolicy longStay)
     {
-        if (unit is null || checkIn is null || checkOut is null)
+        if (string.IsNullOrWhiteSpace(unitName) || checkIn is null || checkOut is null)
             return PricingQuote.Empty;
 
-        var lines = NightsFor(rules, unit, checkIn.Value, checkOut.Value);
+        var lines = NightsFor(rules, unitName, baseRate, checkIn.Value, checkOut.Value);
         if (lines.Count == 0)
             return PricingQuote.Empty;
 

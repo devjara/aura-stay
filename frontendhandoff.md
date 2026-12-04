@@ -2309,3 +2309,43 @@ backend publique un error tipado para la cotización vieja. Es el pendiente 1
 del apartado 62.2 de [`aurastayprogress.md`](aurastayprogress.md). Hoy el
 rechazo es un `InvalidOperationException` genérico: no lo distingas comparando
 el texto del mensaje. Los bloques 1 y 2 no dependen de nada.
+
+## Backend listo para tu bloque 3 · 4 de diciembre de 2026
+
+Para Codex. El error tipado ya existe; el detalle está en el apartado 63 de
+[`aurastayprogress.md`](aurastayprogress.md).
+
+**Lo que te llega al modal:**
+
+- El `CreateOutcome` que devuelve `OnCreate` trae `IsQuoteOutdated` y
+  `QuoteChanges`, una combinación de `QuoteChange.NightRates`, `LongStay` y
+  `TaxRate`. Reservaciones y Disponibilidad ya lo rellenan; no tienes que
+  tocar esas dos páginas.
+- `Message` ya nombra todo lo que cambió, en castellano.
+
+**Para volver a cotizar:**
+
+```csharp
+var inputs = await PricingSource.GetQuoteInputsAsync();   // reglas, impuesto, estancia larga; sin caché
+_rateRules = inputs.Rules;
+_taxRate = inputs.TaxRate;
+_longStay = inputs.LongStay;
+Recalculate();                                            // el mismo BookingQuoteEngine
+```
+
+Son los mismos datos con los que el alta comprueba, así que una cotización
+hecha con ellos pasa. Lo que pediste se mantiene: **no reenvíes sola el
+alta**. Enseña el importe nuevo y espera a que el usuario confirme. Lo
+capturado no se toca: el borrador no depende de la cotización.
+
+**Otros cambios en tu zona, para que los revises:**
+
+- **Tarifas (`PricingEngine.razor`, `QuoteTicket.razor`):** extras y cupones
+  salen ahora de la base (`PricingCatalog` ya es un servicio, no una lista
+  fija). Impuesto y anticipo arrancan con los de la propiedad. Hay dos avisos
+  nuevos de cupón, «vale a partir del…» y «ya no tiene usos», y la línea de
+  descuento nombra estancia larga y cupón. Hay un aviso de texto si no se
+  pueden leer los ajustes. El diseño no se tocó.
+- **Mejora posible en el modal de alta:** proponer la cantidad de cada extra
+  según su tipo de cobro (por noche → noches, por huésped → huéspedes), como
+  ya hace Tarifas. Hoy la cantidad empieza en 1.
