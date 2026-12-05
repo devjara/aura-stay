@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 4 de diciembre de 2026, apartados 66 y 66.6 · iCal de verdad y sus avisos al centro de notificaciones · 1476/1476 pruebas
+**Última sesión:** 4 de diciembre de 2026, apartados 66 a 67 · iCal de verdad, sus avisos y el plan de Offline en sitio · 1476/1476 pruebas
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
 **Estado al cierre:** compila con 0 errores y 0 warnings · **1476/1476 tests**, con SQL Server real en las pruebas (LocalDB) · migración `IcalImportedBlocks` aplicada a la base de desarrollo
-**Dónde empezar:** el apartado 66.5. Del 62.2 solo queda Offline (5), en espera del usuario. Para conectar
+**Dónde empezar:** el apartado 67: el plan de Offline espera las decisiones del usuario. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -6860,3 +6860,41 @@ destino con los `@page` reales, así que una ruta inventada ya no pasa.
   - En Notificaciones apareció «No se pudo sincronizar Booking · Suite Aura»,
     crítica, con el 401 y la referencia `ICAL-C65807`.
   - «Ir al registro» abrió `/hospitality/ical-sync`.
+
+---
+
+## 67. Plan de Offline: AuraStay en sitio con relevo en la nube
+
+*4 de diciembre de 2026, noche.* Solo conversación y plan, sin código.
+
+**El caso:** Zacatlán, unas cabañas donde casi no llega internet. Blazor
+Server necesita **red** hasta el servidor, no **internet**. Si el servidor
+está en la propiedad, recepción, cabañas y personal trabajan por el wifi
+local aunque no haya internet.
+
+**La propuesta, del usuario y afinada aquí:**
+
+- **AuraStay como ejecutable en sitio.** Un `.exe` autocontenido como
+  servicio de Windows, con SQL Server Express. Es la fuente de verdad.
+- **Un relevo en la nube:**
+  - sirve los `.ics` de exportación a las OTAs, porque la red celular no da
+    IP pública;
+  - guarda una copia de solo lectura y una bandeja de órdenes;
+  - guarda los respaldos.
+- **Una PWA para el dueño:** lee del relevo, y lo que manda son órdenes que
+  el ejecutable aplica con las mismas reglas de recepción.
+- **La regla:** nunca dos bases editables de lo mismo.
+
+**Dónde está:** en `offline-plan.local.md`, en la raíz. No se sube a
+propósito (`*.local.md`). Ahí están:
+
+- la arquitectura y el equipo para el sitio;
+- el consumo de datos;
+- cuatro fases con su criterio de «listo»;
+- qué pasa con la pantalla Offline actual;
+- ocho decisiones pendientes.
+
+Al lado está `ical-guide.local.md`, la guía de iCal para el usuario.
+
+**Estado:** Offline sigue en mock. No se empieza nada hasta que el usuario
+responda las decisiones del apartado 8 del plan.
