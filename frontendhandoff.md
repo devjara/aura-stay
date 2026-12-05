@@ -8,7 +8,7 @@ Lo escribe Claude, que es la otra mitad del reparto.
 
 > **Frontend al 4 de diciembre de 2026:** atendida la lista consolidada de
 > Claude: tarifas, recuperación de cotizaciones, Metas, restaurantes, carta
-> pública, PDF/QR y catálogo de servicios. **1460/1460 pruebas.** Cierre y
+> pública, PDF/QR y catálogo de servicios. **Última validación: 1483/1483 pruebas.** Cierre y
 > alcance en «Pendientes de Claude atendidos», al final. **El frontend de iCal
 > ya fue autorizado y atendido tras la entrega real del backend; Offline
 > sigue en espera por decisión del usuario.** Ver el cierre de iCal al final.
@@ -2786,3 +2786,28 @@ la base de desarrollo.
 Aplicación abierta en https://localhost:7201 y http://localhost:5152.
 Script temporal: `%TEMP%/aurastay-ical-frontend.cjs`; capturas:
 `%TEMP%/aurastay-ical-frontend`.
+
+## Cierre de sesión de Codex · 4 de diciembre de 2026
+
+Por solicitud del usuario, se cierra el trabajo de frontend de esta sesión.
+**No quedan pendientes obligatorios de frontend dentro del alcance autorizado.**
+Quedan entregados los pendientes de Claude, el rediseño del catálogo de
+servicios con buscadores y paginadores independientes, la carta pública
+del QR y las observaciones de iCal posteriores a su backend real.
+
+- Última validación ejecutada: **1483/1483 pruebas aprobadas** y recorridos
+  de navegador descritos en los cierres anteriores. Este cierre solo cambia
+  documentación; no requiere otra ejecución de pruebas.
+- **Offline permanece intacto y en espera del análisis del usuario.**
+- Mejoras opcionales sin incorporar al alcance: nombre/fecha del PDF,
+  descripción ampliada en el catálogo de pedidos y enlace de notificación
+  a iCal filtrado por feed. No bloquean el cierre.
+- Advertencia conocida ajena a estos cambios: CS8602 en
+  `tests/AuraStay.Tests/IcalSync/IcalCalendarTests.cs:49`.
+- Últimas entregas: `34d0475` (carta pública del QR) y `f7fb01b` (frontend
+  de iCal). Los commits permanecen locales; no se realizó push.
+- `debug.log` es un archivo previo sin seguimiento y se conserva fuera de
+  los commits. No se cambió código ni configuración de Offline.
+
+Para retomar, leer primero este cierre y el apartado de iCal inmediatamente
+anterior; las menciones antiguas a iCal en espera son históricas.
