@@ -110,4 +110,26 @@ public sealed class NotificationRulesTests
         })
         { Timeout = WebhookSender.Timeout };
     }
+
+    /// <summary>
+    /// «Ir al registro» navega a la ruta del evento. Siete eventos apuntaban a
+    /// páginas que nunca existieron (<c>/bookings</c>, <c>/payments</c>…) y el
+    /// botón acababa en un 404; esto lo detecta en cuanto alguien escribe una.
+    /// </summary>
+    [Fact]
+    public void Every_event_destination_is_an_existing_page()
+    {
+        var routes = typeof(NotificationCatalog).Assembly.GetTypes()
+            .SelectMany(t => t.GetCustomAttributes(typeof(Microsoft.AspNetCore.Components.RouteAttribute), false))
+            .Cast<Microsoft.AspNetCore.Components.RouteAttribute>()
+            .Select(r => r.Template)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var broken = NotificationCatalog.Events
+            .Where(e => !routes.Contains(e.Destination))
+            .Select(e => $"{e.Key} → {e.Destination}")
+            .ToArray();
+
+        Assert.Empty(broken);
+    }
 }

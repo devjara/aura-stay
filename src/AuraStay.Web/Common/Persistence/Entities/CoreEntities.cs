@@ -479,6 +479,16 @@ public class ManualBlock
 
     public DateTime CreatedAtUtc { get; set; }
 
+    /// <summary>
+    /// El calendario de OTA que lo trajo. Solo en bloqueos
+    /// <see cref="BlockKind.ExternalIcal"/>: cada sincronización reemplaza los
+    /// suyos, y borrar el feed borra los que aún no pasaron.
+    /// </summary>
+    public Guid? IcalFeedId { get; set; }
+
+    /// <summary>El <c>UID</c> del evento en el <c>.ics</c> remoto: lo que evita duplicarlo.</summary>
+    public string? ExternalUid { get; set; }
+
     public Unit? Unit { get; set; }
 }
 

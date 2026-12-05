@@ -80,6 +80,14 @@
                                             @error
                                         </span>
                                     }
+                                    else if (feed.Health == FeedHealth.Healthy && feed.LastError is { } warning)
+                                    {
+                                        @* Sincronizó bien, pero la OTA trae noches que
+                                           aquí ya están reservadas. *@
+                                        <span class="d-block text-warning fs-11 text-wrap" style="max-width: 16rem;">
+                                            <i class="ti ti-alert-triangle me-1"></i>@warning
+                                        </span>
+                                    }
                                 </td>
 
                                 <td class="text-center">

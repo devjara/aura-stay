@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 4 de diciembre de 2026, apartado 65 · catálogo propio de servicios y PDF de la carta · 1450/1450 pruebas
+**Última sesión:** 4 de diciembre de 2026, apartados 66 y 66.6 · iCal de verdad y sus avisos al centro de notificaciones · 1476/1476 pruebas
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** compila con 0 errores y 0 warnings · **1450/1450 tests**, con SQL Server real en las pruebas (LocalDB) · migraciones `RestaurantMenu` y `ServiceCatalogAndMenuPdf` aplicadas a la base de desarrollo
-**Dónde empezar:** el apartado 65.5. Del 62.2 solo quedan iCal (3, 4) y Offline (5), en espera del usuario. Para conectar
+**Estado al cierre:** compila con 0 errores y 0 warnings · **1476/1476 tests**, con SQL Server real en las pruebas (LocalDB) · migración `IcalImportedBlocks` aplicada a la base de desarrollo
+**Dónde empezar:** el apartado 66.5. Del 62.2 solo queda Offline (5), en espera del usuario. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -135,6 +135,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 4 de diciembre de 2026 | 63 · Error tipado de cotización vieja · Tarifas cotiza con el motor del alta | `0a9808b` |
 | 4 de diciembre de 2026 | 64 · Restaurante en SQL (carta, mesas, catálogo del huésped) · mocks que solo siembran fuera del contenedor | `290383e` |
 | 4 de diciembre de 2026 (tarde) | 65 · Catálogo propio de servicios · PDF de la carta | Ver `git log` |
+| 4 de diciembre de 2026 (noche) | 66 · iCal de verdad: ruta de exportación, importación con Ical.Net, sincronización automática | Ver `git log` |
 
 ---
 
@@ -6689,3 +6690,173 @@ aplicadas a la base de desarrollo.
 - **En espera de indicaciones del usuario:** iCal (exportación recortada e
   importación) y Offline. Siguen sobre mock y no se tocan hasta que el
   usuario diga.
+
+---
+
+## 66. Sincronización iCal de verdad: exportación completa e importación real
+
+*4 de diciembre de 2026, noche.* El usuario dio paso a iCal (pendientes 3 y 4
+del 62.2). Offline sigue sobre mock, sin tocar.
+
+### 66.1 Lo que se encontró
+
+- **La ruta de exportación no existía.** La pantalla publicaba
+  `/api/ical/{unidad}/{token}.ics` para pegar en la OTA, pero `Program.cs` no
+  la mapeaba: la OTA recibía un 404 y no veía ninguna fecha ocupada. El
+  recorte de 6 reservas y 2 bloqueos solo afectaba a la vista previa.
+- **«Probar enlace» y «Sincronizar» eran simulados.** Decidían por la
+  dirección, y además exigían que acabara en `.ics`. El enlace real de
+  Booking.com (`…/v1/export?t=…`) no acaba así, así que se habría rechazado.
+- **Los feeds sembrados guardaban resultados inventados** («4 eventos») sin
+  un solo bloqueo detrás.
+
+### 66.2 Exportación
+
+- **`GET /api/ical/{unitId}/{token}.ics`**, anónima y protegida por el token
+  de la unidad. Un token equivocado da 404.
+  - Cabeceras: `text/calendar; charset=utf-8`, `no-cache` y `nosniff`.
+- **Lleva todas las noches ocupadas desde hoy:**
+  - toda reserva no cancelada;
+  - todo bloqueo con `ExportToIcal`, incluidos los que vienen de otra OTA,
+    para que lo vendido en Airbnb bloquee Booking.
+- **Sin datos del huésped:** el resumen dice «Reservado» y el UID usa el id,
+  no el folio.
+- **`IcalCalendar.Write` cumple el RFC 5545:** CRLF, `DTSTAMP`, texto
+  escapado, líneas plegadas a 75 octetos sin partir un carácter UTF-8,
+  `VALUE=DATE` y `DTEND` exclusivo.
+- **La vista previa sale del mismo armado:** enseña exactamente lo que
+  recibe la OTA.
+
+### 66.3 Importación
+
+- **Descarga real** con el `HttpClient` «ical»:
+  - la misma barrera de los webhooks (`WebhookSender.ConnectPublicOnlyAsync`):
+    solo IPs públicas, comprobadas al abrir el socket;
+  - hasta 3 redirecciones, cada una pasa otra vez por la barrera;
+  - 20 s de espera como máximo y 5 MB como tope.
+- **Lectura con Ical.Net 5.2.4** (`IcalCalendar.Parse`). Descarta:
+  - lo cancelado y lo transparente;
+  - nuestros propios eventos devueltos por la OTA (UID `@aurastay`);
+  - lo ya pasado y lo que empieza a más de 730 días.
+  - Un evento sin UID recibe uno estable sacado de sus fechas: Ical.Net le
+    inventaba uno al azar, y cada vuelta habría borrado y recreado el
+    bloqueo. Lo destapó una prueba.
+- **Bloqueos `ExternalIcal`** en `core.ManualBlocks`, con `IcalFeedId` y
+  `ExternalUid` (migración `IcalImportedBlocks`). Cada vuelta deja
+  exactamente lo que declara la OTA:
+  - lo igual se queda;
+  - lo movido o desaparecido se borra;
+  - lo nuevo entra.
+  - Lo ya terminado no se toca, porque es historia de ocupación.
+  - CHECK: un bloqueo con feed es siempre `external_ical`.
+- **Un fallo no libera fechas.** Si la OTA no contesta, quedan los bloqueos
+  de la última vuelta buena y el feed pasa a «Error» con el motivo real:
+  401, sin conexión, no es un calendario, destino no permitido…
+- **Sobreventa visible.** Lo que choca con una reserva propia se bloquea
+  igual y se avisa con el folio, en el aviso de la pantalla y en amarillo
+  en la fila.
+- **Al borrar un feed o cambiar su enlace o unidad,** sus bloqueos futuros
+  se borran y los pasados quedan sin feed.
+- **«Probar enlace»** descarga y lee sin guardar nada.
+- **El KPI «Bloqueos externos»** cuenta los bloqueos reales de la base.
+- **`IcalAutoSyncService`** sincroniza solo, cada 15 minutos, los feeds
+  encendidos de todas las propiedades.
+  - Se apaga con `Ical:AutoSync = false`, que viene así en
+    `appsettings.Development.json`: la semilla apunta a calendarios
+    inventados.
+- **La migración vacía el estado simulado** de los feeds, que quedan
+  «pendiente» hasta su primera vuelta real.
+
+### 66.4 Comprobación
+
+**1472/1472 pruebas.** Las 12 nuevas son de iCal. Son 0 warnings en una
+compilación completa, la comprobación de idioma no da resultados y la
+migración está aplicada a la base de desarrollo.
+
+- **`IcalCalendarTests` (6, puras):**
+  - formato RFC;
+  - plegado con acentos que se vuelve a leer entero;
+  - lo nuestro devuelto se ignora;
+  - un feed típico (cancelado, pasado, con huso, sin fin, sin UID);
+  - algo que no es calendario;
+  - reglas de la dirección.
+- **`IcalSyncSqlTests` (6, LocalDB, con una OTA falsa):**
+  - importar y volver a sincronizar reemplaza;
+  - un fallo conserva los bloqueos;
+  - un choque con reserva propia se avisa;
+  - la exportación lleva 8 reservas y 3 bloqueos, sin cancelados ni
+    internos ni folios, y un token malo da `null`;
+  - borrar el feed suelta sus bloqueos;
+  - `https://127.0.0.1` da «Destino no permitido» sin conectar.
+
+**En el navegador** (localhost:5152):
+
+- **Exportación:** la ruta devolvió 10 eventos para Cabaña Coral, los mismos
+  10 que hay en la base. Con token malo, 404.
+- **«Probar enlace»** contra el calendario público de festivos de Google
+  descargó de verdad 221 eventos. Todos son `TRANSP:TRANSPARENT`, así que el
+  resultado correcto es «sin fechas ocupadas». No se guardó.
+- **«Sincronizar todo»** sobre la semilla dio los errores reales:
+  - Booking respondió 401, porque los tokens son inventados;
+  - los hosts inexistentes dieron «No se pudo conectar»;
+  - el feed pausado se saltó.
+- Sin errores en el log del servidor.
+
+### 66.5 Lo que queda
+
+- **Offline** sigue sobre mock, en espera del usuario.
+- ~~**Aviso al centro de notificaciones.**~~ Hecho en el 66.6. La razón que
+  se dio aquí para no hacerlo era falsa: `PublishAsync` con la propiedad
+  explícita ya funcionaba sin sesión (es la que usa el portal del huésped).
+- **Semilla de feeds.** Sus direcciones son inventadas y en desarrollo darán
+  siempre error. Para probar con una OTA real, se edita el feed con el
+  enlace que da la extranet.
+- **Codex:** el aviso amarillo de sobreventa en la fila es funcional y
+  mínimo. Ver el traspaso.
+
+### 66.6 Avisos de iCal al centro de notificaciones
+
+A petición del usuario. Offline sigue sobre mock.
+
+- **`IcalAlerts`** (detrás de `IIcalAlerts`) publica por
+  `NotificationCenterService.PublishAsync` con la propiedad explícita. Por
+  eso funciona igual desde el botón que desde el trabajo en segundo plano,
+  que no tiene sesión.
+- **Avisa de cambios, no de estados** (`IcalFeedSync.AlertAsync`):
+  - **pasó a error** → `ical.sync_error`, una vez; mientras siga fallando, no
+    vuelve a avisar;
+  - **choque nuevo con una reserva propia** → `ical.sync_error` con el título
+    «Posible sobreventa · {unidad}» y los folios; el mismo choque en la
+    siguiente vuelta no avisa;
+  - **volvió a funcionar, o funcionó por primera vez** →
+    `ical.sync_completed`, que la propiedad trae apagado por defecto.
+- **El texto lleva el motivo real** y dice qué implica: «…lo que venda
+  Booking para Suite Aura no se bloquea aquí». La referencia es
+  `ICAL-xxxxxx` y el registro relacionado es el feed.
+- **Un aviso que falla no rompe la sincronización:** se deja en el log.
+- **Arreglo:** el catálogo mandaba «Ir al registro» de los dos eventos iCal a
+  `/ical-sync`, que no existe. Ahora va a `/hospitality/ical-sync`.
+
+**Rutas del resto del catálogo, corregidas después:** otros 7 eventos
+apuntaban a rutas que no existen. Ahora van a las páginas reales:
+
+- `/bookings` → `/hospitality/bookings` (3 eventos);
+- `/payments` → `/hospitality/payments` (2);
+- `/units` → `/hospitality/units` (1);
+- `/table-bookings` → `/restaurant/table-bookings` (1).
+
+La prueba `Every_event_destination_is_an_existing_page` compara cada
+destino con los `@page` reales, así que una ruta inventada ya no pasa.
+
+**Comprobación:**
+
+- **1476/1476 pruebas**, con 3 nuevas en `IcalSyncSqlTests`:
+  - un feed caído avisa una vez y otra al recuperarse;
+  - una sobreventa avisa una vez mientras siga igual;
+  - el aviso real llega a `notify.Notifications` de la propiedad, sin sesión.
+- 0 warnings y la comprobación de idioma sin resultados.
+- **En el navegador:** se puso «Suite Aura · Booking» en pendiente en la base
+  de desarrollo y se sincronizó.
+  - En Notificaciones apareció «No se pudo sincronizar Booking · Suite Aura»,
+    crítica, con el 401 y la referencia `ICAL-C65807`.
+  - «Ir al registro» abrió `/hospitality/ical-sync`.

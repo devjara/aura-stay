@@ -328,6 +328,28 @@ builder.Services.AddScoped<AgendaService>();
 builder.Services.AddScoped<LeadService>();
 builder.Services.AddScoped<IcalSyncService>();
 
+            // La descarga de calendarios de OTA, con la misma barrera que los
+            // webhooks: la URL la escribe quien conecta el feed, así que el
+            // ConnectCallback solo abre sockets contra IPs públicas. Aquí sí se
+            // siguen redirecciones (algunas OTAs redirigen su enlace), porque
+            // cada salto vuelve a pasar por el ConnectCallback, y
+            // SocketsHttpHandler nunca baja de https a http.
+            builder.Services.AddHttpClient(IcalFeedSync.ClientName, c =>
+                {
+                    c.Timeout = IcalFeedSync.Timeout;
+                    c.DefaultRequestHeaders.UserAgent.ParseAdd("AuraStay-iCal/1.0");
+                })
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+                {
+                    AllowAutoRedirect = true,
+                    MaxAutomaticRedirections = 3,
+                    AutomaticDecompression = System.Net.DecompressionMethods.All,
+                    ConnectCallback = AuraStay.Web.Features.Notifications.Center.Services.WebhookSender.ConnectPublicOnlyAsync
+                });
+            builder.Services.AddScoped<IcalFeedSync>();
+            builder.Services.AddScoped<IIcalAlerts, IcalAlerts>();
+            builder.Services.AddHostedService<IcalAutoSyncService>();
+
             // Restaurantes, carta y reservas de mesa contra el esquema
             // restaurant (migracion RestaurantMenu). Los dos abren un contexto
             // por operacion y comprueban el permiso de Restaurante en el
@@ -588,6 +610,27 @@ builder.Services.AddScoped<IcalSyncService>();
                     http.Response.Headers.ContentDisposition = disposition.ToString();
 
                     return Results.Bytes(file.Content, "application/pdf");
+                })
+                .AllowAnonymous();
+
+            // El calendario que leen las OTAs. Sin sesión: lo protege el token
+            // de la unidad, y un token equivocado da 404 igual que una unidad
+            // que no existe, para no confirmar cuál es cuál. Sin caché
+            // compartida: una reserva nueva tiene que verse en la próxima
+            // lectura de la OTA.
+            app.MapGet("/api/ical/{unitId:guid}/{token}.ics", async (Guid unitId, string token, HttpContext http,
+                    Microsoft.EntityFrameworkCore.IDbContextFactory<AuraStay.Web.Common.Persistence.AppDbContext> factory,
+                    CancellationToken ct) =>
+                {
+                    var calendar = await IcalFeedSync.ExportAsync(factory, unitId, token, ct);
+
+                    if (calendar is null)
+                        return Results.NotFound();
+
+                    http.Response.Headers.CacheControl = "no-cache";
+                    http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+
+                    return Results.Text(calendar, "text/calendar; charset=utf-8");
                 })
                 .AllowAnonymous();
 

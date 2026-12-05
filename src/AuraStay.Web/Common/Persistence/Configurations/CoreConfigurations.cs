@@ -533,7 +533,26 @@ public sealed class ManualBlockConfiguration : IEntityTypeConfiguration<ManualBl
         // sirve de poco, porque toda consulta lee las dos tablas.
         b.HasIndex(x => new { x.UnitId, x.StartDate, x.EndDate });
 
-        b.ToTable("ManualBlocks", "core", t => t.HasCheckConstraint("CK_ManualBlocks_Span", "[EndDate] > [StartDate]"));
+        b.ToTable("ManualBlocks", "core", t =>
+        {
+            t.HasCheckConstraint("CK_ManualBlocks_Span", "[EndDate] > [StartDate]");
+
+            // Lo que trae un feed es siempre «Calendario de OTA»: si no, se
+            // podría editar o liberar a mano y la siguiente vuelta lo
+            // volvería a poner sin avisar.
+            t.HasCheckConstraint("CK_ManualBlocks_IcalFeed", "[IcalFeedId] IS NULL OR [Reason] = 'external_ical'");
+        });
+
+        b.Property(x => x.ExternalUid).HasMaxLength(255);
+        b.HasIndex(x => x.IcalFeedId);
+
+        // Sin cascada: SQL Server rechaza dos caminos de borrado hasta la
+        // misma tabla (Unidad → Bloqueos y Unidad → Feeds → Bloqueos). El
+        // servicio borra los bloqueos del feed antes de borrar el feed.
+        b.HasOne<IcalFeed>()
+            .WithMany()
+            .HasForeignKey(x => x.IcalFeedId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         b.HasOne<Property>()
             .WithMany()

@@ -370,6 +370,10 @@ sembradas y las anteriores conservan sus filas planas.
 | `CreatedByUserId` | `Guid` | **FK** → `auth.Users` | Staff que creó el bloqueo |
 | `ReleasedAtUtc` | `DateTime?` | NULL | **Solo auditoría**: se liberó antes de lo previsto. Ninguna consulta de disponibilidad lo lee |
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de creación |
+| `IcalFeedId` | `Guid?` | **FK** → `core.IcalFeeds` (sin cascada), **INDEX**, `CHECK (IcalFeedId IS NULL OR Reason = 'external_ical')` | El feed que lo trajo. Cada sincronización reemplaza los suyos; borrar el feed borra los futuros y deja los pasados sin feed |
+| `ExternalUid` | `string(255)?` | NULL | `UID` del evento en el `.ics` remoto: lo que evita duplicarlo entre vueltas |
+
+**`external_ical`** (migración `IcalImportedBlocks`) lo escribe solo la sincronización iCal (`IcalFeedSync`): no se elige en el modal, no se edita y no se libera a mano. Sale también en el `.ics` exportado, para que lo vendido en una OTA bloquee las demás. Sin cascada desde `IcalFeeds` porque SQL Server rechaza dos caminos de borrado desde `Units`.
 
 **`internal` es el sexto motivo, y es el que da sentido a `ExportToIcal`.** Casi siempre el bloqueo sí se publica —una unidad en obra tampoco se vende por Booking o Airbnb—, pero las cortesías, el staff y el inventario que se guarda para recepción son bloqueos solo contables: publicarlos regalaría disponibilidad que sí existe. Sin `internal` en la lista, `ExportToIcal = false` se queda sin caso de uso.
 

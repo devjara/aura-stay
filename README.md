@@ -43,7 +43,7 @@ tabla de abajo nombra.
 | `/hospitality/promo-codes` | Cupones | SQL |
 | `/hospitality/manual-blocks` | Bloqueos manuales | SQL |
 | `/hospitality/payments` | Pagos y reembolsos | SQL |
-| `/hospitality/ical-sync` | Sincronización iCal | SQL |
+| `/hospitality/ical-sync` | Sincronización iCal (descarga real de las OTAs; exporta en `/api/ical/{unidad}/{token}.ics`) | SQL + red |
 | `/hospitality/reporting` | Reportes | SQL |
 | `/events/leads` | Solicitudes de eventos privados | SQL |
 | `/events/agenda` | Agenda de actividades | SQL |

@@ -14,10 +14,10 @@
     que la OTA vea las que vendimos nosotros. Quien solo configura la mitad
     acaba con dos reservas la misma noche.
 
-    Va contra SQL: core.IcalFeeds existe con todas sus columnas desde la
-    migración inicial. Lo único simulado es la descarga del .ics remoto; lo
-    que se guarda —feeds, interruptores, tokens y el resultado de cada
-    sincronización— es real y sobrevive a recargar.
+    Va contra SQL y contra la red: «Sincronizar» descarga el .ics de la OTA y
+    deja sus fechas como bloqueos «Calendario de OTA» (IcalFeedSync), y el
+    enlace de exportación lo sirve /api/ical/{unidad}/{token}.ics. Además,
+    un trabajo en segundo plano sincroniza solo cada 15 minutos.
 
     Igual que en las otras vistas, esta página es el único punto que habla
     con el servicio y los hijos son presentacionales.
@@ -144,6 +144,7 @@ else
                Editing="_editing"
                Units="_units"
                OnClose="CloseModal"
+               OnProbe="url => Store.ProbeAsync(url)"
                OnSubmit="SubmitAsync" />
 
 <IcalPreviewModal IsOpen="_showPreview"
@@ -274,16 +275,21 @@ else
     {
         _syncingFeed = feed.Id;
 
-        var health = await Store.SyncAsync(feed.Id);
+        var outcome = await Store.SyncAsync(feed.Id);
 
         await ReloadAsync();
 
         _syncingFeed = null;
-        _banner = health == FeedHealth.Healthy
-            ? new Banner("success", "ti ti-circle-check",
-                $"{feed.UnitName} · {PlatformText.Label(feed.Platform)} sincronizado.")
-            : new Banner("danger", "ti ti-alert-circle",
-                $"{feed.UnitName} · {PlatformText.Label(feed.Platform)} no respondió.");
+
+        var name = $"{feed.UnitName} · {PlatformText.Label(feed.Platform)}";
+
+        _banner = !outcome.Ok
+            ? new Banner("danger", "ti ti-alert-circle", $"{name}: {outcome.Error}")
+            : outcome.Conflicts.Count > 0
+                ? new Banner("warning", "ti ti-alert-triangle",
+                    $"{name} sincronizado, pero choca con {string.Join(", ", outcome.Conflicts)}: revisa una posible sobreventa.")
+                : new Banner("success", "ti ti-circle-check",
+                    $"{name} sincronizado · {outcome.Events} " + (outcome.Events == 1 ? "evento." : "eventos."));
     }
 
     // ───────────────────────── Feeds ─────────────────────────

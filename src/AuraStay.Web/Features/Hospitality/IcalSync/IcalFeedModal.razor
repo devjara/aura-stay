@@ -162,6 +162,10 @@
     [Parameter]
     public EventCallback OnClose { get; set; }
 
+    /// <summary>Descarga y lee el enlace sin guardar nada.</summary>
+    [Parameter]
+    public Func<string, Task<UrlProbe>>? OnProbe { get; set; }
+
     /// <summary>Devuelve el mensaje de error, o <c>null</c> si guardó.</summary>
     [Parameter]
     public Func<FeedDraft, Task<string?>>? OnSubmit { get; set; }
@@ -241,18 +245,15 @@
     /// Comprueba el enlace sin guardar nada.
     /// </summary>
     /// <remarks>
-    /// La espera es a propósito: la comprobación real sería una petición de
-    /// red, y sin ella el resultado aparece tan rápido que parece que el
-    /// botón no hizo nada.
+    /// Es una petición de red de verdad, la misma que hará la sincronización:
+    /// si aquí dice «correcto», la primera vuelta traerá esos eventos.
     /// </remarks>
     private async Task ProbeAsync()
     {
         _probing = true;
         _probe = null;
 
-        await Task.Delay(450);
-
-        _probe = IcalSyncService.Probe(_url);
+        _probe = OnProbe is null ? null : await OnProbe(_url.Trim());
         _probing = false;
     }
 

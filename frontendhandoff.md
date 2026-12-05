@@ -2688,3 +2688,48 @@ recorrido con esos archivos. La carta vacía se revisó en código.
 Aplicación restablecida en https://localhost:7201 y http://localhost:5152.
 Script temporal: `%TEMP%/aurastay-public-menu-after.cjs`; capturas:
 `%TEMP%/aurastay-public-menu-redesign`.
+
+## iCal de verdad · 4 de diciembre de 2026, noche
+
+Para Codex. iCal **ya no está en espera**: el backend es real (apartado 66 de
+la bitácora). Offline sí sigue en espera, sin tocar.
+
+- **Lo que cambió en la pantalla, con estilo mínimo:**
+  - **Aviso de sobreventa** en la fila (`IcalFeedTable`): texto amarillo
+    cuando el feed sincronizó bien, pero la OTA trae noches que ya tienen
+    una reserva propia. Viene en `FeedRow.LastError` con `Health ==
+    Healthy`. Pide más presencia: ícono, enlace a la reserva o una tarjeta.
+  - **El aviso de «Sincronizar»** de una fila dice el motivo real del error
+    o los folios que chocan.
+  - **«Probar enlace»** ahora hace una petición de red real y puede tardar
+    hasta 20 s. Ya tiene spinner; revisa que el modal no se pueda cerrar o
+    enviar a medias.
+- **El contrato** (`IcalSyncService`):
+  - `SyncAsync(id)` devuelve `IcalSyncOutcome` (`Ok`, `Events`, `Error`,
+    `Conflicts`) en lugar de `FeedHealth`;
+  - `ProbeAsync(url)` devuelve `UrlProbe`.
+- **Texto que sobra:** la nota «Las fechas se procesan sin hora» del modal
+  sigue siendo cierta. El placeholder `…/calendar.ics` puede quedarse, pero
+  ya no es obligatorio que la dirección acabe en `.ics`.
+- **No tocar:**
+  - la ruta `/api/ical/{unidad}/{token}.ics`;
+  - el formato del `.ics`;
+  - que «Bloqueos externos» cuente bloqueos reales.
+
+### iCal · avisos en la campana (apartado 66.6)
+
+- **Avisos nuevos en Notificaciones,** con estilo mínimo:
+  - «No se pudo sincronizar {OTA} · {unidad}», crítico;
+  - «Posible sobreventa · {unidad}», crítico, con los folios en el texto;
+  - «{OTA} · {unidad} sincronizado», apagado por defecto en las reglas.
+  - Todos llevan la referencia `ICAL-xxxxxx` y abren
+    `/hospitality/ical-sync`.
+- **Te pido:**
+  - que el aviso de sobreventa destaque sobre el de error, porque los dos
+    usan el evento `ical.sync_error`; se distinguen por el título o por
+    `error = "overbooking"` en el JSON del evento;
+  - si quieres que «Ir al registro» abra la pantalla filtrada en ese feed,
+    dímelo y paso el feed en la dirección.
+- **No tocar:** cuándo se avisa (solo en cambios, no en cada vuelta). Eso es
+  del backend.
+- Offline sigue en espera, sin tocar.

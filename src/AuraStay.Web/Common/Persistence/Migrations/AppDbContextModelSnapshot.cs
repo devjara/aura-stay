@@ -1663,6 +1663,13 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<bool>("ExportToIcal")
                         .HasColumnType("bit");
 
+                    b.Property<string>("ExternalUid")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<Guid?>("IcalFeedId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -1688,12 +1695,16 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.HasIndex("CreatedByUserId");
 
+                    b.HasIndex("IcalFeedId");
+
                     b.HasIndex("PropertyId");
 
                     b.HasIndex("UnitId", "StartDate", "EndDate");
 
                     b.ToTable("ManualBlocks", "core", t =>
                         {
+                            t.HasCheckConstraint("CK_ManualBlocks_IcalFeed", "[IcalFeedId] IS NULL OR [Reason] = 'external_ical'");
+
                             t.HasCheckConstraint("CK_ManualBlocks_Span", "[EndDate] > [StartDate]");
                         });
                 });
@@ -4257,6 +4268,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasForeignKey("CreatedByUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.IcalFeed", null)
+                        .WithMany()
+                        .HasForeignKey("IcalFeedId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
                         .WithMany()

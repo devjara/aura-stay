@@ -10,7 +10,7 @@ using E = AuraStay.Web.Common.Persistence.Entities;
 namespace AuraStay.Web.Features.Hospitality.IcalSync.Services;
 
 /// <summary>
-/// Sincronización iCal contra SQL Server, con la descarga simulada.
+/// Sincronización iCal de la propiedad activa, contra SQL Server.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -20,33 +20,25 @@ namespace AuraStay.Web.Features.Hospitality.IcalSync.Services;
 /// hace falta, y sale de <see cref="ITenantContext"/>.
 /// </para>
 /// <para>
-/// <b>Lo que es de verdad y lo que no.</b> Los feeds, el interruptor, los
-/// tokens de exportación y el resultado de cada sincronización se guardan en
-/// la base y sobreviven a recargar la página. Lo que está simulado es la
-/// descarga del <c>.ics</c> remoto: no sale una sola petición HTTP de aquí.
-/// </para>
-/// <para>
-/// <b>Y no inventa bloqueos.</b> Una sincronización de verdad escribiría las
-/// fechas importadas en <c>core.ManualBlocks</c> con
-/// <see cref="D.BlockKind.ExternalIcal"/>, que es para lo que existe ese
-/// valor. La simulación no lo hace a propósito: esa tabla la leen
-/// Disponibilidad, el calendario y el reporte de ocupación, y meterles
-/// bloqueos inventados haría que tres pantallas enseñaran fechas ocupadas
-/// que nadie reservó. Por eso el contador de bloqueos externos sale de
-/// <c>LastEventCount</c> y no de una consulta de bloqueos: dice lo que los
-/// feeds declararon traer, que es lo único que aquí se sabe de verdad.
+/// <b>La red está en <see cref="IcalFeedSync"/>.</b> Este servicio decide qué
+/// feeds son de la propiedad (por el filtro) y le pasa sus ids; aquella
+/// descarga el <c>.ics</c> y deja los bloqueos <see cref="D.BlockKind.ExternalIcal"/>.
+/// Es la misma que usa el trabajo en segundo plano cada
+/// <see cref="AutoSyncMinutes"/> minutos.
 /// </para>
 /// </remarks>
 public sealed class IcalSyncService
 {
     private readonly AppDbContext _db;
     private readonly ITenantContext _tenant;
+    private readonly IcalFeedSync _sync;
     private readonly ILogger<IcalSyncService> _log;
 
-    public IcalSyncService(AppDbContext db, ITenantContext tenant, ILogger<IcalSyncService> log)
+    public IcalSyncService(AppDbContext db, ITenantContext tenant, IcalFeedSync sync, ILogger<IcalSyncService> log)
     {
         _db = db;
         _tenant = tenant;
+        _sync = sync;
         _log = log;
     }
 
@@ -96,6 +88,12 @@ public sealed class IcalSyncService
         var units = await UnitsAsync(ct);
 
         var active = feeds.Where(f => f.IsActive).ToList();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        // Los bloqueos que de verdad están en la base, y no lo que declararon
+        // los feeds: un feed pausado conserva los suyos, y siguen bloqueando.
+        var externalBlocks = await _db.ManualBlocks.AsNoTracking()
+            .CountAsync(m => m.Reason == D.BlockKind.ExternalIcal && m.EndDate > today, ct);
 
         return new IcalKpis(
             ActiveFeeds: active.Count,
@@ -110,7 +108,7 @@ public sealed class IcalSyncService
             // La más reciente de todas: es «cuándo se miró por última vez», no
             // «cuándo se miró esta».
             LastSyncUtc: feeds.Max(f => f.LastSyncedAtUtc),
-            ExternalBlocks: active.Sum(f => f.EventCount));
+            ExternalBlocks: externalBlocks);
     }
 
     // ───────────────────────── Escrituras ─────────────────────────
@@ -127,8 +125,8 @@ public sealed class IcalSyncService
     {
         var url = (draft.Url ?? "").Trim();
 
-        if (url.Length == 0)
-            return "Hace falta la dirección del calendario.";
+        if (IcalUrlRules.Validate(url) is { } invalid)
+            return invalid;
 
         var clash = await _db.IcalFeeds
             .AnyAsync(f => f.UnitId == draft.UnitId
@@ -147,12 +145,16 @@ public sealed class IcalSyncService
 
             // Cambiar la dirección invalida lo que sabíamos del anterior: el
             // «error» o los «4 eventos» de antes hablaban de otro enlace.
-            if (!string.Equals(feed.ImportUrl, url, StringComparison.Ordinal))
+            // Lo mismo con los bloqueos que trajo: eran de otro enlace o de
+            // otra unidad, y la siguiente vuelta traerá los buenos.
+            if (!string.Equals(feed.ImportUrl, url, StringComparison.Ordinal) || feed.UnitId != draft.UnitId)
             {
                 feed.LastSyncedAtUtc = null;
                 feed.LastSyncStatus = null;
                 feed.LastSyncError = null;
                 feed.LastEventCount = 0;
+
+                await DetachBlocksAsync(feed.Id, ct);
             }
 
             feed.UnitId = draft.UnitId;
@@ -194,6 +196,7 @@ public sealed class IcalSyncService
         // Borrado físico: un feed no tiene historial que conservar, y dejarlo
         // marcado ocuparía su hueco en el índice único (UnitId, Platform), de
         // modo que reconectar esa misma OTA fallaría sin explicación.
+        await DetachBlocksAsync(feed.Id, ct);
         _db.IcalFeeds.Remove(feed);
 
         await _db.SaveChangesAsync(ct);
@@ -211,23 +214,17 @@ public sealed class IcalSyncService
         await _db.SaveChangesAsync(ct);
     }
 
-    // ───────────────────── Sincronización simulada ─────────────────────
+    // ───────────────────────── Sincronización ─────────────────────────
 
-    /// <summary>
-    /// Sincroniza un feed y devuelve cómo le fue.
-    /// </summary>
-    public async Task<FeedHealth> SyncAsync(Guid id, CancellationToken ct = default)
+    /// <summary>Sincroniza un feed de la propiedad y devuelve cómo le fue.</summary>
+    public async Task<IcalSyncOutcome> SyncAsync(Guid id, CancellationToken ct = default)
     {
-        var feed = await _db.IcalFeeds.FirstOrDefaultAsync(f => f.Id == id, ct);
+        // El filtro global dice si el feed es de esta propiedad: el de otra
+        // no existe para quien pulsa el botón.
+        if (!await _db.IcalFeeds.AnyAsync(f => f.Id == id, ct))
+            return IcalSyncOutcome.Failed("Ese calendario ya no existe.");
 
-        if (feed is null)
-            return FeedHealth.Pending;
-
-        Apply(feed, Probe(feed.ImportUrl ?? ""));
-
-        await _db.SaveChangesAsync(ct);
-
-        return feed.LastSyncStatus == D.SyncStatus.Error ? FeedHealth.Failing : FeedHealth.Healthy;
+        return await _sync.SyncAsync(id, ct);
     }
 
     /// <summary>
@@ -239,106 +236,37 @@ public sealed class IcalSyncService
     /// atrás.
     /// </remarks>
     public async Task<(int Total, int Failed)> SyncAllAsync(CancellationToken ct = default) =>
-        await SyncManyAsync(f => f.IsActive, ct);
+        await _sync.SyncManyAsync(await _db.IcalFeeds.Where(f => f.IsActive).Select(f => f.Id).ToListAsync(ct), ct);
+
+    /// <summary>Prueba un enlace antes de guardarlo.</summary>
+    public Task<UrlProbe> ProbeAsync(string url, CancellationToken ct = default) => _sync.ProbeAsync(url, ct);
 
     /// <summary>Reintenta solo los que fallaron.</summary>
     public async Task<(int Total, int Failed)> RetryFailedAsync(CancellationToken ct = default) =>
-        await SyncManyAsync(f => f.IsActive && f.LastSyncStatus == D.SyncStatus.Error, ct);
-
-    private async Task<(int Total, int Failed)> SyncManyAsync(
-        System.Linq.Expressions.Expression<Func<E.IcalFeed, bool>> which,
-        CancellationToken ct)
-    {
-        var feeds = await _db.IcalFeeds.Where(which).ToListAsync(ct);
-
-        var failed = 0;
-
-        foreach (var feed in feeds)
-        {
-            var probe = Probe(feed.ImportUrl ?? "");
-
-            Apply(feed, probe);
-
-            if (!probe.Ok)
-                failed++;
-        }
-
-        await _db.SaveChangesAsync(ct);
-
-        _log.LogInformation(
-            "Sincronización iCal simulada: {Total} feeds, {Failed} con error.",
-            feeds.Count, failed);
-
-        return (feeds.Count, failed);
-    }
-
-    private static void Apply(E.IcalFeed feed, UrlProbe probe)
-    {
-        feed.LastSyncedAtUtc = DateTime.UtcNow;
-
-        if (probe.Ok)
-        {
-            feed.LastSyncStatus = D.SyncStatus.Ok;
-            feed.LastSyncError = null;
-            feed.LastEventCount = probe.Events;
-
-            return;
-        }
-
-        feed.LastSyncStatus = D.SyncStatus.Error;
-        feed.LastSyncError = probe.Message;
-
-        // Lo que se importó la última vez que fue bien se queda: esas fechas
-        // siguen bloqueadas aunque hoy no se haya podido conectar, y ponerlo a
-        // cero diría que la unidad quedó libre.
-    }
+        await _sync.SyncManyAsync(await _db.IcalFeeds
+            .Where(f => f.IsActive && f.LastSyncStatus == D.SyncStatus.Error)
+            .Select(f => f.Id)
+            .ToListAsync(ct), ct);
 
     /// <summary>
-    /// Lo que haría la descarga, decidido solo a partir de la dirección.
+    /// Suelta los bloqueos de un feed que se borra o cambia de enlace.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// Es el único punto simulado, y es determinista a propósito: la misma
-    /// dirección da siempre el mismo resultado. Con un resultado al azar, un
-    /// feed sano se pondría rojo solo y «Reintentar fallidos» parecería
-    /// arreglar cosas que nunca estuvieron rotas.
-    /// </para>
-    /// <para>
-    /// Las reglas, por orden:
-    /// 1. No es una <c>https://</c> absoluta → enlace inválido.
-    /// 2. La ruta no acaba en <c>.ics</c> → no es un calendario.
-    /// 3. El host acaba en <c>.invalid</c> → no se pudo conectar. Ese sufijo
-    ///    lo reserva el RFC 2606 para que nunca exista de verdad, así que es
-    ///    el que usa la base de ejemplo para tener un feed roto de manera
-    ///    estable.
-    /// 4. Si no, correcto, con un número de eventos estable sacado de la
-    ///    propia dirección.
-    /// </para>
+    /// Los que aún no terminaron se borran: nadie los volverá a declarar. Los
+    /// pasados se quedan como historia de ocupación, ya sin feed.
     /// </remarks>
-    public static UrlProbe Probe(string url)
+    private async Task DetachBlocksAsync(Guid feedId, CancellationToken ct)
     {
-        var trimmed = (url ?? "").Trim();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var blocks = await _db.ManualBlocks.Where(m => m.IcalFeedId == feedId).ToListAsync(ct);
 
-        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
-            return new UrlProbe(false, "El enlace debe ser una dirección https:// completa.", 0);
-
-        if (!uri.AbsolutePath.EndsWith(".ics", StringComparison.OrdinalIgnoreCase))
-            return new UrlProbe(false, "La dirección no devuelve un calendario .ics.", 0);
-
-        if (uri.Host.EndsWith(".invalid", StringComparison.OrdinalIgnoreCase))
-            return new UrlProbe(false, "No se pudo conectar con el servidor del calendario.", 0);
-
-        var events = StableCount(trimmed);
-
-        return new UrlProbe(true, $"Enlace válido · {events} eventos detectados", events);
-    }
-
-    /// <summary>Entre 1 y 7 eventos, siempre los mismos para la misma dirección.</summary>
-    private static int StableCount(string url)
-    {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(url));
-
-        return 1 + (hash[0] % 7);
+        foreach (var block in blocks)
+        {
+            if (block.EndDate > today)
+                _db.ManualBlocks.Remove(block);
+            else
+                block.IcalFeedId = null;
+        }
     }
 
     // ───────────────────── Exportación ─────────────────────
@@ -383,79 +311,27 @@ public sealed class IcalSyncService
     }
 
     /// <summary>
-    /// Un <c>.ics</c> de ejemplo con las reservas y bloqueos reales de la unidad.
+    /// El <c>.ics</c> que recibe la OTA, tal cual.
     /// </summary>
     /// <remarks>
-    /// Se arma aquí y no en el componente porque sale de la base: la vista
-    /// previa enseña lo que la OTA vería de verdad, no un texto de adorno.
-    /// Solo las próximas fechas y como mucho ocho, que es lo que cabe leer en
-    /// un modal.
-    ///
-    /// Las fechas van en <c>VALUE=DATE</c>, sin hora: es lo que evita que una
-    /// OTA en otro huso mueva un día la llegada.
+    /// Sale del mismo armado que la ruta pública: la vista previa enseña lo
+    /// que la OTA ve de verdad, no un texto de adorno.
     /// </remarks>
     public async Task<string> PreviewAsync(Guid unitId, CancellationToken ct = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
-
         var unit = await _db.Units.AsNoTracking()
             .Where(u => u.Id == unitId)
-            .Select(u => new { u.Name, u.IcalExportToken })
+            .Select(u => new { u.Name })
             .FirstOrDefaultAsync(ct);
 
         if (unit is null)
             return "";
 
-        var bookings = await _db.Bookings.AsNoTracking()
-            .Where(b => b.UnitId == unitId
-                     && b.Status != D.BookingStatus.Cancelled
-                     && b.CheckOut > today)
-            .OrderBy(b => b.CheckIn)
-            .Take(6)
-            .Select(b => new { b.BookingCode, b.CheckIn, b.CheckOut })
-            .ToListAsync(ct);
+        var ranges = await IcalFeedSync.BusyRangesAsync(_db.Bookings, _db.ManualBlocks, unitId,
+            DateOnly.FromDateTime(DateTime.Today), ct);
 
-        var blocks = await _db.ManualBlocks.AsNoTracking()
-            .Where(m => m.UnitId == unitId && m.ExportToIcal && m.EndDate > today)
-            .OrderBy(m => m.StartDate)
-            .Take(2)
-            .Select(m => new { m.Id, m.StartDate, m.EndDate })
-            .ToListAsync(ct);
-
-        var sb = new StringBuilder();
-
-        sb.AppendLine("BEGIN:VCALENDAR");
-        sb.AppendLine("VERSION:2.0");
-        sb.AppendLine("PRODID:-//AuraStay//Sincronización iCal//ES");
-        sb.AppendLine("CALSCALE:GREGORIAN");
-        sb.AppendLine($"X-WR-CALNAME:{unit.Name}");
-
-        foreach (var b in bookings)
-            Event(sb, $"booking-{b.BookingCode}", b.CheckIn, b.CheckOut, $"Reservado · {b.BookingCode}");
-
-        foreach (var m in blocks)
-            Event(sb, $"block-{m.Id:N}", m.StartDate, m.EndDate, "No disponible");
-
-        if (bookings.Count == 0 && blocks.Count == 0)
-            sb.AppendLine("X-AURASTAY-EMPTY:Sin fechas ocupadas a partir de hoy");
-
-        sb.Append("END:VCALENDAR");
-
-        return sb.ToString();
-    }
-
-    private static void Event(StringBuilder sb, string uid, DateOnly from, DateOnly to, string summary)
-    {
-        sb.AppendLine("BEGIN:VEVENT");
-        sb.AppendLine($"UID:{uid}@aurastay");
-        sb.AppendLine($"DTSTART;VALUE=DATE:{from:yyyyMMdd}");
-
-        // DTEND es exclusivo en iCalendar, igual que CheckOut y que EndDate en
-        // el modelo, así que la fecha pasa tal cual: sumarle un día bloquearía
-        // la noche en que la unidad vuelve a estar libre.
-        sb.AppendLine($"DTEND;VALUE=DATE:{to:yyyyMMdd}");
-        sb.AppendLine($"SUMMARY:{summary}");
-        sb.AppendLine("END:VEVENT");
+        // Sin CRLF en pantalla: el modal lo pinta en un <pre>.
+        return IcalCalendar.Write(unit.Name, ranges, DateTime.UtcNow).Replace("\r\n", "\n");
     }
 
     // ───────────────────────── Apoyo ─────────────────────────
