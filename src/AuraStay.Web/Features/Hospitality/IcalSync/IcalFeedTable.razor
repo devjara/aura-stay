@@ -84,9 +84,10 @@
                                     {
                                         @* Sincronizó bien, pero la OTA trae noches que
                                            aquí ya están reservadas. *@
-                                        <span class="d-block text-warning fs-11 text-wrap" style="max-width: 16rem;">
-                                            <i class="ti ti-alert-triangle me-1"></i>@warning
-                                        </span>
+                                        <div class="ical-overbooking-callout" role="note">
+                                            <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+                                            <div><strong>Posible sobreventa</strong><p>@warning</p><span>Revisa las reservas indicadas antes de confirmar nuevas estancias.</span></div>
+                                        </div>
                                     }
                                 </td>
 

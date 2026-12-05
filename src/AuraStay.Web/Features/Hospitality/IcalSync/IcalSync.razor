@@ -77,6 +77,19 @@
 
 <IcalKpiRow Kpis="_kpis" NowUtc="_nowUtc" />
 
+@if (_feeds.Any(feed => feed.Health == FeedHealth.Healthy && !string.IsNullOrWhiteSpace(feed.LastError)))
+{
+    <aside class="ical-conflict-summary" aria-label="Calendarios con posible sobreventa">
+        <span class="ical-conflict-summary-icon"><i class="ti ti-alert-triangle" aria-hidden="true"></i></span>
+        <div><strong>Revisa posibles sobreventas</strong><p>Estos calendarios se sincronizaron, pero sus fechas coinciden con reservas propias.</p>
+            <ul>@foreach (var feed in _feeds.Where(feed => feed.Health == FeedHealth.Healthy && !string.IsNullOrWhiteSpace(feed.LastError)))
+            {
+                <li><strong>@feed.UnitName · @PlatformText.Label(feed.Platform)</strong><span>@feed.LastError</span></li>
+            }</ul>
+        </div>
+    </aside>
+}
+
 @* Solo cuando hay algo roto. Un banner permanente en verde se deja de leer
    a la semana, y entonces tampoco se lee el día que sale en rojo. *@
 @if (_kpis.FailingFeeds > 0)
@@ -250,6 +263,10 @@ else
             : new Banner("warning", "ti ti-alert-triangle",
                 $"{total - failed} de {total} se sincronizaron; "
                 + (failed == 1 ? "uno sigue fallando." : $"{failed} siguen fallando."));
+
+        if (failed == 0 && _feeds.Any(feed => feed.Health == FeedHealth.Healthy && !string.IsNullOrWhiteSpace(feed.LastError)))
+            _banner = new Banner("warning", "ti ti-alert-triangle",
+                "Los calendarios respondieron, pero hay posibles sobreventas. Revisa los avisos y las reservas indicadas.");
     }
 
     private async Task RetryFailedAsync()

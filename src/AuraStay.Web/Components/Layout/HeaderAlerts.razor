@@ -47,7 +47,7 @@
                 <ul class="list-unstyled mb-0" id="header-notification-scroll">
                     @foreach (var alert in _alerts)
                     {
-                        <li class="dropdown-item position-relative" @key="alert.Id">
+                        <li class="dropdown-item position-relative @(alert.IsOverbooking ? "header-alert-overbooking" : "")" @key="alert.Id">
                             <button type="button" class="btn btn-link p-0 border-0 text-start w-100 text-decoration-none text-default"
                                     disabled="@_busy" @onclick="() => OpenAsync(alert)">
                                 <div class="d-flex align-items-start gap-3">
@@ -58,8 +58,8 @@
                                     </div>
                                     <div class="flex-fill overflow-hidden">
                                         <span class="d-block fw-semibold">@alert.Title</span>
-                                        @if (IsService(alert) && !string.IsNullOrWhiteSpace(alert.Code)) { <span class="badge bg-warning-transparent font-monospace my-1">@alert.Code</span> }
-                                        <span class="d-block text-muted fs-12 text-truncate" title="@alert.Message">@alert.Message</span>
+                                        @if ((IsService(alert) || alert.IsOverbooking) && !string.IsNullOrWhiteSpace(alert.Code)) { <span class="badge bg-warning-transparent font-monospace my-1">@alert.Code</span> }
+                                        <span class="d-block text-muted fs-12 @(alert.IsOverbooking ? "header-alert-conflict-message" : "text-truncate")" title="@alert.Message">@alert.Message</span>
                                     </div>
                                     <div class="text-end">
                                         <span class="d-block mb-1 fs-12 text-muted">@alert.RelativeTime</span>

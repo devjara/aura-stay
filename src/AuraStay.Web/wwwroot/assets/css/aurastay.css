@@ -1782,6 +1782,30 @@ html:has(.app-dialog[open]) { overflow: hidden; }
 .restaurant-menu-unavailable .restaurant-menu-wordmark > i { color: #637653; }
 .restaurant-menu-unavailable-card { margin-top: 48px; background: #fffefa; border: 1px solid #dedfd4; border-radius: 16px; }
 .restaurant-menu-unavailable-card > span:last-child { font-size: 11px; color: #65736a; }
+
+/* iCal: los conflictos de ocupación requieren atención aun con una descarga correcta. */
+.ical-conflict-summary, .ical-overbooking-callout { display: flex; align-items: start; gap: 12px; padding: 16px; border: 1px solid rgba(var(--danger-rgb), .25); border-inline-start: 4px solid rgb(var(--danger-rgb)); border-radius: 9px; background: rgba(var(--danger-rgb), .045); white-space: normal; }
+.ical-conflict-summary { margin-bottom: 20px; }
+.ical-conflict-summary-icon { display: inline-grid; place-items: center; flex: 0 0 36px; height: 36px; border-radius: 9px; color: rgb(var(--danger-rgb)); background: rgba(var(--danger-rgb), .1); font-size: 22px; }
+.ical-conflict-summary > div { min-width: 0; }
+.ical-conflict-summary strong { font-size: 13px; }
+.ical-conflict-summary p { margin: 5px 0 12px; color: var(--text-muted); font-size: 12px; }
+.ical-conflict-summary ul { display: grid; gap: 10px; margin: 0; padding-inline-start: 18px; }
+.ical-conflict-summary li > strong, .ical-conflict-summary li > span { display: block; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.ical-conflict-summary li > span { color: var(--text-muted); }
+.ical-overbooking-callout { min-width: 220px; max-width: 300px; padding: 12px; margin-top: 8px; gap: 8px; }
+.ical-overbooking-callout > i { color: rgb(var(--danger-rgb)); font-size: 20px; }
+.ical-overbooking-callout strong { display: block; font-size: 12px; }
+.ical-overbooking-callout p { margin: 4px 0; font-size: 11px; line-height: 1.6; }
+.ical-overbooking-callout span { font-size: 10px; line-height: 1.5; color: var(--text-muted); }
+.ical-probe-status { display: flex; align-items: start; gap: 10px; margin-top: 20px; padding: 14px; border: 1px solid rgba(var(--primary-rgb), .2); border-radius: 8px; background: rgba(var(--primary-rgb), .05); }
+.ical-probe-status > i { color: var(--primary-color); font-size: 22px; }
+.ical-probe-status strong, .ical-probe-status span { display: block; font-size: 12px; line-height: 1.7; }
+.ical-probe-status span { color: var(--text-muted); font-size: 11px; }
+.notification-alert.notification-overbooking { border-inline-start-color: rgb(var(--danger-rgb)); background: rgba(var(--danger-rgb), .06); }
+.notification-overbooking .notification-message { white-space: normal; overflow-wrap: anywhere; }
+.header-alert-overbooking { border-inline-start: 4px solid rgb(var(--danger-rgb)); background: rgba(var(--danger-rgb), .06); }
+.header-alert-conflict-message { white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 767.98px) {
     .restaurant-menu-hero { padding-inline: 20px; }
     .restaurant-menu-masthead { padding-block: 20px; }

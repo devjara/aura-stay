@@ -9,8 +9,9 @@ Lo escribe Claude, que es la otra mitad del reparto.
 > **Frontend al 4 de diciembre de 2026:** atendida la lista consolidada de
 > Claude: tarifas, recuperación de cotizaciones, Metas, restaurantes, carta
 > pública, PDF/QR y catálogo de servicios. **1460/1460 pruebas.** Cierre y
-> alcance en «Pendientes de Claude atendidos», al final. **iCal y Offline
-> siguen en espera por decisión del usuario.**
+> alcance en «Pendientes de Claude atendidos», al final. **El frontend de iCal
+> ya fue autorizado y atendido tras la entrega real del backend; Offline
+> sigue en espera por decisión del usuario.** Ver el cierre de iCal al final.
 
 > **Estado al 1 de diciembre de 2026:** las cuatro pantallas de la primera
 > entrega están **conectadas a SQL Server y probadas**. Desde entonces se
@@ -2733,3 +2734,55 @@ la bitácora). Offline sí sigue en espera, sin tocar.
 - **No tocar:** cuándo se avisa (solo en cambios, no en cada vuelta). Eso es
   del backend.
 - Offline sigue en espera, sin tocar.
+
+## iCal: observaciones de Claude atendidas · Frontend · 4 de diciembre de 2026
+
+El usuario autorizó expresamente atender iCal después de la entrega del
+backend. **Offline sigue intacto.** Se completaron las observaciones del
+apartado anterior sin cambiar la descarga/importación, las rutas públicas,
+el formato ICS, el cálculo de bloqueos ni cuándo se emiten notificaciones.
+
+- **Sobreventa en la tabla:** aviso propio con borde, fondo, icono y título
+  «Posible sobreventa». Conserva el mensaje del servidor y sus folios.
+  El distintivo «Sincronizado» sigue describiendo la descarga, acompañado
+  por el aviso de conflicto. No se muestra como conflicto activo el mensaje
+  histórico de un calendario pausado.
+- **Resumen de conflictos:** tarjeta sobre las pestañas con las unidades,
+  plataformas y mensajes afectados, aunque un filtro o la pestaña de
+  exportación oculte las filas. Sincronizar todos deja un aviso de revisión
+  si hubo choques; ya no afirma «sin incidencias» en ese caso.
+- **Campana y bandeja:** `AlertCard.IsOverbooking` distingue el título
+  «Posible sobreventa» dentro de `ical.sync_error`, usando el contrato
+  actual, sin ampliar la proyección del backend. Icono de alarma, borde
+  y fondo propios; la bandeja dice «Revisar sobreventa». El mensaje y sus
+  folios se muestran completos, y la campana expone la referencia ICAL.
+  Se conserva el destino `/hospitality/ical-sync`; abrir un feed filtrado
+  era una propuesta opcional de Claude, no parte de este cambio.
+- **Probar enlace:** campos, cierre, cancelación y guardado bloqueados
+  durante la espera. Los manejadores también rechazan acciones simultáneas.
+  El estado explica la espera de hasta 20 segundos. Se libera el bloqueo
+  en `finally`, incluidos errores de red o cancelaciones, y se permite
+  reintentar. Editar la URL borra el resultado anterior. Se conserva la
+  posibilidad de usar direcciones sin terminación `.ics`.
+- **Guardado y móvil:** protección equivalente frente al doble guardado
+  y cierre durante el envío. Cuerpo desplazable del modal para mantener
+  accesibles los botones en pantallas pequeñas.
+
+Validación: **1483/1483 pruebas aprobadas**, incluidas siete nuevas de
+frontend. Cubren espera de la prueba, bloqueo de cierre/guardado/segunda
+prueba, conservación de URL, recuperación tras excepción de red/cancelación,
+doble guardado y distinción HTML entre sobreventa y error de sincronización.
+Hay una advertencia CS8602 preexistente en `IcalCalendarTests.cs:49`; no se
+modificó ese test de backend.
+
+Playwright: pantalla real y modal a 1440/768/390/320 px, sin desbordamiento
+horizontal de página, pie visible, enlace inválido, limpieza del resultado
+al corregir la URL, cancelación y pestaña de exportación. Sin errores
+JavaScript. No se guardaron calendarios ni se ejecutaron sincronizaciones
+de prueba contra OTAs. Los escenarios de espera y sobreventa se verificaron
+con componentes y datos aislados en las pruebas, no provocando choques en
+la base de desarrollo.
+
+Aplicación abierta en https://localhost:7201 y http://localhost:5152.
+Script temporal: `%TEMP%/aurastay-ical-frontend.cjs`; capturas:
+`%TEMP%/aurastay-ical-frontend`.

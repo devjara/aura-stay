@@ -30,8 +30,11 @@ public sealed record AlertCard
     public AlertPriority Priority { get; init; }
     public DateTime CreatedAtUtc { get; init; } = DateTime.UtcNow;
     public bool IsRead { get; set; }
+    // El título permite distinguir ambos avisos con el contrato actual.
+    public bool IsOverbooking => EventKey == "ical.sync_error"
+        && Title.StartsWith("Posible sobreventa", StringComparison.OrdinalIgnoreCase);
     public string PriorityLabel => Priority switch { AlertPriority.Critical => "Crítica / Acción requerida", AlertPriority.Operational => "Operativa", _ => "Informativa" };
-    public string Icon => Module switch { "Reservas" => "ri-calendar-check-line", "Pagos" => "ri-bank-card-line", "Sincronización iCal" => "ri-calendar-close-line", "Eventos" => "ri-calendar-event-line", "Restaurante" => "ri-restaurant-line", "Atención al huésped" => "ri-chat-3-line", _ => "ri-luggage-cart-line" };
+    public string Icon => IsOverbooking ? "ri-alarm-warning-line" : Module switch { "Reservas" => "ri-calendar-check-line", "Pagos" => "ri-bank-card-line", "Sincronización iCal" => "ri-calendar-close-line", "Eventos" => "ri-calendar-event-line", "Restaurante" => "ri-restaurant-line", "Atención al huésped" => "ri-chat-3-line", _ => "ri-luggage-cart-line" };
     public string Color => Priority == AlertPriority.Critical ? "danger" : Module switch { "Pagos" => "success", "Eventos" => "info", "Restaurante" => "warning", "Atención al huésped" => "secondary", _ => "primary" };
     public string RelativeTime => NotificationDisplay.RelativeTime(CreatedAtUtc);
 }

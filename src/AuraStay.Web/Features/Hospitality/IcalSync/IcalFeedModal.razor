@@ -17,8 +17,8 @@
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
 
     <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
-         aria-modal="true" role="dialog" aria-label="@Title">
-        <div class="modal-dialog modal-dialog-centered">
+         aria-modal="true" role="dialog" aria-label="@Title" aria-busy="@(IsBusy ? "true" : "false")">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
 
                 <div class="modal-header">
@@ -26,7 +26,7 @@
                         <i class="@(IsEditing ? "ti ti-pencil" : "ti ti-plug-connected") me-1 text-muted"></i>@Title
                     </h6>
                     <button type="button" class="btn-close" aria-label="Cerrar"
-                            @onclick="OnClose"></button>
+                            disabled="@IsBusy" @onclick="RequestCloseAsync"></button>
                 </div>
 
                 <div class="modal-body">
@@ -38,6 +38,7 @@
                         </div>
                     }
 
+                    <fieldset disabled="@IsBusy" class="border-0 p-0 m-0">
                     <div class="row g-3">
 
                         <div class="col-12">
@@ -75,7 +76,7 @@
                                        placeholder="https://admin.booking.com/…/calendar.ics"
                                        value="@_url" @oninput="OnUrlInput" />
                                 <button type="button" class="btn btn-light"
-                                        disabled="@(_probing || _url.Trim().Length == 0)"
+                                        disabled="@(IsBusy || OnProbe is null || _url.Trim().Length == 0)"
                                         @onclick="ProbeAsync">
                                     @if (_probing)
                                     {
@@ -113,6 +114,14 @@
                             </span>
                         </div>
                     </div>
+                    </fieldset>
+                    @if (_probing)
+                    {
+                        <div class="ical-probe-status" role="status" aria-live="polite">
+                            <i class="ti ti-cloud-download" aria-hidden="true"></i>
+                            <div><strong>Comprobando el calendario</strong><span>Puede tardar hasta 20 segundos. Espera el resultado antes de guardar o cerrar.</span></div>
+                        </div>
+                    }
                 </div>
 
                 <div class="modal-footer justify-content-between">
@@ -127,11 +136,11 @@
                     </span>
 
                     <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">
+                        <button type="button" class="btn btn-light btn-sm" disabled="@IsBusy" @onclick="RequestCloseAsync">
                             Cancelar
                         </button>
                         <button type="button" class="btn btn-primary btn-sm"
-                                disabled="@(_saving || !CanSubmit)"
+                                disabled="@(IsBusy || !CanSubmit)"
                                 @onclick="SubmitAsync">
                             @if (_saving)
                             {
@@ -180,6 +189,7 @@
     private UrlProbe? _probe;
     private bool _probing;
     private bool _saving;
+    private bool IsBusy => _probing || _saving;
     private string? _error;
 
     private bool IsEditing => Editing is not null;
@@ -187,6 +197,8 @@
     private string Title => IsEditing ? "Editar calendario" : "Conectar calendario";
 
     private bool CanSubmit => _unitId != Guid.Empty && _url.Trim().Length > 0;
+
+    private Task RequestCloseAsync() => IsBusy ? Task.CompletedTask : OnClose.InvokeAsync();
 
     protected override void OnInitialized() =>
         _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
@@ -234,6 +246,7 @@
 
     private void OnUrlInput(ChangeEventArgs e)
     {
+        if (IsBusy) return;
         _url = e.Value?.ToString() ?? "";
 
         // El resultado anterior hablaba de otra dirección; dejarlo en verde
@@ -250,23 +263,28 @@
     /// </remarks>
     private async Task ProbeAsync()
     {
+        if (IsBusy || OnProbe is null || string.IsNullOrWhiteSpace(_url)) return;
         _probing = true;
         _probe = null;
-
-        _probe = OnProbe is null ? null : await OnProbe(_url.Trim());
-        _probing = false;
+        _error = null;
+        try { _probe = await OnProbe(_url.Trim()); }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or OperationCanceledException)
+        {
+            _probe = new UrlProbe(false, "No se pudo comprobar el calendario. Intenta de nuevo.", 0);
+        }
+        finally { _probing = false; }
     }
 
     private async Task SubmitAsync()
     {
-        if (OnSubmit is null || !CanSubmit)
+        if (IsBusy || OnSubmit is null || !CanSubmit)
             return;
 
         _saving = true;
         _error = null;
 
-        _error = await OnSubmit(new FeedDraft(Editing?.Id, _unitId, _platform, _url.Trim(), _isActive));
-
-        _saving = false;
+        try { _error = await OnSubmit(new FeedDraft(Editing?.Id, _unitId, _platform, _url.Trim(), _isActive)); }
+        catch (InvalidOperationException ex) { _error = ex.Message; }
+        finally { _saving = false; }
     }
 }
