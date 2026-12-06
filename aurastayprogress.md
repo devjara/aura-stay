@@ -7184,3 +7184,80 @@ cliente que compra el sistema quiere verlo como suyo.
 - El login sigue con la marca de AuraStay: sin sesión no se sabe de qué
   propiedad es. En una instalación de una sola propiedad podría usar la suya;
   se decide con el análisis del modelo híbrido.
+
+## 71. Centro de Marca V1 (Codex) y pendientes para el 6 de diciembre
+
+*5 de diciembre de 2026, cierre del día.*
+
+### 71.1 Lo que entregó Codex
+
+- **`f6c9a74`, la primera conexión** sobre el backend del apartado 70:
+  - la pantalla `/configuration/appearance` con `BrandLogoCard`;
+  - el logo del negocio en `NavMenu` y `MainHeader`, con el SVG de AuraStay
+    de respaldo;
+  - marca en el portal del huésped y en la carta del QR;
+  - el `<Switcher />` fuera de los dos layouts y la entrada «Apariencia» en
+    el menú.
+- **`d0f3ec2`, el Centro de Marca V1**, pedido por el usuario:
+  - seis presets de color, y radio y tipografía acotados (sin CSS libre ni
+    fuentes externas);
+  - cuatro vistas previas por canal en `BrandChannelPreview`: panel,
+    portal, login y ticket de 58/80 mm;
+  - el kit de logos con arrastrar y soltar, muestra de favicon y versión
+    monocromática;
+  - puntos de contacto editables para login, portal y ticket.
+- **Lo que de verdad se guarda en SQL sigue siendo solo el color y los dos
+  logos.** Los ajustes nuevos viven en `BrandStudioDraft`, en memoria de la
+  vista, como pidió el usuario: una recarga los reinicia, y
+  `SaveTouchpoints()` solo confirma. La pantalla lo dice.
+- **`113e49c`:** Codex documentó en `frontendhandoff.md` («Entrega para
+  Claude · mañana, 6 de diciembre») el inventario exacto del borrador y lo
+  que me toca.
+
+### 71.2 Comprobación al recibirlo
+
+- **1516/1516 pruebas** (8 nuevas de Codex en `AppearanceFrontendTests`),
+  compilación sin warnings, comprobación de idioma sin resultados.
+- Las tres entregas estaban solo en local; se suben con este apartado.
+
+### 71.3 Pendientes para el 6 de diciembre
+
+Antes de empezar, revisar `staydatabase.md`: el nombre comercial, la dirección
+y el teléfono del ticket pueden estar ya en Propiedad.
+
+1. **Persistir los ajustes del borrador**, por propiedad:
+   - **Qué entra:** estilo (radio 2/8/14, tipografía `modern` · `editorial`
+     · `geometric`), login (portada, titular 120, subtítulo 180, firma),
+     portal (bienvenida 220, burbuja neutra, directorio), ticket (nombre 80,
+     contacto 140, pie 240, logo) y monocromático (automático o PNG propio).
+   - **Cómo, como el color y los logos:** con *Unidades · editar*, validación
+     en el servidor, bitácora e invalidación de la caché.
+   - **Portadas:** las preinstaladas por clave permitida; la propia en la
+     base, como los logos. Nunca URL de datos ni rutas arbitrarias.
+   - **Sin romper lo que ya hay:** ningún guardado parcial que borre el color
+     o los logos.
+   - **Acordar el contrato con Codex antes de que cambie los bindings.**
+2. **El ancho del ticket (58/80 mm):** decidir si es de la propiedad, del
+   equipo o de la impresora antes de guardarlo.
+3. **Canales reales:**
+   - portal: bienvenida, burbuja y directorio, sin tocar PIN, pedidos ni
+     chat;
+   - tickets: localizar los generadores reales de servicios, pagos y caja, y
+     aplicar encabezado, pie, logo y ancho sin mover importes, folios ni
+     datos fiscales.
+4. **Login sin sesión:** sigue con AuraStay hasta decidir cómo se identifica
+   la propiedad, por instalación o por dirección. Nunca con «la última
+   propiedad vista» ni con la marca de una cambiando todos los logins.
+5. **Monocromático:** hoy es un filtro CSS en la muestra. Si la impresión
+   necesita un archivo real, definir cómo se genera y cómo se invalida al
+   cambiar el logo.
+6. **Radio, tipografía y favicon:** definir en qué canales se aplican. El
+   favicon del navegador todavía no se personaliza.
+7. **Ruta en castellano:** Codex añadió `/configuracion/apariencia` como
+   alias. `CLAUDE.md` pide las rutas en inglés: hay que retirarlo o
+   justificarlo con el usuario.
+8. **Recorridos que nadie ha hecho:** UAT y una cuenta de solo lectura en la
+   pantalla de Apariencia.
+
+**Offline no se retoma** en este encargo: se rehará después del análisis
+del usuario.
