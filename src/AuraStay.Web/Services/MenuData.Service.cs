@@ -300,13 +300,6 @@ public class MenuDataService
             title: "Usuarios y Roles",
             path: "/configuration/users-and-roles",
             icon: "ti ti-user-shield"
-        ),
-
-        new MainMenuItems(
-            type: "link",
-            title: "Local Offline",
-            path: "/configuration/offline",
-            icon: "ti ti-server-2"
         )
     };
 

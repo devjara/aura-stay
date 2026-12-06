@@ -61,8 +61,10 @@ pasaron juntas: la agenda de mesas lee los restaurantes de la misma tabla que la
 > `AvailabilityMockService`, `RateRuleMockService` y `LuggageMockService` ya no están en el
 > contenedor: solo son la **fuente de la semilla**. `DatabaseSeeder` los construye con `new` y
 > traduce sus datos a filas, así que lo que devuelve un `SELECT` es exactamente lo que la vista
-> pintaba antes de migrar. `GuestCareMockService` solo lo usan las pruebas. Offline sigue sobre
-> su mock.
+> pintaba antes de migrar. `GuestCareMockService` solo lo usan las pruebas. La pantalla de
+> modo offline (`/configuration/offline`) se retiró con su simulación: el modo offline se
+> rehará con propósito tras un análisis (`offline-plan.local.md`). De ella quedó el **padrón de
+> reservas activas en CSV**, ahora botón de Reservas (`ActiveBookingsExport`).
 
 ---
 
@@ -163,8 +165,36 @@ AuraStay.sln
 
 ```bash
 dotnet build AuraStay.sln
-dotnet run --project src/AuraStay.Web --launch-profile http    # http://localhost:5152
+dotnet run --project src/AuraStay.Web --launch-profile http    # dev: http://localhost:5152
+dotnet run --project src/AuraStay.Web --launch-profile uat     # UAT: http://localhost:5162
 ```
+
+### Dos ambientes: dev y UAT
+
+No hay QA aparte: **UAT es el ambiente preproductivo**. Entre los dos solo cambia la base de
+datos; lo demás lo decide el ambiente.
+
+| | Dev (`Development`) | UAT (`UAT`) |
+|---|---|---|
+| Base | `AuraStay`, con la semilla de prueba | `AuraStay_UAT`, **limpia** |
+| Configuración propia | `appsettings.Development.json` | `appsettings.UAT.json` (solo la cadena de conexión) |
+| iCal automático | Apagado | Cada 15 minutos, como en producción |
+| SQL en el log | Cada consulta | No |
+| Errores | Detallados | Página amigable, como en producción |
+
+- **Los dos conviven en la misma máquina y en el mismo navegador.** UAT lleva sufijo propio en la
+  cookie de sesión (`AuraStay.Auth-UAT`), en el nombre de la app de Data Protection y en la carpeta
+  de claves (`App_Data/keys-UAT`). Lo pone `Program.cs` según el ambiente, no un ajuste.
+- **La base de UAT nace con `--setup`**, que es lo contrario de `--seed`: migra y crea solo la
+  propiedad, el rol Administrador, su cuenta y el usuario de sistema. Ni unidades ni reservas.
+  Si la base ya tiene una propiedad, no toca nada.
+  ```bash
+  dotnet run --project src/AuraStay.Web --launch-profile uat -- --setup "<nombre del negocio>" <correo> <contraseña>
+  ```
+  Para empezar de cero: borrar `AuraStay_UAT` en SQL Server y volver a correrlo.
+- `UseStaticWebAssets()` en `Program.cs` hace que UAT arrancado con `dotnet run` sirva lo que
+  genera la compilación (`_framework/blazor.web.js`, el CSS aislado). Fuera de Development
+  ASP.NET no lo busca solo; en una app publicada no hace nada.
 
 > El perfil `https` queda en `https://localhost:7201`. El tema trae el pipeline de assets
 > ya compilado en `wwwroot/assets/css` y `wwwroot/assets/libs`, así que **no hace falta npm**

@@ -46,7 +46,7 @@ public class IcalCalendarTests
         Assert.Contains("\r\n ", text);
 
         var calendar = Ical.Net.Calendar.Load(text)!;
-        Assert.Equal(name, calendar.Properties["X-WR-CALNAME"].Value);
+        Assert.Equal(name, calendar.Properties["X-WR-CALNAME"]?.Value);
     }
 
     /// <summary>

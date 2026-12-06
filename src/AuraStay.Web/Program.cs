@@ -42,6 +42,14 @@ namespace AuraStay.Web
         public static void Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
+
+            // Lo que genera la compilación (el CSS aislado de los componentes,
+            // `_framework/blazor.web.js`) no vive en wwwroot: ASP.NET lo busca
+            // en obj y en los paquetes, pero solo en Development. Sin esto,
+            // UAT arrancado con `dotnet run` sirve la página sin Blazor. Una
+            // app publicada ya los tiene copiados y esto no hace nada.
+            builder.WebHost.UseStaticWebAssets();
+
             builder.Services.AddRazorComponents().AddInteractiveServerComponents().AddCircuitOptions(options =>
             {
                 // Solo en desarrollo: el hub admite circuitos anónimos (portal
@@ -68,10 +76,22 @@ namespace AuraStay.Web
             // NO se cifran con estas claves: perderlas dejaría ilegible el
             // historial. El cifrado en reposo de la base es cosa de SQL Server
             // (TDE y respaldos cifrados).
+            //
+            // Un ambiente intermedio (UAT) corre en la misma máquina que el de
+            // desarrollo, y las cookies de localhost no distinguen el puerto:
+            // con el mismo nombre, entrar en uno cerraría la sesión del otro.
+            // Por eso lleva su propio sufijo en la carpeta de claves, en el
+            // nombre de la app (que también nombra la cookie antifalsificación)
+            // y en la cookie de sesión. Lo decide el ambiente y no un ajuste:
+            // la única configuración que cambia entre ambientes es la base.
+            // Desarrollo y producción se quedan sin sufijo.
+            var environmentSuffix = builder.Environment.IsDevelopment() || builder.Environment.IsProduction()
+                ? ""
+                : "-" + builder.Environment.EnvironmentName;
             var keysPath = builder.Configuration["DataProtection:KeysPath"]
-                ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys");
+                ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys" + environmentSuffix);
             var dataProtection = builder.Services.AddDataProtection()
-                .SetApplicationName("AuraStay")
+                .SetApplicationName("AuraStay" + environmentSuffix)
                 .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
             if (OperatingSystem.IsWindows()) dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: true);
             builder.Services.AddColorPicker();
@@ -96,10 +116,10 @@ namespace AuraStay.Web
             // "ver todo" que se pudiera activar en caliente, por configuracion
             // o por una cabecera, seria la forma mas silenciosa de anular el
             // aislamiento multi-propiedad.
-            var herramientaDeConsola =
-                args.Contains("--seed") || args.Contains("--set-password");
+            var consoleTool =
+                args.Contains("--seed") || args.Contains("--set-password") || args.Contains("--setup");
 
-            if (herramientaDeConsola)
+            if (consoleTool)
             {
                 builder.Services.AddScoped<ITenantContext, SystemTenantContext>();
             }
@@ -159,9 +179,13 @@ namespace AuraStay.Web
                 .AddAuthentication(IdentityConstants.ApplicationScheme)
                 .AddIdentityCookies();
 
+            // «AuraStay.Auth» en desarrollo y producción; «AuraStay.Auth-UAT»
+            // en UAT, para que las dos sesiones convivan en el mismo navegador.
+            var authCookieName = AuthService.CookieName + environmentSuffix;
+
             builder.Services.ConfigureApplicationCookie(options =>
                 {
-                    options.Cookie.Name = AuthService.CookieName;
+                    options.Cookie.Name = authCookieName;
                     options.Cookie.HttpOnly = true;
                     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
                     options.Cookie.SameSite = SameSiteMode.Lax;
@@ -176,7 +200,7 @@ namespace AuraStay.Web
                     options.SlidingExpiration = true;
                     options.Events.OnRedirectToLogin = context =>
                     {
-                        var expired = context.Request.Cookies.ContainsKey(AuthService.CookieName);
+                        var expired = context.Request.Cookies.ContainsKey(authCookieName);
 
                         var target = context.RedirectUri;
 
@@ -318,6 +342,10 @@ builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<CashShiftStore>();
 builder.Services.AddScoped<CashShiftService>();
 builder.Services.AddScoped<ReportingService>();
+
+// Padrón de reservas activas en CSV, el botón de Reservas para atender con
+// una hoja de cálculo si el sistema se cae.
+builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Bookings.Services.ActiveBookingsExport>();
 
 // Metas del personal en `ops.StaffGoals`: almacén con contexto propio por
 // operación, servicio con sesión y permisos, y el estado de la pantalla.
@@ -526,6 +554,66 @@ builder.Services.AddScoped<IcalSyncService>();
                     .GetAwaiter().GetResult();
 
                 Environment.ExitCode = ok ? 0 : 1;
+                return;
+            }
+
+            // `dotnet run -- --setup "<negocio>" <correo> <contrasena>` deja
+            // una base LIMPIA lista para entrar: migra, crea la propiedad, su
+            // administrador y el usuario de sistema, y fija la contrasena.
+            //
+            // Es lo contrario de `--seed`, que llena la base de datos de
+            // prueba. Es lo que necesita UAT y cualquier instalacion real. Si
+            // la base ya tiene una propiedad no toca nada.
+            var setupSwitch = Array.IndexOf(args, "--setup");
+
+            if (setupSwitch >= 0)
+            {
+                if (args.Length < setupSwitch + 4)
+                {
+                    Console.Error.WriteLine(
+                        "Uso: dotnet run -- --setup \"<nombre del negocio>\" <correo> <contrasena>");
+                    Environment.ExitCode = 2;
+                    return;
+                }
+
+                using var scope = app.Services.CreateScope();
+                var setupLog = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Setup");
+
+                try
+                {
+                    var outcome = Common.Persistence.Setup.InstallationSetup.RunAsync(
+                            scope.ServiceProvider.GetRequiredService<AppDbContext>(),
+                            args[setupSwitch + 1], args[setupSwitch + 2],
+                            scope.ServiceProvider.GetRequiredService<TimeProvider>())
+                        .GetAwaiter().GetResult();
+
+                    if (outcome == Common.Persistence.Setup.InstallationSetup.Outcome.AlreadyInstalled)
+                    {
+                        setupLog.LogWarning("La base ya tiene una propiedad: no se tocó nada.");
+                        Environment.ExitCode = 1;
+                        return;
+                    }
+
+                    var passwordSet = scope.ServiceProvider.GetRequiredService<AuthService>()
+                        .SetPasswordAsync(args[setupSwitch + 2], args[setupSwitch + 3])
+                        .GetAwaiter().GetResult();
+
+                    if (!passwordSet)
+                    {
+                        setupLog.LogError("La base quedó preparada, pero la contraseña no se aceptó. Fíjala con --set-password.");
+                        Environment.ExitCode = 1;
+                        return;
+                    }
+
+                    setupLog.LogWarning("Base preparada en el ambiente {Environment}. Ya se puede entrar con {Email}.",
+                        app.Environment.EnvironmentName, args[setupSwitch + 2].Trim().ToLowerInvariant());
+                }
+                catch (ArgumentException ex)
+                {
+                    setupLog.LogError("{Message}", ex.Message);
+                    Environment.ExitCode = 2;
+                }
+
                 return;
             }
 

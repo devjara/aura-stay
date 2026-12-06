@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 4 de diciembre de 2026, apartados 66 a 67 · iCal de verdad, sus avisos y el plan de Offline en sitio · 1476/1476 pruebas
+**Última sesión:** 5 de diciembre de 2026, apartado 69 · Se retira la pantalla de modo offline; dos ambientes, dev y UAT con base limpia (`--setup`) · 1483/1483 pruebas
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** compila con 0 errores y 0 warnings · **1476/1476 tests**, con SQL Server real en las pruebas (LocalDB) · migración `IcalImportedBlocks` aplicada a la base de desarrollo
-**Dónde empezar:** el apartado 67: el plan de Offline espera las decisiones del usuario. Para conectar
+**Estado al cierre:** compila con 0 errores y 0 warnings · **1483/1483 tests**, con SQL Server real en las pruebas (LocalDB) · sin migraciones nuevas
+**Dónde empezar:** el apartado 69 y el plan `offline-plan.local.md` (apartados 6 y 10 a 12). El modo offline no tiene pantalla: se rehará con propósito tras un análisis. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -136,6 +136,8 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 4 de diciembre de 2026 | 64 · Restaurante en SQL (carta, mesas, catálogo del huésped) · mocks que solo siembran fuera del contenedor | `290383e` |
 | 4 de diciembre de 2026 (tarde) | 65 · Catálogo propio de servicios · PDF de la carta | Ver `git log` |
 | 4 de diciembre de 2026 (noche) | 66 · iCal de verdad: ruta de exportación, importación con Ical.Net, sincronización automática | Ver `git log` |
+| 5 de diciembre de 2026 | 68 · Revisión del plan de Offline · la pantalla se reduce a lo que se garantiza | Ver `git log` |
+| 5 de diciembre de 2026 (tarde) | 69 · Se retira la pantalla de modo offline · ambientes dev y UAT · `--setup` | Ver `git log` |
 
 ---
 
@@ -6898,3 +6900,204 @@ Al lado está `ical-guide.local.md`, la guía de iCal para el usuario.
 
 **Estado:** Offline sigue en mock. No se empieza nada hasta que el usuario
 responda las decisiones del apartado 8 del plan.
+
+---
+
+## 68. Continuidad operativa: solo lo que se garantiza
+
+*5 de diciembre de 2026.* A petición del usuario, tras revisar el plan de
+Offline.
+
+### 68.1 Lo que se decidió antes de tocar código
+
+- **El plan deja de ser de una propiedad concreta.** Es para cualquier
+  negocio de cabañas, o con red local, con internet débil. El equipo lo
+  compra el cliente; a nosotros nos toca recomendarlo.
+- **Blazor se queda.** El usuario planteó WPF porque «Blazor y MAUI
+  necesitan nube». No es así: necesitan un **servidor**, que puede estar en
+  la propiedad. WPF también lo necesita en cuanto hay más de un puesto, y
+  ninguno de los dos evita el relevo para OTAs y dueño. WPF solo para
+  recepción queda como opción si la prueba en sitio lo pide.
+- **Se investigó cómo operan de verdad** las cabañas y el huésped. Está en
+  los apartados 11 y 12 de `offline-plan.local.md`, con fuentes. Ninguna
+  fuente cuenta qué vive el huésped cuando cae el internet a mitad de la
+  estancia: ahí es donde AuraStay en sitio puede diferenciarse.
+- **La pantalla `/configuration/offline` se queda**, se llama
+  **«Continuidad operativa»** y enseña **solo lo que se puede garantizar**
+  a cualquier cliente. Se llegó ahí en tres pasos:
+  1. Primero, real arriba y simulado abajo. El usuario notó que perdía el
+     hilo del offline.
+  2. Después, tres pestañas por momentos del corte: antes, durante y al
+     volver. Al revisar «Durante» salieron once errores en lo simulado
+     (dominio `.local`, rutas `/u/` y `/r/` que no existen, «túnel» sin
+     decidir, una extensión de recepción inventada…). Están en el apartado
+     6 del plan. El usuario preguntó entonces cómo se probaría cada modo:
+     la respuesta es que hoy no se puede, porque la app solo escucha en
+     `localhost` y sin HTTPS no hay sesión en la red local.
+  3. Decisión del usuario: **quedarse con lo que sí se garantiza**, el
+     respaldo antes del corte y la puesta al día después, con otro nombre,
+     y **borrar lo simulado**, pantalla y código.
+
+### 68.2 Lo que se hizo
+
+- **Nombre:** «Continuidad operativa» en el menú, el título y la ruta de
+  navegación. La URL no cambia.
+- **Estructura:** dos secciones lado a lado, sin pestañas.
+  - **1 · Respaldo del día:** antes de que se vaya el internet. La hoja
+    del día y el padrón.
+  - **2 · Puesta al día:** cuando vuelve. La salud de los calendarios de
+    las OTAs.
+- **Las dos piezas:**
+  - **Hoja del día:** abre en un diálogo la **misma** hoja de Reportes
+    (`ReportingService.DaySheetAsync` y `DailySheetTab`), con su fecha y su
+    botón de imprimir. No se escribió una segunda: dos hojas armadas por
+    separado acabarían diciendo cosas distintas.
+  - **Padrón de reservas activas (CSV):** `ContinuityService.ActiveBookingsAsync`.
+    Trae lo que está en casa y lo que va a llegar, con teléfono y lada,
+    saldo y hora de entrada y salida (la de la reserva o la de la casa).
+    Fuera lo cancelado y lo cerrado. Una reserva de iCal sin huésped dice
+    de qué OTA vino. El CSV va con punto y coma y decimales invariantes,
+    como el de Pagos, y antepone un apóstrofo a lo que Excel tomaría por
+    fórmula.
+  - **Calendarios de las OTAs:** cuántos están al día, con error, sin
+    sincronizar o en pausa, los problemas con su motivo real y desde
+    cuándo se puede fiar uno de lo importado. Es la sincronización **más
+    antigua** entre los feeds sanos. Los que fallan no cuentan, porque
+    `LastSyncedAtUtc` se sella en cada intento, bueno o malo.
+- **Permisos:** la pantalla la abre quien tiene Dispositivos, pero la hoja
+  y el padrón llevan nombres y teléfonos. Solo aparecen con permiso de ver
+  Reservaciones. El enlace a iCal, con permiso de iCal.
+- **Lo simulado, borrado:** `OfflineMockService`, `OfflineViews.cs`, los
+  componentes `OfflineKpi`, `NetworkTopology`, `OperationSettings`,
+  `GuestContinuity`, `LocalStorage` y `SyncQueue`, sus 19 pruebas
+  (`OfflineTests.cs`) y su CSS (queda solo `.offline-toast`). Nada más los
+  usaba. Siguen en el historial de git, y el plan describe en qué se
+  convierten con datos reales.
+
+### 68.3 Comprobación
+
+- **1475/1475 pruebas.** Eran 1494: se fueron las 19 del mock borrado.
+  Las nuevas, en `ContinuityTests.cs`:
+  - `ContinuitySqlTests` (3, LocalDB, con «hoy» a ocho años para no chocar
+    con la semilla): el padrón solo trae estancias vivas; la fila lleva
+    teléfono, saldo y horas de la casa, y la reserva de Airbnb dice de
+    dónde vino; un feed caído sale con su motivo.
+  - `ContinuityTests` (puras): el CSV, el escape de separadores y
+    fórmulas, la cuenta de calendarios y la situación de cada fecha.
+  - Una prueba falló solo en la corrida completa: un feed por unidad y
+    plataforma es único, y otra prueba había usado la pareja. Ahora busca
+    una libre.
+- 0 warnings. Se arregló de paso un CS8602 que ya estaba en
+  `IcalCalendarTests`. La comprobación de idioma no da resultados.
+- **En el navegador** (localhost:5152): la tarjeta de calendarios marcó
+  5 con error y 1 en pausa, con los mismos motivos que la pantalla iCal
+  (la semilla apunta a enlaces inventados). La hoja de hoy salió con 1
+  llegada, 0 salidas y 7 en casa. Sin errores en la consola ni en el log.
+  No se probaron la impresión ni la descarga del CSV desde el navegador.
+- **Incidente:** un `dotnet build --no-incremental -t:Compile` con la app
+  levantada intentó limpiar `bin/` y borró `deps.json` y `runtimeconfig.json`.
+  Se resolvió deteniendo la app y compilando. Con la app levantada, solo
+  `-t:Compile` y nunca `--no-incremental`.
+
+### 68.4 Lo que queda
+
+- **La pantalla se retiró después**, en el apartado 69.
+- **Placas simuladas de Dispositivos:** `HardwareMockService` sigue
+  apuntando a `/u/...` y `/r/...`, rutas que no existen (son `/guest/...`
+  y `/menu/...`).
+- **Modo en sitio:** sin pantalla. Para probarlo en casa hace falta antes
+  que la app escuche en la red local y una solución de HTTPS para la
+  prueba (`mkcert` o un ajuste solo de desarrollo), sin decidir.
+- **Paquete de llegada y pestaña de información del portal** (apartado
+  12.4 del plan): propuestos, sin empezar.
+
+---
+
+## 69. Se retira el modo offline · dos ambientes, dev y UAT
+
+*5 de diciembre de 2026, tarde.* A petición del usuario.
+
+### 69.1 Lo que se decidió
+
+- **La pantalla de modo offline se va.** Reducida a lo que se puede
+  garantizar, «ya perdió la esencia: solo es una página informativa». La
+  investigación lo explica: **ningún sistema es 100 % offline**. Seis PMS en
+  sitio mantienen la operación interna sin internet; los de nube, nada; y
+  ninguno cubre al huésped. Eso es lo que AuraStay quiere ofrecer, y no
+  existe todavía.
+- **El offline se rehará como solución nueva, con propósito, después de un
+  análisis.** El usuario quiere ofrecer el modelo híbrido: el cliente que no
+  quiere mensualidad pero sí el sistema. Nada de eso se empezó en esta
+  sesión.
+- **Dos ambientes, dev y UAT.** No hay QA: UAT es el preproductivo, aislado,
+  en el mismo SQL Server pero con su propia base, **limpia**. Entre ambientes
+  la única configuración que cambia es la base de datos.
+
+### 69.2 Lo que se hizo
+
+- **Retirada:** la carpeta `Features/Configuration/Offline` entera, su
+  entrada del menú y su CSS.
+  - El **padrón de reservas activas en CSV** se quedó: es el botón «Padrón
+    (CSV)» de Reservas, con el mismo código (`ActiveBookingsExport`, en la
+    slice de Bookings) y sus pruebas en `tests/.../Bookings`.
+  - La **tarjeta de salud de los calendarios** no se reubicó: la pantalla
+    iCal ya dice lo mismo (indicadores, aviso de fechas sin bloquear, error
+    de cada feed). Habría sido duplicarla.
+  - La hoja del día sigue donde estaba, en Reportes.
+- **Ambiente UAT:**
+  - `appsettings.UAT.json` solo con la cadena de conexión (`AuraStay_UAT`).
+  - Perfiles `uat` (http://localhost:5162) y `uat-https` (7211).
+  - Lo demás es lo de producción: iCal automático, sin SQL en el log (la
+    regla pasó a `appsettings.json`; desarrollo sigue pidiéndolo) y página
+    de error amigable.
+  - **Aislamiento en el mismo navegador:** las cookies de localhost no
+    distinguen el puerto, así que UAT lleva sufijo en la cookie de sesión
+    (`AuraStay.Auth-UAT`), en el nombre de la app de Data Protection (que
+    nombra también la cookie antifalsificación) y en la carpeta de claves
+    (`App_Data/keys-UAT`). Lo decide el ambiente en `Program.cs`, no un
+    ajuste. Desarrollo y producción no cambian: nadie pierde la sesión ni
+    el PIN.
+  - `UseStaticWebAssets()`: fuera de Development, `dotnet run` no servía
+    `_framework/blazor.web.js` ni el CSS aislado (fallaban con
+    `FileNotFoundException` y la página de error redirigía al login). En una
+    app publicada no hace nada.
+- **`--setup "<negocio>" <correo> <contraseña>`**
+  (`Common/Persistence/Setup/InstallationSetup.cs`): lo contrario de
+  `--seed`.
+  - Migra y crea solo lo imprescindible: la propiedad con sus valores por
+    omisión, los módulos, el rol Administrador protegido, su cuenta y el
+    usuario de sistema.
+  - El usuario de sistema lleva el id fijo de `SeedIds.SystemUser`, porque
+    la importación iCal firma con él sus bloqueos.
+  - La contraseña la fija `AuthService.SetPasswordAsync`, con la política de
+    siempre.
+  - Si la base ya tiene una propiedad, no toca nada.
+  - Sirve igual para UAT que para una instalación real.
+- **De paso:** `herramientaDeConsola` pasó a `consoleTool` en `Program.cs`
+  (identificadores en inglés).
+
+### 69.3 Comprobación
+
+- **1483/1483 pruebas.** Eran 1494 al empezar la sesión:
+  - salen 19 del mock de offline y 3 de la tarjeta de calendarios;
+  - entran 11 de `--setup` (`InstallationSetupTests.cs`). Las de SQL usan
+    una base nueva y vacía solo para ellas: base vacía → solo lo mínimo;
+    segunda vez → no cambia nada. Las puras cubren el nombre corto y el
+    rechazo de datos malos antes de tocar la base.
+- 0 warnings. La comprobación de idioma no da resultados.
+- **`AuraStay_UAT` creada de verdad con `--setup`:** 1 propiedad, 2 usuarios
+  (el administrador con contraseña y el de sistema inactivo), 1 rol, 0
+  unidades, 0 reservas y las 22 migraciones.
+- **Navegador:** dev (5152) y UAT (5162) corriendo a la vez. El login de UAT
+  carga con estilos y sin errores en la consola. Dev conservó su sesión
+  después de abrir UAT, y Reservas muestra el botón del padrón.
+- **No probado:** iniciar sesión en UAT desde el navegador (la contraseña
+  está en `acceso-desarrollo.local.md` y no se leyó en la sesión) y la
+  descarga del CSV.
+
+### 69.4 Lo que queda
+
+- **El análisis del nuevo offline** antes de escribir código: el modelo
+  híbrido, la licencia sin mensualidad y qué cuesta mantener el relevo en la
+  nube que necesitan las OTAs.
+- Las rutas `/u/` y `/r/` de las placas simuladas de Dispositivos (68.4).

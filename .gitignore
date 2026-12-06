@@ -81,3 +81,5 @@ src/AuraStay.Web/wwwroot/assets/video/
 
 # Claves de Data Protection: nunca al repositorio.
 **/App_Data/keys/
+# Las de cada ambiente intermedio (App_Data/keys-UAT): mismas claves, otro sufijo.
+**/App_Data/keys-*/

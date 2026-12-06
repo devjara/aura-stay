@@ -3,6 +3,8 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
 @inject IBookingStore Store
 @inject BookingService ServiceCharges
+@inject ActiveBookingsExport Register
+@inject IJSRuntime Js
 
 @*
     Vista de Reservaciones (Features/Hospitality/Bookings).
@@ -31,6 +33,13 @@
                 <li class="breadcrumb-item"><a href="javascript:void(0);">Hospitality</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Reservaciones</li>
             </ol>
+            @* Lo que está en casa y lo que va a llegar, con teléfono y saldo:
+               para atender con una hoja de cálculo si el sistema se cae. *@
+            <button type="button" class="btn btn-light btn-sm" disabled="@_exporting"
+                    title="Reservas en casa y por llegar, con teléfono y saldo"
+                    @onclick="ExportRegisterAsync">
+                <i class="ti ti-file-spreadsheet me-1"></i>Padrón (CSV)
+            </button>
             <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNewBooking">
                 <i class="ti ti-plus me-1"></i>Nueva reserva
             </button>
@@ -143,6 +152,32 @@ else
     private Banner? _banner;
 
     private sealed record Banner(string Message, string Kind);
+
+    private bool _exporting;
+
+    /// <summary>
+    /// Descarga el padrón de reservas activas desde hoy, sin importar los
+    /// filtros de la tabla: es la foto completa para un corte.
+    /// </summary>
+    private async Task ExportRegisterAsync()
+    {
+        if (_exporting) return;
+        _exporting = true;
+
+        try
+        {
+            var today = Register.Today;
+            var rows = await Register.ActiveBookingsAsync(today);
+            await Js.InvokeVoidAsync("auraStayDownloadCsv", $"reservas-activas-{today:yyyy-MM-dd}.csv", ActiveBookingsExport.BuildCsv(rows));
+
+            _banner = rows.Count == 0
+                ? new Banner("No hay reservas activas: el padrón salió vacío.", "warning")
+                : new Banner($"Padrón descargado: {rows.Count} reservas activas.", "success");
+        }
+        catch (InvalidOperationException ex) { _banner = new Banner(ex.Message, "danger"); }
+        catch (JSException) { _banner = new Banner("El navegador no pudo descargar el padrón. Vuelve a intentarlo.", "danger"); }
+        finally { _exporting = false; }
+    }
 
     protected override async Task OnInitializedAsync()
     {
