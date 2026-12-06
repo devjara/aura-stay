@@ -130,11 +130,17 @@ escribe Usuarios y roles.
 | `IsActive` | `bool` | NOT NULL | Estado de la propiedad |
 | `LongStayMinNights` | `int` | NOT NULL, default `7`, 2–365 | Noches desde las que aplica el descuento por estancia larga |
 | `LongStayPercent` | `decimal(5,2)` | NOT NULL, default `8.00`, 0–50 | Descuento por estancia larga sobre el hospedaje; `0` lo apaga |
+| `BrandColor` | `char(7)?` | NULL, `#RRGGBB` en mayúsculas | Color del negocio que sustituye al primario de la plantilla; `NULL` = el de AuraStay (`#0F766E`) |
 
 `CK_Properties_LongStay` acota las dos columnas. Las escribe la pantalla
 Propiedad: los ajustes piden *Unidades · editar* y el descuento además
 *Tarifas · editar*. El alta de reservas lo vuelve a leer al guardar y rechaza
 una cotización hecha con otro porcentaje.
+
+`CK_Properties_BrandColor` solo deja pasar `#` y seis dígitos hexadecimales en
+mayúsculas (con intercalación binaria, porque la de la base no distingue
+mayúsculas). Lo escribe Configuración › Apariencia con el mismo permiso que la
+ficha de Propiedad (*Unidades · editar*); `BrandRules` lo normaliza antes.
 
 ### `core.PropertyModules` *(Feature flags normalizados por cliente)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
@@ -142,6 +148,22 @@ una cotización hecha con otro porcentaje.
 | `PropertyId` | `Guid` | **PK, FK** → `core.Properties` | Propiedad |
 | `ModuleKey` | `string(40)` | **PK** | `hospitality`, `cms`, `events`, `restaurant`, `notifications` |
 | `IsEnabled` | `bool` | NOT NULL | Activa/oculta módulo en Vyzor y API |
+
+### `core.PropertyLogos` *(El logo del negocio; migración `AddPropertyBranding`)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `PropertyId` | `Guid` | **PK, FK** → `core.Properties` (`Cascade`) | Propiedad |
+| `Variant` | `string(10)` | **PK** | `wide` (horizontal: menú abierto y cabecera) o `square` (menú contraído) |
+| `ContentType` | `string(20)` | NOT NULL, `image/png` · `image/jpeg` · `image/webp` | Tipo detectado por la firma del archivo, no por la extensión |
+| `Content` | `varbinary(max)` | NOT NULL | La imagen |
+| `SizeBytes` | `int` | 1 B – 1 MB | Tamaño |
+| `UploadedAtUtc` | `datetime2(3)` | NOT NULL | Hora de subida; va en `?v=` para invalidar la caché del navegador |
+| `UploadedByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | Quién lo subió |
+
+Dentro de la base, como el PDF de la carta: en una instalación en el negocio
+la base es lo único que se respalda. **SVG no** (es texto y puede llevar
+código). Se sirve sin sesión en `/branding/{propiedad}/logo/{wide|square}`, con
+caché pública de un día, solo si la propiedad está activa.
 
 ### `core.UnitCategories` *(Catálogo de tipos de habitación)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |

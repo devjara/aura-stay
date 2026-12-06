@@ -8,6 +8,9 @@ namespace AuraStay.Web.Features.Services.GuestCare.Chat;
 
 public partial class GuestPortal
 {
+    [Inject] private AuraStay.Web.Features.Configuration.Appearance.Services.BrandingCache BrandCache { get; set; } = default!;
+    private AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot _brand = AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot.None;
+    private string? BrandStyle => _brand.PrimaryRgb is { } rgb ? $"--primary-rgb: {rgb}; --guest-teal: rgb({rgb});" : null;
     [Inject] private GuestPortalService Portal { get; set; } = default!;
     [Inject] private GuestOrderService Orders { get; set; } = default!;
     [Inject] private ProtectedLocalStorage Storage { get; set; } = default!;
@@ -68,7 +71,11 @@ public partial class GuestPortal
     {
         if (!RendererInfo.IsInteractive) ClientIp ??= HttpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
         _unit = await Portal.ResolveAsync(PropertySlug, UnitSlug, _lifetime.Token);
-        if (_unit is not null) _active = await Portal.HasActiveStayAsync(_unit, _lifetime.Token);
+        if (_unit is not null)
+        {
+            _brand = await BrandCache.ForAsync(_unit.PropertyId, _lifetime.Token);
+            _active = await Portal.HasActiveStayAsync(_unit, _lifetime.Token);
+        }
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

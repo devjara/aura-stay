@@ -7,15 +7,15 @@
 @using AuraStay.Web.Common.Domain
 
 <PageTitle>@(_unit?.UnitName ?? "Portal del huésped") · AuraStay</PageTitle>
-<main id="guest-portal" class="guest-portal @(_session is null ? "is-gate" : "is-authenticated")">
+<main id="guest-portal" class="guest-portal @(_session is null ? "is-gate" : "is-authenticated")" style="@BrandStyle">
 @if (!_ready)
 {
-    <div class="guest-gate"><div class="guest-brand"><i class="ri-bubble-chart-fill" aria-hidden="true"></i>AuraStay</div><span class="spinner-border guest-spinner" role="status"><span class="visually-hidden">Cargando tu unidad…</span></span></div>
+    <div class="guest-gate"><div class="guest-brand">@if ((_brand.WideLogoUrl ?? _brand.SquareLogoUrl) is { } logo) { <img class="property-brand-logo" src="@logo" alt="Logo del negocio" /> } else { <i class="ri-bubble-chart-fill" aria-hidden="true"></i><span>AuraStay</span> }</div><span class="spinner-border guest-spinner" role="status"><span class="visually-hidden">Cargando tu unidad…</span></span></div>
 }
 else if (_session is null)
 {
     <section class="guest-gate" aria-label="Acceso a tu unidad">
-        <div class="guest-brand"><i class="ri-bubble-chart-fill" aria-hidden="true"></i>AuraStay</div>
+        <div class="guest-brand">@if ((_brand.WideLogoUrl ?? _brand.SquareLogoUrl) is { } logo) { <img class="property-brand-logo" src="@logo" alt="Logo del negocio" /> } else { <i class="ri-bubble-chart-fill" aria-hidden="true"></i><span>AuraStay</span> }</div>
         @if (_unit is not null) { <p class="guest-property">@_unit.PropertyName</p> }
         <span class="guest-unit-pill"><i class="@(_active ? "ri-door-open-line" : "ri-door-closed-line")" aria-hidden="true"></i>@(_unit?.UnitName ?? UnitSlug)</span>
         @if (_notice is not null) { <div class="guest-alert" role="status">@_notice</div> }
@@ -43,7 +43,7 @@ else if (_session is null)
 }
 else
 {
-    <header class="guest-header"><div class="guest-header-unit"><span class="guest-mini-brand" aria-hidden="true"><i class="ri-bubble-chart-fill"></i></span><div><h1>@_session.UnitName</h1><span class="guest-connection" role="status"><span class="guest-led" aria-hidden="true"></span><span class="guest-connected-label">Recepción en línea</span><span class="guest-reconnecting-label">Reconectando…</span></span></div></div><div class="guest-header-actions"><button type="button" class="guest-icon-button" @onclick="OpenExtensions" aria-label="Extensiones" title="Extensiones"><i class="ri-phone-line" aria-hidden="true"></i></button><button type="button" class="guest-icon-button" @onclick="SignOutAsync" aria-label="Cerrar sesión" title="Cerrar sesión"><i class="ri-logout-box-r-line" aria-hidden="true"></i></button></div></header>
+    <header class="guest-header"><div class="guest-header-unit"><span class="guest-mini-brand">@if ((_brand.SquareLogoUrl ?? _brand.WideLogoUrl) is { } logo) { <img class="property-brand-logo" src="@logo" alt="Logo del negocio" /> } else { <i class="ri-bubble-chart-fill" aria-hidden="true"></i> }</span><div><h1>@_session.UnitName</h1><span class="guest-connection" role="status"><span class="guest-led" aria-hidden="true"></span><span class="guest-connected-label">Recepción en línea</span><span class="guest-reconnecting-label">Reconectando…</span></span></div></div><div class="guest-header-actions"><button type="button" class="guest-icon-button" @onclick="OpenExtensions" aria-label="Extensiones" title="Extensiones"><i class="ri-phone-line" aria-hidden="true"></i></button><button type="button" class="guest-icon-button" @onclick="SignOutAsync" aria-label="Cerrar sesión" title="Cerrar sesión"><i class="ri-logout-box-r-line" aria-hidden="true"></i></button></div></header>
     <nav class="guest-tabs" role="tablist" aria-label="Portal del huésped"><button id="guest-chat-tab" type="button" role="tab" aria-selected="@(_tab == 0 ? "true" : "false")" aria-controls="guest-chat-panel" class="@(_tab == 0 ? "active" : "")" @onclick="OpenChat"><i class="ri-chat-1-line" aria-hidden="true"></i>Chat con recepción @if (_unread) { <span class="guest-unread" aria-label="Hay mensajes nuevos"></span> }</button><button id="guest-services-tab" type="button" role="tab" aria-selected="@(_tab == 1 ? "true" : "false")" aria-controls="guest-services-panel" class="@(_tab == 1 ? "active" : "")" @onclick="() => _tab = 1"><i class="ri-shopping-bag-3-line" aria-hidden="true"></i>Pedir servicios @if (ItemCount > 0) { <span class="guest-count">@ItemCount</span> }</button></nav>
     @if (_tab == 0)
     {

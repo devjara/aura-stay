@@ -275,6 +275,7 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         var view = await reader.ReadAsync(venue.Id);
         Assert.NotNull(view);
         Assert.Equal(venue.Name, view.Venue.Name);
+        Assert.Equal(SeedIds.Property, view.PropertyId);
         var dish = Assert.Single(view.Dishes);
         Assert.Equal("Aguachile", dish.Name);
         Assert.Equal([DietTag.Shellfish], dish.Tags);

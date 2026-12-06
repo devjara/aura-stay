@@ -6,7 +6,10 @@ using QRCoder;
 namespace AuraStay.Web.Features.Restaurant.Menus.Services;
 
 /// <summary>Lo que ve el huésped al escanear el QR de un restaurante.</summary>
-public sealed record PublicMenuView(Venue Venue, IReadOnlyList<Dish> Dishes);
+/// <param name="PropertyId">
+/// De qué negocio es: con él la página pide su marca a <c>BrandingCache</c>.
+/// </param>
+public sealed record PublicMenuView(Venue Venue, IReadOnlyList<Dish> Dishes, Guid PropertyId);
 
 /// <summary>
 /// La carta pública de un restaurante, la que abre el QR.
@@ -50,7 +53,8 @@ public sealed class PublicMenuReader(IDbContextFactory<AppDbContext> factory)
                         [.. d.Tags.Select(t => t.Tag).OrderBy(t => t)], d.PhotoUrl, d.IsAvailableToday))
                     .OrderBy(d => d.Category)
                     .ThenBy(d => d.Name)
-            ]);
+            ],
+            venue.PropertyId);
     }
 }
 

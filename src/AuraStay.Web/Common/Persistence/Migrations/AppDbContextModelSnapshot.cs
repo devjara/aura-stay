@@ -2154,6 +2154,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("BrandColor")
+                        .HasMaxLength(7)
+                        .HasColumnType("nchar(7)")
+                        .IsFixedLength();
+
                     b.Property<TimeOnly>("CheckInTime")
                         .HasColumnType("time");
 
@@ -2223,7 +2228,48 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.ToTable("Properties", "core", t =>
                         {
+                            t.HasCheckConstraint("CK_Properties_BrandColor", "[BrandColor] IS NULL OR [BrandColor] COLLATE Latin1_General_BIN2 LIKE '#[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]'");
+
                             t.HasCheckConstraint("CK_Properties_LongStay", "[LongStayPercent] >= 0 AND [LongStayPercent] <= 50 AND [LongStayMinNights] BETWEEN 2 AND 365");
+                        });
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertyLogo", b =>
+                {
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Variant")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UploadedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("UploadedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("PropertyId", "Variant");
+
+                    b.HasIndex("UploadedByUserId");
+
+                    b.ToTable("PropertyLogos", "core", t =>
+                        {
+                            t.HasCheckConstraint("CK_PropertyLogos_ContentType", "[ContentType] IN ('image/png', 'image/jpeg', 'image/webp')");
+
+                            t.HasCheckConstraint("CK_PropertyLogos_Size", "[SizeBytes] > 0 AND [SizeBytes] <= 1048576");
                         });
                 });
 
@@ -4386,6 +4432,20 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasForeignKey("PropertyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertyLogo", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertyModule", b =>

@@ -281,3 +281,9 @@
     .guest-review-item > div:first-child { flex-basis: 100%; }
     .guest-review-item > strong { margin-left: auto; }
 }
+
+/* El primario del negocio se hereda de la raíz del portal. */
+.guest-primary { background:var(--guest-teal); }
+.guest-primary:hover { background:var(--guest-teal); filter:brightness(.9); }
+.guest-brand img { max-width:180px; max-height:48px; object-fit:contain; }
+.guest-mini-brand img { width:36px; height:36px; object-fit:contain; }

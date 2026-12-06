@@ -4,7 +4,8 @@
 @using System.Text.Json;
 @using Microsoft.AspNetCore.Components.Endpoints
 @inject IHttpContextAccessor HttpContextAccessor
-@{ 
+@inject AuraStay.Web.Features.Configuration.Appearance.Services.BrandingCache Branding
+@{
     var appState = stateService.GetAppState();
 }
 
@@ -136,6 +137,27 @@
             }
         }
 
+        /// <summary>
+        /// La marca de la propiedad de la sesión: su color sustituye al
+        /// primario de la plantilla.
+        /// </summary>
+        /// <remarks>
+        /// Se pinta aquí, en el HTML que manda el servidor, y no después por
+        /// JavaScript: así no se ve un parpadeo del verde de AuraStay antes del
+        /// color del negocio. Sin sesión (login, portal del huésped) no hay
+        /// propiedad y queda el de AuraStay.
+        /// </remarks>
+        private AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot brand =
+            AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot.None;
+
+        protected override async Task OnInitializedAsync()
+        {
+            var user = HttpContextAccessor.HttpContext?.User;
+            var propertyId = AuraStay.Web.Common.Persistence.SessionTenantContext.ReadScope(user).PropertyId;
+
+            brand = await Branding.ForAsync(propertyId);
+        }
+
         private IDictionary<string, object> GetHtmlAttributes()
         {
             var attributes = new Dictionary<string, object>();
@@ -186,8 +208,12 @@
         private string GetStyles()
         {
             var style = "";
-            if (!string.IsNullOrEmpty(appState?.ThemePrimary))
-                style += $"--primary-rgb: {appState.ThemePrimary}; ";
+
+            // El primario es el del negocio, o el de AuraStay de la hoja de
+            // estilos. Ya no el que cada navegador eligiera en el panel de
+            // Vyzor: el color es de la marca, no de cada equipo.
+            if (!string.IsNullOrEmpty(brand.PrimaryRgb))
+                style += $"--primary-rgb: {brand.PrimaryRgb}; ";
             if (!string.IsNullOrEmpty(appState?.ThemeBackground))
             {
                 style += $"--body-bg-rgb: {appState.ThemeBackground}; ";

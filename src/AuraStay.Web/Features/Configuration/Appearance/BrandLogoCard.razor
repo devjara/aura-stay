@@ -1,0 +1,43 @@
+<section class="card custom-card">
+    <div class="card-header"><h2 class="card-title"><i class="ti ti-photo me-2" aria-hidden="true"></i>Logo @(Variant == LogoVariant.Wide ? "horizontal" : "cuadrado")</h2></div>
+    <div class="card-body">
+        <p class="text-muted">@(Variant == LogoVariant.Wide ? "Menú abierto y cabecera. Referencia: 150 × 35 px." : "Menú contraído. Referencia: 36 × 36 px.")</p>
+        <div class="appearance-logo-samples @(Variant == LogoVariant.Square ? "is-square" : "")">
+            <div><span>Fondo claro</span><div class="appearance-logo-stage is-light"><img src="@(PreviewUrl ?? Logo?.Url ?? DefaultLogo)" alt="Logo sobre fondo claro" /></div></div>
+            <div><span>Fondo oscuro</span><div class="appearance-logo-stage is-dark"><img src="@(PreviewUrl ?? Logo?.Url ?? DefaultDarkLogo)" alt="Logo sobre fondo oscuro" /></div></div>
+        </div>
+        <p class="text-muted mt-3">@(Logo is null ? "Se usa el logo de AuraStay." : $"{Logo.ContentType} · {Math.Max(1, Logo.SizeBytes / 1024)} KB")</p>
+        @if (CanEdit)
+        {
+            <fieldset disabled="@Busy">
+                <label class="form-label" for="@($"brand-logo-{Variant.ToString().ToLowerInvariant()}")">Subir o sustituir logo</label>
+                <InputFile id="@($"brand-logo-{Variant.ToString().ToLowerInvariant()}")" class="form-control" accept="image/png,image/jpeg,image/webp" OnChange="SelectAsync" disabled="@Busy" />
+                <p class="text-muted mt-2">PNG, JPG o WebP, hasta 1 MB. Recomendamos PNG o WebP con fondo transparente. No se admite SVG. Revisa ambos fondos antes de guardar.</p>
+                @if (PreviewUrl is not null)
+                {
+                    <p role="status">Vista previa: este logo todavía no se ha guardado.</p>
+                    <div class="d-flex gap-2 flex-wrap mb-3">
+                        <button type="button" class="btn btn-primary" @onclick="() => OnSave.InvokeAsync(Variant)"><i class="ti ti-device-floppy" aria-hidden="true"></i> Guardar logo</button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="() => OnCancel.InvokeAsync(Variant)"><i class="ti ti-x" aria-hidden="true"></i> Cancelar</button>
+                    </div>
+                }
+                @if (Logo is not null) { <button type="button" class="btn btn-outline-danger" @onclick="() => OnRemove.InvokeAsync(Variant)"><i class="ti ti-trash" aria-hidden="true"></i> Quitar logo</button> }
+            </fieldset>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter] public LogoVariant Variant { get; set; }
+    [Parameter] public LogoInfo? Logo { get; set; }
+    [Parameter] public string? PreviewUrl { get; set; }
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<(LogoVariant Variant, IBrowserFile File)> OnUpload { get; set; }
+    [Parameter] public EventCallback<LogoVariant> OnRemove { get; set; }
+    [Parameter] public EventCallback<LogoVariant> OnSave { get; set; }
+    [Parameter] public EventCallback<LogoVariant> OnCancel { get; set; }
+    private string DefaultLogo => $"/assets/images/brand-logos/{(Variant == LogoVariant.Wide ? "desktop-logo" : "toggle-logo")}.svg";
+    private string DefaultDarkLogo => $"/assets/images/brand-logos/{(Variant == LogoVariant.Wide ? "desktop-dark" : "toggle-dark")}.svg";
+    private Task SelectAsync(InputFileChangeEventArgs args) => !Busy && CanEdit ? OnUpload.InvokeAsync((Variant, args.File)) : Task.CompletedTask;
+}

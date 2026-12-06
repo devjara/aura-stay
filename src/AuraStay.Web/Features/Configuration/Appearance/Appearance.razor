@@ -1,0 +1,177 @@
+@page "/configuration/appearance"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewUnits)]
+@using BlazorColorPicker
+@inject BrandingService Store
+@inject IJSRuntime Js
+@inject StateService State
+@inject IColorPickerService ColorPicker
+
+<PageTitle>Apariencia · AuraStay</PageTitle>
+<div class="page-header-breadcrumb mb-3">
+    <h1 class="page-title fw-medium fs-18 mb-1">Apariencia</h1>
+    <p class="text-muted mb-0">El logo y el color de tu negocio, para todo tu equipo y tus huéspedes.</p>
+</div>
+@if (_error is not null)
+{
+    <div class="alert alert-danger" role="alert">@_error <button class="btn btn-sm btn-outline-danger" disabled="@_busy" @onclick="LoadAsync"><i class="ti ti-refresh" aria-hidden="true"></i> Reintentar</button></div>
+}
+@if (_notice is not null) { <div class="alert alert-success" role="status">@_notice</div> }
+@if (_brand is null)
+{
+    @if (_error is null) { <p role="status">Cargando la marca del negocio…</p> }
+}
+else
+{
+    @if (!_brand.CanEdit) { <div class="alert alert-info" role="status">Tu perfil permite consultar la apariencia. Los cambios requieren permiso de editar Unidades.</div> }
+    <section class="card custom-card appearance-color">
+        <div class="card-header"><h2 class="card-title"><i class="ti ti-palette me-2" aria-hidden="true"></i>Color del negocio</h2></div>
+        <div class="card-body appearance-color-grid">
+            <div>
+                <p class="text-muted">Se aplica al panel, al portal del huésped y a la carta del restaurante.</p>
+                @if (_brand.CanEdit)
+                {
+                    <fieldset disabled="@_busy">
+                        <label class="form-label" for="brand-color">Color principal</label>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button class="btn btn-outline-primary" type="button" @onclick="PickColorAsync"><i class="ti ti-color-picker" aria-hidden="true"></i> Elegir color</button>
+                            <input id="brand-color" class="form-control appearance-hex" placeholder="#RRGGBB" maxlength="7" @bind="_color" @bind:event="oninput" aria-describedby="brand-color-help" />
+                        </div>
+                        <p id="brand-color-help" class="text-muted mt-2">Formato hexadecimal, por ejemplo #0F766E. La vista previa cambia antes de guardar.</p>
+                        @if (!ColorValid) { <p class="text-danger" role="status">Escribe un color hexadecimal válido.</p> }
+                        @if (ColorValid && !BrandRules.IsReadable(PreviewColor))
+                        {
+                            <div class="alert alert-warning" role="status">
+                                <strong>El texto blanco puede ser difícil de leer.</strong>
+                                <p class="mb-2">Contraste @BrandRules.ContrastWithWhite(PreviewColor).ToString("F2"):1; se recomienda al menos 4.5:1. Puedes conservar tu color o usar @BrandRules.ReadableShade(PreviewColor).</p>
+                                <button type="button" class="btn btn-warning btn-sm" @onclick="UseReadableColor"><i class="ti ti-check" aria-hidden="true"></i> Usar el tono sugerido</button>
+                            </div>
+                        }
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button class="btn btn-primary" type="button" disabled="@(!ColorValid)" @onclick="() => SaveColorAsync(false)"><i class="ti ti-device-floppy" aria-hidden="true"></i> Guardar color</button>
+                            <button class="btn btn-outline-secondary" type="button" @onclick="() => SaveColorAsync(true)"><i class="ti ti-restore" aria-hidden="true"></i> Restaurar el de AuraStay</button>
+                        </div>
+                    </fieldset>
+                }
+                else { <strong>@_brand.EffectiveColor</strong> }
+            </div>
+            <div class="appearance-preview" style="--primary-rgb: @BrandRules.RgbTriplet(PreviewColor)" aria-label="Vista previa del color">
+                <span class="appearance-eyebrow">VISTA PREVIA</span>
+                <h3>Una estancia con tu sello</h3>
+                <p>Así se verá tu color en los elementos del sistema.</p>
+                <span class="badge bg-primary-transparent mb-3">Reserva confirmada</span>
+                <div class="d-flex align-items-center gap-3 flex-wrap"><button type="button" class="btn btn-primary">Botón de muestra</button><a href="/configuration/appearance" @onclick:preventDefault>Enlace de muestra</a></div>
+            </div>
+        </div>
+    </section>
+    <div class="appearance-logo-grid">
+        <BrandLogoCard Variant="LogoVariant.Wide" Logo="_brand.Wide" PreviewUrl="@PreviewUrl(LogoVariant.Wide)" CanEdit="_brand.CanEdit" Busy="_busy" OnUpload="UploadAsync" OnSave="SaveLogoAsync" OnCancel="CancelLogo" OnRemove="RemoveAsync" />
+        <BrandLogoCard Variant="LogoVariant.Square" Logo="_brand.Square" PreviewUrl="@PreviewUrl(LogoVariant.Square)" CanEdit="_brand.CanEdit" Busy="_busy" OnUpload="UploadAsync" OnSave="SaveLogoAsync" OnCancel="CancelLogo" OnRemove="RemoveAsync" />
+    </div>
+    <section class="card custom-card">
+        <div class="card-body d-flex justify-content-between align-items-center gap-3 flex-wrap">
+            <div><h2 class="fs-16">En este equipo</h2><p class="text-muted mb-0">El modo claro u oscuro solo cambia este navegador.</p></div>
+            <div class="d-flex gap-2" role="group" aria-label="Modo de este navegador">
+                <button class="btn btn-outline-secondary" aria-pressed="@(State.GetAppState().ColorTheme == "light")" @onclick='() => State.colorthemeFn("light", true)'><i class="ti ti-sun" aria-hidden="true"></i> Claro</button>
+                <button class="btn btn-outline-secondary" aria-pressed="@(State.GetAppState().ColorTheme == "dark")" @onclick='() => State.colorthemeFn("dark", true)'><i class="ti ti-moon" aria-hidden="true"></i> Oscuro</button>
+            </div>
+        </div>
+    </section>
+    <p class="text-muted">La apariencia del sitio público se elige en <a href="/hospitality/properties">Propiedad <i class="ti ti-arrow-up-right" aria-hidden="true"></i></a>.</p>
+}
+
+@code {
+    private Branding? _brand;
+    private string _color = BrandRules.AuraStayColor;
+    private string? _error, _notice;
+    private bool _busy;
+    private readonly Dictionary<LogoVariant, (byte[] Bytes, string Preview)> _pendingLogos = [];
+    private string? PreviewUrl(LogoVariant variant) => _pendingLogos.TryGetValue(variant, out var logo) ? logo.Preview : null;
+    private void CancelLogo(LogoVariant variant) { if (!_busy) _pendingLogos.Remove(variant); }
+    private bool ColorValid => !string.IsNullOrWhiteSpace(_color) && BrandRules.TryNormalizeColor(_color, out _);
+    private string PreviewColor => ColorValid && BrandRules.TryNormalizeColor(_color, out var color) ? color! : _brand?.EffectiveColor ?? BrandRules.AuraStayColor;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync()
+    {
+        if (_busy) return;
+        _busy = true; _error = null;
+        try { _brand = await Store.GetAsync(); _color = _brand.EffectiveColor; }
+        catch (Exception) { _error = "No se pudo cargar la apariencia. Vuelve a intentarlo."; }
+        finally { _busy = false; }
+    }
+    private async Task PickColorAsync()
+    {
+        if (_busy || _brand?.CanEdit != true) return;
+        _busy = true;
+        try
+        {
+            var color = await ColorPicker.ShowColorPicker(new ColorPickerParameters { ColorSelected = PreviewColor });
+            if (!string.IsNullOrWhiteSpace(color) && BrandRules.TryNormalizeColor(color, out var normalized)) _color = normalized!;
+        }
+        finally { _busy = false; }
+    }
+    private void UseReadableColor() => _color = BrandRules.ReadableShade(PreviewColor);
+    private async Task SaveColorAsync(bool restore)
+    {
+        if (_busy || _brand?.CanEdit != true || (!restore && !ColorValid)) return;
+        await ChangeAsync(async () =>
+        {
+            var error = await Store.SaveColorAsync(restore ? "" : _color);
+            if (error is not null) return error;
+            _brand = await Store.GetAsync(); _color = _brand.EffectiveColor;
+            await Js.InvokeVoidAsync("interop.setCssVariable", "--primary-rgb", BrandRules.RgbTriplet(_color));
+            return null;
+        }, "Color guardado para el negocio.");
+    }
+    private async Task UploadAsync((LogoVariant Variant, IBrowserFile File) upload)
+    {
+        if (_busy || _brand?.CanEdit != true) return;
+        _busy = true; _error = null; _notice = null;
+        _pendingLogos.Remove(upload.Variant);
+        try
+        {
+            if (upload.File.Size > BrandRules.MaxLogoBytes) { _error = "El logo pesa más de 1 MB. Redúcelo antes de subirlo."; return; }
+            await using var stream = upload.File.OpenReadStream(BrandRules.MaxLogoBytes + 1);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            var bytes = buffer.ToArray();
+            if (bytes.Length > BrandRules.MaxLogoBytes) { _error = "El logo pesa más de 1 MB. Redúcelo antes de subirlo."; return; }
+            if (BrandRules.DetectImageType(bytes) is not { } type) { _error = "El logo tiene que ser una imagen PNG, JPG o WebP."; return; }
+            _pendingLogos[upload.Variant] = (bytes, $"data:{type};base64,{Convert.ToBase64String(bytes)}");
+        }
+        catch (Exception) { _error = "No se pudo leer el archivo. Vuelve a intentarlo."; }
+        finally { _busy = false; }
+    }
+    private async Task SaveLogoAsync(LogoVariant variant)
+    {
+        if (_busy || _brand?.CanEdit != true || !_pendingLogos.TryGetValue(variant, out var logo)) return;
+        await ChangeAsync(async () =>
+        {
+            using var stream = new MemoryStream(logo.Bytes);
+            var error = await Store.UploadLogoAsync(variant, stream);
+            if (error is null) _pendingLogos.Remove(variant);
+            return error;
+        }, "Logo guardado. Recarga la página para verlo también en el menú y la cabecera.");
+    }
+    private async Task RemoveAsync(LogoVariant variant)
+    {
+        if (_busy || _brand?.CanEdit != true) return;
+        await ChangeAsync(async () =>
+        {
+            var error = await Store.RemoveLogoAsync(variant);
+            if (error is null) _pendingLogos.Remove(variant);
+            return error;
+        }, "Logo quitado. Recarga la página para actualizar el menú y la cabecera.");
+    }
+    private async Task ChangeAsync(Func<Task<string?>> action, string notice)
+    {
+        _busy = true; _error = null; _notice = null;
+        try
+        {
+            _error = await action();
+            if (_error is null) { _brand = await Store.GetAsync(); _notice = notice; }
+        }
+        catch (Exception) { _error = "No se pudo completar el cambio. Vuelve a intentarlo."; }
+        finally { _busy = false; }
+    }
+}

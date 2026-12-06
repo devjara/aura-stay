@@ -90,6 +90,10 @@ public static class EnumMaps
         (Domain.IcalPlatform.Expedia, "expedia"),
         (Domain.IcalPlatform.Other, "other"));
 
+    public static readonly ValueConverter<LogoVariant, string> LogoVariant = For(
+        (Domain.LogoVariant.Wide, "wide"),
+        (Domain.LogoVariant.Square, "square"));
+
     public static readonly ValueConverter<SyncStatus, string> SyncStatus = For(
         (Domain.SyncStatus.Ok, "ok"),
         (Domain.SyncStatus.Error, "error"));

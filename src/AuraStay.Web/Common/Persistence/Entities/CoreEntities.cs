@@ -36,7 +36,43 @@ public class Property
     public TimeOnly CheckOutTime { get; set; }
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// El color del negocio en <c>#RRGGBB</c>, que sustituye al primario de la
+    /// plantilla en el panel. <c>null</c> = el de AuraStay.
+    /// </summary>
+    public string? BrandColor { get; set; }
+
     public ICollection<PropertyModule> Modules { get; set; } = [];
+}
+
+/// <summary>
+/// El logo del negocio, en una de sus dos formas (<see cref="LogoVariant"/>).
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>Dentro de la base, como el PDF de la carta:</b> la versión instalada en
+/// el negocio no tiene más configuración que la base, y un logo en disco o en
+/// un almacenamiento externo sería una pieza más que respaldar.
+/// </para>
+/// <para>
+/// Solo PNG, JPEG o WebP, comprobado por la firma del archivo. <b>SVG no</b>:
+/// es texto que puede llevar código. Se sirve sin sesión en
+/// <c>/branding/{propiedad}/logo/{forma}</c>: lo ven el huésped y la carta
+/// del QR.
+/// </para>
+/// </remarks>
+public class PropertyLogo
+{
+    public Guid PropertyId { get; set; }
+    public LogoVariant Variant { get; set; }
+
+    /// <summary><c>image/png</c>, <c>image/jpeg</c> o <c>image/webp</c>.</summary>
+    public string ContentType { get; set; } = "";
+
+    public byte[] Content { get; set; } = [];
+    public int SizeBytes { get; set; }
+    public DateTime UploadedAtUtc { get; set; }
+    public Guid? UploadedByUserId { get; set; }
 }
 
 /// <summary>Feature flag por propiedad. Qué módulos se ven en Vyzor y en la API.</summary>

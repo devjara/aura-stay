@@ -1736,3 +1736,27 @@ html:has(.app-dialog[open]) { overflow: hidden; }
     .restaurant-menu-footer p { width: calc(100% - 110px); }
     .restaurant-menu-footer a { margin-inline-start: 0; }
 }
+
+/* Apariencia: marca del negocio y muestras antes de guardar. */
+.appearance-color-grid { display:grid; grid-template-columns:1.2fr 1fr; gap:2rem; }
+.appearance-color-grid > *, .appearance-logo-grid > * { min-width:0; }
+.appearance-hex { width:150px; max-width:100%; font-family:monospace; }
+.appearance-preview { padding:2rem; border:1px solid var(--default-border); border-radius:14px; background:rgba(var(--primary-rgb),.06); }
+.appearance-preview h3 { font-size:22px; margin:1rem 0; }
+.appearance-preview a { color:rgb(var(--primary-rgb)); text-decoration:underline; }
+.appearance-eyebrow { font-size:11px; letter-spacing:.15em; color:var(--text-muted); }
+.appearance-logo-grid { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; }
+.appearance-logo-samples { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+.appearance-logo-samples > div > span { display:block; font-size:12px; margin-bottom:.5rem; }
+.appearance-logo-stage { display:flex; align-items:center; justify-content:center; height:110px; padding:16px; border:1px solid #dce3e7; border-radius:10px; }
+.appearance-logo-stage.is-light { background:#fff; }
+.appearance-logo-stage.is-dark { background:#19252f; }
+.appearance-logo-stage img { width:100%; max-width:180px; height:70px; object-fit:contain; }
+.is-square .appearance-logo-stage img { width:64px; height:64px; }
+.main-sidebar-header .header-logo img, .horizontal-logo .header-logo img { object-fit:contain; max-height:40px; max-width:150px; }
+.main-sidebar-header .header-logo :is(.toggle-logo,.toggle-dark), .horizontal-logo .header-logo :is(.toggle-logo,.toggle-dark) { width:36px; height:36px; }
+.property-brand-logo { max-width:180px; max-height:48px; object-fit:contain; }
+.guest-mini-brand .property-brand-logo { width:36px; height:36px; }
+.public-menu-page--restaurant[data-property-brand] .restaurant-menu-hero { background:rgb(var(--primary-rgb)); }
+.public-menu-page--restaurant[data-property-brand] .restaurant-menu-category-heading h2 { color:rgb(var(--primary-rgb)); }
+@media(max-width:767px) { .appearance-color-grid,.appearance-logo-grid { grid-template-columns:1fr; } .appearance-preview { padding:1.25rem; } .appearance-logo-samples { gap:.5rem; } .appearance-logo-stage { padding:10px; } }

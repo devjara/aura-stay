@@ -7101,3 +7101,86 @@ Offline.
   híbrido, la licencia sin mensualidad y qué cuesta mantener el relevo en la
   nube que necesitan las OTAs.
 - Las rutas `/u/` y `/r/` de las placas simuladas de Dispositivos (68.4).
+
+## 70. La marca del negocio: su logo y su color · backend
+
+*5 de diciembre de 2026.*
+
+### 70.1 Por qué
+
+Apariencia se había planteado como las preferencias de la plantilla en cada
+navegador. Lo que pide un negocio es otra cosa: **su logo y sus colores en el
+sistema**, los mismos para todo su equipo. Es de la propiedad y vive en la
+base. El modo claro u oscuro sigue siendo de cada equipo.
+
+Encaja con la venta con licencia (apartado 69 y sección 13 del plan): un
+cliente que compra el sistema quiere verlo como suyo.
+
+### 70.2 Qué se hizo
+
+- **Base** (migración `AddPropertyBranding`, aplicada en dev y en UAT):
+  - `core.Properties.BrandColor char(7)`, nulo = el teal de AuraStay. Un
+    check con intercalación binaria solo deja pasar `#RRGGBB` en mayúsculas.
+  - `core.PropertyLogos`, con un logo por forma: `wide` (menú abierto y
+    cabecera) y `square` (menú contraído). Imagen en `varbinary(max)`, como
+    el PDF de la carta, porque en una instalación en el negocio la base es lo
+    único que se respalda. Checks de tamaño (≤ 1 MB) y de tipo.
+- **`Features/Configuration/Appearance/`**:
+  - `BrandRules` (puro): normaliza el color, lo pasa al formato de
+    `--primary-rgb`, mide el contraste WCAG contra blanco, sugiere un tono más
+    oscuro que sí se lea y detecta PNG/JPEG/WebP por la firma.
+  - `BrandingService`: lee la marca y guarda el color y los logos.
+    - Pide el permiso de la ficha de Propiedad (*Unidades · editar*).
+    - Deja cada cambio en la bitácora e invalida la caché.
+    - Lee el archivo con tope en vez de fiarse del tamaño que declara el
+      navegador.
+  - `BrandingCache` (singleton, 5 minutos): lo que necesita cada página.
+    - Si la base falla, devuelve la marca de AuraStay en lugar de romper la
+      página.
+  - `BrandingEndpoint`: `/branding/{propiedad}/logo/{wide|square}`.
+    - Sin sesión, porque lo ven el huésped y la carta del QR.
+    - Solo para propiedades activas.
+    - Con `nosniff` y caché pública de un día; el `?v=` de la hora de subida
+      evita que se quede el logo viejo.
+- **`App.razor`** pinta el color del negocio en el `<html>` desde el
+  servidor, así no hay parpadeo del teal.
+- **`StateService.retrieveFromLocalStorage`** ya no restaura el primario que
+  guardaba el panel de Vyzor: pisaba el del negocio y, vacío, lo borraba.
+
+### 70.3 Decisiones
+
+- **Un color poco legible se guarda igual.** Es la marca del negocio. La
+  pantalla avisa y ofrece la sugerencia, pero no le impide al negocio usar su
+  color.
+- **SVG no.** Es texto y puede llevar código. Un PNG o WebP con fondo
+  transparente cubre el caso.
+- **Solo el primario.** Toda la plantilla deriva de `--primary-rgb`. El
+  secundario coral queda como está hasta que alguien lo pida.
+
+### 70.4 Comprobación
+
+- **1508/1508 pruebas** (25 nuevas):
+  - `BrandRulesTests`: formato, rechazo de todo lo que no sea hexadecimal
+    (incluido un intento de colar CSS), contraste, sugerencia y firmas.
+  - `BrandingSqlTests`, cada una con su propiedad desechable: guardar y
+    volver al de AuraStay con bitácora; color malo rechazado y poco legible
+    aceptado; sin permiso no cambia nada; subir, sustituir y quitar el logo;
+    SVG, vacío y más de 1 MB rechazados; la ruta pública (propiedad dada de
+    baja y forma desconocida → nada); la instantánea de la caché; y la caché
+    que no puede leer devuelve la marca de AuraStay.
+- 0 warnings. La comprobación de idioma no da resultados.
+- La base de dev rechaza un color en minúsculas.
+- Con la app en dev, la ruta del logo devuelve `image/png`, la caché y
+  `nosniff`. Una forma sin logo y una forma inventada dan 404. El logo de
+  prueba se borró después.
+- **No probado en navegador:** el color pintado en una página con sesión. La
+  pantalla todavía no existe; queda para cuando Codex la entregue.
+
+### 70.5 Lo que queda
+
+- **La pantalla, para Codex:** la tarea de `frontendhandoff.md` se reescribió
+  para la marca del negocio. Incluye la pantalla, el logo en el menú y la
+  cabecera, y quitar el `<Switcher />`.
+- El login sigue con la marca de AuraStay: sin sesión no se sabe de qué
+  propiedad es. En una instalación de una sola propiedad podría usar la suya;
+  se decide con el análisis del modelo híbrido.

@@ -3,11 +3,12 @@
 @attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
 @attribute [Microsoft.AspNetCore.Components.ExcludeFromInteractiveRouting]
 @inject PublicMenuReader Reader
+@inject AuraStay.Web.Features.Configuration.Appearance.Services.BrandingCache BrandCache
 
 @* Carta estática: categorías, horarios y PDF funcionan también sin JavaScript. *@
 <PageTitle>@(_menu?.Venue.Name ?? "Carta") · AuraStay</PageTitle>
 
-<main id="public-menu" class="public-menu-page public-menu-page--restaurant">
+<main id="public-menu" class="public-menu-page public-menu-page--restaurant" style="@BrandStyle" data-property-brand="@(_brand.PrimaryRgb is not null ? "true" : null)">
     <div id="public-menu-top"></div>
     @if (_menu is not { } menu)
     {
@@ -26,7 +27,7 @@
     {
         <a class="restaurant-menu-skip" href="@($"{MenuPath}#public-menu-selection")">Ir a la carta</a>
         <header class="restaurant-menu-hero">
-            <div class="restaurant-menu-masthead"><a class="restaurant-menu-wordmark" href="@($"{MenuPath}#public-menu-top")"><i class="ti ti-leaf" aria-hidden="true"></i>AuraStay</a><span>CARTA DEL RESTAURANTE</span></div>
+            <div class="restaurant-menu-masthead"><a class="restaurant-menu-wordmark" href="@($"{MenuPath}#public-menu-top")">@if ((_brand.WideLogoUrl ?? _brand.SquareLogoUrl) is { } logo) { <img class="property-brand-logo" src="@logo" alt="Logo del negocio" /> } else { <i class="ti ti-leaf" aria-hidden="true"></i><span>AuraStay</span> }</a><span>CARTA DEL RESTAURANTE</span></div>
             <div class="restaurant-menu-hero-content">
                 <div class="restaurant-menu-welcome">
                     <span class="restaurant-menu-eyebrow"><span aria-hidden="true"></span>@menu.Venue.CuisineType</span>
@@ -136,5 +137,11 @@
     [Parameter] public Guid VenueId { get; set; }
     private PublicMenuView? _menu;
     private string MenuPath => $"/menu/{VenueId:D}";
-    protected override async Task OnInitializedAsync() => _menu = await Reader.ReadAsync(VenueId);
+    private AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot _brand = AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot.None;
+    private string? BrandStyle => _brand.PrimaryRgb is { } rgb ? $"--primary-rgb: {rgb}; --menu-green: rgb({rgb});" : null;
+    protected override async Task OnInitializedAsync()
+    {
+        _menu = await Reader.ReadAsync(VenueId);
+        if (_menu is not null) _brand = await BrandCache.ForAsync(_menu.PropertyId);
+    }
 }

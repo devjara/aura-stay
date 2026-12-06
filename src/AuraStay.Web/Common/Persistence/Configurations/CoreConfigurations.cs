@@ -13,6 +13,11 @@ public sealed class PropertyConfiguration : IEntityTypeConfiguration<Property>
             // Más de la mitad ya no es un descuento por estancia larga, es un error de dedo.
             t.HasCheckConstraint("CK_Properties_LongStay",
                 "[LongStayPercent] >= 0 AND [LongStayPercent] <= 50 AND [LongStayMinNights] BETWEEN 2 AND 365");
+
+            // Siempre #RRGGBB en mayúsculas: lo normaliza BrandRules antes de
+            // guardar, y la base no acepta otra forma.
+            t.HasCheckConstraint("CK_Properties_BrandColor",
+                "[BrandColor] IS NULL OR [BrandColor] COLLATE Latin1_General_BIN2 LIKE '#[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]'");
         });
 
         b.HasKey(x => x.Id);
@@ -33,8 +38,34 @@ public sealed class PropertyConfiguration : IEntityTypeConfiguration<Property>
         b.Property(x => x.LongStayMinNights).HasDefaultValue(7).HasSentinel(-1);
         b.Property(x => x.LongStayPercent).HasPrecision(5, 2).HasDefaultValue(8m).HasSentinel(-1m);
         b.Property(x => x.WhatsAppNumber).HasMaxLength(30);
+        b.Property(x => x.BrandColor).HasMaxLength(7).IsFixedLength();
 
         b.HasIndex(x => x.Slug).IsUnique();
+    }
+}
+
+public sealed class PropertyLogoConfiguration : IEntityTypeConfiguration<PropertyLogo>
+{
+    public void Configure(EntityTypeBuilder<PropertyLogo> b)
+    {
+        // Un logo por forma: subir otro lo sustituye.
+        b.HasKey(x => new { x.PropertyId, x.Variant });
+        b.Property(x => x.Variant).HasConversion(EnumMaps.LogoVariant).HasMaxLength(10);
+
+        b.Property(x => x.ContentType).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Content).HasColumnType("varbinary(max)").IsRequired();
+        b.Property(x => x.UploadedAtUtc).HasColumnType("datetime2(3)");
+
+        b.ToTable("PropertyLogos", "core", t =>
+        {
+            // 1 MB: un logo pesa decenas de KB, y se sirve en cada página.
+            t.HasCheckConstraint("CK_PropertyLogos_Size", "[SizeBytes] > 0 AND [SizeBytes] <= 1048576");
+            t.HasCheckConstraint("CK_PropertyLogos_ContentType",
+                "[ContentType] IN ('image/png', 'image/jpeg', 'image/webp')");
+        });
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.UploadedByUserId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

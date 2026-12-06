@@ -1,4 +1,4 @@
-﻿/// <summary>
+/// <summary>
 /// Menú lateral de AuraStay. Refleja 1:1 los módulos y vertical slices del SPEC.
 ///
 /// Convención de <c>type</c> en este proyecto:
@@ -300,6 +300,12 @@ public class MenuDataService
             title: "Usuarios y Roles",
             path: "/configuration/users-and-roles",
             icon: "ti ti-user-shield"
+        ),
+        new MainMenuItems(
+            type: "link",
+            title: "Apariencia",
+            path: "/configuration/appearance",
+            icon: "ti ti-palette"
         )
     };
 

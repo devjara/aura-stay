@@ -1,4 +1,6 @@
-﻿@inject MenuDataService MenuDataService
+@inject AuraStay.Web.Features.Configuration.Appearance.Services.BrandingCache BrandCache
+@inject AuraStay.Web.Common.Persistence.ITenantContext Tenant
+@inject MenuDataService MenuDataService
 @inject NavigationManager Navigation
 @inject IJSRuntime JSRuntime
 @inject StateService stateService
@@ -17,10 +19,10 @@
         <!-- Start::main-sidebar-header -->
         <div class="main-sidebar-header">
             <a href="/index" class="header-logo">
-                <img src="@($"{NavigationManager.BaseUri}assets/images/brand-logos/desktop-logo.svg")" alt="logo" class="desktop-logo">
-                <img src="@($"{NavigationManager.BaseUri}assets/images/brand-logos/toggle-logo.svg")" alt="logo" class="toggle-logo">
-                <img src="@($"{NavigationManager.BaseUri}assets/images/brand-logos/desktop-dark.svg")" alt="logo" class="desktop-dark">
-                <img src="@($"{NavigationManager.BaseUri}assets/images/brand-logos/toggle-dark.svg")" alt="logo" class="toggle-dark">
+                <img src="@(_brand.WideLogoUrl ?? $"{NavigationManager.BaseUri}assets/images/brand-logos/desktop-logo.svg")" alt="logo" class="desktop-logo">
+                <img src="@(_brand.SquareLogoUrl ?? $"{NavigationManager.BaseUri}assets/images/brand-logos/toggle-logo.svg")" alt="logo" class="toggle-logo">
+                <img src="@(_brand.WideLogoUrl ?? $"{NavigationManager.BaseUri}assets/images/brand-logos/desktop-dark.svg")" alt="logo" class="desktop-dark">
+                <img src="@(_brand.SquareLogoUrl ?? $"{NavigationManager.BaseUri}assets/images/brand-logos/toggle-dark.svg")" alt="logo" class="toggle-dark">
             </a>
         </div>
         <!-- End::main-sidebar-header -->   
@@ -195,6 +197,7 @@
     </aside>
 
 @code {
+    private AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot _brand = AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot.None;
     DotNetObjectReference<NavMenu>? dotNetObjectReference;
     private AppState currentState => stateService.GetAppState();
     private string sidebarClass = "";
@@ -495,6 +498,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _brand = await BrandCache.ForAsync(Tenant.PropertyId);
         
         menuVal = MenuDataService.GetMenuData();
         await Random(menuVal);

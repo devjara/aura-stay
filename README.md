@@ -627,6 +627,25 @@ calendario como estaba.
 deriva de `--primary-rgb`, así que es el único punto a tocar. Tras cambiarlo: `npm run vyzor`.
 El teal da 5.4:1 de contraste con texto blanco encima (AA para texto pequeño en botones).
 
+**La marca de cada negocio encima.** El teal es solo el valor por omisión. Cada
+propiedad puede poner su color (`core.Properties.BrandColor`) y su logo en dos
+formas (`core.PropertyLogos`), desde Configuración › Apariencia
+(`Features/Configuration/Appearance/`):
+
+- `App.razor` pinta `--primary-rgb` en el `<html>` desde el servidor, con
+  `BrandingCache` (singleton, 5 minutos, se invalida al guardar). Sin sesión
+  no hay propiedad y queda el teal. Si la lectura falla, también.
+- `StateService.retrieveFromLocalStorage` **ya no restaura el primario** que
+  el panel de Vyzor guardaba por navegador: lo pisaba, y con un valor vacío lo
+  borraba. El color es de la marca, no de cada equipo.
+- `BrandingService` guarda con el permiso *Unidades · editar* y deja la
+  acción en la bitácora. El color se normaliza a `#RRGGBB`; uno poco legible
+  se guarda igual, y `BrandRules.IsReadable`/`ReadableShade` (WCAG, 4.5:1
+  contra blanco) le dan a la pantalla el aviso y una sugerencia.
+- El logo: PNG, JPEG o WebP por firma, hasta 1 MB, **sin SVG**. Se sirve sin
+  sesión en `/branding/{propiedad}/logo/{wide|square}?v={subida}` con caché
+  pública de un día.
+
 **Menú abierto por defecto.** `AppState.LayoutStyles` pasó de `"doublemenu"` a `"default-menu"`
 (en `Services/StateService.cs`, tanto el valor inicial como el de `reset()`), y `App.razor` ya no
 fija `data-toggled` en el `<html>`. En móvil (<992px) `NavMenu` lo cierra solo en el primer render.

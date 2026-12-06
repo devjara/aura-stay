@@ -347,6 +347,12 @@ builder.Services.AddScoped<ReportingService>();
 // una hoja de cálculo si el sistema se cae.
 builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Bookings.Services.ActiveBookingsExport>();
 
+// La marca del negocio (Configuración › Apariencia): su color y su logo en
+// lugar de los de AuraStay. La caché es singleton, como la de permisos: la
+// lee App.razor en cada página, antes de que haya circuito.
+builder.Services.AddSingleton<AuraStay.Web.Features.Configuration.Appearance.Services.BrandingCache>();
+builder.Services.AddScoped<AuraStay.Web.Features.Configuration.Appearance.Services.BrandingService>();
+
 // Metas del personal en `ops.StaffGoals`: almacén con contexto propio por
 // operación, servicio con sesión y permisos, y el estado de la pantalla.
 builder.Services.AddScoped<StaffGoalStore>();
@@ -698,6 +704,28 @@ builder.Services.AddScoped<IcalSyncService>();
                     http.Response.Headers.ContentDisposition = disposition.ToString();
 
                     return Results.Bytes(file.Content, "application/pdf");
+                })
+                .AllowAnonymous();
+
+            // El logo del negocio. Sin sesión: lo ven el huésped y la carta del
+            // QR, y un logo no es un secreto. Caché pública de un día: la
+            // dirección lleva ?v= con la hora de subida, así que un logo nuevo
+            // es otra dirección y nadie se queda con el viejo.
+            app.MapGet("/branding/{propertyId:guid}/logo/{variant}", async (Guid propertyId, string variant,
+                    HttpContext http,
+                    Microsoft.EntityFrameworkCore.IDbContextFactory<AuraStay.Web.Common.Persistence.AppDbContext> factory,
+                    CancellationToken ct) =>
+                {
+                    var file = await AuraStay.Web.Features.Configuration.Appearance.Services.BrandingEndpoint
+                        .ReadAsync(propertyId, variant, factory, ct);
+
+                    if (file is null)
+                        return Results.NotFound();
+
+                    http.Response.Headers.CacheControl = "public, max-age=86400";
+                    http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+
+                    return Results.Bytes(file.Content, file.ContentType);
                 })
                 .AllowAnonymous();
 

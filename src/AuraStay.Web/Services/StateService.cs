@@ -579,8 +579,11 @@ public class StateService
         {
             await layoutStylesFn(Vyzorverticalstyles);
         }
-        string VyzorprimaryRGB = _currentState.ThemePrimary;
-        await themePrimaryFn(VyzorprimaryRGB);
+
+        // El primario ya no se restaura desde el navegador: es el color del
+        // negocio y lo pinta App.razor desde el servidor (BrandingCache).
+        // Restaurarlo aquí lo pisaría, y con un valor vacío lo borraría, porque
+        // setCssVariable con "" quita la variable del <html>.
     }
     public async Task retrieveFromLandingLocalStorage()
     {

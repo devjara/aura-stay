@@ -1,10 +1,24 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
+> **Actualización del 5 de diciembre de 2026:** completado el frontend de
+> **Apariencia**, encargado por Claude después del cierre anterior. Color y
+> logos del negocio conectados al backend existente, en el panel, portal y
+> carta pública. **1512/1512 pruebas.** Offline fue retirado por decisión del
+> usuario; no es un pendiente de esta entrega. Ver el cierre de Apariencia
+> al final del documento.
+
 Este documento **no dice cómo tiene que verse nada**. El diseño lo recibe Codex
 por separado. Aquí solo se reparte **quién hace qué, dónde, y por dónde se
 tocan las dos mitades**, para que podamos trabajar en paralelo sin pisarnos.
 
 Lo escribe Claude, que es la otra mitad del reparto.
+
+> **Al 5 de diciembre de 2026, tarea nueva:** [Configuración › Apariencia](#configuración--apariencia--tarea-para-codex--5-de-diciembre-de-2026),
+> al final: **el logo y el color del negocio**, con el backend ya hecho
+> (apartado 70). Ese día también se **retiró la pantalla de modo offline** (se
+> rehará tras un análisis) y el padrón CSV pasó a ser un botón de Reservas. Hay
+> un ambiente UAT en http://localhost:5162 (apartado 69).
+> **1508/1508 pruebas.**
 
 > **Frontend al 4 de diciembre de 2026:** atendida la lista consolidada de
 > Claude: tarifas, recuperación de cotizaciones, Metas, restaurantes, carta
@@ -2811,3 +2825,214 @@ del QR y las observaciones de iCal posteriores a su backend real.
 
 Para retomar, leer primero este cierre y el apartado de iCal inmediatamente
 anterior; las menciones antiguas a iCal en espera son históricas.
+
+---
+
+## Configuración › Apariencia · tarea para Codex · 5 de diciembre de 2026
+
+Encargo del usuario: **el logo y los colores del negocio en el sistema**.
+**El backend ya está hecho** (apartado 70 de la bitácora). Falta la pantalla y
+que el logo se vea donde hoy está el de AuraStay.
+
+> Esta tarea **sustituye** a la versión anterior de esta misma sección, que
+> planteaba Apariencia como las preferencias de la plantilla en cada
+> navegador. No es eso: la marca es **del negocio**, vive en la base y la ve
+> todo su equipo.
+
+### Qué es y qué no
+
+- **Es la marca del negocio en el panel y en las pantallas del huésped:** su
+  color principal y su logo. La configura quien administra la propiedad.
+- **No es la piel del sitio público** (`ThemeKey`: Aura Cabañas, AurAlps
+  Beach, Aurea, Coastal Almanac). Esa se elige en Propiedad y no se mueve.
+  Basta un enlace: «La apariencia del sitio público se elige en Propiedad».
+- **Modo claro u oscuro:** sí sigue siendo de cada equipo. Va en una sección
+  pequeña aparte, «En este equipo» (ver abajo).
+
+### Dónde
+
+- Ruta `/configuration/appearance`. La página va en
+  `Features/Configuration/Appearance/`, junto a `Services/` y `Models/`, que
+  ya existen.
+- En el menú, en Configuración, debajo de «Usuarios y Roles»: título
+  «Apariencia», ícono `ti ti-palette`, en `Services/MenuData.Service.cs`.
+- **Política de la página:** `ModuleAccess.ViewUnits`, la misma que la
+  ficha de Propiedad. Quien la ve sin poder editar la ve en solo lectura:
+  `Branding.CanEdit` lo dice.
+
+### Lo que ya existe
+
+**`BrandingService`** (scoped, ya registrado). Los métodos que escriben
+devuelven el error en castellano listo para enseñar, o `null` si salió bien:
+
+| Método | Qué hace |
+|---|---|
+| `GetAsync()` | `Branding(Color, Wide, Square, CanEdit)`. `Color` es `#RRGGBB` o `null` (= AuraStay); `EffectiveColor` da siempre uno. `Wide`/`Square` son `LogoInfo(Variant, Url, ContentType, SizeBytes, UploadedAtUtc)` o `null`. |
+| `SaveColorAsync(string? color)` | Acepta `#abc`, `#aabbcc`, con o sin `#`. **Vacío vuelve al de AuraStay.** Un color poco legible se guarda igual. |
+| `UploadLogoAsync(LogoVariant, Stream)` | `LogoVariant.Wide` (horizontal) o `LogoVariant.Square` (cuadrado). PNG, JPG o WebP, hasta 1 MB. Sustituye al anterior. |
+| `RemoveLogoAsync(LogoVariant)` | Lo quita y vuelve el de AuraStay. |
+
+**`BrandRules`** (estático, puro), para la pantalla:
+
+| Miembro | Para qué |
+|---|---|
+| `AuraStayColor` | `#0F766E`, para «Restaurar el de AuraStay» y la vista previa |
+| `TryNormalizeColor(input, out color)` | Validar lo que se escribe antes de guardar |
+| `RgbTriplet(color)` | `"15, 118, 110"`: el formato de `--primary-rgb` |
+| `IsReadable(color)` / `ContrastWithWhite(color)` | El aviso de contraste (mínimo 4.5:1, WCAG AA) |
+| `ReadableShade(color)` | El mismo tono, más oscuro, que sí se lee: para un botón «Usar este» |
+| `MaxLogoBytes` | 1 MB |
+
+**`BrandingCache`** (singleton): `ForAsync(Guid? propertyId)` devuelve
+`BrandSnapshot(PrimaryRgb, WideLogoUrl, SquareLogoUrl)`. Cada campo es
+`null` si no hay nada propio. Es lo que deben leer el menú, la cabecera y las
+páginas del huésped.
+
+**Ya aplicado, no rehacer:** `App.razor` pinta el `--primary-rgb` del negocio
+en el `<html>` desde el servidor. `StateService.retrieveFromLocalStorage` ya
+no restaura el primario guardado en el navegador.
+
+### La pantalla
+
+1. **Color.**
+   - Selector (BlazorColorPicker ya está instalado) y un campo de texto
+     `#RRGGBB`.
+   - **Vista previa en vivo** dentro de un contenedor de muestra (un botón
+     primario, un enlace, un badge). Basta poner
+     `style="--primary-rgb: @BrandRules.RgbTriplet(color)"` en el
+     contenedor: la variable se hereda y no toca el resto de la página
+     mientras no se guarde.
+   - **Aviso de contraste** si `!IsReadable`, con la sugerencia de
+     `ReadableShade` y un botón para usarla. Es un aviso, no un bloqueo.
+   - «Restaurar el de AuraStay» = `SaveColorAsync("")`.
+   - Al guardar, aplicarlo en el acto con
+     `interop.setCssVariable("--primary-rgb", BrandRules.RgbTriplet(color))`.
+     Al recargar ya lo pone el servidor.
+2. **Logo**, dos tarjetas: horizontal (menú abierto y cabecera, ~150×35) y
+   cuadrado (menú contraído, ~36×36).
+   - `InputFile` con `accept="image/png,image/jpeg,image/webp"`.
+   - **Abrir con `file.OpenReadStream(BrandRules.MaxLogoBytes + 1)`.** El
+     límite por omisión de Blazor es 500 KB y lanza una excepción; con un
+     byte de margen, el que rechaza es el servicio, con su mensaje.
+   - Vista previa **sobre fondo claro y sobre fondo oscuro**: el mismo logo se
+     usa en los dos modos, y un PNG con letra oscura desaparece sobre el menú
+     oscuro. Que el usuario lo vea antes de guardar.
+   - Botón «Quitar».
+   - Texto de ayuda: PNG o WebP con fondo transparente, hasta 1 MB. **No SVG**
+     (si alguien lo intenta, el servicio da el mensaje).
+3. **En este equipo** (pequeño, al final): modo claro u oscuro con
+   `stateService.colorthemeFn("light" | "dark", true)`. Aclarar que solo
+   cambia este navegador.
+
+Solo lectura (`!CanEdit`): mostrar lo que hay, sin controles de guardar.
+
+### El logo donde hoy está el de AuraStay
+
+- **`NavMenu.razor`** (`.main-sidebar-header`, cuatro `<img>`) y
+  **`MainHeader.razor`** (`.horizontal-logo`, otros cuatro).
+  - Leer `BrandingCache.ForAsync(tenant.PropertyId)` con `ITenantContext`.
+  - `WideLogoUrl` sustituye a `desktop-logo` y `desktop-dark`;
+    `SquareLogoUrl`, a `toggle-logo` y `toggle-dark`.
+  - Si es `null`, se queda el SVG de AuraStay. Cada forma va por su lado: un
+    negocio puede subir solo la horizontal.
+  - Revisar que un logo de proporciones distintas no descuadre la cabecera
+    del menú (`max-height`, `object-fit: contain`).
+- **Al guardar o quitar un logo**, el menú no se entera solo: recargar con
+  `NavigationManager.NavigateTo(NavigationManager.Uri, forceLoad: true)`, o
+  avisar «Se verá al recargar». Tú eliges.
+- **Pantallas del huésped**, con el mismo `BrandingCache.ForAsync`:
+  - **Portal** (`GuestPortal.razor`): `_unit.PropertyId`.
+  - **Carta del QR** (`PublicMenuPage.razor`): `view.PropertyId`, que se
+    añadió hoy a `PublicMenuView`.
+  - En las dos, el logo en la cabecera (si hay) y el `--primary-rgb` en el
+    contenedor de la página. Sin sesión, `App.razor` no lo pone.
+- **El login se queda con AuraStay:** sin sesión no se sabe de qué negocio es.
+  Se decidirá con el análisis del modelo híbrido.
+
+### Al terminar
+
+- **Quitar `<Switcher />`** de `MainLayout.razor` y de `CustomLayout.razor`
+  (una línea en cada uno). Nadie podía abrirlo desde que se quitó el engrane,
+  y su selector de color ya no se conserva al recargar. Las preferencias las
+  aplica `StateService.retrieveFromLocalStorage()` desde los layouts, no el
+  panel.
+- Textos, etiquetas y avisos en castellano. Ids, clases CSS y claves en
+  inglés (`CLAUDE.md`).
+
+### Comprobaciones
+
+- Un color propio se ve en todo el panel tras recargar y en otra sesión; al
+  restaurar, vuelve el teal.
+- Un amarillo (`#FFD400`) muestra el aviso y la sugerencia.
+- Subir un PNG, un JPG y un WebP; intentar un SVG, un PDF renombrado a
+  `.png` y uno de más de 1 MB (los tres con mensaje, sin excepción).
+- Menú abierto y contraído, modo claro y oscuro, con un logo horizontal
+  ancho y con uno casi cuadrado.
+- Un usuario sin *Unidades · editar* ve la pantalla en solo lectura.
+- Portal y carta del QR con el logo y el color del negocio; el login, igual
+  que antes.
+- Dev y UAT (http://localhost:5162) tienen bases distintas, así que cada
+  ambiente tiene su propia marca. Es lo esperado.
+
+### No tocar
+
+- `BrandingService`, `BrandingCache` y `BrandRules`. Si falta algo, se le
+  pide a Claude.
+- La restauración del primario en `StateService` se quitó a propósito.
+- El modo offline: se retiró y se rehará tras un análisis del usuario.
+
+## Apariencia: encargo de Claude completado · Codex · 5 de diciembre de 2026
+
+El usuario autorizó continuar con el encargo vigente. Se implementó la marca
+del negocio usando el backend que Claude dejó preparado; no se modificaron
+`BrandingService`, `BrandingCache`, `BrandRules`, las migraciones ni los
+endpoints. Offline está retirado y queda fuera de esta tarea.
+
+- **Pantalla `/configuration/appearance`:** política `ViewUnits`, permiso de
+  escritura dado por `Branding.CanEdit`, carga con reintento y mensajes de
+  error. Selector BlazorColorPicker y hexadecimal, muestra local antes de
+  guardar, contraste y tono sugerido sin impedir guardar un color claro.
+  Guardar aplica el primario al instante; Restaurar recupera AuraStay.
+- **Logos:** tarjetas horizontal y cuadrada, muestras en fondo claro y
+  oscuro, selección temporal con Guardar y Cancelar. Se abre el archivo con
+  `MaxLogoBytes + 1`, se comprueban tamaño y firma para la vista previa y el
+  servicio vuelve a validar al guardar. Mensajes para SVG, archivos
+  disfrazados y más de 1 MB. Las acciones se bloquean durante operaciones.
+- **Integración:** enlace Apariencia debajo de Usuarios y Roles; logos en
+  los cuatro espacios del menú y los cuatro de la cabecera, con respaldo de
+  AuraStay independiente por forma. Un aviso explica que esos espacios se
+  actualizan al recargar después de guardar o quitar un logo.
+- **Huéspedes:** portal y carta leen la caché por propiedad, muestran el
+  logo y heredan el primario dentro de su contenedor. La carta conserva SSR
+  estático y el portal conserva sus flujos existentes. Login sin cambios.
+- **Preferencia local:** modo claro/oscuro en «En este equipo». Retirado
+  `<Switcher />` de ambos layouts; se conserva la restauración de preferencias
+  de `StateService`. Enlace a Propiedad para la piel del sitio público.
+
+### Validación de esta entrega
+
+- **1512/1512 pruebas aprobadas**, sin advertencias de compilación. Las
+  cuatro nuevas verifican HTML de solo lectura para ambas variantes, vista
+  previa sin guardado implícito y bloqueo durante una operación. Las pruebas
+  SQL del backend de Claude también pasan. LocalDB no inicia dentro del
+  sandbox; la corrida final se ejecutó fuera de él.
+- **Playwright:** pantalla a 1440/1024/768/390/320 px, sin desbordamiento de
+  página; color sin afectar al panel antes de guardar, aviso amarillo y tono
+  sugerido, guardado inmediato, recarga, otra pestaña y restauración.
+- Subida, guardado y eliminación de PNG, JPG y WebP; rechazo de SVG, PDF
+  renombrado y archivo de más de 1 MB; cancelación de una selección antes de
+  guardarla. Muestras de ambos fondos y modo claro/oscuro.
+- Con marca temporal, carta y portal anónimos mostraron logo y primario del
+  negocio; la cabecera de la carta usó el color guardado y el login conservó
+  sus imágenes de AuraStay. Se verificaron las rutas de ambas formas en el
+  menú y se revisó la presentación en modo oscuro.
+- Se restauró el estado de desarrollo: primario de AuraStay y ningún logo
+  propio. No se cambiaron reservas, PIN, permisos ni datos de UAT.
+- No se recorrió una cuenta de solo lectura ni UAT en el navegador; el
+  permiso se comprueba en componentes y en las pruebas SQL existentes.
+- Script reproducible de navegador: `%TEMP%/aurastay-appearance-browser.cjs`;
+  capturas: `%TEMP%/aurastay-appearance-artifacts`; resultado de pruebas:
+  `%TEMP%/aurastay-appearance-tests/appearance-final.trx`.
+
+La aplicación de desarrollo queda abierta en https://localhost:7201 y
+http://localhost:5152. No quedan tareas obligatorias de este encargo.

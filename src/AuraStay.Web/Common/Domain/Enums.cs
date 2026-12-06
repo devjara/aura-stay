@@ -531,3 +531,13 @@ public enum CashCutType
     Partial,
     Final
 }
+
+/// <summary>Las dos formas del logo del negocio.</summary>
+public enum LogoVariant
+{
+    /// <summary>Horizontal: el menú lateral abierto y la cabecera.</summary>
+    Wide,
+
+    /// <summary>Cuadrado: el menú contraído y los espacios pequeños.</summary>
+    Square
+}
