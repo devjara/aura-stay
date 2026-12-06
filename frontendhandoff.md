@@ -1,5 +1,11 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
+> **Para retomar el 6 de diciembre de 2026:** leer primero «Entrega para
+> Claude · mañana, 6 de diciembre», al final. El Centro de Marca V1 está
+> terminado; su siguiente integración es persistir los nuevos ajustes y
+> aplicarlos a los canales reales. Color y logos horizontal/cuadrado ya
+> tienen backend. Offline está descartado de este encargo.
+
 > **Centro de Marca V1 · 5 de diciembre:** Apariencia se amplió por solicitud
 > del usuario con presets, estilo, cuatro canales de vista previa, kit de
 > logos y puntos de contacto editables en memoria. Conserva la persistencia
@@ -3104,3 +3110,127 @@ los servicios de marca, permisos de servidor, endpoints ni migraciones.
 
 Aplicación abierta para revisión en https://localhost:7201 y
 http://localhost:5152/configuracion/apariencia.
+
+## Entrega para Claude · mañana, 6 de diciembre de 2026
+
+Actualización solicitada por el usuario al cerrar la sesión. Este apartado
+enumera el trabajo de integración siguiente; **no significa que ya esté
+implementado ni que la V1 tuviera que guardarlo en SQL**. El alcance pedido
+para los bloques nuevos fue estado local reactivo.
+
+### Punto de partida y qué no rehacer
+
+- Backend de marca de Claude y primera conexión de Codex: commit `f6c9a74`.
+  Centro de Marca V1: commit `d0f3ec2`. Ambos están en `develop`, locales;
+  Codex no hizo push.
+- Color principal, logo horizontal y logo cuadrado **ya leen y escriben
+  SQL** con `BrandingService`, permisos y bitácora. `BrandingCache` ya se usa
+  en el panel, portal y carta del QR. Conservar ese trabajo y el aislamiento
+  por propiedad.
+- WCAG con tono sugerido y vistas de logos en fondo claro/oscuro están
+  terminados. El aviso de contraste no impide guardar la marca elegida.
+- Los controles nuevos están en `BrandStudioDraft.cs`; la página y sus
+  manejadores, en `Appearance.razor` y `Appearance.razor.cs`; las muestras,
+  en `BrandChannelPreview.razor`. Todo bajo
+  `Features/Configuration/Appearance/`.
+- **`SaveTouchpoints()` hoy solo muestra una confirmación.** No llama al
+  servidor ni crea una copia persistida: los valores permanecen en `_draft`
+  durante la vida de la vista. Recargar los reinicia. Las portadas propias
+  y el PNG monocromático son vistas previas como URL de datos en memoria.
+
+### 1. Claude: persistencia de los ajustes nuevos
+
+Revisar primero `staydatabase.md` y reutilizar los datos de Propiedad que ya
+existan. Definir la lectura/escritura por propiedad, sus modelos de vista y
+las migraciones que sí hagan falta. Inventario exacto del borrador:
+
+| Bloque | Miembros actuales | Valores iniciales / límites de la UI |
+|---|---|---|
+| Estilo | `Radius`, `Typography` | 8 px; solo 2/8/14. Tipografía `modern`, `editorial`, `geometric`; sin CSS ni fuentes libres |
+| Login | `Cover`, `WelcomeTitle`, `WelcomeSubtitle`, `ShowSignature` | Portada resort preinstalada; titular 120 caracteres, subtítulo 180; firma activa |
+| Portal | `PortalWelcome`, `NeutralBubbles`, `ShowExtensions` | Mensaje hasta 220 caracteres; burbuja con primario; directorio visible |
+| Ticket | `BusinessName`, `BusinessContact`, `TicketFooter`, `PrintLogo` | Nombre 80, dirección/teléfono 140, pie 240 caracteres; logo activo |
+| Monocromático | `AutoMonochrome`, `MonochromeLogo` | Automático activo; versión específica PNG, hasta 1 MB |
+| Ancho de muestra | `TicketWidth` | 80 mm; selector 58/80. Resolver si el ancho real corresponde a propiedad, equipo o impresora antes de persistirlo |
+
+- Los textos completos por defecto están en `BrandStudioDraft`. «Mi
+  alojamiento» y el teléfono `000…` son **ejemplos de la muestra**, no datos
+  para sembrar en la propiedad. Usar los datos comerciales reales cuando
+  corresponda y respetar los textos que configure el negocio.
+- Reutilizar el permiso de **Unidades · editar**, validación en servidor,
+  auditoría e invalidación de caché. El estado de solo lectura de la pantalla
+  ya existe; no basar la autorización en él.
+- Validar opciones, longitudes, firma y tamaño en el servidor. La portada
+  propia admite hoy PNG/JPG/WebP hasta 4 MB en la UI; las portadas
+  preinstaladas deben identificarse por claves permitidas. El PNG propio de
+  monocromático no admite SVG. Conservar bytes y metadatos siguiendo el
+  patrón de logos; no convertir las URL de datos del borrador en el modelo
+  permanente ni aceptar rutas o direcciones arbitrarias como configuración.
+- Acordar con Codex la superficie de lectura/guardado, las operaciones para
+  portada y monocromático, sus errores en castellano y los valores de respaldo
+  antes de cambiar los bindings. Preservar las operaciones existentes de
+  color y logos; no reemplazarlas por un guardado parcial que borre datos.
+
+### 2. Claude: decisiones e integración en los canales reales
+
+1. **Login:** sigue siendo global y conserva AuraStay. Antes de aplicar una
+   marca sin sesión, resolver cómo se identifica la propiedad (por ejemplo,
+   instalación o dirección del negocio). No usar la última propiedad vista
+   por otra sesión ni cambiar todos los logins con la marca de una sola.
+   Conservar SSR estático, POST, antiforgery y cookie de autenticación.
+2. **Portal:** aplicar bienvenida, opción de burbuja y directorio desde la
+   propiedad de la unidad resuelta. El color/logo básicos ya están
+   conectados. El switch del directorio solo controla su presentación; no
+   inventar extensiones ni alterar PIN, reservas, pedidos o chat.
+3. **Tickets:** localizar los generadores reales de comprobantes de
+   servicios, pagos y caja. Aplicar encabezado y pie configurados, logo y
+   ancho donde corresponda, manteniendo importes, folios, datos fiscales y
+   tamaños de impresión correctos. La tarjeta de V1 es una miniatura de
+   ejemplo, no una plantilla ya conectada a esos generadores.
+4. **Monocromático y placas:** la conversión actual es un filtro CSS en la
+   muestra. Si la impresión o exportación requiere un archivo real, definir
+   su generación, sustitución e invalidación al cambiar el logo horizontal.
+   Conectar el PNG específico cuando se elija. Las placas QR/NFC reales y
+   su contenido no se modificaron en esta sesión.
+5. **Radio, tipografía y favicon:** definir y exponer el alcance por canal
+   para aplicar únicamente las opciones aprobadas. La tipografía de la V1
+   usa fuentes de sistema; no cargar fuentes externas. El favicon actual
+   solo es una muestra dentro de la tarjeta: el icono real del navegador
+   todavía no se personaliza. La piel del sitio público y el vocabulario
+   siguen perteneciendo a Propiedad.
+
+### 3. Después del backend: conexión de Codex
+
+- Sustituir los valores iniciales locales por la lectura real y conectar
+  Guardar puntos de contacto, portada y PNG específico al contrato acordado.
+- Mantener el borrador reactivo antes de guardar; conservarlo si el servidor
+  rechaza un cambio. Mostrar confirmación de persistencia solo después de
+  una respuesta satisfactoria y retirar los avisos «en memoria» únicamente
+  de lo que de verdad se haya conectado.
+- Conservar permisos, bloqueo de acciones simultáneas, vista previa antes
+  de guardar, validación WCAG, accesibilidad, modo oscuro y adaptación móvil.
+
+### Criterio de cierre de esa integración
+
+- Guardar, recargar y abrir otra sesión conservan los ajustes correctos de
+  cada propiedad; dev y UAT permanecen separados.
+- Un perfil sin edición consulta sin poder cambiar; la validación del
+  servidor rechaza opciones, textos y archivos inválidos sin cambios parciales.
+- Login resuelve la propiedad sin sesión de forma inequívoca o conserva el
+  respaldo de AuraStay; portal y comprobantes toman la propiedad correcta.
+- Ticket real comprobado en 58 y 80 mm, sin recortes y con el logo/pie
+  configurados. Comprobar también quitar y restaurar portada y logos.
+- Pruebas de SQL/servicio y recorridos de navegador, incluyendo UAT y una
+  cuenta de solo lectura, que no se recorrieron en la entrega de hoy.
+
+### Cierre de Codex de hoy
+
+**No queda pendiente obligatorio del frontend V1 autorizado.** El siguiente
+trabajo es la integración descrita arriba, comenzando por backend y las
+decisiones de identificación de propiedad en login e impresión. **Offline
+no se retoma:** fue retirado y está fuera de este encargo.
+
+Última comprobación ejecutada: **1516/1516 pruebas aprobadas**, compilación
+sin advertencias y recorrido de navegador descrito en el cierre del Centro
+de Marca. Esta actualización solo cambia documentación; no se repitieron
+pruebas. `debug.log` sigue sin seguimiento y fuera de los commits.
