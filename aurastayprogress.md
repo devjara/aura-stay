@@ -7259,16 +7259,14 @@ y el teléfono del ticket pueden estar ya en Propiedad.
 8. **Recorridos que nadie ha hecho:** UAT y una cuenta de solo lectura en la
    pantalla de Apariencia.
 
-9. **El logo del negocio en las etiquetas impresas:**
-   - **Objetos perdidos** (`Luggage/LostProperty/PropertyLabel.razor`):
-     la etiqueta térmica de 58/80 mm lleva «AuraStay · OBJETOS PERDIDOS»
-     escrito en el código.
-   - **Guardaequipaje** (`Luggage/Storage/LuggageStorage.razor`): el
-     comprobante térmico con QR.
-   - Usar el nombre y el logo del negocio, en la versión monocromática si la
-     impresora térmica lo pide (punto 5).
-   - Comprobarlo impreso en 58 y 80 mm, igual que los tickets: sin recortes y
-     con el folio y el QR legibles.
+9. **El logo del negocio dentro del QR de las etiquetas impresas.**
+   *Corregido en 71.5: no es un logo en el encabezado de la etiqueta.* Es el
+   QR con el logo en el centro y el patrón alrededor.
+   - **Objetos perdidos** (`Luggage/LostProperty/PropertyLabel.razor`) y
+     **guardaequipaje** (`Luggage/Storage/TicketModal.razor`), las dos
+     térmicas de 58/80 mm.
+   - Comprobarlo impreso en 58 y 80 mm: sin recortes, con el folio legible y
+     el QR escaneando con el logo puesto.
 10. **La personalización de los QR:**
     - **Dónde se generan hoy:** la carta del restaurante (`MenuQr`, en
       `Restaurant/Menus/Services/PublicMenu.cs`, PNG con QRCoder), las placas
@@ -7330,7 +7328,7 @@ Con eso quedan contestadas las preguntas abiertas de 71.3:
 | 6 | Radio, tipografía y favicon | **Claude**, luego **Codex** | Claude guarda los valores y los emite en `App.razor` (variables CSS y el `<link rel="icon">` con su ruta); Codex hace que los estilos los usen |
 | 7 | Quitar el alias `/configuracion/apariencia` | **Codex** | Solo frontend |
 | 8 | Recorrer Apariencia en UAT y con una cuenta de solo lectura | **Codex** | Recorrido de navegador |
-| 9 | Logo del negocio en las etiquetas de objetos perdidos y guardaequipaje | **Codex** ya; el nombre del negocio, tras el punto 1 | `BrandingCache` ya da las rutas del logo |
+| 9 | Logo del negocio dentro del QR de las etiquetas de objetos perdidos y guardaequipaje | **Claude**, luego **Codex** | Es el QR con logo del punto 10 (corregido en 71.5) |
 | 10 | QR con la marca | **Claude**, luego **Codex** | Ver abajo |
 
 **Lo del punto 10:**
@@ -7348,3 +7346,38 @@ Con eso quedan contestadas las preguntas abiertas de 71.3:
   el marco con el texto en cada etiqueta y en el modal de la carta.
 - **Antes de darlo por bueno:** escanear con la cámara de Android y de
   iPhone, en pantalla e impreso en térmica.
+
+### 71.5 Corrección: el logo va dentro del QR
+
+> «Hay logos que en el centro trae en el centro y lo demás el patrón de QR.»
+
+Lo que pidió el usuario en «los logotipos para las etiquetas» es **el QR con
+el logo del negocio en el centro y el patrón alrededor**. No es un logo en el
+encabezado de la etiqueta, como se había apuntado en 71.3 y 71.4 (ya
+corregidos). La tarea de encabezado que se le había dado a Codex se retira.
+
+**Cómo se arma el QR con logo** (es el punto 10, de Claude):
+
+- **El logo del centro es el cuadrado** (`LogoVariant.Square`). Si no hay,
+  el QR sale sin logo, nunca con el horizontal deformado.
+- **Corrección H** (recupera hasta el 30 %). El logo ocupa como mucho
+  **el 20 % del lado**, centrado, sobre una placa blanca con un módulo de
+  margen para separarlo del patrón.
+- **No se tapan los tres cuadros de las esquinas** (los de posición): con el
+  logo al centro y ese tamaño no los alcanza en ninguna versión.
+- **Versión mínima por contenido:** si la dirección es corta, QRCoder elige
+  una versión pequeña. Con logo se fuerza una que deje módulos de sobra
+  alrededor.
+- **Térmica:** patrón negro y el logo en su versión monocromática.
+- **Se comprueba por código, no solo a ojo:** cada QR generado con logo se
+  vuelve a leer con un decodificador en las pruebas y tiene que dar la misma
+  dirección. Eso pide un paquete nuevo solo en el proyecto de pruebas (por
+  ejemplo ZXing.Net): **se le pregunta al usuario antes de añadirlo**. Y antes
+  de darlo por bueno, con la cámara de Android y de iPhone, en pantalla y en
+  térmica.
+- **Dónde aplica:** carta del restaurante, placas de Dispositivos y las
+  etiquetas de objetos perdidos y guardaequipaje.
+
+**Codex, después:** la vista previa del bloque «Códigos QR» en el Centro de
+Marca y que las etiquetas, el modal de la carta y las placas muestren el QR
+que genera el servidor.

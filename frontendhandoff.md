@@ -3256,21 +3256,12 @@ Con esa decisión:
 1. **Quitar el alias `/configuracion/apariencia`** de `Appearance.razor`.
    `CLAUDE.md` pide las rutas en inglés; queda
    `/configuration/appearance`. Revisar que nada enlace al alias.
-2. **El logo del negocio en las etiquetas impresas:**
-   - **Objetos perdidos** (`Luggage/LostProperty/PropertyLabel.razor`):
-     cambiar el encabezado fijo «AuraStay · OBJETOS PERDIDOS» por el logo
-     del negocio y «Objetos perdidos».
-   - **Guardaequipaje** (`Luggage/Storage/TicketModal.razor`): el logo en
-     el encabezado del comprobante.
-   - **De dónde sale el logo:** `BrandingCache.ForAsync(tenant.PropertyId)`.
-     En una etiqueta de 58/80 mm conviene `SquareLogoUrl` o `WideLogoUrl`
-     según quepa; sin logo, el texto de AuraStay como hoy.
-   - **Térmica:** la misma escala de grises y alto contraste que la muestra
-     monocromática del Centro de Marca.
-   - **El nombre del negocio todavía no:** llega con los datos del ticket que
-     guardará Claude.
-   - Comprobar en 58 y 80 mm: sin recortes, con el folio y el QR legibles.
-   - **No tocar los QR de esas etiquetas:** los sustituye Claude (ver abajo).
+2. ~~El logo del negocio en el encabezado de las etiquetas~~ **Retirada.**
+   - El usuario lo aclaró: los «logotipos para las etiquetas» son **el logo
+     dentro del QR, en el centro, con el patrón alrededor**. No es un logo en
+     el encabezado.
+   - Eso lo genera Claude en el servidor (ver abajo, y la bitácora, 71.5).
+   - **No tocar las etiquetas ni sus QR** hasta que Claude avise.
 3. **Recorrer Apariencia en UAT** (http://localhost:5162) **y con una cuenta
    de solo lectura** (sin *Unidades · editar*): se ve todo, no se guarda
    nada, sin errores en la consola.
@@ -3290,8 +3281,12 @@ castellano. Hasta entonces, no cambiar los bindings del borrador.
   ejemplo «Escanea para ver la carta»).
   - La vista previa usa el QR que genera el servidor, no uno dibujado en el
     navegador: así lo que se ve es lo que escanea.
-- **Pintar el marco y el texto del QR** en el modal de la carta, en las
-  placas de Dispositivos y en las dos etiquetas.
+- **Mostrar el QR que genera el servidor, con el logo del negocio en el
+  centro**, en el modal de la carta, en las placas de Dispositivos y en las
+  dos etiquetas térmicas (objetos perdidos y guardaequipaje).
+  - Ahí van también el marco y el texto.
+  - Que el QR conserve su tamaño en 58 y 80 mm: si se encoge para que quepa
+    el texto, el logo del centro hace que deje de escanear.
 - **Radio y tipografía:** que los estilos usen las variables CSS que pondrá
   `App.razor`.
 - **Portal:** bienvenida, burbuja neutra y directorio desde los datos
