@@ -1,3 +1,7 @@
+@using AuraStay.Web.Features.Configuration.Appearance.Models
+@using AuraStay.Web.Features.Configuration.Appearance.Services
+@inject BrandingCache BrandCache
+@inject AuraStay.Web.Common.Persistence.ITenantContext BrandTenant
 @page "/services/guest-care"
 @page "/modulos/atencion-huesped"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
@@ -22,7 +26,7 @@
 <div id="care-panel-orders" role="tabpanel" aria-labelledby="care-tab-orders" hidden="@(_tab != 1)"><CareOrders Stays="ServableStays" Snapshot="@_snapshot" Busy="@_busy" BusyOrderId="@_pendingOrderId" HighlightedOrderId="@_highlightedOrderId" OnAdvance="AdvanceAsync" OnChat="SelectAsync" OnTicket="ShowTicket" OnDetail="ShowDetail" /></div>
 </div>
 @if (_draft is not null) { <CareOrderEditor @key="_draft" Draft="@_draft" Stays="@Stays" Catalog="@_snapshot.Catalog" Busy="@_busy" Error="@_actionError" OnSave="CreateOrderAsync" OnClose="() => _draft = null" /> }
-@if (_ticket is { } ticket && StayFor(ticket.StayId) is { } ticketStay) { <CareTicket Order="@ticket" Stay="@ticketStay" OnPrint="PrintTicketAsync" OnClose="() => _ticket = null" /> }
+@if (_ticket is { } ticket && StayFor(ticket.StayId) is { } ticketStay) { <CareTicket Brand="_ticketBrand" Order="@ticket" Stay="@ticketStay" OnPrint="PrintTicketAsync" OnClose="() => _ticket = null" /> }
 @if (_pinsOpen) { <CarePins Stays="@Stays" WithPin="@_chat.WithPin" Busy="@_busy" OnCopy="CopyPinAsync" OnRegenerate="RegeneratePinAsync" OnRevoke="RevokePinAsync" OnClose="() => _pinsOpen = false" /> }
 @if (_confirm is { } delivery)
 {
@@ -48,6 +52,7 @@
 }
 
 @code {
+    private BrandSnapshot _ticketBrand = BrandSnapshot.None;
     private IReadOnlyList<TabOption<int>> UnifiedTabs => [
         new(0, "Mensajería interna", "ri-chat-3-line", Id: "care-tab-chat", PanelId: "care-panel-chat", Count: _snapshot.Kpis.UnreadConversations > 0 ? _snapshot.Kpis.UnreadConversations : null),
         new(1, "Pedidos y servicios en estancia", "ri-shopping-bag-3-line", Id: "care-tab-orders", PanelId: "care-panel-orders", Count: _snapshot.Kpis.ActiveOrders),
@@ -114,6 +119,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId);
         // Chat, PINs y pedidos salen de SQL. El catálogo de servicios es lo
         // único que todavía viene de la carta y del mock de extras.
         var grants = Principal.Current is { } user ? await Grants.ForAsync(user) : UserGrants.None;

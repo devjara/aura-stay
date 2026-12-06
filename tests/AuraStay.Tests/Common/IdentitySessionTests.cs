@@ -25,7 +25,7 @@ public class IdentitySessionTests
 {
     private static readonly Guid Hotel = new("0199c0de-0000-7000-8000-000000000001");
 
-    private static User Usuario(UserRole role = UserRole.Admin, Guid? propertyId = null) => new()
+    private static User CreateUser(UserRole role = UserRole.Admin, Guid? propertyId = null) => new()
     {
         Id = Guid.NewGuid(),
         PropertyId = propertyId ?? (role == UserRole.SuperAdmin ? null : Hotel),
@@ -43,7 +43,7 @@ public class IdentitySessionTests
     [Fact]
     public void The_session_carries_name_role_and_property()
     {
-        var claims = AuraStayClaimsFactory.DomainClaims(Usuario()).ToList();
+        var claims = AuraStayClaimsFactory.DomainClaims(CreateUser()).ToList();
 
         Assert.Equal("Gerencia", claims.Single(c => c.Type == AuthClaims.FullName).Value);
         Assert.Equal("Admin", claims.Single(c => c.Type == ClaimTypes.Role).Value);
@@ -57,7 +57,7 @@ public class IdentitySessionTests
     [Fact]
     public void The_display_name_does_not_overwrite_the_Identity_one()
     {
-        var claims = AuraStayClaimsFactory.DomainClaims(Usuario()).ToList();
+        var claims = AuraStayClaimsFactory.DomainClaims(CreateUser()).ToList();
 
         Assert.DoesNotContain(claims, c => c.Type == ClaimTypes.Name);
     }
@@ -65,7 +65,7 @@ public class IdentitySessionTests
     [Fact]
     public void A_SuperAdmin_travels_WITHOUT_a_property_claim()
     {
-        var claims = AuraStayClaimsFactory.DomainClaims(Usuario(UserRole.SuperAdmin)).ToList();
+        var claims = AuraStayClaimsFactory.DomainClaims(CreateUser(UserRole.SuperAdmin)).ToList();
 
         Assert.DoesNotContain(claims, c => c.Type == AuthClaims.PropertyId);
         Assert.Equal("SuperAdmin", claims.Single(c => c.Type == ClaimTypes.Role).Value);
@@ -81,7 +81,7 @@ public class IdentitySessionTests
     [InlineData(UserRole.Staff)]
     public void Isolation_reads_what_the_claims_factory_writes(UserRole role)
     {
-        var user = Usuario(role);
+        var user = CreateUser(role);
         var principal = Principal(user);
 
         var scope = SessionTenantContext.ReadScope(principal);
@@ -93,7 +93,7 @@ public class IdentitySessionTests
     [Fact]
     public void Isolation_recognises_the_SuperAdmin_from_the_factory()
     {
-        var scope = SessionTenantContext.ReadScope(Principal(Usuario(UserRole.SuperAdmin)));
+        var scope = SessionTenantContext.ReadScope(Principal(CreateUser(UserRole.SuperAdmin)));
 
         Assert.True(scope.IsSuperAdmin);
         Assert.Null(scope.PropertyId);
@@ -108,7 +108,7 @@ public class IdentitySessionTests
     [InlineData(nameof(User.AccessRoleId))]
     public void Changing_a_watched_field_rotates_the_security_stamp(string campo)
     {
-        var user = Usuario();
+        var user = CreateUser();
         using var db = Base();
 
         db.Attach(user);
@@ -128,7 +128,7 @@ public class IdentitySessionTests
     [Fact]
     public void Changing_a_harmless_field_does_NOT_rotate_the_stamp()
     {
-        var user = Usuario();
+        var user = CreateUser();
         using var db = Base();
 
         db.Attach(user);
@@ -153,7 +153,7 @@ public class IdentitySessionTests
     [Fact]
     public void A_failed_attempt_does_NOT_close_the_other_sessions()
     {
-        var user = Usuario();
+        var user = CreateUser();
         using var db = Base();
 
         db.Attach(user);
@@ -172,7 +172,7 @@ public class IdentitySessionTests
     [Fact]
     public void The_stamp_Identity_already_rotated_is_not_overwritten()
     {
-        var user = Usuario();
+        var user = CreateUser();
         using var db = Base();
 
         db.Attach(user);
@@ -186,7 +186,7 @@ public class IdentitySessionTests
     [Fact]
     public void A_freshly_inserted_user_needs_no_rotation()
     {
-        var user = Usuario();
+        var user = CreateUser();
         using var db = Base();
 
         db.Add(user);

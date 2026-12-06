@@ -62,6 +62,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<Property> Properties => Set<Property>();
     public DbSet<PropertyModule> PropertyModules => Set<PropertyModule>();
     public DbSet<PropertyLogo> PropertyLogos => Set<PropertyLogo>();
+    public DbSet<PropertyBrandSettings> PropertyBrandSettings => Set<PropertyBrandSettings>();
     public DbSet<UnitCategory> UnitCategories => Set<UnitCategory>();
     public DbSet<Unit> Units => Set<Unit>();
     public DbSet<UnitImage> UnitImages => Set<UnitImage>();
@@ -181,6 +182,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         b.Entity<Dish>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<RestaurantMenuDocument>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<PropertyLogo>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<PropertyBrandSettings>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<ServiceCatalogItem>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<Guest>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<Booking>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);

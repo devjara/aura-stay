@@ -10,7 +10,7 @@ public partial class GuestPortal
 {
     [Inject] private AuraStay.Web.Features.Configuration.Appearance.Services.BrandingCache BrandCache { get; set; } = default!;
     private AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot _brand = AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot.None;
-    private string? BrandStyle => _brand.PrimaryRgb is { } rgb ? $"--primary-rgb: {rgb}; --guest-teal: rgb({rgb});" : null;
+    private string BrandStyle => _brand.CssVariables + (_brand.PrimaryRgb is { } rgb ? $"--primary-rgb: {rgb}; --guest-teal: rgb({rgb});" : "") + $"--guest-bubble-color: {(_brand.Settings.PortalNeutralBubbles ? "#263238" : "var(--guest-teal)")};";
     [Inject] private GuestPortalService Portal { get; set; } = default!;
     [Inject] private GuestOrderService Orders { get; set; } = default!;
     [Inject] private ProtectedLocalStorage Storage { get; set; } = default!;

@@ -1,0 +1,4 @@
+@if (!string.IsNullOrWhiteSpace(Text)) { <p class="brand-ticket-footer">@Text</p> }
+@code {
+    [Parameter] public string Text { get; set; } = "";
+}

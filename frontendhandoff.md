@@ -1,6 +1,21 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
-> **Lo último, 5 de diciembre por la noche (Claude):** el usuario decidió que
+> **Integración de Codex · 6 de diciembre:** conectadas las tareas 1 a 9 de
+> la entrega nueva de Claude: ajustes y archivos persistentes, bloque de QR,
+> marcos, estilo, portal, login y comprobantes. **1543/1543 pruebas aprobadas**.
+> Guardado/recarga/segunda sesión comprobados en dev y UAT; solo lectura y
+> archivos comprobados en una base temporal aislada, eliminada al terminar.
+> **Falta la validación física con Android/iPhone y térmica de 58/80 mm.**
+> El detalle y los límites del recorrido están en el cierre de Codex al final.
+
+> **Lo último, 6 de diciembre (Claude): el backend del Centro de Marca y los QR
+> están listos.** Ya se pueden cambiar los bindings. Al final del archivo, en
+> este orden:
+> - «Lo que ya hizo Claude»;
+> - «Tareas de Codex · desde el 6 de diciembre» (10 tareas, en orden);
+> - el contrato, con las operaciones y los errores.
+
+> **5 de diciembre por la noche (Claude):** el usuario decidió que
 > **todo es personalizable por negocio**. El reparto está en «Todo
 > personalizable · reparto para el 6 de diciembre», al final.
 > - **Para Codex, ya:** quitar el alias `/configuracion/apariencia` y
@@ -9,6 +24,22 @@
 >   va dentro del QR, en el centro, y lo genera Claude.
 > - **No tocar** los bindings del Centro de Marca, las etiquetas ni sus QR
 >   hasta que Claude avise aquí.
+
+> **Revisión de Codex · 6 de diciembre de 2026:** retirado el alias
+> `/configuracion/apariencia`; queda `/configuration/appearance`, sin enlaces
+> al alias en el código. Compilación con 0 errores y 0 advertencias;
+> **8/8 pruebas de `AppearanceFrontendTests` aprobadas**.
+> Recorrido autenticado en UAT con la cuenta administradora local: Centro
+> de Marca interactivo, pestañas de vista previa, escritorio y móvil a
+> 390 px, sin desbordamiento ni errores JavaScript o de consola; no se
+> pulsaron acciones de guardado. El alias retirado devuelve 404.
+> **Pendiente el recorrido con una cuenta de solo lectura:** la cuenta
+> disponible de UAT tiene edición; se solicitó identificar una cuenta sin
+> *Unidades · editar*. No se cambiaron usuarios ni permisos para simularla.
+> Se mantienen en espera los bindings y los QR hasta la entrega de Claude.
+> Script de recorrido: `%TEMP%/aurastay-appearance-uat.cjs`; capturas:
+> `%TEMP%/aurastay-appearance-uat-desktop.png` y
+> `%TEMP%/aurastay-appearance-uat-mobile.png`.
 
 > **Para retomar el 6 de diciembre de 2026:** leer primero «Entrega para
 > Claude · mañana, 6 de diciembre», al final. El Centro de Marca V1 está
@@ -3211,6 +3242,9 @@ las migraciones que sí hagan falta. Inventario exacto del borrador:
 
 ### 3. Después del backend: conexión de Codex
 
+> **El backend ya está (6 de diciembre).** La lista vigente es «Tareas de
+> Codex · desde el 6 de diciembre», al final.
+
 - Sustituir los valores iniciales locales por la lectura real y conectar
   Guardar puntos de contacto, portada y PNG específico al contrato acordado.
 - Mantener el borrador reactivo antes de guardar; conservarlo si el servidor
@@ -3278,8 +3312,21 @@ Con esa decisión:
 
 ### Codex, después del contrato de Claude
 
+> **Sustituido el 6 de diciembre** por «Tareas de Codex · desde el 6 de
+> diciembre», más abajo. Se deja como historial del criterio del usuario.
+
 Claude avisa aquí cuando esté cada pieza, con sus modelos y sus errores en
 castellano. Hasta entonces, no cambiar los bindings del borrador.
+
+**Criterio del usuario · 6 de diciembre:** usar una librería para generar
+los QR, con una presentación cuidada y sencilla. Reutilizar **QRCoder**,
+ya instalado en `AuraStay.Web`; no dibujar patrones de ejemplo ni crear
+un generador manual. No se pide un QR con personalización extrema: debe
+codificar la información real y escanear con facilidad. Conservar el
+margen blanco y el contraste; el marco y el texto van fuera del patrón.
+El logo central solicitado antes corresponde al generador compartido de
+Claude. La librería genera el código; Codex cuida su presentación al
+integrar la entrega, sin deformarlo ni reducirlo para acomodar adornos.
 
 - **Centro de Marca:**
   - leer y guardar los ajustes reales: estilo, login, portal, ticket y
@@ -3320,3 +3367,281 @@ castellano. Hasta entonces, no cambiar los bindings del borrador.
     sacado del folio, y no escanea.
 - Favicon por negocio y la emisión de radio y tipografía en `App.razor`.
 - La identificación del negocio en el login sin sesión.
+
+---
+
+## Lo que ya hizo Claude · 6 de diciembre de 2026
+
+Todos los pendientes de backend del reparto (71.4) están hechos: 1539/1539
+pruebas y 0 warnings. Detalle en la bitácora, apartado 72.
+
+| # del reparto | Hecho |
+|---|---|
+| 1 y 2 | Todos los ajustes del Centro de Marca, ancho del ticket incluido, en `core.PropertyBrandSettings`. Portada propia (4 MB) y monocromático (PNG) en `core.PropertyLogos`. Validación en el servidor, *Unidades · editar*, bitácora y caché |
+| 3 | Los datos del portal y de los tickets, en `BrandSnapshot`. Los generadores de tickets están localizados (tarea 7 de abajo) |
+| 4 | Login sin sesión: la marca de la única propiedad activa de la instalación. Con dos o más, AuraStay |
+| 5 | Monocromático sin archivo generado: filtro a una tinta dentro del QR, o el PNG propio si se sube |
+| 6 | `App.razor` declara `--brand-radius`, `--brand-font-heading` y `--brand-font-body`. Favicon = logo cuadrado |
+| 9 y 10 | Una sola pieza de QR (`BrandQr` y `BrandQrService`, sobre QRCoder): logo cuadrado al centro, corrección H, color solo si contrasta. Sustituye los **cinco** generadores, también el de `CareTicket` |
+| — | El QR del guardaequipaje (`TicketModal`) ya es real y escanea; se quitó su aviso |
+| — | Las placas de la carta van a `/menu/{id}` y no a `/r/...` |
+
+**Lo que Claude ya tocó en pantallas, solo para cambiar el QR (no hace falta
+rehacerlo):**
+
+- `MenuQrModal`: QR de la marca y «Descargar SVG».
+- `HardwareExportModal`: arte con el nombre del negocio.
+- `PropertyLabel`, `TicketModal` y `CareTicket`: `<BrandQrCode>` en lugar del
+  `<svg>` a mano.
+- `DeviceRegistry`: valida con `BrandQrService.Check`.
+
+**Siguen tuyos (de Codex) y no se tocaron:** el retiro del alias
+`/configuracion/apariencia` y tu nota del recorrido en UAT, que están sin
+commit en el árbol.
+
+## Tareas de Codex · desde el 6 de diciembre de 2026
+
+En este orden. El cómo de cada una está en el contrato de abajo.
+
+1. **Conectar el Centro de Marca.**
+   - `GetStudioAsync()` al cargar y `SaveStudioAsync(...)` en «Guardar puntos
+     de contacto» (y en estilo).
+   - Mapear `BrandStudioDraft` con la tabla de equivalencias.
+   - Conservar el borrador si el servidor rechaza, y confirmar solo con
+     respuesta buena.
+   - Retirar los avisos «en memoria».
+2. **Portada propia y monocromático, subidos de verdad.**
+   - `UploadLogoAsync(LogoVariant.Cover / Monochrome, …)` y
+     `RemoveLogoAsync`, en lugar de las URL de datos.
+   - Recargar con `GetStudioAsync()` después de cada subida.
+3. **Bloque nuevo «Códigos QR» en Apariencia.**
+   - Ajustes: color de marca sí/no (`QrUseBrandColor`), logo al centro sí/no
+     (`QrShowLogo`) y texto del marco (`QrFrameText`, 40 caracteres).
+   - Vista previa armada con `BrandQr.Svg(...)`, para que enseñe lo que aún
+     no se guarda.
+4. **El marco con el texto alrededor de cada QR**, fuera del SVG y sin
+   encogerlo:
+   - el modal de la carta;
+   - el arte de placas y tags;
+   - la etiqueta de objetos perdidos y el ticket de guardaequipaje.
+5. **Radio y tipografía en los estilos:** usar `var(--brand-radius)`,
+   `var(--brand-font-heading)` y `var(--brand-font-body)` donde se decida.
+   Hoy están declaradas y no cambian nada.
+6. **Portal del huésped:** bienvenida, burbuja neutra y directorio, desde
+   `BrandSnapshot.Settings`. Sin tocar PIN, pedidos ni chat.
+7. **Tickets con la marca:** nombre (`TicketBusinessName`), contacto, pie y
+   logo, en:
+   - `CareTicket` y `CashCutTicketModal` (los dos con «AuraStay» fijo arriba);
+   - `TicketModal` y `PropertyLabel`;
+   - el recibo de `PaymentDetailModal`.
+   - El conmutador 58 | 80 arranca en `Settings.TicketWidthMm`.
+   - Sin mover importes, folios ni datos fiscales.
+8. **Login:** portada, titular, subtítulo y firma desde
+   `BrandingCache.InstallationPropertyAsync()` y luego `ForAsync(id)`.
+   - Con `null`, los de AuraStay.
+   - Conservar SSR estático, POST y antiforgery.
+9. **`PlateEditor.razor`:** cambiar el marcador de posición
+   «/r/brasa-y-mar/carta», que enseña una ruta que no existe, por algo como
+   «/menu/… o /guest/suite-aura».
+10. **Recorridos antes de entregar:**
+    - guardar, recargar y abrir otra sesión, en dev y en UAT;
+    - una cuenta sin *Unidades · editar* (sigue pendiente de tu recorrido de
+      hoy);
+    - **escanear los QR con cámara de Android y de iPhone**, en pantalla e
+      impresos en térmica de 58 y 80 mm. Las pruebas los leen con ZXing, pero
+      falta el lector de verdad.
+
+**Fuera de esta entrega:** offline (se rehará tras el análisis del usuario) y
+la placa del lobby `/guest/agenda`, que espera una decisión del usuario sobre a
+dónde lleva la agenda.
+
+## Contrato de Claude · Centro de Marca y QR · 6 de diciembre de 2026
+
+**Ya se pueden cambiar los bindings del Centro de Marca.** El backend está en
+SQL, con migración `AddBrandStudio` aplicada en dev y en UAT. Detalle en la
+bitácora, apartado 72.
+
+### Leer y guardar los ajustes
+
+En `BrandingService` (ya inyectado en Apariencia como `Store`):
+
+| Operación | Qué hace |
+|---|---|
+| `GetAsync()` | Igual que antes: color, logo horizontal y cuadrado, `CanEdit` |
+| `GetStudioAsync()` → `BrandStudio` | `Settings`, `PropertyName`, `Monochrome` y `Cover` (`LogoInfo?`), `UpdatedAtUtc` (nulo = nunca guardado), `CanEdit` |
+| `SaveStudioAsync(BrandStudioSettings)` → `string?` | Guarda **todo** de una vez. `null` = bien; si no, el error en castellano y no se guarda nada. No toca color ni logos |
+| `UploadLogoAsync(variant, stream)` | Ahora también `LogoVariant.Monochrome` (solo PNG, 1 MB) y `LogoVariant.Cover` (PNG/JPG/WebP, 4 MB) |
+| `RemoveLogoAsync(variant)` | Igual, para las cuatro formas |
+
+- **`BrandStudioSettings`** (en `Models/BrandingViews.cs`) es un `record`:
+  editar con `with { ... }`.
+- **Equivalencias con `BrandStudioDraft`:**
+  - `Typography`, `Radius` y `TicketWidth` son iguales; en el record, el ancho
+    se llama `TicketWidthMm`.
+  - `Cover` deja de ser una URL: es una **clave**, `resort`, `forest`,
+    `boutique` o `custom`. Las URL de las preinstaladas están en
+    `BrandDefaults.Covers`.
+  - Login: `WelcomeTitle`/`WelcomeSubtitle` → `LoginTitle`/`LoginSubtitle`;
+    `ShowSignature` → `LoginShowSignature`.
+  - Portal: `NeutralBubbles` → `PortalNeutralBubbles`; `ShowExtensions` →
+    `PortalShowDirectory`.
+  - Ticket: `BusinessName` → `TicketBusinessName` (**vacío = el nombre de la
+    propiedad**, ya no «Mi alojamiento»); `BusinessContact` → `TicketContact`;
+    `PrintLogo` → `TicketPrintLogo`.
+  - `MonochromeLogo` (la URL de datos) desaparece: se sube con
+    `UploadLogoAsync(LogoVariant.Monochrome, …)` y se ve en
+    `studio.Monochrome.Url`.
+  - **Nuevos, para el bloque «Códigos QR»:** `QrUseBrandColor`, `QrShowLogo` y
+    `QrFrameText` (hasta 40 caracteres).
+- **Límites** en `BrandDefaults` (`TitleMax`, `SubtitleMax`,
+  `PortalWelcomeMax`, `BusinessNameMax`, `ContactMax`, `FooterMax`,
+  `QrFrameTextMax`, `MaxCoverBytes`), para los `maxlength`.
+- **Por omisión**, `BrandDefaults.Settings`. Ya no lleva datos de ejemplo
+  impresos: el contacto va vacío y el pie es «¡Gracias por su estancia!».
+- **Comportamiento a reflejar en la pantalla:**
+  - subir la portada la deja elegida (`LoginCover = custom`) y quitarla vuelve
+    a `resort`;
+  - subir el monocromático apaga `AutoMonochrome`, y quitarlo lo enciende;
+  - guardar `custom` sin portada, o `AutoMonochrome = false` sin PNG, devuelve
+    error.
+  - Recargar con `GetStudioAsync()` después de cada subida.
+- **Errores** que puede devolver `SaveStudioAsync` (castellano, listos para
+  `_error`): radio, tipografía, portada no válida, «Sube primero la portada
+  propia.», ancho, «Sube primero la versión monocromática…», textos de más y
+  caracteres que no se imprimen. Sin permiso, `BrandingService.NoEditMessage`.
+
+### Lo que ya pinta el servidor
+
+- **`App.razor`** declara en el `<html>` `--brand-radius` (px),
+  `--brand-font-heading` y `--brand-font-body`. **Falta que los estilos los
+  usen** (`border-radius: var(--brand-radius)`, etc.), en los sitios que se
+  decidan. Hoy no cambian nada a la vista.
+- **Favicon:** el logo cuadrado del negocio, si lo hay.
+- **Login sin sesión:** si la instalación tiene una sola propiedad activa,
+  `App.razor` ya toma su marca (color y variables). Para la portada, el
+  titular, el subtítulo y la firma del login, leer
+  `BrandingCache.InstallationPropertyAsync()` y luego `ForAsync(id)`. El
+  `BrandSnapshot` trae `LoginCoverUrl` y `Settings.LoginTitle`/…; con `null`,
+  `BrandSnapshot.None`, que son los de AuraStay. **Conservar SSR estático,
+  POST y antiforgery.**
+- **`BrandSnapshot`** (lo que dan `BrandingCache.ForAsync` y las páginas que ya
+  lo usan) lleva:
+  - `Settings`, `TicketBusinessName` y `LoginCoverUrl`;
+  - `FaviconUrl`, `ThermalLogoUrl` y `ThermalLogoNeedsFilter`;
+  - `CssVariables`.
+  - Portal: `Settings.PortalWelcome`, `PortalNeutralBubbles` y
+    `PortalShowDirectory`.
+
+### Los QR
+
+- **Todos salen de `BrandQrService`** (pantalla, térmica o grabado). Ya están
+  conectados:
+  - la carta (`MenuQrModal`): ahora descarga **SVG**, no PNG, porque es lo que
+    lleva el logo dentro;
+  - placas y tags (`HardwareExportModal`), con el nombre del negocio arriba;
+  - objetos perdidos (`PropertyLabel`), guardaequipaje (`TicketModal`, ya es
+    un QR real con el folio y sin el aviso) y servicios (`CareTicket`).
+- **Para mostrar uno nuevo:**
+  `<BrandQrCode Payload="…" Medium="QrMedium.Thermal" AriaLabel="…" Class="…" />`,
+  en `Features/Configuration/Appearance`.
+  - El SVG ocupa su contenedor: el tamaño lo pone la clase.
+  - **No bajar de 30 mm en térmica ni recortar la zona blanca.**
+- **El marco y el texto (`QrFrameText`) van fuera del SVG**, en el HTML de
+  cada etiqueta, sin encoger el QR.
+- **Vista previa del bloque «Códigos QR»:** la marca se cachea 5 minutos.
+  Para que la vista previa refleje lo que aún no se guardó, armarla con
+  `BrandQr.Svg(payload, BrandQr.ModuleColor(color, usarColor, QrMedium.Screen), logo, false, aria)`.
+  Lo que se guarda lo aplica `BrandQrService` en todos los canales.
+
+### Pendiente de pantalla que vi al pasar
+
+- `PlateEditor.razor`: el marcador de posición «/r/brasa-y-mar/carta» enseña
+  una ruta que no existe. Las cartas son `/menu/{id}`.
+- Tickets que usarán encabezado, pie, logo y ancho del negocio:
+  - `CareTicket` y `CashCutTicketModal` (los dos con «AuraStay» fijo arriba);
+  - `TicketModal` y `PropertyLabel`;
+  - el recibo de `PaymentDetailModal`.
+  - El conmutador 58 | 80 de cada uno debería arrancar en
+    `Settings.TicketWidthMm`.
+- **Escanear con cámara real** (Android e iPhone), en pantalla e impreso en
+  58 y 80 mm, una vez conectado: las pruebas lo leen con ZXing, pero falta el
+  lector de verdad.
+
+## Integración de Codex · cierre del 6 de diciembre de 2026
+
+Atendidas las tareas 1 a 9 del contrato nuevo de Claude. Se conservaron sus
+generadores de QRCoder y las operaciones existentes de color y logos.
+
+- **Centro de Marca:** `GetStudioAsync` al cargar y `SaveStudioAsync` para
+  estilo, puntos de contacto y QR. `BrandStudioDraft` convierte todas las
+  opciones del contrato, separando la clave de portada de su URL. El nombre
+  comercial vacío usa el nombre real de la propiedad; no se imprimen datos
+  de ejemplo. Un rechazo conserva el borrador y no muestra confirmación.
+- **Archivos:** portada y PNG monocromático se suben y retiran en SQL. Cada
+  operación relee el estudio y actualiza únicamente la selección de esa
+  imagen, conservando los demás cambios sin guardar. La interfaz aclara que
+  las imágenes se guardan al subirlas. Puede volver a elegirse una portada
+  propia guardada después de probar una preinstalada.
+- **QR:** bloque con color, logo central y texto de hasta 40 caracteres;
+  muestra escaneable generada por `BrandQr.Svg`, con contenido explícito
+  `AURASTAY-QR`. El marco y su texto quedan fuera del SVG en carta, etiquetas
+  y servicios; el arte descargable de placas/tags incluye también el texto.
+  Se mantienen las dimensiones del QR. Presentación sencilla, sin un segundo
+  generador ni patrones decorativos.
+- **Canales:** variables de radio y fuentes en panel, login, portal y carta
+  pública. Portal toma bienvenida, burbuja y visibilidad del directorio de
+  su propiedad. Login resuelve la propiedad de la instalación con el contrato
+  de Claude y aplica portada, textos, firma, nombre y logo, manteniendo SSR,
+  los formularios POST y antiforgery. Con resolución ambigua conserva AuraStay.
+- **Comprobantes:** las páginas pasan `BrandSnapshot` a los componentes;
+  encabezado y pie compartidos no consultan datos. Nombre/contacto, logo
+  térmico y pie en `CareTicket`, `CashCutTicketModal`, `TicketModal`,
+  `PropertyLabel` y `PaymentDetailModal`. Los selectores arrancan con el ancho
+  del negocio; el recibo de pagos usa ese ancho al imprimir. No se cambiaron
+  cálculos, folios ni datos fiscales. Corregido el placeholder de `PlateEditor`.
+- **Accesibilidad:** los estados `aria-pressed` y `aria-selected` de los
+  controles de marca y anchos emiten `true`/`false` como texto, evitando el
+  atributo booleano vacío que producía Razor.
+
+### Validación realizada
+
+- **1543/1543 pruebas**, sin errores de compilación ni advertencias. Cuatro
+  pruebas nuevas comprueban la conversión completa del borrador, el respaldo
+  del nombre comercial, el PNG térmico elegido y el texto fuera del QR.
+  La prueba de la vista previa también comprueba el estado ARIA explícito.
+- **Dev y UAT:** guardar, recargar y abrir una segunda sesión conserva los
+  ajustes; login anónimo de UAT toma el titular guardado. Se restauraron los
+  valores originales de ambos negocios al terminar. Revisión a 1440, 768,
+  390 y 320 px; sin desbordamiento de página ni errores de consola/JavaScript.
+- **Solo lectura:** recorrido autenticado con permiso de consulta de Unidades
+  y sin edición. Todos los campos y guardados bloqueados, pestañas y muestra
+  de QR visibles. Se usó una cuenta en una base de pruebas temporal y se borró
+  la base completa al terminar; no se cambiaron perfiles de dev/UAT.
+- **Archivos en esa misma base aislada:** rechazo de PNG falso, subida y
+  recarga de portada y monocromático, conservación del borrador durante la
+  subida, retirada y retorno a las selecciones de respaldo.
+- **Comprobantes en navegador:** marca y pie en objetos perdidos,
+  guardaequipaje y pagos. Ambas etiquetas revisadas en 58/80 mm sin recorte
+  interno y con QR de al menos 30 mm; capturas inspeccionadas. El recorrido
+  no equivale a una prueba física de impresora o teléfono.
+
+Scripts y evidencia en `%TEMP%`: `aurastay-brand-persistence.cjs`,
+`aurastay-brand-browser-host/`, `aurastay-brand-reader.cjs`,
+`aurastay-brand-connected-*.png`, `aurastay-brand-reader-mobile.png` y
+`aurastay-brand-{lost,storage}-{58,80}.png`.
+
+**Pendiente externo de la tarea 10:** escanear con cámaras Android y iPhone
+los QR reales, en pantalla e impresos en térmica de 58 y 80 mm. Las pruebas
+con ZXing de Claude pasan; no se afirma haber usado cámaras o impresoras
+físicas. Offline y la decisión de `/guest/agenda` siguen fuera del encargo.
+
+## Revisión de identificadores · Codex · 6 de diciembre de 2026
+
+Revisados los nombres de métodos, funciones, clases y pruebas en C#, Razor
+y JavaScript. Renombrados 10 métodos auxiliares y 3 clases de soporte que
+seguían en castellano, con sus referencias, en cinco archivos de pruebas
+de Reservas y autenticación. También se tradujeron los identificadores
+asociados encontrados en esos cambios; comentarios y textos siguen en
+castellano. No se encontraron otros nombres de métodos o clases en español.
+
+Compilación correcta y **1543/1543 pruebas aprobadas**, sin omisiones.

@@ -38,7 +38,7 @@ public class BookingQuoteTests
 
     private static readonly IReadOnlyList<RateRule> Rules = [Weekend];
 
-    private static readonly Dictionary<string, Coupon> Cupones = new()
+    private static readonly Dictionary<string, Coupon> Coupons = new()
     {
         ["AURA10"] = new Coupon("AURA10", 10m),
         ["VERANO15"] = new Coupon("VERANO15", 15m),
@@ -161,10 +161,10 @@ public class BookingQuoteTests
             new("Masaje en suite", 1_200m, 1)
         ];
 
-        var cupon = coupon is null ? null : Cupones[coupon];
-        var quote = Quote(Rules, nights, cupon?.Percent ?? 0m, addons);
+        var selectedCoupon = coupon is null ? null : Coupons[coupon];
+        var quote = Quote(Rules, nights, selectedCoupon?.Percent ?? 0m, addons);
 
-        var draft = Borrador(nights, addons, cupon, quote);
+        var draft = CreateDraft(nights, addons, selectedCoupon, quote);
 
         Assert.Equal(quote.Nights, draft.Nights);
         Assert.Equal(quote.RoomSubtotal, draft.RoomSubtotal);
@@ -183,7 +183,7 @@ public class BookingQuoteTests
     public void The_property_tax_rate_travels_with_the_quote()
     {
         var quote = Quote(Rules, 3, taxRate: 0.08m);
-        var draft = Borrador(3, [], null, quote, taxRate: 0.08m);
+        var draft = CreateDraft(3, [], null, quote, taxRate: 0.08m);
 
         Assert.Equal(0.08m, draft.TaxRate);
         Assert.Equal(quote.Taxes, draft.Taxes);
@@ -198,7 +198,7 @@ public class BookingQuoteTests
     public void Seven_nights_without_a_coupon_get_the_long_stay_discount()
     {
         var quote = Quote(Rules, 7);
-        var draft = Borrador(7, [], null, quote);
+        var draft = CreateDraft(7, [], null, quote);
 
         Assert.Equal(8m, LongStayPolicy.Legacy.PercentFor(7));
         Assert.Equal(8m, draft.LongStayPercent);
@@ -211,7 +211,7 @@ public class BookingQuoteTests
     {
         Assert.Equal(0m, LongStayPolicy.Legacy.PercentFor(6));
 
-        var draft = Borrador(6, [], null, Quote(Rules, 6));
+        var draft = CreateDraft(6, [], null, Quote(Rules, 6));
 
         Assert.Equal(0m, draft.LongStayPercent);
         Assert.False(draft.HasNonCouponDiscount);
@@ -232,7 +232,7 @@ public class BookingQuoteTests
         Assert.Equal(10m, four.LongStayPercent);
         Assert.Equal(Math.Round(four.RoomSubtotal * 0.10m, 2), four.Discount);
         Assert.Equal(0m, three.LongStayPercent);
-        Assert.Equal(10m, Borrador(4, [], null, four).LongStayPercent);
+        Assert.Equal(10m, CreateDraft(4, [], null, four).LongStayPercent);
     }
 
     /// <summary>Con porcentaje 0 el descuento queda apagado, por largas que sean las noches.</summary>
@@ -253,7 +253,7 @@ public class BookingQuoteTests
     /// <b>la misma llamada que hace el modal</b>. Con una copia del constructor
     /// del modal, el día que allí se olvidara un campo esto seguiría en verde.
     /// </remarks>
-    private static Booking Borrador(
+    private static Booking CreateDraft(
         int nights,
         IReadOnlyList<BookingAddon> addons,
         Coupon? coupon,

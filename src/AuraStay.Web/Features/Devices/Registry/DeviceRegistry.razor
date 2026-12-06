@@ -1,3 +1,7 @@
+@using AuraStay.Web.Features.Configuration.Appearance.Models
+@using AuraStay.Web.Features.Configuration.Appearance.Services
+@inject BrandingCache BrandCache
+@inject AuraStay.Web.Common.Persistence.ITenantContext BrandTenant
 @page "/devices"
 @page "/configuration/devices"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewDevices)]
@@ -17,7 +21,7 @@
 @if (_peripheralDraft is not null) { <PeripheralEditor @key="_peripheralDraft.Id" Draft="_peripheralDraft" IsNew="_isNew" Probe="_probe" OnProbe="ProbePeripheralAsync" OnSave="SavePeripheralAsync" OnClose="() => _peripheralDraft = null" /> }
 @if (_tagDraft is not null) { <TagEditor @key="_tagDraft.Id" Draft="_tagDraft" Editing="@(!_isNew)" Batch="_batch" NextNumber="NextTagNumber" OnReadUid="ReadUidAsync" OnSave="SaveTagAsync" OnBatch="CreateBatchAsync" OnClose="() => _tagDraft = null" /> }
 @if (_plateDraft is not null) { <PlateEditor @key="_plateDraft.Id" Draft="_plateDraft" IsNew="_isNew" OnSave="SavePlateAsync" OnClose="() => _plateDraft = null" /> }
-@if (_export is not null) { <HardwareExportModal Item="_export" Feedback="@_exportFeedback" OnDownload="DownloadAsync" OnPrint="PrintExportAsync" OnClose="() => _export = null" /> }
+@if (_export is not null) { <HardwareExportModal Brand="_ticketBrand" Item="_export" Feedback="@_exportFeedback" OnDownload="DownloadAsync" OnPrint="PrintExportAsync" OnClose="() => _export = null" /> }
 @if (_release is not null) { <HardwareDialog Title="Liberar tag reutilizable" OnClose="() => _release = null"><ChildContent><p><strong>@_release.Code</strong> lo tiene el folio <strong>@_release.AssignmentCode · @_release.GuestName</strong>, que sigue en bodega.</p><p class="fs-12 text-muted mb-0">El tag se libera solo al entregar ese folio en Guardaequipaje. Liberarlo desde aquí dejaría una maleta en la bodega con una etiqueta que el sistema da por libre.</p></ChildContent><Footer><button type="button" class="btn btn-sm btn-light" @onclick="() => _release = null">Cerrar</button><button type="button" class="btn btn-sm btn-primary" @onclick="GoToLuggage">Ir a Guardaequipaje</button></Footer></HardwareDialog> }
 @if (_statusTag is not null)
 {
@@ -30,6 +34,7 @@
 }
 
 @code {
+    private BrandSnapshot _ticketBrand = BrandSnapshot.None;
     private IReadOnlyList<TabOption<int>> UnifiedTabs => _tabs.Select((tab, index) => new TabOption<int>(index, tab.Title, tab.Icon, Id: $"hardware-tab-{index}", PanelId: "hardware-panel", Count: null)).ToArray();
 
     // Periféricos y placas en ops.*, y los tags son ops.LuggageTags: el mismo
@@ -57,7 +62,7 @@
         new("Incidencias / Dañados", _kpis.Incidents.ToString(), "Tags dañados, extraviados y equipos sin conexión", "ri-error-warning-line", _kpis.Incidents > 0 ? "warning" : "success")
     ];
     private int NextTagNumber => Math.Max(41, _tags.Where(x => x.Code.StartsWith("TAG-")).Select(x => int.TryParse(x.Code[4..], out var value) ? value + 1 : 1).DefaultIfEmpty(41).Max());
-    protected override async Task OnInitializedAsync() => await RefreshAsync();
+    protected override async Task OnInitializedAsync() { _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId); await RefreshAsync(); }
     private async Task RefreshAsync() { _peripherals = await Store.GetPeripheralsAsync(); _tags = await Store.GetTagsAsync(); _plates = await Store.GetPlatesAsync(); _kpis = await Store.GetKpisAsync(); }
     private void Banner(string message, string color = "success") { _banner = message; _bannerColor = color; }
     private async Task RunAsync(Func<Task> action, string success) { try { await action(); await RefreshAsync(); Banner(success); } catch (InvalidOperationException ex) { Banner(ex.Message, "warning"); } }
@@ -88,14 +93,14 @@
     private void ShowAssignment(ReusableTagRow item) => Navigation.NavigateTo("/luggage/storage");
     private void NewPlate() { _isNew = true; _plateDraft = new(); }
     private void EditPlate(FixedPlateRow item) { _isNew = false; _plateDraft = item with { }; }
-    private async Task SavePlateAsync(FixedPlateRow draft) { if (HardwareRules.IsSafeTarget(draft.Target)) { try { HardwareQr.Encode(Navigation.ToAbsoluteUri(draft.Target).ToString()); } catch (ArgumentException ex) { throw new InvalidOperationException(ex.Message); } } await Store.SavePlateAsync(draft); _plateDraft = null; await RefreshAsync(); Banner("Placa guardada. Inventario actualizado."); }
+    private async Task SavePlateAsync(FixedPlateRow draft) { if (HardwareRules.IsSafeTarget(draft.Target) && AuraStay.Web.Features.Configuration.Appearance.Services.BrandQrService.Check(Navigation.ToAbsoluteUri(draft.Target).ToString()) is { } qrError) throw new InvalidOperationException(qrError); await Store.SavePlateAsync(draft); _plateDraft = null; await RefreshAsync(); Banner("Placa guardada. Inventario actualizado."); }
     private Task TogglePlateAsync(FixedPlateRow item) => RunAsync(() => Store.SetPlateActiveAsync(item.Id, !item.Active), item.Active ? "Placa desactivada." : "Placa activada.");
     private void ConfirmDeletePlate(FixedPlateRow item) => _deletePlate = item;
     private async Task DeletePlateAsync() { if (_deletePlate is null) return; var id = _deletePlate.Id; _deletePlate = null; await RunAsync(() => Store.DeletePlateAsync(id), "Placa eliminada."); }
     private async Task CopyPlateAsync(FixedPlateRow item) { var copied = await Js.InvokeAsync<bool>("auraStayCopyText", Navigation.ToAbsoluteUri(item.Target).ToString()); Banner(copied ? "Enlace completo copiado." : $"No se pudo copiar automáticamente. Enlace: {item.Target}", copied ? "success" : "warning"); }
     private void ShowTagQr(ReusableTagRow item) => OpenExport(new(item.Code, item.Code));
     private void ShowPlateQr(FixedPlateRow item) => OpenExport(new(item.Code, Navigation.ToAbsoluteUri(item.Target).ToString()));
-    private void OpenExport(HardwareExport item) { try { HardwareQr.Encode(item.Payload); _export = item; _exportFeedback = null; } catch (ArgumentException ex) { Banner(ex.Message, "warning"); } }
+    private void OpenExport(HardwareExport item) { if (AuraStay.Web.Features.Configuration.Appearance.Services.BrandQrService.Check(item.Payload) is { } qrError) { Banner(qrError, "warning"); return; } _export = item; _exportFeedback = null; }
     private async Task DownloadAsync(HardwareExportModal.DownloadRequest request) { await Js.InvokeVoidAsync("auraStayDownloadBytes", $"{request.Code}.svg", Convert.ToBase64String(Encoding.UTF8.GetBytes(request.Svg)), "image/svg+xml"); _exportFeedback = "SVG descargado. Archivo vectorial monocromático listo para grabado."; }
     private async Task PrintExportAsync() => await Js.InvokeVoidAsync("window.print");
     private async Task PrintTicketAsync() => await Js.InvokeVoidAsync("window.print");

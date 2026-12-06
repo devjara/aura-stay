@@ -84,19 +84,15 @@ public class MenuRulesTests
     }
 
     /// <summary>
-    /// El QR es un PNG de verdad, y la ruta que codifica es la de la carta
-    /// pública que sirve la aplicación.
+    /// La ruta que codifica el QR de la carta es la de la carta pública que
+    /// sirve la aplicación. Que el QR escanee lo prueba <c>BrandQrTests</c>.
     /// </summary>
     [Fact]
-    public void The_qr_is_a_png_of_the_public_menu_route()
+    public void The_qr_route_is_the_public_menu()
     {
         var id = Guid.NewGuid();
+
         Assert.Equal($"menu/{id}", MenuQr.PathFor(id));
-
-        var uri = MenuQr.PngDataUri("https://aurastay.mx/" + MenuQr.PathFor(id));
-        Assert.StartsWith("data:image/png;base64,", uri);
-
-        var png = Convert.FromBase64String(uri["data:image/png;base64,".Length..]);
-        Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, png[..4]);
+        Assert.Equal($"/menu/{id}/pdf", MenuQr.PdfPathFor(id));
     }
 }

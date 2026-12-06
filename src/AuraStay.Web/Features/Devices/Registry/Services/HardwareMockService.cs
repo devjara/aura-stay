@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
+using AuraStay.Web.Common.Persistence.Seed;
 using AuraStay.Web.Features.Devices.Registry.Models;
+using AuraStay.Web.Features.Restaurant.Menus.Services;
 
 namespace AuraStay.Web.Features.Devices.Registry.Services;
 
@@ -37,9 +39,11 @@ public sealed class HardwareMockService
         AddPlate("PLC-ROOM-02", "Concierge & Wi-Fi", PlateDestination.Accommodation, "Habitación 204", "/guest/room-204", 63);
         AddPlate("PLC-CAB-03", "Concierge & Wi-Fi", PlateDestination.Accommodation, "Cabaña Brisa", "/guest/cabin-brisa", 51);
         AddPlate("PLC-VILL-04", "Concierge & Wi-Fi", PlateDestination.Accommodation, "Villa Palma", "/guest/villa-palma", 105);
-        AddPlate("PLC-TBL-04", "Carta Digital", PlateDestination.Restaurant, "Brasa & Mar · Mesa 04", "/r/brasa-y-mar/carta", 218);
-        AddPlate("PLC-TBL-08", "Carta Digital", PlateDestination.Restaurant, "Brasa & Mar · Mesa 08", "/r/brasa-y-mar/carta", 146);
-        AddPlate("PLC-BAR-02", "Carta Digital", PlateDestination.Restaurant, "Beach Club · Mesa 02", "/r/beach-club/carta", 193);
+        // Las cartas van a la ruta pública real, la misma que arma MenuQr. Antes
+        // apuntaban a /r/..., una ruta que nunca existió.
+        AddPlate("PLC-TBL-04", "Carta Digital", PlateDestination.Restaurant, "Brasa & Mar · Mesa 04", "/" + MenuQr.PathFor(RestaurantSeed.BrasaId), 218);
+        AddPlate("PLC-TBL-08", "Carta Digital", PlateDestination.Restaurant, "Brasa & Mar · Mesa 08", "/" + MenuQr.PathFor(RestaurantSeed.BrasaId), 146);
+        AddPlate("PLC-BAR-02", "Carta Digital", PlateDestination.Restaurant, "Olivo · Mesa 02", "/" + MenuQr.PathFor(RestaurantSeed.OlivoId), 193);
         AddPlate("PLC-LOBBY", "Agenda del Resort", PlateDestination.CommonArea, "Lobby · Concierge", "/guest/agenda", 96);
     }
     private void AddPlate(string code, string action, PlateDestination destination, string location, string target, int scans) => _plates.Add(new() { Code = code, Action = action, Destination = destination, Location = location, Target = target, Scans30Days = scans });

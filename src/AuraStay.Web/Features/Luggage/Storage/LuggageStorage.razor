@@ -1,3 +1,7 @@
+@using AuraStay.Web.Features.Configuration.Appearance.Models
+@using AuraStay.Web.Features.Configuration.Appearance.Services
+@inject BrandingCache BrandCache
+@inject AuraStay.Web.Common.Persistence.ITenantContext BrandTenant
 @page "/luggage/storage"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewLuggage)]
 @using AuraStay.Web.Common.Ui
@@ -137,7 +141,7 @@ else
                OnConfirm="ConfirmHandoverAsync"
                OnClose="() => _handover = null" />
 
-<TicketModal IsOpen="_ticket is not null"
+<TicketModal Brand="_ticketBrand" IsOpen="_ticket is not null"
              Ticket="_ticket"
              RackName="@(_ticket is { } t ? Store.RackName(t.RackId) : "")"
              Receipt="Receipt"
@@ -148,6 +152,7 @@ else
               OnClose="() => _showTagPool = false" />
 
 @code {
+    private BrandSnapshot _ticketBrand = BrandSnapshot.None;
     private sealed record Banner(string Text, string Kind, string Icon);
 
     private LuggageFilter _filter = new();
@@ -174,6 +179,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId);
         _racks = await Store.RacksAsync();
 
         // Las estancias del desplegable son de mentira igual que el resto:

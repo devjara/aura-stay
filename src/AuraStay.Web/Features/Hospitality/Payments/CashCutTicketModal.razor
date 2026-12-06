@@ -1,9 +1,11 @@
+@using AuraStay.Web.Features.Configuration.Appearance
+@using AuraStay.Web.Features.Configuration.Appearance.Models
 <HardwareDialog Title="Ticket térmico de corte" Size="modal-lg" OnClose="OnClose">
     <ChildContent>
         <div class="d-flex justify-content-center gap-2 mb-3" role="group" aria-label="Ancho de papel"><button type="button" class="btn btn-sm @(_width == 58 ? "btn-primary" : "btn-light")" aria-pressed="@(_width == 58 ? "true" : "false")" @onclick="() => _width = 58"><i class="ri-receipt-line me-1" aria-hidden="true"></i>58 mm</button><button type="button" class="btn btn-sm @(_width == 80 ? "btn-primary" : "btn-light")" aria-pressed="@(_width == 80 ? "true" : "false")" @onclick="() => _width = 80"><i class="ri-receipt-line me-1" aria-hidden="true"></i>80 mm</button></div>
         <p class="text-muted fs-11 text-center">Selecciona el mismo ancho de papel en el diálogo de tu impresora.</p>
         <div class="cash-ticket-preview"><article id="cash-cut-ticket" class="cash-thermal-ticket paper-@_width">
-            <header><strong>AURASTAY</strong><div>CORTE DE TURNO Y CAJA</div><strong>@Cut.Code · @Cut.KindLabel</strong><div>@Cut.Shift.Code</div><div>@Cut.CountedBy.At.ToString("dd/MM/yyyy HH:mm")</div><div>MXN</div></header>
+            <header><BrandTicketHeader Brand="Brand" /><div>CORTE DE TURNO Y CAJA</div><strong>@Cut.Code · @Cut.KindLabel</strong><div>@Cut.Shift.Code</div><div>@Cut.CountedBy.At.ToString("dd/MM/yyyy HH:mm")</div><div>MXN</div></header>
             <section><h3>RESUMEN DE EFECTIVO</h3><div class="cash-ticket-line"><span>Fondo de apertura</span><span>@Amount(Cut.Shift.OpeningFloat)</span></div><div class="cash-ticket-line"><span>Cobros efectivo</span><span>@Amount(Cut.Shift.CashReceipts)</span></div><div class="cash-ticket-line"><span>Reembolsos</span><span>-@Amount(Cut.Shift.CashRefunds)</span></div><div class="cash-ticket-line"><span>Salidas / retiros</span><span>-@Amount(Cut.Shift.Outflows.Sum(x => x.Amount))</span></div><div class="cash-ticket-line"><strong>Esperado</strong><strong>@Amount(Cut.Shift.ExpectedCash)</strong></div></section>
             <section><h3>DESGLOSE EFECTIVO</h3>
                 @foreach (var row in Cut.Denominations.Where(x => x.Quantity > 0)) { <div class="cash-ticket-line cash-ticket-dots"><span>@row.Quantity x @Amount(row.Value)</span><span>@Amount(row.Subtotal)</span></div> }
@@ -14,14 +16,16 @@
             <section><h3>SALIDAS DEL TURNO</h3>@foreach (var expense in Cut.Shift.Outflows) { <div class="cash-ticket-bank"><div>@expense.At.ToString("dd/MM HH:mm") · @expense.Concept</div><div class="cash-ticket-line"><span>Registró: @expense.RegisteredBy.Name</span><span>@Amount(expense.Amount)</span></div></div> }</section>
             @if (!string.IsNullOrWhiteSpace(Cut.Notes)) { <section><h3>OBSERVACIONES</h3><p class="cash-cut-notes">@Cut.Notes</p></section> }
             <section><h3>RESPONSABLES Y FIRMAS</h3><p>Abrió turno: @Cut.Shift.OpenedBy.Name<br />@Cut.Shift.OpenedBy.At.ToString("dd/MM/yyyy HH:mm")</p><div class="cash-ticket-signature">Contó / Entrega: @Cut.CountedBy.Name<br />@Cut.CountedBy.At.ToString("dd/MM/yyyy HH:mm")</div><div class="cash-ticket-signature">Recibe / Audita: @(Cut.ReceivedBy?.Name ?? "Sin asignar · parcial X")<br />@Cut.ReceivedBy?.At.ToString("dd/MM/yyyy HH:mm")</div><p>Registró: @Cut.RecordedBy.Name<br />@Cut.RecordedBy.At.ToString("dd/MM/yyyy HH:mm")<br />@Cut.IdentitySource</p></section>
-        </article></div>
+        <BrandTicketFooter Text="@Brand.Settings.TicketFooter" /></article></div>
     </ChildContent>
     <Footer><button type="button" class="btn btn-light" @onclick="OnClose"><i class="ri-close-line me-1" aria-hidden="true"></i>Cerrar</button><button type="button" class="btn btn-primary" @onclick="OnPrint"><i class="ri-printer-line me-1" aria-hidden="true"></i>Imprimir ticket</button></Footer>
 </HardwareDialog>
 @code {
+    [Parameter] public BrandSnapshot Brand { get; set; } = BrandSnapshot.None;
     [Parameter, EditorRequired] public CashCutRow Cut { get; set; } = default!;
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnPrint { get; set; }
     private int _width = 80;
+    protected override void OnInitialized() => _width = Brand.Settings.TicketWidthMm;
     private static string Amount(decimal value) => CashDisplay.Money(value);
 }

@@ -1,3 +1,7 @@
+@using AuraStay.Web.Features.Configuration.Appearance.Models
+@using AuraStay.Web.Features.Configuration.Appearance.Services
+@inject BrandingCache BrandCache
+@inject AuraStay.Web.Common.Persistence.ITenantContext BrandTenant
 @page "/luggage/lost-property"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewLuggage)]
 @rendermode InteractiveServer
@@ -46,7 +50,7 @@
 {
     <PropertyDetail @key="_selected.Code" Item="_selected" InitialAction="@_initialAction" Saved="_justSaved" Error="@_actionError" OnClose="CloseDetail" OnEdit="Edit" OnLabel="OpenLabel" OnPhoto="OpenPhoto" OnNotify="NotifyAsync" OnClaim="ClaimAsync" OnDispose="DisposeAsync" OnCopy="CopyAsync" />
 }
-@if (_label is not null) { <PropertyLabel Item="_label" OnClose="() => _label = null" OnPrint="PrintAsync" /> }
+@if (_label is not null) { <PropertyLabel Brand="_ticketBrand" Item="_label" OnClose="() => _label = null" OnPrint="PrintAsync" /> }
 @if (_photo is not null) { <PropertyDialog Title="@($"Fotografía · {_photo.Code}")" Size="modal-lg" OnClose="() => _photo = null"><ChildContent><img class="lost-expanded-photo" src="@_photo.Photo" alt="@_photo.Description" /><p class="text-muted fs-12 mt-2 mb-0">@_photo.Description</p></ChildContent></PropertyDialog> }
 @if (_scanOpen)
 {
@@ -54,6 +58,7 @@
 }
 
 @code {
+    private BrandSnapshot _ticketBrand = BrandSnapshot.None;
     // Lee y escribe en ops.LostItems. El mock de Codex sigue existiendo como
     // fuente de la semilla y banco de pruebas, pero ya no sirve esta pantalla.
     private IReadOnlyList<LostPropertyCard> _items = [];
@@ -63,7 +68,8 @@
     private string _search = "", _status = "pending", _category = "", _place = "", _scanCode = "", _initialAction = "";
     private string? _banner, _scanError, _actionError;
     private bool _gallery, _scanOpen, _justSaved;
-    protected override async Task OnInitializedAsync() { _stays = await Store.GetRecentStaysAsync(); _units = await Store.GetUnitsAsync(); await RefreshAsync(); }
+    protected override async Task OnInitializedAsync() {
+        _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId); _stays = await Store.GetRecentStaysAsync(); _units = await Store.GetUnitsAsync(); await RefreshAsync(); }
 
     // El borrador nace en la primera unidad real: el valor por defecto de la
     // tarjeta es un nombre del mock, que puede no existir en esta propiedad.

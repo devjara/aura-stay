@@ -2,6 +2,7 @@ using System.Net;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Configuration.Appearance;
 using AuraStay.Web.Features.Configuration.Appearance.Models;
+using AuraStay.Web.Features.Configuration.Appearance.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +14,68 @@ namespace AuraStay.Tests.Configuration;
 
 public sealed class AppearanceFrontendTests
 {
+    /// <summary>La edición conserva todos los valores del contrato y separa la clave de portada de su dirección.</summary>
+    [Fact]
+    public void Studio_draft_round_trips_persisted_settings_without_example_data()
+    {
+        var settings = BrandDefaults.Settings with
+        {
+            Radius = 14, Typography = "editorial", LoginCover = "custom",
+            LoginTitle = "Bienvenidos", LoginSubtitle = "Descansa aquí", LoginShowSignature = false,
+            PortalWelcome = "Pide tu PIN", PortalNeutralBubbles = true, PortalShowDirectory = false,
+            TicketBusinessName = "", TicketContact = "Recepción", TicketFooter = "Gracias\nVuelve pronto",
+            TicketPrintLogo = false, TicketWidthMm = 58, AutoMonochrome = false,
+            QrUseBrandColor = false, QrShowLogo = false, QrFrameText = "Escanea aquí"
+        };
+        var draft = BrandStudioDraft.FromStudio(new(settings, "Casa Mar",
+            new(LogoVariant.Monochrome, "/mono.png", "image/png", 20, DateTime.UtcNow),
+            new(LogoVariant.Cover, "/cover.webp", "image/webp", 20, DateTime.UtcNow), DateTime.UtcNow, true));
+        Assert.Equal(settings, draft.ToSettings());
+        Assert.Equal("/cover.webp", draft.Cover);
+        Assert.Equal("/mono.png", draft.MonochromeLogo);
+        Assert.Equal("Casa Mar", draft.EffectiveBusinessName);
+        Assert.Equal("", draft.BusinessName);
+    }
+
+    /// <summary>Sin nombre comercial se imprime la propiedad y se respeta la opción de no imprimir logo.</summary>
+    [Fact]
+    public async Task Thermal_header_uses_property_fallback_and_print_logo_preference()
+    {
+        var brand = new BrandSnapshot(null, "/wide.png", "/square.png")
+        {
+            PropertyName = "Casa Mar", Settings = BrandDefaults.Settings with { TicketPrintLogo = false, TicketContact = "Recepción 24 h" }
+        };
+        var html = await Render<BrandTicketHeader>(new() { ["Brand"] = brand });
+        Assert.Contains("Casa Mar", html);
+        Assert.Contains("Recepción 24 h", html);
+        Assert.DoesNotContain("<img", html);
+        Assert.DoesNotContain("AuraStay", html);
+    }
+
+    /// <summary>La versión monocromática elegida se usa como archivo, sin modificar sus tonos otra vez.</summary>
+    [Fact]
+    public async Task Thermal_header_uses_custom_monochrome_without_filter()
+    {
+        var brand = new BrandSnapshot(null, null, "/square.png")
+        {
+            PropertyName = "Casa Mar", MonochromeLogoUrl = "/mono.png",
+            Settings = BrandDefaults.Settings with { AutoMonochrome = false }
+        };
+        var html = await Render<BrandTicketHeader>(new() { ["Brand"] = brand });
+        Assert.Contains("/mono.png", html);
+        Assert.DoesNotContain("brand-monochrome", html);
+    }
+
+    /// <summary>El texto del marco queda fuera del contenido del QR.</summary>
+    [Fact]
+    public async Task Qr_frame_keeps_caption_outside_the_code()
+    {
+        RenderFragment code = builder => builder.AddMarkupContent(0, "<svg viewBox=\"0 0 29 29\"></svg>");
+        var html = await Render<BrandQrFrame>(new() { ["Text"] = "Escanea la carta", ["ChildContent"] = code });
+        Assert.True(html.IndexOf("</svg>", StringComparison.Ordinal) < html.IndexOf("Escanea la carta", StringComparison.Ordinal));
+        Assert.Contains("brand-qr-caption", html);
+    }
+
     [Theory]
     [InlineData(LogoVariant.Wide)]
     [InlineData(LogoVariant.Square)]
@@ -109,6 +172,8 @@ public sealed class AppearanceFrontendTests
         Assert.Contains("--studio-radius:14px", html);
         Assert.Contains("Georgia", html);
         Assert.Contains("Reserva confirmada", html);
+        Assert.Contains("aria-selected=\"true\"", html);
+        Assert.DoesNotContain("aria-selected=\"\"", html);
     }
 
     private static async Task<string> Render(Dictionary<string, object?> parameters)

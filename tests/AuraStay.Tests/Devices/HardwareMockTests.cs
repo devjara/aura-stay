@@ -121,54 +121,17 @@ public sealed class HardwareMockTests
         Assert.True(HardwareMockService.IsSafeTarget("https://example.com/guest"));
     }
 
-    [Theory]
-    [InlineData(7, 29, 19, 7)]
-    [InlineData(25, 33, 34, 10)]
-    [InlineData(45, 37, 55, 15)]
-    [InlineData(65, 41, 80, 20)]
-    [InlineData(95, 45, 108, 26)]
-    public void Qr_versions_preserve_payload_and_valid_error_correction(int length, int expectedSize, int dataLength, int eccLength)
-    {
-        var payload = new string('A', length);
-        var qr = HardwareQr.Encode(payload);
-        Assert.Equal(expectedSize, qr.Size);
-        var side = qr.Size - 8;
-        var cells = qr.Cells.ToHashSet();
-        Assert.All(cells, cell => { Assert.InRange(cell.X, 4, side + 3); Assert.InRange(cell.Y, 4, side + 3); });
-        bool Reserved(int x, int y) => x == 6 || y == 6 || x <= 8 && y <= 8 || x >= side - 8 && y <= 8 || x <= 8 && y >= side - 8 || side > 21 && Math.Abs(x - (side - 7)) <= 2 && Math.Abs(y - (side - 7)) <= 2;
-        var bits = new List<int>();
-        var upward = true;
-        for (var right = side - 1; right > 0; right -= 2)
-        {
-            if (right == 6) right--;
-            for (var row = 0; row < side; row++) for (var col = 0; col < 2; col++)
-            {
-                var x = right - col; var y = upward ? side - 1 - row : row;
-                if (!Reserved(x, y)) bits.Add(cells.Contains((x + 4, y + 4)) ^ ((x + y) % 2 == 0) ? 1 : 0);
-            }
-            upward = !upward;
-        }
-        int Read(int start, int count) => bits.Skip(start).Take(count).Aggregate(0, (value, bit) => value * 2 + bit);
-        Assert.Equal(4, Read(0, 4));
-        Assert.Equal(length, Read(4, 8));
-        Assert.Equal(payload, Encoding.UTF8.GetString(Enumerable.Range(0, length).Select(i => (byte)Read(12 + i * 8, 8)).ToArray()));
-        var words = Enumerable.Range(0, dataLength + eccLength).Select(i => Read(i * 8, 8)).ToArray();
-        // La evaluación independiente en las raíces del campo debe anular todos los síndromes.
-        var exponents = new int[510]; var logarithms = new int[256]; var element = 1;
-        for (var i = 0; i < 255; i++) { exponents[i] = exponents[i + 255] = element; logarithms[element] = i; element <<= 1; if (element >= 256) element ^= 0x11d; }
-        for (var root = 0; root < eccLength; root++) { var syndrome = 0; foreach (var word in words) syndrome = (syndrome == 0 ? 0 : exponents[logarithms[syndrome] + root]) ^ word; Assert.Equal(0, syndrome); }
-    }
-
+    /// <summary>
+    /// Las placas del inventario de muestra apuntan a rutas que existen: el
+    /// portal del huésped y la carta pública. Antes la carta iba a /r/...,
+    /// que nunca existió, y la placa impresa no llevaba a ningún sitio.
+    /// </summary>
     [Fact]
-    public void Svg_is_standalone_monochrome_and_preserves_encoded_destination()
+    public async Task Sample_plates_point_to_routes_that_exist()
     {
-        var item = new HardwareExport("PLC-SUIT-01", "https://aurastay.example/guest/suite-aura");
-        var svg = XDocument.Parse(HardwareQr.Svg(item, false));
-        XNamespace ns = "http://www.w3.org/2000/svg";
-        Assert.Equal(ns + "svg", svg.Root!.Name);
-        Assert.NotEmpty(svg.Descendants(ns + "path"));
-        Assert.DoesNotContain(svg.Descendants(), x => x.Name.LocalName is "script" or "image");
-        Assert.Equal("PLC-SUIT-01", svg.Descendants(ns + "text").Last().Value);
-        Assert.Throws<ArgumentException>(() => HardwareQr.Encode(new string('A', 107)));
+        var plates = await new HardwareMockService().GetPlatesAsync();
+
+        Assert.All(plates, plate => Assert.Matches(@"^/(guest/[a-z0-9-]+|menu/[0-9a-f-]{36})$", plate.Target));
+        Assert.DoesNotContain(plates, plate => plate.Target.StartsWith("/r/", StringComparison.Ordinal));
     }
 }

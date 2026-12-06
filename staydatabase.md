@@ -149,21 +149,48 @@ ficha de Propiedad (*Unidades · editar*); `BrandRules` lo normaliza antes.
 | `ModuleKey` | `string(40)` | **PK** | `hospitality`, `cms`, `events`, `restaurant`, `notifications` |
 | `IsEnabled` | `bool` | NOT NULL | Activa/oculta módulo en Vyzor y API |
 
-### `core.PropertyLogos` *(El logo del negocio; migración `AddPropertyBranding`)*
+### `core.PropertyLogos` *(Las imágenes de la marca; migraciones `AddPropertyBranding` y `AddBrandStudio`)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|
 | `PropertyId` | `Guid` | **PK, FK** → `core.Properties` (`Cascade`) | Propiedad |
-| `Variant` | `string(10)` | **PK** | `wide` (horizontal: menú abierto y cabecera) o `square` (menú contraído) |
-| `ContentType` | `string(20)` | NOT NULL, `image/png` · `image/jpeg` · `image/webp` | Tipo detectado por la firma del archivo, no por la extensión |
+| `Variant` | `string(10)` | **PK** | `wide` (horizontal: menú abierto y cabecera), `square` (menú contraído, favicon y centro de los QR), `monochrome` (a una tinta, para térmica) o `cover` (portada del login) |
+| `ContentType` | `string(20)` | NOT NULL, `image/png` · `image/jpeg` · `image/webp`; `monochrome` solo PNG | Tipo detectado por la firma del archivo, no por la extensión |
 | `Content` | `varbinary(max)` | NOT NULL | La imagen |
-| `SizeBytes` | `int` | 1 B – 1 MB | Tamaño |
+| `SizeBytes` | `int` | 1 B – 1 MB; `cover` hasta 4 MB | Tamaño |
 | `UploadedAtUtc` | `datetime2(3)` | NOT NULL | Hora de subida; va en `?v=` para invalidar la caché del navegador |
 | `UploadedByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | Quién lo subió |
 
 Dentro de la base, como el PDF de la carta: en una instalación en el negocio
 la base es lo único que se respalda. **SVG no** (es texto y puede llevar
-código). Se sirve sin sesión en `/branding/{propiedad}/logo/{wide|square}`, con
-caché pública de un día, solo si la propiedad está activa.
+código). Se sirve sin sesión en `/branding/{propiedad}/logo/{wide|square|monochrome|cover}`, con
+caché pública de un día, solo si la propiedad está activa. El nombre de la tabla
+se quedó de cuando solo había logos.
+
+### `core.PropertyBrandSettings` *(El resto del Centro de Marca; migración `AddBrandStudio`)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `PropertyId` | `Guid` | **PK, FK** → `core.Properties` (`Cascade`) | Una fila por propiedad; sin fila, la marca de AuraStay |
+| `Radius` | `byte` | `2`, `8`, `14` | Radio de las esquinas en px |
+| `Typography` | `string(12)` | `modern` · `editorial` · `geometric` | Fuentes del sistema, nunca externas |
+| `LoginCover` | `string(12)` | `resort` · `forest` · `boutique` · `custom` | `custom` = la imagen `cover` de `PropertyLogos` |
+| `LoginTitle` / `LoginSubtitle` | `string(120)` / `string(180)` | NOT NULL | Textos del login; vacío = sin texto |
+| `LoginShowSignature` | `bool` | NOT NULL | Firma visible en el login (la del Centro de Marca V1) |
+| `PortalWelcome` | `string(220)` | NOT NULL | Bienvenida del portal del huésped |
+| `PortalNeutralBubbles` / `PortalShowDirectory` | `bool` | NOT NULL | Burbuja neutra en lugar del primario · directorio visible |
+| `TicketBusinessName` | `string(80)` | NOT NULL | Vacío = el nombre de la propiedad |
+| `TicketContact` / `TicketFooter` | `string(140)` / `string(240)` | NOT NULL | Dirección y teléfono · pie del ticket (admite saltos de línea) |
+| `TicketPrintLogo` | `bool` | NOT NULL | Logo en el ticket |
+| `TicketWidthMm` | `byte` | `58`, `80` | Ancho del papel. Es del negocio; una impresora distinta se resolvería en Dispositivos |
+| `AutoMonochrome` | `bool` | NOT NULL | `true`: el logo cuadrado pasado a una tinta; `false`: el PNG `monochrome` |
+| `QrUseBrandColor` / `QrShowLogo` | `bool` | NOT NULL | Módulos con el color del negocio (si contrasta 7:1) · logo cuadrado al centro |
+| `QrFrameText` | `string(40)` | NOT NULL | Texto del marco, fuera del patrón |
+| `UpdatedAtUtc` | `datetime2(3)` | NOT NULL | Último guardado |
+| `UpdatedByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | Quién guardó |
+
+La escribe Configuración › Apariencia con *Unidades · editar* (`BrandingService.SaveStudioAsync`),
+todo de una vez: si un valor no pasa `BrandDefaults.Validate`, no se guarda ninguno, y nunca
+toca el color ni los logos. Subir la portada pone `LoginCover = 'custom'`; subir el
+monocromático pone `AutoMonochrome = 0`. Quitarlas los devuelve.
 
 ### `core.UnitCategories` *(Catálogo de tipos de habitación)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |

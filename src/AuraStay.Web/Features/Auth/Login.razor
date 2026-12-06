@@ -9,6 +9,9 @@
 @using AuraStay.Web.Common.Security
 @using AuraStay.Web.Features.Auth.Services
 
+@using AuraStay.Web.Features.Configuration.Appearance.Models
+@using AuraStay.Web.Features.Configuration.Appearance.Services
+@inject BrandingCache BrandCache
 @inject AuthService Auth
 @inject NavigationManager Nav
 
@@ -30,10 +33,17 @@
         <div class="auth-form-wrap">
 
             <header class="auth-brand">
+                @if ((_brand.WideLogoUrl ?? _brand.SquareLogoUrl) is { } logo)
+                {
+                    <img class="auth-property-logo" src="@logo" alt="Logo del negocio" />
+                }
+                else
+                {
                 <span class="auth-logo" aria-hidden="true">
                     <i class="ri-moon-clear-line"></i>
                 </span>
-                <span class="auth-brand-name">AuraStay</span>
+                }
+                <span class="auth-brand-name">@(string.IsNullOrWhiteSpace(_brand.PropertyName) ? "AuraStay" : _brand.PropertyName)</span>
                 <span class="auth-badge">Panel operativo</span>
             </header>
 
@@ -187,7 +197,7 @@
             </div>
 
             <footer class="auth-foot">
-                <span class="text-muted fs-12">© 2026 AuraStay · v1.0</span>
+                @if (_brand.Settings.LoginShowSignature) { <span class="text-muted fs-12">© 2026 AuraStay · v1.0</span> }
 
                 @*
                     Selector de idioma: ES activo, EN desactivado con el motivo
@@ -207,16 +217,15 @@
     </section>
 
     <!-- ───────────── Columna derecha: atmósfera (oculta < lg) ───────────── -->
-    <aside class="auth-aside" aria-hidden="true">
+    <aside class="auth-aside" aria-hidden="true" style="@($"background-image:url('{_brand.LoginCoverUrl}')")">
         <div class="auth-aside-veil"></div>
 
         <div class="auth-aside-copy">
             <h2 class="auth-aside-title">
-                Operación hotelera clara, directa y en tiempo real.
+                @_brand.Settings.LoginTitle
             </h2>
             <p class="auth-aside-text">
-                Controla disponibilidad, reservas directas, sincronización iCal y finanzas
-                desde un solo lugar.
+                @_brand.Settings.LoginSubtitle
             </p>
             <div class="auth-pills">
                 <span class="auth-pill">Sin sobreventas</span>
@@ -230,6 +239,8 @@
 <script src="js/auth-login.js"></script>
 
 @code {
+    private BrandSnapshot _brand = BrandSnapshot.None;
+    protected override async Task OnInitializedAsync() => _brand = await BrandCache.ForAsync(await BrandCache.InstallationPropertyAsync());
     /// <summary>
     /// El <c>HttpContext</c> de la petición. Existe porque la página corre en
     /// renderizado estático: es lo que permite escribir la cookie.

@@ -532,12 +532,28 @@ public enum CashCutType
     Final
 }
 
-/// <summary>Las dos formas del logo del negocio.</summary>
+/// <summary>Las imágenes de la marca del negocio: sus logos y su portada.</summary>
+/// <remarks>
+/// Todas viven en <c>core.PropertyLogos</c>, una por forma. El nombre se quedó
+/// de cuando solo había logos.
+/// </remarks>
 public enum LogoVariant
 {
     /// <summary>Horizontal: el menú lateral abierto y la cabecera.</summary>
     Wide,
 
-    /// <summary>Cuadrado: el menú contraído y los espacios pequeños.</summary>
-    Square
+    /// <summary>
+    /// Cuadrado: el menú contraído, el icono de la pestaña y el centro de los
+    /// códigos QR.
+    /// </summary>
+    Square,
+
+    /// <summary>
+    /// El logo a una tinta para las impresoras térmicas, cuando el negocio no
+    /// quiere el que se saca solo del cuadrado. Solo PNG.
+    /// </summary>
+    Monochrome,
+
+    /// <summary>La portada propia del login, hasta 4 MB.</summary>
+    Cover
 }

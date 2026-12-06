@@ -633,8 +633,17 @@ formas (`core.PropertyLogos`), desde Configuración › Apariencia
 (`Features/Configuration/Appearance/`):
 
 - `App.razor` pinta `--primary-rgb` en el `<html>` desde el servidor, con
-  `BrandingCache` (singleton, 5 minutos, se invalida al guardar). Sin sesión
-  no hay propiedad y queda el teal. Si la lectura falla, también.
+  `BrandingCache` (singleton, 5 minutos, se invalida al guardar). También
+  declara `--brand-radius`, `--brand-font-heading` y `--brand-font-body`, y
+  pone de favicon el logo cuadrado.
+- **Sin sesión** (login, portal, carta) se usa la única propiedad activa de la
+  instalación (`BrandingCache.InstallationPropertyAsync`). Con dos o más, o si
+  la lectura falla, queda el teal.
+- El resto del Centro de Marca vive en `core.PropertyBrandSettings`:
+  - estilo, textos de login, portal y ticket, ancho del ticket,
+    monocromático y QR;
+  - `BrandingService.GetStudioAsync`/`SaveStudioAsync` lo guardan todo de una
+    vez, validado por `BrandDefaults.Validate`.
 - `StateService.retrieveFromLocalStorage` **ya no restaura el primario** que
   el panel de Vyzor guardaba por navegador: lo pisaba, y con un valor vacío lo
   borraba. El color es de la marca, no de cada equipo.
@@ -642,9 +651,21 @@ formas (`core.PropertyLogos`), desde Configuración › Apariencia
   acción en la bitácora. El color se normaliza a `#RRGGBB`; uno poco legible
   se guarda igual, y `BrandRules.IsReadable`/`ReadableShade` (WCAG, 4.5:1
   contra blanco) le dan a la pantalla el aviso y una sugerencia.
-- El logo: PNG, JPEG o WebP por firma, hasta 1 MB, **sin SVG**. Se sirve sin
-  sesión en `/branding/{propiedad}/logo/{wide|square}?v={subida}` con caché
-  pública de un día.
+- Las imágenes: PNG, JPEG o WebP por firma, **sin SVG**.
+  - Los logos (`wide`, `square`, y `monochrome` solo en PNG), hasta 1 MB; la
+    portada (`cover`), hasta 4 MB.
+  - Se sirven sin sesión en `/branding/{propiedad}/logo/{forma}?v={subida}`,
+    con caché pública de un día.
+- **Los QR, de una sola pieza:** `BrandQr` (puro) y `BrandQrService`, sobre
+  QRCoder, en SVG.
+  - Con logo, corrección H, mínimo versión 4, logo cuadrado ≤ 20 % del lado
+    sobre placa blanca.
+  - Color del negocio solo en pantalla y a 7:1 del blanco. En térmica y
+    grabado, negro y el logo a una tinta con un filtro SVG.
+  - Los usan la carta, las placas, las etiquetas y los tickets, con
+    `BrandQrCode.razor`.
+  - Las pruebas los vuelven a leer con ZXing.Net (solo en el proyecto de
+    pruebas), con ruido en el hueco del logo.
 
 **Menú abierto por defecto.** `AppState.LayoutStyles` pasó de `"doublemenu"` a `"default-menu"`
 (en `Services/StateService.cs`, tanto el valor inicial como el de `reset()`), y `App.razor` ya no

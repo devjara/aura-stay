@@ -138,7 +138,7 @@
     private PublicMenuView? _menu;
     private string MenuPath => $"/menu/{VenueId:D}";
     private AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot _brand = AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot.None;
-    private string? BrandStyle => _brand.PrimaryRgb is { } rgb ? $"--primary-rgb: {rgb}; --menu-green: rgb({rgb});" : null;
+    private string BrandStyle => _brand.CssVariables + (_brand.PrimaryRgb is { } rgb ? $"--primary-rgb: {rgb}; --menu-green: rgb({rgb});" : "");
     protected override async Task OnInitializedAsync()
     {
         _menu = await Reader.ReadAsync(VenueId);

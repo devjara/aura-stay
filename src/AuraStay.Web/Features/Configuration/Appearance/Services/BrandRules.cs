@@ -76,7 +76,13 @@ public static class BrandRules
     /// los botones con letra blanca no se leen. La pantalla lo ofrece como
     /// sugerencia; elegirlo o no es del negocio.
     /// </remarks>
-    public static string ReadableShade(string color)
+    public static string ReadableShade(string color) => ShadeWithContrast(color, MinContrast);
+
+    /// <summary>
+    /// El mismo tono, oscurecido hasta que contraste con el blanco al menos
+    /// <paramref name="minContrast"/>. Si no lo alcanza, negro.
+    /// </summary>
+    public static string ShadeWithContrast(string color, double minContrast)
     {
         var (r, g, b) = Channels(color);
 
@@ -84,7 +90,7 @@ public static class BrandRules
         {
             var candidate = Hex((int)(r * factor), (int)(g * factor), (int)(b * factor));
 
-            if (IsReadable(candidate))
+            if (ContrastWithWhite(candidate) >= minContrast)
                 return candidate;
         }
 

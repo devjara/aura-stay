@@ -24,10 +24,10 @@ namespace AuraStay.Tests.Common;
 public class SessionTenantContextTests
 {
     private static readonly Guid Hotel = new("0199c0de-0000-7000-8000-000000000001");
-    private static readonly Guid OtroHotel = new("0199c0de-0000-7000-8000-0000000000ff");
+    private static readonly Guid OtherHotel = new("0199c0de-0000-7000-8000-0000000000ff");
 
     /// <summary>Construye el principal igual que lo hace <c>AuthService</c>.</summary>
-    private static ClaimsPrincipal Sesion(UserRole role, params string[] propertyClaims)
+    private static ClaimsPrincipal CreatePrincipal(UserRole role, params string[] propertyClaims)
     {
         var claims = new List<Claim>
         {
@@ -48,7 +48,7 @@ public class SessionTenantContextTests
     [Fact]
     public void An_Admin_with_a_property_sees_that_property()
     {
-        var scope = SessionTenantContext.ReadScope(Sesion(UserRole.Admin, Hotel.ToString()));
+        var scope = SessionTenantContext.ReadScope(CreatePrincipal(UserRole.Admin, Hotel.ToString()));
 
         Assert.Equal(Hotel, scope.PropertyId);
         Assert.False(scope.IsSuperAdmin);
@@ -57,16 +57,16 @@ public class SessionTenantContextTests
     [Fact]
     public void A_Staff_user_is_bound_to_their_property_too()
     {
-        var scope = SessionTenantContext.ReadScope(Sesion(UserRole.Staff, OtroHotel.ToString()));
+        var scope = SessionTenantContext.ReadScope(CreatePrincipal(UserRole.Staff, OtherHotel.ToString()));
 
-        Assert.Equal(OtroHotel, scope.PropertyId);
+        Assert.Equal(OtherHotel, scope.PropertyId);
         Assert.False(scope.IsSuperAdmin);
     }
 
     [Fact]
     public void The_SuperAdmin_sees_everything_and_has_no_property()
     {
-        var scope = SessionTenantContext.ReadScope(Sesion(UserRole.SuperAdmin));
+        var scope = SessionTenantContext.ReadScope(CreatePrincipal(UserRole.SuperAdmin));
 
         Assert.True(scope.IsSuperAdmin);
         Assert.Null(scope.PropertyId);
@@ -80,7 +80,7 @@ public class SessionTenantContextTests
     public void The_SuperAdmin_role_beats_the_property_claim()
     {
         var scope = SessionTenantContext.ReadScope(
-            Sesion(UserRole.SuperAdmin, Hotel.ToString()));
+            CreatePrincipal(UserRole.SuperAdmin, Hotel.ToString()));
 
         Assert.True(scope.IsSuperAdmin);
     }
@@ -98,11 +98,11 @@ public class SessionTenantContextTests
     {
         // Una identidad sin tipo de autenticación es anónima, aunque traiga
         // claims: así las construye el middleware cuando no hay cookie.
-        var anonimo = new ClaimsPrincipal(
+        var anonymous = new ClaimsPrincipal(
             new ClaimsIdentity([new Claim(AuthClaims.PropertyId, Hotel.ToString())]));
 
-        Assert.False(anonimo.Identity!.IsAuthenticated);
-        Assert.Equal(TenantScope.None, SessionTenantContext.ReadScope(anonimo));
+        Assert.False(anonymous.Identity!.IsAuthenticated);
+        Assert.Equal(TenantScope.None, SessionTenantContext.ReadScope(anonymous));
     }
 
     /// <summary>
@@ -112,7 +112,7 @@ public class SessionTenantContextTests
     [Fact]
     public void An_Admin_without_a_property_claim_does_NOT_become_SuperAdmin()
     {
-        var scope = SessionTenantContext.ReadScope(Sesion(UserRole.Admin));
+        var scope = SessionTenantContext.ReadScope(CreatePrincipal(UserRole.Admin));
 
         Assert.Equal(TenantScope.None, scope);
         Assert.False(scope.IsSuperAdmin);
@@ -125,11 +125,11 @@ public class SessionTenantContextTests
     [InlineData("0199c0de-0000-7000-8000-00000000000")]       // un dígito de menos
     [InlineData("00000000-0000-0000-0000-000000000000")]      // Guid.Empty
     [InlineData("' OR 1=1 --")]
-    public void A_property_claim_that_is_not_a_Guid_sees_nothing(string valor)
+    public void A_property_claim_that_is_not_a_Guid_sees_nothing(string value)
     {
         Assert.Equal(
             TenantScope.None,
-            SessionTenantContext.ReadScope(Sesion(UserRole.Admin, valor)));
+            SessionTenantContext.ReadScope(CreatePrincipal(UserRole.Admin, value)));
     }
 
     /// <summary>
@@ -140,7 +140,7 @@ public class SessionTenantContextTests
     public void Two_property_claims_see_nothing()
     {
         var scope = SessionTenantContext.ReadScope(
-            Sesion(UserRole.Admin, Hotel.ToString(), OtroHotel.ToString()));
+            CreatePrincipal(UserRole.Admin, Hotel.ToString(), OtherHotel.ToString()));
 
         Assert.Equal(TenantScope.None, scope);
     }
@@ -149,7 +149,7 @@ public class SessionTenantContextTests
     public void The_same_property_repeated_is_not_valid_either()
     {
         var scope = SessionTenantContext.ReadScope(
-            Sesion(UserRole.Admin, Hotel.ToString(), Hotel.ToString()));
+            CreatePrincipal(UserRole.Admin, Hotel.ToString(), Hotel.ToString()));
 
         Assert.Equal(TenantScope.None, scope);
     }
@@ -159,8 +159,8 @@ public class SessionTenantContextTests
     [Fact]
     public void On_an_HTTP_request_the_scope_comes_from_the_HttpContext()
     {
-        var tenant = Contexto(
-            http: new DefaultHttpContext { User = Sesion(UserRole.Admin, Hotel.ToString()) });
+        var tenant = CreateTenantContext(
+            http: new DefaultHttpContext { User = CreatePrincipal(UserRole.Admin, Hotel.ToString()) });
 
         Assert.Equal(Hotel, tenant.PropertyId);
         Assert.False(tenant.IsSuperAdmin);
@@ -173,9 +173,9 @@ public class SessionTenantContextTests
     [Fact]
     public void On_a_circuit_the_scope_comes_from_the_authentication_state()
     {
-        var tenant = Contexto(
+        var tenant = CreateTenantContext(
             http: null,
-            estado: new EstadoFijo(Sesion(UserRole.Admin, Hotel.ToString())));
+            stateProvider: new FixedAuthenticationStateProvider(CreatePrincipal(UserRole.Admin, Hotel.ToString())));
 
         Assert.Equal(Hotel, tenant.PropertyId);
     }
@@ -188,9 +188,9 @@ public class SessionTenantContextTests
     [Fact]
     public void An_incomplete_authentication_state_sees_nothing()
     {
-        var pendiente = new TaskCompletionSource<AuthenticationState>();
+        var pendingState = new TaskCompletionSource<AuthenticationState>();
 
-        var tenant = Contexto(http: null, estado: new EstadoPendiente(pendiente.Task));
+        var tenant = CreateTenantContext(http: null, stateProvider: new PendingAuthenticationStateProvider(pendingState.Task));
 
         Assert.Null(tenant.PropertyId);
         Assert.False(tenant.IsSuperAdmin);
@@ -199,7 +199,7 @@ public class SessionTenantContextTests
     [Fact]
     public void With_no_HttpContext_and_no_state_provider_it_sees_nothing()
     {
-        var tenant = Contexto(http: null, estado: null);
+        var tenant = CreateTenantContext(http: null, stateProvider: null);
 
         Assert.Null(tenant.PropertyId);
         Assert.False(tenant.IsSuperAdmin);
@@ -212,12 +212,12 @@ public class SessionTenantContextTests
     [Fact]
     public void The_scope_is_resolved_only_once()
     {
-        var context = new DefaultHttpContext { User = Sesion(UserRole.Admin, Hotel.ToString()) };
-        var tenant = Contexto(http: context);
+        var context = new DefaultHttpContext { User = CreatePrincipal(UserRole.Admin, Hotel.ToString()) };
+        var tenant = CreateTenantContext(http: context);
 
         Assert.Equal(Hotel, tenant.PropertyId);
 
-        context.User = Sesion(UserRole.Admin, OtroHotel.ToString());
+        context.User = CreatePrincipal(UserRole.Admin, OtherHotel.ToString());
 
         Assert.Equal(Hotel, tenant.PropertyId);
     }
@@ -227,10 +227,10 @@ public class SessionTenantContextTests
     [Fact]
     public void The_console_context_sees_everything()
     {
-        var consola = new SystemTenantContext();
+        var consoleContext = new SystemTenantContext();
 
-        Assert.True(consola.IsSuperAdmin);
-        Assert.Null(consola.PropertyId);
+        Assert.True(consoleContext.IsSuperAdmin);
+        Assert.Null(consoleContext.PropertyId);
     }
 
     // ── Lo que de verdad importa: que los filtros de EF lo consuman ──
@@ -247,7 +247,7 @@ public class SessionTenantContextTests
     [Fact]
     public void The_generated_SQL_filters_by_the_session_property()
     {
-        using var db = Base(new AlcanceFijo(Hotel, false));
+        using var db = CreateDbContext(new FixedTenantContext(Hotel, false));
 
         var sql = db.Bookings.ToQueryString();
 
@@ -256,7 +256,7 @@ public class SessionTenantContextTests
         // completo pasaría la prueba aunque no hubiera filtro.
         Assert.Contains("[PropertyId]", Where(sql), StringComparison.Ordinal);
         Assert.Contains(Hotel.ToString(), sql, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain(OtroHotel.ToString(), sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(OtherHotel.ToString(), sql, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -276,7 +276,7 @@ public class SessionTenantContextTests
     [Fact]
     public void With_no_scope_the_SQL_cannot_return_rows()
     {
-        using var db = Base(new AlcanceFijo(null, false));
+        using var db = CreateDbContext(new FixedTenantContext(null, false));
 
         var sql = db.Bookings.ToQueryString();
         var where = Where(sql);
@@ -301,10 +301,10 @@ public class SessionTenantContextTests
 
     // ── Andamios ──
 
-    private static SessionTenantContext Contexto(
+    private static SessionTenantContext CreateTenantContext(
         HttpContext? http,
-        AuthenticationStateProvider? estado = null) =>
-        new(Accesor(http, estado));
+        AuthenticationStateProvider? stateProvider = null) =>
+        new(CreatePrincipalAccessor(http, stateProvider));
 
     /// <summary>
     /// El accesor con los dos orígenes del principal.
@@ -315,24 +315,24 @@ public class SessionTenantContextTests
     /// del usuario para la bitácora. Los casos que prueban los dos orígenes
     /// siguen siendo los mismos; lo que cambió es a quién se los montas.
     /// </remarks>
-    private static PrincipalAccessor Accesor(
+    private static PrincipalAccessor CreatePrincipalAccessor(
         HttpContext? http,
-        AuthenticationStateProvider? estado = null)
+        AuthenticationStateProvider? stateProvider = null)
     {
-        var servicios = new ServiceCollection();
+        var services = new ServiceCollection();
 
-        if (estado is not null)
+        if (stateProvider is not null)
         {
-            servicios.AddSingleton(estado);
+            services.AddSingleton(stateProvider);
         }
 
         return new PrincipalAccessor(
             new HttpContextAccessor { HttpContext = http },
-            servicios.BuildServiceProvider(),
+            services.BuildServiceProvider(),
             NullLogger<PrincipalAccessor>.Instance);
     }
 
-    private static AppDbContext Base(ITenantContext tenant)
+    private static AppDbContext CreateDbContext(ITenantContext tenant)
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
             // Cadena de conexión inerte: `ToQueryString` solo necesita el
@@ -343,22 +343,22 @@ public class SessionTenantContextTests
         return new AppDbContext(options, tenant);
     }
 
-    private sealed class AlcanceFijo(Guid? propertyId, bool isSuperAdmin) : ITenantContext
+    private sealed class FixedTenantContext(Guid? propertyId, bool isSuperAdmin) : ITenantContext
     {
         public Guid? PropertyId => propertyId;
 
         public bool IsSuperAdmin => isSuperAdmin;
     }
 
-    private sealed class EstadoFijo(ClaimsPrincipal user) : AuthenticationStateProvider
+    private sealed class FixedAuthenticationStateProvider(ClaimsPrincipal user) : AuthenticationStateProvider
     {
         public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
             Task.FromResult(new AuthenticationState(user));
     }
 
-    private sealed class EstadoPendiente(Task<AuthenticationState> pendiente)
+    private sealed class PendingAuthenticationStateProvider(Task<AuthenticationState> pendingState)
         : AuthenticationStateProvider
     {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() => pendiente;
+        public override Task<AuthenticationState> GetAuthenticationStateAsync() => pendingState;
     }
 }

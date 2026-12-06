@@ -80,7 +80,7 @@ public class BookingMappingTests
     [Fact]
     public void A_seeded_booking_balances_to_the_cent()
     {
-        var row = Fila(
+        var row = CreateBookingRow(
             nights: 4,
             ratePerNight: 3_200m,
             addons: [("Desayuno buffet", 320m, 2)],
@@ -88,7 +88,7 @@ public class BookingMappingTests
             taxRate: 0.16m,
             payments: [1_000m, 2_000m]);
 
-        var model = BookingMapping.ToModel(row, Cupon("AURA10", 10m), 0.16m);
+        var model = BookingMapping.ToModel(row, CreatePromoSnapshot("AURA10", 10m), 0.16m);
 
         Assert.Null(BookingMapping.Reconcile(model, row));
         Assert.Equal(3_200m, model.RatePerNight);
@@ -111,12 +111,12 @@ public class BookingMappingTests
     [Fact]
     public void A_delivered_service_raises_the_folio_and_the_balance()
     {
-        var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m, payments: [500m]);
+        var row = CreateBookingRow(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m, payments: [500m]);
         var before = row.TotalAmount;
 
         // Dos desayunos entregados y cargados a la estancia.
         row.ServicesAmount = 240m;
-        Recalcular(row, 0m, 0.16m);
+        Recalculate(row, 0m, 0.16m);
 
         var model = BookingMapping.ToModel(row, promo: null, 0.16m);
 
@@ -133,7 +133,7 @@ public class BookingMappingTests
     [Fact]
     public void A_fresh_booking_has_no_services_in_its_total()
     {
-        var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
+        var row = CreateBookingRow(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
         var model = BookingMapping.ToModel(row, promo: null, 0.16m);
 
         Assert.Equal(0m, model.ServicesTotal);
@@ -149,11 +149,11 @@ public class BookingMappingTests
     [Fact]
     public void With_uneven_nights_the_lodging_still_balances()
     {
-        var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
+        var row = CreateBookingRow(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
 
         // Una regla de tarifa que solo pegó la segunda noche: 1000 + 1500.
         row.SubtotalAmount = 2_500m;
-        Recalcular(row, 0m, 0.16m);
+        Recalculate(row, 0m, 0.16m);
 
         var model = BookingMapping.ToModel(row, promo: null, 0.16m);
 
@@ -174,10 +174,10 @@ public class BookingMappingTests
     [Fact]
     public void A_subtotal_that_does_not_divide_evenly_still_balances()
     {
-        var row = Fila(nights: 7, ratePerNight: 1_000m, taxRate: 0.16m);
+        var row = CreateBookingRow(nights: 7, ratePerNight: 1_000m, taxRate: 0.16m);
 
         row.SubtotalAmount = 7_000.03m;
-        Recalcular(row, 0m, 0.16m);
+        Recalculate(row, 0m, 0.16m);
 
         var model = BookingMapping.ToModel(row, promo: null, 0.16m);
 
@@ -194,7 +194,7 @@ public class BookingMappingTests
     [Fact]
     public void A_row_that_does_not_add_up_is_detected_and_named()
     {
-        var row = Fila(nights: 3, ratePerNight: 1_000m, taxRate: 0.16m);
+        var row = CreateBookingRow(nights: 3, ratePerNight: 1_000m, taxRate: 0.16m);
 
         // El impuesto guardado no corresponde a la base: alguien lo tocó a
         // mano, o se guardó con otro porcentaje del que tiene la propiedad.
@@ -216,7 +216,7 @@ public class BookingMappingTests
     [Fact]
     public void A_payment_missing_from_the_counter_is_detected()
     {
-        var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m, payments: [500m]);
+        var row = CreateBookingRow(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m, payments: [500m]);
 
         row.PaidAmount = 0m;
 
@@ -235,10 +235,10 @@ public class BookingMappingTests
     [Fact]
     public void A_fixed_amount_coupon_does_not_lose_its_discount()
     {
-        var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
+        var row = CreateBookingRow(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
 
         row.DiscountAmount = 500m;
-        Recalcular(row, 500m, 0.16m);
+        Recalculate(row, 500m, 0.16m);
 
         var model = BookingMapping.ToModel(
             row,
@@ -258,13 +258,13 @@ public class BookingMappingTests
     [Fact]
     public void Discount_left_over_from_the_coupon_shows_as_long_stay()
     {
-        var row = Fila(nights: 7, ratePerNight: 1_000m, taxRate: 0.16m);
+        var row = CreateBookingRow(nights: 7, ratePerNight: 1_000m, taxRate: 0.16m);
 
         // 10 % de cupón más 8 % de estancia larga sobre 7.000.
         row.DiscountAmount = 1_260m;
-        Recalcular(row, 1_260m, 0.16m);
+        Recalculate(row, 1_260m, 0.16m);
 
-        var model = BookingMapping.ToModel(row, Cupon("AURA10", 10m), 0.16m);
+        var model = BookingMapping.ToModel(row, CreatePromoSnapshot("AURA10", 10m), 0.16m);
 
         Assert.Equal(10m, model.CouponPercent);
         Assert.Equal(8m, model.LongStayPercent);
@@ -283,10 +283,10 @@ public class BookingMappingTests
     [Fact]
     public void A_discount_without_a_coupon_is_credited_to_the_long_stay()
     {
-        var row = Fila(nights: 8, ratePerNight: 1_000m, taxRate: 0.16m);
+        var row = CreateBookingRow(nights: 8, ratePerNight: 1_000m, taxRate: 0.16m);
 
         row.DiscountAmount = 640m;   // 8 % de 8.000
-        Recalcular(row, 640m, 0.16m);
+        Recalculate(row, 640m, 0.16m);
 
         var model = BookingMapping.ToModel(row, promo: null, 0.16m);
 
@@ -300,7 +300,7 @@ public class BookingMappingTests
     [Fact]
     public void With_no_discount_none_is_invented()
     {
-        var row = Fila(nights: 3, ratePerNight: 1_000m, taxRate: 0.16m);
+        var row = CreateBookingRow(nights: 3, ratePerNight: 1_000m, taxRate: 0.16m);
         var model = BookingMapping.ToModel(row, promo: null, 0.16m);
 
         Assert.Null(model.CouponCode);
@@ -320,7 +320,7 @@ public class BookingMappingTests
     [Fact]
     public void A_refund_does_not_count_as_collected()
     {
-        var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m, payments: [1_000m]);
+        var row = CreateBookingRow(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m, payments: [1_000m]);
 
         row.Payments.Add(new E.Payment
         {
@@ -342,7 +342,7 @@ public class BookingMappingTests
     [Fact]
     public void A_payment_that_never_succeeded_does_not_count()
     {
-        var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m, payments: [1_000m]);
+        var row = CreateBookingRow(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m, payments: [1_000m]);
 
         row.Payments.Add(new E.Payment
         {
@@ -370,7 +370,7 @@ public class BookingMappingTests
     [Fact]
     public void A_booking_without_a_guest_can_still_be_rendered()
     {
-        var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
+        var row = CreateBookingRow(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
         row.Guest = null;
         row.GuestId = null;
 
@@ -388,7 +388,7 @@ public class BookingMappingTests
     [Fact]
     public void Without_the_unit_included_it_fails_saying_why()
     {
-        var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
+        var row = CreateBookingRow(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
         row.Unit = null;
 
         var ex = Assert.Throws<InvalidOperationException>(
@@ -400,7 +400,7 @@ public class BookingMappingTests
     [Fact]
     public void Without_the_category_included_it_fails_saying_why()
     {
-        var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
+        var row = CreateBookingRow(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
         row.Unit!.Category = null;
 
         var ex = Assert.Throws<InvalidOperationException>(
@@ -412,7 +412,7 @@ public class BookingMappingTests
     [Fact]
     public void Companions_come_out_in_the_stored_order()
     {
-        var row = Fila(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
+        var row = CreateBookingRow(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
 
         row.Companions.Add(new E.BookingGuest { Name = "Tercero", SortOrder = 2 });
         row.Companions.Add(new E.BookingGuest { Name = "Primero", SortOrder = 0 });
@@ -471,14 +471,14 @@ public class BookingMappingTests
 
     // ───────────────────────── Andamios ─────────────────────────
 
-    private static PromoSnapshot Cupon(string code, decimal percent) =>
+    private static PromoSnapshot CreatePromoSnapshot(string code, decimal percent) =>
         new(code, D.DiscountType.Percentage, percent);
 
     /// <summary>
     /// Una fila de reserva con sus hijas, ya cuadrada: los importes se calculan
     /// con las mismas reglas que usa la semilla.
     /// </summary>
-    private static E.Booking Fila(
+    private static E.Booking CreateBookingRow(
         int nights,
         decimal ratePerNight,
         decimal taxRate,
@@ -555,7 +555,7 @@ public class BookingMappingTests
         row.SubtotalAmount = ratePerNight * nights;
         var discount = Math.Round(row.SubtotalAmount * (couponPercent / 100m), 2);
 
-        Recalcular(row, discount, taxRate);
+        Recalculate(row, discount, taxRate);
 
         return row;
     }
@@ -565,7 +565,7 @@ public class BookingMappingTests
     /// modo que la fila es consistente antes de pedirle a la vista que la
     /// recalcule.
     /// </summary>
-    private static void Recalcular(E.Booking row, decimal discount, decimal taxRate)
+    private static void Recalculate(E.Booking row, decimal discount, decimal taxRate)
     {
         row.AddonsAmount = row.Addons.Sum(a => a.LineTotal);
         row.DiscountAmount = discount;

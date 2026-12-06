@@ -1,0 +1,67 @@
+@using AuraStay.Web.Features.Configuration.Appearance.Services
+@inject BrandQrService Qr
+
+@*
+    Un código QR con la marca del negocio, generado en el servidor por
+    BrandQrService. Es lo que usan la carta, las etiquetas y los tickets: lo
+    que se ve es lo que escanea.
+
+    El SVG no lleva ancho propio y ocupa su contenedor: el tamaño lo pone la
+    clase o el estilo de quien lo usa. En térmica conviene no bajar de 30 mm,
+    o el logo del centro empieza a estorbar.
+*@
+
+@if (_error is not null)
+{
+    <div class="@Class" style="@Style" role="alert">@_error</div>
+}
+else
+{
+    <div class="@Class" style="@Style">@((MarkupString)_svg)</div>
+}
+
+@code {
+    /// <summary>Lo que se lee al escanear: una dirección o un folio.</summary>
+    [Parameter, EditorRequired]
+    public string Payload { get; set; } = "";
+
+    [Parameter]
+    public QrMedium Medium { get; set; } = QrMedium.Screen;
+
+    /// <summary>Lo que oye un lector de pantalla.</summary>
+    [Parameter, EditorRequired]
+    public string AriaLabel { get; set; } = "";
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    [Parameter]
+    public string? Style { get; set; }
+
+    private string _svg = "";
+    private string? _error;
+    private string? _rendered;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Se genera una vez por contenido: regenerarlo en cada render no
+        // cambia nada y el SVG con logo pesa.
+        var key = $"{Payload}\n{Medium}\n{AriaLabel}";
+
+        if (key == _rendered)
+            return;
+
+        _rendered = key;
+
+        try
+        {
+            _svg = await Qr.SvgAsync(Payload, Medium, AriaLabel);
+            _error = null;
+        }
+        catch (ArgumentException ex)
+        {
+            _svg = "";
+            _error = ex.Message;
+        }
+    }
+}

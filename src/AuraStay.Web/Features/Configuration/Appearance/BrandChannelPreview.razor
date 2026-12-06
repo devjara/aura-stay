@@ -3,7 +3,7 @@
     <div class="brand-channel-tabs" role="tablist" aria-label="Canal de vista previa">
         @foreach (var item in Channels)
         {
-            <button id="@($"brand-preview-tab-{item.Key}")" type="button" role="tab" aria-selected="@(Channel == item.Key)" aria-controls="brand-preview-content" class="@(Channel == item.Key ? "active" : "")" @onclick="() => OnChannelChange.InvokeAsync(item.Key)"><i class="@item.Icon" aria-hidden="true"></i>@item.Label</button>
+            <button id="@($"brand-preview-tab-{item.Key}")" type="button" role="tab" aria-selected="@((Channel == item.Key) ? "true" : "false")" aria-controls="brand-preview-content" class="@(Channel == item.Key ? "active" : "")" @onclick="() => OnChannelChange.InvokeAsync(item.Key)"><i class="@item.Icon" aria-hidden="true"></i>@item.Label</button>
         }
     </div>
     <div id="brand-preview-content" class="brand-channel-stage" role="tabpanel" aria-labelledby="@($"brand-preview-tab-{Channel}")" tabindex="0">
@@ -23,7 +23,7 @@
             case "guest":
                 <div class="brand-phone">
                     <div class="brand-phone-speaker"></div>
-                    <div class="brand-phone-header"><img src="@Logo" alt="Logo del alojamiento" /><strong>@Draft.BusinessName</strong>@if (Draft.ShowExtensions) { <i class="ri-customer-service-2-line" title="Directorio de extensiones" aria-label="Directorio de extensiones"></i> }</div>
+                    <div class="brand-phone-header"><img src="@Logo" alt="Logo del alojamiento" /><strong>@Draft.EffectiveBusinessName</strong>@if (Draft.ShowExtensions) { <i class="ri-customer-service-2-line" title="Directorio de extensiones" aria-label="Directorio de extensiones"></i> }</div>
                     <div class="brand-phone-body"><span class="brand-sample-pill">Suite Aura</span><h3>Tu estancia empieza aquí</h3><p>@Draft.PortalWelcome</p><div class="brand-phone-pin" aria-label="Ejemplo de PIN">• • • •</div><button type="button" class="brand-sample-button" @onclick="() => OnSampleAction.InvokeAsync()">Acceder a mi unidad <i class="ri-arrow-right-line" aria-hidden="true"></i></button><div class="brand-chat-example"><small>UNA CONVERSACIÓN MÁS CERCANA</small><div class="brand-chat-bubble" style="@(Draft.NeutralBubbles ? "background:#263238" : null)">Hola, ¿podrían enviarnos toallas? <span>10:42 <i class="ri-check-double-line" aria-hidden="true"></i></span></div></div></div>
                 </div>
                 break;
@@ -35,12 +35,12 @@
                 break;
             case "ticket":
                 <div class="brand-ticket-toolbar" role="group" aria-label="Ancho de ticket">
-                    @foreach (var width in new[] { 58, 80 }) { <button type="button" class="@(Draft.TicketWidth == width ? "active" : "")" aria-pressed="@(Draft.TicketWidth == width)" @onclick="() => OnTicketWidth.InvokeAsync(width)">@width mm</button> }
+                    @foreach (var width in new[] { 58, 80 }) { <button type="button" class="@(Draft.TicketWidth == width ? "active" : "")" aria-pressed="@((Draft.TicketWidth == width) ? "true" : "false")" @onclick="() => OnTicketWidth.InvokeAsync(width)">@width mm</button> }
                     <span><i class="ri-printer-line" aria-hidden="true"></i> Papel térmico</span>
                 </div>
                 <div class="brand-ticket @(Draft.TicketWidth == 58 ? "is-narrow" : "")">
                     @if (Draft.PrintLogo) { <img class="brand-monochrome" src="@Monochrome" alt="Logo monocromático del alojamiento" /> }
-                    <h3>@Draft.BusinessName</h3><p>@Draft.BusinessContact</p><div class="brand-ticket-rule"></div><strong>COMPROBANTE DE SERVICIO</strong><p>Suite Aura · SRV-0142</p><div class="brand-ticket-line"><span>Servicio de ejemplo</span><span>$250.00</span></div><div class="brand-ticket-rule"></div><div class="brand-ticket-line"><strong>TOTAL MXN</strong><strong>$250.00</strong></div><p class="brand-ticket-footer">@Draft.TicketFooter</p><span class="brand-ticket-barcode" aria-hidden="true"></span><small>Vista previa · Sin valor fiscal</small>
+                    <h3>@Draft.EffectiveBusinessName</h3><p>@Draft.BusinessContact</p><div class="brand-ticket-rule"></div><strong>COMPROBANTE DE SERVICIO</strong><p>Suite Aura · SRV-0142</p><div class="brand-ticket-line"><span>Servicio de ejemplo</span><span>$250.00</span></div><div class="brand-ticket-rule"></div><div class="brand-ticket-line"><strong>TOTAL MXN</strong><strong>$250.00</strong></div><p class="brand-ticket-footer">@Draft.TicketFooter</p><span class="brand-ticket-barcode" aria-hidden="true"></span><small>Vista previa · Sin valor fiscal</small>
                 </div>
                 break;
         }

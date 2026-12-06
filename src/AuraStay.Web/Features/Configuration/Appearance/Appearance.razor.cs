@@ -9,12 +9,20 @@ namespace AuraStay.Web.Features.Configuration.Appearance;
 
 public partial class Appearance
 {
-    private readonly BrandStudioDraft _draft = new();
+    private BrandStudioDraft _draft = new();
+    private BrandStudio? _studio;
+    private BrandImage? _squareImage;
+    [Inject] private BrandingCache BrandCache { get; set; } = default!;
+    [Inject] private AuraStay.Web.Common.Persistence.ITenantContext BrandTenant { get; set; } = default!;
+    private const string PreviewPayload = "AURASTAY-QR";
+    private string QrPreview => BrandQr.Svg(PreviewPayload,
+        BrandQr.ModuleColor(PreviewColor, _draft.QrUseBrandColor, QrMedium.Screen),
+        _draft.QrShowLogo ? _squareImage : null, false, "QR de muestra: AURASTAY-QR");
     private ElementReference _previewElement;
     private string _previewChannel = "admin", _contactTab = "login";
     private string BubbleColor { get => _draft.NeutralBubbles ? "neutral" : "primary"; set => _draft.NeutralBubbles = value == "neutral"; }
     private string LiveLogo => PreviewUrl(LogoVariant.Wide) ?? _brand?.Wide?.Url ?? "/assets/images/brand-logos/desktop-logo.svg";
-    private string MonochromeLogo => _draft.AutoMonochrome ? LiveLogo : _draft.MonochromeLogo ?? LiveLogo;
+    private string MonochromeLogo => _draft.AutoMonochrome ? _brand?.Square?.Url ?? LiveLogo : _draft.MonochromeLogo ?? LiveLogo;
     private static readonly (string Name, string ShortName, string Color)[] Presets =
     [
         ("AuraStay Teal", "AuraStay", "#0F766E"), ("Bosque Cabañas", "Bosque", "#2E5A44"),
@@ -26,13 +34,35 @@ public partial class Appearance
     private static readonly (string Label, string Url)[] Covers = [("Resort / Playa", "/assets/images/aurastay/auth-resort.webp"), ("Cabañas / Bosque", "/assets/images/aurastay/brand-forest.svg"), ("Boutique / Arquitectura", "/assets/images/aurastay/brand-boutique.svg")];
     private void OnNativeColor(ChangeEventArgs args) => _color = args.Value?.ToString() ?? _color;
     private void SetPreviewChannel(string channel) => _previewChannel = channel;
-    private void SetTicketWidth(int width) => _draft.TicketWidth = width;
+    private void SetTicketWidth(int width) { if (!_busy && _brand?.CanEdit == true) _draft.TicketWidth = width; }
     private void SetContactTab(string tab) { _contactTab = tab; _previewChannel = tab; }
     private void SampleAction() => _notice = "Esta muestra permite revisar tu marca. Los botones operativos se usan en la pantalla correspondiente.";
-    private void SaveTouchpoints()
+    private async Task SaveTouchpoints()
     {
         if (_busy || _brand?.CanEdit != true) return;
-        _notice = "Puntos de contacto guardados en esta vista. Se conservan mientras permanezcas aquí; todavía no se publican en los canales reales.";
+        await ChangeAsync(async () =>
+        {
+            var error = await Store.SaveStudioAsync(_draft.ToSettings());
+            if (error is not null) return error;
+            _studio = await Store.GetStudioAsync();
+            _draft = BrandStudioDraft.FromStudio(_studio);
+            await Js.InvokeVoidAsync("interop.setCssVariable", "--brand-radius", $"{_draft.Radius}px");
+            await Js.InvokeVoidAsync("interop.setCssVariable", "--brand-font-heading", _draft.TitleFont);
+            await Js.InvokeVoidAsync("interop.setCssVariable", "--brand-font-body", _draft.BodyFont);
+            return null;
+        }, "Ajustes de marca guardados para el negocio.");
+    }
+    private void SelectCover(string url)
+    {
+        if (_busy || _brand?.CanEdit != true) return;
+        _draft.CoverKey = BrandDefaults.Covers.First(x => x.Value == url).Key;
+        _draft.Cover = url;
+    }
+    private void SelectCustomCover()
+    {
+        if (_busy || _brand?.CanEdit != true || _studio?.Cover is null) return;
+        _draft.CoverKey = BrandDefaults.CustomCover;
+        _draft.Cover = _studio.Cover.Url;
     }
     private async Task ShowContactPreviewAsync()
     {
@@ -41,32 +71,50 @@ public partial class Appearance
     }
     private async Task SelectMonochromeAsync(InputFileChangeEventArgs args)
     {
-        var url = await ReadLocalImageAsync(args.File, BrandRules.MaxLogoBytes, true);
-        if (url is not null) _draft.MonochromeLogo = url;
+        await UploadAssetAsync(LogoVariant.Monochrome, args.File);
     }
     private async Task SelectCoverAsync(InputFileChangeEventArgs args)
     {
-        var url = await ReadLocalImageAsync(args.File, 4 * BrandRules.MaxLogoBytes, false);
-        if (url is not null) { _draft.Cover = url; _previewChannel = "login"; }
+        await UploadAssetAsync(LogoVariant.Cover, args.File);
+        _previewChannel = "login";
     }
-    private async Task<string?> ReadLocalImageAsync(IBrowserFile file, int limit, bool pngOnly)
+    private async Task UploadAssetAsync(LogoVariant variant, IBrowserFile file)
     {
-        if (_busy || _brand?.CanEdit != true) return null;
-        _busy = true; _error = null; _notice = null;
-        try
+        if (_busy || _brand?.CanEdit != true) return;
+        var limit = variant == LogoVariant.Cover ? BrandDefaults.MaxCoverBytes : BrandRules.MaxLogoBytes;
+        if (file.Size > limit) { _error = $"La imagen supera el límite de {limit / BrandRules.MaxLogoBytes} MB."; return; }
+        await ChangeAsync(async () =>
         {
-            if (file.Size > limit) { _error = $"La imagen supera el límite de {limit / BrandRules.MaxLogoBytes} MB."; return null; }
             await using var stream = file.OpenReadStream(limit + 1);
-            using var buffer = new MemoryStream();
-            await stream.CopyToAsync(buffer);
-            var bytes = buffer.ToArray();
-            var type = BrandRules.DetectImageType(bytes);
-            if (bytes.Length > limit || type is null || (pngOnly && type != "image/png"))
-            { _error = pngOnly ? "La versión monocromática debe ser una imagen PNG de hasta 1 MB." : "La portada debe ser una imagen PNG, JPG o WebP de hasta 4 MB."; return null; }
-            return $"data:{type};base64,{Convert.ToBase64String(bytes)}";
+            var error = await Store.UploadLogoAsync(variant, stream);
+            if (error is null) await RefreshAssetAsync(variant);
+            return error;
+        }, "Imagen guardada para el negocio.");
+    }
+    private async Task RemoveAssetAsync(LogoVariant variant)
+    {
+        if (_busy || _brand?.CanEdit != true) return;
+        await ChangeAsync(async () =>
+        {
+            var error = await Store.RemoveLogoAsync(variant);
+            if (error is null) await RefreshAssetAsync(variant);
+            return error;
+        }, "Imagen retirada del negocio.");
+    }
+    private async Task RefreshAssetAsync(LogoVariant variant)
+    {
+        // La subida cambia solo su selección; conserva los demás cambios del borrador.
+        _studio = await Store.GetStudioAsync();
+        if (variant == LogoVariant.Cover)
+        {
+            _draft.CoverKey = _studio.Settings.LoginCover;
+            _draft.Cover = BrandDefaults.CoverUrl(_draft.CoverKey, _studio.Cover?.Url);
         }
-        catch (Exception) { _error = "No se pudo leer la imagen. Vuelve a seleccionarla."; return null; }
-        finally { _busy = false; }
+        else
+        {
+            _draft.AutoMonochrome = _studio.Settings.AutoMonochrome;
+            _draft.MonochromeLogo = _studio.Monochrome?.Url;
+        }
     }
     private Branding? _brand;
     private string _color = BrandRules.AuraStayColor;
@@ -83,7 +131,14 @@ public partial class Appearance
     {
         if (_busy) return;
         _busy = true; _error = null;
-        try { _brand = await Store.GetAsync(); _color = _brand.EffectiveColor; }
+        try
+        {
+            var brand = await Store.GetAsync();
+            var studio = await Store.GetStudioAsync();
+            _brand = brand; _studio = studio; _color = brand.EffectiveColor;
+            _draft = BrandStudioDraft.FromStudio(studio);
+            if (BrandTenant.PropertyId is { } id) _squareImage = await BrandCache.ImageAsync(id, LogoVariant.Square);
+        }
         catch (Exception) { _error = "No se pudo cargar la apariencia. Vuelve a intentarlo."; }
         finally { _busy = false; }
     }
@@ -146,7 +201,12 @@ public partial class Appearance
         try
         {
             _error = await action();
-            if (_error is null) { _brand = await Store.GetAsync(); _notice = notice; }
+            if (_error is null)
+            {
+                _brand = await Store.GetAsync();
+                if (BrandTenant.PropertyId is { } id) _squareImage = await BrandCache.ImageAsync(id, LogoVariant.Square);
+                _notice = notice;
+            }
         }
         catch (Exception) { _error = "No se pudo completar el cambio. Vuelve a intentarlo."; }
         finally { _busy = false; }

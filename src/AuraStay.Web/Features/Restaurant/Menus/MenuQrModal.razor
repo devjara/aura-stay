@@ -1,11 +1,17 @@
+@using AuraStay.Web.Features.Configuration.Appearance
+@using AuraStay.Web.Features.Configuration.Appearance.Models
 @using AuraStay.Web.Common.Ui
+@using AuraStay.Web.Features.Configuration.Appearance.Services
 @inject NavigationManager Nav
+@inject BrandQrService Qr
 
 @*
     El código QR de la carta, para imprimir y poner en las mesas o en las
     habitaciones.
 
-    Lo genera QRCoder y lleva a /menu/{id}, la carta pública que sirve esta
+    Lo genera BrandQrService (sobre QRCoder), con el color y el logo del
+    negocio, en SVG: se ve nítido en pantalla y en la imprenta, y lleva el logo
+    dentro. Lleva a /menu/{id}, la carta pública que sirve esta
     misma aplicación: estática, sin sesión, con los platillos disponibles hoy
     según la base. La dirección se arma con la raíz del sitio que se está
     usando, así que en producción el QR apunta al dominio de producción sin
@@ -38,8 +44,8 @@
                 <div class="modal-body text-center">
 
                     <div class="menu-qr-preview mb-3"><span class="text-muted fs-11 d-block mb-2">ESCANEA PARA VER LA CARTA</span><h5 class="mb-3">@venue.Name</h5>
-                    <img src="@_qr" width="240" height="240" class="p-2 bg-white"
-                         alt="Código QR que abre la carta de @venue.Name" />
+                    <BrandQrFrame Text="@Brand.Settings.QrFrameText"><img src="@_qr" width="240" height="240" class="p-2 bg-white"
+                         alt="Código QR que abre la carta de @venue.Name" /></BrandQrFrame>
                     <span class="text-muted fs-12 d-block mt-2">Carta digital · AuraStay</span></div>
 
                     <p class="fs-12 text-muted mb-2">
@@ -83,7 +89,7 @@
 
                 <div class="modal-footer justify-content-between">
                     <a class="btn btn-primary btn-sm" href="@_qr" download="@FileName(venue)">
-                        <i class="ti ti-download me-1"></i>Descargar PNG
+                        <i class="ti ti-download me-1"></i>Descargar SVG
                     </a>
 
                     <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">
@@ -96,6 +102,7 @@
 }
 
 @code {
+    [Parameter] public BrandSnapshot Brand { get; set; } = BrandSnapshot.None;
     [Parameter]
     public bool IsOpen { get; set; }
 
@@ -116,13 +123,13 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        // Se genera una vez por restaurante: el PNG no cambia mientras no
+        // Se genera una vez por restaurante: el QR no cambia mientras no
         // cambie la dirección, y regenerarlo en cada render no aporta nada.
         if (Venue is { } venue && venue.Id != _rendered)
         {
             _rendered = venue.Id;
             _url = Nav.ToAbsoluteUri(MenuQr.PathFor(venue.Id)).ToString();
-            _qr = MenuQr.PngDataUri(_url);
+            _qr = BrandQr.DataUri(await Qr.SvgAsync(_url, QrMedium.Screen, $"Código QR que abre la carta de {venue.Name}"));
             _isLocal = new Uri(_url).IsLoopback;
         }
 
@@ -139,7 +146,7 @@
 
     protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
 
-    /// <summary>«qr-carta-brasa-mar.png»: el nombre con que lo recibe la imprenta.</summary>
+    /// <summary>«qr-carta-brasa-mar.svg»: el nombre con que lo recibe la imprenta.</summary>
     private static string FileName(Venue venue)
     {
         var slug = new string([.. venue.Name.ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD)
@@ -148,6 +155,6 @@
         while (slug.Contains("--"))
             slug = slug.Replace("--", "-");
 
-        return $"qr-carta-{(slug.Length == 0 ? "restaurante" : slug)}.png";
+        return $"qr-carta-{(slug.Length == 0 ? "restaurante" : slug)}.svg";
     }
 }

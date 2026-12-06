@@ -1,3 +1,5 @@
+@using AuraStay.Web.Features.Configuration.Appearance
+@using AuraStay.Web.Features.Configuration.Appearance.Models
 @using AuraStay.Web.Common.Ui
 @inject IJSRuntime Js
 
@@ -8,9 +10,9 @@
    para decidir qué imprimir. Por eso el conmutador 58 | 80 cambia el ancho de
    verdad y el contenido se reacomoda solo.
 
-   El QR es un dibujo, no un código que se pueda escanear. Se explica abajo,
-   igual que en el QR de la carta: un comprobante con un QR que no decodifica,
-   impreso y entregado, es peor que uno sin QR. *@
+   El QR lleva el folio y lo genera el servidor (BrandQrCode), con el logo del
+   negocio en el centro y a una tinta, para la térmica. Un lector QR en el
+   mostrador escribe el folio como un teclado. *@
 
 @if (_overlay.IsMounted && Ticket is { } ticket)
 {
@@ -33,11 +35,11 @@
                         <div class="btn-group btn-group-sm" role="group" aria-label="Ancho del papel">
                             <button type="button"
                                     class="btn @(_width == 58 ? "btn-primary" : "btn-light")"
-                                    aria-pressed="@(_width == 58)"
+                                    aria-pressed="@((_width == 58) ? "true" : "false")"
                                     @onclick="() => _width = 58">58 mm</button>
                             <button type="button"
                                     class="btn @(_width == 80 ? "btn-primary" : "btn-light")"
-                                    aria-pressed="@(_width == 80)"
+                                    aria-pressed="@((_width == 80) ? "true" : "false")"
                                     @onclick="() => _width = 80">80 mm</button>
                         </div>
 
@@ -50,7 +52,7 @@
                     <div class="thermal-ticket @(_width == 58 ? "thermal-58" : "thermal-80")">
 
                         <div class="text-center">
-                            <div style="font-size: .875rem; font-weight: 700; letter-spacing: .08em;">AURASTAY</div>
+                            <BrandTicketHeader Brand="Brand" />
                             <div>Guardaequipaje</div>
                         </div>
 
@@ -97,20 +99,11 @@
                         <div class="thermal-rule"></div>
 
                         <div class="text-center">
-                            @* El QR va en SVG y sin dependencias, como pide el resto
-                               del panel: el mostrador no puede quedarse sin
-                               comprobante porque no cargue un paquete. *@
-                            <svg viewBox="0 0 @Modules @Modules" role="img"
-                                 aria-label="Representación del código QR del folio @ticket.Code"
-                                 style="width: @(_width == 58 ? "30mm" : "38mm"); height: auto; image-rendering: pixelated;">
-                                <rect width="@Modules" height="@Modules" fill="#fff"></rect>
-
-                                @foreach (var cell in Cells(ticket.Code))
-                                {
-                                    <rect x="@cell.X" y="@cell.Y" width="1" height="1" fill="#111"
-                                          @key="cell"></rect>
-                                }
-                            </svg>
+                            <BrandQrFrame Text="@Brand.Settings.QrFrameText"><AuraStay.Web.Features.Configuration.Appearance.BrandQrCode
+                                Payload="@ticket.Code"
+                                Medium="AuraStay.Web.Features.Configuration.Appearance.Services.QrMedium.Thermal"
+                                AriaLabel="@($"Código QR del folio {ticket.Code}")"
+                                Style="@($"width: {(_width == 58 ? "30mm" : "38mm")}; margin: 0 auto;")" /></BrandQrFrame>
 
                             <div style="margin-top: .25rem;">@ticket.Code</div>
                             <div>Presenta este codigo para retirar</div>
@@ -120,18 +113,10 @@
 
                         <div class="text-center">
                             <div>@ticket.PieceCount bultos recibidos</div>
-                            <div>Conserve este comprobante</div>
+                            <div>Conserve este comprobante</div><BrandTicketFooter Text="@Brand.Settings.TicketFooter" />
                         </div>
                     </div>
 
-                    <div class="alert alert-warning py-2 fs-12 mt-3 mb-0" role="alert">
-                        <i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>
-                        <b>El QR todavía no se puede escanear.</b> Es el dibujo del
-                        formato, no un código real: para que decodifique hace falta
-                        el generador y una dirección pública que resuelva el folio.
-                        El código <span class="font-monospace">@ticket.Code</span> impreso
-                        debajo sí sirve, y es lo que se teclea en la consola del mostrador.
-                    </div>
                 </div>
 
                 <div class="modal-footer justify-content-between">
@@ -156,8 +141,7 @@
 }
 
 @code {
-    /// <summary>Lado del dibujo del QR, en módulos. 21 es el de una versión 1.</summary>
-    private const int Modules = 21;
+    [Parameter] public BrandSnapshot Brand { get; set; } = BrandSnapshot.None;
 
     [Parameter]
     public bool IsOpen { get; set; }
@@ -188,6 +172,7 @@
         {
             if (!_overlay.IsMounted)
             {
+                _width = Brand.Settings.TicketWidthMm;
                 _copied = false;
                 _overlay.RequestOpen();
             }
@@ -211,88 +196,5 @@
             return;
 
         _copied = await Js.InvokeAsync<bool>("auraStayCopyText", Receipt(ticket));
-    }
-
-    /// <summary>Un módulo negro del dibujo.</summary>
-    private readonly record struct Cell(int X, int Y);
-
-    /// <summary>
-    /// Dibuja algo con forma de QR a partir del folio.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Los tres cuadros de las esquinas se dibujan de verdad, porque son lo
-    /// que hace que la vista previa se lea como un QR de un vistazo. El resto
-    /// es ruido derivado del folio: no codifica nada, pero es
-    /// <b>determinista</b>, así que el mismo folio dibuja siempre el mismo
-    /// patrón y la vista previa no parpadea en cada repintado.
-    /// </para>
-    /// <para>
-    /// Un generador de verdad es Reed-Solomon, enmascarado y bits de formato;
-    /// cabe hacerlo, pero un QR mal generado decodifica a basura, que es peor
-    /// que uno que admite no serlo. Está anotado en la bitácora.
-    /// </para>
-    /// </remarks>
-    private static IEnumerable<Cell> Cells(string code)
-    {
-        var seed = code.Aggregate(17, (acc, c) => unchecked(acc * 31 + c));
-        var random = new Random(seed);
-
-        for (var y = 0; y < Modules; y++)
-        {
-            for (var x = 0; x < Modules; x++)
-            {
-                if (IsFinder(x, y, out var filled))
-                {
-                    if (filled)
-                        yield return new Cell(x, y);
-
-                    continue;
-                }
-
-                // Las bandas de sincronía de la fila y columna 6, que también
-                // son parte de lo que la vista reconoce como un QR.
-                if (x == 6 || y == 6)
-                {
-                    if ((x + y) % 2 == 0)
-                        yield return new Cell(x, y);
-
-                    continue;
-                }
-
-                if (random.Next(100) < 46)
-                    yield return new Cell(x, y);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Si la celda cae en uno de los tres cuadros de esquina, y si va pintada.
-    /// </summary>
-    private static bool IsFinder(int x, int y, out bool filled)
-    {
-        filled = false;
-
-        foreach (var (ox, oy) in new[] { (0, 0), (Modules - 7, 0), (0, Modules - 7) })
-        {
-            var dx = x - ox;
-            var dy = y - oy;
-
-            // El cuadro ocupa 7×7 y deja un módulo blanco de separación.
-            if (dx < -1 || dx > 7 || dy < -1 || dy > 7)
-                continue;
-
-            if (dx < 0 || dx > 6 || dy < 0 || dy > 6)
-                return true;
-
-            var ring = Math.Max(Math.Abs(dx - 3), Math.Abs(dy - 3));
-
-            // Anillos 3 y 1 negros, 2 blanco, y el centro 3×3 negro.
-            filled = ring != 2;
-
-            return true;
-        }
-
-        return false;
     }
 }

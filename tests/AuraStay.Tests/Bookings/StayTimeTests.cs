@@ -25,12 +25,12 @@ namespace AuraStay.Tests.Bookings;
 /// </remarks>
 public class StayTimeTests
 {
-    private static readonly StayTimes Casa = new(new TimeOnly(15, 0), new TimeOnly(11, 0));
+    private static readonly StayTimes HouseTimes = new(new TimeOnly(15, 0), new TimeOnly(11, 0));
 
     [Fact]
     public void Without_an_agreed_time_the_house_time_applies()
     {
-        var model = BookingMapping.ToModel(Fila(checkIn: null, checkOut: null), promo: null, 0.16m, Casa);
+        var model = BookingMapping.ToModel(CreateBookingRow(checkIn: null, checkOut: null), promo: null, 0.16m, HouseTimes);
 
         Assert.Null(model.CheckInTime);
         Assert.Null(model.CheckOutTime);
@@ -43,7 +43,7 @@ public class StayTimeTests
     public void An_agreed_time_beats_the_house_time()
     {
         var model = BookingMapping.ToModel(
-            Fila(checkIn: new TimeOnly(11, 30), checkOut: null), promo: null, 0.16m, Casa);
+            CreateBookingRow(checkIn: new TimeOnly(11, 30), checkOut: null), promo: null, 0.16m, HouseTimes);
 
         Assert.Equal(new TimeOnly(11, 30), model.EffectiveCheckInTime);
 
@@ -59,18 +59,18 @@ public class StayTimeTests
     [Fact]
     public void Changing_the_house_schedule_moves_only_those_who_did_not_agree_one()
     {
-        var row = Fila(checkIn: null, checkOut: null);
-        var pactada = Fila(checkIn: new TimeOnly(11, 30), checkOut: null);
+        var row = CreateBookingRow(checkIn: null, checkOut: null);
+        var agreedBooking = CreateBookingRow(checkIn: new TimeOnly(11, 30), checkOut: null);
 
-        var nueva = new StayTimes(new TimeOnly(16, 0), new TimeOnly(10, 0));
+        var updatedTimes = new StayTimes(new TimeOnly(16, 0), new TimeOnly(10, 0));
 
         Assert.Equal(
             new TimeOnly(16, 0),
-            BookingMapping.ToModel(row, promo: null, 0.16m, nueva).EffectiveCheckInTime);
+            BookingMapping.ToModel(row, promo: null, 0.16m, updatedTimes).EffectiveCheckInTime);
 
         Assert.Equal(
             new TimeOnly(11, 30),
-            BookingMapping.ToModel(pactada, promo: null, 0.16m, nueva).EffectiveCheckInTime);
+            BookingMapping.ToModel(agreedBooking, promo: null, 0.16m, updatedTimes).EffectiveCheckInTime);
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ public class StayTimeTests
     [Fact]
     public void Without_a_house_schedule_it_falls_back_to_the_reference()
     {
-        var model = BookingMapping.ToModel(Fila(checkIn: null, checkOut: null), promo: null, 0.16m);
+        var model = BookingMapping.ToModel(CreateBookingRow(checkIn: null, checkOut: null), promo: null, 0.16m);
 
         Assert.Equal(StayTimes.Fallback.CheckIn, model.EffectiveCheckInTime);
         Assert.NotEqual(default, model.EffectiveCheckInTime);
@@ -106,7 +106,7 @@ public class StayTimeTests
     public void The_display_format_is_24_hour_with_two_digits(int hour, int minute, string expected) =>
         Assert.Equal(expected, StayTimes.Format(new TimeOnly(hour, minute)));
 
-    private static E.Booking Fila(TimeOnly? checkIn, TimeOnly? checkOut)
+    private static E.Booking CreateBookingRow(TimeOnly? checkIn, TimeOnly? checkOut)
     {
         var from = new DateOnly(2026, 3, 10);
 

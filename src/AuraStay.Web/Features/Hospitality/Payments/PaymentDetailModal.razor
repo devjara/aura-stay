@@ -1,3 +1,5 @@
+@using AuraStay.Web.Features.Configuration.Appearance
+@using AuraStay.Web.Features.Configuration.Appearance.Models
 ﻿@using AuraStay.Web.Common.Ui
 @inject IJSRuntime Js
 
@@ -27,7 +29,7 @@
                             @onclick="OnClose"></button>
                 </div>
 
-                <div class="modal-body">
+                <div class="modal-body brand-payment-receipt" style="@($"--receipt-width:{Brand.Settings.TicketWidthMm}mm")"><BrandTicketHeader Brand="Brand" />
 
                     @* Importe y estado arriba y en grande: son las dos cosas
                        que se vienen a comprobar, y así el recibo impreso las
@@ -114,7 +116,7 @@
                         <dd class="col-7 text-muted fs-11">
                             @m.PaidAtUtc.ToString("yyyy-MM-dd HH:mm:ss")
                         </dd>
-                    </dl>
+                    </dl><BrandTicketFooter Text="@Brand.Settings.TicketFooter" />
                 </div>
 
                 <div class="modal-footer">
@@ -129,6 +131,7 @@
 }
 
 @code {
+    [Parameter] public BrandSnapshot Brand { get; set; } = BrandSnapshot.None;
     [Parameter]
     public bool IsOpen { get; set; }
 

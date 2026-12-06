@@ -4,6 +4,7 @@ using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Persistence.Seed;
 using AuraStay.Web.Common.Security;
+using AuraStay.Web.Features.Configuration.Appearance.Models;
 using AuraStay.Web.Features.Configuration.Appearance.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -222,6 +223,253 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
 
         Assert.Same(Web.Features.Configuration.Appearance.Models.BrandSnapshot.None, await broken.ForAsync(Guid.NewGuid()));
         Assert.Same(Web.Features.Configuration.Appearance.Models.BrandSnapshot.None, await broken.ForAsync(null));
+    }
+
+    // ───────────────────── Centro de Marca: ajustes ─────────────────────
+
+    private static BrandStudioSettings Custom => BrandDefaults.Settings with
+    {
+        Radius = 14,
+        Typography = "editorial",
+        LoginCover = "forest",
+        LoginTitle = "  Bienvenidos al bosque  ",
+        PortalWelcome = "Pide tu PIN en recepción.",
+        PortalNeutralBubbles = true,
+        TicketBusinessName = "Cabañas del Lago",
+        TicketContact = "Km 4 carretera al lago · Tel. 55 1234 5678",
+        TicketFooter = "Red: Lago_Huespedes\r\n¡Gracias!",
+        TicketWidthMm = 58,
+        QrUseBrandColor = false,
+        QrFrameText = "Escanea para ver la carta"
+    };
+
+    /// <summary>
+    /// Sin nada guardado se ven los de AuraStay. Guardados, vuelven igual al
+    /// leer, recortados y con un solo tipo de salto de línea, y la bitácora
+    /// dice qué bloques cambiaron.
+    /// </summary>
+    [Fact]
+    public async Task Studio_settings_start_as_defaults_and_round_trip()
+    {
+        await WithPropertyAsync(async propertyId =>
+        {
+            var service = Service(propertyId);
+
+            var fresh = await service.GetStudioAsync();
+            Assert.Equal(BrandDefaults.Settings, fresh.Settings);
+            Assert.Null(fresh.UpdatedAtUtc);
+            Assert.Equal("Marca de prueba", fresh.PropertyName);
+            Assert.True(fresh.CanEdit);
+
+            Assert.Null(await service.SaveStudioAsync(Custom));
+
+            var saved = await service.GetStudioAsync();
+            Assert.Equal(Custom with { LoginTitle = "Bienvenidos al bosque", TicketFooter = "Red: Lago_Huespedes\n¡Gracias!" }, saved.Settings);
+            Assert.Equal(Now.UtcDateTime, saved.UpdatedAtUtc);
+
+            await using var db = database.CreateContext();
+            var action = await db.AuditEntries.IgnoreQueryFilters()
+                .Where(a => a.PropertyId == propertyId)
+                .Select(a => a.Action)
+                .SingleAsync();
+            Assert.Equal("Cambió la marca del negocio: estilo, login, portal, ticket, códigos QR", action);
+        });
+    }
+
+    /// <summary>
+    /// Un valor fuera de lista o un texto de más rechaza el guardado entero:
+    /// no queda nada a medias.
+    /// </summary>
+    [Theory]
+    [InlineData("radius")]
+    [InlineData("typography")]
+    [InlineData("cover")]
+    [InlineData("width")]
+    [InlineData("title")]
+    [InlineData("control")]
+    public async Task An_invalid_value_saves_nothing(string broken)
+    {
+        await WithPropertyAsync(async propertyId =>
+        {
+            var service = Service(propertyId);
+            var input = broken switch
+            {
+                "radius" => Custom with { Radius = 5 },
+                "typography" => Custom with { Typography = "comic-sans" },
+                "cover" => Custom with { LoginCover = "/etc/passwd" },
+                "width" => Custom with { TicketWidthMm = 110 },
+                "title" => Custom with { LoginTitle = new string('a', BrandDefaults.TitleMax + 1) },
+                _ => Custom with { TicketBusinessName = "Cabañas\u0007" }
+            };
+
+            Assert.NotNull(await service.SaveStudioAsync(input));
+
+            var studio = await service.GetStudioAsync();
+            Assert.Equal(BrandDefaults.Settings, studio.Settings);
+            Assert.Null(studio.UpdatedAtUtc);
+        });
+    }
+
+    /// <summary>
+    /// Guardar los ajustes no toca el color ni los logos, que tienen sus
+    /// propias operaciones.
+    /// </summary>
+    [Fact]
+    public async Task Saving_the_studio_keeps_color_and_logos()
+    {
+        await WithPropertyAsync(async propertyId =>
+        {
+            var service = Service(propertyId);
+            Assert.Null(await service.SaveColorAsync("#2E5A44"));
+            Assert.Null(await service.UploadLogoAsync(LogoVariant.Square, new MemoryStream(BrandRulesTests.Png)));
+
+            Assert.Null(await service.SaveStudioAsync(Custom));
+            Assert.Null(await service.SaveStudioAsync(Custom with { Radius = 2 }));
+
+            var brand = await service.GetAsync();
+            Assert.Equal("#2E5A44", brand.Color);
+            Assert.NotNull(brand.Square);
+        });
+    }
+
+    /// <summary>
+    /// La portada propia se elige al subirla y no antes; quitarla vuelve a la
+    /// de AuraStay. Pesa hasta 4 MB, no 1 como un logo.
+    /// </summary>
+    [Fact]
+    public async Task The_custom_cover_is_chosen_on_upload_and_dropped_on_removal()
+    {
+        await WithPropertyAsync(async propertyId =>
+        {
+            var service = Service(propertyId);
+
+            Assert.Equal("Sube primero la portada propia.",
+                await service.SaveStudioAsync(Custom with { LoginCover = BrandDefaults.CustomCover }));
+
+            var photo = new byte[2 * 1_048_576];
+            BrandRulesTests.Png.CopyTo(photo, 0);
+            Assert.Null(await service.UploadLogoAsync(LogoVariant.Cover, new MemoryStream(photo)));
+
+            var studio = await service.GetStudioAsync();
+            Assert.Equal(BrandDefaults.CustomCover, studio.Settings.LoginCover);
+            Assert.StartsWith($"/branding/{propertyId}/logo/cover?v=", studio.Cover!.Url);
+
+            await using (var db = database.CreateContext())
+            {
+                var brand = await BrandingCache.LoadAsync(db, propertyId);
+                Assert.Equal(studio.Cover.Url, brand.LoginCoverUrl);
+            }
+
+            Assert.Null(await service.RemoveLogoAsync(LogoVariant.Cover));
+            Assert.Equal("resort", (await service.GetStudioAsync()).Settings.LoginCover);
+
+            var tooBig = new byte[BrandDefaults.MaxCoverBytes + 1];
+            BrandRulesTests.Png.CopyTo(tooBig, 0);
+            Assert.NotNull(await service.UploadLogoAsync(LogoVariant.Cover, new MemoryStream(tooBig)));
+        });
+    }
+
+    /// <summary>
+    /// El monocromático propio solo en PNG. Subirlo apaga el automático y
+    /// quitarlo lo vuelve a encender; sin él, no se puede apagar.
+    /// </summary>
+    [Fact]
+    public async Task The_monochrome_logo_is_png_only_and_switches_auto_mode()
+    {
+        await WithPropertyAsync(async propertyId =>
+        {
+            var service = Service(propertyId);
+            byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+
+            Assert.NotNull(await service.SaveStudioAsync(Custom with { AutoMonochrome = false }));
+            Assert.Equal("La versión monocromática tiene que ser una imagen PNG.",
+                await service.UploadLogoAsync(LogoVariant.Monochrome, new MemoryStream(jpeg)));
+
+            Assert.Null(await service.UploadLogoAsync(LogoVariant.Monochrome, new MemoryStream(BrandRulesTests.Png)));
+            Assert.False((await service.GetStudioAsync()).Settings.AutoMonochrome);
+
+            await using (var db = database.CreateContext())
+            {
+                var brand = await BrandingCache.LoadAsync(db, propertyId);
+                Assert.Equal(brand.MonochromeLogoUrl, brand.ThermalLogoUrl);
+                Assert.False(brand.ThermalLogoNeedsFilter);
+            }
+
+            Assert.Null(await service.RemoveLogoAsync(LogoVariant.Monochrome));
+            Assert.True((await service.GetStudioAsync()).Settings.AutoMonochrome);
+        });
+    }
+
+    /// <summary>Sin permiso de editar, los ajustes tampoco cambian.</summary>
+    [Fact]
+    public async Task Without_edit_permission_the_studio_does_not_change()
+    {
+        await WithPropertyAsync(async propertyId =>
+        {
+            var service = Service(propertyId, Anonymous);
+
+            Assert.Equal(BrandingService.NoEditMessage, await service.SaveStudioAsync(Custom));
+            Assert.Equal(BrandingService.NoEditMessage,
+                await service.UploadLogoAsync(LogoVariant.Cover, new MemoryStream(BrandRulesTests.Png)));
+
+            var studio = await service.GetStudioAsync();
+            Assert.False(studio.CanEdit);
+            Assert.Equal(BrandDefaults.Settings, studio.Settings);
+        });
+    }
+
+    /// <summary>
+    /// Lo que pintan las páginas: las variables de radio y tipografía, el
+    /// nombre del ticket (el de la propiedad si va vacío) y el favicon.
+    /// </summary>
+    [Fact]
+    public async Task The_snapshot_carries_the_studio_for_every_channel()
+    {
+        await WithPropertyAsync(async propertyId =>
+        {
+            var service = Service(propertyId);
+            Assert.Null(await service.SaveStudioAsync(Custom with { TicketBusinessName = "" }));
+            Assert.Null(await service.UploadLogoAsync(LogoVariant.Square, new MemoryStream(BrandRulesTests.Png)));
+
+            await using var db = database.CreateContext();
+            var brand = await BrandingCache.LoadAsync(db, propertyId);
+
+            Assert.Equal(14, brand.Settings.Radius);
+            Assert.Contains("--brand-radius: 14px;", brand.CssVariables);
+            Assert.Contains("--brand-font-heading: Georgia", brand.CssVariables);
+            Assert.Equal("Marca de prueba", brand.TicketBusinessName);
+            Assert.Equal(brand.SquareLogoUrl, brand.FaviconUrl);
+            Assert.Equal(BrandDefaults.Covers["forest"], brand.LoginCoverUrl);
+        });
+    }
+
+    /// <summary>
+    /// El login sin sesión toma la marca de la única propiedad activa. Con
+    /// dos activas no hay forma de saber cuál: ninguna, y sale AuraStay.
+    /// </summary>
+    [Fact]
+    public async Task The_login_brand_is_the_only_active_property_or_none()
+    {
+        await WithPropertyAsync(async propertyId =>
+        {
+            await using var db = database.CreateContext();
+
+            // La semilla ya tiene su propiedad activa: con la de la prueba son dos.
+            Assert.Null(await BrandingCache.SingleActivePropertyAsync(db));
+
+            var others = await db.Properties.IgnoreQueryFilters()
+                .Where(p => p.Id != propertyId && p.IsActive)
+                .Select(p => p.Id)
+                .ToListAsync();
+
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await db.Properties.IgnoreQueryFilters().Where(p => others.Contains(p.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.IsActive, false));
+
+            Assert.Equal(propertyId, await BrandingCache.SingleActivePropertyAsync(db));
+
+            await tx.RollbackAsync();
+        });
     }
 
     // ──────────────────────────── apoyo ────────────────────────────

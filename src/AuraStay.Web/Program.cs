@@ -353,6 +353,9 @@ builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Bookings.Services.A
 builder.Services.AddSingleton<AuraStay.Web.Features.Configuration.Appearance.Services.BrandingCache>();
 builder.Services.AddScoped<AuraStay.Web.Features.Configuration.Appearance.Services.BrandingService>();
 
+// La pieza única de los QR con la marca: carta, placas, etiquetas y tickets.
+builder.Services.AddScoped<AuraStay.Web.Features.Configuration.Appearance.Services.BrandQrService>();
+
 // Metas del personal en `ops.StaffGoals`: almacén con contexto propio por
 // operación, servicio con sesión y permisos, y el estado de la pantalla.
 builder.Services.AddScoped<StaffGoalStore>();

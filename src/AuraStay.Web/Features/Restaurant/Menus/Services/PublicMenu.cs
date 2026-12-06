@@ -1,7 +1,6 @@
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
 using Microsoft.EntityFrameworkCore;
-using QRCoder;
 
 namespace AuraStay.Web.Features.Restaurant.Menus.Services;
 
@@ -102,7 +101,7 @@ public static class MenuPdfEndpoint
 }
 
 /// <summary>
-/// El código QR de la carta, generado con QRCoder.
+/// Las direcciones de la carta pública: la que lleva su QR y la de su PDF.
 /// </summary>
 public static class MenuQr
 {
@@ -112,21 +111,6 @@ public static class MenuQr
     /// <summary>La ruta del PDF de la carta, desde la raíz del sitio.</summary>
     public static string PdfPathFor(Guid venueId) => $"/menu/{venueId}/pdf";
 
-    /// <summary>
-    /// El QR de una dirección como PNG en <c>data:</c>, listo para un
-    /// <c>&lt;img&gt;</c> y para descargarlo.
-    /// </summary>
-    /// <remarks>
-    /// Corrección de errores nivel Q (25 %): un QR impreso en una mesa se
-    /// mancha y se raya, y con ese margen sigue leyéndose. PNG y no SVG porque
-    /// es lo que cualquier imprenta o editor de diseño acepta sin preguntar.
-    /// </remarks>
-    public static string PngDataUri(string url, int pixelsPerModule = 12)
-    {
-        using var generator = new QRCodeGenerator();
-        using var data = generator.CreateQrCode(url, QRCodeGenerator.ECCLevel.Q);
-        var png = new PngByteQRCode(data).GetGraphic(pixelsPerModule);
-
-        return "data:image/png;base64," + Convert.ToBase64String(png);
-    }
+    // El QR en sí lo arma BrandQrService (Configuración › Apariencia), con la
+    // marca del negocio: es la pieza única de todos los QR del sistema.
 }

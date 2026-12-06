@@ -75,6 +75,72 @@ public class PropertyLogo
     public Guid? UploadedByUserId { get; set; }
 }
 
+/// <summary>
+/// El resto de la marca del negocio: estilo, textos del login, del portal y de
+/// los tickets, y cómo salen sus códigos QR. Una fila por propiedad.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>Sin fila, la marca de AuraStay.</b> Se crea al primer guardado. Los
+/// valores por omisión están en <c>BrandDefaults</c>, no aquí, para que una
+/// propiedad sin fila y una recién guardada sin cambios se vean igual.
+/// </para>
+/// <para>
+/// El color y los logos no están aquí: el color sigue en
+/// <see cref="Property.BrandColor"/> y las imágenes en
+/// <see cref="PropertyLogo"/>. Guardar estos ajustes no los toca.
+/// </para>
+/// </remarks>
+public class PropertyBrandSettings
+{
+    public Guid PropertyId { get; set; }
+
+    /// <summary>Radio de las esquinas en px: 2, 8 o 14.</summary>
+    public byte Radius { get; set; }
+
+    /// <summary><c>modern</c>, <c>editorial</c> o <c>geometric</c>. Fuentes del sistema, nunca externas.</summary>
+    public string Typography { get; set; } = "";
+
+    /// <summary><c>resort</c>, <c>forest</c>, <c>boutique</c> o <c>custom</c> (la imagen propia, en <see cref="PropertyLogo"/>).</summary>
+    public string LoginCover { get; set; } = "";
+
+    public string LoginTitle { get; set; } = "";
+    public string LoginSubtitle { get; set; } = "";
+    public bool LoginShowSignature { get; set; }
+
+    public string PortalWelcome { get; set; } = "";
+    public bool PortalNeutralBubbles { get; set; }
+    public bool PortalShowDirectory { get; set; }
+
+    /// <summary>Vacío = el nombre de la propiedad.</summary>
+    public string TicketBusinessName { get; set; } = "";
+
+    public string TicketContact { get; set; } = "";
+    public string TicketFooter { get; set; } = "";
+    public bool TicketPrintLogo { get; set; }
+
+    /// <summary>58 u 80. Es del negocio; una impresora distinta se resolvería en Dispositivos.</summary>
+    public byte TicketWidthMm { get; set; }
+
+    /// <summary>
+    /// <c>true</c>: la versión a una tinta se saca sola del logo cuadrado.
+    /// <c>false</c>: se usa el PNG propio (<see cref="LogoVariant.Monochrome"/>).
+    /// </summary>
+    public bool AutoMonochrome { get; set; }
+
+    /// <summary>Los módulos del QR con el color del negocio, si contrasta lo suficiente.</summary>
+    public bool QrUseBrandColor { get; set; }
+
+    /// <summary>El logo cuadrado en el centro del QR.</summary>
+    public bool QrShowLogo { get; set; }
+
+    /// <summary>El texto del marco, fuera del patrón. Vacío = sin texto.</summary>
+    public string QrFrameText { get; set; } = "";
+
+    public DateTime UpdatedAtUtc { get; set; }
+    public Guid? UpdatedByUserId { get; set; }
+}
+
 /// <summary>Feature flag por propiedad. Qué módulos se ven en Vyzor y en la API.</summary>
 public class PropertyModule
 {

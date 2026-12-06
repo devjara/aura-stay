@@ -84,27 +84,4 @@ public sealed class LostPropertyTests
         Assert.Equal("Cargador blanco", (await store.FindAsync(item.Code))!.Description);
         Assert.Equal(8, (await store.GetItemsAsync()).Count);
     }
-
-    [Fact]
-    public void Qr_contains_byte_payload_and_quiet_zone()
-    {
-        var cells = PropertyQr.Cells("OP-0112").ToHashSet();
-        Assert.All(cells, x => { Assert.InRange(x.X, 4, 24); Assert.InRange(x.Y, 4, 24); });
-        // Los primeros módulos recorren desde abajo a la derecha y se deshacen con la máscara 0.
-        var bits = new List<int>();
-        for (var y = 20; y >= 9 && bits.Count < 68; y--)
-            for (var x = 20; x >= 19; x--)
-                bits.Add((cells.Contains((x + 4, y + 4)) ^ ((x + y) % 2 == 0)) ? 1 : 0);
-        for (var y = 9; y < 21 && bits.Count < 68; y++)
-            for (var x = 18; x >= 17 && bits.Count < 68; x--)
-                bits.Add((cells.Contains((x + 4, y + 4)) ^ ((x + y) % 2 == 0)) ? 1 : 0);
-        for (var y = 20; y >= 9 && bits.Count < 68; y--)
-            for (var x = 16; x >= 15 && bits.Count < 68; x--)
-                bits.Add((cells.Contains((x + 4, y + 4)) ^ ((x + y) % 2 == 0)) ? 1 : 0);
-        int Read(int start, int count) => bits.Skip(start).Take(count).Aggregate(0, (value, bit) => value * 2 + bit);
-        Assert.Equal(4, Read(0, 4));
-        Assert.Equal(7, Read(4, 8));
-        Assert.Equal("OP-0112", new string(Enumerable.Range(0, 7).Select(i => (char)Read(12 + i * 8, 8)).ToArray()));
-        Assert.Throws<ArgumentException>(() => PropertyQr.Cells(new string('A', 18)));
-    }
 }

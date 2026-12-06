@@ -58,14 +58,51 @@ public sealed class PropertyLogoConfiguration : IEntityTypeConfiguration<Propert
 
         b.ToTable("PropertyLogos", "core", t =>
         {
-            // 1 MB: un logo pesa decenas de KB, y se sirve en cada página.
-            t.HasCheckConstraint("CK_PropertyLogos_Size", "[SizeBytes] > 0 AND [SizeBytes] <= 1048576");
+            // 1 MB: un logo pesa decenas de KB, y se sirve en cada página. La
+            // portada es una foto a pantalla completa: 4 MB.
+            t.HasCheckConstraint("CK_PropertyLogos_Size",
+                "[SizeBytes] > 0 AND ([SizeBytes] <= 1048576 OR ([Variant] = 'cover' AND [SizeBytes] <= 4194304))");
+
+            // El monocromático va a una impresora térmica: solo PNG, que
+            // conserva el fondo transparente.
             t.HasCheckConstraint("CK_PropertyLogos_ContentType",
-                "[ContentType] IN ('image/png', 'image/jpeg', 'image/webp')");
+                "[ContentType] IN ('image/png', 'image/jpeg', 'image/webp') AND ([Variant] <> 'monochrome' OR [ContentType] = 'image/png')");
         });
 
         b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.UploadedByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class PropertyBrandSettingsConfiguration : IEntityTypeConfiguration<PropertyBrandSettings>
+{
+    public void Configure(EntityTypeBuilder<PropertyBrandSettings> b)
+    {
+        b.HasKey(x => x.PropertyId);
+
+        b.Property(x => x.Typography).HasMaxLength(12).IsRequired();
+        b.Property(x => x.LoginCover).HasMaxLength(12).IsRequired();
+        b.Property(x => x.LoginTitle).HasMaxLength(120).IsRequired();
+        b.Property(x => x.LoginSubtitle).HasMaxLength(180).IsRequired();
+        b.Property(x => x.PortalWelcome).HasMaxLength(220).IsRequired();
+        b.Property(x => x.TicketBusinessName).HasMaxLength(80).IsRequired();
+        b.Property(x => x.TicketContact).HasMaxLength(140).IsRequired();
+        b.Property(x => x.TicketFooter).HasMaxLength(240).IsRequired();
+        b.Property(x => x.QrFrameText).HasMaxLength(40).IsRequired();
+        b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
+
+        // Las mismas listas que BrandRules: si alguien escribe a mano en la
+        // base, tampoco pasa un valor que la pantalla no sabría pintar.
+        b.ToTable("PropertyBrandSettings", "core", t =>
+        {
+            t.HasCheckConstraint("CK_PropertyBrandSettings_Radius", "[Radius] IN (2, 8, 14)");
+            t.HasCheckConstraint("CK_PropertyBrandSettings_Typography", "[Typography] IN ('modern', 'editorial', 'geometric')");
+            t.HasCheckConstraint("CK_PropertyBrandSettings_LoginCover", "[LoginCover] IN ('resort', 'forest', 'boutique', 'custom')");
+            t.HasCheckConstraint("CK_PropertyBrandSettings_TicketWidth", "[TicketWidthMm] IN (58, 80)");
+        });
+
+        b.HasOne<Property>().WithOne().HasForeignKey<PropertyBrandSettings>(x => x.PropertyId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

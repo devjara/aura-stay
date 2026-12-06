@@ -28,7 +28,15 @@
     <title>AuraStay · Panel operativo</title>
 
     <!-- FAVICON -->
-    <link rel="icon" type="image/svg+xml" href="@Assets["assets/images/brand-logos/favicon.svg"]" />
+    @* El logo cuadrado del negocio, si lo subió; si no, el de AuraStay. *@
+    @if (brand.FaviconUrl is { } favicon)
+    {
+        <link rel="icon" href="@favicon" />
+    }
+    else
+    {
+        <link rel="icon" type="image/svg+xml" href="@Assets["assets/images/brand-logos/favicon.svg"]" />
+    }
 
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["AuraStay.Web.styles.css"]" />
@@ -155,6 +163,11 @@
             var user = HttpContextAccessor.HttpContext?.User;
             var propertyId = AuraStay.Web.Common.Persistence.SessionTenantContext.ReadScope(user).PropertyId;
 
+            // Sin sesión (login, portal, carta), la única propiedad activa de
+            // la instalación, si es una sola. Con varias, AuraStay.
+            if (propertyId is null && user?.Identity?.IsAuthenticated != true)
+                propertyId = await Branding.InstallationPropertyAsync();
+
             brand = await Branding.ForAsync(propertyId);
         }
 
@@ -214,6 +227,12 @@
             // Vyzor: el color es de la marca, no de cada equipo.
             if (!string.IsNullOrEmpty(brand.PrimaryRgb))
                 style += $"--primary-rgb: {brand.PrimaryRgb}; ";
+
+            // Radio y tipografía del Centro de Marca. Solo se declaran: los
+            // estilos que los usen (var(--brand-radius), var(--brand-font-*))
+            // son los que deciden dónde se aplican.
+            style += brand.CssVariables + " ";
+
             if (!string.IsNullOrEmpty(appState?.ThemeBackground))
             {
                 style += $"--body-bg-rgb: {appState.ThemeBackground}; ";

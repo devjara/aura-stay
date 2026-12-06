@@ -1,3 +1,7 @@
+@using AuraStay.Web.Features.Configuration.Appearance.Models
+@using AuraStay.Web.Features.Configuration.Appearance.Services
+@inject BrandingCache BrandCache
+@inject AuraStay.Web.Common.Persistence.ITenantContext BrandTenant
 @page "/hospitality/payments"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPayments)]
 @page "/operacion/pagos"
@@ -121,7 +125,7 @@ else
                       OnClose="() => _showRegister = false"
                       OnSubmit="RegisterAsync" />
 
-<PaymentDetailModal IsOpen="_showDetail"
+<PaymentDetailModal Brand="_ticketBrand" IsOpen="_showDetail"
                     Movement="_selected"
                     Reversed="_reversed"
                     OnClose="() => _showDetail = false" />
@@ -153,10 +157,11 @@ else
 }
 @if (_cashTicket is { } ticketCut)
 {
-    <CashCutTicketModal Cut="ticketCut" OnClose="() => _cashTicket = null" OnPrint="PrintCashTicketAsync" />
+    <CashCutTicketModal Brand="_ticketBrand" Cut="ticketCut" OnClose="() => _cashTicket = null" OnPrint="PrintCashTicketAsync" />
 }
 
 @code {
+    private BrandSnapshot _ticketBrand = BrandSnapshot.None;
     private IReadOnlyList<TabOption<int>> UnifiedTabs => [
         new(0, "Movimientos de pagos", "ri-exchange-dollar-line", Id: "payment-movements-tab", PanelId: "payment-movements-panel"),
         new(1, "Cortes de turno y caja", "ri-safe-2-line", Id: "payment-shifts-tab", PanelId: "payment-shifts-panel"),
@@ -327,6 +332,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId);
         var user = (await AuthState.GetAuthenticationStateAsync()).User;
         _cashStaff = CashStore.SessionStaff;
         _canEditCash = (await Grants.ForAsync(user)).Allows(ModuleAccess.Payments, AccessLevel.Edit);

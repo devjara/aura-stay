@@ -1,3 +1,7 @@
+@using AuraStay.Web.Features.Configuration.Appearance.Models
+@using AuraStay.Web.Features.Configuration.Appearance.Services
+@inject BrandingCache BrandCache
+@inject AuraStay.Web.Common.Persistence.ITenantContext BrandTenant
 @page "/restaurant/menus"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewRestaurant)]
 @inject MenuService Store
@@ -237,7 +241,7 @@ else
            OnClose="CloseDishModal"
            OnSubmit="SubmitDishAsync" />
 
-<MenuQrModal IsOpen="_showQr"
+<MenuQrModal Brand="_ticketBrand" IsOpen="_showQr"
              Venue="SelectedVenue"
              OnClose="() => _showQr = false" />
 
@@ -247,6 +251,7 @@ else
 }
 
 @code {
+    private BrandSnapshot _ticketBrand = BrandSnapshot.None;
     private IReadOnlyList<TabOption<MenuTab>> UnifiedTabs => [
         new(MenuTab.Venues, "Centros de consumo y horarios", "ti ti-tools-kitchen-2", PanelId: "menu-panel", Count: _venues.Count),
         new(MenuTab.Menu, "Carta digital y platillos", "ti ti-book", PanelId: "menu-panel")
@@ -305,6 +310,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId);
         _canEdit = Principal.Current is { } user && (await Grants.ForAsync(user)).Allows(ModuleAccess.Restaurant, AccessLevel.Edit);
         await ReloadAsync();
     }

@@ -2234,6 +2234,105 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertyBrandSettings", b =>
+                {
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("AutoMonochrome")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LoginCover")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<bool>("LoginShowSignature")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LoginSubtitle")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.Property<string>("LoginTitle")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<bool>("PortalNeutralBubbles")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("PortalShowDirectory")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PortalWelcome")
+                        .IsRequired()
+                        .HasMaxLength(220)
+                        .HasColumnType("nvarchar(220)");
+
+                    b.Property<string>("QrFrameText")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<bool>("QrShowLogo")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("QrUseBrandColor")
+                        .HasColumnType("bit");
+
+                    b.Property<byte>("Radius")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("TicketBusinessName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("TicketContact")
+                        .IsRequired()
+                        .HasMaxLength(140)
+                        .HasColumnType("nvarchar(140)");
+
+                    b.Property<string>("TicketFooter")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("nvarchar(240)");
+
+                    b.Property<bool>("TicketPrintLogo")
+                        .HasColumnType("bit");
+
+                    b.Property<byte>("TicketWidthMm")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Typography")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("PropertyId");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.ToTable("PropertyBrandSettings", "core", t =>
+                        {
+                            t.HasCheckConstraint("CK_PropertyBrandSettings_LoginCover", "[LoginCover] IN ('resort', 'forest', 'boutique', 'custom')");
+
+                            t.HasCheckConstraint("CK_PropertyBrandSettings_Radius", "[Radius] IN (2, 8, 14)");
+
+                            t.HasCheckConstraint("CK_PropertyBrandSettings_TicketWidth", "[TicketWidthMm] IN (58, 80)");
+
+                            t.HasCheckConstraint("CK_PropertyBrandSettings_Typography", "[Typography] IN ('modern', 'editorial', 'geometric')");
+                        });
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertyLogo", b =>
                 {
                     b.Property<Guid>("PropertyId")
@@ -2267,9 +2366,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.ToTable("PropertyLogos", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_PropertyLogos_ContentType", "[ContentType] IN ('image/png', 'image/jpeg', 'image/webp')");
+                            t.HasCheckConstraint("CK_PropertyLogos_ContentType", "[ContentType] IN ('image/png', 'image/jpeg', 'image/webp') AND ([Variant] <> 'monochrome' OR [ContentType] = 'image/png')");
 
-                            t.HasCheckConstraint("CK_PropertyLogos_Size", "[SizeBytes] > 0 AND [SizeBytes] <= 1048576");
+                            t.HasCheckConstraint("CK_PropertyLogos_Size", "[SizeBytes] > 0 AND ([SizeBytes] <= 1048576 OR ([Variant] = 'cover' AND [SizeBytes] <= 4194304))");
                         });
                 });
 
@@ -4432,6 +4531,20 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasForeignKey("PropertyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertyBrandSettings", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithOne()
+                        .HasForeignKey("AuraStay.Web.Common.Persistence.Entities.PropertyBrandSettings", "PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertyLogo", b =>

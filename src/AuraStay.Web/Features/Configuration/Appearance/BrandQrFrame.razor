@@ -1,0 +1,9 @@
+<div class="brand-qr-frame @Class">
+    @ChildContent
+    @if (!string.IsNullOrWhiteSpace(Text)) { <p class="brand-qr-caption">@Text</p> }
+</div>
+@code {
+    [Parameter] public string Text { get; set; } = "";
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}
