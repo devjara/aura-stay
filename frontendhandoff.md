@@ -1,5 +1,10 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
+> **Centro de Marca V1 · 5 de diciembre:** Apariencia se amplió por solicitud
+> del usuario con presets, estilo, cuatro canales de vista previa, kit de
+> logos y puntos de contacto editables en memoria. Conserva la persistencia
+> real de color y logos. **1516/1516 pruebas.** Cierre y límites V1 al final.
+
 > **Actualización del 5 de diciembre de 2026:** completado el frontend de
 > **Apariencia**, encargado por Claude después del cierre anterior. Color y
 > logos del negocio conectados al backend existente, en el panel, portal y
@@ -3036,3 +3041,66 @@ endpoints. Offline está retirado y queda fuera de esta tarea.
 
 La aplicación de desarrollo queda abierta en https://localhost:7201 y
 http://localhost:5152. No quedan tareas obligatorias de este encargo.
+
+## Centro de Marca V1 · Codex · 5 de diciembre de 2026
+
+Solicitud del usuario: elevar Apariencia con Vyzor, Bootstrap, Remix Icons,
+CSS y SVG nativos, sin nuevas librerías. Se conserva la ruta original
+`/configuration/appearance` y se añade `/configuracion/apariencia`.
+
+### Lo entregado
+
+- Bloque superior en dos columnas: seis presets de hospitalidad, selector
+  nativo y HEX, WCAG contra blanco con aviso y tono sugerido, guardado y
+  restauración existentes. Tres radios y tres pares de tipografía de sistema
+  cambian las muestras sin añadir fuentes externas ni permitir CSS libre.
+- `BrandChannelPreview` es presentacional: Panel Admin, Portal /guest,
+  Login dividido con portada y tinte, y ticket de 58/80 mm. Recibe la marca
+  temporal y los ajustes locales; los cambios aparecen antes de guardar.
+- Kit horizontal/cuadrado con zonas nativas de arrastrar o seleccionar,
+  validación de firma y límite de 1 MB, Guardar/Cancelar y Restaurar.
+  Se conservan los fondos claro y oscuro y se añade muestra de favicon.
+- Monocromático automático mediante CSS de escala de grises y alto
+  contraste, sobre papel y placa; opción de PNG específico en memoria.
+  Es una muestra visual, no un nuevo archivo de impresión persistido.
+- Puntos de contacto con tres pestañas. Portadas: foto de resort existente,
+  dos ilustraciones SVG locales de bosque y arquitectura, o imagen propia
+  PNG/JPG/WebP hasta 4 MB. Textos, firma, burbujas, directorio, encabezado,
+  pie y logo de ticket responden en vivo. El botón de vista previa mueve el
+  foco al canal correspondiente. Confirmaciones accesibles tipo toast.
+- Preferencia local Claro/Oscuro y enlace a Propiedad conservados.
+
+### Alcance de guardado
+
+**Color y logos horizontal/cuadrado siguen guardándose en SQL con el contrato
+existente.** Los nuevos campos están en `BrandStudioDraft`, en memoria de
+esta vista, como pidió el usuario. El botón Guardar puntos de contacto
+confirma su conservación local mientras se permanece aquí. La interfaz
+explica que no publica todavía esos ajustes en login, portal ni tickets;
+una recarga reinicia los valores locales. No se tocaron esos canales reales,
+los servicios de marca, permisos de servidor, endpoints ni migraciones.
+
+### Comprobación
+
+- **1516/1516 pruebas**, sin advertencias de compilación. Cuatro nuevas
+  comprueban ticket sin logo y ancho 58 mm, datos del borrador, burbujas
+  neutras/directorio oculto, portada/textos/firma de login y estilo acotado.
+  La corrida completa con LocalDB se realizó fuera del sandbox.
+- Playwright: presets, WCAG y sugerencia, radio/tipografía, cuatro canales,
+  textos y switches de contacto, pie de ticket, anchos, visibilidad del logo,
+  confirmación local y salto de foco. Logos temporales reflejados en muestra
+  térmica y favicon; PNG monocromático, rechazo de archivo disfrazado y
+  portada propia. Recarga reinicia el borrador.
+- Revisado en 1440/1024/768/390/320 px y oscuro a 390 px. Sin desbordamiento
+  de página ni recorte en los controles del bloque principal. A 320 px las
+  cuatro pestañas superiores forman dos filas; las operativas permiten
+  desplazamiento horizontal. Sin errores JavaScript.
+- Guardado real del color con confirmación y restauración del color original
+  de la propiedad. No se guardaron logos de prueba ni se cambiaron reservas,
+  PIN, perfiles, UAT o configuración de Offline.
+- Script: `%TEMP%/aurastay-brand-studio-browser.cjs`; capturas:
+  `%TEMP%/aurastay-brand-studio-artifacts`; pruebas:
+  `%TEMP%/aurastay-brand-studio-tests/brand-studio-final.trx`.
+
+Aplicación abierta para revisión en https://localhost:7201 y
+http://localhost:5152/configuracion/apariencia.

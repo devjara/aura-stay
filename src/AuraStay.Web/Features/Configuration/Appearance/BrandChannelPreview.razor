@@ -1,0 +1,62 @@
+<div id="brand-live-preview" class="brand-live-preview" style="@PreviewStyle">
+    <div class="brand-preview-heading"><span class="appearance-eyebrow"><span class="brand-live-dot"></span> VISTA PREVIA EN VIVO</span><span class="badge bg-success-transparent">Sin publicar</span></div>
+    <div class="brand-channel-tabs" role="tablist" aria-label="Canal de vista previa">
+        @foreach (var item in Channels)
+        {
+            <button id="@($"brand-preview-tab-{item.Key}")" type="button" role="tab" aria-selected="@(Channel == item.Key)" aria-controls="brand-preview-content" class="@(Channel == item.Key ? "active" : "")" @onclick="() => OnChannelChange.InvokeAsync(item.Key)"><i class="@item.Icon" aria-hidden="true"></i>@item.Label</button>
+        }
+    </div>
+    <div id="brand-preview-content" class="brand-channel-stage" role="tabpanel" aria-labelledby="@($"brand-preview-tab-{Channel}")" tabindex="0">
+        @switch (Channel)
+        {
+            case "admin":
+                <div class="brand-admin-window">
+                    <div class="brand-window-bar"><span class="brand-window-dots">● ● ●</span><small>Panel operativo</small><i class="ri-shield-check-line" aria-hidden="true"></i></div>
+                    <div class="brand-admin-body">
+                        <div class="brand-sample-brand"><img src="@Logo" alt="Logo del alojamiento" /><span>Tu operación, en orden</span></div>
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-3"><h3>Buen día, equipo</h3><span class="brand-sample-pill">Reserva confirmada</span></div>
+                        <div class="brand-micro-card"><span class="brand-sample-icon"><i class="ri-hotel-bed-line" aria-hidden="true"></i></span><div><small>PRÓXIMA LLEGADA</small><strong>Suite Aura</strong><span>2 huéspedes · 3 noches</span></div><strong>$4,800<small>MXN</small></strong></div>
+                        <div class="d-flex gap-3 align-items-center mt-4"><button class="brand-sample-button" type="button" @onclick="() => OnSampleAction.InvokeAsync()">Ver reservación <i class="ri-arrow-right-line" aria-hidden="true"></i></button><a href="#brand-live-preview" @onclick:preventDefault @onclick="() => OnSampleAction.InvokeAsync()">Ver disponibilidad</a></div>
+                    </div>
+                </div>
+                break;
+            case "guest":
+                <div class="brand-phone">
+                    <div class="brand-phone-speaker"></div>
+                    <div class="brand-phone-header"><img src="@Logo" alt="Logo del alojamiento" /><strong>@Draft.BusinessName</strong>@if (Draft.ShowExtensions) { <i class="ri-customer-service-2-line" title="Directorio de extensiones" aria-label="Directorio de extensiones"></i> }</div>
+                    <div class="brand-phone-body"><span class="brand-sample-pill">Suite Aura</span><h3>Tu estancia empieza aquí</h3><p>@Draft.PortalWelcome</p><div class="brand-phone-pin" aria-label="Ejemplo de PIN">• • • •</div><button type="button" class="brand-sample-button" @onclick="() => OnSampleAction.InvokeAsync()">Acceder a mi unidad <i class="ri-arrow-right-line" aria-hidden="true"></i></button><div class="brand-chat-example"><small>UNA CONVERSACIÓN MÁS CERCANA</small><div class="brand-chat-bubble" style="@(Draft.NeutralBubbles ? "background:#263238" : null)">Hola, ¿podrían enviarnos toallas? <span>10:42 <i class="ri-check-double-line" aria-hidden="true"></i></span></div></div></div>
+                </div>
+                break;
+            case "login":
+                <div class="brand-login-window">
+                    <div class="brand-login-form"><img src="@Logo" alt="Logo del alojamiento" /><small>PANEL OPERATIVO</small><h3>Te damos la bienvenida</h3><span class="brand-fake-input">Correo electrónico</span><span class="brand-fake-input">••••••••••</span><button type="button" class="brand-sample-button" @onclick="() => OnSampleAction.InvokeAsync()">Ingresar al panel <i class="ri-arrow-right-line" aria-hidden="true"></i></button>@if (Draft.ShowSignature) { <small class="brand-login-signature">Con el respaldo de AuraStay</small> }</div>
+                    <div class="brand-login-cover" style="background-image:url('@Draft.Cover')"><div><span>HOSPITALIDAD, A TU MANERA</span><h3>@Draft.WelcomeTitle</h3><p>@Draft.WelcomeSubtitle</p></div></div>
+                </div>
+                break;
+            case "ticket":
+                <div class="brand-ticket-toolbar" role="group" aria-label="Ancho de ticket">
+                    @foreach (var width in new[] { 58, 80 }) { <button type="button" class="@(Draft.TicketWidth == width ? "active" : "")" aria-pressed="@(Draft.TicketWidth == width)" @onclick="() => OnTicketWidth.InvokeAsync(width)">@width mm</button> }
+                    <span><i class="ri-printer-line" aria-hidden="true"></i> Papel térmico</span>
+                </div>
+                <div class="brand-ticket @(Draft.TicketWidth == 58 ? "is-narrow" : "")">
+                    @if (Draft.PrintLogo) { <img class="brand-monochrome" src="@Monochrome" alt="Logo monocromático del alojamiento" /> }
+                    <h3>@Draft.BusinessName</h3><p>@Draft.BusinessContact</p><div class="brand-ticket-rule"></div><strong>COMPROBANTE DE SERVICIO</strong><p>Suite Aura · SRV-0142</p><div class="brand-ticket-line"><span>Servicio de ejemplo</span><span>$250.00</span></div><div class="brand-ticket-rule"></div><div class="brand-ticket-line"><strong>TOTAL MXN</strong><strong>$250.00</strong></div><p class="brand-ticket-footer">@Draft.TicketFooter</p><span class="brand-ticket-barcode" aria-hidden="true"></span><small>Vista previa · Sin valor fiscal</small>
+                </div>
+                break;
+        }
+    </div>
+    <p class="brand-preview-caption"><i class="ri-eye-line" aria-hidden="true"></i> Los cambios se reflejan aquí antes de guardar.</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public BrandStudioDraft Draft { get; set; } = new();
+    [Parameter] public string Color { get; set; } = "#0F766E";
+    [Parameter] public string Logo { get; set; } = "/assets/images/brand-logos/desktop-logo.svg";
+    [Parameter] public string Monochrome { get; set; } = "/assets/images/brand-logos/desktop-logo.svg";
+    [Parameter] public string Channel { get; set; } = "admin";
+    [Parameter] public EventCallback<string> OnChannelChange { get; set; }
+    [Parameter] public EventCallback<int> OnTicketWidth { get; set; }
+    [Parameter] public EventCallback OnSampleAction { get; set; }
+    private string PreviewStyle => $"--primary-rgb:{BrandRules.RgbTriplet(Color)};--studio-radius:{Draft.Radius}px;--studio-title-font:{Draft.TitleFont};--studio-body-font:{Draft.BodyFont}";
+    private static readonly (string Key, string Label, string Icon)[] Channels = [("admin", "Panel Admin", "ri-dashboard-line"), ("guest", "Portal /guest", "ri-smartphone-line"), ("login", "Login", "ri-login-box-line"), ("ticket", "Ticket 58/80mm", "ri-receipt-line")];
+}

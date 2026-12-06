@@ -1,5 +1,5 @@
-<section class="card custom-card">
-    <div class="card-header"><h2 class="card-title"><i class="ti ti-photo me-2" aria-hidden="true"></i>Logo @(Variant == LogoVariant.Wide ? "horizontal" : "cuadrado")</h2></div>
+<section class="card custom-card h-100 brand-logo-card">
+    <div class="card-header"><h3 class="card-title"><i class="@(Variant == LogoVariant.Wide ? "ri-image-line" : "ri-apps-2-line")" aria-hidden="true"></i>Logo @(Variant == LogoVariant.Wide ? "horizontal" : "cuadrado")</h3>@if (Logo is not null && CanEdit) { <button type="button" class="brand-logo-reset" disabled="@Busy" @onclick="() => OnRemove.InvokeAsync(Variant)"><i class="ri-restart-line" aria-hidden="true"></i> Restaurar</button> }</div>
     <div class="card-body">
         <p class="text-muted">@(Variant == LogoVariant.Wide ? "Menú abierto y cabecera. Referencia: 150 × 35 px." : "Menú contraído. Referencia: 36 × 36 px.")</p>
         <div class="appearance-logo-samples @(Variant == LogoVariant.Square ? "is-square" : "")">
@@ -7,21 +7,26 @@
             <div><span>Fondo oscuro</span><div class="appearance-logo-stage is-dark"><img src="@(PreviewUrl ?? Logo?.Url ?? DefaultDarkLogo)" alt="Logo sobre fondo oscuro" /></div></div>
         </div>
         <p class="text-muted mt-3">@(Logo is null ? "Se usa el logo de AuraStay." : $"{Logo.ContentType} · {Math.Max(1, Logo.SizeBytes / 1024)} KB")</p>
+        @if (Variant == LogoVariant.Square)
+        {
+            <div class="brand-favicon-tab" aria-label="Vista previa de favicon"><img src="@(PreviewUrl ?? Logo?.Url ?? DefaultLogo)" alt="Favicon" /><span>AuraStay · Panel Operativo</span><i class="ri-close-line" aria-hidden="true"></i></div>
+        }
         @if (CanEdit)
         {
             <fieldset disabled="@Busy">
-                <label class="form-label" for="@($"brand-logo-{Variant.ToString().ToLowerInvariant()}")">Subir o sustituir logo</label>
-                <InputFile id="@($"brand-logo-{Variant.ToString().ToLowerInvariant()}")" class="form-control" accept="image/png,image/jpeg,image/webp" OnChange="SelectAsync" disabled="@Busy" />
+                <label class="brand-dropzone" for="@($"brand-logo-{Variant.ToString().ToLowerInvariant()}")">
+                    <InputFile id="@($"brand-logo-{Variant.ToString().ToLowerInvariant()}")" accept="image/png,image/jpeg,image/webp" OnChange="SelectAsync" disabled="@Busy" />
+                    <i class="ri-upload-cloud-2-line" aria-hidden="true"></i><strong>Subir o sustituir logo</strong><span>Arrastra tu archivo o haz clic para seleccionar</span>
+                </label>
                 <p class="text-muted mt-2">PNG, JPG o WebP, hasta 1 MB. Recomendamos PNG o WebP con fondo transparente. No se admite SVG. Revisa ambos fondos antes de guardar.</p>
                 @if (PreviewUrl is not null)
                 {
                     <p role="status">Vista previa: este logo todavía no se ha guardado.</p>
                     <div class="d-flex gap-2 flex-wrap mb-3">
-                        <button type="button" class="btn btn-primary" @onclick="() => OnSave.InvokeAsync(Variant)"><i class="ti ti-device-floppy" aria-hidden="true"></i> Guardar logo</button>
-                        <button type="button" class="btn btn-outline-secondary" @onclick="() => OnCancel.InvokeAsync(Variant)"><i class="ti ti-x" aria-hidden="true"></i> Cancelar</button>
+                        <button type="button" class="btn btn-primary" @onclick="() => OnSave.InvokeAsync(Variant)"><i class="ri-save-line" aria-hidden="true"></i> Guardar logo</button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="() => OnCancel.InvokeAsync(Variant)"><i class="ri-close-line" aria-hidden="true"></i> Cancelar</button>
                     </div>
                 }
-                @if (Logo is not null) { <button type="button" class="btn btn-outline-danger" @onclick="() => OnRemove.InvokeAsync(Variant)"><i class="ti ti-trash" aria-hidden="true"></i> Quitar logo</button> }
             </fieldset>
         }
     </div>
