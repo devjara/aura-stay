@@ -7294,3 +7294,57 @@ y el teléfono del ticket pueden estar ya en Propiedad.
 
 **Offline no se retoma** en este encargo: se rehará después del análisis
 del usuario.
+
+### 71.4 Decisión del usuario: todo es personalizable
+
+> «Todo debe de ser personalizado.» Lo que involucra backend lo hace Claude;
+> lo que no, se delega a Codex en `frontendhandoff.md`.
+
+Con eso quedan contestadas las preguntas abiertas de 71.3:
+
+- **Todos los ajustes del Centro de Marca se guardan por negocio:** ninguno
+  se queda en memoria de la vista.
+- **El ancho del ticket es del negocio**, 80 mm por omisión. Si más adelante
+  una impresora concreta necesita otro, se resuelve en Dispositivos.
+- **Los QR se personalizan por negocio en Apariencia**, y aplican en todos
+  los canales: carta, placas QR/NFC, objetos perdidos y guardaequipaje.
+
+**Hallazgo al revisar los QR para repartirlos:**
+
+- `Luggage/LostProperty/Models/PropertyQr.cs` es un QR real, pero hecho a mano
+  en versión 1 con corrección L (7 %). No admite logo encima sin dejar de
+  escanear.
+- `Luggage/Storage/TicketModal.razor` **no dibuja un QR**: es un patrón
+  aleatorio sembrado con el folio. Al escanearlo no se lee nada. Hay que
+  sustituirlo.
+
+**Reparto.**
+
+| # | Pendiente | Quién | Por qué |
+|---|---|---|---|
+| 1 | Guardar todos los ajustes del borrador, portada y PNG monocromático incluidos | **Claude** | Columnas, tabla, migración, validación y permisos |
+| 2 | Ancho del ticket por negocio | **Claude** | Es un dato más del punto 1 |
+| 3 | Portal (bienvenida, burbuja, directorio) y tickets reales (encabezado, pie, logo, ancho) | **Claude**, luego **Codex** | Claude da los datos y localiza los generadores; Codex los pinta |
+| 4 | Login con la marca del negocio sin sesión | **Claude** | Resolver de qué propiedad es antes de pintar |
+| 5 | Monocromático como archivo real, si la impresión lo pide | **Claude** | Generar, guardar e invalidar. Si basta el filtro CSS al imprimir, no hay archivo |
+| 6 | Radio, tipografía y favicon | **Claude**, luego **Codex** | Claude guarda los valores y los emite en `App.razor` (variables CSS y el `<link rel="icon">` con su ruta); Codex hace que los estilos los usen |
+| 7 | Quitar el alias `/configuracion/apariencia` | **Codex** | Solo frontend |
+| 8 | Recorrer Apariencia en UAT y con una cuenta de solo lectura | **Codex** | Recorrido de navegador |
+| 9 | Logo del negocio en las etiquetas de objetos perdidos y guardaequipaje | **Codex** ya; el nombre del negocio, tras el punto 1 | `BrandingCache` ya da las rutas del logo |
+| 10 | QR con la marca | **Claude**, luego **Codex** | Ver abajo |
+
+**Lo del punto 10:**
+
+- **Claude:**
+  - Una sola pieza que arme el QR con la marca para todos los canales,
+    sobre QRCoder, que ya está en el proyecto.
+  - Corrección H si lleva logo, el color del negocio solo si contrasta (si
+    no, se oscurece o vuelve al negro), logo al centro y zona de silencio de
+    cuatro módulos.
+  - Los ajustes del QR (color, logo, marco y texto), guardados por negocio.
+  - Sustituir los cuatro generadores: `MenuQr`, las placas de
+    `HardwareService`, `PropertyQr` y el patrón falso de `TicketModal`.
+- **Codex:** el bloque «Códigos QR» del Centro de Marca, con vista previa, y
+  el marco con el texto en cada etiqueta y en el modal de la carta.
+- **Antes de darlo por bueno:** escanear con la cámara de Android y de
+  iPhone, en pantalla e impreso en térmica.

@@ -3234,3 +3234,84 @@ no se retoma:** fue retirado y está fuera de este encargo.
 sin advertencias y recorrido de navegador descrito en el cierre del Centro
 de Marca. Esta actualización solo cambia documentación; no se repitieron
 pruebas. `debug.log` sigue sin seguimiento y fuera de los commits.
+
+---
+
+## Todo personalizable · reparto para el 6 de diciembre de 2026
+
+Decisión del usuario al cerrar el día: **«todo debe de ser personalizado»**.
+Lo que pide backend lo hace Claude; lo que no, es de Codex y está aquí. El
+reparto completo está en la bitácora, apartado 71.4.
+
+Con esa decisión:
+
+- **Todos los ajustes del Centro de Marca se guardan por negocio:** ninguno
+  se queda en `BrandStudioDraft` en memoria.
+- **El ancho del ticket es del negocio**, 80 mm por omisión.
+- **Los QR se personalizan por negocio en Apariencia** y valen para todos los
+  canales.
+
+### Codex, ya (no esperan a Claude)
+
+1. **Quitar el alias `/configuracion/apariencia`** de `Appearance.razor`.
+   `CLAUDE.md` pide las rutas en inglés; queda
+   `/configuration/appearance`. Revisar que nada enlace al alias.
+2. **El logo del negocio en las etiquetas impresas:**
+   - **Objetos perdidos** (`Luggage/LostProperty/PropertyLabel.razor`):
+     cambiar el encabezado fijo «AuraStay · OBJETOS PERDIDOS» por el logo
+     del negocio y «Objetos perdidos».
+   - **Guardaequipaje** (`Luggage/Storage/TicketModal.razor`): el logo en
+     el encabezado del comprobante.
+   - **De dónde sale el logo:** `BrandingCache.ForAsync(tenant.PropertyId)`.
+     En una etiqueta de 58/80 mm conviene `SquareLogoUrl` o `WideLogoUrl`
+     según quepa; sin logo, el texto de AuraStay como hoy.
+   - **Térmica:** la misma escala de grises y alto contraste que la muestra
+     monocromática del Centro de Marca.
+   - **El nombre del negocio todavía no:** llega con los datos del ticket que
+     guardará Claude.
+   - Comprobar en 58 y 80 mm: sin recortes, con el folio y el QR legibles.
+   - **No tocar los QR de esas etiquetas:** los sustituye Claude (ver abajo).
+3. **Recorrer Apariencia en UAT** (http://localhost:5162) **y con una cuenta
+   de solo lectura** (sin *Unidades · editar*): se ve todo, no se guarda
+   nada, sin errores en la consola.
+
+### Codex, después del contrato de Claude
+
+Claude avisa aquí cuando esté cada pieza, con sus modelos y sus errores en
+castellano. Hasta entonces, no cambiar los bindings del borrador.
+
+- **Centro de Marca:**
+  - leer y guardar los ajustes reales: estilo, login, portal, ticket y
+    monocromático;
+  - subir la portada propia y el PNG monocromático;
+  - retirar los avisos «en memoria» solo de lo que ya esté conectado.
+- **Un bloque nuevo, «Códigos QR», en el Centro de Marca**, con vista previa.
+  Ajustes: color de marca sí/no, logo al centro sí/no, marco con texto (por
+  ejemplo «Escanea para ver la carta»).
+  - La vista previa usa el QR que genera el servidor, no uno dibujado en el
+    navegador: así lo que se ve es lo que escanea.
+- **Pintar el marco y el texto del QR** en el modal de la carta, en las
+  placas de Dispositivos y en las dos etiquetas.
+- **Radio y tipografía:** que los estilos usen las variables CSS que pondrá
+  `App.razor`.
+- **Portal:** bienvenida, burbuja neutra y directorio desde los datos
+  reales.
+- **Login:** portada, titular, subtítulo y firma, cuando Claude resuelva de
+  qué negocio es una página sin sesión.
+- **Tickets reales:** encabezado, pie, logo y ancho, en los generadores que
+  Claude localice, sin mover importes, folios ni datos fiscales.
+
+### Claude (para que se sepa qué no tocar)
+
+- Guardar todos los ajustes por negocio, con validación, permisos, bitácora y
+  caché.
+- **La pieza única de QR con marca** sobre QRCoder:
+  - corrección H, color solo si contrasta, logo al centro y zona de
+    silencio;
+  - sustituye a `MenuQr`, a las placas de `HardwareService`, a `PropertyQr`
+    (QR hecho a mano con corrección L, que no admite logo) y al patrón de
+    `TicketModal`.
+  - **Ojo, el de `TicketModal` hoy no es un QR real:** es un patrón aleatorio
+    sacado del folio, y no escanea.
+- Favicon por negocio y la emisión de radio y tipografía en `App.razor`.
+- La identificación del negocio en el login sin sesión.
