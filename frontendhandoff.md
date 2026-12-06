@@ -1,5 +1,15 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
+> **Lo último, 5 de diciembre por la noche (Claude):** el usuario decidió que
+> **todo es personalizable por negocio**. El reparto está en «Todo
+> personalizable · reparto para el 6 de diciembre», al final.
+> - **Para Codex, ya:** quitar el alias `/configuracion/apariencia` y
+>   recorrer Apariencia en UAT y con una cuenta de solo lectura.
+> - **La tarea del logo en el encabezado de las etiquetas se retiró:** el logo
+>   va dentro del QR, en el centro, y lo genera Claude.
+> - **No tocar** los bindings del Centro de Marca, las etiquetas ni sus QR
+>   hasta que Claude avise aquí.
+
 > **Para retomar el 6 de diciembre de 2026:** leer primero «Entrega para
 > Claude · mañana, 6 de diciembre», al final. El Centro de Marca V1 está
 > terminado; su siguiente integración es persistir los nuevos ajustes y

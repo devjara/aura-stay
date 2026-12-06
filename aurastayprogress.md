@@ -7371,10 +7371,10 @@ corregidos). La tarea de encabezado que se le había dado a Codex se retira.
 - **Térmica:** patrón negro y el logo en su versión monocromática.
 - **Se comprueba por código, no solo a ojo:** cada QR generado con logo se
   vuelve a leer con un decodificador en las pruebas y tiene que dar la misma
-  dirección. Eso pide un paquete nuevo solo en el proyecto de pruebas (por
-  ejemplo ZXing.Net): **se le pregunta al usuario antes de añadirlo**. Y antes
-  de darlo por bueno, con la cámara de Android y de iPhone, en pantalla y en
-  térmica.
+  dirección. Eso pide un paquete nuevo solo en el proyecto de pruebas:
+  **ZXing.Net, aprobado por el usuario el 5 de diciembre**. No entra en
+  `AuraStay.Web`. Y antes de darlo por bueno, con la cámara de Android y de
+  iPhone, en pantalla y en térmica.
 - **Dónde aplica:** carta del restaurante, placas de Dispositivos y las
   etiquetas de objetos perdidos y guardaequipaje.
 
