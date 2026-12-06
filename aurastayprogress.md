@@ -7259,5 +7259,38 @@ y el teléfono del ticket pueden estar ya en Propiedad.
 8. **Recorridos que nadie ha hecho:** UAT y una cuenta de solo lectura en la
    pantalla de Apariencia.
 
+9. **El logo del negocio en las etiquetas impresas:**
+   - **Objetos perdidos** (`Luggage/LostProperty/PropertyLabel.razor`):
+     la etiqueta térmica de 58/80 mm lleva «AuraStay · OBJETOS PERDIDOS»
+     escrito en el código.
+   - **Guardaequipaje** (`Luggage/Storage/LuggageStorage.razor`): el
+     comprobante térmico con QR.
+   - Usar el nombre y el logo del negocio, en la versión monocromática si la
+     impresora térmica lo pide (punto 5).
+   - Comprobarlo impreso en 58 y 80 mm, igual que los tickets: sin recortes y
+     con el folio y el QR legibles.
+10. **La personalización de los QR:**
+    - **Dónde se generan hoy:** la carta del restaurante (`MenuQr`, en
+      `Restaurant/Menus/Services/PublicMenu.cs`, PNG con QRCoder), las placas
+      de Dispositivos (`Devices/Registry/Services/HardwareService.cs`) y las
+      etiquetas de objetos perdidos y guardaequipaje (punto 9).
+    - **Qué se personaliza:** el color de los módulos con el del negocio, el
+      logo en el centro y un marco con el nombre o una llamada a la acción.
+    - **Lo que no se negocia: que escanee.**
+      - Con logo encima, corrección de errores alta (nivel H, hasta 30 %) y un
+        logo que no tape más de lo que esa corrección recupera.
+      - Contraste mínimo entre módulos y fondo, módulos siempre más oscuros
+        que el fondo y margen de silencio de cuatro módulos.
+      - Un color de marca claro se oscurece, como en `ReadableShade`, o se
+        vuelve al negro.
+      - Probarlo con lectores reales (cámara de Android y de iPhone), en
+        pantalla e impreso en térmica.
+    - **Térmica:** sin color. Ahí el QR va en negro y, si lleva logo, en su
+      versión monocromática.
+    - **Una sola pieza:** una sola función que arme el QR con la marca para
+      todos los canales, en lugar de una por pantalla.
+    - **Ver con el usuario** si la personalización es por negocio (en
+      Apariencia) o por canal, y si las placas NFC impresas entran.
+
 **Offline no se retoma** en este encargo: se rehará después del análisis
 del usuario.
