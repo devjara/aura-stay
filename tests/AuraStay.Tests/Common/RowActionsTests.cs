@@ -91,13 +91,17 @@ public class RowActionsTests
 
     private static string FindWebProject([System.Runtime.CompilerServices.CallerFilePath] string source = "")
     {
-        for (var dir = new FileInfo(source).Directory; dir is not null; dir = dir.Parent)
+        foreach (var start in new[] { AppContext.BaseDirectory, Path.GetDirectoryName(source) })
         {
-            var candidate = Path.Combine(dir.FullName, "src", "AuraStay.Web");
-            if (File.Exists(Path.Combine(candidate, "AuraStay.Web.csproj")))
-                return candidate;
+            if (string.IsNullOrEmpty(start) || !Directory.Exists(start)) continue;
+            for (var dir = new DirectoryInfo(start); dir is not null; dir = dir.Parent)
+            {
+                var candidate = Path.Combine(dir.FullName, "src", "AuraStay.Web");
+                if (File.Exists(Path.Combine(candidate, "AuraStay.Web.csproj")))
+                    return candidate;
+            }
         }
 
-        throw new InvalidOperationException("No se encontró src/AuraStay.Web subiendo desde la carpeta de las pruebas.");
+        throw new InvalidOperationException("No se encontró src/AuraStay.Web subiendo desde la salida de las pruebas ni desde su código fuente.");
     }
 }
