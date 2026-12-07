@@ -7870,11 +7870,34 @@ equipo.
   por IIS, apagada.
 - 1543/1543 pruebas, 0 warnings. Los tres YAML parsean bien.
 
-### 74.9 Pendiente
+### 74.9 UAT montado en el PC
 
-- Ejecutar `Initialize-UatHost.ps1`, instalar el runner con la etiqueta
-  `aurastay-uat`, crear el secret y las variables, detener el UAT de
-  `dotnet run` y hacer el primer push a `uat`.
+Hecho desde una sesión de Claude Code como administrador:
+
+- **`gh` 2.106.1** instalado con winget. El usuario inició sesión con un PAT
+  *fine-grained*. Al principio le faltaba **Administration**, y Secrets y
+  Variables estaban solo en lectura: el registro del runner y los secretos
+  daban 403. Se corrigió editando el token. **Actions** sigue en lectura, así
+  que lanzar el workflow a mano (`gh workflow run`) da 403; el despliegue se
+  lanza con un push a `uat`.
+- **`Initialize-UatHost.ps1`** ejecutado: carpetas en `C:\AuraStay`, permiso
+  de `NT Service\MSSQLSERVER` sobre los respaldos y `db_owner` de
+  `AuraStay_UAT` para `NT AUTHORITY\SYSTEM`. La clave de Data Protection de
+  `C:\AuraStay\uat\keys` es la misma que la de `App_Data/keys-UAT` (mismo
+  SHA-256), así que las sesiones de UAT siguen valiendo.
+- **Runner** `aurastay-pc` v2.338.2 en `C:\actions-runner`, con el SHA-256
+  comprobado contra el publicado. Corre como servicio
+  `actions.runner.devjara-aura-stay.aurastay-pc`, con la cuenta `SYSTEM` y la
+  etiqueta `aurastay-uat`. En GitHub aparece *online*.
+- **Secret** `UAT_CONNECTION` y **variables** `UAT_SERVICE_NAME`,
+  `UAT_INSTALL_PATH`, `UAT_URLS`, `UAT_BACKUP_PATH` y `DEPLOY_UAT=true`.
+- Se detuvo el UAT de `dotnet run` (PID del `bin\Debug`, puerto 5162) para
+  dejar el puerto al servicio.
+- El primer despliegue sale de este mismo apartado: commit en `develop` y
+  cherry-pick a `uat`.
+
+### 74.10 Pendiente
+
 - Proteger `develop`, `uat` y `main` con el check «Versionar, compilar y
   probar».
 - Decidir IIS o servicio de Windows, y despliegue a dev sí o no.
