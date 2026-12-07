@@ -44,7 +44,7 @@ La implementación y las pruebas son la evidencia del comportamiento actual. Las
 
 ## Ambientes y entrega
 
-Consultar [Dev, UAT y preparación de CI/CD](../environments.md) para configuración, aislamiento, SQL de pruebas, migraciones, publicación y evidencia de esta revisión. El pipeline de Azure DevOps se explica en [CI/CD en Azure DevOps](../cicd-azure-devops.md).
+Consultar [Dev, UAT y preparación de CI/CD](../environments.md) para configuración, aislamiento, SQL de pruebas, migraciones, publicación y evidencia de esta revisión. El CI/CD con GitHub Actions se explica en [CI/CD y versionado](../cicd.md).
 
 ## Límites transversales
 

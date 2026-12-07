@@ -7805,12 +7805,43 @@ puestos a mano. Ahora:
 - Los dos YAML se validaron con `js-yaml`. Después, compilación con 0 warnings
   y **1543/1543 pruebas**.
 
-### 74.7 Pendiente
+### 74.7 De Azure DevOps a GitHub Actions
 
-- Crear en Azure DevOps lo que lista `docs/cicd-azure-devops.md` y lanzar el
-  primer run en `develop`.
-- Configurar las políticas de rama de `develop` y `main` con este pipeline
-  como build validation.
+El primer run en Azure DevOps falló con *«No hosted parallelism has been
+purchased or granted»*: las organizaciones nuevas no traen minutos gratis en
+los agentes de Microsoft. Primero se adaptó el pipeline a un agente propio
+(commit `60fee8a`). Después, el usuario decidió **usar GitHub Actions**, que es
+donde ya está el repositorio (privado), y dejar Azure DevOps para cuando haya
+equipo.
+
+- **Se quitó** `azure-pipelines.yml` y `pipelines/templates`. El script pasó
+  a `.github/scripts/Resolve-Version.ps1` y ahora escribe en `$GITHUB_OUTPUT`
+  y en el resumen del run. Se escribe **sin BOM**: con BOM, GitHub leería la
+  primera clave como `﻿version`. Probado en local: seis referencias, y el
+  fichero de salida empieza por `v`.
+- **`.github/workflows/ci-cd.yml`**: CI en `windows-latest` con LocalDB y
+  caché de NuGet. Las PR solo compilan y prueban, para ahorrar minutos (los de
+  Windows cuentan el doble). Los pushes suben además el artefacto
+  `aurastay-<versión>`. Con un tag, se crea la **Release** de GitHub con las
+  notas del CHANGELOG (en Linux) y se despliega si `DEPLOY_UAT` o
+  `DEPLOY_PRODUCTION` están en `true`.
+- **`.github/workflows/deploy-iis.yml`**: reusable workflow con los mismos
+  siete pasos, en un runner propio con etiqueta `aurastay-uat` o
+  `aurastay-prod`, y con concurrencia por ambiente.
+- En un repositorio privado gratuito no hay Environments con revisores. La
+  aprobación la sustituye un *tag ruleset* sobre `v*`.
+- `docs/cicd-azure-devops.md` pasó a [`docs/cicd.md`](docs/cicd.md), con un
+  apartado para migrar a Azure DevOps más adelante.
+- Validación: los dos YAML se leen bien con `js-yaml` y se revisaron a mano.
+  No se pudo pasar `actionlint`: no hubo permiso para descargar y ejecutar su
+  binario. El primer run en GitHub es la prueba real.
+
+### 74.8 Pendiente
+
+- Mirar el primer run en la pestaña Actions y, en verde, proteger `develop` y
+  `main` con el check «Versionar, compilar y probar».
+- Antes del primer tag: runner en el servidor de UAT, secret
+  `UAT_CONNECTION` y las variables `UAT_*` y `DEPLOY_UAT`.
 - Decidir IIS o servicio de Windows, y despliegue a dev sí o no.
 - Las notas técnicas son un traslado fiel, no una redacción nueva: algunas
   notas cortas de markup («Buscador», «Motivo») se pueden podar al repasar

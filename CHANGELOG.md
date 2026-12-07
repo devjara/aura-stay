@@ -20,18 +20,18 @@ final sin su sección aquí.
 ## [0.2.0] - 2026-12-06
 
 ### Añadido
-- Pipeline de Azure DevOps (`azure-pipelines.yml`): CI con las pruebas sobre
-  SQL real, artefacto con bundle de migraciones y despliegue a UAT por tag.
+- CI/CD con GitHub Actions (`.github/workflows`): pruebas sobre SQL real,
+  artefacto con bundle de migraciones, release con las notas de este
+  changelog y despliegue a UAT por tag.
 - Versionado: `Directory.Build.props` como fuente única, `global.json` y este
   changelog.
-- `docs/README.md`, `docs/cicd-azure-devops.md` y `docs/technical/`: notas
-  técnicas por módulo, por carpeta de `Common` y de la aplicación.
+- `docs/README.md`, `docs/cicd.md` y `docs/technical/`: notas técnicas por
+  módulo, por carpeta de `Common` y de la aplicación.
 
 ### Cambiado
 - En el código solo queda el `<summary>`. El resto de comentarios pasó a
   `docs/technical/`.
-- `docs/environments.md` y `docs/modules/README.md` remiten a Azure DevOps en
-  lugar de GitHub.
+- `docs/environments.md` y `docs/modules/README.md` remiten al CI/CD real.
 
 ## [0.1.1] - 2026-12-06
 

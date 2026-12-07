@@ -1,0 +1,202 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [develop, main, 'feature/**', 'hotfix/**', 'release/**']
+    tags: ['v*']
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CONFIGURATION: Release
+  WEB_PROJECT: src/AuraStay.Web/AuraStay.Web.csproj
+  TEST_PROJECT: tests/AuraStay.Tests/AuraStay.Tests.csproj
+  EF_VERSION: 10.0.*
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    name: Versionar, compilar y probar
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      is-release: ${{ steps.version.outputs.is-release }}
+      is-final: ${{ steps.version.outputs.is-final }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Calcular versión
+        id: version
+        shell: pwsh
+        run: >
+          ./.github/scripts/Resolve-Version.ps1
+          -Ref '${{ github.ref }}'
+          -RunNumber '${{ github.run_number }}'
+          -PullRequestNumber '${{ github.event.pull_request.number }}'
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Caché de NuGet
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Arrancar LocalDB
+        shell: pwsh
+        run: |
+          sqllocaldb info MSSQLLocalDB *> $null
+          if ($LASTEXITCODE -ne 0) { sqllocaldb create MSSQLLocalDB }
+          sqllocaldb start MSSQLLocalDB
+          sqllocaldb info MSSQLLocalDB
+
+      - name: Restaurar
+        run: dotnet restore AuraStay.sln
+
+      - name: Compilar ${{ steps.version.outputs.version }}
+        run: >
+          dotnet build AuraStay.sln
+          --configuration ${{ env.CONFIGURATION }}
+          --no-restore
+          -p:Version=${{ steps.version.outputs.version }}
+          -p:SourceRevisionId=${{ github.sha }}
+
+      - name: Pruebas
+        run: >
+          dotnet test ${{ env.TEST_PROJECT }}
+          --configuration ${{ env.CONFIGURATION }}
+          --no-build
+          --logger "trx;LogFileName=test-results.trx"
+          --results-directory TestResults
+
+      - name: Subir resultados de pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ steps.version.outputs.version }}
+          path: TestResults/*.trx
+          retention-days: 14
+
+      - name: Publicar la web
+        if: github.event_name != 'pull_request'
+        run: >
+          dotnet publish ${{ env.WEB_PROJECT }}
+          --configuration ${{ env.CONFIGURATION }}
+          --no-build
+          -p:Version=${{ steps.version.outputs.version }}
+          --output artifacts/web
+
+      - name: Bundle de migraciones y script SQL
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          dotnet tool update --global dotnet-ef --version "${{ env.EF_VERSION }}"
+          dotnet ef migrations bundle --project ${{ env.WEB_PROJECT }} --configuration ${{ env.CONFIGURATION }} `
+            --self-contained --target-runtime win-x64 --output artifacts/db/efbundle.exe --force
+          if ($LASTEXITCODE -ne 0) { throw "Falló el bundle de migraciones." }
+          dotnet ef migrations script --project ${{ env.WEB_PROJECT }} --configuration ${{ env.CONFIGURATION }} `
+            --no-build --idempotent --output artifacts/db/migrations.sql
+          if ($LASTEXITCODE -ne 0) { throw "Falló el script SQL." }
+
+      - name: Sello de versión
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          @(
+            "${{ steps.version.outputs.version }}"
+            "commit=${{ github.sha }}"
+            "ref=${{ github.ref }}"
+            "run=${{ github.run_id }}"
+            "date=$((Get-Date).ToUniversalTime().ToString('o'))"
+          ) | Set-Content artifacts/version.txt
+          Copy-Item CHANGELOG.md artifacts/CHANGELOG.md
+
+      - name: Subir artefacto
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurastay-${{ steps.version.outputs.version }}
+          path: artifacts/
+          retention-days: ${{ steps.version.outputs.is-release == 'true' && 90 || 7 }}
+
+  release:
+    name: Release en GitHub
+    needs: build
+    if: needs.build.outputs.is-release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Notas desde el CHANGELOG
+        shell: pwsh
+        run: |
+          $version = '${{ needs.build.outputs.version }}'
+          $core = $version.Split('-')[0]
+          $lines = Get-Content CHANGELOG.md
+          $start = ($lines | Select-String -Pattern "^## \[$([regex]::Escape($core))\]" | Select-Object -First 1).LineNumber
+          if ($start) {
+            $rest = $lines[$start..($lines.Count - 1)]
+            $end = ($rest | Select-String -Pattern '^## \[' | Select-Object -First 1).LineNumber
+            $notes = if ($end) { $rest[0..($end - 2)] } else { $rest }
+          } else {
+            $notes = @("Versión preliminar $version.")
+          }
+          $notes | Set-Content release-notes.md
+
+      - name: Crear release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create '${{ github.ref_name }}'
+          --title 'AuraStay ${{ needs.build.outputs.version }}'
+          --notes-file release-notes.md
+          ${{ needs.build.outputs.is-final != 'true' && '--prerelease' || '' }}
+
+  deploy-uat:
+    name: Desplegar a UAT
+    needs: build
+    if: needs.build.outputs.is-release == 'true' && vars.DEPLOY_UAT == 'true'
+    uses: ./.github/workflows/deploy-iis.yml
+    with:
+      target: UAT
+      version: ${{ needs.build.outputs.version }}
+      database-name: AuraStay_UAT
+      runner-label: aurastay-uat
+      site-path: ${{ vars.UAT_SITE_PATH }}
+      app-pool: ${{ vars.UAT_APP_POOL }}
+      base-url: ${{ vars.UAT_BASE_URL }}
+      backup-path: ${{ vars.UAT_BACKUP_PATH }}
+    secrets:
+      connection: ${{ secrets.UAT_CONNECTION }}
+
+  deploy-production:
+    name: Desplegar a producción
+    needs: [build, deploy-uat]
+    if: needs.build.outputs.is-final == 'true' && vars.DEPLOY_PRODUCTION == 'true'
+    uses: ./.github/workflows/deploy-iis.yml
+    with:
+      target: PROD
+      version: ${{ needs.build.outputs.version }}
+      database-name: ${{ vars.PROD_DATABASE_NAME }}
+      runner-label: aurastay-prod
+      site-path: ${{ vars.PROD_SITE_PATH }}
+      app-pool: ${{ vars.PROD_APP_POOL }}
+      base-url: ${{ vars.PROD_BASE_URL }}
+      backup-path: ${{ vars.PROD_BACKUP_PATH }}
+    secrets:
+      connection: ${{ secrets.PROD_CONNECTION }}

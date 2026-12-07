@@ -1,7 +1,7 @@
 ﻿param(
-    [Parameter(Mandatory)] [string] $SourceBranch,
-    [Parameter(Mandatory)] [string] $BuildId,
-    [string] $PullRequestId = ''
+    [Parameter(Mandatory)] [string] $Ref,
+    [Parameter(Mandatory)] [string] $RunNumber,
+    [string] $PullRequestNumber = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,7 +15,7 @@ if ($prefix -notmatch '^\d+\.\d+\.\d+$') {
 $isRelease = $false
 $isFinal = $false
 
-if ($SourceBranch -match '^refs/tags/v(?<core>\d+\.\d+\.\d+)(?<pre>-[0-9A-Za-z.]+)?$') {
+if ($Ref -match '^refs/tags/v(?<core>\d+\.\d+\.\d+)(?<pre>-[0-9A-Za-z.]+)?$') {
     if ($Matches.core -ne $prefix) {
         throw "El tag v$($Matches.core) no coincide con VersionPrefix $prefix de Directory.Build.props."
     }
@@ -29,26 +29,31 @@ if ($SourceBranch -match '^refs/tags/v(?<core>\d+\.\d+\.\d+)(?<pre>-[0-9A-Za-z.]
         }
     }
 }
-elseif ($SourceBranch -like 'refs/tags/*') {
-    throw "Tag con formato no válido: $SourceBranch. Usar vX.Y.Z o vX.Y.Z-rc.N."
+elseif ($Ref -like 'refs/tags/*') {
+    throw "Tag con formato no válido: $Ref. Usar vX.Y.Z o vX.Y.Z-rc.N."
 }
-elseif ($SourceBranch -eq 'refs/heads/main') {
-    $version = "$prefix-main.$BuildId"
+elseif ($Ref -eq 'refs/heads/main') {
+    $version = "$prefix-main.$RunNumber"
 }
-elseif ($SourceBranch -eq 'refs/heads/develop') {
-    $version = "$prefix-dev.$BuildId"
+elseif ($Ref -eq 'refs/heads/develop') {
+    $version = "$prefix-dev.$RunNumber"
 }
-elseif ($SourceBranch -like 'refs/pull/*') {
-    $version = "$prefix-pr.$PullRequestId.$BuildId"
+elseif ($Ref -like 'refs/pull/*') {
+    $version = "$prefix-pr.$PullRequestNumber.$RunNumber"
 }
 else {
-    $branch = ($SourceBranch -replace '^refs/heads/', '') -replace '[^0-9A-Za-z]', '-'
+    $branch = ($Ref -replace '^refs/heads/', '') -replace '[^0-9A-Za-z]', '-'
     if ($branch.Length -gt 30) { $branch = $branch.Substring(0, 30) }
-    $version = "$prefix-ci.$branch.$BuildId"
+    $version = "$prefix-ci.$branch.$RunNumber"
 }
 
 Write-Host "Versión: $version (release: $isRelease, final: $isFinal)"
-Write-Host "##vso[build.updatebuildnumber]$version"
-Write-Host "##vso[task.setvariable variable=appVersion]$version"
-Write-Host "##vso[task.setvariable variable=appVersion;isOutput=true]$version"
-Write-Host "##vso[task.setvariable variable=isFinalRelease;isOutput=true]$isFinal"
+
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+if ($env:GITHUB_OUTPUT) {
+    $lines = "version=$version`nis-release=$($isRelease.ToString().ToLower())`nis-final=$($isFinal.ToString().ToLower())`n"
+    [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, $lines, $utf8)
+}
+if ($env:GITHUB_STEP_SUMMARY) {
+    [System.IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### AuraStay $version`n", $utf8)
+}
