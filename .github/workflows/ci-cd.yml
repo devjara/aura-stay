@@ -2,10 +2,10 @@ name: CI/CD
 
 on:
   push:
-    branches: [develop, main, 'feature/**', 'hotfix/**', 'release/**']
+    branches: [develop, uat, main, 'feature/**', 'hotfix/**', 'release/**']
     tags: ['v*']
   pull_request:
-    branches: [develop, main]
+    branches: [develop, uat, main]
   workflow_dispatch:
 
 permissions:
@@ -170,23 +170,24 @@ jobs:
   deploy-uat:
     name: Desplegar a UAT
     needs: build
-    if: needs.build.outputs.is-release == 'true' && vars.DEPLOY_UAT == 'true'
-    uses: ./.github/workflows/deploy-iis.yml
+    if: github.event_name == 'push' && github.ref == 'refs/heads/uat' && vars.DEPLOY_UAT == 'true'
+    uses: ./.github/workflows/deploy-service.yml
     with:
       target: UAT
       version: ${{ needs.build.outputs.version }}
-      database-name: AuraStay_UAT
       runner-label: aurastay-uat
-      site-path: ${{ vars.UAT_SITE_PATH }}
-      app-pool: ${{ vars.UAT_APP_POOL }}
-      base-url: ${{ vars.UAT_BASE_URL }}
+      environment-name: UAT
+      database-name: AuraStay_UAT
+      service-name: ${{ vars.UAT_SERVICE_NAME }}
+      install-path: ${{ vars.UAT_INSTALL_PATH }}
+      urls: ${{ vars.UAT_URLS }}
       backup-path: ${{ vars.UAT_BACKUP_PATH }}
     secrets:
       connection: ${{ secrets.UAT_CONNECTION }}
 
   deploy-production:
     name: Desplegar a producción
-    needs: [build, deploy-uat]
+    needs: build
     if: needs.build.outputs.is-final == 'true' && vars.DEPLOY_PRODUCTION == 'true'
     uses: ./.github/workflows/deploy-iis.yml
     with:

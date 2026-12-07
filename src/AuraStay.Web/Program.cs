@@ -33,6 +33,7 @@ using AuraStay.Web.Features.Admin.Roles.Services;
 using AuraStay.Web.Features.Hospitality.Supplies.Services;
 using AuraStay.Web.Features.Services.GuestCare.Chat;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting.WindowsServices;
 using BlazorColorPicker;
 
 namespace AuraStay.Web
@@ -41,8 +42,13 @@ namespace AuraStay.Web
     {
         public static void Main(string[] args)
         {
-            var builder = WebApplication.CreateBuilder(args);
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+            {
+                Args = args,
+                ContentRootPath = WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : default
+            });
 
+            builder.Host.UseWindowsService(options => options.ServiceName = "AuraStay");
             builder.WebHost.UseStaticWebAssets();
 
             builder.Services.AddRazorComponents().AddInteractiveServerComponents().AddCircuitOptions(options =>

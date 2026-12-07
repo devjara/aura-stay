@@ -25,6 +25,11 @@ final sin su sección aquí.
   changelog y despliegue a UAT por tag.
 - Versionado: `Directory.Build.props` como fuente única, `global.json` y este
   changelog.
+- Rama `uat`: recibe por cherry-pick lo que va en la versión y despliega UAT
+  como servicio de Windows (`deploy-service.yml`). Las PR van a `develop`.
+- `Initialize-UatHost.ps1` prepara una vez la máquina de UAT: carpetas,
+  claves, permiso de respaldo y acceso a la base.
+- La app puede correr como servicio de Windows (`UseWindowsService`).
 - `docs/README.md`, `docs/cicd.md` y `docs/technical/`: notas técnicas por
   módulo, por carpeta de `Common` y de la aplicación.
 

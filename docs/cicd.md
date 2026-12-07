@@ -5,167 +5,226 @@ El código vive en GitHub (`devjara/aura-stay`, privado) y el CI/CD corre en **G
 | Archivo | Para qué |
 |---|---|
 | [`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml) | El workflow: disparadores, CI, release y qué despliegues entran |
-| [`.github/workflows/deploy-iis.yml`](../.github/workflows/deploy-iis.yml) | El despliegue a IIS, reutilizable para UAT y producción |
+| [`.github/workflows/deploy-service.yml`](../.github/workflows/deploy-service.yml) | Despliegue como **servicio de Windows** (UAT, en el PC de desarrollo) |
+| [`.github/workflows/deploy-iis.yml`](../.github/workflows/deploy-iis.yml) | Despliegue a **IIS** (producción, cuando exista el servidor) |
 | [`.github/scripts/Resolve-Version.ps1`](../.github/scripts/Resolve-Version.ps1) | Calcula y valida la versión de cada run |
-| [`Directory.Build.props`](../Directory.Build.props) | **Fuente única de la versión** (`VersionPrefix`) para todos los proyectos |
-| [`global.json`](../global.json) | Fija el SDK de .NET 10 para que CI y las máquinas locales compilen igual |
+| [`.github/scripts/Initialize-UatHost.ps1`](../.github/scripts/Initialize-UatHost.ps1) | Prepara una sola vez la máquina de UAT |
+| [`Directory.Build.props`](../Directory.Build.props) | **Fuente única de la versión** (`VersionPrefix`) |
+| [`global.json`](../global.json) | Fija el SDK de .NET 10 |
 | [`CHANGELOG.md`](../CHANGELOG.md) | Qué cambia en cada versión; de aquí salen las notas de cada release |
 
-El orden de entrega sigue lo descrito en [la guía de ambientes](environments.md).
+## Ramas y ambientes
 
-## Qué pasa en cada caso
+| Rama | Ambiente | Cómo entra el código | Qué hace el workflow |
+|---|---|---|---|
+| `feature/<tema>` | — | Commits del trabajo | CI |
+| **`develop`** | **dev** (tu entorno con `dotnet run`) | **PR desde `feature/*`** | CI y artefacto `X.Y.Z-dev.N` |
+| **`uat`** | **UAT** (servicio de Windows en el PC, `localhost:5162`, base `AuraStay_UAT`) | **Cherry-pick** desde `develop` de lo que va en la versión | CI, artefacto `X.Y.Z-uat.N` y **despliegue a UAT** |
+| `main` | producción (todavía no existe) | PR desde `uat` cuando UAT acepta | CI |
+| Tag `vX.Y.Z` | — | Sobre `uat` o `main`, cuando la versión está aceptada | Release en GitHub y, si está activado, producción |
 
-| Evento | Compilar y probar | Artefacto | Release en GitHub | Despliegue |
-|---|---|---|---|---|
-| Pull request a `develop` o `main` | Sí | No (ahorra minutos) | No | No |
-| Push a `develop`, `main`, `feature/**`, `hotfix/**`, `release/**` | Sí | Sí, 7 días | No | No |
-| Tag `vX.Y.Z-rc.N` | Sí | Sí, 90 días | Sí, como *pre-release* | UAT, si `DEPLOY_UAT` está activo |
-| Tag `vX.Y.Z` | Sí | Sí, 90 días | Sí | UAT y, si `DEPLOY_PRODUCTION` está activo, producción |
-| *Run workflow* a mano | Sí | Sí | Solo en un tag | Solo en un tag |
+```
+feature/a ─PR─┐
+feature/b ─PR─┼─► develop ──cherry-pick (lo que va en la versión)──► uat ──► despliega UAT
+feature/c ─PR─┘                                                     │
+                                                       aceptada ────┴──► tag vX.Y.Z ─► Release
+                                                                        └──► PR a main (producción)
+```
 
-Si llegan varios pushes seguidos a la misma rama, se encolan. En una PR, un push nuevo cancela el run anterior.
+**Por qué cherry-pick:** en `develop` se acumula trabajo que no siempre va en la siguiente versión. A `uat` solo pasa lo elegido, y UAT siempre tiene exactamente lo que se va a aceptar.
 
-## Minutos
+**Para que el cherry-pick sea limpio, las PR a `develop` se fusionan con *Squash and merge***: cada PR queda como **un solo commit** en `develop`, y lo que se pasa a `uat` es ese commit.
 
-El repositorio es privado y está en el plan gratuito: **2 000 minutos al mes**. **Los minutos de Windows cuentan el doble.** Para no gastarlos de más:
+## Día a día
 
-- las PR solo compilan y prueban, sin `publish` ni bundle;
-- los paquetes NuGet se guardan en caché entre runs;
-- la release corre en Linux, que cuenta uno a uno;
-- los despliegues corren en un runner propio, que no consume minutos de GitHub.
+### Trabajo nuevo
 
-El consumo se ve en *Settings → Billing and plans* de la cuenta. Revisar las condiciones actuales de GitHub para runners propios en repositorios privados.
+```bash
+git switch develop && git pull
+git switch -c feature/reservas-grupales
+# ... commits ...
+git push -u origin feature/reservas-grupales
+```
+
+En GitHub: PR de `feature/reservas-grupales` a **`develop`**. Con el check en verde, **Squash and merge**.
+
+### Pasar cambios a UAT
+
+1. En `develop`, mira los commits que van en la versión, uno por PR:
+
+   ```bash
+   git switch develop && git pull
+   git log --oneline -15
+   ```
+
+2. Pásalos a `uat`, **en el mismo orden en que entraron en `develop`** (del más antiguo al más nuevo):
+
+   ```bash
+   git switch uat && git pull
+   git cherry-pick -x a1b2c3d e4f5a6b
+   git push origin uat
+   ```
+
+   `-x` añade al mensaje *(cherry picked from commit …)*: así se sabe de qué commit de `develop` viene cada uno.
+
+3. El push a `uat` lanza el CI y, si pasa, **despliega UAT**. El resultado se ve en *Actions*. La versión instalada está en `C:\AuraStay\uat\app\version.txt`.
+
+Si un cherry-pick da conflicto: resolverlo, `git add` y `git cherry-pick --continue`. Para abandonarlo: `git cherry-pick --abort`. Un conflicto suele significar que falta en `uat` un commit anterior del que depende este: pásalo primero.
+
+**Alternativa con revisión:** en vez de hacer push directo a `uat`, cherry-pick en una rama `release/0.3.0` sacada de `uat` y PR a `uat`. El CI corre en la PR y el despliegue ocurre al fusionarla.
+
+### Cerrar una versión
+
+Cuando UAT la acepta:
+
+1. En `develop` (en una PR): subir `VersionPrefix` en `Directory.Build.props` y mover lo de «Sin publicar» del CHANGELOG a `## [0.3.0] - AAAA-MM-DD`. Pasar ese commit a `uat` con cherry-pick, como cualquier otro.
+2. Sobre `uat`: `git tag -a v0.3.0 -m "AuraStay 0.3.0"` y `git push origin v0.3.0`. El workflow crea la **Release** con las notas del CHANGELOG.
+3. En `develop`, subir `VersionPrefix` a la siguiente (`0.4.0`), para que los builds de desarrollo no se llamen como la versión publicada.
+4. Cuando exista producción: PR de `uat` a `main`.
 
 ## Versionado
 
 AuraStay usa [SemVer](https://semver.org/lang/es/) (`MAJOR.MINOR.PATCH`). Los criterios para subir cada número están al principio del [CHANGELOG](../CHANGELOG.md).
 
-`VersionPrefix` en `Directory.Build.props` es la versión **que se está preparando**. El workflow le añade un sufijo según de dónde venga el run:
+`VersionPrefix` en `Directory.Build.props` es la versión **que se está preparando**. El workflow le añade un sufijo:
 
-| Origen | Versión resultante | Ejemplo |
+| Origen | Versión | Ejemplo |
 |---|---|---|
 | Pull request | `X.Y.Z-pr.<PR>.<run>` | `0.2.0-pr.12.48` |
 | `feature/**`, `hotfix/**`, `release/**` | `X.Y.Z-ci.<rama>.<run>` | `0.2.0-ci.feature-chat.49` |
 | `develop` | `X.Y.Z-dev.<run>` | `0.2.0-dev.50` |
-| `main` | `X.Y.Z-main.<run>` | `0.2.0-main.51` |
+| `uat` | `X.Y.Z-uat.<run>` | `0.2.0-uat.51` |
+| `main` | `X.Y.Z-main.<run>` | `0.2.0-main.52` |
 | Tag `vX.Y.Z-rc.N` | `X.Y.Z-rc.N` | `0.2.0-rc.1` |
 | Tag `vX.Y.Z` | `X.Y.Z` | `0.2.0` |
 
-Esa versión:
+La versión aparece en el resumen del run, queda **dentro del `.dll`** (`ProductVersion`, por ejemplo `0.2.0-uat.51+<commit>`), da nombre al artefacto y se copia como `version.txt` junto a la app instalada.
 
-- aparece en el **título del paso de compilación** y en el **resumen del run**;
-- queda **dentro del `.dll`** (`ProductVersion`, por ejemplo `0.2.0-dev.50+<commit>`, y `FileVersion` `0.2.0.0`);
-- da nombre al artefacto (`aurastay-0.2.0-dev.50`) y viaja en `version.txt`, con commit, rama, run y fecha, que se copia al sitio desplegado.
+**El workflow falla** si un tag no tiene la forma `vX.Y.Z[-sufijo]`, si no coincide con `VersionPrefix`, o si un tag final no tiene su sección en el CHANGELOG.
 
-**El workflow falla** si:
+## Qué pasa en cada caso
 
-- un tag no tiene la forma `vX.Y.Z` o `vX.Y.Z-sufijo`;
-- el tag no coincide con `VersionPrefix` (por ejemplo, el tag `v0.3.0` con `0.2.0` en el props);
-- un tag final `vX.Y.Z` no tiene su sección `## [X.Y.Z]` en `CHANGELOG.md`.
+| Evento | Compilar y probar | Artefacto | Release | Despliegue |
+|---|---|---|---|---|
+| PR a `develop`, `uat` o `main` | Sí | No (ahorra minutos) | No | No |
+| Push a `develop`, `main`, `feature/**`… | Sí | Sí, 7 días | No | No |
+| **Push a `uat`** | Sí | Sí, 7 días | No | **UAT**, si `DEPLOY_UAT` = `true` |
+| Tag `vX.Y.Z-rc.N` | Sí | Sí, 90 días | *Pre-release* | No |
+| Tag `vX.Y.Z` | Sí | Sí, 90 días | Sí | Producción, si `DEPLOY_PRODUCTION` = `true` |
 
-## Ramas y flujo de trabajo
+El despliegue solo ocurre si el CI pasa: con una prueba en rojo, UAT no se toca.
 
-```
-feature/xxx ──PR──► develop ──PR──► main ──tag vX.Y.Z──► Release + UAT ──► producción
-                       ▲                     │
-hotfix/xxx ────────────┴──────PR─────────────┘
-```
+## Minutos
 
-- **`feature/<tema>`**: todo trabajo nuevo. CI en cada push.
-- **`develop`**: integración. Solo entra por PR con CI en verde.
-- **`main`**: lo que está o va a estar en producción. Solo entra por PR desde `develop` o `hotfix/*`.
-- **`hotfix/<tema>`**: corrección urgente sobre `main`. Se fusiona a `main` y también a `develop`.
-- **Tags**: sobre `main`. Un `-rc` se puede poner sobre `develop` para probar en UAT.
-
-### Sacar una versión
-
-1. En `develop`, en una PR:
-   - subir `VersionPrefix` en `Directory.Build.props` (por ejemplo `0.2.0` → `0.3.0`);
-   - en `CHANGELOG.md`, mover lo de «Sin publicar» a `## [0.3.0] - AAAA-MM-DD`.
-2. *(Opcional)* Probar en UAT antes de cerrar: `git tag v0.3.0-rc.1` y `git push origin v0.3.0-rc.1`.
-3. PR de `develop` a `main` y fusionar.
-4. Sobre `main`: `git tag -a v0.3.0 -m "AuraStay 0.3.0"` y `git push origin v0.3.0`.
-5. El workflow compila, prueba, crea la **Release** con las notas del CHANGELOG y despliega donde esté activado.
-6. Subir `VersionPrefix` en `develop` a la siguiente (`0.4.0`) para que los runs de desarrollo no se llamen igual que la versión publicada.
+Repositorio privado y plan gratuito: **2 000 minutos al mes**, y **los de Windows cuentan el doble**. Para no gastarlos de más: las PR no empaquetan; NuGet va en caché; la release corre en Linux; y los despliegues corren en tu runner, que no consume minutos de GitHub. El consumo se ve en *Settings → Billing and plans*.
 
 ## Configurar en GitHub
 
-### 1. Activar Actions
+### 1. Proteger las ramas
 
-Basta con que `.github/workflows/ci-cd.yml` esté en el repositorio. El primer push a `develop` lanza el primer run, que se ve en la pestaña **Actions**. Si Actions estuviera desactivado: *Settings → Actions → General → Allow all actions*.
+*Settings → Rules → Rulesets → New branch ruleset* para `develop`, `uat` y `main`:
 
-### 2. Proteger las ramas (después del primer run en verde)
+- **Require a pull request before merging** en `develop` y `main`. En `uat` no, si los cherry-picks se suben con push directo.
+- **Require status checks to pass**: **`Versionar, compilar y probar`**.
+- **Block force pushes** y **Restrict deletions** en las tres.
 
-*Settings → Rules → Rulesets → New branch ruleset*, uno para `develop` y otro para `main` (o uno con las dos):
+*Settings → General → Pull Requests*: dejar activado **Allow squash merging**, que es el que se usa hacia `develop`.
 
-- **Require a pull request before merging**.
-- **Require status checks to pass**: añadir **`Versionar, compilar y probar`**. Solo aparece en la lista cuando ya ha corrido una vez.
-- **Block force pushes** y **Restrict deletions**.
+Con el plan gratuito en un repositorio privado, GitHub puede limitar los rulesets. Si no se aplican, la regla es manual: nada de push directo a `develop` ni a `main`.
 
-En *Settings → General → Pull Requests*: *Squash* para `feature/* → develop`; *Merge commit* para `develop → main`.
+### 2. Proteger los tags de versión
 
-Con el plan gratuito en un repositorio privado, GitHub puede limitar los rulesets o hacer que no se apliquen. Si es así, la disciplina es manual: no hacer push directo a `develop` ni a `main`.
+*Settings → Rules → Rulesets → New tag ruleset*, patrón `v*`, con *Restrict creations*, *updates* y *deletions*. Solo quien publica crea versiones.
 
-### 3. Proteger los tags de versión
+## Preparar UAT en el PC (una sola vez)
 
-*Settings → Rules → Rulesets → New tag ruleset*, patrón `v*`, con **Restrict creations**, **Restrict updates** y **Restrict deletions**. Solo quien publica crea versiones. **Esto sustituye a la aprobación manual antes de desplegar**: en un repositorio privado gratuito no hay Environments con revisores obligatorios.
+UAT corre como **servicio de Windows** (`AuraStay-UAT`) en tu PC: `http://localhost:5162`, base `AuraStay_UAT`, instalado en `C:\AuraStay\uat\app` y con las claves en `C:\AuraStay\uat\keys`. Ya no hace falta `dotnet run --launch-profile uat` para UAT: ese perfil queda para depurar.
 
-### 4. Despliegue a UAT (antes del primer tag)
+### 1. Preparar la máquina
 
-**Runner propio en el servidor de UAT.** *Settings → Actions → Runners → New self-hosted runner → Windows*. Seguir los comandos que muestra GitHub en el servidor, en una ruta corta (`C:\actions-runner`):
-
-- al configurar, añadir la etiqueta **`aurastay-uat`** (además de `self-hosted` y `windows`, que se ponen solas);
-- instalarlo **como servicio**;
-- la cuenta del servicio necesita escribir en la carpeta del sitio y en la de respaldos, reciclar el app pool y, en SQL Server, `db_owner` sobre la base y permiso de `BACKUP DATABASE`;
-- módulo de PowerShell `SqlServer` (`Install-Module SqlServer`).
-
-Los pasos usan Windows PowerShell 5.1, que viene en Windows.
-
-**Secretos y variables del repositorio.** *Settings → Secrets and variables → Actions*:
-
-| Tipo | Nombre | Ejemplo |
-|---|---|---|
-| Secret | `UAT_CONNECTION` | `Server=...;Database=AuraStay_UAT;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true` |
-| Variable | `DEPLOY_UAT` | `true` (sin ella, los tags crean la release pero no despliegan) |
-| Variable | `UAT_SITE_PATH` | `D:\sites\aurastay-uat` |
-| Variable | `UAT_APP_POOL` | `AuraStay-UAT` |
-| Variable | `UAT_BASE_URL` | `https://uat.ejemplo.local` |
-| Variable | `UAT_BACKUP_PATH` | `D:\backups\aurastay-uat` |
-
-La conexión no va nunca en el YAML ni en un `appsettings` del servidor.
-
-### 5. Producción (cuando exista el servidor)
-
-Lo mismo con el prefijo `PROD_`: runner con etiqueta **`aurastay-prod`**, secret `PROD_CONNECTION`, variables `PROD_SITE_PATH`, `PROD_APP_POOL`, `PROD_BASE_URL`, `PROD_BACKUP_PATH` y **`PROD_DATABASE_NAME`**. Se activa con la variable **`DEPLOY_PRODUCTION`** = `true`. Solo despliega tags finales y después de que UAT haya ido bien.
-
-## Qué hace el despliegue
-
-[`deploy-iis.yml`](../.github/workflows/deploy-iis.yml), con el mismo artefacto que probó el CI, sin recompilar:
-
-1. **Comprueba** que están todas las variables y que la conexión apunta a la base esperada. Si no, cancela.
-2. **Respalda** la base (`COPY_ONLY`), con la versión en el nombre del fichero.
-3. Escribe `app_offline.htm`.
-4. Aplica las migraciones con `efbundle.exe`, **una sola vez**. Si fallan, el sitio queda fuera de línea y el respaldo está hecho.
-5. `robocopy /MIR`, sin tocar `App_Data`.
-6. Quita `app_offline.htm` y recicla el app pool.
-7. **Prueba de humo:** `/login`, `/_framework/blazor.web.js` y `/assets/css/aurastay.css` tienen que responder 200.
-
-Nunca se despliegan dos versiones a la vez sobre el mismo ambiente. **Nunca usa `--seed`, `--setup` ni `EnsureDeleted`.** La primera instalación de un ambiente se hace a mano con `--setup`.
-
-## IIS en el servidor (una sola vez por ambiente)
-
-1. **ASP.NET Core Hosting Bundle** de .NET 10.
-2. App pool con *.NET CLR version: No Managed Code*.
-3. Sitio apuntando a la carpeta del sitio, con su binding y certificado.
-4. **Variables de entorno en el app pool**, no en `web.config`, porque `dotnet publish` lo regenera en cada despliegue:
+En PowerShell **como administrador**, desde la carpeta del repositorio:
 
 ```powershell
-$pool = 'AuraStay-UAT'
+powershell -ExecutionPolicy Bypass -File .github\scripts\Initialize-UatHost.ps1
+```
+
+Hace cuatro cosas, y se puede repetir sin riesgo:
+
+1. Crea `C:\AuraStay\uat\app`, `C:\AuraStay\uat\keys` y `C:\AuraStay\backups\uat`.
+2. Copia las claves de Data Protection de UAT que ya existen (`src/AuraStay.Web/App_Data/keys-UAT`). Así las sesiones y lo protegido siguen siendo legibles.
+3. Da permiso a SQL Server para escribir los respaldos en `C:\AuraStay\backups\uat`.
+4. Hace a `NT AUTHORITY\SYSTEM` `db_owner` de `AuraStay_UAT`. Es la cuenta con la que corren el runner y el servicio.
+
+### 2. Instalar el runner de GitHub
+
+*Settings → Actions → Runners → New self-hosted runner → Windows x64*. En PowerShell **como administrador**:
+
+1. Crea `C:\actions-runner` y ejecuta ahí los comandos de *Download* que muestra GitHub.
+2. Configura con el comando de *Configure* que muestra GitHub, añadiéndole estas opciones:
+
+   ```powershell
+   .\config.cmd --url https://github.com/devjara/aura-stay --token <TOKEN> `
+     --name aurastay-pc --labels aurastay-uat `
+     --runasservice --windowslogonaccount "NT AUTHORITY\SYSTEM"
+   ```
+
+   `aurastay-uat` es la etiqueta con la que el workflow encuentra este runner. Corre como `SYSTEM` porque tiene que crear y reiniciar el servicio de Windows.
+3. En *Settings → Actions → Runners*, el runner debe aparecer **Idle**.
+
+### 3. Secret y variables
+
+*Settings → Secrets and variables → Actions*:
+
+| Tipo | Nombre | Valor |
+|---|---|---|
+| Secret | `UAT_CONNECTION` | `Server=localhost;Database=AuraStay_UAT;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true` |
+| Variable | `DEPLOY_UAT` | `true` |
+| Variable | `UAT_SERVICE_NAME` | `AuraStay-UAT` |
+| Variable | `UAT_INSTALL_PATH` | `C:\AuraStay\uat` |
+| Variable | `UAT_URLS` | `http://localhost:5162` |
+| Variable | `UAT_BACKUP_PATH` | `C:\AuraStay\backups\uat` |
+
+### 4. Primer despliegue
+
+1. **Detener el UAT que corre con `dotnet run --launch-profile uat`**: el servicio usa el mismo puerto.
+2. Hacer push a `uat` (o *Actions → CI/CD → Run workflow → uat*).
+3. El despliegue crea el servicio la primera vez. A partir de ahí, arranca solo con Windows y se reinicia si se cae.
+
+## Qué hace el despliegue a UAT
+
+[`deploy-service.yml`](../.github/workflows/deploy-service.yml), con el artefacto que probó el CI, sin recompilar:
+
+1. **Comprueba** las variables y que la conexión apunta a `AuraStay_UAT`. Si no, cancela.
+2. **Respalda** la base (`COPY_ONLY`) en `UAT_BACKUP_PATH`, con la versión en el nombre del fichero.
+3. **Detiene** el servicio.
+4. Aplica las migraciones con `efbundle.exe`, **una sola vez**. Si fallan, el servicio queda detenido y el respaldo está hecho.
+5. Copia la versión a `C:\AuraStay\uat\app` con `robocopy /MIR`. Las claves viven aparte, en `keys`.
+6. Crea el servicio si no existe, le pone sus variables de entorno (ambiente `UAT`, URL, conexión y carpeta de claves) y lo **arranca**.
+7. **Prueba de humo:** `/login`, `/_framework/blazor.web.js` y `/assets/css/aurastay.css` tienen que responder 200.
+
+Nunca hay dos despliegues a la vez sobre UAT. **Nunca usa `--seed`, `--setup` ni `EnsureDeleted`.**
+
+Comandos útiles:
+
+```powershell
+Get-Service AuraStay-UAT
+Restart-Service AuraStay-UAT
+Get-Content C:\AuraStay\uat\app\version.txt
+Get-ChildItem C:\AuraStay\backups\uat | Sort-Object LastWriteTime -Descending | Select-Object -First 5
+```
+
+## Producción (cuando exista el servidor)
+
+Se despliega con un tag final `vX.Y.Z` y la variable `DEPLOY_PRODUCTION` = `true`, por IIS, con [`deploy-iis.yml`](../.github/workflows/deploy-iis.yml). Necesita un runner con la etiqueta `aurastay-prod` en el servidor, el secret `PROD_CONNECTION` y las variables `PROD_SITE_PATH`, `PROD_APP_POOL`, `PROD_BASE_URL`, `PROD_BACKUP_PATH` y `PROD_DATABASE_NAME`.
+
+Montaje de IIS (una vez): Hosting Bundle de .NET 10; app pool con *No Managed Code*; y las variables de entorno **en el app pool**, no en `web.config`, porque `dotnet publish` lo regenera:
+
+```powershell
+$pool = 'AuraStay'
 $vars = @{
-  'ASPNETCORE_ENVIRONMENT'      = 'UAT'
-  'DOTNET_ENVIRONMENT'          = 'UAT'
-  'ConnectionStrings__AuraStay' = '<cadena de UAT>'
-  'DataProtection__KeysPath'    = 'D:\aurastay-data\keys-UAT'
+  'ASPNETCORE_ENVIRONMENT'      = 'Production'
+  'ConnectionStrings__AuraStay' = '<cadena de producción>'
+  'DataProtection__KeysPath'    = 'D:\aurastay-data\keys'
 }
 foreach ($k in $vars.Keys) {
   & "$env:windir\system32\inetsrv\appcmd.exe" set config -section:system.applicationHost/applicationPools `
@@ -173,23 +232,20 @@ foreach ($k in $vars.Keys) {
 }
 ```
 
-5. **Claves de Data Protection fuera del sitio.** Se protegen con DPAPI de la máquina: si se pierden o se cambia de servidor, se cierran todas las sesiones y lo protegido deja de leerse. Hay que respaldarlas.
-6. Permiso de escritura de la identidad del app pool sobre la carpeta de claves.
+Si producción también fuera un servicio de Windows, se reutiliza `deploy-service.yml` en lugar de `deploy-iis.yml`.
 
 ## Volver atrás
 
-Volver a una versión anterior de los archivos **no revierte una migración**:
-
-1. *Actions →* el run del tag anterior *→ Re-run jobs*, o volver a lanzar solo el despliegue. Su artefacto se conserva 90 días.
-2. Si la migración nueva no es compatible con el código anterior, restaurar el `.bak` que hizo el paso 2 del despliegue fallido.
+- **Código:** en `uat`, `git revert <commit>` y push. O *Actions →* el run de la versión anterior *→ Re-run jobs*: vuelve a desplegar su artefacto mientras exista (7 días en ramas, 90 en tags).
+- **Base:** volver atrás los archivos **no revierte una migración**. Si la migración nueva no es compatible con el código anterior, restaurar el `.bak` del despliegue fallido.
+- **Claves:** `C:\AuraStay\uat\keys` no lo toca ningún despliegue. Están protegidas con DPAPI de la máquina, así que hay que respaldarlas si se cambia de PC.
 
 ## Decisiones abiertas
 
-- **IIS o servicio de Windows.** El despliegue asume IIS. Con servicio de Windows, los pasos 3 y 6 pasan a `Stop-Service` y `Start-Service`, y hace falta `UseWindowsService()` en `Program.cs`.
-- **Despliegue automático a dev.** No hay: dev es la máquina de desarrollo.
-- **Cobertura de código.** Se puede añadir `coverlet.collector` a las pruebas y `--collect "XPlat Code Coverage"`.
-- **Más de una instancia.** El chat distribuye eventos en memoria de un solo proceso. Escalar necesita Redis o Azure SignalR, y claves de Data Protection compartidas.
+- **Despliegue automático de dev.** No hay: dev es tu entorno de trabajo.
+- **Cobertura de código.** Se puede añadir `coverlet.collector` y `--collect "XPlat Code Coverage"`.
+- **Más de una instancia.** El chat distribuye eventos en memoria de un solo proceso. Escalar necesita Redis o Azure SignalR, y claves compartidas.
 
 ## Migrar a Azure DevOps más adelante
 
-Cuando haya equipo, lo que se reutiliza tal cual es `Directory.Build.props`, `global.json`, `CHANGELOG.md`, el flujo de ramas y los pasos del despliegue. `Resolve-Version.ps1` necesita otra salida (`##vso[...]` en lugar de `$GITHUB_OUTPUT`). Hay que tener en cuenta que una organización nueva de Azure DevOps no trae minutos gratis en los agentes de Microsoft: hay que pedirlos en <https://aka.ms/azpipelines-parallelism-request> o usar un agente propio. La primera versión del pipeline para Azure está en el historial de git, en el commit `60fee8a`.
+Cuando haya equipo, lo que se reutiliza tal cual es `Directory.Build.props`, `global.json`, `CHANGELOG.md`, el flujo de ramas y los pasos de despliegue. `Resolve-Version.ps1` necesita otra salida (`##vso[...]` en lugar de `$GITHUB_OUTPUT`). Una organización nueva de Azure DevOps no trae minutos gratis en los agentes de Microsoft: hay que pedirlos en <https://aka.ms/azpipelines-parallelism-request> o usar un agente propio. La primera versión del pipeline para Azure está en el historial, en el commit `60fee8a`.

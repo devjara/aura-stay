@@ -38,6 +38,9 @@ elseif ($Ref -eq 'refs/heads/main') {
 elseif ($Ref -eq 'refs/heads/develop') {
     $version = "$prefix-dev.$RunNumber"
 }
+elseif ($Ref -eq 'refs/heads/uat') {
+    $version = "$prefix-uat.$RunNumber"
+}
 elseif ($Ref -like 'refs/pull/*') {
     $version = "$prefix-pr.$PullRequestNumber.$RunNumber"
 }

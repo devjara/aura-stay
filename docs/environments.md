@@ -6,8 +6,10 @@ Esta guía describe lo que implementa el repositorio al 6 de diciembre de 2026 y
 
 | Aspecto | Dev | UAT |
 |---|---|---|
+| Rama | `develop` (entra por PR) | `uat` (entra por cherry-pick desde `develop`) |
+| Cómo corre | `dotnet run` desde el código | Servicio de Windows `AuraStay-UAT`, instalado por el CI/CD en `C:\AuraStay\uat\app` |
 | Ambiente | `Development` | `UAT` |
-| Perfil HTTP local | `http` | `uat` |
+| Perfil HTTP local | `http` | `uat` (solo para depurar; el UAT de verdad es el servicio) |
 | URL local | `http://localhost:5152` | `http://localhost:5162` |
 | Perfil HTTPS local | `https`, puerto 7201 | `uat-https`, puerto 7211 |
 | Base local configurada | `AuraStay` | `AuraStay_UAT` |
@@ -15,7 +17,7 @@ Esta guía describe lo que implementa el repositorio al 6 de diciembre de 2026 y
 | Datos iniciales | Semilla de desarrollo bajo ejecución explícita | Instalación con `--setup`; después, datos propios de aceptación |
 | Cookie de acceso | `AuraStay.Auth` | `AuraStay.Auth-UAT` |
 | Nombre de Data Protection | `AuraStay` | `AuraStay-UAT` |
-| Carpeta de claves por omisión | `App_Data/keys` | `App_Data/keys-UAT` |
+| Carpeta de claves | `App_Data/keys` | `C:\AuraStay\uat\keys` en el servicio (`App_Data/keys-UAT` con el perfil `uat`) |
 | Errores detallados de circuitos | Habilitados | Deshabilitados |
 | iCal automático | Desactivado por configuración de dev | Habilitado por omisión; cada cinco minutos busca feeds con quince minutos sin sincronizar |
 

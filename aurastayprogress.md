@@ -7836,12 +7836,47 @@ equipo.
   No se pudo pasar `actionlint`: no hubo permiso para descargar y ejecutar su
   binario. El primer run en GitHub es la prueba real.
 
-### 74.8 Pendiente
+### 74.8 Primer run en verde y la rama `uat`
 
-- Mirar el primer run en la pestaña Actions y, en verde, proteger `develop` y
-  `main` con el check «Versionar, compilar y probar».
-- Antes del primer tag: runner en el servidor de UAT, secret
-  `UAT_CONNECTION` y las variables `UAT_*` y `DEPLOY_UAT`.
+- El primer run falló en una sola prueba: con `ContinuousIntegrationBuild`
+  las rutas de los fuentes pasan a `/_/`, y `RowActionsTests` buscaba
+  `src/AuraStay.Web` desde `CallerFilePath`. Ahora busca primero desde
+  `AppContext.BaseDirectory` (commit `48f5e7d`). El run siguiente quedó en
+  verde.
+- **Flujo decidido por el usuario:** las PR van a `develop` y, cuando hay
+  versión, se hace **cherry-pick** a la rama **`uat`**, que despliega UAT. Las
+  PR a `develop` se fusionan con *Squash* para que cada una sea un solo commit
+  fácil de pasar.
+- **UAT pasa a ser un servicio de Windows en el PC** (`AuraStay-UAT`,
+  `localhost:5162`, `C:\AuraStay\uat\app`, claves en `C:\AuraStay\uat\keys`).
+  En el PC no hay IIS. Dev se queda como estaba: `dotnet run`, solo CI.
+- `Program.cs`: `UseWindowsService` y raíz del contenido en
+  `AppContext.BaseDirectory` cuando corre como servicio. Paquete
+  `Microsoft.Extensions.Hosting.WindowsServices` 10.0.15.
+- Se probó la app **publicada** fuera del árbol de fuentes, con la carpeta de
+  trabajo en `System32` (como un servicio), ambiente UAT, base de dev y el
+  iCal apagado para no tocar datos: `/login`, `blazor.web.js` y el CSS
+  responden 200.
+- `deploy-service.yml`: respaldo con el `SqlClient` de Windows (sin módulo
+  `SqlServer`), parada, migraciones con el bundle, `robocopy`, alta del
+  servicio con sus variables de entorno en el registro y reinicio automático
+  si se cae, arranque y prueba de humo.
+- `Initialize-UatHost.ps1`, como administrador y una sola vez: carpetas,
+  copia de las claves de `App_Data/keys-UAT`, permiso de SQL Server
+  (`NT Service\MSSQLSERVER`) sobre la carpeta de respaldos y `db_owner` de
+  `AuraStay_UAT` para `NT AUTHORITY\SYSTEM`, que es la cuenta del runner y del
+  servicio.
+- Versión de la rama `uat`: `X.Y.Z-uat.N`. Producción sigue por tag final y
+  por IIS, apagada.
+- 1543/1543 pruebas, 0 warnings. Los tres YAML parsean bien.
+
+### 74.9 Pendiente
+
+- Ejecutar `Initialize-UatHost.ps1`, instalar el runner con la etiqueta
+  `aurastay-uat`, crear el secret y las variables, detener el UAT de
+  `dotnet run` y hacer el primer push a `uat`.
+- Proteger `develop`, `uat` y `main` con el check «Versionar, compilar y
+  probar».
 - Decidir IIS o servicio de Windows, y despliegue a dev sí o no.
 - Las notas técnicas son un traslado fiel, no una redacción nueva: algunas
   notas cortas de markup («Buscador», «Motivo») se pueden podar al repasar

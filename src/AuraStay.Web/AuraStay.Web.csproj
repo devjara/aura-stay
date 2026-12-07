@@ -14,6 +14,7 @@
     <PackageReference Include="BlazorColorPicker" Version="4.0.2" />
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="Ical.Net" Version="5.2.4" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.15" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
     <PackageReference Include="WMBlazorOverlayScrollbars" Version="1.0.0" />
     <PackageReference Include="WMBlazorSlickCarousel" Version="1.0.1" />

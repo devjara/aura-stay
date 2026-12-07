@@ -1,0 +1,149 @@
+name: Despliegue como servicio de Windows
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+      runner-label:
+        type: string
+        required: true
+      environment-name:
+        type: string
+        required: true
+      database-name:
+        type: string
+        required: true
+      service-name:
+        type: string
+        required: false
+        default: ''
+      install-path:
+        type: string
+        required: false
+        default: ''
+      urls:
+        type: string
+        required: false
+        default: ''
+      backup-path:
+        type: string
+        required: false
+        default: ''
+    secrets:
+      connection:
+        required: false
+
+jobs:
+  deploy:
+    name: Servicio · ${{ inputs.target }} · ${{ inputs.version }}
+    runs-on: [self-hosted, windows, '${{ inputs.runner-label }}']
+    timeout-minutes: 30
+    concurrency:
+      group: deploy-${{ inputs.target }}
+      cancel-in-progress: false
+    env:
+      TARGET_CONNECTION: ${{ secrets.connection }}
+      SERVICE_NAME: ${{ inputs.service-name }}
+      INSTALL_PATH: ${{ inputs.install-path }}
+      URLS: ${{ inputs.urls }}
+      BACKUP_PATH: ${{ inputs.backup-path }}
+      DATABASE_NAME: ${{ inputs.database-name }}
+      ENVIRONMENT_NAME: ${{ inputs.environment-name }}
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Descargar artefacto
+        uses: actions/download-artifact@v4
+        with:
+          name: aurastay-${{ inputs.version }}
+          path: release
+
+      - name: Comprobar destino
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($name in 'TARGET_CONNECTION','SERVICE_NAME','INSTALL_PATH','URLS','BACKUP_PATH','DATABASE_NAME','ENVIRONMENT_NAME') {
+            if (-not (Get-Item "env:$name" -ErrorAction SilentlyContinue).Value) { throw "Falta configurar $name para ${{ inputs.target }}." }
+          }
+          if ($env:TARGET_CONNECTION -notmatch "Database=$([regex]::Escape($env:DATABASE_NAME))(;|$)") {
+            throw "La conexión no apunta a $env:DATABASE_NAME; se cancela el despliegue."
+          }
+          Write-Host "Desplegando $(Get-Content release/version.txt -TotalCount 1) en ${{ inputs.target }} ($env:URLS)"
+
+      - name: Respaldo de la base
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force $env:BACKUP_PATH | Out-Null
+          $file = Join-Path $env:BACKUP_PATH ("{0}_{1}_${{ inputs.version }}.bak" -f $env:DATABASE_NAME, (Get-Date -Format 'yyyyMMdd_HHmmss'))
+          $connection = New-Object System.Data.SqlClient.SqlConnection $env:TARGET_CONNECTION
+          try {
+            $connection.Open()
+            $command = $connection.CreateCommand()
+            $command.CommandTimeout = 0
+            $command.CommandText = "BACKUP DATABASE [$env:DATABASE_NAME] TO DISK = N'$file' WITH COPY_ONLY, INIT"
+            [void]$command.ExecuteNonQuery()
+          } finally { $connection.Dispose() }
+          Write-Host "Respaldo: $file"
+
+      - name: Detener el servicio
+        run: |
+          $service = Get-Service -Name $env:SERVICE_NAME -ErrorAction SilentlyContinue
+          if ($service -and $service.Status -ne 'Stopped') {
+            Stop-Service -Name $env:SERVICE_NAME -Force
+            $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(60))
+          }
+          Write-Host "Servicio: $(if ($service) { 'detenido' } else { 'todavía no existe' })"
+
+      - name: Aplicar migraciones
+        run: |
+          & ./release/db/efbundle.exe --connection $env:TARGET_CONNECTION --verbose
+          if ($LASTEXITCODE -ne 0) { throw "Las migraciones fallaron. El servicio sigue detenido y el respaldo está en $env:BACKUP_PATH." }
+
+      - name: Copiar la versión
+        run: |
+          $app = Join-Path $env:INSTALL_PATH 'app'
+          robocopy release/web $app /MIR /NFL /NDL /NP
+          if ($LASTEXITCODE -ge 8) { throw "robocopy falló con código $LASTEXITCODE" }
+          Copy-Item release/version.txt (Join-Path $app 'version.txt') -Force
+          exit 0
+
+      - name: Registrar y arrancar el servicio
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Join-Path $env:INSTALL_PATH 'app\AuraStay.Web.exe'
+          $keys = Join-Path $env:INSTALL_PATH 'keys'
+          New-Item -ItemType Directory -Force $keys | Out-Null
+          if (-not (Get-Service -Name $env:SERVICE_NAME -ErrorAction SilentlyContinue)) {
+            New-Service -Name $env:SERVICE_NAME -BinaryPathName "`"$exe`"" -DisplayName "AuraStay $env:ENVIRONMENT_NAME" -StartupType Automatic | Out-Null
+            sc.exe failure $env:SERVICE_NAME reset= 86400 actions= restart/5000/restart/10000/restart/30000 | Out-Null
+            Write-Host "Servicio $env:SERVICE_NAME creado."
+          }
+          $variables = @(
+            "ASPNETCORE_ENVIRONMENT=$env:ENVIRONMENT_NAME"
+            "DOTNET_ENVIRONMENT=$env:ENVIRONMENT_NAME"
+            "ASPNETCORE_URLS=$env:URLS"
+            "ConnectionStrings__AuraStay=$env:TARGET_CONNECTION"
+            "DataProtection__KeysPath=$keys"
+          )
+          Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$env:SERVICE_NAME" -Name Environment -Type MultiString -Value $variables
+          Start-Service -Name $env:SERVICE_NAME
+          (Get-Service -Name $env:SERVICE_NAME).WaitForStatus('Running', [TimeSpan]::FromSeconds(60))
+
+      - name: Prueba de humo
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = ($env:URLS -split ';')[0].TrimEnd('/')
+          foreach ($path in '/login', '/_framework/blazor.web.js', '/assets/css/aurastay.css') {
+            $ok = $false
+            for ($i = 0; $i -lt 10 -and -not $ok; $i++) {
+              try { $ok = (Invoke-WebRequest "$base$path" -UseBasicParsing -TimeoutSec 20).StatusCode -eq 200 }
+              catch { Start-Sleep -Seconds 6 }
+            }
+            if (-not $ok) { throw "$path no respondió 200" }
+            Write-Host "OK $path"
+          }
