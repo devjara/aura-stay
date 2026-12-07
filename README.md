@@ -175,9 +175,10 @@ AuraStay.sln
 
 ```bash
 dotnet build AuraStay.sln
-dotnet run --project src/AuraStay.Web --launch-profile http    # dev: http://localhost:5152
-dotnet run --project src/AuraStay.Web --launch-profile uat     # UAT: http://localhost:5162
+dotnet run --project src/AuraStay.Web --launch-profile http    # depurar contra dev: http://localhost:5153
 ```
+
+dev (`http://localhost:5152`) y UAT (`http://localhost:5162`) corren como servicios de Windows que instala el CI/CD: un merge a `develop` despliega dev y un cherry-pick a `uat` despliega UAT. Ver [CI/CD y versionado](docs/cicd.md).
 
 ### Dos ambientes: dev y UAT
 

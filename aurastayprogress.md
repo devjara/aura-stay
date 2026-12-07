@@ -7923,10 +7923,34 @@ Hecho desde una sesión de Claude Code como administrador:
   borrar. GitHub los aplica aunque el repositorio sea privado y gratuito.
 - Este apartado ya entró por PR: el push directo a `develop` está bloqueado.
 
-### 74.11 Pendiente
+### 74.11 El día a día es `develop`, con dev desplegado
 
-- Dar **Actions** y **Pull requests** en escritura al token, para que Claude
-  pueda relanzar runs y abrir PR sin ayuda.
+El usuario precisó el flujo: **a `uat` no pasa todo**. El trabajo diario va
+a `develop`; cada merge se **despliega en dev**; ahí se prueban todos los
+casos de uso; y solo lo que funciona y está probado pasa a `uat` con
+cherry-pick. Eligió desplegar dev como servicio, igual que UAT.
+
+- Servicio **`AuraStay-DEV`**: `localhost:5152`, base `AuraStay`, ambiente
+  `Development`, en `C:\AuraStay\dev`. El perfil `http` de `dotnet run`
+  pasa al **5153**, para depurar contra la misma base sin chocar con el
+  servicio.
+- Nuevo job `deploy-dev` en cada push a `develop`, con el mismo
+  `deploy-service.yml` y su variable `DEPLOY_DEV`.
+- `Initialize-UatHost.ps1` pasa a `Initialize-ServiceHost.ps1 -Target
+  DEV|UAT`. Ejecutado para DEV: carpetas, claves copiadas de `App_Data/keys`,
+  permiso de respaldo y `db_owner` de `AuraStay` para `SYSTEM`.
+- El runner `aurastay-pc` tiene ahora también la etiqueta `aurastay-dev`. Se
+  crearon el secret `DEV_CONNECTION` (con `--body`) y las variables `DEV_*` y
+  `DEPLOY_DEV=true`.
+- Los despliegues borran los respaldos más antiguos que los 10 últimos de
+  cada base.
+- Este cambio entra por PR. Al fusionarla, se hace el primer despliegue de
+  dev.
+
+### 74.12 Pendiente
+
+- Dar **Actions** en escritura al token, para que Claude pueda relanzar runs
+  sin ayuda (Pull requests ya funciona).
 - Decidir IIS o servicio de Windows, y despliegue a dev sí o no.
 - Las notas técnicas son un traslado fiel, no una redacción nueva: algunas
   notas cortas de markup («Buscador», «Motivo») se pueden podar al repasar

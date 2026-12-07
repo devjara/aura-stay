@@ -167,6 +167,24 @@ jobs:
           --notes-file release-notes.md
           ${{ needs.build.outputs.is-final != 'true' && '--prerelease' || '' }}
 
+  deploy-dev:
+    name: Desplegar a dev
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.DEPLOY_DEV == 'true'
+    uses: ./.github/workflows/deploy-service.yml
+    with:
+      target: DEV
+      version: ${{ needs.build.outputs.version }}
+      runner-label: aurastay-dev
+      environment-name: Development
+      database-name: AuraStay
+      service-name: ${{ vars.DEV_SERVICE_NAME }}
+      install-path: ${{ vars.DEV_INSTALL_PATH }}
+      urls: ${{ vars.DEV_URLS }}
+      backup-path: ${{ vars.DEV_BACKUP_PATH }}
+    secrets:
+      connection: ${{ secrets.DEV_CONNECTION }}
+
   deploy-uat:
     name: Desplegar a UAT
     needs: build

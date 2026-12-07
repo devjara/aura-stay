@@ -6,18 +6,18 @@ Esta guía describe lo que implementa el repositorio al 6 de diciembre de 2026 y
 
 | Aspecto | Dev | UAT |
 |---|---|---|
-| Rama | `develop` (entra por PR) | `uat` (entra por cherry-pick desde `develop`) |
-| Cómo corre | `dotnet run` desde el código | Servicio de Windows `AuraStay-UAT`, instalado por el CI/CD en `C:\AuraStay\uat\app` |
+| Rama | `develop` (entra por PR) | `uat` (entra por cherry-pick de lo ya probado en dev) |
+| Cómo corre | Servicio de Windows `AuraStay-DEV`, instalado por el CI/CD en `C:\AuraStay\dev\app` | Servicio de Windows `AuraStay-UAT`, instalado por el CI/CD en `C:\AuraStay\uat\app` |
 | Ambiente | `Development` | `UAT` |
-| Perfil HTTP local | `http` | `uat` (solo para depurar; el UAT de verdad es el servicio) |
-| URL local | `http://localhost:5152` | `http://localhost:5162` |
+| URL del servicio | `http://localhost:5152` | `http://localhost:5162` |
+| Perfil HTTP para depurar | `http`, en `http://localhost:5153` | `uat`, en el 5162 (parar antes el servicio) |
 | Perfil HTTPS local | `https`, puerto 7201 | `uat-https`, puerto 7211 |
 | Base local configurada | `AuraStay` | `AuraStay_UAT` |
 | Archivo de configuración | `appsettings.Development.json` | `appsettings.UAT.json` |
 | Datos iniciales | Semilla de desarrollo bajo ejecución explícita | Instalación con `--setup`; después, datos propios de aceptación |
 | Cookie de acceso | `AuraStay.Auth` | `AuraStay.Auth-UAT` |
 | Nombre de Data Protection | `AuraStay` | `AuraStay-UAT` |
-| Carpeta de claves | `App_Data/keys` | `C:\AuraStay\uat\keys` en el servicio (`App_Data/keys-UAT` con el perfil `uat`) |
+| Carpeta de claves | `C:\AuraStay\dev\keys` en el servicio (`App_Data/keys` con el perfil `http`) | `C:\AuraStay\uat\keys` en el servicio (`App_Data/keys-UAT` con el perfil `uat`) |
 | Errores detallados de circuitos | Habilitados | Deshabilitados |
 | iCal automático | Desactivado por configuración de dev | Habilitado por omisión; cada cinco minutos busca feeds con quince minutos sin sincronizar |
 
