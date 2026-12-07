@@ -1,6 +1,6 @@
 # AuraStay — Progreso
 
-**Última sesión:** 6 de diciembre de 2026 (tarde), apartado 74 · `azure-pipelines.yml`, documentación ordenada en `docs/` y solo `<summary>` en el código · 1543/1543 pruebas
+**Última sesión:** 6 de diciembre de 2026 (noche), apartado 74 · CI/CD en GitHub Actions, dev (`localhost:5152`) y UAT (`localhost:5162`) desplegados como servicios, flujo PR → dev → cherry-pick → UAT en [`docs/dev-uat-workflow.md`](docs/dev-uat-workflow.md) · 1543/1543 pruebas
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
 **Estado al cierre:** compila con 0 errores y 0 warnings · **1543/1543 pruebas**, con SQL Server real (LocalDB) · integración de frontend verificada en dev/UAT y con una cuenta de solo lectura en una base temporal · pendiente escaneo físico Android/iPhone e impresión térmica de 58/80 mm
 **Dónde empezar:** el apartado 73 y «Integración de Codex · cierre del 6 de diciembre de 2026» en `frontendhandoff.md`. El apartado 72 conserva el contrato de backend de Claude, ya conectado. El modo offline no tiene pantalla: se rehará con propósito tras un análisis. Para conectar
@@ -142,7 +142,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 5 de diciembre de 2026 (cierre) | 71 · Centro de Marca V1 de Codex · todo personalizable · reparto y pendientes del 6 | `fa3e799`, `93ceac1`, `e65aaba`, `9ff4411` |
 | 6 de diciembre de 2026 | 72 · Centro de Marca en SQL · login con la marca de la instalación · una sola pieza de QR con la marca | Ver `git log` |
 | 6 de diciembre de 2026 | 73 · Integración de Codex: Centro de Marca, archivos, QR, login, portal y comprobantes · 1543/1543 pruebas | `a8bb9c3`, `a727f14` |
-| 6 de diciembre de 2026 (tarde) | 74 · Azure DevOps · `docs/` ordenada · solo `<summary>` en el código · 1543/1543 pruebas | Sin commit |
+| 6 de diciembre de 2026 (tarde y noche) | 74 · CI/CD en GitHub Actions · dev y UAT como servicios · cherry-pick a `uat` · `docs/` ordenada · solo `<summary>` en el código · 1543/1543 pruebas | PR #1, #2 y la guía del flujo |
 
 ---
 
@@ -7947,12 +7947,57 @@ cherry-pick. Eligió desplegar dev como servicio, igual que UAT.
 - Este cambio entra por PR. Al fusionarla, se hace el primer despliegue de
   dev.
 
-### 74.12 Pendiente
+- **Desplegado y verificado:** PR #2 (`a889903`) → run de `develop` →
+  `AuraStay-DEV` *Running* y automático, versión `0.2.0-dev.13`, las tres
+  rutas de humo en 200 en `localhost:5152`, respaldo previo de 23 MB.
+  `AuraStay-UAT` siguió en `0.2.0-uat.8`: el cambio no se pasó a `uat`, como
+  debe ser.
 
+### 74.12 Guía del flujo para probarlo
+
+Para la sesión de pruebas del 7 de diciembre:
+
+- [`docs/dev-uat-workflow.md`](docs/dev-uat-workflow.md): el flujo paso a
+  paso. Empezar una `feature/*`, la PR a `develop` con squash, probar en dev
+  con una lista de comprobación, ver qué falta en `uat` con
+  `git cherry -v origin/uat origin/develop`, elegir solo lo probado (y sus
+  dependencias y migraciones en orden), el cherry-pick con `-x`, los
+  conflictos, la variante con PR `release/*`, el hotfix (siempre nace en
+  `develop`), cerrar una versión con tag, volver atrás y una chuleta.
+- [`.github/pull_request_template.md`](.github/pull_request_template.md):
+  cada PR trae «Qué probar en dev» y «Para pasar a UAT» (migración,
+  dependencias, versión de dev donde se probó). Es la lista que luego decide
+  qué se pasa con cherry-pick.
+- Enlazada desde `docs/README.md` y `docs/cicd.md`.
+
+### 74.13 Estado al cierre del 6 de diciembre
+
+| | Rama | Servicio | URL | Versión |
+|---|---|---|---|---|
+| dev | `develop` | `AuraStay-DEV` | `localhost:5152` | `0.2.0-dev.13` |
+| UAT | `uat` | `AuraStay-UAT` | `localhost:5162` | `0.2.0-uat.8` |
+| depurar | — | `dotnet run --launch-profile http` | `localhost:5153` | — |
+
+- Runner `aurastay-pc` (servicio, cuenta `SYSTEM`), con las etiquetas
+  `aurastay-dev` y `aurastay-uat`.
+- Rulesets: `develop` y `main` solo por PR con el check verde; `uat` sin
+  borrar ni reescribir; tags `v*` inamovibles.
+- En `develop` hay tres PR que no están en `uat` (#1, #2 y la de esta guía).
+  Son documentación y el job de dev, y no cambian UAT. Pueden ir en el primer
+  cherry-pick de prueba, que sirve justo para ensayar el flujo.
+- `0.2.0` tiene su sección en el CHANGELOG pero **no tiene tag** todavía. Se
+  etiqueta cuando UAT la acepte.
+
+### 74.14 Pendiente para mañana
+
+- **Probar los flujos** con la guía: una `feature/*` pequeña → PR → dev →
+  probar → cherry-pick a `uat` → comprobar UAT. Un buen primer ensayo es pasar
+  a `uat` las PR #1, #2 y la de la guía con `git cherry`.
+- Ensayar un conflicto de cherry-pick y un `git revert` en `uat`, para
+  conocerlos antes de que pasen de verdad.
 - Dar **Actions** en escritura al token, para que Claude pueda relanzar runs
   sin ayuda (Pull requests ya funciona).
-- Decidir IIS o servicio de Windows, y despliegue a dev sí o no.
+- Producción: IIS o servicio de Windows, cuando exista el servidor.
 - Las notas técnicas son un traslado fiel, no una redacción nueva: algunas
   notas cortas de markup («Buscador», «Motivo») se pueden podar al repasar
   cada módulo.
-- Sin commit.
