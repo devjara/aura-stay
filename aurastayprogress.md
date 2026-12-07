@@ -1,6 +1,6 @@
 # AuraStay — Progreso
 
-**Última sesión:** 6 de diciembre de 2026, apartado 73 · Codex conecta el Centro de Marca, archivos, QR y canales reales · 1543/1543 pruebas
+**Última sesión:** 6 de diciembre de 2026 (tarde), apartado 74 · `azure-pipelines.yml`, documentación ordenada en `docs/` y solo `<summary>` en el código · 1543/1543 pruebas
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
 **Estado al cierre:** compila con 0 errores y 0 warnings · **1543/1543 pruebas**, con SQL Server real (LocalDB) · integración de frontend verificada en dev/UAT y con una cuenta de solo lectura en una base temporal · pendiente escaneo físico Android/iPhone e impresión térmica de 58/80 mm
 **Dónde empezar:** el apartado 73 y «Integración de Codex · cierre del 6 de diciembre de 2026» en `frontendhandoff.md`. El apartado 72 conserva el contrato de backend de Claude, ya conectado. El modo offline no tiene pantalla: se rehará con propósito tras un análisis. Para conectar
@@ -141,7 +141,8 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 5 de diciembre de 2026 (tarde) | 70 · La marca del negocio, backend: color y logos | Ver `git log` |
 | 5 de diciembre de 2026 (cierre) | 71 · Centro de Marca V1 de Codex · todo personalizable · reparto y pendientes del 6 | `fa3e799`, `93ceac1`, `e65aaba`, `9ff4411` |
 | 6 de diciembre de 2026 | 72 · Centro de Marca en SQL · login con la marca de la instalación · una sola pieza de QR con la marca | Ver `git log` |
-| 6 de diciembre de 2026 | 73 · Integración de Codex: Centro de Marca, archivos, QR, login, portal y comprobantes · 1543/1543 pruebas | Sin commit |
+| 6 de diciembre de 2026 | 73 · Integración de Codex: Centro de Marca, archivos, QR, login, portal y comprobantes · 1543/1543 pruebas | `a8bb9c3`, `a727f14` |
+| 6 de diciembre de 2026 (tarde) | 74 · Azure DevOps · `docs/` ordenada · solo `<summary>` en el código · 1543/1543 pruebas | Sin commit |
 
 ---
 
@@ -7688,3 +7689,130 @@ históricas. El cierre detallado está también en `frontendhandoff.md`.
   los mismos ficheros. La recomendación es esperar a que Codex termine, correr
   la suite completa (no se corrió después del `OrderBy` ni con lo de Codex) y
   subir todo junto a `develop`.
+
+---
+
+## 74. Azure DevOps, documentación ordenada y solo `<summary>` en el código · 6 de diciembre de 2026 (tarde)
+
+### 74.1 Lo que se pidió
+
+1. Revisar la bitácora y la carpeta `docs/` de Codex, y orientar el CI/CD en
+   **Azure DevOps** (no GitHub).
+2. Armar `azure-pipelines.yml`.
+3. **En el código solo queda el `<summary>`.** Todo lo demás (`<remarks>`,
+   `<param>`, `<returns>`, `//`, `@* *@`, `<!-- -->`) se pasa al `.md` que le
+   corresponde: uno por módulo, uno por carpeta de `Common` y los de la
+   aplicación.
+
+### 74.2 Lo que se encontró en `docs/` de Codex
+
+- No había ningún YAML. `environments.md` y `modules/README.md` hablaban de un
+  «workflow de GitHub». Ahora remiten a Azure DevOps.
+- `modules/README.md` decía que los comentarios técnicos seguían junto al
+  código. Corregido a la regla nueva.
+- Los enlaces estaban bien: ninguno roto.
+- `Testcontainers.MsSql` está en el csproj de pruebas pero `SqlTestDatabase`
+  no lo usa (solo LocalDB o `AURASTAY_TEST_SQL`). No se tocó; queda anotado.
+
+### 74.3 `azure-pipelines.yml`
+
+- **CI** en `windows-latest`: LocalDB de la imagen, restore, build Release,
+  las 1543 pruebas con resultados publicados, `dotnet publish`, **bundle de
+  migraciones** `efbundle.exe` (probado en local: se genera con EF 10.0.15),
+  script SQL idempotente para revisar, y `version.txt`. Todo como el artefacto
+  `aurastay`.
+- **DeployUAT** solo con tag `v*`, en un agente propio (`AuraStay-SelfHosted`)
+  y con el Environment `AuraStay-UAT` (aprobación y bloqueo exclusivo).
+  Comprueba que la conexión apunte a `AuraStay_UAT`, respalda, pone
+  `app_offline.htm`, migra con el bundle, copia con `robocopy` sin tocar
+  `App_Data`, recicla el app pool y hace la prueba de humo.
+- Nunca `--seed` ni `--setup`. Secretos en el variable group `AuraStay-UAT`.
+- Qué crear en Azure DevOps y en IIS: [`docs/cicd-azure-devops.md`](docs/cicd-azure-devops.md).
+- **Abierto:** IIS o servicio de Windows (el YAML asume IIS), si dev tendrá
+  despliegue automático y el servidor definitivo de UAT.
+
+### 74.4 Los comentarios salen del código
+
+Una herramienta con Roslyn (fuera del repositorio, en el scratchpad de la
+sesión) recorrió los 547 `.cs` y `.razor` de `src` y `tests`, sin contar
+`Migrations`, `obj` ni `bin`:
+
+- Conservó cada `<summary>` tal cual, línea por línea.
+- Quitó `<remarks>`, `<param>`, `<returns>`, `<exception>`, los `//`, los
+  `/* */`, los `@* *@` y los `<!-- -->` de 431 ficheros (unas 14 900 líneas).
+- Convirtió cada texto a Markdown (`<c>` a código, `<para>` a párrafos,
+  `<list>` a viñetas, `<see cref>` a código) y lo escribió en su documento,
+  bajo el archivo y el **miembro** al que acompañaba. Si estaba dentro de un
+  método, con la línea de código junto a la que estaba.
+- Los separadores decorativos (`──── Catálogos ────`) no se pasaron.
+- Los 22 comentarios en inglés de la plantilla Vyzor al final de línea
+  (`// Force re-render`) se borraron sin pasarlos: no decían nada.
+
+Resultado en `docs/`:
+
+| Ruta | Contenido |
+|---|---|
+| `docs/README.md` | Índice general |
+| `docs/modules/` | Lo funcional, de Codex (sin cambios salvo enlaces) |
+| `docs/technical/README.md` | Índice y regla |
+| `docs/technical/modules/<módulo>.md` | 26 módulos, mismo nombre que el funcional; secciones **Código** y **Pruebas** |
+| `docs/technical/common/` | `domain`, `input`, `persistence`, `security`, `ui`, `validation` |
+| `docs/technical/app/` | `program`, `components`, `services` |
+| `docs/technical/testing.md` | `SqlTestDatabase` y soporte |
+| `docs/cicd-azure-devops.md` | La guía del pipeline |
+
+Cada documento funcional enlaza a sus notas técnicas, y al revés. La regla
+quedó en `CLAUDE.md`, con su comprobación por `grep`.
+
+### 74.5 Validación
+
+- Compilación de la solución: **0 warnings, 0 errores**.
+- **1543/1543 pruebas**, con salida en una carpeta aparte
+  (`--artifacts-path`), porque UAT seguía levantado y bloquea el `.dll`.
+- La comprobación de `CLAUDE.md` de comentarios no da resultados, y la de
+  identificadores en castellano tampoco.
+- **No se probó el pipeline en Azure DevOps**: falta crear el agente, el
+  Environment y el variable group. El primer run de CI es la prueba real.
+
+### 74.6 Versionado y orden del pipeline
+
+El proyecto no tenía esquema de versión: solo los tags `v0.1.0` y `v0.1.1`,
+puestos a mano. Ahora:
+
+- **`Directory.Build.props`**: `VersionPrefix` 0.2.0, fuente única para
+  todos los proyectos.
+- **`global.json`**: SDK 10.0.100 con `latestFeature`, para que CI y las
+  máquinas locales compilen igual (en local resuelve 10.0.403).
+- **`CHANGELOG.md`**: Keep a Changelog con SemVer, con 0.1.0, 0.1.1 y 0.2.0
+  sacadas de los mensajes de los tags.
+- **`pipelines/scripts/Resolve-Version.ps1`**: calcula `X.Y.Z-dev.N`,
+  `-main.N`, `-pr.P.N`, `-ci.<rama>.N`, `-rc.N` o `X.Y.Z`; renombra el run;
+  rechaza un tag que no coincide con el props o una versión final sin su
+  sección en el changelog. Probado en local con ocho referencias.
+- La versión queda en el `.dll`: compilado en local con
+  `-p:Version=0.2.0-dev.123`, `ProductVersion` sale
+  `0.2.0-dev.123+abc1234`.
+- **`pipelines/templates/deploy-iis.yml`**: el despliegue en una plantilla con
+  parámetros, la misma para UAT y producción. Variables con el mismo nombre en
+  cada variable group (`TargetConnection`, `AppPoolName`, `SitePath`,
+  `BaseUrl`, `BackupPath`).
+- Las etapas de despliegue se incluyen **en compilación** solo con un tag, así
+  que una PR no pide el agente propio ni el variable group. Producción entra
+  con tags finales y el parámetro `deployProduction`, que por ahora está en
+  `false`.
+- Flujo de ramas (`feature/* → develop → main → tag`), pasos para sacar una
+  versión y políticas de rama recomendadas: en `docs/cicd-azure-devops.md`.
+- Los dos YAML se validaron con `js-yaml`. Después, compilación con 0 warnings
+  y **1543/1543 pruebas**.
+
+### 74.7 Pendiente
+
+- Crear en Azure DevOps lo que lista `docs/cicd-azure-devops.md` y lanzar el
+  primer run en `develop`.
+- Configurar las políticas de rama de `develop` y `main` con este pipeline
+  como build validation.
+- Decidir IIS o servicio de Windows, y despliegue a dev sí o no.
+- Las notas técnicas son un traslado fiel, no una redacción nueva: algunas
+  notas cortas de markup («Buscador», «Motivo») se pueden podar al repasar
+  cada módulo.
+- Sin commit.
