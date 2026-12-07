@@ -89,6 +89,9 @@ jobs:
             [void]$command.ExecuteNonQuery()
           } finally { $connection.Dispose() }
           Write-Host "Respaldo: $file"
+          $old = Get-ChildItem $env:BACKUP_PATH -Filter "$($env:DATABASE_NAME)_*.bak" | Sort-Object LastWriteTime -Descending | Select-Object -Skip 10
+          $old | Remove-Item -Force
+          Write-Host "Respaldos antiguos retirados: $(@($old).Count) (se conservan los 10 últimos)"
 
       - name: Detener el servicio
         run: |
