@@ -11,14 +11,6 @@
 
 <PageTitle>Solicitudes privadas y bodas · AuraStay</PageTitle>
 
-@*
-    Bandeja de solicitudes de bodas y eventos privados.
-
-    La página es la única que habla con el servicio; los hijos solo pintan y
-    avisan. Así recalcular indicadores, tabla y tablero tras cualquier cambio
-    es una sola llamada.
-*@
-
 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
     <div>
         <h1 class="page-title fw-medium fs-18 mb-0">Solicitudes privadas y bodas</h1>
@@ -160,18 +152,9 @@ else
     private int _defaultGuests = 2;
     private bool _preloaded;
 
-    // ───────── Precarga por URL ─────────
-
     /// <summary>
     /// Abre el alta ya rellena cuando recepción llega redirigida.
     /// </summary>
-    /// <remarks>
-    /// El caso es una reserva de más de <see cref="InquiryRow.GroupThreshold"/>
-    /// huéspedes, que deja de ser una reserva normal y pasa a tratarse como
-    /// grupo. Hoy nada manda a nadie aquí todavía: esta pantalla implementa
-    /// el lado que recibe, para que el modal de reservas solo tenga que
-    /// enlazar cuando se le añada el aviso.
-    /// </remarks>
     [SupplyParameterFromQuery(Name = "newInquiry")]
     public bool NewInquiry { get; set; }
 
@@ -205,15 +188,6 @@ else
     /// <summary>
     /// Quita la query una vez abierto el modal.
     /// </summary>
-    /// <remarks>
-    /// Después del primer render y no dentro de la inicialización: navegar
-    /// mientras el componente se está montando descartaba el estado que la
-    /// precarga acababa de poner, y el modal no llegaba a verse nunca.
-    ///
-    /// Se limpia para que recargar, o volver con el botón de atrás, no
-    /// reabra el alta con los mismos datos y acabe dando de alta dos veces
-    /// la misma solicitud.
-    /// </remarks>
     protected override void OnAfterRender(bool firstRender)
     {
         if (!_preloaded)
@@ -224,16 +198,9 @@ else
         Nav.NavigateTo(Nav.ToAbsoluteUri("/events/leads").ToString(), replace: true);
     }
 
-    // ───────── Estado ─────────
-
     /// <summary>
     /// Relee la bandeja y recalcula todo lo que se pinta.
     /// </summary>
-    /// <remarks>
-    /// Un solo sitio tras crear, editar, reasignar o cambiar de estado: así
-    /// los indicadores, la tabla y el tablero no pueden quedar contándose
-    /// cosas distintas.
-    /// </remarks>
     private async Task ReloadAsync()
     {
         _all = await Store.AllAsync();
@@ -242,8 +209,6 @@ else
 
         ApplyFilter();
 
-        // El detalle abierto tiene que seguir al dato, no quedarse con la
-        // copia de antes del cambio.
         if (_detail is { } open)
         {
             _detail = _all.FirstOrDefault(i => i.Id == open.Id);
@@ -265,8 +230,6 @@ else
         ApplyFilter();
     }
 
-    // ───────── Detalle ─────────
-
     private async Task OpenDetail(InquiryRow row)
     {
         _detail = row;
@@ -283,8 +246,6 @@ else
         _detailClash = null;
     }
 
-    // ───────── Invitados ─────────
-
     private async Task OpenGuestsAsync(InquiryRow row)
     {
         _guestsOf = row;
@@ -296,33 +257,11 @@ else
     /// <summary>
     /// Cierra la ficha, pero suelta la solicitud al abrir la siguiente.
     /// </summary>
-    /// <remarks>
-    /// Es la misma trampa que el panel de detalle y el modal de bloqueos ya
-    /// tenían documentada: el modal sigue pintándose durante la animación de
-    /// salida, y poner <c>_guestsOf</c> a null aquí le cambiaría el título a
-    /// mitad del cierre. El recuento tampoco se vacía por lo mismo.
-    /// </remarks>
     private void CloseGuests() => _showGuests = false;
 
     /// <summary>
     /// Vuelve a leer la lista después de cada escritura.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Se relee entera en vez de tocar la copia en memoria: el recuento por
-    /// clase, el porcentaje y el aviso de cuántos faltan se derivan de ella, y
-    /// mantenerlos a mano sería tener dos versiones de lo mismo. Son unas
-    /// decenas de filas por solicitud.
-    /// </para>
-    /// <para>
-    /// <b>Y se repinta a mano</b>, igual que <see cref="DetailStatusAsync"/>:
-    /// <c>OnAdd</c> es un <c>Func</c> y no un <c>EventCallback</c>, así que
-    /// Blazor repinta el modal —que es quien lanzó el evento— pero no esta
-    /// página, que es la dueña de <c>_roster</c>. Sin esta línea el invitado
-    /// entraba en la base y la lista seguía enseñando la de antes, que es
-    /// exactamente lo que pasó la primera vez.
-    /// </para>
-    /// </remarks>
     private async Task<string?> ReloadRosterAsync(string? error)
     {
         if (error is not null || _guestsOf is not { } row)
@@ -358,9 +297,6 @@ else
 
         await ReloadAsync();
 
-        // A mano: OnStatus es un Func, no un EventCallback, así que Blazor
-        // repinta el modal —que es quien lanzó el evento— pero no esta
-        // página. Sin esto la tabla de detrás se queda con el estado viejo.
         StateHasChanged();
 
         return null;
@@ -397,12 +333,6 @@ else
     /// <summary>
     /// Salta a Bloqueos manuales con la fecha y el motivo por delante.
     /// </summary>
-    /// <remarks>
-    /// Los parámetros viajan en la URL, pero esa pantalla todavía no los lee:
-    /// sigue montada sobre su servicio mock y no se ha migrado. El salto
-    /// lleva al sitio correcto; la precarga entrará cuando esa slice pase a
-    /// SQL, sin tocar nada de aquí.
-    /// </remarks>
     private void GoToManualBlocks(InquiryRow row)
     {
         var url = Nav.GetUriWithQueryParameters("/hospitality/manual-blocks", new Dictionary<string, object?>
@@ -415,8 +345,6 @@ else
 
         Nav.NavigateTo(url);
     }
-
-    // ───────── Alta y edición ─────────
 
     private void OpenNew()
     {
@@ -458,7 +386,6 @@ else
         _banner = new Banner("success", "ti ti-circle-check",
             isNew ? "Solicitud registrada." : "Solicitud actualizada.");
 
-        // A mano, por lo mismo que en DetailStatusAsync: OnSubmit es un Func.
         StateHasChanged();
 
         return null;

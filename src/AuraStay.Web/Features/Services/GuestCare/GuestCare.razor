@@ -101,13 +101,8 @@
     private CareOrderRow? _ticket, _confirm, _detail;
     private (InHouseStay Stay, string Pin)? _freshPin;
     private CareConversation? Selected => _snapshot.Conversations.FirstOrDefault(x => x.Stay.Id == _selectedId);
-    // `Stays` son las que se pueden atender: las que siguen en casa. Las que ya
-    // salieron solo entran en `StayFor`, para ponerle nombre a un pedido que
-    // quedó pendiente, y en lo que el almacén necesita para cerrarlo.
     private IReadOnlyList<InHouseStay> Stays => _snapshot.Conversations.Select(x => x.Stay).ToArray();
 
-    // Sale de `_chat`, no de `_snapshot`: se usa para rearmar `_snapshot` y
-    // leerlo aquí daría el del refresco anterior.
     private IReadOnlyList<InHouseStay> ServableStays => [.. _chat.Conversations.Select(x => x.Stay), .. _chat.Departed];
     private InHouseStay? StayFor(Guid id) => Stays.FirstOrDefault(x => x.Id == id) ?? _chat.Departed.FirstOrDefault(x => x.Id == id);
     private sealed record Kpi(string Title, string Value, string Caption, string Icon, string Color);
@@ -120,8 +115,6 @@
     protected override async Task OnInitializedAsync()
     {
         _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId);
-        // Chat, PINs y pedidos salen de SQL. El catálogo de servicios es lo
-        // único que todavía viene de la carta y del mock de extras.
         var grants = Principal.Current is { } user ? await Grants.ForAsync(user) : UserGrants.None;
         _canReverse = grants.Allows(ModuleAccess.Payments, AccessLevel.Critical);
         _canCollect = grants.Allows(ModuleAccess.Payments, AccessLevel.Edit);
@@ -131,8 +124,6 @@
         _initialized = true;
         if (string.IsNullOrWhiteSpace(BookingLink) && string.IsNullOrWhiteSpace(OrderLink) && Stays.FirstOrDefault() is { } first) await SelectAsync(first.Id);
 
-        // Un mensaje del portal llega por aquí al instante. El refresco de 30 s
-        // queda de respaldo, por si se pierde un aviso.
         _subscription = Chat.Subscribe(OnChatEventAsync);
         _clockTask = RefreshClockAsync();
     }
@@ -194,21 +185,13 @@
     {
         if (reloadChat) _chat = await Chat.GetSnapshotAsync();
 
-        // Se piden los de quien ya salió también: un servicio pedido antes de
-        // la hora se entrega o se cancela, no desaparece con la conversación.
         _orders = await PortalOrders.GetStaffAsync(ServableStays);
         _snapshot = Build(_chat, _orders);
         if (_detail is { } detail) _detail = _snapshot.Orders.FirstOrDefault(x => x.Id == detail.Id);
 
-        // La estancia abierta pudo salir mientras la pantalla seguía puesta.
-        // Se suelta la selección en vez de dejar un hilo que ya no está.
         if (_selectedId is { } open && _snapshot.Conversations.All(c => c.Stay.Id != open)) _selectedId = null;
     }
 
-    // Mensajes y pedidos salen los dos de SQL, y se intercalan por hora: un
-    // pedido en el hilo se lee como lo que es, algo que el huésped pidió a esa
-    // hora. Antes la mitad venía de un mock, y había dos listas de pedidos que
-    // no sabían la una de la otra.
     private CareSnapshot Build(StaffChatSnapshot chat, IReadOnlyList<CareOrderRow> orders)
     {
         var conversations = chat.Conversations.Select(c =>
@@ -221,8 +204,6 @@
             return new CareConversation(stay, messages, c.Unread, own.Any(x => x.Active));
         }).ToArray();
 
-        // Los cargos del día son los pedidos entregados que de verdad
-        // escribieron en el folio: los que tienen referencia de cargo.
         var today = DateTimeOffset.Now.Date;
         var charges = orders
             .Where(x => x.State != CareState.Reversed && x.ChargeReference is not null && x.DeliveredAt?.ToLocalTime().Date == today)
@@ -254,12 +235,8 @@
     private async Task SelectAsync(Guid id) { _selectedId = id; _tab = 0; await Chat.MarkReadAsync(id); await RefreshAsync(); _scrollPending = true; }
     private async Task OpenChatTab() { _tab = 0; if (_selectedId is { } id) await SelectAsync(id); }
 
-    // El id del mensaje se genera aquí, antes de enviar: si el envío se
-    // reintenta, el servidor reconoce el mismo id y no lo duplica.
     private Task SendAsync(CareSendRequest request) => RunAsync(async () => { if (_selectedId is not { } id) return; await Chat.SendAsync(id, Guid.CreateVersion7(), request.Text, request.Internal); _scrollPending = true; });
     private void NewOrder(Guid? stayId) { if (_busy) return; _actionError = null; _orderCommand = Guid.NewGuid(); _draft = new() { StayId = stayId ?? _selectedId ?? Stays.FirstOrDefault()?.Id ?? Guid.Empty }; }
-    // El id del envío se genera aquí, igual que en los mensajes: si el guardado
-    // se reintenta, el servidor reconoce el mismo id y no registra dos pedidos.
     private Task CreateOrderAsync(CareOrderDraft draft) => RunAsync(async () => { var order = await PortalOrders.CreateStaffAsync(_orderCommand, draft); _draft = null; await SelectAsync(order.StayId); _feedback = $"{order.Code} registrado. Aviso interno a {order.Areas}."; });
     private async Task AdvanceAsync(CareOrderRow order)
     {
@@ -268,8 +245,6 @@
         await RunAsync(async () => { _pendingOrderId = order.Id; await PortalOrders.AdvanceAsync(order); _feedback = order.State == CareState.Received ? $"{order.Code} en proceso." : $"{order.Code} entregado sin costo."; _scrollPending = true; });
     }
 
-    // El texto sale de lo que devolvió la operación, no de lo que la pantalla
-    // supone: si el cargo se escribió, viene su folio.
     private Task ConfirmDeliveryAsync(CareCollection? collection) => RunAsync(async () =>
     {
         if (_confirm is not { } order) return;
@@ -292,8 +267,6 @@
     private void ShowDetail(CareOrderRow order) { _detail = order; _cancelReason = ""; _actionError = null; StateHasChanged(); }
     private Task CancelOrderAsync() => RunAsync(async () => { if (_detail is not { } order) return; await PortalOrders.CancelAsync(order, _cancelReason); _detail = null; _feedback = $"{order.Code} cancelado; el motivo queda guardado con el pedido."; _scrollPending = true; });
 
-    // El PIN solo se conoce al generarlo. Se guarda en memoria de esta
-    // pantalla para poder copiarlo; al recargar ya no está, a propósito.
     private Task RegeneratePinAsync(InHouseStay stay) => RunAsync(async () =>
     {
         var hadPin = _chat.WithPin.Contains(stay.Id);
@@ -302,8 +275,6 @@
         _freshPin = (stay, pin);
         _feedback = hadPin ? $"PIN de {stay.Unit} regenerado. El anterior dejó de funcionar." : $"PIN de {stay.Unit} generado.";
     });
-    // Revocar cierra el portal sin dar otro PIN. También se olvida el que
-    // quedaba en memoria para copiar: ya no abre nada y copiarlo engañaría.
     private Task RevokePinAsync(InHouseStay stay) => RunAsync(async () =>
     {
         var revoked = await Chat.RevokePinAsync(stay.Id);
@@ -321,8 +292,6 @@
         _feedback = copied ? "PIN copiado." : "No se pudo copiar automáticamente. Copia el PIN a mano desde la ventana.";
     });
 
-    // «Probar portal» abre el portal de verdad, el mismo que la placa de la
-    // unidad, en otra pestaña.
     private Task ShowPortal(InHouseStay stay) => RunAsync(async () =>
     {
         if (!_chat.PortalPaths.TryGetValue(stay.Id, out var path)) throw new InvalidOperationException("Esta unidad no tiene enlace de portal.");

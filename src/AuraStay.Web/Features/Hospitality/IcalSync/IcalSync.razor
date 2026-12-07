@@ -1,31 +1,10 @@
-@* La ruta la reservaba el menú desde el principio; se respeta la escrita en
-   vez de cambiarla por la del documento de diseño. *@
 @page "/hospitality/ical-sync"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewIcal)]
 @inject IcalSyncService Store
 @inject IJSRuntime Js
 
-@*
-    Vista de Sincronización iCal (Features/Hospitality/IcalSync).
-
-    Dos sentidos que la gente confunde todo el tiempo, y por eso van en
-    pestañas separadas y no en una tabla con una columna «dirección»:
-    importar es traerse las fechas que la OTA ya vendió, y exportar es dejar
-    que la OTA vea las que vendimos nosotros. Quien solo configura la mitad
-    acaba con dos reservas la misma noche.
-
-    Va contra SQL y contra la red: «Sincronizar» descarga el .ics de la OTA y
-    deja sus fechas como bloqueos «Calendario de OTA» (IcalFeedSync), y el
-    enlace de exportación lo sirve /api/ical/{unidad}/{token}.ics. Además,
-    un trabajo en segundo plano sincroniza solo cada 15 minutos.
-
-    Igual que en las otras vistas, esta página es el único punto que habla
-    con el servicio y los hijos son presentacionales.
-*@
-
 <PageTitle>Sincronización iCal · AuraStay</PageTitle>
 
-<!-- Start::page-header -->
 <div class="page-header-breadcrumb mb-3">
     <div class="d-flex align-center justify-content-between flex-wrap gap-2">
         <div>
@@ -64,7 +43,6 @@
         </div>
     </div>
 </div>
-<!-- End::page-header -->
 
 @if (_banner is { } banner)
 {
@@ -90,8 +68,6 @@
     </aside>
 }
 
-@* Solo cuando hay algo roto. Un banner permanente en verde se deja de leer
-   a la semana, y entonces tampoco se lee el día que sale en rojo. *@
 @if (_kpis.FailingFeeds > 0)
 {
     <div class="alert alert-danger d-flex align-items-center justify-content-between flex-wrap gap-2"
@@ -201,11 +177,6 @@ else
     /// <summary>
     /// El ahora de este render, para los «Hace 6 min».
     /// </summary>
-    /// <remarks>
-    /// Se fija en cada recarga y se pasa hacia abajo en vez de que cada
-    /// componente lea el reloj: así la tira de indicadores y la tabla no
-    /// pueden decir dos cosas distintas sobre la misma sincronización.
-    /// </remarks>
     private DateTime _nowUtc = DateTime.UtcNow;
 
     private Banner? _banner;
@@ -226,8 +197,6 @@ else
         _feeds = await Store.FeedsAsync();
         _units = await Store.UnitsAsync();
 
-        // Los indicadores los calcula el servicio y no esta página: hablan de
-        // todas las conexiones, no de las que el filtro deja ver.
         _kpis = await Store.KpisAsync();
 
         ApplyFilter();
@@ -243,8 +212,6 @@ else
         _filter = filter;
         ApplyFilter();
     }
-
-    // ───────────────────────── Sincronizar ─────────────────────────
 
     private async Task SyncAllAsync()
     {
@@ -309,8 +276,6 @@ else
                     $"{name} sincronizado · {outcome.Events} " + (outcome.Events == 1 ? "evento." : "eventos."));
     }
 
-    // ───────────────────────── Feeds ─────────────────────────
-
     private void OpenNew()
     {
         _editing = null;
@@ -341,10 +306,6 @@ else
         _banner = new Banner("success", "ti ti-circle-check",
             isNew ? "Calendario conectado." : "Calendario actualizado.");
 
-        // Hace falta a mano: OnSubmit es un Func, no un EventCallback, así
-        // que Blazor repinta el modal —que es quien lanzó el evento— pero no
-        // esta página. Sin esto el feed se guarda de verdad y la tabla sigue
-        // enseñando la lista de antes, con el modal abierto encima.
         StateHasChanged();
 
         return null;
@@ -372,17 +333,9 @@ else
                 : $"{feed.UnitName} dejó de sincronizarse con {PlatformText.Label(feed.Platform)}.");
     }
 
-    // ───────────────────────── Exportación ─────────────────────────
-
     /// <summary>
     /// Copia el enlace, creando el token la primera vez.
     /// </summary>
-    /// <remarks>
-    /// El token nace aquí y no al listar las unidades: generarlo al abrir la
-    /// pestaña llenaría la tabla de enlaces públicos que nadie pidió, y cada
-    /// uno es una dirección por la que se pueden consultar fechas sin entrar
-    /// al panel.
-    /// </remarks>
     private async Task CopyAsync(ExportRow unit)
     {
         var token = await Store.EnsureTokenAsync(unit.UnitId);

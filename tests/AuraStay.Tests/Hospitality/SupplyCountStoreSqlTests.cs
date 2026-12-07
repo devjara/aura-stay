@@ -14,12 +14,6 @@ namespace AuraStay.Tests.Hospitality;
 /// <summary>
 /// Conteos físicos de bodega contra SQL Server.
 /// </summary>
-/// <remarks>
-/// Lo que se prueba es lo que pedía el traspaso: que el conteo cuadrado deje
-/// rastro sin crear movimientos, que el lote se aplique entero o nada, y que
-/// un reintento o una carrera no dupliquen ajustes. Cada prueba crea sus
-/// propios insumos para no tocar los de la semilla ni los de otra prueba.
-/// </remarks>
 [Collection(SqlCollection.Name)]
 public sealed class SupplyCountStoreSqlTests(SqlTestDatabase database)
 {
@@ -29,10 +23,6 @@ public sealed class SupplyCountStoreSqlTests(SqlTestDatabase database)
     /// <summary>
     /// Un conteo en el que todo cuadró queda registrado sin mover nada.
     /// </summary>
-    /// <remarks>
-    /// Era lo que se perdía: sin cabecera, un conteo sin diferencias no dejaba
-    /// ninguna fila y nadie podía demostrar que la bodega se revisó.
-    /// </remarks>
     [Fact]
     public async Task A_square_count_is_audited_without_movements()
     {
@@ -83,10 +73,6 @@ public sealed class SupplyCountStoreSqlTests(SqlTestDatabase database)
     /// <summary>
     /// Una partida inválida no deja medio conteo aplicado.
     /// </summary>
-    /// <remarks>
-    /// La segunda partida no trae motivo. La primera era válida, y aun así no
-    /// se ajusta: el lote se valida entero antes de tocar una existencia.
-    /// </remarks>
     [Fact]
     public async Task One_invalid_line_leaves_the_whole_count_unapplied()
     {
@@ -105,10 +91,6 @@ public sealed class SupplyCountStoreSqlTests(SqlTestDatabase database)
     /// <summary>
     /// Si el insumo cambió desde que se abrió el conteo, no se aplica.
     /// </summary>
-    /// <remarks>
-    /// La pantalla contó contra un saldo que ya no existe; ajustar contra el
-    /// nuevo sería inventar la diferencia.
-    /// </remarks>
     [Fact]
     public async Task A_count_against_an_outdated_item_is_rejected()
     {
@@ -183,8 +165,6 @@ public sealed class SupplyCountStoreSqlTests(SqlTestDatabase database)
         Assert.Equal("Gerencia", count.Counter.Name);
         Assert.Equal("Recepción", count.RecordedBy.Name);
     }
-
-    // ──────────────────────────────── apoyo ────────────────────────────────
 
     private SupplyCountStore Store(AppDbContext db) => new(db, TimeProvider.System, NullLogger<SupplyCountStore>.Instance);
 

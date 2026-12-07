@@ -73,7 +73,6 @@ public class ManualBlockModelTests
     [Fact]
     public void Nights_inside_the_window_are_clipped_on_both_edges()
     {
-        // 28 oct – 3 nov: seis noches, de las que solo dos caen en noviembre.
         var block = Block(new DateOnly(2026, 10, 28), new DateOnly(2026, 11, 3));
 
         var november = block.NightsWithin(new DateOnly(2026, 11, 1), new DateOnly(2026, 12, 1));
@@ -83,7 +82,6 @@ public class ManualBlockModelTests
         Assert.Equal(2, november);
         Assert.Equal(4, october);
 
-        // Lo repartido suma el total: ni se pierde ni se cuenta dos veces.
         Assert.Equal(block.Nights, november + october);
     }
 

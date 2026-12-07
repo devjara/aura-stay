@@ -3,8 +3,6 @@ using AuraStay.Web.Features.Notifications.Center.Models;
 namespace AuraStay.Web.Features.Notifications.Center.Services;
 
 /// <summary>Un evento que el sistema sabe disparar.</summary>
-/// <param name="SampleCode">Folio de ejemplo para la prueba y la vista previa del JSON.</param>
-/// <param name="Priority">Con qué prioridad entra al panel. Es del evento, no de cada alerta.</param>
 public sealed record EventDefinition(
     string Key,
     string Name,
@@ -21,23 +19,6 @@ public sealed record EventDefinition(
 /// <summary>
 /// Los dieciséis eventos que puede emitir AuraStay.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Es código y no una tabla</b>, porque cada evento existe solo si hay un
-/// punto del programa que lo dispara. Una fila nueva en la base no haría que
-/// nadie lo emitiera. Lo que sí es de cada propiedad —qué canales tiene
-/// encendidos— vive en <c>notify.EventRules</c>.
-/// </para>
-/// <para>
-/// Los canales de aquí son los <b>valores por defecto</b>: los que ve una
-/// propiedad que todavía no ha tocado esa regla. Lo usan el mock, el servicio
-/// y la semilla, para que no haya tres listas que acaben discrepando.
-/// </para>
-/// <para>
-/// La prioridad sale del evento y no se guarda por alerta: un error de iCal
-/// siempre pide acción y una unidad lista nunca la pide.
-/// </para>
-/// </remarks>
 public static class NotificationCatalog
 {
     public static readonly IReadOnlyList<EventDefinition> Events =
@@ -57,14 +38,6 @@ public static class NotificationCatalog
         Define("ops.lost_item_found", "Objeto perdido hallado", "Equipaje & Resguardo", "Equipaje", "/luggage/lost-property", "OP-0112", true, true, true, new { itemCode = "OP-0112", description = "Cargador USB-C Apple", location = "Suite Aura", storage = "Estante B · Bolsa 12" }),
         Define("ops.storage_expiring", "Resguardo próximo a vencer", "Equipaje & Resguardo", "Equipaje", "/luggage/lost-property", "OP-0113", false, false, false, new { itemCode = "OP-0113", daysRemaining = 3, location = "Beach Club" }),
 
-        // El texto del huésped nunca viaja en estos dos eventos: el aviso dice
-        // la unidad y el folio, y el hilo se lee en la pantalla. Copiarlo aquí
-        // lo sacaría de las reglas de retención del chat (`guestcarechat.md`,
-        // sección 2).
-        //
-        // El webhook llega apagado a propósito: estos dos eventos se emiten
-        // dentro de la petición del huésped, así que encenderlo hace que su
-        // mensaje espere al POST (hasta WebhookSender.Timeout, 5 s).
         Define("guestcare.message_received", "Mensaje nuevo del huésped", "Atención al huésped", "Atención al huésped", "/services/guest-care", "AUR-2026-0010", true, false, false, new { bookingCode = "AUR-2026-0010", unit = "Cabaña Marea" }),
         Define("guestcare.service_requested", "Servicio pedido desde el portal", "Atención al huésped", "Atención al huésped", "/services/guest-care", "SRV-8001", true, false, false, new { orderCode = "SRV-8001", bookingCode = "AUR-2026-0010", unit = "Cabaña Marea" })
     ];

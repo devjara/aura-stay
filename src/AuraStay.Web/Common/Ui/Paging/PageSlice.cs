@@ -4,13 +4,6 @@ namespace AuraStay.Web.Common.Ui.Paging;
 /// Un trozo de una lista más larga, con todo lo que el paginador necesita
 /// para pintarse.
 /// </summary>
-/// <remarks>
-/// Vive aquí y no dentro de cada tabla porque en esta pestaña hay cinco
-/// listas paginadas —llegadas, salidas, en casa, extras y cupones— y la
-/// aritmética de «cuántas páginas hay» y «qué pasa si la página actual se
-/// queda fuera de rango» es la misma en las cinco. Repetirla cinco veces es
-/// repetir cinco veces el mismo error de redondeo.
-/// </remarks>
 public sealed record PageSlice<T>(
     IReadOnlyList<T> Items,
     int Page,
@@ -26,12 +19,6 @@ public sealed record PageSlice<T>(
     /// <summary>
     /// Corta la página pedida, recolocándola si se ha quedado fuera.
     /// </summary>
-    /// <remarks>
-    /// La página se recorta en vez de rechazarse: al cambiar un filtro la
-    /// lista encoge y la página 4 puede dejar de existir. Devolver una lista
-    /// vacía dejaría una tabla en blanco con el paginador diciendo que hay
-    /// datos; recolocar a la última página enseña algo cierto.
-    /// </remarks>
     public static PageSlice<T> Of(IReadOnlyList<T> source, int page, int size)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -60,11 +47,6 @@ public sealed record PageSlice<T>(
     /// <summary>
     /// Los números que se pintan alrededor de la página actual.
     /// </summary>
-    /// <remarks>
-    /// Ventana y no la lista completa: el número de extras o de alojados no
-    /// tiene techo conocido, y cuarenta botones de página ocupan más que la
-    /// tabla que paginan.
-    /// </remarks>
     public IEnumerable<int> Window
     {
         get

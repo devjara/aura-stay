@@ -27,13 +27,6 @@ public enum ActionTone
 }
 
 /// <summary>Una acción de una fila: qué dice, con qué icono, de qué tono y qué hace.</summary>
-/// <param name="Label">El texto junto al icono: una o dos palabras.</param>
-/// <param name="Icon">Clase completa del icono (`ti ti-pencil`, `ri-edit-line`).</param>
-/// <param name="Tone">Decide el color.</param>
-/// <param name="OnClick">Lo que hace.</param>
-/// <param name="Disabled">Se ve, pero no se puede pulsar.</param>
-/// <param name="Hint">Por qué está desactivada, o un matiz que no cabe en el texto.</param>
-/// <param name="AriaLabel">Etiqueta para lectores de pantalla, con el nombre de la fila.</param>
 public sealed record RowAction(
     string Label,
     string Icon,
@@ -51,16 +44,10 @@ public sealed record RowAction(
         ActionTone.Positive => "success",
         ActionTone.Caution => "warning",
         ActionTone.Danger => "danger",
-        // No `secondary`: en Vyzor es rosa y se confunde con el rojo de
-        // Eliminar. `dark` es el gris del tema y se invierte en modo oscuro.
         _ => "dark",
     };
 
     /// <summary>La clase del botón de cada tono.</summary>
-    /// <remarks>
-    /// Utilidad es la excepción: `btn-dark-light` en Vyzor casi no tiene fondo
-    /// y el botón se leía como texto suelto. `btn-light` es el gris sólido.
-    /// </remarks>
     public static string ButtonClass(ActionTone tone) =>
         tone == ActionTone.Utility ? "btn-light" : $"btn-{Color(tone)}-light";
 }

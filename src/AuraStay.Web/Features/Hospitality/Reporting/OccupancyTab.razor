@@ -1,12 +1,3 @@
-@* Pestaña 2 · Ocupación por unidad.
-
-   Ordenada por lo que genera cada unidad, de más a menos: la pregunta que
-   trae a alguien a esta tabla es «cuál me está dando el dinero», y la
-   respuesta tiene que estar en la primera fila sin ordenar nada.
-
-   Sin paginador, a diferencia de Pagos: el inventario son unas pocas
-   unidades y partirlo en páginas rompería la fila de totales. *@
-
 <div class="card custom-card">
     <div class="card-header justify-content-between">
         <div class="card-title">
@@ -184,23 +175,12 @@
     /// <summary>
     /// Puesto mientras el reporte se manda a imprimir.
     /// </summary>
-    /// <remarks>
-    /// El botón de la cabecera imprime la pestaña que esté abierta. Sin esto,
-    /// una propiedad de treinta unidades sacaría en papel las seis de la
-    /// primera página con el pie de totales sumando las treinta: el papel se
-    /// contradiría solo, y nadie sabría cuál de las dos cifras creer.
-    /// </remarks>
     [Parameter]
     public bool Printing { get; set; }
 
     /// <summary>
     /// Unidades por página.
     /// </summary>
-    /// <remarks>
-    /// Más que en las otras tablas porque esta es la única de su pestaña y
-    /// se lee comparando filas entre sí: partir diez unidades en dos páginas
-    /// obliga a recordar la primera mitad para entender la segunda.
-    /// </remarks>
     private const int PageSize = 10;
 
     private PageSlice<UnitPerformance> _slice = PageSlice<UnitPerformance>.Empty;
@@ -209,8 +189,6 @@
 
     protected override void OnParametersSet()
     {
-        // Al cambiar el filtro la lista es otra; seguir en la página 3 de la
-        // anterior enseñaría unidades que ya no cumplen el filtro.
         var signature = HashCode.Combine(Rows.Count, Rows.Count > 0 ? Rows[0].UnitId : Guid.Empty);
 
         if (signature != _signature)
@@ -234,11 +212,6 @@
     /// <summary>
     /// Ancho de barra con punto decimal.
     /// </summary>
-    /// <remarks>
-    /// Invariante y no es un detalle: la cultura del panel es es-MX y usa
-    /// coma, pero CSS solo entiende el punto. Con coma el ancho se ignora y
-    /// todas las barras salen vacías.
-    /// </remarks>
     private static string Pct(double value) =>
         value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
 }

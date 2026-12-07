@@ -4,11 +4,6 @@
 @using AuraStay.Web.Common.Ui.Dialogs
 @using Microsoft.AspNetCore.Components.Authorization
 
-@* Money vive en Reservaciones, que es su dueño. *@
 @using AuraStay.Web.Features.Hospitality.Bookings.Models
 
-@* El dominio NO se importa entero, igual que en Pagos y Unidades:
-   BookingStatus y BookingSource existen con ese nombre en Bookings.Models y
-   las dos importaciones juntas dejarían el nombre ambiguo. Aquí el que se usa
-   a cada rato es el canal de venta, que se escribe siempre `D.BookingSource`. *@
 @using D = AuraStay.Web.Common.Domain

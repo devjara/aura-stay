@@ -10,34 +10,10 @@ namespace AuraStay.Web.Features.Luggage.LostProperty.Services;
 /// <summary>
 /// Objetos perdidos contra SQL Server (<c>ops.LostItems</c>).
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Misma superficie pública que <see cref="LostPropertyMockService"/></b>,
-/// más <see cref="GetUnitsAsync"/>: el mock tenía las unidades clavadas en
-/// <see cref="PropertyOptions.Units"/> y aquí salen de <c>core.Units</c>.
-/// </para>
-/// <para>
-/// <b>Las reglas no están aquí</b> sino en <see cref="LostPropertyRules"/>,
-/// compartidas con el mock. Este archivo solo traduce entre filas y tarjetas.
-/// </para>
-/// <para>
-/// <b>El aislamiento tampoco.</b> <c>LostItems</c> y sus fotos llevan filtro
-/// global por propiedad en <see cref="AppDbContext"/>; ninguna lectura nombra
-/// <c>PropertyId</c>. Al escribir sale de <see cref="ITenantContext"/>.
-/// </para>
-/// <para>
-/// <b>La base guarda UTC y la tarjeta habla en hora local</b> en
-/// <see cref="LostPropertyCard.FoundAt"/>. La conversión ocurre aquí y en
-/// ningún otro sitio. Las demás marcas de la tarjeta ya se llaman <c>…Utc</c>
-/// y pasan tal cual.
-/// </para>
-/// </remarks>
 public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, ILogger<LostPropertyService> log)
 {
     /// <summary>Cuántos días atrás cuenta una estancia como «reciente» para vincular un hallazgo.</summary>
     public const int RecentStayDays = 30;
-
-    // ──────────────────────────────── lectura ────────────────────────────────
 
     public async Task<IReadOnlyList<LostPropertyCard>> GetItemsAsync(CancellationToken ct = default)
     {
@@ -59,11 +35,6 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
     /// <summary>
     /// Las estancias con las que se puede vincular un hallazgo.
     /// </summary>
-    /// <remarks>
-    /// Las que ya empezaron y acabaron hace como mucho
-    /// <see cref="RecentStayDays"/> días: los huéspedes en casa y los que se
-    /// fueron hace poco. Una reserva futura no puede haber olvidado nada.
-    /// </remarks>
     public async Task<IReadOnlyList<RecentPropertyStay>> GetRecentStaysAsync(CancellationToken ct = default)
     {
         var today = DateOnly.FromDateTime(DateTime.Now);
@@ -104,8 +75,6 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
             .OrderBy(u => u.Name)
             .Select(u => u.Name)
             .ToListAsync(ct);
-
-    // ──────────────────────────────── escritura ──────────────────────────────
 
     public async Task<LostPropertyCard> SaveAsync(LostPropertyCard draft, CancellationToken ct = default)
     {
@@ -215,8 +184,6 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
         log.LogInformation("Objeto perdido descartado: {Code}.", code);
     }
 
-    // ──────────────────────────────── internos ───────────────────────────────
-
     private IQueryable<E.LostItem> Query(bool withPhoto)
     {
         var query = db.LostItems
@@ -231,11 +198,6 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
     /// <summary>
     /// La fila para escribir y su tarjeta para validar.
     /// </summary>
-    /// <remarks>
-    /// Las reglas se evalúan sobre la tarjeta —que es lo que conocen— y la
-    /// tarjeta sale de la misma fila, así que el correo o el teléfono contra
-    /// los que se valida un aviso son los de la reserva en este momento.
-    /// </remarks>
     private async Task<(E.LostItem Row, LostPropertyCard Card)> RequireAsync(string code, CancellationToken ct)
     {
         var row = await db.LostItems
@@ -250,12 +212,6 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
     /// <summary>
     /// El siguiente folio de la propiedad.
     /// </summary>
-    /// <remarks>
-    /// Máximo más uno, leyendo solo los de esta propiedad por el filtro
-    /// global. Si dos recepcionistas registran a la vez, el índice único hace
-    /// fallar al segundo y <see cref="SaveOrExplainAsync"/> le pide repetir:
-    /// mejor eso que dos bolsas con el mismo QR.
-    /// </remarks>
     private async Task<string> NextCodeAsync(CancellationToken ct)
     {
         var codes = await db.LostItems.Select(x => x.Code).ToListAsync(ct);
@@ -293,8 +249,6 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
             Photo = row.Photo is { } photo ? LostPropertyRules.EncodePhoto(photo.ContentType, photo.Data) : null,
             CommonArea = row.Area is not null,
 
-            // Si la unidad se dio de baja, el filtro global la esconde y la
-            // navegación llega nula: se dice en vez de pintar un hueco.
             Location = row.Area ?? row.Unit?.Name ?? "Unidad dada de baja",
 
             FoundBy = row.FoundBy,

@@ -10,27 +10,6 @@ namespace AuraStay.Web.Features.Hospitality.Payments.Services;
 /// <summary>
 /// Turnos y cortes de caja en <c>ops.CashShifts</c> y <c>ops.CashCuts</c>.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Sustituye a <c>CashShiftMockService</c></b> con el mismo contrato de
-/// <c>CashShiftViews.cs</c>, para que la pantalla cambie de fuente sin cambiar
-/// de modelo. Lo único que la vista previa no tenía es abrir turno y
-/// registrar una salida: allí el turno ya venía abierto y las salidas eran de
-/// muestra.
-/// </para>
-/// <para>
-/// <b>De dónde sale el esperado.</b> Efectivo, transferencia y terminal: los
-/// movimientos de <c>core.Payments</c> sellados con el turno. Stripe y Mercado
-/// Pago: los de la ventana del turno, porque nadie los teclea. Salidas: las de
-/// <c>ops.CashOutflows</c> y las compras de Insumos pagadas en efectivo de
-/// <c>ops.SupplyMovements</c>, leídas de su fila y nunca copiadas.
-/// </para>
-/// <para>
-/// <b>Recibe la propiedad y el usuario de quien llama</b>, sin sesión propia,
-/// igual que <c>GuestOrderStore</c>: así se prueba contra la base sin montar
-/// un circuito. Los permisos los comprueba <see cref="CashShiftService"/>.
-/// </para>
-/// </remarks>
 public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<CashShiftStore> log)
 {
     /// <summary>Cuántas veces se reintenta un folio que otro acaba de tomar.</summary>
@@ -43,8 +22,6 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
 
     private const string RaceMessage =
         "Alguien más registró un corte o una salida en este turno hace un instante. Actualiza la vista y vuelve a contar.";
-
-    // ─────────────────────────────── lectura ───────────────────────────────
 
     /// <summary>El turno abierto con sus importes a esta hora, el historial y el personal.</summary>
     public async Task<CashShiftSnapshot> GetSnapshotAsync(Guid propertyId, CancellationToken ct = default)
@@ -78,10 +55,6 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     /// <summary>
     /// Un borrador de arqueo con las confirmaciones de banco ya puestas en lo esperado.
     /// </summary>
-    /// <remarks>
-    /// El fondo que se queda arranca en el de apertura, que es lo normal: el
-    /// turno siguiente empieza con lo mismo que empezó este.
-    /// </remarks>
     public async Task<CashCutDraft> CreateDraftAsync(Guid propertyId, CashCutKind kind, Guid countedBy,
         CancellationToken ct = default)
     {
@@ -101,13 +74,9 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
         };
     }
 
-    // ─────────────────────────────── escritura ───────────────────────────────
-
     /// <summary>
     /// Abre la caja con un fondo.
     /// </summary>
-    /// <param name="command">El comando del botón: un doble clic devuelve el mismo turno.</param>
-    /// <param name="openedBy">El usuario de la sesión. Nunca uno elegido en pantalla.</param>
     public async Task<CashShiftRow> OpenAsync(Guid propertyId, Guid command, decimal openingFloat,
         CashStaffCard openedBy, CancellationToken ct = default)
     {
@@ -155,8 +124,6 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
                 if (await Shifts(propertyId).AsNoTracking().FirstOrDefaultAsync(s => s.CommandId == command, ct) is { } winner)
                     return await LiveAsync(winner, clock.GetUtcNow().UtcDateTime, ct);
 
-                // Lo que chocó fue el índice de «una sola caja abierta»: otra
-                // recepción abrió en el mismo instante.
                 if (await OpenShiftAsync(propertyId, tracked: false, ct) is not null)
                     throw new InvalidOperationException("Otra recepción acaba de abrir el turno. Actualiza la vista.");
 
@@ -168,10 +135,6 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     /// <summary>
     /// Registra efectivo que sale de la caja: un retiro a gerencia, un pago menor.
     /// </summary>
-    /// <remarks>
-    /// No deja sacar más de lo que debería haber. Las compras de Insumos no
-    /// pasan por aquí: ya se cuentan desde su movimiento.
-    /// </remarks>
     public async Task<CashOutflowRow> RegisterOutflowAsync(Guid propertyId, Guid shiftId, Guid command, string concept,
         decimal amount, CashStaffCard registeredBy, CancellationToken ct = default)
     {
@@ -230,25 +193,11 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     /// <summary>
     /// Guarda un arqueo. El Z cierra el turno.
     /// </summary>
-    /// <param name="recordedBy">El usuario de la sesión: el único cuya identidad está comprobada.</param>
-    /// <remarks>
-    /// <para>
-    /// El esperado se recalcula aquí, con lo que hay en la base ahora; del
-    /// borrador solo se toman el conteo, las confirmaciones de banco, las
-    /// identidades declaradas y las observaciones.
-    /// </para>
-    /// <para>
-    /// <b>El PIN de mostrador no se guarda ni se verifica</b>: no existe todavía
-    /// un directorio de personal con PIN contra el que comprobarlo. Por eso
-    /// <c>IdentitySource</c> dice «declarada» cuando contó otra persona.
-    /// </para>
-    /// </remarks>
     public async Task<CashCutRow> SaveCutAsync(Guid propertyId, CashCutDraft draft, CashStaffCard recordedBy,
         CancellationToken ct = default)
     {
         var recorderId = ParseStaff(recordedBy.Id);
 
-        // El PIN no sale de esta llamada, pase lo que pase.
         draft.CounterPin = "";
 
         if (await CutByCommandAsync(propertyId, draft.CommandId, ct) is { } repeated) return repeated;
@@ -348,8 +297,6 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
                 db.ChangeTracker.Clear();
                 log.LogWarning(ex, "Corte del turno {Code} cruzado con otro movimiento.", shift.Code);
 
-                // Si el que se adelantó fue este mismo comando —un doble envío—,
-                // el corte ya existe y es el bueno.
                 return await CutByCommandAsync(propertyId, draft.CommandId, ct)
                     ?? throw new InvalidOperationException(RaceMessage);
             }
@@ -366,21 +313,16 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
         }
     }
 
-    // ──────────────────────────────── cálculo ────────────────────────────────
-
     /// <summary>El turno con lo que debería haber en caja a <paramref name="untilUtc"/>.</summary>
     private async Task<CashShiftRow> LiveAsync(E.CashShift shift, DateTime untilUtc, CancellationToken ct)
     {
         var propertyId = shift.PropertyId;
 
-        // Lo de mostrador, por el sello. Se traen las filas y se suma aquí: son
-        // las de un turno, y así el criterio de qué cuenta queda en un sitio.
         var desk = await db.Payments.IgnoreQueryFilters().AsNoTracking()
             .Where(p => p.PropertyId == propertyId && p.CashShiftId == shift.Id)
             .Select(p => new Movement(p.Provider, p.PaymentType, p.Status, p.Amount))
             .ToListAsync(ct);
 
-        // Las pasarelas, por la ventana: nadie las registra en recepción.
         var gateways = await db.Payments.IgnoreQueryFilters().AsNoTracking()
             .Where(p => p.PropertyId == propertyId && p.CashShiftId == null
                 && (p.Provider == PaymentProvider.Stripe || p.Provider == PaymentProvider.MercadoPago)
@@ -415,11 +357,6 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     /// <summary>
     /// Las salidas del turno: retiros registrados aquí y compras de Insumos en efectivo.
     /// </summary>
-    /// <remarks>
-    /// Las compras se leen por la ventana del turno: su hora la pone el
-    /// servidor al registrarlas, no quien las teclea, así que no hay compra de
-    /// ayer que caiga hoy.
-    /// </remarks>
     private async Task<IReadOnlyList<CashOutflowRow>> OutflowsOfAsync(E.CashShift shift, DateTime untilUtc,
         CancellationToken ct)
     {
@@ -472,8 +409,6 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
 
     private static CashBankRow Bank(IEnumerable<CashBankRow> banks, CashBankMethod method) => banks.First(b => b.Method == method);
 
-    // ──────────────────────────────── interno ────────────────────────────────
-
     private IQueryable<E.CashShift> Shifts(Guid propertyId) =>
         db.CashShifts.IgnoreQueryFilters().Where(s => s.PropertyId == propertyId);
 
@@ -502,10 +437,6 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     /// <summary>
     /// El personal activo de la propiedad: quienes pueden contar o recibir.
     /// </summary>
-    /// <remarks>
-    /// Sale de <c>auth.Users</c>. Ya no hay nombres de muestra: un arqueo solo
-    /// puede nombrar a alguien que tiene cuenta en esta propiedad.
-    /// </remarks>
     private async Task<IReadOnlyList<CashStaffCard>> StaffAsync(Guid propertyId, CancellationToken ct)
     {
         var users = await db.Users.IgnoreQueryFilters().AsNoTracking()
@@ -514,8 +445,6 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
             .Select(u => new { u.Id, u.FullName })
             .ToListAsync(ct);
 
-        // El id se convierte a texto aquí y no en la consulta: SQL Server lo
-        // devuelve en mayúsculas y no casaría con el de la sesión.
         return [.. users.Select(u => new CashStaffCard(u.Id.ToString(), u.FullName))];
     }
 

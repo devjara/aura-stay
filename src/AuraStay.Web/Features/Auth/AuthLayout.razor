@@ -1,15 +1,5 @@
 @inherits LayoutComponentBase
 
-@*
-    Layout de autenticación: sin sidebar, sin topbar, sin switcher y sin una
-    sola llamada a JSRuntime.
-
-    MainLayout hace interop en OnAfterRenderAsync (estado del menú, scroll,
-    color picker) y eso no existe en renderizado estático, que es el modo en
-    el que tiene que correr el login para poder escribir la cookie. De ahí un
-    layout propio y no una variante del principal.
-*@
-
 <div class="auth-shell">
     @Body
 </div>

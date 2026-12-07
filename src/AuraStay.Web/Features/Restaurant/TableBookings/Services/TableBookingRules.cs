@@ -7,11 +7,6 @@ namespace AuraStay.Web.Features.Restaurant.TableBookings.Services;
 /// <summary>
 /// Las cuentas de la agenda de mesas que no dependen de la base.
 /// </summary>
-/// <remarks>
-/// Son las de <c>TableBookingMockService</c>, sacadas a funciones puras: el
-/// servicio SQL las aplica sobre las filas del día y las pruebas las usan sin
-/// base.
-/// </remarks>
 public static class TableBookingRules
 {
     /// <summary>
@@ -45,8 +40,6 @@ public static class TableBookingRules
             SeatedTables: seated.Count,
             SeatedGuests: seated.Sum(r => r.PartySize),
 
-            // Solo las activas: avisar a cocina de una alergia de alguien que
-            // canceló es ruido.
             DietaryAlerts: active.Count(r => r.HasDietaryNotes));
     }
 
@@ -78,7 +71,6 @@ public static class TableBookingRules
             active.Sum(r => r.PartySize),
             active.Count,
 
-            // El turno más cargado manda el color de la tira.
             slots.OrderByDescending(s => s.Percent).ThenBy(s => s.Slot).FirstOrDefault(),
             venue.CuisineType,
             slots,

@@ -12,11 +12,6 @@ namespace AuraStay.Tests.Reporting;
 /// <summary>
 /// Metas del personal contra SQL Server.
 /// </summary>
-/// <remarks>
-/// Cada prueba crea sus propias personas y usa un mes propio, lejos del
-/// presente, para no chocar con la semilla ni con otra prueba: la plantilla
-/// se aplica a toda el área de la propiedad.
-/// </remarks>
 [Collection(SqlCollection.Name)]
 public sealed class StaffGoalStoreSqlTests(SqlTestDatabase database)
 {
@@ -51,10 +46,6 @@ public sealed class StaffGoalStoreSqlTests(SqlTestDatabase database)
     /// <summary>
     /// El mismo indicador no se asigna dos veces a la misma persona en vigencias que se cruzan.
     /// </summary>
-    /// <remarks>
-    /// La segunda empieza un mes después, dentro de la trimestral: el índice
-    /// único no la ve —otro inicio—, la comprobación de traslape sí.
-    /// </remarks>
     [Fact]
     public async Task The_same_metric_is_refused_inside_an_overlapping_period()
     {
@@ -70,7 +61,6 @@ public sealed class StaffGoalStoreSqlTests(SqlTestDatabase database)
             Store.SaveAsync(Property, Catalog(clerk, "upsell", month.AddMonths(1)), Actor(boss)));
         Assert.Equal(StaffGoalStore.DuplicateMessage, error.Message);
 
-        // Pasada la trimestral, sí.
         await Store.SaveAsync(Property, Catalog(clerk, "upsell", month.AddMonths(3)), Actor(boss));
     }
 
@@ -101,12 +91,10 @@ public sealed class StaffGoalStoreSqlTests(SqlTestDatabase database)
             Store.SaveAsync(Property, Catalog(supervisor, "chat", month), Actor(supervisor)));
         Assert.Equal(StaffGoalStore.SelfMessage, own.Message);
 
-        // Asignada por gerencia, tampoco puede subir su propio avance.
         var goal = await Store.SaveAsync(Property, Catalog(supervisor, "chat", month), Actor(boss));
         goal.Actual = 3;
         await Assert.ThrowsAsync<InvalidOperationException>(() => Store.SaveAsync(Property, goal, Actor(supervisor)));
 
-        // Un Admin sí puede llevar las suyas (sin área fijada, cuenta como Gerencia).
         await Store.SaveAsync(Property, Catalog(boss, "revpar", month), Actor(boss));
     }
 
@@ -214,8 +202,6 @@ public sealed class StaffGoalStoreSqlTests(SqlTestDatabase database)
         await Store.SaveAsync(Property, Catalog(clerk, "inventory", month), Actor(boss));
     }
 
-    // ─────────────────────────────── apoyo ───────────────────────────────
-
     private static StaffGoal Catalog(Guid member, string key, DateOnly month)
     {
         var metric = StaffGoalCatalog.Find(key)!;
@@ -234,7 +220,6 @@ public sealed class StaffGoalStoreSqlTests(SqlTestDatabase database)
         };
     }
 
-    // Quien actúa es Admin si la cuenta lo es; se resuelve al crearla.
     private readonly HashSet<Guid> _owners = [];
 
     private StaffGoalActor Actor(Guid id) => new(id, "Prueba", _owners.Contains(id) ? "Admin" : "Staff", _owners.Contains(id));

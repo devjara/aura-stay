@@ -5,18 +5,6 @@ namespace AuraStay.Web.Common.Persistence.Seed;
 /// <summary>
 /// El catálogo de servicios con que arranca cada propiedad.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Las asistencias conservan los nombres de la lista que antes estaba escrita
-/// en el código («Toallas», «Limpieza», «Hielo», «Pedir cuenta», «Falla de
-/// luz / agua»), para que el huésped vea lo mismo que veía.
-/// </para>
-/// <para>
-/// El spa ya no sale de los extras de reserva. Aquellos incluían «Traslado
-/// aeropuerto» y «Cuna para bebé» bajo la etiqueta Spa. Ahora son servicios
-/// de spa de verdad; el masaje de 60 minutos conserva su precio, 1 200.
-/// </para>
-/// </remarks>
 public static class ServiceCatalogSeed
 {
     public sealed record Entry(string Name, string? Description, ServiceCategory Category, string Area, decimal Price);

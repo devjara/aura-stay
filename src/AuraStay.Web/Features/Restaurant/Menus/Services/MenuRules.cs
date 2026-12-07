@@ -5,10 +5,6 @@ namespace AuraStay.Web.Features.Restaurant.Menus.Services;
 /// <summary>
 /// Las reglas de la carta que no dependen de la base: validación y nombres.
 /// </summary>
-/// <remarks>
-/// Son las de <c>MenuMockService</c>, sacadas a funciones puras para que el
-/// servicio SQL las aplique antes de escribir y las pruebas las usen sin base.
-/// </remarks>
 public static class MenuRules
 {
     /// <summary>El primer motivo por el que un centro no se puede guardar, o <c>null</c>.</summary>
@@ -29,8 +25,6 @@ public static class MenuRules
         if (venue.Schedules.FirstOrDefault(s => s.Days.Count == 0) is { } dayless)
             return $"El turno de {dayless.Period.Label().ToLowerInvariant()} no tiene ningún día marcado.";
 
-        // Dos turnos del mismo periodo se pisarían en la tabla y en la carta:
-        // el huésped vería dos horarios de cena sin saber cuál vale.
         var repeated = venue.Schedules.GroupBy(s => s.Period).FirstOrDefault(g => g.Count() > 1);
 
         if (repeated is not null)
@@ -64,8 +58,6 @@ public static class MenuRules
     /// </summary>
     public static string SafePdfName(string? fileName)
     {
-        // Las dos barras y no Path.GetFileName: en Linux «\» no es separador, y
-        // el nombre llega del navegador de alguien con Windows.
         var name = (fileName ?? "").Split('/', '\\')[^1];
         name = new string([.. name.Where(c => !char.IsControl(c) && c is not ('"' or '\\' or '/' or ';'))]).Trim();
 
@@ -79,10 +71,6 @@ public static class MenuRules
     }
 
     /// <summary>«Pulpo a la brasa (copia 2)» si «(copia)» ya existe.</summary>
-    /// <remarks>
-    /// Sin esto, duplicar dos veces chocaría contra el nombre repetido y el
-    /// segundo clic parecería no hacer nada.
-    /// </remarks>
     public static string NextCopyName(string original, IEnumerable<string> siblings)
     {
         var taken = siblings.ToHashSet(StringComparer.OrdinalIgnoreCase);

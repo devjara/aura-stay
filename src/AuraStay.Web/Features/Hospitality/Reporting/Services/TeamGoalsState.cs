@@ -6,18 +6,6 @@ namespace AuraStay.Web.Features.Hospitality.Reporting.Services;
 /// Lo que la pantalla de Metas del personal tiene cargado: equipo, metas del
 /// mes y permisos de la sesión.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Antes era una demostración en memoria con cinco personas de ejemplo y
-/// valores «automáticos» simulados. Ahora es una copia de lo que hay en SQL,
-/// que se relee después de cada cambio: lo que se ve es lo que quedó escrito.
-/// </para>
-/// <para>
-/// Los métodos de escritura devuelven el mensaje de error para el usuario, o
-/// <c>null</c>. Los permisos los decide el servidor; <see cref="Access"/> solo
-/// sirve para no ofrecer botones que van a fallar.
-/// </para>
-/// </remarks>
 public sealed class TeamGoalsState(StaffGoalService service)
 {
     public IReadOnlyList<TeamMember> Members { get; private set; } = [];
@@ -69,7 +57,6 @@ public sealed class TeamGoalsState(StaffGoalService service)
         }
         catch (InvalidOperationException ex)
         {
-            // Si otro la cambió, se relee para que el formulario muestre lo vigente.
             if (ex.Message == StaffGoalStore.ConcurrencyMessage) await LoadAsync();
             return ex.Message;
         }

@@ -3,27 +3,9 @@ namespace AuraStay.Web.Features.Hospitality.Properties.Models;
 /// <summary>
 /// Los datos maestros de la propiedad, tal y como los edita la pantalla.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Una sola fila de <c>core.Properties</c>: la de la sesión. No hay lista ni
-/// alta ni borrado, porque dar de alta una propiedad no es configurarla —es
-/// montar un hotel nuevo, con su semilla, sus usuarios y su piel pública— y
-/// mezclarlo aquí convertiría la pantalla de ajustes en el sitio desde el que
-/// se puede borrar el negocio.
-/// </para>
-/// <para>
-/// <b>No todos estos campos hacen algo todavía</b>, y la pantalla lo dice en
-/// voz alta en vez de fingir. Un ajuste que se guarda y no cambia nada es peor
-/// que un ajuste que no existe: el día que alguien suba el impuesto y no pase
-/// nada, dejará de confiar en los que sí funcionan. Qué está conectado y qué
-/// no lo contesta <see cref="AppliedFields"/>.
-/// </para>
-/// </remarks>
 public sealed record PropertySettings
 {
     public required Guid Id { get; init; }
-
-    // ───────────────────────── Identidad ─────────────────────────
 
     public required string Name { get; init; }
 
@@ -38,8 +20,6 @@ public sealed record PropertySettings
 
     /// <summary>Código ISO de 2 letras. La columna es <c>CHAR(2)</c>.</summary>
     public required string Language { get; init; }
-
-    // ───────────────────────── Operación ─────────────────────────
 
     /// <summary>Hora de entrada de la casa. La reserva puede pactar otra.</summary>
     public required TimeOnly CheckInTime { get; init; }
@@ -59,16 +39,12 @@ public sealed record PropertySettings
     /// <summary>Descuento por estancia larga en por ciento. 0 = apagado.</summary>
     public decimal LongStayPercent { get; init; } = 8m;
 
-    // ───────────────────────── Contacto ─────────────────────────
-
     public bool WhatsAppEnabled { get; init; }
 
     /// <summary>Número en formato internacional sin signos, ej. <c>5215512345678</c>.</summary>
     public string? WhatsAppNumber { get; init; }
 
     public bool IsActive { get; init; } = true;
-
-    // ───────────────────────── Derivados ─────────────────────────
 
     /// <summary>El impuesto como factor: <c>16.00</c> → <c>0.16</c>.</summary>
     public decimal TaxRate => TaxRatePercent / 100m;
@@ -84,14 +60,6 @@ public sealed record PropertySettings
     /// <summary>
     /// Queda hueco entre que uno sale y entra el siguiente.
     /// </summary>
-    /// <remarks>
-    /// Con el horario normal —salida 12:00, entrada 15:00— hay tres horas para
-    /// limpiar. Si la entrada se adelanta por delante de la salida, quien
-    /// llega se cruza con quien se va: el inventario sigue cuadrando, porque
-    /// las medias celdas del tape chart cuentan noches y no horas, pero
-    /// recepción se queda sin ventana. La pantalla lo avisa y <b>no</b> lo
-    /// impide: es una decisión del hotel, no un dato inválido.
-    /// </remarks>
     public bool HasTurnoverWindow => CheckOutTime < CheckInTime;
 
     /// <summary>
@@ -101,11 +69,6 @@ public sealed record PropertySettings
         (int)(CheckInTime.ToTimeSpan() - CheckOutTime.ToTimeSpan()).TotalMinutes;
 
     /// <summary>El número listo para un enlace <c>wa.me</c>, o <c>null</c>.</summary>
-    /// <remarks>
-    /// Se exige que tenga dígitos suficientes para ser un número internacional.
-    /// Un switch encendido con el campo a medio teclear produciría un enlace
-    /// roto en las cuatro pieles públicas, que es donde nadie lo vería fallar.
-    /// </remarks>
     public string? WhatsAppLink =>
         WhatsAppEnabled && WhatsAppNumber is { Length: >= 8 } number
             ? $"https://wa.me/{number}"
@@ -118,20 +81,6 @@ public sealed record PropertySettings
 /// <summary>
 /// Qué ajustes de la propiedad consume hoy la aplicación de verdad.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Esto no es documentación: lo lee la pantalla para marcar cada bloque. El
-/// motivo es el de siempre en este proyecto —un control que no cambia nada
-/// parece un fallo—, y aquí la trampa es peor que un botón muerto, porque el
-/// valor <b>sí</b> se guarda. Quien suba el impuesto y vea que las reservas
-/// cambian supondrá, con razón, que cambiar el idioma también hace algo.
-/// </para>
-/// <para>
-/// La lista se mantiene a mano y <b>hay un test que la ata al código</b>: si
-/// alguien conecta la moneda y no actualiza esto, la pantalla seguirá diciendo
-/// que no está conectada.
-/// </para>
-/// </remarks>
 public static class AppliedFields
 {
     /// <summary>Lo consume el panel hoy y un cambio se nota.</summary>
@@ -164,11 +113,6 @@ public static class AppliedFields
     /// <summary>
     /// Viaja en el modelo de la reserva, pero <b>no</b> cambia el formato.
     /// </summary>
-    /// <remarks>
-    /// <c>Money.Culture</c> sigue fijado a <c>es-MX</c>, así que poner EUR
-    /// guarda el código y deja los importes pintados como pesos. Es el
-    /// pendiente de multi-moneda del CMS.
-    /// </remarks>
     public const string CurrencyState = Partial;
 
     /// <summary>No hay localización: el selector ES|EN del login está apagado.</summary>
@@ -196,12 +140,6 @@ public static class AppliedFields
 }
 
 /// <summary>Las cuatro pieles públicas del SPEC.</summary>
-/// <remarks>
-/// Un <c>select</c> cerrado y no texto libre: el <c>ThemeKey</c> elige qué
-/// sitio se sirve, y una errata ahí no da un error —da una propiedad que no
-/// resuelve a ninguna piel—. La columna admite 50 caracteres, pero los valores
-/// válidos son estos cuatro.
-/// </remarks>
 public static class PropertyThemes
 {
     public static readonly IReadOnlyList<(string Key, string Label)> All =

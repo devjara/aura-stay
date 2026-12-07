@@ -35,18 +35,6 @@ public sealed record InquiryRow(
     /// <summary>
     /// Iniciales del <b>coordinador</b> asignado: «VS» para «Valeria Sosa».
     /// </summary>
-    /// <remarks>
-    /// Se llamaba <c>Initials</c> a secas, y el nombre era una trampa: en una
-    /// fila cuyo protagonista es el cliente, «las iniciales» se leen como las
-    /// suyas. Al montar el avatar del contacto en el modal de detalle se usó
-    /// esta, y el avatar de «Fernanda Caballero» salió con una «R», la de
-    /// Recepción. Compilaba, y las pruebas seguían en verde porque probaban
-    /// justo lo que esta propiedad hace.
-    ///
-    /// El arreglo no fue cambiar la llamada sino el nombre, para que la
-    /// confusión no se pueda repetir: ahora cada una dice de quién es, y
-    /// <see cref="ClientInitials"/> existe para el otro caso.
-    /// </remarks>
     public string CoordinatorInitials => InitialsOf(AssignedToName);
 
     /// <summary>Iniciales del <b>cliente</b> que mandó la solicitud.</summary>
@@ -56,43 +44,11 @@ public sealed record InquiryRow(
     /// Los dígitos que pide <c>wa.me</c>, o cadena vacía si no se le puede
     /// escribir por WhatsApp con garantías.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Un número que ya trae «+» se respeta tal cual, sin pasarlo por el
-    /// sanitizador.</b> Aquí no sirve llamar a
-    /// <c>InputSanitizer.PhoneForWhatsApp</c> a secas, como hacen Reservaciones
-    /// y Propiedad, por una diferencia del modelo:
-    /// <c>events.PrivateEventInquiries</c> guarda el teléfono como texto y
-    /// <b>no tiene columna de país</b>, mientras que una reserva sí la lleva.
-    /// Sin país, el sanitizador asume el de por defecto —México—, recorta a
-    /// diez dígitos y pega un «52» delante.
-    /// </para>
-    /// <para>
-    /// Esto se vio en el navegador y no en una prueba: el «+39 348 221 7745»
-    /// de una clienta italiana salía como <c>wa.me/523934822177</c>, que es un
-    /// número mexicano verosímil y equivocado. <b>Es peor que un enlace
-    /// roto</b>: uno roto no lleva a nadie, y este puede llevar a otra persona.
-    /// </para>
-    /// <para>
-    /// La regla no adivina: con «+» delante el número ya es internacional y
-    /// sus dígitos son los buenos; sin «+», es nacional y ahí sí decide el
-    /// sanitizador. El tope de 15 es el de E.164 y el mínimo de 8 evita que un
-    /// número a medio teclear produzca un enlace.
-    /// </para>
-    /// <para>
-    /// Vive en el modelo y no en el modal <b>porque el fallo entró por estar
-    /// escrito en un <c>.razor</c></b>, donde no lo alcanzaba ninguna prueba.
-    /// </para>
-    /// </remarks>
     public string WhatsAppDigits => WhatsAppDigitsOf(ClientPhone);
 
     /// <summary>
     /// Normaliza el teléfono del titular para los enlaces de WhatsApp.
     /// </summary>
-    /// <remarks>
-    /// Comparte la regla entre la ficha y el envío de invitaciones, respetando
-    /// los números internacionales que ya incluyen el prefijo.
-    /// </remarks>
     public static string WhatsAppDigitsOf(string? phone)
     {
         if (phone is not { Length: > 0 })
@@ -136,11 +92,6 @@ public sealed record InquiryRow(
     /// <summary>
     /// Cuánto falta para la fecha deseada.
     /// </summary>
-    /// <remarks>
-    /// Recibe el día en vez de leer el reloj, para que la tabla, el tablero y
-    /// la tira de indicadores no puedan caer a distinto lado de la medianoche
-    /// dentro de un mismo render.
-    /// </remarks>
     public string CountdownLabel(DateOnly today)
     {
         var days = DesiredDate.DayNumber - today.DayNumber;
@@ -172,12 +123,6 @@ public static class EventTypeText
     /// <summary>
     /// El color de cada tipo.
     /// </summary>
-    /// <remarks>
-    /// Las clases salen de la paleta del tema. «Rosa/dorado» para boda no
-    /// existe como variante de Bootstrap aquí, así que la boda va en el
-    /// cálido que sí hay (<c>warning</c>) en vez de inventar una clase suelta
-    /// que luego nadie encuentre al cambiar el tema.
-    /// </remarks>
     public static string BadgeClass(PrivateEventType type) => type switch
     {
         PrivateEventType.Wedding => "bg-warning-transparent",
@@ -261,11 +206,6 @@ public static class HorizonText
 /// <summary>
 /// Qué estados enseña el filtro.
 /// </summary>
-/// <remarks>
-/// «Abiertas» no es un estado de la base: es Nuevas más En revisión, que es
-/// lo que un coordinador mira al empezar el día. Por eso va aquí y no en
-/// <see cref="InquiryStatus"/>.
-/// </remarks>
 public enum StatusFilter { Open, New, InReview, Confirmed, Discarded, All }
 
 public static class StatusFilterText
@@ -307,11 +247,6 @@ public sealed record LeadFilter
     /// <summary>
     /// Arranca en «Abiertas».
     /// </summary>
-    /// <remarks>
-    /// Una bandeja de leads que abre enseñando también las descartadas hace
-    /// que lo urgente —lo que lleva horas sin respuesta— comparta sitio con
-    /// lo que ya se cerró hace meses.
-    /// </remarks>
     public StatusFilter Status { get; init; } = StatusFilter.Open;
 
     public PrivateEventType? Type { get; init; }
@@ -331,12 +266,6 @@ public sealed record LeadFilter
     /// <summary>
     /// Si la solicitud pasa el filtro.
     /// </summary>
-    /// <remarks>
-    /// En memoria y no en SQL: una bandeja de leads son decenas de filas, y
-    /// el tablero necesita de todas formas el conjunto completo para contar
-    /// cada columna. Traducir esto a SQL obligaría además a escribir dos
-    /// veces qué es «abiertas».
-    /// </remarks>
     public bool Matches(InquiryRow row, DateOnly today)
     {
         if (!StatusFilterText.Matches(Status, row.Status))
@@ -375,11 +304,6 @@ public sealed record LeadFilter
     /// <summary>
     /// El tramo de fecha deseada.
     /// </summary>
-    /// <remarks>
-    /// Los tramos futuros no enseñan lo que ya pasó: «Próximos 30 días»
-    /// significa de hoy en adelante, no treinta días a cada lado. «Este año»
-    /// sí es el año natural entero, porque sirve para repasar lo que se hizo.
-    /// </remarks>
     private bool InHorizon(DateOnly date, DateOnly today) => Horizon switch
     {
         LeadHorizon.Next30Days => date >= today && date <= today.AddDays(30),
@@ -408,8 +332,6 @@ public sealed record LeadKpis(
             .Where(i => i.Status == InquiryStatus.Confirmed && i.DesiredDate >= today)
             .ToList();
 
-        // Cuenta días, no solicitudes: el índice único de la base reserva la
-        // fecha, y dos bodas el mismo día no pueden existir.
         var blocked = all
             .Where(i => i.BlocksWeddingDate && i.Status == InquiryStatus.Confirmed)
             .Select(i => i.DesiredDate)
@@ -443,10 +365,6 @@ public sealed record InquiryDraft(
 /// <summary>
 /// La boda que ya tiene tomada una fecha.
 /// </summary>
-/// <remarks>
-/// Lleva el título para poder decir cuál es: «ya hay una boda» obliga a
-/// buscarla a mano; «ya está la Boda Sofía &amp; Marc» se resuelve solo.
-/// </remarks>
 public sealed record WeddingClash(Guid Id, string Title, DateOnly Date)
 {
     public string Message =>

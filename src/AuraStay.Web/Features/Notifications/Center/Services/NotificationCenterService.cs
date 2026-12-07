@@ -12,25 +12,6 @@ namespace AuraStay.Web.Features.Notifications.Center.Services;
 /// <summary>
 /// El centro de notificaciones contra SQL Server y contra n8n de verdad.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Misma superficie pública que <see cref="NotificationCenterMockService"/></b>.
-/// Lo que cambia es que ya nada está simulado salvo lo que se dice:
-/// </para>
-/// <list type="bullet">
-/// <item><b>Panel:</b> filas <c>in_app</c> de <c>notify.Notifications</c>.</item>
-/// <item><b>Webhooks:</b> POST firmado de verdad, vía <see cref="WebhookSender"/>,
-/// y el resultado real queda en <c>notify.WebhookDeliveries</c>.</item>
-/// <item><b>Correo:</b> se encola como fila <c>email</c> en estado
-/// <c>pending</c>. <b>No hay emisor de correo todavía</b>: la fila espera a que
-/// lo haya, y la pantalla lo dice.</item>
-/// </list>
-/// <para>
-/// Ningún evento de los demás módulos se dispara todavía desde aquí: lo único
-/// que emite eventos hoy es el botón «Probar». Conectar cada módulo con
-/// <c>PublishAsync</c> es el paso siguiente.
-/// </para>
-/// </remarks>
 public sealed class NotificationCenterService(
     AppDbContext db,
     IDbContextFactory<AppDbContext> dbFactory,
@@ -46,8 +27,6 @@ public sealed class NotificationCenterService(
 
     /// <summary>El propósito de Data Protection con el que se cifran los secretos. Cambiarlo los invalida todos.</summary>
     public const string SecretPurpose = "AuraStay.Notifications.WebhookSecret.v1";
-
-    // ──────────────────────────────── lectura ────────────────────────────────
 
     public async Task<IReadOnlyList<AlertCard>> GetAlertsAsync(CancellationToken ct = default)
     {
@@ -66,11 +45,6 @@ public sealed class NotificationCenterService(
     /// <summary>
     /// Las reglas de una propiedad dicha a mano.
     /// </summary>
-    /// <remarks>
-    /// Lo usa quien emite un evento sin sesión de personal: el portal del
-    /// huésped no la tiene, así que la propiedad la pone quien llama y la
-    /// consulta salta los filtros globales.
-    /// </remarks>
     public async Task<IReadOnlyList<EventRuleRow>> GetRulesAsync(Guid propertyId, CancellationToken ct = default)
     {
         var rows = await db.EventRules.AsNoTracking().IgnoreQueryFilters()
@@ -87,7 +61,6 @@ public sealed class NotificationCenterService(
                     Key = e.Key, Name = e.Name, Group = e.Group, Module = e.Module,
                     Destination = e.Destination, Code = e.SampleCode, SampleJson = e.SampleJson,
 
-                    // Sin fila, los canales por defecto del catálogo.
                     Panel = row?.PanelEnabled ?? e.Panel,
                     Email = row?.EmailEnabled ?? e.Email,
                     Webhook = row?.WebhookEnabled ?? e.Webhook
@@ -99,32 +72,11 @@ public sealed class NotificationCenterService(
     /// <summary>
     /// Los últimos avisos del panel y cuántos quedan sin leer.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Es lo que pide la campana de la barra superior, que se relee a menudo:
-    /// trae solo las filas que caben en el menú y cuenta las demás en la base,
-    /// en vez de traerlas todas para contarlas aquí.
-    /// </para>
-    /// <para>
-    /// <paramref name="events"/> acota la campana a unos eventos. Lo usa quien
-    /// puede ver Atención al huésped pero no el centro de notificaciones: oye
-    /// lo que el huésped pide sin que se le enseñen los avisos de los módulos
-    /// que no le toca ver. <c>null</c> es la campana completa.
-    /// </para>
-    /// <para>
-    /// <b>Contexto propio y no el del circuito.</b> La campana vive en el
-    /// layout y relee cuando le toca a ella, no cuando la pantalla termina:
-    /// con el contexto compartido las dos consultas se cruzaban y EF cortaba
-    /// la segunda. Ver <see cref="BellContextAsync"/>.
-    /// </para>
-    /// </remarks>
     public async Task<(IReadOnlyList<AlertCard> Alerts, int Unread)> GetBellAsync(
         int take = 8, IReadOnlyCollection<string>? events = null, CancellationToken ct = default)
     {
         await using var bell = await BellContextAsync(ct);
 
-        // El filtro se añade en C# y no dentro de la expresión: así la consulta
-        // sin acotar no arrastra una comparación con null que traducir.
         var scoped = bell.Notifications.Where(n => n.Channel == NotifyChannel.InApp);
         if (events is not null) scoped = scoped.Where(n => events.Contains(n.EventType));
 
@@ -200,15 +152,9 @@ public sealed class NotificationCenterService(
             recent.Count(s => s is < 200 or >= 300));
     }
 
-    // ──────────────────────────────── alertas ────────────────────────────────
-
     /// <summary>
     /// Marca un aviso leído, o lo devuelve a sin leer.
     /// </summary>
-    /// <remarks>
-    /// Con contexto propio, porque también lo llama la campana del layout
-    /// mientras la pantalla de debajo está consultando lo suyo.
-    /// </remarks>
     public async Task SetReadAsync(Guid id, bool read, CancellationToken ct = default)
     {
         await using var bell = await BellContextAsync(ct);
@@ -223,16 +169,10 @@ public sealed class NotificationCenterService(
     /// <summary>
     /// Deja leídos los avisos del panel.
     /// </summary>
-    /// <remarks>
-    /// <paramref name="events"/> acota igual que en <see cref="GetBellAsync"/>:
-    /// quien solo ve los avisos del chat no puede marcar leído lo que no ve.
-    /// </remarks>
     public async Task MarkAllReadAsync(IReadOnlyCollection<string>? events = null, CancellationToken ct = default)
     {
         await using var bell = await BellContextAsync(ct);
 
-        // ExecuteUpdate y no cargar las filas: puede haber cientos, y aquí no
-        // hay interceptor ni regla que necesite verlas una a una.
         var scoped = bell.Notifications.Where(n => n.Channel == NotifyChannel.InApp && n.ReadAtUtc == null);
         if (events is not null) scoped = scoped.Where(n => events.Contains(n.EventType));
 
@@ -242,26 +182,7 @@ public sealed class NotificationCenterService(
     /// <summary>
     /// Un contexto corto para lo que consulta la campana de la barra superior.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <c>AppDbContext</c> es <i>scoped</i>, y en Blazor Server eso es uno por
-    /// circuito: el mismo para la pantalla y para la campana del layout. Como
-    /// la campana relee sola —al abrir, cada 60 s y cuando el huésped
-    /// escribe—, caía en medio de una consulta de la pantalla y EF cortaba con
-    /// <i>«A second operation was started on this context instance»</i>. La
-    /// campana capturaba el error y se quedaba con el contador viejo.
-    /// </para>
-    /// <para>
-    /// La fábrica es <i>scoped</i>, así que lo que crea sigue viendo el
-    /// <c>ITenantContext</c> del circuito y los filtros por propiedad siguen
-    /// en pie. <b>Un ámbito nuevo no serviría:</b> sin el
-    /// <c>PrincipalAccessor</c> del circuito la propiedad sale <c>null</c> y
-    /// los filtros devuelven cero filas sin un solo error.
-    /// </para>
-    /// </remarks>
     private Task<AppDbContext> BellContextAsync(CancellationToken ct) => dbFactory.CreateDbContextAsync(ct);
-
-    // ──────────────────────────────── reglas ────────────────────────────────
 
     public async Task SetRuleChannelAsync(RuleChannelChange change, CancellationToken ct = default)
     {
@@ -271,9 +192,6 @@ public sealed class NotificationCenterService(
         var row = await db.EventRules.FirstOrDefaultAsync(r => r.EventType == change.Event, ct);
         if (row is null)
         {
-            // La primera vez que se toca, la fila nace con los valores por
-            // defecto y luego se aplica el cambio: así no se apagan de golpe
-            // los otros dos canales.
             row = new E.EventRule
             {
                 Id = Guid.CreateVersion7(),
@@ -300,7 +218,6 @@ public sealed class NotificationCenterService(
     /// <summary>
     /// Dispara un evento de prueba por sus canales encendidos.
     /// </summary>
-    /// <returns>A cuántos webhooks se envió.</returns>
     public async Task<int> TestRuleAsync(string key, CancellationToken ct = default)
     {
         var rule = (await GetRulesAsync(ct)).FirstOrDefault(r => r.Key == key)
@@ -316,18 +233,6 @@ public sealed class NotificationCenterService(
     /// Emite un evento real de un módulo por los canales que tenga encendidos
     /// la propiedad.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Es la puerta por la que entran los demás módulos. La propiedad se dice
-    /// a mano porque quien emite puede no tener sesión de personal: el primero
-    /// en usarla es el chat del huésped, que nace en un circuito anónimo.
-    /// </para>
-    /// <para>
-    /// <b>Un evento apagado no es un error.</b> Si la propiedad no quiere ese
-    /// aviso, no se escribe nada y devuelve cero.
-    /// </para>
-    /// </remarks>
-    /// <returns>A cuántos webhooks se envió.</returns>
     public async Task<int> PublishAsync(Guid propertyId, string eventKey, string title, string message,
         string? code, Guid? relatedId, object data, CancellationToken ct = default)
     {
@@ -370,8 +275,6 @@ public sealed class NotificationCenterService(
         return targets.Count;
     }
 
-    // ──────────────────────────────── endpoints ────────────────────────────────
-
     public async Task SetEndpointActiveAsync(Guid id, bool active, CancellationToken ct = default)
     {
         var row = await RequireEndpointAsync(id, ct);
@@ -391,7 +294,6 @@ public sealed class NotificationCenterService(
         }
         else if (row.Url != clean.Url)
         {
-            // Otro destino: lo que respondió el anterior ya no dice nada.
             row.LastHttpStatus = null;
             row.LastTriggeredAtUtc = null;
         }
@@ -400,9 +302,6 @@ public sealed class NotificationCenterService(
         row.Url = clean.Url;
         row.ProtectedSecret = _secrets.Protect(clean.Secret);
 
-        // Diferencia y no «vaciar y volver a llenar»: la clave es (endpoint,
-        // evento), y borrar y añadir la misma clave en un solo guardado choca
-        // con la identidad que EF ya tiene rastreada.
         foreach (var gone in row.Subscriptions.Where(s => !clean.Events.Contains(s.EventType)).ToList())
             row.Subscriptions.Remove(gone);
         foreach (var key in clean.Events.Where(k => row.Subscriptions.All(s => s.EventType != k)))
@@ -425,11 +324,6 @@ public sealed class NotificationCenterService(
     /// <summary>
     /// Prueba un endpoint que todavía no se ha guardado.
     /// </summary>
-    /// <remarks>
-    /// Envía un <c>ping</c> firmado con el secreto del formulario y <b>no lo
-    /// registra</b>: el endpoint aún no existe, y su historial no puede
-    /// empezar antes que él.
-    /// </remarks>
     public async Task<EndpointProbeResult> ProbeDraftAsync(WebhookEndpointCard draft, CancellationToken ct = default)
     {
         NotificationRules.ValidateEndpoint(draft);
@@ -457,7 +351,6 @@ public sealed class NotificationCenterService(
     }
 
     /// <summary>Prueba todos los endpoints activos.</summary>
-    /// <returns>Cuántos respondieron bien.</returns>
     public async Task<int> TestConnectionsAsync(CancellationToken ct = default)
     {
         var rows = await db.WebhookEndpoints.Include(x => x.Subscriptions).Where(x => x.IsActive).ToListAsync(ct);
@@ -476,11 +369,6 @@ public sealed class NotificationCenterService(
     /// <summary>
     /// Vuelve a enviar una entrega fallida, con el mismo cuerpo.
     /// </summary>
-    /// <remarks>
-    /// Se reescribe la misma fila y no se crea otra: el historial enseña un
-    /// envío con varios intentos, que es lo que pasó. Si vuelve a fallar,
-    /// queda fallida con un intento más.
-    /// </remarks>
     public async Task RetryAsync(Guid id, CancellationToken ct = default)
     {
         var delivery = await db.WebhookDeliveries.FirstOrDefaultAsync(x => x.Id == id, ct)
@@ -515,8 +403,6 @@ public sealed class NotificationCenterService(
         if (!response.Successful)
             throw new InvalidOperationException($"El reintento también falló: {response.Error ?? $"HTTP {response.HttpStatus}"}. Queda en el historial con un intento más.");
     }
-
-    // ──────────────────────────────── internos ───────────────────────────────
 
     private Guid PropertyId => tenant.PropertyId ?? throw new InvalidOperationException("Selecciona una propiedad antes de configurar notificaciones.");
 
@@ -569,11 +455,6 @@ public sealed class NotificationCenterService(
     /// <summary>
     /// El secreto en claro, o vacío si las claves de Data Protection cambiaron.
     /// </summary>
-    /// <remarks>
-    /// Vacío y no una excepción: la pantalla tiene que poder abrir el
-    /// endpoint para generarle uno nuevo. Un envío con secreto vacío lleva una
-    /// firma que n8n rechazará, que es lo correcto.
-    /// </remarks>
     private string ReadSecret(E.WebhookEndpoint endpoint)
     {
         try
@@ -602,12 +483,6 @@ public sealed class NotificationCenterService(
     /// <summary>
     /// El pedido de cada aviso de servicio, buscado por su folio.
     /// </summary>
-    /// <remarks>
-    /// El aviso guarda el folio <c>SRV-…</c> en <c>ReferenceCode</c> desde que
-    /// nació, y el folio es único por propiedad: no hace falta otra columna.
-    /// Una consulta para toda la lista, no una por aviso. Un pedido que ya no
-    /// exista se queda sin enlace y el aviso abre la pestaña, como antes.
-    /// </remarks>
     private static async Task<IReadOnlyDictionary<string, Guid>> OrderLinksAsync(AppDbContext context,
         IReadOnlyList<E.Notification> rows, CancellationToken ct)
     {
@@ -638,13 +513,10 @@ public sealed class NotificationCenterService(
             Code = row.ReferenceCode ?? "",
             RelatedId = row.RelatedEntityId,
 
-            // El aviso del chat abre el hilo de esa estancia; los demás, por
-            // ahora, su pantalla. Ver `GuestCareAlerts.Destination`.
             Destination = GuestCareAlerts.Destination(row.EventType, e?.Destination ?? "/", row.RelatedEntityId,
                 row.ReferenceCode is { } code && orders.TryGetValue(code, out var orderId) ? orderId : null),
             EventKey = row.EventType,
 
-            // Una prueba nunca pide acción, aunque el evento real sí la pida.
             Priority = isTest ? AlertPriority.Informational : e?.Priority ?? AlertPriority.Operational,
 
             CreatedAtUtc = Utc(row.CreatedAtUtc),

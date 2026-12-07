@@ -56,5 +56,6 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - [src/AuraStay.Web/Features/Restaurant/Menus/Services/PublicMenu.cs](../../src/AuraStay.Web/Features/Restaurant/Menus/Services/PublicMenu.cs)
 - [Modelo relacional](../../staydatabase.md)
 - [Historial de integración](../../frontendhandoff.md)
+- [Notas técnicas del código](../technical/modules/restaurant-menus.md)
 
 [Volver al índice](README.md)

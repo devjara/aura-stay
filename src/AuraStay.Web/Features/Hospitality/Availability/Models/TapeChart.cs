@@ -107,16 +107,6 @@ public enum SegmentKind
 /// <summary>
 /// Una barra ya colocada en la fila de una unidad.
 /// </summary>
-/// <remarks>
-/// La geometría se calcula aquí, en <see cref="Place"/>, y no en el marcado:
-/// es la única parte de la vista con aritmética de verdad y conviene poder
-/// probarla sin navegador.
-///
-/// <para><b>Medias celdas.</b> Una barra empieza a mitad del día de entrada y
-/// acaba a mitad del día de salida. Así la reserva que sale el 14 ocupa la
-/// mitad izquierda de esa columna y la que entra el 14 la mitad derecha: se
-/// tocan sin encimarse, que es como se lee un tape chart de hotel.</para>
-/// </remarks>
 public sealed record TapeSegment
 {
     public required SegmentKind Kind { get; init; }
@@ -171,7 +161,6 @@ public sealed record TapeSegment
         DateOnly windowStart,
         int windowDays)
     {
-        // Media celda a cada lado: el convenio de los tape charts.
         var rawStart = (from.DayNumber - windowStart.DayNumber) + 0.5;
         var rawEnd = (to.DayNumber - windowStart.DayNumber) + 0.5;
 
@@ -182,7 +171,6 @@ public sealed record TapeSegment
         var end = Math.Min(windowDays, rawEnd);
         var width = end - offset;
 
-        // Un tramo de cero noches (from == to) no tiene nada que dibujar.
         if (width <= 0)
             return null;
 

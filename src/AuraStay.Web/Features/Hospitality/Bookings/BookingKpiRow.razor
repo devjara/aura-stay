@@ -1,5 +1,3 @@
-@* Tira de 4 mini-KPIs. Puramente presentacional: recibe el record ya calculado. *@
-
 <div class="row g-3 mb-3">
     @foreach (var card in _cards)
     {
@@ -36,7 +34,6 @@
 
     private IReadOnlyList<KpiCard> _cards = [];
 
-    // Se recalcula solo cuando cambian los parámetros, no en cada render.
     protected override void OnParametersSet()
     {
         _cards =

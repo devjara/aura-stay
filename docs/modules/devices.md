@@ -52,5 +52,6 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - [src/AuraStay.Web/Features/Devices/Registry/Services/HardwareService.cs](../../src/AuraStay.Web/Features/Devices/Registry/Services/HardwareService.cs)
 - [Modelo relacional](../../staydatabase.md)
 - [Historial de integración](../../frontendhandoff.md)
+- [Notas técnicas del código](../technical/modules/devices.md)
 
 [Volver al índice](README.md)

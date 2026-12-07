@@ -10,26 +10,6 @@ namespace AuraStay.Web.Features.Hospitality.Bookings.Services;
 /// <summary>
 /// Lee una lista de acompañantes desde una hoja de cálculo o un CSV.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Existe porque teclear ciento y pico nombres de uno en uno no es captura, es
-/// penitencia. Un grupo llega con su lista ya hecha, y lo que recepción
-/// necesita es pegarla, no transcribirla.
-/// </para>
-/// <para>
-/// <b>Sin dependencias.</b> Un <c>.xlsx</c> es un ZIP con XML dentro y .NET
-/// trae ambas cosas, así que aquí no entra ninguna librería de Excel para leer
-/// dos columnas de texto. A cambio, esto entiende el subconjunto que importa
-/// —cadenas compartidas, cadenas en línea y números— y no fórmulas, formatos
-/// ni fechas: lo que no sepa leer lo deja en blanco en vez de adivinar.
-/// </para>
-/// <para>
-/// <b>Formato esperado.</b> Primera columna el nombre, segunda —opcional— el
-/// tipo: cualquier cosa que empiece por «men», «niñ», «nin» o «child» cuenta
-/// como menor, y lo demás como adulto. Si la primera fila parece una cabecera,
-/// se salta.
-/// </para>
-/// </remarks>
 public static class CompanionSheet
 {
     private static readonly XNamespace Ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -41,12 +21,6 @@ public static class CompanionSheet
     /// Resultado de la lectura: lo que se pudo entender y por qué se quedó
     /// algo fuera.
     /// </summary>
-    /// <param name="Companions">Acompañantes con nombre válido, ya saneados.</param>
-    /// <param name="Read">Filas con algo escrito que se llegaron a mirar.</param>
-    /// <param name="Rejected">Filas con texto que no pasó el saneado de nombre.</param>
-    /// <param name="Truncated">
-    /// Cierto si la lista venía con más gente de la que cabe en la reserva.
-    /// </param>
     public sealed record Result(
         IReadOnlyList<SheetCompanion> Companions,
         int Read,
@@ -60,17 +34,6 @@ public static class CompanionSheet
     /// Lee el fichero y devuelve como mucho <paramref name="capacity"/>
     /// acompañantes.
     /// </summary>
-    /// <param name="content">Contenido completo del fichero, ya en memoria.</param>
-    /// <param name="fileName">Se usa solo para decidir entre CSV y xlsx.</param>
-    /// <param name="capacity">
-    /// Cuántos caben todavía en la reserva. Lo que pase de ahí se descarta y
-    /// se avisa con <see cref="Result.Truncated"/>; recortar en silencio
-    /// dejaría a recepción creyendo que entró la lista entera.
-    /// </param>
-    /// <exception cref="InvalidOperationException">
-    /// El fichero no se puede leer: no es un ZIP válido, le falta la hoja, o
-    /// el XML está roto. El mensaje va en español porque se enseña tal cual.
-    /// </exception>
     public static Result Read(byte[] content, string fileName, int capacity)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -93,15 +56,11 @@ public static class CompanionSheet
         {
             if (string.IsNullOrWhiteSpace(rawName) && string.IsNullOrWhiteSpace(rawKind))
             {
-                // Fila en blanco en medio de la lista: no es un error, no cuenta.
                 continue;
             }
 
             read++;
 
-            // El mismo saneado que el nombre tecleado a mano. Una lista traída
-            // de fuera es justo donde aparecen los caracteres invisibles y los
-            // nombres de relleno.
             var name = InputSanitizer.PersonName(rawName, 80);
 
             if (name is null)
@@ -129,10 +88,6 @@ public static class CompanionSheet
     /// <summary>
     /// Se salta la primera fila solo si parece una cabecera.
     /// </summary>
-    /// <remarks>
-    /// Mirar el contenido y no asumirlo: hay listas que empiezan directamente
-    /// con un nombre, y saltarla siempre perdería a una persona sin decir nada.
-    /// </remarks>
     private static IEnumerable<(string? Name, string? Kind)> SkipHeader(
         IReadOnlyList<(string? Name, string? Kind)> rows)
     {
@@ -179,18 +134,11 @@ public static class CompanionSheet
             || text is "m" or "c";
     }
 
-    // ───────────────────────────── CSV ─────────────────────────────
-
     /// <summary>
     /// CSV con comas o punto y coma, con comillas al estilo de siempre.
     /// </summary>
-    /// <remarks>
-    /// El separador se decide por la primera línea: Excel en español exporta
-    /// con punto y coma, y rechazar eso obligaría a recepción a reexportar.
-    /// </remarks>
     private static List<(string? Name, string? Kind)> ReadCsv(byte[] content)
     {
-        // Excel marca el BOM; sin él, UTF-8 es la apuesta correcta hoy.
         var text = new UTF8Encoding(false).GetString(StripBom(content));
         var lines = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
 
@@ -249,8 +197,6 @@ public static class CompanionSheet
 
             if (c == '"')
             {
-                // Dos comillas seguidas dentro de un campo entrecomillado son
-                // una comilla literal.
                 if (quoted && i + 1 < line.Length && line[i + 1] == '"')
                 {
                     current.Append('"');
@@ -276,8 +222,6 @@ public static class CompanionSheet
 
         return fields;
     }
-
-    // ───────────────────────────── XLSX ─────────────────────────────
 
     private static List<(string? Name, string? Kind)> ReadXlsx(byte[] content)
     {
@@ -309,12 +253,6 @@ public static class CompanionSheet
     /// <summary>
     /// La primera hoja por nombre de entrada.
     /// </summary>
-    /// <remarks>
-    /// No se resuelve el orden real del libro a través de <c>workbook.xml</c>
-    /// y sus relaciones: para una lista de nombres, la hoja 1 es la hoja, y
-    /// montar la indirección completa sería pagar el precio de una librería
-    /// sin tener una.
-    /// </remarks>
     private static ZipArchiveEntry? FirstSheet(ZipArchive archive) =>
         archive.Entries
             .Where(e => e.FullName.StartsWith("xl/worksheets/sheet", StringComparison.OrdinalIgnoreCase)
@@ -367,9 +305,6 @@ public static class CompanionSheet
 
             foreach (var cell in row.Elements(Ns + "c"))
             {
-                // La columna sale de la referencia ("B7"), no del orden: Excel
-                // se salta las celdas vacías, así que contar posiciones
-                // correría los valores una columna a la izquierda.
                 var column = ColumnIndex((string?)cell.Attribute("r"));
 
                 if (column is not (0 or 1))
@@ -399,7 +334,6 @@ public static class CompanionSheet
     {
         try
         {
-            // Sin resolver entidades externas ni DTD: el fichero es de fuera.
             return XDocument.Load(stream, LoadOptions.None);
         }
         catch (System.Xml.XmlException)
@@ -434,8 +368,6 @@ public static class CompanionSheet
                     : null;
         }
 
-        // Números y cualquier otro tipo se devuelven como vinieron: no se
-        // interpretan fechas ni formatos, porque aquí solo se esperan nombres.
         return raw;
     }
 
@@ -443,7 +375,6 @@ public static class CompanionSheet
     /// Índice de columna a partir de la referencia de celda: <c>A1</c> → 0,
     /// <c>B7</c> → 1, <c>AA2</c> → 26.
     /// </summary>
-    /// <returns><c>-1</c> si la referencia falta o no se entiende.</returns>
     private static int ColumnIndex(string? reference)
     {
         if (string.IsNullOrEmpty(reference))

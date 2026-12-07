@@ -135,7 +135,6 @@
     private IEnumerable<TapeRow> VisibleRows => CalendarRows.Where(r => Channel is null || r.Segments.Any(s => MatchesChannel(s) && s.From <= _selectedDay && _selectedDay <= s.To));
     private IEnumerable<TapeSegment> Segments => CalendarRows.SelectMany(r => r.Segments).Where(s => MatchesChannel(s) && s.From < s.To && s.From <= Filter.LastDay && s.To > Filter.Anchor);
     private IEnumerable<TapeSegment> Occupied(TapeRow row) => row.Segments.Where(s => s.From <= _selectedDay && _selectedDay < s.To);
-    // El paquete usa ids int y fin inclusivo; el dominio conserva Guid y salida exclusiva.
     private Tasks[] CalendarTasks => Segments.Select((s, i) => new Tasks
     {
         ID = i + 1, Key = s.SourceId.ToString(), Caption = $"{s.UnitName} · {s.Label}", Code = s.UnitName,

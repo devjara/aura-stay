@@ -12,21 +12,6 @@ namespace AuraStay.Web.Features.Hospitality.IcalSync.Services;
 /// <summary>
 /// Sincronización iCal de la propiedad activa, contra SQL Server.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>El aislamiento no está aquí.</b> <c>core.IcalFeeds</c> y <c>core.Units</c>
-/// llevan filtro global por propiedad en <see cref="AppDbContext"/>, así que
-/// ninguna lectura de este archivo nombra <c>PropertyId</c>. Al escribir sí
-/// hace falta, y sale de <see cref="ITenantContext"/>.
-/// </para>
-/// <para>
-/// <b>La red está en <see cref="IcalFeedSync"/>.</b> Este servicio decide qué
-/// feeds son de la propiedad (por el filtro) y le pasa sus ids; aquella
-/// descarga el <c>.ics</c> y deja los bloqueos <see cref="D.BlockKind.ExternalIcal"/>.
-/// Es la misma que usa el trabajo en segundo plano cada
-/// <see cref="AutoSyncMinutes"/> minutos.
-/// </para>
-/// </remarks>
 public sealed class IcalSyncService
 {
     private readonly AppDbContext _db;
@@ -44,8 +29,6 @@ public sealed class IcalSyncService
 
     /// <summary>Cada cuánto se sincroniza sola, según el alcance V1.</summary>
     public const int AutoSyncMinutes = 15;
-
-    // ───────────────────────── Lecturas ─────────────────────────
 
     /// <summary>Los feeds con el nombre y la categoría de su unidad resueltos.</summary>
     public async Task<IReadOnlyList<FeedRow>> FeedsAsync(CancellationToken ct = default) =>
@@ -70,10 +53,6 @@ public sealed class IcalSyncService
     /// <summary>
     /// Las unidades vendibles, para los desplegables y la pestaña de exportación.
     /// </summary>
-    /// <remarks>
-    /// Deja fuera las inactivas: conectar un calendario a una unidad que no se
-    /// vende solo sirve para que la OTA publique algo que no existe.
-    /// </remarks>
     public async Task<IReadOnlyList<ExportRow>> UnitsAsync(CancellationToken ct = default) =>
         await (from u in _db.Units.AsNoTracking()
                join c in _db.UnitCategories.AsNoTracking() on u.UnitCategoryId equals c.Id
@@ -90,37 +69,24 @@ public sealed class IcalSyncService
         var active = feeds.Where(f => f.IsActive).ToList();
         var today = DateOnly.FromDateTime(DateTime.Today);
 
-        // Los bloqueos que de verdad están en la base, y no lo que declararon
-        // los feeds: un feed pausado conserva los suyos, y siguen bloqueando.
         var externalBlocks = await _db.ManualBlocks.AsNoTracking()
             .CountAsync(m => m.Reason == D.BlockKind.ExternalIcal && m.EndDate > today, ct);
 
         return new IcalKpis(
             ActiveFeeds: active.Count,
 
-            // Una unidad cuenta como cubierta con un solo feed encendido: con
-            // dos OTAs conectadas sigue siendo una unidad, no dos.
             CoveredUnits: active.Select(f => f.UnitId).Distinct().Count(),
             TotalUnits: units.Count,
             HealthyFeeds: feeds.Count(f => f.Health == FeedHealth.Healthy),
             FailingFeeds: feeds.Count(f => f.Health == FeedHealth.Failing),
 
-            // La más reciente de todas: es «cuándo se miró por última vez», no
-            // «cuándo se miró esta».
             LastSyncUtc: feeds.Max(f => f.LastSyncedAtUtc),
             ExternalBlocks: externalBlocks);
     }
 
-    // ───────────────────────── Escrituras ─────────────────────────
-
     /// <summary>
     /// Da de alta o actualiza un feed.
     /// </summary>
-    /// <remarks>
-    /// Devuelve el mensaje de error cuando la unidad ya tiene esa plataforma
-    /// conectada, en vez de dejar que reviente el índice único
-    /// <c>(UnitId, Platform)</c> con un error de SQL que no dice nada.
-    /// </remarks>
     public async Task<string?> SaveAsync(FeedDraft draft, CancellationToken ct = default)
     {
         var url = (draft.Url ?? "").Trim();
@@ -143,10 +109,6 @@ public sealed class IcalSyncService
             if (feed is null)
                 return "Ese calendario ya no existe.";
 
-            // Cambiar la dirección invalida lo que sabíamos del anterior: el
-            // «error» o los «4 eventos» de antes hablaban de otro enlace.
-            // Lo mismo con los bloqueos que trajo: eran de otro enlace o de
-            // otra unidad, y la siguiente vuelta traerá los buenos.
             if (!string.Equals(feed.ImportUrl, url, StringComparison.Ordinal) || feed.UnitId != draft.UnitId)
             {
                 feed.LastSyncedAtUtc = null;
@@ -173,10 +135,6 @@ public sealed class IcalSyncService
                 ImportUrl = url,
                 IsActive = draft.IsActive,
 
-                // La columna es obligatoria y única desde la migración
-                // inicial, cuando el token de exportación vivía en el feed.
-                // Hoy el enlace que se publica es el de la unidad, así que
-                // esto solo cumple la restricción.
                 ExportToken = NewToken()
             });
         }
@@ -193,9 +151,6 @@ public sealed class IcalSyncService
         if (feed is null)
             return;
 
-        // Borrado físico: un feed no tiene historial que conservar, y dejarlo
-        // marcado ocuparía su hueco en el índice único (UnitId, Platform), de
-        // modo que reconectar esa misma OTA fallaría sin explicación.
         await DetachBlocksAsync(feed.Id, ct);
         _db.IcalFeeds.Remove(feed);
 
@@ -214,13 +169,9 @@ public sealed class IcalSyncService
         await _db.SaveChangesAsync(ct);
     }
 
-    // ───────────────────────── Sincronización ─────────────────────────
-
     /// <summary>Sincroniza un feed de la propiedad y devuelve cómo le fue.</summary>
     public async Task<IcalSyncOutcome> SyncAsync(Guid id, CancellationToken ct = default)
     {
-        // El filtro global dice si el feed es de esta propiedad: el de otra
-        // no existe para quien pulsa el botón.
         if (!await _db.IcalFeeds.AnyAsync(f => f.Id == id, ct))
             return IcalSyncOutcome.Failed("Ese calendario ya no existe.");
 
@@ -230,11 +181,6 @@ public sealed class IcalSyncService
     /// <summary>
     /// Sincroniza todos los feeds encendidos. Devuelve cuántos fueron y cuántos fallaron.
     /// </summary>
-    /// <remarks>
-    /// Los pausados se saltan: están apagados precisamente para que nadie los
-    /// consulte, y «sincronizar todo» no debería encenderlos por la puerta de
-    /// atrás.
-    /// </remarks>
     public async Task<(int Total, int Failed)> SyncAllAsync(CancellationToken ct = default) =>
         await _sync.SyncManyAsync(await _db.IcalFeeds.Where(f => f.IsActive).Select(f => f.Id).ToListAsync(ct), ct);
 
@@ -251,10 +197,6 @@ public sealed class IcalSyncService
     /// <summary>
     /// Suelta los bloqueos de un feed que se borra o cambia de enlace.
     /// </summary>
-    /// <remarks>
-    /// Los que aún no terminaron se borran: nadie los volverá a declarar. Los
-    /// pasados se quedan como historia de ocupación, ya sin feed.
-    /// </remarks>
     private async Task DetachBlocksAsync(Guid feedId, CancellationToken ct)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
@@ -268,8 +210,6 @@ public sealed class IcalSyncService
                 block.IcalFeedId = null;
         }
     }
-
-    // ───────────────────── Exportación ─────────────────────
 
     /// <summary>
     /// Devuelve el token de la unidad, creándolo la primera vez que se pide.
@@ -313,10 +253,6 @@ public sealed class IcalSyncService
     /// <summary>
     /// El <c>.ics</c> que recibe la OTA, tal cual.
     /// </summary>
-    /// <remarks>
-    /// Sale del mismo armado que la ruta pública: la vista previa enseña lo
-    /// que la OTA ve de verdad, no un texto de adorno.
-    /// </remarks>
     public async Task<string> PreviewAsync(Guid unitId, CancellationToken ct = default)
     {
         var unit = await _db.Units.AsNoTracking()
@@ -330,30 +266,18 @@ public sealed class IcalSyncService
         var ranges = await IcalFeedSync.BusyRangesAsync(_db.Bookings, _db.ManualBlocks, unitId,
             DateOnly.FromDateTime(DateTime.Today), ct);
 
-        // Sin CRLF en pantalla: el modal lo pinta en un <pre>.
         return IcalCalendar.Write(unit.Name, ranges, DateTime.UtcNow).Replace("\r\n", "\n");
     }
-
-    // ───────────────────────── Apoyo ─────────────────────────
 
     /// <summary>
     /// Token de 32 caracteres hexadecimales, de un generador criptográfico.
     /// </summary>
-    /// <remarks>
-    /// El enlace de exportación es público: quien lo tenga ve las fechas
-    /// ocupadas de esa unidad sin autenticarse. Por eso el token es lo único
-    /// que lo protege y no puede salir de <c>Random</c>, que es predecible.
-    /// </remarks>
     private static string NewToken() =>
         Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
 
     /// <summary>
     /// La propiedad en la que se escribe.
     /// </summary>
-    /// <remarks>
-    /// Un SuperAdmin no tiene propiedad activa, así que se toma la de la
-    /// unidad que se está conectando en vez de inventar una.
-    /// </remarks>
     private async Task<Guid> PropertyIdAsync(CancellationToken ct)
     {
         if (_tenant.PropertyId is { } mine)

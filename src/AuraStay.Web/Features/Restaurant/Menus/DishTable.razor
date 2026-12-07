@@ -1,6 +1,3 @@
-@* Tabla de platillos de la carta. Presentacional: todo lo que cambia datos
-   sube por EventCallback y lo resuelve la página. *@
-
 <div class="card custom-card">
     <div class="card-header justify-content-between">
         <div class="card-title fs-13">
@@ -41,13 +38,9 @@
                         {
                             var confirming = _pendingDelete == dish.Id;
 
-                            @* Un platillo agotado se atenúa entero: hoy no se
-                               puede pedir, así que no compite por la atención
-                               con los que sí. *@
                             <tr @key="dish.Id" class="@(CanEdit ? "cursor-pointer" : "") @(dish.IsAvailableToday ? "" : "opacity-50")"
                                 @onclick="() => CanEdit ? OnEdit.InvokeAsync(dish) : Task.CompletedTask">
 
-                                <!-- Platillo -->
                                 <td>
                                     <div class="d-flex align-items-center gap-2">
                                         @if (dish.PhotoUrl is { Length: > 0 } photo)
@@ -58,10 +51,6 @@
                                         }
                                         else
                                         {
-                                            @* Hueco neutro del mismo tamaño que
-                                               la foto: sin él, las filas con y
-                                               sin imagen tienen alturas
-                                               distintas y la tabla se escalona. *@
                                             <span class="avatar avatar-sm bg-light text-muted rounded flex-shrink-0">
                                                 <i class="ti ti-tools-kitchen-2"></i>
                                             </span>
@@ -70,11 +59,6 @@
                                         <div class="min-w-0">
                                             <span class="d-block fw-semibold">@dish.Name</span>
 
-                                            @* Truncada a una línea con el texto
-                                               completo en el title: una
-                                               descripción de tres renglones
-                                               desalinea la fila contra todas
-                                               las demás. *@
                                             <span class="d-block text-muted fs-11 text-truncate"
                                                   style="max-width: 24rem;"
                                                   title="@dish.Description">
@@ -84,14 +68,12 @@
                                     </div>
                                 </td>
 
-                                <!-- Categoría -->
                                 <td>
                                     <span class="badge bg-light text-default fw-normal">
                                         @dish.Category.Label()
                                     </span>
                                 </td>
 
-                                <!-- Dietas y alérgenos -->
                                 <td>
                                     @if (dish.Tags.Count == 0)
                                     {
@@ -111,7 +93,6 @@
                                     }
                                 </td>
 
-                                <!-- Precio -->
                                 <td class="text-end">
                                     @if (dish.IsIncluded)
                                     {
@@ -125,7 +106,6 @@
                                     }
                                 </td>
 
-                                <!-- Disponible hoy -->
                                 <td class="text-center" @onclick:stopPropagation="true">
                                     <div class="form-check form-switch d-inline-block m-0">
                                         <input class="form-check-input" type="checkbox" role="switch"
@@ -142,7 +122,6 @@
                                     }
                                 </td>
 
-                                <!-- Acciones -->
                                 <td class="text-end" @onclick:stopPropagation="true">
                                     @if (confirming && CanEdit)
                                     {
@@ -200,9 +179,6 @@
 
     private Guid? _pendingDelete;
 
-    // La confirmación vive en esta tabla, pero el clic llega desde
-    // RowActions: sin StateHasChanged solo se repinta el botón y la fila
-    // nunca enseña el «¿Eliminar?».
     private Task AskDelete(Guid id)
     {
         _pendingDelete = id;
@@ -213,10 +189,6 @@
     /// <summary>
     /// Suelta la confirmación pendiente cuando cambia la lista.
     /// </summary>
-    /// <remarks>
-    /// Sin esto, cambiar de restaurante o de filtro dejaría el «¿Eliminar?»
-    /// colgado de otra fila, y el «Sí» borraría al que no era.
-    /// </remarks>
     protected override void OnParametersSet()
     {
         if (_pendingDelete is { } id && Dishes.All(d => d.Id != id))

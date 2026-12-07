@@ -63,8 +63,6 @@ public class LoginThrottleTests
     {
         var (throttle, clock) = Build();
 
-        // Cuatro fallos, luego una pausa larga: la ventana los olvida, así
-        // que el quinto no debe bloquear nada.
         for (var i = 0; i < LoginThrottle.AccountAttempts - 1; i++)
             throttle.RegisterFailure(Email, Address);
 
@@ -85,7 +83,6 @@ public class LoginThrottleTests
 
         throttle.RegisterSuccess(Email);
 
-        // Vuelve a tener los cinco intentos completos.
         for (var i = 0; i < LoginThrottle.AccountAttempts - 1; i++)
         {
             throttle.RegisterFailure(Email, Address);
@@ -98,10 +95,6 @@ public class LoginThrottleTests
     {
         var (throttle, _) = Build();
 
-        // Si un acceso correcto reiniciara el contador de la IP, a quien
-        // tenga una cuenta cualquiera le bastaría intercalar un acceso bueno
-        // cada pocos intentos para probar contraseñas de los demás sin
-        // límite. Este test es el que impide volver a escribirlo así.
         for (var i = 0; i < LoginThrottle.AddressAttempts; i++)
             throttle.RegisterFailure($"victima{i}@aurastay.test", Address);
 
@@ -115,8 +108,6 @@ public class LoginThrottleTests
     {
         var (throttle, _) = Build();
 
-        // Todo el personal del hotel sale por una sola IP pública. Cinco
-        // fallos de recepción no pueden dejar a gerencia fuera.
         for (var i = 0; i < LoginThrottle.AccountAttempts; i++)
             throttle.RegisterFailure(Email, Address);
 
@@ -129,8 +120,6 @@ public class LoginThrottleTests
     {
         var (throttle, _) = Build();
 
-        // El cubo de la cuenta no frena un barrido que cambia de correo en
-        // cada intento; el de la dirección sí.
         for (var i = 0; i < LoginThrottle.AddressAttempts; i++)
             throttle.RegisterFailure($"intento{i}@aurastay.test", Address);
 
@@ -142,8 +131,6 @@ public class LoginThrottleTests
     {
         var (throttle, _) = Build();
 
-        // Si no, probar "Recepcion@…" y " recepcion@… " serían cubos
-        // separados y el límite se multiplicaría por cada variante.
         for (var i = 0; i < LoginThrottle.AccountAttempts; i++)
             throttle.RegisterFailure("  RECEPCION@AuraStay.test ", Address);
 

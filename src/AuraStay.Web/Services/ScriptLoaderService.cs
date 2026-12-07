@@ -5,7 +5,7 @@ using System.Collections.Generic;
 public class ScriptLoaderService
 {
     private readonly IJSRuntime _jsRuntime;
-    private readonly HashSet<string> _loadedScripts = new(); // Prevent duplicate loads
+    private readonly HashSet<string> _loadedScripts = new();
     private bool _loadScriptFunctionDefined = false;
 
     public ScriptLoaderService(IJSRuntime jsRuntime)

@@ -11,30 +11,6 @@ namespace AuraStay.Web.Features.Hospitality.Bookings.Services;
 /// Reservaciones contra SQL Server. Sustituye a <see cref="BookingMockService"/>
 /// en la pantalla.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>El aislamiento no está aquí.</b> <c>core.Bookings</c>, <c>core.Payments</c>,
-/// <c>core.Guests</c> y el inventario llevan filtro global por propiedad en
-/// <c>AppDbContext</c>, así que ninguna consulta de este archivo nombra el
-/// <c>PropertyId</c> al leer: si lo nombrara, el día que se olvide en una
-/// consulta nueva se verían los datos de otro hotel. Al <b>escribir</b> sí hace
-/// falta, y de ahí sale de <see cref="ITenantContext"/>.
-/// </para>
-/// <para>
-/// <b>Las hijas de la reserva</b> —acompañantes, extras, noches, bitácora— no
-/// llevan filtro global porque solo se leen a través de su padre, que ya está
-/// filtrado. Eso obliga a que todas las lecturas pasen por
-/// <see cref="ConDetalle"/>: una consulta directa a <c>BookingGuests</c> no
-/// estaría acotada por propiedad.
-/// </para>
-/// <para>
-/// <b>Lo que el mock no podía tener.</b> Cada transición y cada cobro escriben
-/// su fila de bitácora con el usuario que lo hizo; las transiciones simultáneas
-/// las resuelve el <c>RowVersion</c> de la reserva; y el alta rechaza una
-/// estancia que solape con otra reserva viva o con un bloqueo, que es para lo
-/// que existe el índice filtrado de <c>(UnitId, CheckIn, CheckOut)</c>.
-/// </para>
-/// </remarks>
 public sealed class BookingService : IBookingStore
 {
     private readonly AppDbContext _db;
@@ -47,12 +23,6 @@ public sealed class BookingService : IBookingStore
     /// La política de la propiedad —impuesto, moneda y horario—, leída una
     /// sola vez por ámbito.
     /// </summary>
-    /// <remarks>
-    /// Junta lo que antes eran tres consultas de una columna cada una. Son
-    /// campos de la misma fila y se piden en el mismo render, así que pedirlos
-    /// por separado eran tres viajes para traer tres valores que ya venían
-    /// juntos.
-    /// </remarks>
     private PropertyPolicy? _policy;
 
     public BookingService(
@@ -71,9 +41,6 @@ public sealed class BookingService : IBookingStore
 
     public DateOnly Today { get; } = DateOnly.FromDateTime(DateTime.Today);
 
-    // ───────────────────────── Catálogos ─────────────────────────
-    // Solo lo vendible: una unidad en mantenimiento no se ofrece en el
-    // alta. El filtro global ya quitó las borradas.
     public async Task<IReadOnlyList<Unit>> GetUnitsAsync(CancellationToken ct = default)
     {
         var units = await _db.Units
@@ -87,9 +54,6 @@ public sealed class BookingService : IBookingStore
         return [.. units.Select(BookingMapping.ToModel)];
     }
 
-    // Por Id y no por nombre: la semilla los numera en el orden del
-    // catálogo, así que esto conserva el orden con el que se pensaron
-    // (desayuno, traslado, masaje, cena, cuna) en vez de alfabetizarlos.
     public async Task<IReadOnlyList<BookingAddon>> GetAddonsAsync(CancellationToken ct = default)
     {
         var addons = await _db.Addons
@@ -100,8 +64,6 @@ public sealed class BookingService : IBookingStore
 
         return [.. addons.Select(BookingMapping.ToModel)];
     }
-
-    // ───────────────────────── Consultas ─────────────────────────
 
     public async Task<IReadOnlyList<Booking>> QueryAsync(BookingFilter filter, CancellationToken ct = default)
     {
@@ -152,10 +114,6 @@ public sealed class BookingService : IBookingStore
         IReadOnlyList<Booking> scope,
         CancellationToken ct = default)
     {
-        // «Check-ins hoy» mira el día de hoy aunque se esté filtrando otro
-        // rango, así que no se puede sacar del conjunto que tiene la pantalla:
-        // es su propia consulta. Los otros tres son sobre lo filtrado y ya
-        // están en memoria.
         var today = Today;
 
         var checkInsToday = await _db.Bookings
@@ -190,20 +148,6 @@ public sealed class BookingService : IBookingStore
     /// <summary>
     /// Los pedidos de servicio que ya se cargaron al folio de una reserva.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Solo los entregados <b>con</b> referencia de cargo: la referencia es la
-    /// prueba de que el importe se escribió en la reserva. Un pedido en
-    /// proceso, uno cancelado o una cortesía no están en el folio y no se
-    /// enseñan como si lo estuvieran.
-    /// </para>
-    /// <para>
-    /// Consulta aparte y no un <c>Include</c> de la reserva: la tabla de
-    /// reservas no enseña esto, y pedir las líneas de cada pedido de cada fila
-    /// de la lista sería un recorrido entero para una columna que no existe.
-    /// Lo llama quien abre el detalle.
-    /// </para>
-    /// </remarks>
     public async Task<IReadOnlyList<BookingServiceCharge>> GetServiceChargesAsync(
         Guid bookingId,
         CancellationToken ct = default)
@@ -235,8 +179,6 @@ public sealed class BookingService : IBookingStore
         ];
     }
 
-    // ───────────────────────── Comandos ─────────────────────────
-
     public async Task<Booking?> TransitionAsync(
         Guid id,
         BookingStatus target,
@@ -253,8 +195,6 @@ public sealed class BookingService : IBookingStore
 
         if (!BookingLifecycle.CanTransition(current, target))
         {
-            // La máquina de estados manda. Se devuelve la reserva tal cual
-            // para que la pantalla muestre el estado real y no el que creía.
             return await SingleAsync(row, ct);
         }
 
@@ -263,9 +203,6 @@ public sealed class BookingService : IBookingStore
         row.Status = BookingMapping.ToEntity(target);
         row.UpdatedAtUtc = now;
 
-        // Append-only y en la misma transacción que el cambio: o se guardan las
-        // dos cosas o no se guarda ninguna. Sin esto nadie sabe quién hizo el
-        // check-in ni cuándo.
         _db.BookingStatusHistory.Add(new E.BookingStatusHistory
         {
             Id = Guid.CreateVersion7(),
@@ -283,10 +220,6 @@ public sealed class BookingService : IBookingStore
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Dos transiciones a la vez: alguien se adelantó. Para esto existe
-            // el RowVersion de la reserva. No se reintenta —el estado al que
-            // iba ya puede no ser legal desde el nuevo— y se devuelve lo que
-            // hay escrito, que es lo que recepción tiene que ver.
             _log.LogWarning(
                 "Transicion de {Codigo} a {Destino} descartada: otra sesion la cambio antes.",
                 row.BookingCode,
@@ -319,22 +252,6 @@ public sealed class BookingService : IBookingStore
     /// <summary>
     /// Borra el acceso al portal de una reserva que deja de estar en casa.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>El PIN muere con la estancia.</b> Sin esto el hash se queda en
-    /// <c>guest.GuestPortalAccess</c> para siempre: hoy lo tapa la condición de
-    /// <c>checked_in</c> del portal, pero cualquier arreglo de estado en la base
-    /// —o un «deshacer check-out» que algún día se añada— volvería a abrir la
-    /// puerta con el papelito que el huésped se llevó. Borrada la fila no hay
-    /// nada que verificar.
-    /// </para>
-    /// <para>
-    /// Va después de guardar la transición y fuera de su transacción, a
-    /// propósito: si falla, el check-out ya está hecho y el portal sigue
-    /// cerrado por estado, así que solo se avisa al registro. Lo que no puede
-    /// pasar es que un fallo al limpiar deje la salida sin registrar.
-    /// </para>
-    /// </remarks>
     private async Task RevokePortalAccessAsync(E.Booking row, CancellationToken ct)
     {
         try
@@ -374,9 +291,6 @@ public sealed class BookingService : IBookingStore
         var now = DateTime.UtcNow;
         var provider = BookingMapping.ToEntity(method);
 
-        // Mismo criterio que la semilla: un solo cobro que cubre el total es un
-        // pago completo; el primero de varios es anticipo y los siguientes,
-        // saldo.
         var type = row.PaidAmount <= 0m
             ? amount >= row.TotalAmount ? D.PaymentType.Full : D.PaymentType.Deposit
             : D.PaymentType.Balance;
@@ -389,8 +303,6 @@ public sealed class BookingService : IBookingStore
             Provider = provider,
             ProviderPaymentRef = reference,
 
-            // Sin ProviderEventId: no hubo webhook. La columna existe para la
-            // idempotencia de los cobros en línea de verdad.
             ProviderEventId = null,
 
             PaymentType = type,
@@ -398,17 +310,13 @@ public sealed class BookingService : IBookingStore
             Currency = row.Currency,
             Status = D.PaymentStatus.Succeeded,
 
-            // Cobrado en recepción salvo que haya entrado por pasarela.
             RecordedByUserId = provider == D.PaymentProvider.Stripe ? null : _user.Id,
 
             PaidAtUtc = now,
 
-            // El anticipo cobrado en recepción entra en la caja abierta.
             CashShiftId = await Payments.Services.CashShiftStamp.ForAsync(_db, row.PropertyId, provider, ct)
         });
 
-        // Derivado y mantenido en la misma transacción que la fila que lo
-        // mueve, que es lo que la entidad documenta.
         row.PaidAmount += amount;
         row.UpdatedAtUtc = now;
 
@@ -429,8 +337,6 @@ public sealed class BookingService : IBookingStore
     {
         if (_tenant.PropertyId is not { } propertyId)
         {
-            // Un SuperAdmin no tiene propiedad fijada: no hay dónde dar de
-            // alta. Es un error de alcance, no del formulario.
             throw new InvalidOperationException(
                 "La sesion no tiene propiedad asignada: no se puede dar de alta una reserva.");
         }
@@ -465,9 +371,6 @@ public sealed class BookingService : IBookingStore
             CheckIn = draft.CheckIn,
             CheckOut = draft.CheckOut,
 
-            // Solo se guarda la hora si se pactó una distinta a la de la casa.
-            // Copiar la estándar dejaría la fila diciendo que se negoció algo
-            // que nadie negoció.
             CheckInTime = draft.CheckInTime,
             CheckOutTime = draft.CheckOutTime,
 
@@ -477,23 +380,16 @@ public sealed class BookingService : IBookingStore
 
             Currency = (await PolicyAsync(ct)).Currency,
 
-            // Los importes salen del borrador, que es lo que el modal acaba de
-            // mostrar y aceptar. Guardar aquí otra cuenta -recotizar con el
-            // motor, por ejemplo- haría que la reserva valiera algo distinto de
-            // lo que se le dijo al huésped.
             SubtotalAmount = draft.RoomSubtotal,
             AddonsAmount = draft.AddonsTotal,
             DiscountAmount = draft.DiscountAmount,
             TaxAmount = draft.Taxes,
             TotalAmount = draft.Total,
 
-            // El anticipo es una llamada aparte, para que quede como fila de
-            // cobro y no como un número suelto.
             PaidAmount = 0m,
 
             SpecialRequests = draft.GuestNotes,
 
-            // Alta desde el panel: hay autor humano.
             CreatedByUserId = _user.Id,
 
             CreatedAtUtc = now,
@@ -516,8 +412,6 @@ public sealed class BookingService : IBookingStore
             });
         }
 
-        // Una fila por noche con la tarifa que se cobró y la regla que la
-        // fijó: el desglose del motor, ya comprobado contra las reglas.
         foreach (var night in nightRates)
         {
             _db.BookingNightlyRates.Add(new E.BookingNightlyRate
@@ -546,8 +440,6 @@ public sealed class BookingService : IBookingStore
                 BookingId = bookingId,
                 AddonId = addonId,
 
-                // Snapshot: nombre y precio del momento de la compra, no los
-                // del catálogo de mañana.
                 AddonNameSnapshot = addon.Name,
                 UnitPriceSnapshot = addon.UnitPrice,
                 Quantity = addon.Quantity,
@@ -568,9 +460,6 @@ public sealed class BookingService : IBookingStore
 
         if (promo is not null)
         {
-            // Contador derivado que mantiene el servicio al redimir, como
-            // documenta la entidad. Su RowVersion es el que impide que dos
-            // altas simultáneas se pasen del máximo de usos.
             promo.CurrentUses += 1;
         }
 
@@ -580,12 +469,6 @@ public sealed class BookingService : IBookingStore
         }
         catch (DbUpdateException ex)
         {
-            // La vista solo entiende InvalidOperationException, y es a
-            // propósito: una pantalla no tiene por qué saber que detrás hay EF
-            // Core. Lo que sí tiene que poder es decirle a recepción qué pasó.
-            //
-            // El caso realista es el índice único (PropertyId, BookingCode):
-            // dos altas a la vez piden el mismo folio y la segunda choca.
             _log.LogError(ex, "No se pudo guardar la reserva {Codigo}.", row.BookingCode);
 
             throw new InvalidOperationException(
@@ -593,8 +476,6 @@ public sealed class BookingService : IBookingStore
                 ex);
         }
 
-        // Las fechas en ISO y no con el formato de la cultura: el log lo lee
-        // quien opera el servidor, y `03/08/2027` no dice si es marzo o agosto.
         _log.LogInformation(
             "Reserva {Codigo} creada en {Unidad} del {Entrada} al {Salida}.",
             row.BookingCode,
@@ -609,17 +490,9 @@ public sealed class BookingService : IBookingStore
                 $"La reserva {row.BookingCode} se guardó pero no se pudo volver a leer.");
     }
 
-    // ───────────────────────── Internos ─────────────────────────
-
     /// <summary>
     /// La reserva con todo lo que el modelo de la vista necesita.
     /// </summary>
-    /// <remarks>
-    /// <c>AsSplitQuery</c> porque son tres colecciones: en una sola consulta el
-    /// producto cartesiano repetiría la fila de la reserva por cada
-    /// acompañante x extra x cobro. Las noches NO se incluyen: el modelo no
-    /// lleva desglose por noche y sería un cuarto JOIN para nada.
-    /// </remarks>
     private static IQueryable<E.Booking> WithDetail(IQueryable<E.Booking> query) => query
         .Include(b => b.Unit!).ThenInclude(u => u.Category)
         .Include(b => b.Guest)
@@ -701,12 +574,6 @@ public sealed class BookingService : IBookingStore
     /// <summary>
     /// Impuesto, moneda y horario de la propiedad, en una sola lectura.
     /// </summary>
-    /// <remarks>
-    /// Un SuperAdmin no tiene propiedad fijada, así que no hay nada que leer y
-    /// se cae a los valores por defecto, diciéndolo en el log: enseñar un
-    /// impuesto supuesto es menos malo que una pantalla vacía, pero no es algo
-    /// que deba pasar sin dejar rastro.
-    /// </remarks>
     private async Task<PropertyPolicy> PolicyAsync(CancellationToken ct)
     {
         if (_policy is { } cached)
@@ -756,49 +623,22 @@ public sealed class BookingService : IBookingStore
     /// <summary>
     /// Olvida lo cacheado de la propiedad.
     /// </summary>
-    /// <remarks>
-    /// La caché dura lo que el ámbito, y en Blazor Server eso es el circuito
-    /// entero. Sin esto, cambiar el impuesto en la pantalla de Propiedad y
-    /// volver a Reservaciones en la misma sesión seguiría cotizando con el
-    /// valor viejo hasta cerrar el navegador, <b>y no habría ningún error que
-    /// lo delatara</b>: las cifras saldrían bien formadas y mal.
-    ///
-    /// Lo llama la pantalla que escribe, que por eso inyecta este servicio en
-    /// concreto y no <c>IBookingStore</c>: invalidar una caché no es algo que
-    /// el contrato deba pedirle a un mock que no cachea nada.
-    /// </remarks>
     public void InvalidatePolicy() => _policy = null;
 
     public async Task<StayTimes> GetStayTimesAsync(CancellationToken ct = default) =>
         (await PolicyAsync(ct)).Times;
 
     /// <summary>El anticipo sugerido, en tanto por uno.</summary>
-    /// <remarks>
-    /// Lo pide el modal de alta, que hasta ahora llevaba un <c>0.3m</c>
-    /// escrito a mano. Coincidía con el <c>30.00</c> de la base, pero por
-    /// casualidad: nada lo ataba, y cambiar el porcentaje en la pantalla de
-    /// Propiedad no habría cambiado el anticipo que se le propone a nadie.
-    /// </remarks>
     public async Task<decimal> GetDepositRateAsync(CancellationToken ct = default) =>
         (await PolicyAsync(ct)).DepositRate;
 
     /// <summary>El impuesto de la propiedad, en fracción (0.16 = 16 %).</summary>
-    /// <remarks>
-    /// Lo pide el modal de alta para cotizar. Antes cotizaba con un 16 % fijo
-    /// y la reserva se guardaba con él aunque la propiedad tuviera otro.
-    /// </remarks>
     public async Task<decimal> GetTaxRateAsync(CancellationToken ct = default) =>
         (await PolicyAsync(ct)).TaxRate;
 
     /// <summary>
     /// El descuento por estancia larga de la propiedad, leído de la base.
     /// </summary>
-    /// <remarks>
-    /// Sin la caché del circuito a propósito: lo cambia quien opera desde la
-    /// pantalla de Propiedad, quizá en otra sesión, y el alta lo vuelve a
-    /// pedir al guardar para comprobar que no cambió entre cotizar y guardar.
-    /// Sin propiedad, ningún descuento.
-    /// </remarks>
     public async Task<LongStayPolicy> GetLongStayPolicyAsync(CancellationToken ct = default)
     {
         if (_tenant.PropertyId is not { } propertyId)
@@ -815,10 +655,6 @@ public sealed class BookingService : IBookingStore
     /// <summary>
     /// Las reglas de tarifa vigentes para cotizar el alta.
     /// </summary>
-    /// <remarks>
-    /// Todas las de la propiedad; las apagadas las descarta la propia
-    /// resolución. El filtro de propiedad lo pone la consulta global.
-    /// </remarks>
     public async Task<IReadOnlyList<RateRules.Models.RateRule>> GetRateRulesAsync(CancellationToken ct = default)
     {
         var rows = await (
@@ -833,18 +669,6 @@ public sealed class BookingService : IBookingStore
     /// Lo necesario para cotizar un alta, leído ahora de la base: reglas,
     /// impuesto y descuento por estancia larga.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Es lo que pide el modal para <b>volver a cotizar</b> cuando el alta se
-    /// negó con <see cref="QuoteOutdatedException"/>: las tres cosas que el
-    /// alta comprueba, en el estado en que las comprueba. Por eso no pasa por
-    /// la caché del circuito, que podría seguir con el impuesto de antes.
-    /// </para>
-    /// <para>
-    /// De paso olvida esa caché, para que lo demás de la sesión (el anticipo,
-    /// las cifras de la tabla) deje de usar los valores viejos.
-    /// </para>
-    /// </remarks>
     public async Task<QuoteInputs> GetQuoteInputsAsync(CancellationToken ct = default)
     {
         InvalidatePolicy();
@@ -871,28 +695,6 @@ public sealed class BookingService : IBookingStore
     /// Comprueba que la cotización del borrador sigue siendo la vigente, y
     /// devuelve las noches a guardar.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>No recotiza para cambiar el precio</b>: lo que se guarda es lo que
-    /// el modal enseñó y se aceptó. Lo que hace es negarse si, entre cotizar y
-    /// guardar, cambió algo que mueve el importe: una regla de tarifa, el
-    /// descuento por estancia larga o el impuesto de la propiedad. Sin esto,
-    /// la reserva quedaría con un precio que ya no dice nadie, y nadie lo
-    /// notaría.
-    /// </para>
-    /// <para>
-    /// <b>Mira las tres cosas antes de negarse</b> y las nombra todas en
-    /// <see cref="QuoteOutdatedException.Changes"/>. Parar en la primera haría
-    /// que el usuario recotizara por la tarifa y se encontrara después con el
-    /// descuento también distinto, sin que nadie se lo hubiera dicho.
-    /// </para>
-    /// <para>
-    /// Un borrador sin desglose —una llamada que no pasó por el motor— se
-    /// cotiza aquí, con las reglas de ahora, para que la fila de cada noche
-    /// diga la tarifa y la regla verdaderas y no la promedio.
-    /// </para>
-    /// </remarks>
-    /// <exception cref="QuoteOutdatedException">Si algo de lo cotizado cambió.</exception>
     private async Task<IReadOnlyList<QuotedNight>> VerifyQuoteAsync(
         Booking draft, E.Unit unit, CancellationToken ct)
     {
@@ -909,8 +711,6 @@ public sealed class BookingService : IBookingStore
         if (!nightsUnchanged)
             changes |= QuoteChange.NightRates;
 
-        // El descuento viaja en el borrador: no se guarda uno que la propiedad
-        // ya no ofrece, ni uno que el cliente del circuito inventó.
         if (draft.LongStayPercent != inputs.LongStay.PercentFor(draft.Nights))
             changes |= QuoteChange.LongStay;
 
@@ -924,11 +724,6 @@ public sealed class BookingService : IBookingStore
     }
 
     /// <summary>Si la propiedad ofrece concierge por WhatsApp.</summary>
-    /// <remarks>
-    /// Era un <c>const bool ... = true</c> en Reservaciones y en
-    /// Disponibilidad, a la espera del módulo CMS. Ya no hace falta esperarlo:
-    /// la columna existe y ahora hay una pantalla que la escribe.
-    /// </remarks>
     public async Task<bool> GetWhatsAppEnabledAsync(CancellationToken ct = default) =>
         (await PolicyAsync(ct)).WhatsAppEnabled;
 
@@ -964,21 +759,12 @@ public sealed class BookingService : IBookingStore
     /// <summary>
     /// Rechaza el alta si la unidad ya está ocupada o bloqueada en esas fechas.
     /// </summary>
-    /// <remarks>
-    /// No lo impide la base: no hay restricción de solape en
-    /// <c>core.Bookings</c>, porque una cancelada o una salida sí pueden
-    /// solapar con la siguiente entrada. Lo que sí hay es el índice filtrado
-    /// por los tres estados que ocupan inventario, que es exactamente el que
-    /// sirve esta consulta.
-    /// </remarks>
     private async Task GuardAvailabilityAsync(
         E.Unit unit,
         DateOnly checkIn,
         DateOnly checkOut,
         CancellationToken ct)
     {
-        // Salida exclusiva en los dos extremos: quien se va el 12 no estorba a
-        // quien entra el 12.
         var occupied = await _db.Bookings
             .AsNoTracking()
             .AnyAsync(
@@ -1015,11 +801,6 @@ public sealed class BookingService : IBookingStore
     /// <summary>
     /// El huésped de la reserva: el que ya existe con ese correo, o uno nuevo.
     /// </summary>
-    /// <remarks>
-    /// Un huésped por correo y no uno por reserva, igual que la semilla. Es lo
-    /// que hace que el historial de un recurrente exista en vez de quedar
-    /// repartido en filas sueltas.
-    /// </remarks>
     private async Task<E.Guest> ResolveGuestAsync(
         Guid propertyId,
         Booking draft,
@@ -1031,8 +812,6 @@ public sealed class BookingService : IBookingStore
 
         if (existing is not null)
         {
-            // El teléfono se actualiza si el borrador trae uno y la ficha no:
-            // completar un hueco no es sobrescribir un dato.
             if (string.IsNullOrWhiteSpace(existing.PhoneNational) && draft.GuestPhone.Length > 0)
             {
                 existing.PhoneNational = draft.GuestPhone;
@@ -1054,8 +833,6 @@ public sealed class BookingService : IBookingStore
             PhoneNational = draft.GuestPhone.Length > 0 ? draft.GuestPhone : null,
             PhoneCountryCode = draft.GuestPhone.Length > 0 ? draft.GuestPhoneCountry : null,
 
-            // NationalityCode queda null a propósito: el formulario no la
-            // captura, y es un dato distinto del país del teléfono.
             NationalityCode = null,
 
             Notes = draft.GuestNotes,
@@ -1086,10 +863,6 @@ public sealed class BookingService : IBookingStore
               && (p.MaxUses == null || p.CurrentUses < p.MaxUses),
             ct);
 
-        // Antes esto solo avisaba en el log y seguía: la reserva se guardaba
-        // con el descuento aplicado y sin cupón al que apuntar, que es dinero
-        // descontado sin motivo registrado. Si el código no vale, el alta no
-        // sale, y recepción decide si lo quita o cobra el precio entero.
         if (promo is null)
         {
             throw new InvalidOperationException(
@@ -1117,15 +890,6 @@ public sealed class BookingService : IBookingStore
     /// <summary>
     /// El siguiente folio del año.
     /// </summary>
-    /// <remarks>
-    /// Se traen los códigos del año y se calcula en memoria, que son decenas de
-    /// filas y no hay que parsear en SQL. El índice único es
-    /// <c>(PropertyId, BookingCode)</c>, así que dos altas simultáneas podrían
-    /// pedir el mismo número: la que pierda recibe un
-    /// <c>DbUpdateException</c> y el alta falla con mensaje en vez de guardar
-    /// un folio duplicado. Reintentarlo aquí es lo siguiente que toca cuando
-    /// haya más de un recepcionista a la vez.
-    /// </remarks>
     private async Task<string> NextCodeAsync(CancellationToken ct)
     {
         var prefix = BookingMapping.CodePrefix(Today.Year);

@@ -8,21 +8,15 @@ namespace AuraStay.Tests.Common;
 /// <summary>
 /// La política de contraseña y su conexión con Identity.
 /// </summary>
-/// <remarks>
-/// Ya no se prueba el hasheo: lo hace ASP.NET Core Identity. Lo que sigue
-/// siendo nuestro es <b>qué contraseña se acepta</b>, que no es la regla de
-/// Identity —«tres clases de cuatro» en vez de «todas»— y por tanto sí hay que
-/// comprobarla.
-/// </remarks>
 public class PasswordPolicyTests
 {
     [Theory]
     [InlineData("Marea-Alta-2026!", true)]
-    [InlineData("marea alta 2026", true)]      // minúsculas + dígitos + espacio = 3 clases
-    [InlineData("MareaAlta2026", true)]        // minúsculas + mayúsculas + dígitos
-    [InlineData("mareaaltados2026", false)]    // solo minúsculas y dígitos
-    [InlineData("MAREA-ALTA-DOS!", false)]     // mayúsculas y símbolos
-    [InlineData("Corta-1", false)]             // 7 caracteres
+    [InlineData("marea alta 2026", true)]
+    [InlineData("MareaAlta2026", true)]
+    [InlineData("mareaaltados2026", false)]
+    [InlineData("MAREA-ALTA-DOS!", false)]
+    [InlineData("Corta-1", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
     public void The_rule_is_twelve_characters_and_three_classes(string? password, bool expected)
@@ -59,8 +53,6 @@ public class PasswordPolicyTests
         Assert.True(PasswordPolicy.IsAcceptable("Marea-Alta-2026!", out var ninguno));
         Assert.Null(ninguno);
     }
-
-    // ── La conexión con Identity ──
 
     /// <summary>
     /// El validador traduce la política a un <c>IdentityResult</c>, que es

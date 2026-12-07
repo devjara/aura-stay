@@ -18,18 +18,6 @@ public sealed record IcalParseResult(IReadOnlyList<IcalBusyRange> Ranges, string
 /// <summary>
 /// Escribir y leer iCalendar (RFC 5545), sin base ni red.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Escribir es nuestro.</b> El <c>.ics</c> que publicamos es corto y fijo:
-/// eventos de día completo con <c>VALUE=DATE</c>. Se arma a mano para
-/// controlar cada línea, con CRLF, <c>DTSTAMP</c> y líneas plegadas, que es lo
-/// que exigen los lectores estrictos de las OTAs.
-/// </para>
-/// <para>
-/// <b>Leer es de Ical.Net.</b> Lo que llega de fuera trae husos horarios,
-/// líneas plegadas, duraciones y eventos cancelados. Eso no se reescribe a mano.
-/// </para>
-/// </remarks>
 public static class IcalCalendar
 {
     /// <summary>
@@ -43,8 +31,6 @@ public static class IcalCalendar
 
     /// <summary>El tamaño máximo de un <c>.ics</c> remoto.</summary>
     public const int MaxBytes = 5 * 1024 * 1024;
-
-    // ───────────────────────── Escribir ─────────────────────────
 
     /// <summary>El calendario que lee la OTA, con CRLF como pide el RFC.</summary>
     public static string Write(string calendarName, IEnumerable<IcalBusyRange> ranges, DateTime nowUtc)
@@ -66,9 +52,6 @@ public static class IcalCalendar
             Line(sb, $"DTSTAMP:{stamp}");
             Line(sb, $"DTSTART;VALUE=DATE:{r.Start:yyyyMMdd}");
 
-            // DTEND es exclusivo en iCalendar, igual que CheckOut y EndDate en
-            // el modelo, así que pasa tal cual: sumarle un día bloquearía la
-            // noche en que la unidad vuelve a estar libre.
             Line(sb, $"DTEND;VALUE=DATE:{r.End:yyyyMMdd}");
             Line(sb, $"SUMMARY:{Escape(r.Summary)}");
             Line(sb, "TRANSP:OPAQUE");
@@ -101,7 +84,6 @@ public static class IcalCalendar
             {
                 sb.Append("\r\n ");
 
-                // La continuación empieza con un espacio, que también cuenta.
                 used = 1;
                 budget = 75;
             }
@@ -113,24 +95,9 @@ public static class IcalCalendar
         sb.Append("\r\n");
     }
 
-    // ───────────────────────── Leer ─────────────────────────
-
     /// <summary>
     /// Las noches ocupadas que declara un <c>.ics</c> remoto, a partir de hoy.
     /// </summary>
-    /// <remarks>
-    /// <para>Se descarta:</para>
-    /// <list type="bullet">
-    /// <item>lo cancelado (<c>STATUS:CANCELLED</c>) y lo transparente (<c>TRANSP:TRANSPARENT</c>);</item>
-    /// <item>lo nuestro devuelto por la OTA (<see cref="OwnUidSuffix"/>);</item>
-    /// <item>lo que ya terminó y lo que empieza más allá de <see cref="HorizonDays"/>.</item>
-    /// </list>
-    /// <para>
-    /// Un evento con hora cuenta por fechas: de su día de inicio a su día de
-    /// fin, como una llegada y una salida. Uno que acaba el mismo día que
-    /// empieza ocupa esa noche.
-    /// </para>
-    /// </remarks>
     public static IcalParseResult Parse(string text, DateOnly today)
     {
         if (string.IsNullOrWhiteSpace(text) || !text.TrimStart('\uFEFF', ' ', '\r', '\n', '\t').StartsWith("BEGIN:VCALENDAR", StringComparison.OrdinalIgnoreCase))
@@ -197,16 +164,12 @@ public static class IcalCalendar
         else
             to = from.AddDays(1);
 
-        // Un evento con hora que entra y sale el mismo día ocupa esa noche; uno
-        // de día completo mal formado (fin antes del inicio) también.
         if (to <= from)
             to = from.AddDays(1);
 
         if (to <= today || from >= horizon)
             return null;
 
-        // Sin UID no hay cómo reconocerlo en la siguiente vuelta: se le da uno
-        // estable por fechas, que es lo único que lo identifica.
         if (uid.Length == 0)
             uid = $"sin-uid-{from:yyyyMMdd}-{to:yyyyMMdd}";
 
@@ -223,13 +186,6 @@ public static class IcalCalendar
     /// <summary>
     /// Pone una marca a los eventos que llegan sin <c>UID</c>.
     /// </summary>
-    /// <remarks>
-    /// Ical.Net le inventa un GUID al azar a cada evento sin UID. Con eso,
-    /// cada vuelta vería un evento «nuevo» y borraría y volvería a crear el
-    /// mismo bloqueo. Con la marca, <see cref="Busy"/> lo reconoce y le da un
-    /// UID estable sacado de sus fechas. Las líneas plegadas empiezan con
-    /// espacio, así que ninguna se confunde con un <c>UID</c>.
-    /// </remarks>
     private static string MarkMissingUids(string text)
     {
         var lines = text.Replace("\r\n", "\n").Split('\n');
@@ -265,11 +221,6 @@ public static class IcalCalendar
     /// <summary>
     /// La fecha local de un valor iCal.
     /// </summary>
-    /// <remarks>
-    /// Una fecha sin hora, una hora flotante o una con huso ya son la fecha que
-    /// quiso decir quien la escribió. Una en UTC se pasa a la hora del
-    /// servidor, que es la misma que usa el resto de la aplicación para «hoy».
-    /// </remarks>
     private static DateOnly DateOf(CalDateTime value)
     {
         if (!value.HasTime)

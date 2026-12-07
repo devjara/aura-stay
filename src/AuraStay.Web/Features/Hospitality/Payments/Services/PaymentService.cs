@@ -38,30 +38,9 @@ public sealed record PaymentResult(bool Ok, string? Error, PaymentMovement? Move
 /// <summary>
 /// El libro de cobros y reembolsos contra <c>core.Payments</c>.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Va contra SQL como Cupones, Extras, Propiedad y Unidades. La tabla existe
-/// desde la migración inicial, está sembrada desde las reservas y tiene
-/// columnas que un mock no podría imitar: el índice único de
-/// <c>(Provider, ProviderEventId)</c> que da idempotencia al webhook, y las
-/// tres claves foráneas <c>Restrict</c> que impiden que una fila de dinero
-/// desaparezca por arrastre.
-/// </para>
-/// <para>
-/// <b>Todas las escrituras recalculan <c>Bookings.PaidAmount</c></b> sumando
-/// las filas de pago de la reserva. Esa columna es una caché de lo que dice
-/// <c>core.Payments</c>, y mantenerla sumando o restando el importe del
-/// movimiento acumularía desvíos en cuanto un reembolso fallara a medias.
-/// Recalcular cuesta una consulta y no puede divergir.
-/// </para>
-/// </remarks>
 public sealed class PaymentService(AppDbContext db, ITenantContext tenant, SessionUser session)
 {
     /// <summary>Los estados en los que una reserva todavía debe dinero.</summary>
-    /// <remarks>
-    /// Una cancelada no se cobra, y una que ya salió cerró su folio: si debe
-    /// algo es una incidencia de cobranza y no saldo de operación.
-    /// </remarks>
     private static readonly BookingStatus[] OwingStatuses =
     [
         BookingStatus.Pending,
@@ -69,17 +48,9 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
         BookingStatus.CheckedIn
     ];
 
-    // ─────────────────────────── Lecturas ───────────────────────────
-
     /// <summary>
     /// Todos los movimientos, del más reciente al más antiguo.
     /// </summary>
-    /// <remarks>
-    /// Una sola consulta con los tres <c>join</c> resueltos. La página filtra
-    /// en memoria sobre esto: el libro de una propiedad son cientos de filas,
-    /// no millones, y repetir la consulta por cada tecla del buscador costaría
-    /// más que recorrer la lista.
-    /// </remarks>
     public async Task<IReadOnlyList<PaymentMovement>> AllAsync(CancellationToken ct = default)
     {
         var rows = await (
@@ -91,13 +62,9 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             join r in db.Users.AsNoTracking() on p.RecordedByUserId equals r.Id into staff
             from r in staff.DefaultIfEmpty()
 
-            // Un cobro puede venir de entregar un pedido de servicio. El
-            // vínculo lo guarda el pedido, así que se busca desde ahí y no
-            // leyendo la referencia tecleada.
             join s in db.ServiceOrders.AsNoTracking() on p.Id equals s.PaymentId into services
             from s in services.DefaultIfEmpty()
 
-            // Y el reembolso de una entrega anulada, por el vínculo inverso.
             join v in db.ServiceOrders.AsNoTracking() on p.Id equals v.RefundPaymentId into reversals
             from v in reversals.DefaultIfEmpty()
 
@@ -144,8 +111,6 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             ServiceOrderCode = r.ServiceOrderCode,
             PaidAtUtc = r.PaidAtUtc,
 
-            // La conversión ocurre aquí, una vez, y no en el modelo: así el
-            // filtro de periodo trabaja sobre un dato y no sobre el reloj.
             PaidAtLocal = r.PaidAtUtc.ToLocalTime()
         })];
     }
@@ -153,10 +118,6 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
     /// <summary>
     /// Lo que el hotel tiene pendiente de cobrar ahora mismo.
     /// </summary>
-    /// <remarks>
-    /// No lleva periodo a propósito: es una foto del presente, no un flujo. Un
-    /// saldo «de la semana pasada» no significa nada —o se debe o no se debe—.
-    /// </remarks>
     public async Task<decimal> OutstandingAsync(CancellationToken ct = default)
     {
         var owed = await db.Bookings.AsNoTracking()
@@ -202,11 +163,6 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
     /// <summary>
     /// Cuánto queda por devolver de un cobro.
     /// </summary>
-    /// <remarks>
-    /// Suma los reembolsos que apuntan a él por <c>RefundsPaymentId</c>. Antes
-    /// de que esa columna existiera había que adivinarlo comparando
-    /// referencias, y los cobros en efectivo no traen ninguna.
-    /// </remarks>
     public async Task<decimal> RefundableAsync(Guid paymentId, CancellationToken ct = default)
     {
         var payment = await db.Payments.AsNoTracking()
@@ -225,17 +181,9 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
         return Math.Max(0m, payment.Amount - already);
     }
 
-    // ─────────────────────────── Escrituras ───────────────────────────
-
     /// <summary>
     /// Registra un cobro de recepción.
     /// </summary>
-    /// <remarks>
-    /// Solo los tres canales manuales. Un cobro de pasarela tecleado aquí
-    /// entraría sin <c>ProviderEventId</c>, y cuando llegase el webhook con el
-    /// suyo el índice único no lo pararía: la reserva quedaría cobrada dos
-    /// veces y el corte cuadraría con el doble de dinero del que hay.
-    /// </remarks>
     public async Task<PaymentResult> RegisterAsync(
         PaymentDraft draft, CancellationToken ct = default)
     {
@@ -266,9 +214,6 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
         if (balance <= 0m)
             return PaymentResult.Fail($"La reserva {booking.BookingCode} ya está liquidada.");
 
-        // Cobrar de más no es un cobro: es un error de tecleo o un depósito
-        // que necesita otro concepto. Se para aquí y no en el formulario
-        // porque el saldo puede haber cambiado desde que se abrió el modal.
         if (amount > balance)
         {
             return PaymentResult.Fail(
@@ -285,8 +230,6 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             BookingId = booking.Id,
             Provider = draft.Provider,
 
-            // Sin evento: no hubo webhook. El índice único está filtrado por
-            // `IS NOT NULL` justo para que estas filas no compitan entre sí.
             ProviderEventId = null,
 
             ProviderPaymentRef = reference,
@@ -297,9 +240,6 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             RecordedByUserId = session.Id,
             PaidAtUtc = LocalDayToUtc(draft.PaidOn),
 
-            // El turno se sella al registrar, no se deduce de `PaidOn`: un
-            // cobro de ayer tecleado hoy entra en la caja de hoy, que es
-            // donde está el dinero.
             CashShiftId = await CashShiftStamp.ForAsync(db, propertyId, draft.Provider, ct)
         };
 
@@ -314,11 +254,6 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
     /// <summary>
     /// Devuelve dinero de un cobro liquidado, entero o en parte.
     /// </summary>
-    /// <remarks>
-    /// Escribe una fila nueva en vez de tocar la original: el libro es un
-    /// registro de hechos y el cobro ocurrió. La original solo cambia de
-    /// estado a <c>Refunded</c> cuando ya no queda nada por devolver.
-    /// </remarks>
     public async Task<PaymentResult> RefundAsync(
         RefundDraft draft, CancellationToken ct = default)
     {
@@ -363,38 +298,28 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             PropertyId = propertyId,
             BookingId = original.BookingId,
 
-            // Mismo canal que el cobro: el dinero vuelve por donde vino, y
-            // mezclarlo descuadraría los dos cortes a la vez.
             Provider = original.Provider,
 
             ProviderEventId = null,
             ProviderPaymentRef = original.ProviderPaymentRef,
             PaymentType = PaymentType.Refund,
 
-            // En positivo, como el resto. El signo lo pone el concepto.
             Amount = amount,
 
             Currency = original.Currency,
             Status = PaymentStatus.Succeeded,
 
-            // Siempre hay una persona detrás, también si el cobro fue de
-            // pasarela: el reembolso lo decide alguien desde esta pantalla.
             RecordedByUserId = session.Id,
 
             PaidAtUtc = DateTime.UtcNow,
             RefundsPaymentId = original.Id,
             RefundReason = Trim(reason, 300),
 
-            // El reembolso sale de la caja abierta ahora, aunque el cobro
-            // entrara en otro turno.
             CashShiftId = await CashShiftStamp.ForAsync(db, propertyId, original.Provider, ct)
         };
 
         db.Payments.Add(refund);
 
-        // Entero: el cobro pasa a «Reembolsado» y deja de ofrecer el botón.
-        // Parcial: sigue «Exitoso», porque todavía queda dinero devuelto a
-        // medias que puede devolverse del todo más tarde.
         if (amount == refundable)
             original.Status = PaymentStatus.Refunded;
 
@@ -405,16 +330,9 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
         return await ProjectAsync(refund.Id, ct);
     }
 
-    // ─────────────────────────── Interno ───────────────────────────
-
     /// <summary>
     /// Recalcula <c>Bookings.PaidAmount</c> desde las filas de pago.
     /// </summary>
-    /// <remarks>
-    /// Cobros liquidados menos reembolsos liquidados. Lo pendiente y lo
-    /// fallido no cuentan: la columna dice cuánto dinero ha entrado, no cuánto
-    /// se ha intentado.
-    /// </remarks>
     private async Task SyncPaidAmountAsync(Guid bookingId, CancellationToken ct)
     {
         var booking = await db.Bookings.FirstOrDefaultAsync(b => b.Id == bookingId, ct);
@@ -450,7 +368,6 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
     {
         var name = $"{first} {last}".Trim();
 
-        // La reserva puede no tener huésped ligado: GuestId es anulable.
         return name.Length == 0 ? "Sin huésped" : name;
     }
 
@@ -467,21 +384,6 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
     /// <summary>
     /// Convierte el día del formulario al instante que se guarda.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Si es hoy se guarda la hora actual, porque el cobro acaba de ocurrir y
-    /// esa hora es la que ordena el corte del día. Si es otro día se guarda el
-    /// mediodía local: una hora inventada es inevitable —el formulario solo
-    /// pide la fecha— y el mediodía es la única que no se desplaza de día al
-    /// pasar a UTC en ninguna zona horaria del continente.
-    /// </para>
-    /// <para>
-    /// <b>Esta es la única traducción de huso de la pantalla.</b> Se hace con
-    /// la hora local del servidor porque <c>core.Properties</c> todavía no
-    /// guarda la zona horaria del hotel; el día que la tenga, este método y la
-    /// línea de <c>PaidAtLocal</c> son los dos únicos sitios que cambian.
-    /// </para>
-    /// </remarks>
     public static DateTime LocalDayToUtc(DateOnly day)
     {
         var now = DateTime.Now;

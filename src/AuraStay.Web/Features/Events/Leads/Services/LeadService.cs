@@ -11,29 +11,6 @@ namespace AuraStay.Web.Features.Events.Leads.Services;
 /// <summary>
 /// La bandeja de solicitudes de bodas y eventos privados, contra SQL Server.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>El aislamiento no está aquí.</b> <c>events.PrivateEventInquiries</c>
-/// lleva filtro global por propiedad en <see cref="AppDbContext"/>, así que
-/// ninguna lectura nombra <c>PropertyId</c>. Al escribir sí hace falta, y
-/// sale de <see cref="ITenantContext"/>.
-/// </para>
-/// <para>
-/// <b>Una boda confirmada por día la impone la base, no esta clase.</b> La
-/// tabla tiene un índice único filtrado
-/// (<c>UX_PrivateEventInquiries_OneWeddingPerDay</c>, sobre
-/// <c>PropertyId + DesiredDate</c> cuando <c>BlocksWeddingDate = 1</c> y el
-/// estado es <c>confirmed</c>). La comprobación previa de este servicio
-/// existe para poder dar un mensaje con el nombre de la otra boda; la que de
-/// verdad impide el choque es la de SQL, y por eso el guardado también
-/// atrapa la violación del índice: entre la comprobación y el
-/// <c>SaveChanges</c> cabe otro coordinador confirmando la misma fecha.
-/// </para>
-/// <para>
-/// <b>Solo leads.</b> Aquí se recibe, se sigue y se confirma o se descarta
-/// una solicitud. Ni banquetes, ni cotizador de platillos, ni facturación.
-/// </para>
-/// </remarks>
 public sealed class LeadService
 {
     /// <summary>Lo que SQL Server devuelve al chocar contra un índice único.</summary>
@@ -52,15 +29,9 @@ public sealed class LeadService
 
     public DateOnly Today { get; } = DateOnly.FromDateTime(DateTime.Today);
 
-    // ───────────────────────── Lecturas ─────────────────────────
-
     /// <summary>
     /// Toda la bandeja, de la fecha más próxima a la más lejana.
     /// </summary>
-    /// <remarks>
-    /// Sin paginar: el tablero necesita el conjunto entero para contar cada
-    /// columna, y la tira de indicadores para contar sobre el total.
-    /// </remarks>
     public async Task<IReadOnlyList<InquiryRow>> AllAsync(CancellationToken ct = default) =>
         await (
             from i in _db.PrivateEventInquiries.AsNoTracking()
@@ -87,12 +58,6 @@ public sealed class LeadService
     /// <summary>
     /// Quién puede llevar una solicitud.
     /// </summary>
-    /// <remarks>
-    /// Salen de <c>auth.Users</c> porque <c>AssignedToUserId</c> es una clave
-    /// foránea contra esa tabla: una lista de nombres escrita aparte no se
-    /// podría guardar. Solo los activos; las cuentas dadas de baja no reciben
-    /// trabajo nuevo.
-    /// </remarks>
     public async Task<IReadOnlyList<Coordinator>> CoordinatorsAsync(CancellationToken ct = default) =>
         await _db.Users.AsNoTracking()
             .Where(u => u.IsActive)
@@ -104,11 +69,6 @@ public sealed class LeadService
     /// <summary>
     /// La boda confirmada que ya ocupa esa fecha, si la hay.
     /// </summary>
-    /// <remarks>
-    /// <paramref name="excludeId"/> deja fuera la solicitud que se está
-    /// editando: una boda ya confirmada no choca consigo misma al guardar un
-    /// cambio de teléfono.
-    /// </remarks>
     public async Task<WeddingClash?> WeddingClashAsync(
         DateOnly date,
         Guid? excludeId = null,
@@ -120,8 +80,6 @@ public sealed class LeadService
                 && (excludeId == null || i.Id != excludeId))
             .Select(i => new WeddingClash(i.Id, i.Title, i.DesiredDate))
             .FirstOrDefaultAsync(ct);
-
-    // ───────────────────────── Escrituras ─────────────────────────
 
     /// <summary>
     /// Guarda la solicitud. Devuelve el error, o <c>null</c> si fue bien.
@@ -186,11 +144,6 @@ public sealed class LeadService
     /// <summary>
     /// Cambia el estado. Devuelve el error, o <c>null</c> si fue bien.
     /// </summary>
-    /// <remarks>
-    /// Es el camino del tablero y del selector del detalle, no del formulario
-    /// completo, así que vuelve a comprobar la exclusividad por su cuenta:
-    /// mover una tarjeta a «Confirmada» puede chocar igual que guardarla.
-    /// </remarks>
     public async Task<string?> SetStatusAsync(
         Guid id,
         InquiryStatus status,
@@ -229,24 +182,9 @@ public sealed class LeadService
         return null;
     }
 
-    // ───────────────────── Lista de invitados ─────────────────────
-
     /// <summary>
     /// Los invitados con nombre de una solicitud, con su recuento.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Devuelve también <c>EstimatedGuests</c> porque el recuento no tiene
-    /// sentido sin él: «12 invitados» no dice nada, «12 de 90» dice todo lo
-    /// que el coordinador necesita saber al abrir la ficha.
-    /// </para>
-    /// <para>
-    /// <b>El aislamiento tampoco está aquí</b>, aunque la tabla no tenga
-    /// <c>PropertyId</c>: <c>events.InquiryGuests</c> lleva filtro global
-    /// navegando a su solicitud, que es la segunda excepción a la regla de no
-    /// navegar en un filtro. Está explicada en <c>AppDbContext</c>.
-    /// </para>
-    /// </remarks>
     public async Task<GuestRoster> GuestsAsync(Guid inquiryId, CancellationToken ct = default)
     {
         var inquiry = await _db.PrivateEventInquiries
@@ -271,20 +209,6 @@ public sealed class LeadService
     /// <summary>
     /// Añade un invitado al final de la lista.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>No se compara con <c>EstimatedGuests</c>.</b> Capturar el invitado
-    /// 91 de una boda estimada en 90 no es un error: la estimación salió del
-    /// primer correo y la lista es la realidad. La ficha lo dice —«3 más de
-    /// lo estimado»— y no lo impide, porque quien lleva el evento sabe mejor
-    /// que la tabla cuánta gente va.
-    /// </para>
-    /// <para>
-    /// <b>Tampoco se comprueba que el nombre sea único.</b> En una boda hay
-    /// dos «María García», y rechazar el segundo obligaría a inventarle un
-    /// apellido falso para poder apuntarlo.
-    /// </para>
-    /// </remarks>
     public async Task<string?> AddGuestAsync(
         Guid inquiryId,
         string name,
@@ -300,8 +224,6 @@ public sealed class LeadService
         if (!exists)
             return "Esa solicitud ya no existe.";
 
-        // El siguiente hueco de orden, para que la lista conserve el orden de
-        // captura aunque se haya borrado alguno por el medio.
         var nextOrder = await _db.InquiryGuests
             .Where(g => g.InquiryId == inquiryId)
             .Select(g => (int?)g.SortOrder)
@@ -353,12 +275,6 @@ public sealed class LeadService
     /// <summary>
     /// Quita un invitado de la lista.
     /// </summary>
-    /// <remarks>
-    /// Borrado físico y sin confirmación en dos pasos, al revés que un cupón
-    /// o un extra: una fila aquí no la referencia nada y volver a teclear un
-    /// nombre cuesta tres segundos. Pedir confirmación para cada uno
-    /// convertiría en un suplicio corregir una lista de noventa.
-    /// </remarks>
     public async Task<string?> RemoveGuestAsync(Guid guestId, CancellationToken ct = default)
     {
         var row = await _db.InquiryGuests.FirstOrDefaultAsync(g => g.Id == guestId, ct);
@@ -398,11 +314,6 @@ public sealed class LeadService
     /// <summary>
     /// Guarda y traduce el choque contra el índice único.
     /// </summary>
-    /// <remarks>
-    /// Sin esto, dos coordinadores confirmando la misma fecha a la vez verían
-    /// una pantalla de error con la traza de SQL: la comprobación previa pasa
-    /// en los dos, y es el <c>SaveChanges</c> del segundo el que revienta.
-    /// </remarks>
     private async Task<string?> CommitAsync(DateOnly date, CancellationToken ct)
     {
         try
@@ -417,7 +328,6 @@ public sealed class LeadService
         {
             _log.LogWarning(ex, "Choque de bodas el {Fecha} al guardar.", date);
 
-            // Se relee para nombrar la boda que ganó la carrera.
             var winner = await WeddingClashAsync(date, ct: ct);
 
             return winner?.Message
@@ -444,17 +354,11 @@ public sealed class LeadService
         if (string.IsNullOrWhiteSpace(draft.ClientEmail))
             return "Falta el correo del cliente.";
 
-        // Comprobación a ras de suelo: que tenga arroba y algo a cada lado.
-        // Validar correos a fondo con una expresión regular rechaza
-        // direcciones válidas y deja pasar otras que no lo son; quien dice si
-        // existe es el mensaje que se le mande.
         var at = draft.ClientEmail.Trim().IndexOf('@');
 
         if (at < 1 || at == draft.ClientEmail.Trim().Length - 1)
             return "El correo del cliente no parece una dirección válida.";
 
-        // La base tiene CK_PrivateEventInquiries_Guests con lo mismo; aquí se
-        // comprueba para poder decirlo en español en vez de reventar.
         if (draft.EstimatedGuests < 1)
             return "Los invitados estimados tienen que ser al menos 1.";
 
@@ -467,11 +371,6 @@ public sealed class LeadService
     /// <summary>
     /// El mensaje cordial que se copia para responderle al cliente.
     /// </summary>
-    /// <remarks>
-    /// Se arma aquí y no en el componente porque es texto de negocio, y sale
-    /// en el idioma y con el tono con el que esta casa contesta. Sin importes
-    /// ni promesas: la solicitud todavía no es una cotización.
-    /// </remarks>
     public static string Summary(InquiryRow row)
     {
         var text = new StringBuilder();
@@ -517,10 +416,6 @@ public sealed class LeadService
     /// <summary>
     /// La propiedad en la que se escribe.
     /// </summary>
-    /// <remarks>
-    /// Un SuperAdmin no tiene propiedad activa, así que se toma la primera en
-    /// vez de inventar una.
-    /// </remarks>
     private async Task<Guid> PropertyIdAsync(CancellationToken ct)
     {
         if (_tenant.PropertyId is { } mine)

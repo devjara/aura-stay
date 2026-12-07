@@ -8,21 +8,6 @@ namespace AuraStay.Web.Features.Luggage.LostProperty.Services;
 /// <summary>
 /// Las reglas del mostrador de objetos perdidos, en un solo sitio.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Existe para no repetir lo que pasó en el guardaequipaje.</b> Allí las
-/// reglas quedaron escritas dos veces —en el mock y en el servicio sobre SQL—
-/// y las pruebas, que ejercitan el mock, dejaron de cubrir el código que se
-/// ejecuta (apartado 34 de la bitácora). Aquí el mock y
-/// <see cref="LostPropertyService"/> llaman a estas mismas funciones, así que
-/// las pruebas del mock prueban también la regla real.
-/// </para>
-/// <para>
-/// Todo es puro: recibe el borrador o el objeto y devuelve el valor saneado, o
-/// lanza <see cref="InvalidOperationException"/> con el texto que la pantalla
-/// enseña tal cual.
-/// </para>
-/// </remarks>
 public static class LostPropertyRules
 {
     /// <summary>Los plazos de resguardo que ofrece el formulario.</summary>
@@ -36,11 +21,6 @@ public static class LostPropertyRules
 
     private static readonly string[] PhotoTypes = ["image/jpeg", "image/png", "image/webp", "image/svg+xml"];
 
-    // ─────────────────────── etiquetas ↔ dominio ───────────────────────
-    //
-    // La pantalla habla con etiquetas en castellano y la base con enums que se
-    // guardan en snake_case. La traducción vive aquí para que el mock y el
-    // servicio no puedan discrepar sobre qué significa «Correo».
 
     public static readonly IReadOnlyDictionary<string, LostItemCategory> Categories =
         new Dictionary<string, LostItemCategory>
@@ -70,15 +50,9 @@ public static class LostPropertyRules
     public static string Label(NotifyChannel value) => Channels.First(x => x.Value == value).Key;
     public static string Label(LostItemDelivery value) => DeliveryMethods.First(x => x.Value == value).Key;
 
-    // ─────────────────────────── registro ───────────────────────────
-
     /// <summary>
     /// Valida y sanea un hallazgo antes de guardarlo.
     /// </summary>
-    /// <param name="units">
-    /// Las unidades válidas. El mock pasa su lista fija; el servicio, las de
-    /// <c>core.Units</c>. Por eso no se lee de <see cref="PropertyOptions"/>.
-    /// </param>
     public static LostPropertyCard Normalize(LostPropertyCard draft, IReadOnlyCollection<string> units, DateTime now)
     {
         var clean = draft with
@@ -98,15 +72,11 @@ public static class LostPropertyRules
         if (clean.FoundAt > now.AddMinutes(1))
             throw new InvalidOperationException("La fecha del hallazgo no puede estar en el futuro.");
 
-        // Un área común también admite huésped: unas gafas olvidadas en el
-        // Beach Club tienen dueño si alguien lo identifica.
         if (clean.HighValue)
             clean.Storage = SafeStorage;
 
         return clean;
     }
-
-    // ──────────────────────────── acciones ────────────────────────────
 
     /// <summary>Valida un aviso y devuelve el mensaje saneado.</summary>
     public static string NormalizeNotice(LostPropertyCard item, string channel, string message)
@@ -151,32 +121,18 @@ public static class LostPropertyRules
         return clean;
     }
 
-    // ──────────────────────────── estado ────────────────────────────
-
     /// <summary>
     /// El estado se deduce de qué marcas de tiempo hay, no se guarda.
     /// </summary>
-    /// <remarks>
-    /// Mismo criterio que el folio del guardaequipaje: una columna de estado
-    /// que dijera «Notificado» con <c>ClaimedAtUtc</c> lleno sería un objeto
-    /// entregado que la bandeja sigue contando como pendiente.
-    /// </remarks>
     public static PropertyStatus Status(DateTime? notifiedAtUtc, DateTime? claimedAtUtc, DateTime? disposedAtUtc) =>
         disposedAtUtc.HasValue ? PropertyStatus.Disposed
         : claimedAtUtc.HasValue ? PropertyStatus.Claimed
         : notifiedAtUtc.HasValue ? PropertyStatus.Notified
         : PropertyStatus.Found;
 
-    // ──────────────────────────── foto ────────────────────────────
-
     /// <summary>
     /// Separa una URL <c>data:</c> en tipo y bytes.
     /// </summary>
-    /// <remarks>
-    /// Acepta las dos formas que llegan: base64, que es lo que produce la
-    /// carga de imágenes del formulario, y texto escapado, que es como vienen
-    /// los SVG de muestra del mock.
-    /// </remarks>
     public static (string ContentType, byte[] Data) DecodePhoto(string dataUrl)
     {
         const string prefix = "data:";

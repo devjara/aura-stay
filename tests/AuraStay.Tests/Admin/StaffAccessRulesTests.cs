@@ -17,8 +17,6 @@ namespace AuraStay.Tests.Admin;
 /// </summary>
 public class StaffAccessRulesTests
 {
-    // ── Contraseña temporal y PIN ──
-
     [Fact]
     public void Temporary_passwords_satisfy_the_password_policy_and_differ()
     {
@@ -37,8 +35,6 @@ public class StaffAccessRulesTests
     [Fact]
     public void Generated_pins_have_four_digits() =>
         Assert.All(Enumerable.Range(0, 50).Select(_ => StaffAccessRules.GeneratePin()), p => Assert.Matches("^[0-9]{4}$", p));
-
-    // ── Normalización ──
 
     [Fact]
     public void Members_are_normalized_and_an_empty_pin_means_keep()
@@ -71,8 +67,6 @@ public class StaffAccessRulesTests
         Assert.Throws<InvalidOperationException>(() => StaffAccessRules.ValidatePermissions(editWithoutView));
     }
 
-    // ── Quién está protegido ──
-
     /// <summary>
     /// La propiedad no se queda sin administrador, y nadie se quita el acceso a sí mismo.
     /// </summary>
@@ -84,8 +78,6 @@ public class StaffAccessRulesTests
     [InlineData(false, false, true, 1, false)]
     public void Only_yourself_and_the_last_active_admin_are_protected(bool isCurrent, bool isAdmin, bool isActive, int activeAdmins, bool expected) =>
         Assert.Equal(expected, StaffAccessRules.IsProtected(isCurrent, isAdmin, isActive, activeAdmins));
-
-    // ── Catálogo y políticas ──
 
     /// <summary>Las claves de la pantalla son las que se guardan y las que piden las políticas.</summary>
     [Fact]
@@ -154,9 +146,6 @@ public class StaffAccessRulesTests
     [Fact]
     public void Every_panel_page_requires_a_module_policy()
     {
-        // El portal del huésped no es del panel: se entra con el PIN de la
-        // estancia, sin sesión de personal. La carta pública tampoco: es lo
-        // que abre el QR de la mesa, y solo lee.
         string[] open = ["/", "/home", "/index", "/login", "/logout", "/Error", "/error/error401", "/access-denied",
             "/guest/{UnitSlug}", "/guest/{PropertySlug}/{UnitSlug}", "/menu/{VenueId:guid}"];
 

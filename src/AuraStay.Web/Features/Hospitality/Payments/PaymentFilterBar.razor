@@ -1,11 +1,7 @@
-@* Barra de filtros en una línea. Sin estado propio: lee el filtro del padre y
-   emite uno nuevo, igual que las de las otras diez vistas. *@
-
 <div class="card custom-card mb-3">
     <div class="card-body py-3">
         <div class="row g-2 align-items-center">
 
-            <!-- Buscador: código, huésped o referencia -->
             <div class="col-xl-4 col-lg-4 col-md-6">
                 <SearchField MaxChars="60"
                              Placeholder="Reserva, huésped o referencia"
@@ -14,7 +10,6 @@
                              ValueChanged="OnSearchChanged" />
             </div>
 
-            <!-- Periodo -->
             <div class="col-xl-2 col-lg-2 col-md-6">
                 <select class="form-select" aria-label="Periodo del corte"
                         value="@Filter.Period"
@@ -26,7 +21,6 @@
                 </select>
             </div>
 
-            <!-- Método -->
             <div class="col-xl-2 col-lg-2 col-md-6">
                 <select class="form-select" aria-label="Método de pago"
                         value="@(Filter.Provider?.ToString() ?? "")"
@@ -39,7 +33,6 @@
                 </select>
             </div>
 
-            <!-- Concepto -->
             <div class="col-xl-2 col-lg-2 col-md-6">
                 <select class="form-select" aria-label="Concepto del movimiento"
                         value="@(Filter.Concept?.ToString() ?? "")"
@@ -52,7 +45,6 @@
                 </select>
             </div>
 
-            <!-- Estado -->
             <div class="col-xl col-lg col-md-6">
                 <select class="form-select" aria-label="Estado del movimiento"
                         value="@(Filter.Status?.ToString() ?? "")"
@@ -93,7 +85,6 @@
 
     private Task EmitAsync(PaymentFilter next) => FilterChanged.InvokeAsync(next);
 
-    // El campo ya entrega el texto saneado; aquí solo se propaga.
     private Task OnSearchChanged(string? search) =>
         EmitAsync(Filter with { Search = search });
 
@@ -102,9 +93,6 @@
             ? EmitAsync(Filter with { Period = period })
             : Task.CompletedTask;
 
-    // En los tres que siguen, el fallo de parseo ES la opción válida «todos»:
-    // esa opción manda cadena vacía, igual que el selector de categoría de
-    // Unidades. Por eso no se ignora, se traduce a null.
     private Task OnProviderChanged(ChangeEventArgs e) =>
         EmitAsync(Filter with
         {

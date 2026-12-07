@@ -10,23 +10,6 @@ namespace AuraStay.Web.Features.Hospitality.Coupons.Services;
 /// <summary>
 /// Cupones contra SQL Server.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>El aislamiento no está aquí.</b> <c>core.PromoCodes</c> lleva filtro
-/// global por propiedad y por borrado lógico en <c>AppDbContext</c>, así que
-/// ninguna lectura de este archivo nombra <c>PropertyId</c> ni
-/// <c>IsDeleted</c>. Al escribir sí hace falta la propiedad, y sale de
-/// <see cref="ITenantContext"/>.
-/// </para>
-/// <para>
-/// <b>Nace ya contra la base y no contra un mock</b>, al revés que Reglas de
-/// tarifa o Disponibilidad. No es incoherencia: aquellas pantallas manejan
-/// datos que el modelo relacional todavía no tenía, mientras que aquí la tabla
-/// existe con todas sus columnas desde la migración inicial. Montar un mock
-/// sería inventar un almacén paralelo de algo que ya está guardado, y luego
-/// migrarlo.
-/// </para>
-/// </remarks>
 public sealed class CouponService
 {
     private readonly AppDbContext _db;
@@ -42,21 +25,9 @@ public sealed class CouponService
 
     public DateOnly Today { get; } = DateOnly.FromDateTime(DateTime.Today);
 
-    // ───────────────────────── Lecturas ─────────────────────────
-
     /// <summary>
     /// Los cupones que pasan el filtro, los más nuevos de vigencia primero.
     /// </summary>
-    /// <remarks>
-    /// El filtrado se hace en memoria a propósito. Los predicados de estado
-    /// —canjeable, agotado, por vencer— son los derivados de
-    /// <see cref="PromoCode"/>, y traducirlos a SQL significaría escribirlos
-    /// dos veces: la versión del modelo y la versión de la consulta. El día
-    /// que discreparan, la tabla y el aviso de «ya no entra en el filtro»
-    /// dirían cosas distintas sobre la misma fila. Un catálogo de cupones son
-    /// decenas de filas, no millones; cuando deje de serlo, la vuelta es poner
-    /// paginación, no duplicar las reglas.
-    /// </remarks>
     public async Task<IReadOnlyList<PromoCode>> QueryAsync(
         CouponFilter filter,
         CancellationToken ct = default)
@@ -78,11 +49,6 @@ public sealed class CouponService
     /// <summary>
     /// Los cuatro indicadores de la tira.
     /// </summary>
-    /// <remarks>
-    /// Se calculan sobre el catálogo entero, no sobre lo filtrado. El ahorro
-    /// del mes es la única cifra que no sale de esta tabla: vive en las
-    /// reservas, que es donde el descuento se concedió de verdad.
-    /// </remarks>
     public async Task<CouponKpis> CalculateKpisAsync(CancellationToken ct = default)
     {
         var all = await AllAsync(ct);
@@ -90,8 +56,6 @@ public sealed class CouponService
         return new CouponKpis(
             ActiveCount: all.Count(c => c.IsRedeemable(Today)),
 
-            // Solo de los activos: los canjes de una campaña ya retirada son
-            // historia, y sumarlos haría que el número nunca bajara.
             Redemptions: all.Where(c => c.IsActive).Sum(c => c.CurrentUses),
 
             AtRisk: all.Count(c => c.IsRedeemable(Today) && (c.IsRunningOut || c.IsExpiringSoon(Today))),
@@ -102,16 +66,6 @@ public sealed class CouponService
     /// <summary>
     /// Descuento concedido este mes con cupón.
     /// </summary>
-    /// <remarks>
-    /// Se cuentan las reservas <b>confirmadas o ya alojadas</b> y se exige
-    /// <c>PromoCodeId</c>: <c>DiscountAmount</c> también recoge el descuento
-    /// por estancia larga, que no lo otorgó ningún cupón. Sumar todo haría que
-    /// este KPI se atribuyera un ahorro que las campañas no dieron.
-    ///
-    /// La fecha que manda es la de creación de la reserva y no la de entrada:
-    /// el ahorro se concede al reservar, y medirlo por la estancia pondría en
-    /// diciembre un cupón que se canjeó en septiembre.
-    /// </remarks>
     private async Task<decimal> SavingsThisMonthAsync(CancellationToken ct)
     {
         var firstOfMonth = new DateTime(Today.Year, Today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -134,18 +88,9 @@ public sealed class CouponService
         return row is null ? null : ToModel(row);
     }
 
-    // ───────────────────────── Escrituras ─────────────────────────
-
     /// <summary>
     /// Da de alta un cupón. Devuelve el error en castellano si no se pudo.
     /// </summary>
-    /// <remarks>
-    /// El código único por propiedad lo garantiza un índice, no esta
-    /// comprobación: entre el <c>SELECT</c> y el <c>INSERT</c> cabe otro
-    /// usuario. Se mira antes de todas formas para poder dar un mensaje que se
-    /// entienda en vez de una violación de índice, y se vuelve a mirar al
-    /// capturar el fallo de la base.
-    /// </remarks>
     public async Task<CouponResult> CreateAsync(CouponDraft draft, CancellationToken ct = default)
     {
         if (Validate(draft) is { } problem)
@@ -166,10 +111,6 @@ public sealed class CouponService
             ValidTo = draft.ValidTo,
             MaxUses = draft.MaxUses,
 
-            // Un cupón nace sin canjear. No se toma del borrador aunque el
-            // registro lo lleve: el contador lo mantiene el alta de reservas
-            // al redimir, y dejar que la pantalla lo escribiera permitiría
-            // inventar un histórico.
             CurrentUses = 0,
 
             IsActive = draft.IsActive
@@ -200,16 +141,6 @@ public sealed class CouponService
     /// <summary>
     /// Guarda cambios en un cupón existente.
     /// </summary>
-    /// <remarks>
-    /// <b>El código no se cambia.</b> Está impreso en anuncios y pegado en
-    /// conversaciones; renombrarlo rompería los que ya circulan sin dejar
-    /// rastro de que existieron. Para cambiarlo está duplicar y apagar el
-    /// viejo, que deja los dos.
-    ///
-    /// <b>El límite de usos no puede bajar de lo ya canjeado</b>, y no por
-    /// gusto: la restricción <c>CK_PromoCodes_Uses</c> lo rechazaría con un
-    /// error de base que nadie entendería.
-    /// </remarks>
     public async Task<CouponResult> UpdateAsync(
         Guid id,
         CouponDraft draft,
@@ -264,15 +195,6 @@ public sealed class CouponService
     /// <summary>
     /// Retira un cupón que nunca se usó.
     /// </summary>
-    /// <remarks>
-    /// Borrado <b>lógico</b>: el filtro global de <c>AppDbContext</c> ya
-    /// esconde las filas con <c>IsDeleted</c>, así que desaparece de todas las
-    /// consultas sin que ninguna tenga que acordarse.
-    ///
-    /// Se niega si tiene canjes, y la pantalla ya deshabilita el botón en ese
-    /// caso. La comprobación se repite aquí porque un botón deshabilitado no
-    /// es una garantía: el servicio es el que responde de la regla.
-    /// </remarks>
     public async Task<CouponResult> DeleteAsync(Guid id, CancellationToken ct = default)
     {
         var row = await _db.PromoCodes.FirstOrDefaultAsync(p => p.Id == id, ct);
@@ -295,18 +217,9 @@ public sealed class CouponService
         return CouponResult.Succeeded(ToModel(row));
     }
 
-    // ───────────────────────── Apoyo ─────────────────────────
-
     /// <summary>
     /// Lo que impide guardar, o <c>null</c> si todo está en orden.
     /// </summary>
-    /// <remarks>
-    /// Repite lo que el formulario ya valida, y debe hacerlo: el formulario
-    /// evita el viaje, pero las dos restricciones de la tabla
-    /// —<c>CK_PromoCodes_Span</c> y <c>CK_PromoCodes_Uses</c>— las hace
-    /// cumplir la base, y llegar hasta ella para que las rechace daría un
-    /// error ilegible en vez de una frase.
-    /// </remarks>
     private static string? Validate(CouponDraft draft)
     {
         if (string.IsNullOrWhiteSpace(draft.Code))
@@ -346,10 +259,6 @@ public sealed class CouponService
 }
 
 /// <summary>Lo que el formulario manda al servicio.</summary>
-/// <remarks>
-/// No lleva <c>CurrentUses</c>: el contador no es editable desde la pantalla,
-/// y dejarlo en el borrador invitaría a que algún día lo fuera.
-/// </remarks>
 public sealed record CouponDraft(
     string Code,
     D.DiscountType Type,

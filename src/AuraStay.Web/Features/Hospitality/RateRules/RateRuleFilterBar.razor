@@ -1,11 +1,7 @@
-@* Barra de filtros en una línea. No guarda estado propio: lee el filtro del
-   padre y emite uno nuevo, igual que las de Reservaciones y Bloqueos. *@
-
 <div class="card custom-card mb-3">
     <div class="card-body py-3">
         <div class="row g-2 align-items-center">
 
-            <!-- Buscador -->
             <div class="col-xl-4 col-lg-5 col-md-6">
                 <SearchField Placeholder="Nombre de la regla o unidad"
                              AriaLabel="Buscar reglas de tarifa"
@@ -13,7 +9,6 @@
                              ValueChanged="OnSearchChanged" />
             </div>
 
-            <!-- Unidad -->
             <div class="col-xl-3 col-lg-3 col-md-6">
                 <select class="form-select" aria-label="Unidad"
                         value="@(Filter.UnitName ?? AllValue)"
@@ -26,7 +21,6 @@
                 </select>
             </div>
 
-            <!-- Estado -->
             <div class="col-xl-2 col-lg-2 col-md-6">
                 <select class="form-select" aria-label="Estado de la regla"
                         value="@Filter.Scope"
@@ -38,7 +32,6 @@
                 </select>
             </div>
 
-            <!-- Días -->
             <div class="col-xl-3 col-lg-2 col-md-6">
                 <select class="form-select" aria-label="Días aplicables"
                         value="@Filter.Days"
@@ -81,7 +74,6 @@
 
     private Task EmitAsync(RateRuleFilter next) => FilterChanged.InvokeAsync(next);
 
-    // El campo ya entrega el texto saneado; aquí solo se propaga.
     private Task OnSearchChanged(string? search) =>
         EmitAsync(Filter with { Search = search });
 

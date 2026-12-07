@@ -9,22 +9,6 @@ namespace AuraStay.Tests.Services;
 /// <summary>
 /// Qué se puede pedir, qué se puede mover y qué le pasa al folio.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Sustituye a <c>GuestPortalOrdersTests</c>, que probaba el almacén en
-/// memoria. Los pedidos viven ahora en <c>ops.ServiceOrders</c>, y el proyecto
-/// de pruebas no levanta base: lo que se prueba aquí son las reglas puras
-/// (<see cref="ServiceOrderRules"/>), que es donde están las decisiones.
-/// </para>
-/// <para>
-/// <b>Lo que estas pruebas no cubren, y hay que saberlo:</b> que un reintento
-/// no cree dos pedidos y que dos recepciones no cobren el mismo dos veces. Eso
-/// lo sostienen el índice único de <c>CommandId</c>, el del folio y el
-/// <c>RowVersion</c> de la fila; se comprobó contra SQL a mano y queda
-/// anotado en la bitácora. Mientras no haya una base en las pruebas, no hay
-/// forma de automatizarlo.
-/// </para>
-/// </remarks>
 public sealed class ServiceOrderRulesTests
 {
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.Zero));
@@ -53,11 +37,6 @@ public sealed class ServiceOrderRulesTests
     /// <summary>
     /// El precio sale del catálogo del servidor, no del formulario.
     /// </summary>
-    /// <remarks>
-    /// Si viniera del navegador, cualquiera se pediría un desayuno a cero. Y el
-    /// nombre se copia porque el pedido de ayer siguió costando lo que costó
-    /// aunque la carta cambie hoy.
-    /// </remarks>
     [Fact]
     public void An_order_copies_the_name_and_the_price_from_the_server_catalog()
     {
@@ -106,10 +85,6 @@ public sealed class ServiceOrderRulesTests
     /// <summary>
     /// El pedido tiene que ser de la estancia que lo manda, y traer su id de envío.
     /// </summary>
-    /// <remarks>
-    /// La estancia la resuelve el servidor desde el PIN o desde la sesión; que
-    /// el borrador diga otra es un intento de pedir a nombre de un vecino.
-    /// </remarks>
     [Fact]
     public void An_order_must_belong_to_the_stay_that_sends_it()
     {
@@ -142,10 +117,6 @@ public sealed class ServiceOrderRulesTests
     /// <summary>
     /// La hora pactada cae después de ahora y antes de la salida.
     /// </summary>
-    /// <remarks>
-    /// Programar una entrega para cuando el huésped ya no esté es prometer lo
-    /// que no se puede cumplir.
-    /// </remarks>
     [Fact]
     public void Scheduling_must_be_in_the_future_and_before_the_checkout()
     {
@@ -165,7 +136,6 @@ public sealed class ServiceOrderRulesTests
         draft.ScheduledAt = _clock.GetLocalNow().DateTime.AddHours(1);
         Assert.NotNull(ServiceOrderRules.Scheduled(draft, stay, _clock.GetUtcNow()));
 
-        // Sin programar no hay hora, aunque el campo traiga valor.
         draft.Scheduled = false;
         Assert.Null(ServiceOrderRules.Scheduled(draft, stay, _clock.GetUtcNow()));
     }
@@ -180,11 +150,6 @@ public sealed class ServiceOrderRulesTests
     /// <summary>
     /// Sin importe no hay forma de pago, y el portal no elige pagar en efectivo.
     /// </summary>
-    /// <remarks>
-    /// Una petición de toallas no se «cobra al entregar». Y lo que el huésped
-    /// pide desde su móvil va al folio: cobrar en el pasillo lo decide
-    /// recepción, no la pantalla del huésped.
-    /// </remarks>
     [Fact]
     public void A_free_request_has_no_billing_and_the_portal_cannot_choose_to_pay_on_delivery()
     {
@@ -193,7 +158,6 @@ public sealed class ServiceOrderRulesTests
 
         Assert.Equal(ServiceOrderBilling.Room, ServiceOrderRules.Billing(240m, CareBilling.OnDelivery, ServiceOrderChannel.Portal));
 
-        // Por teléfono recepción sí elige, y la cortesía es suya.
         Assert.Equal(ServiceOrderBilling.OnDelivery, ServiceOrderRules.Billing(240m, CareBilling.OnDelivery, ServiceOrderChannel.Phone));
         Assert.Equal(ServiceOrderBilling.Free, ServiceOrderRules.Billing(240m, CareBilling.Free, ServiceOrderChannel.Phone));
         Assert.Equal(ServiceOrderBilling.Room, ServiceOrderRules.Billing(240m, CareBilling.Room, ServiceOrderChannel.Phone));
@@ -202,12 +166,6 @@ public sealed class ServiceOrderRulesTests
     /// <summary>
     /// <b>Lo que la entrega escribe en el folio.</b>
     /// </summary>
-    /// <remarks>
-    /// Lo que se cobra al entregar también se carga: el cargo entra y el cobro
-    /// entra detrás, así que el saldo no se mueve y el folio dice qué se
-    /// consumió. Si solo se escribiera el cobro, el folio diría que el huésped
-    /// pagó algo que nunca se le cargó.
-    /// </remarks>
     [Fact]
     public void A_delivery_charges_the_folio_unless_it_is_a_courtesy()
     {
@@ -234,7 +192,6 @@ public sealed class ServiceOrderRulesTests
         Assert.Equal(ServiceOrderState.InProgress, next);
         Assert.False(delivering);
 
-        // Lo terminal no se mueve: entregado y cancelado se quedan.
         foreach (var closed in new[] { CareState.Delivered, CareState.Cancelled })
         {
             var done = Order(stay, lines, closed);
@@ -275,7 +232,6 @@ public sealed class ServiceOrderRulesTests
     }
 
     /// <summary>Un pedido programado no se entrega antes de su hora.</summary>
-    /// <remarks>Entregar un desayuno de las 9:00 a las 7:30 es no haberlo entregado.</remarks>
     [Fact]
     public void A_scheduled_order_is_not_delivered_before_its_hour()
     {
@@ -295,11 +251,6 @@ public sealed class ServiceOrderRulesTests
     /// Pasada la hora de salida no se piden servicios, pero el que quedó a
     /// medias sí se cierra.
     /// </summary>
-    /// <remarks>
-    /// Es el desayuno pedido a las 11:50 con salida a las 12:00: la
-    /// conversación se va de la bandeja, el pedido no. Si también se fuera, la
-    /// cocina lo estaría preparando sin que nadie pueda marcarlo entregado.
-    /// </remarks>
     [Fact]
     public void A_departed_stay_takes_no_new_orders_but_its_pending_one_still_closes()
     {
@@ -354,17 +305,12 @@ public sealed class ServiceOrderRulesTests
     /// <summary>
     /// El folio siguiente cuenta desde el mayor, no desde cuántos hay.
     /// </summary>
-    /// <remarks>
-    /// Un pedido borrado a mano no debe hacer que el siguiente repita folio: en
-    /// la base hay un índice único, y repetirlo sería un error en pantalla.
-    /// </remarks>
     [Fact]
     public void The_next_code_counts_from_the_highest_one()
     {
         Assert.Equal("SRV-0001", ServiceOrderRules.NextCode([]));
         Assert.Equal("SRV-0008", ServiceOrderRules.NextCode(["SRV-0001", "SRV-0007", "SRV-0003"]));
 
-        // Un folio que no se puede leer no arrastra la cuenta al vacío.
         Assert.Equal("SRV-0005", ServiceOrderRules.NextCode(["SRV-0004", "SRV-raro"]));
     }
 }

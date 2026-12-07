@@ -1,9 +1,3 @@
-@* Tira de 4 mini-KPIs, mismo molde que Reservaciones, Bloqueos, Reglas,
-   Motor, Cupones y Extras.
-
-   Hablan del inventario entero, no de lo que el filtro deja ver: un indicador
-   que cambiara al teclear en el buscador sería un recuento de la tabla. *@
-
 <div class="row g-3 mb-3">
     @foreach (var card in _cards)
     {
@@ -46,9 +40,6 @@
                 "ti ti-bed",
                 "bg-primary"),
 
-            // Los dos estados se cuentan juntos en el número y separados en el
-            // subtexto: quien mira la tira quiere saber cuántas no se venden,
-            // y quien se detiene quiere saber si es por obra o por retirada.
             new("Fuera de servicio",
                 Kpis.OutOfServiceCount.ToString("N0", Money.Culture),
                 Kpis.OutOfServiceCount == 0
@@ -57,9 +48,6 @@
                 "ti ti-tools",
                 Kpis.OutOfServiceCount == 0 ? "bg-light text-muted" : "bg-warning"),
 
-            // Solo las activas. Una villa de ocho plazas en mantenimiento no
-            // es aforo disponible, y sumarla prometería una capacidad que el
-            // calendario no puede vender.
             new("Capacidad máxima",
                 $"{Kpis.TotalCapacity:N0} huéspedes",
                 "Adultos y menores de las unidades activas",
@@ -73,8 +61,6 @@
                     "ti ti-cash-banknote",
                     "bg-success")
 
-                // Sin unidades activas no hay media que dar: un «$0» se leería
-                // como una tarifa de cero y no como la ausencia de dato.
                 : new KpiCard("Tarifa base promedio",
                     "—",
                     "No hay ninguna unidad activa de la que sacar la media",

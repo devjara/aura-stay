@@ -25,16 +25,9 @@ public class AddonFilterTests
         IsActive = active
     };
 
-    // ───────────────────── Estado ─────────────────────
-
     /// <summary>
     /// El filtro por defecto enseña solo los encendidos.
     /// </summary>
-    /// <remarks>
-    /// Es lo que pregunta quien abre la pantalla: qué estoy ofreciendo. Un
-    /// catálogo que arrancara con los apagados mezclados haría creer que se
-    /// venden cosas que no.
-    /// </remarks>
     [Fact]
     public void By_default_only_active_addons_pass()
     {
@@ -62,8 +55,6 @@ public class AddonFilterTests
         Assert.True(filter.Matches(Make(active: false)));
     }
 
-    // ───────────────────── Tipo de cobro ─────────────────────
-
     [Theory]
     [InlineData(AddonPricingFilter.PerStay, AddonPricingType.PerStay, true)]
     [InlineData(AddonPricingFilter.PerStay, AddonPricingType.PerNight, false)]
@@ -83,21 +74,14 @@ public class AddonFilterTests
     /// <summary>
     /// Los tres tipos del dominio tienen su opción en el filtro.
     /// </summary>
-    /// <remarks>
-    /// El día que el negocio añada un cuarto tipo de cobro —«por adulto», por
-    /// ejemplo— el enum del dominio crece y este filtro se queda corto sin que
-    /// nada avise: las fichas del tipo nuevo solo saldrían con «todos».
-    /// </remarks>
     [Fact]
     public void The_filter_covers_every_pricing_type_in_the_domain()
     {
         var domain = Enum.GetValues<AddonPricingType>().Length;
         var filter = Enum.GetValues<AddonPricingFilter>().Length;
 
-        Assert.Equal(domain + 1, filter); // +1 por la opción «todos»
+        Assert.Equal(domain + 1, filter);
     }
-
-    // ───────────────────── Buscador ─────────────────────
 
     [Fact]
     public void Search_finds_by_name_ignoring_case()
@@ -110,10 +94,6 @@ public class AddonFilterTests
     /// <summary>
     /// Busca también en la descripción, al revés que el de Cupones.
     /// </summary>
-    /// <remarks>
-    /// Allí se busca una etiqueta exacta que alguien dictó; aquí se busca
-    /// «spa» sin recordar si la ficha se llama «Masaje en suite».
-    /// </remarks>
     [Fact]
     public void Search_also_looks_at_the_description()
     {
@@ -144,16 +124,9 @@ public class AddonFilterTests
             Assert.True(new AddonFilter { Search = blank }.Matches(Make()));
     }
 
-    // ───────────────────── Combinaciones ─────────────────────
-
     /// <summary>
     /// Los tres criterios se exigen a la vez, no por separado.
     /// </summary>
-    /// <remarks>
-    /// Es lo que hace que el aviso de «ya no entra en el filtro» acierte: al
-    /// apagar un servicio con el filtro en «por noche», la fila se va por el
-    /// interruptor aunque el tipo siga encajando.
-    /// </remarks>
     [Fact]
     public void Every_criterion_must_hold_at_once()
     {
@@ -168,22 +141,14 @@ public class AddonFilterTests
 
         Assert.True(filter.Matches(match));
 
-        // Cada uno de los tres, roto por separado.
         Assert.False(filter.Matches(match with { Name = "Traslado aeropuerto" }));
         Assert.False(filter.Matches(match with { IsActive = false }));
         Assert.False(filter.Matches(match with { PricingType = AddonPricingType.PerStay }));
     }
 
-    // ───────────────────── Botón de limpiar ─────────────────────
-
     /// <summary>
     /// <c>Active</c> es el estado por defecto, no un filtro puesto.
     /// </summary>
-    /// <remarks>
-    /// De esto depende que el botón de limpiar solo aparezca cuando hay algo
-    /// que limpiar. Si el estado por defecto contara como filtro, el botón
-    /// estaría siempre encendido y no significaría nada.
-    /// </remarks>
     [Fact]
     public void A_fresh_filter_has_nothing_to_clear()
     {

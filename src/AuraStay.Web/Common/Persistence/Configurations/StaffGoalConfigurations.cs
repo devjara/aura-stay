@@ -4,8 +4,6 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace AuraStay.Web.Common.Persistence.Configurations;
 
-// ─────────────────────── ops: metas del personal ───────────────────────
-
 public sealed class StaffGoalConfiguration : IEntityTypeConfiguration<StaffGoal>
 {
     public void Configure(EntityTypeBuilder<StaffGoal> b)
@@ -28,9 +26,6 @@ public sealed class StaffGoalConfiguration : IEntityTypeConfiguration<StaffGoal>
         b.HasIndex(x => new { x.PropertyId, x.StartDate, x.EndDate });
         b.HasIndex(x => new { x.PropertyId, x.UserId });
 
-        // Dos asignaciones del mismo indicador que empiezan el mismo mes, por
-        // dos pestañas a la vez: el índice gana la carrera que la comprobación
-        // de traslape no puede ganar sola.
         b.HasIndex(x => new { x.PropertyId, x.UserId, x.MetricKey, x.StartDate })
             .IsUnique()
             .HasFilter("[MetricKey] IS NOT NULL")
@@ -47,7 +42,6 @@ public sealed class StaffGoalConfiguration : IEntityTypeConfiguration<StaffGoal>
             t.HasCheckConstraint("CK_StaffGoals_Period",
                 "[EndDate] >= [StartDate] AND DAY([StartDate]) = 1");
 
-            // De catálogo con su clave; personalizada sin ella.
             t.HasCheckConstraint("CK_StaffGoals_Origin",
                 "([Origin] = N'catalog' AND [MetricKey] IS NOT NULL) OR ([Origin] = N'custom' AND [MetricKey] IS NULL)");
         });
@@ -70,7 +64,6 @@ public sealed class StaffGoalNoteConfiguration : IEntityTypeConfiguration<StaffG
         b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.RowVersion).IsRowVersion();
 
-        // Una nota por persona y mes.
         b.HasIndex(x => new { x.PropertyId, x.UserId, x.Month }).IsUnique();
 
         b.ToTable("StaffGoalNotes", "ops", t =>

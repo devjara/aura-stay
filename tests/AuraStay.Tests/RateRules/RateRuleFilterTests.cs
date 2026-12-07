@@ -10,7 +10,7 @@ namespace AuraStay.Tests.RateRules;
 /// </summary>
 public class RateRuleFilterTests
 {
-    private static readonly DateOnly Today = new(2026, 11, 25); // miércoles
+    private static readonly DateOnly Today = new(2026, 11, 25);
 
     private static RateRule Rule(
         int fromOffset,
@@ -77,7 +77,6 @@ public class RateRuleFilterTests
         Assert.False(filter.Matches(Upcoming, Today));
         Assert.False(filter.Matches(Off, Today));
 
-        // El mismo filtro, un viernes: ahora sí entra.
         var friday = new DateOnly(2026, 11, 27);
         Assert.True(filter.Matches(CurrentFridaysOnly with { Through = friday }, friday));
     }
@@ -91,7 +90,6 @@ public class RateRuleFilterTests
         Assert.False(filter.Matches(CurrentAllDays, Today));
         Assert.False(filter.Matches(Expired, Today));
 
-        // Apagada y futura: no es "próxima", porque no va a cobrar.
         Assert.False(filter.Matches(Upcoming with { IsActive = false }, Today));
     }
 
@@ -132,11 +130,8 @@ public class RateRuleFilterTests
         Assert.True(weekendFilter.Matches(Rule(-3, 10, RuleDays.FridayToSunday), Today));
         Assert.True(weekendFilter.Matches(Rule(-3, 10, RuleDays.Saturday), Today));
 
-        // Toda la semana incluye el fin de semana, pero no es una regla de fin
-        // de semana: incluirla haría inútil el filtro.
         Assert.False(weekendFilter.Matches(Rule(-3, 10, RuleDays.All), Today));
 
-        // Y una mezcla a caballo entre los dos grupos no es de ninguno.
         Assert.False(weekendFilter.Matches(
             Rule(-3, 10, RuleDays.Monday | RuleDays.Friday), Today));
     }
@@ -203,7 +198,6 @@ public class RateRuleFilterTests
         var match = Rule(-3, 10, RuleDays.FridayToSunday, name: "Fin de Semana", unit: "Suite Aura");
         Assert.True(filter.Matches(match, Today));
 
-        // Cada condición por separado basta para dejarla fuera.
         Assert.False(filter.Matches(match with { IsActive = false }, Today));
         Assert.False(filter.Matches(match with { Days = RuleDays.All }, Today));
         Assert.False(filter.Matches(match with { UnitName = "Loft Salina" }, Today));

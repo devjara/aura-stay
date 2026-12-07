@@ -1,11 +1,5 @@
 @using AuraStay.Web.Common.Ui.Paging
 
-@* La lista de folios.
-
-   Pagina igual que Reservaciones y Reservas de mesa, con el mismo
-   <TablePager>: en temporada alta el mostrador acumula decenas de folios y
-   una tabla sin cortar obliga a bajar con la rueda buscando el que importa. *@
-
 <div class="card custom-card">
     <div class="card-header justify-content-between">
         <div class="card-title">
@@ -55,7 +49,6 @@
                         {
                             <tr @key="ticket.Id">
 
-                                <!-- Folio y cuánto lleva -->
                                 <td>
                                     <span class="d-block fw-semibold font-monospace">@ticket.Code</span>
                                     <span class="d-block fs-11 text-muted">
@@ -70,7 +63,6 @@
                                     </span>
                                 </td>
 
-                                <!-- Huésped y estancia -->
                                 <td>
                                     <span class="d-block fw-semibold">@ticket.GuestName</span>
 
@@ -95,7 +87,6 @@
                                     }
                                 </td>
 
-                                <!-- Piezas y tags -->
                                 <td>
                                     <span class="d-block fs-12">@ticket.PiecesLabel</span>
 
@@ -119,14 +110,12 @@
                                     </div>
                                 </td>
 
-                                <!-- Bodega -->
                                 <td>
                                     <span class="badge bg-light text-default fs-11">
                                         <i class="ti ti-archive me-1" aria-hidden="true"></i>@RackName(ticket.RackId)
                                     </span>
                                 </td>
 
-                                <!-- Estado -->
                                 <td>
                                     <span class="badge @TicketStatusText.Pill(ticket.Status)">
                                         <i class="@TicketStatusText.Icon(ticket.Status) me-1" aria-hidden="true"></i>@ticket.StatusLabel
@@ -140,7 +129,6 @@
                                     }
                                 </td>
 
-                                <!-- Acciones -->
                                 <td class="text-end">
                                     <RowActions MenuLabel="@($"Acciones del folio {ticket.Code}")" Actions="@([
                                         ticket.IsDelivered
@@ -207,11 +195,6 @@
     }
 
     /// <summary>Todas las piezas, para el tooltip de los chips.</summary>
-    /// <remarks>
-    /// Los chips se cortan en cuatro para que la celda no crezca, pero el
-    /// folio de seis piezas existe justo para no perder ninguna: el resto
-    /// tiene que estar a un puntero de distancia.
-    /// </remarks>
     private static string AllTags(StorageTicket ticket) =>
         string.Join("\n", ticket.Pieces.Select(p => p.ShortLabel + (p.IsFragile ? " · Frágil" : "")));
 

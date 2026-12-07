@@ -5,18 +5,6 @@ namespace AuraStay.Web.Common.Persistence.Entities;
 /// <summary>
 /// Un conteo físico de bodega: la cabecera que agrupa lo que se revisó.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Por qué hace falta, si <c>ops.SupplyMovements</c> ya admite conteos.</b>
-/// Un movimiento solo nace cuando hay diferencia. Un conteo en el que todo
-/// cuadró no deja ninguno, y sin esta tabla desaparecía sin rastro: nadie
-/// podría demostrar que la bodega se revisó.
-/// </para>
-/// <para>
-/// Los ajustes siguen siendo movimientos de tipo conteo con
-/// <c>Reference = Code</c>. Aquí no se repite el saldo: se guarda qué se vio.
-/// </para>
-/// </remarks>
 public class SupplyCount
 {
     public Guid Id { get; set; }
@@ -47,10 +35,6 @@ public class SupplyCount
 /// <summary>
 /// Una partida revisada, con lo que decía el sistema y lo que se contó.
 /// </summary>
-/// <remarks>
-/// Copia nombre, SKU, medida, ubicación y costo: el conteo tiene que poder
-/// reimprimirse igual aunque el insumo se renombre o cambie de bodega.
-/// </remarks>
 public class SupplyCountLine
 {
     public Guid Id { get; set; }

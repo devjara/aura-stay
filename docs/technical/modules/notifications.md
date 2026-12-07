@@ -1,0 +1,266 @@
+# Notificaciones y campana · notas técnicas
+
+Notas técnicas del código del módulo. Lo que hace la pantalla y sus reglas de negocio están en [la referencia funcional](../../modules/notifications.md).
+
+En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqués, las advertencias y los detalles de implementación están aquí, ordenados por archivo y por el miembro al que acompañan.
+
+## Código
+
+### [`Features/Notifications/Center/Models/NotificationViews.cs`](../../../src/AuraStay.Web/Features/Notifications/Center/Models/NotificationViews.cs)
+
+#### `AlertCard.RelatedId`
+
+
+Es `Notification.RelatedEntityId`, que ya se guardaba y no se proyectaba. No se enseña —para eso está `Code`, el folio—; sirve para que `Destination` abra el registro exacto.
+
+#### `AlertCard.IsOverbooking`
+
+
+El título permite distinguir ambos avisos con el contrato actual.
+
+### [`Features/Notifications/Center/NotificationCenter.razor`](../../../src/AuraStay.Web/Features/Notifications/Center/NotificationCenter.razor)
+
+En `private IReadOnlyList<AlertCard> _alerts = [];`:
+
+Lee y escribe en notify.* y envía los webhooks de verdad. El mock de
+Codex sigue como fuente de la semilla y banco de pruebas.
+
+En `private async Task RunAsync(Func<Task> action, string success) { try { await action(); await RefreshAsync()...`:
+
+Se recarga también tras un fallo: un reintento fallido escribe igual un
+intento más, y sin recargar el historial seguiría enseñando el anterior.
+
+En `private void ShowDestination(AlertCard alert) => Nav.NavigateTo(alert.Destination);`:
+
+Ya hay a dónde ir: las rutas del catálogo son pantallas que existen.
+
+### [`Features/Notifications/Center/Services/NotificationCatalog.cs`](../../../src/AuraStay.Web/Features/Notifications/Center/Services/NotificationCatalog.cs)
+
+#### `EventDefinition`
+
+
+**Parámetro `SampleCode`:** Folio de ejemplo para la prueba y la vista previa del JSON.
+
+**Parámetro `Priority`:** Con qué prioridad entra al panel. Es del evento, no de cada alerta.
+
+#### `NotificationCatalog`
+
+
+**Es código y no una tabla**, porque cada evento existe solo si hay un punto del programa que lo dispara. Una fila nueva en la base no haría que nadie lo emitiera. Lo que sí es de cada propiedad —qué canales tiene encendidos— vive en `notify.EventRules`.
+
+Los canales de aquí son los **valores por defecto**: los que ve una propiedad que todavía no ha tocado esa regla. Lo usan el mock, el servicio y la semilla, para que no haya tres listas que acaben discrepando.
+
+La prioridad sale del evento y no se guarda por alerta: un error de iCal siempre pide acción y una unidad lista nunca la pide.
+
+#### `NotificationCatalog.Events`
+
+En `Define("guestcare.message_received", "Mensaje nuevo del huésped", "Atención al huésped", "Atención al huésp...`:
+
+El texto del huésped nunca viaja en estos dos eventos: el aviso dice
+la unidad y el folio, y el hilo se lee en la pantalla. Copiarlo aquí
+lo sacaría de las reglas de retención del chat (`guestcarechat.md`,
+sección 2).
+
+El webhook llega apagado a propósito: estos dos eventos se emiten
+dentro de la petición del huésped, así que encenderlo hace que su
+mensaje espere al POST (hasta WebhookSender.Timeout, 5 s).
+
+### [`Features/Notifications/Center/Services/NotificationCenterMockService.cs`](../../../src/AuraStay.Web/Features/Notifications/Center/Services/NotificationCenterMockService.cs)
+
+#### `NotificationCenterMockService`
+
+
+Ya no la sirve: la pantalla lee de `NotificationCenterService`. Sigue existiendo como **fuente de la semilla** y banco de pruebas. Los eventos salen de `NotificationCatalog` y la validación de endpoints de `NotificationRules`, compartidos con el servicio real.
+
+#### `NotificationCenterMockService.NotificationCenterMockService()`
+
+En `AddAlert("Mensaje del huésped · Cabaña Marea", "Cabaña Marea escribió en el chat. El mensaje está en Atenci...`:
+
+Los dos del chat del huésped nombran la unidad y el folio, y mandan
+al hilo: lo que escribió el huésped no se copia aquí.
+
+### [`Features/Notifications/Center/Services/NotificationCenterService.cs`](../../../src/AuraStay.Web/Features/Notifications/Center/Services/NotificationCenterService.cs)
+
+#### `NotificationCenterService`
+
+
+**Misma superficie pública que `NotificationCenterMockService`**. Lo que cambia es que ya nada está simulado salvo lo que se dice:
+
+- **Panel:** filas `in_app` de `notify.Notifications`.
+- **Webhooks:** POST firmado de verdad, vía `WebhookSender`, y el resultado real queda en `notify.WebhookDeliveries`.
+- **Correo:** se encola como fila `email` en estado `pending`. **No hay emisor de correo todavía**: la fila espera a que lo haya, y la pantalla lo dice.
+
+Ningún evento de los demás módulos se dispara todavía desde aquí: lo único que emite eventos hoy es el botón «Probar». Conectar cada módulo con `PublishAsync` es el paso siguiente.
+
+#### `NotificationCenterService.GetAlertsAsync()`
+
+#### `NotificationCenterService.GetRulesAsync()`
+
+
+Lo usa quien emite un evento sin sesión de personal: el portal del huésped no la tiene, así que la propiedad la pone quien llama y la consulta salta los filtros globales.
+
+En `Panel = row?.PanelEnabled ?? e.Panel,`:
+
+Sin fila, los canales por defecto del catálogo.
+
+#### `NotificationCenterService.GetBellAsync()`
+
+
+Es lo que pide la campana de la barra superior, que se relee a menudo: trae solo las filas que caben en el menú y cuenta las demás en la base, en vez de traerlas todas para contarlas aquí.
+
+`events` acota la campana a unos eventos. Lo usa quien puede ver Atención al huésped pero no el centro de notificaciones: oye lo que el huésped pide sin que se le enseñen los avisos de los módulos que no le toca ver. `null` es la campana completa.
+
+**Contexto propio y no el del circuito.** La campana vive en el layout y relee cuando le toca a ella, no cuando la pantalla termina: con el contexto compartido las dos consultas se cruzaban y EF cortaba la segunda. Ver `BellContextAsync`.
+
+En `var scoped = bell.Notifications.Where(n => n.Channel == NotifyChannel.InApp);`:
+
+El filtro se añade en C# y no dentro de la expresión: así la consulta
+sin acotar no arrastra una comparación con null que traducir.
+
+#### `NotificationCenterService.SetReadAsync()`
+
+
+Con contexto propio, porque también lo llama la campana del layout mientras la pantalla de debajo está consultando lo suyo.
+
+#### `NotificationCenterService.MarkAllReadAsync()`
+
+
+`events` acota igual que en `GetBellAsync`: quien solo ve los avisos del chat no puede marcar leído lo que no ve.
+
+En `var scoped = bell.Notifications.Where(n => n.Channel == NotifyChannel.InApp && n.ReadAtUtc == null);`:
+
+ExecuteUpdate y no cargar las filas: puede haber cientos, y aquí no
+hay interceptor ni regla que necesite verlas una a una.
+
+#### `NotificationCenterService.BellContextAsync()`
+
+
+`AppDbContext` es *scoped*, y en Blazor Server eso es uno por circuito: el mismo para la pantalla y para la campana del layout. Como la campana relee sola —al abrir, cada 60 s y cuando el huésped escribe—, caía en medio de una consulta de la pantalla y EF cortaba con *«A second operation was started on this context instance»*. La campana capturaba el error y se quedaba con el contador viejo.
+
+La fábrica es *scoped*, así que lo que crea sigue viendo el `ITenantContext` del circuito y los filtros por propiedad siguen en pie. **Un ámbito nuevo no serviría:** sin el `PrincipalAccessor` del circuito la propiedad sale `null` y los filtros devuelven cero filas sin un solo error.
+
+#### `NotificationCenterService.SetRuleChannelAsync()`
+
+En `row = new E.EventRule`:
+
+La primera vez que se toca, la fila nace con los valores por
+defecto y luego se aplica el cambio: así no se apagan de golpe
+los otros dos canales.
+
+#### `NotificationCenterService.TestRuleAsync()`
+
+
+**Devuelve:** A cuántos webhooks se envió.
+
+#### `NotificationCenterService.PublishAsync()`
+
+
+Es la puerta por la que entran los demás módulos. La propiedad se dice a mano porque quien emite puede no tener sesión de personal: el primero en usarla es el chat del huésped, que nace en un circuito anónimo.
+
+**Un evento apagado no es un error.** Si la propiedad no quiere ese aviso, no se escribe nada y devuelve cero.
+
+**Devuelve:** A cuántos webhooks se envió.
+
+#### `NotificationCenterService.SetEndpointActiveAsync()`
+
+#### `NotificationCenterService.SaveEndpointAsync()`
+
+En `row.LastHttpStatus = null;`:
+
+Otro destino: lo que respondió el anterior ya no dice nada.
+
+En `foreach (var gone in row.Subscriptions.Where(s => !clean.Events.Contains(s.EventType)).ToList())`:
+
+Diferencia y no «vaciar y volver a llenar»: la clave es (endpoint,
+evento), y borrar y añadir la misma clave en un solo guardado choca
+con la identidad que EF ya tiene rastreada.
+
+#### `NotificationCenterService.ProbeDraftAsync()`
+
+
+Envía un `ping` firmado con el secreto del formulario y **no lo registra**: el endpoint aún no existe, y su historial no puede empezar antes que él.
+
+#### `NotificationCenterService.TestConnectionsAsync()`
+
+
+**Devuelve:** Cuántos respondieron bien.
+
+#### `NotificationCenterService.RetryAsync()`
+
+
+Se reescribe la misma fila y no se crea otra: el historial enseña un envío con varios intentos, que es lo que pasó. Si vuelve a fallar, queda fallida con un intento más.
+
+#### `NotificationCenterService.PropertyId`
+
+#### `NotificationCenterService.ReadSecret()`
+
+
+Vacío y no una excepción: la pantalla tiene que poder abrir el endpoint para generarle uno nuevo. Un envío con secreto vacío lleva una firma que n8n rechazará, que es lo correcto.
+
+#### `NotificationCenterService.OrderLinksAsync()`
+
+
+El aviso guarda el folio `SRV-…` en `ReferenceCode` desde que nació, y el folio es único por propiedad: no hace falta otra columna. Una consulta para toda la lista, no una por aviso. Un pedido que ya no exista se queda sin enlace y el aviso abre la pestaña, como antes.
+
+#### `NotificationCenterService.ToAlert()`
+
+En `Destination = GuestCareAlerts.Destination(row.EventType, e?.Destination ?? "/", row.RelatedEntityId,`:
+
+El aviso del chat abre el hilo de esa estancia; los demás, por
+ahora, su pantalla. Ver `GuestCareAlerts.Destination`.
+
+En `Priority = isTest ? AlertPriority.Informational : e?.Priority ?? AlertPriority.Operational,`:
+
+Una prueba nunca pide acción, aunque el evento real sí la pida.
+
+### [`Features/Notifications/Center/Services/NotificationRules.cs`](../../../src/AuraStay.Web/Features/Notifications/Center/Services/NotificationRules.cs)
+
+#### `NotificationRules`
+
+
+Mismo motivo que `LostPropertyRules`: escritas una sola vez, las pruebas del mock cubren también lo que se ejecuta contra la base.
+
+#### `NotificationRules.NormalizeEndpoint()`
+
+
+**Devuelve:** Una copia saneada; el borrador del formulario no se toca.
+
+#### `NotificationRules.ValidateEndpoint()`
+
+
+Que el destino no sea una dirección interna **no se comprueba aquí** sino al conectar (`WebhookSender`): un nombre que hoy resuelve a una IP pública puede resolver mañana a `127.0.0.1`, y solo el momento de abrir el socket dice la verdad.
+
+#### `NotificationRules.Sign()`
+
+
+Se firma el cuerpo tal como sale, byte a byte. Si el receptor re-serializa el JSON antes de comprobarla, la firma no cuadrará aunque el contenido sea el mismo.
+
+### [`Features/Notifications/Center/Services/WebhookSender.cs`](../../../src/AuraStay.Web/Features/Notifications/Center/Services/WebhookSender.cs)
+
+#### `WebhookSender`
+
+
+**Nunca lanza.** Un webhook caído es un resultado, no una excepción: devuelve `HttpStatus = 0` con el motivo, y quien llama lo guarda en el historial para poder reintentarlo.
+
+**Solo conecta con direcciones públicas.** Quien da de alta el endpoint escribe la URL, y sin esta barrera podría apuntar el servidor contra `localhost`, la red interna del hotel o los metadatos de la nube (`169.254.169.254`). La comprobación se hace en `ConnectPublicOnlyAsync`, **al abrir el socket** y con la IP ya resuelta: comprobar el nombre antes de enviar dejaría la puerta abierta a un DNS que cambia de respuesta entre la comprobación y la conexión. Por lo mismo, las redirecciones están desactivadas.
+
+#### `WebhookSender.SendAsync()`
+
+En `var reason = ex switch`:
+
+HttpClient envuelve lo que lanza el ConnectCallback en una
+HttpRequestException: el bloqueo llega como excepción interna.
+
+#### `WebhookSender.ConnectPublicOnlyAsync()`
+
+
+Se enchufa como `ConnectCallback` del `SocketsHttpHandler`.
+
+#### `WebhookSender.IsPublic()`
+
+
+Rechaza loopback, redes privadas (10/8, 172.16/12, 192.168/16), CGNAT (100.64/10), enlace local (169.254/16, donde viven los metadatos de la nube), multidifusión y sus equivalentes IPv6. Un n8n en la red local del hotel queda fuera a propósito: se publica con su dominio HTTPS.
+
+En `|| (first & 0xFE) == 0xFC);`:
+
+fc00::/7, direcciones locales únicas

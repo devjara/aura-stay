@@ -17,18 +17,12 @@ public static class BrandRules
     /// <summary>
     /// El contraste mínimo con el blanco (WCAG AA para texto normal).
     /// </summary>
-    /// <remarks>
-    /// El primario hace de fondo de los botones, con letra blanca, y de color
-    /// de los enlaces sobre fondo blanco. El contraste entre dos colores es el
-    /// mismo en los dos sentidos, así que una sola cuenta cubre los dos usos.
-    /// </remarks>
     public const double MinContrast = 4.5;
 
     /// <summary>
     /// Lleva un color a <c>#RRGGBB</c> en mayúsculas. Acepta <c>#abc</c>,
     /// <c>#aabbcc</c> y lo mismo sin almohadilla. Vacío es «sin color propio».
     /// </summary>
-    /// <returns><c>false</c> si no es un color.</returns>
     public static bool TryNormalizeColor(string? input, out string? color)
     {
         color = null;
@@ -71,11 +65,6 @@ public static class BrandRules
     /// El mismo tono, oscurecido lo justo para que se lea. Si ya se lee,
     /// devuelve el mismo color.
     /// </summary>
-    /// <remarks>
-    /// Es la salida para el caso de siempre: el negocio quiere su amarillo y
-    /// los botones con letra blanca no se leen. La pantalla lo ofrece como
-    /// sugerencia; elegirlo o no es del negocio.
-    /// </remarks>
     public static string ReadableShade(string color) => ShadeWithContrast(color, MinContrast);
 
     /// <summary>

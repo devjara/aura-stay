@@ -9,34 +9,8 @@
 @inject AccessGrantCache Grants
 @inject PrincipalAccessor Principal
 
-@*
-    Vista de Restaurantes y menús (Features/Restaurant/Menus).
-
-    Primera vista del módulo Restaurante, y la primera entrada que sale de
-    `type: "empty"` fuera de Hospitality y Eventos.
-
-    Dos pestañas, porque son dos trabajos con ritmos distintos: los centros de
-    consumo y sus horarios se tocan por temporada, y la carta se toca cada
-    mañana para marcar lo que se agotó.
-
-    ─────────────────────────────────────────────────────────────────────
-    Las dos pestañas leen y escriben SQL desde el 4 de diciembre de 2026
-    (MenuService): `restaurant.Restaurants`, `RestaurantSchedules`, `Dishes` y
-    `DishDietTags`. Hasta entonces eran maqueta, y lo eran las dos a la vez
-    para que apagar un restaurante y agotar un platillo no se comportaran
-    distinto.
-
-    El alcance es el de V1 a propósito: nada de comandas, POS, recetas con
-    gramajes, inventarios de insumos, mermas ni facturación por consumo.
-    ─────────────────────────────────────────────────────────────────────
-
-    Igual que en las otras vistas, esta página es el único punto que habla con
-    el servicio y los hijos son presentacionales.
-*@
-
 <PageTitle>Restaurantes y menús · AuraStay</PageTitle>
 
-<!-- Start::page-header -->
 <div class="page-header-breadcrumb mb-3">
     <div class="d-flex align-center justify-content-between flex-wrap gap-2">
         <div>
@@ -62,7 +36,6 @@
         </div>
     </div>
 </div>
-<!-- End::page-header -->
 
 @if (_banner is { } banner)
 {
@@ -93,7 +66,6 @@
     </div>
 }
 
-@* ═══════════════ 1. Centros de consumo ═══════════════ *@
 else if (_tab == MenuTab.Venues)
 {
     <VenueFilterBar Filter="_venueFilter" FilterChanged="OnVenueFilterChanged" />
@@ -117,10 +89,8 @@ else if (_tab == MenuTab.Venues)
     }
 }
 
-@* ═══════════════ 2. Carta digital ═══════════════ *@
 else if (SelectedVenue is { } selected)
 {
-    <!-- Cabecera contextual de la carta -->
     <div class="card custom-card mb-3">
         <div class="card-body py-3">
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
@@ -146,8 +116,6 @@ else if (SelectedVenue is { } selected)
 
                 <div class="d-flex align-items-center gap-2 flex-wrap">
 
-                    @* El estado del PDF en la cabecera y no en un menú: es lo
-                       que recepción pregunta cuando el huésped pide la carta. *@
                     @if (selected.MenuPdfUrl is { Length: > 0 } pdf)
                     {
                         <a class="btn btn-sm btn-light" href="@pdf" target="_blank" rel="noopener">
@@ -161,8 +129,6 @@ else if (SelectedVenue is { } selected)
                         </span>
                     }
 
-                    @* El selector de archivo va dentro de la etiqueta: el botón
-                       visible es la etiqueta, y el input real queda oculto. *@
                     <label class="btn btn-sm btn-primary-light mb-0 @(_uploadingPdf || !_canEdit ? "disabled" : "")"
                            for="mn-pdf-upload">
                         @if (_uploadingPdf)
@@ -275,11 +241,6 @@ else
     /// <summary>
     /// Cuántos platillos tiene cada centro.
     /// </summary>
-    /// <remarks>
-    /// Se calcula una vez por recarga y se le pasa hecho a la tabla y a las
-    /// tarjetas: contar dentro del bucle de filas recorrería la carta entera
-    /// una vez por restaurante.
-    /// </remarks>
     private IReadOnlyDictionary<Guid, int> _dishCounts = new Dictionary<Guid, int>();
 
     private VenueFilter _venueFilter = new();
@@ -318,18 +279,10 @@ else
     /// <summary>
     /// Vuelve a leerlo todo: centros, carta del seleccionado e indicadores.
     /// </summary>
-    /// <remarks>
-    /// Una sola recarga para las dos pestañas y no una por cada una. Apagar un
-    /// restaurante cambia la capacidad total, y borrarlo se lleva su carta por
-    /// delante: refrescar media pantalla dejaría la otra media con cifras de
-    /// antes, que es exactamente el fallo que la bitácora persigue.
-    /// </remarks>
     private async Task ReloadAsync()
     {
         _venues = await Store.VenuesAsync();
 
-        // Si el seleccionado ya no existe —se acaba de borrar— se cae al
-        // primero en vez de dejar la pestaña de carta en blanco.
         if (_venues.All(v => v.Id != _selectedVenueId))
             _selectedVenueId = _venues.Count > 0 ? _venues[0].Id : Guid.Empty;
 
@@ -360,8 +313,6 @@ else
         _banner = new Banner(okMessage, "success", "ti ti-circle-check");
         return null;
     }
-
-    // ───────────────────────── PDF de la carta ─────────────────────────
 
     private bool _uploadingPdf;
 
@@ -415,8 +366,6 @@ else
         finally { _removingPdf = false; }
     }
 
-    // ───────────────────────── Filtros y pestañas ─────────────────────────
-
     private void OnVenueFilterChanged(VenueFilter filter) => _venueFilter = filter;
 
     private void OnDishFilterChanged(DishFilter filter) => _dishFilter = filter;
@@ -428,9 +377,6 @@ else
     {
         _selectedVenueId = venue.Id;
 
-        // El filtro de la carta se limpia al cambiar de restaurante: un
-        // «Agotados hoy» heredado del anterior haría que la carta nueva
-        // pareciera vacía.
         _dishFilter = new DishFilter();
         _dishes = await Store.DishesAsync(venue.Id);
         _tab = MenuTab.Menu;
@@ -445,8 +391,6 @@ else
         _dishFilter = new DishFilter();
         _dishes = await Store.DishesAsync(id);
     }
-
-    // ───────────────────────── Centros ─────────────────────────
 
     private void OpenNewVenue()
     {
@@ -477,14 +421,6 @@ else
     /// <summary>
     /// Guarda el centro y, si entró, cierra el modal.
     /// </summary>
-    /// <remarks>
-    /// <b>El <c>StateHasChanged</c> del final no sobra.</b> El modal llama a
-    /// esto por un <c>Func&lt;&gt;</c> y no por un <c>EventCallback</c>, y un
-    /// delegado suelto no repinta al padre: sin él, <c>_showVenueModal</c> se
-    /// pone a <c>false</c> pero nadie vuelve a pintar la página, así que el
-    /// modal se queda abierto encima de una lista que ya se actualizó. Es lo
-    /// mismo que hace la pantalla de Servicios premium al cerrar el suyo.
-    /// </remarks>
     private async Task<string?> SubmitVenueAsync(Venue venue)
     {
         var isNew = _editingVenue is null;
@@ -509,9 +445,6 @@ else
                 ? $"«{venue.Name}» vuelve a admitir reservas."
                 : $"«{venue.Name}» queda apagado y deja de admitir reservas.");
 
-        // Apagar un centro con el filtro en «Activos» lo saca de la lista. Se
-        // avisa, porque una fila que desaparece sin explicación parece un
-        // borrado: es el mismo aviso que da Servicios premium.
         if (_venueFilter.Scope == VenueScope.Active && !active)
             _banner = new Banner(
                 $"«{venue.Name}» queda apagado y sale de la lista: el filtro está en «Activos».",
@@ -523,8 +456,6 @@ else
         await AfterWriteAsync(
             await Store.DeleteVenueAsync(venue.Id),
             $"«{venue.Name}» y su carta quedaron fuera de la lista.");
-
-    // ───────────────────────── Platillos ─────────────────────────
 
     private void OpenNewDish()
     {
@@ -553,9 +484,6 @@ else
         {
             _showDishModal = false;
 
-            // Guardar un platillo moviéndolo de restaurante lo saca de la
-            // carta abierta. Se sigue al platillo en vez de dejar al usuario
-            // buscándolo: es lo que acaba de hacer.
             if (dish.VenueId != _selectedVenueId)
             {
                 _selectedVenueId = dish.VenueId;
@@ -567,8 +495,6 @@ else
             }
         }
 
-        // Como en SubmitVenueAsync: el modal llama por Func<>, que no repinta
-        // al padre, y sin esto se quedaría abierto sobre la carta ya recargada.
         StateHasChanged();
         return error;
     }

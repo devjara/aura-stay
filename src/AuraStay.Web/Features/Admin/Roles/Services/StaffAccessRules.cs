@@ -65,23 +65,12 @@ public static partial class StaffAccessRules
     /// <summary>
     /// Quién no se puede suspender, degradar ni borrar.
     /// </summary>
-    /// <remarks>
-    /// El mock tenía un «propietario» fijo. Aquí la regla es la que de verdad
-    /// importa: <b>nadie se quita el acceso a sí mismo</b>, y <b>la propiedad no
-    /// se queda sin ningún administrador activo</b>. Lo segundo dejaría la
-    /// pantalla de Usuarios cerrada para todos.
-    /// </remarks>
     public static bool IsProtected(bool isCurrent, bool isAdmin, bool isActive, int activeAdmins) =>
         isCurrent || (isAdmin && isActive && activeAdmins <= 1);
 
     /// <summary>
     /// Una contraseña temporal que cumple <see cref="PasswordPolicy"/>: <c>kT7m-Qp3x-R9vw-Hc4n</c>.
     /// </summary>
-    /// <remarks>
-    /// Sin caracteres que se confundan al dictarla (0/O, 1/l/I). Se enseña una
-    /// sola vez a quien la genera, que se la entrega a la persona: no hay
-    /// emisor de correo para mandarla.
-    /// </remarks>
     public static string TemporaryPassword()
     {
         const string alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";

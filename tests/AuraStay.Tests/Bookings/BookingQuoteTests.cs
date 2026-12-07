@@ -9,20 +9,6 @@ namespace AuraStay.Tests.Bookings;
 /// Que el alta cotice con las reglas de tarifa, y que la reserva que se guarda
 /// valga lo mismo que la cotización que se aceptó.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Son dos cuentas distintas y tienen que dar lo mismo: <c>BookingQuoteEngine</c>
-/// cotiza noche a noche para el modal, y el modelo <see cref="Booking"/>
-/// recalcula el folio a partir de subtotal, noches y porcentajes. Desde que
-/// <c>BookingService</c> escribe esos importes en <c>core.Bookings</c>, la
-/// diferencia se convierte en lo que se le cobra al huésped.
-/// </para>
-/// <para>
-/// Esto ya cazó un fallo real: el borrador llevaba el porcentaje del cupón pero
-/// no el de estancia larga. Y antes el motor era un <c>PricingEngineMock</c> con
-/// un +25 % fijo de fin de semana que no miraba las reglas.
-/// </para>
-/// </remarks>
 public class BookingQuoteTests
 {
     private static readonly Unit Loft = new("Loft Salina", "Loft", 1_700m, MaxAdults: 2);
@@ -71,8 +57,6 @@ public class BookingQuoteTests
         IReadOnlyList<BookingAddon>? addons = null, decimal taxRate = 0.16m, LongStayPolicy? longStay = null) =>
         BookingQuoteEngine.Quote(rules, Loft, Monday, Monday.AddDays(nights), addons ?? [], couponPercent, taxRate,
             longStay ?? LongStayPolicy.Legacy);
-
-    // ─────────────────────────────── las reglas ───────────────────────────────
 
     /// <summary>Sin reglas, todas las noches a tarifa base y así anotadas.</summary>
     [Fact]
@@ -142,8 +126,6 @@ public class BookingQuoteTests
 
         Assert.All(Quote(rules, 2).NightRates, n => Assert.Equal(BookingQuoteEngine.BaseRateName, n.RuleName));
     }
-
-    // ─────────────────────── la reserva vale lo cotizado ──────────────────────
 
     [Theory]
     [InlineData(2, null)]
@@ -248,11 +230,6 @@ public class BookingQuoteTests
     /// <summary>
     /// El borrador tal y como lo compone <c>NewBookingModal.SubmitAsync</c>.
     /// </summary>
-    /// <remarks>
-    /// Los importes los pone <see cref="BookingPricing.WithQuote"/>, que es
-    /// <b>la misma llamada que hace el modal</b>. Con una copia del constructor
-    /// del modal, el día que allí se olvidara un campo esto seguiría en verde.
-    /// </remarks>
     private static Booking CreateDraft(
         int nights,
         IReadOnlyList<BookingAddon> addons,

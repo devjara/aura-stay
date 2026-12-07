@@ -5,7 +5,6 @@
 @inject PublicMenuReader Reader
 @inject AuraStay.Web.Features.Configuration.Appearance.Services.BrandingCache BrandCache
 
-@* Carta estática: categorías, horarios y PDF funcionan también sin JavaScript. *@
 <PageTitle>@(_menu?.Venue.Name ?? "Carta") · AuraStay</PageTitle>
 
 <main id="public-menu" class="public-menu-page public-menu-page--restaurant" style="@BrandStyle" data-property-brand="@(_brand.PrimaryRgb is not null ? "true" : null)">

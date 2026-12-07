@@ -27,10 +27,6 @@ public sealed record ChatVerdict(string? Body, ChatRejection Rejection, string? 
     /// <summary>
     /// Si el rechazo cuenta como basura.
     /// </summary>
-    /// <remarks>
-    /// Tres de estos seguidos ponen la estancia en pausa (<see cref="ChatThrottle"/>).
-    /// Un mensaje vacío o repetido no cuenta: puede ser un doble toque.
-    /// </remarks>
     public bool IsJunk => Rejection is ChatRejection.NoContent or ChatRejection.TooManyLinks
         or ChatRejection.Repetitive or ChatRejection.Gibberish;
 }
@@ -38,34 +34,6 @@ public sealed record ChatVerdict(string? Body, ChatRejection Rejection, string? 
 /// <summary>
 /// Decide si lo que escribe el huésped es una petición o texto basura.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Heurísticas locales, sin servicios externos.</b> El chat corre en la red
-/// del hotel y tiene que funcionar sin internet. Por eso no hay un modelo de
-/// lenguaje, sino reglas baratas y explicables:
-/// </para>
-/// <list type="bullet">
-/// <item>Vacío, o solo espacios e invisibles.</item>
-/// <item>Sin una sola letra, cifra o emoji: «....», «???».</item>
-/// <item>Más de <see cref="MaxLinks"/> enlace: lo típico del spam.</item>
-/// <item>Repetitivo: «jajajajajaja», «hola hola hola hola».</item>
-/// <item>Tecleo al azar: «asdfgh», «sdkjfhskdjf», cinco consonantes seguidas.</item>
-/// <item>Repetido: el mismo texto que el huésped ya mandó hace poco.</item>
-/// </list>
-/// <para>
-/// Las tiradas de un mismo carácter se recortan a tres («Holaaaaaa» queda
-/// «Holaaa»), salvo las cifras, para que «1000000» no cambie de valor.
-/// </para>
-/// <para>
-/// <b>Se equivoca a favor del huésped.</b> Una frase con una palabra rara
-/// pasa: para ser basura, lo raro tiene que ser la mayor parte del texto. Es
-/// preferible colar un mensaje tonto que rechazar una petición real.
-/// </para>
-/// <para>
-/// Al personal solo se le aplican las dos primeras reglas: sus respuestas
-/// rápidas se repiten a propósito.
-/// </para>
-/// </remarks>
 public static partial class ChatContentFilter
 {
     public const int MaxLinks = 1;
@@ -105,8 +73,6 @@ public static partial class ChatContentFilter
     }
 
     private static ChatVerdict Reject(ChatRejection rejection, string reason) => new(null, rejection, reason);
-
-    // ──────────────────────────────── reglas ─────────────────────────────────
 
     /// <summary>Recorta a tres las tiradas de un mismo carácter, salvo cifras.</summary>
     public static string CollapseRuns(string text)
@@ -180,7 +146,6 @@ public static partial class ChatContentFilter
     public static string Fingerprint(string text) =>
         new([.. Fold(text).Where(char.IsLetterOrDigit)]);
 
-    // Minúsculas y sin tildes: «Canción» y «cancion» son la misma palabra.
     private static string Fold(string text)
     {
         var decomposed = text.ToLowerInvariant().Normalize(NormalizationForm.FormD);

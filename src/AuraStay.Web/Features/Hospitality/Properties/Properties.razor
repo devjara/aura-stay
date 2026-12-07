@@ -7,27 +7,8 @@
 @inject PropertyService Store
 @inject BookingService Bookings
 
-@*
-    Vista de Propiedad (Features/Hospitality/Properties).
-
-    Novena vista del módulo, y la primera que no administra una lista: es la
-    única fila de core.Properties, la de la sesión. Por eso no hay tabla, ni
-    filtros, ni KPIs —no hay nada que contar— y el formulario es la pantalla
-    entera, en dos columnas: 60% los campos, 40% el resumen de cómo queda.
-
-    Lo que esta pantalla cierra es un pendiente concreto: el impuesto, el
-    anticipo y el horario de la casa ya los leía el código de core.Properties,
-    pero no había ningún sitio donde cambiarlos salvo SQL a mano. El motor de
-    precios los dejaba tocar «solo para esa simulación» y lo decía en voz alta,
-    justo porque esta pantalla no existía.
-
-    Igual que en las otras vistas, esta página es el único punto que habla con
-    el servicio y el resumen es presentacional.
-*@
-
 <PageTitle>Propiedad · AuraStay</PageTitle>
 
-<!-- Start::page-header -->
 <div class="page-header-breadcrumb mb-3">
     <div class="d-flex align-center justify-content-between flex-wrap gap-2">
         <div>
@@ -49,7 +30,6 @@
         </div>
     </div>
 </div>
-<!-- End::page-header -->
 
 @if (_banner is { } banner)
 {
@@ -72,9 +52,6 @@
 }
 else if (_form is null)
 {
-    @* Sin propiedad en la sesión no se inventan valores por defecto: se
-       enseñarían dentro de un formulario, y guardarlos escribiría un dato
-       inventado encima del real. *@
     <div class="card custom-card">
         <div class="card-body text-center py-5">
             <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
@@ -95,10 +72,8 @@ else
 
         <div class="row g-3">
 
-            <!-- ───────────── Columna izquierda: el formulario ───────────── -->
             <div class="col-xl-7">
 
-                <!-- Identidad -->
                 <div class="card custom-card">
                     <div class="card-header">
                         <div class="card-title fs-13">
@@ -153,11 +128,6 @@ else
 
                             <div class="col-md-4">
                                 <label class="form-label fs-12" for="pr-currency">Moneda base</label>
-                                @* La variable NO se puede llamar `code`: en
-                                   `value="@code"` Razor lo lee como la directiva
-                                   @code y rompe el fichero entero con tres
-                                   errores que señalan a otra parte. Misma familia
-                                   que el `P@Priority` de la pill de prioridad. *@
                                 <select id="pr-currency" class="form-select" value="@_form.Currency"
                                         @onchange="e => _form.Currency = e.Value?.ToString() ?? _form.Currency">
                                     @foreach (var currency in PropertyCurrencies.All)
@@ -182,10 +152,6 @@ else
                                 </select>
                             </div>
 
-                            @* Los tres de arriba se guardan y todavía no los lee
-                               nadie. Se dice aquí, pegado a los campos, además de
-                               en el resumen: quien los cambia está mirando esto,
-                               no la columna de al lado. *@
                             <div class="col-12">
                                 <span class="text-muted fs-11">
                                     <i class="ti ti-info-circle me-1"></i>
@@ -199,7 +165,6 @@ else
                     </div>
                 </div>
 
-                <!-- Operación -->
                 <div class="card custom-card mt-3">
                     <div class="card-header">
                         <div class="card-title fs-13">
@@ -312,7 +277,6 @@ else
                     </div>
                 </div>
 
-                <!-- Contacto -->
                 <div class="card custom-card mt-3">
                     <div class="card-header">
                         <div class="card-title fs-13">
@@ -351,10 +315,6 @@ else
                                            value="@_form.WhatsAppNumber"
                                            @onchange="OnWhatsAppNumberChanged" />
                                 </div>
-                                @* Solo dígitos y con el código de país delante: el
-                                   formato que wa.me exige. Guardar «+52 55 1234
-                                   5678» daría un enlace roto en las cuatro pieles,
-                                   que es donde nadie lo vería fallar. *@
                                 <span class="text-muted fs-11">
                                     Con código de país y solo dígitos, como lo pide
                                     <span class="font-monospace">wa.me</span>. México: 52 ·
@@ -386,7 +346,6 @@ else
                 </div>
             </div>
 
-            <!-- ───────────── Columna derecha: el resumen ───────────── -->
             <div class="col-xl-5">
                 <PropertySummaryCard Draft="_form.ToSettings(_saved!.Id)" />
             </div>
@@ -410,15 +369,8 @@ else
     /// <summary>
     /// Hay algo sin guardar.
     /// </summary>
-    /// <remarks>
-    /// Se compara el formulario entero contra lo guardado en vez de levantar
-    /// una bandera en cada <c>@onchange</c>: así, teclear un 17 y volver a
-    /// dejar el 16 apaga el botón, que es lo honesto. Con una bandera, la
-    /// pantalla seguiría ofreciendo guardar algo que ya no cambia nada.
-    /// </remarks>
     private bool IsDirty => _saved is { } saved && _form is { } form && !form.Matches(saved);
 
-    // Solo para no ofrecer lo que va a fallar: el servicio lo vuelve a comprobar al guardar.
     private bool _canEdit;
     private bool _canEditDiscount;
 
@@ -429,8 +381,6 @@ else
         _form = _saved is null ? null : PropertyForm.From(_saved);
         _loading = false;
     }
-
-    // ───────────────────────── Entradas ─────────────────────────
 
     private void OnNameChanged(string? name) => _form!.Name = name ?? "";
 
@@ -467,42 +417,17 @@ else
     /// Sube en cada salida de un campo numérico para forzar que Blazor lo
     /// vuelva a pintar.
     /// </summary>
-    /// <remarks>
-    /// Sin esto el recorte de <see cref="ClampPercent"/> se nota en el modelo
-    /// pero no en la pantalla: si el valor recortado coincide con el que ya
-    /// había —modelo en 0 y alguien teclea <c>-1</c>, o modelo en 100 y
-    /// teclea <c>99999</c>— Blazor no ve cambio en el atributo y deja la caja
-    /// con lo escrito. Queda un campo que enseña un número que el formulario
-    /// no tiene, y que al guardar manda otro.
-    ///
-    /// Sube <b>siempre</b> y no solo cuando hubo corrección, a propósito: es
-    /// la misma decisión que <c>SettleOccupancy</c> en el modal de alta.
-    /// Comparar el texto tecleado con el valor resultante obliga a adivinar
-    /// formatos —«16,0» y «16» son el mismo número— y repintar en la salida
-    /// del campo no cuesta nada ni interrumpe la escritura.
-    /// </remarks>
     private int _numberGeneration;
 
     /// <summary>
     /// Deja solo dígitos.
     /// </summary>
-    /// <remarks>
-    /// Se recorta al teclear y no al guardar porque el campo es el que enseña
-    /// el formato que <c>wa.me</c> necesita: pegar «+52 55 1234 5678» y verlo
-    /// quedar en <c>525512345678</c> explica la regla sin un párrafo.
-    /// </remarks>
     private void OnWhatsAppNumberChanged(ChangeEventArgs e) =>
         _form!.WhatsAppNumber = InputSanitizer.Digits(e.Value?.ToString(), 30);
 
     /// <summary>
     /// Un porcentaje válido, o el que había.
     /// </summary>
-    /// <remarks>
-    /// La columna es <c>decimal(5,2)</c>, así que tres dígitos enteros la
-    /// desbordan. Se recorta en vez de rechazarse para que un 1600 tecleado de
-    /// más no deje el campo en un estado que el servicio luego niegue sin que
-    /// se vea por qué.
-    /// </remarks>
     private void OnLongStayPercentChanged(ChangeEventArgs e)
     {
         _form!.LongStayPercent = Math.Min(50m, ClampPercent(e.Value?.ToString(), _form.LongStayPercent));
@@ -524,13 +449,6 @@ else
     /// <summary>
     /// Pasa un texto a identificador de URL.
     /// </summary>
-    /// <remarks>
-    /// Quita los acentos por descomposición Unicode en vez de con una tabla de
-    /// reemplazos: «Cabañas» tiene que dar <c>cabanas</c>, y una tabla escrita
-    /// a mano se queda corta en cuanto aparece una diéresis o una cedilla. La
-    /// eñe se descompone en <c>n</c> + tilde, y la tilde es una marca sin
-    /// espaciado, que es justo lo que se descarta.
-    /// </remarks>
     private static string Slugify(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
@@ -552,7 +470,6 @@ else
             }
             else if (!lastWasDash && builder.Length > 0)
             {
-                // Un solo guion por tanda de separadores, y ninguno al principio.
                 builder.Append('-');
                 lastWasDash = true;
             }
@@ -560,13 +477,8 @@ else
 
         var slug = builder.ToString().TrimEnd('-');
 
-        // El recorte va después del trim y vuelve a recortar: cortar a 100
-        // puede dejar un guion suelto al final, y «aura-cabanas-» no es el
-        // mismo identificador que el que se tecleó.
         return slug.Length <= 100 ? slug : slug[..100].TrimEnd('-');
     }
-
-    // ───────────────────────── Comandos ─────────────────────────
 
     private void Revert()
     {
@@ -594,10 +506,6 @@ else
         _saved = result.Settings!;
         _form = PropertyForm.From(_saved);
 
-        // El impuesto, la moneda y el horario los cachea BookingService una
-        // vez por circuito. Sin esto, cambiarlos aquí y volver a Reservaciones
-        // en la misma sesión seguiría cotizando con los valores viejos hasta
-        // cerrar el navegador, y no habría ningún error que lo delatara.
         Bookings.InvalidatePolicy();
 
         _banner = new Banner(
@@ -607,12 +515,6 @@ else
     /// <summary>
     /// Lo esencial de lo guardado, para la cinta.
     /// </summary>
-    /// <remarks>
-    /// Se repiten las cuatro cifras que cambian dinero y operación en vez de
-    /// un «guardado» a secas: es el acuse de que lo que se tecleó es lo que
-    /// quedó, y el campo que se cambió por error se ve aquí y no en la
-    /// siguiente reserva.
-    /// </remarks>
     private static string Describe(PropertySettings s) =>
         $"entrada {s.CheckInLabel}, salida {s.CheckOutLabel}, "
         + $"impuesto {s.TaxRatePercent.ToString("0.##", Money.Culture)}%, "

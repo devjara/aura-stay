@@ -2,9 +2,6 @@
 @using FlatpickrBlazor
 @using FlatpickrBlazor.Components
 
-@* Barra de filtros en una línea. No guarda estado: emite el filtro entero
-   hacia arriba y la página decide, como en el resto del panel. *@
-
 <div class="card custom-card mb-3">
     <div class="card-body py-3">
         <div class="row g-2 align-items-center">
@@ -17,9 +14,6 @@
                              ValueChanged="OnSearchChanged" />
             </div>
 
-            @* Navegador de fecha: un día atrás, la fecha, un día adelante y el
-               atajo a hoy. Las flechas son lo que más se usa en el pase de
-               turno, por eso van pegadas al selector y no en un menú. *@
             <div class="col-xl-3 col-md-6">
                 <div class="input-group input-group-sm">
                     <button type="button" class="btn btn-light"
@@ -28,15 +22,6 @@
                         <i class="ti ti-chevron-left"></i>
                     </button>
 
-                    @* El Flatpickr del tema, como en el resto del panel. El
-                       <input type="date"> nativo cambia de aspecto en cada
-                       navegador y en Chrome mete su propio icono de
-                       calendario, que aquí quedaba pegado a las flechas.
-
-                       Lleva @@key con el día: el control guarda su fecha por
-                       dentro, así que sin esto las flechas y el botón «Hoy»
-                       moverían la agenda pero dejarían la fecha vieja escrita
-                       en la caja. Es lo mismo que hace la hoja del día. *@
                     <Flatpickr class="form-control text-center"
                                placeholder="Elige el día"
                                aria-label="Fecha de la agenda"
@@ -134,11 +119,6 @@
     /// <summary>
     /// Rehace las opciones del calendario cuando cambia el día.
     /// </summary>
-    /// <remarks>
-    /// <c>DefaultDate</c> solo se lee al montar el control, por eso el
-    /// <c>@@key</c> de la plantilla lo vuelve a montar: las dos cosas van
-    /// juntas o la caja se queda en la fecha con la que nació.
-    /// </remarks>
     protected override void OnParametersSet() =>
         _dateOptions = new FlatpickrOptions
         {
@@ -161,18 +141,6 @@
     /// <summary>
     /// El calendario eligió día.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// La lista llega vacía cuando se borra la caja, y aceptar eso dejaría la
-    /// pantalla en el día cero sin que nadie lo pidiera.
-    /// </para>
-    /// <para>
-    /// <c>OnChange</c> de Flatpickr es un <c>Action</c> y no un
-    /// <c>EventCallback</c>, así que hay que volver al contexto del circuito a
-    /// mano para emitir y redibujar. Sin el <c>InvokeAsync</c> el filtro
-    /// cambia y la pantalla no se entera.
-    /// </para>
-    /// </remarks>
     private void OnDateChanged(List<DateTimeOffset> dates)
     {
         if (dates.Count == 0)

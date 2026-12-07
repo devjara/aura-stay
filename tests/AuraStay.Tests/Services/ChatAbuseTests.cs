@@ -13,8 +13,6 @@ public sealed class ChatAbuseTests
 {
     private static ChatVerdict Guest(string? text, params string[] recent) => ChatContentFilter.Inspect(text, ChatAuthor.Guest, recent);
 
-    // ──────────────────────────────── peticiones reales ──────────────────────
-
     [Theory]
     [InlineData("¿Me pueden traer dos toallas extra?")]
     [InlineData("La regadera no tiene agua caliente")]
@@ -35,8 +33,6 @@ public sealed class ChatAbuseTests
         var verdict = Guest(text);
         Assert.True(verdict.Accepted, $"«{text}» se rechazó: {verdict.Rejection}");
     }
-
-    // ──────────────────────────────── basura ─────────────────────────────────
 
     [Theory]
     [InlineData("   ", ChatRejection.Empty)]
@@ -84,8 +80,6 @@ public sealed class ChatAbuseTests
         Assert.Equal("1000000", ChatContentFilter.CollapseRuns("1000000"));
     }
 
-    // ──────────────────────────────── repetidos ──────────────────────────────
-
     /// <summary>El mismo texto, con otras mayúsculas, tildes o signos, es el mismo mensaje.</summary>
     [Fact]
     public void A_repeated_message_is_rejected_as_duplicate()
@@ -109,8 +103,6 @@ public sealed class ChatAbuseTests
         Assert.True(Guest("asdfghjkl").IsJunk);
         Assert.False(Guest("  ").IsJunk);
     }
-
-    // ──────────────────────────────── frenos ─────────────────────────────────
 
     private static (ChatThrottle Throttle, FakeTimeProvider Clock) Throttle()
     {

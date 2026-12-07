@@ -2,10 +2,5 @@
 @using AuraStay.Web.Features.Luggage.Storage.Models
 @using AuraStay.Web.Features.Luggage.Storage.Services
 
-@* LuggagePieceKind y StorageMoment son del dominio —se persisten— y se
-   importan sueltos, no el namespace entero: Common.Domain trae BookingStatus
-   y BookingSource con nombres que tambien existen en otros slices, y las dos
-   importaciones juntas dejarian varios nombres ambiguos. Misma precaucion que
-   en Reservas de mesa. *@
 @using LuggagePieceKind = AuraStay.Web.Common.Domain.LuggagePieceKind
 @using StorageMoment = AuraStay.Web.Common.Domain.StorageMoment

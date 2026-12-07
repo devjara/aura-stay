@@ -26,8 +26,6 @@
         if (_role.Length > 0 && Roles.All(x => x.Id.ToString() != _role)) { _role = ""; ResetPage(); }
         _page = Slice.Page;
     }
-    // Una cuenta puede no tener perfil (creada antes de esta pantalla): se
-    // pinta como «Sin perfil» en vez de romper la tabla.
     private static string ProtectedReason(StaffMemberRow member) => member.IsCurrent ? "No puedes suspender ni borrar tu propia cuenta" : "Es el único administrador activo de la propiedad";
     private static readonly RoleProfileCard NoRole = new() { Id = Guid.Empty, Name = "Sin perfil", Color = "secondary" };
     private RoleProfileCard RoleOf(StaffMemberRow member) => Roles.FirstOrDefault(x => x.Id == member.RoleId) ?? NoRole;

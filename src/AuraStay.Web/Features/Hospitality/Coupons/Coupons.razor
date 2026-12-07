@@ -1,31 +1,9 @@
-@* La ruta la reservaba el menú desde el principio con el nombre de la tabla,
-   core.PromoCodes; el slice lleva el de la vista, como RateRules o
-   ManualBlocks. Se respeta la ruta escrita en vez de cambiarla por gusto. *@
 @page "/hospitality/promo-codes"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
 @inject CouponService Store
 
-@*
-    Vista de Cupones (Features/Hospitality/Coupons).
-
-    Administra lo que el alta de reservas y el motor de precios solo consumen.
-    Lo que la pantalla tiene que dejar claro de un vistazo no es cuántos
-    cupones hay, sino cuáles se pueden canjear hoy: un cupón encendido puede
-    estar agotado, caducado o aún sin empezar, y las tres cosas se ven igual
-    en una lista que solo pinte el interruptor.
-
-    Va contra SQL Server desde el primer día, al revés que Reglas de tarifa o
-    Disponibilidad: la tabla core.PromoCodes existe con todas sus columnas
-    desde la migración inicial, así que un mock sería un almacén paralelo de
-    algo que ya está guardado.
-
-    Igual que en las otras vistas, esta página es el único punto que habla con
-    el servicio y los hijos son presentacionales.
-*@
-
 <PageTitle>Cupones · AuraStay</PageTitle>
 
-<!-- Start::page-header -->
 <div class="page-header-breadcrumb mb-3">
     <div class="d-flex align-center justify-content-between flex-wrap gap-2">
         <div>
@@ -50,7 +28,6 @@
         </div>
     </div>
 </div>
-<!-- End::page-header -->
 
 @if (_banner is { } banner)
 {
@@ -114,8 +91,6 @@ else
 
         _coupons = await Store.QueryAsync(_filter);
 
-        // Los KPIs se piden al servicio y no se calculan sobre _coupons:
-        // hablan del catálogo entero, no de lo que el filtro deja ver.
         _kpis = await Store.CalculateKpisAsync();
 
         _loading = false;
@@ -126,8 +101,6 @@ else
         _filter = filter;
         await ReloadAsync();
     }
-
-    // ── Modal ──
 
     private void OpenNew()
     {
@@ -153,26 +126,11 @@ else
     /// <summary>
     /// Cierra el modal sin soltar el cupón de origen.
     /// </summary>
-    /// <remarks>
-    /// El título y el botón se leen de los parámetros y el modal sigue
-    /// pintándose durante la animación de salida: anularlos aquí cambiaría el
-    /// encabezado a mitad del cierre, a la vista. Es el mismo fallo que ya
-    /// tuvieron el panel de detalle y Bloqueos manuales; se sueltan al abrir
-    /// el siguiente, que es cuando ya no estorban.
-    /// </remarks>
     private void CloseModal() => _showModal = false;
-
-    // ── Comandos ──
 
     /// <summary>
     /// Alta o edición. Devuelve el error que impide guardar, o <c>null</c>.
     /// </summary>
-    /// <remarks>
-    /// Llama a <c>StateHasChanged</c> a mano por lo mismo que las otras
-    /// pantallas: <c>OnSubmit</c> es un <c>Func&lt;,&gt;</c> —hace falta para
-    /// devolver el error dentro del modal— y Blazor no re-renderiza al volver
-    /// de uno.
-    /// </remarks>
     private async Task<string?> SubmitAsync(CouponDraft draft)
     {
         var result = _editing is { } editing
@@ -201,10 +159,6 @@ else
     /// <summary>
     /// Prende o apaga desde la fila.
     /// </summary>
-    /// <remarks>
-    /// Si el cupón se sale del filtro activo al cambiar, se avisa: la fila
-    /// desaparece de la tabla y sin explicación parecería que se ha borrado.
-    /// </remarks>
     private async Task ToggleActiveAsync((PromoCode Coupon, bool IsActive) args)
     {
         var updated = await Store.SetActiveAsync(args.Coupon.Id, args.IsActive);
@@ -240,11 +194,6 @@ else
     /// <summary>
     /// Lo esencial del cupón guardado, para la cinta.
     /// </summary>
-    /// <remarks>
-    /// Se repite el descuento y la vigencia en vez de un «guardado» a secas
-    /// porque es el acuse de que lo que se tecleó es lo que quedó: el campo
-    /// que se cambió por error se ve aquí, no al volver a abrir la fila.
-    /// </remarks>
     private static string Describe(PromoCode coupon) =>
         $"{coupon.DiscountLabel}, "
         + $"{coupon.MinNightsLabel.ToLowerInvariant()}, "

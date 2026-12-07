@@ -5,22 +5,6 @@
 @inject NavigationManager Nav
 @inject BrandQrService Qr
 
-@*
-    El código QR de la carta, para imprimir y poner en las mesas o en las
-    habitaciones.
-
-    Lo genera BrandQrService (sobre QRCoder), con el color y el logo del
-    negocio, en SVG: se ve nítido en pantalla y en la imprenta, y lleva el logo
-    dentro. Lleva a /menu/{id}, la carta pública que sirve esta
-    misma aplicación: estática, sin sesión, con los platillos disponibles hoy
-    según la base. La dirección se arma con la raíz del sitio que se está
-    usando, así que en producción el QR apunta al dominio de producción sin
-    configurar nada.
-
-    Un restaurante apagado también tiene QR —se imprime antes de abrir—, pero
-    el modal avisa que hoy llevaría a «carta no disponible».
-*@
-
 @if (_overlay.IsMounted && Venue is { } venue)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -123,8 +107,6 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        // Se genera una vez por restaurante: el QR no cambia mientras no
-        // cambie la dirección, y regenerarlo en cada render no aporta nada.
         if (Venue is { } venue && venue.Id != _rendered)
         {
             _rendered = venue.Id;

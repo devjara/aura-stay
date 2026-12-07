@@ -4,19 +4,6 @@
 @using AuraStay.Web.Common.Ui
 @using D = AuraStay.Web.Common.Domain
 
-@*
-    Alta, edición y duplicado de un cupón.
-
-    Mismo patrón de overlay que el resto de la app: clases de Bootstrap movidas
-    desde C# y OverlayAnimator secuenciando las fases.
-
-    Lo que distingue a este formulario: casi todo lo que se configura aquí es
-    dinero que se regala, y los errores son de dedo, no de concepto. De ahí el
-    aviso al pasar del 50 %, que el código se bloquee al editar, y el resumen
-    en una frase al pie —que es la única forma de ver si la combinación de seis
-    campos dice lo que uno creía.
-*@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -57,15 +44,11 @@
 
                         <div class="row g-3">
 
-                            <!-- Código -->
                             <div class="col-12">
                                 <label class="form-label fs-12" for="cp-code">Código promocional</label>
 
                                 @if (IsEditing)
                                 {
-                                    @* El código no se edita, y se dice por qué en vez
-                                       de dejar un campo gris sin explicación: ya está
-                                       impreso en anuncios y pegado en conversaciones. *@
                                     <input type="text" id="cp-code" class="form-control font-monospace"
                                            value="@_draft.Code" disabled />
                                     <span class="text-muted fs-11">
@@ -92,7 +75,6 @@
                                 }
                             </div>
 
-                            <!-- Descuento -->
                             <div class="col-6">
                                 <label class="form-label fs-12" for="cp-type">Tipo</label>
                                 <select id="cp-type" class="form-select" value="@_draft.Type"
@@ -125,8 +107,6 @@
 
                             @if (IsPercentage && _draft.Value > 50m)
                             {
-                                @* Un 70 % casi siempre es un 7 % con un dedo de más.
-                                   No se bloquea —hay campañas así— pero se pregunta. *@
                                 <div class="col-12">
                                     <div class="alert alert-warning py-2 fs-11 mb-0" role="alert">
                                         <i class="ti ti-alert-triangle me-1"></i>
@@ -136,25 +116,14 @@
                                 </div>
                             }
 
-                            @* Un solo control de rango con el Flatpickr del
-                               tema, como en Reglas de tarifa. Dos campos
-                               sueltos dejaban escribir un «hasta» anterior
-                               al «desde», que había que corregir a mano
-                               después; el rango no deja construir ese
-                               estado. *@
                             <div class="col-12">
                                 <label class="form-label fs-12" for="cp-range">Vigencia</label>
                                 <Flatpickr id="cp-range" class="form-control"
                                            placeholder="Primer y último día válido"
                                            Options="_rangeOptions" OnChange="OnRangeChanged" />
-                                @* Ya no hace falta el aviso de «la final no
-                                   puede ser anterior»: el control de rango
-                                   entrega siempre las dos fechas ordenadas,
-                                   así que ese estado no se puede construir. *@
                                 <span class="text-muted fs-11">Último día incluido.</span>
                             </div>
 
-                            <!-- Reglas de uso -->
                             <div class="col-6">
                                 <label class="form-label fs-12" for="cp-nights">Mínimo de noches</label>
                                 <input type="number" id="cp-nights" class="form-control"
@@ -192,7 +161,6 @@
                                 }
                             </div>
 
-                            <!-- Activo -->
                             <div class="col-12">
                                 <div class="form-check form-switch">
                                     <input class="form-check-input" type="checkbox" role="switch"
@@ -208,12 +176,7 @@
                                 </span>
                             </div>
 
-                            <!-- Resumen en vivo -->
                             <div class="col-12">
-                                @* Seis campos sueltos no se revisan; una frase sí. Es
-                                   lo último que se lee antes de guardar y donde se ve
-                                   que «mínimo 1 noche» y «hasta ayer» no era lo que
-                                   se quería decir. *@
                                 <div class="p-3 rounded bg-light">
                                     <span class="text-muted fs-11 d-block mb-1">Quedará así</span>
                                     <span class="fs-12">@Summary</span>
@@ -246,10 +209,6 @@
 
 @code {
     /// <summary>Caracteres del código generado. Sin I, O, 0 ni 1.</summary>
-    /// <remarks>
-    /// Un código de invitación se dicta por teléfono y se teclea a mano, así
-    /// que las parejas que se confunden al leerlas no entran en el alfabeto.
-    /// </remarks>
     private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     [Parameter]
@@ -270,13 +229,6 @@
     /// <summary>
     /// Guarda y devuelve el error si lo hubo.
     /// </summary>
-    /// <remarks>
-    /// Es un <c>Func&lt;,&gt;</c> y no un <c>EventCallback</c> porque tiene que
-    /// devolver algo: el código duplicado solo se descubre en la base, y el
-    /// aviso va dentro del modal, no detrás del backdrop. La contrapartida
-    /// conocida es que Blazor no re-renderiza al volver, así que la página
-    /// llama a <c>StateHasChanged</c> a mano.
-    /// </remarks>
     [Parameter]
     public Func<CouponDraft, Task<string?>>? OnSubmit { get; set; }
 
@@ -326,16 +278,12 @@
         _error = null;
         _saving = false;
 
-        // La fuente de los valores: el cupón editado, el duplicado, o nada.
         var source = Editing ?? Duplicating;
 
         if (source is { } coupon)
         {
             _draft = new CouponForm
             {
-                // Una copia nace sin código: el del original ya está ocupado
-                // por el índice único, y sugerir «VERANO26-COPIA» invitaría a
-                // dejarlo puesto.
                 Code = IsEditing ? coupon.Code : "",
                 Type = coupon.Type,
                 Value = coupon.Value,
@@ -354,9 +302,6 @@
         {
             ValidFrom = Today,
 
-            // Un mes de vigencia por defecto. Es lo que dura una campaña
-            // normal, y obliga a alargarla a propósito en vez de dejar un
-            // cupón abierto para siempre por no tocar el campo.
             ValidTo = Today.AddMonths(1)
         };
     }
@@ -364,11 +309,6 @@
     /// <summary>
     /// Arma el calendario con la vigencia que ya trae el borrador.
     /// </summary>
-    /// <remarks>
-    /// Se llama después de construir el borrador y no en cada render:
-    /// Flatpickr lee las opciones al inicializarse, así que rehacerlas
-    /// mientras el modal está abierto no cambiaría nada en pantalla.
-    /// </remarks>
     private void BuildRangeOptions() =>
         _rangeOptions = new FlatpickrOptions
         {
@@ -383,8 +323,6 @@
             ]
         };
 
-    // ───────────────────────── Entradas ─────────────────────────
-
     private void OnCodeInput(ChangeEventArgs e) =>
         _draft.Code = InputSanitizer.Code(e.Value?.ToString(), 24) ?? "";
 
@@ -395,8 +333,6 @@
 
         _draft.Type = type;
 
-        // Pasar de $500 a «500 %» sería absurdo, y de 15 % a «$15» también.
-        // Se recorta el porcentaje y se deja el importe como está.
         if (type == D.DiscountType.Percentage && _draft.Value > 100m)
             _draft.Value = 100m;
     }
@@ -407,11 +343,6 @@
         {
             var top = IsPercentage ? 100m : 1_000_000m;
 
-            // El suelo es 1 y no 0, para que coincida con el `min="1"` del
-            // campo y con el [Range(1, 1_000_000)] del borrador. Con 0 de
-            // suelo, teclear un cero dejaba un cupón de 0 % que el recorte
-            // aceptaba y la validación rechazaba después: el campo se quedaba
-            // en rojo en vez de corregirse, que es lo que hace el resto.
             _draft.Value = Math.Clamp(Math.Round(value, 2), 1m, top);
         }
 
@@ -421,15 +352,6 @@
     /// <summary>
     /// Las dos fechas de la vigencia, de un solo control.
     /// </summary>
-    /// <remarks>
-    /// Sustituye a los dos manejadores sueltos de antes, y con ellos se fue
-    /// el apaño de «empujar el final si el inicio lo adelanta»: Flatpickr en
-    /// modo rango entrega siempre las dos ordenadas, así que la vigencia
-    /// invertida ya no se puede construir.
-    ///
-    /// Solo emite con las dos puestas: avisa también al elegir la primera, y
-    /// guardar ahí dejaría una vigencia de un día a medio teclear.
-    /// </remarks>
     private void OnRangeChanged(List<DateTimeOffset> dates)
     {
         if (dates.Count < 2)
@@ -438,8 +360,6 @@
         _draft.ValidFrom = DateOnly.FromDateTime(dates[0].Date);
         _draft.ValidTo = DateOnly.FromDateTime(dates[1].Date);
 
-        // OnChange es un Action, no un EventCallback: hay que volver al
-        // contexto del circuito a mano para redibujar el resumen de abajo.
         _ = InvokeAsync(StateHasChanged);
     }
 
@@ -464,26 +384,12 @@
     /// <summary>
     /// Sube en cada salida de un campo numérico para que Blazor lo repinte.
     /// </summary>
-    /// <remarks>
-    /// Los <c>min</c> del HTML no impiden teclear: solo marcan el campo como
-    /// inválido. Los recortes de arriba son los que mandan, y esto es lo que
-    /// los hace visibles cuando el valor recortado coincide con el que ya
-    /// había —teclear <c>-1</c> con el mínimo ya puesto, o <c>0</c> en el
-    /// valor del descuento—. Sin repintar, la caja se queda con lo escrito y
-    /// enseña un número que el borrador no tiene.
-    ///
-    /// Una sola generación para los tres campos: repintar los tres al salir
-    /// de uno no cuesta nada y ahorra tres contadores que irían siempre
-    /// juntos.
-    /// </remarks>
     private int _numberGeneration;
 
     private void OnUnlimitedChanged(ChangeEventArgs e)
     {
         _draft.Unlimited = e.Value is true;
 
-        // Al desmarcarlo hace falta un número con el que empezar: dejarlo
-        // vacío daría un campo obligatorio en blanco recién habilitado.
         if (!_draft.Unlimited && _draft.MaxUses is null)
             _draft.MaxUses = Math.Max(50, MinAllowedUses);
     }
@@ -491,12 +397,6 @@
     /// <summary>
     /// Código de invitación del tipo <c>AURA-7K2P</c>.
     /// </summary>
-    /// <remarks>
-    /// <c>Random.Shared</c> y no un generador criptográfico: esto no es un
-    /// secreto, es una etiqueta corta que alguien dicta por teléfono. Si
-    /// algún día hiciera falta que fuera imposible de adivinar, el cambio es
-    /// la fuente de azar, no el formato.
-    /// </remarks>
     private void GenerateCode()
     {
         var suffix = new char[4];
@@ -506,8 +406,6 @@
 
         _draft.Code = $"AURA-{new string(suffix)}";
     }
-
-    // ───────────────────────── Resumen ─────────────────────────
 
     /// <summary>La configuración entera traducida a una frase.</summary>
     private string Summary
@@ -537,8 +435,6 @@
         }
     }
 
-    // ───────────────────────── Guardar ─────────────────────────
-
     private async Task SubmitAsync()
     {
         if (OnSubmit is null || _saving)
@@ -567,12 +463,6 @@
     /// El formulario. Mutable y con anotaciones, al revés que el registro que
     /// sale hacia el servicio.
     /// </summary>
-    /// <remarks>
-    /// <c>Unlimited</c> no existe en el dominio: allí es <c>MaxUses</c> en
-    /// <c>null</c>. Vive aquí porque una casilla y un número que se apagan
-    /// entre sí necesitan dos campos mientras se edita, y colapsarlos al
-    /// guardar es justo lo que hace <see cref="SubmitAsync"/>.
-    /// </remarks>
     private sealed class CouponForm
     {
         [Required(ErrorMessage = "El código es obligatorio.")]

@@ -1,0 +1,142 @@
+# Usuarios, roles y bitácora · notas técnicas
+
+Notas técnicas del código del módulo. Lo que hace la pantalla y sus reglas de negocio están en [la referencia funcional](../../modules/users-and-roles.md).
+
+En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqués, las advertencias y los detalles de implementación están aquí, ordenados por archivo y por el miembro al que acompañan.
+
+## Código
+
+### [`Features/Admin/Roles/MemberEditor.razor`](../../../src/AuraStay.Web/Features/Admin/Roles/MemberEditor.razor)
+
+En `private readonly bool _sendInvitation = false;`:
+
+Sin emisor de correo no hay invitación que mandar: la alta siempre da
+una contraseña temporal. El campo del contrato se conserva para el mock.
+
+### [`Features/Admin/Roles/Services/StaffAccessMockService.cs`](../../../src/AuraStay.Web/Features/Admin/Roles/Services/StaffAccessMockService.cs)
+
+#### `StaffAccessMockService`
+
+
+Ya no sirve la pantalla: la sirve `StaffAccessService`, sobre `auth.Users`. Sigue como fuente de los perfiles sembrados y banco de pruebas, con la validación en `StaffAccessRules`. Sus personas **no se siembran**: serían cuentas con las que alguien podría entrar.
+
+### [`Features/Admin/Roles/Services/StaffAccessRules.cs`](../../../src/AuraStay.Web/Features/Admin/Roles/Services/StaffAccessRules.cs)
+
+#### `StaffAccessRules.IsProtected()`
+
+
+El mock tenía un «propietario» fijo. Aquí la regla es la que de verdad importa: **nadie se quita el acceso a sí mismo**, y **la propiedad no se queda sin ningún administrador activo**. Lo segundo dejaría la pantalla de Usuarios cerrada para todos.
+
+#### `StaffAccessRules.TemporaryPassword()`
+
+
+Sin caracteres que se confundan al dictarla (0/O, 1/l/I). Se enseña una sola vez a quien la genera, que se la entrega a la persona: no hay emisor de correo para mandarla.
+
+### [`Features/Admin/Roles/Services/StaffAccessService.cs`](../../../src/AuraStay.Web/Features/Admin/Roles/Services/StaffAccessService.cs)
+
+#### `StaffAccessService`
+
+
+**Las cuentas se tocan con `UserManager{TUser}`**, no con EF a pelo: así pasan por los validadores (correo único, política de contraseña), el hash de 600.000 iteraciones y la rotación del sello. Al suspender, cambiar de perfil o restablecer la clave, el sello cambia y las sesiones abiertas de esa persona se cierran en cinco minutos como mucho.
+
+**No hay correo que enviar.** Dar de alta, «reenviar invitación» y restablecer la clave generan una **contraseña temporal** que se enseña una sola vez a quien la genera, para que se la entregue a la persona.
+
+**Los permisos se comprueban aquí, en el servidor**, y no solo escondiendo botones. Ver la pantalla pide `users:view`; dar de alta y editar, `users:edit`; suspender, borrar, restablecer claves y tocar la matriz, `users:critical`. Además, **solo un administrador asigna, quita o edita a otro administrador**: si no, quien tenga `users:edit` podría nombrarse administrador o cambiar el correo de uno y quedarse con su cuenta.
+
+#### `StaffAccessService.GetMembersAsync()`
+
+En `IsOwner = StaffAccessRules.IsProtected(false, u.Role == UserRole.Admin, u.IsActive, activeAdmins),`:
+
+El «propietario» del mock es aquí el último administrador
+activo: quitarle el acceso dejaría la propiedad sin nadie que
+pueda gestionar usuarios.
+
+En `HasActiveSession = u.LastLoginAtUtc?.ToLocalTime().Date == DateTime.Today,`:
+
+Con cookies no hay registro de sesiones vivas: lo honesto es
+«entró hoy».
+
+#### `StaffAccessService.SaveMemberAsync()`
+
+#### `StaffAccessService.DeleteMemberAsync()`
+
+
+Quien ha entrado puede haber firmado reservas, cobros o cambios de estado, que guardan su id con `Restrict`. Borrarla rompería ese historial o, con la FK, simplemente fallaría.
+
+#### `StaffAccessService.ResetPasswordAsync()`
+
+En `await users.SetLockoutEndDateAsync(user, null);`:
+
+Si estaba bloqueada por intentos fallidos, la clave nueva tiene que
+servir ya.
+
+#### `StaffAccessService.SaveRoleAsync()`
+
+En `foreach (var grant in ToCard(source ?? role).Permissions.Where(p => source is not null && p.View))`:
+
+Copiar Administrador da sus permisos, no su protección.
+
+#### `StaffAccessService.SavePermissionsAsync()`
+
+En `foreach (var wanted in permissions)`:
+
+Por diferencias y no «borrar todo y volver a insertar»: con la misma
+clave compuesta, EF tendría dos entidades con la misma identidad.
+
+#### `StaffAccessService.PropertyId`
+
+#### `StaffAccessService.SetTemporaryPasswordAsync()`
+
+En `Check(await users.ResetPasswordAsync(user, token, password));`:
+
+ResetPasswordAsync rota el sello: sus sesiones abiertas se cierran.
+
+### [`Features/Admin/Roles/StaffAccess.razor`](../../../src/AuraStay.Web/Features/Admin/Roles/StaffAccess.razor)
+
+En `[Inject] private StaffAccessService Store { get; set; } = default!;`:
+
+Cuentas reales de auth.Users, gestionadas con UserManager. El servicio
+comprueba los permisos en el servidor: esconder un botón no basta.
+
+En `private async Task SaveMemberAsync(InviteMemberRequest request) { var name = request.Member.Name; var passw...`:
+
+El editor muestra en su propio aviso los errores que se lanzan aquí.
+
+### [`Features/Admin/Roles/StaffTable.razor`](../../../src/AuraStay.Web/Features/Admin/Roles/StaffTable.razor)
+
+En `private static string ProtectedReason(StaffMemberRow member) => member.IsCurrent ? "No puedes suspender ni ...`:
+
+Una cuenta puede no tener perfil (creada antes de esta pantalla): se
+pinta como «Sin perfil» en vez de romper la tabla.
+
+## Pruebas
+
+### [`tests/Admin/StaffAccessRulesTests.cs`](../../../tests/AuraStay.Tests/Admin/StaffAccessRulesTests.cs)
+
+#### `StaffAccessRulesTests.Temporary_passwords_satisfy_the_password_policy_and_differ()`
+
+
+── Contraseña temporal y PIN ──
+
+#### `StaffAccessRulesTests.Members_are_normalized_and_an_empty_pin_means_keep()`
+
+
+── Normalización ──
+
+#### `StaffAccessRulesTests.Only_yourself_and_the_last_active_admin_are_protected()`
+
+
+── Quién está protegido ──
+
+#### `StaffAccessRulesTests.The_screen_catalog_and_the_policy_keys_are_the_same()`
+
+
+── Catálogo y políticas ──
+
+#### `StaffAccessRulesTests.Every_panel_page_requires_a_module_policy()`
+
+En `string[] open = ["/", "/home", "/index", "/login", "/logout", "/Error", "/error/error401", "/access-denied",`:
+
+El portal del huésped no es del panel: se entra con el PIN de la
+estancia, sin sesión de personal. La carta pública tampoco: es lo
+que abre el QR de la mesa, y solo lee.

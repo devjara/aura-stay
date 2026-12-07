@@ -1,5 +1,3 @@
-// Solo Money, con alias: importar Bookings.Models entero dejaría ambiguo
-// BookingStatus, que existe con ese nombre en el dominio y en el mock.
 using Money = AuraStay.Web.Features.Hospitality.Bookings.Models.Money;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
@@ -15,32 +13,11 @@ public sealed record CategoryOption(Guid Id, string Name);
 /// <summary>
 /// Las cifras del panel, agregadas desde las tablas que ya existen.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Va contra SQL como Pagos, Cupones, Extras, Propiedad y Unidades, pero es
-/// el único servicio del módulo que <b>solo lee</b>: no hay migración, no hay
-/// entidad propia y no escribe una sola fila. Un reporte que modificara algo
-/// sería un reporte roto.
-/// </para>
-/// <para>
-/// El aislamiento por propiedad y el borrado lógico los pone el
-/// <see cref="AppDbContext"/> con sus filtros globales, así que aquí no se
-/// repite ni un <c>WHERE PropertyId</c>. Lo que sí se repite, a propósito, es
-/// la conversión de día local a UTC para los pagos: el periodo que elige el
-/// usuario son días de calendario suyos, y <c>core.Payments</c> guarda
-/// instantes en UTC.
-/// </para>
-/// </remarks>
 public sealed class ReportingService(AppDbContext db)
 {
     /// <summary>
     /// Estados que ocupan inventario.
     /// </summary>
-    /// <remarks>
-    /// Todos menos la cancelada. Una reserva pendiente de pago sigue teniendo
-    /// la unidad retenida y nadie más puede venderla, así que para ocupación
-    /// cuenta; dejarla fuera haría parecer libre algo que no se puede vender.
-    /// </remarks>
     private static readonly BookingStatus[] OccupyingStatuses =
     [
         BookingStatus.Pending,
@@ -60,20 +37,6 @@ public sealed class ReportingService(AppDbContext db)
     /// <summary>
     /// Una consulta a la vez sobre el contexto del circuito.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// En Blazor Server un manejador que espera a SQL deja pasar el siguiente
-    /// evento. Cambiar dos filtros seguidos lanzaba dos <see cref="BuildAsync"/>
-    /// sobre el mismo <see cref="AppDbContext"/>, y EF rechaza el segundo con
-    /// «A second operation was started on this context instance».
-    /// </para>
-    /// <para>
-    /// Esperar el turno basta: la pantalla lee el filtro cuando le toca, así que
-    /// el último cambio es el que acaba pintándose. Sin <c>Dispose</c>: un
-    /// <see cref="SemaphoreSlim"/> que nunca pidió su <c>WaitHandle</c> no
-    /// retiene nada del sistema.
-    /// </para>
-    /// </remarks>
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     private async Task<T> OneAtATimeAsync<T>(Func<Task<T>> work, CancellationToken ct)
@@ -110,12 +73,6 @@ public sealed class ReportingService(AppDbContext db)
     /// <summary>
     /// Todo el reporte de un tirón.
     /// </summary>
-    /// <remarks>
-    /// Cinco consultas y el resto en memoria. Son ocho unidades y unos cientos
-    /// de noches: traerlas y agregarlas aquí cuesta menos que cinco viajes más
-    /// a SQL, y deja que las cuatro pestañas salgan del mismo juego de datos,
-    /// que es lo que garantiza que no se contradigan.
-    /// </remarks>
     private async Task<ReportData> BuildCoreAsync(
         ReportFilter filter, DateOnly today, CancellationToken ct)
     {
@@ -127,11 +84,6 @@ public sealed class ReportingService(AppDbContext db)
         var nights = await NightsAsync(range, filter, ct);
         var previous = await NightsAsync(range.Previous, filter, ct);
 
-        // El inventario NO obedece al filtro de canal, y sí al de categoría.
-        // Una categoría es inventario —si solo miras las cabañas, el
-        // denominador son las cabañas—, pero un canal no posee habitaciones:
-        // restarle inventario a Airbnb porque se filtró por Airbnb daría una
-        // ocupación del 100 % en cuanto vendiera una noche.
         var unitsInScope = await UnitsAsync(filter.CategoryId, ct);
         var nightsAvailable = unitsInScope.Count * range.Nights;
 
@@ -154,18 +106,9 @@ public sealed class ReportingService(AppDbContext db)
             await TopCouponsAsync(bookingIds, ct));
     }
 
-    // ───────────────────────────── consultas ──────────────────────────────
-
     /// <summary>
     /// Las noches vendidas del tramo, con su dinero ya repartido.
     /// </summary>
-    /// <remarks>
-    /// El hospedaje viene exacto de la tabla de tarifas por noche. Los extras
-    /// y el descuento cuelgan de la reserva y no tienen fecha, así que se
-    /// dividen entre las noches de la estancia <b>completa</b> —no entre las
-    /// que caen dentro del periodo—: si no, una estancia a caballo entre dos
-    /// meses cobraría el extra entero en cada uno.
-    /// </remarks>
     private async Task<List<StayNight>> NightsAsync(
         DateRange range, ReportFilter filter, CancellationToken ct)
     {
@@ -205,9 +148,6 @@ public sealed class ReportingService(AppDbContext db)
         [
             .. rows.Select(r =>
             {
-                // Nunca cero: una reserva sin noches no tendría filas de
-                // tarifa y no estaría aquí, pero dividir a ciegas por un dato
-                // que viene de la base es cómo se cuelan los NaN.
                 var stayNights = Math.Max(1, r.CheckOut.DayNumber - r.CheckIn.DayNumber);
 
                 return new StayNight(
@@ -230,13 +170,6 @@ public sealed class ReportingService(AppDbContext db)
     /// <summary>
     /// El inventario que cuenta como vendible.
     /// </summary>
-    /// <remarks>
-    /// Se excluyen las inactivas y se incluyen las que están en
-    /// mantenimiento. Una unidad retirada de la venta no debería diluir la
-    /// ocupación de las demás; una en mantenimiento sí, porque existe, se
-    /// podría estar vendiendo y no se está. Esa pérdida es justo lo que la
-    /// columna de noches bloqueadas enseña al lado.
-    /// </remarks>
     private async Task<List<UnitRef>> UnitsAsync(Guid? categoryId, CancellationToken ct)
     {
         var query =
@@ -257,11 +190,6 @@ public sealed class ReportingService(AppDbContext db)
     /// <summary>
     /// Noches fuera de venta por bloqueo, recortadas al periodo y por unidad.
     /// </summary>
-    /// <remarks>
-    /// <c>EndDate</c> es exclusiva en la tabla, igual que el <c>CheckOut</c> de
-    /// una reserva: quien libera el día 23 no tuvo bloqueada la noche del 23.
-    /// Un bloqueo ya liberado no cuenta.
-    /// </remarks>
     private async Task<Dictionary<Guid, int>> BlockedNightsAsync(
         DateRange range, List<Guid> unitIds, CancellationToken ct)
     {
@@ -297,14 +225,6 @@ public sealed class ReportingService(AppDbContext db)
     /// <summary>
     /// Los cobros del periodo, en caja.
     /// </summary>
-    /// <remarks>
-    /// Esta es la única consulta que cambia de unidad de medida: todo lo demás
-    /// se mide por noche de estancia y esto se mide por fecha de cobro. El
-    /// periodo son días locales del usuario y la columna guarda UTC, así que
-    /// el tramo se convierte a instantes antes de comparar; comparar la fecha
-    /// en UTC movería el corte varias horas y las madrugadas caerían en el día
-    /// equivocado.
-    /// </remarks>
     private async Task<List<PaymentRow>> PaymentRowsAsync(DateRange range, CancellationToken ct)
     {
         var fromUtc = LocalMidnightToUtc(range.From);
@@ -321,12 +241,6 @@ public sealed class ReportingService(AppDbContext db)
     /// <summary>
     /// Lo que está pendiente de cobrar.
     /// </summary>
-    /// <remarks>
-    /// No obedece al periodo, y la tarjeta lo advierte: un saldo es un
-    /// <b>stock</b>, no un flujo. «Cuánto me deben» no cambia porque mire
-    /// últimos 7 días. Categoría y canal sí lo recortan, porque esos sí
-    /// parten la cartera en trozos con sentido.
-    /// </remarks>
     private async Task<decimal> OutstandingAsync(ReportFilter filter, CancellationToken ct)
     {
         var query =
@@ -353,16 +267,6 @@ public sealed class ReportingService(AppDbContext db)
                 .CountAsync(ct);
 
     /// <summary>Los tres extras más vendidos entre las reservas del periodo.</summary>
-    /// <summary>
-    /// Techo de las dos listas de ranking.
-    /// </summary>
-    /// <remarks>
-    /// Antes era un «top 3» y la pantalla lo pintaba entero. Ahora la
-    /// pantalla pagina, así que el corte vive aquí y no allí: trae lo que
-    /// una propiedad real puede tener en catálogo sin que la consulta se
-    /// vuelva ilimitada, que es lo que pasaría sin tope el día que alguien
-    /// pida el reporte de un año entero.
-    /// </remarks>
     private const int TopListCap = 50;
 
     private async Task<IReadOnlyList<TopItem>> TopAddonsAsync(
@@ -426,8 +330,6 @@ public sealed class ReportingService(AppDbContext db)
         ];
     }
 
-    // ───────────────────────────── agregados ──────────────────────────────
-
     private static ReportKpis BuildKpis(
         List<StayNight> nights, List<StayNight> previous, int nightsAvailable)
     {
@@ -453,11 +355,6 @@ public sealed class ReportingService(AppDbContext db)
     /// <summary>
     /// Cómo de gruesa es cada barra.
     /// </summary>
-    /// <remarks>
-    /// Los cortes están puestos para que nunca salgan ni dos barras ni
-    /// cuarenta: un trimestre en barras diarias es ilegible y una semana en
-    /// barras mensuales es una sola barra, que no compara nada.
-    /// </remarks>
     private static BucketSize PickBucket(DateRange range) => range.Nights switch
     {
         <= 10 => BucketSize.Daily,
@@ -470,9 +367,6 @@ public sealed class ReportingService(AppDbContext db)
         var size = PickBucket(range);
         var byKey = new Dictionary<DateOnly, (decimal Lodging, decimal Addons)>();
 
-        // Se siembran todos los tramos del periodo, incluso los vacíos: un
-        // hueco en la serie es información —esa semana no se vendió nada— y
-        // saltárselo dibujaría una gráfica continua que miente sobre el ritmo.
         foreach (var start in BucketStarts(range, size))
             byKey[start] = (0m, 0m);
 
@@ -544,18 +438,12 @@ public sealed class ReportingService(AppDbContext db)
         {
             var rows = payments.Where(p => p.Provider == provider).ToList();
 
-            // El reembolso resta del canal por el que salió el dinero, que es
-            // el mismo por el que entró: devolver por Stripe no es un cobro en
-            // efectivo negativo.
             var net = rows.Sum(p => p.Concept == PaymentType.Refund ? -p.Amount : p.Amount);
 
             shares.Add(new MethodShare(
                 provider, provider.Label(), provider.Icon(), net, rows.Count));
         }
 
-        // El porcentaje se reparte sobre lo positivo. Un canal en negativo
-        // —más devuelto que cobrado— no tiene participación: restaría puntos a
-        // los demás y la suma dejaría de dar cien.
         var positive = shares.Where(s => s.Net > 0m).Sum(s => s.Net);
 
         return
@@ -585,9 +473,6 @@ public sealed class ReportingService(AppDbContext db)
     {
         var byUnit = nights.GroupBy(n => n.UnitId).ToDictionary(g => g.Key, g => g.ToList());
 
-        // Se recorren las unidades y no las noches: así una unidad que no
-        // vendió nada sale igualmente, con sus ceros. Es la fila más útil de
-        // la tabla y agrupando por noche desaparecería.
         return
         [
             .. units
@@ -637,16 +522,9 @@ public sealed class ReportingService(AppDbContext db)
         ];
     }
 
-    // ────────────────────────── hoja de recepción ──────────────────────────
-
     /// <summary>
     /// Llegadas, salidas y quién duerme en casa un día concreto.
     /// </summary>
-    /// <remarks>
-    /// No recibe el filtro, solo el día: es la hoja que recepción imprime cada
-    /// mañana, y recortarla por canal o por categoría la dejaría incompleta
-    /// justo el día que se cae internet y es lo único que hay.
-    /// </remarks>
     private async Task<DaySheet> DaySheetCoreAsync(DateOnly day, CancellationToken ct)
     {
         var rows = await (
@@ -723,8 +601,6 @@ public sealed class ReportingService(AppDbContext db)
                 Math.Max(0m, r.TotalAmount - r.PaidAmount)))
             .ToList();
 
-        // Duerme aquí quien entró hoy o antes y se va después de hoy. Quien se
-        // va hoy ya no duerme esta noche: el día de salida es exclusivo.
         var inHouse = rows
             .Where(r => r.CheckIn <= day && r.CheckOut > day)
             .OrderBy(r => r.UnitName)
@@ -744,10 +620,6 @@ public sealed class ReportingService(AppDbContext db)
     /// <summary>
     /// Medianoche local de un día, en UTC.
     /// </summary>
-    /// <remarks>
-    /// El mismo criterio que usa el alta de pagos, y por el mismo motivo: el
-    /// usuario piensa en días de su calendario y la columna guarda instantes.
-    /// </remarks>
     private static DateTime LocalMidnightToUtc(DateOnly day) =>
         DateTime.SpecifyKind(day.ToDateTime(TimeOnly.MinValue), DateTimeKind.Local).ToUniversalTime();
 }

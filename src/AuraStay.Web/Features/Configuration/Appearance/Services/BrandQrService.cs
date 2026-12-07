@@ -7,30 +7,9 @@ namespace AuraStay.Web.Features.Configuration.Appearance.Services;
 /// Los QR del panel con la marca de la propiedad de la sesión: lo que llaman
 /// la carta, las placas, las etiquetas y los tickets.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Lee la marca de <see cref="BrandingCache"/>, así que no consulta la base por
-/// cada QR. Los ajustes son los del bloque «Códigos QR» de Apariencia: color
-/// sí o no y logo sí o no.
-/// </para>
-/// <para>
-/// <b>Qué logo va en el centro:</b> en pantalla, el cuadrado. En térmica y
-/// grabado, el monocromático propio si el negocio lo eligió; si no, el
-/// cuadrado pasado a una tinta. <b>Nunca el horizontal</b>: deformado en un
-/// cuadrado deja de leerse. Sin logo cuadrado, el QR sale sin logo.
-/// </para>
-/// <para>
-/// Sin propiedad, o si la marca no se puede leer, el QR sale igual, negro y
-/// sin logo: un comprobante no se queda sin código por la marca.
-/// </para>
-/// </remarks>
 public sealed class BrandQrService(ITenantContext tenant, BrandingCache cache)
 {
     /// <summary>El QR en SVG con la marca, listo para ponerlo en la página con <c>MarkupString</c>.</summary>
-    /// <param name="payload">Lo que se lee al escanear: una dirección o un folio.</param>
-    /// <param name="ariaLabel">Lo que oye un lector de pantalla, en castellano.</param>
-    /// <param name="sizeMm">Tamaño físico, para el archivo que se descarga.</param>
-    /// <exception cref="ArgumentException">Vacío, o demasiado largo para un QR.</exception>
     public async Task<string> SvgAsync(string payload, QrMedium medium, string ariaLabel,
         double? sizeMm = null, CancellationToken ct = default)
     {

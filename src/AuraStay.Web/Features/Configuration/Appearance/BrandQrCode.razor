@@ -1,16 +1,6 @@
 @using AuraStay.Web.Features.Configuration.Appearance.Services
 @inject BrandQrService Qr
 
-@*
-    Un código QR con la marca del negocio, generado en el servidor por
-    BrandQrService. Es lo que usan la carta, las etiquetas y los tickets: lo
-    que se ve es lo que escanea.
-
-    El SVG no lleva ancho propio y ocupa su contenedor: el tamaño lo pone la
-    clase o el estilo de quien lo usa. En térmica conviene no bajar de 30 mm,
-    o el logo del centro empieza a estorbar.
-*@
-
 @if (_error is not null)
 {
     <div class="@Class" style="@Style" role="alert">@_error</div>
@@ -44,8 +34,6 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        // Se genera una vez por contenido: regenerarlo en cada render no
-        // cambia nada y el SVG con logo pesa.
         var key = $"{Payload}\n{Medium}\n{AriaLabel}";
 
         if (key == _rendered)

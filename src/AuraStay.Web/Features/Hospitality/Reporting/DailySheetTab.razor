@@ -1,17 +1,6 @@
 @using FlatpickrBlazor
 @using FlatpickrBlazor.Components
 
-@* Pestaña 4 · Operación diaria (respaldo offline).
-
-   La hoja que recepción imprime cada mañana por si se cae internet. Todo lo
-   que hace falta para operar el día sin pantalla: quién llega, quién se va,
-   quién duerme aquí y a quién hay que cobrarle al llegar.
-
-   No obedece a la barra de filtros de arriba: tiene su propia fecha. Una
-   hoja de llegadas recortada por «Airbnb» o por «últimos 90 días» sería una
-   hoja incompleta sin que nadie se diera cuenta, y el día que se usa es
-   justo el día que no se puede comprobar. *@
-
 <div class="card custom-card mb-3">
     <div class="card-body py-3">
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
@@ -20,10 +9,6 @@
                     <i class="ti ti-calendar-event me-1"></i>Hoja del día
                 </span>
 
-                @* El Flatpickr del tema, como en el resto del panel. Lleva
-                   @key con el día: el control guarda su propia fecha por
-                   dentro, así que sin esto el botón «Hoy» cambiaría el
-                   reporte pero dejaría la otra fecha escrita en la caja. *@
                 <div style="width: 11rem;" @key="Day">
                     <Flatpickr class="form-control form-control-sm"
                                placeholder="Elige el día"
@@ -57,12 +42,8 @@
     </div>
 </div>
 
-@* Todo lo imprimible va dentro de este id, que es lo que el JS aísla. *@
 <div id="aurastay-daysheet">
 
-    @* Cabecera que solo existe en papel: en pantalla el título ya está
-       arriba, pero una hoja suelta en el mostrador tiene que decir de qué
-       día es y de qué propiedad sin que nadie lo recuerde. *@
     <div class="d-none d-print-block mb-3">
         <h5 class="fw-semibold mb-0">Hoja de operación diaria</h5>
         <span class="fs-12">@Sheet.Day.ToString("dddd dd 'de' MMMM 'de' yyyy", Money.Culture)</span>
@@ -85,7 +66,6 @@
     }
     else
     {
-        <!-- ───────────────── llegadas ───────────────── -->
         <div class="card custom-card mb-3">
             <div class="card-header justify-content-between">
                 <div class="card-title">
@@ -170,7 +150,6 @@
             </div>
         </div>
 
-        <!-- ───────────────── salidas ───────────────── -->
         <div class="card custom-card mb-3">
             <div class="card-header justify-content-between">
                 <div class="card-title">
@@ -235,7 +214,6 @@
             </div>
         </div>
 
-        <!-- ───────────────── en casa ───────────────── -->
         <div class="card custom-card">
             <div class="card-header">
                 <div class="card-title">
@@ -316,12 +294,6 @@
     /// <summary>
     /// Filas por página en las tres tablas.
     /// </summary>
-    /// <remarks>
-    /// Las tres se apilan en la misma pestaña, así que el alto de la pantalla
-    /// es la suma de las tres. Seis cada una deja la hoja de un día normal
-    /// entera a la vista y evita que un fin de semana lleno la convierta en
-    /// un rollo de papel.
-    /// </remarks>
     private const int PageSize = 6;
 
     private FlatpickrOptions _dayOptions = new();
@@ -340,12 +312,6 @@
     /// <summary>
     /// Lo mismo, pero puesto desde arriba.
     /// </summary>
-    /// <remarks>
-    /// Hay dos botones que acaban imprimiendo esta hoja: el suyo propio y el
-    /// «Imprimir / PDF» de la cabecera del reporte. El de arriba no pasa por
-    /// <c>PrintAsync</c> de aquí, así que sin esta bandera imprimiría la
-    /// página actual y se dejaría filas fuera sin avisar.
-    /// </remarks>
     [Parameter]
     public bool Printing { get; set; }
 
@@ -361,8 +327,6 @@
             DefaultDate = [Day.ToString("yyyy-MM-dd")]
         };
 
-        // Cambiar de día es cambiar de hoja. Quedarse en la página 2 de la
-        // hoja de ayer enseñaría media tabla sin decir por qué.
         if (_slicedDay != Sheet.Day)
         {
             _slicedDay = Sheet.Day;
@@ -374,9 +338,6 @@
 
     private void Reslice()
     {
-        // Al imprimir no hay páginas: una hoja de recepción con la mitad de
-        // las llegadas es peor que no tener hoja, porque nadie nota lo que
-        // falta hasta que el huésped está en el mostrador.
         var size = _printing || Printing ? int.MaxValue : PageSize;
 
         _arrivals = PageSlice<ArrivalRow>.Of(Sheet.Arrivals, _arrivalsPage, size);
@@ -409,8 +370,6 @@
 
         var day = DateOnly.FromDateTime(dates[0].Date);
 
-        // OnChange es un Action, no un EventCallback: hay que volver al
-        // contexto del circuito a mano para emitir y redibujar.
         _ = InvokeAsync(async () =>
         {
             await DayChanged.InvokeAsync(day);
@@ -421,21 +380,11 @@
     /// <summary>
     /// Manda a imprimir solo la hoja.
     /// </summary>
-    /// <remarks>
-    /// Devuelve <c>Task</c> y no <c>ValueTask</c> a propósito: un
-    /// <c>EventCallback</c> no sabe convertir un grupo de métodos que
-    /// devuelve <c>ValueTask</c>, y el error que da apunta al atributo del
-    /// botón, no aquí. Ya pasó una vez en el recibo de Pagos.
-    /// </remarks>
     private async Task PrintAsync()
     {
         _printing = true;
         Reslice();
 
-        // El renderizado y la llamada a JS viajan por el mismo circuito y en
-        // orden, pero hay que soltar el hilo para que el lote de render salga
-        // antes: sin esto se manda a imprimir el DOM viejo, el de una sola
-        // página, y el fallo solo se ve en el papel.
         StateHasChanged();
         await Task.Yield();
 

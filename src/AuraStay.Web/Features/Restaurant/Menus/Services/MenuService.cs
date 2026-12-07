@@ -10,10 +10,6 @@ namespace AuraStay.Web.Features.Restaurant.Menus.Services;
 /// <summary>
 /// Lo que la carta y las mesas leen de los restaurantes.
 /// </summary>
-/// <remarks>
-/// Existe para que Atención al huésped y las pruebas puedan pedir centros y
-/// platillos sin depender de SQL: el portal arma su catálogo con esto.
-/// </remarks>
 public interface IMenuCatalog
 {
     Task<IReadOnlyList<Venue>> VenuesAsync();
@@ -24,29 +20,6 @@ public interface IMenuCatalog
 /// <summary>
 /// Los centros de consumo y su carta contra SQL Server.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Sustituye a <c>MenuMockService</c> con su misma API, así que las pantallas
-/// no cambian. Lee y escribe <c>restaurant.Restaurants</c>,
-/// <c>RestaurantSchedules</c>, <c>Dishes</c> y <c>DishDietTags</c>.
-/// </para>
-/// <para>
-/// <b>Un contexto por operación</b>, de la fábrica: la carta convive con la
-/// agenda de mesas y con la campana del layout, y compartir el contexto del
-/// circuito es lo que dio los «A second operation was started» de Reportes y
-/// Pagos.
-/// </para>
-/// <para>
-/// <b>Los permisos se comprueban aquí</b>, no en la pantalla: leer pide
-/// <c>Restaurante · ver</c> y cualquier cambio <c>Restaurante · editar</c>.
-/// Sin permiso de edición, cada escritura devuelve el motivo en vez de
-/// guardar.
-/// </para>
-/// <para>
-/// Un turno de la pantalla (días + horario) son varias filas de la base, una
-/// por día: se agrupan al leer y se reparten al guardar.
-/// </para>
-/// </remarks>
 public sealed class MenuService(
     IDbContextFactory<AppDbContext> factory,
     ITenantContext tenant,
@@ -57,8 +30,6 @@ public sealed class MenuService(
     public const string NoEditMessage = "Tu perfil permite ver los restaurantes, pero no cambiarlos.";
 
     private const string AuditModule = "restaurant";
-
-    // ───────────────────────── Lectura ─────────────────────────
 
     public async Task<IReadOnlyList<Venue>> VenuesAsync()
     {
@@ -83,11 +54,6 @@ public sealed class MenuService(
     /// <summary>
     /// Los indicadores de la cabecera.
     /// </summary>
-    /// <remarks>
-    /// La capacidad suma solo los centros activos: uno apagado no sienta a
-    /// nadie. Los platillos se cuentan de la carta entera, porque la de un
-    /// centro apagado sigue existiendo y se puede editar.
-    /// </remarks>
     public async Task<MenuKpis> KpisAsync()
     {
         await RequireViewAsync();
@@ -111,8 +77,6 @@ public sealed class MenuService(
             SoldOutDishes: dishes.Count(available => !available),
             VenuesWithPdf: venues.Count(v => !string.IsNullOrWhiteSpace(v.MenuPdfUrl)));
     }
-
-    // ───────────────────────── Centros ─────────────────────────
 
     /// <summary>Devuelve el error, o <c>null</c> si entró.</summary>
     public async Task<string?> SaveVenueAsync(Venue venue)
@@ -153,9 +117,6 @@ public sealed class MenuService(
         row.CuisineType = venue.CuisineType?.Trim() ?? "";
         row.DressCode = string.IsNullOrWhiteSpace(venue.DressCode) ? null : venue.DressCode.Trim();
         row.MaxCapacityPerSlot = venue.MaxCapacityPerSlot;
-        // MenuPdfUrl no se toca aquí: lo escriben UploadPdfAsync y RemovePdfAsync.
-        // Si la ficha lo guardara, un formulario abierto antes de subir el PDF
-        // lo borraría al guardar.
         row.IsActive = venue.IsActive;
 
         foreach (var schedule in venue.Schedules)
@@ -199,11 +160,6 @@ public sealed class MenuService(
     /// <summary>
     /// Retira el centro y su carta.
     /// </summary>
-    /// <remarks>
-    /// Un centro con reservas de mesa no se retira: se apaga. El borrado es
-    /// lógico (<c>IsDeleted</c>), así que su carta queda en la base pero sin
-    /// camino para leerla, igual que el centro.
-    /// </remarks>
     public async Task<string?> DeleteVenueAsync(Guid venueId)
     {
         if (await ActorAsync() is not { } actor)
@@ -225,8 +181,6 @@ public sealed class MenuService(
         return await SaveAsync(db, null);
     }
 
-    // ───────────────────────── PDF de la carta ─────────────────────────
-
     /// <summary>El PDF más grande que se acepta: 10 MB.</summary>
     public const int MaxPdfBytes = 10 * 1024 * 1024;
 
@@ -234,11 +188,6 @@ public sealed class MenuService(
     /// Sube o sustituye el PDF de la carta de un restaurante. Devuelve el
     /// error, o <c>null</c>.
     /// </summary>
-    /// <remarks>
-    /// Se comprueba la firma <c>%PDF-</c> y no solo la extensión: un archivo
-    /// renombrado a .pdf se descargaría en el teléfono del huésped como algo
-    /// que no abre.
-    /// </remarks>
     public async Task<string?> UploadPdfAsync(Guid venueId, string fileName, Stream content, CancellationToken ct = default)
     {
         if (await ActorAsync() is not { } actor)
@@ -290,8 +239,6 @@ public sealed class MenuService(
         document.UploadedAtUtc = DateTime.UtcNow;
         document.UploadedByUserId = actor.UserId;
 
-        // La versión en la dirección hace que el navegador y el teléfono pidan
-        // el PDF nuevo en vez de enseñar el que tenían en caché.
         venue.MenuPdfUrl = $"{MenuQr.PdfPathFor(venueId)}?v={document.UploadedAtUtc.Ticks}";
 
         Audit(db, actor, $"Subió el PDF de la carta de «{venue.Name}» ({name}, {bytes.Length / 1024} KB)");
@@ -321,8 +268,6 @@ public sealed class MenuService(
 
         return await SaveAsync(db, null);
     }
-
-    // ───────────────────────── Platillos ─────────────────────────
 
     public async Task<string?> SaveDishAsync(Dish dish)
     {
@@ -460,8 +405,6 @@ public sealed class MenuService(
         return await SaveAsync(db, null);
     }
 
-    // ───────────────────────── Apoyo ─────────────────────────
-
     internal static async Task<IReadOnlyList<Venue>> LoadVenuesAsync(AppDbContext db)
     {
         var rows = await db.Restaurants.AsNoTracking()
@@ -519,8 +462,6 @@ public sealed class MenuService(
         }
         catch (DbUpdateException) when (duplicateMessage is not null)
         {
-            // La carrera de dos altas con el mismo nombre la gana el índice
-            // único, no la comprobación de arriba.
             return duplicateMessage;
         }
     }

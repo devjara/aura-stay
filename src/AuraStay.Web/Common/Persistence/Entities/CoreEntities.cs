@@ -2,8 +2,6 @@
 
 namespace AuraStay.Web.Common.Persistence.Entities;
 
-// Entidades de persistencia del esquema `core`: propiedad, inventario,
-// tarifas, reservas, bloqueos y pagos.
 
 /// <summary>Hotel o resort. Raíz del aislamiento multi-propiedad.</summary>
 public class Property
@@ -27,7 +25,6 @@ public class Property
     public int LongStayMinNights { get; set; } = 7;
 
     /// <summary>Descuento por estancia larga en por ciento, ej. <c>8.00</c>. 0 = apagado.</summary>
-    /// <remarks>Lo administra quien opera la propiedad. No toca reservas ya guardadas.</remarks>
     public decimal LongStayPercent { get; set; } = 8m;
 
     public bool WhatsAppEnabled { get; set; }
@@ -48,19 +45,6 @@ public class Property
 /// <summary>
 /// El logo del negocio, en una de sus dos formas (<see cref="LogoVariant"/>).
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Dentro de la base, como el PDF de la carta:</b> la versión instalada en
-/// el negocio no tiene más configuración que la base, y un logo en disco o en
-/// un almacenamiento externo sería una pieza más que respaldar.
-/// </para>
-/// <para>
-/// Solo PNG, JPEG o WebP, comprobado por la firma del archivo. <b>SVG no</b>:
-/// es texto que puede llevar código. Se sirve sin sesión en
-/// <c>/branding/{propiedad}/logo/{forma}</c>: lo ven el huésped y la carta
-/// del QR.
-/// </para>
-/// </remarks>
 public class PropertyLogo
 {
     public Guid PropertyId { get; set; }
@@ -79,18 +63,6 @@ public class PropertyLogo
 /// El resto de la marca del negocio: estilo, textos del login, del portal y de
 /// los tickets, y cómo salen sus códigos QR. Una fila por propiedad.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Sin fila, la marca de AuraStay.</b> Se crea al primer guardado. Los
-/// valores por omisión están en <c>BrandDefaults</c>, no aquí, para que una
-/// propiedad sin fila y una recién guardada sin cambios se vean igual.
-/// </para>
-/// <para>
-/// El color y los logos no están aquí: el color sigue en
-/// <see cref="Property.BrandColor"/> y las imágenes en
-/// <see cref="PropertyLogo"/>. Guardar estos ajustes no los toca.
-/// </para>
-/// </remarks>
 public class PropertyBrandSettings
 {
     public Guid PropertyId { get; set; }
@@ -189,15 +161,6 @@ public class Unit
     /// <summary>
     /// Token de la ruta pública <c>/api/ical/{unitId}/{token}.ics</c>.
     /// </summary>
-    /// <remarks>
-    /// Va en la unidad y no en el feed porque el enlace que se exporta es uno
-    /// por unidad: el mismo se pega en Booking, en Airbnb y en quien venga
-    /// después. <see cref="IcalFeed.ExportToken"/> es anterior y asume uno
-    /// por plataforma, que obligaría a dar de alta un feed de importación
-    /// solo para poder exportar.
-    ///
-    /// Nulo mientras nadie haya pedido el enlace de esa unidad.
-    /// </remarks>
     public string? IcalExportToken { get; set; }
 
     /// <summary>Una unidad con historial no se borra: se marca.</summary>
@@ -244,12 +207,6 @@ public class UnitAmenity
 /// Regla de tarifa: qué precio por noche se cobra en una unidad, en unas
 /// fechas y unos días de la semana.
 /// </summary>
-/// <remarks>
-/// <b>La vigencia es inclusiva por los dos extremos</b>, y por eso el segundo
-/// se llama <see cref="ThroughDate"/> y no <c>EndDate</c>. En
-/// <see cref="Booking"/> y <see cref="ManualBlock"/> el extremo final es
-/// exclusivo porque marca una salida; una temporada no es una estancia.
-/// </remarks>
 public class RateRule
 {
     public Guid Id { get; set; }
@@ -391,12 +348,6 @@ public class Booking
     /// normal y quiere decir «sin acuerdo especial»: vale la hora de la casa,
     /// <see cref="Property.CheckInTime"/>.
     /// </summary>
-    /// <remarks>
-    /// No se guarda una copia de la hora estándar, y es deliberado: copiarla
-    /// haría indistinguible un check-in temprano negociado de uno heredado, y
-    /// el día que la propiedad cambiara su política las reservas sin pacto
-    /// seguirían prometiendo la hora vieja.
-    /// </remarks>
     public TimeOnly? CheckInTime { get; set; }
 
     /// <summary>Hora de salida pactada. <c>null</c> = la de la casa, <see cref="Property.CheckOutTime"/>.</summary>
@@ -407,8 +358,6 @@ public class Booking
     public BookingStatus Status { get; set; }
     public string Currency { get; set; } = "MXN";
 
-    // Importes. Derivados y mantenidos por la aplicación en la misma
-    // transacción que la fila que los mueve.
     public decimal SubtotalAmount { get; set; }
     public decimal AddonsAmount { get; set; }
     public decimal DiscountAmount { get; set; }
@@ -417,23 +366,6 @@ public class Booking
     /// <summary>
     /// Los pedidos de servicio entregados con cargo a la estancia.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Columna propia y no sumada a <see cref="AddonsAmount"/>: un extra se
-    /// contrató al reservar y un desayuno se pidió el martes a las once. Para
-    /// los reportes no es lo mismo, y mezclarlos los haría indistinguibles sin
-    /// recorrer dos tablas.
-    /// </para>
-    /// <para>
-    /// <b>Entra en <see cref="TotalAmount"/>.</b> Si no entrara, recepción
-    /// cobraría el saldo del folio y el pedido quedaría invisible: el saldo
-    /// que enseña Pagos es <c>TotalAmount - PaidAmount</c>. La escribe la misma
-    /// transacción que entrega el pedido, con el <c>RowVersion</c> de la
-    /// reserva como testigo, y el alta y la edición de la reserva la
-    /// <b>conservan</b> en vez de recalcularla: el navegador no sabe lo que se
-    /// pidió desde el portal.
-    /// </para>
-    /// </remarks>
     public decimal ServicesAmount { get; set; }
 
     public decimal TotalAmount { get; set; }
@@ -462,12 +394,6 @@ public class Booking
 /// <summary>
 /// Persona alojada distinta del titular.
 /// </summary>
-/// <remarks>
-/// El titular nunca está aquí: vive en <see cref="Guest"/> a través de
-/// <see cref="Booking.GuestId"/>. La lista puede estar incompleta a propósito
-/// —los nombres se capturan cuando se tienen— y la ocupación que manda para
-/// tarifa y capacidad sigue siendo <c>Adults + Children</c>.
-/// </remarks>
 public class BookingGuest
 {
     public Guid Id { get; set; }
@@ -504,11 +430,6 @@ public class BookingAddon
 /// <summary>
 /// Bitácora de transiciones. Append-only: una fila no se actualiza ni se borra.
 /// </summary>
-/// <remarks>
-/// <see cref="Booking.RowVersion"/> protege la carrera entre dos transiciones,
-/// pero no deja rastro de ninguna. Sin esto nadie sabe quién hizo el check-in,
-/// cuándo, ni por qué se canceló.
-/// </remarks>
 public class BookingStatusHistory
 {
     public Guid Id { get; set; }
@@ -614,13 +535,6 @@ public class Payment
     /// El cobro que este movimiento revierte. Solo tiene valor en las filas
     /// <see cref="PaymentType.Refund"/>; en un cobro es <c>null</c>.
     /// </summary>
-    /// <remarks>
-    /// Sin esta columna un reembolso parcial no se puede controlar: habría que
-    /// adivinar a qué cobro pertenece comparando referencias, y
-    /// <see cref="ProviderPaymentRef"/> es anulable, así que la adivinanza
-    /// falla justo en los cobros en efectivo, que son los que más se
-    /// reembolsan en recepción.
-    /// </remarks>
     public Guid? RefundsPaymentId { get; set; }
 
     /// <summary>Motivo breve del reembolso. Solo en filas de reembolso.</summary>
@@ -639,18 +553,6 @@ public class Payment
     /// <summary>
     /// El turno de caja que estaba abierto cuando recepción registró el movimiento.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Se sella al escribir y no se deduce por la fecha: <see cref="PaidAtUtc"/>
-    /// la puede elegir quien cobra —un pago de ayer registrado hoy—, y por
-    /// fecha caería en un turno ya cerrado y no lo contaría nadie.
-    /// </para>
-    /// <para>
-    /// <c>null</c> en lo que llega por webhook, en lo sembrado y en lo que se
-    /// cobró sin turno abierto. Las pasarelas se cuentan en el corte por la
-    /// ventana del turno, porque nadie las teclea.
-    /// </para>
-    /// </remarks>
     public Guid? CashShiftId { get; set; }
 }
 

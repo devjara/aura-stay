@@ -15,7 +15,6 @@ public sealed record ConversationState(Guid BookingId, DateTime LastMessageAtUtc
 /// <summary>
 /// Las reglas del chat, compartidas por el panel, el portal y el archivado.
 /// </summary>
-/// <remarks>Las decisiones de fondo están en <c>guestcarechat.md</c>.</remarks>
 public static class ChatRules
 {
     public const int MaxBody = 1000;
@@ -36,7 +35,6 @@ public static class ChatRules
     /// <summary>
     /// El texto saneado de un mensaje del personal, o el motivo por el que no se puede enviar.
     /// </summary>
-    /// <remarks>Los del huésped pasan además el filtro de basura completo (<see cref="ChatContentFilter"/>).</remarks>
     public static string CleanBody(string? text)
     {
         var verdict = ChatContentFilter.Inspect(text, ChatAuthor.Staff);
@@ -51,28 +49,12 @@ public static class ChatRules
     /// <summary>
     /// El instante de salida de una estancia, en UTC.
     /// </summary>
-    /// <remarks>
-    /// La hora pactada de la reserva o, si no hay, la de la casa. Se lee como
-    /// hora local del servidor, igual que el resto de pantallas.
-    /// </remarks>
     public static DateTime CheckoutUtc(DateOnly checkOut, TimeOnly? bookingTime, TimeOnly propertyTime) =>
         checkOut.ToDateTime(bookingTime ?? propertyTime, DateTimeKind.Local).ToUniversalTime();
 
     /// <summary>
     /// Si la estancia sigue en casa: no ha salido y aún no llegó su hora.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Una sola regla para los dos lados.</b> Decide a la vez si el portal
-    /// abre y si la conversación sale en la bandeja del panel. Si fueran dos
-    /// reglas, recepción podría contestar a las 12:05 un mensaje de las 11:55
-    /// que el huésped ya no puede leer, porque su portal cerró a las 12:00.
-    /// </para>
-    /// <para>
-    /// Para dar más tiempo se amplía la hora de salida en la reserva. Es la
-    /// misma regla que <c>InHouseStay.HasAccess</c>, del lado del servidor.
-    /// </para>
-    /// </remarks>
     public static bool StillInHouse(BookingStatus status, DateTime checkoutUtc, DateTime nowUtc) =>
         status == BookingStatus.CheckedIn && nowUtc < checkoutUtc;
 
@@ -87,7 +69,6 @@ public static class ChatRules
     /// <summary>
     /// Minutos promedio entre un mensaje del huésped y la primera respuesta del personal.
     /// </summary>
-    /// <remarks>Las notas internas no cuentan como respuesta: el huésped no las ve.</remarks>
     public static int ResponseMinutes(IEnumerable<StoredMessage> messages)
     {
         var minutes = new List<double>();
@@ -106,8 +87,6 @@ public static class ChatRules
         }
         return minutes.Count == 0 ? 0 : (int)Math.Round(minutes.Average());
     }
-
-    // ──────────────────────────────── histórico ──────────────────────────────
 
     private sealed record TranscriptLine(Guid Id, string Author, bool Internal, string Staff, string Body, DateTime At);
 

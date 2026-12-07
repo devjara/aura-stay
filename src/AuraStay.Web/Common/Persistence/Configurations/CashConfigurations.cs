@@ -5,8 +5,6 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace AuraStay.Web.Common.Persistence.Configurations;
 
-// ─────────────────────── ops: turnos y cortes de caja ───────────────────────
-
 public sealed class CashShiftConfiguration : IEntityTypeConfiguration<CashShift>
 {
     public void Configure(EntityTypeBuilder<CashShift> b)
@@ -26,8 +24,6 @@ public sealed class CashShiftConfiguration : IEntityTypeConfiguration<CashShift>
         b.HasIndex(x => new { x.PropertyId, x.Code }).IsUnique();
         b.HasIndex(x => new { x.PropertyId, x.CommandId }).IsUnique();
 
-        // Una sola caja abierta por propiedad. Es el índice el que gana la
-        // carrera de dos aperturas simultáneas, no el `if`.
         b.HasIndex(x => x.PropertyId).IsUnique().HasFilter("[Status] = 'open'")
             .HasDatabaseName("UX_CashShifts_OneOpen");
 
@@ -35,7 +31,6 @@ public sealed class CashShiftConfiguration : IEntityTypeConfiguration<CashShift>
         {
             t.HasCheckConstraint("CK_CashShifts_Float", "[OpeningFloat] >= 0");
 
-            // Cerrado lleva hora de cierre, y solo cerrado la lleva.
             t.HasCheckConstraint("CK_CashShifts_Closed",
                 "([Status] = 'closed' AND [ClosedAtUtc] IS NOT NULL) OR ([Status] = 'open' AND [ClosedAtUtc] IS NULL)");
         });
@@ -64,7 +59,6 @@ public sealed class CashOutflowConfiguration : IEntityTypeConfiguration<CashOutf
 
         b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
 
-        // Restrict: un turno con dinero movido no se borra por detrás del arqueo.
         b.HasOne(x => x.Shift).WithMany(x => x.Outflows).HasForeignKey(x => x.CashShiftId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.RegisteredByUserId).OnDelete(DeleteBehavior.Restrict);
     }
@@ -103,7 +97,6 @@ public sealed class CashCutConfiguration : IEntityTypeConfiguration<CashCut>
         b.HasIndex(x => new { x.PropertyId, x.CommandId }).IsUnique();
         b.HasIndex(x => new { x.PropertyId, x.CreatedAtUtc });
 
-        // Un turno tiene un solo Z: es el que lo cierra.
         b.HasIndex(x => x.CashShiftId).IsUnique().HasFilter("[Type] = 'final'").HasDatabaseName("UX_CashCuts_OneFinal");
 
         b.ToTable("CashCuts", "ops", t =>
@@ -111,7 +104,6 @@ public sealed class CashCutConfiguration : IEntityTypeConfiguration<CashCut>
             t.HasCheckConstraint("CK_CashCuts_Amounts",
                 "[CountedCash] >= 0 AND [RetainedFloat] >= 0 AND [RetainedFloat] <= [CountedCash]");
 
-            // El Z sin receptor es un cierre que nadie recibió.
             t.HasCheckConstraint("CK_CashCuts_Receiver",
                 "[Type] = 'partial' OR [ReceivedByUserId] IS NOT NULL");
 
@@ -142,7 +134,6 @@ public sealed class CashCutDenominationConfiguration : IEntityTypeConfiguration<
 
         b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
 
-        // Cascade: el desglose no significa nada sin su corte.
         b.HasOne(x => x.Cut).WithMany(x => x.Denominations).HasForeignKey(x => x.CashCutId).OnDelete(DeleteBehavior.Cascade);
     }
 }

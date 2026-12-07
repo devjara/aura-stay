@@ -1,5 +1,3 @@
-@* Tabla principal de reservaciones. Presentacional + paginación local. *@
-
 <div class="card custom-card">
     <div class="card-header justify-content-between">
         <div class="card-title">
@@ -138,8 +136,6 @@
 </div>
 
 @code {
-    // El detalle y las transiciones que permite el estado: como mucho tres,
-    // así que van como botones. Cancelar es rojo; el resto avanza la reserva.
     private IEnumerable<RowAction?> ActionsFor(Booking booking) =>
         BookingLifecycle.AllowedFrom(booking.Status)
             .Select(t => new RowAction(t.Label, t.Icon,
@@ -172,8 +168,6 @@
 
     protected override void OnParametersSet()
     {
-        // Si cambió el resultado del filtro, volvemos a la primera página:
-        // quedarse en la 4 de un listado que ahora tiene 1 confunde al usuario.
         var signature = HashCode.Combine(Bookings.Count, Bookings.Count > 0 ? Bookings[0].Id : Guid.Empty);
         if (signature != _lastSignature)
         {

@@ -7,12 +7,6 @@ namespace AuraStay.Tests.Reporting;
 /// <summary>
 /// El periodo del reporte y el tramo de noches que produce.
 /// </summary>
-/// <remarks>
-/// Es la pieza de la que cuelga todo lo demás: si el tramo está mal, la
-/// ocupación, el ADR y la comparación contra el periodo anterior están mal a
-/// la vez y de una forma que parece plausible. Por eso se prueba contra un
-/// «hoy» fijo y no contra el reloj.
-/// </remarks>
 public class ReportFilterTests
 {
     /// <summary>Un viernes, a mitad de mes, para que ningún borde salga por casualidad.</summary>
@@ -68,11 +62,6 @@ public class ReportFilterTests
     /// <summary>
     /// El mes en curso no se asoma al futuro.
     /// </summary>
-    /// <remarks>
-    /// Si llegara al día 30 el denominador de la ocupación contaría noches
-    /// que todavía no se han podido dormir, y el porcentaje saldría bajo
-    /// todos los días del mes menos el último.
-    /// </remarks>
     [Fact]
     public void This_month_does_not_reach_into_the_future()
     {
@@ -139,11 +128,6 @@ public class ReportFilterTests
     /// <summary>
     /// Tecleando «hasta» antes que «desde» se pasa por un estado cruzado.
     /// </summary>
-    /// <remarks>
-    /// Se endereza en vez de devolver un tramo vacío: parpadear a cero
-    /// mientras se escribe la fecha es peor que enseñar lo que el usuario
-    /// claramente quiere decir.
-    /// </remarks>
     [Fact]
     public void A_backwards_custom_range_is_straightened_instead_of_emptied()
     {
@@ -188,11 +172,6 @@ public class ReportFilterTests
     /// <summary>
     /// El tramo de comparación mide lo mismo y termina justo antes.
     /// </summary>
-    /// <remarks>
-    /// Sin la misma longitud la variación compararía peras con manzanas: un
-    /// mes de 30 días contra uno de 31 ya sale un 3 % peor sin que nada haya
-    /// cambiado.
-    /// </remarks>
     [Fact]
     public void The_previous_range_has_the_same_length_and_ends_the_day_before()
     {
@@ -239,11 +218,6 @@ public class ReportFilterTests
     /// <summary>
     /// Los cuatro canales se distinguen, y solo las OTAs cobran comisión.
     /// </summary>
-    /// <remarks>
-    /// Manual no es una OTA: es recepción tecleando, y no hay intermediario.
-    /// Si contara como comisionable, el ahorro de la venta directa saldría
-    /// más bajo de lo que es.
-    /// </remarks>
     [Fact]
     public void Only_the_two_otas_charge_commission()
     {

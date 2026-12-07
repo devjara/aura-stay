@@ -103,7 +103,6 @@ public partial class Appearance
     }
     private async Task RefreshAssetAsync(LogoVariant variant)
     {
-        // La subida cambia solo su selección; conserva los demás cambios del borrador.
         _studio = await Store.GetStudioAsync();
         if (variant == LogoVariant.Cover)
         {

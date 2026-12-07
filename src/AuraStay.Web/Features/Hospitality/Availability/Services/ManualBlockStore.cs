@@ -14,27 +14,6 @@ public sealed record BlockActor(Guid UserId, string Name, string Role);
 /// Bloqueos manuales y retenciones web contra SQL Server
 /// (<c>core.ManualBlocks</c> y <c>core.BookingLocks</c>).
 /// </summary>
-/// <remarks>
-/// <para>
-/// Recibe la propiedad de forma explícita, para probarlo contra la base sin
-/// sesión. Los permisos los pone <see cref="AvailabilityService"/>.
-/// </para>
-/// <para>
-/// <b>Lo que sostiene aquí</b>, igual que hacía el mock:
-/// </para>
-/// <list type="bullet">
-/// <item>El alta en lote es todo o nada: si una unidad choca, no se crea ninguna.</item>
-/// <item>Choca con reservas vivas, con otros bloqueos y con retenciones web
-/// sin caducar, con el mismo solape semiabierto que el alta de reservas.</item>
-/// <item>Comprobar y escribir van en una transacción serializable: dos
-/// pestañas que bloquean la misma cabaña a la vez no pueden entrar las dos.</item>
-/// <item>Los bloqueos de la sincronización iCal no se tocan a mano.</item>
-/// </list>
-/// <para>
-/// Cada cambio deja línea en <c>auth.AuditEntries</c>, módulo <c>bookings</c>.
-/// Un contexto propio por operación, de la fábrica.
-/// </para>
-/// </remarks>
 public sealed class ManualBlockStore(IDbContextFactory<AppDbContext> factory)
 {
     private const string AuditModule = "bookings";
@@ -43,11 +22,8 @@ public sealed class ManualBlockStore(IDbContextFactory<AppDbContext> factory)
     public const string ExternalMessage =
         "Ese bloqueo viene del calendario de una OTA: lo administra la sincronización iCal.";
 
-    // Los estados que ocupan inventario, los mismos que mira el alta de reservas.
     private static readonly D.BookingStatus[] Occupying =
         [D.BookingStatus.Pending, D.BookingStatus.Confirmed, D.BookingStatus.CheckedIn];
-
-    // ─────────────────────────────── lecturas ───────────────────────────────
 
     /// <summary>Los bloqueos de la propiedad; con rango, solo los que lo tocan.</summary>
     public async Task<IReadOnlyList<ManualBlock>> BlocksAsync(Guid propertyId, DateOnly? from = null,
@@ -86,7 +62,6 @@ public sealed class ManualBlockStore(IDbContextFactory<AppDbContext> factory)
             select new { Lock = l, UnitName = u.Name })
             .ToListAsync(ct);
 
-        // La cinta cuenta minutos con la hora local, como el resto de la pantalla.
         return [.. rows.Select(x => new AvailabilityHold
         {
             Id = x.Lock.Id,
@@ -107,8 +82,6 @@ public sealed class ManualBlockStore(IDbContextFactory<AppDbContext> factory)
             ? await ConflictsAsync(db, propertyId, id, from, to, ignoreBlockId, ct)
             : [$"La unidad «{unitName}» no existe en esta propiedad."];
     }
-
-    // ─────────────────────────────── escrituras ──────────────────────────────
 
     /// <summary>El mismo bloqueo en una o varias unidades, todo o nada.</summary>
     public async Task<BlockBatchResult> CreateManyAsync(Guid propertyId, IReadOnlyList<string> unitNames,
@@ -204,7 +177,6 @@ public sealed class ManualBlockStore(IDbContextFactory<AppDbContext> factory)
     /// Devuelve la unidad a la venta: si el bloqueo está en curso se corta en
     /// hoy (las noches pasadas sí estuvieron fuera de venta); si no, se borra.
     /// </summary>
-    /// <returns><c>false</c> si ya no existe.</returns>
     public async Task<bool> ReleaseAsync(Guid propertyId, Guid id, DateOnly today, BlockActor actor,
         CancellationToken ct = default)
     {
@@ -233,15 +205,11 @@ public sealed class ManualBlockStore(IDbContextFactory<AppDbContext> factory)
         return true;
     }
 
-    // ─────────────────────────────── interno ───────────────────────────────
-
     private static async Task<IReadOnlyList<string>> ConflictsAsync(AppDbContext db, Guid propertyId, Guid unitId,
         DateOnly from, DateOnly to, Guid? ignoreBlockId, CancellationToken ct)
     {
         var reasons = new List<string>();
 
-        // Solape semiabierto: [a,b) choca con [c,d) si a<d y c<b. Quien se va
-        // el 12 no estorba a quien entra el 12.
         var bookings = await (
             from b in db.Bookings.AsNoTracking().IgnoreQueryFilters()
             join g in db.Guests.IgnoreQueryFilters() on b.GuestId equals g.Id

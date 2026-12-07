@@ -11,19 +11,6 @@ namespace AuraStay.Web.Features.Hospitality.Bookings.Services;
 /// llegar, para atender con una hoja de cálculo si el sistema no está
 /// disponible.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Datos reales, contra SQL Server.</b> Nació en la pantalla de
-/// continuidad, que se retiró; el padrón se quedó aquí, junto a las reservas.
-/// La hoja del día impresa es <c>ReportingService.DaySheetAsync</c>.
-/// </para>
-/// <para>
-/// <b>El aislamiento no está aquí.</b> <c>core.Bookings</c>, <c>core.Units</c>
-/// y <c>core.Guests</c> llevan filtro global por propiedad, así que ninguna
-/// lectura nombra <c>PropertyId</c>. Solo se pide para las horas de la casa,
-/// y <c>core.Properties</c> no tiene filtro.
-/// </para>
-/// </remarks>
 public sealed class ActiveBookingsExport(AppDbContext db, ITenantContext tenant, TimeProvider clock)
 {
     private Guid PropertyId => tenant.PropertyId
@@ -36,10 +23,6 @@ public sealed class ActiveBookingsExport(AppDbContext db, ITenantContext tenant,
     /// Toda reserva viva desde <paramref name="day"/>: las que están en casa y
     /// las que van a llegar.
     /// </summary>
-    /// <remarks>
-    /// Es el padrón para llevarse en una hoja de cálculo antes de un corte.
-    /// Fuera lo cancelado y lo ya cerrado.
-    /// </remarks>
     public async Task<IReadOnlyList<ActiveBookingRow>> ActiveBookingsAsync(DateOnly day, CancellationToken ct = default)
     {
         var property = await PropertyAsync(ct);
@@ -119,18 +102,6 @@ public sealed class ActiveBookingsExport(AppDbContext db, ITenantContext tenant,
     /// <summary>
     /// El padrón en CSV, listo para abrir en Excel.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Punto y coma y números en cultura invariante, como el CSV de Pagos: en
-    /// un Excel en español la coma es el separador decimal.
-    /// </para>
-    /// <para>
-    /// Un texto que empieza por <c>=</c>, <c>+</c>, <c>-</c> o <c>@</c> lleva
-    /// un apóstrofo delante: Excel lo tomaría por una fórmula, y el nombre o
-    /// la nota de una reserva que llega de una OTA no es de fiar. El teléfono
-    /// no pasa por ahí: lo arma este servicio con dígitos guardados limpios.
-    /// </para>
-    /// </remarks>
     public static string BuildCsv(IReadOnlyList<ActiveBookingRow> rows)
     {
         var csv = new System.Text.StringBuilder();
@@ -180,10 +151,6 @@ public sealed class ActiveBookingsExport(AppDbContext db, ITenantContext tenant,
     /// <summary>
     /// Qué le toca a una estancia en <paramref name="day"/>.
     /// </summary>
-    /// <remarks>
-    /// Una estancia de un día para otro que llega y sale el mismo día no
-    /// existe (<c>CheckOut &gt; CheckIn</c>), así que llegar gana sin ambigüedad.
-    /// </remarks>
     public static DayMovement MovementOn(DateOnly day, DateOnly checkIn, DateOnly checkOut) =>
         checkIn == day ? DayMovement.Arrival
         : checkOut == day ? DayMovement.Departure

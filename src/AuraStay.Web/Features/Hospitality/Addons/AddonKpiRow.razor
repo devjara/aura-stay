@@ -1,9 +1,3 @@
-@* Tira de 4 mini-KPIs, mismo molde que Reservaciones, Bloqueos, Reglas,
-   Motor y Cupones.
-
-   Hablan del catálogo entero, no de lo que el filtro deja ver: un indicador
-   que cambiara al teclear en el buscador sería un recuento de la tabla. *@
-
 <div class="row g-3 mb-3">
     @foreach (var card in _cards)
     {
@@ -58,9 +52,6 @@
                 "ti ti-cash-banknote",
                 "bg-info"),
 
-            // El más vendido se decide por dinero, no por número de ventas:
-            // cuarenta cunas gratis no son el servicio estrella, y coronarlas
-            // mandaría a gerencia a promocionar lo que no deja margen.
             Kpis.TopSeller is { } top
                 ? new KpiCard("Más vendido",
                     top.Name,
@@ -68,9 +59,6 @@
                     "ti ti-star",
                     "bg-warning")
 
-                // Sin ventas no se inventa un campeón: un «—» dice que el mes
-                // está en blanco, y un nombre cualquiera al lado de $0 se lee
-                // como un fallo de cálculo.
                 : new KpiCard("Más vendido",
                     "—",
                     "Todavía no se ha contratado ningún extra este mes",

@@ -4,8 +4,6 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace AuraStay.Web.Common.Persistence.Configurations;
 
-// ─────────────────────────── cms ───────────────────────────
-
 public sealed class CmsSectionConfiguration : IEntityTypeConfiguration<CmsSection>
 {
     public void Configure(EntityTypeBuilder<CmsSection> b)
@@ -59,8 +57,6 @@ public sealed class MediaAssetConfiguration : IEntityTypeConfiguration<MediaAsse
     }
 }
 
-// ────────────────────────── events ──────────────────────────
-
 public sealed class ResortActivityConfiguration : IEntityTypeConfiguration<ResortActivity>
 {
     public void Configure(EntityTypeBuilder<ResortActivity> b)
@@ -99,13 +95,8 @@ public sealed class PrivateEventInquiryConfiguration : IEntityTypeConfiguration<
         b.Property(x => x.Notes).HasMaxLength(1500);
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
 
-        // Dos índices sobre las mismas columnas, así que llevan nombre
-        // explícito: sin él, EF Core los fusiona en uno y el plano se pierde.
         b.HasIndex(x => new { x.PropertyId, x.DesiredDate }, "IX_PrivateEventInquiries_Agenda");
 
-        // Una boda confirmada por día. La columna BlocksWeddingDate era un
-        // dato, no una restricción: dos coordinadores confirmando la misma
-        // fecha a la vez pasaban los dos.
         b.HasIndex(x => new { x.PropertyId, x.DesiredDate }, "UX_PrivateEventInquiries_OneWeddingPerDay")
             .IsUnique()
             .HasFilter("[BlocksWeddingDate] = 1 AND [Status] = 'confirmed'");
@@ -138,21 +129,14 @@ public sealed class InquiryGuestConfiguration : IEntityTypeConfiguration<Inquiry
         b.Property(x => x.Kind).HasConversion(EnumMaps.EventGuestKind).HasMaxLength(20).IsRequired();
         b.Property(x => x.Notes).HasMaxLength(200);
 
-        // El orden de captura es el que se enseña, así que el índice es el que
-        // sirve la ficha entera de una solicitud.
         b.HasIndex(x => new { x.InquiryId, x.SortOrder });
 
-        // Cascade, como los acompañantes de una reserva: sin su solicitud, un
-        // invitado no significa nada. Y al revés que la bitácora o los pagos,
-        // aquí no hay nada que auditar: es una lista de trabajo.
         b.HasOne(x => x.Inquiry)
             .WithMany(x => x.Guests)
             .HasForeignKey(x => x.InquiryId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
-
-// ──────────────────────── restaurant ────────────────────────
 
 public sealed class RestaurantConfiguration : IEntityTypeConfiguration<Restaurant>
 {
@@ -166,8 +150,6 @@ public sealed class RestaurantConfiguration : IEntityTypeConfiguration<Restauran
         b.Property(x => x.DressCode).HasMaxLength(80);
         b.Property(x => x.MenuPdfUrl).HasMaxLength(500);
 
-        // Un nombre por propiedad entre los vivos: uno borrado no ocupa el
-        // nombre, para poder volver a dar de alta «Olivo».
         b.HasIndex(x => new { x.PropertyId, x.Name })
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
@@ -195,8 +177,6 @@ public sealed class RestaurantScheduleConfiguration : IEntityTypeConfiguration<R
 
         b.ToTable("RestaurantSchedules", "restaurant", t =>
         {
-            // Convenio de .NET en esta tabla: 0 = domingo. Es un día suelto,
-            // no la máscara de RateRules (que pone el lunes en el bit 0).
             t.HasCheckConstraint("CK_RestaurantSchedules_Day", "[DayOfWeek] BETWEEN 0 AND 6");
             t.HasCheckConstraint("CK_RestaurantSchedules_Hours", "[CloseTime] > [OpenTime]");
         });
@@ -222,8 +202,6 @@ public sealed class DishConfiguration : IEntityTypeConfiguration<Dish>
         b.Property(x => x.PhotoUrl).HasMaxLength(500);
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
 
-        // Un nombre por carta: dos «Pulpo a las brasas» en el mismo
-        // restaurante no se distinguen en la comanda.
         b.HasIndex(x => new { x.RestaurantId, x.Name }).IsUnique();
         b.HasIndex(x => x.PropertyId);
 
@@ -235,8 +213,6 @@ public sealed class DishConfiguration : IEntityTypeConfiguration<Dish>
             .HasForeignKey(x => x.PropertyId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Cascade: un platillo no vive sin su restaurante. Los pedidos que lo
-        // nombran copian nombre y precio, así que no pierden nada.
         b.HasOne<Restaurant>()
             .WithMany()
             .HasForeignKey(x => x.RestaurantId)
@@ -306,15 +282,12 @@ public sealed class RestaurantReservationConfiguration : IEntityTypeConfiguratio
             .HasForeignKey(x => x.RestaurantId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // SetNull: si se desvincula la habitación, la reserva de mesa sigue en pie.
         b.HasOne<Booking>()
             .WithMany()
             .HasForeignKey(x => x.BookingId)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }
-
-// ────────────────────────── notify ──────────────────────────
 
 public sealed class NotificationTemplateConfiguration : IEntityTypeConfiguration<NotificationTemplate>
 {
@@ -359,7 +332,6 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
         b.Property(x => x.ReadAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
 
-        // La campana de Vyzor solo pregunta por las no leídas.
         b.HasIndex(x => new { x.PropertyId, x.Channel, x.CreatedAtUtc })
             .HasFilter("[ReadAtUtc] IS NULL")
             .HasDatabaseName("IX_Notifications_Unread");
@@ -429,11 +401,8 @@ public sealed class WebhookSubscriptionConfiguration : IEntityTypeConfiguration<
         b.HasKey(x => new { x.WebhookEndpointId, x.EventType });
         b.Property(x => x.EventType).HasMaxLength(60).IsRequired();
 
-        // Al buscar a quién mandar un evento se pregunta por el evento, no
-        // por el endpoint.
         b.HasIndex(x => x.EventType);
 
-        // Cascade: una suscripción no significa nada sin su endpoint.
         b.HasOne(x => x.Endpoint)
             .WithMany(x => x.Subscriptions)
             .HasForeignKey(x => x.WebhookEndpointId)
@@ -455,8 +424,6 @@ public sealed class WebhookDeliveryConfiguration : IEntityTypeConfiguration<Webh
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
         b.Property(x => x.RetriedAtUtc).HasColumnType("datetime2(3)");
 
-        // El historial se lee de lo más reciente hacia atrás, y los KPI cuentan
-        // las últimas 24 horas.
         b.HasIndex(x => new { x.PropertyId, x.CreatedAtUtc });
 
         b.ToTable("WebhookDeliveries", "notify", t =>
@@ -467,7 +434,6 @@ public sealed class WebhookDeliveryConfiguration : IEntityTypeConfiguration<Webh
             .HasForeignKey(x => x.PropertyId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // SetNull: borrar el endpoint no borra lo que se le envió.
         b.HasOne<WebhookEndpoint>()
             .WithMany()
             .HasForeignKey(x => x.WebhookEndpointId)

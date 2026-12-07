@@ -9,37 +9,9 @@ namespace AuraStay.Web.Features.Luggage.Storage.Services;
 /// <summary>
 /// El guardaequipaje contra SQL Server.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>El aislamiento no está aquí.</b> Las cuatro tablas de <c>ops</c> llevan
-/// filtro global en <see cref="AppDbContext"/> —las piezas navegando a su
-/// folio, que es la tercera excepción a la regla de no navegar—, así que
-/// ninguna lectura de este archivo nombra <c>PropertyId</c>. Al escribir sí
-/// hace falta, y sale de <see cref="ITenantContext"/>.
-/// </para>
-/// <para>
-/// <b>El estado del tag y el del folio siguen derivándose</b>, igual que en el
-/// mock: el pool sale de las piezas de los folios sin entregar, y el estado
-/// del folio de cuántas piezas lleva verificadas. No hay columna que pueda
-/// contradecirlos. Lo que cambia respecto al mock es solo de dónde salen las
-/// filas.
-/// </para>
-/// <para>
-/// <b>La base guarda UTC y la pantalla habla en hora local.</b> Las columnas
-/// se llaman <c>…Utc</c> y los modelos de vista no, así que la conversión
-/// ocurre en los dos sentidos dentro de este archivo y en ningún otro sitio.
-/// Dejarla a medias es lo que hace que un folio recién creado aparezca con
-/// seis horas de antigüedad.
-/// </para>
-/// </remarks>
 public sealed class LuggageService
 {
     /// <summary>Cuántos tags físicos se grabaron para el mostrador.</summary>
-    /// <remarks>
-    /// Se cuenta de <c>ops.LuggageTags</c> en cada consulta; esto es solo el
-    /// recurso para cuando la tabla está vacía, que es el caso de una base sin
-    /// sembrar.
-    /// </remarks>
     public const int DefaultTagPoolSize = 40;
 
     private readonly AppDbContext _db;
@@ -49,24 +21,11 @@ public sealed class LuggageService
     /// <summary>
     /// Las bodegas, leídas una vez por circuito.
     /// </summary>
-    /// <remarks>
-    /// En caché porque <see cref="RackName"/> se llama <b>desde el marcado</b>
-    /// —cinco veces, una por cada sitio que enseña la bodega de un folio— y
-    /// ahí no se puede esperar a una consulta. Son tres filas que no cambian
-    /// durante un turno.
-    /// </remarks>
     private IReadOnlyList<RackOption>? _racks;
 
     /// <summary>
     /// Los tags tomados y por qué folio, de la última lectura.
     /// </summary>
-    /// <remarks>
-    /// Misma razón que las bodegas: <see cref="NextFreeTag"/> decide si el
-    /// botón de «Nuevo resguardo» está habilitado, y eso se evalúa al pintar.
-    /// Se refresca en cada lectura y después de cada escritura, y la pantalla
-    /// recarga las cuatro cosas juntas tras cualquier cambio, así que cuando
-    /// el marcado lo consulta ya está al día.
-    /// </remarks>
     private IReadOnlyDictionary<string, string> _takenTags =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -83,13 +42,6 @@ public sealed class LuggageService
     public DateTime Now => DateTime.Now;
 
     /// <summary>El lector NFC del mostrador está escuchando.</summary>
-    /// <remarks>
-    /// <b>No se persiste, y es deliberado.</b> Es el estado de un aparato
-    /// conectado a este mostrador, no un dato del hotel: guardarlo en la base
-    /// haría que pausar el lector en recepción lo pausara también en el bar.
-    /// Vive en el servicio, que es <c>Scoped</c>, así que sobrevive a la
-    /// navegación dentro del circuito y no más.
-    /// </remarks>
     public bool NfcListening { get; private set; } = true;
 
     /// <summary>La impresora térmica responde y tiene papel.</summary>
@@ -98,15 +50,11 @@ public sealed class LuggageService
     /// <summary>Lo último que leyó el lector, para la consola de la barra.</summary>
     public string? LastRead { get; private set; }
 
-    // ──────────────────────────────── hardware ───────────────────────────────
-
     /// <summary>Alterna el lector entre escuchando y pausado.</summary>
     public void ToggleNfc() => NfcListening = !NfcListening;
 
     /// <summary>Anota lo último leído, para que la consola lo enseñe.</summary>
     public void NoteRead(string tag) => LastRead = tag;
-
-    // ──────────────────────────────── bodegas ────────────────────────────────
 
     public async Task<IReadOnlyList<RackOption>> RacksAsync(CancellationToken ct = default)
     {
@@ -128,25 +76,9 @@ public sealed class LuggageService
     /// <summary>El nombre completo de una bodega, o un guion si ya no existe.</summary>
     public string RackName(Guid id) => Rack(id)?.FullName ?? "—";
 
-    // ──────────────────────────────── lectura ────────────────────────────────
-
     /// <summary>
     /// Los folios que pasan el filtro.
     /// </summary>
-    /// <remarks>
-    /// <b>El alcance y el tipo se filtran en memoria y la búsqueda en SQL.</b>
-    /// No es inconsistencia: «en resguardo», «verificando» y «frágil» son
-    /// propiedades <i>derivadas</i> de <see cref="StorageTicket"/> —salen de
-    /// contar piezas verificadas—, y traducirlas a SQL significaría escribir
-    /// las mismas reglas dos veces. El día que discreparan, la tabla y el
-    /// contador de la cabecera dirían cosas distintas de la misma fila. La
-    /// búsqueda sí baja a SQL porque mira texto de columnas, incluido el tag
-    /// de cualquier pieza, y eso sí se indexa.
-    ///
-    /// Un mostrador tiene decenas de folios abiertos, no millones; el
-    /// histórico entregado es lo que crece, y para eso está el índice filtrado
-    /// por <c>DeliveredAtUtc IS NULL</c>.
-    /// </remarks>
     public async Task<IReadOnlyList<StorageTicket>> QueryAsync(
         LuggageFilter filter,
         CancellationToken ct = default)
@@ -155,16 +87,12 @@ public sealed class LuggageService
 
         var query = _db.LuggageTickets.AsNoTracking();
 
-        // Entregados solo cuando se piden: es el único alcance que mira el
-        // histórico, y sin esto la consulta lo arrastraría siempre.
         if (filter.Scope is TicketScope.InStorage or TicketScope.Verifying)
             query = query.Where(t => t.DeliveredAtUtc == null);
 
         if (filter.RackId is { } rack)
             query = query.Where(t => t.StorageRackId == rack);
 
-        // El tag entra en la búsqueda a propósito: en el mostrador lo que se
-        // tiene en la mano es la maleta, no el nombre de quien la dejó.
         if (filter.Search is { Length: > 0 } term)
             query = query.Where(t =>
                 t.Code.Contains(term)
@@ -192,8 +120,6 @@ public sealed class LuggageService
             _ => matching
         };
 
-        // Lo más reciente arriba, salvo los olvidados, que suben: un folio de
-        // hace dos días es justo el que nadie va a buscar por su cuenta.
         return
         [
             .. matching
@@ -205,22 +131,6 @@ public sealed class LuggageService
     /// <summary>
     /// Trae las filas y las traduce a modelos de vista.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>En dos pasos, y hace falta que lo sean.</b> La proyección a
-    /// <see cref="Row"/> es lo que SQL sabe hacer; la conversión a hora local
-    /// no, porque <c>ToLocalTime</c> no tiene traducción. Construir el
-    /// <see cref="StorageTicket"/> directamente en la consulta dejaría las
-    /// horas en UTC y la pantalla enseñaría cada folio con seis horas de
-    /// antigüedad de más.
-    /// </para>
-    /// <para>
-    /// <c>BookingCode</c> y <c>UnitName</c> salen de la reserva por
-    /// navegación, no de columnas propias del folio: son de la estancia, y
-    /// copiarlas daría un folio que sigue nombrando una unidad de la que al
-    /// huésped ya movieron.
-    /// </para>
-    /// </remarks>
     private static async Task<List<StorageTicket>> LoadAsync(
         IQueryable<E.LuggageTicket> query,
         CancellationToken ct)
@@ -299,12 +209,6 @@ public sealed class LuggageService
     /// <summary>
     /// Todos los folios que siguen en bodega, sin los filtros de la pantalla.
     /// </summary>
-    /// <remarks>
-    /// Es la base de los indicadores, del aforo y del pool, y los tres hablan
-    /// de <b>todo el mostrador</b>: con el filtro en «Rack A», sacarlos de la
-    /// consulta de la tabla haría que los tags del Bell Desk parecieran libres
-    /// y que el aforo de las otras dos bodegas saliera a cero.
-    /// </remarks>
     private Task<List<StorageTicket>> OpenAsync(CancellationToken ct) =>
         LoadAsync(
             _db.LuggageTickets.AsNoTracking().Where(t => t.DeliveredAtUtc == null),
@@ -321,11 +225,6 @@ public sealed class LuggageService
     /// <summary>
     /// Refresca el pool a partir de todos los folios abiertos.
     /// </summary>
-    /// <remarks>
-    /// Aparte de <see cref="QueryAsync"/> porque esa consulta lleva los
-    /// filtros de la pantalla, y el pool habla de todo el mostrador: con el
-    /// filtro en «Rack A», los tags del Bell Desk seguirían pareciendo libres.
-    /// </remarks>
     private async Task RefreshPoolAsync(CancellationToken ct)
     {
         _takenTags = Taken(await OpenAsync(ct));
@@ -335,12 +234,6 @@ public sealed class LuggageService
     /// <summary>
     /// Cuántos tags hay grabados y en servicio.
     /// </summary>
-    /// <remarks>
-    /// Si la tabla está vacía —base sin sembrar— devuelve los cuarenta de
-    /// siempre en vez de cero: un pool de cero deja el botón de «Nuevo
-    /// resguardo» apagado para siempre y la pantalla parece rota en vez de
-    /// vacía.
-    /// </remarks>
     private async Task<int> PoolSizeAsync(CancellationToken ct)
     {
         var count = await _db.LuggageTags.CountAsync(InPool, ct);
@@ -357,8 +250,6 @@ public sealed class LuggageService
         var since = now.Date.ToUniversalTime();
         var until = since.AddDays(1);
 
-        // Las entregas de hoy se cuentan en SQL y no trayendo el histórico:
-        // es la única cifra de la cabecera que mira folios ya cerrados.
         var deliveredToday = await _db.LuggageTickets
             .AsNoTracking()
             .CountAsync(
@@ -401,12 +292,6 @@ public sealed class LuggageService
     }
 
     /// <summary>El pool completo, libres y tomados, en orden de grabado.</summary>
-    /// <remarks>
-    /// Los códigos salen de <c>ops.LuggageTags</c>, que es el inventario de
-    /// etiquetas grabadas. Si la tabla está vacía —base sin sembrar— se
-    /// generan los cuarenta de siempre, para que la pantalla no aparezca sin
-    /// pool y parezca rota.
-    /// </remarks>
     public async Task<IReadOnlyList<TagSlot>> TagPoolAsync(CancellationToken ct = default)
     {
         await RefreshPoolAsync(ct);
@@ -436,21 +321,12 @@ public sealed class LuggageService
     /// <summary>
     /// Qué tags puede usar el mostrador: etiquetas de equipaje en buen estado.
     /// </summary>
-    /// <remarks>
-    /// Desde que Dispositivos gestiona <c>ops.LuggageTags</c> la tabla también
-    /// tiene pulseras y tags dañados o extraviados. Una pulsera no se cuelga de
-    /// una maleta, y un tag roto no se puede entregar.
-    /// </remarks>
     private static readonly System.Linq.Expressions.Expression<Func<E.LuggageTag, bool>> InPool =
         t => t.Kind == D.TagKind.Luggage && t.Condition == D.TagCondition.Ok;
 
     /// <summary>
     /// El siguiente tag sin dueño, contando los que el modal ya apartó.
     /// </summary>
-    /// <param name="alsoTaken">
-    /// Tags que el modal abierto ya puso en su lista pero que todavía no se
-    /// han guardado. Sin esto, dos taps seguidos devolverían el mismo tag.
-    /// </param>
     public string? NextFreeTag(IEnumerable<string>? alsoTaken = null)
     {
         var taken = new HashSet<string>(_takenTags.Keys, StringComparer.OrdinalIgnoreCase);
@@ -492,19 +368,9 @@ public sealed class LuggageService
         return rows.FirstOrDefault();
     }
 
-    // ──────────────────────────────── escritura ──────────────────────────────
-
     /// <summary>
     /// Da de alta un resguardo.
     /// </summary>
-    /// <returns>El error que impide guardarlo, o nada si entró.</returns>
-    /// <remarks>
-    /// Valida aquí y no solo en el modal porque el pool es compartido: entre
-    /// que el modal se abrió y se guarda, otro mostrador pudo haberse llevado
-    /// el tag. Y se vuelve a mirar al capturar el fallo de la base, porque el
-    /// índice único de <c>(LuggageTicketId, Tag)</c> es el que decide de
-    /// verdad.
-    /// </remarks>
     public async Task<string?> CreateAsync(StorageTicket draft, CancellationToken ct = default)
     {
         if (draft.PieceCount == 0)
@@ -539,9 +405,6 @@ public sealed class LuggageService
             Moment = draft.Moment,
             ReceivedAtUtc = draft.ReceivedAt.ToUniversalTime(),
 
-            // Un folio nace en bodega. No se toma del borrador aunque el
-            // registro lo lleve: dejar que la pantalla escribiera la entrega
-            // al dar de alta permitiría inventar un folio ya cerrado.
             DeliveredAtUtc = null,
             PartialReason = null,
 
@@ -559,9 +422,6 @@ public sealed class LuggageService
             ]
         };
 
-        // La reserva se resuelve por su código, que es lo que el modal
-        // ofrece. Si ya no existe, el folio entra sin vínculo en vez de
-        // fallar: las maletas están en la bodega igual.
         if (Clean(draft.BookingCode) is { } code)
         {
             row.BookingId = await _db.Bookings
@@ -591,7 +451,6 @@ public sealed class LuggageService
     /// <summary>
     /// Marca una pieza como verificada al leer su tag.
     /// </summary>
-    /// <returns>La pieza que se acaba de verificar, o nada si el tag no es de este folio.</returns>
     public async Task<StoragePiece?> VerifyPieceAsync(
         Guid ticketId,
         string tag,
@@ -632,10 +491,6 @@ public sealed class LuggageService
     /// <summary>
     /// Cierra el folio y devuelve sus tags al pool.
     /// </summary>
-    /// <param name="reason">
-    /// Obligatorio solo si falta alguna pieza: es la excepción autorizada, y
-    /// sin motivo escrito no hay a quién preguntarle mañana.
-    /// </param>
     public async Task<string?> DeliverAsync(
         Guid ticketId,
         string? reason = null,
@@ -668,12 +523,6 @@ public sealed class LuggageService
     /// <summary>
     /// El siguiente folio libre, mirando los que ya hay.
     /// </summary>
-    /// <remarks>
-    /// Sobre <b>todos</b> los folios y no solo los abiertos: reutilizar el
-    /// código de uno ya entregado rompería el único de <c>(PropertyId, Code)</c>
-    /// y, peor, haría que el comprobante impreso de hace un mes apuntara a un
-    /// folio distinto.
-    /// </remarks>
     private async Task<string> NextCodeAsync(CancellationToken ct)
     {
         var codes = await _db.LuggageTickets

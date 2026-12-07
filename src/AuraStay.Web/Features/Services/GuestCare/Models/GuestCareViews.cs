@@ -7,10 +7,6 @@ public enum CareChannel { Portal, Phone }
 /// <summary>
 /// En qué va un pedido, como lo enseña la pantalla.
 /// </summary>
-/// <remarks>
-/// <c>Reversed</c>: se entregó, se cargó y después se anuló con reembolso.
-/// No es una cancelación —el servicio sí se dio— y no debe pintarse como tal.
-/// </remarks>
 public enum CareState { Received, InProgress, Delivered, Cancelled, Reversed }
 public enum CareBilling { Room, OnDelivery, Free }
 public enum CareMessageKind { Guest, Staff, Internal, Phone, Order, System }
@@ -21,23 +17,11 @@ public sealed record InHouseStay(Guid Id, string Unit, string Guest, string Book
     /// <summary>
     /// Si el PIN de la estancia vale todavía.
     /// </summary>
-    /// <remarks>
-    /// Caduca con el check-out o al llegar la hora de salida, lo que ocurra
-    /// antes: quien se fue sin pasar por recepción no conserva el acceso. Para
-    /// dar más tiempo se amplía la hora de salida de la reserva.
-    /// </remarks>
     public bool HasAccess(DateTimeOffset now) => CheckedIn && now < CheckoutAt;
 
     /// <summary>
     /// La hora de salida ya pasó y aún no se hizo el check-out.
     /// </summary>
-    /// <remarks>
-    /// <b>Sale de la bandeja del panel igual que si hubiera hecho el
-    /// check-out</b>, porque su portal ya cerró: dejarla visible permitiría
-    /// contestar a un huésped que ya no puede leer la respuesta. Lo que quede
-    /// pendiente —un pedido sin entregar— sí se puede cerrar. Para seguir
-    /// atendiéndola se amplía la hora de salida en la reserva.
-    /// </remarks>
     public bool IsOverdue(DateTimeOffset now) => CheckedIn && now >= CheckoutAt;
 }
 public sealed record CareCatalogItem(string Key, string Name, decimal Price, CareCategory Category, string Area, string Source);
@@ -64,30 +48,11 @@ public sealed record CareChargeRow(Guid OrderId, Guid StayId, decimal Amount, Da
 /// <summary>
 /// Cómo se recibió el dinero de un pedido que se cobra al entregar.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Solo las tres formas que se cobran en recepción. Stripe y Mercado Pago no
-/// entran: esos llegan por webhook y no los teclea nadie.
-/// </para>
-/// <para>
-/// Entregar <b>sin</b> esto es válido y es lo que hace la pantalla hoy: el
-/// importe queda cargado al folio y se liquida con el resto de la estancia. Lo
-/// que no se hace nunca es dar un cobro por hecho sin que alguien diga cómo
-/// entró el dinero.
-/// </para>
-/// </remarks>
 public sealed record CareCollection(PaymentProvider Method, string? Reference);
 
 /// <summary>
 /// Lo que quedó escrito al entregar un pedido.
 /// </summary>
-/// <param name="Charged">Lo que se sumó al folio. Cero en las cortesías.</param>
-/// <param name="ChargeReference">El folio del cargo, o <c>null</c> si no hubo.</param>
-/// <param name="PaymentId">El cobro de <c>core.Payments</c>, si se pagó al entregar.</param>
-/// <remarks>
-/// La pantalla puede decir «cargado al folio» o «cobrado al entregar» porque
-/// esto lo devuelve la misma operación que lo escribió, no porque lo suponga.
-/// </remarks>
 public sealed record CareDelivery(CareOrderRow Order, decimal Charged, string? ChargeReference, Guid? PaymentId);
 public sealed record CareConversation(InHouseStay Stay, IReadOnlyList<CareMessageRow> Messages, int Unread, bool HasActiveOrder)
 {
@@ -126,7 +91,6 @@ public static class CareLabels
 {
     public static string Category(CareCategory value) => value switch { CareCategory.Food => "Alimentos", CareCategory.Spa => "Spa / Extras", CareCategory.Assistance => "Asistencia", _ => "Mantenimiento" };
     public static string CategoryColor(CareCategory value) => value switch { CareCategory.Food => "primary", CareCategory.Spa => "purple", CareCategory.Assistance => "info", _ => "warning" };
-    // «Anulada» y no «Cancelada»: el servicio se dio y el dinero se devolvió.
     public static string State(CareState value) => value switch { CareState.Received => "Recibida", CareState.InProgress => "En proceso", CareState.Delivered => "Entregada", CareState.Reversed => "Anulada", _ => "Cancelada" };
     public static string StateColor(CareState value) => value switch { CareState.Received => "warning", CareState.InProgress => "info", CareState.Delivered => "success", CareState.Reversed => "danger", _ => "dark" };
     public static string Billing(CareBilling value) => value switch { CareBilling.Room => "Cargo a estancia", CareBilling.OnDelivery => "Cobrar al entregar", _ => "Sin costo" };

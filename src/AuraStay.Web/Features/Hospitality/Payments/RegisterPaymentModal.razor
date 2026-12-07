@@ -3,18 +3,6 @@
 @using System.ComponentModel.DataAnnotations
 @using AuraStay.Web.Common.Ui
 
-@*
-    Alta de un cobro en recepción.
-
-    Mismo patrón de overlay que el resto de la app: clases de Bootstrap movidas
-    desde C# y OverlayAnimator secuenciando las fases.
-
-    Solo cobra por los tres canales manuales. Un cobro de pasarela lo escribe
-    su webhook con el ProviderEventId que le da idempotencia; tecleado aquí
-    entraría sin ese id y el evento del proveedor lo insertaría otra vez al
-    llegar, dejando la reserva cobrada dos veces.
-*@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -58,7 +46,6 @@
                         }
                         else
                         {
-                            <!-- Reserva -->
                             <div class="mb-3">
                                 <label class="form-label" for="pg-booking">Reserva con saldo</label>
                                 <select id="pg-booking" class="form-select"
@@ -75,10 +62,6 @@
                                 <ValidationMessage For="() => _form.BookingId" class="text-danger fs-11" />
                             </div>
 
-                            @* El resumen inline es el que evita el error que
-                               importa: cobrar sin saber cuánto se debe. Sale
-                               en cuanto hay reserva elegida y antes de que se
-                               teclee el importe. *@
                             @if (_selected is { } selected)
                             {
                                 <div class="border rounded p-2 mb-3 d-flex justify-content-between text-center fs-12">
@@ -103,7 +86,6 @@
 
                             <div class="row g-3">
 
-                                <!-- Método -->
                                 <div class="col-md-6">
                                     <label class="form-label" for="pg-method">Método</label>
                                     <select id="pg-method" class="form-select"
@@ -118,7 +100,6 @@
                                     </select>
                                 </div>
 
-                                <!-- Concepto -->
                                 <div class="col-md-6">
                                     <label class="form-label" for="pg-concept">Concepto</label>
                                     <select id="pg-concept" class="form-select"
@@ -133,7 +114,6 @@
                                     </select>
                                 </div>
 
-                                <!-- Importe -->
                                 <div class="col-md-6">
                                     <label class="form-label" for="pg-amount">Monto a cobrar</label>
                                     <div class="input-group">
@@ -156,15 +136,8 @@
                                     }
                                 </div>
 
-                                <!-- Fecha -->
                                 <div class="col-md-6">
                                     <label class="form-label" for="pg-date">Fecha del pago</label>
-                                    @* El Flatpickr del tema, como en el resto
-                                       del panel. El tope de «hoy» lo pone
-                                       MaxDate y no el atributo max: el
-                                       calendario deshabilita los días
-                                       futuros en vez de dejar elegirlos y
-                                       rechazarlos después. *@
                                     <Flatpickr id="pg-date" class="form-control"
                                                placeholder="Día del cobro"
                                                Options="_dateOptions"
@@ -174,7 +147,6 @@
                                     </span>
                                 </div>
 
-                                <!-- Referencia -->
                                 <div class="col-12">
                                     <label class="form-label" for="pg-reference">
                                         Referencia o folio <span class="text-muted fw-normal">(opcional)</span>
@@ -229,12 +201,6 @@
     /// <summary>
     /// Fuerza a Blazor a repintar el campo numérico.
     /// </summary>
-    /// <remarks>
-    /// Mismo remedio que en Propiedad, Extras, Cupones, el motor y Unidades:
-    /// si el recorte devuelve el valor que el modelo ya tenía, Blazor no ve
-    /// cambio de atributo y deja en la caja lo que se tecleó. Cambiar la clave
-    /// en cada cambio obliga a redibujar el nodo.
-    /// </remarks>
     private int _numberGeneration;
 
     protected override void OnParametersSet()
@@ -246,7 +212,6 @@
             _today = DateOnly.FromDateTime(DateTime.Now);
             _form = new PaymentForm { PaidOn = _today };
 
-            // El calendario no deja elegir mañana: el tope es hoy.
             _dateOptions = new FlatpickrOptions
             {
                 DateFormat = "Y-m-d",
@@ -268,8 +233,6 @@
     }
 
     protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
-
-    // ── Campos ──
 
     private void OnBookingChanged(ChangeEventArgs e)
     {
@@ -302,12 +265,6 @@
     /// <summary>
     /// Recorta el importe a lo que se puede cobrar.
     /// </summary>
-    /// <remarks>
-    /// El tope es el saldo de la reserva elegida, no un número fijo: cobrar de
-    /// más no es un cobro grande, es un error. El servicio lo vuelve a
-    /// comprobar porque el saldo puede haber cambiado mientras el modal
-    /// estaba abierto.
-    /// </remarks>
     private void OnAmountChanged(ChangeEventArgs e)
     {
         _error = null;
@@ -331,15 +288,8 @@
 
         var date = DateOnly.FromDateTime(dates[0].Date);
 
-        // Hacia atrás sin límite —un cobro se puede registrar tarde— pero
-        // nunca hacia delante: el corte de hoy no puede incluir dinero que no
-        // ha llegado. El calendario ya no ofrece días futuros, pero el
-        // recorte se queda: es la regla de negocio, y no depende de que el
-        // control de turno la respete.
         _form.PaidOn = date > _today ? _today : date;
 
-        // OnChange es un Action, no un EventCallback: hay que volver al
-        // contexto del circuito a mano para redibujar.
         _ = InvokeAsync(StateHasChanged);
     }
 
@@ -352,8 +302,6 @@
         _numberGeneration++;
         _error = null;
     }
-
-    // ── Guardado ──
 
     private async Task SubmitAsync()
     {

@@ -34,11 +34,6 @@ public enum OverlayPhase
 /// No usamos el JS de Bootstrap: mueve nodos y añade backdrops por su cuenta, y
 /// eso pelea con el diffing de Blazor.
 /// </summary>
-/// <param name="refresh">
-/// Normalmente <c>() =&gt; InvokeAsync(StateHasChanged)</c>. Las esperas continúan
-/// fuera del contexto de sincronización del circuito, así que el redibujado tiene
-/// que volver a él.
-/// </param>
 public sealed class OverlayAnimator(Func<Task> refresh)
 {
     /// <summary>Duración de la transición del offcanvas y del modal en el tema.</summary>
@@ -55,11 +50,6 @@ public sealed class OverlayAnimator(Func<Task> refresh)
     public bool IsMounted => Phase is not OverlayPhase.Hidden;
 
     /// <summary>Clase de estado del offcanvas.</summary>
-    /// <remarks>
-    /// Bootstrap distingue <c>show</c> de <c>hiding</c>: la regla
-    /// <c>.offcanvas.show:not(.hiding)</c> es la que quita el <c>translate</c>,
-    /// y <c>.hiding</c> mantiene la visibilidad mientras el panel sale.
-    /// </remarks>
     public string OffcanvasClass => Phase switch
     {
         OverlayPhase.Open => "show",

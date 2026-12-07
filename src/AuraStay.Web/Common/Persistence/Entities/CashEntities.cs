@@ -2,29 +2,10 @@ using AuraStay.Web.Common.Domain;
 
 namespace AuraStay.Web.Common.Persistence.Entities;
 
-// Turnos y cortes de caja, en el esquema `ops`. Fichero propio porque son
-// cuatro tablas que solo se entienden juntas.
-//
-// La regla de todo el fichero: el corte CONGELA. Lo que se esperaba, lo que se
-// contó, quién lo contó y qué salió de la caja se copian al guardar. Si el
-// corte apuntara a las filas vivas, un reembolso tardío o un usuario
-// renombrado reescribirían un arqueo que ya se firmó.
 
 /// <summary>
 /// Un turno de caja: desde que alguien la abre con un fondo hasta su corte Z.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Uno abierto por propiedad.</b> Lo sostiene un índice único filtrado por
-/// <c>Status = 'open'</c>, no una comprobación en C#: dos recepciones abriendo
-/// a la vez pasarían las dos la comprobación.
-/// </para>
-/// <para>
-/// <b>Los cobros se sellan con el turno</b> en <c>core.Payments.CashShiftId</c>
-/// al registrarse. El turno no guarda sumas: las calcula el corte y las
-/// congela.
-/// </para>
-/// </remarks>
 public class CashShift
 {
     public Guid Id { get; set; }
@@ -52,20 +33,11 @@ public class CashShift
     /// <summary>
     /// Último corte o salida registrados.
     /// </summary>
-    /// <remarks>
-    /// Existe para mover el <see cref="RowVersion"/>: EF no escribe una fila
-    /// sin cambios, y un corte X no cambia nada más del turno.
-    /// </remarks>
     public DateTime UpdatedAtUtc { get; set; }
 
     /// <summary>
     /// Testigo de concurrencia.
     /// </summary>
-    /// <remarks>
-    /// Cada corte y cada salida de efectivo lo tocan. Así, una salida
-    /// registrada mientras otro cuenta hace fallar el corte —que habría
-    /// congelado un esperado sin ella— en vez de dejar un arqueo descuadrado.
-    /// </remarks>
     public byte[] RowVersion { get; set; } = [];
 
     public ICollection<CashOutflow> Outflows { get; set; } = [];
@@ -76,11 +48,6 @@ public class CashShift
 /// Efectivo que sale de la caja sin ser un reembolso: un retiro a gerencia,
 /// un pago menor.
 /// </summary>
-/// <remarks>
-/// Las compras de Insumos pagadas en efectivo <b>no</b> se copian aquí: se leen
-/// de <c>ops.SupplyMovements</c>, que es su única fuente. Copiarlas daría dos
-/// filas del mismo dinero, y la segunda acabaría discrepando.
-/// </remarks>
 public class CashOutflow
 {
     public Guid Id { get; set; }
@@ -103,18 +70,6 @@ public class CashOutflow
 /// <summary>
 /// Un arqueo: lo que había que tener, lo que se contó y quién responde.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Todos los importes se copian al guardar. El esperado lo calcula el
-/// servidor con lo que hay en la base en ese instante; lo que mande el
-/// navegador solo vale para el conteo y las confirmaciones de banco.
-/// </para>
-/// <para>
-/// <b>Las identidades son declaradas</b> salvo la de quien registra, que sale de
-/// la sesión. <see cref="IdentitySource"/> lo dice con palabras para que
-/// el ticket no afirme más de lo que se comprobó.
-/// </para>
-/// </remarks>
 public class CashCut
 {
     public Guid Id { get; set; }
@@ -128,8 +83,6 @@ public class CashCut
     public Guid CommandId { get; set; }
 
     public CashCutType Type { get; set; }
-
-    // ── Lo esperado, congelado ──
 
     public decimal OpeningFloat { get; set; }
 
@@ -145,14 +98,10 @@ public class CashCut
     /// <summary>Fondo + cobros − reembolsos − salidas, tal como se calculó.</summary>
     public decimal ExpectedCash { get; set; }
 
-    // ── Lo contado ──
-
     public decimal CountedCash { get; set; }
 
     /// <summary>El fondo que se queda para el turno siguiente.</summary>
     public decimal RetainedFloat { get; set; }
-
-    // ── Bancos: esperado por el sistema y confirmado por quien cuenta ──
 
     public decimal TransferExpected { get; set; }
     public decimal TransferConfirmed { get; set; }
@@ -163,8 +112,6 @@ public class CashCut
     public decimal StripeExpected { get; set; }
 
     public decimal MercadoPagoExpected { get; set; }
-
-    // ── Quién ──
 
     /// <summary>Quien contó. Declarado, salvo que sea quien registra.</summary>
     public Guid CountedByUserId { get; set; }
@@ -206,11 +153,6 @@ public class CashCutDenomination
 /// <summary>
 /// Una salida de efectivo tal como estaba al cortar.
 /// </summary>
-/// <remarks>
-/// Copia y no FK: la fuente puede ser una fila de <c>ops.CashOutflows</c> o
-/// un movimiento de <c>ops.SupplyMovements</c>, y el ticket tiene que poder
-/// reimprimirse igual aunque cualquiera de las dos cambie.
-/// </remarks>
 public class CashCutOutflow
 {
     public Guid Id { get; set; }

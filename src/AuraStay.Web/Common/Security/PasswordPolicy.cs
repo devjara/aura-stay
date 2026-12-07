@@ -3,27 +3,6 @@ namespace AuraStay.Web.Common.Security;
 /// <summary>
 /// Qué contraseña se acepta al fijarla.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Es lo único que sobrevive del hasher propio: <b>el hasheo lo hace ahora
-/// ASP.NET Core Identity</b> (PBKDF2-HMAC-SHA256, con las iteraciones
-/// configuradas en <c>Program.cs</c>). Dos implementaciones de hasheo en el
-/// mismo proyecto son peores que una, aunque las dos estén bien.
-/// </para>
-/// <para>
-/// La regla sí se queda, porque no es la de Identity: Identity pide
-/// «mayúscula Y dígito Y símbolo» con interruptores independientes, y aquí la
-/// regla es <b>tres clases de cuatro</b>, que admite una frase larga sin
-/// símbolos y rechaza igual una contraseña pobre. Se conecta a Identity como
-/// un <c>IPasswordValidator</c>, que es su punto de extensión para esto.
-/// </para>
-/// <para>
-/// <b>No se sanea, se rechaza.</b> Limpiar caracteres de una contraseña la
-/// cambia en silencio: la persona teclearía lo mismo mañana y no entraría, sin
-/// ninguna pista de por qué. Esa es la diferencia con los campos de texto
-/// normales, donde sanear es lo correcto.
-/// </para>
-/// </remarks>
 public static class PasswordPolicy
 {
     /// <summary>Longitud mínima aceptada al fijar una contraseña.</summary>

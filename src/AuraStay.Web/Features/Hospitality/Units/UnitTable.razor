@@ -1,9 +1,3 @@
-@* Tabla de unidades. Presentacional: todo lo que cambia datos sube por
-   EventCallback y lo resuelve la página.
-
-   El único estado propio es de interfaz y no del dominio: qué fila está
-   confirmando el borrado. *@
-
 <div class="card custom-card">
     <div class="card-header justify-content-between">
         <div class="card-title fs-13">
@@ -45,22 +39,14 @@
                         {
                             var confirming = _pendingDelete == unit.Id;
 
-                            @* Una unidad que no se vende se atenúa entera: si no
-                               se puede reservar, no compite por la atención con
-                               las que sí. *@
                             <tr @key="unit.Id"
                                 class="cursor-pointer @(unit.Status == D.UnitStatus.Active ? "" : "opacity-50")"
                                 @onclick="() => OnEdit.InvokeAsync(unit)">
 
-                                <!-- Unidad: portada + nombre + slug -->
                                 <td>
                                     <div class="d-flex align-items-center gap-2">
                                         @if (unit.Cover is { } cover)
                                         {
-                                            @* El alt sale del AltText guardado y no
-                                               del nombre: si alguien se molestó en
-                                               describir la foto, esa descripción es
-                                               mejor que «Cabaña Marea». *@
                                             <img src="@cover.Url"
                                                  alt="@(cover.AltText ?? unit.Name)"
                                                  class="rounded flex-shrink-0"
@@ -93,36 +79,23 @@
                                     </div>
                                 </td>
 
-                                <!-- Categoría -->
                                 <td>
-                                    @* Badge neutro y no de color: la categoría
-                                       agrupa, no califica. Darle color competiría
-                                       con el del estado, que sí dice si algo va
-                                       mal. *@
                                     <span class="badge bg-light text-default fs-11 fw-normal">
                                         @unit.CategoryName
                                     </span>
                                 </td>
 
-                                <!-- Capacidad y m² -->
                                 <td>
                                     <span class="d-block fs-12">@unit.CapacityLabel</span>
                                     <span class="d-block text-muted fs-11">@unit.AreaLabel</span>
                                 </td>
 
-                                <!-- Tarifa base -->
                                 <td class="text-end">
                                     <span class="d-block fw-semibold">@unit.PriceLabel</span>
                                     <span class="text-muted fs-11">Base / noche</span>
                                 </td>
 
-                                <!-- Media y extras -->
                                 <td>
-                                    @* Los dos contadores juntos porque la pregunta
-                                       que responden es una: qué unidades están a
-                                       medio llenar. Una ficha sin fotos no se
-                                       publica bien y una sin amenidades no se
-                                       filtra en la web. *@
                                     <div class="d-flex align-items-center gap-3 fs-12">
                                         <span class="@(unit.PhotoCount == 0 ? "text-warning" : "text-muted")"
                                               title="@(unit.PhotoCount == 1 ? "1 foto" : $"{unit.PhotoCount} fotos") en la galería">
@@ -136,30 +109,21 @@
 
                                     @if (unit.Status == D.UnitStatus.Active && !unit.HasCover)
                                     {
-                                        @* Solo se avisa en las activas: una unidad
-                                           inactiva sin fotos no es un problema,
-                                           porque no se publica. *@
                                         <span class="d-block text-warning fs-10 mt-1">
                                             <i class="ti ti-alert-triangle me-1"></i>No publicable
                                         </span>
                                     }
                                 </td>
 
-                                <!-- Estado -->
                                 <td>
                                     <span class="badge @unit.Status.BadgeClass() fs-11">
                                         <i class="@unit.Status.Icon() me-1"></i>@unit.Status.Label()
                                     </span>
                                 </td>
 
-                                <!-- Acciones -->
                                 <td class="text-end" @onclick:stopPropagation="true">
                                     @if (confirming)
                                     {
-                                        @* En dos pasos y en la propia fila, igual
-                                           que en Reglas de tarifa, Cupones y
-                                           Extras: el botón de borrar está a un
-                                           píxel del de duplicar y no hay deshacer. *@
                                         <div class="btn-list d-inline-flex align-items-center">
                                             <span class="text-danger fs-11 me-1">¿Eliminar?</span>
                                             <button type="button" class="btn btn-sm btn-danger"
@@ -188,19 +152,6 @@
 
 @code {
     /// <summary>Las acciones de una unidad: siempre más de tres, así que van al menú.</summary>
-    /// <remarks>
-    /// <para>
-    /// La galería es un atajo al mismo modal, abierto en la pestaña de fotos:
-    /// es la tarea más repetida del inventario.
-    /// </para>
-    /// <para>
-    /// Los tres estados van como opciones y no como interruptor, porque
-    /// «mantenimiento» e «inactiva» no son lo mismo: una sigue en el
-    /// calendario y la otra no. El estado actual queda desactivado en vez de
-    /// oculto, para que la lista no cambie de tamaño según la fila. Eliminar
-    /// también se desactiva diciendo por qué, no desaparece.
-    /// </para>
-    /// </remarks>
     private IEnumerable<RowAction?> ActionsFor(StayUnit unit) =>
     [
         new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(unit), AriaLabel: $"Editar {unit.Name}"),
@@ -237,9 +188,6 @@
 
     private Guid? _pendingDelete;
 
-    // La confirmación vive en esta tabla, pero el clic llega desde
-    // RowActions: sin StateHasChanged solo se repinta el botón y la fila
-    // nunca enseña el «¿Eliminar?».
     private Task AskDelete(Guid id)
     {
         _pendingDelete = id;
@@ -250,10 +198,6 @@
     /// <summary>
     /// Suelta la confirmación pendiente cuando cambia la lista.
     /// </summary>
-    /// <remarks>
-    /// Sin esto, un filtro que reordene las filas dejaría el «¿Eliminar?»
-    /// colgado de la fila que ahora ocupa ese sitio, que es otra unidad.
-    /// </remarks>
     protected override void OnParametersSet()
     {
         if (_pendingDelete is { } id && Units.All(u => u.Id != id))

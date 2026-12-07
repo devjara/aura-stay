@@ -1,14 +1,3 @@
-@* Corte de caja por canal: una tira fina con los cinco métodos.
-
-   Es una faceta, no un filtro más: obedece al periodo, al concepto, al estado
-   y a la búsqueda, pero NO al desplegable de método. Si lo obedeciera, elegir
-   «Efectivo» dejaría los otros cuatro bloques en cero y la tira perdería lo
-   único que sirve, que es comparar canales de un vistazo.
-
-   Cada bloque es además un atajo: pulsarlo filtra por ese método, y volver a
-   pulsarlo lo suelta. Es el gesto que ya se espera de una tira así, y ahorra
-   ir al desplegable para la pregunta más frecuente del cuadre. *@
-
 <div class="card custom-card mb-3">
     <div class="card-body py-3">
         <div class="d-flex align-items-center justify-content-between mb-2">
@@ -37,9 +26,6 @@
                             <span class="fs-11 text-muted text-truncate">@cut.Label</span>
                         </span>
 
-                        @* El cero se apaga: un canal sin movimientos no es un
-                           dato que mirar, y en negro competiría con los que sí
-                           tienen dinero. *@
                         <span class="d-block fw-semibold @(cut.Count == 0 ? "text-muted" : "")">
                             @cut.NetLabel
                         </span>

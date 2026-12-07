@@ -83,8 +83,6 @@ public abstract class SanitizedInputBase : InputBase<string?>, IAsyncDisposable
         [MaybeNullWhen(false)] out string? result,
         [NotNullWhen(false)] out string? validationErrorMessage)
     {
-        // Sanear no falla nunca: corrige y sigue. Si lo que queda no sirve, lo
-        // dirá la validación, que es la que sabe qué exige cada campo.
         result = Sanitize(value);
         validationErrorMessage = null;
         return true;
@@ -95,8 +93,6 @@ public abstract class SanitizedInputBase : InputBase<string?>, IAsyncDisposable
         if (Disabled)
             return;
 
-        // El filtro puede cambiar en caliente: al elegir otro país, el teléfono
-        // pasa a admitir otro número de dígitos. Se reengancha solo si cambió.
         var signature = $"{GuardKind}:{MaxLength}";
         if (_attachedSignature == signature)
             return;
@@ -109,8 +105,6 @@ public abstract class SanitizedInputBase : InputBase<string?>, IAsyncDisposable
         }
         catch (JSDisconnectedException)
         {
-            // El circuito se cerró mientras montábamos el campo. No hay nada
-            // que hacer y tampoco nada que reportar.
         }
     }
 
@@ -125,7 +119,6 @@ public abstract class SanitizedInputBase : InputBase<string?>, IAsyncDisposable
         }
         catch (JSDisconnectedException)
         {
-            // Circuito ya cerrado: el módulo se fue con la página.
         }
 
         GC.SuppressFinalize(this);

@@ -6,20 +6,6 @@ namespace AuraStay.Web.Features.Hospitality.Coupons.Models;
 /// <summary>
 /// Un cupón tal y como lo necesita la pantalla.
 /// </summary>
-/// <remarks>
-/// <para>
-/// No se reutiliza <c>Bookings.Models.Coupon</c> y es deliberado: aquel es lo
-/// que la cotización necesita saber de un cupón <b>ya filtrado</b> —código,
-/// porcentaje y mínimo de noches— y por eso ni siquiera tiene fechas. Esta
-/// pantalla administra el cupón entero, incluido lo que lo deja fuera de aquel
-/// catálogo: la vigencia, el límite de usos y el interruptor.
-/// </para>
-/// <para>
-/// Darle los dos papeles a un solo tipo obligaría a que la cotización cargara
-/// con campos que no debe mirar, y el día que uno los mirara estaría cobrando
-/// con un cupón caducado.
-/// </para>
-/// </remarks>
 public sealed record PromoCode
 {
     public required Guid Id { get; init; }
@@ -45,8 +31,6 @@ public sealed record PromoCode
 
     public bool IsActive { get; init; } = true;
 
-    // ───────────────────────── Derivados ─────────────────────────
-
     public bool IsPercentage => Type == DiscountType.Percentage;
 
     /// <summary>«15% OFF» o «$500 MXN», que es como se dice en voz alta.</summary>
@@ -65,11 +49,6 @@ public sealed record PromoCode
     /// <summary>
     /// Se acabaron los usos.
     /// </summary>
-    /// <remarks>
-    /// Con <c>&gt;=</c> y no <c>==</c>: la restricción de la base impide pasarse,
-    /// pero un contador que se arreglara a mano por SQL podría quedar por
-    /// encima, y entonces un cupón agotado se enseñaría como disponible.
-    /// </remarks>
     public bool IsExhausted => MaxUses is { } max && CurrentUses >= max;
 
     public int UsagePercent => MaxUses is { } max && max > 0
@@ -94,23 +73,12 @@ public sealed record PromoCode
     /// <summary>
     /// Hoy alguien podría canjearlo.
     /// </summary>
-    /// <remarks>
-    /// Las cuatro condiciones a la vez. Es el mismo criterio con el que
-    /// <c>BookingService.GetCouponsAsync</c> arma el catálogo del alta, y por
-    /// eso un cupón que aquí no se ve canjeable tampoco aparece allí.
-    /// </remarks>
     public bool IsRedeemable(DateOnly today) =>
         IsActive && Phase(today) == CouponPhase.Current && !IsExhausted;
 
     /// <summary>
     /// Se puede borrar.
     /// </summary>
-    /// <remarks>
-    /// Un cupón redimido está citado por reservas que ya se cobraron: borrarlo
-    /// dejaría un descuento sin nada a lo que apuntar, que es justo el fallo
-    /// que el alta tuvo con <c>PromoCodeId</c> en <c>null</c>. Para retirarlo
-    /// de circulación está el interruptor.
-    /// </remarks>
     public bool CanDelete => CurrentUses == 0;
 }
 

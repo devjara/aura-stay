@@ -52,5 +52,6 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - [src/AuraStay.Web/Features/Hospitality/ManualBlocks/Services/ManualBlockService.cs](../../src/AuraStay.Web/Features/Hospitality/ManualBlocks/Services/ManualBlockService.cs)
 - [Modelo relacional](../../staydatabase.md)
 - [Historial de integración](../../frontendhandoff.md)
+- [Notas técnicas del código](../technical/modules/manual-blocks.md)
 
 [Volver al índice](README.md)

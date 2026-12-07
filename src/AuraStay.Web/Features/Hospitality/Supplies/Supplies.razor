@@ -93,8 +93,6 @@
         try { await _countKeyboard.InvokeVoidAsync("unmount"); await _countKeyboard.DisposeAsync(); }
         catch (JSDisconnectedException) { }
     }
-    // Solo para el aviso: quien firma el movimiento lo decide el servicio
-    // a partir de la sesión, no este texto.
     private string Actor => CurrentUser.FullName ?? "ti";
     private sealed record Kpi(string Title, string Value, string Caption, string Icon, string Color);
     private IReadOnlyList<Kpi> Kpis => [

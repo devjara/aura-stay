@@ -10,7 +10,7 @@ namespace AuraStay.Tests.RateRules;
 /// </summary>
 public class RateRuleModelTests
 {
-    private static readonly DateOnly Today = new(2026, 11, 25); // miércoles
+    private static readonly DateOnly Today = new(2026, 11, 25);
 
     private static RateRule Rule(
         DateOnly from,
@@ -47,7 +47,6 @@ public class RateRuleModelTests
         Assert.True(rule.SpanContains(new DateOnly(2026, 12, 18)));
         Assert.False(rule.SpanContains(new DateOnly(2026, 12, 17)));
 
-        // 18 dic a 5 ene, los dos incluidos: 19 noches.
         Assert.Equal(19, rule.SpanNights);
     }
 
@@ -96,9 +95,9 @@ public class RateRuleModelTests
     {
         var rule = Rule(Today.AddDays(-10), Today.AddDays(10), RuleDays.Friday);
 
-        Assert.Equal(RulePhase.Current, rule.Phase(Today));   // miércoles
+        Assert.Equal(RulePhase.Current, rule.Phase(Today));
         Assert.False(rule.AppliesOn(Today));
-        Assert.True(rule.AppliesOn(new DateOnly(2026, 11, 27))); // viernes
+        Assert.True(rule.AppliesOn(new DateOnly(2026, 11, 27)));
     }
 
     [Fact]
@@ -113,7 +112,6 @@ public class RateRuleModelTests
     [Fact]
     public void Covered_nights_sieve_the_range_by_weekday()
     {
-        // Lunes 23 nov a domingo 29 nov: una semana entera.
         var week = Rule(new DateOnly(2026, 11, 23), new DateOnly(2026, 11, 29));
 
         Assert.Equal(7, week.SpanNights);
@@ -126,7 +124,6 @@ public class RateRuleModelTests
         var weekdays = week with { Days = RuleDays.MondayToThursday };
         Assert.Equal(4, weekdays.CoveredNights);
 
-        // Las dos máscaras complementarias cubren la semana sin repetir noche.
         Assert.Equal(week.CoveredNights, weekend.CoveredNights + weekdays.CoveredNights);
     }
 
@@ -236,7 +233,6 @@ public class RateRuleModelTests
         Assert.Equal("Lun–Jue", RuleDays.MondayToThursday.Label());
         Assert.Equal("Ningún día", RuleDays.None.Label());
 
-        // Una combinación sin nombre cae a las iniciales, en orden de semana.
         Assert.Equal("L V", (RuleDays.Monday | RuleDays.Friday).Label());
     }
 }

@@ -1,17 +1,5 @@
 @using AuraStay.Web.Common.Ui
 
-@*
-    Alta y edición de un calendario importado.
-
-    Mismo patrón de overlay que el resto de la app: clases de Bootstrap
-    movidas desde C# y OverlayAnimator secuenciando las fases.
-
-    Lo que distingue a este formulario es «Probar enlace». Un feed mal pegado
-    no da la cara al guardar, sino en la primera sincronización automática,
-    que puede ser quince minutos después y sin nadie mirando. Probar antes
-    convierte ese fallo silencioso en una línea verde o roja aquí mismo.
-*@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -126,9 +114,6 @@
 
                 <div class="modal-footer justify-content-between">
 
-                    @* Nota al pie y no un aviso: no hay que hacer nada con
-                       ella, pero explica por qué una reserva del día 3 no
-                       aparece el día 2 cuando la OTA está en otro huso. *@
                     <span class="text-muted fs-11 text-start" style="max-width: 20rem;">
                         <i class="ti ti-clock-off me-1"></i>
                         Las fechas se procesan sin hora (YYYY-MM-DD) para evitar
@@ -249,18 +234,12 @@
         if (IsBusy) return;
         _url = e.Value?.ToString() ?? "";
 
-        // El resultado anterior hablaba de otra dirección; dejarlo en verde
-        // mientras se teclea una nueva diría que esta ya se probó.
         _probe = null;
     }
 
     /// <summary>
     /// Comprueba el enlace sin guardar nada.
     /// </summary>
-    /// <remarks>
-    /// Es una petición de red de verdad, la misma que hará la sincronización:
-    /// si aquí dice «correcto», la primera vuelta traerá esos eventos.
-    /// </remarks>
     private async Task ProbeAsync()
     {
         if (IsBusy || OnProbe is null || string.IsNullOrWhiteSpace(_url)) return;

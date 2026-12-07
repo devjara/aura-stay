@@ -15,11 +15,6 @@ namespace AuraStay.Tests.IcalSync;
 /// <summary>
 /// La sincronización iCal contra SQL Server, con una OTA de mentira.
 /// </summary>
-/// <remarks>
-/// Cada prueba conecta su propio feed a una unidad distinta y usa fechas de
-/// dentro de un año y pico: lejos de la semilla, dentro del horizonte de
-/// importación.
-/// </remarks>
 [Collection(SqlCollection.Name)]
 public sealed class IcalSyncSqlTests(SqlTestDatabase database)
 {
@@ -178,8 +173,6 @@ public sealed class IcalSyncSqlTests(SqlTestDatabase database)
         Assert.Contains("Destino no permitido", probe.Message);
     }
 
-    // ───────────────────────────── avisos ─────────────────────────────
-
     /// <summary>
     /// Un feed caído avisa una vez, no en cada vuelta; al volver a funcionar
     /// avisa que se recuperó.
@@ -246,8 +239,6 @@ public sealed class IcalSyncSqlTests(SqlTestDatabase database)
         Assert.Equal(SeedIds.Property, alert.PropertyId);
         Assert.StartsWith("No se pudo sincronizar Otra", alert.Title);
     }
-
-    // ───────────────────────────── apoyo ─────────────────────────────
 
     /// <summary>Apunta qué avisos se pidieron, en orden.</summary>
     private sealed class RecordedAlerts : IIcalAlerts

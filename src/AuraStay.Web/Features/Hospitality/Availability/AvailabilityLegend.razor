@@ -1,11 +1,3 @@
-@*
-    Tira de leyenda + resumen, en una sola línea.
-
-    Deliberadamente no son cuatro tarjetas de KPI: el alto vertical es lo que
-    más escasea en esta pantalla y el calendario se lo merece todo. Los tres
-    datos del periodo caben a la derecha de la leyenda sin robar una fila.
-*@
-
 <div class="tape-legend">
     <div class="tape-legend__keys">
         <button type="button" class="availability-channel @(Channel is null ? "active" : null)" aria-pressed="@(Channel is null ? "true" : "false")" @onclick="() => ChannelChanged.InvokeAsync(null)">Todos</button>

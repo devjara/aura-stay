@@ -9,11 +9,6 @@ namespace AuraStay.Tests.Payments;
 /// <summary>
 /// El filtro del libro de cobros y la tira de indicadores.
 /// </summary>
-/// <remarks>
-/// Aquí vive la aritmética del corte de caja: lo que se suma, lo que se resta
-/// y lo que no cuenta. Es la parte de la pantalla donde un error no se ve —un
-/// total equivocado parece un total— así que es la que más pruebas lleva.
-/// </remarks>
 public class PaymentFilterTests
 {
     /// <summary>Un jueves cualquiera, para que los periodos sean comprobables.</summary>
@@ -28,15 +23,9 @@ public class PaymentFilterTests
         Make(amount: amount, provider: provider, concept: concept, status: status,
              paidAtLocal: new DateTime(year, month, day, 12, 0, 0));
 
-    // ───────────────────── Por defecto ─────────────────────
-
     /// <summary>
     /// Arranca en el mes en curso y eso no cuenta como filtro puesto.
     /// </summary>
-    /// <remarks>
-    /// Si contara, el botón de limpiar saldría siempre y pulsarlo no cambiaría
-    /// nada, que es la forma más rápida de que nadie vuelva a usarlo.
-    /// </remarks>
     [Fact]
     public void The_default_filter_is_this_month_and_does_not_count_as_a_filter()
     {
@@ -60,8 +49,6 @@ public class PaymentFilterTests
         Assert.True(new PaymentFilter { Status = PaymentStatus.Failed }.HasAnyFilter);
     }
 
-    // ───────────────────── Periodo ─────────────────────
-
     [Fact]
     public void Today_is_only_today()
     {
@@ -75,19 +62,14 @@ public class PaymentFilterTests
     /// <summary>
     /// «Últimos 7 días» son siete, contando hoy.
     /// </summary>
-    /// <remarks>
-    /// Por eso arranca seis días atrás y no siete: siete días completos
-    /// incluyendo el de hoy es lo que entiende quien pide una semana, y
-    /// empezar siete atrás daría ocho.
-    /// </remarks>
     [Fact]
     public void The_last_seven_days_include_today_and_add_up_to_seven()
     {
         var filter = new PaymentFilter { Period = PaymentPeriod.Last7Days };
 
-        Assert.True(filter.Matches(On(2026, 11, 26), Today));   // hoy
-        Assert.True(filter.Matches(On(2026, 11, 20), Today));   // el séptimo
-        Assert.False(filter.Matches(On(2026, 11, 19), Today));  // el octavo, fuera
+        Assert.True(filter.Matches(On(2026, 11, 26), Today));
+        Assert.True(filter.Matches(On(2026, 11, 20), Today));
+        Assert.False(filter.Matches(On(2026, 11, 19), Today));
 
         var days = Enumerable.Range(0, 10)
             .Select(d => Today.AddDays(-d))
@@ -109,11 +91,6 @@ public class PaymentFilterTests
     /// <summary>
     /// Ningún periodo acotado enseña el futuro, pero «Todo» sí.
     /// </summary>
-    /// <remarks>
-    /// Un cobro puede registrarse con fecha posterior a hoy por un error de
-    /// tecleo, y si ninguna vista lo enseñara nadie podría encontrarlo para
-    /// corregirlo. «Todo» es la red que lo recoge.
-    /// </remarks>
     [Fact]
     public void Only_the_all_period_shows_a_payment_dated_in_the_future()
     {
@@ -137,12 +114,6 @@ public class PaymentFilterTests
     /// <summary>
     /// El nombre del fichero del corte viaja sin acentos ni espacios.
     /// </summary>
-    /// <remarks>
-    /// Acaba adjunto en un correo, y una tilde en el nombre se rompe al pasar
-    /// por un sistema que no hable UTF-8. Se comprueba tambien que los cuatro
-    /// periodos den nombres distintos: dos cortes del mismo minuto con el
-    /// mismo nombre se pisarian al descargarlos.
-    /// </remarks>
     [Fact]
     public void The_cash_cut_name_is_safe_as_a_filename()
     {
@@ -162,8 +133,6 @@ public class PaymentFilterTests
         Assert.Equal("este-mes", PaymentPeriod.ThisMonth.Slug());
         Assert.Equal("ultimos-7-dias", PaymentPeriod.Last7Days.Slug());
     }
-
-    // ───────────────────── Los otros cuatro criterios ─────────────────────
 
     [Fact]
     public void Method_concept_and_status_filter_one_by_one()
@@ -201,17 +170,9 @@ public class PaymentFilterTests
         Assert.Equal(expected, filter.Matches(m, Today));
     }
 
-    // ───────────────────── La faceta del método ─────────────────────
-
     /// <summary>
     /// <b>La tira del corte ignora el filtro de método, y solo ese.</b>
     /// </summary>
-    /// <remarks>
-    /// Esa tira <i>es</i> el desglose por canal: si obedeciera al desplegable
-    /// de método, elegir «Stripe» dejaría sus otros cuatro bloques en cero y
-    /// la tira perdería justo lo que sirve, que es comparar canales. Esta
-    /// prueba fija ese comportamiento para que no se «arregle» por descuido.
-    /// </remarks>
     [Fact]
     public void The_cash_cut_strip_does_not_obey_the_method_filter()
     {
@@ -223,10 +184,8 @@ public class PaymentFilterTests
             Provider = PaymentProvider.Stripe
         };
 
-        // La tabla lo deja fuera…
         Assert.False(filter.Matches(cash, Today));
 
-        // …pero la tira lo sigue contando.
         Assert.True(filter.MatchesExceptProvider(cash, Today));
     }
 
@@ -249,16 +208,9 @@ public class PaymentFilterTests
             .MatchesExceptProvider(m, Today));
     }
 
-    // ───────────────────── Los KPIs ─────────────────────
-
     /// <summary>
     /// Lo cobrado es neto: cobros exitosos menos reembolsos.
     /// </summary>
-    /// <remarks>
-    /// El bruto se conserva aparte porque es el número que cuadra con el
-    /// extracto del proveedor; el neto es el que se quedó el hotel. Enseñar
-    /// solo uno de los dos obliga a hacer la resta a mano.
-    /// </remarks>
     [Fact]
     public void Collected_subtracts_the_refunds()
     {
@@ -279,10 +231,6 @@ public class PaymentFilterTests
     /// <summary>
     /// Lo fallido y lo pendiente no entran en el importe.
     /// </summary>
-    /// <remarks>
-    /// Son intentos, no dinero. Se cuentan aparte, que es donde sirven: para
-    /// saber qué perseguir cuando el corte no da lo esperado.
-    /// </remarks>
     [Fact]
     public void Failed_and_pending_are_counted_but_not_added_up()
     {
@@ -308,11 +256,6 @@ public class PaymentFilterTests
     /// <summary>
     /// Un cobro en estado «Reembolsado» tampoco suma.
     /// </summary>
-    /// <remarks>
-    /// Es el caso que más fácil se cuela: el cobro ocurrió, pero el dinero ya
-    /// se devolvió, y su reembolso tiene fila propia. Contarlo sumaría el
-    /// mismo importe dos veces y lo restaría una, inflando el corte.
-    /// </remarks>
     [Fact]
     public void A_payment_already_refunded_adds_nothing_to_the_cut()
     {
@@ -329,16 +272,9 @@ public class PaymentFilterTests
         Assert.Equal(-4000m, kpis.NetCollected);
     }
 
-    // ───────────────────── La mezcla ─────────────────────
-
     /// <summary>
     /// Los dos porcentajes suman cien exactos.
     /// </summary>
-    /// <remarks>
-    /// El segundo se calcula como el resto y no redondeando por separado: dos
-    /// redondeos independientes dan «33% · 68%» en cuanto el reparto no es
-    /// limpio, y eso en una tarjeta de KPI parece un error de cálculo.
-    /// </remarks>
     [Theory]
     [InlineData(6500, 3500, 65, 35)]
     [InlineData(1000, 2000, 33, 67)]
@@ -367,11 +303,6 @@ public class PaymentFilterTests
     /// <summary>
     /// Un reembolso resta del lado por el que salió el dinero.
     /// </summary>
-    /// <remarks>
-    /// Aunque lo teclee una persona: el dinero de un reembolso de Stripe
-    /// vuelve por Stripe, y restarlo de recepción descuadraría los dos lados a
-    /// la vez.
-    /// </remarks>
     [Fact]
     public void The_refund_subtracts_from_the_channel_it_left_by()
     {
@@ -380,7 +311,6 @@ public class PaymentFilterTests
             On(2026, 11, 20, amount: 8000m, provider: PaymentProvider.Stripe),
             On(2026, 11, 21, amount: 2000m, provider: PaymentProvider.Cash),
 
-            // Reembolso por Stripe, pero tecleado por una persona.
             Make(amount: 3000m, provider: PaymentProvider.Stripe,
                  concept: PaymentType.Refund, recordedBy: "Ana Recepción",
                  paidAtLocal: new DateTime(2026, 11, 22, 12, 0, 0))
@@ -395,10 +325,6 @@ public class PaymentFilterTests
     /// <summary>
     /// Sin cobros no se inventa un reparto.
     /// </summary>
-    /// <remarks>
-    /// La tarjeta enseña «—» en ese caso. Un «0% · 0%» se leería como un
-    /// reparto medido, y no como que no hay nada que repartir.
-    /// </remarks>
     [Fact]
     public void With_no_payments_there_is_no_mix_to_split()
     {
@@ -413,12 +339,6 @@ public class PaymentFilterTests
     /// <summary>
     /// Si se devolvió más de lo que entró, tampoco hay reparto.
     /// </summary>
-    /// <remarks>
-    /// <b>Esta es la que evita un porcentaje al revés.</b> Con un lado en
-    /// negativo, el cociente daría que el canal que más devolvió es el que más
-    /// cobró —o un porcentaje mayor que cien—, y en una tarjeta ese número no
-    /// se distingue de uno bueno.
-    /// </remarks>
     [Fact]
     public void A_negative_period_produces_no_percentages()
     {
@@ -437,16 +357,9 @@ public class PaymentFilterTests
         Assert.Equal("—", kpis.MixLabel);
     }
 
-    // ───────────────────── El saldo por cobrar ─────────────────────
-
     /// <summary>
     /// El saldo por cobrar entra desde fuera y no se deduce de los pagos.
     /// </summary>
-    /// <remarks>
-    /// Es la única cifra de la tira que no sigue al filtro, y no puede
-    /// seguirlo: sale de las reservas, y filtrar movimientos por «Stripe» no
-    /// dice nada sobre lo que el hotel tiene pendiente de cobrar.
-    /// </remarks>
     [Fact]
     public void The_outstanding_balance_does_not_depend_on_the_movements()
     {
@@ -465,8 +378,6 @@ public class PaymentFilterTests
         Assert.Equal(PaymentKpis.Empty, kpis);
         Assert.False(kpis.HasTrouble);
     }
-
-    // ───────────────────── El corte por método ─────────────────────
 
     /// <summary>El bloque de cada canal enseña su neto y cuántas filas lo forman.</summary>
     [Fact]

@@ -7,8 +7,6 @@ using AuraStay.Web.Features.Hospitality.Reporting.Models;
 namespace AuraStay.Web.Features.Hospitality.Reporting.Services;
 
 /// <summary>Lo que la sesión puede hacer en Metas del personal.</summary>
-/// <param name="CanManage">Asignar, editar y registrar avances (KPI y Reportes · editar).</param>
-/// <param name="IsOwner">Admin o SuperAdmin: notas privadas, áreas y sus propias metas.</param>
 public sealed record StaffGoalAccess(Guid? UserId, bool CanManage, bool IsOwner)
 {
     /// <summary>Si puede tocar las metas de esa persona: nadie se califica a sí mismo salvo Admin o Dueño.</summary>
@@ -18,16 +16,6 @@ public sealed record StaffGoalAccess(Guid? UserId, bool CanManage, bool IsOwner)
 /// <summary>
 /// Metas del personal para KPI y Reportes: sesión, propiedad y permisos.
 /// </summary>
-/// <remarks>
-/// <para><b>Todo se comprueba aquí, en el servidor</b>; la pantalla solo esconde botones.</para>
-/// <list type="bullet">
-/// <item>Ver: <c>KPI y Reportes · ver</c>.</item>
-/// <item>Asignar, editar, aplicar plantillas y registrar avance:
-/// <c>KPI y Reportes · editar</c>. Nadie toca sus propias metas salvo Admin o
-/// SuperAdmin: las metas vienen de arriba.</item>
-/// <item>Notas privadas y área del puesto: solo Admin o SuperAdmin.</item>
-/// </list>
-/// </remarks>
 public sealed class StaffGoalService(StaffGoalStore store, ITenantContext tenant, SessionUser session,
     PrincipalAccessor principal, AccessGrantCache grants)
 {
@@ -74,8 +62,6 @@ public sealed class StaffGoalService(StaffGoalStore store, ITenantContext tenant
         await store.SetAreaAsync(PropertyId, memberId, area, actor, ct);
     }
 
-    // ──────────────────────────────── interno ────────────────────────────────
-
     private Guid PropertyId => tenant.PropertyId ?? throw new InvalidOperationException("No hay una propiedad activa.");
 
     private async Task RequireViewAsync()
@@ -104,7 +90,6 @@ public sealed class StaffGoalService(StaffGoalStore store, ITenantContext tenant
         user.FindFirstValue(ClaimTypes.Role) ?? "",
         IsOwner(user));
 
-    // Se busca la claim a mano, como en SessionTenantContext, en vez de IsInRole.
     private static bool IsOwner(ClaimsPrincipal? user) =>
         user?.FindAll(ClaimTypes.Role).Any(c => c.Value is nameof(UserRole.Admin) or nameof(UserRole.SuperAdmin)) == true;
 }

@@ -1,15 +1,5 @@
 @using AuraStay.Web.Common.Ui
 
-@* El pool de tags físicos del mostrador.
-
-   Cuarenta tags grabados que se reutilizan: lo que importa no es la lista
-   sino cuántos quedan, porque sin tag libre no se puede recibir una maleta y
-   eso se descubre con el huésped delante.
-
-   Cada tag tomado dice por qué folio. Un tag que figura en uso y cuyo folio
-   ya se entregó es un tag perdido del inventario, y con cuarenta eso se nota
-   en una semana. *@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>

@@ -6,14 +6,6 @@ namespace AuraStay.Tests.Common;
 /// <summary>
 /// El paginador que comparten las cinco listas de la vista de reportes.
 /// </summary>
-/// <remarks>
-/// Se prueba aquí y no en el navegador a propósito: la base de ejemplo tiene
-/// cuatro extras y ocho unidades, así que nunca llega a una segunda página de
-/// alojados ni de lejos a una ventana con puntos suspensivos. Los casos que
-/// rompen un paginador —la última página a medias, la página que deja de
-/// existir al filtrar, la lista vacía— solo aparecen con volumen, y el
-/// volumen aquí es una lista de enteros.
-/// </remarks>
 public class PageSliceTests
 {
     private static IReadOnlyList<int> Items(int count) => [.. Enumerable.Range(1, count)];
@@ -34,7 +26,6 @@ public class PageSliceTests
     {
         var slice = PageSlice<int>.Of(Items(20), page: 4, size: 6);
 
-        // 20 entre 6 son tres páginas llenas y dos sueltos.
         Assert.Equal([19, 20], slice.Items);
         Assert.Equal(4, slice.TotalPages);
         Assert.Equal(18, slice.FirstIndex);
@@ -51,8 +42,6 @@ public class PageSliceTests
     [Fact]
     public void APageBeyondTheEndFallsBackToTheLastOne()
     {
-        // Es lo que pasa al filtrar: la lista encoge bajo los pies y la
-        // página 9 deja de existir.
         var slice = PageSlice<int>.Of(Items(10), page: 9, size: 6);
 
         Assert.Equal(2, slice.Page);
@@ -81,7 +70,6 @@ public class PageSliceTests
     [Fact]
     public void ASingleFullPageHidesThePager()
     {
-        // El caso de casi todos los días en la hoja de recepción.
         var slice = PageSlice<int>.Of(Items(6), page: 1, size: 6);
 
         Assert.False(slice.HasPages);
@@ -132,8 +120,6 @@ public class PageSliceTests
     [Fact]
     public void PrintingWithAHugePageSizeTakesEverythingInOnePage()
     {
-        // Lo que hace la hoja del día al imprimir: sin esto el papel sale con
-        // la primera página y nadie nota lo que falta.
         var slice = PageSlice<int>.Of(Items(43), page: 1, size: int.MaxValue);
 
         Assert.Equal(43, slice.Items.Count);

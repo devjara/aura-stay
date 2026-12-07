@@ -9,20 +9,6 @@ namespace AuraStay.Tests.Bookings;
 /// <summary>
 /// La hora de entrada y de salida de una estancia.
 /// </summary>
-/// <remarks>
-/// <para>
-/// La reserva solo guarda hora cuando se pactó una distinta a la de la casa, y
-/// <c>null</c> quiere decir «vale la estándar». Eso hace que haya dos cosas
-/// que no pueden confundirse: lo que está <b>escrito</b> en la fila y lo que
-/// se le <b>promete</b> al huésped.
-/// </para>
-/// <para>
-/// Si se guardara una copia de la hora estándar en cada reserva, las dos se
-/// volverían la misma y se perderían dos respuestas: si alguien negoció algo,
-/// y qué pasa con las reservas vivas el día que la propiedad cambie su
-/// política.
-/// </para>
-/// </remarks>
 public class StayTimeTests
 {
     private static readonly StayTimes HouseTimes = new(new TimeOnly(15, 0), new TimeOnly(11, 0));
@@ -47,7 +33,6 @@ public class StayTimeTests
 
         Assert.Equal(new TimeOnly(11, 30), model.EffectiveCheckInTime);
 
-        // La salida no se pactó, así que sigue siendo la de la casa.
         Assert.Equal(new TimeOnly(11, 0), model.EffectiveCheckOutTime);
         Assert.True(model.HasAgreedTimes);
     }

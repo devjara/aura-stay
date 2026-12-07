@@ -15,13 +15,13 @@ public class LocalUrlTests
         Assert.Equal(url, LocalUrl.SafeOrRoot(url));
 
     [Theory]
-    [InlineData("https://aurastay-falso.test/")]      // otro sitio, sin disimulo
+    [InlineData("https://aurastay-falso.test/")]
     [InlineData("http://aurastay-falso.test/login")]
-    [InlineData("//aurastay-falso.test/login")]       // dos barras: el navegador lo ve absoluto
-    [InlineData("/\\aurastay-falso.test/login")]      // barra y contrabarra: lo mismo
+    [InlineData("//aurastay-falso.test/login")]
+    [InlineData("/\\aurastay-falso.test/login")]
     [InlineData("javascript:alert(1)")]
     [InlineData("data:text/html,<script>alert(1)</script>")]
-    [InlineData("reservas")]                          // relativa sin barra
+    [InlineData("reservas")]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData(null)]
@@ -34,8 +34,6 @@ public class LocalUrlTests
     [InlineData("/reservas\0")]
     public void A_line_break_cannot_split_the_header(string url)
     {
-        // Con un carácter de control dentro, la cabecera Location se podría
-        // partir e inyectar otra detrás.
         Assert.Equal("/", LocalUrl.SafeOrRoot(url));
     }
 }

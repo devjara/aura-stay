@@ -6,24 +6,6 @@ namespace AuraStay.Web.Features.Hospitality.Reporting.Models;
 /// <summary>
 /// Una noche vendida, con su dinero ya repartido. El grano de todo el reporte.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Todo se mide por noche y no por reserva, y esa es la decisión que sostiene
-/// la pantalla entera. Una estancia del 28 de noviembre al 2 de diciembre no
-/// pertenece a noviembre ni a diciembre: aporta tres noches a uno y dos al
-/// otro. Colgarla entera de su fecha de entrada —que es lo barato— inflaría
-/// un mes y vaciaría el siguiente, y los dos números serían falsos.
-/// </para>
-/// <para>
-/// El hospedaje es exacto: sale de <c>core.BookingNightlyRates</c>, que ya
-/// guarda el importe de cada noche con la regla de tarifa que ganó. Los
-/// extras y el descuento no tienen fecha propia —cuelgan de la reserva, no de
-/// la noche—, así que se reparten a partes iguales entre las noches de su
-/// estancia. Es una aproximación, y está dicha en la pantalla: a cambio, las
-/// cifras de dos periodos contiguos suman exactamente el total de la reserva,
-/// que es la propiedad que hace que un reporte sirva para cuadrar.
-/// </para>
-/// </remarks>
 public sealed record StayNight(
     DateOnly Date,
     Guid UnitId,
@@ -62,21 +44,11 @@ public readonly record struct ReportKpis(
     /// <summary>
     /// Tarifa media diaria.
     /// </summary>
-    /// <remarks>
-    /// Solo hospedaje, y es lo estándar: meter los extras subiría el ADR sin
-    /// que nadie hubiera subido una tarifa, y dejaría de poder compararse con
-    /// el del año pasado o con el de la competencia.
-    /// </remarks>
     public decimal Adr => NightsSold == 0 ? 0m : Math.Round(Lodging / NightsSold, 2);
 
     /// <summary>
     /// Ingreso por noche disponible.
     /// </summary>
-    /// <remarks>
-    /// El que de verdad manda: el ADR puede ser altísimo vendiendo dos noches
-    /// al mes. Este reparte entre todo el inventario, así que castiga lo
-    /// vacío y premia llenar.
-    /// </remarks>
     public decimal RevPar => NightsAvailable == 0 ? 0m : Math.Round(Lodging / NightsAvailable, 2);
 
     public double DirectPct =>
@@ -87,11 +59,6 @@ public readonly record struct ReportKpis(
     /// <summary>
     /// Variación contra el periodo anterior.
     /// </summary>
-    /// <remarks>
-    /// <c>null</c> cuando el periodo anterior fue cero, y no 100 %: crecer
-    /// desde nada no es un porcentaje, es estrenar. La tarjeta lo dice con
-    /// palabras en vez de inventar una cifra.
-    /// </remarks>
     public double? DeltaPct =>
         PreviousRevenue == 0m
             ? null
@@ -137,17 +104,6 @@ public readonly record struct MethodShare(
 /// <summary>
 /// El bloque de abajo de la pestaña de finanzas.
 /// </summary>
-/// <remarks>
-/// Mezcla dos formas de contar y por eso lleva su propia advertencia en
-/// pantalla. <see cref="Collected"/> y <see cref="Refunded"/> son <b>caja</b>:
-/// salen de <c>core.Payments</c> por fecha de cobro, y cuadran con la vista de
-/// Pagos. <see cref="Outstanding"/> y <see cref="Discounts"/> son
-/// <b>devengado</b>: salen de las reservas.
-///
-/// No suman entre sí, y es correcto que no sumen: un anticipo cobrado en
-/// octubre por una estancia de diciembre es caja de octubre e ingreso de
-/// diciembre. Fingir que cuadran sería el error.
-/// </remarks>
 public readonly record struct FinanceSummary(
     decimal Collected,
     decimal Refunded,
@@ -183,11 +139,6 @@ public sealed record UnitPerformance(
     /// <summary>
     /// Verde, ámbar o rojo según lo llena que esté.
     /// </summary>
-    /// <remarks>
-    /// Los cortes son los de la industria: por debajo de la mitad una unidad
-    /// está parada, y por encima de tres cuartos va bien. Lo de en medio es
-    /// lo que hay que mirar, que es justo lo que hace el ámbar.
-    /// </remarks>
     public string BarClass => OccupancyPct switch
     {
         >= 75 => "bg-success",
@@ -304,13 +255,6 @@ public sealed record InHouseRow(
 /// <summary>
 /// La hoja del día de recepción.
 /// </summary>
-/// <remarks>
-/// Se pide con su propia fecha y NO obedece a la barra de filtros de arriba.
-/// Es deliberado: esta hoja se imprime para tenerla en el mostrador si se cae
-/// internet, y una hoja de llegadas recortada por «Airbnb» o por «últimos 90
-/// días» sería una hoja incompleta sin que nadie se diera cuenta. El día es
-/// el único filtro que tiene sentido aquí, y lo pide ella.
-/// </remarks>
 public sealed record DaySheet(
     DateOnly Day,
     IReadOnlyList<ArrivalRow> Arrivals,
@@ -329,12 +273,6 @@ public sealed record DaySheet(
 /// <summary>
 /// Todo lo que la pantalla necesita, resuelto de una sola vez.
 /// </summary>
-/// <remarks>
-/// Un único objeto y no ocho llamadas sueltas: así las cuatro pestañas
-/// enseñan siempre el mismo periodo. Con llamadas independientes bastaría que
-/// una fallara o llegara tarde para que la gráfica y la tabla de abajo
-/// hablaran de semanas distintas sin avisar.
-/// </remarks>
 public sealed record ReportData(
     DateRange Range,
     ReportKpis Kpis,

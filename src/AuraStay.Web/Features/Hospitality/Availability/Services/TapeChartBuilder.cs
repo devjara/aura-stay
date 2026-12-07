@@ -7,12 +7,6 @@ namespace AuraStay.Web.Features.Hospitality.Availability.Services;
 /// Arma la cinta del calendario a partir de reservas, bloqueos y retenciones
 /// ya leídos.
 /// </summary>
-/// <remarks>
-/// Pura y estática: la usan el servicio contra SQL (<see cref="AvailabilityService"/>)
-/// y el de la semilla (<see cref="AvailabilityMockService"/>), para que la
-/// cinta se pinte igual venga de donde venga. Una cancelada no ocupa la unidad
-/// y no debe llegar aquí.
-/// </remarks>
 public static class TapeChartBuilder
 {
     public static TapeChartData Build(
@@ -131,7 +125,6 @@ public static class TapeChartBuilder
             });
         }
 
-        // Noches vendidas de la ventana: las de reserva, no las bloqueadas.
         var bookedNights = 0;
         for (var i = 0; i < days; i++)
         {
@@ -165,9 +158,6 @@ public static class TapeChartBuilder
         {
             var night = windowStart.AddDays(i);
 
-            // Una unidad cuenta como ocupada esa noche por cualquier motivo:
-            // vendida, bloqueada o retenida. Lo que recepción puede ofrecer es
-            // lo que queda, y da igual por qué no está.
             var occupied = units.Count(u =>
                 live.Any(b => b.UnitName == u.Name && b.CheckIn <= night && night < b.CheckOut) ||
                 blocks.Any(b => b.UnitName == u.Name && b.CoversNight(night)) ||
@@ -195,12 +185,9 @@ public static class TapeChartBuilder
         if (columns.Count == 0 || units.Count == 0)
             return AvailabilitySummary.Empty;
 
-        // Ocupación del periodo = noches ocupadas / noches disponibles.
         var occupiedNights = columns.Sum(c => c.Occupied);
         var totalNights = columns.Count * units.Count;
 
-        // "Libres hoy" siempre mira hoy, aunque se esté viendo otra ventana:
-        // es el dato que recepción necesita para contestar el teléfono.
         var freeToday = units.Count(u =>
             !live.Any(b => b.UnitName == u.Name && b.CheckIn <= today && today < b.CheckOut) &&
             !blocks.Any(b => b.UnitName == u.Name && b.CoversNight(today)) &&

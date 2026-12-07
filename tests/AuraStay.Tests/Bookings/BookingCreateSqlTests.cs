@@ -31,7 +31,6 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
     public async Task Each_night_is_stored_with_its_rate_and_rule()
     {
         var checkIn = FarAway(0);
-        // La regla cubre las dos primeras noches; la tercera queda a tarifa base.
         var (unit, rule) = await RuleAsync(checkIn, checkIn.AddDays(2), 3_333m);
 
         await using var db = database.CreateContext();
@@ -213,8 +212,6 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
         Assert.Equal(6_000m, only.SubtotalAmount);
     }
 
-    // ─────────────────────────────── ayudas ───────────────────────────────
-
     /// <summary>Cambia la propiedad sembrada mientras dura la prueba, y la deja como estaba.</summary>
     private async Task WithPropertyAsync(Action<E.Property> change, Func<Task> body)
     {
@@ -272,7 +269,6 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
             Name = name,
             StartDate = from,
 
-            // Inclusivo: cubre las noches de `from` hasta `through` menos uno.
             ThroughDate = through.AddDays(-1),
             DaysOfWeekMask = AuraStay.Web.Common.Domain.RuleDaysMask.All,
             PriceOverride = rate,

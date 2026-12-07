@@ -12,36 +12,6 @@ namespace AuraStay.Web.Features.Hospitality.Supplies.Services;
 /// Insumos y almacén contra SQL Server (<c>ops.SupplyItems</c> y
 /// <c>ops.SupplyMovements</c>).
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Misma superficie que <see cref="SupplyMockService"/>, sin el nombre de
-/// quien registra.</b> El mock lo recibía como texto; aquí sale de la sesión,
-/// con su id, y el cliente no puede firmar por otro.
-/// </para>
-/// <para>
-/// <b>Una compra es una entrada con pago.</b> No hay tabla de compras: la
-/// pestaña «Compras y costos» proyecta las entradas que llevan costo y forma
-/// de pago. Así el gasto tiene una sola fuente y no puede sumar distinto en
-/// dos sitios.
-/// </para>
-/// <para>
-/// <b>Todo cambio de saldo es una sola transacción</b>: movimiento,
-/// existencia, costo de referencia y compra van en el mismo
-/// <c>SaveChanges</c>. El contador <see cref="E.SupplyItem.Version"/> es
-/// token de concurrencia: si dos personas registran a la vez sobre el mismo
-/// insumo, la segunda falla y relee. Lo mismo pasa al repetir un comando ya
-/// aplicado, así que un doble clic no duplica stock ni gasto.
-/// </para>
-/// <para>
-/// <b>Las reglas no están aquí</b> sino en <see cref="SupplyRules"/>, y se
-/// evalúan contra la fila recién leída, nunca contra el saldo que trae el
-/// formulario.
-/// </para>
-/// <para>
-/// <b>Escribir pide <c>units:edit</c>.</b> La política de la página solo deja
-/// entrar a verla.
-/// </para>
-/// </remarks>
 public sealed class SupplyService(
     AppDbContext db,
     ITenantContext tenant,
@@ -51,8 +21,6 @@ public sealed class SupplyService(
     TimeProvider clock,
     ILogger<SupplyService> log)
 {
-    // ──────────────────────────────── lectura ────────────────────────────────
-
     public async Task<SupplySnapshot> GetSnapshotAsync(CancellationToken ct = default)
     {
         var items = (await db.SupplyItems.AsNoTracking().OrderBy(x => x.Name).ToListAsync(ct)).Select(ToCard).ToArray();
@@ -73,10 +41,6 @@ public sealed class SupplyService(
     /// <summary>
     /// El siguiente SKU <c>INS-…</c> de la propiedad.
     /// </summary>
-    /// <remarks>
-    /// Solo una sugerencia. Si dos personas dan de alta a la vez, el índice
-    /// único hace fallar a la segunda y se le pide repetir.
-    /// </remarks>
     public async Task<string> GetNextSkuAsync(CancellationToken ct = default)
     {
         var skus = await db.SupplyItems.Where(x => x.Sku.StartsWith("INS-")).Select(x => x.Sku).ToListAsync(ct);
@@ -92,8 +56,6 @@ public sealed class SupplyService(
             .OrderBy(u => u.Name)
             .Select(u => u.Name)
             .ToListAsync(ct);
-
-    // ──────────────────────────────── escritura ──────────────────────────────
 
     public async Task<SupplyItemCard> SaveAsync(SupplyDraft draft, CancellationToken ct = default)
     {
@@ -145,8 +107,6 @@ public sealed class SupplyService(
         row.UpdatedAtUtc = now;
         row.Version++;
 
-        // El saldo no cambia sin dejar huella: el alta con existencia abre con
-        // una entrada (que no es compra) y corregirlo al editar es un ajuste.
         if (row.Stock != before)
         {
             db.SupplyMovements.Add(Movement(row, created ? StockMovementType.Entry : StockMovementType.Count, before, row.Stock,
@@ -187,9 +147,6 @@ public sealed class SupplyService(
         var movement = Movement(row, SupplyRules.ToStock(draft.Kind), before, after, SupplyRules.ToStock(SupplyRules.Area(draft)),
             InputSanitizer.Text(draft.Reference, 160) ?? "Salida operativa", unitId, InputSanitizer.Text(draft.Notes, 500) ?? "", actor, now);
 
-        // Una entrada es siempre compra: guarda el costo que tenía el insumo
-        // antes, leído de la fila y no del formulario, y pasa a ser el nuevo
-        // costo de referencia. Una cortesía también, a cero.
         if (draft.Kind == SupplyMovementKind.Entry)
         {
             movement.PurchaseUnitCost = draft.PurchaseUnitCost!.Value;
@@ -223,8 +180,6 @@ public sealed class SupplyService(
         await SaveOrExplainAsync($"{(active ? "reactivar" : "desactivar")} el insumo {row.Sku}", ct);
         log.LogInformation("Insumo {Sku} {State}.", row.Sku, active ? "reactivado" : "desactivado");
     }
-
-    // ──────────────────────────────── internos ───────────────────────────────
 
     private async Task RequireEditAsync()
     {

@@ -15,9 +15,4 @@ public enum OverlapVerdict
 }
 
 /// <summary>Un traslape concreto, ya resuelto.</summary>
-/// <remarks>
-/// Trae el veredicto hecho y no solo las dos reglas: el aviso del formulario
-/// y el precio que cobrará el motor tienen que salir de la misma comparación,
-/// o el aviso acabará prometiendo algo que no pasa.
-/// </remarks>
 public sealed record RuleOverlap(RateRule Other, OverlapVerdict Verdict, int SharedNights);

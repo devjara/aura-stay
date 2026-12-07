@@ -63,5 +63,6 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - [src/AuraStay.Web/Features/Hospitality/Bookings/Services/QuoteOutdatedException.cs](../../src/AuraStay.Web/Features/Hospitality/Bookings/Services/QuoteOutdatedException.cs)
 - [Modelo relacional](../../staydatabase.md)
 - [Historial de integración](../../frontendhandoff.md)
+- [Notas técnicas del código](../technical/modules/bookings.md)
 
 [Volver al índice](README.md)

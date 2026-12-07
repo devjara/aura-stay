@@ -8,11 +8,6 @@ namespace AuraStay.Tests.Payments;
 /// <summary>
 /// Los derivados de un movimiento de dinero.
 /// </summary>
-/// <remarks>
-/// De estas cuentas cuelgan el signo del importe en la tabla, el botón de
-/// reembolsar, la columna que distingue un webhook de un cobro en mostrador y
-/// el reparto pasarela/recepción de la tira de KPIs.
-/// </remarks>
 public class PaymentMovementTests
 {
     internal static PaymentMovement Make(
@@ -44,16 +39,9 @@ public class PaymentMovementTests
             PaidAtLocal = paidAtLocal ?? new DateTime(2026, 11, 20, 12, 0, 0)
         };
 
-    // ───────────────────── Signo del importe ─────────────────────
-
     /// <summary>
     /// El importe se guarda positivo; el signo lo pone el concepto.
     /// </summary>
-    /// <remarks>
-    /// Guardar el negativo en la columna daría dos fuentes para lo mismo —el
-    /// signo y <c>PaymentType</c>— que podrían discrepar, y una fila con
-    /// concepto «Anticipo» e importe negativo no significaría nada.
-    /// </remarks>
     [Fact]
     public void A_refund_keeps_a_positive_amount_and_the_sign_outside()
     {
@@ -78,15 +66,9 @@ public class PaymentMovementTests
         Assert.False(charge.IsRefund);
     }
 
-    // ───────────────────── Dinero de verdad ─────────────────────
-
     /// <summary>
     /// Solo lo exitoso cuenta como dinero.
     /// </summary>
-    /// <remarks>
-    /// Un fallido no llegó y un pendiente aún no: sumarlos cuadraría la
-    /// pantalla con una caja que no tiene ese efectivo dentro.
-    /// </remarks>
     [Theory]
     [InlineData(PaymentStatus.Succeeded, true)]
     [InlineData(PaymentStatus.Pending, false)]
@@ -97,17 +79,9 @@ public class PaymentMovementTests
         Assert.Equal(expected, Make(status: status).IsSettled);
     }
 
-    // ───────────────────── Quién puede devolverse ─────────────────────
-
     /// <summary>
     /// Se reembolsa un cobro exitoso que no sea ya un reembolso.
     /// </summary>
-    /// <remarks>
-    /// <c>Refunded</c> queda fuera porque ya se devolvió entero. Los parciales
-    /// siguen en <c>Succeeded</c> a propósito: todavía les queda saldo, y
-    /// cuánto exactamente lo sabe el servicio, que es quien ve las filas
-    /// enlazadas por <c>RefundsPaymentId</c>.
-    /// </remarks>
     [Theory]
     [InlineData(PaymentStatus.Succeeded, PaymentType.Balance, true)]
     [InlineData(PaymentStatus.Succeeded, PaymentType.Deposit, true)]
@@ -122,16 +96,9 @@ public class PaymentMovementTests
         Assert.Equal(expected, Make(status: status, concept: concept).CanRefund);
     }
 
-    // ───────────────────── Automático o de mostrador ─────────────────────
-
     /// <summary>
     /// Sin persona detrás, fue un webhook.
     /// </summary>
-    /// <remarks>
-    /// Es el significado que <c>Payment.RecordedByUserId</c> declara en su
-    /// propia documentación: <c>null</c> quiere decir «no fue una persona».
-    /// La columna de la tabla lo traduce a «Automático».
-    /// </remarks>
     [Fact]
     public void With_no_name_the_movement_is_automatic()
     {
@@ -145,16 +112,9 @@ public class PaymentMovementTests
         Assert.Equal("Ana Recepción", desk.RecordedByLabel);
     }
 
-    // ───────────────────── Referencia ─────────────────────
-
     /// <summary>
     /// Sin referencia se dice, no se deja el hueco.
     /// </summary>
-    /// <remarks>
-    /// Una celda vacía en la columna que sirve para cuadrar con el extracto
-    /// se lee como un fallo de carga. Un cobro en efectivo legítimamente no
-    /// tiene folio.
-    /// </remarks>
     [Theory]
     [InlineData("pi_3Qx8", "pi_3Qx8")]
     [InlineData(null, "Sin referencia")]
@@ -165,18 +125,9 @@ public class PaymentMovementTests
         Assert.Equal(expected, Make(reference: reference).ReferenceLabel);
     }
 
-    // ───────────────────── Pasarela vs. recepción ─────────────────────
-
     /// <summary>
     /// La partición la decide el proveedor, no quién la tecleó.
     /// </summary>
-    /// <remarks>
-    /// <b>Esta prueba existe por los reembolsos.</b> Un reembolso de Stripe lo
-    /// dispara una persona desde la pantalla, así que tiene nombre en
-    /// <c>RecordedByName</c>; si la mezcla se midiera por ahí, ese dinero
-    /// restaría del lado de recepción, donde nunca estuvo, y los dos cortes
-    /// quedarían descuadrados a la vez.
-    /// </remarks>
     [Theory]
     [InlineData(PaymentProvider.Stripe, true)]
     [InlineData(PaymentProvider.MercadoPago, true)]
@@ -188,22 +139,13 @@ public class PaymentMovementTests
     {
         Assert.Equal(expected, provider.IsGateway());
 
-        // Y no cambia aunque el movimiento lleve nombre de persona.
         var withName = Make(provider: provider, recordedBy: "Ana Recepción");
         Assert.Equal(expected, withName.Provider.IsGateway());
     }
 
-    // ───────────────────── Catálogos de recepción ─────────────────────
-
     /// <summary>
     /// Recepción no cobra por pasarela.
     /// </summary>
-    /// <remarks>
-    /// Un cobro de Stripe tecleado a mano entraría sin
-    /// <c>ProviderEventId</c>, y el índice único filtrado por
-    /// <c>IS NOT NULL</c> no impediría que el webhook lo insertara otra vez al
-    /// llegar su evento: la reserva quedaría cobrada dos veces.
-    /// </remarks>
     [Fact]
     public void Manual_entry_offers_only_the_three_desk_channels()
     {
@@ -221,8 +163,6 @@ public class PaymentMovementTests
         Assert.Equal(3, PaymentText.DeskConcepts.Length);
         Assert.DoesNotContain(PaymentType.Refund, PaymentText.DeskConcepts);
     }
-
-    // ───────────────────── Etiquetas ─────────────────────
 
     [Fact]
     public void All_five_methods_differ_in_label_icon_and_colour()
@@ -256,16 +196,9 @@ public class PaymentMovementTests
         Assert.Equal("Reembolso", PaymentType.Refund.Label());
     }
 
-    // ───────────────────── Búsqueda ─────────────────────
-
     /// <summary>
     /// El buscador mira las cinco cosas con las que alguien llega.
     /// </summary>
-    /// <remarks>
-    /// Quien reclama un cobro trae el código de reserva o su nombre; quien
-    /// cuadra con el banco trae la referencia; quien depura un webhook trae el
-    /// id del evento. Son entradas distintas a la misma fila.
-    /// </remarks>
     [Fact]
     public void Search_reaches_booking_guest_unit_reference_and_event()
     {
@@ -283,16 +216,9 @@ public class PaymentMovementTests
         Assert.Contains("evt_9912", blob);
     }
 
-    // ───────────────────── Reserva con saldo ─────────────────────
-
     /// <summary>
     /// El saldo nunca sale negativo.
     /// </summary>
-    /// <remarks>
-    /// Si se cobró de más, eso es una incidencia que se arregla con un
-    /// reembolso, no un «saldo de -300» que el selector del alta ofrecería
-    /// como si quedara algo por cobrar.
-    /// </remarks>
     [Theory]
     [InlineData(10000, 3000, 7000)]
     [InlineData(10000, 10000, 0)]
@@ -313,17 +239,9 @@ public class PaymentMovementTests
         Assert.Equal(expected, booking.Balance);
     }
 
-    // ───────────────────── Fecha del cobro ─────────────────────
-
     /// <summary>
     /// Un día pasado se guarda al mediodía local.
     /// </summary>
-    /// <remarks>
-    /// <b>El mediodía no es decorativo.</b> El formulario solo pide la fecha,
-    /// así que alguna hora hay que inventar; la medianoche se desplazaría al
-    /// día anterior o al siguiente al pasar a UTC en cualquier huso del
-    /// continente, y el cobro aparecería en el corte del día equivocado.
-    /// </remarks>
     [Fact]
     public void A_payment_dated_in_the_past_is_stored_at_local_noon()
     {
@@ -333,7 +251,6 @@ public class PaymentMovementTests
 
         Assert.Equal(DateTimeKind.Utc, utc.Kind);
 
-        // Al volver a local tiene que caer en el mismo día que se eligió.
         Assert.Equal(day, DateOnly.FromDateTime(utc.ToLocalTime()));
         Assert.Equal(12, utc.ToLocalTime().Hour);
     }
@@ -341,11 +258,6 @@ public class PaymentMovementTests
     /// <summary>
     /// Si la fecha es hoy se guarda la hora real.
     /// </summary>
-    /// <remarks>
-    /// El cobro acaba de ocurrir, y esa hora es la que ordena el corte del
-    /// día: clavarla al mediodía pondría los cobros de la tarde por delante
-    /// de los de la mañana.
-    /// </remarks>
     [Fact]
     public void A_payment_dated_today_stores_the_time_it_was_recorded()
     {

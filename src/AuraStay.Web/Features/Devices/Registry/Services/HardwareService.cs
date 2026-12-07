@@ -11,34 +11,10 @@ namespace AuraStay.Web.Features.Devices.Registry.Services;
 /// <summary>
 /// Dispositivos contra SQL Server: periféricos, placas y el inventario de tags.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Los tags son <c>ops.LuggageTags</c></b>, la misma tabla del
-/// guardaequipaje, y no una segunda lista. Que un tag esté en uso
-/// <b>se deduce</b> de los folios sin entregar —sus bultos para las etiquetas,
-/// su <c>WristbandId</c> para las pulseras—, igual que lo deduce el mostrador.
-/// Así las dos pantallas no pueden discrepar. Lo que aquí sí se guarda es lo
-/// que el mostrador no sabe: tipo, UID, material y estado físico.
-/// </para>
-/// <para>
-/// <b>Por eso «liberar» no existe para un tag en uso.</b> Se libera solo al
-/// entregar el folio. Liberarlo desde aquí dejaría una maleta en la bodega
-/// con una etiqueta que el sistema da por libre.
-/// </para>
-/// <para>
-/// <b>Lo que el servidor puede probar y lo que no.</b> Una impresora de red se
-/// prueba de verdad, abriendo una conexión TCP desde el servidor (solo
-/// funciona si el servidor está en la red del hotel). Un lector USB o una
-/// impresora de navegador están conectados al ordenador del mostrador y el
-/// servidor no los ve: su prueba la confirma quien está delante.
-/// </para>
-/// </remarks>
 public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILogger<HardwareService> log)
 {
     /// <summary>Cuánto se espera a que una impresora de red acepte la conexión.</summary>
     public static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(2);
-
-    // ──────────────────────────────── lectura ────────────────────────────────
 
     public async Task<IReadOnlyList<PeripheralCard>> GetPeripheralsAsync(CancellationToken ct = default)
     {
@@ -50,7 +26,6 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
     {
         var tags = await db.LuggageTags.AsNoTracking().ToListAsync(ct);
 
-        // Quién tiene cada tag ahora mismo: los folios que siguen en bodega.
         var open = await db.LuggageTickets
             .AsNoTracking()
             .Where(t => t.DeliveredAtUtc == null)
@@ -66,8 +41,6 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
                 holders.TryAdd(wristband, (ticket.Code, ticket.GuestName));
         }
 
-        // Cuántas veces se ha usado y cuándo se leyó por última vez, de todo
-        // el historial de folios. No hay contador que mantener.
         var pieceUse = await db.LuggagePieces
             .AsNoTracking()
             .GroupBy(p => p.Tag)
@@ -135,8 +108,6 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
             peripherals.Count(x => x.Active && !x.Connected) + tags.Count(x => x.Status is ReusableTagStatus.Damaged or ReusableTagStatus.Lost));
     }
 
-    // ──────────────────────────────── periféricos ────────────────────────────────
-
     public async Task SavePeripheralAsync(PeripheralCard draft, CancellationToken ct = default)
     {
         var clean = HardwareRules.NormalizePeripheral(draft);
@@ -147,7 +118,6 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
             row = new E.Peripheral { Id = clean.Id == Guid.Empty ? Guid.CreateVersion7() : clean.Id, PropertyId = PropertyId };
             db.Peripherals.Add(row);
 
-            // Una prueba hecha en el formulario antes de guardar sí cuenta.
             row.LastProbeOk = clean.LastHeartbeatAtUtc.HasValue ? clean.Connected : null;
             row.LastHeartbeatAtUtc = clean.LastHeartbeatAtUtc;
         }
@@ -158,8 +128,6 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
                 || row.Connection != HardwareRules.ToDomain(clean.Connection)
                 || (network && (row.IpAddress != clean.IpAddress || row.Port != clean.Port));
 
-            // Otro aparato u otra dirección: la prueba anterior ya no dice
-            // nada, salvo que se haya repetido en el formulario después.
             if (changed)
             {
                 var probedNow = clean.LastHeartbeatAtUtc > row.LastHeartbeatAtUtc.GetValueOrDefault(DateTime.MinValue);
@@ -191,11 +159,6 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
     /// <summary>
     /// Prueba un equipo del formulario, sin guardar.
     /// </summary>
-    /// <param name="reportedFailure">
-    /// Para USB y navegador, lo que dice quien está en el mostrador. El
-    /// servidor no puede ver esos equipos; para red se ignora y se prueba de
-    /// verdad.
-    /// </param>
     public async Task<HardwareProbeResult> ProbePeripheralDraftAsync(PeripheralCard draft, bool reportedFailure, CancellationToken ct = default)
     {
         HardwareRules.ValidatePeripheral(draft);
@@ -233,16 +196,8 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
     /// <summary>
     /// El UID se lee con el lector, no lo genera el servidor.
     /// </summary>
-    /// <remarks>
-    /// El mock se inventaba uno al azar. Aquí eso sería grabar en la base el
-    /// UID de un chip que no existe. Los lectores USB del mostrador funcionan
-    /// como un teclado: con el cursor en el campo, acercar el tag escribe su
-    /// UID.
-    /// </remarks>
     public Task<string> SimulateUidAsync() =>
         throw new InvalidOperationException("Pon el cursor en el campo UID y acerca el tag al lector: el lector USB escribe el UID como si fuera un teclado.");
-
-    // ──────────────────────────────── tags ────────────────────────────────
 
     public async Task SaveTagAsync(ReusableTagRow draft, CancellationToken ct = default)
     {
@@ -280,7 +235,6 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
     /// <summary>
     /// Da de alta un lote entero o ninguno.
     /// </summary>
-    /// <remarks>El UID queda vacío: se rellena al pasar cada tag por el lector.</remarks>
     public async Task<int> CreateTagBatchAsync(TagBatchRequest batch, CancellationToken ct = default)
     {
         var (codes, material) = HardwareRules.BatchCodes(batch);
@@ -327,8 +281,6 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
         log.LogInformation("Tag {Code}: estado físico {Condition}.", row.Code, row.Condition);
     }
 
-    // ──────────────────────────────── placas ────────────────────────────────
-
     public async Task SavePlateAsync(FixedPlateRow draft, CancellationToken ct = default)
     {
         var clean = HardwareRules.NormalizePlate(draft);
@@ -365,8 +317,6 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
         db.FixedPlates.Remove(await RequirePlateAsync(id, ct));
         await db.SaveChangesAsync(ct);
     }
-
-    // ──────────────────────────────── internos ───────────────────────────────
 
     private Guid PropertyId => tenant.PropertyId ?? throw new InvalidOperationException("Selecciona una propiedad antes de registrar dispositivos.");
 
@@ -428,7 +378,6 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
         Connected = row.LastProbeOk == true,
         LastHeartbeatAtUtc = row.LastHeartbeatAtUtc is { } t ? Utc(t) : null,
 
-        // Un contador de ayer no es «hoy».
         UsageToday = row.UsageDate == DateOnly.FromDateTime(DateTime.Now) ? row.UsageCount : 0
     };
 
@@ -442,8 +391,6 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
         Target = row.TargetPath,
         Active = row.IsActive,
 
-        // No hay página pública que registre los escaneos todavía: cero es la
-        // verdad, y una cifra sembrada sería inventada.
         Scans30Days = 0
     };
 

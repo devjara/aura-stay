@@ -15,12 +15,6 @@ public enum TableViewMode
 /// <summary>
 /// Qué estados deja pasar el filtro.
 /// </summary>
-/// <remarks>
-/// <b><c>Active</c> es el primero y el de por defecto a propósito.</b> La
-/// hostess abre esta pantalla para saber quién viene, no para repasar a quién
-/// se le canceló: empezar en «Todas» mezcla las bajas con el servicio de esta
-/// noche y obliga a filtrar antes de poder leer nada.
-/// </remarks>
 public enum TableStatusFilter
 {
     Active,
@@ -35,18 +29,6 @@ public enum TableStatusFilter
 /// <summary>
 /// Lo que la barra de filtros deja elegir.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Inmutable y emitido hacia arriba, como en el resto del panel: la barra no
-/// guarda estado propio, lo manda entero y la página decide.
-/// </para>
-/// <para>
-/// <b><see cref="Date"/> no es opcional.</b> Esta vista es la agenda de un día
-/// concreto: sin fecha no hay aforo que calcular ni turno que llenar. Las otras
-/// pantallas filtran por rango porque enseñan histórico; esta enseña un
-/// servicio.
-/// </para>
-/// </remarks>
 public sealed record TableBookingFilter
 {
     public string? Search { get; init; }
@@ -62,10 +44,6 @@ public sealed record TableBookingFilter
     public TableStatusFilter Status { get; init; } = TableStatusFilter.Active;
 
     /// <summary>Hay algo puesto además de la fecha.</summary>
-    /// <remarks>
-    /// La fecha no cuenta: siempre hay una, así que si contara el botón de
-    /// limpiar estaría encendido desde que se abre la pantalla.
-    /// </remarks>
     public bool HasFilters =>
         !string.IsNullOrWhiteSpace(Search)
         || VenueId is not null

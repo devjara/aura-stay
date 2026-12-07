@@ -10,19 +10,11 @@ namespace AuraStay.Web.Features.Devices.Registry.Services;
 /// <summary>
 /// Las reglas de Dispositivos que comparten el mock y el servicio sobre SQL.
 /// </summary>
-/// <remarks>
-/// Mismo motivo que <c>LostPropertyRules</c> y <c>NotificationRules</c>: escritas
-/// una vez, las pruebas del mock cubren también lo que se ejecuta.
-/// </remarks>
 public static partial class HardwareRules
 {
     /// <summary>
     /// Los puertos que se pueden probar en una impresora de red.
     /// </summary>
-    /// <remarks>
-    /// RAW/JetDirect, LPD e IPP. Probar «cualquier IP y cualquier puerto»
-    /// convertiría el formulario en un escáner de la red interna.
-    /// </remarks>
     public static readonly int[] PrinterPorts = [9100, 515, 631];
 
     public static string NormalizeCode(string code) => code.Trim().ToUpperInvariant();
@@ -32,8 +24,6 @@ public static partial class HardwareRules
         if (!CodePattern().IsMatch(code))
             throw new InvalidOperationException("Usa un código de 2 a 24 caracteres: letras, números y guiones.");
     }
-
-    // ──────────────────────────── periféricos ────────────────────────────
 
     public static PeripheralCard NormalizePeripheral(PeripheralCard draft)
     {
@@ -61,11 +51,6 @@ public static partial class HardwareRules
     /// <summary>
     /// Si se puede abrir una conexión de prueba contra esta impresora.
     /// </summary>
-    /// <remarks>
-    /// Solo IPs de red local y solo puertos de impresión. Es lo contrario que
-    /// en los webhooks, a propósito: allí el destino tiene que estar en
-    /// Internet, aquí la impresora tiene que estar en la red del hotel.
-    /// </remarks>
     public static void ValidatePrinterProbe(string ipAddress, int port)
     {
         if (!IPAddress.TryParse(ipAddress, out var ip) || !IsPrivateIPv4(ip))
@@ -83,8 +68,6 @@ public static partial class HardwareRules
         var b = ip.GetAddressBytes();
         return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
     }
-
-    // ──────────────────────────── tags ────────────────────────────
 
     public static ReusableTagRow NormalizeTag(ReusableTagRow draft)
     {
@@ -109,12 +92,6 @@ public static partial class HardwareRules
     /// <summary>
     /// Los códigos de un lote, ya validados.
     /// </summary>
-    /// <remarks>
-    /// El número va con <b>dos dígitos como mínimo</b> (<c>TAG-41</c>), que es
-    /// como están grabados los cuarenta del guardaequipaje. Con tres
-    /// (<c>TAG-041</c>), el orden alfabético lo colocaría entre <c>TAG-04</c> y
-    /// <c>TAG-05</c>.
-    /// </remarks>
     public static (IReadOnlyList<string> Codes, string Material) BatchCodes(TagBatchRequest batch)
     {
         var prefix = NormalizeCode(batch.Prefix);
@@ -150,8 +127,6 @@ public static partial class HardwareRules
 
     public static TagKind ToDomain(ReusableTagKind kind) => kind == ReusableTagKind.Wristband ? TagKind.Wristband : TagKind.Luggage;
     public static ReusableTagKind ToView(TagKind kind) => kind == TagKind.Wristband ? ReusableTagKind.Wristband : ReusableTagKind.Luggage;
-
-    // ──────────────────────────── placas ────────────────────────────
 
     public static FixedPlateRow NormalizePlate(FixedPlateRow draft)
     {

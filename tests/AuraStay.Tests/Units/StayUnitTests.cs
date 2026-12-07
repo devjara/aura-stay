@@ -48,8 +48,6 @@ public class StayUnitTests
         SortOrder = order
     };
 
-    // ───────────────────── Capacidad ─────────────────────
-
     [Theory]
     [InlineData(2, 1, 3)]
     [InlineData(6, 2, 8)]
@@ -62,10 +60,6 @@ public class StayUnitTests
     /// <summary>
     /// La etiqueta se abrevia, y esconde los menores cuando no hay.
     /// </summary>
-    /// <remarks>
-    /// «2 ad · 0 ni» ocupa lo mismo que el dato útil y dice que la unidad
-    /// admite cero menores, que es ruido en una celda estrecha.
-    /// </remarks>
     [Theory]
     [InlineData(2, 1, "2 ad · 1 ni")]
     [InlineData(6, 2, "6 ad · 2 ni")]
@@ -79,19 +73,12 @@ public class StayUnitTests
     /// <summary>
     /// Sin área no se escribe «0 m²».
     /// </summary>
-    /// <remarks>
-    /// <c>AreaSqm</c> es anulable en la base justo por esto: un hotel puede no
-    /// tener medidos los metros de una cabaña, y un cero diría que mide cero,
-    /// que es un dato distinto de «no se sabe».
-    /// </remarks>
     [Fact]
     public void With_no_area_the_label_says_the_data_is_missing()
     {
         Assert.Equal("68 m²", Make(area: 68).AreaLabel);
         Assert.Equal("— m²", Make(area: null).AreaLabel);
     }
-
-    // ───────────────────── Portada ─────────────────────
 
     [Fact]
     public void The_cover_is_the_photo_marked_as_such()
@@ -106,12 +93,6 @@ public class StayUnitTests
     /// <summary>
     /// Sin ninguna marcada, manda la primera.
     /// </summary>
-    /// <remarks>
-    /// <c>IsCover</c> se queda sin dueño si se borra la foto que lo era, y una
-    /// unidad con tres fotos enseñando el hueco de «Sin portada» se lee como
-    /// que la galería está vacía. El servicio lo arregla al guardar; esto es
-    /// lo que lo tapa mientras tanto.
-    /// </remarks>
     [Fact]
     public void With_no_cover_marked_the_first_one_is_promoted()
     {
@@ -132,16 +113,9 @@ public class StayUnitTests
         Assert.Equal(0, unit.PhotoCount);
     }
 
-    // ───────────────────── Publicable ─────────────────────
-
     /// <summary>
     /// Publicable es activa <b>y</b> con portada.
     /// </summary>
-    /// <remarks>
-    /// Una unidad activa sin ninguna imagen se vende igual por recepción, pero
-    /// en la web pública sale como un hueco gris, y eso no se ve desde el
-    /// panel. Es lo que señala la columna de media.
-    /// </remarks>
     [Theory]
     [InlineData(UnitStatus.Active, true, true)]
     [InlineData(UnitStatus.Active, false, false)]
@@ -155,16 +129,9 @@ public class StayUnitTests
         Assert.Equal(expected, unit.IsPublishable);
     }
 
-    // ───────────────────── Borrado ─────────────────────
-
     /// <summary>
     /// Una unidad con historial no se borra.
     /// </summary>
-    /// <remarks>
-    /// Mismo criterio que en Cupones y Extras: está citada por
-    /// <c>core.Bookings.UnitId</c> en estancias que se cobraron. Para
-    /// retirarla están los estados «Mantenimiento» e «Inactiva».
-    /// </remarks>
     [Theory]
     [InlineData(0, true)]
     [InlineData(1, false)]
@@ -173,8 +140,6 @@ public class StayUnitTests
     {
         Assert.Equal(expected, Make(bookingsEver: bookings).CanDelete);
     }
-
-    // ───────────────────── Estados ─────────────────────
 
     [Fact]
     public void The_three_statuses_differ_in_label_icon_and_colour()
@@ -187,16 +152,9 @@ public class StayUnitTests
         Assert.Equal(3, states.Select(UnitStatusText.Caption).Distinct().Count());
     }
 
-    // ───────────────────── Slug ─────────────────────
-
     /// <summary>
     /// El slug quita acentos por descomposición Unicode.
     /// </summary>
-    /// <remarks>
-    /// Misma regla que en Propiedad: «Cabañas» tiene que dar <c>cabanas</c>, y
-    /// una tabla de reemplazos escrita a mano se queda corta en cuanto aparece
-    /// una diéresis o una cedilla.
-    /// </remarks>
     [Theory]
     [InlineData("Cabaña Marea", "cabana-marea")]
     [InlineData("Suite Amanecer", "suite-amanecer")]
@@ -214,11 +172,6 @@ public class StayUnitTests
     /// <summary>
     /// El slug cabe en su columna y no termina en guion.
     /// </summary>
-    /// <remarks>
-    /// <c>Slug</c> es <c>NVARCHAR(150)</c>. Cortar sin recortar el guion final
-    /// dejaría «…-marea-» como identificador, que da una URL con una barra
-    /// colgando.
-    /// </remarks>
     [Fact]
     public void The_slug_is_trimmed_to_the_column_length()
     {
@@ -229,15 +182,9 @@ public class StayUnitTests
         Assert.False(slug.EndsWith('-'));
     }
 
-    // ───────────────────── Iconos de amenidad ─────────────────────
-
     /// <summary>
     /// El icono se adivina del nombre cuando no hay clave guardada.
     /// </summary>
-    /// <remarks>
-    /// <c>IconKey</c> puede venir vacío: el catálogo se amplía desde el modal
-    /// y pedir un icono al crear una amenidad convertiría un campo en dos.
-    /// </remarks>
     [Theory]
     [InlineData("Wi-Fi", "ti ti-wifi")]
     [InlineData("Aire acondicionado", "ti ti-air-conditioning")]
@@ -255,12 +202,6 @@ public class StayUnitTests
     /// <summary>
     /// «Vista al mar» gana por «vista», no por «mar».
     /// </summary>
-    /// <remarks>
-    /// <b>Esta prueba existe por el orden de la lista.</b> El nombre contiene
-    /// las dos palabras, y la tabla de adivinanza es una lista y no un
-    /// diccionario precisamente para que la más específica gane. Si alguien la
-    /// reordena, esto rompe en vez de cambiar el icono en silencio.
-    /// </remarks>
     [Fact]
     public void The_first_matching_word_is_the_one_that_decides_the_icon()
     {
@@ -271,7 +212,6 @@ public class StayUnitTests
     [Fact]
     public void A_stored_key_overrides_the_guess()
     {
-        // Si alguien la escribió es porque el nombre no bastaba.
         Assert.Equal("ti ti-star", AmenityIcons.Resolve("star", "Wi-Fi"));
         Assert.Equal("ti ti-star", AmenityIcons.Resolve("ti ti-star", "Wi-Fi"));
     }
@@ -279,10 +219,6 @@ public class StayUnitTests
     /// <summary>
     /// Nunca devuelve cadena vacía.
     /// </summary>
-    /// <remarks>
-    /// Un <c>&lt;i class=""&gt;</c> colapsa a cero de ancho y deja el texto del
-    /// chip descentrado respecto a los demás.
-    /// </remarks>
     [Theory]
     [InlineData("Algo que nadie reconoce")]
     [InlineData("")]

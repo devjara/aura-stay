@@ -6,19 +6,6 @@ namespace AuraStay.Web.Common.Persistence.Seed;
 /// <summary>
 /// Los cuatro restaurantes de la semilla, con sus turnos y su carta.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Son los datos que vivían en <c>MenuMockService</c>, traídos a un sitio que
-/// no es un servicio: los escribe <see cref="DatabaseSeeder"/> en
-/// <c>restaurant.*</c> y las pruebas los usan como catálogo en memoria. Un
-/// solo origen, para que lo sembrado y lo probado no se separen.
-/// </para>
-/// <para>
-/// <b>Los ids son fijos</b>, también los de los platillos. Un pedido de
-/// Atención al huésped guarda la clave <c>dish:{id}</c>; con ids al azar
-/// cambiaría en cada base nueva.
-/// </para>
-/// </remarks>
 public static class RestaurantSeed
 {
     private static TimeOnly At(int hour, int minute) => new(hour, minute);
@@ -49,7 +36,6 @@ public static class RestaurantSeed
             ],
             HasTableHistory: false),
 
-        // Solo cena y cerrado lunes y martes: es el de plazas contadas.
         new(KojiId, "Kōji", "Alta Cocina Asiática", "Resort Elegante", 24, null, true,
             [new VenueSchedule(MealPeriod.Dinner, WednesdayToSunday, At(19, 30), At(23, 0))],
             HasTableHistory: false),
@@ -70,7 +56,6 @@ public static class RestaurantSeed
         (Guid Venue, DishCategory Category, string Name, string Description,
          decimal Price, DietTag[] Tags, bool Available)[] plan =
         [
-            // ── Brasa & Mar · 14 ──
             (BrasaId, DishCategory.Starters, "Ostiones de Baja",
              "Media docena sobre hielo, mignonette de limón y chile serrano.",
              480m, [DietTag.GlutenFree, DietTag.Shellfish], true),
@@ -114,7 +99,6 @@ public static class RestaurantSeed
              "Del día, sin azúcar añadida.",
              0m, [DietTag.Vegan, DietTag.GlutenFree], true),
 
-            // ── Olivo · 10 ──
             (OlivoId, DishCategory.Starters, "Burrata de Puglia",
              "Con tomate confitado, albahaca y aceite de oliva virgen extra.",
              340m, [DietTag.Vegetarian], true),
@@ -146,7 +130,6 @@ public static class RestaurantSeed
              "Aperitivo italiano, cava y naranja sanguina.",
              240m, [DietTag.Vegan], true),
 
-            // ── Kōji · 9 ──
             (KojiId, DishCategory.Starters, "Edamame con sal de yuzu",
              "Al vapor, con cítrico japonés y escamas de sal.",
              0m, [DietTag.Vegan, DietTag.GlutenFree], true),
@@ -175,7 +158,6 @@ public static class RestaurantSeed
              "Servido frío, de arroz pulido al 60 %.",
              290m, [DietTag.Vegan, DietTag.GlutenFree], true),
 
-            // ── Terraza Alba · 11 ──
             (AlbaId, DishCategory.Breakfast, "Buffet de desayuno",
              "Fruta, panadería, estación de huevos y zumos naturales.",
              0m, [], true),
@@ -236,12 +218,6 @@ public static class RestaurantSeed
     /// <summary>
     /// La agenda de ejemplo: ayer, hoy y mañana respecto al día en que se siembra.
     /// </summary>
-    /// <remarks>
-    /// Kōji abre de miércoles a domingo: el sembrador lleva sus reservas al
-    /// primer día que abra desde el de sembrar. Las horas son las que ofrece
-    /// cada turno; la que no encaje se descarta en vez de dejar una reserva en
-    /// un horario que no existe.
-    /// </remarks>
     public static readonly IReadOnlyList<SeedTable> Tables =
     [
         new(BrasaId, 0, 18, 30, 2, "Mariana Peralta", "5255 2211 0044", "mariana.peralta@gmail.com", null, TableStatus.Seated),

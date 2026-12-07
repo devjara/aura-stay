@@ -3,30 +3,11 @@ using System.Collections.Concurrent;
 namespace AuraStay.Web.Common.Security;
 
 /// <summary>Resultado de consultar el freno antes de validar credenciales.</summary>
-/// <param name="Blocked">Hay que rechazar el intento sin tocar la base.</param>
-/// <param name="RetryAfter">Cuánto falta para poder reintentar.</param>
 public readonly record struct ThrottleVerdict(bool Blocked, TimeSpan RetryAfter);
 
 /// <summary>
 /// Freno de intentos de inicio de sesión, por cuenta y por IP.
 /// </summary>
-/// <remarks>
-/// <b>Dos cubos con límites distintos a propósito.</b> El de la cuenta es
-/// estrecho (pocos fallos) porque protege una contraseña concreta. El de la IP
-/// es mucho más ancho porque en un hotel todo el personal sale por la misma IP
-/// pública: con el mismo límite en los dos, una recepcionista que se equivoca
-/// tres veces dejaría a sus compañeros fuera, y el freno pensado para frenar
-/// ataques acabaría tumbando la operación.
-///
-/// <b>El propio freno es un vector de denegación de servicio</b> si se escribe
-/// ingenuamente: quien envíe un millón de correos distintos llena el
-/// diccionario hasta agotar la memoria del servidor. De ahí el tope de
-/// entradas y la poda: al llegar al tope se descartan las más antiguas.
-///
-/// En memoria y por instancia. Con varias instancias detrás de un balanceador
-/// el límite efectivo se multiplica por el número de nodos; cuando eso pase,
-/// esto se cambia por un contador compartido (Redis) sin tocar quien lo llama.
-/// </remarks>
 public sealed class LoginThrottle(TimeProvider? clock = null)
 {
     /// <summary>Fallos por cuenta antes de bloquear.</summary>
@@ -96,13 +77,6 @@ public sealed class LoginThrottle(TimeProvider? clock = null)
     /// <summary>
     /// Limpia el cubo de la cuenta tras entrar bien.
     /// </summary>
-    /// <remarks>
-    /// Solo el de la cuenta. El de la IP se deja intacto a propósito: si
-    /// entrar con una credencial válida reiniciara el contador de la dirección,
-    /// a quien tenga una cuenta cualquiera le bastaría intercalar un acceso
-    /// correcto cada pocos intentos para probar contraseñas de los demás sin
-    /// límite.
-    /// </remarks>
     public void RegisterSuccess(string email)
     {
         _buckets.TryRemove(AccountKey(email), out _);
@@ -159,10 +133,6 @@ public sealed class LoginThrottle(TimeProvider? clock = null)
                 _buckets.TryRemove(entry.Key, out _);
         }
 
-        // Si tras la poda sigue lleno, es un ataque en curso: se tiran las
-        // entradas más antiguas. Perder un contador antiguo es preferible a
-        // quedarse sin memoria, y el cubo de la IP del atacante es reciente,
-        // así que sobrevive.
         if (_buckets.Count <= MaxTrackedKeys)
             return;
 

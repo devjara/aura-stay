@@ -1,13 +1,3 @@
-@* Modo agenda semanal: el cuadrante de lunes a domingo.
-
-   Es la vista con la que se programa, no con la que se corrige: aquí se ve
-   de un golpe qué día está vacío y cuál tiene tres cosas a la misma hora,
-   que es lo que una tabla ordenada por fecha esconde.
-
-   Las actividades llegan ya filtradas, así que el cuadrante enseña lo mismo
-   que la tabla; si un día sale vacío puede ser por el filtro, y por eso el
-   pie lo dice en vez de dejar pensar que no hay nada programado. *@
-
 <div class="card custom-card mb-3">
     <div class="card-body py-2">
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
@@ -38,9 +28,6 @@
     </div>
 </div>
 
-@* Siete columnas que no se parten: en una pantalla estrecha el cuadrante se
-   recorre en horizontal en vez de apilarse, porque una semana apilada en
-   vertical es exactamente la tabla que ya está en la otra pestaña. *@
 <div class="table-responsive">
     <div class="d-flex gap-2" style="min-width: 60rem;">
         @foreach (var day in Week.Days)
@@ -72,9 +59,6 @@
                         {
                             @foreach (var row in items)
                             {
-                                @* Un botón y no un div: se puede llegar con
-                                   el tabulador y abrir con Enter, que es lo
-                                   que un div con onclick no da. *@
                                 <button type="button"
                                         class="btn btn-light text-start p-2 w-100 border"
                                         title="@Tooltip(row)"
@@ -144,12 +128,6 @@
     /// <summary>
     /// Verde si está publicada, gris si sigue en borrador.
     /// </summary>
-    /// <remarks>
-    /// Solo el color: el tamaño va en el propio elemento, porque un punto sin
-    /// texto dentro de un .badge del tema se queda en 0×0 y no se ve nada. Y
-    /// el gris es gray-500 y no «secondary», que en esta plantilla es un
-    /// naranja y haría parecer un aviso lo que solo es un borrador.
-    /// </remarks>
     private static string DotClass(ActivityRow row) =>
         row.IsPublished ? "bg-success" : "bg-gray-500";
 

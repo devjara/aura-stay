@@ -4,15 +4,6 @@ namespace AuraStay.Web.Common.Input;
 /// País a efectos de teléfono: lada, cuántos dígitos tiene el número nacional
 /// y cómo se agrupan al mostrarlo.
 /// </summary>
-/// <param name="Iso">Código ISO 3166-1 alfa-2. Es lo que se guarda en el modelo.</param>
-/// <param name="DialCode">Lada internacional, sin el "+".</param>
-/// <param name="Name">Nombre en español, para el desplegable.</param>
-/// <param name="MinDigits">Mínimo de dígitos del número nacional.</param>
-/// <param name="MaxDigits">Máximo de dígitos del número nacional.</param>
-/// <param name="Grouping">
-/// Tamaño de cada grupo al formatear, separado por guiones ("2-4-4" → "55 1234 5678").
-/// Vacío = no agrupar, que es lo razonable cuando la longitud varía mucho.
-/// </param>
 public sealed record PhoneCountry(
     string Iso,
     string DialCode,
@@ -86,9 +77,6 @@ public static class PhoneCountries
 
     private static readonly PhoneCountry[] Catalog =
     [
-        // ── América ──
-        // 3-3-4 es el caso general; CDMX (55/56), Monterrey (81) y
-        // Guadalajara (33) llevan lada de dos dígitos.
         new("MX", "52",  "México",             10, 10, "3-3-4")
         {
             AltGrouping = "2-4-4",
@@ -104,7 +92,6 @@ public static class PhoneCountries
         new("GT", "502", "Guatemala",           8,  8, "4-4"),
         new("PE", "51",  "Perú",                9,  9, "3-3-3"),
 
-        // ── Europa ──
         new("ES", "34",  "España",              9,  9, "3-3-3"),
         new("FR", "33",  "Francia",             9,  9, "1-2-2-2-2"),
         new("DE", "49",  "Alemania",           10, 11, ""),
@@ -114,12 +101,10 @@ public static class PhoneCountries
         new("PT", "351", "Portugal",            9,  9, "3-3-3"),
         new("CH", "41",  "Suiza",               9,  9, "2-3-2-2"),
 
-        // ── Resto del mundo ──
         new("AU", "61",  "Australia",           9,  9, "3-3-3"),
         new("CN", "86",  "China",              11, 11, "3-4-4"),
         new("JP", "81",  "Japón",               9, 10, "2-4-4"),
 
-        // Comodín: rango amplio y sin agrupar, porque no sabemos el plan local.
         new(OtherIso, "", "Otro país", 4, 15, "")
     ];
 

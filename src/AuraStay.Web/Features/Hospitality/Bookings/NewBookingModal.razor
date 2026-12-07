@@ -8,17 +8,6 @@
 @using AuraStay.Web.Features.Hospitality.Pricing.Models
 @inject AuraStay.Web.Features.Hospitality.Pricing.Services.PricingCatalog AddonCatalog
 
-@*
-    Alta asistida en recepción, en 2 columnas.
-
-    La columna derecha nunca es editable: el total lo calcula BookingQuoteEngine
-    con las reglas de tarifa de la propiedad, el mismo criterio que el simulador
-    de tarifas. Recepción elige qué vender, no cuánto cuesta.
-
-    Las fechas usan el calendario del tema (Flatpickr) en modo rango: en un hotel
-    se piensa en estancias, no en dos fechas sueltas.
-*@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -39,7 +28,6 @@
                     <div class="modal-body" inert="@(_submitting ? string.Empty : null)" aria-busy="@(_submitting ? "true" : "false")">
                         <div class="row g-4">
 
-                            @* ─────────────── Columna izquierda: qué se vende ─────────────── *@
                             <div class="col-lg-7">
 
                                 <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-3">Estancia</h6>
@@ -50,9 +38,6 @@
                                             <span class="input-group-text bg-transparent text-muted">
                                                 <i class="ti ti-calendar"></i>
                                             </span>
-                                            @* La clave cambia al limpiar: Flatpickr guarda su rango
-                                               por dentro y sin remontar seguiría enseñando el de la
-                                               reserva anterior. *@
                                             <Flatpickr id="nb-stay" class="form-control"
                                                        @key="_formGeneration"
                                                        placeholder="Elige entrada y salida"
@@ -60,8 +45,6 @@
                                                        OnChange="OnStayRangeChanged" />
                                         </div>
 
-                                        @* Las noches salen de las fechas (_draft.Nights), no de la
-                                           cotización: el resumen aún no existe si falta la unidad. *@
                                         @if (_draft.CheckIn is { } inDate && _draft.CheckOut is { } outDate)
                                         {
                                             <span class="text-muted fs-11 d-block mt-1">
@@ -74,9 +57,6 @@
                                         <ValidationMessage For="() => _draft.CheckOut" class="text-danger fs-11" />
                                     </div>
 
-                                    @* Las horas arrancan con las de la casa y solo se guardan si se
-                                       cambian: una copia de la hora estándar en cada fila haría
-                                       indistinguible un check-in temprano negociado de uno heredado. *@
                                     <div class="col-sm-3">
                                         <label class="form-label" for="nb-time-in">Hora de entrada</label>
                                         <input type="time" id="nb-time-in" class="form-control"
@@ -128,10 +108,6 @@
                                         <ValidationMessage For="() => _draft.UnitName" class="text-danger fs-11" />
                                     </div>
 
-                                    @* No son InputNumber: el max del HTML no frena nada al teclear
-                                       -se podía escribir 2343298792- y solo saltaba al enviar. Aquí
-                                       el recorte ocurre en la tecla, y la clave cambia para que el
-                                       campo se repinte cuando lo que vale no es lo que se tecleó. *@
                                     <div class="col-sm-3">
                                         <label class="form-label" for="nb-adults">Adultos</label>
                                         <input type="number" id="nb-adults" class="form-control"
@@ -163,7 +139,6 @@
                                     }
                                 </div>
 
-                                @* ── Acompañantes: quién más entra, aparte del titular ── *@
                                 @if (_draft.GuestCount > 1)
                                 {
                                     <div class="d-flex align-items-center justify-content-between mb-2">
@@ -188,14 +163,11 @@
                                     </p>
 
                                     <div class="mb-4">
-                                        @* La lista crece con cada acompañante; sin un alto máximo,
-                                           el modal se estira y los botones se van de la pantalla. *@
                                         <div class="@(_draft.Companions.Count > 4 ? "overflow-y-auto pe-1 mb-2" : "mb-2")"
                                              style="@(_draft.Companions.Count > 4 ? "max-height: 14rem;" : null)">
                                         @foreach (var companion in _draft.Companions)
                                         {
                                             <div class="input-group input-group-sm mb-2" @key="companion.Key">
-                                                @* Mismo saneado que el nombre del titular. *@
                                                 <TextField class="form-control" IsPersonName="true" MaxChars="80"
                                                            Placeholder="Nombre del acompañante"
                                                            AriaLabel="Nombre del acompañante"
@@ -220,9 +192,6 @@
 
                                         @if (IsBulkGroup)
                                         {
-                                            @* A partir de tres dígitos de ocupación, añadir de uno en
-                                               uno deja de ser una opción razonable: el botón se cambia
-                                               por la subida, no se ponen los dos. *@
                                             <InputFile id="nb-companion-sheet" class="d-none"
                                                        accept=".xlsx,.csv,.txt"
                                                        OnChange="LoadCompanionSheetAsync" />
@@ -321,9 +290,6 @@
                                                    @bind-Value="_draft.CouponCode" @bind-Value:after="Recalculate" />
                                         @if (!string.IsNullOrWhiteSpace(_draft.CouponCode))
                                         {
-                                            @* El catálogo llega del store ya filtrado por vigencia y
-                                               usos, así que lo que aquí se acepta es exactamente lo
-                                               que el alta va a admitir. *@
                                             @if (ResolvedCoupon is { } coupon)
                                             {
                                                 <span class="text-success fs-11">
@@ -358,7 +324,6 @@
                                 </div>
                             </div>
 
-                            @* ─────────────── Columna derecha: resumen en vivo ─────────────── *@
                             <div class="col-lg-5">
                                 <div class="card custom-card shadow-none border bg-light-transparent mb-3">
                                     <div class="card-header">
@@ -401,7 +366,6 @@
                                                 </li>
                                                 @if (RuledNights.Count > 0)
                                                 {
-                                                    @* Por qué el promedio no es la tarifa base: qué regla puso cada precio. *@
                                                     @foreach (var group in RuledNights.GroupBy(n => (n.RuleName, n.Rate)))
                                                     {
                                                         <li class="booking-rate-line">
@@ -488,9 +452,6 @@
                                             <InputNumber class="form-control form-control-sm" step="0.01" min="0"
                                                          aria-label="Importe del anticipo"
                                                          @bind-Value="_draft.DepositAmount" />
-                                            @* El propio InputNumber rechaza lo que no es un número y
-                                               ese mensaje lo pone Blazor en inglés; se traduce aquí
-                                               porque es lo que ve recepción. *@
                                             <ValidationMessage For="() => _draft.DepositAmount" class="text-danger fs-11" />
                                             <ValidationMessage For="() => _draft.DepositAmount" class="text-danger fs-11" />
                                         </div>
@@ -507,9 +468,6 @@
                                     </div>
                                 }
 
-                                @* El hueco que queda bajo el pago. El mensaje vive aquí y no en la
-                                   cinta de la página porque el modal se queda abierto: una cinta
-                                   detrás del backdrop no la lee nadie. *@
                                 @if (_outcome is { } outcome)
                                 {
                                     <div class="alert @(outcome.Ok ? "alert-success" : "alert-danger") d-flex align-items-start gap-2 mt-3 mb-0 py-2 px-3"
@@ -584,13 +542,6 @@
     /// <summary>
     /// Anticipo sugerido de la propiedad, en tanto por uno.
     /// </summary>
-    /// <remarks>
-    /// Llega por parámetro y no se calcula aquí: era un <c>0.3m</c> escrito a
-    /// mano que coincidía con el <c>30.00</c> de <c>core.Properties</c> por
-    /// casualidad. Mientras fue así, cambiar el porcentaje en la base no
-    /// cambiaba el anticipo que se le propone a recepción, y nada lo delataba
-    /// porque los dos números eran el mismo.
-    /// </remarks>
     [Parameter]
     public decimal DepositRate { get; set; } = 0.30m;
 
@@ -608,14 +559,6 @@
     /// Entrega la reserva lista; la página la manda al store y <b>devuelve</b>
     /// cómo fue.
     /// </summary>
-    /// <remarks>
-    /// Es un <c>Func&lt;&gt;</c> y no un <c>EventCallback</c> precisamente por
-    /// eso: un EventCallback no devuelve nada, y el modal necesita saber si la
-    /// reserva entró para enseñar el mensaje y limpiarse. A cambio, Blazor no
-    /// redibuja solo después de invocarlo —el mismo detalle que ya mordió en
-    /// <c>Availability.razor</c>—, así que quien lo llama hace su propio
-    /// <c>StateHasChanged</c>.
-    /// </remarks>
     [Parameter]
     public Func<NewBookingResult, Task<CreateOutcome>>? OnCreate { get; set; }
 
@@ -633,7 +576,6 @@
     private IReadOnlyList<AuraStay.Web.Features.Hospitality.RateRules.Models.RateRule>? _rateRules;
     private decimal _taxRate = 0.16m;
 
-    // El que administra quien opera, en la pantalla de Propiedad.
     private LongStayPolicy _longStay = LongStayPolicy.None;
     private string? _pricingError;
     private bool _submitting, _loadingPricing;
@@ -701,12 +643,8 @@
     {
         if (IsOpen)
         {
-            // Cada apertura empieza de cero: un modal que recuerda el intento
-            // anterior es una fuente clásica de reservas duplicadas.
             if (!_overlay.IsMounted)
             {
-                // Reglas e impuesto se releen en cada apertura: una temporada
-                // creada hace un minuto tiene que cotizar ya.
                 await LoadPricingAsync();
 
                 ResetDraft();
@@ -747,7 +685,6 @@
         _focusSummary = false;
         _formGeneration++;
 
-        // Si viene preset, manda; si no, dos noches desde hoy.
         var checkIn = preset?.CheckIn ?? today;
         var checkOut = preset?.CheckOut ?? checkIn.AddDays(2);
 
@@ -760,16 +697,12 @@
             Source = BookingSource.Manual
         };
 
-        // El calendario se monta con estas opciones; como el modal se desmonta
-        // al cerrarse, cada apertura crea una instancia limpia de Flatpickr.
         _stayOptions = new FlatpickrOptions
         {
             Mode = FlatpickrOptionsMode.Range,
             DateFormat = "Y-m-d",
             Locale = "es",
             EnableTime = false,
-            // El mínimo es hoy salvo que el preset apunte antes: bloquear la
-            // fecha que la propia vista acaba de ofrecer sería absurdo.
             MinDate = new DateTimeOffset((checkIn < today ? checkIn : today).ToDateTime(TimeOnly.MinValue)),
             DefaultDate =
             [
@@ -797,7 +730,6 @@
 
         Recalculate();
 
-        // OnChange es un Action, no un EventCallback: Blazor no redibuja solo.
         StateHasChanged();
     }
 
@@ -810,8 +742,6 @@
         Recalculate();
     }
 
-    // ───────────────────────── Horas de la estancia ─────────────────────────
-
     private void SetCheckInTime(ChangeEventArgs e) =>
         _draft.CheckInTime = ReadAgreedTime(e, HouseTimes.CheckIn);
 
@@ -821,11 +751,6 @@
     /// <summary>
     /// La hora que se guarda, o <c>null</c> si no hay nada que guardar.
     /// </summary>
-    /// <remarks>
-    /// Volver a poner la hora de la casa equivale a no pactar ninguna, así que
-    /// devuelve <c>null</c> en vez de una copia: la fila solo debe decir
-    /// «pactado» cuando de verdad se pactó algo.
-    /// </remarks>
     private static TimeOnly? ReadAgreedTime(ChangeEventArgs e, TimeOnly house)
     {
         var raw = e.Value?.ToString();
@@ -839,17 +764,10 @@
         return time == house ? null : time;
     }
 
-    // ───────────────────────────── Ocupación ─────────────────────────────
-
     /// <summary>
     /// Recorta mientras se teclea: como mucho tres dígitos y nunca por encima
     /// del tope.
     /// </summary>
-    /// <remarks>
-    /// El suelo no se aplica aquí a propósito. Subir un 0 a 1 en mitad de la
-    /// escritura impediría teclear «05»; de eso se encarga
-    /// <see cref="SettleOccupancy"/> al salir del campo.
-    /// </remarks>
     private void TypeOccupancy(ChangeEventArgs e, bool adults)
     {
         var raw = e.Value?.ToString() ?? "";
@@ -857,8 +775,6 @@
 
         if (digits.Length == 0)
         {
-            // Campo vacío a media edición: no se toca el modelo, y al salir se
-            // repinta con lo que había.
             return;
         }
 
@@ -904,14 +820,10 @@
             _occupancyGeneration++;
         }
 
-        // El campo pudo quedarse vacío sin que el modelo cambiara; repintarlo
-        // es lo que devuelve el número a la vista.
         _occupancyGeneration++;
 
         OnOccupancyChanged();
     }
-
-    // ───────────────────────────── Acompañantes ─────────────────────────────
 
     private void AddCompanion()
     {
@@ -928,11 +840,6 @@
     /// <summary>
     /// Carga la lista de acompañantes desde un Excel o un CSV.
     /// </summary>
-    /// <remarks>
-    /// Sustituye la lista en vez de añadirse a ella: subir dos veces el mismo
-    /// fichero por no estar seguro de que entró es lo normal, y duplicar a
-    /// ciento treinta personas por eso sería peor que volver a subirlo.
-    /// </remarks>
     private async Task LoadCompanionSheetAsync(InputFileChangeEventArgs e)
     {
         var file = e.File;
@@ -961,9 +868,6 @@
                 await source.CopyToAsync(buffer);
             }
 
-            // Se vacía antes de leer: la capacidad que se pasa al lector tiene
-            // que ser la de la reserva entera, no la que quede tras la subida
-            // anterior.
             _draft.Companions.Clear();
 
             var capacity = Math.Max(0, _draft.GuestCount - 1);
@@ -982,7 +886,6 @@
         }
         catch (InvalidOperationException ex)
         {
-            // Lo que el lector no pudo entender, con su mensaje ya en español.
             _sheetNotice = CreateOutcome.Failed(ex.Message);
         }
         catch (IOException ex)
@@ -1050,7 +953,6 @@
                 _taxRate,
                 _longStay);
 
-        // El anticipo sugerido sale de la propiedad, no de una constante.
         if (_draft.RegisterDeposit && _quote.IsValid)
             _draft.DepositAmount = Math.Round(_quote.Total * DepositRate, 2);
     }
@@ -1073,14 +975,6 @@
     /// <summary>
     /// Sube al salir del campo de cantidad para que Blazor lo repinte.
     /// </summary>
-    /// <remarks>
-    /// Mismo motivo que <see cref="_occupancyGeneration"/>, y hace falta
-    /// también con <c>@bind:set</c>: si el recorte devuelve el valor que ya
-    /// había —la cantidad en 1 y alguien teclea <c>0</c>— el modelo no cambia,
-    /// Blazor no ve nada que repintar y la caja se queda con el cero escrito.
-    /// Quedaría un extra que la pantalla dice que va 0 veces y el total cobra
-    /// una.
-    /// </remarks>
     private int _addonGeneration;
 
     private void ChangeAddonQuantity(AddonOption option, string? value)
@@ -1118,9 +1012,6 @@
             Code = string.Empty,             // idem
             Status = BookingStatus.Pending,
             Source = _draft.Source,
-            // Último saneado antes de persistir. Los campos ya limpian al perder
-            // el foco, pero esto no depende de que el usuario pase por ellos:
-            // un valor restaurado, pegado o inyectado llega igual de limpio.
             GuestName = InputSanitizer.PersonName(_draft.GuestName, 80)!,
             GuestEmail = InputSanitizer.Email(_draft.GuestEmail)!,
             GuestPhone = InputSanitizer.Phone(_draft.GuestPhone, PhoneCountries.Find(_draft.GuestPhoneCountry)),
@@ -1139,9 +1030,6 @@
             Addons = SelectedAddons()
         }
 
-        // Todo el dinero lo pone WithQuote, de una vez y en un solo sitio.
-        // Repartirlo entre varias asignaciones aquí es como se perdió el
-        // descuento por estancia larga: el campo que falta no da error.
         .WithQuote(_quote, ResolvedCoupon, _taxRate);
 
         var deposit = _draft.RegisterDeposit && _draft.DepositAmount > 0
@@ -1179,8 +1067,6 @@
         }
         finally { _submitting = false; }
 
-        // OnCreate es un Func<>, no un EventCallback: nadie redibuja por
-        // nosotros.
         StateHasChanged();
     }
 
@@ -1209,19 +1095,12 @@
     /// Cómo fue una operación que el modal enseña sin cerrarse: el alta y la
     /// subida de acompañantes.
     /// </summary>
-    /// <param name="Ok">Cierto si salió bien; decide color e icono.</param>
-    /// <param name="Message">Texto ya en español, listo para pintar.</param>
     public sealed record CreateOutcome(bool Ok, string Message)
     {
         /// <summary>
         /// Qué dejó de valer de la cotización, si el alta se negó por eso;
         /// <see cref="QuoteChange.None"/> en cualquier otro caso.
         /// </summary>
-        /// <remarks>
-        /// Lo que permite al modal volver a cotizar (con
-        /// <see cref="BookingService.GetQuoteInputsAsync"/>) sin comparar el
-        /// texto del mensaje.
-        /// </remarks>
         public QuoteChange QuoteChanges { get; init; }
 
         public bool IsQuoteOutdated => QuoteChanges != QuoteChange.None;
@@ -1274,7 +1153,6 @@
         var deposit = _draft.DepositAmount;
         await LoadPricingAsync();
         Recalculate();
-        // La recuperación de tarifas conserva también el anticipo capturado.
         _draft.DepositAmount = deposit;
         _focusSummary = true;
     }
@@ -1382,9 +1260,6 @@
                     [nameof(DepositAmount)]);
             }
 
-            // El titular ocupa una plaza, así que los acompañantes nunca pueden
-            // ser tantos como la ocupación declarada. Al revés sí: la lista
-            // puede estar incompleta y pedirse en el check-in.
             if (Companions.Count > GuestCount - 1)
             {
                 yield return new ValidationResult(

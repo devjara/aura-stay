@@ -1,11 +1,5 @@
 @using AuraStay.Web.Common.Ui
 
-@*
-    Dos modales pequeños que comparten dueño: la vista previa del .ics y la
-    confirmación de regenerar el token. Van juntos porque los dos cuelgan de
-    la misma fila de la tabla de exportación y ninguno tiene estado propio.
-*@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -30,9 +24,6 @@
                             <strong>@UnitName</strong>. Solo fechas: ni nombres, ni importes.
                         </p>
 
-                        @* Monoespaciada y con scroll: es texto que se compara
-                           carácter a carácter cuando algo no cuadra, y
-                           reflowed dejaría de parecerse a lo que la OTA ve. *@
                         <pre class="bg-light border rounded p-3 mb-0 fs-11"
                              style="max-height: 20rem; overflow: auto;"><code>@Content</code></pre>
                     }

@@ -19,7 +19,6 @@ public sealed record BookingFilter
     {
         DateRangePreset.Today => (today, today),
 
-        // Semana de lunes a domingo.
         DateRangePreset.ThisWeek => StartOfWeek(today) is var monday
             ? (monday, monday.AddDays(6))
             : default,
@@ -44,7 +43,7 @@ public sealed record BookingFilter
 
     private static DateOnly StartOfWeek(DateOnly date)
     {
-        var delta = ((int)date.DayOfWeek + 6) % 7; // lunes = 0
+        var delta = ((int)date.DayOfWeek + 6) % 7;
         return date.AddDays(-delta);
     }
 }

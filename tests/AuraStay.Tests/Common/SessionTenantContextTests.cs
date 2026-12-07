@@ -15,12 +15,6 @@ namespace AuraStay.Tests.Common;
 /// <summary>
 /// El alcance de datos de una sesión.
 /// </summary>
-/// <remarks>
-/// Estas pruebas son el aislamiento multi-propiedad: si <c>ReadScope</c> se
-/// equivoca, un hotel ve las reservas de otro. Por eso cada caso dudoso
-/// —claim ausente, vacía, basura, repetida— tiene su propio caso y todos
-/// esperan <b>no ver nada</b>, nunca «ver todo».
-/// </remarks>
 public class SessionTenantContextTests
 {
     private static readonly Guid Hotel = new("0199c0de-0000-7000-8000-000000000001");
@@ -42,8 +36,6 @@ public class SessionTenantContextTests
         return new ClaimsPrincipal(
             new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
     }
-
-    // ── La regla ──
 
     [Fact]
     public void An_Admin_with_a_property_sees_that_property()
@@ -85,8 +77,6 @@ public class SessionTenantContextTests
         Assert.True(scope.IsSuperAdmin);
     }
 
-    // ── Todo lo dudoso cae en «no ve nada» ──
-
     [Fact]
     public void With_no_principal_it_sees_nothing()
     {
@@ -96,8 +86,6 @@ public class SessionTenantContextTests
     [Fact]
     public void Unauthenticated_it_sees_nothing()
     {
-        // Una identidad sin tipo de autenticación es anónima, aunque traiga
-        // claims: así las construye el middleware cuando no hay cookie.
         var anonymous = new ClaimsPrincipal(
             new ClaimsIdentity([new Claim(AuthClaims.PropertyId, Hotel.ToString())]));
 
@@ -122,8 +110,8 @@ public class SessionTenantContextTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("no-soy-un-guid")]
-    [InlineData("0199c0de-0000-7000-8000-00000000000")]       // un dígito de menos
-    [InlineData("00000000-0000-0000-0000-000000000000")]      // Guid.Empty
+    [InlineData("0199c0de-0000-7000-8000-00000000000")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
     [InlineData("' OR 1=1 --")]
     public void A_property_claim_that_is_not_a_Guid_sees_nothing(string value)
     {
@@ -153,8 +141,6 @@ public class SessionTenantContextTests
 
         Assert.Equal(TenantScope.None, scope);
     }
-
-    // ── De dónde sale el principal ──
 
     [Fact]
     public void On_an_HTTP_request_the_scope_comes_from_the_HttpContext()
@@ -222,8 +208,6 @@ public class SessionTenantContextTests
         Assert.Equal(Hotel, tenant.PropertyId);
     }
 
-    // ── Las herramientas de consola ──
-
     [Fact]
     public void The_console_context_sees_everything()
     {
@@ -233,17 +217,9 @@ public class SessionTenantContextTests
         Assert.Null(consoleContext.PropertyId);
     }
 
-    // ── Lo que de verdad importa: que los filtros de EF lo consuman ──
-
     /// <summary>
     /// La sesión llega hasta el SQL.
     /// </summary>
-    /// <remarks>
-    /// Las pruebas de arriba comprueban la regla; esta comprueba el cable. Se
-    /// genera el SQL sin conectar a ninguna base: basta el modelo, y así la
-    /// prueba corre en cualquier máquina. Si alguien quitara un filtro global,
-    /// el id dejaría de aparecer y esto fallaría.
-    /// </remarks>
     [Fact]
     public void The_generated_SQL_filters_by_the_session_property()
     {
@@ -251,9 +227,6 @@ public class SessionTenantContextTests
 
         var sql = db.Bookings.ToQueryString();
 
-        // Se mira el WHERE y no todo el SQL: `PropertyId` aparece siempre en
-        // la lista de columnas del SELECT, así que buscarlo en el texto
-        // completo pasaría la prueba aunque no hubiera filtro.
         Assert.Contains("[PropertyId]", Where(sql), StringComparison.Ordinal);
         Assert.Contains(Hotel.ToString(), sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(OtherHotel.ToString(), sql, StringComparison.OrdinalIgnoreCase);
@@ -262,17 +235,6 @@ public class SessionTenantContextTests
     /// <summary>
     /// Sin alcance no sale ninguna fila.
     /// </summary>
-    /// <remarks>
-    /// El filtro compara la columna contra <c>NULL</c>, y el procesador de
-    /// nulos de EF Core sabe que eso nunca es cierto: borra esa mitad del
-    /// predicado y deja <c>WHERE @ef_filter__IsSuperAdmin = 1</c> con el
-    /// parámetro declarado en <c>0</c>. El resultado es un WHERE que no puede
-    /// casar, y que además <b>ya no menciona la columna</b>: por eso no basta
-    /// con comprobar que no aparece el id del hotel.
-    ///
-    /// Es la red de seguridad del aislamiento: si la sesión no se puede leer,
-    /// la pantalla sale vacía en vez de abrirse.
-    /// </remarks>
     [Fact]
     public void With_no_scope_the_SQL_cannot_return_rows()
     {
@@ -284,7 +246,6 @@ public class SessionTenantContextTests
         Assert.DoesNotContain(Hotel.ToString(), sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("[PropertyId]", where, StringComparison.Ordinal);
 
-        // Lo único que queda en el WHERE es el acceso total, y llega en false.
         Assert.Contains("IsSuperAdmin", where, StringComparison.Ordinal);
         Assert.Contains("= CAST(0 AS bit)", sql, StringComparison.Ordinal);
     }
@@ -299,8 +260,6 @@ public class SessionTenantContextTests
         return sql[at..];
     }
 
-    // ── Andamios ──
-
     private static SessionTenantContext CreateTenantContext(
         HttpContext? http,
         AuthenticationStateProvider? stateProvider = null) =>
@@ -309,12 +268,6 @@ public class SessionTenantContextTests
     /// <summary>
     /// El accesor con los dos orígenes del principal.
     /// </summary>
-    /// <remarks>
-    /// La lectura del principal salió de <c>SessionTenantContext</c> a
-    /// <c>PrincipalAccessor</c> cuando el servicio de reservas necesitó el id
-    /// del usuario para la bitácora. Los casos que prueban los dos orígenes
-    /// siguen siendo los mismos; lo que cambió es a quién se los montas.
-    /// </remarks>
     private static PrincipalAccessor CreatePrincipalAccessor(
         HttpContext? http,
         AuthenticationStateProvider? stateProvider = null)
@@ -335,8 +288,6 @@ public class SessionTenantContextTests
     private static AppDbContext CreateDbContext(ITenantContext tenant)
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            // Cadena de conexión inerte: `ToQueryString` solo necesita el
-            // modelo y el traductor del proveedor, no abre ninguna conexión.
             .UseSqlServer("Server=no-se-usa;Database=no-se-usa;Trusted_Connection=True")
             .Options;
 

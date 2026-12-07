@@ -8,14 +8,8 @@ namespace AuraStay.Tests.Events;
 /// La lógica pura de la agenda: dónde empieza una semana, qué fechas crea el
 /// atajo de repetir y qué deja pasar el filtro.
 /// </summary>
-/// <remarks>
-/// Son las tres cosas que se pueden equivocar en silencio. Un lunes mal
-/// calculado mueve el cuadrante entero una casilla, y nadie lo nota hasta que
-/// alguien busca el taller del jueves y le sale en miércoles.
-/// </remarks>
 public class AgendaTests
 {
-    // 2026-11-27 es viernes; la semana va del lunes 23 al domingo 29.
     private static readonly DateOnly Friday = new(2026, 11, 27);
 
     private static ActivityRow Row(
@@ -28,13 +22,11 @@ public class AgendaTests
         new(Guid.NewGuid(), title, description, date, new TimeOnly(7, 30), new TimeOnly(8, 30),
             location, capacity, published);
 
-    // ───────────────── La semana empieza en lunes ─────────────────
-
     [Theory]
-    [InlineData(23)] // lunes
-    [InlineData(25)] // miércoles
-    [InlineData(27)] // viernes
-    [InlineData(29)] // domingo
+    [InlineData(23)]
+    [InlineData(25)]
+    [InlineData(27)]
+    [InlineData(29)]
     public void Week_starts_on_monday_for_every_day_of_that_week(int day)
     {
         var week = AgendaWeek.Of(new DateOnly(2026, 11, day));
@@ -46,10 +38,6 @@ public class AgendaTests
     /// <summary>
     /// El domingo es el final de su semana, no el principio de la siguiente.
     /// </summary>
-    /// <remarks>
-    /// Es el caso que rompe si se usa <see cref="DayOfWeek"/> tal cual, que
-    /// numera el domingo como 0.
-    /// </remarks>
     [Fact]
     public void Sunday_closes_its_own_week()
     {
@@ -87,8 +75,6 @@ public class AgendaTests
         Assert.Equal("30 nov – 6 dic 2026", AgendaWeek.Of(new DateOnly(2026, 12, 1)).RangeLabel());
     }
 
-    // ───────────────── El atajo de repetir ─────────────────
-
     [Fact]
     public void Without_repetition_only_its_own_date_is_created()
     {
@@ -100,7 +86,6 @@ public class AgendaTests
     [Fact]
     public void Repetition_lands_on_the_marked_days_of_its_own_week()
     {
-        // Miércoles 25, repitiendo viernes y sábado.
         var draft = Draft(new DateOnly(2026, 11, 25), [DayOfWeek.Friday, DayOfWeek.Saturday]);
 
         Assert.Equal(
@@ -111,10 +96,6 @@ public class AgendaTests
     /// <summary>
     /// Marcar el día que ya tiene la actividad no la duplica.
     /// </summary>
-    /// <remarks>
-    /// Si no se deduplicara saldrían dos clases idénticas, a la misma hora y
-    /// en el mismo sitio, sin nada en la pantalla que explicara por qué.
-    /// </remarks>
     [Fact]
     public void Marking_its_own_weekday_does_not_create_a_second_copy()
     {
@@ -126,7 +107,6 @@ public class AgendaTests
     [Fact]
     public void Repetition_on_a_sunday_stays_inside_the_same_week()
     {
-        // Lunes 23 repitiendo el domingo: el 29, no el 22.
         var draft = Draft(new DateOnly(2026, 11, 23), [DayOfWeek.Sunday]);
 
         Assert.Equal(
@@ -137,8 +117,6 @@ public class AgendaTests
     private static ActivityDraft Draft(DateOnly date, IReadOnlyList<DayOfWeek> repeat) =>
         new(null, "Yoga frente al mar", null, date, new TimeOnly(7, 30), new TimeOnly(8, 30),
             "Terraza Océano", 20, true, repeat);
-
-    // ───────────────── El filtro ─────────────────
 
     [Fact]
     public void Empty_filter_lets_everything_through()
@@ -153,14 +131,14 @@ public class AgendaTests
     [Theory]
     [InlineData(AgendaPeriod.Today, 0, true)]
     [InlineData(AgendaPeriod.Today, 1, false)]
-    [InlineData(AgendaPeriod.ThisWeek, 2, true)]   // domingo 29
-    [InlineData(AgendaPeriod.ThisWeek, 3, false)]  // lunes 30, ya es otra semana
-    [InlineData(AgendaPeriod.ThisWeek, -4, true)]  // lunes 23
+    [InlineData(AgendaPeriod.ThisWeek, 2, true)]
+    [InlineData(AgendaPeriod.ThisWeek, 3, false)]
+    [InlineData(AgendaPeriod.ThisWeek, -4, true)]
     [InlineData(AgendaPeriod.Next30Days, 30, true)]
     [InlineData(AgendaPeriod.Next30Days, 31, false)]
     [InlineData(AgendaPeriod.Next30Days, -1, false)]
     [InlineData(AgendaPeriod.Past, -1, true)]
-    [InlineData(AgendaPeriod.Past, 0, false)]      // hoy no es pasado
+    [InlineData(AgendaPeriod.Past, 0, false)]
     public void Period_covers_the_days_it_names(AgendaPeriod period, int offset, bool expected)
     {
         var filter = new AgendaFilter { Period = period };
@@ -209,18 +187,16 @@ public class AgendaTests
         Assert.False(filter.Matches(terrace, Friday));
     }
 
-    // ───────────────── Los indicadores ─────────────────
-
     [Fact]
     public void Kpis_count_the_whole_catalogue()
     {
         IReadOnlyList<ActivityRow> all =
         [
-            Row(Friday),                                   // hoy
-            Row(Friday, published: false),                 // hoy, borrador
-            Row(Friday.AddDays(6)),                        // último día del horizonte
-            Row(Friday.AddDays(7)),                        // ya fuera
-            Row(Friday.AddDays(-1), capacity: null)        // pasada y sin cupo
+            Row(Friday),
+            Row(Friday, published: false),
+            Row(Friday.AddDays(6)),
+            Row(Friday.AddDays(7)),
+            Row(Friday.AddDays(-1), capacity: null)
         ];
 
         var kpis = AgendaKpis.From(all, Friday);
@@ -232,8 +208,6 @@ public class AgendaTests
         Assert.Equal("4 / 5", kpis.PublishedLabel);
         Assert.Equal(4, kpis.WithCapacity);
     }
-
-    // ───────────────── Lo que se pinta en cada fila ─────────────────
 
     [Fact]
     public void A_row_without_an_end_time_shows_only_when_it_starts()

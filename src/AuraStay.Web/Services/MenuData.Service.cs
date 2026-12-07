@@ -16,7 +16,6 @@ public class MenuDataService
 {
     private List<MainMenuItems> MenuData = new List<MainMenuItems>()
     {
-        // ─────────────────────────────── PRINCIPAL ───────────────────────────────
         new MainMenuItems(menuTitle: "Principal"),
 
         new MainMenuItems(
@@ -26,7 +25,6 @@ public class MenuDataService
             icon: "ti ti-smart-home"
         ),
 
-        // ──────────────── HOSPITALITY · módulo core, siempre activo ───────────────
         new MainMenuItems(menuTitle: "Hospitality"),
 
         new MainMenuItems(
@@ -35,21 +33,18 @@ public class MenuDataService
             icon: "ti ti-calendar-check",
             children: new MainMenuItems[]
             {
-                // Features/Hospitality/Bookings · BookingLifecycleService
                 new MainMenuItems(
                     type: "link",
                     title: "Reservas",
                     path: "/hospitality/bookings",
                     icon: "ti ti-calendar-event"
                 ),
-                // Features/Hospitality/Availability · AvailabilityService (sp_getapplock)
                 new MainMenuItems(
                     type: "link",
                     title: "Disponibilidad",
                     path: "/hospitality/availability",
                     icon: "ti ti-calendar-stats"
                 ),
-                // Features/Hospitality/ManualBlocks
                 new MainMenuItems(
                     type: "link",
                     title: "Bloqueos manuales",
@@ -65,28 +60,24 @@ public class MenuDataService
             icon: "ti ti-tag",
             children: new MainMenuItems[]
             {
-                // Features/Hospitality/RateRules
                 new MainMenuItems(
                     type: "link",
                     title: "Reglas de tarifa",
                     path: "/hospitality/rate-rules",
                     icon: "ti ti-percentage"
                 ),
-                // Features/Hospitality/Pricing · PricingEngine
                 new MainMenuItems(
                     type: "link",
                     title: "Motor de precios",
                     path: "/hospitality/pricing",
                     icon: "ti ti-report-money"
                 ),
-                // Features/Hospitality/Coupons · Coupons
                 new MainMenuItems(
                     type: "link",
                     title: "Cupones",
                     path: "/hospitality/promo-codes",
                     icon: "ti ti-discount-2"
                 ),
-                // Features/Hospitality/Addons
                 new MainMenuItems(
                     type: "link",
                     title: "Servicios premium",
@@ -102,24 +93,12 @@ public class MenuDataService
             icon: "ti ti-building-community",
             children: new MainMenuItems[]
             {
-                // Features/Hospitality/Properties
-                //
-                // En singular: es UNA fila de core.Properties, la de la sesion,
-                // y no hay lista ni alta. "Propiedades" prometia un listado que
-                // la pantalla no tiene. La ruta se respeta como estaba, igual
-                // que con /hospitality/promo-codes.
                 new MainMenuItems(
                     type: "link",
                     title: "Propiedad",
                     path: "/hospitality/properties",
                     icon: "ti ti-building-community"
                 ),
-                // Features/Hospitality/Units
-                //
-                // La ruta se queda en ingles, como las otras nueve del modulo.
-                // El SPEC de la vista pedia /hospitality/inventario/unidades,
-                // pero mezclar idiomas en una ruta rompe el patron justo donde
-                // mas se ve, que es la barra de direcciones.
                 new MainMenuItems(
                     type: "link",
                     title: "Unidades",
@@ -135,13 +114,8 @@ public class MenuDataService
             }
         ),
 
-        // ── Siguen siendo slices de Features/Hospitality, pero no cuelgan de ningún
-        //    agrupador, así que llevan su propio subtítulo para no quedar sueltos.
         new MainMenuItems(menuTitle: "Operación"),
 
-        // Features/Hospitality/Payments · PaymentService + Webhooks
-        // La ruta se queda en inglés como las otras diez del módulo, aunque
-        // el grupo del menú se lea «Operación».
         new MainMenuItems(
             type: "link",
             title: "Pagos",
@@ -149,7 +123,6 @@ public class MenuDataService
             icon: "ti ti-credit-card"
         ),
 
-        // Features/Hospitality/IcalSync · IcalSyncService + BackgroundService
         new MainMenuItems(
             type: "link",
             title: "Sincronización iCal",
@@ -157,7 +130,6 @@ public class MenuDataService
             icon: "ti ti-refresh"
         ),
 
-        // Features/Hospitality/Reporting · ReportingService + PDF Llegadas
         new MainMenuItems(
             type: "link",
             title: "KPI y Reportes",
@@ -165,7 +137,6 @@ public class MenuDataService
             icon: "ti ti-file-analytics"
         ),
 
-        // ──────────────────── MÓDULOS ACTIVABLES (enabled_modules) ────────────────
         new MainMenuItems(menuTitle: "Módulos"),
 
         new MainMenuItems(
@@ -189,7 +160,6 @@ public class MenuDataService
             }
         ),
 
-        // Features/Cms
         new MainMenuItems(
             type: "sub",
             title: "CMS",
@@ -211,7 +181,6 @@ public class MenuDataService
             }
         ),
 
-        // Features/Events
         new MainMenuItems(
             type: "sub",
             title: "Eventos",
@@ -233,7 +202,6 @@ public class MenuDataService
             }
         ),
 
-        // Features/Restaurant
         new MainMenuItems(
             type: "sub",
             title: "Restaurante",
@@ -255,7 +223,6 @@ public class MenuDataService
             }
         ),
 
-        // Features/Luggage
         new MainMenuItems(
             type: "sub",
             title: "Equipaje",
@@ -277,10 +244,8 @@ public class MenuDataService
             }
         ),
 
-        // ──────────────────────────── CONFIGURACIÓN ────────────────────────────
         new MainMenuItems(menuTitle: "Configuración"),
 
-        // Features/Notifications · NotificationService + SignalR Hub
         new MainMenuItems(
             type: "link",
             title: "Notificaciones",

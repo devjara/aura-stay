@@ -35,7 +35,6 @@ public static class BookingLifecycle
             new(BookingStatus.CheckedOut, "Registrar Check-out", "ti ti-logout", "btn-secondary")
         ],
 
-        // Estados terminales.
         BookingStatus.CheckedOut => [],
         BookingStatus.Cancelled => [],
         _ => []

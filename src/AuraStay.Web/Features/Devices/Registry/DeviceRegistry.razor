@@ -37,8 +37,6 @@
     private BrandSnapshot _ticketBrand = BrandSnapshot.None;
     private IReadOnlyList<TabOption<int>> UnifiedTabs => _tabs.Select((tab, index) => new TabOption<int>(index, tab.Title, tab.Icon, Id: $"hardware-tab-{index}", PanelId: "hardware-panel", Count: null)).ToArray();
 
-    // Periféricos y placas en ops.*, y los tags son ops.LuggageTags: el mismo
-    // inventario que usa el guardaequipaje. El mock queda para semilla y pruebas.
     private IReadOnlyList<PeripheralCard> _peripherals = [];
     private IReadOnlyList<ReusableTagRow> _tags = [];
     private IReadOnlyList<FixedPlateRow> _plates = [];
@@ -76,20 +74,15 @@
     private Task TogglePeripheralAsync(PeripheralCard item) => RunAsync(() => Store.SetPeripheralActiveAsync(item.Id, !item.Active), item.Active ? "Equipo en pausa." : "Equipo activo.");
     private void NewTag(bool batch) { _isNew = true; _batch = batch; _tagDraft = new() { Code = $"TAG-{NextTagNumber:00}" }; }
     private void EditTag(ReusableTagRow item) { _isNew = false; _batch = false; _tagDraft = item with { }; }
-    // El servicio real no inventa UIDs: explica cómo leerlo con el lector.
     private async Task ReadUidAsync() { if (_tagDraft is null) return; try { _tagDraft.Uid = await Store.SimulateUidAsync(); } catch (InvalidOperationException ex) { Banner(ex.Message, "info"); } }
     private async Task SaveTagAsync(ReusableTagRow draft) { await Store.SaveTagAsync(draft); _tagDraft = null; _tab = 1; await RefreshAsync(); Banner("Tag guardado. Pool e indicadores actualizados."); }
     private async Task CreateBatchAsync(TagBatchRequest request) { var count = await Store.CreateTagBatchAsync(request); _tagDraft = null; _tab = 1; await RefreshAsync(); Banner($"Lote creado: {count} tags disponibles. UID pendientes de lectura física."); }
     private void ConfirmRelease(ReusableTagRow item) => _release = item;
 
-    // El servicio real no libera un tag en uso: se libera al entregar su folio.
-    // ReleaseAsync se conserva para el contrato del mock.
     private void GoToLuggage() { _release = null; Navigation.NavigateTo("/luggage/storage"); }
     private async Task ReleaseAsync() { if (_release is null) return; var id = _release.Id; _release = null; await RunAsync(() => Store.ReleaseTagAsync(id), "Tag liberado y disponible. Ciclo de uso registrado."); }
     private void ShowTagStatus(ReusableTagRow item) { _statusTag = item; _newStatus = item.Status == ReusableTagStatus.Available ? ReusableTagStatus.Damaged : item.Status; }
     private async Task ChangeTagStatusAsync() { if (_statusTag is null) return; var id = _statusTag.Id; _statusTag = null; await RunAsync(() => Store.ChangeTagStatusAsync(id, _newStatus), "Estado del tag actualizado."); }
-    // Toda asignación es hoy un folio de guardaequipaje: las etiquetas por sus
-    // bultos y las pulseras por el WristbandId del folio.
     private void ShowAssignment(ReusableTagRow item) => Navigation.NavigateTo("/luggage/storage");
     private void NewPlate() { _isNew = true; _plateDraft = new(); }
     private void EditPlate(FixedPlateRow item) { _isNew = false; _plateDraft = item with { }; }

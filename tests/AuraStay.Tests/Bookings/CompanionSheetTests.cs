@@ -8,26 +8,9 @@ namespace AuraStay.Tests.Bookings;
 /// <summary>
 /// Lectura de la lista de acompañantes que sube recepción.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Es código que recibe un fichero de fuera, así que lo que se prueba no es
-/// solo que entienda un Excel bien formado: también que <b>no se invente
-/// nada</b> con uno que no lo está. Una lista de ciento treinta personas que
-/// entra con los nombres corridos una columna, o con treinta filas perdidas en
-/// silencio, es peor que un error.
-/// </para>
-/// <para>
-/// Los <c>.xlsx</c> se construyen aquí a mano porque el lector tampoco usa
-/// ninguna librería: si se probara con ficheros generados por la misma
-/// librería que los lee, la prueba solo diría que es consistente consigo
-/// misma.
-/// </para>
-/// </remarks>
 public class CompanionSheetTests
 {
     private const int Capacity = 200;
-
-    // ───────────────────────────── CSV ─────────────────────────────
 
     [Fact]
     public void A_csv_with_name_and_type_is_read_whole()
@@ -49,8 +32,6 @@ public class CompanionSheetTests
         Assert.Equal("Beto Salas", result.Companions[1].Name);
         Assert.True(result.Companions[1].IsChild);
 
-        // Sin tipo se cuenta como adulto: es lo que paga tarifa completa, y
-        // equivocarse hacia el lado caro se nota y se corrige.
         Assert.False(result.Companions[2].IsChild);
     }
 
@@ -74,12 +55,6 @@ public class CompanionSheetTests
     /// <summary>
     /// Una coma dentro de un campo entrecomillado no puede partirlo en dos.
     /// </summary>
-    /// <remarks>
-    /// El nombre llega entero y luego el saneado le quita la coma, que no es
-    /// un carácter de nombre. Lo que esta prueba vigila es lo anterior: que
-    /// «Ruiz, Ana» no se lea como el nombre «Ruiz» y el tipo « Ana», que es
-    /// como se corren todas las columnas de la lista.
-    /// </remarks>
     [Fact]
     public void Quotes_keep_the_comma_from_splitting_the_field()
     {
@@ -88,8 +63,6 @@ public class CompanionSheetTests
         Assert.Single(result.Companions);
         Assert.Equal("Ruiz Ana", result.Companions[0].Name);
 
-        // El tipo siguió en su columna: si la coma hubiera partido el campo,
-        // «Menor» habría caído en una tercera que nadie lee.
         Assert.True(result.Companions[0].IsChild);
     }
 
@@ -135,15 +108,10 @@ public class CompanionSheetTests
     /// El mismo saneado que el nombre tecleado a mano: una lista traída de
     /// fuera es justo donde aparece la basura.
     /// </summary>
-    /// <remarks>
-    /// El saneador no pone mínimo de longitud, así que una inicial suelta pasa
-    /// —igual que si se tecleara en el formulario—. Lo que no pasa es algo que
-    /// no sea un nombre.
-    /// </remarks>
     [Theory]
-    [InlineData("123456")]       // no es un nombre
-    [InlineData("   ")]          // solo espacios con algo en la segunda columna
-    [InlineData("!!!")]          // ni una letra
+    [InlineData("123456")]
+    [InlineData("   ")]
+    [InlineData("!!!")]
     public void What_is_not_a_name_is_discarded_and_counted(string candidate)
     {
         var result = ReadCsv($"Ana Ruiz,Adulto\n{candidate},Adulto");
@@ -198,8 +166,6 @@ public class CompanionSheetTests
         Assert.Equal(expected, result.Companions[0].IsChild);
     }
 
-    // ───────────────────────────── XLSX ─────────────────────────────
-
     [Fact]
     public void An_xlsx_with_shared_strings_is_read()
     {
@@ -232,7 +198,6 @@ public class CompanionSheetTests
             shared: ["Ana Ruiz", "Menor"],
             rows:
             [
-                // Sin celda en A: el tipo está en B y no debe leerse como nombre.
                 [("B1", "s", "1")],
                 [("A2", "s", "0"), ("B2", "s", "1")]
             ]);
@@ -321,8 +286,6 @@ public class CompanionSheetTests
 
         Assert.Contains("dañado", error.Message, StringComparison.Ordinal);
     }
-
-    // ───────────────────────────── Andamiaje ─────────────────────────────
 
     private static CompanionSheet.Result ReadCsv(string content) =>
         CompanionSheet.Read(Bytes(content), "lista.csv", Capacity);

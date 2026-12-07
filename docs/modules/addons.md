@@ -50,5 +50,6 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - [src/AuraStay.Web/Features/Hospitality/Addons/Services/AddonService.cs](../../src/AuraStay.Web/Features/Hospitality/Addons/Services/AddonService.cs)
 - [Modelo relacional](../../staydatabase.md)
 - [Historial de integración](../../frontendhandoff.md)
+- [Notas técnicas del código](../technical/modules/addons.md)
 
 [Volver al índice](README.md)

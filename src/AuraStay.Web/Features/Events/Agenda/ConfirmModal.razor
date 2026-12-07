@@ -1,16 +1,5 @@
 @using AuraStay.Web.Common.Ui
 
-@*
-    Confirmación para una acción que no se deshace.
-
-    Vive en la slice y no en Common/Ui porque de momento solo la usa esta
-    pantalla; el día que una segunda la necesite, mudarla es mover el archivo.
-
-    Borrar una actividad programada no se parece a pausar un calendario: no
-    hay papelera ni marca de borrado detrás, así que el clic de más es a
-    propósito.
-*@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>

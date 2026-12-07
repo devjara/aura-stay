@@ -8,12 +8,6 @@ namespace AuraStay.Tests.Luggage;
 /// <summary>
 /// El guardaequipaje: folios, piezas, tags y entrega verificada.
 /// </summary>
-/// <remarks>
-/// Lo que se prueba aquí es lo que la pantalla no enseña hasta que ya es
-/// tarde: que un tag no se preste dos veces, que un folio a medias no se
-/// pueda cerrar sin motivo escrito y que los tags vuelvan al pool. Mirar la
-/// pantalla confirma que se ve bien; esto confirma que cuenta bien.
-/// </remarks>
 public class LuggageStorageTests
 {
     private static readonly DateTime Noon = new(2026, 11, 30, 12, 0, 0, DateTimeKind.Unspecified);
@@ -31,8 +25,6 @@ public class LuggageStorageTests
         new(Guid.NewGuid(), "EQ-0001", "Camila Toledo", Guid.NewGuid(),
             StorageMoment.PreCheckIn, Noon.AddHours(-1), pieces);
 
-    // ─────────────────────────── estado del folio ────────────────────────────
-
     /// <summary>
     /// Sin ninguna pieza leída, el folio está entero en bodega.
     /// </summary>
@@ -48,11 +40,6 @@ public class LuggageStorageTests
     /// <summary>
     /// Una sola pieza leída ya cambia el folio a entrega a medias.
     /// </summary>
-    /// <remarks>
-    /// Es el estado que avisa de que alguien está retirando: dejarlo en «En
-    /// resguardo» hasta la última pieza esconde justo el momento en el que se
-    /// puede olvidar un bulto.
-    /// </remarks>
     [Fact]
     public void One_scanned_piece_moves_the_ticket_to_verifying()
     {
@@ -64,10 +51,6 @@ public class LuggageStorageTests
     /// <summary>
     /// El estado enseña el avance, no solo la palabra.
     /// </summary>
-    /// <remarks>
-    /// «Verificando» a secas obliga a abrir el folio para saber si falta una
-    /// pieza o cinco.
-    /// </remarks>
     [Fact]
     public void The_verifying_label_carries_the_count()
     {
@@ -86,12 +69,6 @@ public class LuggageStorageTests
     /// <summary>
     /// Verificarlo todo no lo da por entregado por sí solo.
     /// </summary>
-    /// <remarks>
-    /// <b>Este importa.</b> Leer la última pieza y cerrar el folio son dos
-    /// actos distintos: entre uno y otro el recepcionista todavía puede
-    /// descubrir que una maleta no es de quien dice. Cerrarlo solo quitaría
-    /// esa última oportunidad.
-    /// </remarks>
     [Fact]
     public void Scanning_every_piece_does_not_close_the_ticket_by_itself()
     {
@@ -102,15 +79,9 @@ public class LuggageStorageTests
         Assert.Equal(TicketStatus.Verifying, ticket.Status);
     }
 
-    // ──────────────────────────── lo que falta ───────────────────────────────
-
     /// <summary>
     /// Lo que falta se nombra con tag y descripción, no con un número.
     /// </summary>
-    /// <remarks>
-    /// «Faltan 2» obliga a ir a mirar cuáles, y en ese momento quien entrega
-    /// tiene las manos ocupadas.
-    /// </remarks>
     [Fact]
     public void Missing_pieces_name_their_tag_and_description()
     {
@@ -136,8 +107,6 @@ public class LuggageStorageTests
         Assert.Equal("TAG-09 · Caja / Carriola", piece.ShortLabel);
     }
 
-    // ──────────────────────────── el desglose ────────────────────────────────
-
     /// <summary>
     /// El desglose del folio grande: seis piezas, cuatro maletas y dos bolsas.
     /// </summary>
@@ -161,15 +130,9 @@ public class LuggageStorageTests
         Assert.Equal("1 pieza: 1 maleta", Ticket(Piece("TAG-01")).PiecesLabel);
     }
 
-    // ───────────────────────────── el reloj ──────────────────────────────────
-
     /// <summary>
     /// Un folio de hace más de un día cuenta como olvidado.
     /// </summary>
-    /// <remarks>
-    /// El huésped ya se fue: nadie va a venir a preguntar por él, así que lo
-    /// tiene que decir la pantalla.
-    /// </remarks>
     [Theory]
     [InlineData(23, false)]
     [InlineData(25, true)]
@@ -183,10 +146,6 @@ public class LuggageStorageTests
     /// <summary>
     /// Un folio ya entregado no se olvida, por viejo que sea.
     /// </summary>
-    /// <remarks>
-    /// Sin esto, el indicador de alertas subiría con cada folio cerrado de la
-    /// semana pasada y dejaría de significar nada.
-    /// </remarks>
     [Fact]
     public void A_delivered_ticket_is_never_forgotten()
     {
@@ -221,8 +180,6 @@ public class LuggageStorageTests
         Assert.Equal("Recién ingresado", ticket.ElapsedLabel(Noon));
     }
 
-    // ───────────────────────────── el pool ───────────────────────────────────
-
     /// <summary>
     /// El siguiente tag libre salta los que ya están en uso.
     /// </summary>
@@ -231,7 +188,6 @@ public class LuggageStorageTests
     {
         var store = new LuggageMockService();
 
-        // La semilla toma del TAG-01 al TAG-14, menos los del folio entregado.
         var free = store.NextFreeTag();
 
         Assert.NotNull(free);
@@ -241,12 +197,6 @@ public class LuggageStorageTests
     /// <summary>
     /// Dos taps seguidos no devuelven el mismo tag.
     /// </summary>
-    /// <remarks>
-    /// <b>Este es el que importa del pool.</b> El modal aparta tags que
-    /// todavía no se han guardado: sin contarlos, pulsar «Simular tap» seis
-    /// veces crearía seis piezas con el mismo código y el folio saldría con
-    /// una sola etiqueta repetida.
-    /// </remarks>
     [Fact]
     public void Two_taps_in_a_row_do_not_hand_out_the_same_tag()
     {
@@ -283,10 +233,6 @@ public class LuggageStorageTests
     /// <summary>
     /// El mismo tag dos veces en el mismo folio tampoco pasa.
     /// </summary>
-    /// <remarks>
-    /// Es distinto del anterior: ahí el tag lo tenía otro folio, aquí el
-    /// propio. Pasaría si alguien acerca dos veces la misma maleta.
-    /// </remarks>
     [Fact]
     public async Task The_same_tag_twice_in_one_ticket_is_rejected()
     {
@@ -324,11 +270,6 @@ public class LuggageStorageTests
     /// <summary>
     /// Al entregar, los tags del folio vuelven al pool.
     /// </summary>
-    /// <remarks>
-    /// <b>Este es el que sostiene el inventario.</b> Con cuarenta tags
-    /// físicos, uno que no se libera es uno que desaparece: en una semana el
-    /// mostrador no puede recibir equipaje y nadie sabe por qué.
-    /// </remarks>
     [Fact]
     public async Task Delivering_returns_the_tags_to_the_pool()
     {
@@ -347,8 +288,6 @@ public class LuggageStorageTests
         Assert.All(ticket.Tags, tag =>
             Assert.True(pool.First(s => s.Code == tag).IsFree));
     }
-
-    // ─────────────────────────── entrega parcial ─────────────────────────────
 
     /// <summary>
     /// Un folio incompleto no se cierra sin motivo escrito.
@@ -370,11 +309,6 @@ public class LuggageStorageTests
     /// <summary>
     /// Con motivo, la excepción se autoriza y queda escrita.
     /// </summary>
-    /// <remarks>
-    /// Guardar el motivo es la mitad del valor: mañana nadie se acuerda de
-    /// por qué faltaban dos bultos, y lo que queda es un folio raro sin
-    /// explicación.
-    /// </remarks>
     [Fact]
     public async Task With_a_reason_the_partial_handover_is_recorded()
     {
@@ -392,11 +326,6 @@ public class LuggageStorageTests
     /// <summary>
     /// Una entrega completa no guarda motivo aunque se le pase uno.
     /// </summary>
-    /// <remarks>
-    /// Si lo guardara, la tabla marcaría «entrega parcial autorizada» en un
-    /// folio que salió entero, y el indicador de entregas verificadas lo
-    /// dejaría fuera sin razón.
-    /// </remarks>
     [Fact]
     public async Task A_complete_handover_records_no_exception()
     {
@@ -425,15 +354,9 @@ public class LuggageStorageTests
         Assert.NotNull(await store.DeliverAsync(ticket.Id, "otro"));
     }
 
-    // ──────────────────────────── la verificación ────────────────────────────
-
     /// <summary>
     /// Un tag ajeno al folio no verifica nada.
     /// </summary>
-    /// <remarks>
-    /// Quien escanea mira la maleta, no la pantalla. Que un tag de otro folio
-    /// marcara una pieza como entregada es el peor fallo posible aquí.
-    /// </remarks>
     [Fact]
     public void A_tag_from_another_ticket_verifies_nothing()
     {
@@ -462,10 +385,6 @@ public class LuggageStorageTests
     /// <summary>
     /// El tag se lee sin distinguir mayúsculas.
     /// </summary>
-    /// <remarks>
-    /// El lector en modo HID teclea lo que trae grabado el tag, y no todos
-    /// los lotes se grabaron igual.
-    /// </remarks>
     [Fact]
     public void Tags_are_read_regardless_of_case()
     {
@@ -478,10 +397,6 @@ public class LuggageStorageTests
     /// <summary>
     /// Deshacer una verificación devuelve la pieza a pendiente.
     /// </summary>
-    /// <remarks>
-    /// Es el respaldo de haber leído la maleta equivocada. Sin él, el único
-    /// camino sería cerrar el folio mal.
-    /// </remarks>
     [Fact]
     public void Undoing_a_scan_puts_the_piece_back_as_pending()
     {
@@ -494,15 +409,9 @@ public class LuggageStorageTests
         Assert.Equal(0, store.Ticket(ticket.Id)!.VerifiedCount);
     }
 
-    // ──────────────────────────── los indicadores ────────────────────────────
-
     /// <summary>
     /// Los bultos en resguardo no cuentan los ya verificados.
     /// </summary>
-    /// <remarks>
-    /// Una pieza verificada está en el mostrador, en manos del huésped, no en
-    /// la bodega. Contarla infla el número justo mientras se entrega.
-    /// </remarks>
     [Fact]
     public async Task Pieces_in_storage_exclude_the_ones_already_handed_over()
     {
@@ -518,11 +427,6 @@ public class LuggageStorageTests
     /// <summary>
     /// Una entrega parcial no cuenta como entrega verificada del día.
     /// </summary>
-    /// <remarks>
-    /// El indicador dice «verificadas» y promete que salieron enteras. Sumar
-    /// ahí las excepciones lo convertiría en un simple contador de folios
-    /// cerrados.
-    /// </remarks>
     [Fact]
     public async Task A_partial_handover_is_not_a_verified_delivery()
     {
@@ -558,15 +462,9 @@ public class LuggageStorageTests
         Assert.Equal(LuggageMockService.TagPoolSize, kpis.TagsInUse + kpis.TagsFree);
     }
 
-    // ───────────────────────────── los filtros ───────────────────────────────
-
     /// <summary>
     /// El buscador encuentra por código de tag, no solo por nombre.
     /// </summary>
-    /// <remarks>
-    /// En el mostrador lo que se tiene en la mano es la maleta: el tag es el
-    /// dato con el que se llega, y el nombre el que se quiere averiguar.
-    /// </remarks>
     [Fact]
     public async Task The_search_finds_a_ticket_by_its_tag()
     {
@@ -601,10 +499,6 @@ public class LuggageStorageTests
     /// <summary>
     /// El ámbito por defecto deja fuera lo ya entregado.
     /// </summary>
-    /// <remarks>
-    /// Es la bandeja con la que se abre el turno: lo que sigue en bodega. El
-    /// histórico se pide a propósito.
-    /// </remarks>
     [Fact]
     public async Task The_default_scope_hides_what_is_already_delivered()
     {
@@ -636,10 +530,6 @@ public class LuggageStorageTests
     /// <summary>
     /// Los folios olvidados salen arriba, por encima de los recientes.
     /// </summary>
-    /// <remarks>
-    /// Es el único que nadie va a venir a reclamar, así que es el que tiene
-    /// que estar a la vista sin bajar con la rueda.
-    /// </remarks>
     [Fact]
     public async Task Forgotten_tickets_sort_to_the_top()
     {
@@ -653,10 +543,6 @@ public class LuggageStorageTests
     /// <summary>
     /// El estado de arranque no cuenta como filtro puesto.
     /// </summary>
-    /// <remarks>
-    /// Enseñar el botón de limpiar nada más entrar invita a pulsarlo, y lo
-    /// que hace es nada.
-    /// </remarks>
     [Fact]
     public void The_opening_state_does_not_count_as_a_filter()
     {
@@ -664,15 +550,9 @@ public class LuggageStorageTests
         Assert.True(new LuggageFilter { Scope = TicketScope.All }.HasAny);
     }
 
-    // ───────────────────────────── las bodegas ───────────────────────────────
-
     /// <summary>
     /// La ocupación de una bodega cuenta bultos, no folios.
     /// </summary>
-    /// <remarks>
-    /// Un folio de seis maletas ocupa seis espacios del rack. Contar folios
-    /// diría que una bodega de veinte huecos aguanta veinte familias.
-    /// </remarks>
     [Fact]
     public async Task Rack_occupancy_counts_pieces_and_not_tickets()
     {
@@ -705,10 +585,6 @@ public class LuggageStorageTests
     /// <summary>
     /// Una bodega vacía no se pinta como llena.
     /// </summary>
-    /// <remarks>
-    /// Un porcentaje de cero con la barra verde es lo correcto; el caso que
-    /// se cuela es dividir entre cero cuando una bodega no tiene capacidad.
-    /// </remarks>
     [Fact]
     public void An_empty_rack_reports_zero_and_does_not_divide_by_zero()
     {
@@ -728,8 +604,6 @@ public class LuggageStorageTests
             "Bodega Principal · Rack A",
             new RackOption(Guid.NewGuid(), "Rack A", "Bodega Principal", 20).FullName);
     }
-
-    // ──────────────────────────────── el folio ───────────────────────────────
 
     /// <summary>
     /// El folio nuevo sigue al último, no repite ni salta.
@@ -755,10 +629,6 @@ public class LuggageStorageTests
     /// <summary>
     /// Un resguardo externo no inventa una estancia.
     /// </summary>
-    /// <remarks>
-    /// Mucha gente deja equipaje sin estar hospedada. La pantalla lo marca
-    /// como externo en vez de enseñar una reserva en blanco.
-    /// </remarks>
     [Fact]
     public void A_walk_in_ticket_has_no_stay()
     {

@@ -1,0 +1,407 @@
+# Common/Ui · notas técnicas
+
+Notas técnicas del código.
+
+En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqués, las advertencias y los detalles de implementación están aquí, ordenados por archivo y por el miembro al que acompañan.
+
+## Código
+
+### [`Common/Ui/Actions/RowAction.cs`](../../../src/AuraStay.Web/Common/Ui/Actions/RowAction.cs)
+
+#### `RowAction`
+
+
+**Parámetro `Label`:** El texto junto al icono: una o dos palabras.
+
+**Parámetro `Icon`:** Clase completa del icono (`ti ti-pencil`, `ri-edit-line`).
+
+**Parámetro `Tone`:** Decide el color.
+
+**Parámetro `OnClick`:** Lo que hace.
+
+**Parámetro `Disabled`:** Se ve, pero no se puede pulsar.
+
+**Parámetro `Hint`:** Por qué está desactivada, o un matiz que no cabe en el texto.
+
+**Parámetro `AriaLabel`:** Etiqueta para lectores de pantalla, con el nombre de la fila.
+
+#### `RowAction.Color()`
+
+En `_ => "dark",`:
+
+No `secondary`: en Vyzor es rosa y se confunde con el rojo de
+Eliminar. `dark` es el gris del tema y se invierte en modo oscuro.
+
+#### `RowAction.ButtonClass()`
+
+
+Utilidad es la excepción: `btn-dark-light` en Vyzor casi no tiene fondo y el botón se leía como texto suelto. `btn-light` es el gris sólido.
+
+### [`Common/Ui/Actions/RowActions.razor`](../../../src/AuraStay.Web/Common/Ui/Actions/RowActions.razor)
+
+En `@if (Visible.Count == 0)`:
+
+Las acciones de una fila, iguales en todas las tablas del panel.
+Toda acción es icono + texto + color de su tono: un icono solo obliga a
+pasar el puntero por encima para saber qué hace. Hasta tres van como
+botones y se pulsan de un clic. A partir de cuatro ya no caben en la
+columna y van todas a un menú de tres puntos, con el mismo icono, texto y
+color. Por eso las etiquetas son de una o dos palabras («Duplicar»,
+«Devolver»), y el matiz largo va en `Hint`, que sale como tooltip.
+El menú usa `strategy: fixed`: dentro de `.table-responsive`, que recorta
+lo que se sale, el menú de la última fila quedaba cortado.
+
+En `private IReadOnlyList<RowAction> Visible => Actions.OfType<RowAction>().ToArray();`:
+
+Se aceptan nulos para poder escribir `cond ? new(...) : null` en la
+lista sin un `if` alrededor de cada acción condicional.
+
+### [`Common/Ui/Actions/_Imports.razor`](../../../src/AuraStay.Web/Common/Ui/Actions/_Imports.razor)
+
+En `@using Microsoft.AspNetCore.Components`:
+
+Las carpetas fuera de Components/ no heredan su _Imports, así que los
+usings del framework hay que repetirlos aquí. Sin
+Microsoft.AspNetCore.Components.Web, Razor no reconoce @@onclick como
+directiva y lo escribe como un atributo HTML literal, sin avisar: los
+botones de RowActions se pintaban y no hacían nada.
+
+### [`Common/Ui/Debouncer.cs`](../../../src/AuraStay.Web/Common/Ui/Debouncer.cs)
+
+#### `Debouncer`
+
+
+Para los buscadores que filtran mientras se teclea. Sin esto, «Camila» son seis consultas de las que solo la última importa: las cinco primeras ya están obsoletas cuando vuelven, y en una lista de verdad son cinco viajes a la base por una respuesta que nadie llega a leer.
+
+**Cada llamada cancela la anterior.** El reloj se reinicia en cada tecla, así que una persona escribiendo seguido dispara una sola vez, al parar. Es un «debounce», no un «throttle»: aquí interesa lo que acabó de escribir, no una muestra cada medio segundo.
+
+**La acción no vuelve sola al circuito.** El retardo corre fuera del hilo de renderizado de Blazor, así que lo que se le pase tiene que envolverse en `InvokeAsync` o tocará el estado del componente desde donde no debe. Es responsabilidad de quien llama, no de esta clase, porque esta no conoce ningún componente.
+
+#### `Debouncer.DefaultDelay`
+
+
+350 ms. Por debajo de 250 una mecanógrafa rápida sigue disparando entre palabra y palabra; por encima de 500 se nota el retraso y da la sensación de que el buscador no responde.
+
+#### `Debouncer.FlushAsync()`
+
+
+Para el Enter y para el botón de limpiar: quien pulsa Enter ya decidió, y hacerle esperar el retardo es el tipo de medio segundo que se nota.
+
+#### `Debouncer.RunAsync()`
+
+En `}`:
+
+Llegó otra tecla antes de tiempo. Es el caso normal, no un fallo.
+
+En `if (ReferenceEquals(_pending, cts))`:
+
+Solo si sigue siendo el vigente: si ya lo sustituyó otro, ese
+otro es el dueño de _pending y no se le puede quitar de debajo.
+
+#### `Debouncer.Cancel()`
+
+En `try`:
+
+Puede estar ya desechado por su propio `finally` si se cruzaron:
+cancelar algo que terminó es inofensivo, pero hay que atraparlo.
+
+### [`Common/Ui/Forms/CodeField.razor`](../../../src/AuraStay.Web/Common/Ui/Forms/CodeField.razor)
+
+En `<input @ref="Element"`:
+
+Código alfanumérico en mayúsculas: cupones, referencias de pago.
+
+### [`Common/Ui/Forms/EmailField.razor`](../../../src/AuraStay.Web/Common/Ui/Forms/EmailField.razor)
+
+En `<input @ref="Element"`:
+
+Correo: sin espacios y en minúsculas.
+
+### [`Common/Ui/Forms/PhoneField.razor`](../../../src/AuraStay.Web/Common/Ui/Forms/PhoneField.razor)
+
+En `<input @ref="Element"`:
+
+Número nacional, sin lada: la lada la aporta el selector de país de
+PhoneInput. Guarda y muestra dígitos pelados mientras se escribe; el
+formato bonito ("55 1234 5678") lo pone quien lo lee, vía
+InputSanitizer.FormatPhone. Formatear aquí pelearía con el filtro del
+navegador, que quita todo lo que no sea dígito en cada pulsación.
+
+### [`Common/Ui/Forms/PhoneInput.razor`](../../../src/AuraStay.Web/Common/Ui/Forms/PhoneInput.razor)
+
+En `<div class="input-group @(string.IsNullOrEmpty(Size) ? "" : $"input-group-{Size}")">`:
+
+Teléfono con selector de país.
+
+En un hotel la mitad de los huéspedes son extranjeros, así que el número no
+puede estar clavado a 10 dígitos mexicanos. El país se guarda aparte (ISO
+alfa-2) y el campo solo guarda el número nacional; así el mismo dato sirve
+para mostrarlo agrupado, para un enlace tel: y para WhatsApp, sin tener que
+adivinar después dónde acaba la lada.
+
+Reenvía Value/ValueChanged/ValueExpression a PhoneField para que la
+validación de EditForm siga apuntando a la propiedad del modelo.
+
+En `<PhoneField Country="Country"`:
+
+Value lleva @ a la fuerza: en un parámetro de tipo string, un valor
+entrecomillado sin @ es un literal, no una expresión.
+
+En `var renormalized = InputSanitizer.Phone(Value, next);`:
+
+El número se vuelve a sanear con las reglas del país nuevo: si el
+anterior admitía más dígitos, lo que sobra se recorta ahora y no al
+guardar, que es cuando el usuario ya no está mirando.
+
+### [`Common/Ui/Forms/SanitizedInputBase.cs`](../../../src/AuraStay.Web/Common/Ui/Forms/SanitizedInputBase.cs)
+
+#### `SanitizedInputBase.TryParseValueFromString()`
+
+En `result = Sanitize(value);`:
+
+Sanear no falla nunca: corrige y sigue. Si lo que queda no sirve, lo
+dirá la validación, que es la que sabe qué exige cada campo.
+
+#### `SanitizedInputBase.OnAfterRenderAsync()`
+
+En `var signature = $"{GuardKind}:{MaxLength}";`:
+
+El filtro puede cambiar en caliente: al elegir otro país, el teléfono
+pasa a admitir otro número de dígitos. Se reengancha solo si cambió.
+
+En `}`:
+
+El circuito se cerró mientras montábamos el campo. No hay nada
+que hacer y tampoco nada que reportar.
+
+#### `SanitizedInputBase.DisposeAsync()`
+
+En `}`:
+
+Circuito ya cerrado: el módulo se fue con la página.
+
+### [`Common/Ui/Forms/SearchField.razor`](../../../src/AuraStay.Web/Common/Ui/Forms/SearchField.razor)
+
+En `<div class="input-group @(Small ? "input-group-sm" : null)">`:
+
+Buscador de una barra de filtros: lupa y campo, pegados.
+
+Existe porque las trece barras del panel repetían estas mismas doce líneas,
+y en dos versiones distintas: diez con la lupa pegada al campo y tres con
+una rayita en medio. Teniéndolo en un sitio, la rayita no puede volver.
+
+El freno viene puesto de fábrica. Esa es la otra mitad de su razón de ser:
+la barra catorce que alguien añada el mes que viene nace buscando al
+teclear sin que nadie se acuerde de pedirlo.
+
+En `[Parameter, EditorRequired]`:
+
+Obligatorio y aparte del placeholder: la lupa es un icono decorativo y el campo se quedaría sin nombre accesible. Además el placeholder desaparece al escribir, y la etiqueta no.
+
+En `[Parameter]`:
+
+Opcional: fuera de un `EditForm` —que es donde viven las barras de filtros— no hace falta, y obligar a escribirlo en las trece sería devolver una línea de las que vinimos a quitar. Si no llega, se apunta al propio parámetro.
+
+En `[Parameter]`:
+
+Lo pide Reservas de mesa, que mete buscador, navegador de fecha, tres desplegables y el botón de limpiar en la misma línea. Va aparte y no por `class` porque el tamaño en Bootstrap se pone en el `input-group`, que desde fuera ya no se ve.
+
+En `[Parameter]`:
+
+350 porque es la ventana donde no molesta por ninguno de los dos lados: por debajo de 250 una mecanógrafa rápida vuelve a disparar entre palabra y palabra, y por encima de 500 se nota el retraso y parece que el buscador no responde.
+
+Se puede subir en una pantalla cuya consulta sea cara. Ponerlo a 0 deja el campo buscando solo al salir o con Enter, como antes de que esto existiera.
+
+### [`Common/Ui/Forms/TextAreaField.razor`](../../../src/AuraStay.Web/Common/Ui/Forms/TextAreaField.razor)
+
+En `<textarea @ref="Element"`:
+
+Texto multilínea saneado: conserva los saltos de línea, quita controles.
+
+### [`Common/Ui/Forms/TextField.razor`](../../../src/AuraStay.Web/Common/Ui/Forms/TextField.razor)
+
+En `@implements IDisposable`:
+
+Texto libre saneado: sin caracteres de control ni invisibles.
+
+En `[Parameter]`:
+
+Apagado por defecto, y a conciencia: un campo de un formulario no tiene por qué avisar en cada tecla, y encenderlo para todos convertiría cada modal en una ráfaga de repintados. Lo pide quien lo necesita, que son los buscadores.
+
+Con esto puesto, el campo avisa al parar de teclear, al salir del campo y al pulsar Enter. Sin esto, solo al salir o con Enter, como siempre.
+
+En `private string? _typed;`:
+
+Hace falta para el Enter: entre la última publicación y la tecla puede haber tres letras más, y `CurrentValue` no las conoce todavía.
+
+En `private void HandleInput(ChangeEventArgs e)`:
+
+El valor se lee aquí y no dentro del retardo porque el `ChangeEventArgs` no sobrevive al salto de hilo.
+
+En `private Task HandleKeyDown(KeyboardEventArgs e)`:
+
+Quien lo pulsa ya decidió, y hacerle aguantar el retardo es justo el medio segundo que se nota. No se comprueba que el campo esté en modo vivo: sin freno, el Enter ya lo resuelve el `change` del navegador.
+
+En `private Task Commit(string? value)`:
+
+No compara contra el valor actual porque `InputBase` ya lo hace: su `CurrentValue` solo lanza `ValueChanged` si el valor cambió de verdad. Eso es lo que hace que escribir una letra y borrarla no acabe en una recarga para pintar lo que ya estaba en pantalla.
+
+### [`Common/Ui/Forms/_Imports.razor`](../../../src/AuraStay.Web/Common/Ui/Forms/_Imports.razor)
+
+En `@using Microsoft.AspNetCore.Components`:
+
+Las carpetas fuera de Components/ no heredan su _Imports, así que los
+usings del framework hay que repetirlos aquí. Sin
+Microsoft.AspNetCore.Components.Web, Razor no reconoce @@onchange como
+directiva y lo escribe como un atributo HTML literal, sin avisar.
+
+### [`Common/Ui/OverlayAnimator.cs`](../../../src/AuraStay.Web/Common/Ui/OverlayAnimator.cs)
+
+#### `OverlayAnimator`
+
+
+**Parámetro `refresh`:** Normalmente `() => InvokeAsync(StateHasChanged)`. Las esperas continúan fuera del contexto de sincronización del circuito, así que el redibujado tiene que volver a él.
+
+#### `OverlayAnimator.OffcanvasClass`
+
+
+Bootstrap distingue `show` de `hiding`: la regla `.offcanvas.show:not(.hiding)` es la que quita el `translate`, y `.hiding` mantiene la visibilidad mientras el panel sale.
+
+### [`Common/Ui/Paging/PageSlice.cs`](../../../src/AuraStay.Web/Common/Ui/Paging/PageSlice.cs)
+
+#### `PageSlice`
+
+
+Vive aquí y no dentro de cada tabla porque en esta pestaña hay cinco listas paginadas —llegadas, salidas, en casa, extras y cupones— y la aritmética de «cuántas páginas hay» y «qué pasa si la página actual se queda fuera de rango» es la misma en las cinco. Repetirla cinco veces es repetir cinco veces el mismo error de redondeo.
+
+#### `PageSlice.Of()`
+
+
+La página se recorta en vez de rechazarse: al cambiar un filtro la lista encoge y la página 4 puede dejar de existir. Devolver una lista vacía dejaría una tabla en blanco con el paginador diciendo que hay datos; recolocar a la última página enseña algo cierto.
+
+#### `PageSlice.Window`
+
+
+Ventana y no la lista completa: el número de extras o de alojados no tiene techo conocido, y cuarenta botones de página ocupan más que la tabla que paginan.
+
+### [`Common/Ui/Paging/TablePager.razor`](../../../src/AuraStay.Web/Common/Ui/Paging/TablePager.razor)
+
+En `@if (Slice.TotalItems > 0)`:
+
+El paginador que comparten las listas de esta pestaña.
+
+Se pinta en cuanto hay una fila, aunque quepa todo en una página. Antes se
+escondía con una sola página y el resultado era peor: unas tablas lo
+tenían y otras no según el día, y eso se lee como que a unas se les olvidó
+el paginador, no como que no les hace falta. Con una sola página los
+botones salen desactivados y el «1–3 de 3» sigue diciendo cuántos hay.
+
+Con la lista vacía no se pinta: encima ya está el mensaje de «sin llegadas
+este día», y un paginador debajo de eso no pagina nada.
+
+Nunca sale en papel: `d-print-none`.
+
+En `@if (!Slice.Window.Contains(1))`:
+
+La primera y la última siempre a la vista: sin ellas, volver
+al principio de una lista larga es pulsar «Anterior» nueve
+veces.
+
+En `@foreach (var number in Slice.Window)`:
+
+La variable no se llama `page`: a principio de línea
+Razor lee `@page` como la directiva de ruta y el error que
+da no menciona el bucle.
+
+### [`Common/Ui/Paging/_Imports.razor`](../../../src/AuraStay.Web/Common/Ui/Paging/_Imports.razor)
+
+En `@using Microsoft.AspNetCore.Components`:
+
+Las carpetas fuera de Components/ no heredan su _Imports, así que los
+usings del framework hay que repetirlos aquí. Sin
+Microsoft.AspNetCore.Components.Web, Razor no reconoce @@onclick como
+directiva y lo escribe como un atributo HTML literal, sin avisar.
+
+### [`Common/Ui/Tabs/AppTabs.razor`](../../../src/AuraStay.Web/Common/Ui/Tabs/AppTabs.razor)
+
+En `private Task SelectAsync(TValue value) => Disabled ? Task.CompletedTask : ValueChanged.InvokeAsync(value);`:
+
+Mantiene el foco durante recargas asíncronas; el bloqueo se aplica también al evento.
+
+## Pruebas
+
+### [`tests/Common/DebouncerTests.cs`](../../../tests/AuraStay.Tests/Common/DebouncerTests.cs)
+
+#### `DebouncerTests`
+
+
+Se prueba aquí y no mirando la pantalla porque lo que hace es descartar trabajo: en el navegador, un buscador con freno y uno sin freno se ven exactamente igual. La diferencia está en cuántas veces se fue a buscar, y eso solo se ve contando.
+
+Los retardos son cortos a propósito, pero las esperas de comprobación van holgadas: un temporizador de 40 ms no dispara a los 40 ms clavados, y una prueba que lo diera por hecho fallaría un día de cada veinte en el servidor de integración sin que nadie supiera por qué.
+
+#### `DebouncerTests.A_burst_of_keystrokes_runs_once()`
+
+
+Es la razón de existir de la clase. «Camila» son seis pulsaciones y una consulta: las cinco primeras respuestas ya estarían obsoletas al llegar.
+
+#### `DebouncerTests.The_last_value_of_the_burst_is_the_one_that_runs()`
+
+
+Quedarse con la primera llamada de la ráfaga buscaría «C» habiendo escrito «Camila», que es el fallo que convierte el freno en un error.
+
+#### `DebouncerTests.Two_separate_pauses_run_twice()`
+
+
+El freno descarta lo de la misma ráfaga, no lo que viene después. Quedarse callado tras la primera dejaría el buscador muerto al segundo término.
+
+#### `DebouncerTests.Flushing_runs_now_and_cancels_what_was_waiting()`
+
+
+Si no cancelara lo pendiente, pulsar Enter buscaría dos veces: una ahora y otra cuando venciera el reloj que ya no hacía falta.
+
+En `Assert.Equal(1, Volatile.Read(ref flushed));`:
+
+Ya corrió, sin esperar nada.
+
+#### `DebouncerTests.Disposing_cancels_the_pending_search()`
+
+
+**Este es el que importa.** El componente se desecha al salir de la pantalla, y una búsqueda que vence después tocaría el estado de un componente que ya no existe. En Blazor Server eso no es un dato de más: es una excepción en el circuito del usuario.
+
+#### `DebouncerTests.A_disposed_debouncer_is_inert()`
+
+
+Blazor puede llamar a `Dispose` más de una vez, y un componente que explote al cerrarse se lleva por delante la navegación.
+
+### [`tests/Common/PageSliceTests.cs`](../../../tests/AuraStay.Tests/Common/PageSliceTests.cs)
+
+#### `PageSliceTests`
+
+
+Se prueba aquí y no en el navegador a propósito: la base de ejemplo tiene cuatro extras y ocho unidades, así que nunca llega a una segunda página de alojados ni de lejos a una ventana con puntos suspensivos. Los casos que rompen un paginador —la última página a medias, la página que deja de existir al filtrar, la lista vacía— solo aparecen con volumen, y el volumen aquí es una lista de enteros.
+
+#### `PageSliceTests.LastPageMayBePartial()`
+
+En `Assert.Equal([19, 20], slice.Items);`:
+
+20 entre 6 son tres páginas llenas y dos sueltos.
+
+#### `PageSliceTests.APageBeyondTheEndFallsBackToTheLastOne()`
+
+En `var slice = PageSlice<int>.Of(Items(10), page: 9, size: 6);`:
+
+Es lo que pasa al filtrar: la lista encoge bajo los pies y la
+página 9 deja de existir.
+
+#### `PageSliceTests.ASingleFullPageHidesThePager()`
+
+En `var slice = PageSlice<int>.Of(Items(6), page: 1, size: 6);`:
+
+El caso de casi todos los días en la hoja de recepción.
+
+#### `PageSliceTests.PrintingWithAHugePageSizeTakesEverythingInOnePage()`
+
+En `var slice = PageSlice<int>.Of(Items(43), page: 1, size: int.MaxValue);`:
+
+Lo que hace la hoja del día al imprimir: sin esto el papel sale con
+la primera página y nadie nota lo que falta.

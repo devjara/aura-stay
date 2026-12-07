@@ -14,10 +14,6 @@
     /// <summary>
     /// Copiar, regenerar y revocar, en ese orden.
     /// </summary>
-    /// <remarks>
-    /// Revocar solo aparece si hay algo que cerrar, y es la única acción en
-    /// rojo: deja la unidad sin acceso hasta que alguien genere otro PIN.
-    /// </remarks>
     private RowAction[] Actions(InHouseStay stay, bool hasPin)
     {
         var generate = new RowAction(hasPin ? "Regenerar PIN" : "Generar PIN", "ri-refresh-line", hasPin ? ActionTone.Caution : ActionTone.Utility,

@@ -11,24 +11,6 @@ namespace AuraStay.Web.Features.Hospitality.Availability.Services;
 /// Disponibilidad contra SQL Server: la cinta del calendario, los conflictos
 /// y los bloqueos manuales, con la sesión y sus permisos.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Sustituye a <see cref="AvailabilityMockService"/> en las pantallas, que
-/// queda solo para la semilla y sus pruebas. Las reservas se piden a
-/// <see cref="IBookingStore"/> (SQL), los bloqueos y retenciones a
-/// <see cref="ManualBlockStore"/>: ninguna vista guarda su propia copia.
-/// </para>
-/// <para>
-/// <b>Permisos en el servidor</b>: ver pide <c>Reservas · ver</c>; crear,
-/// editar o liberar un bloqueo pide <c>Reservas · editar</c>, porque quita
-/// o devuelve inventario a la venta.
-/// </para>
-/// <para>
-/// <see cref="Units"/>, <see cref="Blocks"/> y <see cref="FindBlock"/> leen
-/// lo último cargado (<see cref="LoadAsync"/>, <see cref="BuildChartAsync"/> o
-/// <see cref="RefreshBlocksAsync"/>), para que las vistas los usen sin await.
-/// </para>
-/// </remarks>
 public sealed class AvailabilityService(
     IBookingStore bookings,
     ManualBlockStore store,
@@ -86,11 +68,8 @@ public sealed class AvailabilityService(
             CustomTo = filter.LastDay
         }, ct);
 
-        // Una cancelada no ocupa la unidad: en el calendario no existe.
         var live = inWindow.Where(b => b.Status is not BookingStatus.Cancelled).ToList();
 
-        // Los bloqueos se releen enteros: «Libres hoy» y el punto de
-        // mantenimiento miran hoy aunque la ventana sea otra.
         _blocks = await store.BlocksAsync(PropertyId, ct: ct);
         var holds = await store.HoldsAsync(PropertyId, filter.Anchor, filter.EndExclusive, ct);
 
@@ -105,7 +84,6 @@ public sealed class AvailabilityService(
     }
 
     /// <summary>El mismo bloqueo en una o varias unidades, todo o nada.</summary>
-    /// <param name="createdBy">Se ignora: firma el usuario de la sesión.</param>
     public async Task<BlockBatchResult> CreateBlocksAsync(IReadOnlyList<string> unitNames, DateOnly from, DateOnly to,
         BlockKind kind, string? note, bool exportToIcal, string? createdBy = null, CancellationToken ct = default)
     {
@@ -140,8 +118,6 @@ public sealed class AvailabilityService(
         if (released) await RefreshBlocksAsync(ct);
         return released;
     }
-
-    // ──────────────────────────────── interno ────────────────────────────────
 
     public const string NoEditMessage = "Tu perfil permite ver la disponibilidad, pero no bloquear ni liberar fechas.";
 

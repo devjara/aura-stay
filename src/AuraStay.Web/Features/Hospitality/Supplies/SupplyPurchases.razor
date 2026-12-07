@@ -34,8 +34,6 @@
     private SupplyPurchaseRow[] Filtered => Items.Where(x => _filter.Matches(x, DateOnly.FromDateTime(DateTime.Today))).OrderByDescending(x => x.At).ToArray();
     private decimal Total => Filtered.Sum(x => x.Total);
 
-    // Diez por página, como el historial de movimientos. El resumen y las
-    // barras siguen sumando todo lo filtrado, no solo la página visible.
     private int _page = 1;
     private PageSlice<SupplyPurchaseRow> Slice => PageSlice<SupplyPurchaseRow>.Of(Filtered, _page, 10);
     private void SearchChanged(string? value) { _filter.Search = value ?? ""; ResetPage(); }

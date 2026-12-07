@@ -1,10 +1,3 @@
-@* Tabla principal de reglas. Presentacional + paginación local, igual que las
-   de Reservaciones y Bloqueos.
-
-   El orden lo decide el servicio, no este componente: es el mismo con el que
-   se resuelve el precio, así que en un traslape la fila de arriba es la que
-   gana y la tabla enseña la jerarquía en vez de obligar a reconstruirla. *@
-
 <div class="card custom-card">
     <div class="card-header justify-content-between">
         <div class="card-title">
@@ -56,8 +49,6 @@
                             var delta = rule.PercentVsBase(baseRate);
                             var confirming = _pendingDelete == rule.Id;
 
-                            @* Una regla apagada se atenúa entera: si no cobra,
-                               no debe competir por la atención con las que sí. *@
                             <tr @key="rule.Id" class="cursor-pointer @(rule.IsActive ? "" : "opacity-50")"
                                 @onclick="() => OnEdit.InvokeAsync(rule)">
 
@@ -115,11 +106,6 @@
                                 </td>
 
                                 <td @onclick:stopPropagation="true">
-                                    @*
-                                        Switch directo en la fila, como pide el diseño: apagar
-                                        una temporada es la acción más frecuente y no merece
-                                        abrir un formulario.
-                                    *@
                                     <div class="form-check form-switch mb-0">
                                         <input class="form-check-input" type="checkbox" role="switch"
                                                id="rr-active-@rule.Id"
@@ -132,12 +118,6 @@
                                 <td class="text-end" @onclick:stopPropagation="true">
                                     @if (confirming)
                                     {
-                                        @*
-                                            Borrar en dos pasos, en la propia fila. El diseño pedía
-                                            un botón suelto, pero eliminar una temporada de un clic
-                                            junto a "duplicar" es un error de un píxel de distancia,
-                                            y no hay deshacer. Un overlay sería demasiado para esto.
-                                        *@
                                         <div class="btn-list d-inline-flex align-items-center">
                                             <span class="text-danger fs-11 me-1">¿Eliminar?</span>
                                             <button type="button" class="btn btn-sm btn-danger"
@@ -228,9 +208,6 @@
     /// <summary>Fila esperando confirmación de borrado. Solo una a la vez.</summary>
     private Guid? _pendingDelete;
 
-    // La confirmación vive en esta tabla, pero el clic llega desde
-    // RowActions: sin StateHasChanged solo se repinta el botón y la fila
-    // nunca enseña el «¿Eliminar?».
     private Task AskDelete(Guid id)
     {
         _pendingDelete = id;
@@ -254,9 +231,6 @@
             _lastSignature = signature;
             CurrentPage = 1;
 
-            // La confirmación pendiente se cancela al cambiar el listado: el
-            // "¿Eliminar?" quedaría sobre otra regla distinta de la que se
-            // pulsó, y se borraría la equivocada.
             _pendingDelete = null;
         }
 

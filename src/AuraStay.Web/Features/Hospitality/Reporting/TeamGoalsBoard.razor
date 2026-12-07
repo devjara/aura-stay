@@ -131,8 +131,6 @@ else if (_selected is not null)
     private List<PersonRow> Ranking => Rows.OrderByDescending(r => r.Progress).ThenBy(r => r.Member.Name).ToList();
     private List<StaffGoal> Alerts => VisibleGoals.Where(g => g.Status != GoalStatus.Achieved).OrderBy(g => g.Progress).ThenByDescending(g => g.Priority).Take(3).ToList();
 
-    // Una meta de alguien que ya no está activo sigue contando en su mes: se
-    // enseña con una tarjeta neutra en vez de romper la tabla.
     private TeamMember MemberOf(Guid id) => State.Member(id) ?? new(id, "Usuario inactivo", "Sin cuenta activa", TeamArea.Reception);
     private decimal GlobalProgress => TeamGoalRules.Average(VisibleGoals);
     private static string AreaLabel(TeamArea area) => area switch { TeamArea.Management => "Gerencia", TeamArea.Reception => "Recepción", _ => "Operación y Bodega" };

@@ -12,12 +12,6 @@ namespace AuraStay.Tests.ManualBlocks;
 /// <summary>
 /// Bloqueos manuales contra SQL Server: lo que la pantalla promete, ahora en la base.
 /// </summary>
-/// <remarks>
-/// Liberar devuelve inventario sin falsear el histórico, un alta en lote no
-/// entra a medias, editar no choca consigo mismo, y lo que trae la
-/// sincronización iCal no se toca a mano. Cada prueba usa fechas propias muy
-/// lejos de hoy para no chocar con la semilla ni con otra prueba.
-/// </remarks>
 [Collection(SqlCollection.Name)]
 public sealed class ManualBlockStoreSqlTests(SqlTestDatabase database)
 {
@@ -27,8 +21,6 @@ public sealed class ManualBlockStoreSqlTests(SqlTestDatabase database)
     private static DateOnly Far(int offset) => Today.AddDays(900 + offset);
 
     private ManualBlockStore Store => new(new Factory(database));
-
-    // ───────────────────────── Alta ─────────────────────────
 
     [Fact]
     public async Task A_bulk_create_makes_the_same_block_on_every_unit()
@@ -105,8 +97,6 @@ public sealed class ManualBlockStoreSqlTests(SqlTestDatabase database)
         Assert.Empty(await Store.ConflictsAsync(Property, units[1], from, from.AddDays(1)));
     }
 
-    // ───────────────────────── Edición ─────────────────────────
-
     /// <summary>
     /// Un bloqueo siempre solapa consigo mismo. Sin excluirlo no se podría
     /// alargar un día una obra ya registrada.
@@ -161,8 +151,6 @@ public sealed class ManualBlockStoreSqlTests(SqlTestDatabase database)
         Assert.False(result.Succeeded);
         Assert.Contains("ya no existe", Assert.Single(result.Conflicts));
     }
-
-    // ───────────────────────── Liberar ─────────────────────────
 
     /// <summary>
     /// Un bloqueo que empezó antes de hoy se acorta, no se borra: esas noches
@@ -233,8 +221,6 @@ public sealed class ManualBlockStoreSqlTests(SqlTestDatabase database)
         Assert.Empty(await Store.BlocksAsync(elsewhere));
         Assert.False(await Store.ReleaseAsync(elsewhere, id, Today, Actor));
     }
-
-    // ───────────────────────── apoyo ─────────────────────────
 
     private async Task<string[]> UnitsAsync(int count)
     {

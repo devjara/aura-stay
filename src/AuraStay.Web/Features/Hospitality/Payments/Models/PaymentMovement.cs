@@ -6,20 +6,6 @@ namespace AuraStay.Web.Features.Hospitality.Payments.Models;
 /// <summary>
 /// Una línea del libro de movimientos: un cobro o un reembolso.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Es la proyección de <c>core.Payments</c> con lo que la fila necesita ya
-/// resuelto —código de reserva, huésped, unidad y quién lo registró—, para que
-/// la tabla no tenga que navegar relaciones mientras pinta.
-/// </para>
-/// <para>
-/// <b>El importe se guarda siempre positivo</b>, también en los reembolsos. El
-/// signo no es un dato: es una consecuencia de
-/// <see cref="PaymentType.Refund"/>, y duplicarlo en la columna daría dos
-/// fuentes para lo mismo que podrían discrepar. Quien quiera el número con
-/// signo usa <see cref="SignedAmount"/>.
-/// </para>
-/// </remarks>
 public sealed record PaymentMovement
 {
     public required Guid Id { get; init; }
@@ -55,12 +41,6 @@ public sealed record PaymentMovement
     /// <summary>
     /// El folio del pedido de servicio que se cobró con este movimiento.
     /// </summary>
-    /// <remarks>
-    /// Sale del vínculo de <c>ops.ServiceOrders.PaymentId</c>, no de leer
-    /// <see cref="Reference"/>: la referencia es texto libre que teclea
-    /// recepción, y adivinar la relación a partir de ella falla justo en los
-    /// cobros en efectivo, que son los que no traen referencia.
-    /// </remarks>
     public string? ServiceOrderCode { get; init; }
 
     /// <summary>Este cobro liquidó un servicio a la unidad, no la estancia.</summary>
@@ -72,14 +52,7 @@ public sealed record PaymentMovement
     /// <summary>
     /// El mismo instante en hora local, que es la que usa el corte.
     /// </summary>
-    /// <remarks>
-    /// Lo calcula el servicio al proyectar, en vez de ser una propiedad
-    /// derivada, para que el filtro de periodo sea una función del dato y no
-    /// de la zona horaria de la máquina donde corre la prueba.
-    /// </remarks>
     public required DateTime PaidAtLocal { get; init; }
-
-    // ───────────────────────── Derivados ─────────────────────────
 
     public bool IsRefund => Concept == PaymentType.Refund;
 
@@ -92,21 +65,11 @@ public sealed record PaymentMovement
     /// <summary>
     /// Cuenta como dinero movido de verdad.
     /// </summary>
-    /// <remarks>
-    /// Un intento fallido y uno pendiente no son dinero: el primero no llegó y
-    /// el segundo aún no. Sumarlos al corte cuadraría la pantalla con una caja
-    /// que no tiene ese efectivo.
-    /// </remarks>
     public bool IsSettled => Status == PaymentStatus.Succeeded;
 
     /// <summary>
     /// Solo se reembolsa un cobro liquidado que no sea ya un reembolso.
     /// </summary>
-    /// <remarks>
-    /// Un pago <c>Refunded</c> queda fuera porque ya se devolvió entero; los
-    /// parciales siguen en <c>Succeeded</c>, y cuánto les queda por devolver
-    /// lo sabe el servicio, que es quien ve las filas enlazadas.
-    /// </remarks>
     public bool CanRefund => IsSettled && !IsRefund;
 
     public string AmountLabel => (IsRefund ? "-" : "") + Money.FormatExact(Amount);
@@ -143,15 +106,8 @@ public sealed record PayableBooking
 }
 
 /// <summary>Etiquetas, iconos y colores de los enums de pago.</summary>
-/// <remarks>
-/// Viven aquí y no en <c>Common.Domain</c> por lo mismo que las de unidades:
-/// el dominio dice qué estados existen, y cómo se llaman y de qué color salen
-/// es una decisión de esta pantalla.
-/// </remarks>
 public static class PaymentText
 {
-    // ───────────────────────── Proveedor ─────────────────────────
-
     public static string Label(this PaymentProvider provider) => provider switch
     {
         PaymentProvider.Stripe => "Stripe",
@@ -185,32 +141,18 @@ public static class PaymentText
     /// <summary>
     /// Entró por pasarela, sin nadie delante.
     /// </summary>
-    /// <remarks>
-    /// Es la partición que mide el KPI de mezcla, y la decide el proveedor y
-    /// no <c>RecordedByName</c>: un reembolso de Stripe lo dispara una persona
-    /// desde esta pantalla, pero el dinero sigue viajando por la pasarela y en
-    /// el corte pertenece a ese lado.
-    /// </remarks>
     public static bool IsGateway(this PaymentProvider provider) =>
         provider is PaymentProvider.Stripe or PaymentProvider.MercadoPago;
 
     /// <summary>
     /// Los tres canales que recepción puede teclear.
     /// </summary>
-    /// <remarks>
-    /// Un cobro de pasarela no se registra a mano: lo escribe el webhook con
-    /// su <c>ProviderEventId</c>, que es lo que da idempotencia. Tecleado
-    /// desde aquí entraría sin ese id y la pasarela lo volvería a insertar al
-    /// llegar su evento, cobrando dos veces en el corte.
-    /// </remarks>
     public static readonly PaymentProvider[] DeskProviders =
     [
         PaymentProvider.Cash,
         PaymentProvider.Transfer,
         PaymentProvider.PosTerminal
     ];
-
-    // ───────────────────────── Concepto ─────────────────────────
 
     public static string Label(this PaymentType concept) => concept switch
     {
@@ -228,8 +170,6 @@ public static class PaymentText
         PaymentType.Balance,
         PaymentType.Full
     ];
-
-    // ───────────────────────── Estado ─────────────────────────
 
     public static string Label(this PaymentStatus status) => status switch
     {

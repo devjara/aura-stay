@@ -59,10 +59,8 @@ public class BookingMockServiceTests(ITestOutputHelper output)
         foreach (var (source, count) in sources)
             output.WriteLine($"  {source,-14} {count}");
 
-        // La tabla pagina de 8 en 8: con menos de 2 páginas la demo se ve pobre.
         Assert.True(thisMonth.Count >= 16, $"Solo {thisMonth.Count} reservas en el mes en curso.");
 
-        // Y el mes debe mostrar más de un canal, o los badges parecen rotos.
         Assert.True(sources.Count >= 3, $"Solo {sources.Count} orígenes distintos en el mes.");
     }
 
@@ -110,7 +108,6 @@ public class BookingMockServiceTests(ITestOutputHelper output)
 
         foreach (var b in all)
         {
-            // El titular ocupa una plaza, así que sobran GuestCount - 1.
             Assert.True(
                 b.Companions.Count <= b.GuestCount - 1,
                 $"{b.Code}: {b.Companions.Count} acompañantes para {b.GuestCount} personas.");
@@ -124,7 +121,6 @@ public class BookingMockServiceTests(ITestOutputHelper output)
         output.WriteLine($"Con acompañantes: {conRoster} de {all.Count}");
         output.WriteLine($"Grupos con lista incompleta: {incompletos}");
 
-        // La demo tiene que enseñar los dos casos: lista completa e incompleta.
         Assert.True(conRoster > 0, "Ninguna reserva trae acompañantes.");
         Assert.True(incompletos > 0, "Ninguna reserva muestra el aviso de nombres pendientes.");
     }
@@ -159,8 +155,6 @@ public class BookingSeedPhoneTests
         var bookings = await LoadAsync();
         var countries = bookings.Select(b => b.GuestPhoneCountry).Distinct().ToList();
 
-        // Si el seed solo trajera mexicanos, el selector de país no se vería
-        // nunca en la demo y la vista mentiría sobre a quién recibe el hotel.
         Assert.True(countries.Count >= 5, $"Solo salieron {countries.Count} países: {string.Join(", ", countries)}");
         Assert.Contains("MX", countries);
     }
@@ -188,7 +182,6 @@ public class BookingSeedPhoneTests
             Assert.True(booking.GuestPhone.All(char.IsAsciiDigit),
                 $"{booking.Code} guarda '{booking.GuestPhone}' con algo que no es dígito.");
 
-            // La lada va en GuestPhoneCountry, no pegada al número.
             Assert.DoesNotContain('+', booking.GuestPhone);
         }
     }
@@ -198,7 +191,6 @@ public class BookingSeedPhoneTests
     {
         var bookings = await LoadAsync();
 
-        // Ningún país del seed es el comodín, así que todos deben dar enlace.
         Assert.All(bookings, b => Assert.True(b.HasReachablePhone, $"{b.Code} no da enlace."));
         Assert.All(bookings, b => Assert.StartsWith("+", b.PhoneDisplay));
     }

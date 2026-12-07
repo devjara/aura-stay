@@ -1,10 +1,3 @@
-@* Tira de 4 mini-KPIs, mismo molde que Reservaciones, Cupones y Reservas de
-   mesa.
-
-   Cuentan la bodega entera y no lo que el filtro deja ver: un recuento de
-   bultos que bajara al teclear en el buscador sería el recuento de la tabla,
-   no el de lo que hay guardado. *@
-
 <div class="row g-3 mb-3">
     @foreach (var card in _cards)
     {
@@ -54,9 +47,6 @@
                 "ti ti-luggage",
                 "bg-primary"),
 
-            // El subtexto cuenta los libres y no los usados: cuando el
-            // mostrador se queda sin tags no hay forma de recibir una maleta,
-            // y ese es el número que avisa antes de que pase.
             new("Tags NFC/QR en uso",
                 $"{Kpis.TagsInUse} / {Kpis.TagsTotal} tags",
                 Kpis.TagsFree == 0
@@ -74,8 +64,6 @@
                 "ti ti-shield-check",
                 "bg-success"),
 
-            // Ámbar solo cuando hay algo que mirar. En gris todo el día, el
-            // color deja de significar nada el día que sí importa.
             new("Alertas / Frágiles",
                 Kpis.Alerts.ToString("N0"),
                 AlertCaption(),
@@ -87,11 +75,6 @@
     /// <summary>
     /// Dice de qué son las alertas, porque son dos cosas distintas.
     /// </summary>
-    /// <remarks>
-    /// Un frágil se trata con cuidado y un olvidado hay que ir a buscarlo:
-    /// juntarlos en un número sin decir cuál es cuál obliga a abrir la tabla
-    /// para saber qué hacer.
-    /// </remarks>
     private string AlertCaption()
     {
         if (Kpis.Alerts == 0)

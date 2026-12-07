@@ -11,12 +11,6 @@ namespace AuraStay.Tests.Pricing;
 /// Que el simulador de Tarifas y el alta de Reservaciones den el mismo importe
 /// para la misma estancia.
 /// </summary>
-/// <remarks>
-/// Antes no lo daban: el simulador no aplicaba el descuento por estancia larga
-/// de la propiedad y sacaba extras y cupones de un catálogo escrito a mano.
-/// Una cotización mandada al huésped desde Tarifas podía no ser la que luego
-/// cobraba el alta.
-/// </remarks>
 public class PricingSimulatorTests
 {
     private const string UnitName = "Loft Salina";
@@ -78,7 +72,6 @@ public class PricingSimulatorTests
 
         var simulated = Simulate(nights, "aura10 ", [breakfast, cleaning], guests: 3);
 
-        // Como los recibe el alta: precio por cantidad.
         var booked = BookingQuoteEngine.Quote(Rules, UnitName, BaseRate, Monday, Monday.AddDays(nights),
             [new BookingAddon(breakfast.Name, 320m, 3), new BookingAddon(cleaning.Name, 180m, nights)],
             10m, Settings.TaxRate, LongStay);

@@ -1,9 +1,3 @@
-@* Tabla de calendarios importados (OTA → AuraStay).
-
-   Presentacional: no habla con el servicio, solo avisa hacia arriba. El
-   spinner por fila lo decide la página, que es quien sabe cuál está
-   sincronizando. *@
-
 <div class="card custom-card">
     <div class="card-header justify-content-between">
         <div class="card-title">
@@ -54,10 +48,6 @@
                                     </span>
                                 </td>
 
-                                @* La dirección completa va en el title: una
-                                   .ics de OTA pasa de cien caracteres y
-                                   ensancharía la tabla hasta sacar las
-                                   acciones de la pantalla. *@
                                 <td style="max-width: 20rem;">
                                     <code class="text-muted fs-11 d-block text-truncate"
                                           title="@feed.Url">@feed.Url</code>
@@ -82,8 +72,6 @@
                                     }
                                     else if (feed.Health == FeedHealth.Healthy && feed.LastError is { } warning)
                                     {
-                                        @* Sincronizó bien, pero la OTA trae noches que
-                                           aquí ya están reservadas. *@
                                         <div class="ical-overbooking-callout" role="note">
                                             <i class="ti ti-alert-triangle" aria-hidden="true"></i>
                                             <div><strong>Posible sobreventa</strong><p>@warning</p><span>Revisa las reservas indicadas antes de confirmar nuevas estancias.</span></div>
@@ -101,10 +89,6 @@
                                 </td>
 
                                 <td class="text-end">
-                                    @* Mientras sincroniza, el icono es el
-                                       spinner de Bootstrap y el botón queda
-                                       desactivado: dos clics serían dos
-                                       descargas del mismo calendario. *@
                                     <RowActions MenuLabel="@($"Acciones de {feed.UnitName}")" Actions="@([
                                         new(Syncing == feed.Id ? "Sincronizando…" : "Sincronizar",
                                             Syncing == feed.Id ? "spinner-border spinner-border-sm" : "ti ti-refresh",

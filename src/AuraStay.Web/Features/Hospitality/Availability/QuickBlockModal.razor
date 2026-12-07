@@ -3,24 +3,6 @@
 @using FlatpickrBlazor
 @using FlatpickrBlazor.Components
 
-@*
-    Bloqueo manual: saca una o varias unidades de venta sin crear una reserva.
-
-    Es el mismo componente que se abre desde el calendario (+ Bloqueo rápido,
-    o arrastrando sobre una fila) y desde la pantalla de Bloqueos manuales, en
-    alta y en edición. Un segundo modal "igual pero para la lista" acabaría
-    divergiendo: dos validaciones distintas de la misma regla, y la fecha en
-    la que alguien descubre que una de las dos se quedó atrás es la fecha en
-    la que se vende una unidad en obra.
-
-    Mismo patrón de overlay que NewBookingModal (clases de Bootstrap movidas
-    desde C# y OverlayAnimator secuenciando las fases), para que todas las
-    ventanas de la app se abran igual.
-
-    No cotiza ni cobra: un bloqueo no tiene folio. Lo único que valida contra
-    los datos es que el rango esté libre, y eso lo contesta el servicio.
-*@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -103,12 +85,6 @@
                                         </span>
                                     </label>
                                     <div class="unit-picker border rounded p-2">
-                                        @*
-                                            El id sale del índice y no del nombre de la unidad:
-                                            un nombre con espacios o acentos haría ids frágiles,
-                                            y un hash podría repetirse y emparejar una etiqueta
-                                            con la casilla de otra unidad.
-                                        *@
                                         @for (var i = 0; i < Units.Count; i++)
                                         {
                                             var unit = Units[i];
@@ -238,12 +214,6 @@
                         <button type="button" class="btn btn-sm btn-light" @onclick="OnClose">
                             Cancelar
                         </button>
-                        @*
-                            Deshabilitado mientras haya conflictos, como pide el diseño.
-                            No basta con pintar el aviso: el botón activo invita a
-                            reintentar lo mismo, y el servicio lo rechazaría igual.
-                            Cualquier cambio en fechas o unidades los limpia.
-                        *@
                         <button type="submit" class="btn btn-sm btn-primary"
                                 disabled="@(_saving || _conflicts.Count > 0)">
                             @if (_saving)
@@ -275,11 +245,6 @@
     /// <summary>
     /// Bloqueo que se está editando. Null = alta.
     /// </summary>
-    /// <remarks>
-    /// En edición la unidad queda fija y el alcance múltiple desaparece: un
-    /// bloqueo es de una unidad, y "editar varios a la vez" sería otra
-    /// operación con otras reglas.
-    /// </remarks>
     [Parameter]
     public ManualBlock? Editing { get; set; }
 
@@ -300,11 +265,6 @@
     /// <summary>
     /// Lo que hay que crear o guardar.
     /// </summary>
-    /// <remarks>
-    /// <c>UnitNames</c> es una lista incluso con una sola unidad: así la
-    /// página tiene un único camino y no dos ramas que mantener. En edición
-    /// trae exactamente una, la del bloqueo.
-    /// </remarks>
     public sealed record BlockRequest(
         Guid? EditingId,
         IReadOnlyList<string> UnitNames,
@@ -406,9 +366,6 @@
             Locale = "es",
             EnableTime = false,
 
-            // Un bloqueo de mantenimiento puede empezar ayer (ya se empezó la
-            // obra), así que el mínimo cede ante el preset y ante el bloqueo
-            // que se está editando.
             MinDate = new DateTimeOffset((from < Today ? from : Today).ToDateTime(TimeOnly.MinValue)),
             DefaultDate = [from.ToString("yyyy-MM-dd"), to.ToString("yyyy-MM-dd")]
         };
@@ -418,8 +375,6 @@
     {
         _draft.MultipleUnits = multiple;
 
-        // Lo ya elegido se conserva en los dos sentidos: quien marca tres
-        // cabañas y toca "Una unidad" por error no debería perderlas.
         if (multiple)
         {
             if (_draft.UnitName is { } single && !_draft.UnitNames.Contains(single))
@@ -445,7 +400,6 @@
             _draft.UnitNames.Remove(unitName);
         }
 
-        // Los conflictos se calcularon con otra selección: ya no dicen nada.
         _conflicts = [];
     }
 
@@ -454,11 +408,8 @@
         _draft.From = dates.Count > 0 ? DateOnly.FromDateTime(dates[0].Date) : null;
         _draft.To = dates.Count > 1 ? DateOnly.FromDateTime(dates[1].Date) : null;
 
-        // Un conflicto calculado con las fechas anteriores ya no dice nada.
         _conflicts = [];
 
-        // OnChange de Flatpickr es un Action, no un EventCallback: hay que
-        // pedir el re-render a mano.
         StateHasChanged();
     }
 
@@ -521,10 +472,6 @@
         /// <summary>
         /// Las unidades que de verdad se van a bloquear, según el alcance.
         /// </summary>
-        /// <remarks>
-        /// Un solo sitio donde se resuelve, para que el botón de enviar y la
-        /// petición nunca cuenten distinto.
-        /// </remarks>
         public IReadOnlyList<string> EffectiveUnits => MultipleUnits
             ? UnitNames
             : UnitName is { } single ? [single] : [];
@@ -552,8 +499,6 @@
                     [nameof(To)]);
             }
 
-            // 90 noches es ya una baja de inventario, no un bloqueo operativo:
-            // a partir de ahí lo normal es retirar la unidad del catálogo.
             if (Nights > 90)
             {
                 yield return new ValidationResult(

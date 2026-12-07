@@ -1,9 +1,3 @@
-@* Tabla principal de bloqueos. Presentacional + paginación local, igual que
-   la de Reservaciones.
-
-   La fase se calcula aquí a partir de Today y no se recibe hecha: así la pill
-   de estado y el periodo que tiene al lado no pueden contradecirse. *@
-
 <div class="card custom-card">
     <div class="card-header justify-content-between">
         <div class="card-title">
@@ -118,9 +112,6 @@
                                 </td>
 
                                 <td class="text-end" @onclick:stopPropagation="true">
-                                    @* Un bloqueo terminado no tiene nada que
-                                       devolver a la venta: lo que se pide es
-                                       quitar el registro. *@
                                     <RowActions MenuLabel="@($"Acciones del bloqueo de {block.UnitName}")" Actions="@([
                                         new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(block), AriaLabel: $"Editar el bloqueo de {block.UnitName}"),
                                         phase is BlockPhase.Finished
@@ -195,8 +186,6 @@
     {
         _categories = Units.ToDictionary(u => u.Name, u => u.Category, StringComparer.Ordinal);
 
-        // Si cambió el resultado del filtro, se vuelve a la primera página:
-        // quedarse en la 3 de un listado que ahora tiene 1 desconcierta.
         var signature = HashCode.Combine(
             Blocks.Count,
             Blocks.Count > 0 ? Blocks[0].Id : Guid.Empty);

@@ -11,22 +11,6 @@ namespace AuraStay.Web.Features.Services.GuestCare.Services;
 /// <summary>
 /// Lo que se puede pedir desde el portal y desde Atención al huésped.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Dos fuentes, cada una con su dueño. Los alimentos son los platillos
-/// disponibles de los restaurantes activos (<c>dish:{id}</c>). El resto es el
-/// catálogo propio de servicios (<c>service:{id}</c>, desde el 4 de
-/// diciembre de 2026): spa, asistencia y mantenimiento, que gerencia
-/// administra en su pantalla.
-/// </para>
-/// <para>
-/// Antes los servicios se proyectaban de los extras de reserva y de cinco
-/// asistencias escritas en el código. Esas claves viejas (<c>addon:…</c> y
-/// <c>assist:…</c>) siguen en las líneas de los pedidos ya guardados, que
-/// guardan copia de clave, nombre y precio. Nadie las vuelve a leer del
-/// catálogo.
-/// </para>
-/// </remarks>
 public static class GuestCareCatalog
 {
     public static async Task<IReadOnlyList<CareCatalogItem>> BuildAsync(
@@ -41,10 +25,6 @@ public static class GuestCareCatalog
     /// La proyección anterior: platillos, extras de reserva como spa y cinco
     /// asistencias fijas.
     /// </summary>
-    /// <remarks>
-    /// Solo la usa <c>GuestCareMockService</c>, que existe para las pruebas y
-    /// conserva sus pedidos de ejemplo con las claves de entonces.
-    /// </remarks>
     public static async Task<IReadOnlyList<CareCatalogItem>> LegacyBuildAsync(
         IMenuCatalog menus, IReadOnlyList<BookingAddon> addons)
     {
@@ -76,14 +56,6 @@ public static class GuestCareCatalog
 /// <summary>
 /// La carta de una propiedad concreta, sin pedir permisos.
 /// </summary>
-/// <remarks>
-/// <para>
-/// La lee el portal del huésped, donde no hay usuario del personal y el filtro
-/// global por propiedad no tiene sesión de la que sacarla. Por eso la propiedad
-/// es explícita y las consultas ignoran el filtro: <b>solo lectura</b>, y solo
-/// lo que el huésped puede pedir.
-/// </para>
-/// </remarks>
 public sealed class PropertyMenuCatalog(IDbContextFactory<AppDbContext> factory, Guid propertyId) : IMenuCatalog
 {
     public async Task<IReadOnlyList<Venue>> VenuesAsync()

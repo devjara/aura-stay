@@ -16,25 +16,6 @@ public sealed record IcalSyncOutcome(bool Ok, int Events, string? Error, IReadOn
 /// <summary>
 /// La sincronización iCal de verdad: descarga, lectura y bloqueos.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Sin filtro de propiedad, a propósito.</b> La usa también el trabajo en
-/// segundo plano, que no tiene sesión: cada lectura dice el feed o la unidad
-/// por su id, e <see cref="IcalSyncService"/> comprueba antes que el feed sea
-/// de la propiedad de quien pulsa el botón.
-/// </para>
-/// <para>
-/// <b>Cada feed reemplaza lo suyo.</b> Los bloqueos <see cref="D.BlockKind.ExternalIcal"/>
-/// llevan <c>IcalFeedId</c> y <c>ExternalUid</c>. En cada vuelta se borran los
-/// suyos que la OTA ya no declara y se crean los nuevos. Los que ya
-/// terminaron no se tocan: son historia y los lee el reporte de ocupación.
-/// </para>
-/// <para>
-/// <b>Un error no libera fechas.</b> Si la descarga falla, los bloqueos de la
-/// última vuelta buena se quedan: dejarlas libres porque la OTA no contestó
-/// sería abrir la puerta a vender dos veces.
-/// </para>
-/// </remarks>
 public sealed class IcalFeedSync(IDbContextFactory<AppDbContext> factory, IHttpClientFactory http, IIcalAlerts alerts, ILogger<IcalFeedSync> log)
 {
     /// <summary>El nombre del <see cref="HttpClient"/> configurado en <c>Program.cs</c>.</summary>
@@ -42,8 +23,6 @@ public sealed class IcalFeedSync(IDbContextFactory<AppDbContext> factory, IHttpC
 
     /// <summary>Cuánto se espera a la OTA.</summary>
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
-
-    // ───────────────────────── Importar ─────────────────────────
 
     /// <summary>Sincroniza un feed y guarda el resultado en él.</summary>
     public async Task<IcalSyncOutcome> SyncAsync(Guid feedId, CancellationToken ct = default)
@@ -60,7 +39,6 @@ public sealed class IcalFeedSync(IDbContextFactory<AppDbContext> factory, IHttpC
             ? await ReplaceBlocksAsync(db, feed, parsed.Ranges, today, ct)
             : IcalSyncOutcome.Failed(parsed.Error!);
 
-        // Cómo estaba antes: los avisos son de cambios, no de estados.
         var wasStatus = feed.LastSyncStatus;
         var wasMessage = feed.LastSyncError;
 
@@ -71,8 +49,6 @@ public sealed class IcalFeedSync(IDbContextFactory<AppDbContext> factory, IHttpC
             feed.LastSyncStatus = D.SyncStatus.Ok;
             feed.LastEventCount = outcome.Events;
 
-            // Un aviso con estado correcto: la sincronización fue bien, pero
-            // la OTA tiene vendidas noches que aquí también lo están.
             feed.LastSyncError = outcome.Conflicts.Count == 0
                 ? null
                 : Trim($"Choca con {string.Join(", ", outcome.Conflicts)}: revisa una posible sobreventa.", 500);
@@ -99,15 +75,6 @@ public sealed class IcalFeedSync(IDbContextFactory<AppDbContext> factory, IHttpC
     /// <summary>
     /// Avisa por el centro de notificaciones si algo cambió.
     /// </summary>
-    /// <remarks>
-    /// <list type="bullet">
-    /// <item><b>Pasó a error:</b> un aviso. Mientras siga fallando, ninguno más.</item>
-    /// <item><b>Choque nuevo con una reserva propia:</b> un aviso. El mismo
-    /// choque en la siguiente vuelta no vuelve a avisar.</item>
-    /// <item><b>Volvió a funcionar, o funcionó por primera vez:</b> el aviso de
-    /// completado, que la propiedad trae apagado salvo que lo encienda.</item>
-    /// </list>
-    /// </remarks>
     private async Task AlertAsync(AppDbContext db, E.IcalFeed feed, IcalSyncOutcome outcome,
         D.SyncStatus? wasStatus, string? wasMessage, CancellationToken ct)
     {
@@ -162,8 +129,6 @@ public sealed class IcalFeedSync(IDbContextFactory<AppDbContext> factory, IHttpC
     {
         var failed = 0;
 
-        // Uno detrás de otro y no en paralelo: son pocas peticiones y así
-        // ninguna OTA recibe una ráfaga del mismo servidor.
         foreach (var id in feedIds)
         {
             if (!(await SyncAsync(id, ct)).Ok)
@@ -226,8 +191,6 @@ public sealed class IcalFeedSync(IDbContextFactory<AppDbContext> factory, IHttpC
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {
-            // HttpClient envuelve lo que lanza el ConnectCallback en una
-            // HttpRequestException: el bloqueo llega como excepción interna.
             return new([], ex switch
             {
                 HttpRequestException { InnerException: BlockedDestinationException } => "Destino no permitido: la dirección apunta a una red interna.",
@@ -249,8 +212,6 @@ public sealed class IcalFeedSync(IDbContextFactory<AppDbContext> factory, IHttpC
 
         var wanted = ranges.ToDictionary(r => (r.Uid, r.Start, r.End));
 
-        // Igual que antes: se queda. Movido o desaparecido: se borra, y si se
-        // movió entra abajo como nuevo.
         foreach (var block in current)
         {
             if (!wanted.Remove((block.ExternalUid ?? "", block.StartDate, block.EndDate)))
@@ -271,8 +232,6 @@ public sealed class IcalFeedSync(IDbContextFactory<AppDbContext> factory, IHttpC
                 Reason = D.BlockKind.ExternalIcal,
                 Notes = Trim(r.Summary.Length == 0 ? label : $"{label} · {r.Summary}", 500),
 
-                // Lo vendido en una OTA tiene que bloquear las demás: por eso
-                // sale también en el .ics que exportamos.
                 ExportToIcal = true,
                 CreatedByUserId = SeedIds.SystemUser,
                 CreatedAtUtc = DateTime.UtcNow,
@@ -289,10 +248,6 @@ public sealed class IcalFeedSync(IDbContextFactory<AppDbContext> factory, IHttpC
     /// <summary>
     /// Los folios de las reservas propias que se cruzan con lo que trae la OTA.
     /// </summary>
-    /// <remarks>
-    /// El bloqueo se escribe igual: la OTA ya vendió esas noches, y ocultarlo
-    /// no deshace la venta. Lo que hace falta es que alguien lo vea.
-    /// </remarks>
     private static async Task<IReadOnlyList<string>> ConflictsAsync(
         AppDbContext db, Guid unitId, IReadOnlyList<IcalBusyRange> ranges, CancellationToken ct)
     {
@@ -313,8 +268,6 @@ public sealed class IcalFeedSync(IDbContextFactory<AppDbContext> factory, IHttpC
             .Distinct()
             .Order(StringComparer.Ordinal)];
     }
-
-    // ───────────────────────── Exportar ─────────────────────────
 
     /// <summary>
     /// El <c>.ics</c> público de una unidad, o <c>null</c> si el token no es el suyo.
@@ -344,16 +297,6 @@ public sealed class IcalFeedSync(IDbContextFactory<AppDbContext> factory, IHttpC
     /// Todas las noches ocupadas de una unidad a partir de hoy: lo que la OTA
     /// tiene que ver para no venderlas.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Sin tope. El recorte de antes (6 reservas y 2 bloqueos) dejaba fuera
-    /// fechas ocupadas, y la OTA las habría vendido.
-    /// </para>
-    /// <para>
-    /// Sin datos del huésped: el enlace es público para quien lo tenga, así
-    /// que el resumen dice «Reservado» y el UID no lleva el folio.
-    /// </para>
-    /// </remarks>
     public static async Task<IReadOnlyList<IcalBusyRange>> BusyRangesAsync(
         IQueryable<E.Booking> bookingsSource, IQueryable<E.ManualBlock> blocksSource, Guid unitId, DateOnly today, CancellationToken ct)
     {
@@ -383,12 +326,6 @@ public static class IcalUrlRules
     /// <summary>
     /// El motivo por el que no se puede usar, o <c>null</c>.
     /// </summary>
-    /// <remarks>
-    /// No se exige que acabe en <c>.ics</c>: el enlace de Booking.com es
-    /// <c>…/v1/export?t=…</c>. Lo que dice si es un calendario es lo que
-    /// devuelve, y eso lo comprueba la lectura. Que la dirección no lleve a
-    /// la red interna lo comprueba el <c>ConnectCallback</c> al conectar.
-    /// </remarks>
     public static string? Validate(string? url)
     {
         var trimmed = (url ?? "").Trim();

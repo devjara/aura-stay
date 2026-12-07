@@ -1,16 +1,5 @@
 namespace AuraStay.Web.Common.Domain;
 
-// Enums canónicos del dominio, compartidos por todos los módulos.
-//
-// Viven aquí y no dentro de un slice porque los cruzan: la misma lista de
-// estados la usan Reservaciones, Reportes, Notificaciones y las APIs públicas.
-//
-// Se persisten como CADENA, nunca como entero. El mapa está en
-// Common/Persistence/EnumMaps.cs y es la única fuente de verdad; la sección 9
-// de staydatabase.md documenta esas mismas cadenas. Por eso los valores
-// numéricos de estos enums no significan nada: renumerarlos no reinterpreta
-// datos guardados. Lo que no se puede cambiar sin migración de datos son las
-// cadenas.
 
 /// <summary>Estado de una reserva.</summary>
 public enum BookingStatus
@@ -34,11 +23,6 @@ public enum BookingSource
 /// <summary>
 /// Motivo de un bloqueo manual.
 /// </summary>
-/// <remarks>
-/// <see cref="Internal"/> es el que da sentido a <c>ExportToIcal = false</c>:
-/// cortesías, staff e inventario son bloqueos solo contables, y publicarlos en
-/// las OTAs regalaría disponibilidad que sí existe.
-/// </remarks>
 public enum BlockKind
 {
     Maintenance,
@@ -51,14 +35,6 @@ public enum BlockKind
     /// <summary>
     /// Fechas traídas del calendario de una OTA.
     /// </summary>
-    /// <remarks>
-    /// No lo pone una persona, lo escribe la sincronización iCal. Vive en la
-    /// misma tabla que los bloqueos manuales a propósito: así la
-    /// disponibilidad, el calendario y el reporte de ocupación ya lo
-    /// respetan sin tocar ni una consulta. Lo que sí lo distingue es que
-    /// nace con <c>ExportToIcal = false</c>: reexportarlo a la OTA de la que
-    /// vino le devolvería su propia reserva como si fuera nuestra.
-    /// </remarks>
     ExternalIcal
 }
 
@@ -155,31 +131,6 @@ public enum InquiryStatus
 /// Qué clase de persona es un invitado de un evento privado, para la ficha de
 /// la lista de invitados.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Solo adulto o menor, y no se usa para ninguna decisión automática.</b>
-/// Es lo que un coordinador anota de un invitado para organizar el evento:
-/// cuántos menús infantiles, cuántas tronas, cuántos asientos de adulto. Nada
-/// en el sistema cobra, restringe ni calcula a partir de esto.
-/// </para>
-/// <para>
-/// <b>Aquí había siete clases y se retiraron.</b> Distinguían sexo y edad
-/// —mujer, hombre, abuela, abuelo, niña, niño y sin especificar—. El hotel no
-/// tiene por qué clasificar por su sexo a los invitados de un cliente: mucha
-/// gente es susceptible a cómo se la etiqueta, y la lista de una boda es
-/// justo donde más incomoda. Ninguna de esas seis distinciones decidía nada
-/// que la operación necesite.
-/// </para>
-/// <para>
-/// <b><see cref="Adult"/> es el valor por defecto</b>, y no por descarte: la
-/// inmensa mayoría de cualquier lista lo es, así que es el que ahorra clics
-/// al capturar noventa nombres. El que se marca a mano es el menor, que es el
-/// que cambia algo.
-/// </para>
-/// <para>
-/// Se usa en un solo sitio: la lista de invitados de Solicitudes privadas.
-/// </para>
-/// </remarks>
 public enum EventGuestKind
 {
     /// <summary>Un adulto: el caso normal y el valor por defecto.</summary>
@@ -206,11 +157,6 @@ public enum TableStatus
 }
 
 /// <summary>Qué es cada bulto que se recibe en el guardaequipaje.</summary>
-/// <remarks>
-/// Vive aquí y no en el slice porque se persiste: es la columna
-/// <c>ops.LuggagePieces.Kind</c>. La misma precaución que
-/// <see cref="TableStatus"/>.
-/// </remarks>
 public enum LuggagePieceKind
 {
     Suitcase,
@@ -233,10 +179,6 @@ public enum StorageMoment
 }
 
 /// <summary>De qué tipo es un objeto olvidado.</summary>
-/// <remarks>
-/// <see cref="Documents"/> incluye cartera, pasaporte y tarjetas: lo que se
-/// trata como valor aunque nadie marque «alto valor».
-/// </remarks>
 public enum LostItemCategory
 {
     Electronics,
@@ -324,12 +266,6 @@ public enum NotifyStatus
 /// <summary>
 /// Días de la semana de una regla de tarifa, como máscara de bits.
 /// </summary>
-/// <remarks>
-/// <b>Lunes es el bit 0.</b> Nunca convertir desde <see cref="DayOfWeek"/> con
-/// un desplazamiento directo: en .NET <c>Sunday = 0</c>, así que
-/// <c>1 &lt;&lt; (int)dow</c> rota la máscara un día entero y cobra la tarifa
-/// del día equivocado sin fallar nada. Para eso está <see cref="RuleDaysMask.Of"/>.
-/// </remarks>
 [Flags]
 public enum RuleDaysMask : byte
 {
@@ -368,12 +304,6 @@ public static class RuleDaysMaskExtensions
         (mask & Of(day)) != RuleDaysMask.None;
 }
 
-// ─────────────────────── ops: insumos y almacén ───────────────────────
-//
-// Los mismos miembros, en el mismo orden, que los enums de la pantalla
-// (Features/Hospitality/Supplies/Models). Nombres distintos a propósito: un
-// tipo de dominio no se llama como uno de vista. Una prueba compara los
-// nombres de cada par, que es lo que permite convertir entre ellos.
 
 /// <summary>Familia de un insumo del almacén.</summary>
 public enum StockCategory
@@ -428,10 +358,6 @@ public enum StockArea
 /// <summary>
 /// Cómo se pagó una compra de insumos.
 /// </summary>
-/// <remarks>
-/// Clasifica el gasto, nada más: no es un cobro de <c>core.Payments</c> ni
-/// un asiento de caja.
-/// </remarks>
 public enum StockPayment
 {
     Cash,
@@ -448,20 +374,8 @@ public enum ChatAuthor
     System
 }
 
-// ─────────────────────── Pedidos de Atención al huésped ───────────────────────
-//
-// Los enums de la pantalla (`CareState`, `CareChannel`, `CareBilling`,
-// `CareCategory`) se quedan donde están: son el modelo de vista que ya usan el
-// panel y el portal. Estos son los que se escriben en `ops.ServiceOrders`, y
-// viven aquí porque una entidad no puede depender de una carpeta de Features.
 
 /// <summary>En qué va un pedido de servicio a la unidad.</summary>
-/// <remarks>
-/// <c>Cancelled</c> y <c>Reversed</c> son terminales; <c>Delivered</c> solo
-/// sale hacia <c>Reversed</c>. Deshacer una entrega es devolver dinero: lo
-/// hace otra operación, con autorización crítica, que retira el cargo del
-/// folio y reembolsa el cobro en la misma transacción.
-/// </remarks>
 public enum ServiceOrderState
 {
     Received,
@@ -484,11 +398,6 @@ public enum ServiceOrderChannel
 }
 
 /// <summary>Cómo se paga un pedido.</summary>
-/// <remarks>
-/// <c>Room</c> suma al folio de la reserva al entregar; <c>OnDelivery</c>
-/// escribe además el cobro en <c>core.Payments</c>, así que el saldo no se
-/// mueve; <c>Free</c> no toca dinero.
-/// </remarks>
 public enum ServiceOrderBilling
 {
     Room,
@@ -505,16 +414,8 @@ public enum ServiceCategory
     Maintenance
 }
 
-// ─────────────────────────── Turnos y cortes de caja ───────────────────────────
-//
-// El modelo de la pantalla (`CashCutKind`) vive en Features; estos son los que
-// se escriben en `ops.CashShifts` y `ops.CashCuts`.
 
 /// <summary>Si el turno de caja sigue recibiendo dinero.</summary>
-/// <remarks>
-/// Solo un turno abierto por propiedad, y lo sostiene un índice filtrado: dos
-/// cajas abiertas a la vez harían que un cobro no supiera a cuál pertenece.
-/// </remarks>
 public enum CashShiftStatus
 {
     Open,
@@ -522,10 +423,6 @@ public enum CashShiftStatus
 }
 
 /// <summary>Qué clase de corte es.</summary>
-/// <remarks>
-/// <c>Partial</c> (corte X) cuenta y deja el turno abierto; <c>Final</c>
-/// (corte Z) cuenta y lo cierra.
-/// </remarks>
 public enum CashCutType
 {
     Partial,
@@ -533,10 +430,6 @@ public enum CashCutType
 }
 
 /// <summary>Las imágenes de la marca del negocio: sus logos y su portada.</summary>
-/// <remarks>
-/// Todas viven en <c>core.PropertyLogos</c>, una por forma. El nombre se quedó
-/// de cuando solo había logos.
-/// </remarks>
 public enum LogoVariant
 {
     /// <summary>Horizontal: el menú lateral abierto y la cabecera.</summary>

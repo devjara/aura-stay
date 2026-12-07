@@ -11,11 +11,6 @@ public enum VenueScope
 }
 
 /// <summary>Filtro por turno, con un «todos» delante.</summary>
-/// <remarks>
-/// Enum propio en vez de un <c>MealPeriod?</c> por lo mismo que en Servicios
-/// premium: un <c>select</c> necesita un valor para la opción «todos», y el
-/// nulo obligaría a tratarlo en cada comparación.
-/// </remarks>
 public enum MealPeriodFilter
 {
     All,
@@ -32,10 +27,6 @@ public enum VenueLayout
 }
 
 /// <summary>Lo que la barra de filtros de centros deja elegir.</summary>
-/// <remarks>
-/// Un <c>record</c> inmutable, como los filtros de las otras vistas: la barra
-/// no guarda estado propio, emite uno nuevo y la página decide.
-/// </remarks>
 public sealed record VenueFilter
 {
     public string? Search { get; init; }
@@ -47,19 +38,9 @@ public sealed record VenueFilter
     /// <summary>
     /// Tabla o tarjetas.
     /// </summary>
-    /// <remarks>
-    /// Vive en el filtro y no en la página porque es lo que el usuario eligió
-    /// mirar, igual que el estado o el turno, y así se limpia con el resto.
-    /// No cuenta como «filtro puesto»: ver <see cref="HasAnyFilter"/>.
-    /// </remarks>
     public VenueLayout Layout { get; init; } = VenueLayout.Table;
 
     /// <summary>Hay algo que limpiar.</summary>
-    /// <remarks>
-    /// <c>Active</c> es el estado por defecto, no un filtro puesto, y el modo
-    /// de presentación tampoco esconde nada: el botón de limpiar aparece
-    /// cuando hay filas ocultas, no cuando se cambió de vista.
-    /// </remarks>
     public bool HasAnyFilter =>
         !string.IsNullOrWhiteSpace(Search)
         || Scope != VenueScope.Active
@@ -79,11 +60,6 @@ public sealed record VenueFilter
     }
 
     /// <summary>Busca en el nombre y en el tipo de cocina.</summary>
-    /// <remarks>
-    /// También en la cocina porque es como se pregunta de verdad: nadie
-    /// recuerda que el japonés se llama «Kōji», pero todo el mundo escribe
-    /// «asiática».
-    /// </remarks>
     private bool MatchesSearch(Venue venue)
     {
         if (string.IsNullOrWhiteSpace(Search))
@@ -117,10 +93,6 @@ public enum DishCategoryFilter
 }
 
 /// <summary>Filtro por dieta.</summary>
-/// <remarks>
-/// Solo las cuatro dietas, no los dos alérgenos: ver
-/// <see cref="DietTagText.Filterable"/>.
-/// </remarks>
 public enum DietFilter
 {
     All,
@@ -150,10 +122,6 @@ public sealed record DishFilter
     public AvailabilityFilter Availability { get; init; } = AvailabilityFilter.All;
 
     /// <summary>Hay algo que limpiar.</summary>
-    /// <remarks>
-    /// El restaurante elegido no cuenta: siempre hay uno, y es el contexto de
-    /// la pestaña, no un filtro.
-    /// </remarks>
     public bool HasAnyFilter =>
         !string.IsNullOrWhiteSpace(Search)
         || Category != DishCategoryFilter.All
@@ -167,10 +135,6 @@ public sealed record DishFilter
         && MatchesAvailability(dish);
 
     /// <summary>Busca en el nombre y en la descripción.</summary>
-    /// <remarks>
-    /// En la descripción también porque es donde están los ingredientes:
-    /// «pulpo» aparece en «Tostada de la casa» y en ningún título.
-    /// </remarks>
     private bool MatchesSearch(Dish dish)
     {
         if (string.IsNullOrWhiteSpace(Search))

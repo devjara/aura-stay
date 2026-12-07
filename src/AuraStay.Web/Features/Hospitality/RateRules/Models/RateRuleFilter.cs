@@ -3,13 +3,6 @@ namespace AuraStay.Web.Features.Hospitality.RateRules.Models;
 /// <summary>
 /// Qué subconjunto de reglas pide la barra de estado.
 /// </summary>
-/// <remarks>
-/// <see cref="Active"/> es el reposo de la pantalla: lo que gerencia necesita
-/// al abrirla es qué está encendido, no el archivo de temporadas pasadas.
-///
-/// <see cref="CurrentToday"/> y <see cref="Active"/> no son lo mismo: una
-/// regla puede estar encendida y empezar en diciembre.
-/// </remarks>
 public enum RuleListScope
 {
     /// <summary>Encendidas, vigentes o no.</summary>
@@ -31,14 +24,6 @@ public enum RuleListScope
 /// <summary>
 /// Filtro por días de la semana.
 /// </summary>
-/// <remarks>
-/// Pregunta por la <b>forma</b> de la regla, no por un día concreto: lo que se
-/// busca es "mis reglas de fin de semana", no "las que incluyen el viernes".
-/// Por eso <see cref="FridayToSunday"/> pide que la máscara esté contenida en
-/// viernes-domingo, y una regla de lunes y viernes no entra en ninguno de los
-/// dos grupos: solo aparece en "Todos", que es lo honesto cuando la
-/// combinación no tiene nombre.
-/// </remarks>
 public enum RuleDaysFilter
 {
     Any = 0,
@@ -50,10 +35,6 @@ public enum RuleDaysFilter
 /// <summary>
 /// Filtros de la lista de reglas de tarifa.
 /// </summary>
-/// <remarks>
-/// Record inmutable, igual que los de Reservaciones y Bloqueos: la barra no
-/// guarda estado propio, emite uno nuevo con <c>with</c> y la página decide.
-/// </remarks>
 public sealed record RateRuleFilter
 {
     /// <summary>Texto libre sobre el nombre de la regla.</summary>
@@ -92,8 +73,6 @@ public sealed record RateRuleFilter
         {
             RuleDaysFilter.WholeWeek => rule.Days == RuleDays.All,
 
-            // Contenida en el grupo, no solapada con él: una regla de lunes y
-            // viernes no es una regla de fin de semana.
             RuleDaysFilter.FridayToSunday =>
                 rule.Days != RuleDays.None
                 && (rule.Days & ~RuleDays.FridayToSunday) == RuleDays.None,

@@ -13,33 +13,11 @@ public sealed record PortalUnit(Guid PropertyId, Guid UnitId, string UnitName, s
 /// <summary>
 /// Una sesión del portal ya validada.
 /// </summary>
-/// <remarks>
-/// <see cref="Token"/> es lo único que guarda el navegador. Las ids salen del
-/// token descifrado en el servidor, nunca de lo que mande el cliente.
-/// </remarks>
 public sealed record PortalSession(string Token, Guid PropertyId, Guid BookingId, Guid? UnitId, string GuestName, string UnitName);
 
 /// <summary>
 /// El lado del huésped del chat: el portal al que se entra con el PIN.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Sin sesión de personal.</b> Todas las consultas usan
-/// <c>IgnoreQueryFilters</c> y se acotan por la unidad del enlace y la reserva
-/// que resolvió el PIN.
-/// </para>
-/// <para>
-/// <b>El PIN.</b> Cuatro dígitos con hash. Tras
-/// <see cref="ChatRules.MaxPinAttempts"/> fallos seguidos, esa estancia queda
-/// bloqueada <see cref="ChatRules.PinLockout"/>. Los mensajes de error no dicen
-/// si falló el PIN o la estancia: no se le regala información a quien prueba.
-/// </para>
-/// <para>
-/// <b>El token</b> lleva la reserva y la marca de emisión del PIN, cifrados con
-/// Data Protection. Cada uso se vuelve a comprobar contra la base: si la
-/// reserva salió de casa o el PIN se regeneró, deja de servir.
-/// </para>
-/// </remarks>
 public sealed class GuestPortalService(
     AppDbContext db,
     IChatMessageStore store,
@@ -59,10 +37,6 @@ public sealed class GuestPortalService(
     /// <summary>
     /// La unidad del enlace <c>/guest/{slug}</c>.
     /// </summary>
-    /// <remarks>
-    /// El slug de una unidad es único dentro de su propiedad. Con más de una
-    /// propiedad hace falta el slug de la propiedad delante.
-    /// </remarks>
     public async Task<PortalUnit?> ResolveAsync(string? propertySlug, string unitSlug, CancellationToken ct = default)
     {
         var units = await db.Units.IgnoreQueryFilters()
@@ -77,7 +51,6 @@ public sealed class GuestPortalService(
 
     public async Task<PortalSession> SignInAsync(PortalUnit unit, string pin, string? client = null, CancellationToken ct = default)
     {
-        // Primero el freno por conexión: cuenta también los PIN mal formados.
         if (!throttle.TryPinAttempt(client))
             throw new InvalidOperationException("Demasiados intentos desde esta conexión. Espera unos minutos o pide ayuda en recepción.");
         if (!ChatRules.IsPinShaped(pin)) throw new InvalidOperationException(Rejected);
@@ -92,14 +65,9 @@ public sealed class GuestPortalService(
         var access = await db.GuestPortalAccess.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(a => a.BookingId == stay.Id, ct);
         if (access is null) throw new InvalidOperationException(Rejected);
 
-        // Cada intento se reserva en SQL, de forma atómica, ANTES de verificar.
-        // Leer, sumar y guardar dejaba que muchas pestañas en paralelo leyeran
-        // todas «0 fallos» y el bloqueo no llegara nunca: fuerza bruta abierta
-        // sobre 10 000 PINs.
         var now = Now;
         var row = db.GuestPortalAccess.IgnoreQueryFilters().Where(a => a.BookingId == stay.Id);
 
-        // Bloqueo vencido: se limpia y se empieza de cero.
         await row.Where(a => a.LockedUntilUtc != null && a.LockedUntilUtc <= now)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.LockedUntilUtc, (DateTime?)null).SetProperty(a => a.FailedAttempts, 0), ct);
 
@@ -113,12 +81,10 @@ public sealed class GuestPortalService(
 
         if (GuestCareChatService.PinHasher.VerifyHashedPassword(access, access.PinHash, pin) == PasswordVerificationResult.Failed)
         {
-            // El intento ya quedó contado; si era el último, se bloquea ya.
             await LockAsync(row, now, stay.Id, ct);
             throw new InvalidOperationException(Rejected);
         }
 
-        // Acertó: el intento reservado no cuenta como fallo.
         await row.ExecuteUpdateAsync(s => s.SetProperty(a => a.FailedAttempts, 0), ct);
 
         var token = _protector.Protect($"{stay.Id:N}|{access.IssuedAtUtc.Ticks}");
@@ -148,7 +114,6 @@ public sealed class GuestPortalService(
     /// <summary>
     /// La sesión de un token guardado, o <c>null</c> si ya no vale.
     /// </summary>
-    /// <remarks>No vale si la reserva salió de casa, si el PIN se regeneró o si el token no es nuestro.</remarks>
     public async Task<PortalSession?> ResumeAsync(string? token, CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(token)) return null;
@@ -195,17 +160,6 @@ public sealed class GuestPortalService(
     /// <summary>
     /// Envía un mensaje del huésped, si pasa los frenos y el filtro de basura.
     /// </summary>
-    /// <remarks>
-    /// <para>Orden de los frenos, del más barato al más caro:</para>
-    /// <list type="number">
-    /// <item>la sesión sigue valiendo;</item>
-    /// <item>la estancia no está en pausa por basura;</item>
-    /// <item>turno de la conversación: un envío a la vez, así contar y guardar no se puede saltar en paralelo;</item>
-    /// <item>un reintento del mismo id ya guardado es un éxito, no un duplicado;</item>
-    /// <item>límite por minuto y por hora, contado en SQL;</item>
-    /// <item>filtro de contenido, comparando con lo último que mandó.</item>
-    /// </list>
-    /// </remarks>
     public async Task SendAsync(PortalSession session, Guid messageId, string text, CancellationToken ct = default)
     {
         var current = await RequireAsync(session, ct);
@@ -240,8 +194,6 @@ public sealed class GuestPortalService(
             var message = new StoredMessage(messageId, current.PropertyId, current.BookingId, ChatAuthor.Guest, false, null, "", verdict.Body!, now);
             if (await store.AppendAsync(message, ct))
             {
-                // El aviso al personal se escribe antes de repartir, para que
-                // la campana encuentre la fila cuando relea.
                 await alerts.GuestMessageAsync(current.PropertyId, current.BookingId, ct);
                 await broadcaster.PublishAsync(new ChatEvent(current.PropertyId, current.BookingId, messageId, ChatAuthor.Guest, false));
             }
@@ -260,11 +212,9 @@ public sealed class GuestPortalService(
     /// <summary>
     /// Escucha los avisos de esta estancia, sin las notas internas.
     /// </summary>
-    /// <remarks>El filtro sale de la sesión validada en el servidor.</remarks>
     public IDisposable Subscribe(PortalSession session, Func<ChatEvent, Task> handler) =>
         broadcaster.Subscribe(e => e.BookingId == session.BookingId && e.PropertyId == session.PropertyId && !e.IsInternal, handler);
 
-    // Pone el bloqueo si ya se gastaron los intentos y aún no estaba puesto.
     private async Task LockAsync(IQueryable<Common.Persistence.Entities.GuestPortalAccess> row, DateTime now, Guid bookingId, CancellationToken ct)
     {
         var locked = await row.Where(a => a.LockedUntilUtc == null && a.FailedAttempts >= ChatRules.MaxPinAttempts)

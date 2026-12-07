@@ -10,12 +10,9 @@ public sealed class PropertyConfiguration : IEntityTypeConfiguration<Property>
     {
         b.ToTable("Properties", "core", t =>
         {
-            // Más de la mitad ya no es un descuento por estancia larga, es un error de dedo.
             t.HasCheckConstraint("CK_Properties_LongStay",
                 "[LongStayPercent] >= 0 AND [LongStayPercent] <= 50 AND [LongStayMinNights] BETWEEN 2 AND 365");
 
-            // Siempre #RRGGBB en mayúsculas: lo normaliza BrandRules antes de
-            // guardar, y la base no acepta otra forma.
             t.HasCheckConstraint("CK_Properties_BrandColor",
                 "[BrandColor] IS NULL OR [BrandColor] COLLATE Latin1_General_BIN2 LIKE '#[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]'");
         });
@@ -31,10 +28,6 @@ public sealed class PropertyConfiguration : IEntityTypeConfiguration<Property>
         b.Property(x => x.TaxRatePercent).HasPrecision(5, 2);
         b.Property(x => x.DepositPercent).HasPrecision(5, 2);
 
-        // Por defecto, lo que el código cobraba antes de ser configurable: las
-        // propiedades existentes no cambian de precio con la migración.
-        // El centinela −1 hace que EF mande siempre el valor al insertar: sin él,
-        // un 0 (descuento apagado) se tomaría por «sin valor» y la base pondría 8.
         b.Property(x => x.LongStayMinNights).HasDefaultValue(7).HasSentinel(-1);
         b.Property(x => x.LongStayPercent).HasPrecision(5, 2).HasDefaultValue(8m).HasSentinel(-1m);
         b.Property(x => x.WhatsAppNumber).HasMaxLength(30);
@@ -48,7 +41,6 @@ public sealed class PropertyLogoConfiguration : IEntityTypeConfiguration<Propert
 {
     public void Configure(EntityTypeBuilder<PropertyLogo> b)
     {
-        // Un logo por forma: subir otro lo sustituye.
         b.HasKey(x => new { x.PropertyId, x.Variant });
         b.Property(x => x.Variant).HasConversion(EnumMaps.LogoVariant).HasMaxLength(10);
 
@@ -58,13 +50,9 @@ public sealed class PropertyLogoConfiguration : IEntityTypeConfiguration<Propert
 
         b.ToTable("PropertyLogos", "core", t =>
         {
-            // 1 MB: un logo pesa decenas de KB, y se sirve en cada página. La
-            // portada es una foto a pantalla completa: 4 MB.
             t.HasCheckConstraint("CK_PropertyLogos_Size",
                 "[SizeBytes] > 0 AND ([SizeBytes] <= 1048576 OR ([Variant] = 'cover' AND [SizeBytes] <= 4194304))");
 
-            // El monocromático va a una impresora térmica: solo PNG, que
-            // conserva el fondo transparente.
             t.HasCheckConstraint("CK_PropertyLogos_ContentType",
                 "[ContentType] IN ('image/png', 'image/jpeg', 'image/webp') AND ([Variant] <> 'monochrome' OR [ContentType] = 'image/png')");
         });
@@ -91,8 +79,6 @@ public sealed class PropertyBrandSettingsConfiguration : IEntityTypeConfiguratio
         b.Property(x => x.QrFrameText).HasMaxLength(40).IsRequired();
         b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
 
-        // Las mismas listas que BrandRules: si alguien escribe a mano en la
-        // base, tampoco pasa un valor que la pantalla no sabría pintar.
         b.ToTable("PropertyBrandSettings", "core", t =>
         {
             t.HasCheckConstraint("CK_PropertyBrandSettings_Radius", "[Radius] IN (2, 8, 14)");
@@ -160,9 +146,6 @@ public sealed class UnitConfiguration : IEntityTypeConfiguration<Unit>
 
         b.HasIndex(x => new { x.PropertyId, x.Slug }).IsUnique();
 
-        // Índice filtrado: el token es único entre los que existen, pero casi
-        // todas las unidades lo tienen a null hasta que alguien pide su
-        // enlace, y un único normal trataría esos nulos como colisión.
         b.HasIndex(x => x.IcalExportToken)
             .IsUnique()
             .HasFilter("[IcalExportToken] IS NOT NULL");
@@ -178,7 +161,6 @@ public sealed class UnitConfiguration : IEntityTypeConfiguration<Unit>
             .HasForeignKey(x => x.PropertyId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Restrict: no se borra una categoría que tiene unidades.
         b.HasOne(x => x.Category)
             .WithMany()
             .HasForeignKey(x => x.UnitCategoryId)
@@ -256,24 +238,17 @@ public sealed class RateRuleConfiguration : IEntityTypeConfiguration<RateRule>
         b.Property(x => x.Name).HasMaxLength(120).IsRequired();
         b.Property(x => x.PriceOverride).HasPrecision(12, 2);
 
-        // tinyint. La máscara pone el lunes en el bit 0; ver RuleDaysMask.
         b.Property(x => x.DaysOfWeekMask).HasConversion<byte>();
 
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
 
-        // Por aquí entra la resolución de precio: rango por unidad, y el
-        // desempate (Priority, CreatedAtUtc) de vuelta en el índice para no
-        // tocar la tabla.
         b.HasIndex(x => new { x.UnitId, x.StartDate, x.ThroughDate })
             .IncludeProperties(x => new { x.Priority, x.CreatedAtUtc, x.IsActive });
 
         b.ToTable("RateRules", "core", t =>
         {
-            // >= y no >: la vigencia es inclusiva, así que una regla de un solo
-            // día tiene los dos extremos iguales.
             t.HasCheckConstraint("CK_RateRules_Span", "[ThroughDate] >= [StartDate]");
 
-            // Una máscara en cero es una regla que no cobra ninguna noche.
             t.HasCheckConstraint("CK_RateRules_Days", "[DaysOfWeekMask] BETWEEN 1 AND 127");
 
             t.HasCheckConstraint("CK_RateRules_MinNights", "[MinNights] >= 1");
@@ -398,16 +373,11 @@ public sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
         b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
         b.Property(x => x.RowVersion).IsRowVersion();
 
-        // El índice que hace instantánea la disponibilidad: solo las reservas
-        // que de verdad ocupan inventario.
         b.HasIndex(x => new { x.UnitId, x.CheckIn, x.CheckOut })
             .HasFilter("[Status] IN ('pending', 'confirmed', 'checked_in')");
 
-        // Único por propiedad, no global: dos resorts pueden generar la misma
-        // serie de folios.
         b.HasIndex(x => new { x.PropertyId, x.BookingCode }).IsUnique();
 
-        // Idempotencia de la importación iCal.
         b.HasIndex(x => new { x.UnitId, x.ExternalUid })
             .IsUnique()
             .HasFilter("[ExternalUid] IS NOT NULL");
@@ -423,7 +393,6 @@ public sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
             .HasForeignKey(x => x.PropertyId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Una unidad con historial usa soft delete, así que nunca cascada.
         b.HasOne(x => x.Unit)
             .WithMany()
             .HasForeignKey(x => x.UnitId)
@@ -458,8 +427,6 @@ public sealed class BookingGuestConfiguration : IEntityTypeConfiguration<Booking
 
         b.HasIndex(x => new { x.BookingId, x.SortOrder });
 
-        // Sin CHECK que ate el número de filas a la ocupación: la lista puede
-        // estar incompleta a propósito, y es el caso normal.
         b.HasOne<Booking>()
             .WithMany(x => x.Companions)
             .HasForeignKey(x => x.BookingId)
@@ -506,7 +473,6 @@ public sealed class BookingAddonConfiguration : IEntityTypeConfiguration<Booking
             .HasForeignKey(x => x.BookingId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // Restrict: un extra ya vendido no se borra del catálogo.
         b.HasOne<Addon>()
             .WithMany()
             .HasForeignKey(x => x.AddonId)
@@ -530,8 +496,6 @@ public sealed class BookingStatusHistoryConfiguration : IEntityTypeConfiguration
 
         b.HasIndex(x => new { x.BookingId, x.ChangedAtUtc });
 
-        // Restrict, igual que los pagos: la bitácora no se borra en cascada.
-        // Una reserva con historial no se elimina, se cancela.
         b.HasOne<Booking>()
             .WithMany(x => x.StatusHistory)
             .HasForeignKey(x => x.BookingId)
@@ -557,7 +521,6 @@ public sealed class BookingLockConfiguration : IEntityTypeConfiguration<BookingL
         b.Property(x => x.ExpiresAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
 
-        // El barrido de expirados corre seguido y es lo único que mira.
         b.HasIndex(x => x.ExpiresAtUtc);
         b.HasIndex(x => new { x.UnitId, x.CheckIn, x.CheckOut });
 
@@ -573,9 +536,6 @@ public sealed class BookingLockConfiguration : IEntityTypeConfiguration<BookingL
             .HasForeignKey(x => x.UnitId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Cascade: el lock es efímero y solo vive mientras el checkout está en
-        // curso. SetNull dejaría locks huérfanos reteniendo inventario hasta
-        // que expiren.
         b.HasOne<Booking>()
             .WithMany()
             .HasForeignKey(x => x.BookingId)
@@ -597,26 +557,18 @@ public sealed class ManualBlockConfiguration : IEntityTypeConfiguration<ManualBl
         b.Property(x => x.ReleasedAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
 
-        // La otra mitad de la disponibilidad: sin este índice, el de Bookings
-        // sirve de poco, porque toda consulta lee las dos tablas.
         b.HasIndex(x => new { x.UnitId, x.StartDate, x.EndDate });
 
         b.ToTable("ManualBlocks", "core", t =>
         {
             t.HasCheckConstraint("CK_ManualBlocks_Span", "[EndDate] > [StartDate]");
 
-            // Lo que trae un feed es siempre «Calendario de OTA»: si no, se
-            // podría editar o liberar a mano y la siguiente vuelta lo
-            // volvería a poner sin avisar.
             t.HasCheckConstraint("CK_ManualBlocks_IcalFeed", "[IcalFeedId] IS NULL OR [Reason] = 'external_ical'");
         });
 
         b.Property(x => x.ExternalUid).HasMaxLength(255);
         b.HasIndex(x => x.IcalFeedId);
 
-        // Sin cascada: SQL Server rechaza dos caminos de borrado hasta la
-        // misma tabla (Unidad → Bloqueos y Unidad → Feeds → Bloqueos). El
-        // servicio borra los bloqueos del feed antes de borrar el feed.
         b.HasOne<IcalFeed>()
             .WithMany()
             .HasForeignKey(x => x.IcalFeedId)
@@ -658,20 +610,14 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         b.Property(x => x.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
         b.Property(x => x.PaidAtUtc).HasColumnType("datetime2(3)");
 
-        // Idempotencia estricta del webhook: el mismo evento no se aplica dos
-        // veces aunque el proveedor lo reintente.
         b.HasIndex(x => new { x.Provider, x.ProviderEventId })
             .IsUnique()
             .HasFilter("[ProviderEventId] IS NOT NULL");
 
         b.HasIndex(x => new { x.PropertyId, x.PaidAtUtc });
 
-        // Lo consulta el corte de caja para saber cuanto se ha devuelto ya de
-        // un cobro antes de dejar reembolsarlo otra vez.
         b.HasIndex(x => x.RefundsPaymentId).HasFilter("[RefundsPaymentId] IS NOT NULL");
 
-        // Autorreferencia: un reembolso apunta al cobro que revierte. Restrict
-        // por lo mismo que las demás: una fila de pago no se borra nunca.
         b.HasOne<Payment>()
             .WithMany()
             .HasForeignKey(x => x.RefundsPaymentId)
@@ -682,7 +628,6 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
             .HasForeignKey(x => x.PropertyId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Los registros de pago jamás se eliminan en cascada.
         b.HasOne<Booking>()
             .WithMany(x => x.Payments)
             .HasForeignKey(x => x.BookingId)
@@ -693,7 +638,6 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
             .HasForeignKey(x => x.RecordedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // El corte suma por turno: es la consulta que más se repite del monitor.
         b.HasIndex(x => x.CashShiftId).HasFilter("[CashShiftId] IS NOT NULL");
 
         b.HasOne<CashShift>()

@@ -17,10 +17,6 @@ namespace AuraStay.Tests.Services;
 /// <summary>
 /// El catálogo propio de servicios contra SQL Server.
 /// </summary>
-/// <remarks>
-/// Cada prueba usa nombres únicos: la base es compartida y la semilla del
-/// catálogo la leen otras pruebas.
-/// </remarks>
 [Collection(SqlCollection.Name)]
 public sealed class ServiceCatalogSqlTests(SqlTestDatabase database)
 {
@@ -108,8 +104,6 @@ public sealed class ServiceCatalogSqlTests(SqlTestDatabase database)
         Assert.False(await db.ServiceCatalogItems.AnyAsync(i => i.Id == item.Id));
     }
 
-    // ───────────────────────────── apoyo ─────────────────────────────
-
     private static ServiceItem NewItem() =>
         new(Guid.NewGuid(), $"Servicio {Guid.NewGuid():N}"[..24], "De prueba", CareCategory.Spa, "Spa", 1200m, true, 0);
 
@@ -121,8 +115,6 @@ public sealed class ServiceCatalogSqlTests(SqlTestDatabase database)
 
     private static ClaimsPrincipal Anonymous => new(new ClaimsIdentity());
 
-    // Síncrono a propósito: HttpContextAccessor guarda el contexto en un
-    // AsyncLocal, y fijado dentro de un método async no le llega a quien llama.
     private ServiceCatalogService Catalog(ClaimsPrincipal? user = null)
     {
         var principal = new PrincipalAccessor(

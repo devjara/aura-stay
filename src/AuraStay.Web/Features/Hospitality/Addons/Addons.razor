@@ -2,30 +2,8 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
 @inject AddonService Store
 
-@*
-    Vista de Servicios premium (Features/Hospitality/Addons).
-
-    Octava vista del módulo. Administra el catálogo de extras que el alta de
-    reservas y el motor de precios solo consumían.
-
-    Va contra SQL Server desde el primer día, como Cupones: core.Addons existe
-    entera desde la migración inicial —nombre, descripción, precio,
-    PricingType, activo y borrado lógico—, así que un mock sería un almacén
-    paralelo de algo ya guardado.
-
-    Lo que esta pantalla arregla de fondo no es la falta de una lista: es que
-    el tipo de cobro de cada extra no se podía administrar. La columna estaba
-    poblada con per_stay en los cinco extras sembrados y no la leía nadie, así
-    que un desayuno por huésped se cobraba como cargo único. La diferencia en
-    una estancia larga es un factor de veinte.
-
-    Igual que en las otras vistas, esta página es el único punto que habla con
-    el servicio y los hijos son presentacionales.
-*@
-
 <PageTitle>Servicios premium · AuraStay</PageTitle>
 
-<!-- Start::page-header -->
 <div class="page-header-breadcrumb mb-3">
     <div class="d-flex align-center justify-content-between flex-wrap gap-2">
         <div>
@@ -50,7 +28,6 @@
         </div>
     </div>
 </div>
-<!-- End::page-header -->
 
 @if (_banner is { } banner)
 {
@@ -98,12 +75,6 @@ else
     /// <summary>
     /// El catálogo entero, sin filtrar.
     /// </summary>
-    /// <remarks>
-    /// Lo necesita el modal para avisar de nombres repetidos, y tiene que ser
-    /// el completo y no <c>_addons</c>: con el filtro en «Activos», un nombre
-    /// que choca con un servicio apagado no se vería, y al guardar quedarían
-    /// dos fichas iguales.
-    /// </remarks>
     private IReadOnlyList<Addon> _catalog = [];
 
     private AddonKpis _kpis = AddonKpis.Empty;
@@ -123,14 +94,9 @@ else
     {
         _loading = true;
 
-        // Una sola lectura del catálogo y el filtro en memoria sobre ella: las
-        // ventas salen de una consulta agrupada que no conviene repetir dos
-        // veces por recarga.
         _catalog = await Store.AllAsync();
         _addons = [.. _catalog.Where(_filter.Matches)];
 
-        // Los KPIs se piden al servicio y no se calculan sobre _addons:
-        // hablan del catálogo entero, no de lo que el filtro deja ver.
         _kpis = await Store.CalculateKpisAsync();
 
         _loading = false;
@@ -141,8 +107,6 @@ else
         _filter = filter;
         await ReloadAsync();
     }
-
-    // ── Modal ──
 
     private void OpenNew()
     {
@@ -168,26 +132,11 @@ else
     /// <summary>
     /// Cierra el modal sin soltar el servicio de origen.
     /// </summary>
-    /// <remarks>
-    /// El título y el botón se leen de los parámetros y el modal sigue
-    /// pintándose durante la animación de salida: anularlos aquí cambiaría el
-    /// encabezado a mitad del cierre, a la vista. Es el mismo fallo que ya
-    /// tuvieron el panel de detalle, Bloqueos manuales y Cupones; se sueltan
-    /// al abrir el siguiente, que es cuando ya no estorban.
-    /// </remarks>
     private void CloseModal() => _showModal = false;
-
-    // ── Comandos ──
 
     /// <summary>
     /// Alta o edición. Devuelve el error que impide guardar, o <c>null</c>.
     /// </summary>
-    /// <remarks>
-    /// Llama a <c>StateHasChanged</c> a mano por lo mismo que las otras
-    /// pantallas: <c>OnSubmit</c> es un <c>Func&lt;,&gt;</c> —hace falta para
-    /// devolver el error dentro del modal— y Blazor no re-renderiza al volver
-    /// de uno.
-    /// </remarks>
     private async Task<string?> SubmitAsync(AddonDraft draft)
     {
         var result = _editing is { } editing
@@ -203,11 +152,6 @@ else
             ? $"Servicio «{saved.Name}» creado: {Describe(saved)}."
             : $"Servicio «{saved.Name}» actualizado: {Describe(saved)}.";
 
-        // Si lo guardado no entra en el filtro activo, se dice. Es el mismo
-        // aviso que el interruptor ya daba, y hace más falta aquí: crear un
-        // servicio con el filtro en «por noche» y no verlo aparecer se lee
-        // como que el alta falló, y el siguiente paso de quien lo cree es
-        // volver a crearlo.
         var leavesList = !_filter.Matches(saved);
 
         _banner = new Banner(
@@ -225,10 +169,6 @@ else
     /// <summary>
     /// Prende o apaga desde la fila.
     /// </summary>
-    /// <remarks>
-    /// Si el servicio se sale del filtro activo al cambiar, se avisa: la fila
-    /// desaparece de la tabla y sin explicación parecería que se ha borrado.
-    /// </remarks>
     private async Task ToggleActiveAsync((Addon Addon, bool IsActive) args)
     {
         var updated = await Store.SetActiveAsync(args.Addon.Id, args.IsActive);
@@ -264,12 +204,6 @@ else
     /// <summary>
     /// Lo esencial del servicio guardado, para la cinta.
     /// </summary>
-    /// <remarks>
-    /// Se repite el precio y la forma de cobro en vez de un «guardado» a secas
-    /// porque es el acuse de que lo que se eligió es lo que quedó. El tipo de
-    /// cobro es justo el campo cuyo error no se nota hasta la factura, así que
-    /// es el que más falta hace ver escrito.
-    /// </remarks>
     private static string Describe(Addon addon) =>
         $"{addon.PriceLabel}, {addon.PricingLabel.ToLowerInvariant()}"
         + (addon.IsActive ? "" : ", apagado");

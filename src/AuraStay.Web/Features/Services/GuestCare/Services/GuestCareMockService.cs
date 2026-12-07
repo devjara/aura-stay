@@ -23,11 +23,6 @@ public sealed class GuestCareMockService(IMenuCatalog menus, IBookingStore booki
     /// <summary>
     /// Carga catálogo, estancias y ejemplos.
     /// </summary>
-    /// <remarks>
-    /// Con <paramref name="stays"/> (las reservas reales en casa) el mock solo
-    /// pone los pedidos sobre ellas: los mensajes del chat ya viven en SQL.
-    /// Sin ellas inventa tres estancias, como antes, para las pruebas.
-    /// </remarks>
     public async Task InitializeAsync(IReadOnlyList<InHouseStay>? stays = null)
     {
         if (_initialized) return;
@@ -88,7 +83,6 @@ public sealed class GuestCareMockService(IMenuCatalog menus, IBookingStore booki
     /// <summary>
     /// Sustituye las estancias por las que hay ahora en casa, sin tocar los pedidos.
     /// </summary>
-    /// <remarks>El panel lo llama en cada refresco: entran check-ins nuevos y salen los check-outs.</remarks>
     public void SyncStays(IReadOnlyList<InHouseStay> stays)
     {
         _stays.Clear();
@@ -116,9 +110,6 @@ public sealed class GuestCareMockService(IMenuCatalog menus, IBookingStore booki
     }
     private InHouseStay RequireStay(Guid id) => _stays.FirstOrDefault(x => x.Id == id && x.HasAccess(Now))
         ?? throw new InvalidOperationException("La estancia ya no está en casa o su PIN ha caducado al check-out.");
-    // Los pedidos dependen de que la estancia siga en casa, no del PIN: quien
-    // tiene la salida vencida y aún no hace el check-out puede pedir hielo por
-    // teléfono aunque ya no pueda entrar al portal.
     private InHouseStay RequireInHouse(Guid id) => _stays.FirstOrDefault(x => x.Id == id && x.CheckedIn)
         ?? throw new InvalidOperationException("La estancia ya no está en casa.");
     public Task MarkReadAsync(Guid stayId)

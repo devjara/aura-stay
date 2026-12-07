@@ -1,27 +1,6 @@
 @using System.ComponentModel.DataAnnotations
 @using AuraStay.Web.Common.Ui
 
-@*
-    Alta y edición de una unidad, en tres pestañas.
-
-    Mismo patrón de overlay que el resto de la app: clases de Bootstrap movidas
-    desde C# y OverlayAnimator secuenciando las fases.
-
-    Dos cosas lo separan de los otros modales del módulo:
-
-    1. Las pestañas las controla Blazor y no el data-api de Bootstrap. Hace
-       falta porque el botón «Galería» de la tabla abre el modal directamente
-       en la segunda: con las pestañas en manos de Bootstrap habría que decirle
-       desde C# cuál activar, y eso es interop para algo que es estado.
-
-    2. Las tres pestañas se guardan a la vez, en un solo `SaveChanges`. El id
-       se genera en el servicio —`ValueGeneratedNever` en toda la base— así que
-       las fotos y las amenidades de una unidad que aún no existe pueden colgar
-       de él desde el principio. Guardar la ficha primero y sus hijas después
-       dejaría una unidad a medias si lo segundo falla, y obligaría a que
-       «Cancelar» tuviera que deshacer algo ya escrito.
-*@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -42,7 +21,6 @@
                 <EditForm Model="_draft" OnValidSubmit="SubmitAsync">
                     <DataAnnotationsValidator />
 
-                    @* ─────────────── Pestañas ─────────────── *@
                     <AppTabs TValue="UnitTab" Id="unit-tabs" Label="Datos de la unidad" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" Disabled="_saving" />
 
                     <div id="unit-panel" class="modal-body" role="tabpanel" aria-labelledby="@($"unit-tabs-tab-{Array.IndexOf(Tabs, _tab)}")">
@@ -54,12 +32,10 @@
                             </div>
                         }
 
-                        @* ═══════════ 1. Datos generales ═══════════ *@
                         @if (_tab == UnitTab.General)
                         {
                             <div class="row g-3">
 
-                                <!-- Nombre -->
                                 <div class="col-md-7">
                                     <label class="form-label fs-12" for="un-name">Nombre de la unidad</label>
                                     <TextField id="un-name" class="form-control" MaxChars="150"
@@ -71,7 +47,6 @@
                                     <ValidationMessage For="() => _draft.Name" class="text-danger fs-11" />
                                 </div>
 
-                                <!-- Slug -->
                                 <div class="col-md-5">
                                     <label class="form-label fs-12" for="un-slug">Identificador web</label>
                                     <div class="input-group">
@@ -87,10 +62,6 @@
 
                                     @if (SlugChanged)
                                     {
-                                        @* Avisa y no bloquea. Una unidad renombrada
-                                           tiene que poder corregir su slug; lo que no
-                                           puede es que nadie se entere de que los
-                                           enlaces viejos dejan de funcionar. *@
                                         <span class="d-block text-warning fs-11">
                                             <i class="ti ti-alert-triangle me-1"></i>
                                             Los enlaces a <strong>/@Editing!.Slug</strong> dejarán de funcionar.
@@ -104,7 +75,6 @@
                                     }
                                 </div>
 
-                                <!-- Categoría -->
                                 <div class="col-md-4">
                                     <label class="form-label fs-12" for="un-category">Categoría</label>
                                     <select id="un-category" class="form-select"
@@ -121,7 +91,6 @@
                                     </select>
                                 </div>
 
-                                <!-- Tarifa base -->
                                 <div class="col-md-4">
                                     <label class="form-label fs-12" for="un-price">Tarifa base / noche</label>
                                     <div class="input-group">
@@ -138,7 +107,6 @@
                                     </span>
                                 </div>
 
-                                <!-- Área -->
                                 <div class="col-md-4">
                                     <label class="form-label fs-12" for="un-area">Área</label>
                                     <div class="input-group">
@@ -154,7 +122,6 @@
                                     <span class="text-muted fs-11">Opcional.</span>
                                 </div>
 
-                                <!-- Capacidad -->
                                 <div class="col-md-4">
                                     <label class="form-label fs-12" for="un-adults">Máx. adultos</label>
                                     <input type="number" id="un-adults" class="form-control"
@@ -176,7 +143,6 @@
                                     <span class="text-muted fs-11">Sofá cama, cuna.</span>
                                 </div>
 
-                                <!-- Estado -->
                                 <div class="col-md-4">
                                     <label class="form-label fs-12" for="un-status">Estado</label>
                                     <select id="un-status" class="form-select"
@@ -187,14 +153,9 @@
                                             <option value="@status" @key="status">@status.Label()</option>
                                         }
                                     </select>
-                                    @* El subtexto cambia con la opción elegida: la
-                                       diferencia entre mantenimiento e inactiva no se
-                                       adivina del nombre, y es la que decide si la
-                                       unidad sigue en el calendario. *@
                                     <span class="text-muted fs-11">@_draft.Status.Caption()</span>
                                 </div>
 
-                                <!-- Capacidad total, calculada -->
                                 <div class="col-12">
                                     <span class="text-muted fs-11">
                                         <i class="ti ti-users-group me-1"></i>
@@ -203,7 +164,6 @@
                                     </span>
                                 </div>
 
-                                <!-- Descripción -->
                                 <div class="col-12">
                                     <label class="form-label fs-12" for="un-description">Descripción corta</label>
                                     <TextAreaField id="un-description" class="form-control" MaxChars="1500"
@@ -220,16 +180,8 @@
                             </div>
                         }
 
-                        @* ═══════════ 2. Galería ═══════════ *@
                         @if (_tab == UnitTab.Gallery)
                         {
-                            <!-- Zona de alta -->
-                            @* Sin `bg-light-transparent`: en esta plantilla las
-                               clases `bg-*-transparent` fijan además el color
-                               del texto al de su variante, así que la
-                               «-light» dejaba el título en blanco sobre
-                               blanco. El borde discontinuo ya delimita la
-                               zona sin tocar el color de lo que hay dentro. *@
                             <div class="border border-dashed rounded p-3 mb-3">
                                 <div class="d-flex align-items-center gap-2 mb-2">
                                     <i class="ti ti-photo-plus fs-5 text-muted"></i>
@@ -250,13 +202,6 @@
                                     </button>
                                 </div>
 
-                                @* Se dice en voz alta lo que NO hace. La alternativa
-                                   —pintar un arrastrar-y-soltar que no sube nada y
-                                   una nota de «compresión automática a WebP» que no
-                                   comprime— es exactamente el fallo que la lista de
-                                   «qué está conectado» de Propiedad existe para
-                                   evitar: un ajuste que parece funcionar y no
-                                   funciona es peor que uno que falta. *@
                                 <span class="d-block text-muted fs-11 mt-2">
                                     <i class="ti ti-info-circle me-1"></i>
                                     La subida de archivos con compresión a WebP llega con el módulo
@@ -280,10 +225,6 @@
                                 <div class="row g-2">
                                     @for (var index = 0; index < _draft.Photos.Count; index++)
                                     {
-                                        @* `position` es una copia local del índice: sin
-                                           ella, las lambdas de los botones capturarían la
-                                           variable del bucle y todas actuarían sobre la
-                                           última foto. *@
                                         var position = index;
                                         var photo = _draft.Photos[position];
 
@@ -357,7 +298,6 @@
                             }
                         }
 
-                        @* ═══════════ 3. Amenidades ═══════════ *@
                         @if (_tab == UnitTab.Amenities)
                         {
                             @if (AmenityCatalog.Count == 0)
@@ -378,11 +318,6 @@
                                     {
                                         var selected = _draft.AmenityIds.Contains(amenity.Id);
 
-                                        @* Chips y no casillas: son veinte opciones
-                                           cortas y una rejilla de checkboxes ocuparía
-                                           el triple de alto para decir lo mismo. El
-                                           estado se lee del relleno, no de una marca
-                                           de 12 px. *@
                                         <button type="button" @key="amenity.Id"
                                                 class="btn btn-sm @(selected ? "btn-primary" : "btn-light")"
                                                 aria-pressed="@selected"
@@ -423,11 +358,6 @@
                                     </button>
                                 </div>
 
-                                @* Se dice que esto no es como el resto del
-                                   formulario. Una amenidad es del catálogo
-                                   compartido por las ocho unidades: si viajara en
-                                   el borrador, cancelar los cambios de esta unidad
-                                   borraría una entrada que quizá ya usa otra. *@
                                 <span class="d-block text-muted fs-11 mt-1">
                                     <i class="ti ti-info-circle me-1"></i>
                                     Se guarda al momento y queda disponible para todas las unidades,
@@ -489,11 +419,6 @@
     /// <summary>
     /// La pestaña con la que abre.
     /// </summary>
-    /// <remarks>
-    /// Existe por el botón «Galería» de la tabla y de las tarjetas: es la
-    /// tarea más repetida del inventario y llegar a ella costaba abrir el
-    /// modal y encontrar la pestaña.
-    /// </remarks>
     [Parameter]
     public UnitTab InitialTab { get; set; } = UnitTab.General;
 
@@ -509,13 +434,6 @@
     /// <summary>
     /// Guarda y devuelve el error si lo hubo.
     /// </summary>
-    /// <remarks>
-    /// Es un <c>Func&lt;,&gt;</c> y no un <c>EventCallback</c> porque tiene que
-    /// devolver algo: el aviso va dentro del modal, no detrás del backdrop,
-    /// que es donde nadie lo lee. La contrapartida conocida es que Blazor no
-    /// re-renderiza al volver de uno, así que la página llama a
-    /// <c>StateHasChanged</c> a mano.
-    /// </remarks>
     [Parameter]
     public Func<UnitDraft, Task<string?>>? OnSubmit { get; set; }
 
@@ -537,12 +455,6 @@
     /// <summary>
     /// Sube en cada salida de un campo numérico para que Blazor lo repinte.
     /// </summary>
-    /// <remarks>
-    /// Los <c>min</c> del HTML no impiden teclear: solo marcan el campo como
-    /// inválido. Los recortes de abajo son los que mandan, y esto es lo que
-    /// los hace visibles cuando el valor recortado coincide con el que ya
-    /// había. Mismo patrón que en Propiedad, Cupones y Extras.
-    /// </remarks>
     private int _numberGeneration;
 
     private bool IsEditing => Editing is not null;
@@ -625,9 +537,6 @@
                 AmenityIds = [.. unit.Amenities.Select(a => a.Id)]
             };
 
-            // En edición el slug ya existe: no se vuelve a generar del nombre,
-            // o corregir una tilde del título cambiaría la URL pública sin que
-            // nadie lo pidiera.
             _draft.SlugTouched = true;
 
             return;
@@ -635,23 +544,13 @@
 
         _draft = new UnitForm
         {
-            // La primera categoría y no un hueco: con una sola opción posible
-            // el desplegable vacío solo añade un clic. Si no hay categorías,
-            // queda en Empty y la validación lo dice.
             CategoryId = Categories.Count > 0 ? Categories[0].Id : Guid.Empty
         };
     }
 
-    // ───────────────────────── Entradas ─────────────────────────
-
     /// <summary>
     /// El nombre arrastra al slug mientras nadie haya tocado el slug.
     /// </summary>
-    /// <remarks>
-    /// Una bandera y no una comparación con el slug generado: si alguien
-    /// escribe a mano justo el mismo texto que saldría solo, seguir
-    /// regenerándolo después le borraría su edición sin motivo visible.
-    /// </remarks>
     private void OnNameChanged(string? name)
     {
         _draft.Name = name ?? "";
@@ -662,8 +561,6 @@
 
     private void OnSlugChanged(string? slug)
     {
-        // Se saneaa igual que si saliera del nombre: el campo acepta lo que se
-        // teclee, pero lo que se guarda tiene que ser una URL válida.
         _draft.Slug = UnitService.Slugify(slug);
         _draft.SlugTouched = true;
     }
@@ -691,11 +588,6 @@
     }
 
     /// <summary>El área se puede dejar vacía, y vacío no es cero.</summary>
-    /// <remarks>
-    /// <c>AreaSqm</c> es <c>int?</c> en la base justo por esto: un hotel puede
-    /// no tener medidos los metros de una cabaña, y escribir 0 diría que mide
-    /// cero, que es un dato distinto de «no se sabe».
-    /// </remarks>
     private void OnAreaChanged(ChangeEventArgs e)
     {
         var raw = e.Value?.ToString();
@@ -725,8 +617,6 @@
         _numberGeneration++;
     }
 
-    // ───────────────────────── Galería ─────────────────────────
-
     /// <summary>Añade la foto al final; la primera nace siendo portada.</summary>
     private void AddPhoto()
     {
@@ -747,12 +637,6 @@
     /// <summary>
     /// Quita una foto y, si era la portada, asciende a la primera que quede.
     /// </summary>
-    /// <remarks>
-    /// Sin el ascenso quedaría una galería con fotos y ninguna portada. El
-    /// servicio lo arregla igual al guardar, pero el formulario tiene que
-    /// enseñarlo ya: una unidad con cinco fotos y el aviso de «sin portada»
-    /// parece un fallo.
-    /// </remarks>
     private void RemovePhoto(int index)
     {
         if (index < 0 || index >= _draft.Photos.Count)
@@ -782,8 +666,6 @@
         (_draft.Photos[index], _draft.Photos[target]) = (_draft.Photos[target], _draft.Photos[index]);
     }
 
-    // ───────────────────────── Amenidades ─────────────────────────
-
     private void ToggleAmenity(Guid id)
     {
         if (!_draft.AmenityIds.Remove(id))
@@ -793,11 +675,6 @@
     /// <summary>
     /// Crea la amenidad en el catálogo y la deja marcada en esta unidad.
     /// </summary>
-    /// <remarks>
-    /// Marcarla sola es lo que esperaría cualquiera: nadie añade «Tina
-    /// exterior» al catálogo estando en la ficha de una cabaña para luego no
-    /// ponérsela. La página devuelve el catálogo recargado y el id nuevo.
-    /// </remarks>
     private async Task AddAmenityAsync()
     {
         if (OnCreateAmenity is null || string.IsNullOrWhiteSpace(_newAmenity))
@@ -816,8 +693,6 @@
 
         _newAmenity = null;
 
-        // El catálogo ya llegó recargado por parámetro; la recién creada es la
-        // que casa por nombre.
         var created = AmenityCatalog
             .FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.CurrentCultureIgnoreCase));
 
@@ -825,15 +700,11 @@
             _draft.AmenityIds.Add(created.Id);
     }
 
-    // ───────────────────────── Guardar ─────────────────────────
-
     private async Task SubmitAsync()
     {
         if (OnSubmit is null)
             return;
 
-        // La validación que no puede expresar una anotación: una categoría sin
-        // elegir es Guid.Empty, no un campo vacío, así que [Required] no la ve.
         if (_draft.CategoryId == Guid.Empty)
         {
             _tab = UnitTab.General;
@@ -848,24 +719,13 @@
 
         _saving = false;
 
-        // Un error del servicio casi siempre es de la primera pestaña —nombre,
-        // slug repetido, tarifa—, así que se vuelve a ella: dejar el aviso
-        // visible sobre la rejilla de amenidades no dice dónde mirar.
         if (_error is not null)
             _tab = UnitTab.General;
     }
 
-    // ───────────────────────── Formulario ─────────────────────────
-
     /// <summary>
     /// El borrador mutable que edita el formulario.
     /// </summary>
-    /// <remarks>
-    /// Mutable y clase, no <c>record</c>: <c>EditForm</c> necesita una
-    /// instancia estable a la que atarse, y un <c>record with</c> en cada
-    /// pulsación le cambiaría el modelo debajo. Es el mismo molde que
-    /// <c>AddonForm</c> y <c>CouponForm</c>.
-    /// </remarks>
     private sealed class UnitForm
     {
         [Required(ErrorMessage = "El nombre es obligatorio.")]
@@ -930,13 +790,6 @@
     /// <summary>
     /// Una foto mientras se edita.
     /// </summary>
-    /// <remarks>
-    /// Lleva <c>Key</c> propia y no se usa la URL como clave de Blazor: dos
-    /// fotos pueden apuntar a la misma imagen —una suite y su gemela— y dos
-    /// <c>@key</c> iguales en la misma rejilla hacen que Blazor reutilice el
-    /// nodo equivocado al reordenar. Con un Guid por fila, mover una foto
-    /// mueve su caja y no el contenido de la de al lado.
-    /// </remarks>
     private sealed class PhotoRow
     {
         public Guid Key { get; } = Guid.NewGuid();

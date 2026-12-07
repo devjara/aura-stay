@@ -1,11 +1,5 @@
 @inject IJSRuntime Js
 
-@* Tabla de cupones. Presentacional: todo lo que cambia datos sube por
-   EventCallback y lo resuelve la página.
-
-   El único estado propio son dos cosas de interfaz que no son del dominio:
-   qué fila está confirmando el borrado y cuál acaba de copiarse. *@
-
 <div class="card custom-card">
     <div class="card-header justify-content-between">
         <div class="card-title fs-13">
@@ -49,12 +43,9 @@
                             var confirming = _pendingDelete == coupon.Id;
                             var copied = _justCopied == coupon.Id;
 
-                            @* Un cupón apagado se atenúa entero: si no se puede
-                               canjear, no compite por la atención con los que sí. *@
                             <tr @key="coupon.Id" class="cursor-pointer @(coupon.IsActive ? "" : "opacity-50")"
                                 @onclick="() => OnEdit.InvokeAsync(coupon)">
 
-                                <!-- Código -->
                                 <td @onclick:stopPropagation="true">
                                     <div class="d-inline-flex align-items-center gap-2">
                                         <span class="fw-semibold font-monospace">@coupon.Code</span>
@@ -72,12 +63,7 @@
                                     </div>
                                 </td>
 
-                                <!-- Descuento -->
                                 <td>
-                                    @* Dos colores porque son dos cosas que se leen
-                                       distinto: un 15% escala con la estancia y
-                                       $500 no. Confundirlos de un vistazo es el
-                                       error que esta columna evita. *@
                                     <span class="badge @(coupon.IsPercentage
                                                          ? "bg-success-transparent"
                                                          : "bg-info-transparent") fs-11">
@@ -86,14 +72,12 @@
                                     <span class="d-block text-muted fs-11 mt-1">@coupon.TypeLabel</span>
                                 </td>
 
-                                <!-- Mínimo de noches -->
                                 <td>
                                     <span class="fs-12 @(coupon.MinNights > 1 ? "" : "text-muted")">
                                         @coupon.MinNightsLabel
                                     </span>
                                 </td>
 
-                                <!-- Vigencia -->
                                 <td>
                                     <span class="d-block fs-12">
                                         @coupon.ValidFrom.ToString("dd MMM", Money.Culture)
@@ -111,14 +95,9 @@
                                     }
                                 </td>
 
-                                <!-- Usos -->
                                 <td style="min-width: 9rem;">
                                     @if (coupon.IsUnlimited)
                                     {
-                                        @* Sin barra, porque no hay un todo del que
-                                           sea una parte: pintar una al 0% diría que
-                                           quedan muchos usos y lo cierto es que no
-                                           hay cuenta que llevar. *@
                                         <span class="d-block fs-12">
                                             <span class="fw-semibold">@coupon.CurrentUses</span>
                                             <span class="text-muted"> usos</span>
@@ -151,7 +130,6 @@
                                     }
                                 </td>
 
-                                <!-- Activo -->
                                 <td class="text-center" @onclick:stopPropagation="true">
                                     <div class="form-check form-switch d-inline-block m-0">
                                         <input class="form-check-input" type="checkbox" role="switch"
@@ -162,13 +140,9 @@
                                     </div>
                                 </td>
 
-                                <!-- Acciones -->
                                 <td class="text-end" @onclick:stopPropagation="true">
                                     @if (confirming)
                                     {
-                                        @* En dos pasos y en la propia fila, igual que
-                                           en Reglas de tarifa: el botón de borrar está
-                                           a un píxel del de duplicar y no hay deshacer. *@
                                         <div class="btn-list d-inline-flex align-items-center">
                                             <span class="text-danger fs-11 me-1">¿Eliminar?</span>
                                             <button type="button" class="btn btn-sm btn-danger"
@@ -183,10 +157,6 @@
                                     }
                                     else
                                     {
-                                        @* Eliminar se deshabilita diciendo por
-                                           qué, no se esconde: un botón que
-                                           desaparece en unas filas y no en
-                                           otras parece un fallo de pintado. *@
                                         <RowActions MenuLabel="@($"Acciones de {coupon.Code}")" Actions="@([
                                             new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(coupon), AriaLabel: $"Editar {coupon.Code}"),
                                             new("Duplicar", "ti ti-copy", ActionTone.Utility, () => OnDuplicate.InvokeAsync(coupon), AriaLabel: $"Duplicar {coupon.Code}"),
@@ -225,9 +195,6 @@
 
     private Guid? _pendingDelete;
 
-    // La confirmación vive en esta tabla, pero el clic llega desde
-    // RowActions: sin StateHasChanged solo se repinta el botón y la fila
-    // nunca enseña el «¿Eliminar?».
     private Task AskDelete(Guid id)
     {
         _pendingDelete = id;
@@ -239,10 +206,6 @@
     /// <summary>
     /// Suelta la confirmación pendiente cuando cambia la lista.
     /// </summary>
-    /// <remarks>
-    /// Sin esto, un filtro que reordene las filas dejaría el «¿Eliminar?»
-    /// colgado de la fila que ahora ocupa ese sitio, que es otro cupón.
-    /// </remarks>
     protected override void OnParametersSet()
     {
         if (_pendingDelete is { } id && Coupons.All(c => c.Id != id))
@@ -264,12 +227,6 @@
     /// <summary>
     /// Copia el código al portapapeles.
     /// </summary>
-    /// <remarks>
-    /// El portapapeles solo existe en contexto seguro y el usuario puede
-    /// negarlo. Si falla se deja el icono como estaba en vez de poner la
-    /// palomita: un acuse en falso es peor que ninguno, porque se pega otra
-    /// cosa sin mirar.
-    /// </remarks>
     private async Task CopyAsync(PromoCode coupon)
     {
         try

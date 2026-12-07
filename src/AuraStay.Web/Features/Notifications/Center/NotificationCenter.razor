@@ -44,8 +44,6 @@
 @code {
     private IReadOnlyList<TabOption<int>> UnifiedTabs => _tabs.Select((tab, index) => new TabOption<int>(index, tab.Label, tab.Icon, Id: $"notification-tab-{index}", PanelId: "notification-panel", Count: index == 0 && _kpis.Unread > 0 ? _kpis.Unread : null)).ToArray();
 
-    // Lee y escribe en notify.* y envía los webhooks de verdad. El mock de
-    // Codex sigue como fuente de la semilla y banco de pruebas.
     private IReadOnlyList<AlertCard> _alerts = [];
     private IReadOnlyList<EventRuleRow> _rules = [];
     private IReadOnlyList<WebhookEndpointCard> _endpoints = [];
@@ -72,12 +70,9 @@
         _alerts = await Store.GetAlertsAsync(); _rules = await Store.GetRulesAsync(); _endpoints = await Store.GetEndpointsAsync(); _deliveries = await Store.GetDeliveriesAsync(); _kpis = await Store.GetKpisAsync();
     }
     private void Banner(string message, string color = "success") { _banner = message; _bannerColor = color; }
-    // Se recarga también tras un fallo: un reintento fallido escribe igual un
-    // intento más, y sin recargar el historial seguiría enseñando el anterior.
     private async Task RunAsync(Func<Task> action, string success) { try { await action(); await RefreshAsync(); Banner(success); } catch (InvalidOperationException ex) { await RefreshAsync(); Banner(ex.Message, "warning"); } }
     private Task MarkAllReadAsync() => RunAsync(() => Store.MarkAllReadAsync(),"Todas las alertas se marcaron como leídas.");
     private Task ToggleReadAsync(AlertCard alert) => RunAsync(() => Store.SetReadAsync(alert.Id, !alert.IsRead), alert.IsRead ? "Alerta marcada como no leída." : "Alerta marcada como leída.");
-    // Ya hay a dónde ir: las rutas del catálogo son pantallas que existen.
     private void ShowDestination(AlertCard alert) => Nav.NavigateTo(alert.Destination);
     private Task ChangeChannelAsync(RuleChannelChange change) => RunAsync(() => Store.SetRuleChannelAsync(change), "Canal actualizado. La regla se aplica al instante.");
     private async Task TestRuleAsync(EventRuleRow rule)

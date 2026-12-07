@@ -3,13 +3,6 @@
 @using AuraStay.Web.Common.Domain
 @using AuraStay.Web.Common.Ui
 
-@*
-    Alta y edición de una solicitud.
-
-    Mismo patrón de overlay que el resto de la app, y la fecha con el
-    Flatpickr del tema, como en Cupones, Pagos y Agenda.
-*@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -35,10 +28,6 @@
                         </div>
                     }
 
-                    @* Informativo, no bloqueante: avisa de que esa fecha ya
-                       tiene boda mientras se escribe, para no descubrirlo al
-                       darle a guardar. Quien impide guardar es el servicio,
-                       y solo si se intenta confirmar. *@
                     @if (_clash is { } clash && _blocksDate)
                     {
                         <div class="alert alert-warning py-2 fs-12 mb-3" role="status">
@@ -303,8 +292,6 @@
 
         _date = DateOnly.FromDateTime(dates[0].Date);
 
-        // OnChange es un Action, no un EventCallback: hay que volver al
-        // contexto del circuito a mano.
         _ = InvokeAsync(async () =>
         {
             await RefreshClashAsync();
@@ -315,12 +302,6 @@
     /// <summary>
     /// Al elegir «Boda» se marca el bloqueo de fecha solo.
     /// </summary>
-    /// <remarks>
-    /// Es lo que una boda significa aquí, y dejarlo a mano haría que la regla
-    /// de una por día dependiera de que alguien se acuerde del interruptor.
-    /// Al pasar a otro tipo se desmarca, porque una cena privada no reserva
-    /// el día en exclusiva.
-    /// </remarks>
     private async Task OnTypeChanged(ChangeEventArgs e)
     {
         if (!Enum.TryParse<PrivateEventType>(e.Value?.ToString(), out var type))
@@ -365,9 +346,6 @@
     private void OnCoordinatorChanged(ChangeEventArgs e) =>
         _coordinatorId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null;
 
-    // Como métodos y no como lambdas en el atributo: el texto vacío al que
-    // caen se escribe "" en C#, y dentro de un atributo Razor delimitado por
-    // comillas eso no hay forma de escribirlo sin pelearse con el escapado.
     private void OnTitleInput(ChangeEventArgs e) => _title = Text(e);
 
     private void OnClientNameInput(ChangeEventArgs e) => _clientName = Text(e);

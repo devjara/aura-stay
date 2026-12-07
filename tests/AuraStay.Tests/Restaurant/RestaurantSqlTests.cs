@@ -23,16 +23,10 @@ namespace AuraStay.Tests.Restaurant;
 /// <summary>
 /// La carta y la agenda de mesas contra SQL Server.
 /// </summary>
-/// <remarks>
-/// Cada prueba da de alta su propio restaurante con un nombre único: la base
-/// es compartida y los cuatro de la semilla los usan otras pruebas.
-/// </remarks>
 [Collection(SqlCollection.Name)]
 public sealed class RestaurantSqlTests(SqlTestDatabase database)
 {
     private static readonly DayOfWeek[] EveryDay = [.. Enum.GetValues<DayOfWeek>()];
-
-    // ───────────────────────────── carta ─────────────────────────────
 
     /// <summary>La semilla deja los cuatro restaurantes y su carta completa.</summary>
     [Fact]
@@ -177,8 +171,6 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         Assert.True((await db.Dishes.SingleAsync(d => d.Id == RestaurantSeed.Dishes[0].Id)).IsAvailableToday);
     }
 
-    // ───────────────────────────── mesas ─────────────────────────────
-
     /// <summary>
     /// El cupo del turno manda: lo que no cabe se rechaza con lo que queda, y
     /// una cancelación libera los lugares.
@@ -222,8 +214,6 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         Assert.Contains("no abre", error);
     }
 
-    // ───────────────────────── atención al huésped ─────────────────────────
-
     /// <summary>
     /// El portal pide de la carta de la base y del catálogo propio de
     /// servicios: un platillo agotado no aparece, y los servicios ya no salen
@@ -251,8 +241,6 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         Assert.All(catalog.Where(x => x.Category != CareCategory.Food), x => Assert.StartsWith("service:", x.Key));
         Assert.DoesNotContain(catalog, x => x.Key.StartsWith("addon:") || x.Key.StartsWith("assist:"));
     }
-
-    // ───────────────────────────── carta pública ─────────────────────────────
 
     /// <summary>
     /// Lo que abre el QR: solo los platillos disponibles hoy, y nada si el
@@ -285,8 +273,6 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         Assert.Null(await reader.ReadAsync(Guid.NewGuid()));
     }
 
-    // ───────────────────────────── PDF de la carta ─────────────────────────────
-
     private static byte[] FakePdf(int size = 2048)
     {
         var bytes = new byte[size];
@@ -311,7 +297,6 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         var read = Assert.Single(await menu.VenuesAsync(), v => v.Id == venue.Id);
         Assert.StartsWith($"/menu/{venue.Id}/pdf?v=", read.MenuPdfUrl);
 
-        // La ficha se guarda con el modelo de antes de subir (sin PDF): no lo pisa.
         Assert.Null(await menu.SaveVenueAsync(venue with { CuisineType = "Otra cocina" }));
         Assert.NotNull(Assert.Single(await menu.VenuesAsync(), v => v.Id == venue.Id).MenuPdfUrl);
 
@@ -366,8 +351,6 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         Assert.False(await check.RestaurantMenuDocuments.AnyAsync(d => d.RestaurantId == venue.Id));
     }
 
-    // ───────────────────────────── apoyo ─────────────────────────────
-
     private static readonly DateOnly Tomorrow = DateOnly.FromDateTime(DateTime.Today).AddDays(1);
 
     private static Venue NewVenue(params VenueSchedule[] schedules) => new(
@@ -418,7 +401,6 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         new(new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = user } },
             new ServiceCollection().BuildServiceProvider(), NullLogger<PrincipalAccessor>.Instance);
 
-    // Admin y anónimo se resuelven sin base: no hace falta proveedor de servicios.
     private static AccessGrantCache Grants() =>
         new(new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), NullLogger<AccessGrantCache>.Instance);
 

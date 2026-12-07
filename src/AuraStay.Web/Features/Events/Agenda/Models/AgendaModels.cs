@@ -38,12 +38,6 @@ public sealed record ActivityRow(
     /// <summary>
     /// Cuándo cae respecto a hoy.
     /// </summary>
-    /// <remarks>
-    /// Recibe el día en vez de leer el reloj: la tabla, la tira de
-    /// indicadores y la semana se pintan en el mismo render, y si cada una
-    /// mirase la hora por su cuenta podrían caer a distinto lado de la
-    /// medianoche.
-    /// </remarks>
     public ActivityWhen When(DateOnly today) =>
         Date == today ? ActivityWhen.Today
         : Date > today ? ActivityWhen.Upcoming
@@ -104,16 +98,10 @@ public static class VisibilityText
 /// <summary>
 /// La semana que enseña el modo agenda.
 /// </summary>
-/// <remarks>
-/// Siempre de lunes a domingo, que es como se lee un cuadrante aquí, y no de
-/// domingo a sábado como haría <see cref="DayOfWeek"/> por defecto.
-/// </remarks>
 public readonly record struct AgendaWeek(DateOnly Monday)
 {
     public static AgendaWeek Of(DateOnly day)
     {
-        // DayOfWeek pone el domingo en 0; se desplaza para que el lunes sea 0
-        // y el domingo 6.
         var offset = ((int)day.DayOfWeek + 6) % 7;
 
         return new AgendaWeek(day.AddDays(-offset));
@@ -163,12 +151,6 @@ public sealed record AgendaFilter
     /// <summary>
     /// Si la actividad pasa el filtro.
     /// </summary>
-    /// <remarks>
-    /// Se decide en memoria. La agenda de un resort son decenas de filas al
-    /// mes, y traducir estos predicados a SQL obligaría a escribir dos veces
-    /// qué es «esta semana»: aquí y en la consulta. El día que discreparan,
-    /// la tabla y el cuadrante semanal enseñarían cosas distintas.
-    /// </remarks>
     public bool Matches(ActivityRow row, DateOnly today)
     {
         if (!InPeriod(row.Date, today))
@@ -219,11 +201,6 @@ public sealed record AgendaKpis(
     /// <summary>
     /// Cuenta sobre el catálogo entero, no sobre lo que el filtro deja ver.
     /// </summary>
-    /// <remarks>
-    /// «Próximos 7 días» va de hoy inclusive a hoy+6: siete días contando el
-    /// de hoy, que es lo que alguien espera de «la semana que viene» cuando
-    /// mira la agenda un martes.
-    /// </remarks>
     public static AgendaKpis From(IReadOnlyList<ActivityRow> all, DateOnly today)
     {
         var horizon = today.AddDays(6);

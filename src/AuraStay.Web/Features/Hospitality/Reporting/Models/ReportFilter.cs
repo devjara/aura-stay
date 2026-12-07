@@ -43,14 +43,6 @@ public static class ReportPeriodText
 /// <summary>
 /// Un tramo de noches, con los dos extremos dentro.
 /// </summary>
-/// <remarks>
-/// Inclusivo por los dos lados a propósito, al revés que el <c>CheckOut</c>
-/// de una reserva. Aquí los
-/// extremos no son días de calendario sino <b>noches</b>, y una noche se
-/// nombra por el día en que se duerme: el tramo «del 1 al 3» son tres noches,
-/// no dos. Es la misma unidad que guarda
-/// <c>BookingNightlyRate.StayDate</c>, que es de donde sale todo el reporte.
-/// </remarks>
 public readonly record struct DateRange(DateOnly From, DateOnly To)
 {
     /// <summary>Noches del tramo. Nunca negativo.</summary>
@@ -97,27 +89,12 @@ public sealed record ReportFilter
     /// <summary>
     /// Si hay algo que restablecer.
     /// </summary>
-    /// <remarks>
-    /// «Este mes» es el reposo y no cuenta, por lo mismo que en Pagos: si
-    /// contara, el botón de limpiar nacería encendido sin que nadie hubiera
-    /// tocado nada y dejaría de significar «hay un filtro puesto».
-    /// </remarks>
     public bool HasAnyFilter =>
         Period != ReportPeriod.ThisMonth || CategoryId is not null || Channel is not null;
 
     /// <summary>
     /// Traduce el periodo a noches concretas.
     /// </summary>
-    /// <remarks>
-    /// Ninguna ventana se asoma al futuro salvo la personalizada: «este mes»
-    /// termina hoy y no el día 31, porque un reporte que promediara con
-    /// noches que todavía no se han dormido daría una ocupación falsa a la
-    /// baja todos los días del mes menos el último.
-    ///
-    /// La personalizada sí deja mirar adelante: ahí el usuario escribe las
-    /// fechas, y pedir el puente de diciembre para ver cómo va la venta es
-    /// justo para lo que sirve.
-    /// </remarks>
     public DateRange Resolve(DateOnly today) => Period switch
     {
         ReportPeriod.Today => new DateRange(today, today),
@@ -130,11 +107,6 @@ public sealed record ReportFilter
 
         ReportPeriod.Last90Days => new DateRange(today.AddDays(-89), today),
 
-        // Al revés que las demás, puede apuntar al futuro. Si las fechas
-        // vienen cruzadas se enderezan en vez de devolver un tramo vacío:
-        // tecleando «hasta» antes que «desde» se pasa por ese estado un
-        // instante, y parpadear a cero mientras se escribe es peor que
-        // enseñar el tramo que el usuario claramente quiere decir.
         ReportPeriod.Custom => Straighten(CustomFrom ?? today, CustomTo ?? today),
 
         _ => new DateRange(today, today)
@@ -194,12 +166,6 @@ public static class ChannelText
     /// <summary>
     /// Si el canal cobra comisión.
     /// </summary>
-    /// <remarks>
-    /// Manual no es una OTA: es recepción tecleando, y no hay intermediario
-    /// que cobre. Cuenta como venta sin comisión, pero NO como venta directa
-    /// en el indicador: el mérito de la web es haber vendido sin que nadie
-    /// levantara el teléfono.
-    /// </remarks>
     public static bool ChargesCommission(this D.BookingSource source) =>
         source is D.BookingSource.BookingIcal or D.BookingSource.AirbnbIcal;
 }

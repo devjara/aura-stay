@@ -2,11 +2,6 @@ using AuraStay.Web.Common.Domain;
 
 namespace AuraStay.Web.Common.Persistence.Entities;
 
-// Entidades de los esquemas de módulo: `cms`, `events`, `restaurant` y
-// `notify`. Van juntas porque ninguna tiene todavía slice que la consuma; se
-// separarán en ficheros propios cuando esos módulos se construyan.
-
-// ─────────────────────────── cms ───────────────────────────
 
 /// <summary>Bloque de contenido de una página pública, por idioma.</summary>
 public class CmsSection
@@ -42,8 +37,6 @@ public class MediaAsset
     public Guid? UploadedByUserId { get; set; }
     public DateTime CreatedAtUtc { get; set; }
 }
-
-// ────────────────────────── events ──────────────────────────
 
 /// <summary>Agenda pública del resort: yoga, sunset DJ, cata.</summary>
 public class ResortActivity
@@ -88,21 +81,6 @@ public class PrivateEventInquiry
 }
 
 /// <summary>Un invitado con nombre de un evento privado.</summary>
-/// <remarks>
-/// <para>
-/// <b>La lista puede estar incompleta a propósito</b>, igual que la de
-/// acompañantes de una reserva. <c>EstimatedGuests</c> es lo que el cliente
-/// dijo al pedir presupuesto y sigue siendo lo que manda para el aforo y el
-/// menú; esta tabla son los nombres que han ido llegando, que en una boda
-/// aparecen con semanas de diferencia. De ahí el «12 de 90 capturados» de la
-/// ficha, y de ahí que <b>no</b> haya <c>CHECK</c> que ate el número de filas
-/// a la estimación: rompería el caso normal.
-/// </para>
-/// <para>
-/// Sin <c>PropertyId</c> y sin filtro global, como las otras hijas: solo se
-/// lee a través de su solicitud, que ya está filtrada.
-/// </para>
-/// </remarks>
 public class InquiryGuest
 {
     public Guid Id { get; set; }
@@ -119,19 +97,12 @@ public class InquiryGuest
     /// Lo que hay que tener en cuenta de esa persona: alergias, movilidad,
     /// con quién se sienta.
     /// </summary>
-    /// <remarks>
-    /// Texto libre y corto a propósito. Un catálogo cerrado de alergias se
-    /// queda corto el primer día, y lo que necesita el coordinador es poder
-    /// escribir «sin gluten, va en silla de ruedas» y que se lea.
-    /// </remarks>
     public string? Notes { get; set; }
 
     public int SortOrder { get; set; }
 
     public PrivateEventInquiry? Inquiry { get; set; }
 }
-
-// ──────────────────────── restaurant ────────────────────────
 
 /// <summary>Centro de consumo.</summary>
 public class Restaurant
@@ -171,11 +142,6 @@ public class RestaurantSchedule
 }
 
 /// <summary>Un platillo de la carta de un restaurante.</summary>
-/// <remarks>
-/// Lleva <c>PropertyId</c> aunque se alcance por el restaurante: los
-/// indicadores de la carta cuentan platillos de toda la propiedad sin pasar
-/// por uno, y el filtro global necesita la columna (sección 8.3).
-/// </remarks>
 public class Dish
 {
     public Guid Id { get; set; }
@@ -199,10 +165,6 @@ public class Dish
 }
 
 /// <summary>Una etiqueta de dieta o alérgeno de un platillo.</summary>
-/// <remarks>
-/// Tabla hija y no una máscara de bits: la solución ya tiene dos convenios de
-/// días incompatibles y no necesita un tercero de etiquetas.
-/// </remarks>
 public class DishDietTag
 {
     public Guid DishId { get; set; }
@@ -212,17 +174,6 @@ public class DishDietTag
 /// <summary>
 /// El PDF de la carta de un restaurante, guardado en la base.
 /// </summary>
-/// <remarks>
-/// <para>
-/// En la base y no en disco: la aplicación no tiene almacén de archivos, y
-/// un PDF en <c>wwwroot</c> no sobrevive a un despliegue ni se respalda con
-/// la base. Una carta pesa unos cientos de KB; el límite es 10 MB.
-/// </para>
-/// <para>
-/// Uno por restaurante: subir otro lo sustituye. Se sirve en
-/// <c>/menu/{id}/pdf</c>, sin sesión, igual que la carta pública.
-/// </para>
-/// </remarks>
 public class RestaurantMenuDocument
 {
     public Guid RestaurantId { get; set; }
@@ -256,8 +207,6 @@ public class RestaurantReservation
     public TableStatus Status { get; set; }
     public DateTime CreatedAtUtc { get; set; }
 }
-
-// ────────────────────────── notify ──────────────────────────
 
 /// <summary>Plantilla de mensaje por evento, canal e idioma.</summary>
 public class NotificationTemplate
@@ -305,13 +254,6 @@ public class Notification
     /// <summary>
     /// El folio legible del registro: <c>AUR-2026-0087</c>, <c>OP-0112</c>.
     /// </summary>
-    /// <remarks>
-    /// Añadido el 1 de diciembre de 2026 para el centro de notificaciones.
-    /// <see cref="RelatedEntityId"/> sirve para navegar pero no se puede
-    /// enseñar, y sacar el folio de él obligaría a saber en qué tabla buscar
-    /// según el tipo de evento. Es un <i>snapshot</i>: la alerta dice el folio
-    /// que tenía el registro cuando ocurrió.
-    /// </remarks>
     public string? ReferenceCode { get; set; }
 
     public NotifyStatus Status { get; set; }
@@ -323,13 +265,6 @@ public class Notification
 /// <summary>
 /// Qué canales tiene encendidos un evento en una propiedad.
 /// </summary>
-/// <remarks>
-/// Los eventos en sí no están en la base: son código
-/// (<c>NotificationCatalog</c>), porque solo existe un evento si algo del
-/// programa lo dispara. Sin fila para un evento valen los canales por defecto
-/// del catálogo; la fila aparece la primera vez que alguien toca un
-/// interruptor.
-/// </remarks>
 public class EventRule
 {
     public Guid Id { get; set; }
@@ -356,12 +291,6 @@ public class WebhookEndpoint
     /// <summary>
     /// El secreto de firma, <b>cifrado</b> con Data Protection.
     /// </summary>
-    /// <remarks>
-    /// Cifrado y no con hash, porque hay que poder recuperarlo para firmar
-    /// cada envío. Si las claves de Data Protection se pierden, el secreto
-    /// deja de poder leerse y hay que generar otro: es el precio de no tenerlo
-    /// en claro en una copia de seguridad.
-    /// </remarks>
     public string ProtectedSecret { get; set; } = "";
 
     public bool IsActive { get; set; } = true;
@@ -387,11 +316,6 @@ public class WebhookSubscription
 /// <summary>
 /// Un envío a un webhook, salga bien o mal.
 /// </summary>
-/// <remarks>
-/// <b>Sobrevive al endpoint.</b> Borrar un endpoint deja su historial con la FK
-/// en <c>null</c> y el nombre copiado en <see cref="EndpointName"/>: lo que se
-/// le mandó a n8n sigue siendo un hecho aunque el receptor ya no exista.
-/// </remarks>
 public class WebhookDelivery
 {
     public Guid Id { get; set; }

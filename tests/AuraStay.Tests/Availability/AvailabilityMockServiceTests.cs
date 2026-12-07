@@ -45,9 +45,6 @@ public class AvailabilityMockServiceTests
     [Fact]
     public async Task Within_a_row_no_bar_overlaps_another()
     {
-        // Es la garantía que sostiene toda la vista: una unidad no puede estar
-        // vendida dos veces, y si lo estuviera el calendario lo taparía
-        // pintando una barra encima de la otra.
         var (store, _) = Build();
 
         foreach (var size in new[] { WindowSize.Week, WindowSize.Fortnight, WindowSize.Month })
@@ -133,8 +130,6 @@ public class AvailabilityMockServiceTests
             Assert.NotEmpty(data.Rows);
             Assert.All(data.Rows, r => Assert.Equal(family, r.Family));
 
-            // El total de la columna baja con el filtro: si no, el porcentaje
-            // de ocupación estaría mintiendo sobre un inventario que no se ve.
             Assert.All(data.Days, d => Assert.Equal(data.Rows.Count, d.Total));
         }
     }
@@ -142,8 +137,6 @@ public class AvailabilityMockServiceTests
     [Fact]
     public async Task The_seed_leaves_one_maintenance_active_today()
     {
-        // Es lo que enciende el punto rojo junto al nombre de la unidad. Sin
-        // un caso en los datos de prueba, ese detalle no se vería nunca.
         var (store, _) = Build();
         var data = await store.BuildChartAsync(Window(store));
 
@@ -187,7 +180,6 @@ public class AvailabilityMockServiceTests
     [Fact]
     public async Task Checking_in_the_day_another_checks_out_is_no_conflict()
     {
-        // Mismo criterio que las medias celdas: [a,b) y [b,c) no se solapan.
         var (store, bookings) = Build();
 
         var victim = (await bookings.QueryAsync(new BookingFilter
@@ -208,7 +200,6 @@ public class AvailabilityMockServiceTests
     {
         var (store, _) = Build();
 
-        // Un hueco lejano: con el seed a 75 días vista, el día 200 está libre.
         var from = store.Today.AddDays(200);
         var to = from.AddDays(3);
         var unit = store.Units[0].Name;
@@ -238,8 +229,8 @@ public class AvailabilityMockServiceTests
     }
 
     [Theory]
-    [InlineData(0)]      // mismo día: cero noches
-    [InlineData(-2)]     // al revés
+    [InlineData(0)]
+    [InlineData(-2)]
     public async Task An_invalid_range_creates_no_block(int dayOffset)
     {
         var (store, _) = Build();
@@ -270,8 +261,6 @@ public class AvailabilityMockServiceTests
             .Distinct()
             .Count();
 
-        // Libres + vendidas no tiene que sumar el total (hay bloqueos y
-        // retenciones), pero libres nunca puede pasar de lo que queda.
         Assert.InRange(data.Summary.FreeToday, 0, store.Units.Count - sold);
     }
 
@@ -289,8 +278,6 @@ public class AvailabilityMockServiceTests
     [Fact]
     public async Task Booking_bars_point_at_a_booking_that_exists()
     {
-        // El clic en una barra abre el detalle buscando por SourceId: si el id
-        // no resolviera, el panel se abriría vacío.
         var (store, bookings) = Build();
         var data = await store.BuildChartAsync(Window(store, WindowSize.Month));
 
@@ -320,8 +307,6 @@ public class AvailabilityMockServiceTests
         Assert.Equal(new DateOnly(2026, 12, 1), filter.Shift(1).Anchor);
         Assert.Equal(new DateOnly(2026, 11, 17), filter.Shift(-1).Anchor);
 
-        // El último día visible y el fin exclusivo no son lo mismo, y
-        // confundirlos deja fuera una columna.
         Assert.Equal(new DateOnly(2026, 11, 30), filter.LastDay);
         Assert.Equal(new DateOnly(2026, 12, 1), filter.EndExclusive);
     }

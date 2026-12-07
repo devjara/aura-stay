@@ -6,28 +6,6 @@ namespace AuraStay.Web.Features.Luggage.Storage.Services;
 /// <summary>
 /// Almacén en memoria del guardaequipaje.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Aquí no hay tabla todavía, y es distinto de las otras maquetas.</b> Se
-/// comprobó en <c>staydatabase.md</c> antes de escribir una línea, que es la
-/// regla del proyecto: el modelo tiene los esquemas <c>auth</c>, <c>core</c>,
-/// <c>cms</c>, <c>events</c> y <c>restaurant</c>, y <b>ninguno</b> guarda
-/// equipaje. No existe <c>ops.LuggageTickets</c> ni nada parecido. Las mesas
-/// de restaurante sí tenían su tabla vacía esperando; esto no, así que lo que
-/// falta para conectarlo es una <b>migración</b> y no una semilla.
-/// </para>
-/// <para>
-/// Lo que haría falta: una tabla de folios, otra de piezas con su tag y su
-/// marca de verificación, otra del pool de tags físicos y otra de bodegas. Las
-/// piezas aparte y no en una columna JSON, porque la verificación es pieza por
-/// pieza y es lo que esta pantalla consulta y escribe todo el rato.
-/// </para>
-/// <para>
-/// <b>El reloj se inyecta como una propiedad.</b> Las horas de ingreso se
-/// siembran relativas a <see cref="Now"/> y no fijas, para que la demo no
-/// amanezca con todos los folios de ayer y el indicador de olvidados en rojo.
-/// </para>
-/// </remarks>
 public sealed class LuggageMockService
 {
     /// <summary>Cuántos tags físicos se grabaron para el mostrador.</summary>
@@ -39,11 +17,6 @@ public sealed class LuggageMockService
     /// <summary>
     /// Los tags tomados, y por qué folio.
     /// </summary>
-    /// <remarks>
-    /// Se deriva de los folios en cada consulta en vez de guardarse: un tag
-    /// marcado «en uso» cuyo folio ya se entregó es un tag perdido del
-    /// inventario, y con cuarenta tags físicos eso se nota en una semana.
-    /// </remarks>
     private IReadOnlyDictionary<string, string> TakenTags =>
         _tickets
             .Where(t => !t.IsDelivered)
@@ -55,11 +28,6 @@ public sealed class LuggageMockService
     public DateTime Now => DateTime.Now;
 
     /// <summary>El lector NFC del mostrador está escuchando.</summary>
-    /// <remarks>
-    /// Vive en el servicio y no en la página porque sobrevive a la navegación:
-    /// quien pausa el lector para mover una caja no espera encontrárselo
-    /// escuchando al volver de Objetos perdidos.
-    /// </remarks>
     public bool NfcListening { get; private set; } = true;
 
     /// <summary>La impresora térmica responde y tiene papel.</summary>
@@ -81,8 +49,6 @@ public sealed class LuggageMockService
 
         _tickets = [.. Seed(now)];
     }
-
-    // ──────────────────────────────── lectura ────────────────────────────────
 
     public Task<IReadOnlyList<RackOption>> RacksAsync() =>
         Task.FromResult<IReadOnlyList<RackOption>>(_racks);
@@ -112,8 +78,6 @@ public sealed class LuggageMockService
         if (filter.Search is { Length: > 0 } term)
             rows = rows.Where(t => MatchesSearch(t, term));
 
-        // Lo más reciente arriba, salvo los olvidados, que suben: un folio de
-        // hace dos días es justo el que nadie va a buscar por su cuenta.
         var ordered = rows
             .OrderByDescending(t => t.IsOverdue(now))
             .ThenByDescending(t => t.ReceivedAt);
@@ -124,10 +88,6 @@ public sealed class LuggageMockService
     /// <summary>
     /// Busca por folio, huésped, reserva, unidad, pulsera o código de tag.
     /// </summary>
-    /// <remarks>
-    /// El tag entra en la búsqueda a propósito: en el mostrador lo que se
-    /// tiene en la mano es la maleta, no el nombre de quien la dejó.
-    /// </remarks>
     private static bool MatchesSearch(StorageTicket ticket, string term)
     {
         const StringComparison Ci = StringComparison.OrdinalIgnoreCase;
@@ -198,10 +158,6 @@ public sealed class LuggageMockService
     /// <summary>
     /// El siguiente tag sin dueño, contando los que el modal ya apartó.
     /// </summary>
-    /// <param name="alsoTaken">
-    /// Tags que el modal abierto ya puso en su lista pero que todavía no se
-    /// han guardado. Sin esto, dos taps seguidos devolverían el mismo tag.
-    /// </param>
     public string? NextFreeTag(IEnumerable<string>? alsoTaken = null)
     {
         var taken = new HashSet<string>(TakenTags.Keys, StringComparer.OrdinalIgnoreCase);
@@ -228,25 +184,15 @@ public sealed class LuggageMockService
 
     public StorageTicket? Ticket(Guid id) => _tickets.FirstOrDefault(t => t.Id == id);
 
-    // ──────────────────────────────── hardware ───────────────────────────────
-
     /// <summary>Alterna el lector entre escuchando y pausado.</summary>
     public void ToggleNfc() => NfcListening = !NfcListening;
 
     /// <summary>Anota lo último leído, para que la consola lo enseñe.</summary>
     public void NoteRead(string tag) => LastRead = tag;
 
-    // ──────────────────────────────── escritura ──────────────────────────────
-
     /// <summary>
     /// Da de alta un resguardo.
     /// </summary>
-    /// <returns>El error que impide guardarlo, o nada si entró.</returns>
-    /// <remarks>
-    /// Valida aquí y no solo en el modal porque el pool es compartido: entre
-    /// que el modal se abrió y se guarda, otro mostrador pudo haberse llevado
-    /// el tag.
-    /// </remarks>
     public Task<string?> CreateAsync(StorageTicket draft)
     {
         if (draft.PieceCount == 0)
@@ -278,7 +224,6 @@ public sealed class LuggageMockService
     /// <summary>
     /// Marca una pieza como verificada al leer su tag.
     /// </summary>
-    /// <returns>La pieza que se acaba de verificar, o nada si el tag no es de este folio.</returns>
     public StoragePiece? VerifyPiece(Guid ticketId, string tag)
     {
         var index = _tickets.FindIndex(t => t.Id == ticketId);
@@ -323,10 +268,6 @@ public sealed class LuggageMockService
     /// <summary>
     /// Cierra el folio y devuelve sus tags al pool.
     /// </summary>
-    /// <param name="reason">
-    /// Obligatorio solo si falta alguna pieza: es la excepción autorizada, y
-    /// sin motivo escrito no hay a quién preguntarle mañana.
-    /// </param>
     public Task<string?> DeliverAsync(Guid ticketId, string? reason = null)
     {
         var index = _tickets.FindIndex(t => t.Id == ticketId);
@@ -363,23 +304,15 @@ public sealed class LuggageMockService
         return $"EQ-{highest + 1:0000}";
     }
 
-    // ──────────────────────────────── semilla ────────────────────────────────
-
     /// <summary>
     /// Los folios de ejemplo del mostrador.
     /// </summary>
-    /// <remarks>
-    /// Cubre a propósito los cuatro casos que esta pantalla tiene que saber
-    /// pintar: el folio grande de seis piezas con frágil, uno a medio
-    /// entregar, uno ya cerrado y uno olvidado de ayer.
-    /// </remarks>
     private IEnumerable<StorageTicket> Seed(DateTime now)
     {
         var principal = _racks[0].Id;
         var bellDesk = _racks[1].Id;
         var fragile = _racks[2].Id;
 
-        // El folio destacado: seis piezas, cuatro maletas y dos bolsas.
         yield return new StorageTicket(
             Guid.Parse("b1000000-0000-0000-0000-000000000001"),
             "EQ-0048",
@@ -402,7 +335,6 @@ public sealed class LuggageMockService
             WristbandId = "W-204"
         };
 
-        // A medio entregar: dos de cuatro verificadas.
         yield return new StorageTicket(
             Guid.Parse("b1000000-0000-0000-0000-000000000002"),
             "EQ-0047",
@@ -428,7 +360,6 @@ public sealed class LuggageMockService
             UnitName = "Cabaña Dunas"
         };
 
-        // Frágil en el cuarto VIP, sin reserva vinculada.
         yield return new StorageTicket(
             Guid.Parse("b1000000-0000-0000-0000-000000000003"),
             "EQ-0046",
@@ -444,7 +375,6 @@ public sealed class LuggageMockService
             Phone = "+39 02 1234 5678"
         };
 
-        // Olvidado: lleva más de un día y nadie ha venido.
         yield return new StorageTicket(
             Guid.Parse("b1000000-0000-0000-0000-000000000004"),
             "EQ-0042",
@@ -462,7 +392,6 @@ public sealed class LuggageMockService
             UnitName = "Loft Salina"
         };
 
-        // Ya entregado hoy: sus tags volvieron al pool.
         yield return new StorageTicket(
             Guid.Parse("b1000000-0000-0000-0000-000000000005"),
             "EQ-0045",

@@ -1,14 +1,6 @@
 @using AuraStay.Web.Common.Domain
 @using AuraStay.Web.Common.Ui
 
-@*
-    Detalle de una solicitud: lo que se mira al contestarle al cliente.
-
-    Cambia estado y coordinador en el sitio, sin pasar por el formulario
-    completo, porque es lo que de verdad se hace a diario con un lead. El
-    resto de campos se leen aquí y se editan en el otro modal.
-*@
-
 @if (_overlay.IsMounted && Row is { } row)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -47,8 +39,6 @@
                         </div>
                     }
 
-                    @* Aviso en vivo: se ve antes de intentar confirmar, no
-                       después de que el guardado lo rechace. *@
                     @if (Clash is { } clash && row.Status != InquiryStatus.Confirmed)
                     {
                         <div class="alert alert-warning py-2 fs-12 mb-3" role="status">
@@ -85,7 +75,6 @@
                             </select>
                         </div>
 
-                        @* ── El evento ── *@
                         <div class="col-12">
                             <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2 mt-2">Evento</h6>
                             <div class="card custom-card shadow-none border mb-0">
@@ -130,17 +119,6 @@
                             </div>
                         </div>
 
-                        @* ── Contacto ──
-                           Era cuatro líneas seguidas sin aire —nombre, correo y
-                           teléfono apilados a `fs-12`— y ninguna se podía usar:
-                           el correo y el teléfono eran texto, así que escribirle
-                           al cliente pasaba por seleccionar y copiar.
-
-                           Ahora es la misma ficha que el panel de Reservaciones:
-                           avatar, nombre, y cada vía de contacto en su propia
-                           fila con su acción al final. Es lo que se mira
-                           mientras se contesta, así que es lo que menos puede
-                           estar amontonado. *@
                         <div class="col-12">
                             <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2 mt-2">Contacto</h6>
                             <div class="card custom-card shadow-none border mb-0">
@@ -177,13 +155,6 @@
                                                 <i class="ti ti-phone text-muted"></i>
                                                 <span class="fs-12 flex-fill">@phone</span>
 
-                                                @* Sin los dígitos completos el
-                                                   enlace de wa.me no lleva a
-                                                   ningún sitio, así que se
-                                                   deshabilita en vez de ofrecer
-                                                   uno roto. Lo decide el mismo
-                                                   `PhoneForWhatsApp` que usan
-                                                   Reservaciones y Propiedad. *@
                                                 @if (row.WhatsAppDigits is { Length: > 0 } digits)
                                                 {
                                                     <a class="btn btn-sm btn-icon btn-success-light flex-shrink-0"
@@ -219,7 +190,6 @@
                             </div>
                         </div>
 
-                        @* ── Notas ── *@
                         <div class="col-12">
                             <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2 mt-2">
                                 Notas y visión del cliente
@@ -251,9 +221,6 @@
                             <i class="ti ti-brand-whatsapp me-1"></i>@(_copied ? "Copiado ✓" : "Copiar resumen")
                         </button>
 
-                        @* Solo con la fecha ya reservada: antes de confirmar
-                           no hay nada que bloquear, y el botón prometería un
-                           salto que no lleva a ninguna parte útil. *@
                         @if (row.Status == InquiryStatus.Confirmed)
                         {
                             <button type="button" class="btn btn-light btn-sm"
@@ -385,16 +352,9 @@
         _busy = false;
     }
 
-    // ───────────────────── Enlaces de contacto ─────────────────────
-
     /// <summary>
     /// Correo con el asunto ya puesto.
     /// </summary>
-    /// <remarks>
-    /// El asunto lleva el título de la solicitud porque el cliente que pidió
-    /// presupuesto para una boda y otro para una cena de empresa reciben el
-    /// mismo correo si no se dice de qué va.
-    /// </remarks>
     private static string MailtoLink(InquiryRow row)
     {
         var subject = Uri.EscapeDataString($"AuraStay · {row.Title}");
@@ -402,11 +362,6 @@
     }
 
     /// <summary>Mensaje de arranque, sin prometer importes ni fechas firmes.</summary>
-    /// <remarks>
-    /// Dice «sobre su solicitud» y no «su evento confirmado» a propósito: el
-    /// lead puede estar en Nueva, y el resumen que se copia al portapapeles ya
-    /// tiene cuidado de lo mismo.
-    /// </remarks>
     private static string WhatsAppLink(string digits, InquiryRow row)
     {
         var message = $"Hola {row.ClientName}, le escribimos de AuraStay sobre su solicitud "

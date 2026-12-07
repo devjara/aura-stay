@@ -7,10 +7,6 @@ namespace AuraStay.Tests.Reporting;
 /// <summary>
 /// Reglas puras de Metas del personal: estado, avance, ponderación y validación.
 /// </summary>
-/// <remarks>
-/// Lo que toca la base —duplicados, versiones, plantillas, notas— está en
-/// <see cref="StaffGoalStoreSqlTests"/>.
-/// </remarks>
 public sealed class TeamGoalsTests
 {
     private static readonly DateOnly Month = new(2026, 12, 1);

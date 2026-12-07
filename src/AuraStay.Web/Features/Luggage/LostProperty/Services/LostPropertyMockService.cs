@@ -5,13 +5,6 @@ namespace AuraStay.Web.Features.Luggage.LostProperty.Services;
 /// <summary>
 /// Los objetos de muestra con los que nació la pantalla.
 /// </summary>
-/// <remarks>
-/// Ya no la sirve: la pantalla lee de <see cref="LostPropertyService"/>. Sigue
-/// existiendo como <b>fuente de la semilla</b> —<c>DatabaseSeeder</c> la
-/// construye con <c>new</c>— y como banco de pruebas. Las reglas no están
-/// aquí sino en <see cref="LostPropertyRules"/>, compartidas con el servicio
-/// real, para que las pruebas de este mock cubran también lo que se ejecuta.
-/// </remarks>
 public sealed class LostPropertyMockService
 {
     private readonly List<LostPropertyCard> _items = [];

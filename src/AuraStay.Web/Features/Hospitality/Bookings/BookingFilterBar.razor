@@ -1,13 +1,10 @@
 @using FlatpickrBlazor
 @using FlatpickrBlazor.Components
 
-@* Barra de filtros. No guarda estado propio: lee el filtro del padre y emite uno nuevo. *@
-
 <div class="card custom-card mb-3">
     <div class="card-body py-3">
         <div class="row g-2 align-items-center">
 
-            <!-- Buscador -->
             <div class="col-xl-3 col-lg-4 col-md-6">
                 <SearchField Placeholder="Código, huésped o correo"
                              AriaLabel="Buscar reservas"
@@ -15,7 +12,6 @@
                              ValueChanged="OnSearchChanged" />
             </div>
 
-            <!-- Rango de fechas -->
             <div class="col-xl-2 col-lg-3 col-md-6">
                 <select class="form-select" aria-label="Rango de fechas"
                         value="@Filter.Preset"
@@ -29,8 +25,6 @@
 
             @if (Filter.Preset == DateRangePreset.Custom)
             {
-                @* Un solo control de rango: el tema ya trae Flatpickr y evita
-                   el datepicker nativo, que cambia de aspecto en cada navegador. *@
                 <div class="col-xl-3 col-lg-4 col-md-6">
                     <div class="input-group">
                         <span class="input-group-text bg-transparent text-muted">
@@ -44,7 +38,6 @@
                 </div>
             }
 
-            <!-- Estado -->
             <div class="col-xl-2 col-lg-3 col-md-6">
                 <select class="form-select" aria-label="Estado"
                         value="@(Filter.Status?.ToString() ?? AllValue)"
@@ -57,7 +50,6 @@
                 </select>
             </div>
 
-            <!-- Origen -->
             <div class="col-xl-2 col-lg-3 col-md-6">
                 <select class="form-select" aria-label="Origen"
                         value="@(Filter.Source?.ToString() ?? AllValue)"
@@ -70,7 +62,6 @@
                 </select>
             </div>
 
-            <!-- Unidad -->
             <div class="col-xl-2 col-lg-3 col-md-6">
                 <select class="form-select" aria-label="Unidad"
                         value="@(Filter.UnitName ?? AllValue)"
@@ -120,9 +111,6 @@
     {
         var isCustom = Filter.Preset == DateRangePreset.Custom;
 
-        // Las opciones se arman solo al entrar en "Personalizado". Flatpickr las
-        // lee al inicializarse, así que rehacerlas en cada render no cambiaría
-        // nada en pantalla y sí generaría diffs de parámetros inútiles.
         if (isCustom && !_wasCustom)
         {
             _rangeOptions = new FlatpickrOptions
@@ -151,7 +139,6 @@
 
     private Task EmitAsync(BookingFilter next) => FilterChanged.InvokeAsync(next);
 
-    // El campo ya entrega el texto saneado; aquí solo se propaga el filtro.
     private Task OnSearchChanged(string? search) =>
         EmitAsync(Filter with { Search = search });
 
@@ -160,8 +147,6 @@
         if (!Enum.TryParse<DateRangePreset>(e.Value?.ToString(), out var preset))
             return Task.CompletedTask;
 
-        // Al entrar en "Personalizado" se precargan unas fechas razonables
-        // para que la tabla no quede vacía mientras el usuario elige.
         var next = Filter with { Preset = preset };
         if (preset == DateRangePreset.Custom && Filter.CustomFrom is null && Filter.CustomTo is null)
         {
@@ -191,8 +176,6 @@
             CustomTo = DateOnly.FromDateTime(dates[1].Date)
         };
 
-        // OnChange es un Action, no un EventCallback: hay que volver al
-        // contexto del circuito a mano para emitir y redibujar.
         _ = InvokeAsync(async () =>
         {
             await EmitAsync(next);

@@ -8,37 +8,36 @@ namespace AuraStay.Tests.Common;
 public class PhoneSanitizingTests
 {
     [Theory]
-    [InlineData("5512345678", "5512345678")]              // ya limpio
-    [InlineData("55 1234 5678", "5512345678")]            // con espacios
-    [InlineData("(55) 1234-5678", "5512345678")]          // con paréntesis y guion
-    [InlineData("+52 55 1234 5678", "5512345678")]        // lada internacional
-    [InlineData("+521 55 1234 5678", "5512345678")]       // el 1 de móvil heredado
-    [InlineData("52 55 1234 5678", "5512345678")]         // lada sin el +
-    [InlineData("tel: 55-1234-5678 ext", "5512345678")]   // con letras pegadas
+    [InlineData("5512345678", "5512345678")]
+    [InlineData("55 1234 5678", "5512345678")]
+    [InlineData("(55) 1234-5678", "5512345678")]
+    [InlineData("+52 55 1234 5678", "5512345678")]
+    [InlineData("+521 55 1234 5678", "5512345678")]
+    [InlineData("52 55 1234 5678", "5512345678")]
+    [InlineData("tel: 55-1234-5678 ext", "5512345678")]
     [InlineData("55.1234.5678", "5512345678")]
     public void Phone_keeps_the_ten_digits(string raw, string expected) =>
         Assert.Equal(expected, InputSanitizer.Phone(raw));
 
     [Theory]
-    [InlineData("ABCDEFGHIJ", "")]                        // solo letras: no queda nada
+    [InlineData("ABCDEFGHIJ", "")]
     [InlineData("!!!@#$%^&*()", "")]
     [InlineData("", "")]
     [InlineData(null, "")]
-    [InlineData("551234", "551234")]                      // incompleto, se respeta
+    [InlineData("551234", "551234")]
     public void Phone_invents_no_digits(string? raw, string expected) =>
         Assert.Equal(expected, InputSanitizer.Phone(raw));
 
     [Fact]
     public void Phone_trims_the_excess()
     {
-        // Sin prefijo reconocible se corta por los 10 primeros dígitos.
         Assert.Equal("2345678901", InputSanitizer.Phone("23456789012345"));
     }
 
     [Theory]
     [InlineData("5512345678", "55 1234 5678")]
     [InlineData("+52 55 1234 5678", "55 1234 5678")]
-    [InlineData("551234", "551234")]                      // incompleto: sin separadores inventados
+    [InlineData("551234", "551234")]
     public void FormatPhone_groups_only_when_complete(string raw, string expected) =>
         Assert.Equal(expected, InputSanitizer.FormatPhone(raw));
 
@@ -76,7 +75,6 @@ public class TextSanitizingTests
     [Fact]
     public void Text_strips_invisibles_and_control_characters()
     {
-        // Espacio de ancho cero, anulación bidi y un carácter de control.
         var raw = "Ana​María‮\u0007";
 
         Assert.Equal("AnaMaría", InputSanitizer.Text(raw));
@@ -85,8 +83,6 @@ public class TextSanitizingTests
     [Fact]
     public void Text_does_not_mangle_legitimate_text()
     {
-        // No quitamos HTML: Blazor ya escapa al renderizar, y hacerlo aquí
-        // rompería textos válidos.
         Assert.Equal("5 < 10 & 20 > 15", InputSanitizer.Text("5 < 10 & 20 > 15"));
         Assert.Equal("Habitación nº 3 — piso 2", InputSanitizer.Text("Habitación nº 3 — piso 2"));
     }
@@ -119,7 +115,7 @@ public class PersonNameSanitizingTests
     [Theory]
     [InlineData("Ana123", "Ana")]
     [InlineData("Ana <script>", "Ana script")]
-    [InlineData("Ana@correo.com", "Anacorreo.com")]   // el punto es válido en un nombre ("Jr.")
+    [InlineData("Ana@correo.com", "Anacorreo.com")]
     [InlineData("Ana 😀", "Ana")]
     [InlineData("#$%&/()", null)]
     public void PersonName_strips_what_is_not_a_name(string raw, string? expected) =>
@@ -156,7 +152,7 @@ public class ValidationAttributeTests
     [InlineData("+52 55 1234 5678", true)]
     [InlineData("551234567", false)]
     [InlineData("cinco cinco", false)]
-    [InlineData("", true)]              // vacío lo decide [Required]
+    [InlineData("", true)]
     [InlineData(null, true)]
     public void PhoneNumber_validates_ten_digits(string? value, bool expected) =>
         Assert.Equal(expected, new PhoneNumberAttribute().IsValid(value));
@@ -164,10 +160,10 @@ public class ValidationAttributeTests
     [Theory]
     [InlineData("ana@example.com", true)]
     [InlineData("ana.ruiz+hotel@sub.example.com.mx", true)]
-    [InlineData("ana@example", false)]          // dominio sin punto
-    [InlineData("ana@@example.com", false)]     // dos arrobas
-    [InlineData("@example.com", false)]         // sin parte local
-    [InlineData("ana@example.c", false)]        // TLD de una letra
+    [InlineData("ana@example", false)]
+    [InlineData("ana@@example.com", false)]
+    [InlineData("@example.com", false)]
+    [InlineData("ana@example.c", false)]
     [InlineData("ana..ruiz@example.com", false)]
     [InlineData("", true)]
     public void Email_is_stricter_than_the_DataAnnotations_one(string? value, bool expected) =>
@@ -175,8 +171,8 @@ public class ValidationAttributeTests
 
     [Theory]
     [InlineData("María José", true)]
-    [InlineData("A", false)]                    // por debajo del mínimo
-    [InlineData("Ana123", false)]               // el saneado lo cambiaría
+    [InlineData("A", false)]
+    [InlineData("Ana123", false)]
     [InlineData("Ana <b>", false)]
     [InlineData("", true)]
     public void PersonName_rejects_what_would_need_sanitising(string? value, bool expected) =>
@@ -193,18 +189,17 @@ public class InternationalPhoneTests
     [Fact]
     public void Each_country_imposes_its_own_length()
     {
-        Assert.True(InputSanitizer.IsCompletePhone("5512345678", Mx));   // 10
-        Assert.False(InputSanitizer.IsCompletePhone("551234567", Mx));   // 9
+        Assert.True(InputSanitizer.IsCompletePhone("5512345678", Mx));
+        Assert.False(InputSanitizer.IsCompletePhone("551234567", Mx));
 
-        Assert.True(InputSanitizer.IsCompletePhone("3055550123", Us));   // 10
-        Assert.True(InputSanitizer.IsCompletePhone("612345678", Es));    // 9
-        Assert.False(InputSanitizer.IsCompletePhone("61234567", Es));    // 8
+        Assert.True(InputSanitizer.IsCompletePhone("3055550123", Us));
+        Assert.True(InputSanitizer.IsCompletePhone("612345678", Es));
+        Assert.False(InputSanitizer.IsCompletePhone("61234567", Es));
     }
 
     [Fact]
     public void A_number_valid_in_one_country_may_not_be_in_another()
     {
-        // 9 dígitos: bien en España, corto en México.
         Assert.True(InputSanitizer.IsCompletePhone("612345678", Es));
         Assert.False(InputSanitizer.IsCompletePhone("612345678", Mx));
     }
@@ -213,7 +208,7 @@ public class InternationalPhoneTests
     [InlineData("MX", "+52 55 1234 5678", "5512345678")]
     [InlineData("US", "+1 305 555 0123", "3055550123")]
     [InlineData("ES", "+34 612 345 678", "612345678")]
-    [InlineData("MX", "+521 55 1234 5678", "5512345678")]   // el 1 heredado
+    [InlineData("MX", "+521 55 1234 5678", "5512345678")]
     public void The_dialling_code_is_stripped_when_pasted_inside(string iso, string raw, string expected) =>
         Assert.Equal(expected, InputSanitizer.Phone(raw, PhoneCountries.Find(iso)));
 
@@ -235,7 +230,6 @@ public class InternationalPhoneTests
     [Fact]
     public void The_wildcard_country_produces_no_links()
     {
-        // Sin lada no se puede armar un número internacional.
         Assert.True(InputSanitizer.IsCompletePhone("123456789", Other));
         Assert.Equal("", InputSanitizer.PhoneE164("123456789", Other));
         Assert.Equal("", InputSanitizer.PhoneForWhatsApp("123456789", Other));
@@ -258,7 +252,6 @@ public class InternationalPhoneTests
 
             var total = country.GroupSizes.Sum();
 
-            // Si no cuadra, FormatPhone nunca agruparía y el formato sería ruido.
             Assert.True(
                 total >= country.MinDigits && total <= country.MaxDigits,
                 $"{country.Iso}: la agrupación suma {total}, fuera de {country.DigitsHint}.");
@@ -310,7 +303,6 @@ public class EmailJunkTests
     {
         var cleaned = InputSanitizer.Email(Junk);
 
-        // Solo quedan los caracteres de la lista blanca y una sola arroba.
         Assert.Equal("@8", cleaned);
         Assert.DoesNotContain('$', cleaned!);
         Assert.DoesNotContain('%', cleaned!);
@@ -322,9 +314,9 @@ public class EmailJunkTests
         Assert.False(new EmailAttribute().IsValid(Junk));
 
     [Theory]
-    [InlineData("ana$ruiz@example.com")]     // símbolo fuera de la lista blanca
-    [InlineData("ana@@example.com")]         // dos arrobas
-    [InlineData("ana ruiz@example.com")]     // espacio en medio
+    [InlineData("ana$ruiz@example.com")]
+    [InlineData("ana@@example.com")]
+    [InlineData("ana ruiz@example.com")]
     [InlineData("ana<script>@example.com")]
     public void An_email_that_would_need_sanitising_is_rejected(string value) =>
         Assert.False(new EmailAttribute().IsValid(value));
@@ -333,7 +325,7 @@ public class EmailJunkTests
     [InlineData("ana.ruiz@example.com")]
     [InlineData("ana+hotel@sub.example.com.mx")]
     [InlineData("ana_ruiz-99@example.co")]
-    [InlineData("Ana.Ruiz@Example.COM")]     // las mayúsculas sí se perdonan
+    [InlineData("Ana.Ruiz@Example.COM")]
     public void A_normal_email_passes(string value) =>
         Assert.True(new EmailAttribute().IsValid(value));
 }
@@ -343,19 +335,18 @@ public class MexicanGroupingTests
     private static PhoneCountry Mx => PhoneCountries.Find("MX");
 
     [Theory]
-    [InlineData("5512345678", "55 1234 5678")]   // CDMX, lada de 2
-    [InlineData("5612345678", "56 1234 5678")]   // CDMX
-    [InlineData("8112345678", "81 1234 5678")]   // Monterrey
-    [InlineData("3312345678", "33 1234 5678")]   // Guadalajara
-    [InlineData("9981234567", "998 123 4567")]   // Cancún, lada de 3
-    [InlineData("2400028511", "240 002 8511")]   // el caso que salía partido mal
+    [InlineData("5512345678", "55 1234 5678")]
+    [InlineData("5612345678", "56 1234 5678")]
+    [InlineData("8112345678", "81 1234 5678")]
+    [InlineData("3312345678", "33 1234 5678")]
+    [InlineData("9981234567", "998 123 4567")]
+    [InlineData("2400028511", "240 002 8511")]
     public void Big_cities_group_differently_from_the_rest(string raw, string expected) =>
         Assert.Equal(expected, InputSanitizer.FormatPhone(raw, Mx));
 
     [Fact]
     public void Both_groupings_add_up_to_the_same_digits()
     {
-        // Si una de las dos no sumara 10, esos números saldrían sin formato.
         Assert.Equal(10, Mx.GroupSizes.Sum());
         Assert.Equal(10, Mx.AltGroupSizes.Sum());
     }

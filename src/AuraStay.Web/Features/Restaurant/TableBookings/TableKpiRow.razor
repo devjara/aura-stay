@@ -1,10 +1,3 @@
-@* Tira de 4 mini-KPIs, mismo molde que Reservaciones, Cupones, Extras y la
-   carta.
-
-   Hablan del día entero y no de lo que el filtro deja ver: un aforo que
-   cambiara al teclear en el buscador sería un recuento de la tabla, no del
-   comedor. *@
-
 <div class="row g-3 mb-3">
     @foreach (var card in _cards)
     {
@@ -58,9 +51,6 @@
                 "ti ti-users-group",
                 "bg-primary"),
 
-            // El subtexto en ámbar es el único de la tira que cambia de color:
-            // las pendientes son las que hay que llamar antes del servicio, y
-            // en gris se leen como un dato más.
             new("Reservas activas",
                 Kpis.ActiveBookings.ToString("N0"),
                 Kpis.PendingBookings > 0
@@ -78,8 +68,6 @@
                 "ti ti-armchair",
                 "bg-success"),
 
-            // Cocina y hostess leen este número antes del turno. Va en ámbar
-            // cuando hay algo que avisar, no cuando no lo hay.
             new("Alertas de dietas / alergias",
                 Kpis.DietaryAlerts.ToString("N0"),
                 Kpis.DietaryAlerts > 0

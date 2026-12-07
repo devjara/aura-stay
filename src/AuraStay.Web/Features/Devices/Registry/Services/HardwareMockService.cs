@@ -8,11 +8,6 @@ namespace AuraStay.Web.Features.Devices.Registry.Services;
 /// <summary>
 /// El inventario con el que nació la pantalla; no accede a periféricos, red ni persistencia.
 /// </summary>
-/// <remarks>
-/// Ya no la sirve: la pantalla lee de <see cref="HardwareService"/>. Sigue como
-/// fuente de la semilla y banco de pruebas, con la validación en
-/// <see cref="HardwareRules"/>, compartida con el servicio real.
-/// </remarks>
 public sealed class HardwareMockService
 {
     private readonly List<PeripheralCard> _peripherals = [];
@@ -39,8 +34,6 @@ public sealed class HardwareMockService
         AddPlate("PLC-ROOM-02", "Concierge & Wi-Fi", PlateDestination.Accommodation, "Habitación 204", "/guest/room-204", 63);
         AddPlate("PLC-CAB-03", "Concierge & Wi-Fi", PlateDestination.Accommodation, "Cabaña Brisa", "/guest/cabin-brisa", 51);
         AddPlate("PLC-VILL-04", "Concierge & Wi-Fi", PlateDestination.Accommodation, "Villa Palma", "/guest/villa-palma", 105);
-        // Las cartas van a la ruta pública real, la misma que arma MenuQr. Antes
-        // apuntaban a /r/..., una ruta que nunca existió.
         AddPlate("PLC-TBL-04", "Carta Digital", PlateDestination.Restaurant, "Brasa & Mar · Mesa 04", "/" + MenuQr.PathFor(RestaurantSeed.BrasaId), 218);
         AddPlate("PLC-TBL-08", "Carta Digital", PlateDestination.Restaurant, "Brasa & Mar · Mesa 08", "/" + MenuQr.PathFor(RestaurantSeed.BrasaId), 146);
         AddPlate("PLC-BAR-02", "Carta Digital", PlateDestination.Restaurant, "Olivo · Mesa 02", "/" + MenuQr.PathFor(RestaurantSeed.OlivoId), 193);

@@ -50,5 +50,6 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - [src/AuraStay.Web/Features/Luggage/Storage/Services/LuggageService.cs](../../src/AuraStay.Web/Features/Luggage/Storage/Services/LuggageService.cs)
 - [Modelo relacional](../../staydatabase.md)
 - [Historial de integración](../../frontendhandoff.md)
+- [Notas técnicas del código](../technical/modules/luggage-storage.md)
 
 [Volver al índice](README.md)

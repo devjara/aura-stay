@@ -3,19 +3,6 @@
 @using FlatpickrBlazor
 @using FlatpickrBlazor.Components
 
-@*
-    Alta, edición y duplicado de una regla de tarifa.
-
-    Mismo patrón de overlay que el resto de la app (clases de Bootstrap movidas
-    desde C# y OverlayAnimator secuenciando las fases).
-
-    Lo que distingue a este formulario del de bloqueos: el traslape **no
-    bloquea**. Dos temporadas que se pisan son normales y para eso está la
-    prioridad; lo que hace falta es que quien guarda sepa qué va a cobrarse en
-    las noches compartidas. Por eso el aviso es informativo, se recalcula al
-    cambiar fechas, días, unidades o prioridad, y dice quién gana.
-*@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -49,7 +36,6 @@
 
                         <div class="row g-3">
 
-                            <!-- Nombre -->
                             <div class="col-12">
                                 <label class="form-label fs-12" for="rr-name">Nombre de la regla</label>
                                 <TextField id="rr-name" class="form-control" MaxChars="60"
@@ -59,7 +45,6 @@
                                 <ValidationMessage For="() => _draft.Name" class="text-danger fs-11" />
                             </div>
 
-                            <!-- Unidades -->
                             <div class="col-12">
                                 @if (IsEditing)
                                 {
@@ -110,7 +95,6 @@
                                 }
                             </div>
 
-                            <!-- Vigencia -->
                             <div class="col-12">
                                 <label class="form-label fs-12" for="rr-range">Vigencia</label>
                                 <Flatpickr id="rr-range" class="form-control"
@@ -119,11 +103,6 @@
                                 <ValidationMessage For="() => _draft.From" class="text-danger fs-11" />
                                 <ValidationMessage For="() => _draft.Through" class="text-danger fs-11" />
                                 <span class="text-muted fs-11 d-block">
-                                    @*
-                                        Se dice explícitamente que la última noche entra: es la
-                                        diferencia con el resto del dominio, donde la fecha final
-                                        es la salida y no se duerme.
-                                    *@
                                     Las dos fechas están incluidas.
                                     @if (_draft.SpanNights > 0)
                                     {
@@ -135,7 +114,6 @@
                                 </span>
                             </div>
 
-                            <!-- Días de la semana -->
                             <div class="col-12">
                                 <div class="d-flex align-items-center justify-content-between mb-1">
                                     <label class="form-label fs-12 mb-0">Días de la semana</label>
@@ -155,7 +133,6 @@
                                 <ValidationMessage For="() => _draft.Days" class="text-danger fs-11" />
                             </div>
 
-                            <!-- Precio y estancia -->
                             <div class="col-md-6">
                                 <label class="form-label fs-12" for="rr-rate">
                                     Tarifa por noche (override)
@@ -180,7 +157,6 @@
                                 </span>
                             </div>
 
-                            <!-- Prioridad y estado -->
                             <div class="col-md-6">
                                 <label class="form-label fs-12" for="rr-priority">Prioridad</label>
                                 <InputNumber id="rr-priority" class="form-control" min="1" max="100"
@@ -223,12 +199,6 @@
 
                         @if (_overlaps.Count > 0)
                         {
-                            @*
-                                Informativo, no bloqueante. Ámbar cuando esta regla pierde,
-                                azul cuando gana: si pierde, lo que acaba de configurar no se
-                                va a notar en esas noches, y eso merece más atención que un
-                                traslape que resuelve a su favor.
-                            *@
                             <div class="alert @(_anyLost ? "alert-warning" : "alert-info") mt-3 mb-0 py-2"
                                  role="status">
                                 <strong class="fs-12 d-block mb-1">
@@ -295,12 +265,6 @@
     /// <summary>
     /// Regla de la que se copian los valores en un duplicado.
     /// </summary>
-    /// <remarks>
-    /// El duplicado es un alta, no una edición: trae todo relleno pero
-    /// <b>sin unidades marcadas</b>. Precargar la unidad de origen crearía dos
-    /// reglas idénticas pisándose en la misma unidad, que no es nunca lo que
-    /// se quiere al duplicar; lo que se quiere es llevarla a otras.
-    /// </remarks>
     [Parameter]
     public RateRule? Duplicating { get; set; }
 
@@ -320,11 +284,6 @@
     /// <summary>
     /// Pregunta a la página con qué reglas activas se cruza el borrador.
     /// </summary>
-    /// <remarks>
-    /// Lo contesta el servicio y no el formulario: comparar aquí contra una
-    /// copia de las reglas daría avisos que no coinciden con lo que acabará
-    /// cobrando el motor.
-    /// </remarks>
     [Parameter]
     public Func<OverlapRequest, Task<IReadOnlyList<OverlapNotice>>>? OnCheckOverlaps { get; set; }
 
@@ -429,7 +388,6 @@
 
     private void ResetDraft()
     {
-        // La fuente de los valores: la regla editada, la duplicada, o nada.
         var source = Editing ?? Duplicating;
 
         if (source is { } rule)
@@ -439,7 +397,6 @@
                 Name = IsEditing ? rule.Name : $"{rule.Name} (copia)",
                 LockedUnit = IsEditing ? rule.UnitName : null,
 
-                // En duplicado no se marca ninguna: ver el comentario de Duplicating.
                 UnitNames = IsEditing ? [rule.UnitName] : [],
 
                 From = rule.From,
@@ -486,8 +443,6 @@
             Locale = "es",
             EnableTime = false,
 
-            // Sin MinDate: una temporada pasada se corrige igual que una
-            // futura, y el seed trae reglas expiradas que hay que poder tocar.
             DefaultDate = [from.ToString("yyyy-MM-dd"), through.ToString("yyyy-MM-dd")]
         };
     }
@@ -514,8 +469,6 @@
 
         RecountNights();
 
-        // OnChange de Flatpickr es un Action, no un EventCallback: hay que
-        // volver al contexto del circuito a mano para recalcular y redibujar.
         _ = InvokeAsync(async () =>
         {
             await RefreshOverlapsAsync();
@@ -684,8 +637,6 @@
                     [nameof(Through)]);
             }
 
-            // Dos años es ya una tarifa de catálogo, no una temporada. Más allá
-            // de eso lo normal es cambiar la tarifa base de la unidad.
             if (SpanNights > 730)
             {
                 yield return new ValidationResult(

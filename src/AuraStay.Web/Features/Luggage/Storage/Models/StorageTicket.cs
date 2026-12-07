@@ -2,17 +2,6 @@ using AuraStay.Web.Common.Domain;
 
 namespace AuraStay.Web.Features.Luggage.Storage.Models;
 
-// `LuggagePieceKind` y `StorageMoment` se declaraban aquí. Ya no: se
-// persisten, así que viven en Common/Domain/Enums.cs y son los mismos que
-// escriben las columnas `ops.LuggagePieces.Kind` y `ops.LuggageTickets.Moment`.
-// Mantener una copia propia en el slice daba dos enums con los mismos
-// miembros y ninguna garantía de que siguieran coincidiendo: el día que
-// alguien añadiera un tipo de bulto a uno de los dos, el mapeo fallaría al
-// guardar y no al compilar. Mismo criterio que `TableStatus` en Reservas de
-// mesa.
-//
-// Los de abajo sí se quedan: `TicketStatus` se deriva y no se guarda, y
-// `TicketScope` y `TicketKindFilter` son de la barra de filtros.
 
 /// <summary>En qué punto del resguardo está un folio.</summary>
 public enum TicketStatus
@@ -60,10 +49,6 @@ public static class PieceKindText
     };
 
     /// <summary>El nombre en plural para el desglose: «4 maletas · 2 bolsas».</summary>
-    /// <remarks>
-    /// Corto a propósito, y distinto de <see cref="Label"/>: «4 Bolsa /
-    /// Mochila» no se lee, y el desglose va dentro de una celda estrecha.
-    /// </remarks>
     public static string Counted(LuggagePieceKind kind, int count) => kind switch
     {
         LuggagePieceKind.Suitcase => count == 1 ? "1 maleta" : $"{count} maletas",
@@ -103,10 +88,6 @@ public static class MomentText
 }
 
 /// <summary>Cómo se enseña cada estado de un folio.</summary>
-/// <remarks>
-/// Etiqueta, color e icono en el mismo sitio, como el resto del panel: que el
-/// color y el texto discrepen es el tipo de fallo que nadie ve en revisión.
-/// </remarks>
 public static class TicketStatusText
 {
     public static string Label(TicketStatus status) => status switch
@@ -164,10 +145,6 @@ public static class TicketKindFilterText
 /// <summary>
 /// Un bulto físico con su tag.
 /// </summary>
-/// <remarks>
-/// Es la unidad de todo esta pantalla. El folio no se entrega: se entregan sus
-/// piezas, una a una, y por eso la verificación vive aquí y no arriba.
-/// </remarks>
 public sealed record StoragePiece(
     Guid Id,
     string Tag,
@@ -240,11 +217,6 @@ public sealed record StorageTicket(
     /// <summary>
     /// El estado se deduce de las piezas, no se guarda.
     /// </summary>
-    /// <remarks>
-    /// Guardarlo aparte sería tener dos verdades: un folio con las seis piezas
-    /// verificadas y el campo todavía en «En resguardo» es exactamente el
-    /// error que esta pantalla existe para evitar.
-    /// </remarks>
     public TicketStatus Status => IsDelivered
         ? TicketStatus.Delivered
         : VerifiedCount > 0 ? TicketStatus.Verifying : TicketStatus.InStorage;
@@ -294,11 +266,6 @@ public sealed record StorageTicket(
     /// <summary>
     /// Cuánto lleva en bodega.
     /// </summary>
-    /// <remarks>
-    /// Recibe la hora en vez de leer el reloj: así se puede probar, y así toda
-    /// la pantalla cuenta desde el mismo instante en lugar de que cada fila
-    /// mire el reloj por su cuenta y se contradigan por un minuto.
-    /// </remarks>
     public string ElapsedLabel(DateTime now)
     {
         var span = now - ReceivedAt;
@@ -323,10 +290,6 @@ public sealed record StorageTicket(
     /// <summary>
     /// Lleva más de un día en bodega y nadie ha venido por él.
     /// </summary>
-    /// <remarks>
-    /// Un folio olvidado no avisa solo: el huésped ya se fue y nadie va a
-    /// preguntar por él. Es la mitad del indicador de alertas.
-    /// </remarks>
     public bool IsOverdue(DateTime now) => !IsDelivered && now - ReceivedAt > TimeSpan.FromHours(24);
 }
 
@@ -353,11 +316,6 @@ public sealed record LuggageFilter
     /// <summary>
     /// Hay algo puesto que no sea el estado de arranque.
     /// </summary>
-    /// <remarks>
-    /// «En resguardo» no cuenta como filtro: es la bandeja con la que se abre
-    /// la pantalla, y enseñar el botón de limpiar nada más entrar invita a
-    /// pulsarlo.
-    /// </remarks>
     public bool HasAny =>
         Search.Length > 0 ||
         Scope != TicketScope.InStorage ||

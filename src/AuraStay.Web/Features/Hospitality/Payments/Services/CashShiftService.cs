@@ -7,27 +7,6 @@ namespace AuraStay.Web.Features.Hospitality.Payments.Services;
 /// <summary>
 /// Turnos y cortes de caja para la pantalla de Pagos: sesión, propiedad y permisos.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Lo que la pantalla tiene que cambiar para conectarse</b>, frente a
-/// <c>CashShiftMockService</c>:
-/// </para>
-/// <list type="bullet">
-/// <item><c>GetSnapshotAsync()</c> ya no recibe la tarjeta de sesión: la
-/// construye el servidor (<see cref="SessionStaff"/>).</item>
-/// <item><c>Active</c> puede venir <c>null</c>: no hay turno abierto y la
-/// pantalla tiene que ofrecer <see cref="OpenAsync"/>, con el fondo de
-/// <see cref="SuggestedOpeningFloatAsync"/>.</item>
-/// <item>Las salidas de efectivo se registran con
-/// <see cref="RegisterOutflowAsync"/>; antes eran de muestra.</item>
-/// <item><c>Staff</c> es el personal activo de la propiedad. Los ids son
-/// <c>Guid</c> en texto, no «ana» o «carlos».</item>
-/// </list>
-/// <para>
-/// Ver: <c>Pagos y cortes</c>. Abrir, registrar salidas y cortar:
-/// <c>Pagos y cortes · editar</c>, el mismo permiso que cobrar.
-/// </para>
-/// </remarks>
 public sealed class CashShiftService(CashShiftStore store, ITenantContext tenant, SessionUser session,
     PrincipalAccessor principal, AccessGrantCache grants)
 {
@@ -47,14 +26,12 @@ public sealed class CashShiftService(CashShiftStore store, ITenantContext tenant
         return await store.SuggestedOpeningFloatAsync(PropertyId, ct);
     }
 
-    /// <param name="command">Generado por la pantalla al abrir el diálogo; un reintento no abre dos turnos.</param>
     public async Task<CashShiftRow> OpenAsync(Guid command, decimal openingFloat, CancellationToken ct = default)
     {
         await RequireEditAsync();
         return await store.OpenAsync(PropertyId, command, openingFloat, SessionStaff, ct);
     }
 
-    /// <param name="command">Generado por la pantalla al abrir el formulario.</param>
     public async Task<CashOutflowRow> RegisterOutflowAsync(Guid shiftId, Guid command, string concept, decimal amount,
         CancellationToken ct = default)
     {
@@ -73,8 +50,6 @@ public sealed class CashShiftService(CashShiftStore store, ITenantContext tenant
         await RequireEditAsync();
         return await store.SaveCutAsync(PropertyId, draft, SessionStaff, ct);
     }
-
-    // ──────────────────────────────── interno ────────────────────────────────
 
     private Guid PropertyId => tenant.PropertyId ?? throw new InvalidOperationException("No hay una propiedad activa.");
 

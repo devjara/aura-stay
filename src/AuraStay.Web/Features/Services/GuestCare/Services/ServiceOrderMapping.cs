@@ -7,20 +7,6 @@ namespace AuraStay.Web.Features.Services.GuestCare.Services;
 /// <summary>
 /// La fila de <c>ops.ServiceOrders</c> y el modelo que pintan las pantallas.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Son dos juegos de enums con los mismos miembros, y es a propósito. Los
-/// <c>Care*</c> son el contrato con el frontend —los lee el panel y el portal—
-/// y los <c>ServiceOrder*</c> son lo que se escribe en la base, con su mapa
-/// canónico de cadenas. Si fueran los mismos, renombrar un miembro de la
-/// pantalla sería una migración de datos.
-/// </para>
-/// <para>
-/// Las horas salen de la base en UTC sin <c>Kind</c>: EF devuelve
-/// <c>Unspecified</c> y un <c>DateTimeOffset</c> construido con eso aplicaría
-/// la zona del servidor. Se marcan a mano, como en el chat.
-/// </para>
-/// </remarks>
 public static class ServiceOrderMapping
 {
     public static CareOrderRow ToRow(E.ServiceOrder order) => new(

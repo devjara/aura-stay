@@ -10,26 +10,6 @@ namespace AuraStay.Web.Common.Persistence.Setup;
 /// Deja lista una base <b>limpia</b>: aplica las migraciones y crea solo lo
 /// imprescindible para poder entrar. Es lo que corre <c>--setup</c>.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>No es la semilla.</b> <c>DatabaseSeeder</c> llena la base de desarrollo
-/// con datos de prueba (Aura Cabañas, sus reservas, sus pedidos). Esto es lo
-/// contrario: una propiedad sin unidades, sin reservas y sin catálogos, como
-/// la encontraría un cliente nuevo. Sirve para UAT y para cualquier
-/// instalación real.
-/// </para>
-/// <para>
-/// <b>Lo que crea:</b> la propiedad con los valores por omisión, sus módulos,
-/// el rol Administrador (protegido), la cuenta del administrador sin
-/// contraseña y el usuario de sistema. Este último lleva el id fijo de
-/// <see cref="SeedIds.SystemUser"/> porque la importación iCal firma con él
-/// los bloqueos que crea.
-/// </para>
-/// <para>
-/// <b>Una sola vez.</b> Si ya hay una propiedad no toca nada: volver a
-/// correrlo sobre una base en uso no debe poder pisar nada.
-/// </para>
-/// </remarks>
 public static class InstallationSetup
 {
     /// <summary>Cómo terminó la preparación.</summary>
@@ -45,7 +25,6 @@ public static class InstallationSetup
     /// <summary>
     /// Migra la base y, si está vacía, crea la propiedad y su administrador.
     /// </summary>
-    /// <exception cref="ArgumentException">Nombre o correo no válidos.</exception>
     public static async Task<Outcome> RunAsync(
         AppDbContext db,
         string businessName,
@@ -93,8 +72,6 @@ public static class InstallationSetup
             IsActive = true
         });
 
-        // Los mismos módulos que la base de desarrollo: Hospitality encendido
-        // y el resto apagado hasta que el negocio los contrate.
         db.PropertyModules.AddRange(
             new E.PropertyModule { PropertyId = propertyId, ModuleKey = "hospitality", IsEnabled = true },
             new E.PropertyModule { PropertyId = propertyId, ModuleKey = "cms", IsEnabled = false },
@@ -102,8 +79,6 @@ public static class InstallationSetup
             new E.PropertyModule { PropertyId = propertyId, ModuleKey = "restaurant", IsEnabled = false },
             new E.PropertyModule { PropertyId = propertyId, ModuleKey = "notifications", IsEnabled = false });
 
-        // El rol protegido no lleva permisos uno por uno: ModuleAccess le da
-        // todo por ser de sistema.
         var adminRole = new E.AccessRole
         {
             Id = Guid.CreateVersion7(),
@@ -119,8 +94,6 @@ public static class InstallationSetup
 
         db.Users.Add(Account(Guid.CreateVersion7(), propertyId, "Administrador", email, UserRole.Admin, active: true, adminRole.Id, now));
 
-        // No es una persona: firma lo que entra por iCal o por la web. Nunca
-        // inicia sesión, por eso va inactivo y sin contraseña.
         db.Users.Add(Account(SeedIds.SystemUser, propertyId, "Sistema", "sistema@aurastay.invalid", UserRole.Staff, active: false, accessRoleId: null, now));
 
         await db.SaveChangesAsync(ct);

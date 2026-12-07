@@ -7,11 +7,6 @@ namespace AuraStay.Tests.Support;
 /// <summary>
 /// La carta de la semilla, en memoria, para las pruebas que no necesitan SQL.
 /// </summary>
-/// <remarks>
-/// Sustituye a <c>MenuMockService</c> en las pruebas de Atención al huésped.
-/// Lee los mismos datos que siembra <see cref="DatabaseSeeder"/>, así que lo
-/// probado y lo sembrado no se separan.
-/// </remarks>
 public sealed class SeedMenuCatalog : IMenuCatalog
 {
     private List<Venue> _venues = [.. RestaurantSeed.Venues];

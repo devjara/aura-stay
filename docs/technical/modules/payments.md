@@ -1,0 +1,1050 @@
+# Pagos, reembolsos y caja · notas técnicas
+
+Notas técnicas del código del módulo. Lo que hace la pantalla y sus reglas de negocio están en [la referencia funcional](../../modules/payments.md).
+
+En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqués, las advertencias y los detalles de implementación están aquí, ordenados por archivo y por el miembro al que acompañan.
+
+## Código
+
+### [`Features/Hospitality/Payments/Models/PaymentFilter.cs`](../../../src/AuraStay.Web/Features/Hospitality/Payments/Models/PaymentFilter.cs)
+
+#### `PaymentPeriodText.Slug()`
+
+
+Sin acentos ni espacios a propósito: acaba en el nombre de un fichero que se adjunta por correo, y un "ultimos-7-dias" con tilde viaja mal por sistemas que todavía no hablan UTF-8.
+
+#### `PaymentPeriodText.From()`
+
+
+Recibe el día de hoy en vez de leer el reloj para que el filtro sea una función pura: un corte que dependiera de `DateTime.Today` por dentro no se podría probar sin viajar en el tiempo.
+
+«Últimos 7 días» incluye hoy, así que arranca seis días atrás. Siete días completos contando el de hoy es lo que entiende quien pide una semana; empezar siete atrás daría ocho.
+
+#### `PaymentPeriodText.To()`
+
+
+`null` solo en «Todo», donde sí entran los cobros con fecha posterior a hoy —un anticipo puede registrarse con fecha pactada— y esconderlos los haría desaparecer de todas las vistas a la vez.
+
+#### `PaymentFilter`
+
+
+Vive en el modelo y no en el servicio por lo mismo que el de unidades: la página necesita preguntar si un movimiento recién registrado entra en el filtro para avisar cuando no se va a ver.
+
+#### `PaymentFilter.Period`
+
+
+Un libro de cobros que abriera en «Todo» daría un total histórico donde se espera el del periodo, y es el número que alguien copiaría al cuadre sin mirar el desplegable.
+
+#### `PaymentFilter.HasAnyFilter`
+
+
+El periodo por defecto no cuenta: si contara, el botón de limpiar saldría siempre y pulsarlo no cambiaría nada.
+
+#### `PaymentFilter.MatchesExceptProvider()`
+
+
+**Es lo que usa la tira del corte por método.** Esa tira *es* el desglose por canal: si obedeciera al filtro de método, elegir «Stripe» dejaría sus otros cuatro bloques en cero y la tira perdería justo lo que sirve, que es comparar canales. Se comporta como una faceta: filtra por periodo, concepto, estado y búsqueda, y deja el método abierto.
+
+#### `MethodCut`
+
+
+El importe es **neto**: lo cobrado menos lo devuelto por ese mismo canal. Un reembolso en efectivo sale del cajón de verdad, así que restarlo es lo que hace que la tira cuadre con el dinero que hay dentro.
+
+#### `PaymentKpis`
+
+
+**Al revés que en Unidades, aquí los KPIs sí siguen al filtro.** En el inventario un indicador que cambiara al teclear sería un recuento de la tabla; en un libro de cobros el periodo *es* la pregunta: «cuánto entró este mes» no se responde con el histórico.
+
+La excepción es `Outstanding`, que no puede seguirlo: el saldo por cobrar sale de las reservas y no de los pagos, y filtrar movimientos por «Stripe» no dice nada sobre lo que el hotel tiene pendiente. Se pasa aparte y la tarjeta lo advierte.
+
+#### `PaymentKpis.From()`
+
+
+**Parámetro `shown`:** Lo que está en la tabla.
+
+**Parámetro `outstanding`:** Saldo vivo de las reservas. Llega de fuera porque no se puede deducir de una lista de pagos.
+
+En `decimal NetOf(Func<PaymentProvider, bool> side) =>`:
+
+Neto por lado: un reembolso devuelto por Stripe resta del lado
+pasarela, no del de recepción, aunque lo dispare un recepcionista.
+
+#### `PaymentKpis.HasMix`
+
+
+Se exige base positiva y no solo distinta de cero: un periodo donde se devolvió más de lo que entró da una base negativa, y un porcentaje sobre ella saldría invertido —el lado que más devolvió parecería el que más cobró—.
+
+### [`Features/Hospitality/Payments/Models/PaymentMovement.cs`](../../../src/AuraStay.Web/Features/Hospitality/Payments/Models/PaymentMovement.cs)
+
+#### `PaymentMovement`
+
+
+Es la proyección de `core.Payments` con lo que la fila necesita ya resuelto —código de reserva, huésped, unidad y quién lo registró—, para que la tabla no tenga que navegar relaciones mientras pinta.
+
+**El importe se guarda siempre positivo**, también en los reembolsos. El signo no es un dato: es una consecuencia de `PaymentType.Refund`, y duplicarlo en la columna daría dos fuentes para lo mismo que podrían discrepar. Quien quiera el número con signo usa `SignedAmount`.
+
+#### `PaymentMovement.ServiceOrderCode`
+
+
+Sale del vínculo de `ops.ServiceOrders.PaymentId`, no de leer `Reference`: la referencia es texto libre que teclea recepción, y adivinar la relación a partir de ella falla justo en los cobros en efectivo, que son los que no traen referencia.
+
+#### `PaymentMovement.PaidAtLocal`
+
+
+Lo calcula el servicio al proyectar, en vez de ser una propiedad derivada, para que el filtro de periodo sea una función del dato y no de la zona horaria de la máquina donde corre la prueba.
+
+#### `PaymentMovement.IsRefund`
+
+#### `PaymentMovement.IsSettled`
+
+
+Un intento fallido y uno pendiente no son dinero: el primero no llegó y el segundo aún no. Sumarlos al corte cuadraría la pantalla con una caja que no tiene ese efectivo.
+
+#### `PaymentMovement.CanRefund`
+
+
+Un pago `Refunded` queda fuera porque ya se devolvió entero; los parciales siguen en `Succeeded`, y cuánto les queda por devolver lo sabe el servicio, que es quien ve las filas enlazadas.
+
+#### `PaymentText`
+
+
+Viven aquí y no en `Common.Domain` por lo mismo que las de unidades: el dominio dice qué estados existen, y cómo se llaman y de qué color salen es una decisión de esta pantalla.
+
+#### `PaymentText.Label()`
+
+#### `PaymentText.IsGateway()`
+
+
+Es la partición que mide el KPI de mezcla, y la decide el proveedor y no `RecordedByName`: un reembolso de Stripe lo dispara una persona desde esta pantalla, pero el dinero sigue viajando por la pasarela y en el corte pertenece a ese lado.
+
+#### `PaymentText.DeskProviders`
+
+
+Un cobro de pasarela no se registra a mano: lo escribe el webhook con su `ProviderEventId`, que es lo que da idempotencia. Tecleado desde aquí entraría sin ese id y la pasarela lo volvería a insertar al llegar su evento, cobrando dos veces en el corte.
+
+### [`Features/Hospitality/Payments/PaymentDetailModal.razor`](../../../src/AuraStay.Web/Features/Hospitality/Payments/PaymentDetailModal.razor)
+
+En `@if (_overlay.IsMounted && Movement is { } m)`:
+
+Detalle de un movimiento, que hace de recibo.
+
+Es solo lectura. Una fila de core.Payments es un hecho contable y no un
+formulario: si está mal, se corrige con un reembolso, que deja las dos
+líneas a la vista en vez de reescribir la historia.
+
+En `<div class="text-center border-bottom pb-3 mb-3">`:
+
+Importe y estado arriba y en grande: son las dos cosas
+que se vienen a comprobar, y así el recibo impreso las
+enseña sin tener que leerlo entero.
+
+En `@if (!string.IsNullOrWhiteSpace(m.ProviderEventId))`:
+
+Solo si lo hay. Una fila «Evento: —» en un cobro en
+efectivo sugiere que falta un dato, cuando lo
+correcto es que no exista.
+
+En `<dt class="col-5 text-muted fw-normal fs-11">Registrado (UTC)</dt>`:
+
+La hora guardada, al pie y en gris: es la que
+cuadra con los registros del proveedor cuando la
+local y la del extracto no coinciden.
+
+En `[Parameter]`:
+
+Lo busca la página, que ya tiene la lista entera en memoria: pedirlo aquí sería una consulta por cada vez que se abre el detalle.
+
+En `private async Task PrintAsync() =>`:
+
+Devuelve `Task` y no `ValueTask`: `@onclick` construye un `EventCallback`, y un grupo de métodos que devuelve `ValueTask` no convierte.
+
+### [`Features/Hospitality/Payments/PaymentFilterBar.razor`](../../../src/AuraStay.Web/Features/Hospitality/Payments/PaymentFilterBar.razor)
+
+En `<div class="card custom-card mb-3">`:
+
+Barra de filtros en una línea. Sin estado propio: lee el filtro del padre y
+emite uno nuevo, igual que las de las otras diez vistas.
+
+En `<div class="col-xl-4 col-lg-4 col-md-6">`:
+
+Buscador: código, huésped o referencia
+
+En `<div class="col-xl-2 col-lg-2 col-md-6">`:
+
+Periodo
+
+En `<div class="col-xl-2 col-lg-2 col-md-6">`:
+
+Método
+
+En `<div class="col-xl-2 col-lg-2 col-md-6">`:
+
+Concepto
+
+En `<div class="col-xl col-lg col-md-6">`:
+
+Estado
+
+En `private Task OnSearchChanged(string? search) =>`:
+
+El campo ya entrega el texto saneado; aquí solo se propaga.
+
+En `private Task OnProviderChanged(ChangeEventArgs e) =>`:
+
+En los tres que siguen, el fallo de parseo ES la opción válida «todos»:
+esa opción manda cadena vacía, igual que el selector de categoría de
+Unidades. Por eso no se ignora, se traduce a null.
+
+### [`Features/Hospitality/Payments/PaymentKpiRow.razor`](../../../src/AuraStay.Web/Features/Hospitality/Payments/PaymentKpiRow.razor)
+
+En `<div class="row g-3 mb-3">`:
+
+Tira de 4 mini-KPIs, mismo molde que las otras diez vistas.
+
+Aquí sí siguen al filtro, al revés que en Unidades: un libro de cobros
+responde «cuánto entró en este periodo», y el periodo es parte de la
+pregunta. La excepción es el saldo por cobrar, que sale de las reservas y
+no de los pagos; su propia tarjeta lo advierte.
+
+En `new("Ingresos cobrados",`:
+
+Neto y no bruto: es el dinero que el hotel se quedó. El bruto va
+en el subtexto porque sin él no se entiende de dónde sale la
+resta, y porque es el número que cuadra con el extracto.
+
+En `new("Saldo por cobrar",`:
+
+No lleva periodo y la leyenda lo dice: filtrar movimientos no
+cambia lo que el hotel tiene pendiente.
+
+En `: new KpiCard("En línea vs. recepción",`:
+
+Sin cobros no hay mezcla: un «0% · 0%» se leería como un
+reparto medido, y no como la ausencia de movimientos.
+
+En `private string Describe()`:
+
+Los fallidos van en el subtexto y no en la cifra porque no son dinero: son intentos que no llegaron, y sumarlos al importe devuelto mezclaría pesos con reintentos. Lo pendiente se menciona cuando lo hay, que es la tercera cosa que mirar cuando el corte no cuadra.
+
+### [`Features/Hospitality/Payments/PaymentMethodStrip.razor`](../../../src/AuraStay.Web/Features/Hospitality/Payments/PaymentMethodStrip.razor)
+
+En `<div class="card custom-card mb-3">`:
+
+Corte de caja por canal: una tira fina con los cinco métodos.
+
+Es una faceta, no un filtro más: obedece al periodo, al concepto, al estado
+y a la búsqueda, pero NO al desplegable de método. Si lo obedeciera, elegir
+«Efectivo» dejaría los otros cuatro bloques en cero y la tira perdería lo
+único que sirve, que es comparar canales de un vistazo.
+
+Cada bloque es además un atajo: pulsarlo filtra por ese método, y volver a
+pulsarlo lo suelta. Es el gesto que ya se espera de una tira así, y ahorra
+ir al desplegable para la pregunta más frecuente del cuadre.
+
+En `<span class="d-block fw-semibold @(cut.Count == 0 ? "text-muted" : "")">`:
+
+El cero se apaga: un canal sin movimientos no es un
+dato que mirar, y en negro competiría con los que sí
+tienen dinero.
+
+### [`Features/Hospitality/Payments/PaymentTable.razor`](../../../src/AuraStay.Web/Features/Hospitality/Payments/PaymentTable.razor)
+
+En `@if (Movements.Count == 0)`:
+
+Libro de movimientos. Siete columnas y dos acciones.
+
+Cada fila es un hecho contable, así que no hay edición ni borrado en
+ninguna: un cobro mal registrado se corrige con un reembolso, que deja las
+dos filas a la vista. Es la misma razón por la que core.Payments tiene sus
+tres claves foráneas en Restrict.
+
+En `<code class="fs-11 text-muted">@m.ReferenceLabel</code>`:
+
+Monoespaciada porque es un
+identificador que se compara
+carácter a carácter con el extracto
+del proveedor.
+
+En `<RowActions MenuLabel="@($"Acciones del cobro de {m.GuestName}")" Actions="@([`:
+
+Devolver solo sale en cobros liquidados
+que no sean ya un reembolso. Un pago
+«Reembolsado» tampoco lo enseña: ya se
+devolvió entero.
+
+En `<td>`:
+
+Fecha y referencia
+
+En `<td>`:
+
+Reserva, huésped y unidad
+
+En `<td>`:
+
+Método
+
+En `<td>`:
+
+Concepto
+
+En `<td class="text-end">`:
+
+Monto
+
+En `<td>`:
+
+Estado
+
+En `<td>`:
+
+Quién lo registró
+
+En `<td class="text-end">`:
+
+Acciones
+
+En `if (!ReferenceEquals(_lastMovements, Movements)) _currentPage = 1;`:
+
+Un filtro o una recarga entrega otra lista: se vuelve a la primera página.
+
+### [`Features/Hospitality/Payments/Payments.razor`](../../../src/AuraStay.Web/Features/Hospitality/Payments/Payments.razor)
+
+En `<PageTitle>Pagos y cortes · AuraStay</PageTitle>`:
+
+Vista de Pagos y cortes (Features/Hospitality/Payments).
+
+Undécima vista del módulo. Las diez anteriores generaban dinero —reservas,
+tarifas, extras, cupones— pero ninguna enseñaba el que había entrado.
+
+Va contra SQL como Cupones, Extras, Propiedad y Unidades: core.Payments
+existe desde la migración inicial, está sembrada desde las reservas y
+tiene cosas que un mock no podría imitar —el índice único de
+(Provider, ProviderEventId) que da idempotencia al webhook, y las claves
+foráneas en Restrict que impiden que una fila de dinero se borre por
+arrastre—.
+
+El menú conserva /hospitality/payments; /operacion/pagos es un alias
+de esta misma vista. Los movimientos usan SQL y los cortes de turno
+se guardan en SQL con su instantánea de arqueo.
+
+Dos cosas la separan de las demás vistas del módulo:
+
+1. Los KPIs SIGUEN al filtro, al revés que en Unidades. Allí un indicador
+que cambiara al teclear sería un recuento de la tabla; aquí el periodo
+es la pregunta: «cuánto entró este mes» no se contesta con el
+histórico. La excepción es el saldo por cobrar, que sale de las
+reservas y se pide aparte.
+
+2. No hay edición ni borrado de filas. Un movimiento es un hecho
+contable: si está mal, se corrige con un reembolso, que deja las dos
+líneas a la vista en vez de reescribir lo que pasó.
+
+En `<div class="page-header-breadcrumb mb-3">`:
+
+Start::page-header
+
+En `@if (_banner is { } banner)`:
+
+End::page-header
+
+En `if (tab == 1) _cashSnapshot = await _cashStore.GetSnapshotAsync();`:
+
+Relee el turno y sus movimientos al entrar en caja.
+
+En `private DateOnly _today = DateOnly.FromDateTime(DateTime.Now);`:
+
+Se guarda en vez de leer el reloj en cada filtrado para que un circuito abierto toda la noche no cambie de «hoy» a mitad de un cuadre, moviendo filas de sitio sin que nadie haya tocado nada. Se refresca en cada recarga, que es cuando el cambio sí tiene sentido.
+
+En `_payable = await Store.PayableBookingsAsync();`:
+
+Las reservas con saldo alimentan el selector del alta y, sumadas,
+el KPI de saldo por cobrar. Una sola consulta para las dos cosas.
+
+En `private void Recalculate()`:
+
+Separado de `ReloadAsync` porque cambiar de filtro no necesita ir a la base: el libro entero ya está en memoria, y volver a pedirlo por cada tecla del buscador serían dos consultas por pulsación.
+
+En `var forStrip = _all.Where(m => _filter.MatchesExceptProvider(m, _today)).ToList();`:
+
+La tira ignora el filtro de método a propósito: es el desglose POR
+método, y obedecerlo dejaría sus otros cuatro bloques en cero.
+
+En `_reversed = movement.RefundsPaymentId is { } originalId`:
+
+El cobro que revierte sale de la lista que ya está en memoria.
+
+En `_refundable = await Store.RefundableAsync(movement.Id);`:
+
+Lo devolvible se pregunta a la base y no se deduce de la lista: la
+suma de lo ya devuelto es justo el dato que no puede ir con retraso.
+
+En `private async Task<string?> RegisterAsync(PaymentDraft draft)`:
+
+Llama a `StateHasChanged` a mano por lo mismo que las otras pantallas: `OnSubmit` es un `Func<,>` —hace falta para devolver el error dentro del modal— y Blazor no re-renderiza al volver de uno.
+
+En `var what = $"Cobro de {saved.AmountLabel} registrado en {saved.BookingCode} "`:
+
+El metodo NO se pasa a minusculas: "Stripe", "Mercado Pago" y
+"Terminal POS" son nombres propios y una sigla, y en minusculas se
+leen como una errata. El concepto si, que es un nombre comun.
+
+En `var hidden = !_filter.Matches(saved, _today);`:
+
+Si el cobro no entra en el filtro activo se dice. Registrar un pago
+con el periodo en «Hoy» y fecha de la semana pasada, y no verlo
+aparecer, se lee como que el alta falló.
+
+En `var left = _payable.FirstOrDefault(b => b.Id == saved.BookingId);`:
+
+El saldo que quedó, releído: es la pregunta siguiente de quien cobra.
+
+En `private async Task ExportAsync()`:
+
+Exporta lo filtrado y no el libro entero: el botón está al lado del periodo, y bajar el histórico cuando la pantalla enseña un mes sería lo contrario de lo que se acaba de pedir.
+
+En `private static string BuildCsv(IReadOnlyList<PaymentMovement> rows)`:
+
+Separado por punto y coma y con los números en cultura invariante. Es la combinación que abre bien en un Excel en español: la coma es el separador decimal aquí, así que un CSV con comas partiría «1234,56» en dos columnas.
+
+El importe va con signo, al revés que en la base: una hoja de cálculo suma la columna, y sin signo el total saldría inflado por los reembolsos en vez de descontarlos.
+
+En `private static string Cell(string? value)`:
+
+Un nombre de huésped puede traer punto y coma o comillas, y sin escaparlos la fila se parte en columnas de más y desplaza todo lo que viene detrás, importe incluido.
+
+### [`Features/Hospitality/Payments/RefundModal.razor`](../../../src/AuraStay.Web/Features/Hospitality/Payments/RefundModal.razor)
+
+En `@if (_overlay.IsMounted && Movement is { } m)`:
+
+Confirmación de reembolso, total o parcial.
+
+No modifica el cobro: escribe una fila nueva de concepto «Reembolso» que
+apunta al original por RefundsPaymentId. El original solo cambia de estado
+cuando ya no queda nada por devolver, y eso lo decide el servicio, que es
+quien sabe cuánto se ha devuelto antes.
+
+En `<div class="border rounded p-2 mb-3 fs-12">`:
+
+Qué se está devolviendo, antes de pedir nada. El
+botón de la tabla es un icono, así que esta es la
+primera vez que se ve de qué cobro se trata.
+
+En `<div class="mb-3">`:
+
+Importe
+
+En `<div class="mb-2">`:
+
+Motivo
+
+En `_form = new RefundForm { Amount = Refundable };`:
+
+Arranca con el total devolvible: devolver entero es el caso
+normal, y el parcial es quien tiene que teclear.
+
+En `_form.Amount = Math.Clamp(Math.Round(value, 2), 0.01m, Math.Max(0.01m, Refundable));`:
+
+El tope es lo que queda por devolver, no el importe del cobro:
+devolver dos veces lo mismo sacaría dinero que nunca entró.
+
+### [`Features/Hospitality/Payments/RegisterPaymentModal.razor`](../../../src/AuraStay.Web/Features/Hospitality/Payments/RegisterPaymentModal.razor)
+
+En `@if (_overlay.IsMounted)`:
+
+Alta de un cobro en recepción.
+
+Mismo patrón de overlay que el resto de la app: clases de Bootstrap movidas
+desde C# y OverlayAnimator secuenciando las fases.
+
+Solo cobra por los tres canales manuales. Un cobro de pasarela lo escribe
+su webhook con el ProviderEventId que le da idempotencia; tecleado aquí
+entraría sin ese id y el evento del proveedor lo insertaría otra vez al
+llegar, dejando la reserva cobrada dos veces.
+
+En `@if (_selected is { } selected)`:
+
+El resumen inline es el que evita el error que
+importa: cobrar sin saber cuánto se debe. Sale
+en cuanto hay reserva elegida y antes de que se
+teclee el importe.
+
+En `<Flatpickr id="pg-date" class="form-control"`:
+
+El Flatpickr del tema, como en el resto
+del panel. El tope de «hoy» lo pone
+MaxDate y no el atributo max: el
+calendario deshabilita los días
+futuros en vez de dejar elegirlos y
+rechazarlos después.
+
+En `<div class="mb-3">`:
+
+Reserva
+
+En `<div class="col-md-6">`:
+
+Método
+
+En `<div class="col-md-6">`:
+
+Concepto
+
+En `<div class="col-md-6">`:
+
+Importe
+
+En `<div class="col-md-6">`:
+
+Fecha
+
+En `<div class="col-12">`:
+
+Referencia
+
+En `private int _numberGeneration;`:
+
+Mismo remedio que en Propiedad, Extras, Cupones, el motor y Unidades: si el recorte devuelve el valor que el modelo ya tenía, Blazor no ve cambio de atributo y deja en la caja lo que se tecleó. Cambiar la clave en cada cambio obliga a redibujar el nodo.
+
+En `_dateOptions = new FlatpickrOptions`:
+
+El calendario no deja elegir mañana: el tope es hoy.
+
+En `private void OnBookingChanged(ChangeEventArgs e)`:
+
+── Campos ──
+
+En `private void OnAmountChanged(ChangeEventArgs e)`:
+
+El tope es el saldo de la reserva elegida, no un número fijo: cobrar de más no es un cobro grande, es un error. El servicio lo vuelve a comprobar porque el saldo puede haber cambiado mientras el modal estaba abierto.
+
+En `_form.PaidOn = date > _today ? _today : date;`:
+
+Hacia atrás sin límite —un cobro se puede registrar tarde— pero
+nunca hacia delante: el corte de hoy no puede incluir dinero que no
+ha llegado. El calendario ya no ofrece días futuros, pero el
+recorte se queda: es la regla de negocio, y no depende de que el
+control de turno la respete.
+
+En `_ = InvokeAsync(StateHasChanged);`:
+
+OnChange es un Action, no un EventCallback: hay que volver al
+contexto del circuito a mano para redibujar.
+
+En `private async Task SubmitAsync()`:
+
+── Guardado ──
+
+### [`Features/Hospitality/Payments/Services/CashCutRules.cs`](../../../src/AuraStay.Web/Features/Hospitality/Payments/Services/CashCutRules.cs)
+
+#### `CashCutRules`
+
+
+`Validate` y `Reconcile` nacieron en `CashShiftMockService`; se mudaron aquí sin cambiar su comportamiento para que el servidor y la vista previa juzguen un corte con la misma vara.
+
+Lo que el servidor añade y la vista no puede: el esperado lo recalcula él con lo que hay en la base, y las identidades se buscan en el personal real de la propiedad, no en una lista que mande el navegador.
+
+#### `CashCutRules.IdentitySource()`
+
+
+Solo la sesión está comprobada. Si contó otra persona, el ticket lo dice: un arqueo que afirma una identidad que nadie verificó es peor que uno que admite que es declarada.
+
+#### `CashCutRules.Outflow()`
+
+
+**Parámetro `cashOnHand`:** El efectivo esperado en caja en este momento.
+
+#### `CashShiftStamp`
+
+
+Lo llaman los cuatro sitios que escriben en `core.Payments` desde recepción: el alta de reserva con anticipo, Pagos (cobro y reembolso) y la entrega de un pedido cobrado. Las pasarelas no se sellan: llegan solas y el corte las cuenta por la ventana del turno.
+
+### [`Features/Hospitality/Payments/Services/CashShiftMockService.cs`](../../../src/AuraStay.Web/Features/Hospitality/Payments/Services/CashShiftMockService.cs)
+
+#### `CashShiftMockService.SaveAsync()`
+
+En `if (_history.FirstOrDefault(x => x.CommandId == draft.CommandId) is { } previous) return Task.FromResult(pr...`:
+
+El mismo comando devuelve la misma instantánea, incluso después de cerrar el turno.
+
+#### `CashShiftMockService.Reconcile()`
+
+
+Las reglas viven en `CashCutRules`, que es lo que usa el servidor. Estos
+dos alias quedan para que la vista previa no cambie mientras la pantalla
+no se conecte a `CashShiftService`.
+
+### [`Features/Hospitality/Payments/Services/CashShiftService.cs`](../../../src/AuraStay.Web/Features/Hospitality/Payments/Services/CashShiftService.cs)
+
+#### `CashShiftService`
+
+
+**Lo que la pantalla tiene que cambiar para conectarse**, frente a `CashShiftMockService`:
+
+- `GetSnapshotAsync()` ya no recibe la tarjeta de sesión: la construye el servidor (`SessionStaff`).
+- `Active` puede venir `null`: no hay turno abierto y la pantalla tiene que ofrecer `OpenAsync`, con el fondo de `SuggestedOpeningFloatAsync`.
+- Las salidas de efectivo se registran con `RegisterOutflowAsync`; antes eran de muestra.
+- `Staff` es el personal activo de la propiedad. Los ids son `Guid` en texto, no «ana» o «carlos».
+
+Ver: `Pagos y cortes`. Abrir, registrar salidas y cortar: `Pagos y cortes · editar`, el mismo permiso que cobrar.
+
+#### `CashShiftService.OpenAsync()`
+
+
+**Parámetro `command`:** Generado por la pantalla al abrir el diálogo; un reintento no abre dos turnos.
+
+#### `CashShiftService.RegisterOutflowAsync()`
+
+
+**Parámetro `command`:** Generado por la pantalla al abrir el formulario.
+
+#### `CashShiftService.PropertyId`
+
+### [`Features/Hospitality/Payments/Services/CashShiftStore.cs`](../../../src/AuraStay.Web/Features/Hospitality/Payments/Services/CashShiftStore.cs)
+
+#### `CashShiftStore`
+
+
+**Sustituye a `CashShiftMockService`** con el mismo contrato de `CashShiftViews.cs`, para que la pantalla cambie de fuente sin cambiar de modelo. Lo único que la vista previa no tenía es abrir turno y registrar una salida: allí el turno ya venía abierto y las salidas eran de muestra.
+
+**De dónde sale el esperado.** Efectivo, transferencia y terminal: los movimientos de `core.Payments` sellados con el turno. Stripe y Mercado Pago: los de la ventana del turno, porque nadie los teclea. Salidas: las de `ops.CashOutflows` y las compras de Insumos pagadas en efectivo de `ops.SupplyMovements`, leídas de su fila y nunca copiadas.
+
+**Recibe la propiedad y el usuario de quien llama**, sin sesión propia, igual que `GuestOrderStore`: así se prueba contra la base sin montar un circuito. Los permisos los comprueba `CashShiftService`.
+
+#### `CashShiftStore.GetSnapshotAsync()`
+
+#### `CashShiftStore.CreateDraftAsync()`
+
+
+El fondo que se queda arranca en el de apertura, que es lo normal: el turno siguiente empieza con lo mismo que empezó este.
+
+#### `CashShiftStore.OpenAsync()`
+
+
+**Parámetro `command`:** El comando del botón: un doble clic devuelve el mismo turno.
+
+**Parámetro `openedBy`:** El usuario de la sesión. Nunca uno elegido en pantalla.
+
+En `if (await OpenShiftAsync(propertyId, tracked: false, ct) is not null)`:
+
+Lo que chocó fue el índice de «una sola caja abierta»: otra
+recepción abrió en el mismo instante.
+
+#### `CashShiftStore.RegisterOutflowAsync()`
+
+
+No deja sacar más de lo que debería haber. Las compras de Insumos no pasan por aquí: ya se cuentan desde su movimiento.
+
+#### `CashShiftStore.SaveCutAsync()`
+
+
+**Parámetro `recordedBy`:** El usuario de la sesión: el único cuya identidad está comprobada.
+
+El esperado se recalcula aquí, con lo que hay en la base ahora; del borrador solo se toman el conteo, las confirmaciones de banco, las identidades declaradas y las observaciones.
+
+**El PIN de mostrador no se guarda ni se verifica**: no existe todavía un directorio de personal con PIN contra el que comprobarlo. Por eso `IdentitySource` dice «declarada» cuando contó otra persona.
+
+En `draft.CounterPin = "";`:
+
+El PIN no sale de esta llamada, pase lo que pase.
+
+En `return await CutByCommandAsync(propertyId, draft.CommandId, ct)`:
+
+Si el que se adelantó fue este mismo comando —un doble envío—,
+el corte ya existe y es el bueno.
+
+#### `CashShiftStore.LiveAsync()`
+
+En `var desk = await db.Payments.IgnoreQueryFilters().AsNoTracking()`:
+
+Lo de mostrador, por el sello. Se traen las filas y se suma aquí: son
+las de un turno, y así el criterio de qué cuenta queda en un sitio.
+
+En `var gateways = await db.Payments.IgnoreQueryFilters().AsNoTracking()`:
+
+Las pasarelas, por la ventana: nadie las registra en recepción.
+
+#### `CashShiftStore.OutflowsOfAsync()`
+
+
+Las compras se leen por la ventana del turno: su hora la pone el servidor al registrarlas, no quien las teclea, así que no hay compra de ayer que caiga hoy.
+
+#### `CashShiftStore.Shifts()`
+
+#### `CashShiftStore.StaffAsync()`
+
+
+Sale de `auth.Users`. Ya no hay nombres de muestra: un arqueo solo puede nombrar a alguien que tiene cuenta en esta propiedad.
+
+En `return [.. users.Select(u => new CashStaffCard(u.Id.ToString(), u.FullName))];`:
+
+El id se convierte a texto aquí y no en la consulta: SQL Server lo
+devuelve en mayúsculas y no casaría con el de la sesión.
+
+### [`Features/Hospitality/Payments/Services/PaymentService.cs`](../../../src/AuraStay.Web/Features/Hospitality/Payments/Services/PaymentService.cs)
+
+#### `PaymentService`
+
+
+Va contra SQL como Cupones, Extras, Propiedad y Unidades. La tabla existe desde la migración inicial, está sembrada desde las reservas y tiene columnas que un mock no podría imitar: el índice único de `(Provider, ProviderEventId)` que da idempotencia al webhook, y las tres claves foráneas `Restrict` que impiden que una fila de dinero desaparezca por arrastre.
+
+**Todas las escrituras recalculan `Bookings.PaidAmount`** sumando las filas de pago de la reserva. Esa columna es una caché de lo que dice `core.Payments`, y mantenerla sumando o restando el importe del movimiento acumularía desvíos en cuanto un reembolso fallara a medias. Recalcular cuesta una consulta y no puede divergir.
+
+#### `PaymentService.OwingStatuses`
+
+
+Una cancelada no se cobra, y una que ya salió cerró su folio: si debe algo es una incidencia de cobranza y no saldo de operación.
+
+#### `PaymentService.AllAsync()`
+
+
+Una sola consulta con los tres `join` resueltos. La página filtra en memoria sobre esto: el libro de una propiedad son cientos de filas, no millones, y repetir la consulta por cada tecla del buscador costaría más que recorrer la lista.
+
+En `join s in db.ServiceOrders.AsNoTracking() on p.Id equals s.PaymentId into services`:
+
+Un cobro puede venir de entregar un pedido de servicio. El
+vínculo lo guarda el pedido, así que se busca desde ahí y no
+leyendo la referencia tecleada.
+
+En `join v in db.ServiceOrders.AsNoTracking() on p.Id equals v.RefundPaymentId into reversals`:
+
+Y el reembolso de una entrega anulada, por el vínculo inverso.
+
+En `PaidAtLocal = r.PaidAtUtc.ToLocalTime()`:
+
+La conversión ocurre aquí, una vez, y no en el modelo: así el
+filtro de periodo trabaja sobre un dato y no sobre el reloj.
+
+#### `PaymentService.OutstandingAsync()`
+
+
+No lleva periodo a propósito: es una foto del presente, no un flujo. Un saldo «de la semana pasada» no significa nada —o se debe o no se debe—.
+
+#### `PaymentService.RefundableAsync()`
+
+
+Suma los reembolsos que apuntan a él por `RefundsPaymentId`. Antes de que esa columna existiera había que adivinarlo comparando referencias, y los cobros en efectivo no traen ninguna.
+
+#### `PaymentService.RegisterAsync()`
+
+
+Solo los tres canales manuales. Un cobro de pasarela tecleado aquí entraría sin `ProviderEventId`, y cuando llegase el webhook con el suyo el índice único no lo pararía: la reserva quedaría cobrada dos veces y el corte cuadraría con el doble de dinero del que hay.
+
+En `if (amount > balance)`:
+
+Cobrar de más no es un cobro: es un error de tecleo o un depósito
+que necesita otro concepto. Se para aquí y no en el formulario
+porque el saldo puede haber cambiado desde que se abrió el modal.
+
+En `ProviderEventId = null,`:
+
+Sin evento: no hubo webhook. El índice único está filtrado por
+`IS NOT NULL` justo para que estas filas no compitan entre sí.
+
+En `CashShiftId = await CashShiftStamp.ForAsync(db, propertyId, draft.Provider, ct)`:
+
+El turno se sella al registrar, no se deduce de `PaidOn`: un
+cobro de ayer tecleado hoy entra en la caja de hoy, que es
+donde está el dinero.
+
+#### `PaymentService.RefundAsync()`
+
+
+Escribe una fila nueva en vez de tocar la original: el libro es un registro de hechos y el cobro ocurrió. La original solo cambia de estado a `Refunded` cuando ya no queda nada por devolver.
+
+En `Provider = original.Provider,`:
+
+Mismo canal que el cobro: el dinero vuelve por donde vino, y
+mezclarlo descuadraría los dos cortes a la vez.
+
+En `Amount = amount,`:
+
+En positivo, como el resto. El signo lo pone el concepto.
+
+En `RecordedByUserId = session.Id,`:
+
+Siempre hay una persona detrás, también si el cobro fue de
+pasarela: el reembolso lo decide alguien desde esta pantalla.
+
+En `CashShiftId = await CashShiftStamp.ForAsync(db, propertyId, original.Provider, ct)`:
+
+El reembolso sale de la caja abierta ahora, aunque el cobro
+entrara en otro turno.
+
+En `if (amount == refundable)`:
+
+Entero: el cobro pasa a «Reembolsado» y deja de ofrecer el botón.
+Parcial: sigue «Exitoso», porque todavía queda dinero devuelto a
+medias que puede devolverse del todo más tarde.
+
+#### `PaymentService.SyncPaidAmountAsync()`
+
+
+Cobros liquidados menos reembolsos liquidados. Lo pendiente y lo fallido no cuentan: la columna dice cuánto dinero ha entrado, no cuánto se ha intentado.
+
+#### `PaymentService.FullName()`
+
+En `return name.Length == 0 ? "Sin huésped" : name;`:
+
+La reserva puede no tener huésped ligado: GuestId es anulable.
+
+#### `PaymentService.LocalDayToUtc()`
+
+
+Si es hoy se guarda la hora actual, porque el cobro acaba de ocurrir y esa hora es la que ordena el corte del día. Si es otro día se guarda el mediodía local: una hora inventada es inevitable —el formulario solo pide la fecha— y el mediodía es la única que no se desplaza de día al pasar a UTC en ninguna zona horaria del continente.
+
+**Esta es la única traducción de huso de la pantalla.** Se hace con la hora local del servidor porque `core.Properties` todavía no guarda la zona horaria del hotel; el día que la tenga, este método y la línea de `PaidAtLocal` son los dos únicos sitios que cambian.
+
+### [`Features/Hospitality/Payments/_Imports.razor`](../../../src/AuraStay.Web/Features/Hospitality/Payments/_Imports.razor)
+
+En `@using AuraStay.Web.Features.Hospitality.Bookings.Models`:
+
+Money vive en Reservaciones, que es su dueño.
+
+En `@using D = AuraStay.Web.Common.Domain`:
+
+El dominio NO se importa entero, por lo mismo que en Unidades: BookingStatus
+y BookingSource existen con ese nombre en Bookings.Models y las dos
+importaciones juntas dejarían el nombre ambiguo.
+
+Aquí además hay un choque propio: Bookings.Models tiene su propio enum
+PaymentMethod, que es el del mock de reservas y NO es el PaymentProvider de
+core.Payments. Se parecen lo bastante para confundirlos, así que el de la
+base se nombra siempre `D.PaymentProvider` y no queda duda de cuál es.
+
+## Pruebas
+
+### [`tests/Payments/CashShiftStoreSqlTests.cs`](../../../tests/AuraStay.Tests/Payments/CashShiftStoreSqlTests.cs)
+
+#### `CashShiftStoreSqlTests`
+
+
+Lo que se prueba aquí es lo que la vista previa no podía tener: que el esperado sale de los cobros de verdad sellados con el turno, que el corte congela lo que había, que solo hay una caja abierta aunque dos recepciones abran a la vez, y que un corte no se guarda sobre un turno que cambió mientras se contaba.
+
+Solo cabe un turno abierto por propiedad y la base se comparte entre clases, así que cada prueba empieza cerrando el que hubiera.
+
+#### `CashShiftStoreSqlTests.Opening_twice_with_the_same_command_opens_one_shift()`
+
+#### `CashShiftStoreSqlTests.Two_receptions_opening_at_once_leave_one_open_shift()`
+
+
+Las dos pasan la comprobación con la tabla sin turno abierto. La que guarda segunda choca con `UX_CashShifts_OneOpen` y se entera con un mensaje, en vez de abrir una segunda caja que partiría los cobros.
+
+#### `CashShiftStoreSqlTests.The_expected_figures_come_from_payments_stamped_with_the_shift()`
+
+
+Un cobro en efectivo sin sello —cobrado sin caja abierta— no cuenta: no se sabe en qué caja está. Stripe no se teclea y se cuenta por la ventana del turno.
+
+#### `CashShiftStoreSqlTests.A_service_order_collected_in_cash_lands_in_the_open_shift()`
+
+
+Es el cuarto sitio que escribe en `core.Payments` desde recepción, y el que más fácil se olvida porque no vive en Pagos.
+
+#### `CashShiftStoreSqlTests.An_outflow_cannot_take_more_cash_than_the_drawer_holds()`
+
+#### `CashShiftStoreSqlTests.A_cash_supply_purchase_is_an_outflow_read_from_its_movement()`
+
+
+Se lee de `ops.SupplyMovements`, su única fuente. Si se copiara a `ops.CashOutflows` habría dos filas del mismo dinero.
+
+#### `CashShiftStoreSqlTests.A_final_cut_freezes_the_figures_and_closes_the_shift()`
+
+
+Un cobro posterior no reescribe el corte firmado, y como ya no hay caja abierta, se queda sin sello en vez de colarse en un turno cerrado.
+
+#### `CashShiftStoreSqlTests.A_cut_crossed_by_an_outflow_is_not_saved()`
+
+
+El corte habría congelado un esperado sin esa salida. El `RowVersion` del turno lo impide y quien contaba vuelve a contar con el dato bueno; no queda ningún corte a medias.
+
+#### `CashShiftStoreSqlTests.Someone_else_counting_is_recorded_as_declared_and_the_pin_is_dropped()`
+
+
+No hay directorio de personal con PIN contra el que verificar. Un ticket que dijera «contó Gerencia» como hecho comprobado mentiría.
+
+#### `CashShiftStoreSqlTests.Store()`
+
+### [`tests/Payments/CashShiftTests.cs`](../../../tests/AuraStay.Tests/Payments/CashShiftTests.cs)
+
+#### `CashShiftTests.ReadyAsync()`
+
+En `draft.Denominations.Single(x => x.Value == 1000).Quantity = 2;`:
+
+4150: el fondo más cobros, menos reembolsos y las dos salidas.
+
+### [`tests/Payments/PaymentFilterTests.cs`](../../../tests/AuraStay.Tests/Payments/PaymentFilterTests.cs)
+
+#### `PaymentFilterTests`
+
+
+Aquí vive la aritmética del corte de caja: lo que se suma, lo que se resta y lo que no cuenta. Es la parte de la pantalla donde un error no se ve —un total equivocado parece un total— así que es la que más pruebas lleva.
+
+#### `PaymentFilterTests.The_default_filter_is_this_month_and_does_not_count_as_a_filter()`
+
+
+Si contara, el botón de limpiar saldría siempre y pulsarlo no cambiaría nada, que es la forma más rápida de que nadie vuelva a usarlo.
+
+#### `PaymentFilterTests.Today_is_only_today()`
+
+#### `PaymentFilterTests.The_last_seven_days_include_today_and_add_up_to_seven()`
+
+
+Por eso arranca seis días atrás y no siete: siete días completos incluyendo el de hoy es lo que entiende quien pide una semana, y empezar siete atrás daría ocho.
+
+En `Assert.True(filter.Matches(On(2026, 11, 26), Today));`:
+
+hoy
+
+En `Assert.True(filter.Matches(On(2026, 11, 20), Today));`:
+
+el séptimo
+
+En `Assert.False(filter.Matches(On(2026, 11, 19), Today));`:
+
+el octavo, fuera
+
+#### `PaymentFilterTests.Only_the_all_period_shows_a_payment_dated_in_the_future()`
+
+
+Un cobro puede registrarse con fecha posterior a hoy por un error de tecleo, y si ninguna vista lo enseñara nadie podría encontrarlo para corregirlo. «Todo» es la red que lo recoge.
+
+#### `PaymentFilterTests.The_cash_cut_name_is_safe_as_a_filename()`
+
+
+Acaba adjunto en un correo, y una tilde en el nombre se rompe al pasar por un sistema que no hable UTF-8. Se comprueba tambien que los cuatro periodos den nombres distintos: dos cortes del mismo minuto con el mismo nombre se pisarian al descargarlos.
+
+#### `PaymentFilterTests.Method_concept_and_status_filter_one_by_one()`
+
+#### `PaymentFilterTests.The_cash_cut_strip_does_not_obey_the_method_filter()`
+
+
+Esa tira *es* el desglose por canal: si obedeciera al desplegable de método, elegir «Stripe» dejaría sus otros cuatro bloques en cero y la tira perdería justo lo que sirve, que es comparar canales. Esta prueba fija ese comportamiento para que no se «arregle» por descuido.
+
+En `Assert.False(filter.Matches(cash, Today));`:
+
+La tabla lo deja fuera…
+
+En `Assert.True(filter.MatchesExceptProvider(cash, Today));`:
+
+…pero la tira lo sigue contando.
+
+#### `PaymentFilterTests.Collected_subtracts_the_refunds()`
+
+
+El bruto se conserva aparte porque es el número que cuadra con el extracto del proveedor; el neto es el que se quedó el hotel. Enseñar solo uno de los dos obliga a hacer la resta a mano.
+
+#### `PaymentFilterTests.Failed_and_pending_are_counted_but_not_added_up()`
+
+
+Son intentos, no dinero. Se cuentan aparte, que es donde sirven: para saber qué perseguir cuando el corte no da lo esperado.
+
+#### `PaymentFilterTests.A_payment_already_refunded_adds_nothing_to_the_cut()`
+
+
+Es el caso que más fácil se cuela: el cobro ocurrió, pero el dinero ya se devolvió, y su reembolso tiene fila propia. Contarlo sumaría el mismo importe dos veces y lo restaría una, inflando el corte.
+
+#### `PaymentFilterTests.The_mix_splits_a_hundred_points_with_nothing_left_over()`
+
+
+El segundo se calcula como el resto y no redondeando por separado: dos redondeos independientes dan «33% · 68%» en cuanto el reparto no es limpio, y eso en una tarjeta de KPI parece un error de cálculo.
+
+#### `PaymentFilterTests.The_refund_subtracts_from_the_channel_it_left_by()`
+
+
+Aunque lo teclee una persona: el dinero de un reembolso de Stripe vuelve por Stripe, y restarlo de recepción descuadraría los dos lados a la vez.
+
+En `Make(amount: 3000m, provider: PaymentProvider.Stripe,`:
+
+Reembolso por Stripe, pero tecleado por una persona.
+
+#### `PaymentFilterTests.With_no_payments_there_is_no_mix_to_split()`
+
+
+La tarjeta enseña «—» en ese caso. Un «0% · 0%» se leería como un reparto medido, y no como que no hay nada que repartir.
+
+#### `PaymentFilterTests.A_negative_period_produces_no_percentages()`
+
+
+**Esta es la que evita un porcentaje al revés.** Con un lado en negativo, el cociente daría que el canal que más devolvió es el que más cobró —o un porcentaje mayor que cien—, y en una tarjeta ese número no se distingue de uno bueno.
+
+#### `PaymentFilterTests.The_outstanding_balance_does_not_depend_on_the_movements()`
+
+
+Es la única cifra de la tira que no sigue al filtro, y no puede seguirlo: sale de las reservas, y filtrar movimientos por «Stripe» no dice nada sobre lo que el hotel tiene pendiente de cobrar.
+
+#### `PaymentFilterTests.A_channel_block_sums_up_net_and_movement_count()`
+
+### [`tests/Payments/PaymentMovementTests.cs`](../../../tests/AuraStay.Tests/Payments/PaymentMovementTests.cs)
+
+#### `PaymentMovementTests`
+
+
+De estas cuentas cuelgan el signo del importe en la tabla, el botón de reembolsar, la columna que distingue un webhook de un cobro en mostrador y el reparto pasarela/recepción de la tira de KPIs.
+
+#### `PaymentMovementTests.A_refund_keeps_a_positive_amount_and_the_sign_outside()`
+
+
+Guardar el negativo en la columna daría dos fuentes para lo mismo —el signo y `PaymentType`— que podrían discrepar, y una fila con concepto «Anticipo» e importe negativo no significaría nada.
+
+#### `PaymentMovementTests.Only_a_succeeded_payment_is_money_moved()`
+
+
+Un fallido no llegó y un pendiente aún no: sumarlos cuadraría la pantalla con una caja que no tiene ese efectivo dentro.
+
+#### `PaymentMovementTests.Only_a_succeeded_payment_can_be_refunded()`
+
+
+`Refunded` queda fuera porque ya se devolvió entero. Los parciales siguen en `Succeeded` a propósito: todavía les queda saldo, y cuánto exactamente lo sabe el servicio, que es quien ve las filas enlazadas por `RefundsPaymentId`.
+
+#### `PaymentMovementTests.With_no_name_the_movement_is_automatic()`
+
+
+Es el significado que `Payment.RecordedByUserId` declara en su propia documentación: `null` quiere decir «no fue una persona». La columna de la tabla lo traduce a «Automático».
+
+#### `PaymentMovementTests.An_empty_reference_is_named()`
+
+
+Una celda vacía en la columna que sirve para cuadrar con el extracto se lee como un fallo de carga. Un cobro en efectivo legítimamente no tiene folio.
+
+#### `PaymentMovementTests.The_side_of_the_cut_is_decided_by_the_provider()`
+
+
+Pasarela vs. recepción
+
+
+**Esta prueba existe por los reembolsos.** Un reembolso de Stripe lo dispara una persona desde la pantalla, así que tiene nombre en `RecordedByName`; si la mezcla se midiera por ahí, ese dinero restaría del lado de recepción, donde nunca estuvo, y los dos cortes quedarían descuadrados a la vez.
+
+En `var withName = Make(provider: provider, recordedBy: "Ana Recepción");`:
+
+Y no cambia aunque el movimiento lleve nombre de persona.
+
+#### `PaymentMovementTests.Manual_entry_offers_only_the_three_desk_channels()`
+
+
+Un cobro de Stripe tecleado a mano entraría sin `ProviderEventId`, y el índice único filtrado por `IS NOT NULL` no impediría que el webhook lo insertara otra vez al llegar su evento: la reserva quedaría cobrada dos veces.
+
+#### `PaymentMovementTests.All_five_methods_differ_in_label_icon_and_colour()`
+
+#### `PaymentMovementTests.Search_reaches_booking_guest_unit_reference_and_event()`
+
+
+Quien reclama un cobro trae el código de reserva o su nombre; quien cuadra con el banco trae la referencia; quien depura un webhook trae el id del evento. Son entradas distintas a la misma fila.
+
+#### `PaymentMovementTests.A_booking_balance_is_never_negative()`
+
+
+Si se cobró de más, eso es una incidencia que se arregla con un reembolso, no un «saldo de -300» que el selector del alta ofrecería como si quedara algo por cobrar.
+
+#### `PaymentMovementTests.A_payment_dated_in_the_past_is_stored_at_local_noon()`
+
+
+**El mediodía no es decorativo.** El formulario solo pide la fecha, así que alguna hora hay que inventar; la medianoche se desplazaría al día anterior o al siguiente al pasar a UTC en cualquier huso del continente, y el cobro aparecería en el corte del día equivocado.
+
+En `Assert.Equal(day, DateOnly.FromDateTime(utc.ToLocalTime()));`:
+
+Al volver a local tiene que caer en el mismo día que se eligió.
+
+#### `PaymentMovementTests.A_payment_dated_today_stores_the_time_it_was_recorded()`
+
+
+El cobro acaba de ocurrir, y esa hora es la que ordena el corte del día: clavarla al mediodía pondría los cobros de la tarde por delante de los de la mañana.

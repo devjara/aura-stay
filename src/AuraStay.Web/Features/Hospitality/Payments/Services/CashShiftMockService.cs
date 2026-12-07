@@ -31,7 +31,6 @@ public sealed class CashShiftMockService
     }
     public Task<CashCutRow> SaveAsync(CashCutDraft draft)
     {
-        // El mismo comando devuelve la misma instantánea, incluso después de cerrar el turno.
         if (_history.FirstOrDefault(x => x.CommandId == draft.CommandId) is { } previous) return Task.FromResult(previous);
         if (_active is not { } shift || shift.Id != draft.ShiftId || _sessionStaff is null)
             throw new InvalidOperationException("El turno ya no está abierto. Actualiza la vista.");
@@ -52,9 +51,6 @@ public sealed class CashShiftMockService
         if (draft.Kind == CashCutKind.Final) _active = null;
         return Task.FromResult(row);
     }
-    // Las reglas viven en `CashCutRules`, que es lo que usa el servidor. Estos
-    // dos alias quedan para que la vista previa no cambie mientras la pantalla
-    // no se conecte a `CashShiftService`.
     public static IReadOnlyList<CashBankRow> Reconcile(CashShiftRow shift, CashCutDraft draft) => CashCutRules.Reconcile(shift, draft);
     public static string? Validate(CashShiftRow shift, CashCutDraft draft, IReadOnlyList<CashStaffCard> staff) =>
         CashCutRules.Validate(shift, draft, staff);

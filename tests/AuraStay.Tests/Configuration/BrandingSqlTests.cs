@@ -20,11 +20,6 @@ namespace AuraStay.Tests.Configuration;
 /// La marca del negocio contra SQL Server: el color, los logos, la caché y
 /// la ruta que los sirve sin sesión.
 /// </summary>
-/// <remarks>
-/// Cada prueba crea su propia propiedad y la borra al terminar: la de la
-/// semilla la comparten otras pruebas, y un color que se quedara puesto las
-/// cambiaría sin que nadie lo viera.
-/// </remarks>
 [Collection(SqlCollection.Name)]
 public sealed class BrandingSqlTests(SqlTestDatabase database)
 {
@@ -57,8 +52,6 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
                 .Select(a => a.Action)
                 .ToListAsync();
 
-            // Sin orden: SQL Server no ordena los uniqueidentifier por fecha de
-            // creación, y las dos entradas pueden caer en el mismo milisegundo.
             Assert.Equivalent(new[] { "Cambió el color del negocio a #1D4ED8", "Volvió al color de AuraStay" }, actions, strict: true);
         });
     }
@@ -224,8 +217,6 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
         Assert.Same(Web.Features.Configuration.Appearance.Models.BrandSnapshot.None, await broken.ForAsync(Guid.NewGuid()));
         Assert.Same(Web.Features.Configuration.Appearance.Models.BrandSnapshot.None, await broken.ForAsync(null));
     }
-
-    // ───────────────────── Centro de Marca: ajustes ─────────────────────
 
     private static BrandStudioSettings Custom => BrandDefaults.Settings with
     {
@@ -454,7 +445,6 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
         {
             await using var db = database.CreateContext();
 
-            // La semilla ya tiene su propiedad activa: con la de la prueba son dos.
             Assert.Null(await BrandingCache.SingleActivePropertyAsync(db));
 
             var others = await db.Properties.IgnoreQueryFilters()
@@ -471,8 +461,6 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
             await tx.RollbackAsync();
         });
     }
-
-    // ──────────────────────────── apoyo ────────────────────────────
 
     /// <summary>Crea una propiedad propia para la prueba y la borra al final, con todo lo suyo.</summary>
     private async Task WithPropertyAsync(Func<Guid, Task> test)
@@ -519,7 +507,6 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
             new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = user ?? Admin } },
             new ServiceCollection().BuildServiceProvider(), NullLogger<PrincipalAccessor>.Instance);
 
-        // Admin y anónimo se resuelven sin base: no hace falta proveedor de servicios.
         var emptyScopes = new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
 
         return new BrandingService(new Factory(database), new FixedProperty(propertyId), new SessionUser(principal), principal,

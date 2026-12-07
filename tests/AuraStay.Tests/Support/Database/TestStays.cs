@@ -9,12 +9,6 @@ namespace AuraStay.Tests.Support.Database;
 /// <summary>
 /// Estancias en casa creadas para una sola prueba.
 /// </summary>
-/// <remarks>
-/// Cada prueba trae la suya para no depender de lo que dejó otra ni del
-/// estado de la semilla, que se calcula relativo a hoy. Cuelgan de una unidad
-/// sembrada; <c>core.Bookings</c> no impide dos reservas en la misma unidad
-/// —eso lo hace <c>core.BookingLocks</c> al reservar—, así que no chocan.
-/// </remarks>
 public static class TestStays
 {
     /// <summary>Folio de partida de la reserva: 4.000,00 de estancia sin cobrar.</summary>

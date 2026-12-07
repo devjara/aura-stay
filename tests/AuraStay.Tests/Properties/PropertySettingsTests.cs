@@ -32,17 +32,9 @@ public class PropertySettingsTests
         WhatsAppNumber = number
     };
 
-    // ───────────────────── Porcentajes ─────────────────────
-
     /// <summary>
     /// La columna guarda 16, no 0,16.
     /// </summary>
-    /// <remarks>
-    /// Es la confusión que más caro sale de este formulario: guardar el factor
-    /// en vez del porcentaje cobraría un 0,16 % de impuesto y nadie lo notaría
-    /// hasta cuadrar caja. <c>BookingService</c> divide entre 100 al leer, y
-    /// esta propiedad hace lo mismo para el resumen.
-    /// </remarks>
     [Theory]
     [InlineData(16, 0.16)]
     [InlineData(0, 0)]
@@ -74,8 +66,6 @@ public class PropertySettingsTests
         Assert.Equal(deposit, Math.Round(deposit, 2));
     }
 
-    // ───────────────────── Ventana de limpieza ─────────────────────
-
     /// <summary>
     /// El horario normal deja hueco entre la salida y la entrada.
     /// </summary>
@@ -91,11 +81,6 @@ public class PropertySettingsTests
     /// <summary>
     /// Si la entrada se adelanta por delante de la salida, no hay ventana.
     /// </summary>
-    /// <remarks>
-    /// No es un dato inválido —el hotel puede querer eso— pero es la clase de
-    /// cosa que se teclea al revés sin notarlo, y el único sitio donde se ve
-    /// es leyendo las dos horas juntas. Por eso la pantalla lo avisa.
-    /// </remarks>
     [Fact]
     public void Check_in_before_check_out_is_detected_as_no_window()
     {
@@ -123,8 +108,6 @@ public class PropertySettingsTests
         Assert.Equal("09:30", s.CheckOutLabel);
     }
 
-    // ───────────────────── Enlace de WhatsApp ─────────────────────
-
     [Fact]
     public void The_whatsapp_link_comes_from_the_stored_number()
     {
@@ -134,11 +117,6 @@ public class PropertySettingsTests
     /// <summary>
     /// Apagado no hay enlace, aunque el número siga guardado.
     /// </summary>
-    /// <remarks>
-    /// El switch no borra el número a propósito: lo normal es apagar el
-    /// concierge una temporada, no cambiar de teléfono. Lo que no puede pasar
-    /// es que el enlace siga saliendo.
-    /// </remarks>
     [Fact]
     public void Switched_off_there_is_no_link_even_if_the_number_remains()
     {
@@ -148,10 +126,6 @@ public class PropertySettingsTests
     /// <summary>
     /// Un número a medio teclear no produce un enlace roto.
     /// </summary>
-    /// <remarks>
-    /// Un <c>wa.me/521</c> fallaría en las cuatro pieles públicas, que es
-    /// donde nadie lo vería fallar.
-    /// </remarks>
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -162,16 +136,9 @@ public class PropertySettingsTests
         Assert.Null(Make(whatsApp: true, number: number).WhatsAppLink);
     }
 
-    // ───────────────────── Catálogos cerrados ─────────────────────
-
     /// <summary>
     /// Las cuatro pieles del SPEC, ni una más.
     /// </summary>
-    /// <remarks>
-    /// El <c>ThemeKey</c> decide qué sitio público se sirve. Una errata no da
-    /// un error: da una propiedad que no resuelve a ninguna piel, y eso solo
-    /// se ve cuando el sitio no carga.
-    /// </remarks>
     [Theory]
     [InlineData("aura-cabanas")]
     [InlineData("auralps-beach")]
@@ -202,8 +169,6 @@ public class PropertySettingsTests
     [Fact]
     public void An_unknown_skin_is_rendered_as_is_instead_of_blank()
     {
-        // Si la base trae un valor viejo, el selector tiene que enseñar algo
-        // antes que un hueco: un desplegable vacío no dice qué hay guardado.
         Assert.Equal("piel-vieja", PropertyThemes.LabelFor("piel-vieja"));
         Assert.Equal("Aura Cabañas", PropertyThemes.LabelFor("aura-cabanas"));
         Assert.Equal("—", PropertyThemes.LabelFor(null));
@@ -223,12 +188,6 @@ public class PropertySettingsTests
     /// <summary>
     /// Los códigos caben en sus columnas de longitud fija.
     /// </summary>
-    /// <remarks>
-    /// <c>DefaultCurrency</c> es <c>CHAR(3)</c> y <c>DefaultLanguage</c> es
-    /// <c>CHAR(2)</c>. Un código más largo se truncaría en la base, y uno más
-    /// corto volvería rellenado con espacios y no casaría con ninguna opción
-    /// del desplegable.
-    /// </remarks>
     [Fact]
     public void The_codes_fit_their_columns_exactly()
     {
@@ -242,17 +201,9 @@ public class PropertySettingsTests
         Assert.All(PropertyThemes.All, t => Assert.InRange(t.Key.Length, 1, 50));
     }
 
-    // ───────────────────── El cartel de «qué está conectado» ─────────────────────
-
     /// <summary>
     /// Los cuatro ajustes que el panel consume hoy están marcados como tales.
     /// </summary>
-    /// <remarks>
-    /// <b>Este test es el que mantiene honesta a la pantalla.</b> El impuesto,
-    /// el anticipo, el horario y el switch de WhatsApp los lee
-    /// <c>BookingService</c> de verdad; si alguien los desconectara sin tocar
-    /// esta lista, el resumen seguiría prometiendo que funcionan.
-    /// </remarks>
     [Fact]
     public void What_the_panel_uses_is_marked_as_in_use()
     {
@@ -265,11 +216,6 @@ public class PropertySettingsTests
     /// <summary>
     /// Lo que todavía no hace nada está marcado como tal.
     /// </summary>
-    /// <remarks>
-    /// El día que se conecten —localización, pieles públicas, multi-moneda—
-    /// esta prueba falla, y falla a propósito: es el recordatorio de que la
-    /// pantalla sigue diciendo que no funcionan.
-    /// </remarks>
     [Fact]
     public void What_does_nothing_yet_is_not_advertised_as_in_use()
     {
@@ -277,8 +223,6 @@ public class PropertySettingsTests
         Assert.Equal(AppliedFields.Stored, AppliedFields.ThemeState);
         Assert.Equal(AppliedFields.Stored, AppliedFields.IdentityState);
 
-        // La moneda viaja en el modelo de la reserva pero no cambia el
-        // formato, que sigue fijado a es-MX en Money.Culture.
         Assert.Equal(AppliedFields.Partial, AppliedFields.CurrencyState);
     }
 

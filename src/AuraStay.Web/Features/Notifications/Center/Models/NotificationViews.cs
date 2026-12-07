@@ -17,11 +17,6 @@ public sealed record AlertCard
     /// <summary>
     /// El registro del que habla el aviso: la reserva, el evento, la mesa.
     /// </summary>
-    /// <remarks>
-    /// Es <c>Notification.RelatedEntityId</c>, que ya se guardaba y no se
-    /// proyectaba. No se enseña —para eso está <see cref="Code"/>, el folio—;
-    /// sirve para que <see cref="Destination"/> abra el registro exacto.
-    /// </remarks>
     public Guid? RelatedId { get; init; }
 
     /// <summary>El evento que la produjo: <c>booking.confirmed</c>. La semilla lo necesita para no adivinarlo.</summary>
@@ -30,7 +25,6 @@ public sealed record AlertCard
     public AlertPriority Priority { get; init; }
     public DateTime CreatedAtUtc { get; init; } = DateTime.UtcNow;
     public bool IsRead { get; set; }
-    // El título permite distinguir ambos avisos con el contrato actual.
     public bool IsOverbooking => EventKey == "ical.sync_error"
         && Title.StartsWith("Posible sobreventa", StringComparison.OrdinalIgnoreCase);
     public string PriorityLabel => Priority switch { AlertPriority.Critical => "Crítica / Acción requerida", AlertPriority.Operational => "Operativa", _ => "Informativa" };

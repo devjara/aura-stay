@@ -6,21 +6,6 @@ namespace AuraStay.Web.Features.Hospitality.Reporting.Services;
 /// <summary>
 /// El reporte como libro de Excel de verdad.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Un <c>.xlsx</c> y no un CSV renombrado. La diferencia no es cosmética: aquí
-/// los importes son <b>números</b> con formato de moneda, no texto con signo
-/// de pesos, así que se suman, se ordenan y se grafican sin tocarlos. En un
-/// CSV «$1,234.00» llega como texto en cuanto la configuración regional de
-/// quien lo abre no coincide con la de quien lo generó, y entonces no se
-/// puede sumar una columna.
-/// </para>
-/// <para>
-/// Cuatro hojas en vez de un bloque largo, porque cada una tiene una forma
-/// distinta y mezclarlas obliga a dejar columnas vacías entre secciones, que
-/// es lo que rompe el autofiltro y las tablas dinámicas.
-/// </para>
-/// </remarks>
 public static class ReportWorkbook
 {
     /// <summary>El teal de AuraStay, el mismo <c>--primary-rgb</c> del panel.</summary>
@@ -33,11 +18,6 @@ public static class ReportWorkbook
     /// <summary>
     /// Arma el libro y lo devuelve en bytes.
     /// </summary>
-    /// <remarks>
-    /// Devuelve <c>byte[]</c> y no escribe a disco: el fichero lo guarda el
-    /// navegador de quien pulsa, no el servidor. Guardarlo aquí dejaría
-    /// basura en la máquina que hospeda y no le serviría a nadie.
-    /// </remarks>
     public static byte[] Build(
         ReportData data,
         ReportFilter filter,
@@ -56,8 +36,6 @@ public static class ReportWorkbook
 
         return stream.ToArray();
     }
-
-    // ───────────────────────────── hoja 1 ─────────────────────────────
 
     private static void Summary(
         XLWorkbook workbook,
@@ -102,10 +80,6 @@ public static class ReportWorkbook
         Pair(sheet, ref row, "Descuentos por cupones", data.Finance.Discounts, MoneyFormat);
         Pair(sheet, ref row, "Reservas con cupón", data.Finance.CouponBookings, CountFormat);
 
-        // La misma advertencia que lleva la pantalla. El fichero viaja por
-        // correo y se lee lejos del panel, así que tiene que explicarse solo:
-        // quien lo abra en una semana no va a recordar por qué lo cobrado no
-        // cuadra con los ingresos.
         row += 2;
         var note = sheet.Cell(row, 1);
         note.Value =
@@ -122,8 +96,6 @@ public static class ReportWorkbook
         sheet.Column(1).Width = 38;
         sheet.Column(2).Width = 34;
     }
-
-    // ───────────────────────────── hoja 2 ─────────────────────────────
 
     private static void Units(XLWorkbook workbook, ReportData data)
     {
@@ -174,8 +146,6 @@ public static class ReportWorkbook
         Finish(sheet, row, 9, autoFilterLastRow: row - 1);
     }
 
-    // ───────────────────────────── hoja 3 ─────────────────────────────
-
     private static void Channels(XLWorkbook workbook, ReportData data)
     {
         var sheet = workbook.Worksheets.Add("Canales");
@@ -206,8 +176,6 @@ public static class ReportWorkbook
         Finish(sheet, row - 1, 6, autoFilterLastRow: row - 1);
     }
 
-    // ───────────────────────────── hoja 4 ─────────────────────────────
-
     private static void Methods(XLWorkbook workbook, ReportData data)
     {
         var sheet = workbook.Worksheets.Add("Métodos de pago");
@@ -234,8 +202,6 @@ public static class ReportWorkbook
 
         Finish(sheet, row - 1, 4, autoFilterLastRow: row - 1);
     }
-
-    // ───────────────────────────── utilidades ─────────────────────────────
 
     private static void Title(IXLWorksheet sheet, ref int row, string text)
     {
@@ -308,11 +274,6 @@ public static class ReportWorkbook
     /// <summary>
     /// Congela la cabecera, pone el autofiltro y ajusta el ancho.
     /// </summary>
-    /// <remarks>
-    /// El autofiltro se detiene antes de la fila de totales: metida dentro
-    /// del rango, Excel la ordena junto con las demás y el total acaba en
-    /// mitad de la tabla.
-    /// </remarks>
     private static void Finish(IXLWorksheet sheet, int lastRow, int lastColumn, int autoFilterLastRow)
     {
         sheet.SheetView.FreezeRows(1);
@@ -322,8 +283,6 @@ public static class ReportWorkbook
 
         sheet.Columns(1, lastColumn).AdjustToContents();
 
-        // AdjustToContents deja columnas de dos caracteres cuando el
-        // encabezado es corto y el dato también; un mínimo evita el «###».
         foreach (var column in sheet.Columns(1, lastColumn))
         {
             if (column.Width < 12)

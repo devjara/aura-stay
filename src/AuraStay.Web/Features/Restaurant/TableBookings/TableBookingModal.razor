@@ -1,15 +1,5 @@
 @using AuraStay.Web.Common.Ui
 
-@*
-    Alta y edición de una reserva de mesa.
-
-    Presentacional: no habla con el servicio. El cupo de cada horario se lo
-    pasa la página en `Slots`, y cuando cambian el restaurante o la fecha avisa
-    con `OnContextChanged` para que se lo vuelva a pasar. Es lo que permite que
-    los chips digan «19:30 · 16 disp.» con el número de verdad sin que el
-    modal sepa de dónde sale.
-*@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -39,7 +29,6 @@
 
                     <div class="row g-3">
 
-                        <!-- Restaurante y fecha -->
                         <div class="col-md-6">
                             <label class="form-label fs-12" for="tb-venue">Restaurante</label>
                             <select id="tb-venue" class="form-select form-select-sm"
@@ -61,7 +50,6 @@
                                    @onchange="OnDateChanged" />
                         </div>
 
-                        <!-- Horario -->
                         <div class="col-12">
                             <label class="form-label fs-12">Horario</label>
 
@@ -75,10 +63,6 @@
                             }
                             else
                             {
-                                @* Chips y no un desplegable: los lugares que
-                                   quedan se tienen que ver todos a la vez para
-                                   elegir, y en un `select` hay que abrirlo y
-                                   recorrerlo. *@
                                 <div class="d-flex flex-wrap gap-2">
                                     @foreach (var slot in Slots)
                                     {
@@ -95,7 +79,6 @@
                             }
                         </div>
 
-                        <!-- Comensales -->
                         <div class="col-md-6">
                             <label class="form-label fs-12" for="tb-party">Comensales</label>
                             <div class="input-group input-group-sm" style="max-width: 11rem;">
@@ -130,10 +113,6 @@
                             </select>
                         </div>
 
-                        @* Avisos en vivo. El rojo bloquea el guardado; el
-                           ámbar solo informa, porque un grupo de catorce es
-                           raro pero legítimo y no le toca a esta pantalla
-                           prohibirlo. *@
                         @if (OverCapacity)
                         {
                             <div class="col-12">
@@ -166,7 +145,6 @@
                             </div>
                         }
 
-                        <!-- Vínculo con la estancia -->
                         <div class="col-12">
                             <div class="border rounded p-3">
                                 <div class="form-check form-switch mb-2">
@@ -217,7 +195,6 @@
                             </div>
                         </div>
 
-                        <!-- Contacto -->
                         <div class="col-md-4">
                             <label class="form-label fs-12" for="tb-name">Nombre</label>
                             <TextField id="tb-name" class="form-control form-control-sm" MaxChars="120"
@@ -251,7 +228,6 @@
                                        ValueExpression="() => _guestEmail" />
                         </div>
 
-                        <!-- Dietas y alergias -->
                         <div class="col-12">
                             <label class="form-label fs-12" for="tb-diet">
                                 Notas de dietas y alergias
@@ -288,10 +264,6 @@
                 </div>
 
                 <div class="modal-footer justify-content-between">
-                    @* La variable NO se puede llamar `slot`: Razor compila todo
-                       el marcado en un solo método, así que choca con la del
-                       `foreach` de los chips de arriba aunque estén en bloques
-                       distintos. *@
                     <span class="text-muted fs-11">
                         @if (Selected is { } chosen)
                         {
@@ -317,10 +289,6 @@
 
 @code {
     /// <summary>A partir de cuántos comensales se sugiere Eventos.</summary>
-    /// <remarks>
-    /// Doce. Es el tamaño en el que una mesa deja de ser una mesa y empieza a
-    /// necesitar montaje; por debajo cabe en cualquier comedor del resort.
-    /// </remarks>
     private const int LargePartyThreshold = 12;
 
     [Parameter]
@@ -389,11 +357,6 @@
     /// <summary>
     /// Se piden más lugares de los que quedan.
     /// </summary>
-    /// <remarks>
-    /// Solo cuenta si la reserva va a ocupar mesa: cancelar una reserva de un
-    /// turno lleno tiene que poder guardarse, y si esto no mirara el estado el
-    /// botón se quedaría apagado justo cuando hace falta.
-    /// </remarks>
     private bool OverCapacity =>
         _status is TableStatus.Pending or TableStatus.Confirmed or TableStatus.Seated
         && Selected is { } slot
@@ -434,19 +397,11 @@
     /// <summary>
     /// Deja un horario válido después de cambiar de restaurante o de fecha.
     /// </summary>
-    /// <remarks>
-    /// Corre cuando la página devuelve los <c>Slots</c> nuevos. Sin esto, pasar
-    /// de un restaurante que abre a las 13:00 a otro que solo cena dejaría
-    /// elegida una hora que ya no se ofrece, y el error solo saldría al
-    /// guardar.
-    /// </remarks>
     private void KeepSlotValid()
     {
         if (Slots.Count == 0 || Slots.Any(s => s.Slot == _slot))
             return;
 
-        // El primero con sitio; si están todos llenos, el primero a secas, para
-        // que el aviso rojo explique por qué no se puede guardar.
         _slot = (Slots.FirstOrDefault(s => !s.IsFull) ?? Slots[0]).Slot;
     }
 
@@ -525,11 +480,6 @@
     /// <summary>
     /// Apagar el switch suelta la estancia pero <b>no borra el contacto</b>.
     /// </summary>
-    /// <remarks>
-    /// Quien se equivoca de interruptor no quiere perder el nombre y el
-    /// teléfono que ya estaban puestos; lo que deja de ser verdad es el
-    /// vínculo con el alojamiento.
-    /// </remarks>
     private void OnInHouseChanged(ChangeEventArgs e)
     {
         _inHouse = e.Value is true;

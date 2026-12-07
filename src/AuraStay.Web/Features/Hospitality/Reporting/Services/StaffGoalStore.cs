@@ -9,31 +9,11 @@ using E = AuraStay.Web.Common.Persistence.Entities;
 namespace AuraStay.Web.Features.Hospitality.Reporting.Services;
 
 /// <summary>Quien hace el cambio, ya comprobado por el servicio.</summary>
-/// <param name="IsOwner">Admin o SuperAdmin: puede tocar sus propias metas y las notas privadas.</param>
 public sealed record StaffGoalActor(Guid UserId, string Name, string Role, bool IsOwner);
 
 /// <summary>
 /// Metas del personal contra SQL Server.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Recibe la propiedad y quien actúa de forma explícita: así se prueba contra
-/// la base sin sesión. Los permisos los decide <see cref="StaffGoalService"/>;
-/// aquí se sostiene lo que no depende de quién pregunta —que la persona sea
-/// de la propiedad, que no haya dos veces el mismo indicador en una vigencia,
-/// que nadie pise el cambio de otro— y que nadie se asigne o actualice sus
-/// propias metas si no es Admin o Dueño.
-/// </para>
-/// <para>
-/// Cada escritura deja una línea en <c>auth.AuditEntries</c>, módulo
-/// <c>reports</c>: quién cambió qué meta de quién.
-/// </para>
-/// <para>
-/// <b>Un contexto propio por operación</b>, de la fábrica: comparte pantalla con
-/// los reportes, que usan el contexto del circuito, y dos consultas a la vez
-/// sobre el mismo contexto es justo el error que Reportes ya tuvo.
-/// </para>
-/// </remarks>
 public sealed class StaffGoalStore(IDbContextFactory<AppDbContext> factory)
 {
     private const string AuditModule = "reports";
@@ -47,8 +27,6 @@ public sealed class StaffGoalStore(IDbContextFactory<AppDbContext> factory)
 
     public const string SelfMessage =
         "Tus propias metas las asigna y actualiza tu superior.";
-
-    // ─────────────────────────────── lecturas ───────────────────────────────
 
     /// <summary>
     /// El equipo: usuarios activos de la propiedad, con el área de su puesto.
@@ -97,10 +75,7 @@ public sealed class StaffGoalStore(IDbContextFactory<AppDbContext> factory)
             .FirstOrDefaultAsync(ct) ?? "";
     }
 
-    // ─────────────────────────────── escrituras ──────────────────────────────
-
     /// <summary>Asigna una meta nueva o guarda los cambios de una existente.</summary>
-    /// <returns>La meta como quedó, con su versión nueva.</returns>
     public async Task<StaffGoal> SaveAsync(Guid propertyId, StaffGoal goal, StaffGoalActor actor, CancellationToken ct = default)
     {
         var member = await MemberAsync(propertyId, goal.MemberId, ct);
@@ -149,7 +124,6 @@ public sealed class StaffGoalStore(IDbContextFactory<AppDbContext> factory)
             }
             else
             {
-                // La versión con la que se abrió: si otro guardó entretanto, falla.
                 db.Entry(existing).Property(x => x.RowVersion).OriginalValue = draft.Version ?? [];
                 action = existing.Actual != draft.Actual && existing.Target == draft.Target
                     ? $"Actualizó el avance de «{draft.Title}» de {member.Name}: {TeamGoalRules.Number(existing.Actual, draft.Unit)} → {TeamGoalRules.Number(draft.Actual, draft.Unit)}"
@@ -195,7 +169,6 @@ public sealed class StaffGoalStore(IDbContextFactory<AppDbContext> factory)
     /// Asigna las tres metas de la plantilla a cada persona del área, sin
     /// repetir lo que ya tienen en la vigencia.
     /// </summary>
-    /// <returns>Cuántas metas se asignaron.</returns>
     public async Task<int> ApplyTemplateAsync(Guid propertyId, TeamArea area, DateOnly month, StaffGoalActor actor,
         CancellationToken ct = default)
     {
@@ -204,7 +177,6 @@ public sealed class StaffGoalStore(IDbContextFactory<AppDbContext> factory)
         var metrics = StaffGoalCatalog.Template(area).ToArray();
         var keys = metrics.Select(m => m.Key).ToArray();
 
-        // Quien aplica no se asigna metas a sí mismo, salvo Admin o Dueño.
         var members = (await MembersAsync(propertyId, ct))
             .Where(m => m.Area == area && (m.Id != actor.UserId || actor.IsOwner))
             .ToArray();
@@ -302,7 +274,6 @@ public sealed class StaffGoalStore(IDbContextFactory<AppDbContext> factory)
             note.UpdatedAtUtc = now;
         }
 
-        // Sin el texto de la nota: la bitácora la leen más perfiles que la nota.
         Audit(db, propertyId, actor, $"Guardó la nota privada de {member.Name} ({first:yyyy-MM})", now);
         try
         {
@@ -338,8 +309,6 @@ public sealed class StaffGoalStore(IDbContextFactory<AppDbContext> factory)
             throw new InvalidOperationException("La cuenta de esa persona cambió mientras tanto. Recarga y vuelve a intentarlo.");
         }
     }
-
-    // ─────────────────────────────── interno ───────────────────────────────
 
     private async Task<TeamMember> MemberAsync(Guid propertyId, Guid userId, CancellationToken ct) =>
         (await MembersAsync(propertyId, ct)).FirstOrDefault(m => m.Id == userId)

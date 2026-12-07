@@ -5,19 +5,6 @@ namespace AuraStay.Web.Common.Persistence.Entities;
 /// <summary>
 /// Un objetivo que gerencia asigna a una persona del equipo.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Las metas vienen de arriba.</b> Gerencia fija el objetivo y registra el
-/// avance; el sistema no mide a nadie por su cuenta. Por eso no hay valores
-/// «automáticos»: una métrica como «ocupación» o «RevPAR» es de la propiedad,
-/// no de una persona, y atribuírsela a alguien sería inventar.
-/// </para>
-/// <para>
-/// <see cref="MetricKey"/> solo dice que el objetivo salió del catálogo de
-/// indicadores (y sirve para no asignar dos veces el mismo en una vigencia);
-/// el avance se escribe igual que en una meta personalizada.
-/// </para>
-/// </remarks>
 public class StaffGoal
 {
     public Guid Id { get; set; }
@@ -60,10 +47,6 @@ public class StaffGoal
 /// <summary>
 /// Nota privada de gerencia sobre una persona en un mes.
 /// </summary>
-/// <remarks>
-/// Solo la leen y escriben Admin y SuperAdmin, y eso lo comprueba el servidor:
-/// ocultarla en pantalla no basta.
-/// </remarks>
 public class StaffGoalNote
 {
     public Guid Id { get; set; }

@@ -6,28 +6,6 @@ namespace AuraStay.Web.Features.Hospitality.Bookings.Services;
 /// <summary>
 /// Datos de prueba en memoria.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Ya no es lo que consume Reservaciones</b>: esa pantalla pasó a
-/// <see cref="BookingService"/> y a la base. Esto sigue aquí porque es el
-/// <b>generador de la semilla</b> —<c>DatabaseSeeder</c> construye uno y
-/// escribe sus filas— y porque Disponibilidad y Reglas de tarifa le piden las
-/// unidades y la lista de reservas mientras no tengan su propio servicio con
-/// EF Core.
-/// </para>
-/// <para>
-/// Mientras las dos cosas convivan, <b>lo que se vea en Reservaciones y lo que
-/// se vea en Disponibilidad se irá separando</b>: esto regenera las fechas
-/// relativas a hoy en cada arranque y pierde los cambios al cerrar el
-/// circuito; la base guarda lo que de verdad pasó. Coinciden el día que se
-/// sembró y empiezan a diferir al siguiente.
-/// </para>
-/// <para>
-/// Scoped = una copia por circuito de Blazor, así lo que un usuario toca en la
-/// demo no se filtra a otra sesión. La semilla es fija, de modo que todos
-/// arrancan viendo exactamente los mismos datos.
-/// </para>
-/// </remarks>
 public sealed class BookingMockService : IBookingStore
 {
     private readonly List<Booking> _bookings;
@@ -53,11 +31,6 @@ public sealed class BookingMockService : IBookingStore
         new("Cuna para bebé", 0m, 1)
     ];
 
-    // ───────────────── IBookingStore ─────────────────
-    //
-    // Los catálogos y los KPIs son asíncronos en el contrato porque leerlos de
-    // la base lo es. Aquí ya están en memoria, así que son envoltorios de una
-    // línea: la forma la paga quien no la necesita, y es barata.
 
     public Task<IReadOnlyList<Unit>> GetUnitsAsync(CancellationToken ct = default) =>
         Task.FromResult(Units);
@@ -65,12 +38,6 @@ public sealed class BookingMockService : IBookingStore
     /// <summary>
     /// Los tres cupones de la semilla.
     /// </summary>
-    /// <remarks>
-    /// Viven aquí porque este servicio <b>es</b> el generador de la semilla:
-    /// de aquí salen los que <c>DatabaseSeeder</c> escribe en
-    /// <c>core.PromoCodes</c>. Quien consulta de verdad es
-    /// <see cref="BookingService"/>, contra la base.
-    /// </remarks>
     public Task<IReadOnlyList<Coupon>> GetCouponsAsync(CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<Coupon>>(
         [
@@ -101,8 +68,6 @@ public sealed class BookingMockService : IBookingStore
 
     public Task<Booking?> FindByIdAsync(Guid id, CancellationToken ct = default) =>
         Task.FromResult(FindById(id));
-
-    // ───────────────────────── Consultas ─────────────────────────
 
     public Task<IReadOnlyList<Booking>> QueryAsync(BookingFilter filter, CancellationToken ct = default)
     {
@@ -148,15 +113,7 @@ public sealed class BookingMockService : IBookingStore
     /// <summary>
     /// La lista completa, sin filtrar y sin async.
     /// </summary>
-    /// <remarks>
-    /// Existe para que otro mock pueda sembrarse alrededor de estos datos
-    /// (Disponibilidad necesita colocar bloqueos en huecos de verdad, y eso
-    /// hay que resolverlo en un inicializador, donde no se puede esperar).
-    /// Las vistas usan QueryAsync, que es la firma que tendrá el repositorio.
-    /// </remarks>
     public IReadOnlyList<Booking> Snapshot => _bookings;
-
-    // ───────────────────────── Comandos ─────────────────────────
 
     /// <summary>Aplica una transición si la máquina de estados la permite. Devuelve la reserva actualizada.</summary>
     public Task<Booking?> TransitionAsync(Guid id, BookingStatus target, CancellationToken ct = default)
@@ -215,11 +172,8 @@ public sealed class BookingMockService : IBookingStore
         return $"{prefix}{last + 1:0000}";
     }
 
-    // ───────────────────────── Seed ─────────────────────────
-
     private static List<Unit> BuildUnits() =>
     [
-        //           nombre            categoría                 tarifa  ad  ni
         new("Cabaña Marea",   "Cabaña frente al mar", 2400m, 2, 1),
         new("Cabaña Coral",   "Cabaña frente al mar", 2400m, 2, 1),
         new("Cabaña Dunas",   "Cabaña jardín",        1950m, 2, 0),
@@ -232,7 +186,6 @@ public sealed class BookingMockService : IBookingStore
 
     private static List<Booking> BuildBookings(List<Unit> units, DateOnly today)
     {
-        // Semilla fija: el dataset es idéntico en cada arranque.
         var rng = new Random(20261124);
 
         string[] firstNames =
@@ -264,10 +217,6 @@ public sealed class BookingMockService : IBookingStore
         decimal[] addonPrices = [320m, 850m, 1200m, 1800m];
         string?[] coupons = [null, null, null, null, "AURA10", "VERANO15", "RESIDENTE20"];
 
-        // Patrón fijo de canales. Se recorre cíclicamente en vez de sortearlo:
-        // con muestreo aleatorio salían rachas largas del mismo origen y la
-        // tabla parecía rota. Proporción resultante ≈ 35% web, 25% Booking,
-        // 20% Airbnb, 20% manual.
         BookingSource[] sourceCycle =
         [
             BookingSource.WebDirect, BookingSource.BookingIcal, BookingSource.AirbnbIcal,
@@ -283,15 +232,11 @@ public sealed class BookingMockService : IBookingStore
         var sequence = 1;
         var guestCounter = 0;
 
-        // Ocupación secuencial por unidad: se avanza un cursor por el calendario
-        // dejando huecos. Garantiza densidad y, por construcción, que ninguna
-        // unidad se solape consigo misma.
         var windowStart = today.AddDays(-60);
         var windowEnd = today.AddDays(75);
 
         foreach (var unit in units)
         {
-            // Arranque escalonado para que las unidades no cambien de huésped el mismo día.
             var cursor = windowStart.AddDays(rng.Next(0, 6));
 
             while (cursor < windowEnd)
@@ -335,8 +280,6 @@ public sealed class BookingMockService : IBookingStore
                     Source = sourceCycle[sequence % sourceCycle.Length],
                     GuestName = $"{first} {last}",
                     GuestEmail = $"{Slug(first)}.{Slug(last)}{guestCounter}@example.com",
-                    // Dígitos pelados del número nacional; la lada va en el país.
-                    // El "+52 55 1234 5678" lo arma Booking.PhoneDisplay.
                     GuestPhone = NationalNumber(phoneCountry, rng),
                     GuestPhoneCountry = phoneCountry.Iso,
                     GuestNotes = notes[rng.Next(notes.Length)],
@@ -364,13 +307,10 @@ public sealed class BookingMockService : IBookingStore
                 sequence++;
                 guestCounter++;
 
-                // Hueco entre estancias: 0 = back-to-back, que es lo que
-                // genera trabajo real de housekeeping.
                 cursor = checkOut.AddDays(rng.Next(0, 7));
             }
         }
 
-        // Orden estable por fecha, para que los códigos no salgan a saltos en la tabla.
         return bookings
             .OrderBy(b => b.CheckIn)
             .ThenBy(b => b.UnitName, StringComparer.Ordinal)
@@ -388,21 +328,17 @@ public sealed class BookingMockService : IBookingStore
 
         return booking.Status switch
         {
-            // Liquidada al salir.
             BookingStatus.CheckedOut =>
                 [new BookingPayment(Guid.NewGuid(), booking.CheckOut, total, method, reference)],
 
-            // En casa: casi siempre liquidado al hacer check-in.
             BookingStatus.CheckedIn => rng.NextDouble() < 0.7
                 ? [new BookingPayment(Guid.NewGuid(), booking.CheckIn, total, method, reference)]
                 : [new BookingPayment(Guid.NewGuid(), booking.CheckIn, Math.Round(total * 0.5m, 2), method, reference)],
 
-            // Confirmada: anticipo del 30% en la mayoría.
             BookingStatus.Confirmed => rng.NextDouble() < 0.75
                 ? [new BookingPayment(Guid.NewGuid(), booking.CreatedOn, Math.Round(total * 0.3m, 2), method, reference)]
                 : [],
 
-            // Pendiente: sin cobrar.
             _ => []
         };
     }
@@ -431,7 +367,6 @@ public sealed class BookingMockService : IBookingStore
         var length = rng.Next(country.MinDigits, country.MaxDigits + 1);
         var digits = new char[length];
 
-        // El primero nunca es 0: ningún plan nacional empieza así.
         digits[0] = (char)("1"[0] + rng.Next(0, 9));
         for (var i = 1; i < length; i++)
             digits[i] = (char)("0"[0] + rng.Next(0, 10));
@@ -442,12 +377,6 @@ public sealed class BookingMockService : IBookingStore
     /// <summary>
     /// Lista de alojados aparte del titular.
     /// </summary>
-    /// <remarks>
-    /// No siempre se llena del todo: en la realidad recepción captura los
-    /// nombres a cuentagotas, y la vista tiene que saber mostrar una lista
-    /// incompleta ("faltan N nombres"). Los menores heredan el apellido del
-    /// titular, que es lo que pasa cuando viaja una familia.
-    /// </remarks>
     private static IReadOnlyList<BookingGuest> BuildCompanions(
         string titularFirstName,
         string titularLastName,
@@ -457,18 +386,16 @@ public sealed class BookingMockService : IBookingStore
         string[] lastNames,
         Random rng)
     {
-        var slots = adults + children - 1;      // el titular ya ocupa uno
+        var slots = adults + children - 1;
         if (slots <= 0)
             return [];
 
-        // Una de cada cinco reservas llega sin ningún acompañante capturado.
         if (rng.NextDouble() < 0.20)
             return [];
 
         var adultSlots = adults - 1;
         var childSlots = children;
 
-        // A veces solo se tiene parte de la lista.
         var captured = rng.NextDouble() < 0.30
             ? rng.Next(1, slots + 1)
             : slots;
@@ -491,7 +418,6 @@ public sealed class BookingMockService : IBookingStore
 
             var firstName = firstNames[rng.Next(firstNames.Length)];
 
-            // El menor comparte apellido con el titular; el adulto no siempre.
             var lastName = isChild || rng.NextDouble() < 0.6
                 ? titularLastName
                 : lastNames[rng.Next(lastNames.Length)];

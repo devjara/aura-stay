@@ -1,13 +1,3 @@
-@* Buscador de una barra de filtros: lupa y campo, pegados.
-
-   Existe porque las trece barras del panel repetían estas mismas doce líneas,
-   y en dos versiones distintas: diez con la lupa pegada al campo y tres con
-   una rayita en medio. Teniéndolo en un sitio, la rayita no puede volver.
-
-   El freno viene puesto de fábrica. Esa es la otra mitad de su razón de ser:
-   la barra catorce que alguien añada el mes que viene nace buscando al
-   teclear sin que nadie se acuerde de pedirlo. *@
-
 <div class="input-group @(Small ? "input-group-sm" : null)">
     <span class="input-group-text bg-transparent border-end-0">
         <i class="ti ti-search text-muted"></i>
@@ -31,11 +21,6 @@
     /// <summary>
     /// Lo que oye quien no ve el campo.
     /// </summary>
-    /// <remarks>
-    /// Obligatorio y aparte del placeholder: la lupa es un icono decorativo y
-    /// el campo se quedaría sin nombre accesible. Además el placeholder
-    /// desaparece al escribir, y la etiqueta no.
-    /// </remarks>
     [Parameter, EditorRequired]
     public string AriaLabel { get; set; } = "";
 
@@ -48,12 +33,6 @@
     /// <summary>
     /// Qué propiedad es, para los formularios.
     /// </summary>
-    /// <remarks>
-    /// Opcional: fuera de un <c>EditForm</c> —que es donde viven las barras de
-    /// filtros— no hace falta, y obligar a escribirlo en las trece sería
-    /// devolver una línea de las que vinimos a quitar. Si no llega, se apunta
-    /// al propio parámetro.
-    /// </remarks>
     [Parameter]
     public Expression<Func<string?>>? ValueExpression { get; set; }
 
@@ -64,31 +43,12 @@
     /// <summary>
     /// La variante compacta, para barras con muchos controles en una fila.
     /// </summary>
-    /// <remarks>
-    /// Lo pide Reservas de mesa, que mete buscador, navegador de fecha, tres
-    /// desplegables y el botón de limpiar en la misma línea. Va aparte y no
-    /// por <c>class</c> porque el tamaño en Bootstrap se pone en el
-    /// <c>input-group</c>, que desde fuera ya no se ve.
-    /// </remarks>
     [Parameter]
     public bool Small { get; set; }
 
     /// <summary>
     /// Milisegundos de espera antes de buscar.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// 350 porque es la ventana donde no molesta por ninguno de los dos lados:
-    /// por debajo de 250 una mecanógrafa rápida vuelve a disparar entre
-    /// palabra y palabra, y por encima de 500 se nota el retraso y parece que
-    /// el buscador no responde.
-    /// </para>
-    /// <para>
-    /// Se puede subir en una pantalla cuya consulta sea cara. Ponerlo a 0 deja
-    /// el campo buscando solo al salir o con Enter, como antes de que esto
-    /// existiera.
-    /// </para>
-    /// </remarks>
     [Parameter]
     public int DebounceMs { get; set; } = 350;
 }

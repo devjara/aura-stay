@@ -1,12 +1,7 @@
-@* Barra de filtros en una línea. No guarda estado propio: lee el filtro del
-   padre y emite uno nuevo, igual que las de Reservaciones, Bloqueos, Reglas,
-   Cupones y Extras. *@
-
 <div class="card custom-card mb-3">
     <div class="card-body py-3">
         <div class="row g-2 align-items-center">
 
-            <!-- Buscador por nombre o slug -->
             <div class="col-xl-4 col-lg-4 col-md-6">
                 <SearchField MaxChars="60"
                              Placeholder="Nombre o identificador web"
@@ -15,7 +10,6 @@
                              ValueChanged="OnSearchChanged" />
             </div>
 
-            <!-- Categoría -->
             <div class="col-xl-3 col-lg-3 col-md-6">
                 <select class="form-select" aria-label="Categoría de la unidad"
                         value="@(Filter.CategoryId?.ToString() ?? "")"
@@ -28,7 +22,6 @@
                 </select>
             </div>
 
-            <!-- Estado -->
             <div class="col-xl-2 col-lg-2 col-md-6">
                 <select class="form-select" aria-label="Estado de la unidad"
                         value="@Filter.Scope"
@@ -40,7 +33,6 @@
                 </select>
             </div>
 
-            <!-- Capacidad -->
             <div class="col-xl-2 col-lg-2 col-md-6">
                 <select class="form-select" aria-label="Capacidad de la unidad"
                         value="@Filter.Capacity"
@@ -79,28 +71,17 @@
     /// <summary>
     /// Las categorías que existen, para el desplegable.
     /// </summary>
-    /// <remarks>
-    /// Llegan del padre y no se piden aquí: la barra es presentacional, como
-    /// el resto de hijos de las nueve vistas, y pedirlas por su cuenta sería
-    /// una segunda consulta por cada recarga de la lista.
-    /// </remarks>
     [Parameter]
     public IReadOnlyList<UnitCategoryRef> Categories { get; set; } = [];
 
     private Task EmitAsync(UnitFilter next) => FilterChanged.InvokeAsync(next);
 
-    // El campo ya entrega el texto saneado; aquí solo se propaga.
     private Task OnSearchChanged(string? search) =>
         EmitAsync(Filter with { Search = search });
 
     /// <summary>
     /// La opción «todas» manda cadena vacía, no un Guid.
     /// </summary>
-    /// <remarks>
-    /// Por eso el intento de parseo decide entre filtrar y no filtrar, en vez
-    /// de ignorarse como en los otros tres desplegables: aquí el fallo de
-    /// parseo <b>es</b> la opción válida «todas las categorías».
-    /// </remarks>
     private Task OnCategoryChanged(ChangeEventArgs e) =>
         EmitAsync(Filter with
         {

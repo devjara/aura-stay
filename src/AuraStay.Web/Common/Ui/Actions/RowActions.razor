@@ -1,12 +1,3 @@
-@* Las acciones de una fila, iguales en todas las tablas del panel.
-   Toda acción es icono + texto + color de su tono: un icono solo obliga a
-   pasar el puntero por encima para saber qué hace. Hasta tres van como
-   botones y se pulsan de un clic. A partir de cuatro ya no caben en la
-   columna y van todas a un menú de tres puntos, con el mismo icono, texto y
-   color. Por eso las etiquetas son de una o dos palabras («Duplicar»,
-   «Devolver»), y el matiz largo va en `Hint`, que sale como tooltip.
-   El menú usa `strategy: fixed`: dentro de `.table-responsive`, que recorta
-   lo que se sale, el menú de la última fila quedaba cortado. *@
 @if (Visible.Count == 0)
 {
     <span class="text-muted fs-12">—</span>
@@ -65,7 +56,5 @@ else
     [Parameter]
     public string MenuLabel { get; set; } = "Más acciones";
 
-    // Se aceptan nulos para poder escribir `cond ? new(...) : null` en la
-    // lista sin un `if` alrededor de cada acción condicional.
     private IReadOnlyList<RowAction> Visible => Actions.OfType<RowAction>().ToArray();
 }

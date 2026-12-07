@@ -9,10 +9,6 @@ namespace AuraStay.Web.Features.Notifications.Center.Services;
 /// Las reglas del centro de notificaciones que comparten el mock y el
 /// servicio sobre SQL.
 /// </summary>
-/// <remarks>
-/// Mismo motivo que <c>LostPropertyRules</c>: escritas una sola vez, las
-/// pruebas del mock cubren también lo que se ejecuta contra la base.
-/// </remarks>
 public static class NotificationRules
 {
     /// <summary>Cabecera con la firma HMAC del cuerpo, para que n8n compruebe el origen.</summary>
@@ -27,7 +23,6 @@ public static class NotificationRules
     /// <summary>
     /// Valida y sanea un endpoint antes de guardarlo.
     /// </summary>
-    /// <returns>Una copia saneada; el borrador del formulario no se toca.</returns>
     public static WebhookEndpointCard NormalizeEndpoint(WebhookEndpointCard draft)
     {
         var clean = draft.Copy();
@@ -49,12 +44,6 @@ public static class NotificationRules
     /// <summary>
     /// Nombre presente y URL HTTPS absoluta sin credenciales incrustadas.
     /// </summary>
-    /// <remarks>
-    /// Que el destino no sea una dirección interna <b>no se comprueba aquí</b>
-    /// sino al conectar (<see cref="WebhookSender"/>): un nombre que hoy resuelve
-    /// a una IP pública puede resolver mañana a <c>127.0.0.1</c>, y solo el
-    /// momento de abrir el socket dice la verdad.
-    /// </remarks>
     public static void ValidateEndpoint(WebhookEndpointCard endpoint)
     {
         if (string.IsNullOrWhiteSpace(endpoint.Name))
@@ -74,11 +63,6 @@ public static class NotificationRules
     /// La firma que viaja en <see cref="SignatureHeader"/>: <c>sha256=</c> y el
     /// HMAC-SHA256 del cuerpo exacto, en hexadecimal.
     /// </summary>
-    /// <remarks>
-    /// Se firma el cuerpo tal como sale, byte a byte. Si el receptor
-    /// re-serializa el JSON antes de comprobarla, la firma no cuadrará aunque
-    /// el contenido sea el mismo.
-    /// </remarks>
     public static string Sign(string secret, string body) =>
         "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(body)));
 

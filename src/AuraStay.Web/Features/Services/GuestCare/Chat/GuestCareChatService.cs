@@ -9,13 +9,6 @@ using E = AuraStay.Web.Common.Persistence.Entities;
 namespace AuraStay.Web.Features.Services.GuestCare.Chat;
 
 /// <summary>Las estancias en casa con su conversación, como las pinta el panel.</summary>
-/// <param name="Conversations">
-/// Las que siguen en casa. Son las únicas que se pintan.
-/// </param>
-/// <param name="Departed">
-/// Las que ya salieron: sin conversación y sin PIN, solo para poner nombre a un
-/// pedido pendiente y poder cerrarlo. Nunca se pintan en la bandeja.
-/// </param>
 public sealed record StaffChatSnapshot(
     IReadOnlyList<CareConversation> Conversations,
     IReadOnlyList<InHouseStay> Departed,
@@ -26,23 +19,6 @@ public sealed record StaffChatSnapshot(
 /// <summary>
 /// El lado del personal del chat de Atención al huésped.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Las estancias son las reservas que siguen en casa</b> en la propiedad de
-/// la sesión: en <c>checked_in</c> y con la hora de salida aún por llegar
-/// (<see cref="ChatRules.StillInHouse"/>). Quien ya salió no sale en la
-/// bandeja ni se le puede escribir. El id de una <see cref="InHouseStay"/> es
-/// el de la reserva.
-/// </para>
-/// <para>
-/// <b>El PIN se ve una sola vez</b>, al generarlo: en la base solo queda su
-/// hash. <see cref="InHouseStay.Pin"/> llega vacío.
-/// </para>
-/// <para>
-/// <b>Escribir y generar PIN piden <c>bookings:edit</c>.</b> La política de la
-/// página solo deja entrar a ver.
-/// </para>
-/// </remarks>
 public sealed class GuestCareChatService(
     AppDbContext db,
     IChatMessageStore store,
@@ -61,8 +37,6 @@ public sealed class GuestCareChatService(
 
     private Guid PropertyId => tenant.PropertyId ?? throw new InvalidOperationException("No hay una propiedad activa en la sesión.");
 
-    // ──────────────────────────────── lectura ────────────────────────────────
-
     public async Task<StaffChatSnapshot> GetSnapshotAsync(CancellationToken ct = default)
     {
         var propertyId = PropertyId;
@@ -71,9 +45,6 @@ public sealed class GuestCareChatService(
         var now = clock.GetUtcNow().UtcDateTime;
         var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
-        // Se traen también las que ya salieron hoy, no para pintarlas, sino
-        // para poder cerrar lo que dejaron pendiente. Acotado al día: una
-        // reserva sin check-out desde la semana pasada no es trabajo abierto.
         var rows = await db.Bookings
             .AsNoTracking()
             .Where(b => b.CheckOut >= today
@@ -112,7 +83,6 @@ public sealed class GuestCareChatService(
         var conversations = new List<CareConversation>();
         foreach (var s in inHouse)
         {
-            // Solo se leen los mensajes de las que tienen conversación.
             var messages = states.ContainsKey(s.Id)
                 ? (await store.GetMessagesAsync(propertyId, s.Id, includeInternal: true, ct)).Select(ToRow).ToArray()
                 : [];
@@ -121,12 +91,8 @@ public sealed class GuestCareChatService(
             conversations.Add(new CareConversation(s.Stay, MarkUnread(messages, unread), unread, HasActiveOrder: false));
         }
 
-        // El portal de cada estancia es el mismo enlace que llevan las placas
-        // QR/NFC de la unidad. Quien ya salió no tiene enlace que probar.
         var paths = inHouse.Where(s => s.Slug is not null).ToDictionary(s => s.Id, s => $"/guest/{s.Slug}");
 
-        // El promedio de respuesta es del día, así que cuenta también lo que se
-        // contestó a quien ya se fue: fue trabajo hecho hoy.
         var midnight = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime();
         var todays = await store.GetMessagesSinceAsync(propertyId, stays.Select(s => s.Id).ToArray(), midnight, ct);
 
@@ -143,8 +109,6 @@ public sealed class GuestCareChatService(
         return broadcaster.Subscribe(e => e.PropertyId == propertyId, handler);
     }
 
-    // ──────────────────────────────── escritura ──────────────────────────────
-
     public async Task SendAsync(Guid bookingId, Guid messageId, string text, bool isInternal, CancellationToken ct = default)
     {
         await RequireEditAsync();
@@ -154,8 +118,6 @@ public sealed class GuestCareChatService(
         var message = new StoredMessage(messageId, PropertyId, bookingId, ChatAuthor.Staff, isInternal,
             session.Id, session.FullName ?? "Recepción", body, clock.GetUtcNow().UtcDateTime);
 
-        // Primero se guarda y después se avisa: si el aviso falla, el mensaje
-        // ya está y la otra pantalla lo verá al releer.
         if (await store.AppendAsync(message, ct))
             await broadcaster.PublishAsync(new ChatEvent(message.PropertyId, bookingId, messageId, ChatAuthor.Staff, isInternal));
     }
@@ -166,13 +128,8 @@ public sealed class GuestCareChatService(
     /// <summary>
     /// Genera un PIN nuevo para el portal de la estancia y lo devuelve, la única vez que se ve.
     /// </summary>
-    /// <remarks>
-    /// Invalida el anterior y expulsa del portal a quien hubiera entrado con
-    /// él, porque cambia <see cref="E.GuestPortalAccess.IssuedAtUtc"/>.
-    /// </remarks>
     public async Task<string> RegeneratePinAsync(Guid bookingId, CancellationToken ct = default)
     {
-        // Exige que siga en casa: un PIN para una salida vencida nacería caducado.
         await RequireEditAsync();
         await RequireInHouseAsync(bookingId, ct);
 
@@ -192,8 +149,6 @@ public sealed class GuestCareChatService(
         await db.SaveChangesAsync(ct);
         log.LogInformation("PIN del portal regenerado para la reserva {BookingId}.", bookingId);
 
-        // El aviso hace que el portal abierto relea, descubra que su token
-        // ya no vale y vuelva a pedir el PIN al momento.
         await broadcaster.PublishAsync(new ChatEvent(PropertyId, bookingId, Guid.Empty, ChatAuthor.System, false, ChatEventKind.Session));
         return pin;
     }
@@ -201,28 +156,10 @@ public sealed class GuestCareChatService(
     /// <summary>
     /// Cierra el portal de una estancia: borra su acceso y expulsa a quien estuviera dentro.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Para cuando un PIN se perdió o se compartió</b> y no se quiere dar
-    /// otro. Regenerar entrega uno nuevo que funciona; esto no deja ninguno, y
-    /// hasta que recepción genere otro el portal de esa unidad no abre.
-    /// </para>
-    /// <para>
-    /// <b>No exige que la estancia siga en casa</b>, al contrario del resto:
-    /// revocar el acceso de quien ya salió es justo lo que hay que poder hacer.
-    /// </para>
-    /// <para>
-    /// Se borra la fila entera y no solo el hash: <c>ResumeAsync</c> cruza la
-    /// reserva con <see cref="E.GuestPortalAccess"/>, así que sin fila no hay
-    /// sesión que resumir y el portal abierto vuelve a pedir PIN al momento.
-    /// </para>
-    /// </remarks>
-    /// <returns><c>true</c> si había un acceso que cerrar.</returns>
     public async Task<bool> RevokePinAsync(Guid bookingId, CancellationToken ct = default)
     {
         await RequireEditAsync();
 
-        // El filtro global ya limita a la propiedad de la sesión.
         var removed = await db.GuestPortalAccess.Where(a => a.BookingId == bookingId).ExecuteDeleteAsync(ct);
         if (removed == 0) return false;
 
@@ -230,8 +167,6 @@ public sealed class GuestCareChatService(
         await broadcaster.PublishAsync(new ChatEvent(PropertyId, bookingId, Guid.Empty, ChatAuthor.System, false, ChatEventKind.Session));
         return true;
     }
-
-    // ──────────────────────────────── internos ───────────────────────────────
 
     private async Task RequireEditAsync()
     {
@@ -243,13 +178,8 @@ public sealed class GuestCareChatService(
     /// <summary>
     /// Exige que la estancia siga en casa antes de escribirle o darle un PIN.
     /// </summary>
-    /// <remarks>
-    /// La misma regla que esconde la conversación de la bandeja, para que no se
-    /// pueda escribir por otra vía a quien ya no puede leerlo.
-    /// </remarks>
     private async Task RequireInHouseAsync(Guid bookingId, CancellationToken ct)
     {
-        // El filtro global ya limita a la propiedad de la sesión.
         var stay = await db.Bookings
             .Where(b => b.Id == bookingId)
             .Select(b => new
@@ -278,7 +208,6 @@ public sealed class GuestCareChatService(
             },
             m.Body);
 
-    // Los últimos `unread` mensajes del huésped salen como no leídos.
     private static CareMessageRow[] MarkUnread(CareMessageRow[] messages, int unread)
     {
         for (var i = messages.Length - 1; i >= 0 && unread > 0; i--)

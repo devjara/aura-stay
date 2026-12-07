@@ -25,6 +25,5 @@
     [Parameter] public EventCallback<TValue> ValueChanged { get; set; }
     [Parameter] public bool Disabled { get; set; }
 
-    // Mantiene el foco durante recargas asíncronas; el bloqueo se aplica también al evento.
     private Task SelectAsync(TValue value) => Disabled ? Task.CompletedTask : ValueChanged.InvokeAsync(value);
 }

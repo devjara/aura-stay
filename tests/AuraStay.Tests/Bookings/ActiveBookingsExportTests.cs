@@ -13,12 +13,6 @@ namespace AuraStay.Tests.Bookings;
 /// <summary>
 /// El padrón de reservas activas contra SQL Server.
 /// </summary>
-/// <remarks>
-/// El «hoy» de estas pruebas está a más de ocho años: la base es compartida y
-/// el padrón trae todo lo que sigue vivo desde ese día, así que hay que
-/// quedarse lejos de la semilla y de las fechas de las demás pruebas. Aun
-/// así, cada prueba solo mira sus propios folios.
-/// </remarks>
 [Collection(SqlCollection.Name)]
 public sealed class ActiveBookingsExportSqlTests(SqlTestDatabase database)
 {

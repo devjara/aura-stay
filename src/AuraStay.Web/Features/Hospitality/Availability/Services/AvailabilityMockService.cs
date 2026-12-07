@@ -8,15 +8,6 @@ namespace AuraStay.Web.Features.Hospitality.Availability.Services;
 /// Monta el tape chart y guarda lo que es propio de esta vista: los bloqueos
 /// manuales y las retenciones del motor de reservas.
 /// </summary>
-/// <remarks>
-/// Las reservas <b>no</b> se duplican aquí: se piden a
-/// <see cref="BookingMockService"/>, que es su dueño. Si cada vista tuviera su
-/// copia, un check-in hecho desde el panel de detalle no se vería en el
-/// calendario y nadie sabría cuál de las dos miente.
-///
-/// Scoped, igual que el store de reservas, para que la demo de un usuario no
-/// se filtre a otra sesión.
-/// </remarks>
 public sealed class AvailabilityMockService
 {
     private readonly BookingMockService _bookings;
@@ -27,8 +18,6 @@ public sealed class AvailabilityMockService
     {
         _bookings = bookings;
 
-        // El orden importa: las retenciones tienen que esquivar también los
-        // bloqueos, así que se siembran después y recibiéndolos.
         _blocks = BuildBlocks(bookings.Units, bookings.Snapshot, bookings.Today);
         _holds = BuildHolds(bookings.Units, bookings.Snapshot, _blocks, bookings.Today);
     }
@@ -44,8 +33,6 @@ public sealed class AvailabilityMockService
         .OrderBy(f => f)
         .ToList();
 
-    // ───────────────────────── Consultas ─────────────────────────
-
     /// <summary>
     /// Todo lo que la vista pinta para una ventana: columnas de día con su
     /// ocupación, filas de unidad con sus barras colocadas, y el resumen.
@@ -54,7 +41,6 @@ public sealed class AvailabilityMockService
         AvailabilityFilter filter,
         CancellationToken ct = default)
     {
-        // Se piden al dueño de las reservas, con su propio filtro de rango.
         var inWindow = await _bookings.QueryAsync(
             new BookingFilter
             {
@@ -64,7 +50,6 @@ public sealed class AvailabilityMockService
             },
             ct);
 
-        // Una cancelada no ocupa la unidad: en el calendario no existe.
         var live = inWindow.Where(b => b.Status is not BookingStatus.Cancelled).ToList();
 
         return TapeChartBuilder.Build(filter, Units, live, _blocks, _holds, Today, DateTime.Now);
@@ -75,14 +60,6 @@ public sealed class AvailabilityMockService
     /// <summary>
     /// Todos los bloqueos, sin filtrar ni ordenar.
     /// </summary>
-    /// <remarks>
-    /// Este servicio es el <b>dueño</b> de los bloqueos: el calendario los
-    /// pinta y la pantalla de Bloqueos manuales los lista, pero los dos leen
-    /// de aquí. Con una copia en cada vista, liberar un bloqueo desde la lista
-    /// no se vería en la cinta y nadie sabría cuál de las dos miente, que es
-    /// el mismo motivo por el que las reservas se le piden a
-    /// <see cref="BookingMockService"/> en vez de duplicarlas.
-    /// </remarks>
     public IReadOnlyList<ManualBlock> Blocks => _blocks;
 
     public AvailabilityHold? FindHold(Guid id) => _holds.FirstOrDefault(h => h.Id == id);
@@ -90,16 +67,6 @@ public sealed class AvailabilityMockService
     /// <summary>
     /// Qué estorba para vender [from, to) en una unidad. Lista vacía = se puede.
     /// </summary>
-    /// <remarks>
-    /// Es la misma pregunta que contestará <c>AvailabilityService</c> contra
-    /// SQL con <c>sp_getapplock</c>; aquí se resuelve en memoria pero con el
-    /// mismo criterio de solape, que es lo que importa que sea correcto.
-    /// </remarks>
-    /// <param name="ignoreBlockId">
-    /// Bloqueo que no cuenta como conflicto. Lo necesita la edición: un
-    /// bloqueo siempre choca consigo mismo, y sin excluirlo no se podría
-    /// alargar un día una obra ya registrada.
-    /// </param>
     public async Task<IReadOnlyList<string>> FindConflictsAsync(
         string unitName,
         DateOnly from,
@@ -119,9 +86,6 @@ public sealed class AvailabilityMockService
             },
             ct);
 
-        // Solape de intervalos semiabiertos: [a,b) choca con [c,d) si a<d y c<b.
-        // Con esta forma, un check-in el mismo día que el check-out de otro no
-        // es conflicto, que es justo lo que permite la mitad de celda.
         foreach (var booking in all.Where(b =>
                      b.UnitName == unitName &&
                      b.Status is not BookingStatus.Cancelled &&
@@ -144,8 +108,6 @@ public sealed class AvailabilityMockService
 
         return reasons;
     }
-
-    // ───────────────────────── Comandos ─────────────────────────
 
     /// <summary>Crea un bloqueo manual. Devuelve null si choca con algo.</summary>
     public async Task<ManualBlock?> CreateBlockAsync(
@@ -185,16 +147,6 @@ public sealed class AvailabilityMockService
     /// <summary>
     /// Crea el mismo bloqueo en una o varias unidades.
     /// </summary>
-    /// <remarks>
-    /// Es <b>todo o nada</b>: si alguna unidad choca, no se crea ninguna. Una
-    /// fumigación de cuatro cabañas en la que entran tres y falla una deja el
-    /// trabajo a medias sin que nadie se dé cuenta, y la cuarta se seguiría
-    /// vendiendo. Por eso se comprueban todas antes de escribir ninguna.
-    ///
-    /// Vive aquí, con los datos, y no en la pantalla de Bloqueos manuales:
-    /// el calendario crea bloqueos también, y la regla de todo-o-nada tiene
-    /// que ser la misma vista desde donde se cree.
-    /// </remarks>
     public async Task<BlockBatchResult> CreateBlocksAsync(
         IReadOnlyList<string> unitNames,
         DateOnly from,
@@ -217,8 +169,6 @@ public sealed class AvailabilityMockService
         {
             var reasons = await FindConflictsAsync(unitName, from, to, ct);
 
-            // El nombre de la unidad delante: con varias seleccionadas,
-            // "AUR-2026-0087 del 27 al 29" no dice en cuál está el problema.
             conflicts.AddRange(reasons.Select(r => $"{unitName} · {r}"));
         }
 
@@ -243,12 +193,6 @@ public sealed class AvailabilityMockService
     /// Cambia fechas, motivo, nota o exportación de un bloqueo existente.
     /// Devuelve null si no existe, si el rango es inválido o si choca.
     /// </summary>
-    /// <remarks>
-    /// La unidad no se puede cambiar. Mover un bloqueo de unidad es, en la
-    /// práctica, liberar una y bloquear otra: dos decisiones operativas
-    /// distintas, y quien lo haga debería ver los conflictos de la unidad
-    /// destino antes de soltar la de origen.
-    /// </remarks>
     public async Task<ManualBlock?> UpdateBlockAsync(
         Guid id,
         DateOnly from,
@@ -287,22 +231,6 @@ public sealed class AvailabilityMockService
     /// <summary>
     /// Devuelve la unidad a la venta: borra el bloqueo o lo corta en hoy.
     /// </summary>
-    /// <remarks>
-    /// Las dos cosas son "liberar", y cuál toca depende de la fase:
-    ///
-    /// <list type="bullet">
-    /// <item>Si todavía no ha empezado, se borra: nunca quitó nada de venta y
-    /// dejar un bloqueo de cero noches sería basura en la tabla.</item>
-    /// <item>Si está en curso, se <b>acorta</b> poniendo <c>To</c> en hoy. Las
-    /// noches ya transcurridas pasaron de verdad fuera de venta y el KPI del
-    /// mes tiene que seguir contándolas; borrarlas falsearía el inventario
-    /// perdido. Con <c>To</c> exclusivo, <c>To = hoy</c> deja la unidad
-    /// vendible esta misma noche, que es lo que pide recepción cuando la obra
-    /// acaba antes de lo previsto.</item>
-    /// <item>Si ya terminó, se borra: no hay nada que liberar y lo que se
-    /// está pidiendo es quitar el registro.</item>
-    /// </list>
-    /// </remarks>
     public Task<bool> ReleaseBlockAsync(Guid id, CancellationToken ct = default)
     {
         var index = _blocks.FindIndex(b => b.Id == id);
@@ -319,20 +247,9 @@ public sealed class AvailabilityMockService
         return Task.FromResult(true);
     }
 
-    // ───────────────────────── Seed ─────────────────────────
-
     /// <summary>
     /// Bloqueos de prueba, colocados en huecos reales del calendario de reservas.
     /// </summary>
-    /// <remarks>
-    /// Hacen falta casos concretos — uno activo hoy para el punto rojo de
-    /// mantenimiento, otro que cruce el borde izquierdo de la ventana para
-    /// probar el recorte — así que no se sortean. Pero tampoco pueden ir en
-    /// fechas fijas: el seed de reservas ocupa las unidades a su aire, y un
-    /// bloqueo encima de una reserva pintaría dos barras superpuestas, que es
-    /// justo lo que el calendario tiene que hacer imposible. Por eso cada uno
-    /// se coloca buscando un hueco de verdad.
-    /// </remarks>
     private static List<ManualBlock> BuildBlocks(
         IReadOnlyList<Unit> units,
         IReadOnlyList<Booking> taken,
@@ -350,8 +267,6 @@ public sealed class AvailabilityMockService
                 b.CheckIn < to && from < b.CheckOut) &&
             !blocks.Any(b => b.UnitName == unitName && b.From < to && from < b.To);
 
-        /// Coloca un bloqueo en la primera unidad y fecha libres, buscando a
-        /// partir del desplazamiento pedido. Si no hay sitio, no inventa nada.
         void Place(
             int startOffset,
             int nights,
@@ -389,9 +304,6 @@ public sealed class AvailabilityMockService
             }
         }
 
-        /// Igual que Place pero deslizando hacia atrás, para sembrar historial.
-        /// Si slidease hacia delante acabaría pisando el presente y el bloqueo
-        /// dejaría de estar finalizado, que es justo lo que se quiere probar.
         void PlaceInPast(
             int startOffset,
             int nights,
@@ -406,8 +318,6 @@ public sealed class AvailabilityMockService
                 var from = today.AddDays(startOffset - slide);
                 var to = from.AddDays(nights);
 
-                // Tiene que haber terminado de verdad: To exclusivo, así que
-                // To == today ya cuenta como liberado.
                 if (to > today)
                     continue;
 
@@ -434,10 +344,6 @@ public sealed class AvailabilityMockService
             }
         }
 
-        /// Coloca un bloqueo que cubra hoy sí o sí. No puede usar Place: al
-        /// deslizar hacia delante dejaría de cubrirlo, y entonces el punto
-        /// rojo de mantenimiento no se vería en la demo. Prueba rangos cada
-        /// vez más cortos, todos conteniendo hoy.
         void PlaceCoveringToday(BlockKind kind, string note, int daysCreatedAgo, string createdBy)
         {
             (int Start, int Nights)[] candidates =
@@ -473,31 +379,24 @@ public sealed class AvailabilityMockService
             }
         }
 
-        // Activo hoy: enciende el punto rojo de mantenimiento.
         PlaceCoveringToday(
             BlockKind.Maintenance,
             "Repintado de terraza y cambio de mosquiteros.",
             6,
             "Marco Ibarra");
 
-        // Empieza antes de la ventana por defecto: prueba el recorte izquierdo.
         Place(-4, 5, BlockKind.Maintenance, "Fuga en el baño principal.", 9, "Marco Ibarra");
 
-        // Interno y sin exportar: una cortesía no debe quitar disponibilidad
-        // en Booking ni Airbnb, así que es el caso de "Solo interno".
         Place(4, 2, BlockKind.Internal, "Cortesía de prensa.", 2, "Lucía Herrera", exportToIcal: false);
 
         Place(9, 5, BlockKind.OwnerUse, "Estancia de los propietarios.", 20, "Daniel Ortega");
 
         Place(14, 2, BlockKind.DeepCleaning, "Lavado de alfombras y colchones.", 3, "Sofía Naranjo");
 
-        // Varias noches y fuera de venta en todos los canales: una boda toma
-        // la unidad entera.
         Place(21, 3, BlockKind.PrivateEvent, "Boda Rivas-Luna, terraza y suite.", 11, "Daniel Ortega");
 
         Place(40, 10, BlockKind.SeasonalClosure, "Cierre por temporada baja.", 25, "Daniel Ortega");
 
-        // Historial, para que el filtro "Finalizados" tenga algo que enseñar.
         PlaceInPast(-6, 3, BlockKind.Maintenance, "Cambio de minisplit.", 14, "Marco Ibarra");
 
         return blocks;
@@ -506,11 +405,6 @@ public sealed class AvailabilityMockService
     /// <summary>
     /// Retenciones del motor web, también sobre huecos reales.
     /// </summary>
-    /// <remarks>
-    /// Caducan de verdad, así que se siembran relativas al reloj: al cargar la
-    /// vista siempre quedan minutos, y si la pestaña se queda abierta se van
-    /// soltando solas, que es lo que pasaría en producción.
-    /// </remarks>
     private static List<AvailabilityHold> BuildHolds(
         IReadOnlyList<Unit> units,
         IReadOnlyList<Booking> taken,
@@ -560,7 +454,6 @@ public sealed class AvailabilityMockService
 
         Place(6, 3, 11, "a.mo…@gmail.com");
 
-        // Esta queda en ámbar: menos de 5 minutos enciende el punto de aviso.
         Place(2, 2, 4, "J. Rivas");
 
         return holds;

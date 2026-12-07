@@ -1,11 +1,7 @@
-@* Barra de filtros de la carta, en una línea. Sin estado propio, como las
-   demás: lee el filtro del padre y emite uno nuevo. *@
-
 <div class="card custom-card mb-3">
     <div class="card-body py-3">
         <div class="row g-2 align-items-center">
 
-            <!-- Buscador por platillo o descripción -->
             <div class="col-xl-4 col-lg-4 col-md-6">
                 <SearchField MaxChars="60"
                              Placeholder="Platillo o ingrediente"
@@ -14,7 +10,6 @@
                              ValueChanged="OnSearchChanged" />
             </div>
 
-            <!-- Categoría -->
             <div class="col-xl-3 col-lg-3 col-md-6">
                 <select class="form-select" aria-label="Categoría de la carta"
                         value="@Filter.Category"
@@ -26,7 +21,6 @@
                 </select>
             </div>
 
-            <!-- Dietas -->
             <div class="col-xl-3 col-lg-3 col-md-6">
                 <select class="form-select" aria-label="Dieta"
                         value="@Filter.Diet"
@@ -38,7 +32,6 @@
                 </select>
             </div>
 
-            <!-- Disponibilidad -->
             <div class="col-xl-2 col-lg-2 col-md-6">
                 <div class="d-flex align-items-center gap-2">
                     <select class="form-select" aria-label="Disponibilidad de hoy"

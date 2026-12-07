@@ -2,20 +2,6 @@
 
 @using AuraStay.Web.Common.Ui
 
-@*
-    Panel lateral de detalle.
-
-    Se abre y cierra manipulando las clases de Bootstrap desde C#, sin llamar al
-    JS de Bootstrap: su offcanvas mueve nodos y añade backdrops por su cuenta,
-    y eso pelea con el diffing de Blazor. Con clases el control es del renderer.
-
-    Quien secuencia la animación es OverlayAnimator: pinta primero el estado
-    cerrado y solo entonces añade .show, que es lo que hace que la transición
-    tenga de dónde partir. Por eso el panel se dibuja desde _rendered y no
-    desde el parámetro Booking: al cerrar hay que seguir mostrando el contenido
-    hasta que termine de salir.
-*@
-
 @if (_rendered is { } booking)
 {
     <div class="offcanvas-backdrop fade @_overlay.BackdropClass" @onclick="CloseAsync"></div>
@@ -36,7 +22,6 @@
 
         <div class="offcanvas-body">
 
-            @* ── Barra de estado: solo transiciones que la máquina de estados permite ── *@
             <div class="mb-4">
                 @if (_transitions.Count == 0)
                 {
@@ -61,7 +46,6 @@
                 }
             </div>
 
-            @* ── Ficha del huésped ── *@
             <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2">Huésped</h6>
             <div class="card custom-card shadow-none border mb-4">
                 <div class="card-body">
@@ -87,7 +71,6 @@
                         </div>
                     </div>
 
-                    @* ── Quién se aloja. Solo tiene sentido si viaja más de uno. ── *@
                     @if (booking.IsGroup)
                     {
                         <div class="border-top pt-3 mb-3">
@@ -127,7 +110,6 @@
                             {
                                 <span class="text-muted fs-11">
                                     <i class="ti ti-user-question me-1"></i>
-                                    @* Dato operativo: en el check-in hay que pedir estos nombres. *@
                                     @(booking.MissingGuestNames == 1
                                         ? "Falta 1 nombre por registrar."
                                         : $"Faltan {booking.MissingGuestNames} nombres por registrar.")
@@ -153,7 +135,6 @@
                     }
                     else if (WhatsAppEnabled)
                     {
-                        @* Sin 10 dígitos el enlace wa.me no lleva a ningún sitio. *@
                         <button type="button" class="btn btn-sm btn-light w-100" disabled
                                 title="El teléfono de la reserva está incompleto">
                             <i class="ti ti-brand-whatsapp me-1"></i>Teléfono incompleto
@@ -169,7 +150,6 @@
                 </div>
             </div>
 
-            @* ── Estancia ── *@
             <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2">Estancia</h6>
             <div class="card custom-card shadow-none border mb-4">
                 <div class="card-body">
@@ -177,9 +157,6 @@
                         <div>
                             <span class="text-muted fs-11 d-block">Entrada</span>
                             <span class="fw-medium">@booking.CheckIn.ToString("ddd dd MMM", Money.Culture)</span>
-                            @* La hora siempre sale, se haya pactado o no: a
-                               recepción le sirve la que vale, no si está
-                               escrita. Lo pactado se distingue en negrita. *@
                             <span class="d-block fs-11 @(booking.CheckInTime is null ? "text-muted" : "fw-medium text-primary")">
                                 @StayTimes.Format(booking.EffectiveCheckInTime)
                                 @if (booking.CheckInTime is not null)
@@ -209,7 +186,6 @@
                 </div>
             </div>
 
-            @* ── Desglose financiero ── *@
             <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2">Desglose</h6>
             <div class="card custom-card shadow-none border mb-4">
                 <div class="card-body">
@@ -231,11 +207,6 @@
                             </li>
                         }
 
-                        @*
-                            El descuento puede no venir de un cupón: la estancia
-                            larga descuenta sola. Sin esto la línea decía
-                            "Cupón  (−0%)" con un importe debajo.
-                        *@
                         @if (booking.DiscountAmount > 0)
                         {
                             <li class="d-flex justify-content-between mb-2 text-success">
@@ -276,7 +247,6 @@
                 </div>
             </div>
 
-            @* ── Pagos ── *@
             <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2">Pagos</h6>
             <div class="card custom-card shadow-none border">
                 <div class="card-body">
@@ -411,7 +381,6 @@
             _transitions = BookingLifecycle.AllowedFrom(booking.Status);
             _overlay.RequestOpen();
 
-            // Al cambiar de reserva se descarta cualquier formulario a medio llenar.
             if (booking.Id != _lastBookingId)
             {
                 _lastBookingId = booking.Id;
@@ -421,7 +390,6 @@
         }
         else if (_rendered is not null)
         {
-            // El padre cerró el panel por su cuenta (p. ej. al abrir el modal).
             await HideAsync();
         }
     }
@@ -440,7 +408,6 @@
 
     private void OpenPaymentForm()
     {
-        // Se precarga el saldo pendiente: en recepción lo normal es liquidar.
         _paymentDraft = new PaymentDraft { Amount = Math.Round(Booking?.Balance ?? 0m, 2) };
         _showPaymentForm = true;
     }
@@ -460,8 +427,6 @@
 
     private async Task CloseAsync()
     {
-        // Primero la animación de salida; el padre solo pone Booking a null
-        // cuando el panel ya está fuera de pantalla.
         await HideAsync();
         await OnClose.InvokeAsync();
     }

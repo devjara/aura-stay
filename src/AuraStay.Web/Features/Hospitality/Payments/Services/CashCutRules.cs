@@ -10,18 +10,6 @@ namespace AuraStay.Web.Features.Hospitality.Payments.Services;
 /// <summary>
 /// Las reglas del arqueo, sin base de datos.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <see cref="Validate"/> y <see cref="Reconcile"/> nacieron en
-/// <c>CashShiftMockService</c>; se mudaron aquí sin cambiar su comportamiento
-/// para que el servidor y la vista previa juzguen un corte con la misma vara.
-/// </para>
-/// <para>
-/// Lo que el servidor añade y la vista no puede: el esperado lo recalcula él
-/// con lo que hay en la base, y las identidades se buscan en el personal real
-/// de la propiedad, no en una lista que mande el navegador.
-/// </para>
-/// </remarks>
 public static class CashCutRules
 {
     public const string FinalPrefix = "Z-";
@@ -65,11 +53,6 @@ public static class CashCutRules
     /// <summary>
     /// Cómo se sabe quién contó.
     /// </summary>
-    /// <remarks>
-    /// Solo la sesión está comprobada. Si contó otra persona, el ticket lo
-    /// dice: un arqueo que afirma una identidad que nadie verificó es peor que
-    /// uno que admite que es declarada.
-    /// </remarks>
     public static string IdentitySource(string countedById, string recordedById) =>
         countedById == recordedById ? SessionIdentity : DeclaredIdentity;
 
@@ -82,7 +65,6 @@ public static class CashCutRules
     /// <summary>
     /// Una salida de efectivo: con concepto, positiva y sin sacar más de lo que hay.
     /// </summary>
-    /// <param name="cashOnHand">El efectivo esperado en caja en este momento.</param>
     public static (string Concept, decimal Amount) Outflow(string concept, decimal amount, decimal cashOnHand)
     {
         var clean = InputSanitizer.Text(concept ?? "", MaxConcept) ?? "";
@@ -137,12 +119,6 @@ public static class CashCutRules
 /// <summary>
 /// El sello de turno de un cobro de mostrador.
 /// </summary>
-/// <remarks>
-/// Lo llaman los cuatro sitios que escriben en <c>core.Payments</c> desde
-/// recepción: el alta de reserva con anticipo, Pagos (cobro y reembolso) y la
-/// entrega de un pedido cobrado. Las pasarelas no se sellan: llegan solas y el
-/// corte las cuenta por la ventana del turno.
-/// </remarks>
 public static class CashShiftStamp
 {
     /// <summary>El turno abierto de la propiedad, si lo hay y el método es de mostrador.</summary>

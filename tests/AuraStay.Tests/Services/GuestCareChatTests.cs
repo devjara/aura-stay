@@ -21,8 +21,6 @@ public sealed class GuestCareChatTests
     private static StoredMessage Message(ChatAuthor author, int minute, bool isInternal = false, Guid? booking = null, string body = "Hola") =>
         new(Guid.NewGuid(), Property, booking ?? Booking, author, isInternal, null, author == ChatAuthor.Staff ? "Recepción" : "", body, T0.AddMinutes(minute));
 
-    // ──────────────────────────────── mensajes ───────────────────────────────
-
     [Fact]
     public void A_blank_message_is_rejected()
     {
@@ -44,8 +42,6 @@ public sealed class GuestCareChatTests
     {
         Assert.Equal("Necesito toallas", ChatRules.CleanBody("  Necesito toallas  "));
     }
-
-    // ──────────────────────────────── PIN ────────────────────────────────────
 
     [Fact]
     public void A_new_pin_has_four_digits_without_leading_zero()
@@ -98,8 +94,6 @@ public sealed class GuestCareChatTests
         Assert.False(ChatRules.PortalOpen(BookingStatus.CheckedOut, T0, T0.AddHours(-5)));
     }
 
-    // ──────────────────────────────── indicadores ────────────────────────────
-
     [Fact]
     public void Response_time_pairs_each_guest_message_with_the_first_staff_reply()
     {
@@ -149,8 +143,6 @@ public sealed class GuestCareChatTests
         Assert.Equal(0, ChatRules.ResponseMinutes([Message(ChatAuthor.Guest, 0)]));
     }
 
-    // ──────────────────────────────── archivado ──────────────────────────────
-
     [Fact]
     public void A_stay_still_in_house_is_never_archived()
     {
@@ -198,8 +190,6 @@ public sealed class GuestCareChatTests
         Assert.All(restored, m => Assert.Equal(DateTimeKind.Utc, m.SentAtUtc.Kind));
         Assert.Equal(T0, restored[0].SentAtUtc);
     }
-
-    // ──────────────────────────────── avisos en vivo ─────────────────────────
 
     private static ChatEvent Event(Guid booking, bool isInternal = false) =>
         new(Property, booking, Guid.NewGuid(), ChatAuthor.Staff, isInternal);
@@ -270,8 +260,6 @@ public sealed class GuestCareChatTests
         never.SetResult();
     }
 
-    // ──────────────────────────────── pedidos sobre estancias reales ─────────
-
     /// <summary>
     /// Con estancias reales, el mock solo pone pedidos: ni huéspedes inventados
     /// ni mensajes de chat de ejemplo.
@@ -294,15 +282,9 @@ public sealed class GuestCareChatTests
         Assert.NotEmpty(snapshot.Orders);
     }
 
-    // ──────────────────────────── quién sigue en casa ────────────────────────
-
     /// <summary>
     /// Una sola regla decide si el portal abre y si la conversación se pinta.
     /// </summary>
-    /// <remarks>
-    /// Si fueran dos, recepción podría contestar a las 12:05 un mensaje de las
-    /// 11:55 que el huésped ya no puede leer, porque su portal cerró a las 12.
-    /// </remarks>
     [Theory]
     [InlineData(BookingStatus.CheckedIn, 60, true)]
     [InlineData(BookingStatus.CheckedIn, 1, true)]
@@ -335,7 +317,6 @@ public sealed class GuestCareChatTests
         Assert.True(overdue.IsOverdue(now));
         Assert.False(ChatRules.StillInHouse(BookingStatus.CheckedIn, overdue.CheckoutAt.UtcDateTime, T0));
 
-        // Y el que sí sigue en casa, al contrario en las tres.
         var inHouse = overdue with { CheckoutAt = now.AddHours(2) };
         Assert.True(inHouse.HasAccess(now));
         Assert.False(inHouse.IsOverdue(now));

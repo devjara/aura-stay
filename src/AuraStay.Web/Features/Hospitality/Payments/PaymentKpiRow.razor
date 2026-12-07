@@ -1,10 +1,3 @@
-@* Tira de 4 mini-KPIs, mismo molde que las otras diez vistas.
-
-   Aquí sí siguen al filtro, al revés que en Unidades: un libro de cobros
-   responde «cuánto entró en este periodo», y el periodo es parte de la
-   pregunta. La excepción es el saldo por cobrar, que sale de las reservas y
-   no de los pagos; su propia tarjeta lo advierte. *@
-
 <div class="row g-3 mb-3">
     @foreach (var card in _cards)
     {
@@ -50,9 +43,6 @@
 
         _cards =
         [
-            // Neto y no bruto: es el dinero que el hotel se quedó. El bruto va
-            // en el subtexto porque sin él no se entiende de dónde sale la
-            // resta, y porque es el número que cuadra con el extracto.
             new("Ingresos cobrados",
                 Money.Format(Kpis.NetCollected),
                 Kpis.Refunded > 0m
@@ -61,8 +51,6 @@
                 "ti ti-cash-banknote",
                 "bg-success"),
 
-            // No lleva periodo y la leyenda lo dice: filtrar movimientos no
-            // cambia lo que el hotel tiene pendiente.
             new("Saldo por cobrar",
                 Money.Format(Kpis.Outstanding),
                 "Pendiente en reservas pendientes, confirmadas y en casa. No depende del filtro",
@@ -76,8 +64,6 @@
                     "ti ti-arrows-split-2",
                     "bg-info")
 
-                // Sin cobros no hay mezcla: un «0% · 0%» se leería como un
-                // reparto medido, y no como la ausencia de movimientos.
                 : new KpiCard("En línea vs. recepción",
                     "—",
                     $"No hay cobros {window} de los que sacar el reparto",
@@ -95,12 +81,6 @@
     /// <summary>
     /// El subtexto del cuarto indicador.
     /// </summary>
-    /// <remarks>
-    /// Los fallidos van en el subtexto y no en la cifra porque no son dinero:
-    /// son intentos que no llegaron, y sumarlos al importe devuelto mezclaría
-    /// pesos con reintentos. Lo pendiente se menciona cuando lo hay, que es la
-    /// tercera cosa que mirar cuando el corte no cuadra.
-    /// </remarks>
     private string Describe()
     {
         List<string> parts = [];

@@ -1,15 +1,5 @@
 @using AuraStay.Web.Common.Ui
 
-@* Entrega verificada pieza por pieza.
-
-   Esta es la pantalla por la que existe el módulo. El error que evita no es
-   perder una maleta: es entregar cinco de seis y que nadie se dé cuenta hasta
-   que el huésped está en el aeropuerto.
-
-   Por eso el aviso de lo que falta dice los tags y las descripciones, y no un
-   número: «faltan 2» obliga a ir a buscar cuáles, y en ese momento el
-   recepcionista tiene las manos ocupadas. *@
-
 @if (_overlay.IsMounted && Ticket is { } ticket)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -38,7 +28,6 @@
 
                 <div class="modal-body">
 
-                    <!-- Progreso -->
                     <div class="d-flex align-items-baseline justify-content-between mb-1">
                         <span class="fw-semibold fs-13">
                             @ticket.VerifiedCount / @ticket.PieceCount piezas verificadas
@@ -53,7 +42,6 @@
                              style="width: @(ticket.Progress)%; transition: width .35s ease;"></div>
                     </div>
 
-                    <!-- Zona de lectura -->
                     <div class="scan-zone @(ticket.IsComplete ? "scan-zone-done" : NfcListening ? "scan-zone-live" : "") p-3 mb-3">
                         <div class="d-flex align-items-center gap-2 mb-2">
                             <i class="ti ti-nfc @(ticket.IsComplete ? "text-success" : NfcListening ? "text-primary nfc-pulse" : "text-muted")"
@@ -92,7 +80,6 @@
                         }
                     </div>
 
-                    <!-- Lo que falta -->
                     @if (!ticket.IsComplete)
                     {
                         <div class="alert alert-warning py-2 fs-12" role="alert">
@@ -106,7 +93,6 @@
                         </div>
                     }
 
-                    <!-- Checklist -->
                     <h6 class="fw-semibold fs-13 mb-2">Piezas del folio</h6>
 
                     <div class="d-flex flex-column gap-2">
@@ -146,9 +132,6 @@
                                 }
                                 else
                                 {
-                                    @* El marcado a mano es el respaldo de cuando el tag
-                                       está mojado, doblado o simplemente no lee. Sin él,
-                                       un lector sucio bloquea la entrega entera. *@
                                     <button type="button" class="btn btn-sm btn-light"
                                             title="Marcar a mano, si el tag no lee"
                                             @onclick="() => VerifyAsync(piece.Tag)">
@@ -159,7 +142,6 @@
                         }
                     </div>
 
-                    <!-- Excepción -->
                     @if (!ticket.IsComplete)
                     {
                         <div class="border rounded p-2 mt-3">
@@ -304,11 +286,6 @@
     /// <summary>
     /// Lee un tag y avisa si no es de este folio.
     /// </summary>
-    /// <remarks>
-    /// Que un tag ajeno no haga nada en silencio sería el peor
-    /// comportamiento: quien escanea mira la maleta, no la pantalla, y daría
-    /// la pieza por verificada.
-    /// </remarks>
     private async Task VerifyAsync(string tag)
     {
         _scanError = null;

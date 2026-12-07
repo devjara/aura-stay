@@ -2,13 +2,8 @@
 @using AuraStay.Web.Features.Restaurant.TableBookings.Models
 @using AuraStay.Web.Features.Restaurant.TableBookings.Services
 
-@* Los centros los sirve la carta: una sola lista de restaurantes. *@
 @using AuraStay.Web.Features.Restaurant.Menus.Models
 @using AuraStay.Web.Features.Restaurant.Menus.Services
 
-@* MealPeriod y TableStatus son del dominio y se importan sueltos, no el
-   namespace entero: Common.Domain trae BookingStatus y BookingSource con
-   nombres que también existen en Bookings.Models, y las dos importaciones
-   juntas dejarían varios nombres ambiguos. Misma precaución que en la carta. *@
 @using MealPeriod = AuraStay.Web.Common.Domain.MealPeriod
 @using TableStatus = AuraStay.Web.Common.Domain.TableStatus

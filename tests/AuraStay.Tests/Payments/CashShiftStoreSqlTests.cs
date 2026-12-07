@@ -17,27 +17,12 @@ namespace AuraStay.Tests.Payments;
 /// <summary>
 /// Turnos y cortes de caja contra SQL Server.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Lo que se prueba aquí es lo que la vista previa no podía tener: que el
-/// esperado sale de los cobros de verdad sellados con el turno, que el corte
-/// congela lo que había, que solo hay una caja abierta aunque dos recepciones
-/// abran a la vez, y que un corte no se guarda sobre un turno que cambió
-/// mientras se contaba.
-/// </para>
-/// <para>
-/// Solo cabe un turno abierto por propiedad y la base se comparte entre
-/// clases, así que cada prueba empieza cerrando el que hubiera.
-/// </para>
-/// </remarks>
 [Collection(SqlCollection.Name)]
 public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
 {
     private static readonly Guid Property = SeedIds.Property;
     private static readonly CashStaffCard Reception = new(SeedIds.Reception.ToString(), "Recepción");
     private static readonly CashStaffCard Management = new(SeedIds.Management.ToString(), "Gerencia");
-
-    // ─────────────────────────────── apertura ───────────────────────────────
 
     /// <summary>
     /// Un doble clic en «Abrir turno» abre uno.
@@ -73,11 +58,6 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
     /// <summary>
     /// Dos recepciones abriendo a la vez: el índice filtrado deja una caja.
     /// </summary>
-    /// <remarks>
-    /// Las dos pasan la comprobación con la tabla sin turno abierto. La que
-    /// guarda segunda choca con <c>UX_CashShifts_OneOpen</c> y se entera con un
-    /// mensaje, en vez de abrir una segunda caja que partiría los cobros.
-    /// </remarks>
     [Fact]
     public async Task Two_receptions_opening_at_once_leave_one_open_shift()
     {
@@ -92,16 +72,9 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
         Assert.Equal(1, await OpenShiftCountAsync());
     }
 
-    // ──────────────────────────────── esperado ────────────────────────────────
-
     /// <summary>
     /// El esperado sale de los cobros sellados con el turno, por canal.
     /// </summary>
-    /// <remarks>
-    /// Un cobro en efectivo sin sello —cobrado sin caja abierta— no cuenta:
-    /// no se sabe en qué caja está. Stripe no se teclea y se cuenta por la
-    /// ventana del turno.
-    /// </remarks>
     [Fact]
     public async Task The_expected_figures_come_from_payments_stamped_with_the_shift()
     {
@@ -130,10 +103,6 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
     /// <summary>
     /// Un pedido cobrado en efectivo al entregarlo entra en la caja abierta.
     /// </summary>
-    /// <remarks>
-    /// Es el cuarto sitio que escribe en <c>core.Payments</c> desde recepción,
-    /// y el que más fácil se olvida porque no vive en Pagos.
-    /// </remarks>
     [Fact]
     public async Task A_service_order_collected_in_cash_lands_in_the_open_shift()
     {
@@ -155,8 +124,6 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
 
         Assert.Equal(240m, (await ActiveAsync()).CashReceipts);
     }
-
-    // ──────────────────────────────── salidas ────────────────────────────────
 
     /// <summary>
     /// No puede salir más efectivo del que debería haber.
@@ -181,10 +148,6 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
     /// <summary>
     /// Una compra de Insumos en efectivo resta de la caja sin copiarse.
     /// </summary>
-    /// <remarks>
-    /// Se lee de <c>ops.SupplyMovements</c>, su única fuente. Si se copiara a
-    /// <c>ops.CashOutflows</c> habría dos filas del mismo dinero.
-    /// </remarks>
     [Fact]
     public async Task A_cash_supply_purchase_is_an_outflow_read_from_its_movement()
     {
@@ -202,15 +165,9 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
         Assert.False(await db.CashOutflows.AnyAsync(o => o.Id == movement));
     }
 
-    // ──────────────────────────────── cortes ────────────────────────────────
-
     /// <summary>
     /// El Z congela los importes y cierra la caja.
     /// </summary>
-    /// <remarks>
-    /// Un cobro posterior no reescribe el corte firmado, y como ya no hay caja
-    /// abierta, se queda sin sello en vez de colarse en un turno cerrado.
-    /// </remarks>
     [Fact]
     public async Task A_final_cut_freezes_the_figures_and_closes_the_shift()
     {
@@ -271,11 +228,6 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
     /// <summary>
     /// Si entra una salida mientras se cuenta, el corte no se guarda.
     /// </summary>
-    /// <remarks>
-    /// El corte habría congelado un esperado sin esa salida. El
-    /// <c>RowVersion</c> del turno lo impide y quien contaba vuelve a contar con
-    /// el dato bueno; no queda ningún corte a medias.
-    /// </remarks>
     [Fact]
     public async Task A_cut_crossed_by_an_outflow_is_not_saved()
     {
@@ -328,10 +280,6 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
     /// <summary>
     /// El PIN no se guarda, y quien contó sin ser la sesión queda como declarado.
     /// </summary>
-    /// <remarks>
-    /// No hay directorio de personal con PIN contra el que verificar. Un
-    /// ticket que dijera «contó Gerencia» como hecho comprobado mentiría.
-    /// </remarks>
     [Fact]
     public async Task Someone_else_counting_is_recorded_as_declared_and_the_pin_is_dropped()
     {
@@ -371,8 +319,6 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
 
         Assert.Equal(650m, await store.SuggestedOpeningFloatAsync(Property));
     }
-
-    // ──────────────────────────────── apoyo ────────────────────────────────
 
     private CashShiftStore Store(AppDbContext db) =>
         new(db, TimeProvider.System, NullLogger<CashShiftStore>.Instance);

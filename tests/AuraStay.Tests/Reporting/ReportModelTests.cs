@@ -7,12 +7,6 @@ namespace AuraStay.Tests.Reporting;
 /// <summary>
 /// La aritmética hotelera del reporte.
 /// </summary>
-/// <remarks>
-/// ADR, RevPAR y ocupación son tres cifras que se parecen y significan cosas
-/// distintas; confundir sus denominadores es el error clásico y no se nota a
-/// ojo, porque el número sigue saliendo razonable. Estas pruebas fijan cuál
-/// divide entre noches vendidas y cuál entre noches disponibles.
-/// </remarks>
 public class ReportModelTests
 {
     private static ReportKpis Make(
@@ -45,10 +39,6 @@ public class ReportModelTests
     /// <summary>
     /// El ADR solo mira el hospedaje.
     /// </summary>
-    /// <remarks>
-    /// Meter los extras lo subiría sin que nadie hubiera tocado una tarifa, y
-    /// dejaría de poder compararse con el del año pasado.
-    /// </remarks>
     [Fact]
     public void Adr_ignores_the_extras()
     {
@@ -85,11 +75,6 @@ public class ReportModelTests
     /// <summary>
     /// Crecer desde cero no es un porcentaje.
     /// </summary>
-    /// <remarks>
-    /// Devolver 100 % pintaría una flecha verde que sugiere una tendencia
-    /// donde solo hay un primer dato. La tarjeta se calla cuando esto es
-    /// <c>null</c>.
-    /// </remarks>
     [Fact]
     public void A_previous_period_of_zero_yields_no_delta()
     {
@@ -125,8 +110,6 @@ public class ReportModelTests
         Assert.Null(kpis.DeltaPct);
     }
 
-    // ───────────────────────── filas de unidad ─────────────────────────
-
     private static UnitPerformance Unit(
         string name = "Cabaña Marea",
         int sold = 15,
@@ -150,12 +133,6 @@ public class ReportModelTests
     /// <summary>
     /// Las noches bloqueadas no bajan el denominador.
     /// </summary>
-    /// <remarks>
-    /// Descontarlas maquillaría la ocupación: una unidad bloqueada medio mes
-    /// saldría al 100 % por vender las pocas noches que quedaban. El
-    /// denominador es el inventario completo, así que el bloqueo se ve como
-    /// lo que costó.
-    /// </remarks>
     [Fact]
     public void Blocked_nights_do_not_shrink_the_available_nights()
     {
@@ -217,8 +194,6 @@ public class ReportModelTests
         Assert.Equal(0m, totals.Adr);
     }
 
-    // ───────────────────────── noche y canal ─────────────────────────
-
     [Fact]
     public void A_night_nets_its_lodging_plus_extras_minus_its_share_of_the_coupon()
     {
@@ -239,8 +214,6 @@ public class ReportModelTests
         Assert.Equal(0m, direct.Commission);
         Assert.Equal(6_000m, ota.Commission);
     }
-
-    // ───────────────────────── hoja del día ─────────────────────────
 
     private static ArrivalRow Arrival(decimal balance) =>
         new("AUR-2026-0001", "Leo Salazar", "Loft Salina", 2, 0, balance, null, []);
@@ -281,8 +254,6 @@ public class ReportModelTests
     {
         Assert.True(DaySheet.Empty(new DateOnly(2026, 11, 27)).IsQuiet);
     }
-
-    // ───────────────────────── barras de la gráfica ─────────────────────────
 
     [Fact]
     public void A_bucket_totals_lodging_plus_extras()

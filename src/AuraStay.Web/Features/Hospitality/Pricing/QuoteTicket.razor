@@ -1,9 +1,3 @@
-@* Ticket de cotización: lo que se le diría al huésped, en su orden.
-
-   Los extras se desglosan por ítem en vez de sumarse en una línea porque la
-   pregunta que llega por teléfono nunca es «cuánto son los extras», es «por
-   qué el desayuno cuesta eso» -y la respuesta es el tipo de cobro. *@
-
 <div class="card custom-card mb-3">
     <div class="card-header">
         <div class="card-title fs-13">Resumen financiero</div>
@@ -33,7 +27,6 @@
 
             @if (Quote.Discount > 0m)
             {
-                @* Estancia larga, cupón o los dos: los mismos que descuenta el alta. *@
                 <li class="booking-discount-line mb-2 text-success">
                     <span><strong>Descuentos aplicados</strong>@if (Quote.LongStayPercent > 0) { <small>Estancia larga · −@Quote.LongStayPercent.ToString("0.##", Money.Culture)%</small> }@if (Quote.CouponPercent > 0) { <small>Cupón @Quote.Coupon?.Code · −@Quote.CouponPercent.ToString("0.##", Money.Culture)%</small> }</span>
                     <span>−@Money.FormatExact(Quote.Discount)</span>

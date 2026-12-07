@@ -1,19 +1,6 @@
-@* Pestaña 3 · Canales y desempeño comercial.
-
-   50/50: a la izquierda cuánto trajo cada canal, a la derecha lo que esa
-   tabla no dice a simple vista —lo que cuestan las OTAs— y los dos «top 3»
-   del periodo. *@
-
 <div class="row g-3">
 
-    <!-- ───────────────── tabla por canal ───────────────── -->
     <div class="col-xl-6">
-        @* Sin `h-100` a propósito. La columna de al lado lleva tres bloques
-           apilados y es más alta; con `h-100` esta tarjeta se estiraba para
-           igualarla, pero dentro solo hay cuatro canales, así que quedaban
-           casi 200 px de blanco bajo la última fila. Repartir ese hueco
-           entre las filas las dejaría de 95 px, que es peor: mejor que la
-           tarjeta acabe donde acaba su contenido. *@
         <div class="card custom-card">
             <div class="card-header">
                 <div class="card-title">Reservas por canal</div>
@@ -106,7 +93,6 @@
         </div>
     </div>
 
-    <!-- ───────────────── impacto de la venta directa + tops ───────────────── -->
     <div class="col-xl-6">
 
         <div class="card custom-card">
@@ -149,8 +135,6 @@
                         </div>
                     </div>
 
-                    @* Una sola barra con los dos lados: el reparto se ve de un
-                       vistazo sin leer dos porcentajes y restarlos mentalmente. *@
                     <div class="progress progress-sm mb-2">
                         <div class="progress-bar bg-primary"
                              style="width: @Pct(DirectSharePct);"
@@ -171,12 +155,6 @@
                         <span>@($"{100 - DirectSharePct:0.#} %") por OTA</span>
                     </div>
 
-                    @* El ahorro se calcula sobre el «directo» de ESTA tarjeta
-                       —web y mostrador—, no sobre el del indicador de la
-                       cabecera, que cuenta solo la web. Las dos cifras son
-                       correctas y responden a preguntas distintas, pero
-                       puestas a diez píxeles una de otra sin avisar parecen
-                       un error de cuentas: el lector divide y no le sale. *@
                     <div class="alert alert-success-transparent border-0 mb-0 fs-12" role="note">
                         <i class="ti ti-pig-money me-1"></i>
                         Vender sin intermediario ahorró
@@ -195,10 +173,6 @@
     </div>
 </div>
 
-@* Los dos rankings en su propia fila a lo ancho, no apilados bajo el bloque
-   de impacto. Metidos en la media columna, esta colgaba 223 px por debajo de
-   la tabla de canales y las dos listas quedaban pegadas al bloque de arriba.
-   En su propia fila las columnas acaban a la par y cada lista respira. *@
 <div class="row g-3">
         <div class="col-md-6">
             <div class="card custom-card h-100 mb-0">
@@ -255,12 +229,6 @@
     /// <summary>
     /// Lo que se ahorró vendiendo sin intermediario.
     /// </summary>
-    /// <remarks>
-    /// Sobre web Y mostrador, que es el «directo» de esta tarjeta. El
-    /// indicador de la cabecera usa solo la web y por eso da menos: allí la
-    /// pregunta es cuánto vende el canal propio, aquí cuánto dinero esquivó
-    /// la comisión.
-    /// </remarks>
     private decimal DirectSaved;
 
     /// <summary>Parte de los ingresos que no pagó comisión.</summary>
@@ -268,10 +236,6 @@
 
     protected override void OnParametersSet()
     {
-        // «Directo» aquí son web y mostrador juntos: lo que importa en este
-        // bloque es qué parte del dinero NO pagó comisión. El indicador de
-        // la cabecera es más estricto y cuenta solo la web, porque allí la
-        // pregunta es otra: cuánto vende el canal propio por sí solo.
         var direct = Channels.Where(c => !c.Channel.ChargesCommission()).ToList();
         var ota = Channels.Where(c => c.Channel.ChargesCommission()).ToList();
 

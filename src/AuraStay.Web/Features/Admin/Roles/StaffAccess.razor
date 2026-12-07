@@ -20,8 +20,6 @@
 @code {
     private IReadOnlyList<TabOption<int>> UnifiedTabs => _tabs.Select((tab, index) => new TabOption<int>(index, tab.Title, tab.Icon, Id: $"access-tab-{index}", PanelId: "access-panel", Count: null)).ToArray();
 
-    // Cuentas reales de auth.Users, gestionadas con UserManager. El servicio
-    // comprueba los permisos en el servidor: esconder un botón no basta.
     [Inject] private StaffAccessService Store { get; set; } = default!;
     private string? _tempPassword, _tempPasswordFor;
     private void ShowPassword(string name, string password) { _tempPasswordFor = name; _tempPassword = password; }
@@ -51,7 +49,6 @@
     private async Task RunAsync(Func<Task> action, string success) { try { await action(); await RefreshAsync(); Banner(success); } catch (InvalidOperationException ex) { Banner(ex.Message, "warning"); } }
     private void InviteMember() { if (_roles.Count == 0) { Banner("Crea primero un rol.", "warning"); return; } _newMember = true; _memberDraft = new() { RoleId = (_roles.FirstOrDefault(x => !x.Protected) ?? _roles[0]).Id }; }
     private void EditMember(StaffMemberRow member) { _newMember = false; _memberDraft = member with { }; }
-    // El editor muestra en su propio aviso los errores que se lanzan aquí.
     private async Task SaveMemberAsync(InviteMemberRequest request) { var name = request.Member.Name; var password = await Store.SaveMemberAsync(request); _memberDraft = null; await RefreshAsync(); Banner(password is not null ? "Cuenta creada. Queda pendiente hasta que entre por primera vez." : "Usuario actualizado. Si cambió su perfil o su acceso, sus sesiones abiertas se cierran en unos minutos."); if (password is not null) ShowPassword(name, password); }
     private Task ToggleAccessAsync(StaffMemberRow member) => RunAsync(() => Store.SetAccessAsync(member.Id, !member.AccessEnabled), member.AccessEnabled ? "Acceso suspendido. Sus sesiones abiertas se cierran en unos minutos." : "Acceso reactivado.");
     private Task ResendAsync(StaffMemberRow member) => RunAsync(async () => ShowPassword(member.Name, await Store.ResendInvitationAsync(member.Id)), "Clave temporal nueva generada. La anterior ya no sirve.");

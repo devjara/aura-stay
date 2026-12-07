@@ -25,7 +25,6 @@ public class TapeChartGeometryTests
     [Fact]
     public void A_stay_starts_and_ends_at_half_a_cell()
     {
-        // Entra el día 3 de la ventana, sale el 6: tres noches.
         var geo = Place(3, 6);
 
         Assert.Equal(3.5, geo.Offset);
@@ -37,9 +36,6 @@ public class TapeChartGeometryTests
     [Fact]
     public void Check_in_and_check_out_the_same_day_touch_without_overlapping()
     {
-        // Este es el detalle de UX hotelera que justifica las medias celdas:
-        // quien sale el día 6 ocupa la mitad izquierda de esa columna y quien
-        // entra el 6 la mitad derecha.
         var saliente = Place(3, 6);
         var entrante = Place(6, 9);
 
@@ -54,8 +50,6 @@ public class TapeChartGeometryTests
     {
         var geo = Place(5, 6);
 
-        // De la mitad del 5 a la mitad del 6: visualmente una celda de ancho,
-        // pero montada entre dos columnas.
         Assert.Equal(5.5, geo.Offset);
         Assert.Equal(1.0, geo.Width);
     }
@@ -94,15 +88,14 @@ public class TapeChartGeometryTests
     }
 
     [Theory]
-    [InlineData(-30, -10)]   // termina mucho antes
-    [InlineData(40, 50)]     // empieza mucho después
+    [InlineData(-30, -10)]
+    [InlineData(40, 50)]
     public void What_never_touches_the_window_is_not_drawn(int from, int to) =>
         Assert.Null(TapeSegment.Place(Window.AddDays(from), Window.AddDays(to), Window, Days));
 
     [Fact]
     public void A_check_out_on_the_first_visible_day_peeks_half_a_cell()
     {
-        // Sale el día 0: solo se ve la mitad izquierda de la primera columna.
         var geo = Place(-3, 0);
 
         Assert.Equal(0, geo.Offset);
@@ -123,15 +116,12 @@ public class TapeChartGeometryTests
     [Fact]
     public void A_span_without_nights_is_not_drawn()
     {
-        // from == to no es una estancia: no hay nada que ocupar.
         Assert.Null(TapeSegment.Place(Window.AddDays(4), Window.AddDays(4), Window, Days));
     }
 
     [Fact]
     public void A_check_out_right_as_the_window_opens_leaves_no_trace()
     {
-        // Check-out el día anterior al primero visible: la barra acabaría en
-        // -0.5, fuera de cuadro.
         Assert.Null(TapeSegment.Place(Window.AddDays(-4), Window.AddDays(-1), Window, Days));
     }
 
@@ -141,7 +131,6 @@ public class TapeChartGeometryTests
     [InlineData(30)]
     public void The_width_never_escapes_the_window(int days)
     {
-        // Barrido: ningún tramo, por largo que sea, puede pintar fuera.
         for (var from = -40; from < days + 40; from++)
         {
             for (var length = 1; length <= 45; length++)

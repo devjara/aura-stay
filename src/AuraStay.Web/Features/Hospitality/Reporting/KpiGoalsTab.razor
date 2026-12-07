@@ -26,8 +26,6 @@ else
     [Parameter] public EventCallback<bool> PersonnelChanged { get; set; }
     private TeamGoalsBoard? _team;
 
-    // Se carga aquí y no en el tablero: este componente pinta también el botón
-    // «Asignar meta», que depende de los permisos que trae la carga.
     protected override async Task OnParametersSetAsync()
     {
         if (Personnel && !State.Loaded) await State.LoadAsync();

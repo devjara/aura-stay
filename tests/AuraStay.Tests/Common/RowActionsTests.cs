@@ -51,12 +51,6 @@ public class RowActionsTests
     /// Todo componente tiene que ver `Microsoft.AspNetCore.Components.Web`
     /// desde algún `_Imports.razor` de su carpeta o de las de arriba.
     /// </summary>
-    /// <remarks>
-    /// Sin él, Razor no reconoce `@onclick` como directiva: lo escribe como un
-    /// atributo HTML literal, compila sin un solo warning, y el botón se pinta
-    /// y no hace nada. Pasó con `Common/Ui/Actions` y solo se vio pulsando en
-    /// el navegador.
-    /// </remarks>
     [Fact]
     public void Every_component_folder_sees_the_web_directives()
     {
@@ -95,9 +89,6 @@ public class RowActionsTests
         return first is "bin" or "obj";
     }
 
-    // Se sube desde este fichero fuente y no desde la carpeta de salida: las
-    // pruebas también se compilan fuera del repositorio cuando Visual Studio
-    // tiene el bin/ bloqueado.
     private static string FindWebProject([System.Runtime.CompilerServices.CallerFilePath] string source = "")
     {
         for (var dir = new FileInfo(source).Directory; dir is not null; dir = dir.Parent)

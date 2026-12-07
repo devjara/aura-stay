@@ -22,10 +22,6 @@ public enum DayMovement
 /// Una fila del padrón de reservas activas: lo que hace falta para atender
 /// la reserva con una hoja de cálculo si el sistema no está disponible.
 /// </summary>
-/// <remarks>
-/// El estado es el del dominio y no el <see cref="BookingStatus"/> de la
-/// vista: el padrón se arma directo de la base.
-/// </remarks>
 public sealed record ActiveBookingRow(
     string BookingCode,
     string Guest,

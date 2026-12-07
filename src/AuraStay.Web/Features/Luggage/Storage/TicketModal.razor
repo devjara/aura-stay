@@ -3,17 +3,6 @@
 @using AuraStay.Web.Common.Ui
 @inject IJSRuntime Js
 
-@* Vista previa del comprobante térmico.
-
-   El ancho es el real del papel, en milímetros, y no un recuadro «parecido»:
-   una vista previa que en pantalla cabe y en el rollo de 58 mm no, no sirve
-   para decidir qué imprimir. Por eso el conmutador 58 | 80 cambia el ancho de
-   verdad y el contenido se reacomoda solo.
-
-   El QR lleva el folio y lo genera el servidor (BrandQrCode), con el logo del
-   negocio en el centro y a una tinta, para la térmica. Un lector QR en el
-   mostrador escribe el folio como un teclado. *@
-
 @if (_overlay.IsMounted && Ticket is { } ticket)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>

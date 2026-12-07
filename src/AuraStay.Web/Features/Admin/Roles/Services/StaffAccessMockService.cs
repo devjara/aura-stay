@@ -3,12 +3,6 @@ using AuraStay.Web.Features.Admin.Roles.Models;
 namespace AuraStay.Web.Features.Admin.Roles.Services;
 
 /// <summary>Equipo, permisos y bitácora en memoria. No cambia Identity, sesiones ni credenciales reales.</summary>
-/// <remarks>
-/// Ya no sirve la pantalla: la sirve <see cref="StaffAccessService"/>, sobre
-/// <c>auth.Users</c>. Sigue como fuente de los perfiles sembrados y banco de
-/// pruebas, con la validación en <see cref="StaffAccessRules"/>. Sus personas
-/// <b>no se siembran</b>: serían cuentas con las que alguien podría entrar.
-/// </remarks>
 public sealed class StaffAccessMockService
 {
     private readonly List<StaffMemberRow> _members = [];

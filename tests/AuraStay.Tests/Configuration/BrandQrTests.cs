@@ -14,12 +14,6 @@ namespace AuraStay.Tests.Configuration;
 /// cada QR se vuelve a leer con un decodificador de verdad (ZXing.Net, solo en
 /// las pruebas) y tiene que dar lo mismo que se le puso.
 /// </summary>
-/// <remarks>
-/// El SVG no se puede rasterizar aquí sin una biblioteca de imágenes, así que
-/// se rasteriza la disposición (<see cref="QrLayout"/>) y aparte se comprueba
-/// que el SVG dibuja exactamente esos módulos. Las dos mitades juntas dicen
-/// que el SVG escanea.
-/// </remarks>
 public sealed class BrandQrTests
 {
     private const string MenuUrl = "https://reservas.ejemplo.mx/menu/b1a5a000-0000-4000-8000-000000000001";
@@ -46,11 +40,6 @@ public sealed class BrandQrTests
     /// Con logo, el hueco del centro se llena de ruido —lo peor que puede
     /// llevar un logo— y el código se sigue leyendo, con corrección H.
     /// </summary>
-    /// <remarks>
-    /// Un folio corto forzaría una versión 1 o 2; con logo se sube al menos a
-    /// la 4 para que la placa no se acerque a los cuadros de las esquinas. La
-    /// dirección larga prueba una versión alta.
-    /// </remarks>
     [Theory]
     [InlineData("EQ-0042")]
     [InlineData(MenuUrl)]
@@ -102,7 +91,6 @@ public sealed class BrandQrTests
         Assert.Equal(layout.Size - box.Plate - box.PlateSide, box.Plate);
         Assert.True((double)(box.PlateSide * box.PlateSide) / (side * side) < 0.10);
 
-        // Los cuadros de posición ocupan 7 × 7 más un módulo de separación.
         var finderEnd = layout.Quiet + 8;
         var finderStart = layout.Size - layout.Quiet - 8;
         Assert.True(box.Plate > finderEnd);
@@ -232,8 +220,6 @@ public sealed class BrandQrTests
         Assert.Single(nested.Descendants(ns + "image"));
         Assert.Throws<ArgumentException>(() => HardwareQr.Svg(item, false, "<g/>", "x"));
     }
-
-    // ──────────────────────────── apoyo ────────────────────────────
 
     /// <summary>
     /// Pinta la disposición a 4 píxeles por módulo y la lee con ZXing. Con

@@ -1,19 +1,6 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-@*
-    Calendario maestro (tape chart).
-
-    Geometría: la rejilla es un track de ancho fijo por día
-    (--tape-day-w) para que 30 días scrolleen en vez de aplastarse, y la
-    primera columna va sticky. Las barras se colocan en absoluto sobre la
-    fila con aritmética en días, que es lo que ya calculó TapeSegment.Place.
-
-    El arrastre lo lleva js/tape-chart.js: con un handler por celda, cada
-    movimiento del ratón sería una ida y vuelta por el circuito. Aquí solo
-    llega el rango ya resuelto, una vez, al soltar.
-*@
-
 <div class="card custom-card overflow-hidden availability-timeline">
     <div class="card-header flex-wrap justify-content-between gap-2">
         <div><div class="card-title">Disponibilidad por unidad</div><span class="text-muted fs-12">Cada fila es una unidad. Selecciona una estancia o marca las noches que necesitas.</span></div>
@@ -22,7 +9,6 @@
     <div class="tape" style="--tape-day-w: @(DayWidth)px; --tape-days: @Data.Days.Count"
          @ref="_grid">
 
-        <!-- ───────── Encabezado: días ───────── -->
         <div class="tape-head">
             <div class="tape-corner">
                 <span class="fs-11 fw-semibold">Unidad / capacidad</span>
@@ -39,7 +25,6 @@
                         <span class="tape-day__dow">@day.DowLabel(Money.Culture)</span>
                         <span class="tape-day__num">@day.DayLabel</span>
 
-                        @* Micro-dato de ocupación: deja ver qué días se están llenando. *@
                         <span class="tape-day__occ @day.OccupancyClass">@day.OccupancyLabel</span>
 
                         @if (day.StartsMonth)
@@ -51,7 +36,6 @@
             </div>
         </div>
 
-        <!-- ───────── Filas: una por unidad ───────── -->
         @if (Data.Rows.Count == 0)
         {
             <div class="p-5 text-center text-muted">
@@ -65,7 +49,6 @@
             {
                 <div class="tape-row" @key="row.Unit.Name">
 
-                    <!-- Columna fija: la unidad -->
                     <div class="tape-unit">
                         <div class="d-flex align-items-center gap-1">
                             @if (row.UnderMaintenance)
@@ -80,7 +63,6 @@
                         <span class="tape-unit__capacity"><i class="ri-group-line" aria-hidden="true"></i> @row.CapacityLabel</span>
                     </div>
 
-                    <!-- Pista: celdas de fondo + barras -->
                     <div class="tape-track">
                         @foreach (var (day, index) in Data.Days.Select((d, i) => (d, i)))
                         {
@@ -126,7 +108,6 @@
                             </button>
                         }
 
-                        @* Popover de la celda vacía: se ancla a la selección. *@
                         @if (_pending is { } pending && pending.UnitName == row.Unit.Name)
                         {
                             <div class="tape-pop" style="--tape-pop-x: @Css(pending.Left)px; --tape-pop-w: @Css(pending.Width)px">
@@ -253,7 +234,6 @@
         }
         catch (JSDisconnectedException)
         {
-            // El circuito se cerró mientras montábamos. Nada que deshacer.
         }
     }
 
@@ -269,7 +249,6 @@
 
         var from = Data.Days[lo].Date;
 
-        // El último día marcado es una noche, así que el check-out es el siguiente.
         var to = Data.Days[hi].Date.AddDays(1);
 
         var conflicts = ConflictProbe is null
@@ -298,9 +277,6 @@
         SegmentKind.Booking => OnBookingSelected.InvokeAsync(segment.SourceId),
         SegmentKind.Block => OnBlockSelected.InvokeAsync(segment.SourceId),
 
-        // Una retención no se puede abrir: no hay reserva todavía, y tocarla
-        // por detrás del cliente que está pagando sería justo lo que no hay
-        // que hacer. El tooltip ya dice lo que se sabe.
         _ => Task.CompletedTask
     };
 

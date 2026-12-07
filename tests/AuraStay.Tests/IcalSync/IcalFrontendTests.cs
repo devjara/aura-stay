@@ -137,7 +137,6 @@ public sealed class IcalFrontendTests
         Assert.False((conflict with { EventKey = "booking.confirmed" }).IsOverbooking);
     }
 
-    // Ejecuta los manejadores sobre el dispatcher y fuerza el render como lo haría un evento.
     public sealed class TestModal : IcalFeedModal
     {
         public static TestModal Current { get; private set; } = null!;

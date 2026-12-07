@@ -20,11 +20,30 @@ Todo lo que es un **identificador**, sin importar dónde viva:
 
 Todo lo que es **prosa**, es decir, lo que alguien lee como texto:
 
-- Los `<summary>` y el resto de la documentación XML
-- Los comentarios
+- Los `<summary>`
 - Los mensajes de la interfaz, etiquetas, avisos y textos de error al usuario
 - Los mensajes de log
-- Esta documentación y la bitácora
+- Esta documentación, la de `docs/` y la bitácora
+
+## En el código solo va el `<summary>`
+
+Desde el 6 de diciembre de 2026, **el único comentario permitido en el código
+es el `<summary>`**. Nada de `<remarks>`, `<param>`, `<returns>`, `//`, `/* */`,
+`@* *@` ni `<!-- -->`.
+
+El porqué de una decisión, las advertencias y los detalles van al `.md` que le
+corresponde en [`docs/technical/`](docs/technical/README.md): el del módulo
+(`docs/technical/modules/<módulo>.md`), el de `Common`
+(`docs/technical/common/<carpeta>.md`) o el de la aplicación
+(`docs/technical/app/`). Se pone bajo el archivo y el miembro al que se
+refiere. Las notas de las pruebas van en la sección **Pruebas** del documento
+de su módulo.
+
+Comprobación (sin resultados es lo correcto):
+
+```bash
+grep -rnE --exclude-dir=obj --exclude-dir=bin --exclude-dir=Migrations --include=*.cs --include=*.razor -e '^[[:space:]]*//[^/]' -e '<(remarks|param |returns|exception)' -e '@[*]' -e '<!--' src tests
+```
 
 ### El caso que más se escapa
 

@@ -1,18 +1,3 @@
-@* Vista de hostess: por restaurante y, dentro, por horario, con el cupo en la
-   cabecera de cada bloque.
-
-   Es la pantalla que se mira de pie en la puerta, con un huésped delante, así
-   que está ordenada por las tres preguntas que se hacen en ese orden:
-
-     1. ¿En qué horario estamos? → la hora en grande y el distintivo «Ahora».
-     2. ¿Cabe uno más?           → «Quedan N lugares» y el filo de color.
-     3. ¿Quién viene y qué no puede comer? → las tarjetas, con la alergia
-                                             entera y sin truncar.
-
-   Lo que se responde de un vistazo no se abre: el filo de color, el número de
-   lugares y el aviso de dieta se ven sin pulsar nada, y las tres acciones del
-   turno son de un clic. *@
-
 @if (Groups.Count == 0)
 {
     <div class="card custom-card">
@@ -32,9 +17,6 @@
 {
     <div class="card custom-card mb-3" @key="group.Venue.Id">
 
-        @* Cabecera del restaurante: el resumen del día antes de bajar al
-           detalle. Quien abre esta pantalla para saber «cómo va el Brasa» se
-           queda aquí y no tiene que sumar bloques. *@
         <div class="card-header justify-content-between flex-wrap gap-2">
             <div class="card-title">
                 <i class="ti ti-tools-kitchen-2 me-2"></i>@group.Venue.Name
@@ -49,9 +31,6 @@
                     <i class="ti ti-users me-1"></i>@group.GuestsLabel
                 </span>
 
-                @* Pendientes y alergias solo salen si hay: un «0 por
-                   confirmar» permanente enseña a no mirar la cabecera, y
-                   entonces el día que diga 3 tampoco se mira. *@
                 @if (group.Pending > 0)
                 {
                     <span class="badge bg-warning-transparent text-warning fs-10">
@@ -74,24 +53,14 @@
         <div class="card-body p-0">
             @foreach (var slot in group.Slots)
             {
-                @* El filo izquierdo lleva el color del cupo y el bloque actual
-                   se enmarca en primario. Son dos señales distintas porque son
-                   dos preguntas distintas: «¿cabe gente?» y «¿es ahora?». Un
-                   solo color para las dos obligaría a elegir cuál se pierde. *@
                 <div class="border-start border-3 @slot.Capacity.BorderClass @slot.RowClass"
                      @key="@($"{group.Venue.Id}-{slot.Capacity.Slot}")">
 
-                    @* Un horario vacío respira menos: sigue estando a la vista
-                       —saber que a las 22:00 no hay nadie es media razón para
-                       abrir esta pantalla— pero no ocupa lo que uno lleno. *@
                     <div class="px-3 @(slot.Bookings.Count == 0 ? "py-2" : "py-3")">
 
-                        <!-- Cabecera del horario -->
                         <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-2">
 
                             <div class="d-flex align-items-center gap-2 flex-wrap">
-                                @* La hora en grande: es la clave por la que se
-                                   recorre la agenda con el dedo. *@
                                 <span class="fw-semibold fs-16 lh-1 @slot.TimeClass">
                                     @slot.Capacity.Slot.ToString("HH\\:mm")
                                 </span>
@@ -116,8 +85,6 @@
 
                             <div class="d-flex align-items-center gap-3 flex-wrap">
 
-                                @* Lo que queda, en texto y con su color: es lo
-                                   que se contesta al huésped sin reserva. *@
                                 <div class="text-end lh-sm">
                                     <span class="fw-semibold fs-12 d-block @slot.Capacity.TextClass">
                                         @slot.Capacity.RemainingLabel
@@ -136,13 +103,6 @@
                                          style="width: @(slot.Capacity.Percent)%"></div>
                                 </div>
 
-                                @* El botón lleva etiqueta y no solo el «+»:
-                                   quien opera la puerta no es quien construyó
-                                   la pantalla, y un icono suelto se pulsa por
-                                   ensayo. Crea ya con restaurante y hora
-                                   puestos: abrir el modal vacío desde aquí
-                                   obligaría a reescribir lo que la pantalla ya
-                                   sabe. *@
                                 <button type="button" class="btn btn-sm btn-primary-light flex-shrink-0"
                                         disabled="@(!CanEdit || slot.Capacity.IsFull)"
                                         title="@(!CanEdit ? "Solo lectura: los cambios requieren Restaurante · editar" : slot.Capacity.IsFull
@@ -155,9 +115,6 @@
                             </div>
                         </div>
 
-                        @* Segunda línea del horario: el desglose que la
-                           cabecera del restaurante da sumado. Solo cuando hay
-                           algo que desglosar. *@
                         @if (slot.Tables > 0)
                         {
                             <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
@@ -188,10 +145,6 @@
 
                         @if (slot.Bookings.Count == 0)
                         {
-                            @* El vacío de un horario que ya pasó y el de uno
-                               que no ha empezado no son el mismo hecho: en el
-                               primero no vino nadie y en el segundo todavía
-                               puede venir. *@
                             <p class="text-muted fs-11 mb-0">
                                 @(slot.Phase is SlotPhase.Past
                                     ? "No se sentó nadie en este horario."
@@ -204,12 +157,6 @@
                                 @foreach (var row in slot.Bookings)
                                 {
                                     <div class="col-xl-4 col-md-6" @key="row.Id">
-                                        @* Filo de color por estado: de lejos se
-                                           distingue la mesa sentada de la que
-                                           falta por confirmar sin leer la
-                                           pastilla. Solo el filo izquierdo y no
-                                           el marco entero, que competiría con
-                                           la alerta de alergia de dentro. *@
                                         <div class="seating-card @StatusAccent(row.Status) p-2 h-100 @(row.IsActive ? "" : "opacity-50")">
 
                                             <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
@@ -240,12 +187,6 @@
                                                     </span>
                                                 }
 
-                                                @* El teléfono a la vista: cuando
-                                                   una mesa no aparece, el paso
-                                                   siguiente es llamarla, y
-                                                   abrir el modal para copiar un
-                                                   número es un clic de más con
-                                                   la sala llena. *@
                                                 @if (row.GuestPhone is { Length: > 0 } phone)
                                                 {
                                                     <span class="badge bg-light text-muted fw-normal fs-10">
@@ -254,10 +195,6 @@
                                                 }
                                             </div>
 
-                                            @* La alerta de dieta va entera y no
-                                               truncada: en la puerta se lee de un
-                                               vistazo y es lo que se le canta a
-                                               cocina al sentar la mesa. *@
                                             @if (row.HasDietaryNotes)
                                             {
                                                 <div class="alert alert-warning py-1 px-2 fs-11 mb-1" role="alert">
@@ -333,12 +270,6 @@
     }
 
     /// <summary>Un horario con su cupo y las mesas que tiene.</summary>
-    /// <remarks>
-    /// Los recuentos solo miran las reservas vivas, igual que el cupo: una
-    /// cancelación sigue en la lista para poder revisarla, pero contarla como
-    /// mesa diría que el comedor está más lleno de lo que está. Es el mismo
-    /// criterio de <see cref="TableBooking.IsActive"/>.
-    /// </remarks>
     public sealed record SlotGroup(SlotCapacity Capacity, IReadOnlyList<TableBooking> Bookings)
     {
         /// <summary>Dónde cae este horario respecto al reloj, si la fecha es hoy.</summary>
@@ -367,11 +298,6 @@
         /// <summary>
         /// El fondo del bloque entero.
         /// </summary>
-        /// <remarks>
-        /// El horario en curso se tiñe y el resto queda limpio. Lo que ya pasó
-        /// <b>no se atenúa</b>: desde ahí se marcan los no-shows de la sentada
-        /// anterior, y una fila medio borrada es una fila que no se toca.
-        /// </remarks>
         public string RowClass => Phase is SlotPhase.Current
             ? "bg-primary-transparent border-bottom"
             : "border-bottom";
@@ -401,13 +327,6 @@
     /// <summary>
     /// El filo de color de la tarjeta según el estado de la mesa.
     /// </summary>
-    /// <remarks>
-    /// Sigue el mismo color que <see cref="TableStatusText.BadgeClass"/> le da
-    /// a la pastilla: dos escalas distintas para el mismo estado es cómo se
-    /// acaba con una pastilla verde y un filo ámbar en la misma tarjeta. Las
-    /// clases están en <c>aurastay.css</c> porque las utilidades de Bootstrap
-    /// no saben teñir un solo lado.
-    /// </remarks>
     private static string StatusAccent(TableStatus status) => status switch
     {
         TableStatus.Pending => "seating-accent-pending",

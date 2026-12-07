@@ -17,8 +17,6 @@ public class ManualBlockRulesTests
 {
     private static AvailabilityMockService Seed() => new(new BookingMockService());
 
-    // ───────────────────────── Consulta y orden ─────────────────────────
-
     /// <summary>
     /// Lo que está en curso va arriba. Ordenar todo por fecha de inicio
     /// enterraría lo urgente debajo del archivo.
@@ -51,8 +49,6 @@ public class ManualBlockRulesTests
         Assert.DoesNotContain(list, b => b.Phase(seed.Today) is BlockPhase.Finished);
     }
 
-    // ───────────────────────── KPIs ─────────────────────────
-
     [Fact]
     public void Units_blocked_today_counts_distinct_units_not_blocks()
     {
@@ -77,7 +73,6 @@ public class ManualBlockRulesTests
         [
             .. seed.Blocks,
             Block(today.AddDays(10), 2),
-            // El día 200 no cuenta aunque sea un bloqueo perfectamente real.
             Block(today.AddDays(200), 2)
         ];
 
@@ -122,8 +117,6 @@ public class ManualBlockRulesTests
         Assert.Equal(today.ToString("MMMM", Money.Culture), label);
         Assert.DoesNotContain(label, char.IsUpper);
     }
-
-    // ───────────────────────── Semilla ─────────────────────────
 
     /// <summary>
     /// La demo tiene que poder enseñar la pantalla entera: historial, un

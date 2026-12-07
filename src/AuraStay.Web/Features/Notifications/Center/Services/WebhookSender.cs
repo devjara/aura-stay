@@ -14,23 +14,6 @@ public sealed record WebhookResponse(int HttpStatus, int LatencyMs, string? Erro
 /// <summary>
 /// Envía un evento firmado a un endpoint de n8n.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Nunca lanza.</b> Un webhook caído es un resultado, no una excepción:
-/// devuelve <c>HttpStatus = 0</c> con el motivo, y quien llama lo guarda en el
-/// historial para poder reintentarlo.
-/// </para>
-/// <para>
-/// <b>Solo conecta con direcciones públicas.</b> Quien da de alta el endpoint
-/// escribe la URL, y sin esta barrera podría apuntar el servidor contra
-/// <c>localhost</c>, la red interna del hotel o los metadatos de la nube
-/// (<c>169.254.169.254</c>). La comprobación se hace en
-/// <see cref="ConnectPublicOnlyAsync"/>, <b>al abrir el socket</b> y con la IP ya
-/// resuelta: comprobar el nombre antes de enviar dejaría la puerta abierta a
-/// un DNS que cambia de respuesta entre la comprobación y la conexión. Por lo
-/// mismo, las redirecciones están desactivadas.
-/// </para>
-/// </remarks>
 public sealed class WebhookSender(IHttpClientFactory factory, ILogger<WebhookSender> log)
 {
     /// <summary>El nombre del <see cref="HttpClient"/> configurado en <c>Program.cs</c>.</summary>
@@ -57,8 +40,6 @@ public sealed class WebhookSender(IHttpClientFactory factory, ILogger<WebhookSen
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            // HttpClient envuelve lo que lanza el ConnectCallback en una
-            // HttpRequestException: el bloqueo llega como excepción interna.
             var reason = ex switch
             {
                 HttpRequestException { InnerException: BlockedDestinationException } => "Destino no permitido: la URL apunta a una dirección interna.",
@@ -76,7 +57,6 @@ public sealed class WebhookSender(IHttpClientFactory factory, ILogger<WebhookSen
     /// <summary>
     /// Abre el socket solo contra una IP pública.
     /// </summary>
-    /// <remarks>Se enchufa como <c>ConnectCallback</c> del <see cref="SocketsHttpHandler"/>.</remarks>
     public static async ValueTask<Stream> ConnectPublicOnlyAsync(SocketsHttpConnectionContext context, CancellationToken ct)
     {
         var addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, ct);
@@ -98,12 +78,6 @@ public sealed class WebhookSender(IHttpClientFactory factory, ILogger<WebhookSen
     /// <summary>
     /// Si una dirección es alcanzable desde Internet.
     /// </summary>
-    /// <remarks>
-    /// Rechaza loopback, redes privadas (10/8, 172.16/12, 192.168/16), CGNAT
-    /// (100.64/10), enlace local (169.254/16, donde viven los metadatos de la
-    /// nube), multidifusión y sus equivalentes IPv6. Un n8n en la red local del
-    /// hotel queda fuera a propósito: se publica con su dominio HTTPS.
-    /// </remarks>
     public static bool IsPublic(IPAddress address)
     {
         if (address.IsIPv4MappedToIPv6)
@@ -130,7 +104,7 @@ public sealed class WebhookSender(IHttpClientFactory factory, ILogger<WebhookSen
             return !(address.IsIPv6LinkLocal
                 || address.IsIPv6SiteLocal
                 || address.IsIPv6Multicast
-                || (first & 0xFE) == 0xFC);   // fc00::/7, direcciones locales únicas
+                || (first & 0xFE) == 0xFC);
         }
 
         return false;

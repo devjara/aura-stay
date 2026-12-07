@@ -12,8 +12,6 @@
     [Parameter] public bool IsNew { get; set; }
     [Parameter] public EventCallback<InviteMemberRequest> OnSave { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
-    // Sin emisor de correo no hay invitación que mandar: la alta siempre da
-    // una contraseña temporal. El campo del contrato se conserva para el mock.
     private readonly bool _sendInvitation = false;
     private bool _showPin;
     private string? _error;

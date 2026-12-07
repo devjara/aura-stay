@@ -9,12 +9,6 @@ namespace AuraStay.Web.Features.Hospitality.ManualBlocks.Services;
 /// Lista, filtra y mide los bloqueos manuales para la pantalla de operación,
 /// contra SQL Server.
 /// </summary>
-/// <remarks>
-/// <b>No guarda bloqueos.</b> El dueño es <see cref="AvailabilityService"/>,
-/// el mismo que pinta la cinta de Disponibilidad: liberar aquí se ve allí, y
-/// la regla de todo-o-nada y los permisos son los mismos desde las dos
-/// pantallas. Este servicio solo añade filtro, orden y KPIs.
-/// </remarks>
 public sealed class ManualBlockService(AvailabilityService availability)
 {
     public DateOnly Today => availability.Today;

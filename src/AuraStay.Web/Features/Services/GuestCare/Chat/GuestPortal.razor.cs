@@ -43,15 +43,12 @@ public partial class GuestPortal
     private TimeOnly? _scheduledTime;
     private string? _error, _notice, _orderError;
     private DateTime _scheduledDate = DateTime.Today;
-    // Se conserva tras un fallo: el backend reconoce el mismo mensaje en el reintento.
     private Guid? _pendingId, _orderCommand;
     private string StorageKey => $"aurastay.guest.{_unit!.UnitId:N}";
     private static readonly string[] QuickRequests = ["Toallas extra", "Limpieza", "Hielo / Agua", "Reportar falla", "Extender estancia", "Pedir cuenta"];
     private static readonly (string Key, string Label)[] Categories = [("food", "Alimentos y bebidas"), ("spa", "Spa y extras"), ("assistance", "Asistencia (Sin costo)")];
-    // Directorio informativo inicial. No inicia llamadas ni reemplaza la configuración de telefonía.
     private static readonly (string Name, string Number, string Icon)[] Extensions = [("Recepción", "0", "ri-customer-service-2-line"), ("Alimentos y bebidas", "102", "ri-restaurant-2-line"), ("Spa / Concierge", "105", "ri-sparkling-line"), ("Emergencias 24h", "911", "ri-shield-cross-line")];
     private int ItemCount => _cart.Values.Sum();
-    // El selector nativo usa texto; el pedido conserva su indicador booleano.
     private string DeliveryTiming
     {
         get => _scheduled ? "scheduled" : "asap";

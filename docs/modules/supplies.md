@@ -57,5 +57,6 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - [src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyService.cs](../../src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyService.cs)
 - [Modelo relacional](../../staydatabase.md)
 - [Historial de integración](../../frontendhandoff.md)
+- [Notas técnicas del código](../technical/modules/supplies.md)
 
 [Volver al índice](README.md)

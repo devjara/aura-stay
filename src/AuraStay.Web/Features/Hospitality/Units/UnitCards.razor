@@ -1,11 +1,3 @@
-@* Modo tarjetas: la misma lista que la tabla, mirada por la foto.
-
-   No es una tabla bonita. Responde otra pregunta: la tabla sirve para auditar
-   el inventario —qué falta, qué no se publica, qué se puede borrar— y esto
-   sirve para ver cómo se ve el catálogo, que es lo que el huésped verá en la
-   web. Por eso aquí manda la portada y desaparecen el historial de reservas y
-   el borrado, que son decisiones administrativas y no visuales. *@
-
 @if (Units.Count == 0)
 {
     <div class="card custom-card">
@@ -28,7 +20,6 @@ else
             <div class="col-xl-4 col-md-6" @key="unit.Id">
                 <div class="card custom-card h-100 @(unit.Status == D.UnitStatus.Active ? "" : "opacity-75")">
 
-                    <!-- Portada con los dos badges superpuestos -->
                     <div class="position-relative">
                         @if (unit.Cover is { } cover)
                         {
@@ -46,22 +37,11 @@ else
                             </div>
                         }
 
-                        @* Superpuestos y no debajo: ocupan un sitio que la foto
-                           ya paga, y así el cuerpo de la tarjeta queda para lo
-                           que se compara entre unidades. Sutiles, con el fondo
-                           translúcido de la plantilla, para no tapar la
-                           imagen. *@
                         <span class="badge @unit.Status.BadgeClass() position-absolute fs-10"
                               style="top: .5rem; left: .5rem;">
                             <i class="@unit.Status.Icon() me-1"></i>@unit.Status.Label()
                         </span>
 
-                        @* El fondo va en línea y no con `bg-dark-transparent`:
-                           esa clase de la plantilla es translúcida sobre el
-                           color del tema, y sobre una foto clara el texto
-                           blanco se perdía. Un negro al 60 % se lee sobre
-                           cualquier imagen, que es el único requisito de un
-                           badge superpuesto. *@
                         <span class="badge text-white position-absolute fs-10 fw-normal"
                               style="top: .5rem; right: .5rem; background-color: rgba(0, 0, 0, .6);">
                             @unit.CategoryName

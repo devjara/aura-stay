@@ -2,21 +2,8 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
 @inject RateRuleService Store
 
-@*
-    Vista de Reglas de tarifa (Features/Hospitality/RateRules).
-
-    La pantalla existe para contestar una pregunta: con dos temporadas
-    traslapadas, qué se cobra. De ahí que el orden de la tabla sea el mismo con
-    el que se resuelve el precio y que el formulario avise de los cruces
-    diciendo quién gana, en vez de limitarse a señalarlos.
-
-    Igual que en las otras vistas, esta página es el único punto que habla con
-    el servicio y los hijos son presentacionales.
-*@
-
 <PageTitle>Reglas de tarifa · AuraStay</PageTitle>
 
-<!-- Start::page-header -->
 <div class="page-header-breadcrumb mb-3">
     <div class="d-flex align-center justify-content-between flex-wrap gap-2">
         <div>
@@ -41,7 +28,6 @@
         </div>
     </div>
 </div>
-<!-- End::page-header -->
 
 @if (_banner is { } banner)
 {
@@ -89,11 +75,6 @@ else
                OnCheckOverlaps="CheckOverlapsAsync" />
 
 @code {
-    // Ya no hay `CurrentStaff = "Gerencia"`: la regla la firma quien está en
-    // la sesión. El servicio lo resuelve de SessionUser y escribe la FK a
-    // auth.Users, así que la página no tiene de qué opinar. Esta constante
-    // llevaba en la bitácora como hardcodeada «a la espera de otros módulos»,
-    // y lo que faltaba era que la tabla guardara el autor.
     private RateRuleFilter _filter = new();
     private IReadOnlyList<RateRule> _rules = [];
     private RateRuleKpis _kpis = RateRuleKpis.Empty;
@@ -115,8 +96,6 @@ else
 
         _rules = await Store.QueryAsync(_filter);
 
-        // Los KPIs se piden al servicio y no se calculan sobre _rules: hablan
-        // del total, no de lo que el filtro deja ver.
         _kpis = Store.CalculateKpis();
 
         _loading = false;
@@ -127,8 +106,6 @@ else
         _filter = filter;
         await ReloadAsync();
     }
-
-    // ── Modal ──
 
     private void OpenNewRule()
     {
@@ -154,25 +131,11 @@ else
     /// <summary>
     /// Cierra el modal sin soltar la regla de origen.
     /// </summary>
-    /// <remarks>
-    /// El título y el botón se leen de los parámetros y el modal sigue
-    /// pintándose durante la animación de salida: anularlos aquí cambiaría el
-    /// encabezado a mitad del cierre, a la vista. Se sueltan al abrir el
-    /// siguiente, que es cuando ya no estorban.
-    /// </remarks>
     private void CloseModal() => _showModal = false;
-
-    // ── Comandos ──
 
     /// <summary>
     /// Traduce los traslapes que devuelve el servicio al texto del aviso.
     /// </summary>
-    /// <remarks>
-    /// El veredicto viene resuelto por el servicio, con el mismo criterio con
-    /// el que se calcula el precio. Si el texto lo decidiera esta página, el
-    /// aviso y el cobro podrían discrepar, y el aviso es justo lo que la gente
-    /// usa para decidir qué prioridad poner.
-    /// </remarks>
     private async Task<IReadOnlyList<RateRuleModal.OverlapNotice>> CheckOverlapsAsync(
         RateRuleModal.OverlapRequest request)
     {
@@ -194,9 +157,6 @@ else
             {
                 var wins = overlap.Verdict == OverlapVerdict.ThisWins;
 
-                // Con varias unidades seleccionadas hay que decir en cuál: el
-                // mismo nombre de regla existe en varias y el aviso no se
-                // podría ubicar.
                 var where = several ? $"{unitName}: " : "";
 
                 var nights = overlap.SharedNights == 1
@@ -220,11 +180,6 @@ else
     /// <summary>
     /// Alta, duplicado o edición. Devuelve los errores que impiden guardar.
     /// </summary>
-    /// <remarks>
-    /// Llama a <c>StateHasChanged</c> a mano por lo mismo que las otras
-    /// pantallas: <c>OnSubmit</c> es un <c>Func&lt;,&gt;</c> —hace falta para
-    /// devolver los errores— y Blazor no re-renderiza al volver de uno.
-    /// </remarks>
     private async Task<IReadOnlyList<string>> SubmitRuleAsync(RateRuleModal.RuleRequest request)
     {
         if (request.EditingId is { } id)
@@ -294,14 +249,6 @@ else
         if (!await Store.DeleteAsync(rule.Id))
             return;
 
-        // Se dice qué queda cobrando en su lugar: borrar una temporada alta
-        // devuelve esas noches a otra regla o a la tarifa base, y quien la
-        // borra necesita saber a cuál.
-        //
-        // Se pregunta por la primera noche que la regla borrada **cobraba de
-        // verdad**, no por su fecha de inicio: una regla de solo viernes puede
-        // empezar un lunes, y resolver ese lunes contestaría por una noche que
-        // la regla no tocaba.
         var fallback = Store.Resolve(rule.UnitName, FirstCoveredNight(rule));
 
         var now = fallback is { } next

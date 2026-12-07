@@ -14,20 +14,6 @@ namespace AuraStay.Tests.Services;
 /// <summary>
 /// Los pedidos de servicio contra SQL Server: lo que las reglas puras no pueden probar.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <see cref="ServiceOrderRulesTests"/> cubre qué se puede pedir y qué se
-/// puede mover. Aquí se prueba lo que sostiene la base: que la entrega escribe
-/// estado, cargo y cobro juntos o nada; que un reintento no crea dos pedidos
-/// aunque los dos envíos lleguen a la vez; y que dos recepciones no cobran
-/// dos veces el mismo pedido.
-/// </para>
-/// <para>
-/// Las carreras se escriben con <see cref="BeforeSaveInterceptor"/>: la otra
-/// recepción termina su trabajo en el hueco entre leer y guardar. Así la
-/// prueba falla siempre que falte la defensa, no solo los días de mala suerte.
-/// </para>
-/// </remarks>
 [Collection(SqlCollection.Name)]
 public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
 {
@@ -39,16 +25,9 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
         new("assist:1", "Toallas extra", 0, CareCategory.Assistance, "Limpieza", "Asistencia")
     ];
 
-    // ─────────────────────────────── entrega ───────────────────────────────
-
     /// <summary>
     /// Entregar un pedido cargado al cuarto sube el folio en la misma operación.
     /// </summary>
-    /// <remarks>
-    /// <c>ServicesAmount</c> y <c>TotalAmount</c> suben lo mismo, porque el saldo
-    /// que cobra recepción es <c>TotalAmount - PaidAmount</c>; y no hay cobro,
-    /// porque lo cargado se liquida con la estancia.
-    /// </remarks>
     [Fact]
     public async Task Delivering_a_room_order_charges_the_folio()
     {
@@ -76,11 +55,6 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
     /// <summary>
     /// Cobrar al entregar escribe el pago y lo une al pedido.
     /// </summary>
-    /// <remarks>
-    /// El vínculo <c>ServiceOrders.PaymentId</c> es lo que deja a Pagos etiquetar
-    /// el movimiento; adivinarlo por la referencia tecleada falla justo en el
-    /// efectivo, que no trae referencia.
-    /// </remarks>
     [Fact]
     public async Task Collecting_on_delivery_records_the_payment_and_links_it()
     {
@@ -127,19 +101,6 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
     /// <summary>
     /// Si la reserva cambió mientras se entregaba, no queda nada escrito.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Es la prueba de la transacción única. El pedido, el cargo y el cobro van
-    /// en un solo <c>SaveChanges</c>; aquí otro proceso toca la reserva justo
-    /// antes, su <c>RowVersion</c> ya no cuadra y la base rechaza el lote
-    /// entero.
-    /// </para>
-    /// <para>
-    /// Si la entrega se partiera en tres guardados, esta prueba encontraría un
-    /// pedido entregado sin cargo, o un cobro sin pedido: lo que solo se
-    /// arregla entrando a la base a mano.
-    /// </para>
-    /// </remarks>
     [Fact]
     public async Task A_delivery_that_loses_the_booking_race_writes_nothing()
     {
@@ -175,12 +136,6 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
     /// <summary>
     /// Dos recepciones entregando el mismo pedido: se cobra una vez.
     /// </summary>
-    /// <remarks>
-    /// La segunda termina su entrega en el hueco entre que la primera leyó el
-    /// pedido y lo guarda. El <c>RowVersion</c> del pedido hace fallar a la
-    /// primera, que se entera con un mensaje que se puede leer, y el folio
-    /// lleva el importe una sola vez.
-    /// </remarks>
     [Fact]
     public async Task Two_receptions_delivering_the_same_order_charge_it_once()
     {
@@ -233,15 +188,9 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
         Assert.Equal(0m, booking.ServicesAmount);
     }
 
-    // ─────────────────────────────── anulación ───────────────────────────────
-
     /// <summary>
     /// Anular una entrega cargada al cuarto retira el cargo del folio.
     /// </summary>
-    /// <remarks>
-    /// El pedido queda <c>Reversed</c> y no cancelado: el servicio se dio. Y
-    /// conserva su <c>ChargeReference</c>, porque el cargo existió.
-    /// </remarks>
     [Fact]
     public async Task Reversing_a_room_delivery_removes_the_charge()
     {
@@ -296,10 +245,6 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
     /// <summary>
     /// Solo se anula lo entregado con cargo.
     /// </summary>
-    /// <remarks>
-    /// Un pedido en proceso se cancela, no se anula; una cortesía no tiene
-    /// nada que devolver. Ninguno de los dos deja rastro al intentarlo.
-    /// </remarks>
     [Fact]
     public async Task Only_a_charged_delivery_can_be_reversed()
     {
@@ -335,15 +280,9 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
         Assert.Equal(0m, (await db.Bookings.SingleAsync(b => b.Id == stay.Id)).ServicesAmount);
     }
 
-    // ───────────────────────────── idempotencia ─────────────────────────────
-
     /// <summary>
     /// El mismo envío dos veces deja un pedido, y avisa una vez.
     /// </summary>
-    /// <remarks>
-    /// Es el caso normal: el huésped pulsa, la red tarda y vuelve a pulsar con
-    /// el mismo <c>CommandId</c>. La campana no debe sonar dos veces.
-    /// </remarks>
     [Fact]
     public async Task Repeating_a_command_returns_the_same_order_and_notifies_once()
     {
@@ -365,11 +304,6 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
     /// Dos envíos iguales a la vez: el índice único decide, y el perdedor
     /// devuelve el pedido del ganador.
     /// </summary>
-    /// <remarks>
-    /// Los dos pasan la comprobación en C# con la tabla vacía; por eso la
-    /// idempotencia vive en el índice <c>(PropertyId, BookingId, CommandId)</c>
-    /// y no en el <c>if</c>. El perdedor no avisa: el aviso ya lo dio el otro.
-    /// </remarks>
     [Fact]
     public async Task Two_identical_commands_at_once_leave_one_order()
     {
@@ -393,11 +327,6 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
     /// <summary>
     /// Dos pedidos distintos a la vez no comparten folio.
     /// </summary>
-    /// <remarks>
-    /// Los dos leen el mismo folio siguiente. El índice único
-    /// <c>(PropertyId, Code)</c> rechaza al segundo, que reintenta con el
-    /// siguiente número en vez de fallar ante recepción.
-    /// </remarks>
     [Fact]
     public async Task Two_different_orders_at_once_get_different_codes()
     {
@@ -414,8 +343,6 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
         Assert.NotEqual(other.Id, mine.Id);
         Assert.Equal(2, await CountOrdersAsync(stay));
     }
-
-    // ──────────────────────────────── apoyo ────────────────────────────────
 
     private GuestOrderStore Store(AppDbContext db, IChatBroadcaster? broadcaster = null) =>
         new(db, broadcaster ?? new RecordingBroadcaster(), TimeProvider.System, NullLogger<GuestOrderStore>.Instance);

@@ -26,12 +26,6 @@ public enum BlockKind
     /// <summary>
     /// Fechas traídas del calendario de una OTA por la sincronización iCal.
     /// </summary>
-    /// <remarks>
-    /// Se pintan y cuentan como ocupación, pero <b>no se crean, editan ni
-    /// liberan a mano</b>: las escribe la sincronización y la siguiente pasada
-    /// desharía cualquier cambio. Por eso no aparecen entre los motivos que se
-    /// ofrecen al bloquear (<see cref="BlockKindRules.Selectable"/>).
-    /// </remarks>
     ExternalIcal = 6
 }
 
@@ -45,12 +39,6 @@ public static class BlockKindRules
 /// <summary>
 /// En qué momento de su vida está un bloqueo respecto de hoy.
 /// </summary>
-/// <remarks>
-/// No se guarda en el bloqueo: se deduce de sus fechas con
-/// <see cref="ManualBlock.Phase"/>. Guardarlo obligaría a recorrer la tabla
-/// cada medianoche para pasar los "Próximo" a "En curso", y un bloqueo
-/// guardado con la fase equivocada mentiría hasta que alguien lo tocara.
-/// </remarks>
 public enum BlockPhase
 {
     /// <summary>Empieza en el futuro: todavía no quita nada de venta.</summary>
@@ -67,12 +55,6 @@ public enum BlockPhase
 /// Bloqueo manual de una unidad. No es una reserva: no tiene huésped, ni
 /// folio, ni tarifa, y por eso vive aquí y no en el slice de Reservaciones.
 /// </summary>
-/// <remarks>
-/// <see cref="To"/> es exclusivo, igual que el check-out de una reserva: un
-/// bloqueo del 10 al 12 ocupa las noches del 10 y del 11, y el 12 la unidad
-/// ya se puede vender. Mantener el mismo convenio en los dos evita tener que
-/// recordar cuál es cuál al dibujarlos en la misma fila.
-/// </remarks>
 public sealed record ManualBlock
 {
     public required Guid Id { get; init; }
@@ -89,13 +71,6 @@ public sealed record ManualBlock
     /// <summary>
     /// Si el bloqueo sale también en el <c>.ics</c> que exportamos a las OTAs.
     /// </summary>
-    /// <remarks>
-    /// Casi siempre sí: una unidad en obra tampoco se puede vender por
-    /// Booking o Airbnb. Pero hay bloqueos que son solo contables —cortesías,
-    /// inventario, una unidad que se guarda para recepción— y publicarlos en
-    /// las OTAs regalaría disponibilidad que sí existe. Por eso es una
-    /// decisión por bloqueo y no un ajuste global.
-    /// </remarks>
     public bool ExportToIcal { get; init; } = true;
 
     public int Nights => Math.Max(0, To.DayNumber - From.DayNumber);
@@ -109,11 +84,6 @@ public sealed record ManualBlock
     /// <summary>
     /// Dónde cae el bloqueo respecto de <paramref name="today"/>.
     /// </summary>
-    /// <remarks>
-    /// Con <see cref="To"/> exclusivo, un bloqueo que libera hoy ya está
-    /// terminado: la unidad se puede vender esta noche. De ahí que el corte
-    /// sea <c>To &lt;= today</c> y no <c>To &lt; today</c>.
-    /// </remarks>
     public BlockPhase Phase(DateOnly today) =>
         To <= today ? BlockPhase.Finished
       : From > today ? BlockPhase.Upcoming
@@ -123,12 +93,6 @@ public sealed record ManualBlock
     /// Noches del bloqueo que caen dentro de [from, to), recortando lo que
     /// sobresale por los bordes.
     /// </summary>
-    /// <remarks>
-    /// Es lo que necesita el KPI de noches fuera de venta del mes: un bloqueo
-    /// del 28 de octubre al 3 de noviembre aporta 2 noches a noviembre, no 6.
-    /// Contarlo entero en los dos meses sería inflar la cifra que gerencia usa
-    /// para medir inventario perdido.
-    /// </remarks>
     public int NightsWithin(DateOnly from, DateOnly to)
     {
         var start = From > from ? From : from;
@@ -142,11 +106,6 @@ public sealed record ManualBlock
 /// Retención temporal del motor de reservas directas: alguien está pagando en
 /// la web ahora mismo y la unidad le queda apartada 15 minutos.
 /// </summary>
-/// <remarks>
-/// En producción esto lo sostiene <c>sp_getapplock</c> en SQL Server; aquí es
-/// un registro en memoria con su hora de caducidad. Recepción necesita verlo
-/// en el calendario para no vender por teléfono lo que la web está cobrando.
-/// </remarks>
 public sealed record AvailabilityHold
 {
     public required Guid Id { get; init; }
@@ -217,12 +176,6 @@ public static class AvailabilityDisplay
     /// <summary>
     /// Badge suave del motivo, para la tabla de bloqueos.
     /// </summary>
-    /// <remarks>
-    /// Solo la tabla usa estos colores. En el tape chart todos los bloqueos
-    /// comparten el gris rayado a propósito: ahí lo que el ojo tiene que
-    /// distinguir es "esto no es una reserva", no de qué tipo de bloqueo se
-    /// trata. Seis colores más en la cinta la volverían ilegible.
-    /// </remarks>
     public static string BadgeClass(this BlockKind kind) => kind switch
     {
         BlockKind.Maintenance => "bg-warning-transparent text-warning",
@@ -288,11 +241,6 @@ public static class AvailabilityDisplay
 /// Resultado de un alta en lote o de una edición: lo que se escribió, o por
 /// qué no se pudo.
 /// </summary>
-/// <remarks>
-/// Las dos listas no se llenan nunca a la vez. Devolver los conflictos como
-/// datos y no como excepción es lo que permite al modal pintarlos dentro del
-/// formulario sin perder lo que el usuario ya escribió.
-/// </remarks>
 public sealed record BlockBatchResult(
     IReadOnlyList<ManualBlock> Created,
     IReadOnlyList<string> Conflicts)

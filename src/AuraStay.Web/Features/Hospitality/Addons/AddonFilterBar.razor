@@ -1,12 +1,7 @@
-@* Barra de filtros en una línea. No guarda estado propio: lee el filtro del
-   padre y emite uno nuevo, igual que las de Reservaciones, Bloqueos, Reglas y
-   Cupones. *@
-
 <div class="card custom-card mb-3">
     <div class="card-body py-3">
         <div class="row g-2 align-items-center">
 
-            <!-- Buscador por nombre o descripción -->
             <div class="col-xl-5 col-lg-5 col-md-6">
                 <SearchField MaxChars="60"
                              Placeholder="Nombre o descripción del servicio"
@@ -15,7 +10,6 @@
                              ValueChanged="OnSearchChanged" />
             </div>
 
-            <!-- Estado -->
             <div class="col-xl-3 col-lg-3 col-md-6">
                 <select class="form-select" aria-label="Estado del servicio"
                         value="@Filter.Scope"
@@ -27,7 +21,6 @@
                 </select>
             </div>
 
-            <!-- Tipo de cobro -->
             <div class="col-xl-3 col-lg-3 col-md-6">
                 <select class="form-select" aria-label="Tipo de cobro"
                         value="@Filter.Pricing"
@@ -65,7 +58,6 @@
 
     private Task EmitAsync(AddonFilter next) => FilterChanged.InvokeAsync(next);
 
-    // El campo ya entrega el texto saneado; aquí solo se propaga.
     private Task OnSearchChanged(string? search) =>
         EmitAsync(Filter with { Search = search });
 

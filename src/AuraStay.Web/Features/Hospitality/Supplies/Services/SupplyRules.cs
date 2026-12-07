@@ -9,10 +9,6 @@ namespace AuraStay.Web.Features.Hospitality.Supplies.Services;
 /// Las reglas del almacén, compartidas por <see cref="SupplyMockService"/> y
 /// <see cref="SupplyService"/>.
 /// </summary>
-/// <remarks>
-/// Viven aquí para que las pruebas del mock cubran también el servicio real:
-/// si una regla cambia en un sitio, cambia en los dos.
-/// </remarks>
 public static partial class SupplyRules
 {
     /// <summary>Tope de existencia, mínimo y costo unitario.</summary>
@@ -20,8 +16,6 @@ public static partial class SupplyRules
 
     public const string VersionConflict =
         "La existencia cambió desde que abriste el formulario. Ciérralo y vuelve a intentarlo con el saldo actualizado.";
-
-    // ──────────────────────────────── validación ─────────────────────────────
 
     public static string? ValidateItem(SupplyDraft draft)
     {
@@ -75,19 +69,12 @@ public static partial class SupplyRules
     /// <summary>
     /// El nombre de quien registra, saneado.
     /// </summary>
-    /// <remarks>
-    /// El servicio real lo toma de la sesión; nunca de un campo del cliente.
-    /// </remarks>
     public static string Actor(string? name) =>
         InputSanitizer.Text(name, 120) ?? throw new InvalidOperationException("No se pudo identificar al personal que registra el cambio.");
 
     /// <summary>
     /// El saldo después del movimiento.
     /// </summary>
-    /// <remarks>
-    /// Un conteo trae el total físico, no un incremento: el saldo pasa a ser
-    /// exactamente lo contado.
-    /// </remarks>
     public static decimal After(SupplyMovementKind kind, decimal stock, decimal quantity) => kind switch
     {
         SupplyMovementKind.Entry => stock + quantity,
@@ -103,15 +90,9 @@ public static partial class SupplyRules
         _ => draft.Area
     };
 
-    // ──────────────────────────────── indicadores ────────────────────────────
-
     /// <summary>
     /// Los cuatro indicadores de la cabecera.
     /// </summary>
-    /// <remarks>
-    /// No dependen de los filtros de las pestañas. Un insumo sin costo conocido
-    /// aporta cero al valor del almacén. «Este mes» excluye fechas futuras.
-    /// </remarks>
     public static SupplyKpis Kpis(IReadOnlyList<SupplyItemCard> items, IReadOnlyList<SupplyMovementRow> movements,
         IReadOnlyList<SupplyPurchaseRow> purchases, DateOnly today)
     {
@@ -129,10 +110,6 @@ public static partial class SupplyRules
         };
     }
 
-    // ──────────────────────────────── dominio ↔ vista ────────────────────────
-    //
-    // Los pares tienen los mismos miembros en el mismo orden; una prueba lo
-    // comprueba por nombre. Por eso basta con la conversión numérica.
 
     public static StockCategory ToStock(SupplyCategory value) => (StockCategory)(int)value;
     public static StockMeasure ToStock(SupplyUnit value) => (StockMeasure)(int)value;

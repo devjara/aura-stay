@@ -26,18 +26,10 @@ public static class InputSanitizer
     /// </summary>
     private const string NamePunctuation = "'’-.";
 
-    // ─────────────────────────────── Texto ───────────────────────────────
-
     /// <summary>
     /// Texto libre: quita caracteres invisibles y de control, junta los espacios
     /// repetidos en uno y recorta los extremos.
     /// </summary>
-    /// <remarks>
-    /// No quita HTML a propósito: Blazor ya escapa al renderizar, así que
-    /// hacerlo aquí solo serviría para mutilar textos legítimos ("5 < 10").
-    /// Lo que sí se va son los caracteres de control y los invisibles, que no
-    /// aportan nada y sirven para disfrazar contenido.
-    /// </remarks>
     public static string? Text(string? raw, int maxLength = 0)
     {
         if (string.IsNullOrWhiteSpace(raw))
@@ -53,7 +45,6 @@ public static class InputSanitizer
 
             if (char.IsWhiteSpace(ch))
             {
-                // Los saltos de línea y tabuladores cuentan como espacio simple.
                 if (!lastWasSpace && builder.Length > 0)
                     builder.Append(' ');
 
@@ -125,8 +116,6 @@ public static class InputSanitizer
                 continue;
             }
 
-            // IsLetter cubre acentos y ñ; las marcas combinantes cubren los
-            // diacríticos sueltos de un texto sin normalizar (p. ej. "n" + "~").
             if (char.IsLetter(ch) || IsCombiningMark(ch) || NamePunctuation.Contains(ch))
             {
                 builder.Append(ch);
@@ -140,18 +129,6 @@ public static class InputSanitizer
     /// <summary>
     /// Correo en minúsculas, con lista blanca de caracteres y una sola arroba.
     /// </summary>
-    /// <remarks>
-    /// La RFC 5322 permite en la parte local casi cualquier símbolo
-    /// (<c>!#$%&amp;'*+/=?^_`{|}~</c>) e incluso comillas con espacios dentro.
-    /// Aquí se deja fuera a propósito: en un hotel esas direcciones no existen,
-    /// y dejarlas pasar significa que un campo de correo acepta
-    /// <c>$%^$&amp;^%&amp;@#$@#$</c> sin pestañear. El coste de la decisión es
-    /// que un correo exótico y legítimo se rechazaría; el beneficio, que el
-    /// 99,9% restante no puede meter basura.
-    ///
-    /// Caracteres admitidos: letras, dígitos, <c>.</c> <c>_</c> <c>-</c>
-    /// <c>+</c> y una <c>@</c>.
-    /// </remarks>
     public static string? Email(string? raw, int maxLength = EmailMaxLength)
     {
         if (string.IsNullOrWhiteSpace(raw))
@@ -166,7 +143,6 @@ public static class InputSanitizer
 
             if (lower == '@')
             {
-                // Solo la primera cuenta; las demás son ruido o un pegado doble.
                 if (seenAt)
                     continue;
 
@@ -202,8 +178,6 @@ public static class InputSanitizer
         return Finish(builder, maxLength);
     }
 
-    // ────────────────────────────── Teléfono ──────────────────────────────
-
     /// <summary>Solo los dígitos, en orden.</summary>
     public static string Digits(string? raw, int maxDigits = 0)
     {
@@ -229,13 +203,6 @@ public static class InputSanitizer
     /// <summary>
     /// Número nacional del país indicado: solo dígitos, recortado a su máximo.
     /// </summary>
-    /// <remarks>
-    /// Tolera que peguen el número con su lada internacional
-    /// ("+52 55 1234 5678", "+1 305 555 0123") y la quita, porque la lada ya
-    /// la lleva el selector de país. También quita el 1 de móvil heredado de
-    /// México ("+521 55…"). Quién decide si el número está completo es
-    /// <see cref="IsCompletePhone"/>, no esto: aquí solo se limpia.
-    /// </remarks>
     public static string Phone(string? raw, PhoneCountry? country = null)
     {
         country ??= PhoneCountries.Default;
@@ -336,8 +303,6 @@ public static class InputSanitizer
         {
             var rest = digits[dial.Length..];
 
-            // México marcaba un 1 extra en los móviles hasta 2019; mucha gente
-            // lo sigue escribiendo y el número queda con un dígito de más.
             if (country.Iso == "MX" && rest.Length == country.MaxDigits + 1 && rest[0] == '1')
                 rest = rest[1..];
 
@@ -348,26 +313,23 @@ public static class InputSanitizer
         return digits;
     }
 
-    // ─────────────────────────────── Interno ───────────────────────────────
-
     /// <summary>
     /// Caracteres que no se ven pero sí viajan: espacios de ancho cero, marcas
     /// de dirección y anulaciones bidireccionales. Se usan para disfrazar texto
     /// (un nombre que se lee al revés, un dominio que parece otro), así que no
     /// tienen sitio en un campo de formulario.
     /// </summary>
-    /// <summary>Diacrítico que se pega a la letra anterior (tilde, diéresis…).</summary>
     private static bool IsCombiningMark(char ch) =>
         CharUnicodeInfo.GetUnicodeCategory(ch) is UnicodeCategory.NonSpacingMark
             or UnicodeCategory.SpacingCombiningMark
             or UnicodeCategory.EnclosingMark;
 
     private static bool IsInvisible(char ch) =>
-        ch is '﻿'                        // BOM
-           or (>= '​' and <= '‏')   // ancho cero + marcas LTR/RTL
-           or (>= '‪' and <= '‮')   // incrustación y anulación bidi
-           or (>= '⁠' and <= '⁤')   // juntadores invisibles
-           or (>= '⁦' and <= '⁩')   // aislamiento bidi
+        ch is '﻿'
+           or (>= '​' and <= '‏')
+           or (>= '‪' and <= '‮')
+           or (>= '⁠' and <= '⁤')
+           or (>= '⁦' and <= '⁩')
         || CharUnicodeInfo.GetUnicodeCategory(ch) is UnicodeCategory.Format;
 
     private static string? Finish(StringBuilder builder, int maxLength)

@@ -26,18 +26,6 @@ namespace AuraStay.Web.Common.Persistence.Seed;
 /// Siembra la base de desarrollo con los mismos datos que hoy viven en los
 /// servicios mock.
 /// </summary>
-/// <remarks>
-/// <b>Los datos los generan los propios mocks</b>, no una copia de su lógica:
-/// el sembrador construye <see cref="BookingMockService"/>,
-/// <see cref="AvailabilityMockService"/> y <see cref="RateRuleMockService"/>,
-/// lee su semilla y la traduce a filas. Así lo que devuelve un
-/// <c>SELECT</c> es exactamente lo que pintan las cuatro vistas, y la
-/// comparación entre las dos sirve de prueba al sustituir cada servicio por
-/// EF Core. Reimplementar aquí la generación daría dos datasets parecidos y
-/// ninguna forma de saber cuál está mal.
-///
-/// Es idempotente: si ya hay una propiedad, no hace nada.
-/// </remarks>
 public static class DatabaseSeeder
 {
     public static async Task RunAsync(IServiceProvider services, CancellationToken ct = default)
@@ -50,12 +38,6 @@ public static class DatabaseSeeder
             log.LogInformation("La semilla ya está aplicada: {Count} propiedades.",
                 await db.Properties.CountAsync(ct));
 
-            // Antes esto era un `return` seco. Ya no: el detalle del
-            // inventario —m², descripción, fotos y amenidades— se añadió
-            // cuando se construyó la pantalla de Unidades, y las bases
-            // sembradas antes se quedarían sin él para siempre. Rehacer la
-            // base no es alternativa: se llevaría por delante las reservas,
-            // los bloqueos y los cupones que ya haya.
             await CompleteInventoryAsync(db, log, ct);
             await CompletePaymentsAsync(db, log, ct);
             await CompleteIcalFeedsAsync(db, log, ct);
@@ -73,8 +55,6 @@ public static class DatabaseSeeder
             return;
         }
 
-        // Los tres mocks, con el dueño de cada dato en su sitio: las reservas
-        // las tiene BookingMockService, y los otros dos se las piden.
         var mockBookings = new BookingMockService();
         var mockAvailability = new AvailabilityMockService(mockBookings);
         var mockRules = new RateRuleMockService(mockBookings);
@@ -96,62 +76,26 @@ public static class DatabaseSeeder
             "Semilla aplicada: {Rows} filas · {Units} unidades · {Bookings} reservas · {Blocks} bloqueos · {Rules} reglas.",
             rows, units.Count, mockBookings.Snapshot.Count, mockAvailability.Blocks.Count, mockRules.Rules.Count);
 
-        // Tambien en la base nueva: los pagos que salen de las reservas son
-        // todos exitosos y de un solo canal, y la pantalla de cortes necesita
-        // ver al menos una pasarela distinta, un fallido y un pendiente.
         await CompletePaymentsAsync(db, log, ct);
 
-        // El guardaequipaje va despues de las reservas a proposito: sus folios
-        // resuelven la estancia por el codigo de reserva, y si se sembrara
-        // antes no habria ninguna que encontrar y los cuatro vinculos
-        // quedarian nulos.
         await CompleteLuggageAsync(db, log, ct);
 
-        // Objetos perdidos, por el mismo motivo: vinculan sus hallazgos con
-        // estancias reales.
         await CompleteLostPropertyAsync(db, log, ct);
 
-        // Notificaciones al final: sus alertas citan reservas, objetos y
-        // folios de equipaje, y toman de ellos los datos reales.
         await CompleteNotificationsAsync(db, services, log, ct);
 
-        // Dispositivos despues del guardaequipaje: completa sus tags.
         await CompleteDevicesAsync(db, log, ct);
 
-        // Perfiles de acceso al final: se asignan a las cuentas ya creadas.
         await CompleteStaffAccessAsync(db, log, ct);
 
-        // Almacén: sus salidas a unidades nombran unidades reales.
         await CompleteSuppliesAsync(db, log, ct);
 
-        // Restaurantes después de las reservas: algunas mesas de hoy se
-        // vinculan con huéspedes que de verdad están en casa.
         await CompleteRestaurantsAsync(db, log, ct);
         await CompleteServiceCatalogAsync(db, log, ct);
     }
 
-    // ───────────────────────── Restaurantes ─────────────────────────
-
     /// <summary>
     /// Los cuatro restaurantes con sus turnos, su carta y una agenda de mesas.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Hasta el 4 de diciembre de 2026 la carta y las mesas vivían en memoria,
-    /// y <c>restaurant.Restaurants</c> estaba vacía. Por eso es un «Complete»:
-    /// las bases ya sembradas también los reciben.
-    /// </para>
-    /// <para>
-    /// Las mesas son de ayer, hoy y mañana respecto al día en que se siembra,
-    /// y algunas de hoy se vinculan con estancias en casa, copiando nombre y
-    /// contacto de la reserva: un código de alojamiento inventado es lo que
-    /// luego alguien busca en Reservaciones y no encuentra.
-    /// </para>
-    /// </remarks>
-    /// <summary>
-    /// Siembra el catálogo de servicios en cada propiedad que todavía no tiene
-    /// ninguno. Corre también sobre una base existente: es como llegó el
-    /// catálogo a las propiedades que ya operaban.
     /// </summary>
     private static async Task CompleteServiceCatalogAsync(AppDbContext db, ILogger log, CancellationToken ct)
     {
@@ -276,8 +220,6 @@ public static class DatabaseSeeder
             });
         }
 
-        // Repartidas por el día y no las primeras: si todas las estancias
-        // cayeran en el desayuno, parecería que los de casa no cenan.
         var stays = await (
                 from b in db.Bookings
                 join g in db.Guests on b.GuestId equals g.Id
@@ -327,8 +269,6 @@ public static class DatabaseSeeder
         }
     }
 
-    // ───────────────────────── Propiedad y usuarios ─────────────────────────
-
     private static E.Property SeedProperty(AppDbContext db)
     {
         var property = new E.Property
@@ -340,12 +280,9 @@ public static class DatabaseSeeder
             DefaultCurrency = "MXN",
             DefaultLanguage = "es",
 
-            // De aquí saldrá el TaxRate que hoy está clavado en 0.16m en
-            // Booking y en PricingEngineMock.
             TaxRatePercent = 16.00m,
             DepositPercent = 30.00m,
 
-            // El switch que hoy está hardcodeado a true en las vistas.
             WhatsAppEnabled = true,
             WhatsAppNumber = "5215512345678",
 
@@ -356,9 +293,6 @@ public static class DatabaseSeeder
 
         db.Properties.Add(property);
 
-        // Solo Hospitality está construido. Los otros cuatro módulos existen
-        // en el menú como entradas inertes, y aquí quedan apagados: es el dato
-        // que el sidebar leerá en vez de la lista fija de MenuData.Service.
         db.PropertyModules.AddRange(
             new E.PropertyModule { PropertyId = property.Id, ModuleKey = "hospitality", IsEnabled = true },
             new E.PropertyModule { PropertyId = property.Id, ModuleKey = "cms", IsEnabled = false },
@@ -373,28 +307,10 @@ public static class DatabaseSeeder
     /// Los usuarios que hoy son las cadenas <c>"Recepción"</c> y
     /// <c>"Gerencia"</c> clavadas en las vistas.
     /// </summary>
-    /// <remarks>
-    /// Van antes que cualquier dato operativo porque <c>CreatedByUserId</c> es
-    /// NOT NULL en bloqueos y reglas de tarifa: sin estas filas no se puede
-    /// insertar ni un bloqueo.
-    ///
-    /// <b>Ninguno puede iniciar sesión.</b> Se siembran <b>sin contraseña</b>,
-    /// que es como ASP.NET Core Identity representa una cuenta que no puede
-    /// entrar: no son credenciales, son el destino de las claves ajenas. La
-    /// primera contraseña real la pone <c>--set-password</c>, de modo que no
-    /// hay ninguna escrita en el repositorio ni en el historial de Git.
-    /// </remarks>
     private static StaffIds SeedUsers(AppDbContext db)
     {
-        // Las filas se construyen a mano y no con UserManager.CreateAsync:
-        // la semilla necesita ids FIJOS para que la base se pueda recrear sin
-        // que cambien, y CreateAsync no deja elegirlos. A cambio hay que
-        // rellenar lo que normalmente rellena Identity, que es lo que hace
-        // este ayudante.
         static E.User Staff(Guid id, string fullName, string email, UserRole role, bool active)
         {
-            // Identity busca por la version normalizada, no por el correo tal
-            // cual: sin esto, FindByEmailAsync no encontraria a nadie.
             var normalized = email.ToUpperInvariant();
 
             return new E.User
@@ -403,26 +319,18 @@ public static class DatabaseSeeder
                 PropertyId = role == UserRole.SuperAdmin ? null : SeedIds.Property,
                 FullName = fullName,
 
-                // El correo es tambien el nombre de usuario: el panel no tiene
-                // alias, y dos identificadores para la misma persona solo
-                // crean la pregunta de cual manda.
                 UserName = email,
                 NormalizedUserName = normalized,
                 Email = email,
                 NormalizedEmail = normalized,
                 EmailConfirmed = true,
 
-                // Sin contrasena. Identity lo entiende como que esta cuenta no
-                // puede entrar.
                 PasswordHash = null,
 
                 Role = role,
                 IsActive = active,
                 LockoutEnabled = true,
 
-                // Derivados del id y no aleatorios, por la misma razon que los
-                // ids: sembrar dos veces tiene que dar la misma base. Los dos
-                // sellos solo necesitan ser estables y opacos.
                 SecurityStamp = id.ToString("N").ToUpperInvariant(),
                 ConcurrencyStamp = id.ToString()
             };
@@ -434,8 +342,6 @@ public static class DatabaseSeeder
         var reception = Staff(
             SeedIds.Reception, "Recepción", "recepcion@aura-cabanas.test", UserRole.Staff, active: true);
 
-        // No es una persona: es el autor de lo que entra por web, iCal o
-        // webhook y necesita un responsable en la tabla.
         var system = Staff(
             SeedIds.SystemUser, "Sistema", "sistema@aura-cabanas.test", UserRole.Staff, active: false);
 
@@ -447,48 +353,6 @@ public static class DatabaseSeeder
     /// <summary>
     /// Completa el libro de cobros con lo que la vista de Pagos necesita ver.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Los pagos que salen de las reservas son todos <c>Succeeded</c>, de un
-    /// solo proveedor y sin <c>ProviderEventId</c>, porque el mock de reservas
-    /// solo guarda importe, fecha y método. Con eso, tres de los cinco
-    /// bloques del corte y dos de los cuatro estados nacen vacíos.
-    /// </para>
-    /// <para>
-    /// <b>Hace tres cosas, y cada una se salta sola si ya está hecha:</b>
-    /// rellena el <c>ProviderEventId</c> de los cobros de pasarela que no lo
-    /// tengan; pasa a Mercado Pago uno de cada tres cobros de Stripe, pero
-    /// solo si no hay ya ninguno; y añade unos pocos movimientos fallidos y
-    /// pendientes, también solo si no hay ninguno.
-    /// </para>
-    /// <para>
-    /// <b>No toca <c>Bookings.PaidAmount</c>, y no hace falta que lo toque.</b>
-    /// Lo que añade es fallido y pendiente, que por definición no es dinero
-    /// entrado; lo que cambia de proveedor no cambia de importe. El saldo de
-    /// cada reserva queda exactamente igual que antes de correr esto.
-    /// </para>
-    /// </remarks>
-    /// <summary>
-    /// Conecta unos cuantos calendarios de OTA, si no hay ninguno.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// La tabla existe desde la migración inicial pero nunca se sembró, así
-    /// que la pantalla de Sincronización iCal nacería vacía y no habría forma
-    /// de ver un error ni un feed pausado sin crearlos a mano.
-    /// </para>
-    /// <para>
-    /// Se reparten por categorías distintas y por las tres OTAs a propósito,
-    /// y uno apunta a un host <c>.invalid</c>: el RFC 2606 reserva ese sufijo
-    /// para que no pueda existir de verdad, así que ese feed falla siempre y
-    /// de la misma manera en cualquier máquina. Es lo que hace que el banner
-    /// de errores y «Reintentar fallidos» tengan algo que enseñar.
-    /// </para>
-    /// <para>
-    /// No pone <c>LastSyncedAtUtc</c> ni eventos: eso lo escribe la primera
-    /// sincronización. Sembrarlo sería inventar un pasado que nadie vivió.
-    /// </para>
-    /// </remarks>
     private static async Task CompleteIcalFeedsAsync(
         AppDbContext db,
         ILogger log,
@@ -510,8 +374,6 @@ public static class DatabaseSeeder
             return;
         }
 
-        // (índice de unidad, plataforma, host, encendido). El índice se toma
-        // en módulo para que funcione con el inventario que haya.
         (int Unit, IcalPlatform Platform, string Host, bool Active)[] plan =
         [
             (0, IcalPlatform.Booking, "ical.booking.com", true),
@@ -527,13 +389,8 @@ public static class DatabaseSeeder
         foreach (var (index, platform, host, active) in plan)
         {
             var unit = units[index % units.Count];
-            // La cola y no la cabeza: los Id de unidad son secuenciales y
-            // comparten los primeros caracteres, así que recortar por delante
-            // daba la misma dirección para las seis.
             var slug = unit.Id.ToString("N")[^16..];
 
-            // El índice único es (UnitId, Platform): con un inventario corto
-            // el módulo puede repetir pareja, y sembrar dos reventaría.
             var taken = await db.IcalFeeds
                 .AnyAsync(f => f.UnitId == unit.Id && f.Platform == platform, ct);
 
@@ -580,8 +437,6 @@ public static class DatabaseSeeder
         var moved = 0;
         var added = 0;
 
-        // ── 1. Id de evento a los cobros de pasarela que no lo traen ──
-
         var gateway = await db.Payments
             .Where(x => (x.Provider == PaymentProvider.Stripe
                          || x.Provider == PaymentProvider.MercadoPago)
@@ -591,18 +446,12 @@ public static class DatabaseSeeder
 
         foreach (var payment in gateway)
         {
-            // Con el formato del proveedor de verdad: es lo que se pega en su
-            // panel para buscar el cobro, así que otro formato lo haría
-            // inútil justo cuando hace falta.
             var slug = payment.Id.ToString("N")[..16];
 
             payment.ProviderEventId = payment.Provider == PaymentProvider.Stripe
                 ? $"evt_{slug}"
                 : $"mp-evt-{slug}";
 
-            // La referencia del mock es un "PAY-123456" genérico. Se sustituye
-            // solo en los cobros de pasarela: en los de recepción ese folio es
-            // el que el recepcionista apuntó, y ahí sí es el dato bueno.
             if (string.IsNullOrWhiteSpace(payment.ProviderPaymentRef)
                 || payment.ProviderPaymentRef.StartsWith("PAY-", StringComparison.Ordinal))
             {
@@ -614,8 +463,6 @@ public static class DatabaseSeeder
             tagged++;
         }
 
-        // ── 2. Una parte de Stripe pasa a Mercado Pago ──
-
         if (!await db.Payments.AnyAsync(x => x.Provider == PaymentProvider.MercadoPago, ct))
         {
             var stripe = await db.Payments
@@ -623,9 +470,6 @@ public static class DatabaseSeeder
                 .OrderBy(x => x.PaidAtUtc)
                 .ToListAsync(ct);
 
-            // Uno de cada tres, por posición y no al azar: así el reparto sale
-            // igual en cada máquina. Una demo que cambiara de números en cada
-            // ordenador no se puede comentar por teléfono.
             for (var i = 2; i < stripe.Count; i += 3)
             {
                 var payment = stripe[i];
@@ -639,23 +483,16 @@ public static class DatabaseSeeder
             }
         }
 
-        // ── 3. Unos pocos fallidos y pendientes ──
-
         var hasTrouble = await db.Payments.AnyAsync(
             x => x.Status == PaymentStatus.Failed || x.Status == PaymentStatus.Pending, ct);
 
         if (!hasTrouble)
         {
-            // El recepcionista que ya firma los cobros sembrados. Se lee de la
-            // propia tabla en vez de buscar el usuario por su rol: así estas
-            // filas quedan a nombre de quien firma las demás.
             var reception = await db.Payments
                 .Where(x => x.RecordedByUserId != null)
                 .Select(x => x.RecordedByUserId)
                 .FirstOrDefaultAsync(ct);
 
-            // Solo reservas con saldo: un intento fallido sobre una ya
-            // liquidada no tendría sentido.
             var owing = await db.Bookings
                 .Where(x => x.TotalAmount > x.PaidAmount
                             && (x.Status == BookingStatus.Pending
@@ -668,9 +505,6 @@ public static class DatabaseSeeder
 
             var now = DateTime.UtcNow;
 
-            // Fechas recientes y repartidas, para que el filtro de periodo
-            // tenga algo que enseñar en «Hoy» y en «Últimos 7 días», y no solo
-            // en «Todo».
             var offsets = new[] { 0, 2, 5, 9, 18 };
 
             for (var i = 0; i < owing.Count; i++)
@@ -679,11 +513,6 @@ public static class DatabaseSeeder
                 var id = Guid.CreateVersion7();
                 var slug = id.ToString("N")[..16];
 
-                // Alternos: tarjeta rechazada por la pasarela, y transferencia
-                // anunciada que el banco todavía no confirma. Son los dos
-                // casos reales de un hotel, y además uno es automático y el
-                // otro lo teclea recepción, que es la otra columna que hay que
-                // poder ver llena.
                 var isFailed = i % 2 == 0;
 
                 db.Payments.Add(new E.Payment
@@ -705,8 +534,6 @@ public static class DatabaseSeeder
                     Currency = booking.Currency,
                     Status = isFailed ? PaymentStatus.Failed : PaymentStatus.Pending,
 
-                    // El fallido lo reporta el webhook; el pendiente lo anota
-                    // recepción cuando el huésped avisa de la transferencia.
                     RecordedByUserId = isFailed ? null : reception,
 
                     PaidAtUtc = now.AddDays(-offsets[i]).AddHours(-i * 3)
@@ -742,17 +569,9 @@ public static class DatabaseSeeder
         };
     }
 
-    // ───────────────────────────── Inventario ─────────────────────────────
-
     /// <summary>
     /// Categorías y unidades, con ids <b>deterministas</b>.
     /// </summary>
-    /// <remarks>
-    /// Deterministas porque el código todavía referencia las unidades por
-    /// nombre: mientras dure la transición a <c>UnitId</c>, un id estable
-    /// permite escribir consultas a mano y volver a crear la base sin que los
-    /// enlaces dejen de valer.
-    /// </remarks>
     private static Dictionary<string, Guid> SeedInventory(AppDbContext db, BookingMockService mock)
     {
         var categories = mock.Units
@@ -791,10 +610,6 @@ public static class DatabaseSeeder
                 MaxAdults = u.MaxAdults,
                 MaxChildren = u.MaxChildren,
 
-                // Lo que la semilla dejaba en blanco hasta que existió la
-                // pantalla de Unidades. No faltaba esquema: las columnas y las
-                // dos tablas hijas estaban desde la migración inicial, igual
-                // que pasaba con el PricingType de los extras.
                 AreaSqm = detail.AreaSqm,
                 Description = detail.Description,
                 Status = detail.Status
@@ -803,7 +618,6 @@ public static class DatabaseSeeder
 
         db.Units.AddRange(units);
 
-        // El catálogo de amenidades, compartido por todas las unidades.
         var amenities = AmenityCatalog
             .Select((name, index) => new E.Amenity
             {
@@ -811,9 +625,6 @@ public static class DatabaseSeeder
                 PropertyId = SeedIds.Property,
                 Name = name,
 
-                // Sin clave de icono a propósito: AmenityIcons lo adivina del
-                // nombre, y sembrarla aquí dejaría sin ejercitar justo el
-                // camino que usarán las amenidades creadas desde el modal.
                 IconKey = null
             })
             .ToList();
@@ -850,25 +661,6 @@ public static class DatabaseSeeder
     /// <summary>
     /// Rellena el detalle del inventario que falte, sin tocar lo que ya hay.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Solo añade.</b> Escribe m² y descripción donde están en
-    /// <c>NULL</c>, da de alta las amenidades del catálogo que no existan por
-    /// nombre, y cuelga fotos y amenidades <i>solo</i> de las unidades que no
-    /// tengan ninguna. Una unidad con una sola foto puesta a mano se queda
-    /// como está: completar no es rehacer.
-    /// </para>
-    /// <para>
-    /// <b>Y no cambia ningún estado.</b> Sería lo único que haría falta para
-    /// que la tira de KPIs enseñe sus tres colores, y aun así no se hace:
-    /// poner una unidad en mantenimiento la saca de la venta, y eso es una
-    /// decisión del hotel, no de un script. En una base nueva la semilla sí
-    /// reparte los estados, porque ahí no hay nada que respetar.
-    /// </para>
-    /// <para>
-    /// Es idempotente: correrlo dos veces no duplica nada.
-    /// </para>
-    /// </remarks>
     private static async Task CompleteInventoryAsync(
         AppDbContext db,
         ILogger log,
@@ -887,7 +679,6 @@ public static class DatabaseSeeder
 
         var propertyId = units[0].PropertyId;
 
-        // ── Catálogo de amenidades ──
         var existing = await db.Amenities.ToListAsync(ct);
         var byName = existing.ToDictionary(a => a.Name, a => a, StringComparer.CurrentCultureIgnoreCase);
 
@@ -911,7 +702,6 @@ public static class DatabaseSeeder
             createdAmenities++;
         }
 
-        // ── Detalle por unidad ──
         var filledDetail = 0;
         var addedPhotos = 0;
         var linkedAmenities = 0;
@@ -932,9 +722,6 @@ public static class DatabaseSeeder
                 unit.Description = detail.Description;
             }
 
-            // Solo si no tiene ninguna: una galería a medio montar es trabajo
-            // de alguien, y añadirle fotos de muestra por detrás sería
-            // pisarlo.
             if (unit.Images.Count == 0 && detail.Photos.Length > 0)
             {
                 db.UnitImages.AddRange(detail.Photos.Select((photo, order) => new E.UnitImage
@@ -977,27 +764,9 @@ public static class DatabaseSeeder
             createdAmenities, filledDetail, addedPhotos, linkedAmenities, rows);
     }
 
-    // ─────────────────── Detalle del inventario ───────────────────
-
     /// <summary>
     /// Lo que la ficha de una unidad necesita y el mock de reservas no tiene.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Vive aquí y no en <c>BookingMockService</c>, al revés que el resto de
-    /// la semilla, y es deliberado: aquel modela la unidad <b>vista desde la
-    /// venta</b> —nombre, categoría, tarifa y capacidad, lo justo para
-    /// cotizar— y cargarlo con fotos y metros cuadrados obligaría a la rejilla
-    /// del calendario a arrastrar datos que no pinta.
-    /// </para>
-    /// <para>
-    /// <b>Dos unidades no nacen activas</b>, y hace falta que así sea: con las
-    /// ocho en venta, el KPI de «fuera de servicio» marca cero y las tres
-    /// pastillas de color de la tabla no tienen ninguna fila que enseñar. Es
-    /// el mismo motivo por el que la semilla ganó «Limpieza diaria», el único
-    /// extra por noche del catálogo.
-    /// </para>
-    /// </remarks>
     private sealed record UnitDetail(
         int AreaSqm,
         string Description,
@@ -1008,11 +777,6 @@ public static class DatabaseSeeder
     /// <summary>
     /// Las amenidades de la propiedad. Las siete del SPEC y siete más.
     /// </summary>
-    /// <remarks>
-    /// Catorce y no siete porque la rejilla de chips del modal con siete
-    /// elementos cabe en una línea y no enseña cómo se comporta cuando hay
-    /// que buscar entre varias, que es el caso real de un hotel.
-    /// </remarks>
     private static readonly string[] AmenityCatalog =
     [
         "Wi-Fi", "Aire acondicionado", "Alberca privada", "Vista al mar",
@@ -1024,14 +788,6 @@ public static class DatabaseSeeder
     /// <summary>
     /// Imágenes de muestra de la plantilla Vyzor.
     /// </summary>
-    /// <remarks>
-    /// <b>No son fotos del hotel y no deben parecerlo.</b> Son los archivos de
-    /// ejemplo que ya vienen en <c>wwwroot/assets/images/media</c>: existen,
-    /// cargan y no salen a ningún servidor ajeno. La alternativa —apuntar a un
-    /// servicio de marcadores de posición en internet— haría que el panel
-    /// pidiera imágenes a un tercero en cada carga, y que la galería se viera
-    /// vacía sin conexión.
-    /// </remarks>
     private static (string Url, string Alt) Photo(int number, string alt) =>
         ($"/assets/images/media/media-{number}.jpg", alt);
 
@@ -1116,10 +872,6 @@ public static class DatabaseSeeder
              "Terraza", "Cocina equipada", "Caja fuerte", "TV por cable", "Estacionamiento",
              "Chimenea"]),
 
-        // Sin fotos y retirado: es el caso que la tabla tiene que saber
-        // enseñar. Una unidad inactiva y sin portada no es un error de la
-        // semilla, es el estado real de un alojamiento que todavía no se ha
-        // dado de alta del todo, y la columna de media existe para localizarlo.
         "Loft Salina" => new(46,
             "Loft sobre la recepción, pendiente de reforma. Fuera del inventario hasta que termine.",
             UnitStatus.Inactive,
@@ -1150,13 +902,6 @@ public static class DatabaseSeeder
             };
         }).ToList();
 
-        // «Limpieza diaria» no sale del mock: ninguna reserva sembrada la
-        // contrató, y por eso no está en su catálogo. Entra aquí porque es el
-        // único extra «por noche» del negocio, y sin ella la columna de tipo
-        // de cobro de la pantalla no tendría ninguna fila azul que enseñar
-        // —el mismo problema que tenían los seis filtros de Cupones con tres
-        // cupones idénticos—. No es un dato inventado: es la quinta entrada
-        // que PricingCatalog ya suponía, traída a la tabla que manda.
         addons.Add(new E.Addon
         {
             Id = DeterministicId(3, addons.Count),
@@ -1176,41 +921,17 @@ public static class DatabaseSeeder
     /// <summary>
     /// Cómo se multiplica cada extra del catálogo sembrado.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Antes se sembraban los cinco como <c>per_stay</c></b> y el comentario
-    /// decía que «en V1 todos son por estancia». No era cierto del negocio: un
-    /// desayuno buffet se cobra por persona, y cobrarlo una sola vez le regala
-    /// el de todos los acompañantes. El dato falso no se notaba porque ninguna
-    /// pantalla leía la columna.
-    /// </para>
-    /// <para>
-    /// El reparto es <b>el que <c>PricingCatalog</c> ya suponía</b> en el motor
-    /// de precios, traído a la tabla que manda. Mientras el motor siga con su
-    /// lista escrita a mano hay dos copias, y por eso coinciden a propósito:
-    /// el día que el motor lea <c>core.Addons</c>, la cifra no cambia.
-    /// </para>
-    /// </remarks>
     private static AddonPricingType ChargeFor(string name) => name switch
     {
         "Desayuno buffet" => AddonPricingType.PerGuest,
         "Limpieza diaria" => AddonPricingType.PerNight,
 
-        // Traslado, masaje, cena y cuna son cargo único por reserva. El masaje
-        // y la cena son del negocio: se contratan para la pareja, no por
-        // cabeza, y así los cotiza ya el motor.
         _ => AddonPricingType.PerStay
     };
 
     /// <summary>
     /// La descripción comercial de cada extra sembrado.
     /// </summary>
-    /// <remarks>
-    /// El catálogo del mock solo tiene nombre y precio, así que la columna
-    /// quedaba en <c>null</c> en las seis filas. Con todas vacías, la pantalla
-    /// de servicios premium enseñaría «Sin descripción» seis veces y no se
-    /// vería ni el truncado ni el buscador por descripción.
-    /// </remarks>
     private static string? DescriptionFor(string name) => name switch
     {
         "Desayuno buffet" =>
@@ -1238,34 +959,10 @@ public static class DatabaseSeeder
     /// El catálogo de cupones: los tres que redimen las reservas sembradas,
     /// más cinco que existen para que la pantalla tenga los demás estados.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Los tres primeros —<c>AURA10</c>, <c>VERANO15</c> y
-    /// <c>RESIDENTE20</c>— no se pueden tocar de código ni de porcentaje:
-    /// <see cref="BookingMockService"/> los reparte entre las reservas que
-    /// esta misma semilla escribe, y <c>PricingCatalog</c> y varias pruebas
-    /// los nombran. Lo que sí se les da aquí es <b>forma distinta</b>, porque
-    /// tres cupones idénticos dejaban la pantalla de Cupones con los seis
-    /// filtros y los cuatro indicadores vacíos.
-    /// </para>
-    /// <para>
-    /// <b><c>CurrentUses</c> sale de las reservas</b>, no de un número
-    /// inventado. Es un contador derivado: si dijera siete y hubiera seis
-    /// reservas apuntando al cupón, la barra de usos mentiría desde el primer
-    /// arranque. Los cinco cupones nuevos son la excepción, y se dice por qué
-    /// en cada uno.
-    /// </para>
-    /// <para>
-    /// Las fechas de calendario (Navidad, Semana Santa) van en su fecha de
-    /// verdad y el resto es relativo a hoy, igual que en las reglas de tarifa.
-    /// </para>
-    /// </remarks>
     private static Dictionary<string, Guid> SeedPromoCodes(AppDbContext db, BookingMockService mock)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
 
-        // Cuántas veces redime cada código el lote de reservas que se siembra
-        // a continuación. Es la fuente de CurrentUses.
         var redeemed = mock.Snapshot
             .Where(b => !string.IsNullOrEmpty(b.CouponCode))
             .GroupBy(b => b.CouponCode!, StringComparer.OrdinalIgnoreCase)
@@ -1300,7 +997,6 @@ public static class DatabaseSeeder
                 MinNights = minNights,
                 ValidFrom = from,
 
-                // ValidTo es inclusiva, como ThroughDate.
                 ValidTo = through,
                 MaxUses = maxUses,
                 CurrentUses = currentUses,
@@ -1312,59 +1008,36 @@ public static class DatabaseSeeder
 
         List<E.PromoCode> promos =
         [
-            // ── Los tres que las reservas redimen ──
 
-            // El de siempre: sin mínimo y sin límite.
             Add("AURA10", DiscountType.Percentage, 10m, 1,
                 today.AddMonths(-6), today.AddMonths(6),
                 maxUses: null, currentUses: UsesOf("AURA10"), isActive: true),
 
-            // Con mínimo de noches y un límite holgado.
             Add("VERANO15", DiscountType.Percentage, 15m, 3,
                 today.AddMonths(-6), today.AddMonths(6),
                 maxUses: UsesOf("VERANO15") + 40, currentUses: UsesOf("VERANO15"), isActive: true),
 
-            // Un uso por encima de lo canjeado, para que quede por encima del
-            // 80 % y encienda el indicador de «por agotarse». Se calcula a
-            // partir del recuento real en vez de fijar un número: el lote de
-            // reservas cambia con la fecha de arranque, y un 7 escrito a mano
-            // podría quedar por debajo de los canjes y romper la restricción
-            // CK_PromoCodes_Uses.
             Add("RESIDENTE20", DiscountType.Percentage, 20m, 2,
                 today.AddMonths(-6), today.AddMonths(6),
                 maxUses: residenteUses + 1, currentUses: residenteUses, isActive: true),
 
-            // ── Los cinco que existen para los demás estados ──
-            //
-            // Ninguna reserva sembrada los nombra, así que su CurrentUses no
-            // tiene reservas detrás. Es deliberado y es la única forma de que
-            // «agotado» y el bloqueo de borrado se puedan ver: el generador de
-            // reservas solo reparte los tres códigos de arriba.
 
-            // Monto fijo, para que la columna de descuento tenga los dos
-            // colores. Vence en cinco días: enciende «por vencer».
             Add("BIENVENIDA500", DiscountType.Fixed, 500m, 2,
                 today.AddMonths(-1), today.AddDays(5),
                 maxUses: null, currentUses: 3, isActive: true),
 
-            // Programado: su vigencia todavía no empieza.
             Add("NAVIDAD25", DiscountType.Percentage, 25m, 3,
                 new DateOnly(today.Year, 12, 18), new DateOnly(today.Year + 1, 1, 5),
                 maxUses: 30, currentUses: 0, isActive: true),
 
-            // Agotado: sin usos libres aunque esté encendido y vigente. Es
-            // también el que no se deja borrar.
             Add("TIKTOK10", DiscountType.Percentage, 10m, 1,
                 today.AddMonths(-2), today.AddMonths(2),
                 maxUses: 25, currentUses: 25, isActive: true),
 
-            // Expirado: Semana Santa del año pasado.
             Add("SEMANASANTA12", DiscountType.Percentage, 12m, 4,
                 new DateOnly(today.Year - 1, 3, 28), new DateOnly(today.Year - 1, 4, 6),
                 maxUses: 40, currentUses: 18, isActive: true),
 
-            // Apagado: preparado y sin encender, para el filtro «Inactivos».
-            // Sin canjes, así que además es el que sí se puede borrar.
             Add("PRENSA30", DiscountType.Percentage, 30m, 1,
                 today, today.AddMonths(3),
                 maxUses: 10, currentUses: 0, isActive: false)
@@ -1375,16 +1048,9 @@ public static class DatabaseSeeder
         return byCode;
     }
 
-    // ────────────────────────── Huéspedes y reservas ──────────────────────────
-
     /// <summary>
     /// Un huésped por correo, no uno por reserva.
     /// </summary>
-    /// <remarks>
-    /// Es la primera decisión de normalización del modelo: si dos reservas
-    /// traen el mismo correo, comparten fila y el historial del huésped existe.
-    /// Los mocks no distinguen, así que aquí es donde se ve el efecto.
-    /// </remarks>
     private static Dictionary<string, Guid> SeedGuests(AppDbContext db, BookingMockService mock)
     {
         var byEmail = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
@@ -1407,14 +1073,9 @@ public static class DatabaseSeeder
                 LastName = last,
                 Email = booking.GuestEmail,
 
-                // El número nacional pelado y el ISO del teléfono, separados,
-                // igual que en el modelo de los slices.
                 PhoneNational = booking.GuestPhone,
                 PhoneCountryCode = booking.GuestPhoneCountry,
 
-                // NationalityCode queda null a propósito: los mocks no
-                // capturan nacionalidad, y es un dato distinto del país del
-                // teléfono. Rellenarlo con el del teléfono sería inventar.
                 NationalityCode = null,
 
                 Notes = booking.GuestNotes
@@ -1467,7 +1128,6 @@ public static class DatabaseSeeder
 
                 SpecialRequests = b.GuestNotes,
 
-                // Lo que entra por web o por iCal no tiene autor humano.
                 CreatedByUserId = b.Source == MBook.BookingSource.Manual ? users.Reception : null,
 
                 CreatedAtUtc = createdAt,
@@ -1502,15 +1162,6 @@ public static class DatabaseSeeder
     /// <summary>
     /// Una fila por noche, con la tarifa que se cobró.
     /// </summary>
-    /// <remarks>
-    /// El mock guarda una sola <c>RatePerNight</c> plana, así que todas las
-    /// noches salen iguales y con <c>AppliedRuleName = "Tarifa Base"</c>. No
-    /// se reparte el <c>+25%</c> de viernes y sábado de
-    /// <c>PricingEngineMock</c> porque la reserva sembrada no lo cobró: esa
-    /// columna es un <i>snapshot</i> de lo que se facturó, y rellenarla con lo
-    /// que hoy diría el motor desajustaría la suma contra
-    /// <c>SubtotalAmount</c>.
-    /// </remarks>
     private static void SeedNightlyRates(AppDbContext db, MBook.Booking b)
     {
         for (var night = b.CheckIn; night < b.CheckOut; night = night.AddDays(1))
@@ -1539,8 +1190,6 @@ public static class DatabaseSeeder
                 BookingId = b.Id,
                 AddonId = addonId,
 
-                // Snapshot: el nombre y el precio del momento de la compra, no
-                // los del catálogo de hoy.
                 AddonNameSnapshot = addon.Name,
                 UnitPriceSnapshot = addon.UnitPrice,
                 Quantity = addon.Quantity,
@@ -1557,8 +1206,6 @@ public static class DatabaseSeeder
         {
             var p = ordered[i];
 
-            // Un solo cobro que cubre el total es un pago completo; el primero
-            // de varios es el anticipo y los siguientes, saldo.
             var type = ordered.Count == 1 && p.Amount >= b.Total
                 ? PaymentType.Full
                 : i == 0 ? PaymentType.Deposit : PaymentType.Balance;
@@ -1573,9 +1220,6 @@ public static class DatabaseSeeder
                 Provider = provider,
                 ProviderPaymentRef = p.Reference,
 
-                // Sin ProviderEventId: no hubo webhook. La columna existe para
-                // la idempotencia de los cobros en línea de verdad, y su índice
-                // único está filtrado justo por eso.
                 ProviderEventId = null,
 
                 PaymentType = type,
@@ -1583,7 +1227,6 @@ public static class DatabaseSeeder
                 Currency = property.DefaultCurrency,
                 Status = PaymentStatus.Succeeded,
 
-                // Cobrado en recepción salvo que haya entrado por pasarela.
                 RecordedByUserId = provider == PaymentProvider.Stripe ? null : users.Reception,
 
                 PaidAtUtc = p.Date.ToDateTime(new TimeOnly(12, 0))
@@ -1594,13 +1237,6 @@ public static class DatabaseSeeder
     /// <summary>
     /// Una sola fila por reserva: el alta, directa al estado actual.
     /// </summary>
-    /// <remarks>
-    /// La semilla <b>no reconstruye las transiciones intermedias</b> porque no
-    /// las conoce: los mocks guardan el estado final y nada más. Inventar una
-    /// cadena <c>pending → confirmed → checked_in</c> con fechas fabricadas
-    /// llenaría de ficción la única tabla que existe para saber qué pasó de
-    /// verdad.
-    /// </remarks>
     private static void SeedStatusHistory(AppDbContext db, MBook.Booking b, StaffIds users, DateTime createdAt)
     {
         db.BookingStatusHistory.Add(new E.BookingStatusHistory
@@ -1614,8 +1250,6 @@ public static class DatabaseSeeder
             ChangedAtUtc = createdAt
         });
     }
-
-    // ──────────────────────── Bloqueos y reglas ────────────────────────
 
     private static void SeedManualBlocks(
         AppDbContext db,
@@ -1632,8 +1266,6 @@ public static class DatabaseSeeder
                 UnitId = units[block.UnitName],
                 StartDate = block.From,
 
-                // To exclusivo en el modelo, EndDate exclusivo en la tabla: el
-                // mismo convenio, así que la copia es directa.
                 EndDate = block.To,
 
                 Reason = MapBlockKind(block.Kind),
@@ -1641,7 +1273,6 @@ public static class DatabaseSeeder
                 ExportToIcal = block.ExportToIcal,
                 CreatedByUserId = users.Resolve(block.CreatedBy),
 
-                // Ninguno de la semilla se liberó antes de tiempo.
                 ReleasedAtUtc = null,
 
                 CreatedAtUtc = block.CreatedOn.ToDateTime(new TimeOnly(12, 0))
@@ -1665,16 +1296,11 @@ public static class DatabaseSeeder
                 Name = rule.Name,
                 StartDate = rule.From,
 
-                // Through inclusiva en el modelo, ThroughDate inclusiva en la
-                // tabla. El nombre distinto es justo lo que evita confundirla
-                // con el EndDate exclusivo de los bloqueos.
                 ThroughDate = rule.Through,
 
                 PriceOverride = rule.RatePerNight,
                 MinNights = rule.MinNights,
 
-                // Las dos máscaras ponen el lunes en el bit 0, así que el
-                // valor numérico se conserva.
                 DaysOfWeekMask = (RuleDaysMask)(byte)rule.Days,
 
                 Priority = rule.Priority,
@@ -1684,8 +1310,6 @@ public static class DatabaseSeeder
             });
         }
     }
-
-    // ───────────────────────────── Traducción ─────────────────────────────
 
     private static Domain.BookingStatus MapStatus(MBook.BookingStatus status) => status switch
     {
@@ -1727,14 +1351,10 @@ public static class DatabaseSeeder
         MBook.PaymentMethod.Transfer => PaymentProvider.Transfer,
         MBook.PaymentMethod.CardTerminal => PaymentProvider.PosTerminal,
 
-        // La pasarela de la demo es Stripe; el día que haya dos, esto sale del
-        // propio movimiento y no de una suposición.
         MBook.PaymentMethod.OnlineGateway => PaymentProvider.Stripe,
 
         _ => throw new ArgumentOutOfRangeException(nameof(method), method, "Método de pago sin equivalente.")
     };
-
-    // ───────────────────────────── Utilidades ─────────────────────────────
 
     /// <summary>Id estable entre recreaciones de la base.</summary>
     private static Guid DeterministicId(int bucket, int index) =>
@@ -1776,21 +1396,6 @@ public static class DatabaseSeeder
     /// <summary>
     /// Siembra la agenda pública del resort si está vacía.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Relativa a hoy, no a fechas fijas.</b> Se siembran la semana en
-    /// curso y la siguiente contando desde el día en que se ejecuta. Unas
-    /// fechas escritas a mano convertirían la agenda en pasado a las pocas
-    /// semanas, y «Actividades hoy» y el cuadrante semanal —que es lo que
-    /// esta pantalla enseña— saldrían siempre vacíos.
-    /// </para>
-    /// <para>
-    /// El patrón es el de un resort de verdad: lo mismo cada semana, con
-    /// clases diarias por la mañana y espectáculos el fin de semana. Un par
-    /// quedan sin publicar a propósito, para que se vea la diferencia entre
-    /// borrador y publicada sin tener que crear una.
-    /// </para>
-    /// </remarks>
     private static async Task CompleteResortActivitiesAsync(
         AppDbContext db,
         ILogger log,
@@ -1811,13 +1416,9 @@ public static class DatabaseSeeder
             return;
         }
 
-        // El lunes de esta semana. DayOfWeek pone el domingo en 0, así que se
-        // desplaza para que la semana empiece en lunes.
         var today = DateOnly.FromDateTime(DateTime.Today);
         var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
 
-        // día de la semana (0 = lunes), título, descripción, ubicación,
-        // inicio, fin, cupo, publicada
         var plan = new (int Day, string Title, string Description, string Location,
             string Start, string? End, int? Capacity, bool Published)[]
         {
@@ -1836,11 +1437,8 @@ public static class DatabaseSeeder
             (5, "Yoga frente al mar", "Sesión suave de hatha yoga al amanecer, con esterillas incluidas.", "Terraza Océano", "07:30", "08:30", 20, true),
             (5, "Sunset DJ Sessions", "Música en vivo y coctelería de autor mientras cae el sol.", "Beach Club", "18:30", "21:30", null, true),
 
-            // Sin hora de fin: la proyección termina cuando termina la
-            // película, y la tabla tiene que saber enseñar solo la de inicio.
             (5, "Cine bajo las estrellas", "Proyección al aire libre sobre la arena, con mantas y palomitas.", "Playa Privada", "20:30", null, null, true),
 
-            // Sin publicar: se confirma según el tiempo del fin de semana.
             (6, "Torneo de voleibol en playa", "Equipos mixtos de cuatro, inscripción en recepción.", "Playa Privada", "16:00", "18:00", 24, false)
         };
 
@@ -1862,8 +1460,6 @@ public static class DatabaseSeeder
                     Location = item.Location,
                     Capacity = item.Capacity,
 
-                    // La cata de la semana que viene sigue en borrador: falta
-                    // cerrar con el proveedor.
                     IsPublished = item.Published
                         && !(week == 1 && item.Title.StartsWith("Cata"))
                 });
@@ -1882,21 +1478,6 @@ public static class DatabaseSeeder
     /// <summary>
     /// Siembra la bandeja de solicitudes privadas si está vacía.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Relativa a hoy.</b> Las fechas deseadas se calculan como días desde
-    /// la ejecución, no escritas a mano: con fechas fijas los tramos
-    /// «Próximos 30 días» y «Próximos 90 días» del filtro quedarían vacíos a
-    /// las pocas semanas, y «Confirmadas (próximas)» marcaría cero.
-    /// </para>
-    /// <para>
-    /// <b>Una sola boda confirmada.</b> La tabla tiene un índice único
-    /// filtrado que no deja dos el mismo día, así que la semilla siembra una
-    /// confirmada y deja otra boda distinta en revisión sobre esa misma
-    /// fecha: es el choque que la pantalla tiene que saber explicar, y sin él
-    /// no habría forma de probar la regla sin inventarse datos a mano.
-    /// </para>
-    /// </remarks>
     private static async Task CompletePrivateEventInquiriesAsync(
         AppDbContext db,
         ILogger log,
@@ -1917,8 +1498,6 @@ public static class DatabaseSeeder
             return;
         }
 
-        // Los coordinadores son usuarios reales: AssignedToUserId es clave
-        // foránea contra auth.Users, así que no se puede inventar un nombre.
         var staff = await db.Users
             .Where(u => u.IsActive && u.PropertyId == propertyId)
             .OrderBy(u => u.FullName)
@@ -1931,8 +1510,6 @@ public static class DatabaseSeeder
         var today = DateOnly.FromDateTime(DateTime.Today);
         var now = DateTime.UtcNow;
 
-        // días desde hoy, tipo, título, cliente, correo, teléfono, invitados,
-        // estado, coordinador (índice o -1), bloquea fecha, notas
         var plan = new (int Days, PrivateEventType Type, string Title, string Client, string Email,
             string? Phone, int Guests, InquiryStatus Status, int Staff, bool Blocks, string? Notes)[]
         {
@@ -1940,7 +1517,6 @@ public static class DatabaseSeeder
                 "+52 998 114 2208", 65, InquiryStatus.Confirmed, 0, true,
                 "Ceremonia en la playa al atardecer y cena en la terraza. Quieren arco de flores blancas y música en vivo durante el cóctel."),
 
-            // Misma fecha que la anterior: el choque que la pantalla explica.
             (18, PrivateEventType.Wedding, "Boda Fernanda & Luis", "Fernanda Caballero", "fer.caballero@ejemplo.com",
                 "+52 55 2240 7781", 90, InquiryStatus.InReview, 1, true,
                 "Preguntan por la misma fecha que otra pareja. Ofrecerles el sábado siguiente si no se libera."),
@@ -1995,9 +1571,6 @@ public static class DatabaseSeeder
                 Status = item.Status,
                 AssignedToUserId = item.Staff < 0 ? null : Coordinator(item.Staff),
 
-                // Escalonadas hacia atrás: una bandeja en la que todo entró
-                // en el mismo segundo no deja ver qué lleva más tiempo sin
-                // contestar, que es justo lo que se mira al abrirla.
                 CreatedAtUtc = now.AddHours(-6 * ++received)
             });
         }
@@ -2015,31 +1588,6 @@ public static class DatabaseSeeder
     /// <summary>
     /// Invitados con nombre para las solicitudes que ya tienen que enseñarlos.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>No se siembran los nueve eventos, y es el punto.</b> La ficha existe
-    /// para enseñar tres situaciones distintas, y si todas las solicitudes
-    /// llegaran con la lista completa no se vería ninguna:
-    /// </para>
-    /// <list type="bullet">
-    /// <item>La <b>luna de miel Peralta</b>, con sus dos invitados: la lista
-    /// completa y pequeña, donde el recuento cuadra con la estimación.</item>
-    /// <item>La <b>cena Molina</b>, 7 nombres de 12, con las dos alergias que
-    /// las notas de la solicitud ya mencionaban: la lista a medias, que es el
-    /// caso normal de un evento en curso.</item>
-    /// <item>La <b>boda Sofía &amp; Marc</b>, 14 de 65, con las cuatro
-    /// generaciones y un par sin especificar: la que hace visible la
-    /// cuadrícula entera y el avatar neutro.</item>
-    /// <item>Las demás se quedan <b>vacías a propósito</b>, para que el estado
-    /// «todavía no hay nombres» se vea en la demo y no se descubra en
-    /// producción.</item>
-    /// </list>
-    /// <para>
-    /// Las ids son nuevas en cada siembra y no deterministas: a diferencia de
-    /// los cupones, aquí nada apunta a un invitado desde fuera, así que no hay
-    /// nada que empatar.
-    /// </para>
-    /// </remarks>
     private static async Task CompleteInquiryGuestsAsync(
         AppDbContext db,
         ILogger log,
@@ -2059,13 +1607,9 @@ public static class DatabaseSeeder
             return;
         }
 
-        // Por título y no por índice: el plan de solicitudes se reordena y una
-        // posición fija acabaría colgándole los invitados de una boda a una
-        // convención.
         Guid? ByTitle(string title) => inquiries
             .FirstOrDefault(i => i.Title == title)?.Id;
 
-        // título de la solicitud, y sus invitados: nombre, clase, nota
         var plan = new (string Title, (string Name, EventGuestKind Kind, string? Note)[] Guests)[]
         {
             ("Luna de miel Peralta",
@@ -2100,10 +1644,6 @@ public static class DatabaseSeeder
                 ("Adrián Soto", EventGuestKind.Adult, null),
                 ("Natalia Soto", EventGuestKind.Adult, null),
 
-                // Los dos que llegaron en una lista por correo, con el nombre
-                // y nada más. Entran como adultos, que es lo que son salvo que
-                // alguien diga lo contrario, y lo que había que saber de ellos
-                // —si eran menores— se marca cuando se sepa.
                 ("A. Fournier", EventGuestKind.Adult, null),
                 ("R. Castellanos", EventGuestKind.Adult, null)
             ])
@@ -2149,33 +1689,9 @@ public static class DatabaseSeeder
             rows.Select(r => r.InquiryId).Distinct().Count());
     }
 
-    // ──────────────────────────── Guardaequipaje ────────────────────────────
-
     /// <summary>
     /// Siembra las bodegas, el pool de tags y los folios de ejemplo.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Los datos los genera <see cref="LuggageMockService"/></b>, igual que
-    /// el resto de este archivo: el mock se construye, se lee su semilla y se
-    /// traduce a filas. Reimplementar aquí los cinco folios daría dos datasets
-    /// parecidos y ninguna forma de saber cuál está mal.
-    /// </para>
-    /// <para>
-    /// <b>El nombre del huésped sale de la reserva cuando hay reserva, no del
-    /// mock.</b> El mock inventó sus propios nombres y no cuadran con los
-    /// códigos que cita: <c>AUR-2026-0087</c> es de Camila Castro en la Suite
-    /// Poniente, y el mock lo daba como Camila Toledo en la Suite Aura. Al
-    /// leer de la FK, la pantalla saca el código y la unidad de la estancia
-    /// real, así que dejar el nombre inventado pintaría un folio que se
-    /// contradice solo. Los que no tienen reserva —el único externo— sí
-    /// conservan el nombre del mock.
-    /// </para>
-    /// <para>
-    /// Las horas del mock son relativas a «ahora» y locales; las columnas son
-    /// UTC. La conversión ocurre aquí.
-    /// </para>
-    /// </remarks>
     private static async Task CompleteLuggageAsync(
         AppDbContext db,
         ILogger log,
@@ -2188,11 +1704,6 @@ public static class DatabaseSeeder
 
         var mock = new LuggageMockService();
 
-        // ── Bodegas ──
-        //
-        // Se siembran aunque ya hubiera alguna: sin bodegas no hay folio que
-        // pueda colgar de ninguna parte, y es la tabla de la que depende todo
-        // lo demás.
         var racks = await db.StorageRacks.ToListAsync(ct);
 
         if (racks.Count == 0)
@@ -2214,10 +1725,6 @@ public static class DatabaseSeeder
             }
         }
 
-        // ── Pool de tags ──
-        //
-        // Los cuarenta que el mostrador tiene grabados. Sin columna de
-        // estado: si un tag está tomado se deduce de los folios abiertos.
         if (!await db.LuggageTags.AnyAsync(ct))
         {
             for (var n = 1; n <= LuggageMockService.TagPoolSize; n++)
@@ -2233,7 +1740,6 @@ public static class DatabaseSeeder
             }
         }
 
-        // ── Folios ──
         var stays = await db.Bookings
             .Select(b => new
             {
@@ -2262,7 +1768,6 @@ public static class DatabaseSeeder
                 PropertyId = SeedIds.Property,
                 Code = ticket.Code,
 
-                // El de la estancia si la hay; si no, el que trae el mock.
                 GuestName = stay?.Guest ?? ticket.GuestName,
 
                 GuestPhone = ticket.Phone,
@@ -2301,32 +1806,9 @@ public static class DatabaseSeeder
             rows.Sum(r => r.Pieces.Count));
     }
 
-    // ─────────────────────────── Objetos perdidos ───────────────────────────
-
     /// <summary>
     /// Siembra los ocho hallazgos de <see cref="LostPropertyMockService"/>.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Las estancias del mock no se copian.</b> Cita códigos que en la base
-    /// son otra cosa: <c>AUR-2026-0093</c> y <c>AUR-2026-0095</c> son reservas
-    /// <i>futuras</i>, y nadie olvida un reloj en una cabaña en la que todavía
-    /// no ha dormido. Es el mismo problema que tuvo la semilla del
-    /// guardaequipaje con los nombres. Cada hallazgo vinculado se ata a una
-    /// estancia real que estaba en curso el día que se encontró —o, si no hay
-    /// ninguna, a la última que había terminado—, y su lugar pasa a ser la
-    /// unidad de esa estancia. Así el huésped, el teléfono y la unidad que
-    /// pinta la pantalla cuentan la misma historia.
-    /// </para>
-    /// <para>
-    /// Lo demás —descripción, categoría, antigüedad, estado, foto— sí sale del
-    /// mock, que es como se siembra todo en este proyecto.
-    /// </para>
-    /// <para>
-    /// Va después de las reservas por lo mismo que el guardaequipaje: sin
-    /// ellas no habría estancias con las que vincular.
-    /// </para>
-    /// </remarks>
     private static async Task CompleteLostPropertyAsync(
         AppDbContext db,
         ILogger log,
@@ -2390,8 +1872,6 @@ public static class DatabaseSeeder
                 BookingId = stay?.Id,
                 NotifiedAtUtc = item.NotifiedAtUtc,
 
-                // El mock marca notificados sin decir por dónde; la base
-                // exige que un aviso diga su canal para poder auditarlo.
                 NotifyChannel = item.NotifiedAtUtc.HasValue ? NotifyChannel.WhatsApp : null,
                 NotificationMessage = item.NotifiedAtUtc.HasValue ? $"Hola, encontramos un objeto que podría ser tuyo: {item.Description}." : null,
 
@@ -2421,30 +1901,10 @@ public static class DatabaseSeeder
     }
 
 
-    // ─────────────────────────── Insumos y almacén ───────────────────────────
-
     /// <summary>
     /// Siembra el almacén desde <see cref="SupplyMockService"/>: doce insumos,
     /// sus saldos de apertura, los movimientos de hoy y sus compras.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>El saldo concilia.</b> Cada insumo abre con una entrada y los
-    /// movimientos de después lo llevan hasta la existencia que se guarda: la
-    /// suma del historial y la columna <c>Stock</c> dicen lo mismo.
-    /// </para>
-    /// <para>
-    /// <b>Las tres compras «previas a la apertura» del mock no se siembran.</b>
-    /// No tienen movimiento, y en la base una compra es una entrada con pago:
-    /// sembrarlas obligaría a inventar entradas que sumarían existencias que
-    /// ya están en el saldo de apertura. Las importaciones históricas sin
-    /// movimiento quedan fuera hasta que alguien las pida.
-    /// </para>
-    /// <para>
-    /// Las salidas a unidades se atan a una unidad real por su nombre: el mock
-    /// se construye con los nombres de la base.
-    /// </para>
-    /// </remarks>
     private static async Task CompleteSuppliesAsync(AppDbContext db, ILogger log, CancellationToken ct)
     {
         if (await db.SupplyItems.AnyAsync(ct))
@@ -2520,30 +1980,11 @@ public static class DatabaseSeeder
             items.Count, movements.Count, movements.Count(m => m.Payment.HasValue));
     }
 
-    // ─────────────────────────── Notificaciones ───────────────────────────
-
     /// <summary>
     /// Siembra el centro de notificaciones desde <see cref="NotificationCenterMockService"/>:
     /// las 14 reglas, los 2 endpoints de n8n, las 10 alertas del panel y las
     /// 12 entregas del historial.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Las alertas no se copian tal cual.</b> Nombran huéspedes y unidades
-    /// del mock que no cuadran con los folios que citan: «Camila Toledo en
-    /// Suite Aura» es, en la base, Camila Castro en Suite Poniente. El texto se
-    /// corrige con el dato real de cada folio, igual que hizo la semilla del
-    /// guardaequipaje con los nombres. La reserva de mesa no se toca porque
-    /// las mesas siguen en mock y no hay con qué contrastarla.
-    /// </para>
-    /// <para>
-    /// <b>Los endpoints apuntan a <c>*.aurastay.example</c>, que no existe.</b>
-    /// El historial sembrado dice que respondieron 200, y es solo muestra: en
-    /// cuanto alguien pulse «Probar», el envío real fallará por DNS y el
-    /// endpoint pasará a rojo, que es la verdad. Los secretos se guardan
-    /// cifrados con Data Protection, como los que se den de alta a mano.
-    /// </para>
-    /// </remarks>
     private static async Task CompleteNotificationsAsync(
         AppDbContext db,
         IServiceProvider services,
@@ -2559,7 +2000,6 @@ public static class DatabaseSeeder
         var protector = services.GetRequiredService<IDataProtectionProvider>()
             .CreateProtector(NotificationCenterService.SecretPurpose);
 
-        // ── Reglas ──
         foreach (var rule in await mock.GetRulesAsync())
         {
             db.EventRules.Add(new E.EventRule
@@ -2573,7 +2013,6 @@ public static class DatabaseSeeder
             });
         }
 
-        // ── Endpoints y suscripciones ──
         var endpoints = await mock.GetEndpointsAsync();
         foreach (var endpoint in endpoints)
         {
@@ -2592,7 +2031,6 @@ public static class DatabaseSeeder
             });
         }
 
-        // ── Historial de entregas ──
         foreach (var delivery in await mock.GetDeliveriesAsync())
         {
             db.WebhookDeliveries.Add(new E.WebhookDelivery
@@ -2611,14 +2049,11 @@ public static class DatabaseSeeder
             });
         }
 
-        // ── Alertas del panel, con los datos reales de cada folio ──
         var bookings = await db.Bookings
             .Where(b => b.BookingCode == "AUR-2026-0087" || b.BookingCode == "AUR-2026-0091")
             .Select(b => new { b.Id, b.BookingCode, b.CheckIn, Unit = b.Unit!.Name, Guest = b.Guest == null ? null : b.Guest.FirstName + " " + b.Guest.LastName })
             .ToDictionaryAsync(b => b.BookingCode, ct);
 
-        // La alerta de cancelación cita AUR-2026-0091, que en la base está
-        // confirmada. Se ata a la última reserva que de verdad se canceló.
         var cancelled = await db.Bookings
             .Where(b => b.Status == BookingStatus.Cancelled)
             .OrderByDescending(b => b.UpdatedAtUtc)
@@ -2699,19 +2134,10 @@ public static class DatabaseSeeder
             NotificationCatalog.Events.Count, endpoints.Count, alerts, (await mock.GetDeliveriesAsync()).Count);
     }
 
-    // ─────────────────────────── Usuarios y roles ───────────────────────────
-
     /// <summary>
     /// Siembra los seis perfiles de <see cref="StaffAccessMockService"/> y se
     /// los asigna a las cuentas que ya existen.
     /// </summary>
-    /// <remarks>
-    /// <b>Las personas del mock no se siembran.</b> «Andrea Morales» o «Camila
-    /// Ruiz» serían cuentas de verdad en <c>auth.Users</c>, con las que alguien
-    /// podría intentar entrar. Las cuentas son las que ya había: Gerencia pasa
-    /// a Administrador y Recepción al perfil Recepción. La bitácora empieza
-    /// vacía: la del mock contaba cosas que nunca pasaron.
-    /// </remarks>
     private static async Task CompleteStaffAccessAsync(
         AppDbContext db,
         ILogger log,
@@ -2737,8 +2163,6 @@ public static class DatabaseSeeder
                 Color = card.Color,
                 IsSystem = card.Protected,
 
-                // Un milisegundo de diferencia para que el orden de la
-                // pantalla sea el del mock.
                 CreatedAtUtc = created.AddMilliseconds(i)
             };
 
@@ -2770,28 +2194,10 @@ public static class DatabaseSeeder
             roles.Count, accounts.Count);
     }
 
-    // ─────────────────────────── Dispositivos ───────────────────────────
-
     /// <summary>
     /// Siembra periféricos y placas desde <see cref="HardwareMockService"/>, y
     /// completa los tags que ya existen.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Los tags no se crean: se completan.</b> Los cuarenta del
-    /// guardaequipaje ya están en <c>ops.LuggageTags</c>; aquí reciben el
-    /// material y el UID que el mock les daba por número, y tres pasan a
-    /// dañado o extraviado como en el mock (solo si ningún folio los tiene).
-    /// Se añaden además las 12 pulseras del mock. Lo que no se copia es qué
-    /// tag está en uso ni a quién: eso lo deducen los folios reales.
-    /// </para>
-    /// <para>
-    /// Las placas de alojamiento del mock citaban unidades inventadas
-    /// («Habitación 204», «Villa Palma»). Se reasignan a unidades reales y su
-    /// ruta toma el slug de cada una. Los escaneos no se siembran: no hay página
-    /// pública que los registre, y una cifra sembrada sería inventada.
-    /// </para>
-    /// </remarks>
     private static async Task CompleteDevicesAsync(
         AppDbContext db,
         ILogger log,
@@ -2804,7 +2210,6 @@ public static class DatabaseSeeder
 
         var mock = new HardwareMockService();
 
-        // ── Periféricos ──
         foreach (var p in await mock.GetPeripheralsAsync())
         {
             var connection = HardwareRules.ToDomain(p.Connection);
@@ -2825,7 +2230,6 @@ public static class DatabaseSeeder
             });
         }
 
-        // ── Tags existentes: material, UID y estado físico ──
         var held = await db.LuggageTickets
             .Where(t => t.DeliveredAtUtc == null)
             .SelectMany(t => t.Pieces.Select(p => p.Tag))
@@ -2843,7 +2247,6 @@ public static class DatabaseSeeder
                 tag.Condition = n switch { 26 or 38 => TagCondition.Damaged, 39 => TagCondition.Lost, _ => tag.Condition };
         }
 
-        // ── Pulseras ──
         var wristbands = (await mock.GetTagsAsync()).Where(t => t.Kind == ReusableTagKindView.Wristband).ToList();
         foreach (var (w, i) in wristbands.Select((w, i) => (w, i)))
         {
@@ -2859,7 +2262,6 @@ public static class DatabaseSeeder
             });
         }
 
-        // ── Placas ──
         var units = await db.Units
             .Where(u => u.Status == UnitStatus.Active)
             .OrderBy(u => u.Name)

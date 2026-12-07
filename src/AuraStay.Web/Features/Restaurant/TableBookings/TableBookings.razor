@@ -7,17 +7,8 @@
 @inject AccessGrantCache Grants
 @inject PrincipalAccessor Principal
 
-@*
-    Reservas de mesa.
-
-    La página es lo único que habla con el servicio: los componentes reciben
-    datos y emiten intenciones. Es el reparto del resto del panel, y es lo que
-    permite que la tabla y la agenda pinten lo mismo sin repetir lógica.
-*@
-
 <PageTitle>Reservas de mesa · AuraStay</PageTitle>
 
-<!-- Cabecera -->
 <div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb">
     <div>
         <h1 class="page-title fw-medium fs-18 mb-1">Reservas de mesa</h1>
@@ -41,7 +32,6 @@
             <i class="ti ti-tools-kitchen-2 me-1"></i>Restaurantes y menús
         </button>
 
-        @* Toggle compacto de vista, como el Tabla | Tablero de Solicitudes. *@
         <div class="btn-group btn-group-sm" role="group" aria-label="Modo de visualización">
             <button type="button"
                     class="btn @(_mode == TableViewMode.Table ? "btn-primary" : "btn-light")"
@@ -142,10 +132,6 @@ else
     /// <summary>
     /// La hora que es, o <c>null</c> si la fecha mirada no es hoy.
     /// </summary>
-    /// <remarks>
-    /// Marca el horario en curso en la agenda. Nulo fuera de hoy a propósito:
-    /// no hay «ahora» en la cena del sábado que viene.
-    /// </remarks>
     private TimeOnly? _now;
 
     private bool _loading = true;
@@ -153,7 +139,6 @@ else
     private string? ReadOnlyHint => _canEdit ? null : "Solo lectura: los cambios requieren Restaurante · editar";
     private Banner? _banner;
 
-    // Modal
     private bool _showModal;
     private TableBooking? _editing;
     private Guid _defaultVenueId;
@@ -173,40 +158,8 @@ else
     /// <summary>
     /// Vuelve a pedirlo todo: lista, agenda, aforo e indicadores.
     /// </summary>
-    /// <remarks>
-    /// Junto y no por partes. Sentar una mesa cambia los cuatro a la vez, y
-    /// refrescarlos por separado deja medio segundo en el que el indicador de
-    /// «sentados» y la fila que acaba de cambiar se contradicen en pantalla.
-    /// </remarks>
-    /// <summary>
-    /// Vuelve a pedir lo que haga falta.
-    /// </summary>
-    /// <param name="includeDayTotals">
-    /// Recargar también los indicadores y el aforo. Falso cuando el filtro
-    /// cambió pero la fecha no.
-    /// </param>
-    /// <remarks>
-    /// <para>
-    /// Los indicadores y el aforo hablan del día entero y <b>no de lo que el
-    /// filtro deja ver</b>: teclear en el buscador no los cambia, así que
-    /// volver a pedirlos es traer dos veces la misma respuesta. Con el
-    /// buscador filtrando al teclear eso pasaba a ser cuatro consultas por
-    /// cada pausa de escritura en vez de una.
-    /// </para>
-    /// <para>
-    /// Sentar o cancelar una mesa <b>sí</b> los cambia, y por eso el valor por
-    /// defecto es recargarlo todo: quien quiera ahorrarse las dos consultas
-    /// tiene que decirlo, y así un camino nuevo no se queda con el aforo
-    /// viejo por olvido.
-    /// </para>
-    /// </remarks>
     private async Task ReloadAsync(bool includeDayTotals = true)
     {
-        // El reloj se lee aquí y no en el servicio: `Store.Today` es el día y
-        // no cambia durante la sesión, pero el «En curso» de la agenda avanza
-        // con el servicio. Congelarlo al abrir el panel dejaría la cena
-        // marcada como en curso toda la noche, y la hostess abre esta pantalla
-        // una vez y la deja puesta.
         _now = _filter.Date == Store.Today
             ? TimeOnly.FromDateTime(DateTime.Now)
             : null;
@@ -225,20 +178,6 @@ else
     /// <summary>
     /// Arma la agenda: restaurante → horario → mesas.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Parte de <c>_bookings</c>, que ya viene filtrado, pero los horarios los
-    /// pide al servicio: un turno vacío <b>tiene que salir igual</b>, porque
-    /// saber que a las 22:00 no hay nadie es media razón para abrir esta
-    /// pantalla. Si los horarios salieran de las reservas, los huecos
-    /// desaparecerían justo cuando importan.
-    /// </para>
-    /// <para>
-    /// El cupo que se enseña es el real del turno y no el de las filas
-    /// visibles: con el filtro en «Pendientes», un turno lleno de confirmadas
-    /// seguiría diciendo «lleno», que es la verdad del comedor.
-    /// </para>
-    /// </remarks>
     private async Task<IReadOnlyList<SlotAgenda.VenueGroup>> BuildGroupsAsync()
     {
         var groups = new List<SlotAgenda.VenueGroup>();
@@ -270,8 +209,6 @@ else
 
     private async Task OnFilterChanged(TableBookingFilter filter)
     {
-        // Se compara antes de sustituirlo: después, la fecha vieja ya no está
-        // en ningún sitio y todo cambio parecería un cambio de día.
         var dayChanged = filter.Date != _filter.Date;
 
         _filter = filter;
@@ -281,16 +218,8 @@ else
     /// <summary>
     /// Una tarjeta del aforo pidió filtrar por su restaurante.
     /// </summary>
-    /// <remarks>
-    /// Pasa por el mismo <c>_filter</c> que el desplegable de la barra, no por
-    /// un estado aparte. Dos sitios para decir «solo el Brasa» acabarían
-    /// discrepando, y la tabla enseñaría lo que dice uno mientras la tarjeta
-    /// se queda resaltada por el otro.
-    /// </remarks>
     private Task OnVenueSelected(Guid? venueId) =>
         OnFilterChanged(_filter with { VenueId = venueId });
-
-    // ──────────────────────────────── modal ────────────────────────────────
 
     private void StartCreate(Guid? venueId, TimeOnly? slot)
     {
@@ -324,11 +253,6 @@ else
     /// <summary>
     /// El modal cambió de restaurante o de fecha: se recalcula su cupo.
     /// </summary>
-    /// <remarks>
-    /// La reserva que se está editando se excluye del recuento. Sin eso, subir
-    /// un grupo de 4 a 5 se compararía contra un cupo que ya incluye a esos 4 y
-    /// se rechazaría sola.
-    /// </remarks>
     private async Task OnModalContextChanged((Guid VenueId, DateOnly Date) context)
     {
         _modalSlots = await Store.SlotsAsync(context.VenueId, context.Date, _editing?.Id);
@@ -339,13 +263,6 @@ else
     /// <summary>
     /// Guarda y, si entró, cierra el modal.
     /// </summary>
-    /// <remarks>
-    /// El <c>StateHasChanged</c> del final no sobra: el modal llama por un
-    /// <c>Func&lt;&gt;</c> y no por un <c>EventCallback</c>, y un delegado
-    /// suelto no repinta al padre. Sin él, <c>_showModal</c> se pone a
-    /// <c>false</c> pero nadie vuelve a pintar y el modal se queda abierto
-    /// sobre una lista ya actualizada. Le pasó a la carta y a Servicios premium.
-    /// </remarks>
     private async Task<string?> SubmitAsync(TableBooking draft)
     {
         var isNew = _editing is null;
@@ -365,9 +282,6 @@ else
             _showModal = false;
             _editing = null;
 
-            // Si lo guardado no entra en el filtro activo, se dice. Crear una
-            // reserva con el filtro en «Sentadas» y no verla aparecer se lee
-            // como que el alta falló, y el siguiente paso es volver a crearla.
             if (!_filter.Matches(draft.Status) || draft.Date != _filter.Date)
                 _banner = _banner with
                 {
@@ -378,8 +292,6 @@ else
         StateHasChanged();
         return error;
     }
-
-    // ────────────────────────── acciones de un clic ─────────────────────────
 
     private async Task TransitionAsync((Guid Id, TableStatus Target) move)
     {

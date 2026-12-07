@@ -62,7 +62,6 @@
     private string? _error;
     private string _monthLabel => Month.ToString("MMMM yyyy", TeamGoalRules.Culture);
 
-    // Solo a quien la sesión puede asignar: nadie se pone metas a sí mismo salvo Admin o Dueño.
     private IEnumerable<TeamMember> Recipients => State.Members.Where(m => State.Access.CanManageMember(m.Id) || m.Id == Draft.MemberId);
     private TeamArea RecipientArea => State.Member(Draft.MemberId)?.Area ?? TeamArea.Reception;
     private IEnumerable<GoalMetric> AvailableMetrics => TeamGoalsState.Metrics.Where(m => m.Area == RecipientArea);

@@ -10,23 +10,6 @@ namespace AuraStay.Web.Features.Configuration.Appearance.Services;
 /// La marca de cada propiedad, guardada en memoria, para pintarla en cada
 /// página sin una consulta por petición.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Singleton, como <c>AccessGrantCache</c>. Lee con un contexto propio y sin
-/// filtros, por el id de la propiedad que le pasan: lo llaman
-/// <c>App.razor</c>, antes de que haya circuito, y las páginas del huésped,
-/// que no tienen sesión.
-/// </para>
-/// <para>
-/// <see cref="BrandingService"/> la invalida al guardar, así que quien cambia
-/// la marca la ve al recargar. Las demás sesiones abiertas la ven al cumplirse
-/// <see cref="Lifetime"/>.
-/// </para>
-/// <para>
-/// <b>Si la base falla, la página se pinta igual</b> con la marca de AuraStay:
-/// un color no vale una página en blanco.
-/// </para>
-/// </remarks>
 public sealed class BrandingCache(IServiceScopeFactory scopes, ILogger<BrandingCache> log)
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
@@ -65,17 +48,6 @@ public sealed class BrandingCache(IServiceScopeFactory scopes, ILogger<BrandingC
     /// de la instalación. Si hay más de una, o ninguna, <c>null</c>, y la
     /// página sale con la marca de AuraStay.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Por instalación y nada más.</b> Nunca «la última propiedad vista»:
-    /// eso pintaría el login de un negocio con la marca de otro. Con varias
-    /// propiedades en la misma instalación hará falta otra señal (la dirección
-    /// del sitio, por ejemplo), y hasta entonces queda AuraStay.
-    /// </para>
-    /// <para>
-    /// Si la base falla, <c>null</c>: el login no se cae por una marca.
-    /// </para>
-    /// </remarks>
     public async Task<Guid?> InstallationPropertyAsync(CancellationToken ct = default)
     {
         if (_installation is { } known && DateTime.UtcNow - known.At < Lifetime)
@@ -125,10 +97,6 @@ public sealed class BrandingCache(IServiceScopeFactory scopes, ILogger<BrandingC
     /// Los bytes de una imagen de la marca, para meterla dentro de un QR.
     /// Solo el cuadrado y el monocromático: son los que van al centro.
     /// </summary>
-    /// <remarks>
-    /// Va dentro del SVG y no como enlace: así el QR que se descarga o se
-    /// imprime lleva su logo sin depender de que haya red ni sesión.
-    /// </remarks>
     public async Task<BrandImage?> ImageAsync(Guid propertyId, LogoVariant variant, CancellationToken ct = default)
     {
         if (variant is not (LogoVariant.Square or LogoVariant.Monochrome))

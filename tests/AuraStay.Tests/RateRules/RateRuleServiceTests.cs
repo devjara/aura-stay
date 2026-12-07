@@ -35,8 +35,6 @@ public class RateRuleServiceTests
         return created.Single();
     }
 
-    // ───────────────────────── Resolución ─────────────────────────
-
     /// <summary>
     /// Sin ninguna regla, se cobra la tarifa base del catálogo. Es el caso que
     /// hace honesto el aviso de cobertura incompleta.
@@ -68,7 +66,6 @@ public class RateRuleServiceTests
         Assert.Equal(holiday.Id, winner!.Id);
         Assert.Equal(2000m, store.RateFor(unit, far.AddDays(3)));
 
-        // Fuera del festivo manda la otra.
         Assert.Equal(1000m, store.RateFor(unit, far.AddDays(8)));
     }
 
@@ -85,8 +82,6 @@ public class RateRuleServiceTests
         var far = FarFuture(store);
         var unit = store.Units[0].Name;
 
-        // La primera se siembra con fecha de alta anterior, a mano, porque
-        // CreateManyAsync pone siempre la de hoy.
         var old = await SeedRuleAsync(store, unit, far, far.AddDays(10), 1000m, priority: 5, name: "Vieja");
         await store.UpdateAsync(old.Id, "Vieja", far, far.AddDays(10), RuleDays.All, 1000m, 1, 5, true);
 
@@ -95,14 +90,11 @@ public class RateRuleServiceTests
 
         var newer = await SeedRuleAsync(store, unit, far, far.AddDays(10), 1500m, priority: 5, name: "Nueva");
 
-        // Las dos son de hoy: el desempate cae del lado de la última añadida,
-        // que es la que queda después en la ordenación estable.
         var winner = store.Resolve(unit, far.AddDays(5));
 
         Assert.NotNull(winner);
         Assert.Contains(winner!.Id, new[] { old.Id, newer.Id });
 
-        // Lo que importa es que sea determinista: dos consultas, misma respuesta.
         Assert.Equal(winner.Id, store.Resolve(unit, far.AddDays(5))!.Id);
     }
 
@@ -139,7 +131,6 @@ public class RateRuleServiceTests
         var store = Build();
         var unit = store.Units[0].Name;
 
-        // Una ventana larga y lejana, cribada a viernes-domingo.
         var far = FarFuture(store);
         await SeedRuleAsync(store, unit, far, far.AddDays(30), 1500m, priority: 5,
             days: RuleDays.FridayToSunday, name: "Fin de semana");
@@ -155,8 +146,6 @@ public class RateRuleServiceTests
         }
     }
 
-    // ───────────────────────── Traslapes ─────────────────────────
-
     /// <summary>
     /// La propiedad que hace útil el aviso: el veredicto que se pinta en el
     /// formulario y la regla que acaba cobrando salen de la misma comparación.
@@ -171,18 +160,15 @@ public class RateRuleServiceTests
 
         var existing = await SeedRuleAsync(store, unit, far, far.AddDays(20), 1000m, priority: 5, name: "Fin de semana");
 
-        // Borrador con P10: debería ganar.
         var winning = await store.FindOverlapsAsync(unit, far.AddDays(5), far.AddDays(8), RuleDays.All, priority: 10);
 
         Assert.Single(winning);
         Assert.Equal(existing.Id, winning[0].Other.Id);
         Assert.Equal(OverlapVerdict.ThisWins, winning[0].Verdict);
 
-        // Si de verdad se crea con P10, cobra ella: el aviso no mentía.
         var created = await SeedRuleAsync(store, unit, far.AddDays(5), far.AddDays(8), 3000m, priority: 10, name: "Festivo");
         Assert.Equal(created.Id, store.Resolve(unit, far.AddDays(6))!.Id);
 
-        // Y el mismo borrador con P1 pierde, también en los dos sitios.
         var losing = await store.FindOverlapsAsync(unit, far.AddDays(12), far.AddDays(14), RuleDays.All, priority: 1);
 
         Assert.Single(losing);
@@ -202,7 +188,6 @@ public class RateRuleServiceTests
         await SeedRuleAsync(store, unit, far, far.AddDays(60), 1500m, priority: 5,
             days: RuleDays.FridayToSunday, name: "Fin de semana");
 
-        // Mismo trimestre, días complementarios: no comparten ni una noche.
         var overlaps = await store.FindOverlapsAsync(
             unit, far, far.AddDays(60), RuleDays.MondayToThursday, priority: 1);
 
@@ -215,14 +200,12 @@ public class RateRuleServiceTests
         var store = Build();
         var unit = store.Units[0].Name;
 
-        // Lunes a domingo, en una ventana lejana que empieza en lunes.
         var monday = FarFuture(store);
         while (monday.DayOfWeek != DayOfWeek.Monday)
             monday = monday.AddDays(1);
 
         await SeedRuleAsync(store, unit, monday, monday.AddDays(6), 1500m, priority: 5, name: "Semana");
 
-        // Borrador de solo fin de semana sobre la misma semana: 3 noches.
         var overlaps = await store.FindOverlapsAsync(
             unit, monday, monday.AddDays(6), RuleDays.FridayToSunday, priority: 10);
 
@@ -284,8 +267,6 @@ public class RateRuleServiceTests
         Assert.Empty(noDays);
     }
 
-    // ───────────────────────── Comandos ─────────────────────────
-
     [Fact]
     public async Task A_bulk_create_makes_the_same_rule_on_every_unit()
     {
@@ -334,8 +315,8 @@ public class RateRuleServiceTests
     }
 
     [Theory]
-    [InlineData(0)]        // sin tarifa
-    [InlineData(-500)]     // tarifa negativa
+    [InlineData(0)]
+    [InlineData(-500)]
     public async Task A_non_positive_rate_creates_no_rule(decimal rate)
     {
         var store = Build();
@@ -392,7 +373,6 @@ public class RateRuleServiceTests
         Assert.Equal(10, updated.Priority);
         Assert.False(updated.IsActive);
 
-        // Y sigue siendo una, no dos.
         Assert.Single(store.Rules, r => r.Id == rule.Id);
     }
 
@@ -448,7 +428,6 @@ public class RateRuleServiceTests
         Assert.NotNull(store.FindRule(rule.Id));
         Assert.Equal(store.Units[0].BaseRate, store.RateFor(unit, far.AddDays(2)));
 
-        // Y vuelve a cobrar al encenderla.
         await store.SetActiveAsync(rule.Id, true);
         Assert.Equal(2500m, store.RateFor(unit, far.AddDays(2)));
     }
@@ -479,8 +458,6 @@ public class RateRuleServiceTests
 
         Assert.False(await store.DeleteAsync(Guid.NewGuid()));
     }
-
-    // ───────────────────────── Consulta y KPIs ─────────────────────────
 
     /// <summary>
     /// El orden de la tabla es el mismo con el que se resuelve el precio, así
@@ -582,7 +559,6 @@ public class RateRuleServiceTests
         var store = Build();
         var far = FarFuture(store);
 
-        // La última unidad se siembra a propósito sin reglas.
         var naked = store.Units[^1].Name;
         Assert.Contains(naked, store.CalculateKpis().UncoveredUnits);
 
@@ -592,8 +568,6 @@ public class RateRuleServiceTests
         await store.SetActiveAsync(rule.Id, false);
         Assert.Contains(naked, store.CalculateKpis().UncoveredUnits);
     }
-
-    // ───────────────────────── Seed ─────────────────────────
 
     /// <summary>
     /// La demo tiene que poder enseñar la pantalla entera: un traslape real,
@@ -611,15 +585,12 @@ public class RateRuleServiceTests
         Assert.Contains(rules, r => r.Phase(today) is RulePhase.Expired);
         Assert.Contains(rules, r => !r.IsActive);
 
-        // Las tres formas de semana, para que los chips no sean todos iguales.
         Assert.Contains(rules, r => r.Days == RuleDays.All);
         Assert.Contains(rules, r => r.Days == RuleDays.FridayToSunday);
         Assert.Contains(rules, r => r.Days == RuleDays.MondayToThursday);
 
-        // Una por debajo de la base, para el micro-dato en azul.
         Assert.Contains(rules, r => r.RatePerNight < store.Units.BaseRateOf(r.UnitName));
 
-        // Y una unidad sin ninguna regla, para el aviso de cobertura.
         Assert.NotEmpty(store.CalculateKpis().UncoveredUnits);
     }
 
@@ -640,8 +611,6 @@ public class RateRuleServiceTests
 
         Assert.NotEmpty(pairs);
 
-        // Y en cada cruce hay un ganador deducible: alguna noche compartida
-        // tiene una única regla de máxima prioridad.
         var (first, _) = pairs[0];
         var night = Enumerable.Range(0, first.SpanNights)
             .Select(i => first.From.AddDays(i))

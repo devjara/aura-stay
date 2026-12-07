@@ -19,8 +19,6 @@ public enum QrMedium
 }
 
 /// <summary>El hueco del logo, en módulos, dentro de <see cref="QrLayout"/>.</summary>
-/// <param name="Plate">Esquina superior izquierda de la placa blanca, en módulos enteros.</param>
-/// <param name="PlateSide">Lado de la placa: el logo más un módulo de margen por lado.</param>
 public readonly record struct QrLogoBox(int Plate, int PlateSide)
 {
     /// <summary>Donde se dibuja el logo, dentro de la placa.</summary>
@@ -36,8 +34,6 @@ public readonly record struct QrLogoBox(int Plate, int PlateSide)
 /// Un QR ya resuelto: qué módulos van oscuros, contando la zona de silencio,
 /// y dónde va el logo si lleva.
 /// </summary>
-/// <param name="Size">Lado total en módulos, zona de silencio incluida.</param>
-/// <param name="Quiet">Ancho de la zona de silencio: 4 módulos.</param>
 public sealed class QrLayout(int size, int quiet, int version, bool[,] dark, QrLogoBox? logo)
 {
     public int Size { get; } = size;
@@ -56,31 +52,6 @@ public sealed class QrLayout(int size, int quiet, int version, bool[,] dark, QrL
 /// La pieza única que arma los códigos QR del sistema con la marca del
 /// negocio: la carta, las placas, las etiquetas y los tickets.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>El código lo genera QRCoder.</b> Aquí solo se decide la corrección, la
-/// versión, el hueco del logo y el color, y se dibuja en SVG.
-/// </para>
-/// <para>
-/// <b>Lo que no se negocia es que escanee:</b>
-/// </para>
-/// <list type="bullet">
-/// <item>Con logo, corrección H (recupera hasta el 30 %). El logo ocupa como
-/// mucho el 20 % del lado, sobre una placa blanca con un módulo de margen. Con
-/// el mínimo de versión que se fuerza, la placa tapa menos del 10 % del código
-/// y nunca alcanza los tres cuadros de las esquinas.</item>
-/// <item>Sin logo, corrección Q (25 %): un QR impreso se mancha y se raya.</item>
-/// <item>Los módulos contrastan con el blanco al menos
-/// <see cref="MinContrast"/>; un color de marca claro se oscurece, o vuelve al
-/// negro.</item>
-/// <item>Zona de silencio de cuatro módulos, siempre blanca.</item>
-/// </list>
-/// <para>
-/// SVG y no PNG: se ve igual de nítido en pantalla, en térmica y en una
-/// imprenta, y el logo va dentro sin una biblioteca de imágenes en el
-/// servidor.
-/// </para>
-/// </remarks>
 public static class BrandQr
 {
     /// <summary>
@@ -101,7 +72,6 @@ public static class BrandQr
     /// <summary>
     /// Resuelve el QR: corrección, versión y hueco del logo.
     /// </summary>
-    /// <exception cref="ArgumentException">Vacío o más largo de lo que cabe en un QR.</exception>
     public static QrLayout Layout(string payload, bool withLogo)
     {
         if (string.IsNullOrEmpty(payload))
@@ -150,7 +120,6 @@ public static class BrandQr
         var image = (int)Math.Floor(side * MaxLogoShare);
         var plate = image + 2;
 
-        // Que quede centrado sobre la rejilla: lo que sobra a cada lado, entero.
         if ((side - plate) % 2 != 0)
             plate--;
 
@@ -172,9 +141,6 @@ public static class BrandQr
     /// <summary>
     /// El QR en SVG.
     /// </summary>
-    /// <param name="logo">La imagen del centro, o <c>null</c> para un QR sin logo.</param>
-    /// <param name="monochromeLogo">Pasar el logo a una tinta al pintarlo (térmica y grabado).</param>
-    /// <param name="sizeMm">Tamaño físico, para el archivo que se descarga. Sin él, ocupa su contenedor.</param>
     public static string Svg(string payload, string moduleColor, BrandImage? logo, bool monochromeLogo,
         string ariaLabel, double? sizeMm = null)
     {

@@ -1,10 +1,5 @@
 @using AuraStay.Web.Common.Domain
 
-@* Barra de filtros en una sola línea, como en el resto del panel.
-
-   Emite el filtro entero en cada cambio en vez de guardar estado propio: el
-   dueño del filtro es la página, que es la única que habla con el servicio. *@
-
 <div class="card custom-card mb-3">
     <div class="card-body py-3">
         <div class="row g-2 align-items-center">
@@ -118,7 +113,5 @@
             Horizon = Enum.TryParse<LeadHorizon>(e.Value?.ToString(), out var h) ? h : LeadHorizon.All
         });
 
-    // «Limpiar» vuelve al estado de arranque, que es Abiertas y no Todas: es
-    // la bandeja con la que se empieza el día, no la lista completa.
     private Task Clear() => FilterChanged.InvokeAsync(new LeadFilter());
 }

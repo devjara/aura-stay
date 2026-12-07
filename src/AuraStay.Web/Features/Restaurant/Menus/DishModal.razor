@@ -1,15 +1,5 @@
 @using AuraStay.Web.Common.Ui
 
-@*
-    Alta y edición de un platillo.
-
-    Una sola pantalla y no pestañas, al revés que el modal del restaurante:
-    son ocho campos y se rellenan de una sentada mientras se teclea la carta.
-
-    Presentacional: no habla con el servicio, devuelve el error o null hacia
-    arriba.
-*@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -142,9 +132,6 @@
                         <div class="col-12">
                             <label class="form-label fs-12">Etiquetas de dietas y alérgenos</label>
 
-                            @* Chips y no un multiselect: son seis y se eligen
-                               de un vistazo, y el color aquí es el mismo que
-                               verá el huésped en la carta. *@
                             <div class="d-flex flex-wrap gap-2">
                                 @foreach (var tag in DietTagText.All)
                                 {
@@ -244,10 +231,6 @@
     /// <summary>
     /// El precio que tenía antes de marcar «incluido».
     /// </summary>
-    /// <remarks>
-    /// Marcar la casilla sin querer y desmarcarla no debe borrar los $620 que
-    /// ya estaban escritos. Se guardan aquí y vuelven al desmarcar.
-    /// </remarks>
     private decimal _priceBeforeIncluded;
 
     protected override void OnInitialized() =>
@@ -368,9 +351,6 @@
             _description.Trim(),
             _category,
             _isIncluded ? 0m : _price,
-            // En el orden del enum y no en el que se fueron pulsando: la fila
-            // de la tabla pinta las pills en este orden, y dos platillos con
-            // las mismas etiquetas tienen que verse iguales.
             [.. DietTagText.All.Where(_tags.Contains)],
             string.IsNullOrWhiteSpace(_photo) ? null : _photo.Trim(),
             _isAvailable);

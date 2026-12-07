@@ -5,13 +5,6 @@ namespace AuraStay.Web.Features.Hospitality.ManualBlocks.Models;
 /// <summary>
 /// Qué subconjunto de bloqueos pide la barra de estado.
 /// </summary>
-/// <remarks>
-/// No es lo mismo que <see cref="BlockPhase"/>: la fase describe un bloqueo
-/// suelto y esto describe una consulta. Por defecto se entra en
-/// <see cref="ActiveAndUpcoming"/> porque lo que la operación necesita ver al
-/// abrir la pantalla es qué tiene fuera de venta ahora y qué viene; el
-/// historial se pide aparte cuando alguien lo busca.
-/// </remarks>
 public enum BlockListScope
 {
     /// <summary>En curso hoy y los que están por empezar.</summary>
@@ -30,11 +23,6 @@ public enum BlockListScope
 /// <summary>
 /// Filtros de la lista de bloqueos manuales.
 /// </summary>
-/// <remarks>
-/// Record inmutable, igual que <c>BookingFilter</c>: la barra no guarda estado
-/// propio, emite un filtro nuevo con <c>with</c> y la página decide. Así el
-/// filtro que se ve en pantalla y el que se consultó son siempre el mismo.
-/// </remarks>
 public sealed record ManualBlockFilter
 {
     /// <summary>Texto libre: unidad, motivo o nota.</summary>

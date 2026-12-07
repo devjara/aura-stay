@@ -51,5 +51,6 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - [src/AuraStay.Web/Features/Restaurant/TableBookings/Services/TableBookingService.cs](../../src/AuraStay.Web/Features/Restaurant/TableBookings/Services/TableBookingService.cs)
 - [Modelo relacional](../../staydatabase.md)
 - [Historial de integración](../../frontendhandoff.md)
+- [Notas técnicas del código](../technical/modules/table-bookings.md)
 
 [Volver al índice](README.md)

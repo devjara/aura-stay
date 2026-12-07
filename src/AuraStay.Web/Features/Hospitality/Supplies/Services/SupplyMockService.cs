@@ -158,7 +158,6 @@ public sealed partial class SupplyMockService
                 _purchases.Add(new(Guid.NewGuid(), movement.Id, item.Id, movement.At, item.Name, item.Sku, item.Category, item.Unit, move.Amount, previous, item.UnitCost!.Value, payment, move.Reference));
             }
         }
-        // Compras históricas previas al saldo de apertura: no vuelven a sumar existencias.
         foreach (var (index, quantity, previous, payment, days) in new[] { (0, 5m, 260m, SupplyPayment.Transfer, 10), (4, 16m, 360m, SupplyPayment.Card, 20), (9, 10m, 210m, SupplyPayment.Cash, 35) })
         {
             var item = _items[index];

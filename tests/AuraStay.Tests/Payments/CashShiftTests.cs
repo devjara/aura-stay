@@ -12,7 +12,6 @@ public sealed class CashShiftTests
         var store = new CashShiftMockService();
         var snapshot = await store.GetSnapshotAsync(Session);
         var draft = await store.CreateDraftAsync(kind);
-        // 4150: el fondo más cobros, menos reembolsos y las dos salidas.
         draft.Denominations.Single(x => x.Value == 1000).Quantity = 2;
         draft.Denominations.Single(x => x.Value == 500).Quantity = 4;
         draft.Denominations.Single(x => x.Value == 100).Quantity = 1;

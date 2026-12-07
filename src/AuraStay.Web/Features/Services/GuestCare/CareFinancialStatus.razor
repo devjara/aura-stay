@@ -1,18 +1,11 @@
-@* Lo que diga esta etiqueta tiene que estar escrito en la base, no supuesto. *@
 <span class="badge bg-@Color-transparent" title="@Hint">@Label</span>
 
 @code {
     [Parameter, EditorRequired] public CareOrderRow Order { get; set; } = default!;
 
-    // `ChargeReference` y `PaymentId` los escribe la entrega, en la misma
-    // transacción que mueve el folio. Son la prueba: sin ellos la etiqueta
-    // habla de lo que va a pasar, nunca de lo que pasó.
     private bool Charged => Order.ChargeReference is not null;
     private bool Collected => Order.PaymentId is not null;
 
-    // Una entrega anulada conserva su `ChargeReference` y su `PaymentId`: el
-    // cargo y el cobro existieron. Por eso va primero, antes de que las ramas
-    // de abajo la lean como cargada o cobrada.
     private bool Reversed => Order.State == CareState.Reversed;
 
     private string Label => Reversed ? (Order.RefundPaymentId is not null ? "Anulado · Reembolsado" : "Anulado · Cargo retirado")

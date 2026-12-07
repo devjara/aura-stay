@@ -1,9 +1,5 @@
 @using AuraStay.Web.Common.Domain
 
-@* Modo tabla: la bandeja como lista, para repasar y contestar.
-
-   Presentacional: no habla con el servicio, solo avisa hacia arriba. *@
-
 <div class="card custom-card">
     <div class="card-header justify-content-between">
         <div class="card-title">
@@ -52,9 +48,6 @@
                                             <i class="@EventTypeText.Icon(row.EventType) me-1"></i>@EventTypeText.Label(row.EventType)
                                         </span>
 
-                                        @* Solo cuando reserva la fecha en
-                                           exclusiva: es lo que explica por qué
-                                           otra boda no cabe ese día. *@
                                         @if (row.BlocksWeddingDate)
                                         {
                                             <span class="badge bg-light text-muted fw-normal"
@@ -116,11 +109,6 @@
                                     </span>
                                 </td>
 
-                                @* Cuatro acciones —detalle, avance, invitados y
-                                   editar—, así que van al menú de tres puntos
-                                   de `RowActions`, cada una con su icono y su
-                                   color. Sin avance posible quedan tres y salen
-                                   como botones. *@
                                 <td class="text-end">
                                     <RowActions MenuLabel="@($"Acciones de {row.Title}")" Actions="@([
                                         new("Ver detalle", "ti ti-eye", ActionTone.View, () => OnOpen.InvokeAsync(row), AriaLabel: $"Ver detalle de {row.Title}"),
@@ -148,10 +136,6 @@
     /// <summary>
     /// Filas por página.
     /// </summary>
-    /// <remarks>
-    /// Menos que en otras tablas a propósito: cada fila lleva tres líneas de
-    /// contacto, así que diez ocupan lo que veinte en una lista normal.
-    /// </remarks>
     private const int PageSize = 8;
 
     [Parameter, EditorRequired]
@@ -180,11 +164,6 @@
     /// <summary>
     /// El siguiente paso natural del embudo.
     /// </summary>
-    /// <remarks>
-    /// Confirmada y Descartada son finales: desde ahí se cambia por el
-    /// detalle, a propósito, para que no se deshaga una confirmación de un
-    /// clic sin querer.
-    /// </remarks>
     private static InquiryStatus? NextStatus(InquiryStatus status) => status switch
     {
         InquiryStatus.New => InquiryStatus.InReview,
@@ -198,12 +177,6 @@
     /// <summary>
     /// Vuelve a cortar la lista cada vez que llegan filas nuevas.
     /// </summary>
-    /// <remarks>
-    /// <see cref="PageSlice{T}.Of"/> recorta la página al total, así que
-    /// filtrar estando en la página 4 deja en la 1 en vez de en una página
-    /// vacía. El número se guarda recortado para que el paginador y la tabla
-    /// digan lo mismo.
-    /// </remarks>
     protected override void OnParametersSet()
     {
         _slice = PageSlice<InquiryRow>.Of(Rows, _page, PageSize);

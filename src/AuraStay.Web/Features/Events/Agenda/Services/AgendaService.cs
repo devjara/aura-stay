@@ -8,26 +8,6 @@ namespace AuraStay.Web.Features.Events.Agenda.Services;
 /// <summary>
 /// La agenda pública del resort, contra SQL Server.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>El aislamiento no está aquí.</b> <c>events.ResortActivities</c> lleva
-/// filtro global por propiedad en <see cref="AppDbContext"/>, así que ninguna
-/// lectura de este archivo nombra <c>PropertyId</c>. Al escribir sí hace
-/// falta, y sale de <see cref="ITenantContext"/>.
-/// </para>
-/// <para>
-/// <b>Nace contra la base y no contra un mock.</b> La tabla existe con todas
-/// sus columnas —título, fecha, horas, ubicación, cupo y publicada— desde la
-/// migración inicial, así que montar un almacén en memoria sería inventar una
-/// copia paralela de algo que ya está guardado, y luego migrarla.
-/// </para>
-/// <para>
-/// <b>Solo la agenda pública.</b> Las bodas y los eventos privados viven en
-/// <c>events.PrivateEventInquiries</c>, que es una bandeja de solicitudes con
-/// cliente, presupuesto y seguimiento. Aquí no se mezclan: lo de esta tabla
-/// es lo que el huésped ve publicado.
-/// </para>
-/// </remarks>
 public sealed class AgendaService
 {
     private readonly AppDbContext _db;
@@ -44,16 +24,9 @@ public sealed class AgendaService
     /// <summary>El día de hoy, fijado al construir el servicio.</summary>
     public DateOnly Today { get; } = DateOnly.FromDateTime(DateTime.Today);
 
-    // ───────────────────────── Lecturas ─────────────────────────
-
     /// <summary>
     /// Toda la agenda, en orden de calendario.
     /// </summary>
-    /// <remarks>
-    /// Sin filtro y sin paginar: la pantalla necesita el conjunto entero para
-    /// la tira de indicadores y para poder saltar a cualquier semana sin
-    /// volver a consultar. Son decenas de filas por mes.
-    /// </remarks>
     public async Task<IReadOnlyList<ActivityRow>> AllAsync(CancellationToken ct = default) =>
         await _db.ResortActivities
             .AsNoTracking()
@@ -75,11 +48,6 @@ public sealed class AgendaService
     /// <summary>
     /// Las ubicaciones ya usadas, para el desplegable y las sugerencias.
     /// </summary>
-    /// <remarks>
-    /// Salen de los datos y no de una lista fija: el resort abre sitios
-    /// nuevos, y una lista escrita a mano empieza a mentir el día que alguien
-    /// programa algo en un lugar que no está en ella.
-    /// </remarks>
     public async Task<IReadOnlyList<string>> LocationsAsync(CancellationToken ct = default) =>
         await _db.ResortActivities
             .AsNoTracking()
@@ -89,17 +57,9 @@ public sealed class AgendaService
             .OrderBy(x => x)
             .ToListAsync(ct);
 
-    // ───────────────────────── Escrituras ─────────────────────────
-
     /// <summary>
     /// Guarda la actividad. Devuelve el error, o <c>null</c> si fue bien.
     /// </summary>
-    /// <remarks>
-    /// Al crear puede dar de alta varias de golpe: una por cada día marcado
-    /// en «repetir». Al editar se ignora la repetición, porque convertir una
-    /// actividad en siete al guardar un cambio de hora no es lo que nadie
-    /// espera de un botón que dice «Guardar cambios».
-    /// </remarks>
     public async Task<string?> SaveAsync(ActivityDraft draft, CancellationToken ct = default)
     {
         var title = (draft.Title ?? "").Trim();
@@ -164,12 +124,6 @@ public sealed class AgendaService
     /// <summary>
     /// Las fechas en las que se da de alta un alta nueva.
     /// </summary>
-    /// <remarks>
-    /// La de la propia actividad, más la de cada día marcado dentro de su
-    /// misma semana. El día propio se añade siempre y las fechas se
-    /// deduplican: marcar el día que ya tiene la actividad no debe crear dos
-    /// clases a la misma hora en el mismo sitio.
-    /// </remarks>
     public static IReadOnlyList<DateOnly> DatesFor(ActivityDraft draft)
     {
         var dates = new SortedSet<DateOnly> { draft.Date };
@@ -192,12 +146,6 @@ public sealed class AgendaService
     /// <summary>
     /// Copia la actividad al día siguiente, como borrador.
     /// </summary>
-    /// <remarks>
-    /// Sin publicar y un día después a propósito: duplicar sirve para repetir
-    /// una clase, y una copia publicada encima de la original dejaría dos
-    /// actividades idénticas a la vista del huésped hasta que alguien
-    /// corrigiera la fecha.
-    /// </remarks>
     public async Task<string?> DuplicateAsync(Guid id, CancellationToken ct = default)
     {
         var source = await _db.ResortActivities.AsNoTracking()
@@ -232,9 +180,6 @@ public sealed class AgendaService
         if (entity is null)
             return;
 
-        // Borrado físico: la tabla no tiene marca de borrado y una actividad
-        // no cuelga de nada —ni reservas, ni cobros—, así que no hay historial
-        // que preservar.
         _db.ResortActivities.Remove(entity);
 
         await _db.SaveChangesAsync(ct);
@@ -258,10 +203,6 @@ public sealed class AgendaService
     /// <summary>
     /// La propiedad en la que se escribe.
     /// </summary>
-    /// <remarks>
-    /// Un SuperAdmin no tiene propiedad activa, así que se toma la primera en
-    /// vez de inventar una.
-    /// </remarks>
     private async Task<Guid> PropertyIdAsync(CancellationToken ct)
     {
         if (_tenant.PropertyId is { } mine)

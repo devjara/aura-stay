@@ -17,27 +17,6 @@ namespace AuraStay.Web.Features.Restaurant.TableBookings.Services;
 /// <summary>
 /// Las reservas de mesa contra SQL Server.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Sustituye a <c>TableBookingMockService</c> con su misma API. Lee y escribe
-/// <c>restaurant.RestaurantReservations</c>; los restaurantes salen de
-/// <c>restaurant.Restaurants</c>, la misma tabla que edita la carta.
-/// </para>
-/// <para>
-/// <b>El aislamiento va por el restaurante.</b> Las reservas de mesa no llevan
-/// <c>PropertyId</c> (sección 8.3 de <c>staydatabase.md</c>): toda lectura se
-/// une a <c>Restaurants</c>, que sí tiene filtro por propiedad, y nunca se
-/// consulta la tabla suelta.
-/// </para>
-/// <para>
-/// <b>El cupo se comprueba dentro de una transacción serializable.</b> Dos
-/// hostess que reservan el último lugar del mismo turno a la vez no pueden
-/// pasar las dos: la segunda espera a la primera y ya ve el turno lleno.
-/// </para>
-/// <para>
-/// Leer pide <c>Restaurante · ver</c>; escribir, <c>Restaurante · editar</c>.
-/// </para>
-/// </remarks>
 public sealed class TableBookingService(
     IDbContextFactory<AppDbContext> factory,
     IBookingStore bookings,
@@ -55,8 +34,6 @@ public sealed class TableBookingService(
     /// servicio, para que una sesión abierta a medianoche no enseñe dos fechas.
     /// </summary>
     public DateOnly Today { get; } = DateOnly.FromDateTime(DateTime.Now);
-
-    // ─────────────────────────────── lectura ───────────────────────────────
 
     /// <summary>Los restaurantes activos: en uno apagado no se sienta a nadie.</summary>
     public async Task<IReadOnlyList<Venue>> VenuesAsync()
@@ -112,10 +89,6 @@ public sealed class TableBookingService(
     /// <summary>
     /// El cupo de cada horario de un restaurante en una fecha.
     /// </summary>
-    /// <param name="excluding">
-    /// La reserva que se está editando: subir un grupo de 4 a 5 no se compara
-    /// contra un cupo que ya incluye a esos 4.
-    /// </param>
     public async Task<IReadOnlyList<SlotCapacity>> SlotsAsync(Guid venueId, DateOnly date, Guid? excluding = null)
     {
         var venue = (await VenuesAsync()).FirstOrDefault(v => v.Id == venueId);
@@ -149,8 +122,6 @@ public sealed class TableBookingService(
         ];
     }
 
-    // ─────────────────────────────── escritura ──────────────────────────────
-
     /// <summary>Da de alta o actualiza una reserva. Devuelve el error, o <c>null</c>.</summary>
     public async Task<string?> SaveAsync(TableBooking booking)
     {
@@ -175,15 +146,11 @@ public sealed class TableBookingService(
         if (SlotPlan.For(venue, booking.Date).All(s => s.Slot != booking.Slot))
             return $"{venue.Name} no abre a las {booking.Slot:HH\\:mm} el {booking.Date:dd/MM}.";
 
-        // La estancia vinculada tiene que ser de esta propiedad: el filtro
-        // global de reservas lo garantiza al buscarla.
         if (booking.BookingId is { } stayId && !await db.Bookings.AnyAsync(b => b.Id == stayId))
             return "Esa estancia ya no está en Reservaciones.";
 
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
 
-        // El cupo solo se comprueba si la reserva va a ocupar mesa: cancelar
-        // una de un turno lleno tiene que poder guardarse.
         if (TableBookingRules.Occupies(booking.Status))
         {
             var taken = await db.RestaurantReservations
@@ -242,10 +209,6 @@ public sealed class TableBookingService(
     /// <summary>
     /// Mueve una reserva de estado desde los botones de un clic.
     /// </summary>
-    /// <remarks>
-    /// No comprueba cupo: sentar a quien ya estaba confirmado no añade
-    /// comensales, y cancelar solo libera.
-    /// </remarks>
     public async Task<string?> TransitionAsync(Guid id, TableStatus target)
     {
         if (await ActorAsync() is not { } actor)
@@ -266,8 +229,6 @@ public sealed class TableBookingService(
         await db.SaveChangesAsync();
         return null;
     }
-
-    // ─────────────────────────────── apoyo ───────────────────────────────
 
     /// <summary>
     /// Las reservas de mesa de un día en los restaurantes de la propiedad, con

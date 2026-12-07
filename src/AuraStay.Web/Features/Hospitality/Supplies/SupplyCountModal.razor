@@ -68,7 +68,6 @@
     private Task SaveAsync()
     {
         if (Busy || !CanEdit) return Task.CompletedTask;
-        // La conciliación final revela los faltantes para pedir su motivo sin sesgar la captura.
         if (Draft.Blind && Draft.AdjustmentCount > 0) { Draft.WasBlind = true; Draft.Blind = false; _blindReview = true; ShowAll(); return Task.CompletedTask; }
         if (Draft.Captured.Any(x => x.HasDifference && string.IsNullOrWhiteSpace(x.Reason))) ShowAll();
         return OnSave.InvokeAsync(Draft);

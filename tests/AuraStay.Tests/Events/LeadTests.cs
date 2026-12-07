@@ -10,12 +10,6 @@ namespace AuraStay.Tests.Events;
 /// qué cuentan los indicadores y qué dice el resumen que se le copia al
 /// cliente.
 /// </summary>
-/// <remarks>
-/// La regla de una boda confirmada por día no se prueba aquí porque no vive
-/// en este código: la impone un índice único filtrado de SQL Server
-/// (<c>UX_PrivateEventInquiries_OneWeddingPerDay</c>), y probarla de verdad
-/// pide una base, no un objeto en memoria.
-/// </remarks>
 public class LeadTests
 {
     private static readonly DateOnly Today = new(2026, 11, 28);
@@ -35,15 +29,9 @@ public class LeadTests
         new(Guid.NewGuid(), title, type, Today.AddDays(days), guests, client, email, phone,
             null, blocks, status, assignedTo, assignedName, DateTime.UtcNow);
 
-    // ───────────────── El filtro de estado ─────────────────
-
     /// <summary>
     /// «Abiertas» es Nuevas más En revisión, y nada más.
     /// </summary>
-    /// <remarks>
-    /// Es el valor con el que arranca la pantalla, así que si se colara una
-    /// confirmada o una descartada la bandeja mentiría nada más abrirla.
-    /// </remarks>
     [Theory]
     [InlineData(InquiryStatus.New, true)]
     [InlineData(InquiryStatus.InReview, true)]
@@ -71,12 +59,10 @@ public class LeadTests
         Assert.False(filter.HasAny);
     }
 
-    // ───────────────── El resto del filtro ─────────────────
-
     [Theory]
     [InlineData(LeadHorizon.Next30Days, 30, true)]
     [InlineData(LeadHorizon.Next30Days, 31, false)]
-    [InlineData(LeadHorizon.Next30Days, -1, false)]  // lo pasado no es «próximo»
+    [InlineData(LeadHorizon.Next30Days, -1, false)]
     [InlineData(LeadHorizon.Next90Days, 90, true)]
     [InlineData(LeadHorizon.Next90Days, 91, false)]
     [InlineData(LeadHorizon.All, -400, true)]
@@ -93,10 +79,8 @@ public class LeadTests
     {
         var filter = new LeadFilter { Status = StatusFilter.All, Horizon = LeadHorizon.ThisYear };
 
-        // 28 nov 2026 menos 60 días sigue cayendo en 2026.
         Assert.True(filter.Matches(Row(-60), Today));
 
-        // El año siguiente, no.
         Assert.False(filter.Matches(Row(400), Today));
     }
 
@@ -107,10 +91,10 @@ public class LeadTests
         var filter = (string needle) =>
             new LeadFilter { Status = StatusFilter.All, Search = needle }.Matches(row, Today);
 
-        Assert.True(filter("sofía"));          // título
-        Assert.True(filter("Rivera"));         // cliente
-        Assert.True(filter("ejemplo.com"));    // correo
-        Assert.True(filter("114 2208"));       // teléfono
+        Assert.True(filter("sofía"));
+        Assert.True(filter("Rivera"));
+        Assert.True(filter("ejemplo.com"));
+        Assert.True(filter("114 2208"));
         Assert.False(filter("corporativo"));
     }
 
@@ -142,25 +126,18 @@ public class LeadTests
         Assert.False(filter.Matches(corporate, Today));
     }
 
-    // ───────────────── Los indicadores ─────────────────
-
     /// <summary>
     /// Las fechas bloqueadas se cuentan sin repetir.
     /// </summary>
-    /// <remarks>
-    /// El indicador dice «fechas», no «bodas». Como la base no deja dos bodas
-    /// confirmadas el mismo día, contar filas daría el mismo número casi
-    /// siempre, y escondería el error el día que no lo diera.
-    /// </remarks>
     [Fact]
     public void Blocked_dates_count_days_and_not_rows()
     {
         IReadOnlyList<InquiryRow> all =
         [
             Row(10, status: InquiryStatus.Confirmed, blocks: true),
-            Row(10, status: InquiryStatus.InReview, blocks: true),   // no confirmada
+            Row(10, status: InquiryStatus.InReview, blocks: true),
             Row(20, status: InquiryStatus.Confirmed, blocks: true),
-            Row(30, status: InquiryStatus.Confirmed, blocks: false)  // no reserva el día
+            Row(30, status: InquiryStatus.Confirmed, blocks: false)
         ];
 
         Assert.Equal(2, LeadKpis.From(all, Today).WeddingDatesBlocked);
@@ -172,8 +149,8 @@ public class LeadTests
         IReadOnlyList<InquiryRow> all =
         [
             Row(5, status: InquiryStatus.Confirmed, guests: 60),
-            Row(-5, status: InquiryStatus.Confirmed, guests: 999),  // ya pasó
-            Row(0, status: InquiryStatus.Confirmed, guests: 12),    // hoy sí cuenta
+            Row(-5, status: InquiryStatus.Confirmed, guests: 999),
+            Row(0, status: InquiryStatus.Confirmed, guests: 12),
             Row(8, status: InquiryStatus.New, guests: 500)
         ];
 
@@ -190,10 +167,8 @@ public class LeadTests
         Assert.False(LeadKpis.From([Row(status: InquiryStatus.Confirmed)], Today).NeedsAttention);
     }
 
-    // ───────────────── Lo que se pinta en cada fila ─────────────────
-
     [Theory]
-    [InlineData(20, false)]  // justo en el umbral todavía no es grupo
+    [InlineData(20, false)]
     [InlineData(21, true)]
     public void Group_starts_above_the_threshold(int guests, bool expected)
     {
@@ -214,7 +189,7 @@ public class LeadTests
     [Theory]
     [InlineData("Valeria Sosa", "VS")]
     [InlineData("Recepción", "R")]
-    [InlineData("Ana María Ruiz", "AR")]  // primera y última, no la de en medio
+    [InlineData("Ana María Ruiz", "AR")]
     public void Coordinator_initials_take_the_first_and_last_name(string name, string expected)
     {
         Assert.Equal(
@@ -231,27 +206,13 @@ public class LeadTests
         Assert.Equal(expected, Row(client: name).ClientInitials);
     }
 
-    // ───────────────── El enlace de WhatsApp ─────────────────
-
     /// <summary>
     /// Un número internacional conserva su propia lada.
     /// </summary>
-    /// <remarks>
-    /// <b>Esta es la prueba del fallo que destapó la pasada de navegador.</b>
-    /// El teléfono de una solicitud se guarda como texto y sin columna de
-    /// país, así que pasarlo por el sanitizador a secas le aplicaba México:
-    /// el «+39 348 221 7745» de una clienta italiana salía como
-    /// <c>wa.me/523934822177</c> —recortado a diez dígitos y con un «52»
-    /// delante—, un número mexicano verosímil y de otra persona.
-    ///
-    /// Ni el compilador ni las pruebas lo veían porque el cálculo estaba
-    /// escrito dentro del <c>.razor</c>, donde no llegaba ninguna. Por eso
-    /// vive ahora en el modelo.
-    /// </remarks>
     [Theory]
-    [InlineData("+39 348 221 7745", "393482217745")]   // Italia
-    [InlineData("+1 305 555 0123", "13055550123")]     // Estados Unidos
-    [InlineData("+52 55 2240 7781", "525522407781")]   // México, ya internacional
+    [InlineData("+39 348 221 7745", "393482217745")]
+    [InlineData("+1 305 555 0123", "13055550123")]
+    [InlineData("+52 55 2240 7781", "525522407781")]
     public void A_phone_with_a_plus_keeps_its_own_dial_code(string phone, string expected)
     {
         Assert.Equal(expected, Row(phone: phone).WhatsAppDigits);
@@ -269,10 +230,10 @@ public class LeadTests
     /// un desconocido.
     /// </summary>
     [Theory]
-    [InlineData(null)]           // no dejó teléfono
+    [InlineData(null)]
     [InlineData("")]
-    [InlineData("+39 348")]      // a medio teclear
-    [InlineData("12345")]        // demasiado corto para nada
+    [InlineData("+39 348")]
+    [InlineData("12345")]
     public void An_unusable_phone_produces_no_link(string? phone)
     {
         var row = Row(phone: phone);
@@ -284,13 +245,6 @@ public class LeadTests
     /// <summary>
     /// Las dos iniciales son de personas distintas, y eso es el punto.
     /// </summary>
-    /// <remarks>
-    /// Esta prueba existe por un fallo concreto: el avatar del contacto en el
-    /// modal de detalle usaba <c>Initials</c> —que era la del coordinador— y
-    /// «Fernanda Caballero» salía con la «R» de Recepción. Compilaba y las
-    /// pruebas seguían verdes, porque la que había probaba exactamente lo que
-    /// la propiedad hacía; lo que faltaba era una que las separase.
-    /// </remarks>
     [Fact]
     public void Client_and_coordinator_initials_are_not_confused()
     {
@@ -312,8 +266,6 @@ public class LeadTests
         Assert.Equal("Sin asignar", row.CoordinatorLabel);
     }
 
-    // ───────────────── El choque de bodas ─────────────────
-
     [Fact]
     public void The_clash_message_names_the_wedding_that_took_the_date()
     {
@@ -324,8 +276,6 @@ public class LeadTests
             + "Solo se permite una boda confirmada por día.",
             clash.Message);
     }
-
-    // ───────────────── El resumen que se copia ─────────────────
 
     [Fact]
     public void The_summary_greets_by_first_name_and_states_the_booking()

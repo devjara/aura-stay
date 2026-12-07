@@ -8,22 +8,8 @@
 @inject LuggageService Store
 @inject IJSRuntime Js
 
-@*
-    Guardaequipaje NFC/QR.
-
-    La página es lo único que habla con el servicio: los componentes reciben
-    datos y emiten intenciones. Es el reparto del resto del panel, y es lo que
-    permite que la tira de bodegas y la tabla digan lo mismo sin repetir
-    lógica.
-
-    El reloj se lee una vez por recarga y se reparte. Si cada fila mirara el
-    reloj por su cuenta, dos filas de la misma tabla podrían decir «hace 2h
-    15m» y «hace 2h 16m» del mismo folio.
-*@
-
 <PageTitle>Guardaequipaje NFC/QR · AuraStay</PageTitle>
 
-<!-- Cabecera -->
 <div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb">
     <div>
         <h1 class="page-title fw-medium fs-18 mb-1">Guardaequipaje NFC/QR</h1>
@@ -55,10 +41,6 @@
     </div>
 </div>
 
-@* El aviso decía que esto vivía en memoria y que los cambios se perdían al
-   recargar. Ya no es cierto, y un aviso caducado es peor que ninguno: hace
-   dudar de datos que sí están guardados. Ahora dice lo contrario, que es lo
-   que quien la enseñe necesita saber antes de dar de alta un resguardo. *@
 @if (_showStorageNotice)
 {
     <div class="alert alert-success alert-dismissible fade show py-2 fs-12" role="alert">
@@ -182,9 +164,6 @@ else
         _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId);
         _racks = await Store.RacksAsync();
 
-        // Las estancias del desplegable son de mentira igual que el resto:
-        // sin tabla de equipaje no hay FK que respetar, y traerlas del mock de
-        // Reservaciones ataría esta pantalla a otra que todavía se mueve.
         _stays =
         [
             new("AUR-2026-0092", "Noa Medina", "Suite Poniente", "+52 81 2200 1133"),
@@ -199,14 +178,6 @@ else
     /// <summary>
     /// Vuelve a pedirlo todo: lista, indicadores, bodegas y pool.
     /// </summary>
-    /// <remarks>
-    /// Junto y no por partes, al revés que en Reservas de mesa. Allí los
-    /// indicadores hablaban del día y el buscador no los tocaba; aquí
-    /// <b>cada escaneo mueve los cuatro a la vez</b>: verificar una pieza baja
-    /// los bultos en resguardo, puede cerrar el folio, libera tags y vacía un
-    /// hueco del rack. Refrescarlos por separado dejaría medio segundo en el
-    /// que el pool y la fila que acaba de cambiar se contradicen.
-    /// </remarks>
     private async Task ReloadAsync()
     {
         _now = Store.Now;
@@ -222,22 +193,12 @@ else
     /// <summary>
     /// Arma los tags que ofrece el desplegable de simulación.
     /// </summary>
-    /// <remarks>
-    /// Uno en resguardo y uno libre, como pide el flujo de demostración: el
-    /// primero abre su folio para entregarlo y el segundo ofrece empezar uno
-    /// nuevo. Se recalculan en cada recarga porque un tag que ya se liberó
-    /// dejaría el menú ofreciendo un atajo que no lleva a ninguna parte.
-    /// </remarks>
     private async Task BuildSamplesAsync()
     {
         var samples = new List<HardwareBar.SampleTag>(3);
 
         var active = _tickets.FirstOrDefault(t => !t.IsDelivered);
 
-        // Si el filtro activo esconde todos los folios abiertos, se busca uno
-        // por el pool. Un solo tag y no todos los tomados: antes esto iba en
-        // un `Select` sobre el pool, que contra la base serían tantas
-        // consultas como tags ocupados para quedarse con la primera.
         if (active is null && _tagPool.FirstOrDefault(s => !s.IsFree) is { } taken)
             active = await Store.TicketByTagAsync(taken.Code);
 
@@ -259,16 +220,8 @@ else
     }
 
     /// <summary>Una bodega de la tira pidió filtrar por ella.</summary>
-    /// <remarks>
-    /// Pasa por el mismo <c>_filter</c> que el desplegable de la barra, no por
-    /// un estado aparte: dos sitios para decir «solo el Rack A» acabarían
-    /// discrepando, y la tabla enseñaría lo que dice uno mientras la tarjeta
-    /// se queda resaltada por el otro.
-    /// </remarks>
     private Task OnRackSelected(Guid? rackId) =>
         OnFilterChanged(_filter with { RackId = rackId });
-
-    // ─────────────────────────────── hardware ────────────────────────────────
 
     private async Task ToggleNfcAsync()
     {
@@ -289,12 +242,6 @@ else
     /// <summary>
     /// Llegó una lectura por la consola del mostrador.
     /// </summary>
-    /// <remarks>
-    /// Es el atajo que convierte el lector en navegación: con la maleta en la
-    /// mano se acerca el tag y la pantalla abre sola lo que toca, sin buscar
-    /// el folio a mano. Un tag en resguardo abre su entrega; uno libre ofrece
-    /// dar de alta; uno que no existe lo dice en vez de no hacer nada.
-    /// </remarks>
     private async Task OnConsoleRead(string tag)
     {
         var code = tag.Trim().ToUpperInvariant();
@@ -331,8 +278,6 @@ else
         await ReloadAsync();
     }
 
-    // ──────────────────────────────── modales ────────────────────────────────
-
     private async Task OpenTagPool()
     {
         _tagPool = await Store.TagPoolAsync();
@@ -363,9 +308,6 @@ else
             $"Resguardo {saved?.Code ?? ""} de {draft.GuestName}: {draft.PieceCount} piezas en {Store.RackName(draft.RackId)}.",
             "success", "ti ti-circle-check");
 
-        // Si lo guardado no entra en el filtro activo, se dice. Dar de alta un
-        // folio con el filtro en «Entregados» y no verlo aparecer se lee como
-        // que el alta falló, y el siguiente paso es volver a crearlo.
         if (saved is null)
             _banner = _banner with
             {
@@ -381,11 +323,6 @@ else
     /// <summary>
     /// Verifica una pieza del folio abierto y repinta lo que cambió.
     /// </summary>
-    /// <remarks>
-    /// Devuelve la pieza para que el modal distinga «no es de este folio» de
-    /// «ya estaba verificada», que son dos avisos distintos para quien tiene
-    /// la maleta en la mano.
-    /// </remarks>
     private async Task<StoragePiece?> VerifyPieceAsync(string tag)
     {
         if (_handover is not { } ticket)
@@ -414,28 +351,12 @@ else
     /// <summary>
     /// Vuelve a leer el folio abierto y recalcula el resto de la pantalla.
     /// </summary>
-    /// <remarks>
-    /// El modal recibe el folio por parámetro, y los <c>record</c> son
-    /// inmutables: sin volver a leerlo del servicio, el checklist seguiría
-    /// pintando la copia de antes del escaneo.
-    ///
-    /// Antes la recarga del resto de la pantalla se lanzaba suelta con un
-    /// <c>_ = InvokeAsync(…)</c>, que con el mock daba igual porque todo era
-    /// inmediato. Contra la base no: dejaría la lista y el pool repintándose
-    /// mientras el siguiente escaneo ya está escribiendo, y un fallo de esa
-    /// tarea no tendría quién lo recogiera. Ahora se espera.
-    /// </remarks>
     private async Task RefreshHandoverAsync(Guid ticketId)
     {
         _handover = await Store.TicketAsync(ticketId);
 
         await ReloadAsync();
 
-        // Hace falta, y cuesta encontrar por qué: el modal llama a verificar
-        // por un `Func`, no por un `EventCallback`, así que Blazor repinta el
-        // hijo y NO este componente. Sin esto, la pieza se guarda en la base
-        // y el checklist se queda en 0/2 —y el siguiente escaneo vuelve a
-        // elegir la misma pieza y avisa de que «ya estaba verificada»—.
         StateHasChanged();
     }
 
@@ -470,8 +391,6 @@ else
         return null;
     }
 
-    // ─────────────────────────────── comprobante ─────────────────────────────
-
     private async Task ShareAsync(StorageTicket ticket)
     {
         var copied = await Js.InvokeAsync<bool>("auraStayCopyText", Receipt(ticket));
@@ -488,11 +407,6 @@ else
     /// <summary>
     /// El texto que se pega en WhatsApp.
     /// </summary>
-    /// <remarks>
-    /// Lleva los tags uno a uno a propósito: es lo que el huésped enseña si
-    /// manda a un tercero a recoger, y un «6 piezas» sin desglose no sirve
-    /// para comprobar nada en el mostrador.
-    /// </remarks>
     private string Receipt(StorageTicket ticket)
     {
         var lines = new List<string>

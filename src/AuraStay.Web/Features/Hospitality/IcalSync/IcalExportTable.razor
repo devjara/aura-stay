@@ -1,10 +1,3 @@
-@* Pestaña 2 · Enlaces de exportación (AuraStay → OTAs).
-
-   Una fila por unidad, no por feed: el enlace que se publica es el mismo que
-   se pega en Booking, en Airbnb y en quien venga después, así que atarlo a
-   una plataforma obligaría a dar de alta una importación solo para poder
-   exportar. *@
-
 <div class="card custom-card">
     <div class="card-header">
         <div class="card-title">Enlaces de exportación</div>
@@ -76,9 +69,6 @@
                                 </td>
 
                                 <td class="text-end">
-                                    @* Al copiar, el botón pasa a verde con una
-                                       palomita: es la única señal de que el
-                                       portapapeles ya tiene el enlace. *@
                                     <RowActions MenuLabel="@($"Acciones de {unit.UnitName}")" Actions="@([
                                         Copied == unit.UnitId
                                             ? new("Copiado", "ti ti-check", ActionTone.Positive, () => OnCopy.InvokeAsync(unit), AriaLabel: $"Enlace de {unit.UnitName} copiado")

@@ -46,14 +46,9 @@
     private void Add(CareCatalogItem item) => Draft.Quantities[item.Key] = Math.Min(20, Draft.Quantities.GetValueOrDefault(item.Key) + 1);
     private void SetQuantity(string key, string? value) { if (int.TryParse(value, out var count)) Draft.Quantities[key] = Math.Clamp(count, 1, 20); }
 
-    // Los pedidos dependen de que la estancia siga en casa, no del PIN: una
-    // salida vencida sin check-out todavía puede pedir por teléfono.
     private InHouseStay[] InHouse => [.. Stays.Where(x => x.CheckedIn)];
     private InHouseStay? CurrentStay => InHouse.FirstOrDefault(x => x.Id == Draft.StayId);
 
-    // Entrega programada: día con el Flatpickr del tema, como el resto del
-    // panel, y hora con el selector del navegador (ActivityModal hace igual).
-    // El calendario solo deja elegir entre hoy y el día de salida.
     private DateOnly? _date;
     private TimeOnly _time = new(12, 0);
     private Guid _optionsFor;
@@ -91,6 +86,5 @@
         Compose();
     }
 
-    // La regla (después de ahora y antes del check-out) la decide el servicio.
     private void Compose() => Draft.ScheduledAt = _date?.ToDateTime(_time);
 }

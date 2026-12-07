@@ -16,11 +16,6 @@ namespace AuraStay.Tests.Common;
 /// Las dos piezas de Identity que son nuestras: los claims de la sesión y la
 /// rotación del sello de seguridad.
 /// </summary>
-/// <remarks>
-/// Ninguna prueba abre una conexión. Los claims salen de un método puro, y el
-/// rastreador de cambios de EF Core funciona sin base de datos, así que la
-/// regla del interceptor se puede comprobar entera llamándolo a mano.
-/// </remarks>
 public class IdentitySessionTests
 {
     private static readonly Guid Hotel = new("0199c0de-0000-7000-8000-000000000001");
@@ -37,8 +32,6 @@ public class IdentitySessionTests
         SecurityStamp = "SELLO-INICIAL",
         ConcurrencyStamp = Guid.NewGuid().ToString()
     };
-
-    // ── Los claims del dominio ──
 
     [Fact]
     public void The_session_carries_name_role_and_property()
@@ -99,8 +92,6 @@ public class IdentitySessionTests
         Assert.Null(scope.PropertyId);
     }
 
-    // ── El sello de seguridad ──
-
     [Theory]
     [InlineData(nameof(User.IsActive))]
     [InlineData(nameof(User.Role))]
@@ -142,14 +133,6 @@ public class IdentitySessionTests
     /// <summary>
     /// El caso que hunde la versión ingenua de este interceptor.
     /// </summary>
-    /// <remarks>
-    /// El almacén de Identity actualiza con <c>Context.Update(user)</c>, que
-    /// marca la entidad <b>entera</b> como modificada. Mirando solo
-    /// <c>IsModified</c>, cada intento fallido de contraseña —que únicamente
-    /// incrementa el contador— parecería un cambio de rol, de propiedad y de
-    /// estado a la vez, y le cerraría al usuario sus otras sesiones por
-    /// equivocarse al teclear.
-    /// </remarks>
     [Fact]
     public void A_failed_attempt_does_NOT_close_the_other_sessions()
     {
@@ -157,8 +140,8 @@ public class IdentitySessionTests
         using var db = Base();
 
         db.Attach(user);
-        db.Update(user);                 // como hace el almacén de Identity
-        user.AccessFailedCount += 1;     // lo único que cambia de verdad
+        db.Update(user);
+        user.AccessFailedCount += 1;
 
         Assert.Equal(0, Interceptor().Rotate(db));
         Assert.Equal("SELLO-INICIAL", user.SecurityStamp);
@@ -201,13 +184,8 @@ public class IdentitySessionTests
         Assert.Equal(0, Interceptor().Rotate(null));
     }
 
-    // ── Andamios ──
-
     private static ClaimsPrincipal Principal(User user)
     {
-        // Se imita lo que monta la clase base de la fábrica: el identificador,
-        // el nombre de usuario (el correo) y el sello. Encima van los del
-        // dominio, que son los que se están probando.
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
@@ -228,8 +206,6 @@ public class IdentitySessionTests
     private static AppDbContext Base()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            // Cadena de conexión inerte: el rastreador de cambios no abre
-            // ninguna conexión, y estas pruebas no llaman a SaveChanges.
             .UseSqlServer("Server=no-se-usa;Database=no-se-usa;Trusted_Connection=True")
             .Options;
 

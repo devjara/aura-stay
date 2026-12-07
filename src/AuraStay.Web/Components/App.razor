@@ -10,8 +10,6 @@
 }
 
 <!DOCTYPE html>
-@* El menú arranca abierto: no se fija data-toggled aquí. NavMenu lo cierra solo
-   en pantallas < 992px durante el primer render. *@
 <html lang="es" @attributes="GetHtmlAttributes()" style="@GetStyles()">
 
 
@@ -24,11 +22,8 @@
     <ImportMap />
     <HeadOutlet @rendermode="PageRenderMode" />
 
-    <!-- TITLE -->
     <title>AuraStay · Panel operativo</title>
 
-    <!-- FAVICON -->
-    @* El logo cuadrado del negocio, si lo subió; si no, el de AuraStay. *@
     @if (brand.FaviconUrl is { } favicon)
     {
         <link rel="icon" href="@favicon" />
@@ -41,34 +36,25 @@
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["AuraStay.Web.styles.css"]" />
 
-    <!-- Style Css -->
     <link rel="stylesheet" href="@Assets["assets/css/styles.css"]" />
 
-    <!-- Icons Css -->
     <link rel="stylesheet" href="@Assets["assets/css/icons.css"]" />
     
-    <!-- node waves CSS -->
     <link rel="stylesheet" href="@Assets["assets/libs/node-waves/waves.min.css"]" />
     
-    <!-- Auto Complete CSS -->
     <link rel="stylesheet" href="@Assets["assets/libs/@tarekraafat/autocomplete.js/css/autoComplete.css"]" /> 
 
-    <!-- Flatpickr Css -->
     <link href="_content/FlatpickrBlazor/flatpickr.min.css" rel="stylesheet" />
     <link href="_content/FlatpickrBlazor/plugins/monthSelect/style.css" rel="stylesheet" />
 
-    <!-- ColorPicker CSS -->
     <link href="_content/BlazorColorPicker/colorpicker.css" rel="stylesheet" />
     <link href="_content/BlazorColorPicker/BlazorColorPicker.bundle.scp.css" rel="stylesheet" />
     
-    <!-- Simplebar Css -->
     <link rel="stylesheet" href="@Assets["assets/libs/simplebar/simplebar.min.css"]" />
 
 
-    <!-- Calendario oficial incluido en Vyzor -->
     <link href="_content/BlazorCalendar/BlazorCalendar.css" rel="stylesheet" />
 
-    <!-- Ajustes propios de AuraStay: va el último para ganar por orden -->
     <link rel="stylesheet" href="@Assets["assets/css/aurastay.css"]" />
 
 </head>
@@ -76,26 +62,19 @@
 <body>
     <Routes @rendermode="PageRenderMode" />
 
-    <!-- Bootstrap JS -->
     <script src="@Assets["assets/libs/bootstrap/js/bootstrap.bundle.min.js"]"></script>
 
-    <!-- AUTO COMPLETE JS -->
     <script src="@Assets["assets/libs/@tarekraafat/autocomplete.js/autoComplete.min.js"]"></script> 
 
-    <!-- Node Waves JS -->
     <script src="@Assets["assets/libs/node-waves/waves.min.js"]"></script>
 
-    <!-- Flatpickr Blazor JS -->
     <script src="_content/FlatpickrBlazor/flatpickr.min.js"></script>
     <script src="_content/FlatpickrBlazor/flatpickr.blazor.js"></script>
     <script src="_content/FlatpickrBlazor/plugins/monthSelect/index.js"></script>
-    <!-- Locale español del calendario: habilita Locale = "es" -->
     <script src="_content/FlatpickrBlazor/l10n/es.js"></script> 
     
-    <!-- Simplebar JS -->
     <script src="@Assets["assets/libs/simplebar/simplebar.min.js"]"></script>
 
-    <!-- CUSTOM JS -->
     <script src="@Assets["assets/js/custom.js"]"></script>
 
 
@@ -104,15 +83,9 @@
     <script src="js/javaScriptInterop.js"></script>
     <script src="js/resizeInterop.js"></script>
 
-    <!-- Impide teclear el signo en los campos numericos con min >= 0.
-         Va aqui, cargado una sola vez, porque escucha en `document`: no se
-         engancha a cada campo y por eso sobrevive a los re-renders de Blazor.
-         El recorte de verdad sigue estando en C#. -->
     <script src="js/number-guard.js"></script>
     <script src="js/app-tabs.js"></script>
 
-    <!-- Imprimir el recibo y bajar el corte en CSV. Solo toca el DOM y la
-         carpeta de descargas: no guarda nada, el servidor ya tiene la fila. -->
     <script src="js/export-print.js"></script>
 
     @code {
@@ -120,14 +93,6 @@
         /// Modo de render de la página: interactivo salvo en las rutas
         /// marcadas con <c>[ExcludeFromInteractiveRouting]</c>.
         /// </summary>
-        /// <remarks>
-        /// El login y el cierre de sesión tienen que correr en renderizado
-        /// estático porque escriben la cookie de autenticación, y una cookie
-        /// se escribe en la respuesta HTTP: dentro de un circuito interactivo
-        /// esa respuesta ya se envió y no hay dónde poner la cabecera.
-        ///
-        /// El resto de la aplicación no cambia: sigue siendo InteractiveServer.
-        /// </remarks>
         private Microsoft.AspNetCore.Components.IComponentRenderMode? PageRenderMode =>
             HttpContextAccessor.HttpContext?.AcceptsInteractiveRouting() == true
                 ? InteractiveServer
@@ -141,7 +106,7 @@
             if (!isStateInitialized)
             {
                 appState = stateService.GetAppState();
-                isStateInitialized = true; // Mark as initialized
+                isStateInitialized = true;
             }
         }
 
@@ -149,12 +114,6 @@
         /// La marca de la propiedad de la sesión: su color sustituye al
         /// primario de la plantilla.
         /// </summary>
-        /// <remarks>
-        /// Se pinta aquí, en el HTML que manda el servidor, y no después por
-        /// JavaScript: así no se ve un parpadeo del verde de AuraStay antes del
-        /// color del negocio. Sin sesión (login, portal del huésped) no hay
-        /// propiedad y queda el de AuraStay.
-        /// </remarks>
         private AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot brand =
             AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot.None;
 
@@ -163,8 +122,6 @@
             var user = HttpContextAccessor.HttpContext?.User;
             var propertyId = AuraStay.Web.Common.Persistence.SessionTenantContext.ReadScope(user).PropertyId;
 
-            // Sin sesión (login, portal, carta), la única propiedad activa de
-            // la instalación, si es una sola. Con varias, AuraStay.
             if (propertyId is null && user?.Identity?.IsAuthenticated != true)
                 propertyId = await Branding.InstallationPropertyAsync();
 
@@ -203,11 +160,6 @@
             return attributes;
         }
 
-        // AppState.LayoutStyles guarda la clave que usa el Switcher ("default-menu",
-        // "icon-overlay", ...), pero el CSS del tema espera los valores de
-        // data-vertical-style ("overlay", "closed", ...). Mismo mapeo que
-        // StateService.layoutStylesFn, para que el primer render SSR coincida con
-        // lo que el JS aplica después y no haya salto visual.
         private static string MapVerticalStyle(string? layoutStyle) => layoutStyle switch
         {
             "default-menu" or "icon-overlay" => "overlay",
@@ -222,15 +174,9 @@
         {
             var style = "";
 
-            // El primario es el del negocio, o el de AuraStay de la hoja de
-            // estilos. Ya no el que cada navegador eligiera en el panel de
-            // Vyzor: el color es de la marca, no de cada equipo.
             if (!string.IsNullOrEmpty(brand.PrimaryRgb))
                 style += $"--primary-rgb: {brand.PrimaryRgb}; ";
 
-            // Radio y tipografía del Centro de Marca. Solo se declaran: los
-            // estilos que los usen (var(--brand-radius), var(--brand-font-*))
-            // son los que deciden dónde se aplican.
             style += brand.CssVariables + " ";
 
             if (!string.IsNullOrEmpty(appState?.ThemeBackground))

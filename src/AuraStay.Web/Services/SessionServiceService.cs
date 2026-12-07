@@ -6,7 +6,6 @@ public class SessionService
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
     
-    // Constructor should have the same name as the class
     public SessionService(IHttpContextAccessor httpContextAccessor)
     {
         _httpContextAccessor = httpContextAccessor;
@@ -41,11 +40,9 @@ public class SessionService
     {
         var httpContext = _httpContextAccessor.HttpContext;
 
-        // Check if HttpContext or Session is null
         if (httpContext == null || httpContext.Session == null)
         {
-            // Handle the situation where HttpContext or Session is null
-            return Task.FromResult(new AppState()); // Or throw an exception, depending on your application's logic
+            return Task.FromResult(new AppState());
         }
 
         var session = httpContext.Session;
@@ -53,16 +50,14 @@ public class SessionService
 
         if (jsonState == null)
         {
-            return Task.FromResult(new AppState()); // Return default state if session data is not available
+            return Task.FromResult(new AppState());
         }
 
-        // Deserialize the state
         var appState = JsonSerializer.Deserialize<AppState>(jsonState);
 
-        // Check if deserialization succeeded and appState is not null
         if (appState == null)
         {
-            return Task.FromResult(new AppState()); // Return default state if deserialization failed
+            return Task.FromResult(new AppState());
         }
 
         return Task.FromResult(appState);
@@ -83,7 +78,7 @@ public class SessionService
     }
     public async Task<AppState?> GetInitalAppStateFromSession()
     {
-        await Task.Yield(); // This satisfies the async method requirement
+        await Task.Yield();
 
         var httpContext = _httpContextAccessor.HttpContext;
         if (httpContext == null)

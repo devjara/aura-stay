@@ -1,5 +1,3 @@
-@* Una fila por reserva, en el orden en que transcurre el servicio. *@
-
 <div class="card custom-card">
     <div class="card-header justify-content-between">
         <div class="card-title">
@@ -40,10 +38,6 @@
                             var venue = Venue(row.VenueId);
                             var period = venue is null ? null : SlotPlan.PeriodAt(venue, row.Slot);
 
-                            @* Las bajas se atenúan en vez de esconderse: el
-                               filtro ya decide si se ven, y una fila cancelada
-                               con el mismo peso visual que una confirmada hace
-                               que la hostess cuente mesas que no van a venir. *@
                             <tr @key="row.Id" class="@(row.IsActive ? "" : "opacity-50")">
 
                                 <td>
@@ -56,9 +50,6 @@
                                     }
                                     else
                                     {
-                                        @* El turno que cubría esta hora se
-                                           cambió después de reservar. La mesa
-                                           existe igual. *@
                                         <span class="badge bg-dark-transparent text-muted fs-10">
                                             Fuera de turno
                                         </span>
@@ -113,10 +104,6 @@
                                 <td>
                                     @if (row.HasDietaryNotes)
                                     {
-                                        @* Truncado con el texto entero en el
-                                           title: la columna no puede crecer y
-                                           una alergia cortada sin forma de
-                                           leerla completa es peor que útil. *@
                                         <span class="badge bg-warning-transparent text-warning text-truncate d-inline-block align-bottom"
                                               style="max-width: 13rem;"
                                               title="@row.DietaryNotes">
@@ -136,10 +123,6 @@
                                 </td>
 
                                 <td class="text-end">
-                                    @* Una mesa abierta suma cuatro acciones
-                                       —el siguiente paso, editar, no-show y
-                                       cancelar— y va al menú. Una cerrada solo
-                                       se edita. *@
                                     @if (CanEdit)
                                     {
                                     <RowActions MenuLabel="@($"Acciones de la mesa de {row.GuestName}")" Actions="@([
@@ -175,11 +158,6 @@
     /// <summary>
     /// Filas por página.
     /// </summary>
-    /// <remarks>
-    /// Doce y no diez como en la agenda del resort: una fila de mesa es de una
-    /// sola línea y el servicio de una cena cabe de una vez, que es lo que se
-    /// imprime y se lleva a la puerta.
-    /// </remarks>
     private const int PageSize = 12;
 
     [Parameter, EditorRequired]
@@ -204,13 +182,6 @@
     /// <summary>
     /// Vuelve a cortar la lista cada vez que llegan reservas nuevas.
     /// </summary>
-    /// <remarks>
-    /// <see cref="PageSlice{T}.Of"/> recorta la página al total, así que
-    /// filtrar por turno estando en la página 3 deja en la última que existe y
-    /// no en una tabla en blanco con el paginador diciendo que hay mesas. El
-    /// número se guarda ya recortado para que el paginador y la tabla no se
-    /// contradigan.
-    /// </remarks>
     protected override void OnParametersSet()
     {
         _slice = PageSlice<TableBooking>.Of(Bookings, _page, PageSize);
@@ -228,10 +199,6 @@
     /// <summary>
     /// El vacío por filtro y el vacío de verdad se dicen distinto.
     /// </summary>
-    /// <remarks>
-    /// «No hay reservas» con un filtro puesto es mentira y manda a la hostess a
-    /// buscar el fallo en la base.
-    /// </remarks>
     private string EmptyTitle => IsFiltered
         ? "Ninguna reserva con esos filtros"
         : "Ninguna reserva para este día";

@@ -76,21 +76,6 @@ public static class ServiceCatalogRules
 /// <summary>
 /// El catálogo propio de servicios contra SQL Server (<c>ops.ServiceCatalogItems</c>).
 /// </summary>
-/// <remarks>
-/// <para>
-/// Spa, asistencia y mantenimiento: lo que el huésped pide desde el portal o
-/// recepción levanta por teléfono. Los alimentos siguen saliendo de la carta.
-/// </para>
-/// <para>
-/// <b>Permisos en el servidor.</b> Verlo pide <c>Reservaciones · ver</c>, el
-/// mismo de Atención al huésped. Cambiarlo pide <c>Tarifas · editar</c>,
-/// porque son precios y los fija quien fija los de los extras.
-/// </para>
-/// <para>
-/// Cambiar un precio no toca pedidos ya hechos: cada línea guarda copia del
-/// nombre y del precio del momento.
-/// </para>
-/// </remarks>
 public sealed class ServiceCatalogService(
     IDbContextFactory<AppDbContext> factory,
     ITenantContext tenant,
@@ -121,11 +106,6 @@ public sealed class ServiceCatalogService(
     /// <summary>
     /// Los servicios activos de una propiedad concreta, sin pedir permisos.
     /// </summary>
-    /// <remarks>
-    /// Lo usa el portal del huésped, que no tiene sesión del personal: la
-    /// propiedad es explícita y la consulta ignora el filtro global.
-    /// <b>Solo lectura</b>, y solo lo activo.
-    /// </remarks>
     public static async Task<IReadOnlyList<ServiceItem>> ActiveForAsync(IDbContextFactory<AppDbContext> factory, Guid propertyId)
     {
         await using var db = await factory.CreateDbContextAsync();
@@ -226,8 +206,6 @@ public sealed class ServiceCatalogService(
 
         return await SaveChangesAsync(db, null);
     }
-
-    // ───────────────────────── apoyo ─────────────────────────
 
     private static async Task<string?> SaveChangesAsync(AppDbContext db, string? duplicateMessage)
     {

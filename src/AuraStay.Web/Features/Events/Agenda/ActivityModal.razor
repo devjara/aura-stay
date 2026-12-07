@@ -2,18 +2,6 @@
 @using FlatpickrBlazor.Components
 @using AuraStay.Web.Common.Ui
 
-@*
-    Alta y edición de una actividad de la agenda.
-
-    Mismo patrón de overlay que el resto de la app: clases de Bootstrap
-    movidas desde C# y OverlayAnimator secuenciando las fases.
-
-    La fecha usa el Flatpickr del tema, como el resto del panel. Las horas van
-    con el selector del navegador, igual que en Reservaciones y en Propiedad:
-    es un reloj, no un calendario, y cambiarlo aquí dejaría esta vista
-    distinta de las otras tres.
-*@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -73,11 +61,6 @@
                         <div class="col-12">
                             <label class="form-label fs-12" for="ac-location">Ubicación</label>
 
-                            @* Lista de sugerencias y no un desplegable
-                               cerrado: las ubicaciones salen de lo que ya se
-                               usó, y un sitio nuevo tiene que poder
-                               escribirse sin pasar por una pantalla de
-                               catálogo que no existe. *@
                             <input id="ac-location" type="text" class="form-control"
                                    list="ac-locations" placeholder="Terraza Océano" maxlength="120"
                                    value="@_location" @oninput="OnLocationInput" />
@@ -126,9 +109,6 @@
                             </div>
                         </div>
 
-                        @* Solo al crear. Al editar convertiría una actividad
-                           en siete al guardar un cambio de hora, que no es lo
-                           que nadie espera de «Guardar cambios». *@
                         @if (!IsEditing)
                         {
                             <div class="col-12 border-top pt-3">
@@ -332,19 +312,11 @@
 
         _date = DateOnly.FromDateTime(dates[0].Date);
 
-        // El día propio no se marca como repetición: ya va incluido. Si la
-        // fecha cambia a un día que estaba marcado, se desmarca para no
-        // contarlo dos veces en «Crear N actividades».
         _days.Remove(_date.DayOfWeek);
 
-        // OnChange es un Action, no un EventCallback: hay que volver al
-        // contexto del circuito a mano para redibujar.
         _ = InvokeAsync(StateHasChanged);
     }
 
-    // Como métodos y no como lambdas en el atributo: el texto vacío al que
-    // caen se escribe "" en C#, y dentro de un atributo Razor delimitado por
-    // comillas eso no hay forma de escribirlo sin pelearse con el escapado.
     private void OnTitleInput(ChangeEventArgs e) => _title = Text(e);
 
     private void OnLocationInput(ChangeEventArgs e) => _location = Text(e);
@@ -371,8 +343,6 @@
     {
         _freeAccess = e.Value is true;
 
-        // Marcar «acceso libre» limpia el cupo: dejarlo escrito debajo de un
-        // campo deshabilitado haría dudar de cuál de los dos manda.
         if (_freeAccess)
             _capacity = null;
     }

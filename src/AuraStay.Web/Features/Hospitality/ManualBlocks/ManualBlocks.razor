@@ -2,22 +2,8 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
 @inject ManualBlockService Store
 
-@*
-    Vista de Bloqueos manuales (Features/Hospitality/ManualBlocks).
-
-    Es la cara de tabla de lo que el tape chart enseña en forma de cinta: los
-    mismos bloqueos, leídos del mismo dueño (AvailabilityService, contra
-    core.ManualBlocks). Aquí se
-    busca, se filtra por motivo y se mide el inventario perdido; allí se ve
-    cómo queda el calendario. Ninguna de las dos guarda una copia.
-
-    Igual que en Reservaciones, esta página es el único punto que habla con el
-    servicio y los hijos son presentacionales.
-*@
-
 <PageTitle>Bloqueos manuales · AuraStay</PageTitle>
 
-<!-- Start::page-header -->
 <div class="page-header-breadcrumb mb-3">
     <div class="d-flex align-center justify-content-between flex-wrap gap-2">
         <div>
@@ -41,7 +27,6 @@
         </div>
     </div>
 </div>
-<!-- End::page-header -->
 
 @if (_banner is { } banner)
 {
@@ -77,9 +62,6 @@ else
                       OnRelease="ReleaseAsync" />
 }
 
-@*
-    El mismo modal del calendario, en alta y en edición. Editing null = alta.
-*@
 <QuickBlockModal IsOpen="_showModal"
                  Units="Store.Units"
                  Editing="_editing"
@@ -91,7 +73,6 @@ else
     /// <summary>Se ignora: el servidor firma con el usuario de la sesión.</summary>
     private const string CurrentStaff = "";
 
-    // Solo para no ofrecer lo que va a fallar: el servidor lo vuelve a comprobar.
     private bool _canEdit;
 
     private ManualBlockFilter _filter = new();
@@ -130,8 +111,6 @@ else
 
         _blocks = await Store.QueryAsync(_filter);
 
-        // Los KPIs se piden al servicio y no se calculan sobre _blocks: tienen
-        // que hablar del total, no de lo que el filtro deja ver.
         _kpis = Store.CalculateKpis();
 
         _countCaption = BuildCaption();
@@ -161,8 +140,6 @@ else
         await ReloadAsync();
     }
 
-    // ── Modal ──
-
     /// <summary>Por qué este bloqueo no se toca desde aquí, o <c>null</c>.</summary>
     private string? Unmanageable(ManualBlock block) =>
         !_canEdit ? AvailabilityService.NoEditMessage
@@ -191,28 +168,12 @@ else
     /// Cierra el modal pero <b>no</b> suelta el bloqueo que se estaba
     /// editando.
     /// </summary>
-    /// <remarks>
-    /// El título y el botón del modal se leen del parámetro <c>Editing</c>, y
-    /// el modal sigue pintándose durante la animación de salida. Si se
-    /// anulara aquí, el encabezado cambiaría de "Editar bloqueo" a "Nuevo
-    /// bloqueo" a mitad del cierre, a la vista. Se suelta al abrir el
-    /// siguiente, que es cuando ya no estorba.
-    /// </remarks>
     private void CloseModal() => _showModal = false;
-
-    // ── Comandos ──
 
     /// <summary>
     /// Alta o edición según traiga <c>EditingId</c>. Devuelve los conflictos
     /// si no se pudo; lista vacía = hecho y la página cierra y recarga.
     /// </summary>
-    /// <remarks>
-    /// Llama a <c>StateHasChanged</c> a mano por lo mismo que el calendario:
-    /// <c>OnSubmit</c> es un <c>Func&lt;,&gt;</c> —hace falta para devolver
-    /// los conflictos, y un <c>EventCallback</c> no devuelve nada—, así que
-    /// Blazor no re-renderiza al volver y el modal se quedaría abierto con la
-    /// tabla sin actualizar aunque el bloqueo ya estuviera guardado.
-    /// </remarks>
     private async Task<IReadOnlyList<string>> SubmitBlockAsync(QuickBlockModal.BlockRequest request)
     {
         var result = request.EditingId is { } id

@@ -1,16 +1,5 @@
 @using AuraStay.Web.Common.Ui
 
-@* Alta de un resguardo, con captura continua de piezas.
-
-   El orden de la pantalla es el orden del mostrador: primero de quién es,
-   después dónde se guarda, y al final las piezas una a una. La lista de
-   piezas está abajo y crece hacia abajo porque es lo que se mira mientras se
-   pasan las maletas por el lector.
-
-   El contador va en grande y no en letra pequeña a propósito: el error que
-   esta pantalla evita es recibir seis maletas y registrar cinco, y eso solo
-   se ve si el número está donde la vista ya está puesta. *@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -41,7 +30,6 @@
                         </div>
                     }
 
-                    <!-- ─────────────── huésped ─────────────── -->
                     <h6 class="fw-semibold fs-13 mb-2">Datos del huésped</h6>
 
                     <div class="form-check form-switch mb-3">
@@ -127,7 +115,6 @@
                         </div>
                     </div>
 
-                    <!-- ─────────────── captura continua ─────────────── -->
                     <div class="scan-zone @(NfcListening ? "scan-zone-live" : "") p-3 mb-3">
 
                         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
@@ -201,7 +188,6 @@
                         }
                     </div>
 
-                    <!-- ─────────────── piezas escaneadas ─────────────── -->
                     <div class="d-flex align-items-baseline justify-content-between mb-2">
                         <h6 class="fw-semibold fs-13 mb-0">Piezas escaneadas</h6>
                         <span class="fw-semibold fs-18 @(_pieces.Count == 0 ? "text-muted" : "text-primary")">
@@ -358,10 +344,6 @@
     protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
 
     /// <summary>Deja el formulario como recién abierto.</summary>
-    /// <remarks>
-    /// Al abrir y no al cerrar: si se limpiara al cerrar, el modal se vaciaría
-    /// a la vista mientras se va, que es justo el fotograma que se ve.
-    /// </remarks>
     private void Reset()
     {
         _linkToStay = Stays.Count > 0;
@@ -390,9 +372,6 @@
         if (!_linkToStay)
             return;
 
-        // Al volver a vincular se limpia lo tecleado a mano: dejarlo mezclado
-        // con lo que rellena la reserva produce un folio a nombre de quien no
-        // es, y eso no se nota hasta que alguien viene por su maleta.
         _stayCode = "";
         _guestName = "";
         _phone = "";
@@ -409,12 +388,8 @@
         _phone = stay.Phone ?? "";
     }
 
-    // ──────────────────────────────── piezas ─────────────────────────────────
-
     private void OnTagKey(KeyboardEventArgs e)
     {
-        // El lector en modo HID teclea el código y remata con Enter, así que
-        // Enter aquí es «pieza leída» y no «guardar el formulario».
         if (e.Key is "Enter" or "NumpadEnter")
             AddPiece();
     }
@@ -444,8 +419,6 @@
             _isFragile,
             string.IsNullOrWhiteSpace(_description) ? null : _description.Trim()));
 
-        // Se limpia lo de la pieza y se deja el tipo puesto: lo normal es
-        // recibir cuatro maletas seguidas, no cuatro cosas distintas.
         _tag = "";
         _description = "";
         _isFragile = false;
@@ -464,8 +437,6 @@
     }
 
     private void RemovePiece(Guid id) => _pieces.RemoveAll(p => p.Id == id);
-
-    // ──────────────────────────────── guardar ────────────────────────────────
 
     private async Task SaveAsync()
     {
@@ -495,7 +466,6 @@
 
         var draft = new StorageTicket(
             Guid.NewGuid(),
-            // El folio lo pone el servicio, que es quien conoce el último.
             Code: "",
             GuestName: _guestName.Trim(),
             RackId: _rackId,

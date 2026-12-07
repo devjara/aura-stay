@@ -9,10 +9,6 @@ namespace AuraStay.Web.Features.Services.GuestCare.Chat;
 /// El chat sobre SQL Server: <c>ops.GuestConversations</c>,
 /// <c>ops.GuestMessages</c> y <c>ops.GuestConversationArchives</c>.
 /// </summary>
-/// <remarks>
-/// Todas las consultas usan <c>IgnoreQueryFilters</c> y filtran por la
-/// propiedad que reciben: ver <see cref="IChatMessageStore"/>.
-/// </remarks>
 public sealed class SqlChatMessageStore(AppDbContext db, ILogger<SqlChatMessageStore> log) : IChatMessageStore
 {
     public async Task<bool> AppendAsync(StoredMessage message, CancellationToken ct = default)
@@ -37,7 +33,6 @@ public sealed class SqlChatMessageStore(AppDbContext db, ILogger<SqlChatMessageS
 
         conversation.LastMessageAtUtc = message.SentAtUtc;
 
-        // Quien escribe ya leyó todo lo anterior.
         if (message.Author == ChatAuthor.Staff) conversation.StaffReadAtUtc = message.SentAtUtc;
         if (message.Author == ChatAuthor.Guest) conversation.GuestReadAtUtc = message.SentAtUtc;
 
@@ -63,13 +58,9 @@ public sealed class SqlChatMessageStore(AppDbContext db, ILogger<SqlChatMessageS
         {
             db.ChangeTracker.Clear();
 
-            // Dos reintentos del mismo mensaje que llegan a la vez: el segundo
-            // choca con la PK. Ya está guardado, que es lo que importa.
             if (await db.GuestMessages.IgnoreQueryFilters().AnyAsync(m => m.Id == message.Id, ct))
                 return false;
 
-            // Dos mensajes que abren la misma conversación a la vez: el índice
-            // único deja pasar uno; el otro se reintenta ya con ella creada.
             if (await db.GuestConversations.IgnoreQueryFilters().AnyAsync(c => c.BookingId == message.BookingId, ct))
                 return await AppendAsync(message, ct);
 
@@ -143,8 +134,6 @@ public sealed class SqlChatMessageStore(AppDbContext db, ILogger<SqlChatMessageS
             Transcript = ChatRules.Compress(messages)
         });
 
-        // La conversación se lleva sus mensajes por cascada. Histórico y
-        // borrado van en el mismo SaveChanges: o pasan los dos o ninguno.
         db.GuestConversations.Remove(conversation);
         await db.SaveChangesAsync(ct);
 

@@ -4,8 +4,6 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace AuraStay.Web.Common.Persistence.Configurations;
 
-// ─────────────────────── ops: conteos físicos de insumos ───────────────────────
-
 public sealed class SupplyCountConfiguration : IEntityTypeConfiguration<SupplyCount>
 {
     public void Configure(EntityTypeBuilder<SupplyCount> b)
@@ -18,7 +16,6 @@ public sealed class SupplyCountConfiguration : IEntityTypeConfiguration<SupplyCo
         b.Property(x => x.RecordedByName).HasMaxLength(120).IsRequired();
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
 
-        // El folio y el comando: lo que sostiene la idempotencia y el orden.
         b.HasIndex(x => new { x.PropertyId, x.Code }).IsUnique();
         b.HasIndex(x => new { x.PropertyId, x.CommandId }).IsUnique();
         b.HasIndex(x => new { x.PropertyId, x.CreatedAtUtc });
@@ -47,7 +44,6 @@ public sealed class SupplyCountLineConfiguration : IEntityTypeConfiguration<Supp
         b.Property(x => x.UnitCost).HasPrecision(12, 2);
         b.Property(x => x.Reason).HasMaxLength(500).IsRequired();
 
-        // Una partida por insumo y conteo.
         b.HasIndex(x => new { x.SupplyCountId, x.SupplyItemId }).IsUnique();
         b.HasIndex(x => x.SupplyItemId);
 
@@ -56,7 +52,6 @@ public sealed class SupplyCountLineConfiguration : IEntityTypeConfiguration<Supp
             t.HasCheckConstraint("CK_SupplyCountLines_Amounts",
                 "[SystemStock] >= 0 AND [Counted] >= 0 AND [Counted] <= 1000000");
 
-            // Sin diferencia no hay ajuste, y con diferencia tiene que haberlo.
             t.HasCheckConstraint("CK_SupplyCountLines_Adjustment",
                 "([Counted] = [SystemStock] AND [SupplyMovementId] IS NULL) "
                 + "OR ([Counted] <> [SystemStock] AND [SupplyMovementId] IS NOT NULL)");

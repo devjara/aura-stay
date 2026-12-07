@@ -49,5 +49,6 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - [src/AuraStay.Web/Features/Hospitality/Properties/Services/PropertyService.cs](../../src/AuraStay.Web/Features/Hospitality/Properties/Services/PropertyService.cs)
 - [Modelo relacional](../../staydatabase.md)
 - [Historial de integración](../../frontendhandoff.md)
+- [Notas técnicas del código](../technical/modules/properties.md)
 
 [Volver al índice](README.md)

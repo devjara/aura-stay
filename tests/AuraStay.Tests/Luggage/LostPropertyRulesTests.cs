@@ -7,10 +7,6 @@ namespace AuraStay.Tests.Luggage;
 /// <summary>
 /// Las reglas que comparten el mock y el servicio sobre SQL.
 /// </summary>
-/// <remarks>
-/// Probarlas aquí es probar las dos implementaciones a la vez, que es justo
-/// para lo que se sacaron a <see cref="LostPropertyRules"/>.
-/// </remarks>
 public sealed class LostPropertyRulesTests
 {
     /// <summary>

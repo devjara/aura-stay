@@ -8,15 +8,6 @@
 @inject AuthService Auth
 @inject NavigationManager Nav
 
-@*
-    Cerrar sesión es un POST con token antiforgery, nunca un GET.
-
-    Con un GET, bastaría que alguien incrustara <img src="/logout"> en
-    cualquier página para echar al personal de recepción a mitad de un
-    check-in. El coste es un clic de confirmación, que además sirve para no
-    cerrar sesión por un enlace pulsado sin querer.
-*@
-
 <PageTitle>Cerrar sesión · AuraStay</PageTitle>
 
 <div class="auth-split">

@@ -6,11 +6,6 @@ namespace AuraStay.Web.Common.Validation;
 /// <summary>
 /// Teléfono nacional a 10 dígitos.
 /// </summary>
-/// <remarks>
-/// Valida sobre el número ya saneado, así que da igual que llegue como
-/// "55 1234 5678", "(55) 1234-5678" o "+52 55 1234 5678": los tres son el
-/// mismo teléfono. Lo que rechaza es que no haya diez dígitos.
-/// </remarks>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, AllowMultiple = false)]
 public sealed class PhoneNumberAttribute : ValidationAttribute
 {
@@ -22,7 +17,6 @@ public sealed class PhoneNumberAttribute : ValidationAttribute
 
     protected override ValidationResult? IsValid(object? value, ValidationContext context)
     {
-        // Vacío lo decide [Required]; este atributo solo opina del formato.
         if (value is not string number || string.IsNullOrWhiteSpace(number))
             return ValidationResult.Success;
 
@@ -31,8 +25,6 @@ public sealed class PhoneNumberAttribute : ValidationAttribute
         if (InputSanitizer.IsCompletePhone(number, country))
             return ValidationResult.Success;
 
-        // MemberName viene vacío cuando se valida el atributo suelto (en un test,
-        // por ejemplo); ValidationResult acepta la lista vacía sin problema.
         string[] members = context?.MemberName is { } member ? [member] : [];
 
         return new ValidationResult(
@@ -40,12 +32,6 @@ public sealed class PhoneNumberAttribute : ValidationAttribute
             members);
     }
 
-    /// <remarks>
-    /// <paramref name="context"/> llega nulo si alguien invoca el
-    /// <c>IsValid(object)</c> público en lugar de validar el objeto entero.
-    /// En ese caso no hay propiedad hermana que consultar y se usa el país por
-    /// defecto, que es lo razonable: validar algo es mejor que reventar.
-    /// </remarks>
     private PhoneCountry ResolveCountry(ValidationContext? context)
     {
         if (CountryProperty is null || context?.ObjectInstance is null)
@@ -61,12 +47,6 @@ public sealed class PhoneNumberAttribute : ValidationAttribute
 /// <summary>
 /// Nombre de persona: letras, espacios y la puntuación habitual de los nombres.
 /// </summary>
-/// <remarks>
-/// Compara el valor con su versión saneada en vez de usar una expresión
-/// regular propia. Así la regla vive en un solo sitio
-/// (<see cref="InputSanitizer.PersonName"/>) y no puede desincronizarse con lo
-/// que el campo deja teclear.
-/// </remarks>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, AllowMultiple = false)]
 public sealed class PersonNameAttribute : ValidationAttribute
 {
@@ -117,15 +97,11 @@ public sealed class EmailAttribute : ValidationAttribute
         if (email is null || email.Length > InputSanitizer.EmailMaxLength)
             return false;
 
-        // Si sanear cambió algo más que las mayúsculas, el valor traía símbolos
-        // fuera de la lista blanca o arrobas de más. No lo damos por bueno en
-        // silencio: avisamos, igual que hace PersonName.
         if (!string.Equals(email, raw?.ToLowerInvariant(), StringComparison.Ordinal))
             return false;
 
         var at = email.IndexOf('@');
 
-        // Una sola arroba, con algo antes y un dominio con punto detrás.
         if (at <= 0 || at != email.LastIndexOf('@') || at == email.Length - 1)
             return false;
 
@@ -134,7 +110,7 @@ public sealed class EmailAttribute : ValidationAttribute
 
         return dot > 0
             && dot < domain.Length - 1
-            && domain.Length - dot - 1 >= 2        // TLD de dos letras o más
+            && domain.Length - dot - 1 >= 2
             && !domain.Contains("..", StringComparison.Ordinal)
             && !email[..at].Contains("..", StringComparison.Ordinal);
     }

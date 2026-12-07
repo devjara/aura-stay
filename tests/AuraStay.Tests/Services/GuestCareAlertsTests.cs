@@ -8,10 +8,6 @@ namespace AuraStay.Tests.Services;
 /// <summary>
 /// Qué avisos del chat llegan a la campana del personal, y qué dicen.
 /// </summary>
-/// <remarks>
-/// La regla de fondo: suena lo que nace del huésped. Lo que hace el personal
-/// no se le anuncia al personal.
-/// </remarks>
 public sealed class GuestCareAlertsTests
 {
     private static readonly Guid Property = Guid.NewGuid();
@@ -115,12 +111,6 @@ public sealed class GuestCareAlertsTests
     /// <summary>
     /// <b>El aviso lleva al hilo de esa estancia</b>, y el del pedido a su pestaña.
     /// </summary>
-    /// <remarks>
-    /// La reserva ya estaba guardada en <c>RelatedEntityId</c> desde el primer
-    /// día; lo que faltaba era proyectarla. Sin esto el aviso dejaba a
-    /// recepción en la bandeja, buscando a mano cuál de las conversaciones era
-    /// la que acababa de sonar.
-    /// </remarks>
     [Fact]
     public void A_chat_alert_opens_the_thread_of_its_stay()
     {
@@ -137,10 +127,6 @@ public sealed class GuestCareAlertsTests
     /// <summary>
     /// El aviso de un pedido abre el pedido exacto, no solo la pestaña.
     /// </summary>
-    /// <remarks>
-    /// Posible desde que los pedidos viven en la base y su id no cambia al
-    /// reiniciar. Un mensaje no lleva pedido aunque se le pase uno.
-    /// </remarks>
     [Fact]
     public void A_service_alert_opens_its_exact_order()
     {
@@ -158,10 +144,6 @@ public sealed class GuestCareAlertsTests
     /// <summary>
     /// Sin reserva que abrir, el destino del catálogo y nada inventado.
     /// </summary>
-    /// <remarks>
-    /// Los avisos de prueba del botón «Probar» no tienen registro detrás, y los
-    /// de los demás módulos no se tocan: un pago no se abre en el chat.
-    /// </remarks>
     [Fact]
     public void An_alert_without_a_stay_keeps_the_destination_of_its_event()
     {
@@ -175,12 +157,6 @@ public sealed class GuestCareAlertsTests
     /// <summary>
     /// La campana acotada de recepción enseña los dos avisos del chat y nada más.
     /// </summary>
-    /// <remarks>
-    /// Quien tiene <c>bookings: ver</c> y no <c>notifications: ver</c> oye lo
-    /// que el huésped pide, pero no ve los pagos ni los errores de iCal. Si
-    /// algún día se añade un tercer evento al chat, esta prueba obliga a
-    /// decidir si entra también en esa campana.
-    /// </remarks>
     [Fact]
     public void The_reception_bell_is_scoped_to_the_two_chat_events()
     {

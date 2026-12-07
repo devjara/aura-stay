@@ -73,5 +73,6 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - [src/AuraStay.Web/Features/Services/GuestCare/Services/ServiceOrderRules.cs](../../src/AuraStay.Web/Features/Services/GuestCare/Services/ServiceOrderRules.cs)
 - [Modelo relacional](../../staydatabase.md)
 - [Historial de integración](../../frontendhandoff.md)
+- [Notas técnicas del código](../technical/modules/guest-care.md)
 
 [Volver al índice](README.md)

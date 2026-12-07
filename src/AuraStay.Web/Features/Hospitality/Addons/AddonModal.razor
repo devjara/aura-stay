@@ -2,20 +2,6 @@
 @using AuraStay.Web.Common.Ui
 @using D = AuraStay.Web.Common.Domain
 
-@*
-    Alta, edición y duplicado de un servicio premium.
-
-    Mismo patrón de overlay que el resto de la app: clases de Bootstrap movidas
-    desde C# y OverlayAnimator secuenciando las fases.
-
-    Lo que distingue a este formulario: el campo que más daño hace es el que
-    menos lo parece. Un precio equivocado se ve; un tipo de cobro equivocado
-    cobra bien en la demo de tres noches y se desvía en la estancia larga,
-    porque la diferencia entre «por estancia» y «por noche» en dos semanas es
-    un factor de catorce. De ahí el simulador del pie, que no es un adorno:
-    es la única forma de ver, antes de guardar, qué va a sumar de verdad.
-*@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -56,7 +42,6 @@
 
                         <div class="row g-3">
 
-                            <!-- Nombre -->
                             <div class="col-12">
                                 <label class="form-label fs-12" for="ad-name">
                                     Nombre del servicio
@@ -74,10 +59,6 @@
 
                                 @if (SimilarName is { } similar)
                                 {
-                                    @* Avisa pero no bloquea: «Masaje» de 50 minutos
-                                       y «Masaje» de 80 son dos fichas legítimas, y
-                                       la base no exige nombres únicos. Lo que hace
-                                       daño es crear el duplicado sin verlo. *@
                                     <div class="alert alert-warning py-2 fs-11 mt-2 mb-0" role="alert">
                                         <i class="ti ti-alert-triangle me-1"></i>
                                         Ya existe <strong>@similar</strong>. Si no es el mismo
@@ -86,7 +67,6 @@
                                 }
                             </div>
 
-                            <!-- Descripción -->
                             <div class="col-12">
                                 <label class="form-label fs-12" for="ad-description">
                                     Descripción
@@ -103,7 +83,6 @@
                                 </span>
                             </div>
 
-                            <!-- Precio -->
                             <div class="col-6">
                                 <label class="form-label fs-12" for="ad-price">Precio</label>
                                 <div class="input-group">
@@ -119,17 +98,12 @@
 
                                 @if (_draft.Price <= 0m)
                                 {
-                                    @* El cero es legítimo —la cuna del bebé— pero
-                                       también es lo que queda si alguien no teclea
-                                       nada, así que se nombra en voz alta en vez de
-                                       dejarlo pasar en silencio. *@
                                     <span class="text-success fs-11">
                                         <i class="ti ti-gift me-1"></i>Cortesía: se ofrece sin cargo.
                                     </span>
                                 }
                             </div>
 
-                            <!-- Tipo de cobro -->
                             <div class="col-6">
                                 <label class="form-label fs-12" for="ad-pricing">Tipo de cobro</label>
                                 <select id="ad-pricing" class="form-select" value="@_draft.PricingType"
@@ -142,7 +116,6 @@
                                 <span class="text-muted fs-11">@_draft.PricingType.Caption()</span>
                             </div>
 
-                            <!-- Activo -->
                             <div class="col-12">
                                 <div class="form-check form-switch">
                                     <input class="form-check-input" type="checkbox" role="switch"
@@ -158,16 +131,7 @@
                                 </span>
                             </div>
 
-                            <!-- Simulador en vivo -->
                             <div class="col-12">
-                                @* El tipo de cobro es la única decisión de este
-                                   formulario que no se puede comprobar leyéndola:
-                                   «por huésped» y «por noche» suenan igual de
-                                   razonables hasta que se ven multiplicados. El
-                                   ejemplo es fijo a propósito —3 noches, 2
-                                   adultos— porque lo que tiene que quedar claro es
-                                   el multiplicador, y un ejemplo que cambiara
-                                   obligaría a comparar dos cosas a la vez. *@
                                 <div class="p-3 rounded bg-light">
                                     <span class="text-muted fs-11 d-block mb-1">
                                         <i class="ti ti-flask-2 me-1"></i>Ejemplo:
@@ -221,10 +185,6 @@
     /// <summary>
     /// El catálogo, para avisar de nombres repetidos.
     /// </summary>
-    /// <remarks>
-    /// Llega ya cargado en vez de consultarse: la página lo tiene en la mano y
-    /// una consulta por tecleo sería un viaje a la base por carácter.
-    /// </remarks>
     [Parameter]
     public IReadOnlyList<Addon> Existing { get; set; } = [];
 
@@ -234,13 +194,6 @@
     /// <summary>
     /// Guarda y devuelve el error si lo hubo.
     /// </summary>
-    /// <remarks>
-    /// Es un <c>Func&lt;,&gt;</c> y no un <c>EventCallback</c> porque tiene que
-    /// devolver algo: el aviso va dentro del modal, no detrás del backdrop,
-    /// que es donde nadie lo lee. La contrapartida conocida es que Blazor no
-    /// re-renderiza al volver de uno, así que la página llama a
-    /// <c>StateHasChanged</c> a mano.
-    /// </remarks>
     [Parameter]
     public Func<AddonDraft, Task<string?>>? OnSubmit { get; set; }
 
@@ -281,16 +234,12 @@
         _error = null;
         _saving = false;
 
-        // La fuente de los valores: el servicio editado, el duplicado, o nada.
         var source = Editing ?? Duplicating;
 
         if (source is { } addon)
         {
             _draft = new AddonForm
             {
-                // Una copia nace diciendo que lo es. Nada en la base obliga a
-                // que el nombre sea único, así que dejarlo idéntico crearía dos
-                // fichas indistinguibles en la tabla y en el checkout.
                 Name = IsEditing ? addon.Name : $"{addon.Name} (copia)",
                 Description = addon.Description,
                 Price = addon.Price,
@@ -304,39 +253,23 @@
         _draft = new AddonForm();
     }
 
-    // ───────────────────────── Entradas ─────────────────────────
-
-    // Los campos ya entregan el texto saneado; aquí solo se guarda.
     private void OnNameChanged(string? name) => _draft.Name = name ?? "";
 
     private void OnDescriptionChanged(string? description) => _draft.Description = description;
 
     private void OnPriceChanged(ChangeEventArgs e)
     {
-        // Se recorta en vez de rechazarse: un precio negativo tecleado por
-        // error no debe dejar el campo en un estado que el servicio luego
-        // niegue sin que se vea por qué.
         if (decimal.TryParse(e.Value?.ToString(), out var price))
         {
             _draft.Price = Math.Clamp(Math.Round(price, 2), 0m, 1_000_000m);
         }
 
-        // Fuera del `if` a propósito: vaciar el campo no cambia el modelo, y
-        // sin repintar la caja se queda en blanco enseñando un precio que el
-        // borrador no tiene. Es el mismo caso que un recorte que da el valor
-        // que ya había.
         _numberGeneration++;
     }
 
     /// <summary>
     /// Sube en cada salida del campo de precio para que Blazor lo repinte.
     /// </summary>
-    /// <remarks>
-    /// <c>min="0"</c> no impide teclear un negativo —solo marca el campo como
-    /// inválido, y aquí nadie consulta la validación nativa—. El recorte de
-    /// arriba lo arregla en el modelo; esto es lo que lo hace visible cuando
-    /// el valor recortado coincide con el que ya había.
-    /// </remarks>
     private int _numberGeneration;
 
     private void OnPricingChanged(ChangeEventArgs e)
@@ -345,17 +278,9 @@
             _draft.PricingType = type;
     }
 
-    // ───────────────────────── Avisos y simulación ─────────────────────────
-
     /// <summary>
     /// Un servicio del catálogo que se llama casi igual, si lo hay.
     /// </summary>
-    /// <remarks>
-    /// Compara sin distinguir mayúsculas ni espacios de sobra, que es por donde
-    /// se cuelan los duplicados de verdad: «Traslado Aeropuerto» frente a
-    /// «traslado aeropuerto ». Se excluye el que se está editando, porque una
-    /// ficha siempre coincide consigo misma.
-    /// </remarks>
     private string? SimilarName
     {
         get
@@ -376,12 +301,6 @@
     /// <summary>
     /// Lo que el servicio sumaría a una reserva de ejemplo.
     /// </summary>
-    /// <remarks>
-    /// El multiplicador sale de <c>AddonPricingText.TotalFor</c>, que es la
-    /// misma función que el resto del slice usa para el dinero. Si la frase lo
-    /// calculara por su cuenta, el ejemplo y el cobro podrían discrepar, y el
-    /// ejemplo es exactamente lo que la gente usa para elegir el tipo de cobro.
-    /// </remarks>
     private string Simulation
     {
         get
@@ -413,8 +332,6 @@
                  + $"sumará {how} = {Money.FormatExact(total)} a la reserva.";
         }
     }
-
-    // ───────────────────────── Guardar ─────────────────────────
 
     private async Task SubmitAsync()
     {

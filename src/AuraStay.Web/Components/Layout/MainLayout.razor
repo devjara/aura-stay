@@ -16,7 +16,6 @@
 
     <NavMenu @ref="navMenuRef" />
 
-    <!-- Start::app-content -->
     <div class="main-content app-content" @onclick="() => icontextCloseFn()">
         <div id="MainLayoutContainer" class="container-fluid page-container">
             @Body
@@ -28,12 +27,10 @@
     
     @if (ShowButton)
     {
-        <!-- Scroll To Top -->
         <div class="scrollToTop" @onclick="ScrollToTop">
             <span class="arrow lh-1"><i class="ti ti-arrow-big-up fs-18"></i></span>
         </div>
         
-        <!-- Scroll To Top -->
     }
 </div>
 
@@ -78,7 +75,6 @@
         await base.OnInitializedAsync();
     }
 
-    // Icon ClickOpen Start
     private async void icontextCloseFn()
     {
         var dataToggled = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-toggled");
@@ -93,6 +89,5 @@
             navMenuRef?.closeMenuFn();
         } 
     }
-    // Icon Clickopen End
 
 }

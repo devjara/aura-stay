@@ -1,17 +1,5 @@
 @using AuraStay.Web.Common.Ui
 
-@*
-    Alta y edición de un centro de consumo, en dos pestañas.
-
-    Dos y no una sola pantalla larga porque son dos trabajos distintos: dar de
-    alta el restaurante se hace una vez, y tocar los horarios se hace cada
-    temporada. La tabla tiene un botón que abre directamente en «Horarios» por
-    eso mismo.
-
-    Presentacional como los demás modales del panel: no habla con el servicio,
-    devuelve el error o null hacia arriba.
-*@
-
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
@@ -42,7 +30,6 @@
                     <AppTabs TValue="VenueTab" Id="venue-tabs" Label="Datos del centro de consumo" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" />
 
                     <div id="venue-panel" role="tabpanel" aria-labelledby="@($"venue-tabs-tab-{(_tab == VenueTab.General ? 0 : 1)}")">
-                    @* ═══════════ 1. Datos generales ═══════════ *@
                     @if (_tab == VenueTab.General)
                     {
                         <div class="row g-3">
@@ -68,18 +55,9 @@
 
                             <div class="col-md-6">
                                 <label class="form-label fs-12" for="vn-dress">Código de vestimenta</label>
-                                @* Catálogo cerrado y no texto libre: son los
-                                   tres que el resort comunica al huésped, y
-                                   con texto libre acabarían escritos de seis
-                                   maneras distintas en la carta. *@
                                 <select id="vn-dress" class="form-select"
                                         value="@_dressCode"
                                         @onchange="e => _dressCode = e.Value?.ToString() ?? DressCodes[0]">
-                                    @* La variable NO se puede llamar `code`:
-                                       `@code` es la directiva de Razor y el
-                                       compilador la toma por el bloque de
-                                       código, con cinco errores que no
-                                       mencionan la palabra. *@
                                     @foreach (var dress in DressCodes)
                                     {
                                         <option value="@dress" @key="dress">@dress</option>
@@ -102,9 +80,6 @@
                             </div>
 
                             <div class="col-12">
-                                @* El PDF ya no se escribe aquí: se sube desde la pestaña de
-                                   la carta y lo guarda MenuService. Esta ficha lo ignoraba
-                                   al guardar, así que un campo editable habría mentido. *@
                                 <div class="menu-pdf-info">
                                     <span class="avatar avatar-md avatar-rounded bg-primary-transparent"><i class="ti ti-file-type-pdf fs-4" aria-hidden="true"></i></span>
                                     <div><strong class="fs-12 d-block">@(string.IsNullOrWhiteSpace(_pdf) ? "Carta en PDF pendiente" : "Carta en PDF publicada")</strong>
@@ -130,7 +105,6 @@
                         </div>
                     }
 
-                    @* ═══════════ 2. Horarios por turno ═══════════ *@
                     else
                     {
                         @if (_shifts.Count == 0)
@@ -177,10 +151,6 @@
                                             {
                                                 var on = shift.Days.Contains(day);
 
-                                                @* Chips y no checkboxes: siete
-                                                   casillas con etiqueta ocupan
-                                                   dos líneas y se leen peor que
-                                                   «L M X J V S D». *@
                                                 <button type="button" @key="day"
                                                         class="btn btn-sm btn-icon @(on ? "btn-primary" : "btn-light")"
                                                         title="@WeekDays.Name(day)"
@@ -218,10 +188,6 @@
                                     </div>
                                 </div>
 
-                                @* El aviso va aquí y no solo al guardar: un
-                                   error que aparece al pulsar «Guardar»
-                                   obliga a volver a buscar cuál de los tres
-                                   turnos estaba mal. *@
                                 @if (shift.Close <= shift.Open)
                                 {
                                     <span class="d-block text-danger fs-11 mt-2">
@@ -285,13 +251,6 @@
     /// <summary>
     /// Un turno mientras se edita.
     /// </summary>
-    /// <remarks>
-    /// Clase mutable y no el <c>record</c> del modelo: el modal cambia días y
-    /// horas campo a campo, y un <c>with</c> por pulsación obligaría a
-    /// reemplazar el elemento de la lista en cada clic de un chip. La
-    /// <c>Key</c> es para el <c>@key</c> de Blazor, porque dos turnos recién
-    /// añadidos son iguales en todo lo demás.
-    /// </remarks>
     private sealed class ShiftDraft
     {
         public Guid Key { get; init; } = Guid.NewGuid();
@@ -397,9 +356,6 @@
             _isActive = true;
             _hasTableHistory = false;
 
-            // Un alta arranca con un turno de cena ya puesto: es el caso
-            // normal de un centro de consumo de resort, y deja la pestaña de
-            // horarios con algo que tocar en vez de en blanco.
             _shifts = [NewShift(MealPeriod.Dinner)];
         }
     }
@@ -423,11 +379,6 @@
     };
 
     /// <summary>Añade el primer turno que todavía no esté puesto.</summary>
-    /// <remarks>
-    /// Y no siempre «Desayuno»: un centro que ya tiene desayuno y comida
-    /// quiere añadir la cena, y dejar el desplegable en el que ya existe
-    /// obliga a cambiarlo a mano cada vez.
-    /// </remarks>
     private void AddShift()
     {
         var free = MealPeriodText.All.FirstOrDefault(
@@ -464,9 +415,6 @@
             shift.Close = time;
     }
 
-    // El campo ya entrega el texto saneado; aquí solo se recoge. El nombre y
-    // la cocina no admiten nulo en el modelo, así que el nulo del campo vacío
-    // se traduce a cadena vacía y la validación del servicio hace el resto.
     private void OnNameChanged(string? value) => _name = value ?? "";
 
     private void OnCuisineChanged(string? value) => _cuisine = value ?? "";
@@ -505,9 +453,6 @@
 
         _error = await OnSubmit(venue);
 
-        // El error de un horario está en la otra pestaña: dejarlo arriba del
-        // todo sin cambiar de pestaña haría que el usuario leyera «el turno de
-        // cena está mal» sin ver ningún turno.
         if (_error is not null && _tab == VenueTab.General && MentionsSchedule(_error))
             _tab = VenueTab.Schedules;
 

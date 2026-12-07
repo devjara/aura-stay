@@ -8,17 +8,11 @@ public enum GoalStatus { Achieved, AtRisk, OffTarget }
 /// <summary>
 /// De dónde salió el objetivo que gerencia asignó.
 /// </summary>
-/// <remarks>
-/// <c>Catalog</c>: de la lista de indicadores sugeridos para el puesto.
-/// <c>Custom</c>: escrito por gerencia. <b>En los dos el avance lo registra
-/// gerencia</b>: el sistema no mide a nadie por su cuenta.
-/// </remarks>
 public enum GoalOrigin { Catalog, Custom }
 public enum GoalRule { Minimum, Maximum }
 public enum GoalPriority { Normal, High }
 
 /// <summary>Una persona del equipo: un usuario activo de la propiedad.</summary>
-/// <param name="Role">El perfil de acceso, para leer, no para decidir permisos.</param>
 public sealed record TeamMember(Guid Id, string Name, string Role, TeamArea Area)
 {
     public string Initials => string.Concat(Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => x[0]));
@@ -47,7 +41,6 @@ public sealed class StaffGoal
     /// <summary>
     /// La versión de la fila con la que se abrió; <c>null</c> en una meta nueva.
     /// </summary>
-    /// <remarks>Si otra persona la cambió entretanto, guardar falla en vez de pisarla.</remarks>
     public byte[]? Version { get; set; }
 
     public decimal Progress => Rule == GoalRule.Minimum
@@ -117,11 +110,6 @@ public static class TeamGoalRules
     /// <summary>
     /// Por qué no se puede guardar esta meta, o <c>null</c> si se puede.
     /// </summary>
-    /// <remarks>
-    /// Pura, para que la llame el servidor antes de escribir y las pruebas sin
-    /// base. Lo que necesita la base —que la persona sea de la propiedad, que
-    /// no haya otra igual en la vigencia— lo comprueba el almacén.
-    /// </remarks>
     public static string? Validate(StaffGoal goal, TeamMember member)
     {
         if (string.IsNullOrWhiteSpace(goal.Title) || goal.Title.Trim().Length > 120) return "Escribe un título de hasta 120 caracteres.";

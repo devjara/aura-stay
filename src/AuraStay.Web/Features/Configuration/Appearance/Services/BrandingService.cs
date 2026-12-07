@@ -12,22 +12,6 @@ namespace AuraStay.Web.Features.Configuration.Appearance.Services;
 /// La marca del negocio: su color y su logo, que el panel y las pantallas del
 /// huésped enseñan en lugar de los de AuraStay.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Es de la propiedad, no del navegador.</b> La configura quien administra
-/// y la ven todos los que entran a esa propiedad. El modo claro u oscuro
-/// sigue siendo de cada equipo, en <c>StateService</c>.
-/// </para>
-/// <para>
-/// <b>Cambiarla pide el mismo permiso que la ficha de Propiedad</b>
-/// (Unidades · editar). Verla, solo la sesión: la marca se ve en todas las
-/// páginas de todos modos.
-/// </para>
-/// <para>
-/// Los métodos que escriben devuelven el error en castellano, o <c>null</c>
-/// si salió bien, como <c>MenuService</c>.
-/// </para>
-/// </remarks>
 public sealed class BrandingService(
     IDbContextFactory<AppDbContext> factory,
     ITenantContext tenant,
@@ -69,10 +53,6 @@ public sealed class BrandingService(
     /// El resto del Centro de Marca: estilo, login, portal, ticket,
     /// monocromático y QR, con la portada y el PNG monocromático propios.
     /// </summary>
-    /// <remarks>
-    /// Sin nada guardado devuelve <see cref="BrandDefaults.Settings"/> y
-    /// <c>UpdatedAtUtc</c> nulo.
-    /// </remarks>
     public async Task<BrandStudio> GetStudioAsync(CancellationToken ct = default)
     {
         var propertyId = tenant.PropertyId
@@ -110,17 +90,6 @@ public sealed class BrandingService(
     /// <summary>
     /// Guarda todos los ajustes del Centro de Marca de una vez.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Todo o nada, y solo lo suyo.</b> Si un valor no pasa
-    /// <see cref="BrandDefaults.Validate"/> no se guarda ninguno. El color y
-    /// las imágenes no se tocan aquí: tienen sus propias operaciones.
-    /// </para>
-    /// <para>
-    /// La portada propia y el monocromático propio se suben antes con
-    /// <see cref="UploadLogoAsync"/>; aquí solo se eligen.
-    /// </para>
-    /// </remarks>
     public async Task<string?> SaveStudioAsync(BrandStudioSettings input, CancellationToken ct = default)
     {
         if (await ActorAsync() is not { } actor)
@@ -197,11 +166,6 @@ public sealed class BrandingService(
     /// <summary>
     /// Guarda el color del negocio. Vacío vuelve al de AuraStay.
     /// </summary>
-    /// <remarks>
-    /// Un color poco legible <b>se guarda igual</b>: es la marca del negocio.
-    /// La pantalla avisa con <see cref="BrandRules.IsReadable"/> y ofrece
-    /// <see cref="BrandRules.ReadableShade"/>.
-    /// </remarks>
     public async Task<string?> SaveColorAsync(string? input, CancellationToken ct = default)
     {
         if (await ActorAsync() is not { } actor)
@@ -230,14 +194,6 @@ public sealed class BrandingService(
     /// <summary>
     /// Sube una imagen de la marca; si ya había una de esa forma, la sustituye.
     /// </summary>
-    /// <remarks>
-    /// <para>Los logos, hasta 1 MB; la portada, hasta 4 MB. El monocromático, solo PNG.</para>
-    /// <para>
-    /// <b>Subir la portada la elige</b>, y subir el monocromático apaga el
-    /// automático: quien sube una imagen propia es para usarla. Quitarlas
-    /// vuelve a la portada de AuraStay y al monocromático automático.
-    /// </para>
-    /// </remarks>
     public async Task<string?> UploadLogoAsync(LogoVariant variant, Stream content, CancellationToken ct = default)
     {
         if (await ActorAsync() is not { } actor)
@@ -251,8 +207,6 @@ public sealed class BrandingService(
 
         try
         {
-            // Se lee con tope en vez de fiarse del tamaño que declara el
-            // navegador: un byte de más ya basta para rechazarlo.
             using var buffer = new MemoryStream();
             var chunk = new byte[81920];
             int read;
@@ -349,7 +303,6 @@ public sealed class BrandingService(
 
         if (row is null)
         {
-            // Quitar algo que nunca se eligió no necesita fila.
             if (!own)
                 return;
 

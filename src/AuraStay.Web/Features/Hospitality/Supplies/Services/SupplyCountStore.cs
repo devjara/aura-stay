@@ -11,25 +11,6 @@ namespace AuraStay.Web.Features.Hospitality.Supplies.Services;
 /// <summary>
 /// Conteos físicos de bodega en <c>ops.SupplyCounts</c>, con sus ajustes.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Sustituye a <c>SupplyMockService.ApplyCountAsync</c></b> con el mismo
-/// borrador (<see cref="SupplyCountDraft"/>) y el mismo historial
-/// (<see cref="SupplyCountHistoryRow"/>).
-/// </para>
-/// <para>
-/// <b>Un lote, un <c>SaveChanges</c>.</b> Cabecera, partidas, movimientos de
-/// ajuste y existencias se confirman o se revierten juntos. Llamar en bucle al
-/// registro unitario de movimientos dejaría medio conteo aplicado al primer
-/// fallo.
-/// </para>
-/// <para>
-/// <b>El formulario no es autoridad.</b> Del borrador se toma qué insumos se
-/// contaron, cuánto, por qué, la versión que tenía la pantalla y quién se
-/// declara responsable. El saldo, el costo, el nombre y la ubicación se
-/// releen de la fila.
-/// </para>
-/// </remarks>
 public sealed class SupplyCountStore(AppDbContext db, TimeProvider clock, ILogger<SupplyCountStore> log)
 {
     public const string Prefix = "CNT-";
@@ -59,19 +40,12 @@ public sealed class SupplyCountStore(AppDbContext db, TimeProvider clock, ILogge
             .Select(u => new { u.Id, u.FullName })
             .ToListAsync(ct);
 
-        // A texto aquí y no en SQL, que lo devolvería en mayúsculas.
         return [.. users.Select(u => new SupplyCountStaff(u.Id.ToString(), u.FullName))];
     }
 
     /// <summary>
     /// Aplica un conteo: audita lo revisado y ajusta solo lo que no cuadró.
     /// </summary>
-    /// <param name="recordedBy">El usuario de la sesión. Nunca uno elegido en pantalla.</param>
-    /// <remarks>
-    /// El PIN de mostrador no se guarda ni se verifica: no hay todavía un
-    /// directorio con PIN contra el que comprobarlo. El responsable queda como
-    /// declarado y quien registra, como comprobado.
-    /// </remarks>
     public async Task<SupplyCountHistoryRow> ApplyAsync(Guid propertyId, SupplyCountDraft draft, SupplyCountStaff recordedBy,
         CancellationToken ct = default)
     {
@@ -118,7 +92,6 @@ public sealed class SupplyCountStore(AppDbContext db, TimeProvider clock, ILogge
                 CreatedAtUtc = now
             };
 
-            // Se valida todo antes de tocar una existencia.
             foreach (var entry in captured)
             {
                 var item = items.GetValueOrDefault(entry.Item.Id)
@@ -210,15 +183,9 @@ public sealed class SupplyCountStore(AppDbContext db, TimeProvider clock, ILogge
         }
     }
 
-    // ──────────────────────────────── reglas ────────────────────────────────
-
     /// <summary>
     /// Una partida capturada, validada contra la fila y no contra la tarjeta del formulario.
     /// </summary>
-    /// <remarks>
-    /// Mismas reglas que la vista previa: activo, entre 0 y un millón, hasta
-    /// tres decimales y solo en kg y litros, y motivo cuando no cuadra.
-    /// </remarks>
     public static (decimal Counted, string Reason) Line(E.SupplyItem item, SupplyCountLineDraft entry)
     {
         if (!item.IsActive) throw new InvalidOperationException($"{item.Name} está inactivo. Reabre el conteo.");
@@ -246,8 +213,6 @@ public sealed class SupplyCountStore(AppDbContext db, TimeProvider clock, ILogge
         $"{Prefix}{existing.Where(c => c.StartsWith(Prefix, StringComparison.Ordinal))
             .Select(c => int.TryParse(c.AsSpan(Prefix.Length), out var n) ? n : 0)
             .DefaultIfEmpty(0).Max() + 1:0000}";
-
-    // ──────────────────────────────── interno ────────────────────────────────
 
     private IQueryable<E.SupplyCount> Counts(Guid propertyId) =>
         db.SupplyCounts.IgnoreQueryFilters().Where(c => c.PropertyId == propertyId);

@@ -1,16 +1,7 @@
-@*
-    Barra de control temporal.
-
-    Izquierda: dónde estoy. Centro: moverme. Derecha: filtrar y actuar.
-    Todo en una fila para no gastar alto vertical, que es lo que necesita
-    el calendario.
-*@
-
 <div class="card custom-card mb-3 availability-timeline-toolbar">
     <div class="card-body p-3">
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
 
-            <!-- ── Dónde estoy ── -->
             <div class="d-flex align-items-center gap-2">
                 <span class="avatar bg-primary-transparent avatar-rounded">
                     <i class="ri-calendar-2-line fs-20"></i>
@@ -21,7 +12,6 @@
                 </div>
             </div>
 
-            <!-- ── Navegación ── -->
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <div class="btn-group btn-group-sm" role="group" aria-label="Navegar fechas">
                     <button type="button" class="btn btn-outline-light"
@@ -55,7 +45,6 @@
                 </div>
             </div>
 
-            <!-- ── Filtrar y actuar ── -->
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <select class="form-select form-select-sm w-auto"
                         aria-label="Filtrar por categoría"

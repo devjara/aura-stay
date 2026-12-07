@@ -48,5 +48,6 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - [src/AuraStay.Web/Features/Events/Agenda/Services/AgendaService.cs](../../src/AuraStay.Web/Features/Events/Agenda/Services/AgendaService.cs)
 - [Modelo relacional](../../staydatabase.md)
 - [Historial de integración](../../frontendhandoff.md)
+- [Notas técnicas del código](../technical/modules/event-agenda.md)
 
 [Volver al índice](README.md)

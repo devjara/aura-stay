@@ -10,16 +10,8 @@ namespace AuraStay.Tests.Bookings;
 /// La traducción entre las filas de <c>core.Bookings</c> y el modelo de la
 /// pantalla.
 /// </summary>
-/// <remarks>
-/// Sin base de datos: <see cref="BookingMapping"/> es estática y pura, así que
-/// se le pasan grafos de entidades construidos a mano. Lo que se comprueba es
-/// justo lo que un <c>SELECT</c> no puede comprobar por sí mismo: que la
-/// cuenta que la vista recalcula coincide con la que está escrita en la fila.
-/// </remarks>
 public class BookingMappingTests
 {
-    // ───────────────────────── Enums ─────────────────────────
-
     [Fact]
     public void Statuses_round_trip_without_loss()
     {
@@ -70,8 +62,6 @@ public class BookingMappingTests
         Assert.Equal(1, colapsos);
     }
 
-    // ───────────────────────── Conciliación ─────────────────────────
-
     /// <summary>
     /// El caso de la semilla: tarifa plana, cupón de porcentaje, dos cobros.
     /// Si esto no cuadra al céntimo, la pantalla muestra un total distinto del
@@ -101,20 +91,12 @@ public class BookingMappingTests
     /// <b>Un servicio entregado sube el folio y el saldo</b>, y las dos cuentas
     /// siguen cuadrando.
     /// </summary>
-    /// <remarks>
-    /// Es lo que escribe la entrega de un pedido de Atención al huésped:
-    /// <c>ServicesAmount</c> y <c>TotalAmount</c> en la misma transacción. Si
-    /// el modelo no lo sumara, la pantalla cotizaría un total menor que el de
-    /// la fila, <see cref="BookingMapping.Reconcile"/> avisaría en cada
-    /// lectura, y —peor— recepción cobraría un saldo que se come el desayuno.
-    /// </remarks>
     [Fact]
     public void A_delivered_service_raises_the_folio_and_the_balance()
     {
         var row = CreateBookingRow(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m, payments: [500m]);
         var before = row.TotalAmount;
 
-        // Dos desayunos entregados y cargados a la estancia.
         row.ServicesAmount = 240m;
         Recalculate(row, 0m, 0.16m);
 
@@ -151,7 +133,6 @@ public class BookingMappingTests
     {
         var row = CreateBookingRow(nights: 2, ratePerNight: 1_000m, taxRate: 0.16m);
 
-        // Una regla de tarifa que solo pegó la segunda noche: 1000 + 1500.
         row.SubtotalAmount = 2_500m;
         Recalculate(row, 0m, 0.16m);
 
@@ -164,13 +145,6 @@ public class BookingMappingTests
     /// <summary>
     /// Un subtotal que no se reparte entre las noches <b>ya no descuadra</b>.
     /// </summary>
-    /// <remarks>
-    /// Antes sí: el modelo derivaba el alojamiento de tarifa x noches, y
-    /// 7.000,03 entre siete noches redondea a 1.000,00, que multiplicado
-    /// devuelve 7.000,00. Ahora el alojamiento es el que está escrito y la
-    /// tarifa es el promedio que se enseña al lado. Esta prueba existe para
-    /// que no se vuelva atrás.
-    /// </remarks>
     [Fact]
     public void A_subtotal_that_does_not_divide_evenly_still_balances()
     {
@@ -196,8 +170,6 @@ public class BookingMappingTests
     {
         var row = CreateBookingRow(nights: 3, ratePerNight: 1_000m, taxRate: 0.16m);
 
-        // El impuesto guardado no corresponde a la base: alguien lo tocó a
-        // mano, o se guardó con otro porcentaje del que tiene la propiedad.
         row.TaxAmount = 100m;
         row.TotalAmount = row.SubtotalAmount + 100m;
 
@@ -260,7 +232,6 @@ public class BookingMappingTests
     {
         var row = CreateBookingRow(nights: 7, ratePerNight: 1_000m, taxRate: 0.16m);
 
-        // 10 % de cupón más 8 % de estancia larga sobre 7.000.
         row.DiscountAmount = 1_260m;
         Recalculate(row, 1_260m, 0.16m);
 
@@ -276,16 +247,12 @@ public class BookingMappingTests
     /// Descuento sin cupón ninguno: es el caso de una estancia de siete noches
     /// o más dada de alta en el panel.
     /// </summary>
-    /// <remarks>
-    /// Tiene que caer en el cubo que no es del cupón, o la línea del folio se
-    /// queda en un «Descuento» a secas sin decir de dónde sale.
-    /// </remarks>
     [Fact]
     public void A_discount_without_a_coupon_is_credited_to_the_long_stay()
     {
         var row = CreateBookingRow(nights: 8, ratePerNight: 1_000m, taxRate: 0.16m);
 
-        row.DiscountAmount = 640m;   // 8 % de 8.000
+        row.DiscountAmount = 640m;
         Recalculate(row, 640m, 0.16m);
 
         var model = BookingMapping.ToModel(row, promo: null, 0.16m);
@@ -309,8 +276,6 @@ public class BookingMappingTests
         Assert.False(model.HasNonCouponDiscount);
         Assert.Equal(0m, model.DiscountAmount);
     }
-
-    // ───────────────────────── Cobros ─────────────────────────
 
     /// <summary>
     /// Un reembolso es una fila con importe positivo y tipo <c>refund</c>.
@@ -360,8 +325,6 @@ public class BookingMappingTests
         Assert.Single(model.Payments);
         Assert.Equal(1_000m, model.Paid);
     }
-
-    // ───────────────────────── Huésped y unidad ─────────────────────────
 
     /// <summary>
     /// Una reserva de iCal puede no traer huésped. La pantalla tiene que poder
@@ -427,8 +390,6 @@ public class BookingMappingTests
         Assert.True(model.Companions[1].IsChild);
     }
 
-    // ───────────────────────── Altas ─────────────────────────
-
     [Theory]
     [InlineData("Ana Lucía Moreno", "Ana", "Lucía Moreno")]
     [InlineData("Ana", "Ana", "—")]
@@ -468,8 +429,6 @@ public class BookingMappingTests
 
         Assert.Equal("AUR-2026-0005", next);
     }
-
-    // ───────────────────────── Andamios ─────────────────────────
 
     private static PromoSnapshot CreatePromoSnapshot(string code, decimal percent) =>
         new(code, D.DiscountType.Percentage, percent);
@@ -574,8 +533,6 @@ public class BookingMappingTests
 
         row.TaxAmount = Math.Round(taxable * taxRate, 2);
 
-        // Los servicios entregados entran en el total sin impuesto encima: los
-        // precios del catálogo son los que ve el huésped en el portal.
         row.TotalAmount = taxable + row.TaxAmount + row.ServicesAmount;
         row.PaidAmount = row.Payments
             .Where(p => p.Status == D.PaymentStatus.Succeeded && p.PaymentType != D.PaymentType.Refund)

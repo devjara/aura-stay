@@ -1,17 +1,5 @@
 @using AuraStay.Web.Common.Domain
 
-@* Modo tablero: el embudo en cuatro columnas.
-
-   Es la vista con la que se trabaja la bandeja, no con la que se repasa:
-   aquí se ve de un golpe dónde se atasca el trabajo —veinte en revisión y
-   ninguna confirmada— que es justo lo que una tabla ordenada por fecha
-   esconde.
-
-   Sin arrastrar y soltar: mover una tarjeta a «Confirmada» puede chocar con
-   la regla de una boda por día, y un arrastre que se deshace solo al soltar,
-   sin poder enseñar el motivo, se siente roto. Los botones dicen a dónde va
-   y pueden explicar por qué no. *@
-
 <div class="table-responsive">
     <div class="d-flex gap-3 align-items-start" style="min-width: 62rem;">
         @foreach (var column in StatusText.Pipeline)
@@ -39,9 +27,6 @@
                             {
                                 <div class="border rounded p-2" @key="row.Id">
 
-                                    @* Un botón y no un div con onclick: se
-                                       llega con el tabulador y se abre con
-                                       Enter. *@
                                     <button type="button"
                                             class="btn btn-link p-0 text-start text-decoration-none w-100"
                                             title="Abrir el detalle de @row.Title"
@@ -135,11 +120,6 @@
     /// <summary>
     /// A dónde puede ir una tarjeta desde su columna.
     /// </summary>
-    /// <remarks>
-    /// Dos botones como mucho: avanzar y descartar. Desde las columnas
-    /// finales el único movimiento es volver a revisión, que es lo que se
-    /// hace cuando un cliente reaparece.
-    /// </remarks>
     private static IReadOnlyList<InquiryStatus> MovesFrom(InquiryStatus status) => status switch
     {
         InquiryStatus.New => [InquiryStatus.InReview, InquiryStatus.Discarded],
@@ -153,8 +133,6 @@
         : from is InquiryStatus.Confirmed or InquiryStatus.Discarded ? "ti ti-arrow-back-up"
         : "ti ti-arrow-right";
 
-    // El mismo código de color que las acciones de las tablas: descartar es
-    // rojo, reabrir es ámbar y avanzar es verde.
     private static string MoveColor(InquiryStatus from, InquiryStatus to) => RowAction.Color(
         to == InquiryStatus.Discarded ? ActionTone.Danger
         : from is InquiryStatus.Confirmed or InquiryStatus.Discarded ? ActionTone.Caution

@@ -2,32 +2,8 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewUnits)]
 @inject UnitService Store
 
-@*
-    Vista de Unidades de alojamiento (Features/Hospitality/Units).
-
-    Décima vista del módulo. Administra el inventario que las cinco pantallas
-    anteriores solo consumían: Disponibilidad pinta sus filas, Reglas de tarifa
-    les cuelga precios, Bloqueos les cierra noches y el alta de reservas las
-    vende. Ninguna podía crear una, renombrarla ni retirarla.
-
-    Va contra SQL Server, como Cupones, Extras y Propiedad: core.Units,
-    core.UnitCategories, core.UnitImages, core.Amenities y core.UnitAmenities
-    existen enteras desde la migración inicial, y las ocho unidades están
-    sembradas. Un mock sería un almacén paralelo de algo ya guardado.
-
-    La ruta es /hospitality/units y no la que pedía el SPEC de la vista
-    (/hospitality/inventario/unidades): el menú ya la declaraba así y las nueve
-    rutas del módulo son en inglés —/hospitality/promo-codes, /addons,
-    /properties—. Mezclar idiomas en una sola ruta rompería el patrón en el
-    sitio donde más se nota, que es la barra de direcciones.
-
-    Igual que en las otras vistas, esta página es el único punto que habla con
-    el servicio y los hijos son presentacionales.
-*@
-
 <PageTitle>Unidades · AuraStay</PageTitle>
 
-<!-- Start::page-header -->
 <div class="page-header-breadcrumb mb-3">
     <div class="d-flex align-center justify-content-between flex-wrap gap-2">
         <div>
@@ -44,9 +20,6 @@
                 <li class="breadcrumb-item active" aria-current="page">Unidades</li>
             </ol>
 
-            @* Toggle de vista. Dos botones y no un desplegable: son dos
-               opciones y el desplegable costaría dos clics para alternar
-               entre ellas. *@
             <div class="btn-group btn-group-sm" role="group" aria-label="Modo de visualización">
                 <button type="button"
                         class="btn @(_layout == UnitLayout.Table ? "btn-primary" : "btn-light")"
@@ -68,7 +41,6 @@
         </div>
     </div>
 </div>
-<!-- End::page-header -->
 
 @if (_banner is { } banner)
 {
@@ -139,10 +111,6 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        // Los dos catálogos se piden una sola vez: ni las categorías ni las
-        // amenidades cambian al filtrar, y recargarlos en cada ReloadAsync
-        // serían dos viajes de más por cada tecla del buscador. El catálogo de
-        // amenidades sí se refresca al crear una, que es cuando cambia.
         _categories = await Store.CategoriesAsync();
         _amenities = await Store.AmenityCatalogAsync();
 
@@ -153,17 +121,10 @@ else
     {
         _loading = true;
 
-        // Una sola lectura del inventario y el filtro en memoria sobre ella:
-        // la consulta trae galería, amenidades e historial, y no conviene
-        // repetirla dos veces por recarga.
         var all = await Store.AllAsync();
 
         _units = [.. all.Where(_filter.Matches)];
 
-        // Los KPIs hablan del inventario entero, no de lo que el filtro deja
-        // ver, así que salen de `all` y no de `_units`. Se calculan aquí en
-        // vez de pedirlos al servicio para no repetir la consulta: es la misma
-        // lista, y la cuenta es la misma función que usa el servicio.
         _kpis = UnitKpis.From(all);
 
         _loading = false;
@@ -174,8 +135,6 @@ else
         _filter = filter;
         await ReloadAsync();
     }
-
-    // ── Modal ──
 
     private void OpenNew()
     {
@@ -202,26 +161,11 @@ else
     /// <summary>
     /// Cierra el modal sin soltar la unidad de origen.
     /// </summary>
-    /// <remarks>
-    /// El título y el botón se leen de los parámetros y el modal sigue
-    /// pintándose durante la animación de salida: anularlos aquí cambiaría el
-    /// encabezado a mitad del cierre, a la vista. Es el mismo fallo que ya
-    /// tuvieron el panel de detalle, Bloqueos manuales, Cupones y Extras; se
-    /// sueltan al abrir el siguiente, que es cuando ya no estorban.
-    /// </remarks>
     private void CloseModal() => _showModal = false;
-
-    // ── Comandos ──
 
     /// <summary>
     /// Alta o edición. Devuelve el error que impide guardar, o <c>null</c>.
     /// </summary>
-    /// <remarks>
-    /// Llama a <c>StateHasChanged</c> a mano por lo mismo que las otras
-    /// pantallas: <c>OnSubmit</c> es un <c>Func&lt;,&gt;</c> —hace falta para
-    /// devolver el error dentro del modal— y Blazor no re-renderiza al volver
-    /// de uno.
-    /// </remarks>
     private async Task<string?> SubmitAsync(UnitDraft draft)
     {
         var result = _editing is { } editing
@@ -237,10 +181,6 @@ else
             ? $"Unidad «{saved.Name}» creada: {Describe(saved)}."
             : $"Unidad «{saved.Name}» actualizada: {Describe(saved)}.";
 
-        // Si lo guardado no entra en el filtro activo, se dice. Crear una
-        // unidad en mantenimiento con el filtro en «Activas» y no verla
-        // aparecer se lee como que el alta falló, y el siguiente paso de quien
-        // la cree es volver a crearla.
         var leavesList = !_filter.Matches(saved);
 
         _banner = new Banner(
@@ -258,10 +198,6 @@ else
     /// <summary>
     /// Cambia el estado desde la fila.
     /// </summary>
-    /// <remarks>
-    /// Si la unidad se sale del filtro activo al cambiar, se avisa: la fila
-    /// desaparece de la tabla y sin explicación parecería que se ha borrado.
-    /// </remarks>
     private async Task ChangeStatusAsync((StayUnit Unit, D.UnitStatus Status) args)
     {
         var updated = await Store.SetStatusAsync(args.Unit.Id, args.Status);
@@ -290,13 +226,6 @@ else
     /// <summary>
     /// Duplica una unidad con su galería y sus amenidades.
     /// </summary>
-    /// <remarks>
-    /// No abre el modal con una copia por rellenar, al revés que Extras y
-    /// Cupones: aquí la copia arrastra fotos y amenidades, y el formulario
-    /// tendría que sostener ese estado sin que nada esté guardado todavía. Se
-    /// crea ya, inactiva, y se abre para corregirla —que es el paso siguiente
-    /// de todas formas.
-    /// </remarks>
     private async Task DuplicateAsync(StayUnit unit)
     {
         var result = await Store.DuplicateAsync(unit.Id);
@@ -334,12 +263,6 @@ else
     /// <summary>
     /// Añade una amenidad al catálogo y lo recarga.
     /// </summary>
-    /// <remarks>
-    /// Se recarga el catálogo entero y no se añade la nueva a la lista en
-    /// memoria: el modal necesita el id que generó el servicio para marcarla,
-    /// y construirlo aquí a partir del nombre sería adivinar lo que la base ya
-    /// sabe.
-    /// </remarks>
     private async Task<string?> CreateAmenityAsync(string name)
     {
         var result = await Store.CreateAmenityAsync(name);
@@ -356,12 +279,6 @@ else
     /// <summary>
     /// Lo esencial de la unidad guardada, para la cinta.
     /// </summary>
-    /// <remarks>
-    /// Se repiten tarifa, capacidad y estado en vez de un «guardada» a secas
-    /// porque es el acuse de que lo que se eligió es lo que quedó. El estado
-    /// va el último y solo si no es «activa»: es el campo que decide si la
-    /// unidad se vende, y el que más sorprende haber dejado mal.
-    /// </remarks>
     private static string Describe(StayUnit unit) =>
         $"{unit.PriceLabel} / noche, {unit.CapacityLabel}"
         + (unit.Status == D.UnitStatus.Active ? "" : $", {unit.Status.Label().ToLowerInvariant()}");

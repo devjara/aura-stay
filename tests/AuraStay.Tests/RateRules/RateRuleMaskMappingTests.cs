@@ -9,24 +9,6 @@ namespace AuraStay.Tests.RateRules;
 /// (<see cref="RuleDays"/>) y la de la tabla
 /// (<see cref="D.RuleDaysMask"/>).
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Por qué existe este archivo.</b> <c>RateRuleService</c> traduce las dos
-/// máscaras con un cast —<c>(RuleDays)(byte)row.DaysOfWeekMask</c>— apoyándose
-/// en que las dos ponen el lunes en el bit 0. Es cierto hoy, y es una
-/// suposición que <b>ningún compilador vigila</b>: son dos enumeraciones
-/// independientes, en dos ensamblados de ideas distintas, y reordenar
-/// cualquiera de las dos seguiría compilando sin un warning.
-/// </para>
-/// <para>
-/// Lo que pasaría es que las reglas empezarían a cobrar en días distintos de
-/// los que gerencia marcó en la pantalla: un recargo de fin de semana aplicado
-/// de lunes a miércoles. Es la misma familia de fallo que los dos
-/// <c>* 0.3m</c> del modal de alta y que la insignia «finde» que no coincidía
-/// con su propia fila —dos cuentas válidas, una sola correcta—, y la única
-/// defensa posible es una prueba que ate los valores.
-/// </para>
-/// </remarks>
 public class RateRuleMaskMappingTests
 {
     public static TheoryData<RuleDays, D.RuleDaysMask> EquivalentDays() => new()
@@ -63,12 +45,6 @@ public class RateRuleMaskMappingTests
     /// <summary>
     /// Los dos atajos del formulario, que son máscaras compuestas y no un bit.
     /// </summary>
-    /// <remarks>
-    /// <c>FridayToSunday</c> no existe en la enumeración de la tabla: allí se
-    /// guarda como la suma de los tres bits. Es el caso donde un
-    /// desplazamiento pasaría más desapercibido, porque el valor sigue siendo
-    /// «tres días» y solo cambian cuáles.
-    /// </remarks>
     [Fact]
     public void The_form_shortcuts_add_up_the_bits_they_name()
     {
@@ -85,12 +61,6 @@ public class RateRuleMaskMappingTests
     /// <summary>
     /// <c>All</c> son los siete días y nada más, en las dos.
     /// </summary>
-    /// <remarks>
-    /// Un octavo bit encendido en cualquiera de las dos pasaría el resto de
-    /// las comprobaciones: <c>All</c> seguiría conteniendo los siete días y el
-    /// cast seguiría dando el mismo número. Lo que rompería es la igualdad de
-    /// una regla leída de la base con la que se escribió.
-    /// </remarks>
     [Fact]
     public void All_is_exactly_the_seven_days()
     {
@@ -101,11 +71,6 @@ public class RateRuleMaskMappingTests
     /// <summary>
     /// El bit 0 es el lunes en las dos, que es la suposición de fondo.
     /// </summary>
-    /// <remarks>
-    /// Se comprueba contra <c>DayOfWeek</c>, que empieza en domingo: es el
-    /// desplazamiento que hay que corregir y el que ya se equivocó una vez en
-    /// la insignia de fin de semana.
-    /// </remarks>
     [Fact]
     public void Bit_zero_is_Monday_and_not_Sunday()
     {
@@ -133,9 +98,6 @@ public class RateRuleMaskMappingTests
     {
         Assert.Equal(expected, (byte)D.RuleDaysMaskExtensions.Of(day));
 
-        // Y el modelo contesta "sí cubre" para ese mismo día cuando su único
-        // bit encendido es ese. Esto ata las dos máscaras al predicado que de
-        // verdad decide si una noche se cobra.
         var onlyThatDay = (RuleDays)expected;
         Assert.True(onlyThatDay.Includes(day));
     }

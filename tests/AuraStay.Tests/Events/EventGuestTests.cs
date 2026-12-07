@@ -9,27 +9,6 @@ namespace AuraStay.Tests.Events;
 /// por clase, lo que falta respecto de la estimación y las iniciales del
 /// avatar.
 /// </summary>
-/// <remarks>
-/// <para>
-/// El alta, la edición y el borrado no se prueban aquí: viven en
-/// <c>LeadService</c> contra SQL Server y piden una base, no un objeto en
-/// memoria. Lo que sí vive en memoria es todo lo que la ficha <b>enseña</b>, y
-/// eso es lo que está aquí.
-/// </para>
-/// <para>
-/// Hay un motivo concreto para que estas pruebas existan: el recuento por
-/// clase se deriva de la lista en vez de guardarse, y la última vez que este
-/// proyecto guardó un contador aparte —<c>CurrentUses</c> de los cupones—
-/// acabó con setenta y cuatro reservas apuntando a un cero. Estas pruebas son
-/// las que dejan derivarlo tranquilo.
-/// </para>
-/// <para>
-/// Las clases eran siete y ahora son dos, adulto y menor. Las pruebas que
-/// vigilaban que las seis con sexo detrás tuvieran icono y color propios se
-/// fueron con ellas; lo que queda vigilado es lo mismo de siempre, que ninguna
-/// clase se quede sin icono, sin color o sin etiqueta.
-/// </para>
-/// </remarks>
 public class EventGuestTests
 {
     private static EventGuest Guest(
@@ -41,8 +20,6 @@ public class EventGuestTests
 
     private static GuestRoster Roster(int estimated, params EventGuestKind[] kinds) =>
         new([.. kinds.Select((k, i) => Guest($"Invitado {i}", k, order: i + 1))], estimated);
-
-    // ───────────────────────── El recuento ─────────────────────────
 
     /// <summary>
     /// El resumen tiene que mantener su forma mientras se captura: si solo
@@ -138,8 +115,6 @@ public class EventGuestTests
         Assert.Equal(roster.Captured, roster.ByKind.Sum(x => x.Count));
     }
 
-    // ───────────────── Lo que falta frente a la estimación ─────────────────
-
     /// <summary>
     /// «2 de 90 capturados» es la frase que resume la ficha entera.
     /// </summary>
@@ -204,8 +179,6 @@ public class EventGuestTests
         Assert.All(GuestRoster.Empty.ByKind, x => Assert.Equal(0, x.Count));
     }
 
-    // ───────────────────────── La presentación ─────────────────────────
-
     /// <summary>
     /// Cada clase tiene icono, color y las dos etiquetas. Un hueco aquí sale en
     /// pantalla como un círculo vacío, sin error ni warning que lo delate.
@@ -237,13 +210,6 @@ public class EventGuestTests
     /// <summary>
     /// Adulto y menor se distinguen por el color y, además, por la silueta.
     /// </summary>
-    /// <remarks>
-    /// Esto sale de un fallo que solo se vio mirando la pantalla: dos clases
-    /// compartían <c>ti-user</c> y se separaban únicamente por el color, así
-    /// que el resumen enseñaba dos círculos idénticos. Un color no es una
-    /// categoría para quien no distingue ese par de tonos, y con solo dos
-    /// cuentas en pantalla el parecido se nota más, no menos.
-    /// </remarks>
     [Fact]
     public void The_two_kinds_differ_in_both_icon_and_colour()
     {

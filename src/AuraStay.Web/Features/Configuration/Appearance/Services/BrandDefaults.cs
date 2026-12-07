@@ -6,10 +6,6 @@ namespace AuraStay.Web.Features.Configuration.Appearance.Services;
 /// La marca de AuraStay, que es la que tiene una propiedad hasta que guarda la
 /// suya, y las listas cerradas del Centro de Marca.
 /// </summary>
-/// <remarks>
-/// Las listas están también en los CHECK de <c>core.PropertyBrandSettings</c>.
-/// Si se añade una opción, van las dos cosas y una migración.
-/// </remarks>
 public static class BrandDefaults
 {
     public const int TitleMax = 120;
@@ -85,9 +81,6 @@ public static class BrandDefaults
     /// <summary>
     /// Revisa los ajustes antes de guardarlos y los devuelve recortados.
     /// </summary>
-    /// <param name="hasCover">Si la propiedad ya tiene portada propia subida.</param>
-    /// <param name="hasMonochrome">Si ya tiene PNG monocromático subido.</param>
-    /// <returns>El error en castellano, o <c>null</c> y los ajustes limpios.</returns>
     public static string? Validate(BrandStudioSettings input, bool hasCover, bool hasMonochrome, out BrandStudioSettings clean)
     {
         clean = input with

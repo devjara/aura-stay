@@ -9,26 +9,8 @@
 @inject NavigationManager Nav
 @inject IJSRuntime Js
 
-@*
-    Vista de Motor de precios (Features/Hospitality/Pricing).
-
-    Contesta una pregunta que las otras vistas dejan abierta: con estas reglas,
-    estas fechas y estos extras, qué se cobra exactamente y por qué. De ahí que
-    la mitad derecha no sea un total sino una auditoría -la tabla noche a noche
-    nombra la regla que ganó cada día y, si hubo traslape, a quién le ganó.
-
-    Igual que en el resto del slice, esta página es el único punto que habla
-    con los servicios y los hijos son presentacionales.
-
-    Cotiza igual que el alta de Reservaciones: reglas, extras, cupones,
-    impuesto, anticipo y descuento por estancia larga salen de la base, y el
-    dinero lo cuenta BookingQuoteEngine, el mismo motor. Impuesto y anticipo
-    se pueden cambiar en «Parámetros del motor», solo para simular.
-*@
-
 <PageTitle>Motor de precios · AuraStay</PageTitle>
 
-<!-- Start::page-header -->
 <div class="page-header-breadcrumb mb-3">
     <div class="d-flex align-center justify-content-between flex-wrap gap-2">
         <div>
@@ -52,7 +34,6 @@
         </div>
     </div>
 </div>
-<!-- End::page-header -->
 
 @if (_banner is { } banner)
 {
@@ -66,7 +47,6 @@
 
 <div class="row g-3">
 
-    @* ─────────────── Izquierda (40%): qué se simula ─────────────── *@
     <div class="col-xl-5">
         <div class="card custom-card">
             <div class="card-header">
@@ -96,10 +76,6 @@
                 </div>
 
                 <div class="row g-2 mb-3">
-                    @* Un solo control de rango con el Flatpickr del tema,
-                       como en Reservaciones y Reglas. Aquí las dos fechas
-                       son entrada y salida, así que la salida es exclusiva:
-                       quien se va el 12 no durmió el 12. *@
                     <div class="col-12">
                         <label class="form-label" for="pe-range">Entrada y salida</label>
                         <Flatpickr id="pe-range" class="form-control"
@@ -186,10 +162,6 @@
                     }
                     @foreach (var addon in _addons)
                     {
-                        @* Sin la clase form-check en el contenedor: lleva un
-                           padding izquierdo que la casilla compensa con margen
-                           negativo, y dentro de una caja con borde eso la deja
-                           pintada encima del borde, medio fuera. *@
                         <div class="d-flex align-items-center gap-2 border rounded p-2 mb-2"
                              @key="addon.Name">
                             <input class="form-check-input mt-0 flex-shrink-0" type="checkbox"
@@ -265,7 +237,6 @@
         </div>
     </div>
 
-    @* ─────────────── Derecha (60%): auditoría del cálculo ─────────────── *@
     <div class="col-xl-7">
 
         @if (!_quote.IsValid)
@@ -284,9 +255,6 @@
         }
         else
         {
-            @* Los avisos informan y no bloquean: el precio de unas fechas
-               ocupadas sigue siendo una respuesta útil cuando se está
-               negociando por teléfono. *@
             @if (_quote.UnmetMinimums.Count > 0)
             {
                 <div class="alert alert-warning d-flex align-items-start gap-2" role="alert">
@@ -374,8 +342,6 @@
                         </select>
                     </div>
 
-                    @* Se dice en voz alta: un parámetro que parece guardarse y
-                       no se guarda es peor que uno que avisa de que no. *@
                     <p class="text-muted fs-11 mb-0 mt-3">
                         Cambiarlos afecta solo a esta simulación: el alta cobra
                         los de la propiedad, que se editan en Propiedad.
@@ -446,14 +412,8 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // Esta pantalla lee `Rates.Rules` y `Rates.Units` directamente, sin
-        // pasar por QueryAsync, así que la instantánea hay que pedirla. Sin
-        // esto las dos listas llegan vacías y el simulador concluye que no hay
-        // ninguna regla: cotizaría todo a tarifa base sin avisar de nada.
         await Rates.EnsureLoadedAsync();
 
-        // Lo mismo con lo que cotiza el alta. Uno detrás de otro: comparten
-        // el contexto del circuito y dos lecturas a la vez chocan.
         try
         {
             var inputs = await Property.GetQuoteInputsAsync();
@@ -489,14 +449,10 @@
             DefaultDate = [_checkIn.ToString("yyyy-MM-dd"), _checkOut.ToString("yyyy-MM-dd")]
         };
 
-        // Se arranca con una unidad puesta: una pantalla que abre vacía no
-        // enseña para qué sirve, y aquí lo que hay que ver es el desglose.
         _unitName = Rates.Units.FirstOrDefault()?.Name;
 
         await RecalculateAsync();
     }
-
-    // ───────────────────────── Entradas ─────────────────────────
 
     private async Task OnUnitChanged(ChangeEventArgs e)
     {
@@ -507,13 +463,6 @@
     /// <summary>
     /// Entrada y salida, de un solo control de rango.
     /// </summary>
-    /// <remarks>
-    /// Sustituye a los dos manejadores sueltos, y con ellos se fue el apaño
-    /// de «empujar la salida si la entrada la adelanta»: Flatpickr entrega
-    /// las dos ordenadas. Lo que sí se queda es el mínimo de una noche:
-    /// elegir el mismo día dos veces es un rango válido para el calendario
-    /// pero una estancia de cero noches, que no se puede cotizar.
-    /// </remarks>
     private void OnRangeChanged(List<DateTimeOffset> dates)
     {
         if (dates.Count < 2)
@@ -529,8 +478,6 @@
             _checkOut = _checkIn.AddDays(1);
         }
 
-        // OnChange es un Action, no un EventCallback: hay que volver al
-        // contexto del circuito a mano para recalcular y redibujar.
         _ = InvokeAsync(async () =>
         {
             await RecalculateAsync();
@@ -576,14 +523,6 @@
     /// <summary>
     /// Sube en cada salida de un campo numérico para que Blazor lo repinte.
     /// </summary>
-    /// <remarks>
-    /// <c>ReadPercent</c> recorta, pero el recorte no se ve si da el valor que
-    /// ya había: con el impuesto en 0, teclear <c>-1</c> deja el modelo igual
-    /// —Blazor no ve cambio en el atributo— y la caja se queda con el
-    /// <c>-1</c> escrito. Y un <c>null</c> de <c>ReadPercent</c>, que es lo
-    /// que devuelve al vaciar el campo, lo dejaba en blanco con el ajuste
-    /// intacto detrás.
-    /// </remarks>
     private int _numberGeneration;
 
     private Task SetTax(ChangeEventArgs e)
@@ -622,8 +561,6 @@
             ? Math.Clamp(value, min, max)
             : null;
 
-    // ───────────────────────── Cálculo ─────────────────────────
-
     private async Task RecalculateAsync()
     {
         _quote = PricingSimulator.Simulate(
@@ -640,8 +577,6 @@
             _settings,
             _longStay);
 
-        // La disponibilidad real, de SQL. Quien ve Tarifas pero no Reservas
-        // cotiza igual; solo se queda sin el aviso de ocupación.
         try
         {
             _conflicts = _quote.IsValid && _unitName is { } unit
@@ -654,16 +589,9 @@
         }
     }
 
-    // ───────────────────────── Acciones ─────────────────────────
-
     /// <summary>
     /// Copia la cotización en texto plano, lista para pegar en un chat.
     /// </summary>
-    /// <remarks>
-    /// El portapapeles solo existe en contexto seguro y el usuario puede
-    /// negarlo, así que el fallo se cuenta en vez de dejar un botón que no
-    /// hizo nada.
-    /// </remarks>
     private async Task CopyForWhatsAppAsync()
     {
         try
@@ -731,12 +659,6 @@
     /// <summary>
     /// Lleva la simulación al alta de Reservaciones.
     /// </summary>
-    /// <remarks>
-    /// Van unidad y fechas, que es lo que el modal sabe precargar. Los extras
-    /// y el cupón se vuelven a elegir allí: el alta los resuelve contra la
-    /// base y arrastrar hasta el modal unos que salen de este catálogo de
-    /// diseño sería prometer que ya están conectados.
-    /// </remarks>
     private void GoToNewBooking() =>
         Nav.NavigateTo(
             $"/hospitality/bookings?nueva=1&unidad={Uri.EscapeDataString(_unitName ?? "")}" +

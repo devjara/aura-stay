@@ -11,29 +11,6 @@ namespace AuraStay.Web.Features.Admin.Roles.Services;
 /// <summary>
 /// Usuarios y roles sobre <c>auth.Users</c>, con Identity y no por debajo de él.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Las cuentas se tocan con <see cref="UserManager{TUser}"/></b>, no con EF a
-/// pelo: así pasan por los validadores (correo único, política de
-/// contraseña), el hash de 600.000 iteraciones y la rotación del sello. Al
-/// suspender, cambiar de perfil o restablecer la clave, el sello cambia y las
-/// sesiones abiertas de esa persona se cierran en cinco minutos como mucho.
-/// </para>
-/// <para>
-/// <b>No hay correo que enviar.</b> Dar de alta, «reenviar invitación» y
-/// restablecer la clave generan una <b>contraseña temporal</b> que se enseña
-/// una sola vez a quien la genera, para que se la entregue a la persona.
-/// </para>
-/// <para>
-/// <b>Los permisos se comprueban aquí, en el servidor</b>, y no solo
-/// escondiendo botones. Ver la pantalla pide <c>users:view</c>; dar de alta y
-/// editar, <c>users:edit</c>; suspender, borrar, restablecer claves y tocar la
-/// matriz, <c>users:critical</c>. Además, <b>solo un administrador asigna,
-/// quita o edita a otro administrador</b>: si no, quien tenga
-/// <c>users:edit</c> podría nombrarse administrador o cambiar el correo de
-/// uno y quedarse con su cuenta.
-/// </para>
-/// </remarks>
 public sealed class StaffAccessService(
     AppDbContext db,
     UserManager<E.User> users,
@@ -44,8 +21,6 @@ public sealed class StaffAccessService(
     ILogger<StaffAccessService> log)
 {
     public const string AuditModule = "Usuarios";
-
-    // ──────────────────────────────── lectura ────────────────────────────────
 
     public async Task<IReadOnlyList<StaffMemberRow>> GetMembersAsync(CancellationToken ct = default)
     {
@@ -68,13 +43,8 @@ public sealed class StaffAccessService(
                 InvitationPending = u.LastLoginAtUtc is null,
                 IsCurrent = u.Id == me,
 
-                // El «propietario» del mock es aquí el último administrador
-                // activo: quitarle el acceso dejaría la propiedad sin nadie que
-                // pueda gestionar usuarios.
                 IsOwner = StaffAccessRules.IsProtected(false, u.Role == UserRole.Admin, u.IsActive, activeAdmins),
 
-                // Con cookies no hay registro de sesiones vivas: lo honesto es
-                // «entró hoy».
                 HasActiveSession = u.LastLoginAtUtc?.ToLocalTime().Date == DateTime.Today,
                 LastAccessAtUtc = Utc(u.LastLoginAtUtc),
                 InvitationSentAtUtc = Utc(u.InvitedAtUtc)
@@ -126,8 +96,6 @@ public sealed class StaffAccessService(
             members.Count(x => x.AccessEnabled && x.InvitationPending),
             members.Count(x => x.Active && x.HasActiveSession));
     }
-
-    // ──────────────────────────────── personas ────────────────────────────────
 
     /// <summary>
     /// Da de alta o edita. Al dar de alta devuelve la contraseña temporal; al editar, <c>null</c>.
@@ -247,11 +215,6 @@ public sealed class StaffAccessService(
     /// <summary>
     /// Borra una cuenta que nunca ha entrado. Las demás se suspenden.
     /// </summary>
-    /// <remarks>
-    /// Quien ha entrado puede haber firmado reservas, cobros o cambios de
-    /// estado, que guardan su id con <c>Restrict</c>. Borrarla rompería ese
-    /// historial o, con la FK, simplemente fallaría.
-    /// </remarks>
     public async Task DeleteMemberAsync(Guid id, CancellationToken ct = default)
     {
         await RequireAsync(AccessLevel.Critical);
@@ -316,16 +279,12 @@ public sealed class StaffAccessService(
 
         var password = await SetTemporaryPasswordAsync(user);
 
-        // Si estaba bloqueada por intentos fallidos, la clave nueva tiene que
-        // servir ya.
         await users.SetLockoutEndDateAsync(user, null);
         await users.ResetAccessFailedCountAsync(user);
 
         await AuditAsync($"Restableció la clave de {user.FullName}; sus sesiones abiertas se cierran", ct);
         return password;
     }
-
-    // ──────────────────────────────── perfiles ────────────────────────────────
 
     public async Task<RoleProfileCard> SaveRoleAsync(SaveRoleRequest request, CancellationToken ct = default)
     {
@@ -363,7 +322,6 @@ public sealed class StaffAccessService(
                 CreatedAtUtc = DateTime.UtcNow
             };
 
-            // Copiar Administrador da sus permisos, no su protección.
             foreach (var grant in ToCard(source ?? role).Permissions.Where(p => source is not null && p.View))
                 role.Grants.Add(new E.AccessRoleGrant { Module = grant.Module, CanView = true, CanEdit = grant.Edit, CanCritical = grant.Critical });
 
@@ -392,8 +350,6 @@ public sealed class StaffAccessService(
 
         StaffAccessRules.ValidatePermissions(permissions);
 
-        // Por diferencias y no «borrar todo y volver a insertar»: con la misma
-        // clave compuesta, EF tendría dos entidades con la misma identidad.
         foreach (var wanted in permissions)
         {
             var row = role.Grants.FirstOrDefault(g => g.Module == wanted.Module);
@@ -438,8 +394,6 @@ public sealed class StaffAccessService(
 
         await AuditAsync($"Eliminó el rol {role.Name}", ct);
     }
-
-    // ──────────────────────────────── internos ───────────────────────────────
 
     private Guid PropertyId => tenant.PropertyId ?? throw new InvalidOperationException("Selecciona una propiedad antes de gestionar su equipo.");
 
@@ -486,7 +440,6 @@ public sealed class StaffAccessService(
         var password = StaffAccessRules.TemporaryPassword();
         var token = await users.GeneratePasswordResetTokenAsync(user);
 
-        // ResetPasswordAsync rota el sello: sus sesiones abiertas se cierran.
         Check(await users.ResetPasswordAsync(user, token, password));
         return password;
     }

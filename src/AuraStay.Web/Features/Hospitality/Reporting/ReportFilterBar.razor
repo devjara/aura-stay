@@ -1,21 +1,10 @@
 @using FlatpickrBlazor
 @using FlatpickrBlazor.Components
 
-@* Barra de filtros en una línea. Sin estado propio: lee el filtro del padre y
-   emite uno nuevo, igual que las de las otras once vistas.
-
-   El rango solo aparece con «Personalizado». Tenerlo siempre visible y en
-   gris sería enseñar un control muerto en cinco de los seis periodos.
-
-   Un solo Flatpickr en modo rango y no dos campos de fecha, igual que en
-   Reservaciones: el datepicker nativo cambia de aspecto en cada navegador y
-   dos campos sueltos dejan pasar un «hasta» anterior al «desde». *@
-
 <div class="card custom-card mb-3">
     <div class="card-body py-3">
         <div class="row g-2 align-items-center">
 
-            <!-- Periodo -->
             <div class="@(IsCustom ? "col-xl-2 col-lg-3 col-md-6" : "col-xl-3 col-lg-4 col-md-6")">
                 <div class="input-group">
                     <span class="input-group-text bg-transparent border-end-0">
@@ -47,7 +36,6 @@
                 </div>
             }
 
-            <!-- Categoría -->
             <div class="@(IsCustom ? "col-xl-3 col-lg-3 col-md-6" : "col-xl-4 col-lg-4 col-md-6")">
                 <select class="form-select" aria-label="Categoría de unidad"
                         value="@(Filter.CategoryId?.ToString() ?? "")"
@@ -60,7 +48,6 @@
                 </select>
             </div>
 
-            <!-- Canal -->
             <div class="@(IsCustom ? "col-xl-2 col-lg-3 col-md-6" : "col-xl-4 col-lg-3 col-md-6")">
                 <select class="form-select" aria-label="Canal de venta"
                         value="@(Filter.Channel?.ToString() ?? "")"
@@ -73,7 +60,6 @@
                 </select>
             </div>
 
-            <!-- Restablecer -->
             <div class="col-xl-1 col-lg-1 col-md-6 d-grid">
                 <button type="button" class="btn btn-light"
                         disabled="@(!Filter.HasAnyFilter)"
@@ -85,9 +71,6 @@
             </div>
         </div>
 
-        @* El tramo resuelto, escrito con todas las letras. «Últimos 90 días»
-           no dice qué noches entran, y el usuario necesita saberlo antes de
-           creerse una ocupación. *@
         <div class="mt-2">
             <span class="text-muted fs-11">
                 <i class="ti ti-arrow-narrow-right me-1"></i>@Range.Nights
@@ -121,11 +104,6 @@
     /// <summary>
     /// Las opciones se arman solo al entrar en «Personalizado».
     /// </summary>
-    /// <remarks>
-    /// Flatpickr las lee al inicializarse, así que rehacerlas en cada render
-    /// no cambiaría nada en pantalla y sí generaría diffs de parámetros
-    /// inútiles. Mismo criterio que en la barra de Reservaciones.
-    /// </remarks>
     protected override void OnParametersSet()
     {
         if (IsCustom && !_wasCustom)
@@ -159,11 +137,6 @@
     /// <summary>
     /// Solo emite cuando hay dos fechas.
     /// </summary>
-    /// <remarks>
-    /// Flatpickr avisa también al elegir la primera, con la lista a medias.
-    /// Recargar ahí dejaría el reporte en un tramo de un día durante el
-    /// segundo que tarda el usuario en elegir el final.
-    /// </remarks>
     private void OnRangeChanged(List<DateTimeOffset> dates)
     {
         if (dates.Count < 2)
@@ -175,9 +148,6 @@
             CustomTo = DateOnly.FromDateTime(dates[1].Date)
         };
 
-        // OnChange es un Action, no un EventCallback: hay que volver al
-        // contexto del circuito a mano para emitir y redibujar. Mismo
-        // apaño que en la barra de Reservaciones.
         _ = InvokeAsync(async () =>
         {
             await Emit(next);
@@ -189,11 +159,6 @@
     /// Al pasar a «Personalizado» se siembran las dos fechas con el tramo que
     /// se estaba viendo.
     /// </summary>
-    /// <remarks>
-    /// Sin esto los dos campos nacen vacíos y el reporte se queda en un solo
-    /// día hasta que el usuario teclea las dos fechas: parece que elegir
-    /// «Personalizado» hubiera borrado los datos.
-    /// </remarks>
     private Task OnPeriodChanged(ChangeEventArgs e)
     {
         var period = Enum.TryParse<ReportPeriod>(e.Value?.ToString(), out var parsed)

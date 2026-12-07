@@ -11,31 +11,6 @@ namespace AuraStay.Web.Components.Layout;
 /// <summary>
 /// La campana de la barra superior, con los avisos de verdad.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Las filas salen de <c>notify.Notifications</c>, las mismas que enseña el
-/// centro de notificaciones: no hay una segunda lista que acabe discrepando.
-/// Las tres tarjetas de ejemplo que traía la plantilla se fueron.
-/// </para>
-/// <para>
-/// <b>Lo que el huésped pide suena al momento.</b> El aviso del chat llega por
-/// <see cref="IChatBroadcaster"/>, el mismo repartidor que ya usan el panel y
-/// el portal, así que no hace falta un Hub aparte. Quien escribe la fila es
-/// <c>GuestCareAlertService</c>, y lo hace antes de repartir el aviso: cuando
-/// esto relee, la fila ya está.
-/// </para>
-/// <para>
-/// El refresco de 60 s es el respaldo, por si se pierde un aviso o lo emite
-/// otro módulo sin pasar por el chat.
-/// </para>
-/// <para>
-/// <b>Quién la oye.</b> Con <c>módulo notificaciones: ver</c> se ve la campana
-/// entera. Con solo <c>módulo bookings: ver</c> —el caso de recepción— se ve
-/// acotada a los dos avisos del chat del huésped: oye lo que le toca atender
-/// sin que se le enseñen los pagos ni los errores de iCal. Quien no tenga
-/// ninguno de los dos no ve la campana ni la oye.
-/// </para>
-/// </remarks>
 public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
 {
     /// <summary>Cuántos avisos caben en el menú antes de mandar a «Ver todos».</summary>
@@ -67,13 +42,6 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
     private bool _muted;
     private string? _error;
 
-    // Los dos avisos del huésped se distinguen de un vistazo: lo que pide un
-    // servicio en ámbar, lo que escribe en azul. Los demás módulos se quedan
-    // con el icono y el color de su tarjeta.
-    //
-    // Antes esto comparaba también con `guest.message_received` y
-    // `guest.service_order_created`. Esos nombres no los emite nadie: los
-    // únicos eventos del chat son los dos del catálogo. Las ramas se fueron.
     private static bool IsService(AlertCard alert) => alert.EventKey == GuestCareAlerts.ServiceEvent;
     private static string AlertIcon(AlertCard alert) => IsService(alert) ? "ri-service-bell-line"
         : alert.EventKey == GuestCareAlerts.MessageEvent ? "ri-chat-3-line" : alert.Icon;
@@ -103,8 +71,6 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        // En render estático no se llama, así que la suscripción y el módulo de
-        // sonido solo existen donde pueden servir: dentro de un circuito.
         if (!firstRender || !_allowed) return;
 
         if (Tenant.PropertyId is { } propertyId)
@@ -121,7 +87,6 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
         catch (JSDisconnectedException) { }
         catch (Exception ex)
         {
-            // Sin sonido la campana sigue contando, que es lo que no se puede perder.
             Log.LogWarning(ex, "No se pudo preparar el aviso sonoro de la campana.");
         }
     }
@@ -140,17 +105,11 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
     /// <summary>
     /// Suena, si hay módulo y no está silenciado.
     /// </summary>
-    /// <remarks>
-    /// El navegador puede negarse mientras nadie haya tocado la pestaña. No se
-    /// insiste: el contador de la campana ya cambió, y eso se ve.
-    /// </remarks>
     private async Task ChimeAsync()
     {
         if (_module is null || _muted) return;
         try
         {
-            // Plazo corto: en un circuito desconectado la llamada no vuelve
-            // hasta el minuto, y un aviso sonoro tardío ya no avisa de nada.
             await _module.InvokeVoidAsync("chime", TimeSpan.FromSeconds(3));
         }
         catch (JSDisconnectedException) { }
@@ -169,8 +128,6 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            // La barra superior sale en todas las pantallas: si los avisos
-            // fallan, no se puede llevar por delante la página entera.
             Log.LogWarning(ex, "No se pudieron leer los avisos de la campana.");
         }
     }

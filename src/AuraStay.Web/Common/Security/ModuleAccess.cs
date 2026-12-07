@@ -19,18 +19,6 @@ public enum AccessLevel
 /// <summary>
 /// Los módulos del panel y las políticas de autorización que los protegen.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Una política por módulo y nivel, con nombre <c>module:{clave}:{nivel}</c>.
-/// No se registran una a una: <see cref="ModulePolicyProvider"/> las construye
-/// al vuelo a partir del nombre. Las constantes existen porque un atributo
-/// solo acepta constantes: <c>[Authorize(Policy = ModuleAccess.ViewBookings)]</c>.
-/// </para>
-/// <para>
-/// Las claves son las de la matriz de Usuarios y roles y las que se guardan en
-/// <c>auth.AccessRoleGrants.Module</c>. Cambiar una deja huérfanas sus filas.
-/// </para>
-/// </remarks>
 public static class ModuleAccess
 {
     public const string Bookings = "bookings";
@@ -114,7 +102,6 @@ public sealed record ModuleRequirement(string Module, AccessLevel Level) : IAuth
 /// <summary>
 /// Construye las políticas <c>module:*</c> a partir de su nombre.
 /// </summary>
-/// <remarks>Las demás las sigue resolviendo el proveedor de serie.</remarks>
 public sealed class ModulePolicyProvider(IOptions<AuthorizationOptions> options)
     : DefaultAuthorizationPolicyProvider(options)
 {
@@ -145,26 +132,6 @@ public sealed class ModuleAccessHandler(AccessGrantCache cache) : AuthorizationH
 /// <summary>
 /// Los permisos de cada usuario, leídos de la base y guardados unos segundos.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>De la base y no de la cookie.</b> Si los permisos viajaran como claims,
-/// quitarle un módulo a un perfil no surtiría efecto hasta que cada persona
-/// volviera a iniciar sesión. Aquí surte efecto en <see cref="Lifetime"/>
-/// como mucho, y al instante en este servidor, porque la pantalla de Usuarios
-/// llama a <see cref="Invalidate"/> al guardar.
-/// </para>
-/// <para>
-/// <b>Un ámbito propio por consulta.</b> En un circuito de Blazor el
-/// <c>AppDbContext</c> es uno por pestaña y la pantalla puede estar usándolo:
-/// compartirlo daría «A second operation was started». El ámbito nuevo no
-/// tiene sesión, así que la consulta salta los filtros globales y busca por el
-/// id del usuario, que es más estricto que cualquier filtro.
-/// </para>
-/// <para>
-/// SuperAdmin y Admin lo tienen todo, sin consulta: su rol viaja en la cookie,
-/// y cambiarlo rota el sello de seguridad.
-/// </para>
-/// </remarks>
 public sealed class AccessGrantCache(IServiceScopeFactory scopes, ILogger<AccessGrantCache> log)
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(30);

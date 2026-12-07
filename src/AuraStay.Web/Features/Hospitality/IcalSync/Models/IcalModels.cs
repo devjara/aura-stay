@@ -5,11 +5,6 @@ namespace AuraStay.Web.Features.Hospitality.IcalSync.Models;
 /// <summary>
 /// Un feed de importación tal y como lo pinta la tabla.
 /// </summary>
-/// <remarks>
-/// Trae ya resueltos el nombre y la categoría de la unidad: la tabla los
-/// enseña en cada fila y hacer que el componente navegue a la entidad
-/// obligaría a mantener vivo el seguimiento de EF hasta el render.
-/// </remarks>
 public sealed record FeedRow(
     Guid Id,
     Guid UnitId,
@@ -26,11 +21,6 @@ public sealed record FeedRow(
     /// <summary>
     /// Lo que pinta la pastilla de estado.
     /// </summary>
-    /// <remarks>
-    /// «Pausado» gana a «error»: un feed apagado no se está sincronizando, así
-    /// que su último error es historia y enseñarlo en rojo haría que la tira
-    /// de salud contara como roto algo que nadie está intentando usar.
-    /// </remarks>
     public FeedHealth Health =>
         !IsActive ? FeedHealth.Paused
         : LastStatus == D.SyncStatus.Error ? FeedHealth.Failing
@@ -96,11 +86,6 @@ public sealed record IcalKpis(
     /// <summary>
     /// «Hace 6 min», en tiempo relativo.
     /// </summary>
-    /// <remarks>
-    /// Recibe el ahora en vez de leer el reloj: así la pantalla y las pruebas
-    /// miran la misma hora, y dos indicadores pintados en el mismo render no
-    /// pueden discrepar por los milisegundos que tardó el primero.
-    /// </remarks>
     public string LastSyncLabel(DateTime nowUtc) => Relative(LastSyncUtc, nowUtc);
 
     public static string Relative(DateTime? whenUtc, DateTime nowUtc)
@@ -110,7 +95,6 @@ public sealed record IcalKpis(
 
         var span = nowUtc - when;
 
-        // Un reloj adelantado en el servidor no debe producir «hace -3 min».
         if (span < TimeSpan.Zero)
             span = TimeSpan.Zero;
 
@@ -140,13 +124,6 @@ public sealed record IcalFilter
     /// <summary>
     /// Si la fila pasa el filtro.
     /// </summary>
-    /// <remarks>
-    /// Se decide en memoria y no en SQL. Son pocas filas —como mucho una por
-    /// unidad y plataforma— y <see cref="FeedRow.Health"/> es una propiedad
-    /// derivada: traducirla a una consulta sería escribir dos veces la regla
-    /// de «pausado gana a error», y el día que discreparan la tabla y el
-    /// filtro dirían cosas distintas de la misma fila.
-    /// </remarks>
     public bool Matches(FeedRow row)
     {
         if (UnitId is { } unit && row.UnitId != unit)
@@ -187,12 +164,6 @@ public static class PlatformText
     /// <summary>
     /// El color de la etiqueta.
     /// </summary>
-    /// <remarks>
-    /// No son los colores de marca de cada OTA: la paleta del panel es verde
-    /// y teal, y meter el rojo de Airbnb junto al azul de Booking competiría
-    /// con las pastillas de estado, que son las que de verdad hay que mirar.
-    /// Son tonos suaves del tema, solo para distinguir una fila de otra.
-    /// </remarks>
     public static string BadgeClass(D.IcalPlatform platform) => platform switch
     {
         D.IcalPlatform.Booking => "bg-primary-transparent",

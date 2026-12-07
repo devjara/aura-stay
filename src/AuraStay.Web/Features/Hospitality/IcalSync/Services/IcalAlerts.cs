@@ -25,23 +25,6 @@ public interface IIcalAlerts
 /// <summary>
 /// Los avisos de iCal, por el centro de notificaciones.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Avisa de cambios, no de estados.</b> Quien llama decide cuándo, y lo
-/// hace al pasar de correcto a error, al aparecer un choque nuevo o al volver
-/// a funcionar. Un feed caído toda la noche avisa una vez, no cada 15 minutos.
-/// </para>
-/// <para>
-/// <b>Un aviso que falla no rompe la sincronización.</b> Los bloqueos ya están
-/// guardados cuando se avisa; si el centro de notificaciones falla, se deja
-/// en el log y la siguiente vuelta sigue igual.
-/// </para>
-/// <para>
-/// La propiedad va explícita: el trabajo en segundo plano no tiene sesión, y
-/// <see cref="NotificationCenterService.PublishAsync(Guid, string, string, string, string?, Guid?, object, CancellationToken)"/>
-/// existe justo para eso.
-/// </para>
-/// </remarks>
 public sealed class IcalAlerts(NotificationCenterService notifications, ILogger<IcalAlerts> log) : IIcalAlerts
 {
     public const string ErrorEvent = "ical.sync_error";

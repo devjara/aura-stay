@@ -1,16 +1,3 @@
-@*
-    Los siete días en fila: L M X J V S D, los activos resaltados.
-
-    Siete chips y no texto corrido ("viernes, sábado y domingo") porque la
-    columna se escanea de arriba abajo comparando reglas: con chips, la forma
-    de la semana se ve sin leer, y dos reglas que difieren en un día saltan a
-    la vista. En texto hay que leer las dos y compararlas palabra por palabra.
-
-    Sirve también como control: con Interactive, cada chip es un botón que
-    emite el día pulsado. Un solo componente para la tabla y el formulario
-    evita que la fila y el modal pinten semanas distintas.
-*@
-
 <div class="d-inline-flex gap-1 @CssClass" role="@(Interactive ? "group" : "img")"
      aria-label="@Days.Label()">
     @foreach (var (flag, _, initial, name) in RuleDaysExtensions.Week)

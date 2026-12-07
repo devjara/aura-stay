@@ -5,36 +5,6 @@ namespace AuraStay.Web.Features.Services.GuestCare.Chat;
 /// <summary>
 /// Freno contra abusos del chat. Singleton.
 /// </summary>
-/// <remarks>
-/// <para>Tres frenos, todos en memoria del proceso:</para>
-/// <list type="bullet">
-/// <item>
-/// <b>Turno por conversación.</b> Los envíos de una misma estancia pasan de
-/// uno en uno, así que «contar los del último minuto y luego guardar» no se
-/// puede saltar con una ráfaga en paralelo. Son 64 cerrojos repartidos por
-/// hash: la memoria no crece con el número de estancias.
-/// </item>
-/// <item>
-/// <b>Pausa por basura.</b> Tras <see cref="MaxStrikes"/> mensajes basura en
-/// <see cref="StrikeWindow"/>, la estancia queda <see cref="Cooldown"/> sin
-/// poder escribir.
-/// </item>
-/// <item>
-/// <b>Intentos de PIN por conexión.</b> <see cref="MaxPinAttemptsPerClient"/>
-/// cada <see cref="PinWindow"/>, sumando todas las unidades. Es lo que frena a
-/// quien prueba PINs en varias unidades a la vez, y lo que hace caro bloquear
-/// a propósito el portal de otros.
-/// </item>
-/// </list>
-/// <para>
-/// <b>Límites del diseño.</b> Con varias instancias, cada una lleva su
-/// cuenta: el turno y los contadores pasan a Redis con el backplane. Detrás de
-/// un proxy sin <c>ForwardedHeaders</c> todos los huéspedes llegan con la misma
-/// IP; por eso el límite por conexión es holgado. Los límites que tienen que
-/// sobrevivir a un reinicio (mensajes por minuto, bloqueo del PIN) viven en
-/// SQL, no aquí.
-/// </para>
-/// </remarks>
 public sealed class ChatThrottle(TimeProvider clock)
 {
     public const int MaxStrikes = 3;
@@ -75,8 +45,6 @@ public sealed class ChatThrottle(TimeProvider clock)
     /// <summary>
     /// Cuenta un intento de PIN de una conexión.
     /// </summary>
-    /// <returns><c>false</c> si esa conexión ya gastó sus intentos.</returns>
-    /// <remarks>Sin IP conocida no se limita: un cubo compartido castigaría a todos.</remarks>
     public bool TryPinAttempt(string? client)
     {
         if (string.IsNullOrEmpty(client)) return true;
@@ -84,7 +52,6 @@ public sealed class ChatThrottle(TimeProvider clock)
         return _pinAttempts.GetOrAdd(client, _ => new Window()).Add(Now, PinWindow, MaxPinAttemptsPerClient + 1, PinWindow) is null;
     }
 
-    // Que una avalancha de claves distintas no haga crecer la memoria sin fin.
     private void Prune<TKey>(ConcurrentDictionary<TKey, Window> windows) where TKey : notnull
     {
         if (windows.Count <= PruneAbove) return;

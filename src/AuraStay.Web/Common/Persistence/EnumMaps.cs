@@ -9,18 +9,6 @@ namespace AuraStay.Web.Common.Persistence;
 /// Mapa canónico enum ↔ cadena en base de datos. Sección 9 de
 /// <c>staydatabase.md</c>.
 /// </summary>
-/// <remarks>
-/// Los mapas son <b>explícitos</b> y no derivados del nombre del miembro: la
-/// conversión automática de EF Core (<c>HasConversion&lt;string&gt;()</c>)
-/// emite el nombre en PascalCase, y varias columnas no lo usan
-/// (<c>WebDirect</c> → <c>web</c>, <c>DeepCleaning</c> → <c>deep_clean</c>,
-/// <c>MercadoPago</c> → <c>mercadopago</c>). Una regla automática acertaría en
-/// la mayoría y fallaría en silencio en esas tres, que es la peor combinación.
-///
-/// Cambiar una cadena de aquí es una <b>migración de datos</b>, no un
-/// refactor: estas son las que están escritas en las filas y las que viajan a
-/// las APIs públicas.
-/// </remarks>
 public static class EnumMaps
 {
     public static readonly ValueConverter<BookingStatus, string> BookingStatus = For(
@@ -144,8 +132,6 @@ public static class EnumMaps
         (Menu.DietTag.ContainsNuts, "contains_nuts"),
         (Menu.DietTag.Shellfish, "shellfish"));
 
-    // `sports` y no `sports_gear`: es la única de las cuatro cuyo nombre en
-    // C# lleva dos palabras, y la columna no gana nada con el sufijo.
     public static readonly ValueConverter<LuggagePieceKind, string> LuggagePieceKind = For(
         (Domain.LuggagePieceKind.Suitcase, "suitcase"),
         (Domain.LuggagePieceKind.Bag, "bag"),
@@ -199,8 +185,6 @@ public static class EnumMaps
         (Domain.PlateAction.Concierge, "concierge"),
         (Domain.PlateAction.ResortAgenda, "resort_agenda"));
 
-    // ops: insumos y almacén.
-
     public static readonly ValueConverter<StockCategory, string> StockCategory = For(
         (Domain.StockCategory.Food, "food"),
         (Domain.StockCategory.Cleaning, "cleaning"),
@@ -242,14 +226,10 @@ public static class EnumMaps
         (Domain.StockPayment.Card, "card"),
         (Domain.StockPayment.Courtesy, "courtesy"));
 
-    // ops: chat de Atención al huésped.
-
     public static readonly ValueConverter<ChatAuthor, string> ChatAuthor = For(
         (Domain.ChatAuthor.Guest, "guest"),
         (Domain.ChatAuthor.Staff, "staff"),
         (Domain.ChatAuthor.System, "system"));
-
-    // ops: pedidos de servicio a la unidad.
 
     public static readonly ValueConverter<ServiceOrderState, string> ServiceOrderState = For(
         (Domain.ServiceOrderState.Received, "received"),
@@ -270,8 +250,6 @@ public static class EnumMaps
         (Domain.CashCutType.Partial, "partial"),
         (Domain.CashCutType.Final, "final"));
 
-    // Metas del personal. Los enums viven en Reporting.Models porque son de esa
-    // pantalla; las cadenas, como todas, se fijan aquí.
 
     public static readonly ValueConverter<Goals.TeamArea, string> TeamArea = For(
         (Goals.TeamArea.Management, "management"),
@@ -314,12 +292,6 @@ public static class EnumMaps
     /// <summary>
     /// Convertidor de ida y vuelta a partir de los pares declarados.
     /// </summary>
-    /// <remarks>
-    /// Al leer, una cadena desconocida <b>lanza</b> en vez de caer al primer
-    /// valor del enum. Un valor que la aplicación no reconoce es un dato
-    /// corrupto o de una versión más nueva, y tratarlo como
-    /// <c>pending</c> por descarte lo volvería invisible.
-    /// </remarks>
     private static ValueConverter<T, string> For<T>(params (T Value, string Text)[] pairs)
         where T : struct, Enum
     {

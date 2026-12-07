@@ -59,8 +59,6 @@
 
 @code {
     private BrandSnapshot _ticketBrand = BrandSnapshot.None;
-    // Lee y escribe en ops.LostItems. El mock de Codex sigue existiendo como
-    // fuente de la semilla y banco de pruebas, pero ya no sirve esta pantalla.
     private IReadOnlyList<LostPropertyCard> _items = [];
     private IReadOnlyList<RecentPropertyStay> _stays = [];
     private IReadOnlyList<string> _units = [];
@@ -71,8 +69,6 @@
     protected override async Task OnInitializedAsync() {
         _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId); _stays = await Store.GetRecentStaysAsync(); _units = await Store.GetUnitsAsync(); await RefreshAsync(); }
 
-    // El borrador nace en la primera unidad real: el valor por defecto de la
-    // tarjeta es un nombre del mock, que puede no existir en esta propiedad.
     private void NewDraft() => _draft = new() { Location = _units.FirstOrDefault() ?? "" };
     private async Task RefreshAsync() => _items = await Store.GetItemsAsync();
     private IReadOnlyList<LostPropertyCard> Filtered => _items.Where(x =>

@@ -2,21 +2,8 @@
 
 <Router AppAssembly="typeof(Program).Assembly">
     <Found Context="routeData">
-        @*
-            AuthorizeRouteView y no RouteView: el panel entero exige sesión por
-            la política de respaldo de Program.cs, así que cada ruta se
-            comprueba aquí. Las excepciones llevan [AllowAnonymous] (el login).
-        *@
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
             <NotAuthorized>
-                @*
-                    Sin sesión se vuelve al login llevando a dónde se quería ir,
-                    para no perder el destino. Login.razor solo acepta rutas
-                    locales en ese parámetro.
-
-                    Con sesión pero sin permiso, el mensaje se queda aquí: no
-                    tiene sentido mandar a iniciar sesión a quien ya la tiene.
-                *@
                 @if (context.User.Identity?.IsAuthenticated != true)
                 {
                     <RedirectToLogin />

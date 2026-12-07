@@ -6,13 +6,6 @@ namespace AuraStay.Web.Features.Notifications.Center.Services;
 /// El centro de notificaciones con el que nació la pantalla. Ninguna prueba
 /// envía solicitudes HTTP, mensajes ni correos.
 /// </summary>
-/// <remarks>
-/// Ya no la sirve: la pantalla lee de <see cref="NotificationCenterService"/>.
-/// Sigue existiendo como <b>fuente de la semilla</b> y banco de pruebas. Los
-/// eventos salen de <see cref="NotificationCatalog"/> y la validación de
-/// endpoints de <see cref="NotificationRules"/>, compartidos con el servicio
-/// real.
-/// </remarks>
 public sealed class NotificationCenterMockService
 {
     private readonly List<AlertCard> _alerts = [];
@@ -39,8 +32,6 @@ public sealed class NotificationCenterMockService
         AddAlert("Reserva cancelada", "Se liberó la disponibilidad de Habitación 204 por cambio de fechas.", "booking.cancelled", 125, true);
         AddAlert("Evento privado confirmado", "Cena privada para 28 personas confirmada en Beach Club.", "events.confirmed", 180, true);
 
-        // Los dos del chat del huésped nombran la unidad y el folio, y mandan
-        // al hilo: lo que escribió el huésped no se copia aquí.
         AddAlert("Mensaje del huésped · Cabaña Marea", "Cabaña Marea escribió en el chat. El mensaje está en Atención al huésped, reserva AUR-2026-0010.", "guestcare.message_received", 31, true);
         AddAlert("Servicio pedido · Cabaña Marea", "Cabaña Marea pidió un servicio desde el portal. El detalle está en Atención al huésped, reserva AUR-2026-0010.", "guestcare.service_requested", 54, true);
 

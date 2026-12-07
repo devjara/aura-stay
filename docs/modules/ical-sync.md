@@ -56,5 +56,6 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - [src/AuraStay.Web/Features/Hospitality/IcalSync/Services/IcalSyncService.cs](../../src/AuraStay.Web/Features/Hospitality/IcalSync/Services/IcalSyncService.cs)
 - [Modelo relacional](../../staydatabase.md)
 - [Historial de integración](../../frontendhandoff.md)
+- [Notas técnicas del código](../technical/modules/ical-sync.md)
 
 [Volver al índice](README.md)

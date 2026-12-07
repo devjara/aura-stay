@@ -1,18 +1,7 @@
-@* Estado de los periféricos del mostrador y consola de lectura.
-
-   Va arriba del todo y no escondida en un ajuste porque es lo primero que
-   mira quien abre el turno: un lector pausado no avisa de nada, y la primera
-   señal de que estaba pausado suele ser una maleta que no se encontró.
-
-   Los simuladores son parte de la pantalla, no un andamio: el lector físico
-   todavía no está conectado, y sin ellos no hay forma de enseñar ni de probar
-   el flujo completo. *@
-
 <div class="card custom-card mb-3">
     <div class="card-body py-2">
         <div class="row g-2 align-items-center">
 
-            <!-- Lector NFC -->
             <div class="col-xl-2 col-lg-3 col-md-6">
                 <button type="button"
                         class="btn btn-sm w-100 text-start d-flex align-items-center gap-2 @(Listening ? "bg-success-transparent text-success" : "bg-warning-transparent text-warning")"
@@ -28,7 +17,6 @@
                 </button>
             </div>
 
-            <!-- Impresora -->
             <div class="col-xl-2 col-lg-3 col-md-6">
                 <div class="d-flex align-items-center gap-2 px-2 py-1 rounded bg-success-transparent text-success">
                     <span class="iot-led iot-led-on" aria-hidden="true"></span>
@@ -44,7 +32,6 @@
                 </div>
             </div>
 
-            <!-- Pool de tags -->
             <div class="col-xl-3 col-lg-6 col-md-12">
                 <div class="px-2 py-1 rounded bg-light">
                     <div class="d-flex align-items-center justify-content-between gap-2">
@@ -61,7 +48,6 @@
                 </div>
             </div>
 
-            <!-- Consola de lectura -->
             <div class="col-xl-5 col-lg-12">
                 <div class="d-flex gap-2">
                     <div class="input-group input-group-sm flex-fill">
@@ -151,12 +137,6 @@
     /// <summary>
     /// El lector físico termina cada lectura con un Enter, como un teclado.
     /// </summary>
-    /// <remarks>
-    /// Por eso la consola escucha Enter y no cada tecla: un ACR122U en modo
-    /// HID teclea el código entero de golpe, y filtrar al teclear dispararía
-    /// una búsqueda por cada carácter de un código que todavía no está
-    /// completo.
-    /// </remarks>
     private async Task OnConsoleKey(KeyboardEventArgs e)
     {
         if (e.Key is not ("Enter" or "NumpadEnter"))

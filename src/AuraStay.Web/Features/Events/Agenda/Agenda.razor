@@ -8,14 +8,6 @@
 
 <PageTitle>Agenda del resort · AuraStay</PageTitle>
 
-@*
-    Agenda pública de actividades del resort.
-
-    La página es la única que habla con el servicio; los hijos solo pintan y
-    avisan. Así el estado vive en un sitio, y recalcular los indicadores, la
-    tabla y el cuadrante tras cualquier cambio es una sola llamada.
-*@
-
 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
     <div>
         <h1 class="page-title fw-medium fs-18 mb-0">Agenda del resort</h1>
@@ -153,11 +145,6 @@ else
     /// <summary>
     /// Relee la agenda y recalcula todo lo que se pinta.
     /// </summary>
-    /// <remarks>
-    /// Un solo sitio tras crear, editar, duplicar, publicar o borrar: así los
-    /// indicadores, la tabla y el cuadrante no pueden quedar contándose cosas
-    /// distintas.
-    /// </remarks>
     private async Task ReloadAsync()
     {
         _all = await Store.AllAsync();
@@ -180,11 +167,6 @@ else
     /// <summary>
     /// Al pasar al cuadrante, salta a la semana donde haya algo que ver.
     /// </summary>
-    /// <remarks>
-    /// Si el filtro deja fuera la semana de hoy —«Pasadas», por ejemplo— el
-    /// cuadrante saldría vacío y parecería roto. Se va a la semana de la
-    /// primera actividad visible.
-    /// </remarks>
     private void ShowWeek()
     {
         _mode = ViewMode.Week;
@@ -234,10 +216,6 @@ else
             : created == 1 ? "Actividad programada."
             : $"Se programaron {created} actividades.");
 
-        // A mano: OnSubmit es un Func, no un EventCallback, así que Blazor
-        // repinta el modal —que es quien lanzó el evento— pero no esta
-        // página. Sin esto la actividad se guarda y la tabla sigue enseñando
-        // la lista de antes.
         StateHasChanged();
 
         return null;

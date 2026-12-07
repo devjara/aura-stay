@@ -28,7 +28,6 @@ public sealed partial class SupplyMockService
             var lines = new List<SupplyCountLineRow>();
             var updatedItems = new List<SupplyItemCard>();
             var movements = new List<SupplyMovementRow>();
-            // Se valida todo antes de tocar una existencia; un error no deja un conteo parcial.
             foreach (var entry in draft.Captured)
             {
                 var current = _items.FirstOrDefault(x => x.Id == entry.Item.Id)
@@ -60,7 +59,6 @@ public sealed partial class SupplyMockService
     }
     private void SeedCountHistory()
     {
-        // Ejemplos independientes de los saldos actuales: no vuelven a aplicar ajustes.
         var ana = new SupplyCountStaff("sample-ana", "Ana López");
         var carlos = new SupplyCountStaff("sample-carlos", "Carlos Ruiz");
         _counts.Add(new(Guid.NewGuid(), Guid.NewGuid(), "CNT-0007", Now.AddDays(-1), ana, ana, false,

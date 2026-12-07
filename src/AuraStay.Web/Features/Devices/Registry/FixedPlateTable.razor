@@ -23,9 +23,6 @@
     private IReadOnlyList<FixedPlateRow> Filtered => Items.Where(x => (_destination.Length == 0 || x.Destination.ToString() == _destination) && (_status == "all" || x.Active == (_status == "active")) && (string.IsNullOrWhiteSpace(_search) || $"{x.Code} {x.Location} {x.Target}".Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))).ToArray();
     private void Clear() { _search = ""; _destination = ""; _status = "active"; _page = 1; }
 
-    // Diez por página, como el resto de tablas del panel. Cambiar un filtro
-    // vuelve a la primera: quedarse en la página 3 de un resultado de 4 filas
-    // enseñaría una tabla vacía.
     private const int PageSize = 10;
     private int _page = 1;
     private PageSlice<FixedPlateRow> Slice => PageSlice<FixedPlateRow>.Of(Filtered, _page, PageSize);

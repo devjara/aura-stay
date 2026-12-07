@@ -1,8 +1,3 @@
-@* Tira de 4 mini-KPIs ejecutivos, mismo molde que las otras once vistas.
-
-   Siguen al filtro como en Pagos: un reporte responde «cómo fue este
-   periodo», y el periodo es parte de la pregunta. *@
-
 <div class="row g-3 mb-3">
     @foreach (var card in _cards)
     {
@@ -88,12 +83,6 @@
     /// <summary>
     /// La micro-etiqueta de variación.
     /// </summary>
-    /// <remarks>
-    /// Se calla cuando el periodo anterior fue cero: «+100 %» sobre nada no
-    /// es un crecimiento, es el primer dato, y poner una flecha verde ahí
-    /// sugiere una tendencia que no existe. Tampoco pinta nada si el periodo
-    /// actual está vacío.
-    /// </remarks>
     private Delta? CompareWithPrevious()
     {
         if (Kpis.DeltaPct is not { } pct || Kpis.Revenue == 0m)
@@ -110,10 +99,6 @@
     /// <summary>
     /// El color del avatar de ocupación, con los cortes de la industria.
     /// </summary>
-    /// <remarks>
-    /// Los mismos que la barra de cada unidad en la segunda pestaña, para que
-    /// el ámbar signifique lo mismo en las dos pantallas.
-    /// </remarks>
     private string OccupancyTone() => Kpis.NightsAvailable == 0
         ? "bg-light text-muted"
         : Kpis.OccupancyPct switch

@@ -1,6 +1,6 @@
 # Funcionalidad por módulo
 
-Referencia funcional consolidada al 6 de diciembre de 2026 para desarrollo y aceptación en UAT. Cada documento reúne propósito, rutas, datos, reglas, casos de uso, preparación de ambientes y pruebas relacionadas. Los comentarios técnicos permanecen junto al código; las decisiones funcionales quedan reunidas aquí.
+Referencia funcional consolidada al 6 de diciembre de 2026 para desarrollo y aceptación en UAT. Cada documento reúne propósito, rutas, datos, reglas, casos de uso, preparación de ambientes y pruebas relacionadas. Las decisiones funcionales quedan reunidas aquí. Las técnicas, que antes eran comentarios en el código, están en [las notas técnicas](../technical/README.md); en el código solo queda el `<summary>`.
 
 La implementación y las pruebas son la evidencia del comportamiento actual. Las bitácoras conservan el historial; sus estados antiguos no sustituyen esta referencia. Los casos de aceptación documentados no equivalen a recorridos ejecutados ahora.
 
@@ -44,7 +44,7 @@ La implementación y las pruebas son la evidencia del comportamiento actual. Las
 
 ## Ambientes y entrega
 
-Consultar [Dev, UAT y preparación de CI/CD](../environments.md) para configuración, aislamiento, SQL de pruebas, migraciones, publicación y evidencia de esta revisión. No se crea un workflow de GitHub en esta entrega.
+Consultar [Dev, UAT y preparación de CI/CD](../environments.md) para configuración, aislamiento, SQL de pruebas, migraciones, publicación y evidencia de esta revisión. El pipeline de Azure DevOps se explica en [CI/CD en Azure DevOps](../cicd-azure-devops.md).
 
 ## Límites transversales
 

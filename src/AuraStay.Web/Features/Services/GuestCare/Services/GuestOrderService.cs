@@ -10,20 +10,6 @@ namespace AuraStay.Web.Features.Services.GuestCare.Services;
 /// <summary>
 /// Los pedidos de servicio, desde el panel y desde el portal del huésped.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Resuelve <b>quién</b> pide y <b>qué propiedad</b> es —de la sesión del
-/// personal o del token del portal— y deja el resto a
-/// <see cref="GuestOrderStore"/>. Ni el panel ni el portal mandan la propiedad:
-/// se lee aquí.
-/// </para>
-/// <para>
-/// <b>El catálogo es la carta del restaurante más el catálogo propio de
-/// servicios</b> (<see cref="GuestCareCatalog"/>), los dos de la base desde el
-/// 4 de diciembre de 2026. Cambiarlo no toca los pedidos ya guardados: sus
-/// líneas guardan copia del nombre y del precio.
-/// </para>
-/// </remarks>
 public sealed class GuestOrderService(GuestPortalService portal, GuestOrderStore store,
     IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant,
     SessionUser session, PrincipalAccessor principal, AccessGrantCache grants, GuestCareChatService chat,
@@ -35,10 +21,6 @@ public sealed class GuestOrderService(GuestPortalService portal, GuestOrderStore
     /// <summary>
     /// Lo que se puede pedir en la propiedad: carta y extras de la base.
     /// </summary>
-    /// <param name="propertyId">
-    /// La del portal, que no tiene sesión del personal. Sin ella, la de la
-    /// sesión.
-    /// </param>
     public async Task<IReadOnlyList<CareCatalogItem>> GetCatalogAsync(Guid? propertyId = null)
     {
         var property = propertyId ?? PropertyId;
@@ -49,8 +31,6 @@ public sealed class GuestOrderService(GuestPortalService portal, GuestOrderStore
         _catalogProperty = property;
         return _catalog = await GuestCareCatalog.BuildAsync(menu, services);
     }
-
-    // ───────────────────────────── portal del huésped ─────────────────────────────
 
     public async Task<IReadOnlyList<CareOrderRow>> GetPortalAsync(PortalSession session)
     {
@@ -69,20 +49,12 @@ public sealed class GuestOrderService(GuestPortalService portal, GuestOrderStore
             order => alerts.ServiceRequestedAsync(current.PropertyId, stay.Id, order.Code));
     }
 
-    // ───────────────────────────── panel del personal ─────────────────────────────
-
     public Task<IReadOnlyList<CareOrderRow>> GetStaffAsync(IReadOnlyList<InHouseStay> stays) =>
         store.GetAsync(PropertyId, [.. stays.Select(x => x.Id)]);
 
     /// <summary>
     /// Levanta un pedido por teléfono o en persona.
     /// </summary>
-    /// <remarks>
-    /// Va al mismo sitio que el del portal. Antes el panel guardaba los suyos
-    /// en un mock aparte, así que la pantalla tenía dos listas que no sabían
-    /// la una de la otra y cada botón preguntaba primero de dónde venía el
-    /// pedido.
-    /// </remarks>
     public async Task<CareOrderRow> CreateStaffAsync(Guid command, CareOrderDraft draft)
     {
         var stay = await RequireStaffAsync(draft.StayId);
@@ -94,10 +66,6 @@ public sealed class GuestOrderService(GuestPortalService portal, GuestOrderStore
     /// <summary>
     /// Mueve un pedido: a proceso, o entregado.
     /// </summary>
-    /// <param name="collection">
-    /// Cómo se recibió el dinero, si se cobró al entregar. Sin esto el importe
-    /// queda cargado al folio y se liquida en recepción.
-    /// </param>
     public async Task<CareDelivery> AdvanceAsync(CareOrderRow order, bool confirmed = false,
         CareCollection? collection = null)
     {
@@ -114,11 +82,6 @@ public sealed class GuestOrderService(GuestPortalService portal, GuestOrderStore
     /// <summary>
     /// Anula una entrega ya cargada: retira el cargo y, si se cobró, lo reembolsa.
     /// </summary>
-    /// <remarks>
-    /// Pide <c>Pagos y cortes · crítico</c>, no el permiso de atender pedidos:
-    /// es devolver dinero. No exige que la estancia siga en casa —una queja
-    /// puede llegar después del check-out—.
-    /// </remarks>
     public async Task<CareOrderRow> ReverseAsync(CareOrderRow order, string reason)
     {
         if (principal.Current is not { } user || !(await grants.ForAsync(user)).Allows(ModuleAccess.Payments, AccessLevel.Critical))
@@ -127,8 +90,6 @@ public sealed class GuestOrderService(GuestPortalService portal, GuestOrderStore
         var staff = session.Id ?? throw new InvalidOperationException("No hay un usuario de sesión válido.");
         return await store.ReverseAsync(PropertyId, order.Id, reason, staff);
     }
-
-    // ──────────────────────────────── interno ────────────────────────────────
 
     private Guid PropertyId => tenant.PropertyId ?? throw new InvalidOperationException("No hay una propiedad activa.");
 
@@ -139,11 +100,6 @@ public sealed class GuestOrderService(GuestPortalService portal, GuestOrderStore
     /// <summary>
     /// La estancia de un pedido que el personal va a mover, con permiso comprobado.
     /// </summary>
-    /// <remarks>
-    /// Acepta también las que ya salieron: un desayuno pedido a las 11:50 con
-    /// salida a las 12:00 hay que poder entregarlo o cancelarlo, aunque su
-    /// conversación ya no esté en la bandeja.
-    /// </remarks>
     private async Task<InHouseStay> RequireStaffAsync(Guid bookingId)
     {
         if (principal.Current is not { } user || !(await grants.ForAsync(user)).Allows(ModuleAccess.Bookings, AccessLevel.Edit))

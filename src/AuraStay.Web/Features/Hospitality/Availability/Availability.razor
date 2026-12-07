@@ -4,24 +4,9 @@
 @inject AvailabilityService Store
 @inject PropertyService Property
 @inject IBookingStore BookingStore
-@*
-    Vista de Disponibilidad (Features/Hospitality/Availability).
-
-    Calendario maestro tipo tape chart: qué está libre, qué entra y sale hoy,
-    y dónde quedan huecos por vender.
-
-    Igual que en Reservaciones, esta página es el único punto que habla con
-    los stores; los componentes hijos son presentacionales y avisan hacia
-    arriba con EventCallback.
-
-    El panel de detalle y el modal de nueva reserva se reutilizan tal cual del
-    slice de Reservaciones: es la misma reserva, así que debe abrirse igual
-    desde los dos sitios. Lo propio de aquí es solo el bloqueo manual.
-*@
 
 <PageTitle>Disponibilidad · AuraStay</PageTitle>
 
-<!-- Start::page-header -->
 <div class="page-header-breadcrumb mb-3">
     <div class="d-flex align-center justify-content-between flex-wrap gap-2">
         <div>
@@ -34,7 +19,6 @@
         </ol>
     </div>
 </div>
-<!-- End::page-header -->
 
 @if (_banner is { } banner)
 {
@@ -96,9 +80,6 @@ else if (_monthlyView)
 }
 else
 {
-    @* La key fuerza un componente nuevo al cambiar la ventana: el ancho de
-       columna y el número de celdas cambian, y con ellos lo que el JS tiene
-       enganchado. Es más honesto remontar que parchear el estado del DOM. *@
     <TapeChart @key="_chartKey"
                Data="FilteredTapeData"
                CanEdit="_canEdit"
@@ -115,8 +96,6 @@ else
     </p>
 }
 
-@* ── Reutilizados del slice de Reservaciones ── *@
-
 <BookingDetailPanel Booking="_selected"
                     OnClose="CloseDetail"
                     OnTransition="ApplyTransitionAsync"
@@ -129,8 +108,6 @@ else
                  Preset="_bookingPreset"
                  OnClose="CloseNewBooking"
                  OnCreate="CreateBookingAsync" />
-
-@* ── Propio de esta vista ── *@
 
 <QuickBlockModal IsOpen="_showQuickBlock"
                  Units="Store.Units"
@@ -198,15 +175,11 @@ else
     /// <summary>
     /// Switch <c>whatsapp_enabled</c> de la propiedad, igual que en Reservaciones.
     /// </summary>
-    /// <remarks>
-    /// Sale de <c>PropertyService</c>: el ajuste vive en <c>core.Properties</c>.
-    /// </remarks>
     private bool WhatsAppEnabled { get; set; } = true;
 
     /// <summary>Se ignora: el servidor firma con el usuario de la sesión.</summary>
     private const string CurrentStaff = "";
 
-    // Solo para no ofrecer lo que va a fallar: el servidor lo vuelve a comprobar.
     private bool _canEdit;
     private bool _monthlyView = true;
     private string? _channel;
@@ -267,9 +240,6 @@ else
 
         _addons = await BookingStore.GetAddonsAsync();
 
-        // Sin propiedad en la sesión se deja encendido, que es como venía
-        // hardcodeado: esconder el botón por no poder leer el ajuste sería
-        // quitarle a recepción una herramienta por un fallo de sesión.
         WhatsAppEnabled = (await Property.GetAsync())?.WhatsAppEnabled ?? true;
         
         await ReloadAsync();
@@ -287,8 +257,6 @@ else
 
     private async Task OnFilterChangedAsync(AvailabilityFilter filter)
     {
-        // Puede llegar un segundo evento antes de que el navegador reciba el
-        // estado inerte. No se solapan lecturas sobre el contexto del circuito.
         if (_loading || !AvailabilityDateWindow.Around(Store.Today).Contains(filter)) return;
         _filter = filter;
         await ReloadAsync();
@@ -306,15 +274,11 @@ else
         });
     }
 
-    // ── Overlays. Son excluyentes: dos backdrops apilados dejan a recepción
-    //    sin saber cuál está respondiendo. ──
-
     private async Task OpenDetailAsync(Guid bookingId)
     {
         CloseAllOverlays();
         _selected = await BookingStore.FindByIdAsync(bookingId);
 
-        // Abrir el detalle de algo que ya no está sería peor que no abrir nada.
         if (_selected is null)
         {
             _banner = new Banner("Esa reserva ya no existe. Se recargó el calendario.",
@@ -368,8 +332,6 @@ else
         _showQuickBlock = false;
     }
 
-    // ── Celda vacía del calendario ──
-
     /// <summary>Lo consulta TapeChart al soltar el arrastre, antes de ofrecer nada.</summary>
     private Task<IReadOnlyList<string>> ProbeConflictsAsync(string unitName, DateOnly from, DateOnly to) =>
         Store.FindConflictsAsync(unitName, from, to);
@@ -390,24 +352,12 @@ else
         _showQuickBlock = true;
     }
 
-    // ── Comandos ──
-
     /// <summary>
     /// Devuelve los conflictos si no se pudo crear. Lista vacía = hecho, y
     /// entonces la página cierra el modal y recarga.
     /// </summary>
-    /// <remarks>
-    /// Llama a <c>StateHasChanged</c> a mano. Blazor lo hace solo tras un
-    /// <c>EventCallback</c>, pero esto entra como <c>Func&lt;,&gt;</c> —hace
-    /// falta para poder devolver los conflictos, y un EventCallback no
-    /// devuelve nada—, así que el renderer no se entera de que la página
-    /// cambió: el modal se quedaba abierto y la cinta sin redibujar aunque el
-    /// bloqueo ya estuviera creado.
-    /// </remarks>
     private async Task<IReadOnlyList<string>> CreateBlockAsync(QuickBlockModal.BlockRequest request)
     {
-        // Mismo alta en lote que usa la pantalla de Bloqueos manuales: la
-        // regla de todo-o-nada vive en el servicio, no en cada página.
         var result = await Store.CreateBlocksAsync(
             request.UnitNames,
             request.From,
@@ -483,7 +433,6 @@ else
             args.Target == BookingStatus.Cancelled ? "danger" : "success",
             args.Target.Icon());
 
-        // Una cancelación libera la unidad: el calendario tiene que reflejarlo.
         await ReloadAsync();
     }
 
@@ -512,24 +461,15 @@ else
             $"Pago de {Money.FormatExact(args.Amount)} registrado en {updated.Code}.",
             "success", "ti ti-cash");
 
-        // El punto de saldo pendiente de la barra puede haberse apagado.
         await ReloadAsync();
     }
 
     /// <summary>
     /// Aqui el modal si se cierra al crear, al reves que en Reservaciones.
     /// </summary>
-    /// <remarks>
-    /// El alta nace de pinchar una celda libre del calendario, asi que es una
-    /// reserva concreta y lo siguiente que se mira es esa celda ya ocupada. En
-    /// Reservaciones se encadenan altas y por eso alli se queda abierto.
-    /// </remarks>
     private async Task<NewBookingModal.CreateOutcome> CreateBookingAsync(
         NewBookingModal.NewBookingResult result)
     {
-        // Ahora sí se guarda en SQL, por el mismo BookingService que
-        // Reservaciones: con sus comprobaciones de disponibilidad, tarifas y
-        // descuento. Sus negativas vuelven al modal, que sigue abierto.
         Booking created;
         try
         {
@@ -558,17 +498,12 @@ else
 
         await ReloadAsync();
 
-        // Si cae fuera de la ventana visible, se mueve la ventana hasta ella:
-        // crear algo y no verlo aparecer deja dudando de si se guardó.
         if (created.CheckIn > _filter.LastDay || created.CheckOut < _filter.Anchor)
         {
             _filter = _filter with { Anchor = created.CheckIn };
             await ReloadAsync();
         }
 
-        // El modal ya se cerro, asi que este mensaje no llega a verse: la
-        // cinta de la pagina es la que lo cuenta. Se devuelve igual porque el
-        // contrato lo pide y mentir con un fallo seria peor.
         return NewBookingModal.CreateOutcome.Succeeded(
             $"Reserva {created.Code} creada.");
     }

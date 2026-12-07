@@ -50,5 +50,6 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - [src/AuraStay.Web/Features/Hospitality/Coupons/Services/CouponService.cs](../../src/AuraStay.Web/Features/Hospitality/Coupons/Services/CouponService.cs)
 - [Modelo relacional](../../staydatabase.md)
 - [Historial de integración](../../frontendhandoff.md)
+- [Notas técnicas del código](../technical/modules/coupons.md)
 
 [Volver al índice](README.md)

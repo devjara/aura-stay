@@ -1,18 +1,5 @@
 @using System.Linq.Expressions
 
-@*
-    Teléfono con selector de país.
-
-    En un hotel la mitad de los huéspedes son extranjeros, así que el número no
-    puede estar clavado a 10 dígitos mexicanos. El país se guarda aparte (ISO
-    alfa-2) y el campo solo guarda el número nacional; así el mismo dato sirve
-    para mostrarlo agrupado, para un enlace tel: y para WhatsApp, sin tener que
-    adivinar después dónde acaba la lada.
-
-    Reenvía Value/ValueChanged/ValueExpression a PhoneField para que la
-    validación de EditForm siga apuntando a la propiedad del modelo.
-*@
-
 <div class="input-group @(string.IsNullOrEmpty(Size) ? "" : $"input-group-{Size}")">
     <select class="form-select flex-grow-0 w-auto"
             aria-label="País del teléfono"
@@ -27,8 +14,6 @@
         }
     </select>
 
-    @* Value lleva @ a la fuerza: en un parámetro de tipo string, un valor
-       entrecomillado sin @ es un literal, no una expresión. *@
     <PhoneField Country="Country"
                 Value="@Value"
                 ValueChanged="ValueChanged"
@@ -92,9 +77,6 @@
 
         await CountryIsoChanged.InvokeAsync(next.Iso);
 
-        // El número se vuelve a sanear con las reglas del país nuevo: si el
-        // anterior admitía más dígitos, lo que sobra se recorta ahora y no al
-        // guardar, que es cuando el usuario ya no está mirando.
         var renormalized = InputSanitizer.Phone(Value, next);
         var cleaned = renormalized.Length == 0 ? null : renormalized;
 

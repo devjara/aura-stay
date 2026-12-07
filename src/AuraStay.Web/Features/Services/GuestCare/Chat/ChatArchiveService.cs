@@ -7,19 +7,6 @@ namespace AuraStay.Web.Features.Services.GuestCare.Chat;
 /// <summary>
 /// Pasa al histórico los chats de las estancias que ya salieron.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Cada <see cref="Interval"/> busca conversaciones cuya reserva ya no está en
-/// casa y cuya salida, más <c>ChatStorage:ArchiveGraceHoursAfterCheckout</c>
-/// horas, ya pasó. Cada una se archiva en su propia transacción
-/// (<see cref="IChatMessageStore.ArchiveAsync"/>): si una falla, las demás
-/// siguen.
-/// </para>
-/// <para>
-/// Un ámbito por pasada y sin sesión, así que las consultas saltan los filtros
-/// globales y llevan la propiedad explícita.
-/// </para>
-/// </remarks>
 public sealed class ChatArchiveService(IServiceScopeFactory scopes, IConfiguration config, TimeProvider clock, ILogger<ChatArchiveService> log) : BackgroundService
 {
     public static readonly TimeSpan Interval = TimeSpan.FromMinutes(15);
@@ -77,7 +64,6 @@ public sealed class ChatArchiveService(IServiceScopeFactory scopes, IConfigurati
             }
             catch (DbUpdateException ex)
             {
-                // Lo que quedó a medias no puede colarse en el guardado de la siguiente.
                 db.ChangeTracker.Clear();
                 log.LogWarning(ex, "No se pudo archivar el chat de la reserva {BookingId}; se reintenta en la próxima pasada.", c.BookingId);
             }

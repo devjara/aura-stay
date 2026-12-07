@@ -104,7 +104,6 @@
         _busy = true;
         try { _error = await State.SaveAsync(draft); }
         finally { _busy = false; }
-        // Tras guardar (o tras un choque) la lista se releyó de SQL.
         ResetActuals();
         if (_error is not null) return;
         _message = "Avance registrado. Los indicadores del equipo se recalcularon.";

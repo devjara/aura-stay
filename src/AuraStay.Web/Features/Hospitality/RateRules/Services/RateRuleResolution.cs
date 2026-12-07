@@ -7,42 +7,12 @@ namespace AuraStay.Web.Features.Hospitality.RateRules.Services;
 /// Las reglas del negocio de las reglas de tarifa: resolver quién cobra,
 /// decidir traslapes, ordenar la lista y medir los KPIs.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>Estática y pura: se le pasan las reglas y contesta.</b> No sabe de dónde
-/// salen —de SQL Server o de la lista que genera la semilla— y por eso puede
-/// ser el único sitio donde estas decisiones están escritas.
-/// </para>
-/// <para>
-/// <b>Por qué existe este archivo.</b> Al pasar la pantalla a SQL hubo que
-/// elegir entre reescribir la resolución dentro del servicio nuevo o sacarla
-/// de los dos. Reescribirla habría dejado dos copias del desempate de
-/// prioridad —una en el servicio que cobra y otra en el que siembra—, que es
-/// exactamente la forma de fallo que esta bitácora lleva anotada cuatro veces:
-/// dos cuentas válidas de las que solo una usa el dato bueno, y ni el
-/// compilador ni las pruebas distinguen cuál.
-/// </para>
-/// <para>
-/// El efecto práctico es que las 33 pruebas que ya existían sobre el mock
-/// siguen cubriendo la lógica que hoy usa la pantalla contra la base: lo que
-/// cambió de dueño es el almacén, no el criterio.
-/// </para>
-/// </remarks>
 public static class RateRuleResolution
 {
     /// <summary>
     /// Qué regla fija el precio de una noche en una unidad. <c>null</c> =
     /// tarifa base.
     /// </summary>
-    /// <remarks>
-    /// Orden: <b>mayor prioridad</b> y, a igual prioridad, <b>la más
-    /// reciente</b>. El desempate por fecha de alta es deliberado y no un
-    /// detalle: sin él, dos reglas iguales dejarían el precio a merced del
-    /// orden en que estén en la lista —que en SQL es el que quiera el
-    /// planificador de consultas, sin ninguna promesa—. Que gane la última
-    /// registrada además coincide con la intención: si alguien añade hoy una
-    /// regla con la misma prioridad, es para corregir la de antes.
-    /// </remarks>
     public static RateRule? Resolve(
         IEnumerable<RateRule> rules,
         string unitName,
@@ -65,16 +35,6 @@ public static class RateRuleResolution
     /// <summary>
     /// Reglas activas que comparten noches con el borrador, con el veredicto.
     /// </summary>
-    /// <remarks>
-    /// No bloquea el guardado —dos temporadas traslapadas son normales y para
-    /// eso está la prioridad—, solo informa. Se comparan también los días de
-    /// la semana: avisar de un cruce entre una regla de viernes a domingo y
-    /// otra de lunes a jueves sería un falso positivo diario, y un aviso que
-    /// salta siempre deja de leerse.
-    ///
-    /// Las reglas apagadas no cuentan: no cobran nada, así que no hay nada que
-    /// disputar.
-    /// </remarks>
     public static IReadOnlyList<RuleOverlap> FindOverlaps(
         IEnumerable<RateRule> rules,
         string unitName,
@@ -118,8 +78,6 @@ public static class RateRuleResolution
         if (draft.Priority != other.Priority)
             return draft.Priority > other.Priority ? OverlapVerdict.ThisWins : OverlapVerdict.OtherWins;
 
-        // Empate de prioridad: gana la más reciente. Un borrador nuevo lleva la
-        // fecha de hoy, así que gana salvo que la otra sea también de hoy.
         return draft.CreatedOn >= other.CreatedOn
             ? OverlapVerdict.ThisWins
             : OverlapVerdict.OtherWins;
@@ -146,12 +104,6 @@ public static class RateRuleResolution
     /// <summary>
     /// Reglas que pasan el filtro, ordenadas como se leen.
     /// </summary>
-    /// <remarks>
-    /// Primero lo vigente, luego lo próximo, el archivo al final; y dentro de
-    /// cada grupo, <b>mayor prioridad arriba</b>. Es el mismo orden en que se
-    /// resuelve el precio, así que la primera fila de un traslape es la que
-    /// gana: la tabla enseña la jerarquía en vez de obligar a reconstruirla.
-    /// </remarks>
     public static IReadOnlyList<RateRule> Filter(
         IEnumerable<RateRule> rules,
         RateRuleFilter filter,
@@ -175,11 +127,6 @@ public static class RateRuleResolution
     /// <summary>
     /// Las cuatro cifras de la cabecera, siempre sobre el total.
     /// </summary>
-    /// <remarks>
-    /// A propósito no recibe la lista filtrada: ver «0 activas» por haber
-    /// filtrado por "Expiradas" haría que el KPI mintiera justo cuando alguien
-    /// lo está usando para decidir si una temporada está puesta.
-    /// </remarks>
     public static RateRuleKpis Kpis(
         IEnumerable<RateRule> rules,
         IReadOnlyList<Unit> units,
@@ -195,8 +142,6 @@ public static class RateRuleResolution
         return new RateRuleKpis(
             ActiveRules: active.Count,
 
-            // Vigencia y día de la semana: una regla de solo viernes no cobra
-            // nada un martes, aunque su temporada esté en curso.
             CurrentToday: active.Count(r => r.AppliesOn(today)),
 
             NextSeason: active
