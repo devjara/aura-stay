@@ -1,6 +1,11 @@
 name: $(Date:yyyyMMdd)$(Rev:.r)
 
 parameters:
+  - name: ciAgent
+    displayName: Agente del CI
+    type: string
+    default: selfhosted
+    values: [selfhosted, microsoft]
   - name: deployProduction
     displayName: Incluir la etapa de producción en versiones finales
     type: boolean
@@ -29,7 +34,10 @@ stages:
       - job: BuildTest
         displayName: Build · Test · Package
         pool:
-          vmImage: windows-latest
+          ${{ if eq(parameters.ciAgent, 'microsoft') }}:
+            vmImage: windows-latest
+          ${{ else }}:
+            name: AuraStay-SelfHosted
         steps:
           - checkout: self
             fetchDepth: 1
@@ -38,7 +46,7 @@ stages:
             name: version
             displayName: Calcular versión
             inputs:
-              pwsh: true
+              pwsh: false
               filePath: pipelines/scripts/Resolve-Version.ps1
               arguments: >
                 -SourceBranch '$(Build.SourceBranch)'
@@ -51,8 +59,10 @@ stages:
               packageType: sdk
               useGlobalJson: true
 
-          - pwsh: |
-              sqllocaldb create MSSQLLocalDB -s
+          - powershell: |
+              sqllocaldb info MSSQLLocalDB *> $null
+              if ($LASTEXITCODE -ne 0) { sqllocaldb create MSSQLLocalDB }
+              sqllocaldb start MSSQLLocalDB
               sqllocaldb info MSSQLLocalDB
             displayName: Arrancar LocalDB
 
@@ -83,8 +93,8 @@ stages:
               --output $(Build.ArtifactStagingDirectory)/web
             displayName: Publicar la web
 
-          - script: dotnet tool install --global dotnet-ef --version $(efVersion)
-            displayName: Instalar dotnet-ef
+          - script: dotnet tool update --global dotnet-ef --version $(efVersion)
+            displayName: Instalar o actualizar dotnet-ef
 
           - script: >
               dotnet ef migrations bundle
@@ -104,7 +114,7 @@ stages:
               --output $(Build.ArtifactStagingDirectory)/db/migrations.sql
             displayName: Script SQL idempotente
 
-          - pwsh: |
+          - powershell: |
               @(
                 "$(appVersion)"
                 "commit=$(Build.SourceVersion)"

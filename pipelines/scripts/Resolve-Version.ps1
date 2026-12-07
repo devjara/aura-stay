@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory)] [string] $SourceBranch,
     [Parameter(Mandatory)] [string] $BuildId,
     [string] $PullRequestId = ''

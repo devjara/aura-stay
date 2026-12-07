@@ -124,18 +124,44 @@ Solo con tags finales (`vX.Y.Z`, sin `-rc`), después de UAT y con el parámetro
 4. *Existing Azure Pipelines YAML file*, rama `develop`, ruta `/azure-pipelines.yml`.
 5. *Run*.
 
-El CI no necesita nada más: ni agente propio, ni Environment, ni variable group. Las etapas de despliegue solo entran con un tag `v*`, así que lo de los puntos 2 a 4 hace falta antes del primer tag, no antes.
+Las etapas de despliegue solo entran con un tag `v*`: el Environment y el variable group hacen falta antes del primer tag, no antes. El CI sí necesita un agente (punto 2).
+
+### ¿Dónde corre el CI? Parámetro `ciAgent`
+
+Una organización nueva de Azure DevOps **no trae minutos gratis** en los agentes de Microsoft. El primer run falla con *«No hosted parallelism has been purchased or granted»*.
+
+| `ciAgent` | Agente | Cuándo |
+|---|---|---|
+| `selfhosted` (por omisión) | Pool `AuraStay-SelfHosted`, en una máquina propia | Desde el primer día; gratis (un trabajo en paralelo) |
+| `microsoft` | `windows-latest` de Microsoft | Cuando Microsoft conceda los minutos gratuitos o se compre un trabajo en paralelo |
+
+- La concesión gratuita se pide en <https://aka.ms/azpipelines-parallelism-request> (1 800 minutos al mes en proyectos privados). Tarda de 2 a 3 días hábiles.
+- Al lanzar un run a mano (*Run pipeline*), se puede elegir el agente. Para que los runs automáticos usen Microsoft, cambiar el `default` de `ciAgent` a `microsoft`.
+- Los pasos usan Windows PowerShell 5.1, que viene en Windows: no hace falta instalar PowerShell 7 en el agente.
 
 ### 2. Agente propio
 
-*Project settings → Agent pools → Add pool →* *Self-hosted*, nombre **`AuraStay-SelfHosted`**. En cada servidor (UAT y, más adelante, producción):
+*Project settings → Agent pools → Add pool →* *Self-hosted*, nombre **`AuraStay-SelfHosted`**, con *Grant access permission to all pipelines* marcado.
 
-1. Instalar el agente **como servicio** (*New agent* en el pool).
-2. La cuenta del servicio del agente necesita:
-   - escribir en la carpeta del sitio y en la de respaldos;
-   - reciclar el app pool;
-   - en SQL Server, `db_owner` sobre la base y permiso de `BACKUP DATABASE`.
-3. Instalar el módulo de PowerShell `SqlServer` (`Install-Module SqlServer`) y PowerShell 7 (`pwsh`).
+**Instalar el agente en una máquina Windows** (la de desarrollo sirve para el CI):
+
+1. Crear un *Personal Access Token*: icono de usuario *→ Personal access tokens → New token*, con el ámbito **Agent Pools (Read & manage)**.
+2. En el pool: *New agent → Windows x64 → Download*. Descomprimir en una ruta corta, por ejemplo `C:\agents\aurastay`.
+3. En PowerShell, dentro de esa carpeta: `.\config.cmd`. Responde a:
+   - URL: `https://dev.azure.com/<organización>`;
+   - autenticación: `PAT`, y pegar el token;
+   - pool: `AuraStay-SelfHosted`;
+   - nombre del agente: el de la máquina;
+   - *run as service*: **sí**, y como cuenta **tu usuario de Windows**, no `NETWORK SERVICE`. **LocalDB es por usuario**: con una cuenta de servicio, las pruebas no encontrarían `MSSQLLocalDB`.
+4. En el pool debe aparecer el agente **Online**.
+
+Requisitos del agente del CI: .NET 10 SDK, SQL Server LocalDB (viene con Visual Studio o con SQL Server Express) y Git. Si no se quiere LocalDB, definir en el pipeline la variable `AURASTAY_TEST_SQL` con la cadena de un SQL Server de pruebas en el que la cuenta pueda crear y borrar bases.
+
+**En cada servidor de despliegue** (UAT y, más adelante, producción), además:
+
+- la cuenta del agente debe poder escribir en la carpeta del sitio y en la de respaldos, y reciclar el app pool;
+- en SQL Server, `db_owner` sobre la base y permiso de `BACKUP DATABASE`;
+- módulo de PowerShell `SqlServer` (`Install-Module SqlServer`).
 
 Si UAT y producción están en servidores distintos, poner una *capability* a cada agente y una *demand* en el pool de la plantilla, o usar dos pools.
 

@@ -36,7 +36,7 @@ stages:
                 - download: current
                   artifact: aurastay
 
-                - pwsh: |
+                - powershell: |
                     $version = Get-Content "$(Pipeline.Workspace)/aurastay/version.txt" | Select-Object -First 1
                     Write-Host "Desplegando $version en ${{ parameters.environment }}"
                     if ($env:TARGET_CONNECTION -notmatch 'Database=${{ parameters.databaseName }}(;|$)') {
@@ -46,7 +46,7 @@ stages:
                   env:
                     TARGET_CONNECTION: $(TargetConnection)
 
-                - pwsh: |
+                - powershell: |
                     $ErrorActionPreference = 'Stop'
                     New-Item -ItemType Directory -Force "$(BackupPath)" | Out-Null
                     $file = Join-Path "$(BackupPath)" ("${{ parameters.databaseName }}_{0}_$(Build.BuildNumber).bak" -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
@@ -57,33 +57,33 @@ stages:
                   env:
                     TARGET_CONNECTION: $(TargetConnection)
 
-                - pwsh: |
+                - powershell: |
                     New-Item -ItemType Directory -Force "$(SitePath)" | Out-Null
                     Set-Content "$(SitePath)/app_offline.htm" "<h1>AuraStay se está actualizando</h1>"
                     Start-Sleep -Seconds 5
                   displayName: Sitio fuera de línea
 
-                - pwsh: |
+                - powershell: |
                     & "$(Pipeline.Workspace)/aurastay/db/efbundle.exe" --connection $env:TARGET_CONNECTION --verbose
                     if ($LASTEXITCODE -ne 0) { throw "Las migraciones fallaron. El sitio sigue fuera de línea y el respaldo está en $(BackupPath)." }
                   displayName: Aplicar migraciones
                   env:
                     TARGET_CONNECTION: $(TargetConnection)
 
-                - pwsh: |
+                - powershell: |
                     robocopy "$(Pipeline.Workspace)/aurastay/web" "$(SitePath)" /MIR /XF app_offline.htm /XD App_Data /NFL /NDL /NP
                     if ($LASTEXITCODE -ge 8) { throw "robocopy falló con código $LASTEXITCODE" }
                     Copy-Item "$(Pipeline.Workspace)/aurastay/version.txt" "$(SitePath)/version.txt" -Force
                     exit 0
                   displayName: Copiar la versión
 
-                - pwsh: |
+                - powershell: |
                     Remove-Item "$(SitePath)/app_offline.htm" -ErrorAction SilentlyContinue
                     Import-Module WebAdministration
                     Restart-WebAppPool -Name "$(AppPoolName)"
                   displayName: Sitio en línea
 
-                - pwsh: |
+                - powershell: |
                     $ErrorActionPreference = 'Stop'
                     $base = "$(BaseUrl)".TrimEnd('/')
                     foreach ($path in '/login', '/_framework/blazor.web.js', '/assets/css/aurastay.css') {
