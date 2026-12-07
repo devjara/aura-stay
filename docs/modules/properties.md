@@ -1,0 +1,53 @@
+# Propiedad y configuración
+
+Mantener los datos del alojamiento y sus políticas de moneda, impuesto, anticipo, horarios, contacto y descuento por estancia larga.
+
+## Rutas y acceso
+
+| Ruta | Página |
+|---|---|
+| `/hospitality/properties` | [src/AuraStay.Web/Features/Hospitality/Properties/Properties.razor](../../src/AuraStay.Web/Features/Hospitality/Properties/Properties.razor) |
+
+`ViewUnits`. Las operaciones concretas pueden exigir permisos adicionales; el servicio es la referencia.
+
+## Datos y reglas funcionales
+
+core.Properties; PropertyService expone los ajustes de la propiedad de la sesión.
+
+Edición general requiere Unidades · editar; el descuento requiere también Tarifas · editar. No sustituye un alta de múltiples propiedades desde esta pantalla.
+
+## Casos de uso
+
+Los siguientes casos describen el comportamiento y sirven como lista de aceptación en ambos ambientes; no afirman que cada recorrido se haya ejecutado en esta sesión.
+
+| Caso | Acción | Resultado esperado |
+|---|---|---|
+| 1 | Editar datos del alojamiento | Los valores válidos se guardan y recargan desde SQL. |
+| 2 | Modificar horarios de entrada y salida | Se conserva la política de la casa y se distingue de un horario pactado en una reserva. |
+| 3 | Cambiar descuento de estancia larga | Se requiere además permiso de edición de Tarifas, por afectar el precio. |
+| 4 | Habilitar contacto WhatsApp | Solo un número utilizable produce el enlace correspondiente. |
+
+## Preparación y validación por ambiente
+
+| Ambiente | Datos y recorrido |
+|---|---|
+| Dev — Development | Cambiar políticas de ejemplo y contrastar su efecto en la cotización; restaurarlas después. |
+| UAT | Configurar las políticas reales del negocio antes de crear las reservas de aceptación. |
+
+La misma implementación corre en ambos ambientes. Usar identificadores y cuentas de su propia base; no copiar cookies, PIN o secretos entre ambientes. Tras una escritura admitida, recargar y abrir otra sesión para comprobar persistencia. Comprobar consulta sin edición cuando aplique. Para configuración, arranque y entrega, consultar [la guía de ambientes](../environments.md).
+
+## Pruebas automatizadas relacionadas
+
+- [tests/AuraStay.Tests/Properties/PropertySettingsTests.cs](../../tests/AuraStay.Tests/Properties/PropertySettingsTests.cs)
+- [tests/AuraStay.Tests/Bookings/StayTimeTests.cs](../../tests/AuraStay.Tests/Bookings/StayTimeTests.cs)
+
+La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Tests.csproj --no-restore` después de restaurar dependencias. Las pruebas SQL usan una base temporal y requieren SQL Server; no usan la base de UAT. El último resultado registrado es **1543 aprobadas, 0 fallos y 0 omitidas** (6 de diciembre de 2026, código de v0.1.0).
+
+## Referencias de implementación
+
+- Slice: [src/AuraStay.Web/Features/Hospitality/Properties](../../src/AuraStay.Web/Features/Hospitality/Properties)
+- [src/AuraStay.Web/Features/Hospitality/Properties/Services/PropertyService.cs](../../src/AuraStay.Web/Features/Hospitality/Properties/Services/PropertyService.cs)
+- [Modelo relacional](../../staydatabase.md)
+- [Historial de integración](../../frontendhandoff.md)
+
+[Volver al índice](README.md)

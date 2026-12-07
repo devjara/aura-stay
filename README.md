@@ -3,15 +3,16 @@
 **Sistema de Reservas Directas para Hospitalidad (V1 — "El Cerebro")** descrito en
 [`SPEC.md`](SPEC.md).
 
-Blazor Web App (`InteractiveServer`) sobre el tema Vyzor, arquitectura Vertical Slice. El panel
-tiene **17 vistas operativas**, de las cuales **13 leen y escriben en SQL Server** a través de
-`AppDbContext`; las otras cuatro son maqueta a propósito, cada una por un motivo concreto que la
-tabla de abajo nombra.
+Blazor Web App (`InteractiveServer`) sobre el tema Vyzor, arquitectura Vertical Slice.
+Los módulos operativos usan SQL Server a través de `AppDbContext`; el alcance y los límites
+de cada uno están en el [índice funcional por módulo](docs/modules/README.md).
 
 > **Dónde está cada cosa.** Esta referencia describe las **piezas compartidas** y entra en
 > detalle solo en los dos primeros slices, que son el molde de los demás. El **qué y el por qué
 > de cada vista** está en [`aurastayprogress.md`](aurastayprogress.md), la bitácora por sesiones,
-> y el **modelo relacional** en [`staydatabase.md`](staydatabase.md). No se duplica aquí.
+> y el **modelo relacional** en [`staydatabase.md`](staydatabase.md). La funcionalidad vigente,
+> los casos de uso y la aceptación por módulo se reúnen en [`docs/modules`](docs/modules/README.md).
+> El arranque, aislamiento y preparación de CI/CD están en [la guía de ambientes](docs/environments.md).
 
 ---
 
@@ -21,15 +22,16 @@ tabla de abajo nombra.
 |---|---|
 | Tema Vyzor (layout, header, sidebar, switcher, footer, assets) | ✅ Funcionando |
 | Solución de 3 proyectos (`Web`, `Modules.Contracts`, `Tests`) | ✅ Compila con 0 errores y 0 warnings |
-| `AppDbContext` sobre 7 esquemas (`auth`, `core`, `cms`, `events`, `restaurant`, `notify`, `ops`), 35 entidades, 7 migraciones | ✅ Aplicado |
+| `AppDbContext` sobre 7 esquemas (`auth`, `core`, `cms`, `events`, `restaurant`, `notify`, `ops`) | ✅ Última migración: `AddBrandStudio`, aplicada en dev y UAT |
 | Autenticación con cookies, roles y aislamiento multi-propiedad | ✅ Funcionando |
 | Saneado de entradas (`Common/Input` + `Common/Ui/Forms`) | ✅ Funcionando |
-| 17 vistas operativas del panel | ✅ Maquetadas y funcionando |
-| Suite de pruebas | ✅ 958 en verde |
+| Módulos del panel, portal y carta pública | ✅ Alcance por módulo en `docs/modules` |
+| Suite de pruebas | ✅ 1543 aprobadas, 0 fallos y 0 omitidas (6 de diciembre de 2026) |
 | Minimal APIs de las 4 pieles | ⬜ Pendiente |
-| Módulo CMS (Secciones, Multimedia) y Notificaciones | ⬜ Entradas inertes en el menú |
+| Módulo CMS (Secciones, Multimedia) | ⬜ Sin pantalla operativa |
+| Notificaciones y campana | ✅ SQL, webhooks firmados e integración de chat/pedidos e iCal; correo sin emisor |
 
-### Las 19 vistas, y de dónde sacan los datos
+### Vistas principales y origen de sus datos
 
 | Ruta | Vista | Datos |
 |---|---|---|
@@ -52,6 +54,14 @@ tabla de abajo nombra.
 | `/menu/{id}` | Carta pública del restaurante (la abre el QR; sin sesión) | SQL |
 | `/services/catalog` | Catálogo de servicios (spa, asistencia, mantenimiento) | SQL |
 | `/luggage/storage` | Guardaequipaje NFC/QR | SQL |
+| `/luggage/lost-property` | Objetos perdidos | SQL |
+| `/hospitality/supplies` | Insumos, compras y conteos | SQL |
+| `/services/guest-care` | Atención al huésped y pedidos | SQL |
+| `/guest/{UnitSlug}` | Portal del huésped, también con prefijo de propiedad | SQL |
+| `/notifications` | Notificaciones y configuración de canales | SQL + red para webhooks |
+| `/devices` | Periféricos, placas y tags | SQL + equipo del mostrador |
+| `/admin/roles` | Usuarios, perfiles y permisos | SQL |
+| `/configuration/appearance` | Centro de Marca y QR | SQL |
 
 **Ninguna de estas pantallas sigue en maqueta.** Las últimas fueron Disponibilidad y Bloqueos
 manuales (apartado 61 de la bitácora), y Restaurantes y Reservas de mesa (apartado 64), que
@@ -91,7 +101,7 @@ AuraStay.sln
 │   │   │   │   ├── Seed/
 │   │   │   │   ├── EnumMaps.cs               #    Mapa canónico enum ↔ cadena en BD
 │   │   │   │   ├── TenantContext.cs          #    Aislamiento multi-propiedad
-│   │   │   │   └── Migrations/               #    7 migraciones
+│   │   │   │   └── Migrations/               #    Historial de cambios del esquema
 │   │   │   ├── Modules/                      # IFeatureModule, ModuleRegistry, EnabledModulesGuard
 │   │   │   ├── Events/                       # Domain Events (MediatR INotification)
 │   │   │   ├── Results/                      # Result<T>, Error
@@ -112,18 +122,18 @@ AuraStay.sln
 │   │   │   │   ├── RateRules/                # ✅ Reglas de tarifa
 │   │   │   │   ├── Addons/                   # ✅ Servicios premium
 │   │   │   │   ├── Coupons/                  # ✅ Cupones (ruta /promo-codes)
-│   │   │   │   ├── ManualBlocks/             # ✅ Bloqueos manuales (mock)
-│   │   │   │   ├── Availability/             # ✅ Tape chart (mock) — ver abajo
+│   │   │   │   ├── ManualBlocks/             # ✅ Bloqueos manuales en SQL
+│   │   │   │   ├── Availability/             # ✅ Calendario y disponibilidad en SQL
 │   │   │   │   ├── Pricing/                  # ✅ PricingEngine
 │   │   │   │   ├── IcalSync/                 # ✅ IcalSyncService
 │   │   │   │   ├── Payments/                 # ✅ Pagos y reembolsos
 │   │   │   │   ├── Bookings/                 # ✅ Reservaciones — ver abajo
 │   │   │   │   └── Reporting/                # ✅ Reportes
 │   │   │   ├── Events/                       # ✅ Leads/, Agenda/
-│   │   │   ├── Restaurant/                   # ✅ Menus/ (mock), TableBookings/ (mock)
-│   │   │   ├── Luggage/                      # ✅ Storage/ — guardaequipaje NFC/QR (mock)
+│   │   │   ├── Restaurant/                   # ✅ Menus/ y TableBookings/ en SQL
+│   │   │   ├── Luggage/                      # ✅ Storage/ y LostProperty/ en SQL
 │   │   │   ├── Cms/                          # ⬜ [Módulo CMS]
-│   │   │   └── Notifications/                # ⬜ [ESP] NotificationService + SignalR Hub
+│   │   │   └── Notifications/                # ✅ Centro de notificaciones y webhooks
 │   │   │
 │   │   ├── Components/                       # Tema Vyzor
 │   │   │   ├── App.razor, Routes.razor, _Imports.razor
@@ -141,7 +151,7 @@ AuraStay.sln
 │       ├── Hospitality/  Cms/  Events/  Restaurant/  Notifications/
 │
 └── tests/
-    └── AuraStay.Tests/                       # xUnit — 958 pruebas
+    └── AuraStay.Tests/                       # xUnit — 1543 pruebas en la última ejecución
         ├── Addons/  Availability/  Bookings/  Common/  Events/
         ├── IcalSync/  Luggage/  ManualBlocks/  Notifications/
         ├── Payments/  Pricing/  Properties/  RateRules/
@@ -171,8 +181,9 @@ dotnet run --project src/AuraStay.Web --launch-profile uat     # UAT: http://loc
 
 ### Dos ambientes: dev y UAT
 
-No hay QA aparte: **UAT es el ambiente preproductivo**. Entre los dos solo cambia la base de
-datos; lo demás lo decide el ambiente.
+No hay QA aparte: **UAT es el ambiente preproductivo**. La base, las cookies, las claves y el
+comportamiento de diagnóstico se separan por ambiente. Ver [la guía de ambientes](docs/environments.md)
+para actualización, evidencia de UAT y preparación de CI/CD.
 
 | | Dev (`Development`) | UAT (`UAT`) |
 |---|---|---|
@@ -191,7 +202,8 @@ datos; lo demás lo decide el ambiente.
   ```bash
   dotnet run --project src/AuraStay.Web --launch-profile uat -- --setup "<nombre del negocio>" <correo> <contraseña>
   ```
-  Para empezar de cero: borrar `AuraStay_UAT` en SQL Server y volver a correrlo.
+  Este comando es de primera instalación, no de actualización. No borrar ni volver a sembrar
+  `AuraStay_UAT` para desplegar código; aplicar únicamente las migraciones pendientes.
 - `UseStaticWebAssets()` en `Program.cs` hace que UAT arrancado con `dotnet run` sirva lo que
   genera la compilación (`_framework/blazor.web.js`, el CSS aislado). Fuera de Development
   ASP.NET no lo busca solo; en una app publicada no hace nada.
@@ -206,7 +218,7 @@ datos; lo demás lo decide el ambiente.
 Tests:
 
 ```bash
-dotnet test AuraStay.sln     # 958 pruebas, sin dependencias externas
+dotnet test AuraStay.sln     # 1543 pruebas en la última ejecución; las de persistencia requieren SQL Server
 ```
 
 > **La app levantada bloquea su propio `.exe` y su `.dll`**, y la compilación siguiente falla con
@@ -389,10 +401,11 @@ las mayúsculas.
 
 ---
 
-## Slice implementado: `Features/Hospitality/Bookings`
+## Referencia histórica del primer slice: `Features/Hospitality/Bookings`
 
-Única vista construida hasta ahora. **Solo capa de presentación**: no hay EF Core,
-ni MediatR, ni base de datos. Todo sale de un servicio mock en memoria.
+Esta sección conserva el diseño de la primera maqueta, sus datos de ejemplo y sus cifras de
+pruebas de entonces. **No describe el estado operativo actual:** Reservas usa SQL y el motor
+compartido de cotización. Consultar [Reservaciones](docs/modules/bookings.md) para el contrato vigente.
 
 ```text
 Features/Hospitality/Bookings/
@@ -466,7 +479,10 @@ todos contactables.
 
 ---
 
-## Slice implementado: `Features/Hospitality/Availability`
+## Referencia histórica del calendario: `Features/Hospitality/Availability`
+
+El detalle de maquetación y semilla de esta sección es histórico. La disponibilidad actual usa
+SQL y el calendario integrado de Vyzor; ver [Disponibilidad](docs/modules/availability.md).
 
 Calendario maestro tipo **tape chart** en `/hospitality/availability`. La
 pregunta que contesta en tres segundos: qué está libre, qué entra y sale hoy,

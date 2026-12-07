@@ -3645,3 +3645,25 @@ asociados encontrados en esos cambios; comentarios y textos siguen en
 castellano. No se encontraron otros nombres de métodos o clases en español.
 
 Compilación correcta y **1543/1543 pruebas aprobadas**, sin omisiones.
+
+## Documentación funcional y revisión de UAT · 6 de diciembre de 2026
+
+Consolidados 27 documentos de módulos en [docs/modules](docs/modules/README.md),
+con funcionalidad, rutas, reglas, casos de uso, preparación de dev/UAT y
+referencias de pruebas. El índice incluye CMS como pendiente, sin atribuirle
+una pantalla funcional. README actualizado para distinguir la arquitectura
+vigente de las primeras maquetas históricas.
+
+La [guía de ambientes](docs/environments.md) reúne configuración, aislamiento,
+migraciones, SQL temporal de pruebas y los pasos que deberá seguir el futuro
+CI/CD. Todavía no se crea un workflow YAML. Esta entrega es documental;
+mantiene el código validado en v0.1.0 y se etiqueta como v0.1.1.
+
+Consultados los historiales de ambas bases: dev y UAT tienen como última
+migración `20261206160807_AddBrandStudio`. Ambos servidores estaban apagados;
+se levantó UAT con el perfil `uat` y el binario Debug ya validado. Login,
+JavaScript de Blazor y CSS responden HTTP 200 en localhost:5162. UAT quedó
+levantado y dev permaneció apagado. No se repitió el recorrido autenticado
+completo ni la suite por estos cambios de documentación; la validación de
+código anterior sigue siendo 1543/1543. La aceptación física de QR e
+impresoras sigue pendiente.
