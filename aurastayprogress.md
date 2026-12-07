@@ -7896,10 +7896,37 @@ Hecho desde una sesión de Claude Code como administrador:
 - El primer despliegue sale de este mismo apartado: commit en `develop` y
   cherry-pick a `uat`.
 
-### 74.10 Pendiente
+### 74.10 Primer despliegue de UAT: 0.2.0-uat.8
 
-- Proteger `develop`, `uat` y `main` con el check «Versionar, compilar y
-  probar».
+- El primer intento (`0.2.0-uat.6`) falló al comprobar el destino: el PC
+  tiene la política de ejecución *Restricted* y el runner no podía ejecutar
+  sus scripts. Los pasos de PowerShell del runner propio pasan a
+  `powershell -NoProfile -ExecutionPolicy Bypass -Command ". '{0}'"`, sin
+  tocar la política de la máquina. Se comprobó en local que un `throw`
+  devuelve 1. De paso, las acciones subieron a versiones con Node 24
+  (checkout v7, setup-dotnet v6, cache v6, upload-artifact v7,
+  download-artifact v8), comprobando antes que existen sus etiquetas mayores.
+- El segundo intento (`0.2.0-uat.8`) falló en el respaldo: *«Palabra clave no
+  admitida: '﻿server'»*. El secret se había creado con
+  `… | gh secret set`, y Windows PowerShell 5.1 añade un BOM al pasar texto
+  por tubería a un programa externo. Se volvió a crear con `--body`, sin
+  tubería. El usuario relanzó el job desde la web, porque el token no tiene
+  Actions en escritura.
+- **Desplegado y verificado:** servicio `AuraStay-UAT` *Running* y
+  automático; versión `0.2.0-uat.8+ef11320`; `/login`, `blazor.web.js` y
+  `aurastay.css` en 200 en `localhost:5162`; respaldo previo de 6,4 MB; la
+  misma clave de Data Protection; base en `20261206160807_AddBrandStudio`.
+- **Rulesets activos:** `develop` y `main` piden PR y el check «Versionar,
+  compilar y probar» (0 aprobaciones, porque trabaja una sola persona), y no
+  se pueden borrar ni reescribir. `uat` no se puede borrar ni reescribir, y
+  admite push directo de cherry-picks. Los tags `v*` no se pueden mover ni
+  borrar. GitHub los aplica aunque el repositorio sea privado y gratuito.
+- Este apartado ya entró por PR: el push directo a `develop` está bloqueado.
+
+### 74.11 Pendiente
+
+- Dar **Actions** y **Pull requests** en escritura al token, para que Claude
+  pueda relanzar runs y abrir PR sin ayuda.
 - Decidir IIS o servicio de Windows, y despliegue a dev sí o no.
 - Las notas técnicas son un traslado fiel, no una redacción nueva: algunas
   notas cortas de markup («Buscador», «Motivo») se pueden podar al repasar

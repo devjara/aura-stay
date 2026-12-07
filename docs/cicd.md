@@ -234,6 +234,15 @@ foreach ($k in $vars.Keys) {
 
 Si producción también fuera un servicio de Windows, se reutiliza `deploy-service.yml` en lugar de `deploy-iis.yml`.
 
+## Problemas conocidos
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| *«No se puede cargar el archivo …\_temp\….ps1 porque la ejecución de scripts está deshabilitada»* | El PC tiene la política de ejecución *Restricted* | Los pasos del runner propio usan `powershell -ExecutionPolicy Bypass`. No hace falta cambiar la política de la máquina |
+| *«Palabra clave no admitida: '﻿server'»* al respaldar | El secret de la conexión empieza por un BOM invisible: Windows PowerShell 5.1 lo añade al pasar texto por tubería (`… \| gh secret set`) | Crear los secretos con `gh secret set NOMBRE --body '…'`, nunca con tubería |
+| `HTTP 403: Resource not accessible by personal access token` | Al token *fine-grained* le falta un permiso | Editar el token (no hace falta regenerarlo) y poner en *Read and write*: **Administration** (runner y rulesets), **Secrets**, **Variables**, **Actions** (lanzar y relanzar runs), **Contents** y **Pull requests** |
+| El servicio no arranca: puerto ocupado | Sigue corriendo el UAT de `dotnet run --launch-profile uat` | Detenerlo; el UAT real es el servicio |
+
 ## Volver atrás
 
 - **Código:** en `uat`, `git revert <commit>` y push. O *Actions →* el run de la versión anterior *→ Re-run jobs*: vuelve a desplegar su artefacto mientras exista (7 días en ramas, 90 en tags).
