@@ -1,5 +1,7 @@
 # CI/CD y versionado con GitHub Actions
 
+> El paso a paso del día a día (PR, probar en dev, cherry-pick a UAT) está en [Flujo de trabajo](dev-uat-workflow.md). Este documento explica las piezas.
+
 El código vive en GitHub (`devjara/aura-stay`, privado) y el CI/CD corre en **GitHub Actions**. Azure DevOps queda para más adelante, cuando haya equipo: ver [Migrar a Azure DevOps](#migrar-a-azure-devops-más-adelante).
 
 | Archivo | Para qué |
