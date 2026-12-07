@@ -1,0 +1,98 @@
+parameters:
+  - name: stageName
+    type: string
+  - name: displayName
+    type: string
+  - name: dependsOn
+    type: object
+    default: [CI]
+  - name: environment
+    type: string
+  - name: variableGroup
+    type: string
+  - name: databaseName
+    type: string
+  - name: agentPool
+    type: string
+    default: AuraStay-SelfHosted
+
+stages:
+  - stage: ${{ parameters.stageName }}
+    displayName: ${{ parameters.displayName }}
+    dependsOn: ${{ parameters.dependsOn }}
+    condition: succeeded()
+    variables:
+      - group: ${{ parameters.variableGroup }}
+    jobs:
+      - deployment: Deploy
+        displayName: IIS · ${{ parameters.environment }}
+        pool:
+          name: ${{ parameters.agentPool }}
+        environment: ${{ parameters.environment }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: aurastay
+
+                - pwsh: |
+                    $version = Get-Content "$(Pipeline.Workspace)/aurastay/version.txt" | Select-Object -First 1
+                    Write-Host "Desplegando $version en ${{ parameters.environment }}"
+                    if ($env:TARGET_CONNECTION -notmatch 'Database=${{ parameters.databaseName }}(;|$)') {
+                      throw "La conexión no apunta a ${{ parameters.databaseName }}; se cancela el despliegue."
+                    }
+                  displayName: Comprobar destino
+                  env:
+                    TARGET_CONNECTION: $(TargetConnection)
+
+                - pwsh: |
+                    $ErrorActionPreference = 'Stop'
+                    New-Item -ItemType Directory -Force "$(BackupPath)" | Out-Null
+                    $file = Join-Path "$(BackupPath)" ("${{ parameters.databaseName }}_{0}_$(Build.BuildNumber).bak" -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
+                    Invoke-Sqlcmd -ConnectionString $env:TARGET_CONNECTION -QueryTimeout 0 `
+                      -Query "BACKUP DATABASE [${{ parameters.databaseName }}] TO DISK = N'$file' WITH COPY_ONLY, INIT"
+                    Write-Host "Respaldo: $file"
+                  displayName: Respaldo de la base
+                  env:
+                    TARGET_CONNECTION: $(TargetConnection)
+
+                - pwsh: |
+                    New-Item -ItemType Directory -Force "$(SitePath)" | Out-Null
+                    Set-Content "$(SitePath)/app_offline.htm" "<h1>AuraStay se está actualizando</h1>"
+                    Start-Sleep -Seconds 5
+                  displayName: Sitio fuera de línea
+
+                - pwsh: |
+                    & "$(Pipeline.Workspace)/aurastay/db/efbundle.exe" --connection $env:TARGET_CONNECTION --verbose
+                    if ($LASTEXITCODE -ne 0) { throw "Las migraciones fallaron. El sitio sigue fuera de línea y el respaldo está en $(BackupPath)." }
+                  displayName: Aplicar migraciones
+                  env:
+                    TARGET_CONNECTION: $(TargetConnection)
+
+                - pwsh: |
+                    robocopy "$(Pipeline.Workspace)/aurastay/web" "$(SitePath)" /MIR /XF app_offline.htm /XD App_Data /NFL /NDL /NP
+                    if ($LASTEXITCODE -ge 8) { throw "robocopy falló con código $LASTEXITCODE" }
+                    Copy-Item "$(Pipeline.Workspace)/aurastay/version.txt" "$(SitePath)/version.txt" -Force
+                    exit 0
+                  displayName: Copiar la versión
+
+                - pwsh: |
+                    Remove-Item "$(SitePath)/app_offline.htm" -ErrorAction SilentlyContinue
+                    Import-Module WebAdministration
+                    Restart-WebAppPool -Name "$(AppPoolName)"
+                  displayName: Sitio en línea
+
+                - pwsh: |
+                    $ErrorActionPreference = 'Stop'
+                    $base = "$(BaseUrl)".TrimEnd('/')
+                    foreach ($path in '/login', '/_framework/blazor.web.js', '/assets/css/aurastay.css') {
+                      $ok = $false
+                      for ($i = 0; $i -lt 10 -and -not $ok; $i++) {
+                        try { $ok = (Invoke-WebRequest "$base$path" -UseBasicParsing -TimeoutSec 20).StatusCode -eq 200 }
+                        catch { Start-Sleep -Seconds 6 }
+                      }
+                      if (-not $ok) { throw "$path no respondió 200" }
+                      Write-Host "OK $path"
+                    }
+                  displayName: Prueba de humo

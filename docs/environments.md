@@ -1,6 +1,6 @@
 # Dev, UAT y preparación de CI/CD
 
-Esta guía describe lo que implementa el repositorio al 6 de diciembre de 2026 y el orden de entrega que deberá usar el futuro workflow de GitHub. Todavía no hay un YAML de CI/CD en esta entrega.
+Esta guía describe lo que implementa el repositorio al 6 de diciembre de 2026 y el orden de entrega que sigue el pipeline de Azure DevOps. El pipeline es [`azure-pipelines.yml`](../azure-pipelines.yml), y lo que hay que configurar en Azure DevOps está en [CI/CD en Azure DevOps](cicd-azure-devops.md).
 
 ## Separación de ambientes
 
@@ -53,7 +53,7 @@ Para una base ya instalada, ejecutar las migraciones pendientes contra el ambien
 dotnet ef database update --project src/AuraStay.Web -- --environment UAT
 ```
 
-Para dev, usar `--environment Development`. El workflow debe comprobar el nombre de ambiente y de base de destino antes de aplicar cambios. No usar `--seed`, `--setup`, `EnsureDeleted` ni borrar `AuraStay_UAT` como procedimiento de actualización.
+Para dev, usar `--environment Development`. En el pipeline, las migraciones viajan como bundle (`efbundle.exe`) dentro del artefacto y se aplican con `--connection`; no hace falta el SDK en el servidor. El pipeline debe comprobar el nombre de ambiente y de base de destino antes de aplicar cambios. No usar `--seed`, `--setup`, `EnsureDeleted` ni borrar `AuraStay_UAT` como procedimiento de actualización.
 
 `--setup` se reserva para la primera instalación: migra y crea propiedad, administrador, rol y usuario de sistema. Si ya existe una propiedad, no instala datos nuevos. `--seed` crea datos de demostración para desarrollo. Ninguna de estas operaciones debe formar parte del arranque ordinario de UAT.
 
@@ -73,9 +73,9 @@ La suite incluye pruebas de reglas, renderizado, generación y lectura de QR, au
 - Esa conexión debe pertenecer al servidor de pruebas; no usar el servidor de UAT como recurso de CI.
 - El último resultado de código registrado para `v0.1.0` es **1543 aprobadas, 0 fallos, 0 omitidas**. Esta entrega posterior cambia documentación y no altera código ni pruebas.
 
-Los recorridos por módulo están en [el índice funcional](modules/README.md). Son criterios de aceptación con preparación por ambiente, no pruebas end to end automatizadas ya instaladas en GitHub.
+Los recorridos por módulo están en [el índice funcional](modules/README.md). Son criterios de aceptación con preparación por ambiente, no pruebas end to end automatizadas en el pipeline.
 
-## Orden previsto para el futuro workflow
+## Orden de entrega del pipeline
 
 1. Obtener el commit exacto, restaurar, compilar y ejecutar la suite con SQL de pruebas disponible. Conservar resultados de pruebas.
 2. Publicar un artefacto identificado por commit y tag, con todos los archivos estáticos. Una base de comando es `dotnet publish src/AuraStay.Web/AuraStay.Web.csproj --configuration Release --no-restore --output artifacts/web`.
@@ -84,7 +84,7 @@ Los recorridos por módulo están en [el índice funcional](modules/README.md). 
 5. Detener o apartar la instancia anterior, aplicar migraciones pendientes una sola vez e instalar el artefacto en un directorio de versión. Arrancar con `ASPNETCORE_ENVIRONMENT` y `DOTNET_ENVIRONMENT` coherentes (`UAT` para UAT).
 6. Verificar login, recursos estáticos, conexión con la base y un recorrido autenticado de consulta. Registrar commit, tag, ambiente, migración, fecha y resultado. Solo entonces registrar el despliegue como correcto.
 
-Todavía deben definirse el tipo de runner, el servidor de destino, las credenciales de despliegue, el mecanismo para arrancar el servicio y los disparadores por rama o tag. No se presupone que GitHub pueda acceder a esta máquina ni que publicar `develop` actualice UAT. Esta entrega documental se etiqueta como `v0.1.1`.
+`azure-pipelines.yml` implementa estos pasos: CI en un agente `windows-latest` con LocalDB, y despliegue a UAT solo con un tag `v*`, en un agente propio del servidor, con aprobación del Environment `AuraStay-UAT`. Publicar en `develop` no actualiza UAT. Siguen abiertos el servidor definitivo, IIS o servicio de Windows, y si dev tendrá despliegue automático: ver [CI/CD en Azure DevOps](cicd-azure-devops.md#decisiones-abiertas).
 
 Una reversión de archivos no revierte una migración ni garantiza compatibilidad con el esquema. Conservar el artefacto anterior y definir recuperación de base según la migración aplicada. El cambio de plataforma también debe considerar DPAPI de Windows, las claves de Data Protection y el broadcaster de chat en memoria de un solo proceso.
 
