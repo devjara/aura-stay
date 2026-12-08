@@ -6,6 +6,42 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### Puntos y conflictos en el calendario de bloqueos
+
+`QuickBlockModal` recibe `LoadCalendar` desde ambas páginas que lo usan:
+Bloqueos manuales y Disponibilidad. Cada apertura consulta la ocupación real;
+un fallo mantiene el guardado bloqueado y ofrece actualizar la disponibilidad.
+
+`AvailabilityService.BlockCalendarAsync` reúne reservas pendientes, confirmadas
+y en casa, bloqueos de la propiedad y retenciones vigentes sin reserva, usando
+los servicios existentes e independientemente de los filtros de las tablas.
+Devuelve periodos sin datos de huéspedes ni contactos. `ManualBlockService`
+expone la misma consulta a su página.
+
+La consulta empieza en `since`: la primera fecha que deja elegir el calendario
+del modal (`_calendarMinDate`, la menor entre hoy y el inicio del bloqueo
+editado). Hasta el 8 de diciembre de 2026 iba de `DateOnly.MinValue` a
+`MaxValue` y leía todo el historial en cada apertura. Las noches anteriores
+no se pueden elegir, así que no hace falta conocerlas.
+
+`BlockCalendarRules.ForUnits` limita los periodos a las unidades elegidas y
+excluye el id del bloqueo editado. `BlockCalendarPeriod.Overlaps` usa intervalos
+semiabiertos `[inicio, liberación)`: puede bloquearse una noche libre entre la
+salida de una reserva y la entrada de la siguiente. Varias unidades requieren
+que el intervalo esté libre en todas.
+
+El formulario marca conflictos al seleccionar fechas o unidades y bloquea tanto
+el botón como el handler de envío. El servicio conserva la verificación SQL
+con transacción serializable para conflictos aparecidos después de la consulta.
+Los puntos usan el mismo módulo de Flatpickr de Nueva reserva, ampliado con
+estados de bloqueo y retención; el texto accesible describe la ocupación.
+
+Validación del 7 de diciembre: 22 pruebas de calendario, modelos y reglas,
+más 16 de `ManualBlockStoreSqlTests` en una base temporal. La prueba nueva
+crea dos reservas separadas por una noche y verifica que solo el hueco puede
+bloquearse. `BlockCalendarTests` comprueba el botón y el handler ante conflicto,
+el paso a un intervalo libre y el bloqueo del guardado si la consulta falla.
+
 ### [`Features/Hospitality/ManualBlocks/ManualBlockFilterBar.razor`](../../../src/AuraStay.Web/Features/Hospitality/ManualBlocks/ManualBlockFilterBar.razor)
 
 En `<div class="card custom-card mb-3">`:

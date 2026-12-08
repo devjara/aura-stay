@@ -15,6 +15,23 @@ public class RateRuleServiceTests
 {
     private static RateRuleMockService Build() => new(new BookingMockService());
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(11)]
+    [InlineData(100)]
+    public async Task Priorities_outside_one_to_ten_cannot_be_created_or_saved(int priority)
+    {
+        var store = Build();
+        var far = FarFuture(store);
+        var unit = store.Units[0].Name;
+        var rule = await SeedRuleAsync(store, unit, far, far.AddDays(5), 1000m, 10);
+        var count = store.Rules.Count;
+        Assert.Empty(await store.CreateManyAsync([unit], "Prueba", far, far.AddDays(5), RuleDays.All, 1000m, 1, priority, true, "Gerencia"));
+        Assert.Null(await store.UpdateAsync(rule.Id, rule.Name, far, far.AddDays(5), RuleDays.All, 1000m, 1, priority, true));
+        Assert.Equal(count, store.Rules.Count);
+        Assert.Equal(10, store.FindRule(rule.Id)!.Priority);
+    }
+
     /// <summary>Una ventana lejana y libre de reglas sembradas.</summary>
     private static DateOnly FarFuture(RateRuleMockService store) => store.Today.AddDays(900);
 

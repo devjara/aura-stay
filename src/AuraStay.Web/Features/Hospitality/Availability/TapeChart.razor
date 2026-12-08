@@ -116,7 +116,11 @@
                                     <span class="fs-11 text-muted">@pending.NightsCaption</span>
                                 </div>
 
-                                @if (pending.Conflicts.Count > 0)
+                                @if (pending.From < Today)
+                                {
+                                    <div class="tape-pop__warn" role="status">No se pueden crear reservas en fechas pasadas.</div>
+                                }
+                                else if (pending.Conflicts.Count > 0)
                                 {
                                     <div class="tape-pop__warn">
                                         <i class="ti ti-alert-triangle me-1"></i>No está libre:
@@ -130,14 +134,21 @@
                                 }
                                 else if (CanEdit)
                                 {
-                                    <button type="button" class="tape-pop__action"
-                                            @onclick="() => RaiseCreateAsync(pending)">
-                                        <i class="ti ti-calendar-plus"></i>Crear reserva aquí
-                                    </button>
-                                    <button type="button" class="tape-pop__action"
-                                            @onclick="() => RaiseBlockAsync(pending)">
-                                        <i class="ti ti-tool"></i>Bloquear fechas
-                                    </button>
+                                    @if (BookingDateRules.CanCreate(pending.From, pending.To, Today))
+                                    {
+                                        <button type="button" class="tape-pop__action"
+                                                @onclick="() => RaiseCreateAsync(pending)">
+                                            <i class="ti ti-calendar-plus"></i>Crear reserva aquí
+                                        </button>
+                                        <button type="button" class="tape-pop__action"
+                                                @onclick="() => RaiseBlockAsync(pending)">
+                                            <i class="ti ti-tool"></i>Bloquear fechas
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <div class="tape-pop__warn" role="status">No se pueden crear reservas en fechas pasadas.</div>
+                                    }
                                 }
                                 @if (!CanEdit)
                                 {
@@ -160,6 +171,7 @@
 
 @code {
     [Parameter] public bool CanEdit { get; set; } = true;
+    [Parameter] public DateOnly Today { get; set; } = DateOnly.FromDateTime(DateTime.Today);
     /// <summary>Rango que el usuario acaba de marcar, con su veredicto ya resuelto.</summary>
     public sealed record PendingRange(
         string UnitName,
@@ -282,12 +294,16 @@
 
     private async Task RaiseCreateAsync(PendingRange pending)
     {
+        if (!CanEdit || pending.Conflicts.Count > 0 || !BookingDateRules.CanCreate(pending.From, pending.To, Today))
+            return;
         await DismissAsync();
         await OnCreateHere.InvokeAsync((pending.UnitName, pending.From, pending.To));
     }
 
     private async Task RaiseBlockAsync(PendingRange pending)
     {
+        if (!CanEdit || pending.Conflicts.Count > 0 || !BookingDateRules.CanCreate(pending.From, pending.To, Today))
+            return;
         await DismissAsync();
         await OnBlockHere.InvokeAsync((pending.UnitName, pending.From, pending.To));
     }

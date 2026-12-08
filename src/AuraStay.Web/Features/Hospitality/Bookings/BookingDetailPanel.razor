@@ -37,12 +37,18 @@
                     <div class="btn-list">
                         @foreach (var transition in _transitions)
                         {
+                            var paymentError = BookingPaymentRules.TransitionError(booking, transition.Target);
                             <button type="button" class="btn btn-sm @transition.ButtonClass" @key="transition.Target"
+                                    disabled="@(paymentError is not null)" title="@paymentError"
                                     @onclick="() => OnTransition.InvokeAsync((booking, transition.Target))">
                                 <i class="@transition.Icon me-1"></i>@transition.Label
                             </button>
                         }
                     </div>
+                    @foreach (var error in _transitions.Select(t => BookingPaymentRules.TransitionError(booking, t.Target)).OfType<string>().Distinct())
+                    {
+                        <div class="alert alert-warning py-2 mt-2 mb-0 fs-12" role="status">@error Puedes registrar el cobro en la sección Pagos de este detalle.</div>
+                    }
                 }
             </div>
 
@@ -126,7 +132,14 @@
                         </div>
                     }
 
-                    @if (WhatsAppEnabled && booking.HasReachablePhone)
+                    @if (booking.Status == BookingStatus.Cancelled)
+                    {
+                        <button type="button" class="btn btn-sm btn-light w-100" disabled
+                                title="No disponible para una reserva cancelada">
+                            <i class="ti ti-brand-whatsapp me-1"></i>Escribir por WhatsApp
+                        </button>
+                    }
+                    else if (WhatsAppEnabled && booking.HasReachablePhone)
                     {
                         <a class="btn btn-sm btn-success-light w-100"
                            href="@WhatsAppLink(booking)" target="_blank" rel="noopener noreferrer">
@@ -279,7 +292,14 @@
                         </ul>
                     }
 
-                    @if (booking.IsFullyPaid)
+                    @if (booking.Status == BookingStatus.Cancelled)
+                    {
+                        <button type="button" class="btn btn-sm btn-primary-light w-100" disabled
+                                title="No se pueden registrar pagos en una reserva cancelada">
+                            <i class="ti ti-plus me-1"></i>Registrar pago en recepción
+                        </button>
+                    }
+                    else if (booking.IsFullyPaid)
                     {
                         <div class="alert alert-success py-2 mb-0 fs-12" role="status">
                             <i class="ti ti-circle-check me-1"></i>Folio liquidado.
@@ -299,8 +319,8 @@
 
                             <div class="mb-2">
                                 <label class="form-label fs-12" for="payment-amount">Importe</label>
-                                <InputNumber id="payment-amount" class="form-control form-control-sm"
-                                             @bind-Value="_paymentDraft.Amount" step="0.01" min="0.01" />
+                                <CurrencyInput id="payment-amount" class="form-control form-control-sm"
+                                               @bind-Value="_paymentDraft.Amount" />
                                 <ValidationMessage For="() => _paymentDraft.Amount" class="text-danger fs-11" />
                             </div>
 
@@ -381,7 +401,7 @@
             _transitions = BookingLifecycle.AllowedFrom(booking.Status);
             _overlay.RequestOpen();
 
-            if (booking.Id != _lastBookingId)
+            if (booking.Id != _lastBookingId || booking.Status == BookingStatus.Cancelled)
             {
                 _lastBookingId = booking.Id;
                 _showPaymentForm = false;
@@ -408,6 +428,7 @@
 
     private void OpenPaymentForm()
     {
+        if (Booking is null || Booking.Status == BookingStatus.Cancelled) return;
         _paymentDraft = new PaymentDraft { Amount = Math.Round(Booking?.Balance ?? 0m, 2) };
         _showPaymentForm = true;
     }
@@ -416,7 +437,7 @@
 
     private async Task SubmitPaymentAsync()
     {
-        if (Booking is null)
+        if (Booking is null || Booking.Status == BookingStatus.Cancelled)
             return;
 
         await OnRegisterPayment.InvokeAsync(

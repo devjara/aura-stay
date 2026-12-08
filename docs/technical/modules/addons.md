@@ -6,6 +6,13 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### `Addons.razor`: duración de avisos
+
+La propiedad `_banner` programa el cierre con `Debouncer` a los 7 segundos,
+igual que Reservaciones y Reglas de tarifa. Cada aviso reinicia la espera;
+el callback comprueba la identidad del mensaje y actualiza la vista mediante
+`InvokeAsync`. `Dispose` cancela el temporizador al abandonar la página.
+
 ### [`Features/Hospitality/Addons/AddonFilterBar.razor`](../../../src/AuraStay.Web/Features/Hospitality/Addons/AddonFilterBar.razor)
 
 En `<div class="card custom-card mb-3">`:

@@ -2,6 +2,18 @@
 
 Definir precios por fechas, unidad, días de semana, canal, prioridad y mínimo de noches; visualizar cruces entre reglas.
 
+La prioridad se elige en un selector con las opciones de 1 a 10, sin entrada
+libre que permita escribir 0 o 100. Los servicios también validan ese intervalo.
+
+El campo «Tarifa por noche» explica que sustituye la tarifa base las noches
+en que aplique la regla. Si el importe no es numérico, muestra una validación
+en español con ejemplos.
+Admite pesos y centavos entre $1.00 y $500,000.00, sin exigir saltos de diez pesos.
+
+Los avisos de crear, editar, duplicar, activar, desactivar y eliminar reglas se
+cierran automáticamente a los 7 segundos. Cada aviso nuevo reinicia el tiempo;
+también se pueden cerrar manualmente.
+
 ## Rutas y acceso
 
 | Ruta | Página |

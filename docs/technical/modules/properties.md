@@ -6,6 +6,52 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### `PropertySummaryCard.razor`: simulador vivo
+
+Componente presentacional con `Draft`, `HasUnsavedChanges`, `OnCopyUrl` y
+`UrlCopyFeedback`. La página realiza la copia con `IJSRuntime`; el componente
+no consulta servicios ni publica un sitio. La URL ilustrativa tiene la forma
+`https://aurastay.com/{slug}`. Plantillas e idioma siguen teniendo el alcance
+de persistencia existente, aunque sus cambios se previsualizan localmente.
+
+La miniatura usa clases para las cuatro plantillas existentes, sin cambiar
+sus claves. WhatsApp se muestra con el switch encendido, aun con un número
+pendiente, y se oculta con transición al apagarlo. El número mexicano de doce
+dígitos se agrupa para su lectura. Los estados se acompañan de texto e iconos.
+
+La línea operativa usa posiciones porcentuales respecto a 1440 minutos. Una
+ventana positiva menor de 120 minutos se advierte en ámbar; horarios iguales
+o invertidos muestran el aviso y el tramo de conflicto, sin bloquear el guardado.
+
+`PropertyPreviewQuote.Create` llama a `BookingQuoteEngine.Quote` con tarifa
+constante de 2,000, sin reglas de temporada, cupones ni extras. La duración es
+3 noches o el mínimo configurado. Se aplica la política real, incluso si el
+escenario corto alcanza el mínimo para descuento. Impuesto sobre base neta,
+anticipo redondeado y saldo por diferencia conservan los centavos. Se calcula
+una vez por renderizado. La moneda seleccionada cambia solo el formato.
+
+CSS nativo `.property-live`, iconos Remix y utilidades Vyzor. En escritorio,
+`position: sticky; top: 1rem` y altura máxima del viewport con desplazamiento
+interno; por debajo de 1200 px vuelve al flujo normal. Animaciones desactivadas
+con `prefers-reduced-motion`. El detalle de reglas es un `details` nativo.
+
+### `Properties.razor`: edición inmediata
+
+Nombre activa `TextField.UpdateOnInput`. Slug conserva el guion final al escribir
+y lo normaliza al salir. Porcentajes, horarios y WhatsApp actualizan en `input`;
+se mantienen las normalizaciones existentes al cambiar de campo. La duración
+mínima acepta estados de escritura intermedios sin forzar el foco a otro nodo;
+al salir conserva el límite 2–365. `IsDirty` sigue controlando estado y guardado.
+Se conservan la ruta `/hospitality/properties`, permisos, servicio de guardado,
+invalidación de políticas de Reservas y enlace al motor.
+
+Verificación: Chromium a 1440, 1280, 768, 390 y 320 px sin desbordamiento ni errores
+JavaScript en Propiedad; teclado, copia real al portapapeles, cuatro plantillas,
+monedas, escritura de nombres con espacios y duración de dos dígitos, cálculos,
+WhatsApp, ventanas de limpieza, descarte y temas claro/oscuro. Sin guardar ajustes.
+`PropertyPreviewQuoteTests` cubre importes, mínimo de descuento, desactivación,
+anticipo 0/100 y con centavos, máximos válidos y ausencia de conversión de moneda.
+
 ### [`Features/Hospitality/Properties/Models/PropertySettings.cs`](../../../src/AuraStay.Web/Features/Hospitality/Properties/Models/PropertySettings.cs)
 
 #### `PropertySettings`
@@ -165,51 +211,10 @@ Se repiten las cuatro cifras que cambian dinero y operación en vez de un «guar
 
 ### [`Features/Hospitality/Properties/PropertySummaryCard.razor`](../../../src/AuraStay.Web/Features/Hospitality/Properties/PropertySummaryCard.razor)
 
-En `<div class="card custom-card position-sticky" style="top: 5rem;">`:
-
-Columna derecha (40%): el resumen de lo que se va a guardar.
-
-No es decorativa. Es el único sitio donde los ajustes se leen juntos y en
-el idioma del negocio en vez de como ocho campos sueltos: «entra a las
-15:00, sale a las 12:00, quedan 3 h de limpieza» responde en una línea lo
-que dos campos de hora no contestan.
-
-Y lleva lo que ninguna otra pantalla del panel necesitaba: el estado de
-conexión de cada bloque. Aquí hay ajustes que se guardan y todavía no los
-lee nadie, y callarlo sería peor que no tenerlos, porque el que sí
-funciona y el que no se ven exactamente igual.
-
-En `<div class="alert alert-warning py-2 fs-11 mb-2" role="alert">`:
-
-Avisa y no impide: es una decisión del hotel. Pero es la clase
-de dato que se teclea al revés sin notarlo, y el único sitio
-donde se ve es aquí, leyendo las dos horas juntas.
-
-En `<div class="p-2 rounded bg-light mt-2">`:
-
-El ejemplo con cifras es lo que delata un 1,6 % tecleado como 16, o
-al revés: dos porcentajes sueltos se leen igual de plausibles, y
-«$10,000 → $11,600, anticipo $3,480» no.
-
-En `<div class="d-flex align-items-center gap-3 mb-3">`:
-
-Identidad
-
-En `<span class="text-muted fs-11 d-block mb-2">Operación</span>`:
-
-Operación, en la frase que de verdad se usa
-
-En `<span class="text-muted fs-11 d-block mb-2">Contacto</span>`:
-
-Contacto
-
-En `<span class="text-muted fs-11 d-block mb-2">Qué usa el panel hoy</span>`:
-
-Qué está conectado de verdad
-
-En `private const decimal Example = 10_000m;`:
-
-Una cifra redonda y fija. Lo que tiene que saltar a la vista es el efecto de los dos porcentajes, y un importe que cambiara obligaría a comparar dos cosas a la vez.
+El simulador vivo del 8 de diciembre sustituye el resumen y el ejemplo estático
+anteriores. Su contrato, cálculos y estados están documentados al principio
+de esta página. La ventana sin limpieza sigue siendo una advertencia operativa,
+no una prohibición para guardar la política del alojamiento.
 
 ### [`Features/Hospitality/Properties/Services/PropertyService.cs`](../../../src/AuraStay.Web/Features/Hospitality/Properties/Services/PropertyService.cs)
 

@@ -20,6 +20,85 @@ namespace AuraStay.Tests.Bookings;
 [Collection("SQL Server")]
 public class BookingCreateSqlTests(SqlTestDatabase database)
 {
+    [Fact]
+    public async Task Past_stays_are_rejected_before_any_booking_is_written()
+    {
+        await using var db = database.CreateContext();
+        var service = Service(db);
+        var from = FarAway(2000);
+        var (unit, _) = await RuleAsync(from, from.AddDays(2), 2500m);
+        var draft = await DraftAsync(service, db, unit, from, from.AddDays(2));
+        var count = await db.Bookings.IgnoreQueryFilters().CountAsync();
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateAsync(draft with
+        {
+            CheckIn = service.Today.AddDays(-1), CheckOut = service.Today.AddDays(1)
+        }));
+        Assert.Contains("fechas pasadas", error.Message);
+        Assert.Equal(count, await db.Bookings.IgnoreQueryFilters().CountAsync());
+    }
+
+    [Fact]
+    public async Task Arrival_requires_full_payment_and_departure_rechecks_new_charges_across_sessions()
+    {
+        var checkIn = FarAway(1900);
+        var (unit, _) = await RuleAsync(checkIn, checkIn.AddDays(2), 2_500m);
+        await using var db = database.CreateContext();
+        var service = Service(db);
+        var booking = await service.CreateAsync(await DraftAsync(service, db, unit, checkIn, checkIn.AddDays(2)));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.TransitionAsync(booking.Id, BookingStatus.CheckedIn));
+        Assert.Equal(BookingStatus.Confirmed, (await service.FindByIdAsync(booking.Id))!.Status);
+        await using (var other = database.CreateContext())
+            await Service(other).RegisterPaymentAsync(booking.Id, 100m, PaymentMethod.Transfer, null);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.TransitionAsync(booking.Id, BookingStatus.CheckedIn));
+        Assert.Equal(BookingStatus.Confirmed, (await service.FindByIdAsync(booking.Id))!.Status);
+        await using (var other = database.CreateContext())
+            await Service(other).RegisterPaymentAsync(booking.Id, booking.Total - 100m, PaymentMethod.Transfer, null);
+        Assert.Equal(BookingStatus.CheckedIn, (await service.TransitionAsync(booking.Id, BookingStatus.CheckedIn))!.Status);
+
+        await using (var other = database.CreateContext())
+        {
+            var row = await other.Bookings.IgnoreQueryFilters().SingleAsync(b => b.Id == booking.Id);
+            row.ServicesAmount += 75m;
+            row.TotalAmount += 75m;
+            await other.SaveChangesAsync();
+        }
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.TransitionAsync(booking.Id, BookingStatus.CheckedOut));
+        Assert.Contains("$75.00", error.Message);
+        Assert.Equal(BookingStatus.CheckedIn, (await service.FindByIdAsync(booking.Id))!.Status);
+        await using (var other = database.CreateContext())
+            await Service(other).RegisterPaymentAsync(booking.Id, 75m, PaymentMethod.Transfer, null);
+        Assert.Equal(BookingStatus.CheckedOut, (await service.TransitionAsync(booking.Id, BookingStatus.CheckedOut))!.Status);
+
+        await using var check = database.CreateContext();
+        Assert.Equal(1, await check.BookingStatusHistory.IgnoreQueryFilters().CountAsync(h =>
+            h.BookingId == booking.Id && h.ToStatus == AuraStay.Web.Common.Domain.BookingStatus.CheckedIn));
+        Assert.Equal(1, await check.BookingStatusHistory.IgnoreQueryFilters().CountAsync(h =>
+            h.BookingId == booking.Id && h.ToStatus == AuraStay.Web.Common.Domain.BookingStatus.CheckedOut));
+    }
+
+    [Fact]
+    public async Task Cancellation_requires_a_reason_and_saves_it_in_status_history()
+    {
+        var checkIn = FarAway(1800);
+        var (unit, _) = await RuleAsync(checkIn, checkIn.AddDays(2), 2_500m);
+        await using var db = database.CreateContext();
+        var service = Service(db);
+        var created = await service.CreateAsync(await DraftAsync(service, db, unit, checkIn, checkIn.AddDays(2)));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.TransitionAsync(created.Id, BookingStatus.Cancelled));
+        Assert.Equal(BookingStatus.Confirmed, (await service.FindByIdAsync(created.Id))!.Status);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.TransitionAsync(created.Id, BookingStatus.Cancelled, reason: new string('x', 301)));
+        var cancelled = await service.TransitionAsync(created.Id, BookingStatus.Cancelled, reason: "  Cambio de planes del huésped.  ");
+        Assert.Equal(BookingStatus.Cancelled, cancelled!.Status);
+
+        await using var check = database.CreateContext();
+        var entry = await check.BookingStatusHistory.IgnoreQueryFilters().SingleAsync(h =>
+            h.BookingId == created.Id && h.ToStatus == AuraStay.Web.Common.Domain.BookingStatus.Cancelled);
+        Assert.Equal("Cambio de planes del huésped.", entry.Reason);
+        Assert.Equal(SeedIds.Management, entry.ChangedByUserId);
+    }
+
     /// <summary>Lejos de la semilla, que se calcula relativa a hoy.</summary>
     private static DateOnly FarAway(int offset) => DateOnly.FromDateTime(DateTime.Today).AddDays(600 + offset);
 

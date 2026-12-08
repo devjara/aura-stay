@@ -6,6 +6,33 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### `RateRuleModal.razor`: tarifa por noche
+
+`rr-rate` define `ParsingErrorMessage` en español para evitar el mensaje
+predeterminado de `InputNumber` con el identificador `RatePerNight` en inglés.
+La etiqueta omite «override» y la ayuda explica cuándo sustituye la tarifa base.
+El paso es `0.01` para aceptar pesos y centavos entre 1 y 500,000. El anterior
+paso de 10, combinado con el mínimo de 1, hacía que la validación del navegador
+solo aceptara 1, 11, 21… y rechazara importes habituales como 1,700.
+
+### `RateRules.razor`: duración de avisos
+
+La asignación de `_banner` programa el cierre con `Debouncer` a los 7 segundos,
+igual que en Reservaciones. Un mensaje nuevo reinicia la espera y el callback
+comprueba la identidad del aviso antes de retirarlo. La actualización se ejecuta
+en el contexto de Blazor mediante `InvokeAsync`; `Dispose` cancela el temporizador
+al abandonar la página. El cierre manual sigue disponible.
+
+### Límite y validación de prioridad
+
+`RateRuleModal` ofrece un `InputSelect` con las diez opciones entre 1 y 10,
+evitando entradas libres como 0 o 100. `@bind-Value:after` actualiza los traslapes
+con la prioridad ya seleccionada. `Range` conserva la validación del modelo.
+Los servicios SQL y mock
+rechazan prioridades fuera del intervalo tanto al crear como al editar.
+`RateRuleServiceTests` verifica que esos intentos no agreguen reglas ni alteren
+la prioridad guardada, incluyendo el máximo válido de 10.
+
 ### [`Features/Hospitality/RateRules/Models/RateRule.cs`](../../../src/AuraStay.Web/Features/Hospitality/RateRules/Models/RateRule.cs)
 
 #### `RuleDays`
@@ -158,6 +185,14 @@ bloquea**. Dos temporadas que se pisan son normales y para eso está la
 prioridad; lo que hace falta es que quien guarda sepa qué va a cobrarse en
 las noches compartidas. Por eso el aviso es informativo, se recalcula al
 cambiar fechas, días, unidades o prioridad, y dice quién gana.
+
+**Prioridad de 1 a 10 (8 de diciembre de 2026).** Antes la escala iba de 1 a
+100, y dev o UAT pueden tener reglas guardadas por encima de 10. El selector
+solo ofrece de 1 a 10 y los servicios rechazan lo que quede fuera. Sin ajuste,
+esa regla no se podría editar: el selector no enseñaría su valor y el guardado
+fallaría sin explicación. `ResetDraft` la acota a 10 y `_formerPriority` hace
+aparecer un aviso con el valor anterior. No hay migración de datos: la regla
+cambia cuando alguien la guarda.
 
 En `Las dos fechas están incluidas.`:
 
@@ -812,3 +847,9 @@ En `var (first, _) = pairs[0];`:
 
 Y en cada cruce hay un ganador deducible: alguna noche compartida
 tiene una única regla de máxima prioridad.
+
+### [`tests/RateRules/RateRulePriorityModalTests.cs`](../../../tests/AuraStay.Tests/RateRules/RateRulePriorityModalTests.cs)
+
+Renderiza `RateRuleModal` con `HtmlRenderer`, igual que `BlockCalendarTests`
+hace con `QuickBlockModal`. Cubre editar y duplicar una regla de la escala
+anterior (prioridad 50) y que una prioridad válida no muestre aviso.

@@ -1,155 +1,180 @@
-<div class="card custom-card position-sticky" style="top: 5rem;">
-    <div class="card-header">
-        <div class="card-title fs-13">
-            <i class="ti ti-eye me-1 text-muted"></i>Cómo queda
+@using System.Globalization
+
+@{
+    var quote = PropertyPreviewQuote.Create(Draft, _longStay);
+}
+
+<aside class="card custom-card property-preview property-live" aria-label="Vista previa en vivo de la propiedad">
+    <div class="card-header property-live-heading">
+        <div>
+            <h2 class="card-title mb-1"><i class="ri-eye-line" aria-hidden="true"></i>Vista previa en vivo</h2>
+            <p>Así impactan tus ajustes al huésped y al motor.</p>
         </div>
-    </div>
-
-    <div class="card-body">
-
-        <div class="d-flex align-items-center gap-3 mb-3">
-            <span class="avatar avatar-md bg-primary avatar-rounded">
-                <i class="ti ti-building-cottage fs-5"></i>
-            </span>
-            <div class="flex-fill overflow-hidden">
-                <h6 class="fw-semibold mb-0 text-truncate">@DisplayName</h6>
-                <span class="text-muted fs-11 font-monospace">/@Draft.Slug</span>
-            </div>
-        </div>
-
-        <div class="mb-3">
-            <span class="badge bg-light text-muted fs-10 fw-normal me-1">
-                @PropertyThemes.LabelFor(Draft.ThemeKey)
-            </span>
-            <span class="badge bg-light text-muted fs-10 fw-normal me-1">@Draft.Currency</span>
-            <span class="badge bg-light text-muted fs-10 fw-normal">@Draft.Language.ToUpperInvariant()</span>
-        </div>
-
-        <hr class="my-3" />
-
-        <span class="text-muted fs-11 d-block mb-2">Operación</span>
-
-        <div class="d-flex justify-content-between fs-12 mb-1">
-            <span class="text-muted">Entrada</span>
-            <span class="fw-semibold">@Draft.CheckInLabel</span>
-        </div>
-        <div class="d-flex justify-content-between fs-12 mb-1">
-            <span class="text-muted">Salida</span>
-            <span class="fw-semibold">@Draft.CheckOutLabel</span>
-        </div>
-
-        @if (Draft.HasTurnoverWindow)
-        {
-            <span class="text-muted fs-11 d-block mb-2">
-                <i class="ti ti-spray me-1"></i>@TurnoverLabel para limpieza entre huéspedes
-            </span>
-        }
-        else
-        {
-            <div class="alert alert-warning py-2 fs-11 mb-2" role="alert">
-                <i class="ti ti-alert-triangle me-1"></i>
-                La entrada es anterior a la salida: quien llega se cruza con quien
-                se va y no queda ventana de limpieza.
-            </div>
-        }
-
-        <div class="d-flex justify-content-between fs-12 mb-1">
-            <span class="text-muted">Impuesto</span>
-            <span class="fw-semibold">@Percent(Draft.TaxRatePercent)</span>
-        </div>
-        <div class="d-flex justify-content-between fs-12">
-            <span class="text-muted">Anticipo</span>
-            <span class="fw-semibold">@Percent(Draft.DepositPercent)</span>
-        </div>
-
-        <div class="p-2 rounded bg-light mt-2">
-            <span class="text-muted fs-11 d-block">Sobre una estancia de @Money.Format(Example)</span>
-            <span class="fs-11">
-                total <strong>@Money.Format(ExampleTotal)</strong>,
-                anticipo <strong>@Money.Format(ExampleDeposit)</strong>
-            </span>
-        </div>
-
-        <hr class="my-3" />
-
-        <span class="text-muted fs-11 d-block mb-2">Contacto</span>
-
-        @if (Draft.WhatsAppLink is { } link)
-        {
-            <span class="fs-12 d-block">
-                <i class="ti ti-brand-whatsapp text-success me-1"></i>
-                Concierge activo
-            </span>
-            <span class="text-muted fs-11 font-monospace">@link</span>
-        }
-        else if (Draft.WhatsAppEnabled)
-        {
-            <span class="fs-12 d-block text-warning">
-                <i class="ti ti-brand-whatsapp me-1"></i>
-                Activo, pero el número no sirve todavía
-            </span>
-        }
-        else
-        {
-            <span class="fs-12 d-block text-muted">
-                <i class="ti ti-brand-whatsapp me-1"></i>Concierge apagado
-            </span>
-        }
-
-        <hr class="my-3" />
-
-        <span class="text-muted fs-11 d-block mb-2">Qué usa el panel hoy</span>
-
-        @foreach (var item in Wiring)
-        {
-            <div class="d-flex justify-content-between align-items-center fs-11 mb-1" @key="item.What">
-                <span class="text-muted">@item.What</span>
-                <span class="badge @AppliedFields.BadgeClass(item.State) fs-10 fw-normal">
-                    @AppliedFields.Label(item.State)
-                </span>
-            </div>
-        }
-
-        <span class="text-muted fs-10 d-block mt-2">
-            Lo marcado como «se guarda, aún sin efecto» queda escrito en la base y
-            lo leerán las cuatro pieles públicas cuando existan.
+        <span class="property-live-state badge @(HasUnsavedChanges ? "bg-warning-transparent is-pending" : "bg-success-transparent")" role="status">
+            <span class="property-live-state-dot" aria-hidden="true"></span>
+            @(HasUnsavedChanges ? "Sin guardar" : "Guardado")
         </span>
     </div>
-</div>
+
+    <div class="card-body property-live-body">
+        <section class="property-live-browser" aria-label="Vista de ejemplo de la identidad web">
+            <div class="property-live-browser-bar">
+                <span class="property-live-browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="property-live-address"><i class="ri-lock-line" aria-hidden="true"></i><span>aurastay.com/<strong>@Draft.Slug</strong></span></span>
+                <button type="button" class="property-live-copy" title="Copiar URL" aria-label="Copiar URL"
+                        disabled="@string.IsNullOrWhiteSpace(Draft.Slug)" @onclick="OnCopyUrl">
+                    <i class="ri-file-copy-line" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="property-live-web @ThemeClass">
+                <div class="property-live-web-top">
+                    <i class="ri-home-heart-line" aria-hidden="true"></i>
+                    <div><span>@Draft.Currency</span><span>@Draft.Language.ToUpperInvariant()</span></div>
+                </div>
+                <span class="property-live-web-caption">@PropertyThemes.LabelFor(Draft.ThemeKey)</span>
+                <h3>@DisplayName</h3>
+                <span class="property-live-booking">Reservar <i class="ri-arrow-right-up-line" aria-hidden="true"></i></span>
+                <div class="property-live-whatsapp @(Draft.WhatsAppEnabled ? "is-visible" : "")" aria-hidden="@(!Draft.WhatsAppEnabled ? "true" : "false")" title="@WhatsAppLabel">
+                    <span>@WhatsAppLabel</span><i class="ri-whatsapp-line" aria-hidden="true"></i>
+                </div>
+                <span class="property-live-whatsapp-hidden @(Draft.WhatsAppEnabled ? "is-hidden" : "")">Concierge por WhatsApp oculto</span>
+            </div>
+            <div class="property-live-browser-note"><i class="ri-information-line" aria-hidden="true"></i>Vista de ejemplo; no publica un sitio web.</div>
+            @if (!string.IsNullOrWhiteSpace(UrlCopyFeedback))
+            {
+                <span class="property-live-copy-feedback" role="status">@UrlCopyFeedback</span>
+            }
+        </section>
+
+        <section class="property-live-operation" aria-label="Ventana de operación y limpieza">
+            <div class="property-live-section-heading">
+                <h3><i class="ri-time-line" aria-hidden="true"></i>Ventana de operación y limpieza</h3>
+                <span class="badge @(Draft.TurnoverMinutes >= 120 ? "bg-success-transparent" : "bg-warning-transparent")">@WindowLabel</span>
+            </div>
+            <div class="property-live-time-labels"><span>Salida <strong>@Draft.CheckOutLabel</strong></span><span>Entrada <strong>@Draft.CheckInLabel</strong></span></div>
+            <div class="property-live-track" role="img" aria-label="@TimelineDescription">
+                <span class="property-live-departure" style="width: @DayPercent(Draft.CheckOutTime)"></span>
+                <span class="property-live-arrival" style="left: @DayPercent(Draft.CheckInTime)"></span>
+                @if (Draft.HasTurnoverWindow)
+                {
+                    <span class="property-live-cleaning @(Draft.TurnoverMinutes < 120 ? "is-tight" : "")" style="left: @DayPercent(Draft.CheckOutTime); width: @MinutePercent(Draft.TurnoverMinutes)" title="@($"Limpieza ({DurationLabel})")"></span>
+                }
+                else
+                {
+                    <span class="property-live-overlap" style="left: @DayPercent(Draft.CheckInTime); width: @MinutePercent(-Draft.TurnoverMinutes)" title="Sin ventana de limpieza"></span>
+                }
+            </div>
+            <div class="property-live-scale" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+            @if (!Draft.HasTurnoverWindow)
+            {
+                <p class="property-live-warning" role="alert"><i class="ri-error-warning-line" aria-hidden="true"></i>La entrada debe ser posterior a la salida para dejar tiempo de limpieza.</p>
+            }
+            else
+            {
+                <span class="property-live-cleaning-key"><i aria-hidden="true"></i>Limpieza entre la salida y la siguiente entrada.</span>
+            }
+        </section>
+
+        <section class="property-live-simulator" aria-label="Simulador de cobro">
+            <div class="property-live-section-heading">
+                <h3><i class="ri-receipt-line" aria-hidden="true"></i>Simulador de cobro</h3>
+                <span class="property-live-currency">@Draft.Currency</span>
+            </div>
+            <div class="property-live-scenarios" role="group" aria-label="Duración de la estancia de ejemplo">
+                <button type="button" class="@(!_longStay ? "is-active" : "")" aria-pressed="@(!_longStay ? "true" : "false")" @onclick="() => _longStay = false">
+                    Estancia corta <span>3 noches</span>
+                </button>
+                <button type="button" class="@(_longStay ? "is-active" : "")" aria-pressed="@(_longStay ? "true" : "false")" @onclick="() => _longStay = true">
+                    Estancia larga <span>@Draft.LongStayMinNights noches @if (Draft.LongStayPercent <= 0) { <span class="property-live-no-discount">Sin desc.</span> }</span>
+                </button>
+            </div>
+            <div class="property-live-receipt">
+                <p class="property-live-rate">Tarifa de ejemplo: <strong>@Money(PropertyPreviewQuote.NightlyRate)</strong> / noche</p>
+                <dl>
+                    <div><dt>Hospedaje <small>@quote.Breakdown.Nights noches × @Money(PropertyPreviewQuote.NightlyRate)</small></dt><dd>@Money(quote.Breakdown.RoomSubtotal)</dd></div>
+                    @if (quote.Breakdown.Discount > 0)
+                    {
+                        <div class="property-live-receipt-discount"><dt>Descuento estancia larga <small>−@Percent(quote.Breakdown.LongStayPercent)</small></dt><dd>−@Money(quote.Breakdown.Discount)</dd></div>
+                    }
+                    <div><dt>Impuesto <small>+@Percent(Draft.TaxRatePercent) sobre hospedaje neto</small></dt><dd>@Money(quote.Breakdown.Taxes)</dd></div>
+                    <div class="property-live-total" aria-live="polite" aria-atomic="true"><dt>Total de la estancia</dt><dd>@Money(quote.Breakdown.Total)</dd></div>
+                </dl>
+                <div class="property-live-payment-track" role="img" aria-label="@($"Anticipo {Percent(Draft.DepositPercent)}: {Money(quote.Deposit)}. Saldo al check-in {Percent(100 - Draft.DepositPercent)}: {Money(quote.Balance)}.")">
+                    <span style="width: @PercentStyle(Draft.DepositPercent)"></span>
+                </div>
+                <div class="property-live-payment-labels">
+                    <div><span><i aria-hidden="true"></i>Anticipo al reservar (@Percent(Draft.DepositPercent))</span><strong>@Money(quote.Deposit)</strong></div>
+                    <div><span><i aria-hidden="true"></i>Saldo al check-in (@Percent(100 - Draft.DepositPercent))</span><strong>@Money(quote.Balance)</strong></div>
+                </div>
+                <p class="property-live-receipt-note">Ejemplo sin extras ni cupones. Cambiar de moneda no convierte importes.</p>
+            </div>
+        </section>
+
+        <details class="property-live-rules">
+            <summary>¿Qué reglas aplican a reservas nuevas vs. existentes?</summary>
+            <div>
+                <p>Guarda los ajustes para aplicarlos a nuevas cotizaciones y reservas. Las reservas existentes conservan sus importes; lo ya cobrado no se recalcula.</p>
+                <p>Los horarios de la propiedad se aplican a reservas sin una hora pactada. Las que tienen un horario acordado lo conservan.</p>
+                <p>El anticipo sirve para reservar. Antes del check-in debe estar liquidado el total de la reserva; los consumos posteriores se liquidan antes del check-out.</p>
+                <p>Plantilla e idioma se previsualizan aquí, pero todavía no publican ni traducen una web. El formato de moneda del simulador no cambia el formato de otros módulos.</p>
+            </div>
+        </details>
+    </div>
+</aside>
 
 @code {
-    /// <summary>Estancia de ejemplo del recuadro de cifras.</summary>
-    private const decimal Example = 10_000m;
-
     [Parameter, EditorRequired]
     public PropertySettings Draft { get; set; } = null!;
 
-    private string DisplayName =>
-        string.IsNullOrWhiteSpace(Draft.Name) ? "Sin nombre" : Draft.Name;
+    [Parameter]
+    public bool HasUnsavedChanges { get; set; }
 
-    private decimal ExampleTotal => Math.Round(Example * (1 + Draft.TaxRate), 2);
+    [Parameter]
+    public EventCallback OnCopyUrl { get; set; }
 
-    private decimal ExampleDeposit => Draft.DepositFor(ExampleTotal);
+    [Parameter]
+    public string? UrlCopyFeedback { get; set; }
 
-    private static string Percent(decimal value) =>
-        $"{value.ToString("0.##", Money.Culture)}%";
-
-    private string TurnoverLabel => Draft.TurnoverMinutes switch
+    private bool _longStay;
+    private string DisplayName => string.IsNullOrWhiteSpace(Draft.Name) ? "Tu alojamiento" : Draft.Name;
+    private string ThemeClass => Draft.ThemeKey switch
     {
-        < 60 => $"{Draft.TurnoverMinutes} min",
-        var m when m % 60 == 0 => $"{m / 60} h",
-        var m => $"{m / 60} h {m % 60} min"
+        "auralps-beach" => "property-live-web-coast",
+        "aurea" => "property-live-web-sand",
+        "coastal-almanac" => "property-live-web-stone",
+        _ => "property-live-web-forest"
     };
 
-    private IReadOnlyList<(string What, string State)> Wiring =>
-    [
-        ("Impuesto de las reservas", AppliedFields.TaxState),
-        ("Anticipo sugerido del alta", AppliedFields.DepositState),
-        ("Horario de la casa", AppliedFields.TimesState),
-        ("Botón de WhatsApp", AppliedFields.WhatsAppState),
-        ("Moneda", AppliedFields.CurrencyState),
-        ("Idioma", AppliedFields.LanguageState),
-        ("Plantilla web", AppliedFields.ThemeState),
-        ("Nombre e identificador", AppliedFields.IdentityState)
-    ];
+    private string WhatsAppLabel => Draft.WhatsAppNumber switch
+    {
+        { Length: 12 } number when number.StartsWith("52", StringComparison.Ordinal) => $"+52 {number[2..4]} {number[4..8]} {number[8..]}",
+        { Length: >= 8 } number => $"+{number}",
+        _ => "Número pendiente"
+    };
+    private string DurationLabel => Draft.TurnoverMinutes switch
+    {
+        <= 0 => "0 h",
+        < 60 => $"{Draft.TurnoverMinutes} min",
+        var minutes when minutes % 60 == 0 => $"{minutes / 60} h",
+        var minutes => $"{minutes / 60} h {minutes % 60} min"
+    };
+
+    private string WindowLabel => Draft.TurnoverMinutes switch
+    {
+        <= 0 => "Sin ventana de limpieza",
+        < 120 => $"Ventana justa ({DurationLabel})",
+        _ => $"{DurationLabel} de limpieza"
+    };
+
+    private string TimelineDescription => $"Salida {Draft.CheckOutLabel}. Entrada {Draft.CheckInLabel}. {WindowLabel}.";
+    private static string Percent(decimal value) => $"{value.ToString("0.##", CultureInfo.GetCultureInfo("es-MX"))}%";
+    private static string PercentStyle(decimal value) => $"{Math.Clamp(value, 0, 100).ToString("0.####", CultureInfo.InvariantCulture)}%";
+    private static string MinutePercent(int minutes) => PercentStyle(minutes * 100m / 1440);
+    private static string DayPercent(TimeOnly time) => MinutePercent(time.Hour * 60 + time.Minute);
+    private string Money(decimal value) => value.ToString("C2", CultureInfo.GetCultureInfo(Draft.Currency switch
+    {
+        "USD" => "en-US",
+        "EUR" => "es-ES",
+        _ => "es-MX"
+    }));
 }

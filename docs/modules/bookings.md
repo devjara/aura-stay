@@ -2,6 +2,10 @@
 
 Crear y operar reservas, huéspedes y acompañantes; conservar la cotización aceptada, gestionar estados, cargos de servicios y exportar el padrón activo.
 
+Las reservas nuevas deben iniciar hoy o en una fecha futura, con salida posterior
+a la llegada. Disponibilidad permite consultar fechas históricas, pero no ofrece
+crear reservas en ellas. La misma regla se comprueba al guardar.
+
 ## Rutas y acceso
 
 | Ruta | Página |
@@ -17,6 +21,19 @@ core.Bookings, core.Guests, core.BookingGuests, core.BookingNightlyRates, core.B
 
 Las noches y precios quedan como snapshot al guardar. El PIN del portal no acredita identidad. Offline se retiró y no forma parte de esta entrega.
 
+La confirmación de la reserva no acredita un cobro. Para completar el check-in
+debe estar liquidado el total de la reserva; un anticipo no basta. Para completar
+el check-out debe estar liquidado el saldo, incluidos los servicios cargados al
+folio. Recepción cobra al huésped y registra el pago en «Pagos» del detalle o
+en el módulo de Pagos; cambiar el estado no ejecuta un cobro automático.
+Si falta el cobro requerido, la acción queda deshabilitada con una explicación.
+
+Cancelar una reserva exige escribir un motivo de hasta 300 caracteres y marcar
+la confirmación explícita. La acción se ejecuta únicamente al pulsar
+«Confirmar cancelación»; volver o cerrar conserva la reserva. El motivo,
+usuario y fecha se guardan en el historial de estados. Se aplica tanto desde
+Reservaciones como desde el detalle de Disponibilidad.
+
 ## Casos de uso
 
 Los siguientes casos describen el comportamiento y sirven como lista de aceptación en ambos ambientes; no afirman que cada recorrido se haya ejecutado en esta sesión.
@@ -27,6 +44,7 @@ Los siguientes casos describen el comportamiento y sirven como lista de aceptaci
 | 2 | Registrar acompañantes | El padrón mantiene los datos capturados y valida la importación de hojas admitidas. |
 | 3 | Cambiar estado o pactar horarios | Se aplican transiciones válidas y se distinguen horarios pactados de la política de la casa. |
 | 4 | Consultar cargos o exportar padrón CSV | Los cargos se ligan al pedido y el CSV contiene reservas activas; no es un modo offline. |
+| 5 | Cancelar desde la tabla o el detalle | Se solicita motivo y confirmación; solo al confirmar se cancela y se registra la justificación. |
 
 ## Preparación y validación por ambiente
 

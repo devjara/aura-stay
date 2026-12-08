@@ -95,8 +95,15 @@
                                 @if (allOccupied.Length == 0 && CanEdit)
                                 {
                                     <div class="d-flex flex-wrap gap-2 mt-2">
-                                        <button class="btn btn-sm btn-primary-light" type="button" @onclick="() => OnCreateHere.InvokeAsync((row.Unit.Name, _selectedDay, _selectedDay.AddDays(1)))"><i class="ri-add-line me-1"></i>Reservar</button>
-                                        <button class="btn btn-sm btn-outline-light" type="button" @onclick="() => OnBlockHere.InvokeAsync((row.Unit.Name, _selectedDay, _selectedDay.AddDays(1)))"><i class="ri-lock-line me-1"></i>Bloquear</button>
+                                        @if (_selectedDay >= Today)
+                                        {
+                                            <button class="btn btn-sm btn-primary-light" type="button" @onclick="() => CreateHereAsync(row.Unit.Name)"><i class="ri-add-line me-1"></i>Reservar</button>
+                                            <button class="btn btn-sm btn-outline-light" type="button" @onclick="() => BlockHereAsync(row.Unit.Name)"><i class="ri-lock-line me-1"></i>Bloquear</button>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted fs-12" role="status">No se pueden crear reservas en fechas pasadas.</span>
+                                        }
                                     </div>
                                 }
                             </article>
@@ -124,6 +131,15 @@
     [Parameter] public EventCallback<Guid> OnBlockSelected { get; set; }
     [Parameter] public EventCallback<(string UnitName, DateOnly From, DateOnly To)> OnCreateHere { get; set; }
     [Parameter] public EventCallback<(string UnitName, DateOnly From, DateOnly To)> OnBlockHere { get; set; }
+
+    private Task CreateHereAsync(string unitName) => CanEdit && _selectedDay >= Today
+        ? OnCreateHere.InvokeAsync((unitName, _selectedDay, _selectedDay.AddDays(1)))
+        : Task.CompletedTask;
+
+    private Task BlockHereAsync(string unitName) => CanEdit && _selectedDay >= Today
+        ? OnBlockHere.InvokeAsync((unitName, _selectedDay, _selectedDay.AddDays(1)))
+        : Task.CompletedTask;
+
     private ElementReference _root;
     private IJSObjectReference? _module;
     private bool _disposed;

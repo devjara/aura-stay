@@ -63,6 +63,7 @@ else
 }
 
 <QuickBlockModal IsOpen="_showModal"
+                 LoadCalendar="since => Store.BlockCalendarAsync(since)"
                  Units="Store.Units"
                  Editing="_editing"
                  Today="Store.Today"

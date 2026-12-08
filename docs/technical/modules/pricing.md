@@ -6,6 +6,12 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### `PricingEngine.razor`: selector de unidad
+
+La opción vacía de `pe-unit` usa `disabled hidden` para que la indicación inicial
+no pueda elegirse. El selector se deshabilita sin unidades y `OnUnitChanged`
+ignora valores ajenos al catálogo, conservando la selección válida anterior.
+
 ### [`Features/Hospitality/Pricing/Models/PricingSimulation.cs`](../../../src/AuraStay.Web/Features/Hospitality/Pricing/Models/PricingSimulation.cs)
 
 #### `EngineSettings`

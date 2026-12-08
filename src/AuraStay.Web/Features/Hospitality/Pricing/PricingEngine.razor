@@ -57,8 +57,9 @@
                 <div class="mb-3">
                     <label class="form-label" for="pe-unit">Unidad</label>
                     <select id="pe-unit" class="form-select" value="@_unitName"
+                            disabled="@(Rates.Units.Count == 0)"
                             @onchange="OnUnitChanged">
-                        <option value="">Selecciona una unidad…</option>
+                        <option value="" disabled hidden>Selecciona una unidad…</option>
                         @foreach (var unit in Rates.Units)
                         {
                             <option value="@unit.Name" @key="unit.Name">
@@ -456,7 +457,11 @@
 
     private async Task OnUnitChanged(ChangeEventArgs e)
     {
-        _unitName = e.Value?.ToString() is { Length: > 0 } name ? name : null;
+        var name = e.Value?.ToString();
+        if (!Rates.Units.Any(unit => unit.Name == name))
+            return;
+
+        _unitName = name;
         await RecalculateAsync();
     }
 

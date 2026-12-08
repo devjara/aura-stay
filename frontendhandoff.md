@@ -1,5 +1,10 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
+> **Último cierre de Codex · 7 de diciembre de 2026:** ver «Cierre y relevo para
+> el 8 de diciembre de 2026» al final y el apartado 75 de `aurastayprogress.md`.
+> Cambios locales sin commit ni despliegue; pruebas por módulo aprobadas.
+> El recuento de 1543 de la entrega siguiente corresponde al 6 de diciembre.
+
 > **Integración de Codex · 6 de diciembre:** conectadas las tareas 1 a 9 de
 > la entrega nueva de Claude: ajustes y archivos persistentes, bloque de QR,
 > marcos, estilo, portal, login y comprobantes. **1543/1543 pruebas aprobadas**.
@@ -3667,3 +3672,352 @@ levantado y dev permaneció apagado. No se repitió el recorrido autenticado
 completo ni la suite por estos cambios de documentación; la validación de
 código anterior sigue siendo 1543/1543. La aceptación física de QR e
 impresoras sigue pendiente.
+
+## Calendario de Nueva reserva · Codex · 7 de diciembre de 2026
+
+En Reservaciones, el calendario del modal Nueva reserva muestra únicamente
+puntos de colores bajo las fechas con noches reservadas: amarillo para
+pendientes, verde para confirmadas y azul para huéspedes en casa. Sin unidad
+seleccionada considera todas; al elegirla, filtra sus reservas. No incluye el
+día de salida, cancelaciones ni reservas finalizadas. La consulta es
+independiente de los filtros de la tabla y se actualiza al abrir y crear.
+
+Compilación completa en una salida temporal: 0 errores y 0 advertencias.
+Recorrido autenticado en una copia temporal con la base UAT, sin crear ni
+modificar reservas: apertura del modal y selección de unidad correctas.
+UAT no tenía reservas para el mes visible; con fechas controladas únicamente
+en el navegador se comprobaron puntos de los tres estados, noches solapadas,
+exclusión de salida y navegación entre meses, sin errores JavaScript.
+Evidencia reproducible en `%TEMP%/aurastay-booking-calendar.cjs`.
+
+## Cancelación y duración de avisos · Codex · 7 de diciembre de 2026
+
+Corregido el detalle de Reservaciones: una reserva cancelada muestra los
+botones de pago y WhatsApp deshabilitados, sin enlace externo. Si el formulario
+de cobro estaba abierto, se descarta al recibir la cancelación y sus handlers
+no permiten abrirlo ni enviarlo. Antes de solicitar el registro de pago, la
+página relee la reserva para detectar una cancelación posterior a la apertura.
+
+Los avisos de acciones de la página duran siete segundos, reiniciados por cada
+mensaje nuevo, con cierre manual y cancelación del temporizador al salir.
+La confirmación de alta del modal también desaparece a los siete segundos.
+Los errores de alta y avisos de cotización conservan su tratamiento.
+
+Validación: compilación mediante la ejecución de pruebas, sin advertencias;
+10/10 pruebas aprobadas entre `BookingDetailPanelTests` y `DebouncerTests`.
+Incluye el cambio a cancelada con formulario abierto y bloqueo de su envío.
+No se registraron pagos ni cancelaciones en dev/UAT para estas comprobaciones.
+
+## Cancelación con motivo y afirmación · Codex · 7 de diciembre de 2026
+
+Cancelar desde la tabla o el detalle de Reservaciones abre un diálogo con
+motivo obligatorio (300 caracteres como máximo), casilla «Confirmo que deseo
+cancelar esta reserva» y botón «Confirmar cancelación». Volver o cerrar no
+ejecuta cambios. La misma protección se aplica al detalle de Disponibilidad.
+Ante un error, se conserva el texto y la confirmación para corregir o reintentar.
+
+El servicio también exige el motivo y lo guarda en la columna existente
+`core.BookingStatusHistory.Reason`, junto con el usuario y la fecha del cambio;
+no requiere migración. Las otras transiciones conservan su comportamiento.
+
+Compilación sin advertencias y 41/41 pruebas relacionadas aprobadas: 34 del
+diálogo, detalle y disponibilidad, y 7 de reservas sobre SQL temporal. Incluyen
+rechazo de cancelación sin justificación o con más de 300 caracteres, y
+persistencia del motivo y usuario. La base temporal se eliminó al terminar;
+no se cancelaron reservas de dev/UAT para validar este cambio.
+
+## Formato del importe en Registrar pago · Codex · 7 de diciembre de 2026
+
+Corregido el importe del formulario de pago del detalle de Reservaciones:
+`CurrencyInput` sustituye al campo numérico nativo y presenta `3500` como
+`$3,500.00` al confirmar el cambio al salir del campo. Conserva centavos y el
+valor decimal utilizado para registrar el pago; mantiene la validación del
+formulario. Los formatos ambiguos o inválidos no se convierten en otro importe.
+
+Compilación sin advertencias y 15/15 pruebas relacionadas aprobadas entre
+`CurrencyInputTests` y `BookingDetailPanelTests`, incluida edición repetida,
+centavos, rechazo de formatos ambiguos y bloqueo del pago en canceladas.
+No se registraron pagos en dev/UAT para esta validación.
+
+## Bloqueo de negativos en el importe · Codex · 7 de diciembre de 2026
+
+Además del rechazo al validar, `CurrencyInput` bloquea ahora el signo negativo
+al teclear y rechaza el pegado o arrastre de importes negativos completos.
+No transforma `-220` en `220`. La protección de respaldo en `input` restaura
+el último texto permitido si un mecanismo de entrada introduce el negativo.
+
+Compilación sin advertencias y 19/19 pruebas relacionadas aprobadas.
+Comprobación adicional en Chromium del módulo real: signo al teclear, cuatro
+variantes negativas al pegar, restauración ante un evento `input` y
+conservación de importes positivos con centavos. Script reproducible en
+`%TEMP%/aurastay-currency-negative.cjs`. No se registraron pagos.
+
+## Cobro obligatorio para entrada y salida · Codex · 7 de diciembre de 2026
+
+El check-in exige un pago registrado mayor que cero (admite pago parcial);
+el check-out exige saldo liquidado, incluidos servicios cargados al folio.
+Confirmar una reserva no implica cobrar. Recepción recibe y registra el pago;
+las transiciones no ejecutan cobros automáticos.
+
+`BookingPaymentRules` centraliza la regla. Detalle y tabla deshabilitan las
+acciones bloqueadas y explican cómo resolverlas; el servicio SQL y el mock
+también rechazan intentos directos. El servicio relee importes y versión de la
+reserva antes de validar, para considerar pagos o cargos de otra sesión.
+Los rechazos no cambian estado, historial ni acceso al portal.
+
+Compilación sin advertencias y 64/64 pruebas relacionadas aprobadas: 56 de
+reglas, detalle, cancelación, mock y disponibilidad, más 8 en SQL temporal.
+Se comprobó que un cargo nuevo vuelve a bloquear la salida hasta liquidarlo
+y que pagos desde otra sesión habilitan la operación correcta. La base temporal
+se eliminó al terminar; no se alteraron reservas, pagos ni estados en dev/UAT.
+
+## Política ajustada: estancia pagada al llegar · Codex · 7 de diciembre de 2026
+
+Por corrección del usuario, queda sustituida la regla anterior que admitía
+un pago parcial para entrar: el check-in exige liquidar el total de la reserva.
+Un anticipo no basta. Los cargos o consumos posteriores deben liquidarse antes
+del check-out. La confirmación de la reserva continúa siendo distinta del cobro.
+
+La regla se aplica en detalle, tabla, servicio SQL y mock. Los avisos explican
+que falta liquidar. Compilación sin advertencias y 69/69 pruebas relacionadas
+aprobadas: 61 de reglas y frontend, más 8 en SQL temporal. Se verificaron
+rechazo de anticipos, entrada tras liquidar desde otra sesión y bloqueo de
+salida por consumos posteriores hasta pagarlos. Sin cambios de datos en dev/UAT.
+
+## Cupón inválido y revisión de AMOR27 · Codex · 7 de diciembre de 2026
+
+Corregido el alta: si se escribió un cupón desconocido o no aplicable por
+mínimo de noches, Crear reserva queda deshabilitado y `SubmitAsync` tampoco
+envía el alta. El campo valida al teclear mediante `CodeField.UpdateOnInput`.
+No se descarta silenciosamente el código para crear sin descuento.
+Compilación sin advertencias y 19/19 pruebas de validación y cotización aprobadas.
+
+Consulta de solo lectura: AMOR27 existe en dev, activo, de porcentaje (20 %),
+mínimo una noche, máximo dos usos y cero usados. Su vigencia es exclusivamente
+el 14 de febrero de 2027. No existe en UAT. El servicio filtra cupones por el
+día de captura (`Today`), por lo que hoy lo excluye, incluso para reservas futuras.
+
+La revisión anterior queda como referencia histórica. Al cierre, el usuario
+confirmó que el servicio de cupones ya funciona y solicitó retirar AMOR27
+de los pendientes. Caso cerrado por confirmación del usuario.
+
+## Calendario de bloqueos con ocupación · Codex · 7 de diciembre de 2026
+
+El modal compartido por Bloqueos manuales y Disponibilidad muestra puntos en
+las noches ocupadas de las unidades seleccionadas: reservas pendientes,
+confirmadas, huéspedes en casa, bloqueos existentes y retenciones web vigentes.
+La consulta es independiente de los filtros de la vista y no envía datos de
+huéspedes al calendario. Se actualiza al abrir y con «Actualizar disponibilidad».
+
+Un intervalo conflictivo deshabilita Bloquear y tampoco puede enviarse desde
+el handler. Se muestra la unidad y el periodo que estorban. La edición excluye
+su propio bloqueo; seleccionar varias unidades requiere que todas estén libres.
+Se conserva la comprobación transaccional del servidor para cambios de otra sesión.
+Una noche libre entre dos reservas puede bloquearse: la liberación no ocupa noche.
+Un fallo al consultar disponibilidad impide guardar hasta recuperar la consulta.
+
+Compilación sin advertencias; 38/38 pruebas relacionadas aprobadas (22 de
+calendario/modelos/reglas y 16 en SQL temporal). Incluyen el hueco de una noche,
+cruce de reservas, selección de unidades, exclusión de edición y consulta fallida.
+Verificado en Chromium el módulo de puntos con Flatpickr real: noches ocupadas,
+noche libre, bloqueos, retenciones y cambio de mes. Script y captura en
+`%TEMP%/aurastay-block-calendar.cjs` y `%TEMP%/aurastay-block-calendar.png`.
+La base SQL temporal se eliminó; no se crearon bloqueos ni reservas en dev/UAT.
+
+## Disponibilidad: impedir reservas en fechas pasadas · Codex · 7 de diciembre de 2026
+
+En «Por unidad», seleccionar una fecha anterior a hoy ya no ofrece «Crear reserva
+aquí» y muestra el motivo. También se rechazan rangos que empiezan en el pasado
+y terminan en el futuro. El calendario mensual aplica la misma restricción.
+La consulta histórica sigue disponible; hoy y las fechas futuras permiten reservar.
+
+Se protege la acción de la celda, el callback de Disponibilidad, el modal y el
+servicio de alta. El calendario de nueva reserva tiene mínimo hoy y corrige
+presets antiguos. El servicio consulta el día actual para sesiones abiertas al
+cambiar de fecha. No se modifican las reglas de bloqueos manuales.
+
+Compilación sin advertencias; 52/52 pruebas relacionadas aprobadas: 43 de
+reglas, renderizado, pagos, cupones y geometría, más 9 en SQL temporal. Se verificó
+que una llegada pasada no escribe registros. No se crearon reservas en dev/UAT.
+
+### Ajuste: ocultar también el bloqueo desde Disponibilidad
+
+Por solicitud del usuario, seleccionar fechas pasadas en Disponibilidad oculta
+tanto «Crear reserva aquí» como «Bloquear fechas». Solo queda el mensaje
+«No se pueden crear reservas en fechas pasadas». El aviso tiene prioridad sobre
+los conflictos del rango. La cinta, el calendario mensual y los callbacks de
+ambas acciones impiden abrir el bloqueo desde una selección pasada.
+Las pruebas de `PastBookingTests` verifican también la ausencia de la acción de
+bloqueo y que su callback no se ejecute, conservando ambas acciones desde hoy.
+
+## Reglas de tarifa: prioridad de 1 a 10 · Codex · 7 de diciembre de 2026
+
+El formulario de alta y edición limita Prioridad a 10. La validación de conversión
+ya muestra «La prioridad debe ser un número entero entre 1 y 10.» en español;
+la de rango muestra «La prioridad va de 1 a 10.». Los servicios SQL y mock también
+rechazan prioridades fuera de ese intervalo al crear o editar.
+Compilación sin advertencias y 100/100 pruebas de reglas de tarifa aprobadas,
+incluyendo intentos de guardar prioridades 0, 11 y 100 sin modificar registros.
+
+## Cierre y relevo para el 8 de diciembre de 2026
+
+Sesión cerrada por solicitud del usuario; mañana se continuarán las correcciones.
+El relevo para backend está en el apartado 75 de `aurastayprogress.md`. Los cambios
+permanecen en el workspace, sin commit, PR, despliegue ni reinicio de servicios.
+Conservar también los archivos nuevos de componentes, reglas y pruebas al integrar.
+`debug.log` preexistente se dejó intacto.
+
+### Lo que quedó realizado
+
+- Puntos de ocupación en nueva reserva y bloqueo manual; disponibilidad sin
+  depender de filtros, selección por unidad, conflictos y hueco libre de una noche.
+- Reservas canceladas sin acciones de pago ni WhatsApp; cancelación con motivo
+  obligatorio y afirmación explícita; avisos temporales de 7 segundos.
+- Importes de pago con formato de moneda al terminar de editar y rechazo de negativos.
+- Check-in con total de reserva liquidado; check-out con todos los cargos liquidados.
+  Confirmar sigue siendo una acción distinta de cobrar. La regla del anticipo
+  suficiente para entrar, descrita antes en el historial, quedó sustituida.
+- Crear reserva deshabilitado si el cupón escrito es inválido o no aplicable.
+- Reservas nuevas sin fechas pasadas; en Disponibilidad tampoco se ofrece
+  Bloquear fechas para esos días. Solo queda el mensaje solicitado.
+- Prioridad de tarifa entre 1 y 10, conversión validada en español y límites
+  comprobados también por los servicios de alta y edición.
+
+### Verificación y pendientes
+
+Compilación sin errores ni advertencias. Últimas verificaciones: 100/100 de
+Reglas de tarifa, 11/11 de fechas pasadas tras ocultar también Bloquear fechas,
+52/52 de fechas y relacionadas (9 SQL), 38/38 de bloqueos (16 SQL), 19/19 de
+cupones/cotización y 69/69 de política final de pagos y relacionadas (8 SQL).
+Son ejecuciones por módulo con pruebas compartidas, no un total acumulado
+ni una nueva ejecución completa de las 1543 del cierre anterior.
+Se verificaron importes y puntos en Chromium; SQL se probó en bases temporales.
+
+AMOR27 queda cerrado: el usuario confirmó que el servicio de cupones ya funciona
+y solicitó retirarlo de los pendientes. Continuar con las correcciones del usuario y ejecutar
+la suite completa antes de integrar. Los pendientes de hardware y CI/CD de
+sesiones anteriores siguen documentados en `aurastayprogress.md`.
+
+## Avisos temporales en Reglas de tarifa · Codex · 8 de diciembre de 2026
+
+Los mensajes tras crear, editar, duplicar, activar, desactivar o eliminar una
+regla se cierran automáticamente a los 7 segundos. Cada mensaje nuevo reinicia
+el plazo, conservando el cierre manual. Se reutiliza el temporizador de
+Reservaciones y se cancela al abandonar la página.
+
+Validación: compilación en salida temporal sin errores ni advertencias y
+6/6 pruebas existentes de `DebouncerTests` aprobadas. No se reiniciaron servicios.
+
+## Prioridad sin entrada libre · Codex · 8 de diciembre de 2026
+
+El modal de alta, edición y duplicado usa un selector de prioridad con las
+diez opciones de 1 a 10. Impide escribir o dejar valores como 0 o 100.
+La selección actualiza los traslapes después de cambiar el valor del borrador;
+se conservan las validaciones de modelo y servicios.
+
+Validación: compilación sin errores ni advertencias y 100/100 pruebas de
+Reglas de tarifa aprobadas. No se reiniciaron servicios.
+
+## Tarifa por noche en español · Codex · 8 de diciembre de 2026
+
+El campo sustituye el error predeterminado «The RatePerNight field must be a
+number.» por «Indica una tarifa por noche válida, por ejemplo 1500 o 1500.50.».
+La etiqueta queda como «Tarifa por noche», con la ayuda «Este importe sustituye
+la tarifa base las noches en que aplique esta regla.», sin el término «override».
+
+Validación: compilación de Razor y C# con 0 errores y 0 advertencias.
+
+## Tarifa sin saltos de diez pesos · Codex · 8 de diciembre de 2026
+
+Corregido `step="10"` a `step="0.01"` en Tarifa por noche. El paso anterior,
+con `min="1"`, provocaba avisos nativos que pedían importes como 1991 o 2001.
+El campo admite ahora importes como 1700 y 1700.50, conservando el intervalo
+de 1 a 500,000 y los mensajes de validación en español.
+
+Validación: compilación de Razor y C# con 0 errores y 0 advertencias.
+
+## Unidad válida en Motor de precios · Codex · 8 de diciembre de 2026
+
+«Selecciona una unidad…» queda como indicación oculta y deshabilitada en el
+selector, sin posibilidad de volver a elegirla. Solo se aceptan unidades del
+catálogo y el selector se deshabilita cuando no hay ninguna disponible.
+
+Validación: compilación de Razor y C# con 0 errores y 0 advertencias.
+
+## Avisos temporales en Servicios premium · Codex · 8 de diciembre de 2026
+
+Los avisos de acciones se cierran automáticamente a los 7 segundos, reiniciados
+con cada mensaje nuevo y conservando el cierre manual. El temporizador se
+cancela al abandonar la página, igual que en Reservaciones y Reglas de tarifa.
+
+Por indicación del usuario queda pendiente ampliar Motor de precios para guardar
+y recuperar cotizaciones; esta corrección no implementa esa funcionalidad.
+
+Validación: compilación sin errores ni advertencias y 6/6 pruebas existentes
+de `DebouncerTests` aprobadas. No se reiniciaron servicios.
+
+## Propiedad: tarjeta Cómo queda · Codex · 8 de diciembre de 2026
+
+Mejorado el resumen lateral con identidad destacada, horarios en dos bloques,
+políticas de precio, descuento por estancia larga, ejemplo de impuesto y anticipo
+y estado de WhatsApp. Indica «Guardado» o «Sin guardar» desde `IsDirty`.
+El detalle de qué ajustes se aplican queda en un desplegable accesible.
+El ejemplo mantiene sus cálculos y aclara que excluye descuentos y extras.
+La tarjeta se adapta a móvil y deja de ser fija por debajo de 1200 px.
+
+Compilación completa en salida temporal: 0 errores y 0 advertencias. Recorrido
+Chromium autenticado en una copia temporal con UAT a 1440, 768, 390 y 320 px,
+sin desbordamiento ni errores JavaScript en Propiedad. Comprobados cambios de
+nombre, impuesto, horarios y WhatsApp, detalle con teclado y descarte.
+No se guardaron ajustes del formulario. UAT original no se reinició.
+Evidencia y script en `%TEMP%/aurastay-property-layout.cjs`,
+`aurastay-property-final-desktop.png` y `aurastay-property-final-mobile.png`.
+
+## Propiedad: color y jerarquía de Cómo queda · Codex · 8 de diciembre de 2026
+
+Reforzada la identidad visual de la tarjeta a petición del usuario. Cabecera
+con color de marca oscuro y texto blanco; entrada en ámbar, salida en azul;
+ejemplo económico en azul profundo con total blanco y anticipo ámbar. Descuento
+activo con acento de marca y contacto WhatsApp válido con estado verde. Los
+estados guardado y pendiente tienen texto, icono y color propios.
+
+Compilación sin errores ni advertencias. Recorrido Chromium a 1440, 768, 390 y
+320 px sin desbordamientos ni errores JavaScript en Propiedad; comprobada la
+apariencia clara y oscura y repetida la edición y el descarte sin guardar.
+Contraste medido con la marca actual: nombre 7.46:1, entrada 8.08:1, salida
+7.79:1, total 12.77:1, anticipo 9.33:1 y estado guardado 6.47:1.
+Evidencia en `%TEMP%/aurastay-property-color-{desktop,mobile,card,dark}.png`.
+No se reinició UAT original; se usó una copia temporal de validación.
+
+## Propiedad: simulador vivo V1 · Codex · 8 de diciembre de 2026
+
+Sustituido el resumen anterior por «Vista previa en vivo». La tarjeta es sticky
+a 1rem en escritorio, con desplazamiento interno cuando no cabe; en móvil vuelve
+al flujo normal. Mini-navegador con `aurastay.com/{slug}`, copia al portapapeles,
+nombre, moneda e idioma reactivos, cuatro atmósferas según las claves existentes
+y burbuja WhatsApp que aparece y desaparece con el switch. No publica un sitio.
+
+La línea operativa representa 24 h con salida, entrada y tramo de limpieza;
+advierte ventanas menores de dos horas y horarios iguales o invertidos.
+El simulador alterna tres noches y el mínimo de estancia larga, con tarifa
+de ejemplo de 2,000. `PropertyPreviewQuote` usa `BookingQuoteEngine`: descuento
+antes del impuesto, anticipo redondeado y saldo por diferencia. Formato MXN/USD/EUR
+sin conversión de moneda, cupones ni extras. Si tres noches ya cumplen el mínimo
+configurado, se respeta el descuento real también en ese escenario.
+
+Columna izquierda con terminología de alojamiento, ayudas breves, barra de guardado
+y eventos `input` sin recrear los campos en cada tecla. `TextField.UpdateOnInput`
+es optativo y conserva el espacio final durante la escritura. Se mantienen la ruta
+`/hospitality/properties`, guardado SQL, permisos e invalidación de políticas,
+así como «Probar en motor». El pie desplegable explica el alcance para reservas
+nuevas/existentes y la exigencia de liquidar la estancia al llegar.
+
+Validación: compilación sin errores ni advertencias y 67/67 pruebas relacionadas
+de ajustes y cotización, incluidas 11 nuevas del ejemplo. Chromium a 1440, 1280,
+768, 390 y 320 px sin desbordamiento de página ni tarjeta y sin errores JavaScript
+en Propiedad. Verificados escritura con espacios, duración de dos dígitos sin
+perder foco, copia real, plantillas, moneda, idioma, descuento cero, anticipo 0/100,
+WhatsApp, limpieza, teclado, descarte y temas claro/oscuro. Sin guardar el formulario.
+UAT original no se reinició; la copia temporal se detuvo al terminar.
+Evidencia: `%TEMP%/aurastay-property-live.cjs` y
+`aurastay-property-live-{1440,390,dark}.png`. Cotizaciones persistidas siguen pendientes.

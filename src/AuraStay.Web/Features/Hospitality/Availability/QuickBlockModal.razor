@@ -2,6 +2,8 @@
 @using AuraStay.Web.Common.Ui
 @using FlatpickrBlazor
 @using FlatpickrBlazor.Components
+@implements IAsyncDisposable
+@inject IJSRuntime CalendarJs
 
 @if (_overlay.IsMounted)
 {
@@ -107,7 +109,7 @@
                                 else
                                 {
                                     <label class="form-label fs-12" for="qb-unit">Unidad</label>
-                                    <InputSelect id="qb-unit" class="form-select" @bind-Value="_draft.UnitName">
+                                    <InputSelect id="qb-unit" class="form-select" @bind-Value="_draft.UnitName" @bind-Value:after="ClearConflicts">
                                         <option value="">Elige una unidad…</option>
                                         @foreach (var unit in Units)
                                         {
@@ -122,9 +124,19 @@
 
                             <div class="col-12">
                                 <label class="form-label fs-12" for="qb-range">Fechas</label>
+                                <button type="button" class="btn btn-link btn-sm fs-11 float-end p-0"
+                                        disabled="@(_loadingCalendar || _saving)" @onclick="RefreshCalendarAsync">Actualizar disponibilidad</button>
                                 <Flatpickr id="qb-range" class="form-control"
                                            placeholder="Elige inicio y fin"
                                            Options="_rangeOptions" OnChange="OnRangeChanged" />
+                                <span class="text-muted fs-11 d-block mt-1">
+                                    @(_loadingCalendar ? "Consultando fechas ocupadas…" : _draft.EffectiveUnits.Count == 0
+                                        ? "Elige las unidades para ver sus fechas ocupadas." : "Los puntos indican noches con reservas, bloqueos o retenciones. Elige un periodo libre.")
+                                </span>
+                                @if (_calendarError is not null)
+                                {
+                                    <div class="text-danger fs-12 mt-2" role="alert">@_calendarError</div>
+                                }
                                 <ValidationMessage For="() => _draft.From" class="text-danger fs-11" />
                                 <ValidationMessage For="() => _draft.To" class="text-danger fs-11" />
 
@@ -191,6 +203,19 @@
                             </div>
                         </div>
 
+                        @if (CalendarConflicts.Count > 0)
+                        {
+                            <div class="alert alert-warning mt-3 mb-0 py-2" role="alert">
+                                <strong class="fs-12">Esas fechas no están libres.</strong>
+                                <ul class="mb-1 ps-3 fs-11">
+                                    @foreach (var period in CalendarConflicts)
+                                    {
+                                        <li>@period.UnitName · @period.Label · @period.From.ToString("dd MMM", Money.Culture)–@period.To.ToString("dd MMM", Money.Culture)</li>
+                                    }
+                                </ul>
+                                <span class="fs-11">Selecciona al menos una noche libre y evita cruzar periodos ocupados.</span>
+                            </div>
+                        }
                         @if (_conflicts.Count > 0)
                         {
                             <div class="alert alert-danger mt-3 mb-0 py-2" role="alert">
@@ -215,7 +240,7 @@
                             Cancelar
                         </button>
                         <button type="submit" class="btn btn-sm btn-primary"
-                                disabled="@(_saving || _conflicts.Count > 0)">
+                                disabled="@(_saving || _loadingCalendar || !_calendarLoaded || _conflicts.Count > 0 || CalendarConflicts.Count > 0 || _draft.Nights <= 0 || _draft.EffectiveUnits.Count == 0)">
                             @if (_saving)
                             {
                                 <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
@@ -262,6 +287,10 @@
     [Parameter]
     public Func<BlockRequest, Task<IReadOnlyList<string>>>? OnSubmit { get; set; }
 
+    /// <summary>Carga la ocupación desde la fecha indicada: la primera que el calendario deja elegir.</summary>
+    [Parameter]
+    public Func<DateOnly, Task<IReadOnlyList<BlockCalendarPeriod>>>? LoadCalendar { get; set; }
+
     /// <summary>
     /// Lo que hay que crear o guardar.
     /// </summary>
@@ -279,8 +308,22 @@
 
     private BlockDraft _draft = new();
     private FlatpickrOptions _rangeOptions = new();
+
+    /// <summary>Primera fecha que deja elegir el calendario; la ocupación se consulta desde ahí.</summary>
+    private DateOnly _calendarMinDate;
     private IReadOnlyList<string> _conflicts = [];
     private bool _saving;
+    private bool _loadingCalendar, _calendarLoaded;
+    private string? _calendarError;
+    private IReadOnlyList<BlockCalendarPeriod> _calendarPeriods = [];
+    private IJSObjectReference? _calendarModule;
+
+    private IReadOnlyList<BlockCalendarPeriod> SelectedPeriods =>
+        BlockCalendarRules.ForUnits(_calendarPeriods, _draft.EffectiveUnits, Editing?.Id);
+
+    private IReadOnlyList<BlockCalendarPeriod> CalendarConflicts =>
+        _draft.From is { } from && _draft.To is { } to
+            ? [.. SelectedPeriods.Where(p => p.Overlaps(from, to))] : [];
 
     private OverlayAnimator _overlay = null!;
 
@@ -307,6 +350,7 @@
             {
                 ResetDraft();
                 _overlay.RequestOpen();
+                await RefreshCalendarAsync();
             }
         }
         else if (_overlay.IsMounted)
@@ -315,7 +359,51 @@
         }
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await _overlay.RunPendingAsync();
+        if (!_overlay.IsMounted) return;
+        try
+        {
+            _calendarModule ??= await CalendarJs.InvokeAsync<IJSObjectReference>("import", "./Features/Hospitality/Bookings/NewBookingModal.razor.js");
+            await _calendarModule.InvokeVoidAsync("sync", "qb-range", SelectedPeriods.Select(p => new
+            {
+                checkIn = p.From.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                checkOut = p.To.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), status = p.Kind
+            }));
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_calendarModule is null) return;
+        try { await _calendarModule.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+
+    private async Task RefreshCalendarAsync()
+    {
+        if (_loadingCalendar || _saving) return;
+        _loadingCalendar = true;
+        _calendarLoaded = false;
+        _calendarError = null;
+        _conflicts = [];
+        try
+        {
+            if (LoadCalendar is null) throw new InvalidOperationException();
+            _calendarPeriods = await LoadCalendar(_calendarMinDate);
+            _calendarLoaded = true;
+        }
+        catch (Exception)
+        {
+            _calendarPeriods = [];
+            _calendarError = "No se pudo consultar la disponibilidad. Actualízala antes de guardar el bloqueo.";
+        }
+        finally { _loadingCalendar = false; }
+    }
+
+    private void ClearConflicts() => _conflicts = [];
 
     private void ResetDraft()
     {
@@ -358,6 +446,7 @@
     {
         var from = _draft.From ?? Today;
         var to = _draft.To ?? from.AddDays(1);
+        _calendarMinDate = from < Today ? from : Today;
 
         _rangeOptions = new FlatpickrOptions
         {
@@ -366,7 +455,7 @@
             Locale = "es",
             EnableTime = false,
 
-            MinDate = new DateTimeOffset((from < Today ? from : Today).ToDateTime(TimeOnly.MinValue)),
+            MinDate = new DateTimeOffset(_calendarMinDate.ToDateTime(TimeOnly.MinValue)),
             DefaultDate = [from.ToString("yyyy-MM-dd"), to.ToString("yyyy-MM-dd")]
         };
     }
@@ -415,7 +504,8 @@
 
     private async Task SubmitAsync()
     {
-        if (OnSubmit is null || _draft.From is null || _draft.To is null)
+        if (OnSubmit is null || _draft.From is null || _draft.To is null || _saving || _loadingCalendar
+            || !_calendarLoaded || CalendarConflicts.Count > 0 || _conflicts.Count > 0 || _draft.Nights <= 0)
             return;
 
         var units = _draft.EffectiveUnits;

@@ -16,6 +16,19 @@ core.Properties; PropertyService expone los ajustes de la propiedad de la sesió
 
 Edición general requiere Unidades · editar; el descuento requiere también Tarifas · editar. No sustituye un alta de múltiples propiedades desde esta pantalla.
 
+La tarjeta «Vista previa en vivo» reacciona mientras se escribe y distingue
+ajustes guardados de cambios pendientes. Incluye una miniatura web con cuatro
+atmósferas de plantilla, dirección copiable y burbuja WhatsApp; no publica un sitio.
+La línea de 24 horas muestra salida, entrada y limpieza, con advertencia si la
+ventana es inferior a dos horas o no existe.
+
+El simulador compara tres noches con el mínimo configurado de estancia larga,
+a una tarifa de ejemplo de 2,000 por noche. Usa el motor real de reservas para
+descuento e impuesto sobre hospedaje neto, y muestra anticipo y saldo restante.
+Si tres noches cumplen el mínimo configurado, también reciben el descuento.
+Adapta el formato a MXN, USD o EUR sin convertir importes. No guarda cotizaciones.
+El pie desplegable explica qué cambia para reservas nuevas y existentes.
+
 ## Casos de uso
 
 Los siguientes casos describen el comportamiento y sirven como lista de aceptación en ambos ambientes; no afirman que cada recorrido se haya ejecutado en esta sesión.

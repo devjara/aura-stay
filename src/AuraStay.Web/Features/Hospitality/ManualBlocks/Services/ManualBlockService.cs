@@ -20,6 +20,9 @@ public sealed class ManualBlockService(AvailabilityService availability)
 
     public Task<bool> CanEditAsync() => availability.CanEditAsync();
 
+    public Task<IReadOnlyList<BlockCalendarPeriod>> BlockCalendarAsync(DateOnly since, CancellationToken ct = default)
+        => availability.BlockCalendarAsync(since, ct);
+
     /// <summary>
     /// Bloqueos que pasan el filtro: lo que está en curso primero, luego lo
     /// próximo por cercanía, y el historial al final del más reciente al más antiguo.
