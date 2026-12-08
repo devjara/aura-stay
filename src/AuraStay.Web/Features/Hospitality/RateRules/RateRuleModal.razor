@@ -135,16 +135,20 @@
 
                             <div class="col-md-6">
                                 <label class="form-label fs-12" for="rr-rate">
-                                    Tarifa por noche (override)
+                                    Tarifa por noche
                                 </label>
                                 <div class="input-group">
                                     <span class="input-group-text">$</span>
-                                    <InputNumber id="rr-rate" class="form-control" step="10"
+                                    <InputNumber id="rr-rate" class="form-control" step="0.01"
                                                  min="1" max="500000"
+                                                 ParsingErrorMessage="Indica una tarifa por noche válida, por ejemplo 1500 o 1500.50."
                                                  @bind-Value="_draft.RatePerNight" />
                                 </div>
                                 <ValidationMessage For="() => _draft.RatePerNight" class="text-danger fs-11" />
                                 <span class="text-muted fs-11 d-block">@BaseRateHint</span>
+                                <span class="text-muted fs-11 d-block">
+                                    Este importe sustituye la tarifa base las noches en que aplique esta regla.
+                                </span>
                             </div>
 
                             <div class="col-md-6">
@@ -159,10 +163,21 @@
 
                             <div class="col-md-6">
                                 <label class="form-label fs-12" for="rr-priority">Prioridad</label>
-                                <InputNumber id="rr-priority" class="form-control" min="1" max="100"
+                                <InputSelect id="rr-priority" class="form-select"
                                              @bind-Value="_draft.Priority"
-                                             @onchange="RefreshOverlapsAsync" />
+                                             @bind-Value:after="RefreshOverlapsAsync">
+                                    @for (var priority = 1; priority <= 10; priority++)
+                                    {
+                                        <option value="@priority">@priority</option>
+                                    }
+                                </InputSelect>
                                 <ValidationMessage For="() => _draft.Priority" class="text-danger fs-11" />
+                                @if (_formerPriority is { } former)
+                                {
+                                    <span class="text-warning fs-11 d-block" role="status">
+                                        Esta regla tenía prioridad @former; ahora el máximo es 10 y al guardar quedará en @_draft.Priority.
+                                    </span>
+                                }
                                 <span class="text-muted fs-11 d-block">
                                     1 = Normal · 5 = Fin de semana · 10 = Festivo / Temporada alta.
                                     Gana la más alta.
@@ -318,6 +333,9 @@
     private IReadOnlyList<string> _errors = [];
     private int _coveredNights;
     private bool _anyLost;
+
+    /// <summary>Prioridad fuera de 1 a 10 que traía la regla, guardada con la escala anterior de 1 a 100.</summary>
+    private int? _formerPriority;
     private bool _saving;
 
     private OverlayAnimator _overlay = null!;
@@ -340,7 +358,7 @@
 
     /// <summary>
     /// Tarifa base contra la que se compara. Con varias unidades seleccionadas
-    /// se muestra el rango: una misma tarifa override sobre bases distintas
+    /// se muestra el rango: una misma tarifa de regla sobre bases distintas
     /// significa subidas distintas, y conviene verlo antes de guardar.
     /// </summary>
     private string BaseRateHint
@@ -404,9 +422,10 @@
                 Days = rule.Days,
                 RatePerNight = rule.RatePerNight,
                 MinNights = rule.MinNights,
-                Priority = rule.Priority,
+                Priority = Math.Clamp(rule.Priority, 1, 10),
                 IsActive = rule.IsActive
             };
+            _formerPriority = rule.Priority is < 1 or > 10 ? rule.Priority : null;
         }
         else
         {
@@ -420,6 +439,7 @@
                 Priority = 1,
                 IsActive = true
             };
+            _formerPriority = null;
         }
 
         _overlaps = [];
@@ -597,7 +617,7 @@
         [Range(1, 30, ErrorMessage = "El mínimo de noches va de 1 a 30.")]
         public int MinNights { get; set; } = 1;
 
-        [Range(1, 100, ErrorMessage = "La prioridad va de 1 a 100.")]
+        [Range(1, 10, ErrorMessage = "La prioridad va de 1 a 10.")]
         public int Priority { get; set; } = 1;
 
         public bool IsActive { get; set; } = true;

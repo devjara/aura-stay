@@ -1,0 +1,68 @@
+@using AuraStay.Web.Common.Ui.Dialogs
+
+@if (Booking is { } booking)
+{
+    <AppDialog Id="booking-cancellation" Title="Cancelar reserva" OnClose="CloseAsync">
+        <form @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+            <div class="modal-body" aria-busy="@(_submitting ? "true" : "false")">
+                <p>Vas a cancelar la reserva <strong>@booking.Code</strong> de @booking.GuestName.</p>
+                <p class="text-muted fs-12">Se liberarán sus fechas. La reserva dejará de admitir pagos y contacto por WhatsApp.</p>
+                <label class="form-label" for="booking-cancellation-reason">Motivo de la cancelación <span class="text-danger">*</span></label>
+                <textarea id="booking-cancellation-reason" class="form-control" rows="3" required
+                          maxlength="@BookingCancellationRules.ReasonMaxLength" disabled="@_submitting"
+                          @bind="_reason" @bind:event="oninput"></textarea>
+                <div class="form-text">El motivo quedará registrado en el historial de la reserva. Máximo 300 caracteres.</div>
+                <div class="form-check mt-3">
+                    <input id="booking-cancellation-confirm" class="form-check-input" type="checkbox" required
+                           disabled="@_submitting" @bind="_confirmed" />
+                    <label class="form-check-label" for="booking-cancellation-confirm">Confirmo que deseo cancelar esta reserva.</label>
+                </div>
+                @if (_error is not null)
+                {
+                    <div class="alert alert-danger mt-3 mb-0" role="alert">@_error</div>
+                }
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" disabled="@_submitting" @onclick="CloseAsync">Volver sin cancelar</button>
+                <button type="submit" class="btn btn-danger" disabled="@(_submitting || !_confirmed || string.IsNullOrWhiteSpace(_reason))">
+                    @(_submitting ? "Cancelando…" : "Confirmar cancelación")
+                </button>
+            </div>
+        </form>
+    </AppDialog>
+}
+
+@code {
+    [Parameter] public Booking? Booking { get; set; }
+    [Parameter] public Func<string, Task<string?>>? OnConfirm { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    private string _reason = "";
+    private bool _confirmed, _submitting;
+    private string? _error;
+
+    private async Task SubmitAsync()
+    {
+        if (_submitting || Booking is null || OnConfirm is null) return;
+        if (!_confirmed)
+        {
+            _error = "Confirma que deseas cancelar esta reserva.";
+            return;
+        }
+        string reason;
+        try { reason = BookingCancellationRules.RequireReason(_reason); }
+        catch (InvalidOperationException ex) { _error = ex.Message; return; }
+        _submitting = true;
+        try
+        {
+            _error = await OnConfirm(reason);
+            if (_error is null) await OnClose.InvokeAsync();
+        }
+        catch (Exception)
+        {
+            _error = "No se pudo confirmar la cancelación. Revisa la reserva antes de volver a intentarlo.";
+        }
+        finally { _submitting = false; }
+    }
+
+    private Task CloseAsync() => _submitting ? Task.CompletedTask : OnClose.InvokeAsync();
+}

@@ -16,6 +16,9 @@ PricingCatalog lee unidades, reglas, cupones, extras y políticas; BookingQuoteE
 
 Simular no crea una reserva ni bloquea inventario. El guardado posterior valida de nuevo precios y disponibilidad.
 
+Unidad permite elegir únicamente unidades del catálogo. «Selecciona una unidad…»
+es una indicación no seleccionable; si no hay unidades, el selector está deshabilitado.
+
 ## Casos de uso
 
 Los siguientes casos describen el comportamiento y sirven como lista de aceptación en ambos ambientes; no afirman que cada recorrido se haya ejecutado en esta sesión.

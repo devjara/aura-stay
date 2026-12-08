@@ -1,4 +1,5 @@
 @page "/hospitality/rate-rules"
+@implements IDisposable
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
 @inject RateRuleService Store
 
@@ -84,7 +85,11 @@ else
     private RateRule? _editing;
     private RateRule? _duplicating;
 
-    private Banner? _banner;
+    private AuraStay.Web.Common.Ui.TimedNotice<Banner>? _notice;
+    private AuraStay.Web.Common.Ui.TimedNotice<Banner> Notice => _notice ??= new(InvokeAsync, StateHasChanged);
+    private Banner? _banner { get => _notice?.Current; set => Notice.Show(value); }
+
+    public void Dispose() => _notice?.Dispose();
 
     private sealed record Banner(string Message, string Kind, string Icon);
 

@@ -52,6 +52,25 @@ public sealed class AvailabilityService(
         _blocks = await store.BlocksAsync(PropertyId, ct: ct);
     }
 
+    /// <summary>Ocupación real desde <paramref name="since"/> para el selector de bloqueos, independiente de los filtros de la vista.</summary>
+    public async Task<IReadOnlyList<BlockCalendarPeriod>> BlockCalendarAsync(DateOnly since, CancellationToken ct = default)
+    {
+        await RequireViewAsync();
+        var reservations = await bookings.QueryAsync(new BookingFilter
+        {
+            Preset = DateRangePreset.Custom, CustomFrom = since, CustomTo = DateOnly.MaxValue
+        }, ct);
+        var blocks = await store.BlocksAsync(PropertyId, since, ct: ct);
+        var holds = await store.HoldsAsync(PropertyId, since, DateOnly.MaxValue, ct);
+        return
+        [
+            .. reservations.Where(b => b.Status is BookingStatus.Pending or BookingStatus.Confirmed or BookingStatus.CheckedIn)
+                .Select(b => new BlockCalendarPeriod(b.Id, b.UnitName, b.CheckIn, b.CheckOut, b.Status.ToString())),
+            .. blocks.Select(b => new BlockCalendarPeriod(b.Id, b.UnitName, b.From, b.To, "Blocked")),
+            .. holds.Select(h => new BlockCalendarPeriod(h.Id, h.UnitName, h.From, h.To, "Held"))
+        ];
+    }
+
     /// <summary>
     /// Todo lo que la vista pinta para una ventana: columnas de día con su
     /// ocupación, filas de unidad con sus barras, y el resumen.

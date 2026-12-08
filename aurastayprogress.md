@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 6 de diciembre de 2026 (noche), apartado 74 · CI/CD en GitHub Actions, dev (`localhost:5152`) y UAT (`localhost:5162`) desplegados como servicios, flujo PR → dev → cherry-pick → UAT en [`docs/dev-uat-workflow.md`](docs/dev-uat-workflow.md) · 1543/1543 pruebas
+**Última sesión:** 8 de diciembre de 2026, apartado 76 · revisión de Claude sobre las correcciones de Codex del 7 y 8 de diciembre (apartado 75 y entradas del 8 en `frontendhandoff.md`).
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** compila con 0 errores y 0 warnings · **1543/1543 pruebas**, con SQL Server real (LocalDB) · integración de frontend verificada en dev/UAT y con una cuenta de solo lectura en una base temporal · pendiente escaneo físico Android/iPhone e impresión térmica de 58/80 mm
-**Dónde empezar:** el apartado 73 y «Integración de Codex · cierre del 6 de diciembre de 2026» en `frontendhandoff.md`. El apartado 72 conserva el contrato de backend de Claude, ya conectado. El modo offline no tiene pantalla: se rehará con propósito tras un análisis. Para conectar
+**Estado al cierre:** correcciones de Codex (7 y 8 de diciembre) y de esta revisión en una sola PR a `develop`. Suite completa: **1633/1633 pruebas**, 0 advertencias. Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
+**Dónde empezar:** apartado 76.5 (qué probar en dev) y luego el 75. El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. El modo offline no tiene pantalla: se rehará con propósito tras un análisis. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -8001,3 +8001,179 @@ Para la sesión de pruebas del 7 de diciembre:
 - Las notas técnicas son un traslado fiel, no una redacción nueva: algunas
   notas cortas de markup («Buscador», «Motivo») se pueden podar al repasar
   cada módulo.
+
+## 75. Correcciones operativas de frontend y servicio · Codex · 7 de diciembre de 2026
+
+### 75.1 Entrega para backend
+
+Se realizaron las correcciones solicitadas sobre Reservaciones, Disponibilidad,
+Bloqueos manuales y Reglas de tarifa. Hay cambios tanto de interfaz como de
+servicio; deben conservarse al continuar el backend. No se añadieron migraciones.
+
+- **Calendario de nueva reserva:** puntos de colores en las noches ocupadas,
+  filtrados por unidad; incluye reservas pendientes, confirmadas y en casa.
+  La salida libera la noche. Se carga ocupación independiente de los filtros.
+- **Reservas canceladas:** quedan deshabilitados Registrar pago y WhatsApp;
+  se cierra el formulario de pago si cambia a cancelada y se relee el estado
+  antes de registrar desde la página. Los avisos de resultado duran 7 segundos.
+- **Cancelación:** requiere motivo y confirmación explícita. El modal se comparte
+  entre Reservaciones y Disponibilidad. `IBookingStore.TransitionAsync` conserva
+  `CancellationToken` y añade `string? reason = null` al final; SQL guarda el
+  motivo en `BookingStatusHistory.Reason`, ya existente. Mock aplica la misma regla.
+- **Importe de pago:** `CurrencyInput` formatea `3500` como `$3,500.00` al terminar
+  la edición. Rechaza negativos por teclado, pegado y arrastre sin convertirlos
+  accidentalmente en importes positivos; valida decimales y agrupación.
+- **Política de cobro final acordada:** confirmar no implica cobrar ni hacer
+  check-in. Para entrar se exige liquidar el total de la reserva; un anticipo
+  no basta. Para salir se exige liquidar también cargos o consumos posteriores.
+  `BookingPaymentRules` se aplica en tabla, detalle, SQL y mock; SQL relee
+  importes antes de transicionar para considerar cambios de otra sesión.
+- **Cupón inválido:** impide crear la reserva y se valida al teclear.
+  `CodeField.UpdateOnInput` es optativo y se activa en el campo del cupón.
+- **Calendario de bloqueo:** puntos para reservas, bloqueos y retenciones web
+  vigentes. `BlockCalendarAsync` carga ocupación sin filtros de la pantalla;
+  no envía datos de huéspedes a JavaScript. Cambiar unidades recalcula conflictos,
+  editar excluye el propio bloqueo y una noche libre entre reservas se permite.
+  Consulta fallida o rango ocupado impiden guardar; se conserva la comprobación
+  transaccional del servidor para cambios concurrentes.
+- **Fechas pasadas:** `BookingDateRules` impide altas de reserva con llegada
+  anterior a hoy o salida inválida en modal, servicio SQL y mock. `Today` se
+  calcula al consultar. En Disponibilidad, cinta y calendario mensual ocultan
+  tanto Crear reserva como Bloquear fechas en días pasados y protegen sus
+  callbacks. Solo muestran «No se pueden crear reservas en fechas pasadas».
+  La consulta histórica sigue habilitada. Esta restricción para iniciar bloqueos
+  se aplicó a las acciones de Disponibilidad; no se cambió la política general
+  de edición de bloqueos históricos.
+- **Prioridad de tarifa:** de 1 a 10 en alta y edición, con mensaje de conversión
+  en español: «La prioridad debe ser un número entero entre 1 y 10.».
+  `RateRuleService` y mock rechazan fuera de rango al crear y editar.
+
+### 75.2 Evidencia de validación
+
+Compilaciones de los cambios sin errores ni advertencias. Ejecuciones por módulo
+aprobadas: 69 de pagos/cancelación y relacionadas (incluidas 8 SQL), 19 de
+cupones/cotización, 38 de calendario de bloqueos (16 SQL), 52 de fechas pasadas
+y relacionadas (9 SQL), 11 tras extender la restricción a Bloquear fechas y,
+al cierre, 100 de Reglas de tarifa. Los conjuntos se solapan: no se suman ni
+sustituyen una ejecución completa de la suite.
+
+Se comprobó en Chromium el control de importes negativos y el módulo de puntos
+con Flatpickr real, incluidos cambio de mes y hueco libre. Las pruebas SQL usan
+bases temporales. No se crearon reservas, pagos ni bloqueos en dev/UAT durante
+estas verificaciones. No se publicó una nueva versión ni se reiniciaron servicios.
+
+### 75.3 Cierre de cupones
+
+El usuario confirmó que el servicio de cupones ya funciona y solicitó retirar
+AMOR27 de los pendientes. Caso cerrado por su confirmación; la investigación
+anterior se conserva como historial en `frontendhandoff.md`.
+
+### 75.4 Pendientes para el 8 de diciembre
+
+- Continuar las correcciones que indique el usuario, leyendo primero este
+  apartado y el cierre de `frontendhandoff.md`; conservar los cambios sin commit.
+- Ejecutar la suite completa antes de integrar y realizar el flujo PR → dev →
+  UAT cuando se autorice. Los cambios de hoy permanecen locales y no tienen commit.
+- Se conservan los pendientes del apartado 74 y de pruebas físicas; no se
+  repitieron ni se dieron por resueltos durante esta sesión.
+
+## 76. Revisión de las correcciones de Codex · Claude · 8 de diciembre de 2026
+
+### 76.1 Lo que faltaba en la bitácora
+
+El apartado 75 cubre el 7 de diciembre. Lo que Codex hizo el 8 solo estaba en
+`frontendhandoff.md`; resumen:
+
+- **Reglas de tarifa:** avisos de 7 segundos; Prioridad pasa a un selector
+  de 1 a 10; mensaje en español para la tarifa por noche y `step="0.01"` en
+  vez de `step="10"`, que provocaba avisos nativos del navegador.
+- **Motor de precios:** «Selecciona una unidad…» queda oculto y deshabilitado;
+  solo se aceptan unidades del catálogo.
+- **Servicios premium:** avisos de 7 segundos.
+- **Propiedad:** la tarjeta «Cómo queda» pasa a ser «Vista previa en vivo»
+  (mini navegador, línea de 24 h, simulador de cobro con
+  `PropertyPreviewQuote` sobre `BookingQuoteEngine`). Nuevo
+  `TextField.UpdateOnInput`, que es optativo.
+- Pendiente nuevo, pedido por el usuario: guardar y recuperar cotizaciones en
+  Motor de precios.
+
+### 76.2 Verificación
+
+- Comprobaciones de `CLAUDE.md`: sin comentarios fuera de `<summary>` ni
+  identificadores en castellano.
+- Suite completa con la app de desarrollo levantada, compilando en una ruta de
+  artefactos aparte (`dotnet test --artifacts-path <temporal>`): **1624/1624**,
+  0 advertencias.
+- No se tocó dev/UAT ni se reinició ningún servicio.
+
+### 76.3 Observaciones abiertas
+
+Por gravedad:
+
+1. **Check-in imposible con total 0.** `BookingPaymentRules.TransitionError`
+   exige `paid > 0` además de saldo cero. Los cupones admiten 100 % o un
+   importe fijo igual o mayor que la estancia, así que una reserva gratuita
+   nunca podría entrar. Debe bastar `total - paid <= 0.004m`. Añadir la prueba.
+2. **Ocupación sin límite de fechas.** `Bookings.LoadCalendarBookingsAsync` y
+   `AvailabilityService.BlockCalendarAsync` consultan de `DateOnly.MinValue` a
+   `MaxValue`: todo el historial cada vez que se abre un modal. El calendario
+   de alta ya tiene como mínimo hoy, así que basta con estancias cuya salida
+   sea hoy o posterior. En bloqueos se pueden editar bloqueos pasados, así que
+   ahí el límite sería el inicio del bloqueo editado.
+3. **`NewBookingModal` llama a JS `sync` en cada render.** Con el cupón en
+   `UpdateOnInput`, cada tecla vuelve a mandar la lista de ocupación por
+   SignalR. Solo debería enviarse cuando cambien `CalendarBookings` o la
+   unidad.
+4. **Firma de `IBookingStore.TransitionAsync`.** `string? reason` va después
+   de `CancellationToken` (CA1068). De las cinco llamadas, solo las dos de
+   cancelación pasan el motivo, y lo hacen con `reason:`. Conviene ponerlo
+   antes de `ct` ahora, mientras cuesta poco.
+5. **Aviso temporal triplicado.** La propiedad `_banner` con `Debouncer`, el
+   `_disposed` y el `Dispose` están copiados igual en Reservaciones, Reglas de
+   tarifa y Servicios premium. Extraer un ayudante en `Common/Ui` antes de que
+   llegue a un cuarto módulo.
+6. **Menores:** `NewBookingModal.HasInvalidStay` usa `DateTime.Today` en vez
+   de `PricingSource.Today`; a `BookingDateRules` le falta su `<summary>`.
+   *(Retirada: también se señaló que el CSS de `.property-live` iba en líneas
+   compactas. Era falso: `aurastay.css` ya tenía 888 reglas así.)*
+
+### 76.4 Correcciones aplicadas
+
+El usuario pidió corregir todo y abrir la PR a `develop`.
+
+- **1.** La entrada solo exige que no quede saldo. Nuevos casos `(0, 0)` en
+  `BookingPaymentRulesTests`.
+- **2.** Alta: ocupación desde hoy. Bloqueos: `QuickBlockModal.LoadCalendar`
+  pasa a `Func<DateOnly, …>` y consulta desde `_calendarMinDate`, la misma
+  fecha mínima del calendario; `BlockCalendarAsync(since)` acota reservas,
+  bloqueos y retenciones. `BlockCalendarTests` comprueba la fecha enviada.
+- **3.** `NewBookingModal` recuerda en `_calendarSynced` lo que ya pintó, y
+  `sync` devuelve si encontró el selector.
+- **4.** `TransitionAsync(id, target, reason, ct)`.
+- **5.** Nuevo `Common/Ui/TimedNotice<T>` con `TimedNoticeTests`; las tres
+  páginas lo usan.
+- **6.** `PricingSource.Today` en el modal de alta; `<summary>` en
+  `BookingDateRules`.
+
+Otros detalles de la revisión:
+
+- **Reglas de tarifa con prioridad anterior a la escala 1–10:** el selector no
+  podía mostrarlas y el servicio rechazaba guardarlas sin explicación.
+  `RateRuleModal` las acota a 10 y avisa del valor anterior.
+  `RateRulePriorityModalTests` cubre editar y duplicar.
+- `AvailabilityCalendar`: los métodos nuevos estaban entre los `[Parameter]`;
+  se movieron debajo.
+
+Documentado en `docs/technical/common/ui.md`, `modules/bookings.md`,
+`modules/manual-blocks.md` y `modules/rate-rules.md`.
+
+### 76.5 Qué probar en dev
+
+- Reserva con cupón del 100 %: tras confirmarla, el check-in queda habilitado.
+- Nueva reserva: puntos en las noches ocupadas; teclear el cupón no los hace
+  parpadear; cambiar de unidad los filtra.
+- Bloqueo nuevo y edición de un bloqueo pasado: puntos y conflictos correctos.
+- Reglas de tarifa: editar una regla con prioridad mayor que 10 (si existe en
+  dev) muestra el aviso y guarda con 10.
+- Avisos de 7 s en Reservaciones, Reglas de tarifa y Servicios premium.
+- Cancelación con motivo desde Reservaciones y desde Disponibilidad.

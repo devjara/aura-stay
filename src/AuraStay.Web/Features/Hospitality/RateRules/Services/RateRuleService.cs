@@ -124,7 +124,7 @@ public sealed class RateRuleService(
         bool isActive,
         CancellationToken ct = default)
     {
-        if (unitNames.Count == 0 || through < from || days == RuleDays.None || ratePerNight <= 0m)
+        if (unitNames.Count == 0 || through < from || days == RuleDays.None || ratePerNight <= 0m || priority is < 1 or > 10)
             return [];
 
         if (tenant.PropertyId is not { } propertyId)
@@ -213,7 +213,7 @@ public sealed class RateRuleService(
         bool isActive,
         CancellationToken ct = default)
     {
-        if (through < from || days == RuleDays.None || ratePerNight <= 0m)
+        if (through < from || days == RuleDays.None || ratePerNight <= 0m || priority is < 1 or > 10)
             return null;
 
         var row = await db.RateRules.FirstOrDefaultAsync(r => r.Id == id, ct);

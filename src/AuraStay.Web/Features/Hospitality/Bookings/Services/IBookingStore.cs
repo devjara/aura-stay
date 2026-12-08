@@ -47,7 +47,7 @@ public interface IBookingStore
     /// <summary>
     /// Aplica una transición si la máquina de estados la permite.
     /// </summary>
-    Task<Booking?> TransitionAsync(Guid id, BookingStatus target, CancellationToken ct = default);
+    Task<Booking?> TransitionAsync(Guid id, BookingStatus target, string? reason = null, CancellationToken ct = default);
 
     Task<Booking?> RegisterPaymentAsync(
         Guid id,

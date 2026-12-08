@@ -72,7 +72,7 @@ public sealed class RateRuleMockService
         string createdBy,
         CancellationToken ct = default)
     {
-        if (unitNames.Count == 0 || through < from || days == RuleDays.None || ratePerNight <= 0m)
+        if (unitNames.Count == 0 || through < from || days == RuleDays.None || ratePerNight <= 0m || priority is < 1 or > 10)
             return Task.FromResult<IReadOnlyList<RateRule>>([]);
 
         var created = unitNames
@@ -113,7 +113,7 @@ public sealed class RateRuleMockService
         bool isActive,
         CancellationToken ct = default)
     {
-        if (through < from || days == RuleDays.None || ratePerNight <= 0m)
+        if (through < from || days == RuleDays.None || ratePerNight <= 0m || priority is < 1 or > 10)
             return Task.FromResult<RateRule?>(null);
 
         var index = _rules.FindIndex(r => r.Id == id);

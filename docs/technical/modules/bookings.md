@@ -6,6 +6,154 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### Fechas permitidas para nuevas reservas
+
+`BookingDateRules` exige llegada desde hoy y salida posterior. `BookingService.CreateAsync`
+y `BookingMockService.CreateAsync` validan antes de consultar disponibilidad o guardar.
+`Today` se calcula al consultar para evitar conservar el día anterior en sesiones abiertas.
+
+`TapeChart` recibe `Store.Today`, oculta «Crear reserva aquí» en rangos que empiezan
+en el pasado y muestra el motivo. El callback y `Availability.OnCreateHereAsync`
+repiten la comprobación; el calendario mensual también oculta y protege su acción.
+La consulta histórica sigue disponible. Las acciones para iniciar un bloqueo desde
+Disponibilidad también se ocultan y rechazan en fechas pasadas; solo queda el aviso
+«No se pueden crear reservas en fechas pasadas». Esto aplica a la cinta y al calendario mensual.
+
+`NewBookingModal` fija el mínimo del calendario en hoy, normaliza presets antiguos
+y protege el botón y el envío con `HasInvalidStay`.
+
+Pruebas: `PastBookingTests` cubre rangos pasados, llegada hoy, futuro, salida inválida,
+renderizado de la cinta y protección del callback. `BookingCreateSqlTests` comprueba
+que una llegada pasada no escribe una reserva. Se aprobaron 43 pruebas relacionadas
+en memoria/renderizado y 9 con SQL temporal.
+
+### Bloqueo del alta con cupón inválido
+
+`NewBookingModal.HasInvalidCoupon` impide crear si se escribió un código y no
+se resuelve como cupón aplicable. Se comprueba tanto en el botón como al inicio
+de `SubmitAsync`, para no convertir silenciosamente un cupón inválido en una
+reserva sin descuento. El campo usa `CodeField.UpdateOnInput` para actualizar
+la validación al teclear. Si no se escribió cupón, no se añade este bloqueo.
+
+Revisión de `AMOR27` del 7 de diciembre: en dev está activo, con 20 %, mínimo
+de una noche, dos usos máximos y vigencia exclusiva del 14 de febrero de 2027.
+No existe en UAT. `BookingService.GetCouponsAsync` y `ResolvePromoAsync`
+evalúan actualmente la vigencia contra `Today`, no contra la entrada de la
+reserva, por lo que hoy no lo ofrecen ni aplican. Se solicitó al usuario
+definir si la vigencia corresponde a captura o entrada; todavía no se cambia
+esa política ni los datos del cupón.
+
+### Requisitos de cobro para check-in y check-out
+
+`BookingPaymentRules` exige saldo liquidado para entrada y para salida (la
+misma tolerancia de `0.004m` que `Booking.IsFullyPaid`). Un anticipo no
+habilita la entrada. Confirmar o cancelar la reserva conserva sus reglas
+existentes.
+
+Hasta el 8 de diciembre de 2026 la entrada exigía además un pago mayor que
+cero. Con un cupón del 100 % o de importe fijo igual o mayor que la estancia,
+el total es 0 y la reserva nunca habría podido entrar. Basta con que no quede
+saldo; lo cubre el caso `(CheckedIn, 0, 0)` de `BookingPaymentRulesTests`.
+
+`BookingDetailPanel` y `BookingTable` deshabilitan la transición bloqueada y
+explican el motivo. El detalle mantiene disponible el registro de pago para
+reservas confirmadas o en casa y remite a su sección Pagos.
+
+`BookingService.TransitionAsync` vuelve a leer la fila, incluidos saldo, total
+y versión, antes de validar el estado y el cobro. Usa los importes persistidos
+`PaidAmount` y `TotalAmount`, incluidos cargos posteriores, para impedir que
+un estado financiero conservado en el circuito permita una salida indebida.
+El rechazo sucede antes de modificar estado, historial o acceso al portal.
+El mock aplica la misma regla. No cambia el momento ni el mecanismo del cobro:
+la transición no registra pagos automáticamente.
+
+Validación del 7 de diciembre: 61 pruebas de reglas de cobro, render de acciones,
+cancelación, mock de reservas y disponibilidad, más las 8 de reservas en SQL.
+El recorrido SQL comprueba rechazo sin pago y con anticipo, liquidación desde otra sesión,
+cargo posterior a la liquidación y salida únicamente después de pagarlo.
+Comprueba también que cada transición válida escribe una sola entrada de historial.
+
+### Formato del importe al registrar pagos
+
+`BookingDetailPanel` usa `CurrencyInput` en lugar de `InputNumber` para el
+importe de recepción. Al salir del campo, `3500` se presenta como `$3,500.00`;
+el modelo sigue recibiendo `3500m` y conserva sus validaciones de rango.
+Los centavos se preservan y los formatos inválidos bloquean el envío mediante
+la validación del formulario. No se modifican importes guardados ni servicios.
+
+### Justificación y confirmación de cancelaciones
+
+`BookingCancellationModal` es presentacional y recibe la reserva y una función
+de confirmación. Exige un motivo no vacío (hasta 300 caracteres) y una casilla
+de afirmación; conserva ambos si el guardado falla y bloquea envíos y cierres
+durante la operación. `AppDialog` proporciona el diálogo modal nativo y devuelve
+el foco al cerrarlo. Cerrar o volver no llama al servicio.
+
+`Bookings.ApplyTransitionAsync` y `Availability.ApplyTransitionAsync` interceptan
+el destino `Cancelled` para abrir ese diálogo. Las otras transiciones mantienen
+su flujo. Cada página confirma con `TransitionAsync(..., reason: reason)` y
+recarga los datos reales antes de anunciar el resultado.
+
+`IBookingStore.TransitionAsync` recibe `reason` opcional antes del
+`CancellationToken`, que va el último como pide la convención de .NET
+(CA1068). Codex lo había añadido detrás del token para no tocar llamadas; se
+reordenó el 8 de diciembre, cuando todas lo pasaban con nombre. `BookingCancellationRules.RequireReason`
+recorta y valida la justificación para cancelaciones válidas, tanto en SQL
+como en el mock. `BookingService` guarda el motivo en
+`BookingStatusHistory.Reason`, junto al estado, usuario y fecha en el mismo
+`SaveChangesAsync`. Se reutiliza la columna existente de 300 caracteres;
+no requiere migración. La afirmación corresponde a la interacción del diálogo.
+
+Validación del 7 de diciembre: 34 pruebas de `BookingCancellationTests`,
+`BookingDetailPanelTests` y `AvailabilityMockServiceTests`, más las 7 de
+`BookingCreateSqlTests`, sobre una base SQL temporal eliminada al terminar.
+La prueba SQL comprueba rechazo sin motivo y por exceso de longitud, conservación
+del estado tras el rechazo y persistencia del motivo y usuario al cancelar.
+
+### Reservas canceladas y avisos de acciones
+
+`BookingDetailPanel.razor` deshabilita el registro de pagos y sustituye el
+enlace de WhatsApp por un botón deshabilitado cuando la reserva está cancelada.
+Al recibir la cancelación, descarta el formulario de pago abierto; sus handlers
+tampoco abren ni envían el formulario en ese estado. Conserva el historial de pagos.
+
+`Bookings.RegisterPaymentAsync` relee la reserva antes de solicitar el cobro y
+rechaza una cancelación detectada desde la apertura del panel, actualizando el
+detalle mostrado. Esta comprobación pertenece al flujo de pantalla.
+
+Los avisos de la página se retiran a los siete segundos mediante `Debouncer`;
+un aviso nuevo reinicia el plazo y el anterior no puede borrar al siguiente.
+El cierre manual sigue disponible y salir de la página cancela el temporizador.
+La confirmación de alta en `NewBookingModal` también dura siete segundos;
+los errores y avisos de cotización del formulario conservan su tratamiento.
+
+### Puntos en el calendario de Nueva reserva
+
+`Bookings.razor` consulta las reservas al abrir el alta, independientemente de
+los filtros de la tabla, y las actualiza después de crear. `NewBookingModal`
+envía al navegador únicamente fechas y estado de las reservas pendientes,
+confirmadas y en casa, filtradas por la unidad seleccionada cuando la hay.
+No se transmiten nombres ni datos de contacto para decorar el calendario.
+
+`NewBookingModal.razor.js` añade un punto por estado presente en cada noche:
+amarillo para pendiente, verde para confirmada y azul para en casa. No marca
+el día de salida ni reservas canceladas o finalizadas. El hook `onDayCreate`
+mantiene los puntos al navegar entre meses y años; el título y la etiqueta
+accesible del día explican los estados. Los puntos son informativos y no
+cambian la selección del rango ni las validaciones de disponibilidad.
+
+Desde el 8 de diciembre de 2026, `Bookings.LoadCalendarBookingsAsync` consulta
+solo las estancias que salen de hoy en adelante: el calendario del alta no
+deja elegir fechas pasadas. Antes leía todo el historial.
+
+`NewBookingModal` guarda en `_calendarSynced` la lista, la unidad y
+`_formGeneration` que ya pintó, y solo vuelve a llamar a `sync` cuando alguno
+cambia. Antes lo hacía en cada render, y con el cupón validándose al teclear,
+cada tecla reenviaba la ocupación entera por SignalR. `_formGeneration` cuenta
+porque el `Flatpickr` lleva `@key="_formGeneration"`: al cambiar, el selector
+es otro y hay que engancharle el hook de nuevo. `sync` devuelve `false` si el
+selector aún no existe, y entonces no se marca nada como pintado.
+
 ### [`Features/Hospitality/Bookings/BookingDetailPanel.razor`](../../../src/AuraStay.Web/Features/Hospitality/Bookings/BookingDetailPanel.razor)
 
 En `@if (_rendered is { } booking)`:

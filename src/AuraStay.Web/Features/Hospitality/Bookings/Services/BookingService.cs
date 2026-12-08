@@ -39,7 +39,7 @@ public sealed class BookingService : IBookingStore
         _chat = chat;
     }
 
-    public DateOnly Today { get; } = DateOnly.FromDateTime(DateTime.Today);
+    public DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
     public async Task<IReadOnlyList<Unit>> GetUnitsAsync(CancellationToken ct = default)
     {
@@ -182,6 +182,7 @@ public sealed class BookingService : IBookingStore
     public async Task<Booking?> TransitionAsync(
         Guid id,
         BookingStatus target,
+        string? reason = null,
         CancellationToken ct = default)
     {
         var row = await WithDetail(_db.Bookings).FirstOrDefaultAsync(b => b.Id == id, ct);
@@ -191,6 +192,8 @@ public sealed class BookingService : IBookingStore
             return null;
         }
 
+        await _db.Entry(row).ReloadAsync(ct);
+        if (_db.Entry(row).State == EntityState.Detached) return null;
         var current = BookingMapping.ToModel(row.Status);
 
         if (!BookingLifecycle.CanTransition(current, target))
@@ -198,6 +201,10 @@ public sealed class BookingService : IBookingStore
             return await SingleAsync(row, ct);
         }
 
+        BookingPaymentRules.RequirePayment(target, row.PaidAmount, row.TotalAmount);
+        var cancellationReason = target == BookingStatus.Cancelled
+            ? BookingCancellationRules.RequireReason(reason)
+            : null;
         var now = DateTime.UtcNow;
 
         row.Status = BookingMapping.ToEntity(target);
@@ -210,7 +217,7 @@ public sealed class BookingService : IBookingStore
             FromStatus = BookingMapping.ToEntity(current),
             ToStatus = row.Status,
             ChangedByUserId = _user.Id,
-            Reason = null,
+            Reason = cancellationReason,
             ChangedAtUtc = now
         });
 
@@ -335,6 +342,7 @@ public sealed class BookingService : IBookingStore
 
     public async Task<Booking> CreateAsync(Booking draft, CancellationToken ct = default)
     {
+        BookingDateRules.RequireNewStay(draft.CheckIn, draft.CheckOut, Today);
         if (_tenant.PropertyId is not { } propertyId)
         {
             throw new InvalidOperationException(

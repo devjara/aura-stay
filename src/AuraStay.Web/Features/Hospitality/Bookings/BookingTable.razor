@@ -141,6 +141,8 @@
             .Select(t => new RowAction(t.Label, t.Icon,
                 t.Target == BookingStatus.Cancelled ? ActionTone.Danger : ActionTone.Positive,
                 () => OnTransition.InvokeAsync((booking, t.Target)),
+                Disabled: BookingPaymentRules.TransitionError(booking, t.Target) is not null,
+                Hint: BookingPaymentRules.TransitionError(booking, t.Target),
                 AriaLabel: $"{t.Label} {booking.Code}"))
             .Prepend(new RowAction("Ver detalle", "ti ti-eye", ActionTone.View,
                 () => OnSelect.InvokeAsync(booking), AriaLabel: $"Ver detalle de {booking.Code}"));

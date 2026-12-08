@@ -6,6 +6,36 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### `Common/Ui/Forms/CodeField.razor`: `UpdateOnInput`
+
+El parámetro opcional `UpdateOnInput` permite publicar el valor saneado mientras
+se escribe, además de al salir del campo. Nueva reserva lo activa para bloquear
+el alta inmediatamente ante un cupón inválido. Por omisión permanece en falso,
+conservando el comportamiento de los otros campos de códigos.
+
+### `Common/Ui/Forms/CurrencyInput.razor`
+
+Campo monetario sobre `InputBase<decimal>`: edita texto con teclado decimal y
+aplica formato `es-MX` con símbolo, miles y dos decimales al confirmar el cambio
+(al salir del campo). Mantiene el valor decimal para el formulario y participa
+en la validación de `EditForm`, sin convertir importes a punto flotante.
+
+Admite números sin formato o moneda con agrupación válida, como `3500`,
+`3,500.75` y `$3,500.75`. Rechaza agrupaciones ambiguas como `3,5`, notación
+exponencial, texto, vacío y más de dos decimales. Una entrada inválida conserva
+lo escrito para corregir y no sustituye el último valor válido del modelo.
+Los límites de negocio corresponden a las validaciones del modelo consumidor.
+
+Se usa en el importe de «Registrar pago» de `BookingDetailPanel`. Las pruebas
+`CurrencyInputTests` verifican conversión, rechazo y edición repetida con centavos.
+
+`CurrencyInput.razor.js` también impide el signo negativo al teclear, pegar o
+arrastrar texto. Rechaza el pegado completo de un importe negativo, sin quitar
+el signo y convertirlo en un cobro positivo. Un evento `input` que introduzca
+un negativo restaura el último texto permitido. El parser del servidor sigue
+rechazando negativos aunque no se ejecute JavaScript. Los listeners se retiran
+al desmontar el campo.
+
 ### [`Common/Ui/Actions/RowAction.cs`](../../../src/AuraStay.Web/Common/Ui/Actions/RowAction.cs)
 
 #### `RowAction`
@@ -267,6 +297,32 @@ directiva y lo escribe como un atributo HTML literal, sin avisar.
 
 Bootstrap distingue `show` de `hiding`: la regla `.offcanvas.show:not(.hiding)` es la que quita el `translate`, y `.hiding` mantiene la visibilidad mientras el panel sale.
 
+### [`Common/Ui/TimedNotice.cs`](../../../src/AuraStay.Web/Common/Ui/TimedNotice.cs)
+
+#### `TimedNotice<T>`
+
+Sustituye al bloque que Codex copió igual en Reservaciones, Reglas de tarifa
+y Servicios premium (8 de diciembre de 2026): un `Debouncer`, un `_disposed`
+y un setter con efectos.
+
+**Parámetro `dispatch`:** el `InvokeAsync` del componente. La retirada llega
+desde un temporizador, fuera del circuito, y tiene que volver a él antes de
+tocar el estado: por eso se le pasa la acción y no un simple `refresh` como en
+`OverlayAnimator`.
+
+**Uso en una página:** el componente no puede pasar `InvokeAsync` en un
+inicializador de campo, así que se crea al primer uso:
+
+```csharp
+private TimedNotice<Banner>? _notice;
+private TimedNotice<Banner> Notice => _notice ??= new(InvokeAsync, StateHasChanged);
+private Banner? _banner { get => _notice?.Current; set => Notice.Show(value); }
+public void Dispose() => _notice?.Dispose();
+```
+
+La retirada comprueba por referencia que el aviso sigue siendo el mismo, así
+que uno antiguo nunca se lleva por delante a uno nuevo.
+
 ### [`Common/Ui/Paging/PageSlice.cs`](../../../src/AuraStay.Web/Common/Ui/Paging/PageSlice.cs)
 
 #### `PageSlice`
@@ -405,3 +461,17 @@ En `var slice = PageSlice<int>.Of(Items(43), page: 1, size: int.MaxValue);`:
 
 Lo que hace la hoja del día al imprimir: sin esto el papel sale con
 la primera página y nadie nota lo que falta.
+
+### `Forms/TextField.razor`: actualización inmediata opcional
+
+`UpdateOnInput` publica cada entrada saneada sin debounce, conservando un
+espacio al final mientras se escribe para permitir nombres de varias palabras.
+El evento `change` mantiene el saneado completo y elimina el espacio final.
+Es optativo; los usos existentes conservan su comportamiento y su debounce.
+Propiedad lo usa para actualizar el simulador sin esperar a perder el foco.
+
+### [`tests/Common/TimedNoticeTests.cs`](../../../tests/AuraStay.Tests/Common/TimedNoticeTests.cs)
+
+Plazo de 200 ms y comprobaciones a 800 ms: con 40 ms, como `DebouncerTests`,
+el runner de CI cargado puede llegar tarde y dar falsos rojos. `dispatch`
+ejecuta la acción en el acto, en lugar de pasar por un circuito.

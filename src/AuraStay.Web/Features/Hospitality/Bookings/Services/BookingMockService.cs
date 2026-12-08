@@ -12,7 +12,7 @@ public sealed class BookingMockService : IBookingStore
     private readonly List<Unit> _units;
 
     /// <summary>Hoy, aislado en una propiedad para poder fijarlo en tests.</summary>
-    public DateOnly Today { get; } = DateOnly.FromDateTime(DateTime.Today);
+    public DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
     public BookingMockService()
     {
@@ -116,7 +116,7 @@ public sealed class BookingMockService : IBookingStore
     public IReadOnlyList<Booking> Snapshot => _bookings;
 
     /// <summary>Aplica una transición si la máquina de estados la permite. Devuelve la reserva actualizada.</summary>
-    public Task<Booking?> TransitionAsync(Guid id, BookingStatus target, CancellationToken ct = default)
+    public Task<Booking?> TransitionAsync(Guid id, BookingStatus target, string? reason = null, CancellationToken ct = default)
     {
         var index = _bookings.FindIndex(b => b.Id == id);
         if (index < 0)
@@ -126,6 +126,8 @@ public sealed class BookingMockService : IBookingStore
         if (!BookingLifecycle.CanTransition(current.Status, target))
             return Task.FromResult<Booking?>(current);
 
+        BookingPaymentRules.RequirePayment(target, current.Paid, current.Total);
+        if (target == BookingStatus.Cancelled) BookingCancellationRules.RequireReason(reason);
         var updated = current with { Status = target };
         _bookings[index] = updated;
         return Task.FromResult<Booking?>(updated);
@@ -147,6 +149,7 @@ public sealed class BookingMockService : IBookingStore
 
     public Task<Booking> CreateAsync(Booking draft, CancellationToken ct = default)
     {
+        BookingDateRules.RequireNewStay(draft.CheckIn, draft.CheckOut, Today);
         var created = draft with
         {
             Id = Guid.NewGuid(),

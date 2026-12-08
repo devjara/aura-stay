@@ -6,6 +6,7 @@
 @using AuraStay.Web.Features.Hospitality.Bookings.Services
 @inject PropertyService Store
 @inject BookingService Bookings
+@inject IJSRuntime Js
 
 <PageTitle>Propiedad · AuraStay</PageTitle>
 
@@ -14,7 +15,7 @@
         <div>
             <h1 class="page-title fw-medium fs-18 mb-0">Propiedad</h1>
             <span class="text-muted fs-12">
-                Datos maestros del hotel: identidad, operación y contacto.
+                Datos maestros del alojamiento: identidad, operación y canales de contacto.
             </span>
         </div>
         <div class="d-flex align-items-center gap-2">
@@ -67,7 +68,7 @@ else if (_form is null)
 }
 else
 {
-    <EditForm Model="_form" OnValidSubmit="SaveAsync">
+    <EditForm Model="_form" OnValidSubmit="SaveAsync" class="property-settings-form">
         <DataAnnotationsValidator />
 
         <div class="row g-3">
@@ -85,7 +86,7 @@ else
 
                             <div class="col-md-6">
                                 <label class="form-label fs-12" for="pr-name">Nombre</label>
-                                <TextField id="pr-name" class="form-control" MaxChars="150"
+                                <TextField id="pr-name" class="form-control" MaxChars="150" UpdateOnInput="true"
                                            Placeholder="Aura Cabañas"
                                            AriaLabel="Nombre de la propiedad"
                                            Value="@_form.Name"
@@ -102,6 +103,7 @@ else
                                            maxlength="100" placeholder="aura-cabanas"
                                            aria-label="Identificador en URL"
                                            value="@_form.Slug"
+                                           @oninput="OnSlugInput"
                                            @onchange="OnSlugChanged" />
                                     <button type="button" class="btn btn-light"
                                             title="Lo deriva del nombre"
@@ -111,7 +113,7 @@ else
                                 </div>
                                 <ValidationMessage For="() => _form.Slug" class="text-danger fs-11" />
                                 <span class="text-muted fs-11">
-                                    Es único en la base y lo usarán las pieles públicas en sus URLs.
+                                    Dirección de tu alojamiento, sin espacios.
                                 </span>
                             </div>
 
@@ -154,11 +156,9 @@ else
 
                             <div class="col-12">
                                 <span class="text-muted fs-11">
-                                    <i class="ti ti-info-circle me-1"></i>
-                                    Plantilla e idioma quedan guardados pero aún no cambian nada:
-                                    las pieles públicas y la localización no existen todavía. La
-                                    moneda sí viaja en la reserva, aunque los importes se siguen
-                                    pintando en formato mexicano.
+                                    <i class="ri-question-line me-1" aria-hidden="true"></i>
+                                    Plantilla e idioma se pueden probar en la vista previa.
+                                    <span tabindex="0" class="property-settings-help" title="Se guardan, pero aún no publican ni traducen una web. La moneda se conserva en las reservas; otros módulos mantienen su formato actual." aria-label="Alcance de plantilla, idioma y moneda">¿Qué se aplica?</span>
                                 </span>
                             </div>
                         </div>
@@ -181,6 +181,7 @@ else
                                 <label class="form-label fs-12" for="pr-checkin">Hora de entrada</label>
                                 <input type="time" id="pr-checkin" class="form-control"
                                        value="@_form.CheckInTime.ToString("HH:mm")"
+                                       @oninput="OnCheckInChanged"
                                        @onchange="OnCheckInChanged" />
                             </div>
 
@@ -188,6 +189,7 @@ else
                                 <label class="form-label fs-12" for="pr-checkout">Hora de salida</label>
                                 <input type="time" id="pr-checkout" class="form-control"
                                        value="@_form.CheckOutTime.ToString("HH:mm")"
+                                       @oninput="OnCheckOutChanged"
                                        @onchange="OnCheckOutChanged" />
                             </div>
 
@@ -199,6 +201,7 @@ else
                                            aria-label="Porcentaje de impuesto"
                                            @key="@($"pr-tax-{_numberGeneration}")"
                                            value="@_form.TaxRatePercent"
+                                           @oninput="OnTaxInput"
                                            @onchange="OnTaxChanged" />
                                     <span class="input-group-text">%</span>
                                 </div>
@@ -212,6 +215,7 @@ else
                                            aria-label="Porcentaje de anticipo"
                                            @key="@($"pr-deposit-{_numberGeneration}")"
                                            value="@_form.DepositPercent"
+                                           @oninput="OnDepositInput"
                                            @onchange="OnDepositChanged" />
                                     <span class="input-group-text">%</span>
                                 </div>
@@ -226,6 +230,7 @@ else
                                            disabled="@(!_canEditDiscount)"
                                            @key="@($"pr-longstay-{_numberGeneration}")"
                                            value="@_form.LongStayPercent"
+                                           @oninput="OnLongStayPercentInput"
                                            @onchange="OnLongStayPercentChanged" />
                                     <span class="input-group-text">%</span>
                                 </div>
@@ -241,6 +246,7 @@ else
                                            disabled="@(!_canEditDiscount)"
                                            @key="@($"pr-longstay-nights-{_numberGeneration}")"
                                            value="@_form.LongStayMinNights"
+                                           @oninput="OnLongStayNightsInput"
                                            @onchange="OnLongStayNightsChanged" />
                                     <span class="input-group-text">noches</span>
                                 </div>
@@ -266,11 +272,8 @@ else
 
                             <div class="col-12">
                                 <span class="text-muted fs-11">
-                                    <i class="ti ti-info-circle me-1"></i>
-                                    El horario rige las reservas que <strong>no</strong> pactaron
-                                    hora: esas se mueven con el cambio, y las pactadas se quedan
-                                    como están. El impuesto y el anticipo valen para las
-                                    cotizaciones nuevas; lo ya cobrado no se recalcula.
+                                    <i class="ri-information-line me-1" aria-hidden="true"></i>
+                                    Impuesto y anticipo se aplican a cotizaciones nuevas; lo ya cobrado no cambia.
                                 </span>
                             </div>
                         </div>
@@ -313,6 +316,7 @@ else
                                            inputmode="numeric"
                                            aria-label="Número de WhatsApp de la propiedad"
                                            value="@_form.WhatsAppNumber"
+                                           @oninput="OnWhatsAppNumberChanged"
                                            @onchange="OnWhatsAppNumberChanged" />
                                 </div>
                                 <span class="text-muted fs-11">
@@ -325,13 +329,14 @@ else
                     </div>
                 </div>
 
-                <div class="d-flex justify-content-end align-items-center gap-2 mt-3 mb-4">
+                <div class="property-settings-savebar d-flex justify-content-end align-items-center gap-2 mt-3 mb-4">
+                    <span class="property-settings-save-state">@(IsDirty ? "Tienes cambios sin guardar" : "Ajustes al día")</span>
                     <button type="button" class="btn btn-light border d-inline-flex align-items-center"
                             disabled="@(!IsDirty || _saving || !_canEdit)"
                             @onclick="Revert">
                         Descartar cambios
                     </button>
-                    <button type="submit" class="btn btn-primary d-inline-flex align-items-center"
+                    <button type="submit" class="btn btn-primary property-settings-save d-inline-flex align-items-center"
                             disabled="@(!IsDirty || _saving || !_canEdit)">
                         @if (_saving)
                         {
@@ -339,7 +344,7 @@ else
                         }
                         else
                         {
-                            <i class="ti ti-device-floppy me-1"></i>
+                            <i class="ri-save-line me-1" aria-hidden="true"></i>
                         }
                         Guardar ajustes
                     </button>
@@ -347,7 +352,8 @@ else
             </div>
 
             <div class="col-xl-5">
-                <PropertySummaryCard Draft="_form.ToSettings(_saved!.Id)" />
+                <PropertySummaryCard Draft="_form.ToSettings(_saved!.Id)" HasUnsavedChanges="IsDirty"
+                                     OnCopyUrl="CopyPropertyUrlAsync" UrlCopyFeedback="@_copyUrlFeedback" />
             </div>
         </div>
     </EditForm>
@@ -373,6 +379,7 @@ else
 
     private bool _canEdit;
     private bool _canEditDiscount;
+    private string? _copyUrlFeedback;
 
     protected override async Task OnInitializedAsync()
     {
@@ -384,10 +391,40 @@ else
 
     private void OnNameChanged(string? name) => _form!.Name = name ?? "";
 
-    private void OnSlugChanged(ChangeEventArgs e) =>
+    private void OnSlugChanged(ChangeEventArgs e)
+    {
         _form!.Slug = Slugify(e.Value?.ToString());
+        _copyUrlFeedback = null;
+    }
 
-    private void SlugFromName() => _form!.Slug = Slugify(_form.Name);
+    private void OnSlugInput(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString();
+        var slug = Slugify(raw);
+        _form!.Slug = raw is { Length: > 0 } && (raw[^1] == '-' || char.IsWhiteSpace(raw[^1]))
+            && slug.Length is > 0 and < 100 ? slug + "-" : slug;
+        _copyUrlFeedback = null;
+    }
+
+    private void SlugFromName()
+    {
+        _form!.Slug = Slugify(_form.Name);
+        _copyUrlFeedback = null;
+    }
+
+    private async Task CopyPropertyUrlAsync()
+    {
+        if (_form is null || string.IsNullOrWhiteSpace(_form.Slug)) return;
+        try
+        {
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", $"https://aurastay.com/{_form.Slug}");
+            _copyUrlFeedback = "URL copiada";
+        }
+        catch (JSException)
+        {
+            _copyUrlFeedback = "No se pudo copiar. Puedes seleccionar la dirección y copiarla manualmente.";
+        }
+    }
 
     private void OnCheckInChanged(ChangeEventArgs e)
     {
@@ -403,15 +440,21 @@ else
 
     private void OnTaxChanged(ChangeEventArgs e)
     {
-        _form!.TaxRatePercent = ClampPercent(e.Value?.ToString(), _form.TaxRatePercent);
+        OnTaxInput(e);
         _numberGeneration++;
     }
 
+    private void OnTaxInput(ChangeEventArgs e) =>
+        _form!.TaxRatePercent = ClampPercent(e.Value?.ToString(), _form.TaxRatePercent);
+
     private void OnDepositChanged(ChangeEventArgs e)
     {
-        _form!.DepositPercent = ClampPercent(e.Value?.ToString(), _form.DepositPercent);
+        OnDepositInput(e);
         _numberGeneration++;
     }
+
+    private void OnDepositInput(ChangeEventArgs e) =>
+        _form!.DepositPercent = ClampPercent(e.Value?.ToString(), _form.DepositPercent);
 
     /// <summary>
     /// Sube en cada salida de un campo numérico para forzar que Blazor lo
@@ -430,15 +473,25 @@ else
     /// </summary>
     private void OnLongStayPercentChanged(ChangeEventArgs e)
     {
-        _form!.LongStayPercent = Math.Min(50m, ClampPercent(e.Value?.ToString(), _form.LongStayPercent));
+        OnLongStayPercentInput(e);
         _numberGeneration++;
     }
+
+    private void OnLongStayPercentInput(ChangeEventArgs e) =>
+        _form!.LongStayPercent = Math.Min(50m, ClampPercent(e.Value?.ToString(), _form.LongStayPercent));
 
     private void OnLongStayNightsChanged(ChangeEventArgs e)
     {
         if (int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var nights))
             _form!.LongStayMinNights = Math.Clamp(nights, 2, 365);
         _numberGeneration++;
+    }
+
+    private void OnLongStayNightsInput(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var nights)
+            && nights is >= 2 and <= 365)
+            _form!.LongStayMinNights = nights;
     }
 
     private static decimal ClampPercent(string? raw, decimal fallback) =>
@@ -484,6 +537,7 @@ else
     {
         _form = PropertyForm.From(_saved!);
         _banner = null;
+        _copyUrlFeedback = null;
     }
 
     private async Task SaveAsync()

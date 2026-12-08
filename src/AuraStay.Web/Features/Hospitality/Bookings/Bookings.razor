@@ -5,6 +5,7 @@
 @inject BookingService ServiceCharges
 @inject ActiveBookingsExport Register
 @inject IJSRuntime Js
+@implements IDisposable
 
 <PageTitle>Reservaciones · AuraStay</PageTitle>
 
@@ -24,7 +25,7 @@
                     @onclick="ExportRegisterAsync">
                 <i class="ti ti-file-spreadsheet me-1"></i>Padrón (CSV)
             </button>
-            <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNewBooking">
+            <button type="button" class="btn btn-primary btn-sm" disabled="@(_loading || _openingNewBooking)" @onclick="OpenNewBooking">
                 <i class="ti ti-plus me-1"></i>Nueva reserva
             </button>
         </div>
@@ -71,12 +72,19 @@ else
 <NewBookingModal IsOpen="_showNewBooking"
                  Preset="_preset"
                  Units="_units"
+                 CalendarBookings="_calendarBookings"
                  AvailableAddons="_addons"
                  HouseTimes="_houseTimes"
                  DepositRate="_depositRate"
                  Coupons="_coupons"
                  OnClose="CloseNewBooking"
                  OnCreate="CreateBookingAsync" />
+
+@if (_cancellationBooking is { } cancellation)
+{
+    <BookingCancellationModal @key="cancellation.Id" Booking="cancellation" OnConfirm="ConfirmCancellationAsync"
+                              OnClose="() => _cancellationBooking = null" />
+}
 
 @code {
     /// <summary>
@@ -86,6 +94,7 @@ else
 
     private BookingFilter _filter = new();
     private IReadOnlyList<Booking> _bookings = [];
+    private IReadOnlyList<Booking> _calendarBookings = [];
 
     private IReadOnlyList<Unit> _units = [];
     private IReadOnlyList<BookingAddon> _addons = [];
@@ -116,11 +125,17 @@ else
 
     private BookingKpis _kpis = BookingKpis.Empty;
     private Booking? _selected;
+    private Booking? _cancellationBooking;
     private bool _showNewBooking;
+    private bool _openingNewBooking;
     private bool _loading = true;
     private string _rangeCaption = "";
 
-    private Banner? _banner;
+    private AuraStay.Web.Common.Ui.TimedNotice<Banner>? _notice;
+    private AuraStay.Web.Common.Ui.TimedNotice<Banner> Notice => _notice ??= new(InvokeAsync, StateHasChanged);
+    private Banner? _banner { get => _notice?.Current; set => Notice.Show(value); }
+
+    public void Dispose() => _notice?.Dispose();
 
     private sealed record Banner(string Message, string Kind);
 
@@ -161,6 +176,8 @@ else
         WhatsAppEnabled = await Store.GetWhatsAppEnabledAsync();
 
         ApplyQueryPreset();
+
+        if (_showNewBooking) await LoadCalendarBookingsAsync();
 
         await ReloadAsync();
     }
@@ -241,16 +258,38 @@ else
 
     private void CloseDetail() => _selected = null;
 
-    private void OpenNewBooking()
+    private async Task OpenNewBooking()
     {
-        _selected = null;
-        _showNewBooking = true;
+        if (_openingNewBooking) return;
+        _openingNewBooking = true;
+        try
+        {
+            _selected = null;
+            await LoadCalendarBookingsAsync();
+            _showNewBooking = true;
+        }
+        finally { _openingNewBooking = false; }
+    }
+
+    private async Task LoadCalendarBookingsAsync()
+    {
+        _calendarBookings = await Store.QueryAsync(new BookingFilter
+        {
+            Preset = DateRangePreset.Custom,
+            CustomFrom = Store.Today,
+            CustomTo = DateOnly.MaxValue
+        });
     }
 
     private void CloseNewBooking() => _showNewBooking = false;
 
     private async Task ApplyTransitionAsync((Booking Booking, BookingStatus Target) args)
     {
+        if (args.Target == BookingStatus.Cancelled)
+        {
+            _cancellationBooking = args.Booking;
+            return;
+        }
         Booking? updated;
 
         try
@@ -286,6 +325,21 @@ else
         await ReloadAsync();
     }
 
+    private async Task<string?> ConfirmCancellationAsync(string reason)
+    {
+        if (_cancellationBooking is not { } booking) return "La reserva ya no está seleccionada.";
+        Booking? updated;
+        try { updated = await Store.TransitionAsync(booking.Id, BookingStatus.Cancelled, reason: reason); }
+        catch (InvalidOperationException ex) { return ex.Message; }
+        if (updated is null) return "Esa reserva ya no existe.";
+        if (_selected?.Id == updated.Id) _selected = updated;
+        await ReloadAsync();
+        if (updated.Status != BookingStatus.Cancelled)
+            return $"La reserva está en {updated.Status.Label()} y ya no se puede cancelar.";
+        _banner = new Banner($"Reserva {updated.Code} cancelada. Se registró el motivo.", "success");
+        return null;
+    }
+
     private async Task RegisterPaymentAsync(
         (Booking Booking, decimal Amount, PaymentMethod Method, string? Reference) args)
     {
@@ -293,6 +347,14 @@ else
 
         try
         {
+            var current = await Store.FindByIdAsync(args.Booking.Id);
+            if (current?.Status == BookingStatus.Cancelled)
+            {
+                if (_selected?.Id == current.Id) _selected = current;
+                _banner = new Banner("No se pueden registrar pagos en una reserva cancelada.", "warning");
+                return;
+            }
+
             updated = await Store.RegisterPaymentAsync(
                 args.Booking.Id, args.Amount, args.Method, args.Reference);
         }
@@ -349,6 +411,8 @@ else
         }
 
         await ReloadAsync();
+
+        await LoadCalendarBookingsAsync();
 
         return NewBookingModal.CreateOutcome.Succeeded(
             $"Reserva {created.Code} creada para {created.GuestName}.");

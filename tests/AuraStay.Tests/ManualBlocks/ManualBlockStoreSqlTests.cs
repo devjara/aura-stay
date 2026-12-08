@@ -23,6 +23,34 @@ public sealed class ManualBlockStoreSqlTests(SqlTestDatabase database)
     private ManualBlockStore Store => new(new Factory(database));
 
     [Fact]
+    public async Task A_single_night_gap_between_bookings_can_be_blocked_without_touching_either_reservation()
+    {
+        var from = Far(200);
+        string unit;
+        await using (var db = database.CreateContext())
+        {
+            var template = await db.Bookings.IgnoreQueryFilters().FirstAsync(b => b.PropertyId == Property && b.Status == D.BookingStatus.Confirmed);
+            unit = await db.Units.IgnoreQueryFilters().Where(u => u.Id == template.UnitId).Select(u => u.Name).SingleAsync();
+            foreach (var offset in new[] { 0, 3 })
+            {
+                var row = (E.Booking)db.Entry(template).CurrentValues.ToObject();
+                row.Id = Guid.CreateVersion7();
+                row.RowVersion = null;
+                row.BookingCode = $"GAP-{Guid.NewGuid():N}"[..20];
+                row.CheckIn = from.AddDays(offset);
+                row.CheckOut = row.CheckIn.AddDays(2);
+                db.Bookings.Add(row);
+            }
+            await db.SaveChangesAsync();
+        }
+        Assert.Empty(await Store.ConflictsAsync(Property, unit, from.AddDays(2), from.AddDays(3)));
+        Assert.False((await Store.CreateManyAsync(Property, [unit], from.AddDays(1), from.AddDays(4), BlockKind.Maintenance, null, true, Actor)).Succeeded);
+        var gap = await Store.CreateManyAsync(Property, [unit], from.AddDays(2), from.AddDays(3), BlockKind.Maintenance, null, true, Actor);
+        Assert.True(gap.Succeeded);
+        Assert.Single(gap.Created);
+    }
+
+    [Fact]
     public async Task A_bulk_create_makes_the_same_block_on_every_unit()
     {
         var units = await UnitsAsync(3);

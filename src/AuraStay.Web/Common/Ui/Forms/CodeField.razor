@@ -2,6 +2,7 @@
 
 <input @ref="Element"
        @onchange="HandleChange"
+       @oninput="OnInput"
        @attributes="AdditionalAttributes"
        type="text"
        class="@CssClass"
@@ -16,6 +17,14 @@
 @code {
     [Parameter]
     public int MaxChars { get; set; } = 32;
+
+    [Parameter]
+    public bool UpdateOnInput { get; set; }
+
+    private void OnInput(ChangeEventArgs e)
+    {
+        if (UpdateOnInput) HandleChange(e);
+    }
 
     protected override int MaxLength => MaxChars;
 

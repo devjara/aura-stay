@@ -16,6 +16,17 @@ core.ManualBlocks; ManualBlockService y ManualBlockStore validan y persisten por
 
 Los bloqueos importados por iCal se gestionan desde su integración; no se presentan como bloqueos manuales editables.
 
+Al crear o editar, el selector de fechas muestra puntos en las noches ocupadas
+por reservas, bloqueos y retenciones web de las unidades elegidas. No permite
+guardar un intervalo que los cruce. Una sola noche libre entre dos reservas
+sí puede bloquearse: la fecha final indica liberación y no cuenta como noche
+ocupada por el nuevo bloqueo. Al seleccionar varias unidades, todas deben estar
+libres durante el periodo. El bloqueo que se edita no choca consigo mismo.
+
+La disponibilidad se consulta al abrir el formulario y puede actualizarse con
+«Actualizar disponibilidad». Si la consulta falla, se impide guardar hasta
+recuperarla. El servidor vuelve a verificar los conflictos al guardar.
+
 ## Casos de uso
 
 Los siguientes casos describen el comportamiento y sirven como lista de aceptación en ambos ambientes; no afirman que cada recorrido se haya ejecutado en esta sesión.

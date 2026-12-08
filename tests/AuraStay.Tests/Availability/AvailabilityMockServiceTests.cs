@@ -95,7 +95,7 @@ public class AvailabilityMockServiceTests
 
         Assert.Equal(1, beforeCount);
 
-        await bookings.TransitionAsync(victim.Id, BookingStatus.Cancelled);
+        await bookings.TransitionAsync(victim.Id, BookingStatus.Cancelled, reason: "Cancelación de prueba");
 
         var after = await store.BuildChartAsync(Window(store));
         var afterCount = after.Rows

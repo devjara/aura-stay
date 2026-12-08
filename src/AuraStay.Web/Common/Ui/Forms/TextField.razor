@@ -40,6 +40,10 @@
     [Parameter]
     public int DebounceMs { get; set; }
 
+    /// <summary>Publica cada entrada conservando el espacio final mientras se escribe.</summary>
+    [Parameter]
+    public bool UpdateOnInput { get; set; }
+
     private Debouncer? _debouncer;
 
     /// <summary>Lo último tecleado, que no es lo último publicado.</summary>
@@ -52,6 +56,17 @@
     /// </summary>
     private void HandleInput(ChangeEventArgs e)
     {
+        if (UpdateOnInput)
+        {
+            var raw = e.Value?.ToString();
+            var clean = Sanitize(raw);
+            CurrentValue = clean is { Length: > 0 } && raw is { Length: > 0 }
+                && char.IsWhiteSpace(raw[^1]) && (MaxChars <= 0 || clean.Length < MaxChars)
+                ? clean + " "
+                : clean;
+            return;
+        }
+
         if (!IsLive)
             return;
 

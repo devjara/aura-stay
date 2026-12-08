@@ -16,6 +16,9 @@ core.Addons; al contratar se conserva el snapshot en core.BookingAddons.
 
 Este catálogo es distinto del catálogo de pedidos del portal. Cambiar su precio no modifica el snapshot de reservas guardadas.
 
+Los avisos de acciones desaparecen automáticamente a los 7 segundos. Cada
+mensaje nuevo reinicia el plazo y también se pueden cerrar manualmente.
+
 ## Casos de uso
 
 Los siguientes casos describen el comportamiento y sirven como lista de aceptación en ambos ambientes; no afirman que cada recorrido se haya ejecutado en esta sesión.

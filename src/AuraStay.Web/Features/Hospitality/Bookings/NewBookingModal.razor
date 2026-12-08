@@ -5,6 +5,8 @@
 @using FlatpickrBlazor
 @using FlatpickrBlazor.Components
 @inject BookingService PricingSource
+@inject IJSRuntime CalendarJs
+@implements IAsyncDisposable
 @using AuraStay.Web.Features.Hospitality.Pricing.Models
 @inject AuraStay.Web.Features.Hospitality.Pricing.Services.PricingCatalog AddonCatalog
 
@@ -284,7 +286,7 @@
                                 <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-3">Cupón</h6>
                                 <div class="row g-3">
                                     <div class="col-sm-6">
-                                        <CodeField class="form-control" MaxChars="24"
+                                        <CodeField class="form-control" MaxChars="24" UpdateOnInput="true"
                                                    Placeholder="Código de cupón"
                                                    AriaLabel="Código de cupón"
                                                    @bind-Value="_draft.CouponCode" @bind-Value:after="Recalculate" />
@@ -492,7 +494,7 @@
                         <button type="button" class="btn btn-light" disabled="@_submitting" @onclick="CloseAsync">
                             @(_outcome?.Ok == true ? "Cerrar" : "Cancelar")
                         </button>
-                        <button type="submit" class="btn btn-primary" disabled="@(!_quote.IsValid || _submitting || _loadingPricing)">
+                        <button type="submit" class="btn btn-primary" disabled="@(!_quote.IsValid || _submitting || _loadingPricing || HasInvalidCoupon || HasInvalidStay)">
                             <i class="ti ti-calendar-plus me-1"></i>@(_submitting ? "Guardando…" : _quoteNotice is not null ? "Confirmar nuevo importe y crear" : "Crear reserva")
                         </button>
                     </div>
@@ -590,8 +592,18 @@
         [.. _quote.NightRates.Where(n => n.RuleName != BookingQuoteEngine.BaseRateName)];
     private FlatpickrOptions _stayOptions = new();
 
+    [Parameter]
+    public IReadOnlyList<Booking> CalendarBookings { get; set; } = [];
+
+    private IJSObjectReference? _calendarModule;
+
+    /// <summary>Lista, unidad y selector que ya tienen sus puntos pintados; si no cambian, no se reenvía nada.</summary>
+    private (IReadOnlyList<Booking> Bookings, string? Unit, int Generation)? _calendarSynced;
+
     /// <summary>Cómo fue el último intento de alta. Se enseña dentro del modal.</summary>
     private CreateOutcome? _outcome;
+    private readonly Debouncer _outcomeDismissal = new(TimeSpan.FromSeconds(7));
+    private bool _disposed;
 
     /// <summary>Resultado de la última subida de acompañantes.</summary>
     private CreateOutcome? _sheetNotice;
@@ -636,6 +648,10 @@
     private Coupon? ResolvedCoupon =>
         MatchedCoupon is { } coupon && coupon.AppliesTo(_draft.Nights) ? coupon : null;
 
+    private bool HasInvalidCoupon => !string.IsNullOrWhiteSpace(_draft.CouponCode) && ResolvedCoupon is null;
+    private bool HasInvalidStay => _draft.CheckIn is not { } from || _draft.CheckOut is not { } to
+        || !BookingDateRules.CanCreate(from, to, PricingSource.Today);
+
     protected override void OnInitialized() =>
         _overlay = new OverlayAnimator(() => InvokeAsync(StateHasChanged));
 
@@ -660,11 +676,39 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await _overlay.RunPendingAsync();
+        var calendarKey = (CalendarBookings, _draft.UnitName, _formGeneration);
+        if (_overlay.IsMounted && _calendarSynced != calendarKey)
+        {
+            try
+            {
+                _calendarModule ??= await CalendarJs.InvokeAsync<IJSObjectReference>("import", "./Features/Hospitality/Bookings/NewBookingModal.razor.js");
+                var attached = await _calendarModule.InvokeAsync<bool>("sync", "nb-stay", CalendarBookings
+                    .Where(b => b.Status is BookingStatus.Pending or BookingStatus.Confirmed or BookingStatus.CheckedIn)
+                    .Where(b => string.IsNullOrEmpty(_draft.UnitName) || b.UnitName == _draft.UnitName)
+                    .Select(b => new
+                    {
+                        checkIn = b.CheckIn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                        checkOut = b.CheckOut.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                        status = b.Status.ToString()
+                    }));
+                _calendarSynced = attached ? calendarKey : null;
+            }
+            catch (JSDisconnectedException) { }
+        }
         if (_focusSummary && _overlay.IsMounted)
         {
             _focusSummary = false;
             await _summaryElement.FocusAsync();
         }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        _outcomeDismissal.Dispose();
+        if (_calendarModule is null) return;
+        try { await _calendarModule.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
     }
 
     /// <summary>
@@ -674,7 +718,7 @@
     /// </summary>
     private void ResetDraft(bool keepPreset = true)
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = PricingSource.Today;
 
         var preset = keepPreset ? Preset : null;
 
@@ -686,7 +730,9 @@
         _formGeneration++;
 
         var checkIn = preset?.CheckIn ?? today;
+        if (checkIn < today) checkIn = today;
         var checkOut = preset?.CheckOut ?? checkIn.AddDays(2);
+        if (checkOut <= checkIn) checkOut = checkIn.AddDays(2);
 
         _draft = new NewBookingDraft
         {
@@ -703,7 +749,7 @@
             DateFormat = "Y-m-d",
             Locale = "es",
             EnableTime = false,
-            MinDate = new DateTimeOffset((checkIn < today ? checkIn : today).ToDateTime(TimeOnly.MinValue)),
+            MinDate = new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue)),
             DefaultDate =
             [
                 checkIn.ToString("yyyy-MM-dd"),
@@ -999,7 +1045,7 @@
 
     private async Task SubmitAsync()
     {
-        if (!_quote.IsValid || _submitting || _loadingPricing || _pricingError is not null)
+        if (!_quote.IsValid || _submitting || _loadingPricing || _pricingError is not null || HasInvalidCoupon || HasInvalidStay)
             return;
 
         var unit = Units.FirstOrDefault(u => u.Name == _draft.UnitName);
@@ -1058,6 +1104,15 @@
                 ResetDraft(keepPreset: false);
             }
             _outcome = outcome;
+            if (outcome.Ok)
+            {
+                _outcomeDismissal.Debounce(() => InvokeAsync(() =>
+                {
+                    if (_disposed || !ReferenceEquals(_outcome, outcome)) return;
+                    _outcome = null;
+                    StateHasChanged();
+                }));
+            }
         }
         catch (Exception)
         {
