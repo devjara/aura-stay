@@ -33,7 +33,7 @@ La implementación y las pruebas son la evidencia del comportamiento actual. Las
 | [Reservas de mesa](table-bookings.md) | `Features/Restaurant/TableBookings` | Implementado; ver límites y dependencias del módulo |
 | [Catálogo de servicios del huésped](service-catalog.md) | `Features/Services/Catalog` | Implementado; ver límites y dependencias del módulo |
 | [Atención al huésped, pedidos y portal](guest-care.md) | `Features/Services/GuestCare` | Implementado; ver límites y dependencias del módulo |
-| [CMS · secciones y medios](cms.md) | `Features/Cms` | Implementado sobre SQL Server: borrador y publicado por idioma; sitio público y subida de imágenes pendientes |
+| [CMS · secciones y medios](cms.md) | `Features/Cms` | Implementado sobre SQL Server: borrador y publicado por idioma y biblioteca de imágenes; sitio público pendiente |
 
 ## Reglas comunes
 

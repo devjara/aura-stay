@@ -72,6 +72,43 @@ en lugar de tumbar la pantalla entera.
 `nosniff`. La URL lleva `?v=` con la hora de subida y la respuesta es
 `immutable`: una imagen no se reemplaza en su sitio, se sube otra con otro id.
 
+
+### [`Features/Cms/Media/Services/CmsMediaService.cs`](../../../src/AuraStay.Web/Features/Cms/Media/Services/CmsMediaService.cs)
+
+#### `CmsMediaService.UploadAsync()`
+
+**El tipo lo dice el contenido.** El nombre y la extensión no cuentan: un PNG
+llamado `portada.jpg` se guarda como PNG. Se guarda el nombre limpio
+(`Path.GetFileName` más `InputSanitizer.Text`) solo para mostrarlo.
+
+**Límites.** 4 MB, el mismo que `CK_MediaAssets_Size`, comprobado antes de
+tocar la base para devolver un mensaje y no un error de SQL. 8000 px por lado:
+una imagen así cabe en 4 MB comprimida y luego pesa cientos de megas al
+pintarla en el navegador.
+
+**Una imagen no se reemplaza.** Se sube otra con otro id; por eso
+`/cms/media/{id}` puede responder `immutable`.
+
+#### `CmsMediaService.DeleteAsync()`
+
+Se niega si la imagen aparece en `cms.BlockReferences`, que guarda las del
+borrador y las de lo publicado (ver `SyncReferences`). El mensaje dice qué
+secciones la usan. La pantalla ya desactiva el botón, pero la regla está en el
+servicio por si dos personas trabajan a la vez.
+
+#### `CmsMediaService.ListAsync()`
+
+Lee la imagen sin su contenido (solo id, nombre, tipo, medidas y fecha): la
+miniatura la pide el navegador a `/cms/media/{id}`, que la cachea.
+
+### [`Features/Cms/Media/Services/ImageHeader.cs`](../../../src/AuraStay.Web/Features/Cms/Media/Services/ImageHeader.cs)
+
+Lee ancho y alto de la cabecera sin decodificar la imagen, para no añadir una
+librería de imágenes por tres formatos. PNG: el bloque `IHDR`. JPEG: recorre
+los segmentos hasta el primer marco SOF (descarta DHT, JPG y DAC, que comparten
+rango). WebP: `VP8 `, `VP8L` y `VP8X`. No comprueba que la imagen entera sea
+válida: una imagen rota con cabecera buena se guarda y el navegador no la pinta.
+
 ### Modelo del editor
 
 `SectionContent` (textos, botón, enlace, imagen, alt, vigencia e ítems) sigue
@@ -139,7 +176,7 @@ implícitos como diseños.
 - **Hecho (paso 4):** `DraftJson` y `PublishedJson` separan borrador y
   publicado: guardar ya no cambia el sitio, solo publicar.
 - **Hecho (paso 4):** las imágenes se referencian por id de `cms.MediaAssets` y
-  quedan registradas en `cms.BlockReferences`. La subida es el paso 5.
+  quedan registradas en `cms.BlockReferences`.
 - **Hecho (paso 1):** `core.PropertyModules('cms')` decide si el editor existe
   para la propiedad. Ver [Common/Modules](../common/modules.md).
 
@@ -202,7 +239,7 @@ el JS de Bootstrap no mueve nodos. Escape cierra y descarta el borrador.
 Los avisos usan `Debouncer` de siete segundos y se retiran al abrir otro diálogo
 para no tapar el pie del editor.
 
-`MediaCatalog` lista la biblioteca de la propiedad. La plantilla del encabezado
+`MediaCatalog` sube, lista y borra con `CmsMediaService`. La plantilla del encabezado
 aún dice Aurea; no se consulta `core.Properties.ThemeKey`.
 
 ## Pruebas
@@ -227,4 +264,12 @@ tras borrar, copias sin publicar con clave propia, y nada escrito sin propiedad
 o sin permiso. Limpian el contenido CMS de la propiedad antes y después.
 
 `SectionRulesTests`: enlaces seguros y validación de textos y fechas.
+
+`CmsMediaServiceSqlTests`: se guarda tipo y medida de la cabecera aunque el
+nombre diga otra cosa; SVG, más de 4 MB o más de 8000 px no entran; una imagen
+en uso dice dónde y no se borra; sin permiso no se sube nada.
+
+`ImageHeaderTests`, sin base: PNG, JPEG con un segmento antes del marco y las
+tres variantes de WebP con bytes mínimos; SVG, archivos cortados y medidas en
+cero se rechazan.
 

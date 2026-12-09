@@ -1,8 +1,8 @@
 # AuraStay — Progreso
 
-**Última sesión:** 8 de diciembre de 2026, apartado 77 · CMS pasos 1 a 4 en `feature/cms-design`: el sitio web como módulo contratado (`/admin/modules`). Antes, apartado 76: revisión de Codex, ya en dev `0.2.0-dev.18`.
+**Última sesión:** 8 de diciembre de 2026, apartado 77 · CMS pasos 1 a 5 en `feature/cms-design`: el sitio web como módulo contratado (`/admin/modules`). Antes, apartado 76: revisión de Codex, ya en dev `0.2.0-dev.18`.
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** PR #4 fusionada y desplegada en dev. En `feature/cms-design`: commits `7dc23e9` (diseño, paso 1 y limpieza) , `c5cab9c` (paso 2), `f8166bc` (paso 3) y paso 4. Suite completa: **1636/1636 pruebas**, 0 advertencias (77.8: CMS sobre SQL Server). Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
+**Estado al cierre:** PR #4 fusionada y desplegada en dev. En `feature/cms-design`: commits `7dc23e9` (diseño, paso 1 y limpieza) , `c5cab9c` (paso 2), `f8166bc` (paso 3), `a9708c1` (paso 4) y paso 5. Suite completa: **1646/1646 pruebas**, 0 advertencias (77.9: biblioteca de imágenes). Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
 **Dónde empezar:** apartado 77 (CMS) y, para dev, el 76.5 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. El modo offline no tiene pantalla: se rehará con propósito tras un análisis. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
@@ -8324,3 +8324,21 @@ Suite: **1636/1636**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin res
 
 **Siguiente (paso 5):** subir, ver y borrar imágenes en la biblioteca, con
 validación por firma, tamaño y dimensiones, y sin borrar las que usa un bloque.
+
+### 77.9 Paso 5: biblioteca de imágenes
+
+- **`CmsMediaService`**: subir, listar con su uso y borrar. El tipo sale de la
+  firma del archivo y las medidas de la cabecera (`ImageHeader`, sin librería
+  nueva). PNG, JPEG o WebP, hasta 4 MB y 8000 px por lado; SVG no.
+- **Borrar solo lo que no se usa**, ni en borrador ni publicado
+  (`cms.BlockReferences`); el aviso dice en qué secciones está.
+- **`/modulos/cms/medios`** sube, muestra dónde se usa cada imagen y borra con
+  confirmación. Sin propiedad o sin permiso, solo lectura.
+- **Pruebas:** `CmsMediaServiceSqlTests` (4) e `ImageHeaderTests` (6).
+- No se recorrió en navegador: la app de dev sigue con el binario anterior.
+
+Suite: **1646/1646**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.
+
+**Siguiente:** PR de `feature/cms-design` a `develop`. Después del despliegue el
+CMS empieza vacío y solo aparece en propiedades con el sitio web activado en
+`/admin/modules`. Queda el sitio público que lea lo publicado.

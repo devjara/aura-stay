@@ -260,6 +260,7 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddScoped<StaffAccessService>();
             builder.Services.AddScoped<AuraStay.Web.Features.Admin.Modules.Services.ContractedModuleService>();
             builder.Services.AddScoped<AuraStay.Web.Features.Cms.Sections.Services.CmsSectionService>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Cms.Media.Services.CmsMediaService>();
 
             builder.Services.TryAddSingleton(TimeProvider.System);
             builder.Services.AddScoped<SupplyService>();

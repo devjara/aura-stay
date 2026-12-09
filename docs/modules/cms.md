@@ -67,14 +67,19 @@ móvil.
 
 ## Biblioteca de medios
 
-Lista las imágenes de la propiedad (PNG, JPEG o WebP, hasta 4 MB), guardadas en
-la base como los logos. La subida y el borrado de imágenes están en construcción.
+Sube imágenes PNG, JPEG o WebP de hasta 4 MB y 8000 px por lado, guardadas en
+la base como los logos. El tipo se reconoce por el contenido del archivo, no por
+su extensión; SVG no se admite. Cada imagen dice en qué secciones se usa, en
+borrador o publicadas, y solo se puede borrar cuando no la usa ninguna.
+Subir y borrar exige CMS · editar.
 
 ## Pruebas
 
 - `tests/AuraStay.Tests/Cms/CmsSectionServiceSqlTests.cs`: borrador y publicado,
   conflicto entre editores, imágenes y referencias, protección y orden, copias,
   sin propiedad o sin permiso.
+- `CmsMediaServiceSqlTests` e `ImageHeaderTests`: subida, rechazos, uso y
+  borrado de imágenes.
 - `CmsContentModelSqlTests`, `BlockCodecTests` y `SectionRulesTests`: esquema,
   tipos de bloque y reglas del contenido.
 
