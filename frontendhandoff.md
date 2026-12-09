@@ -4134,6 +4134,44 @@ Detalle en `aurastayprogress.md`, apartados 77 a 77.11.
 
 ### Pendiente (9 de diciembre de 2026)
 
-La PR #5 sigue abierta hasta probarla con las credenciales de Cloudinary. El
-orden está en `aurastayprogress.md`, apartado 77.12. **Para frontend no hay
-nada que hacer todavía**: las reglas de arriba aplican desde que se fusione.
+*(Corregido el 9 de diciembre.)* La PR #5 se fusionó en `develop` el 8 por la
+noche y está en dev como `0.2.0-dev.30`, todavía sin el secreto de
+Cloudinary: en dev no se pueden subir imágenes hasta crearlo y volver a
+desplegar. Detalle en `aurastayprogress.md`, apartados 77.12 y 77.13. **Las
+reglas de arriba ya aplican**: la próxima entrega de frontend parte de ellas.
+
+## Registro de cierre de frontend · Codex · 8 de diciembre de 2026
+
+Trabajo realizado en esta sesión:
+
+- Reglas de tarifa: avisos de acción de siete segundos, prioridad limitada a
+  valores de 1 a 10, validación de tarifa por noche en español, términos claros
+  para el usuario y captura de importes sin saltos de diez pesos.
+- Motor de precios: impedir seleccionar de nuevo «Selecciona una unidad».
+  Se explicó el alcance de la simulación; las cotizaciones persistidas quedaron
+  pendientes por decisión del usuario.
+- Servicios premium: avisos de acción de siete segundos.
+- Propiedad: rediseño de «Cómo queda» como simulador vivo con identidad web,
+  WhatsApp, ventana de limpieza, cotización corta/larga y división de pagos;
+  ajustes posteriores de tamaño de texto para mejorar la lectura.
+- CMS → Secciones: pantalla Vyzor con cuatro indicadores, filtros, orden por
+  página, editor ES/EN estructurado, vista previa reactiva, creación, duplicación,
+  publicación, eliminación confirmada y protección de la portada de Inicio.
+  Se incluyó catálogo local de seis imágenes y documentación funcional/técnica.
+  Se corrigió también el foco inicial del editor para respetar un campo que el
+  usuario ya haya seleccionado.
+
+Validación de la entrega frontend de CMS: 19/19 pruebas del catálogo local y
+recorrido en Chromium a 320, 390, 768, 1280 y 1440 px, sin desbordamiento ni
+errores JavaScript durante el recorrido. Comprobados filtros, orden, avisos de
+siete segundos, publicación, cancelación, traducciones, medios, FAQ, fechas,
+creación y navegación por teclado; revisados temas claro y oscuro. La copia
+temporal de validación se detuvo al terminar, sin reiniciar UAT original.
+
+Estas comprobaciones corresponden a la versión frontend en memoria descrita
+en «CMS: Secciones V1». No validan la integración SQL/Cloudinary posterior de
+Claude ni sustituyen sus pendientes de credenciales y navegador (la PR #5 ya
+está fusionada; ver 77.13). El catálogo local de seis imágenes y sus pruebas
+salieron después con el paso 4 del CMS.
+Para el contrato actual y el siguiente paso, prevalece su entrada inmediatamente
+anterior. No se cambió código de la aplicación al actualizar esta bitácora.

@@ -1,13 +1,13 @@
 # AuraStay — Progreso
 
-**Última sesión:** 8 de diciembre de 2026, apartado 77 · CMS pasos 1 a 5 en `feature/cms-design`: el sitio web como módulo contratado (`/admin/modules`). Antes, apartado 76: revisión de Codex, ya en dev `0.2.0-dev.18`.
-**Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** PR #4 fusionada y desplegada en dev. En `feature/cms-design`: commits `7dc23e9` (diseño, paso 1 y limpieza) , `c5cab9c` (paso 2), `f8166bc` (paso 3), `a9708c1` (paso 4) y paso 5. Suite completa: **1651/1651 pruebas**, 0 advertencias (77.11: fuera el selector de imágenes mock). Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
-**Dónde empezar:** apartado 77 (CMS) y, para dev, el 76.5 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. El modo offline no tiene pantalla: se rehará con propósito tras un análisis. Para conectar
+**Última sesión:** 8 de diciembre de 2026, apartado 77 · CMS pasos 1 a 5, sitio web como módulo contratado (`/admin/modules`) e imágenes en Cloudinary. Antes, apartado 76: revisión de Codex. Corregido el 9 de diciembre en el 77.13.
+**Último commit en develop:** `9798ad5`, squash de la PR #5. `main` es producción y no se toca.
+**Estado al cierre:** PR #4 y **PR #5 fusionadas en `develop`**. La #5 se desplegó en dev como `0.2.0-dev.30` **sin el secreto de Cloudinary**: dev no puede subir imágenes hasta que exista `DEV_CLOUDINARY_URL` y se vuelva a desplegar (77.13). Suite completa: **1651/1651 pruebas**, 0 advertencias. Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
+**Dónde empezar:** apartado 77.12 y 77.13 (Cloudinary y la verificación pendiente) y, para dev, el 76.5 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
-SQL, y también Disponibilidad y Bloqueos manuales. Offline sigue sobre mock.
+SQL, y también Disponibilidad, Bloqueos manuales y el CMS.
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -143,6 +143,9 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 6 de diciembre de 2026 | 72 · Centro de Marca en SQL · login con la marca de la instalación · una sola pieza de QR con la marca | Ver `git log` |
 | 6 de diciembre de 2026 | 73 · Integración de Codex: Centro de Marca, archivos, QR, login, portal y comprobantes · 1543/1543 pruebas | `a8bb9c3`, `a727f14` |
 | 6 de diciembre de 2026 (tarde y noche) | 74 · CI/CD en GitHub Actions · dev y UAT como servicios · cherry-pick a `uat` · `docs/` ordenada · solo `<summary>` en el código · 1543/1543 pruebas | PR #1, #2 y la guía del flujo |
+| 7 de diciembre de 2026 | 75 · Correcciones operativas de frontend y servicio (Codex) | PR #4 |
+| 8 de diciembre de 2026 | 76 · Revisión de las correcciones de Codex · 1624/1624 pruebas | PR #4, desplegada en dev |
+| 8 de diciembre de 2026 (tarde y noche) | 77 · CMS pasos 1 a 5 · imágenes en Cloudinary · limpieza de offline, datos demo y mocks · 1651/1651 pruebas | `9798ad5`, PR #5 |
 
 ---
 
@@ -8178,7 +8181,7 @@ Documentado en `docs/technical/common/ui.md`, `modules/bookings.md`,
 - Avisos de 7 s en Reservaciones, Reglas de tarifa y Servicios premium.
 - Cancelación con motivo desde Reservaciones y desde Disponibilidad.
 
-## 77. CMS · paso 1: el sitio web como módulo contratado · Claude · 8 de diciembre de 2026
+## 77. CMS: módulo contratado, contenido en SQL Server e imágenes en Cloudinary · Claude · 8 de diciembre de 2026
 
 Rama `feature/cms-design`. Primer paso del plan del CMS acordado con el
 usuario (modelo en `staydatabase.md` §3; decisión: JSON dentro de SQL Server,
@@ -8289,7 +8292,6 @@ con versión; luego el paso 4 conecta el servicio a estas tablas y retira
   bloque que enseña el editor. Como la migración no estaba subida ni aplicada
   en dev ni UAT, se regeneró `CmsContentModel` con `Name nvarchar(80)`.
 - `BlockCodecTests`: 10 casos, sin base, un contenido por forma.
-- `offline-plan.local.md` se borró a petición del usuario.
 
 Suite: **1641/1641**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.
 
@@ -8389,8 +8391,11 @@ Suite: **1651/1651**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin res
 
 ### 77.12 Pendiente para el 9 de diciembre de 2026
 
-La PR #5 queda abierta, **sin fusionar**, a la espera de las credenciales de
-Cloudinary, que el usuario dará el 9 de diciembre. En orden:
+*(Corregido el 9 de diciembre: este plan suponía la PR #5 abierta, pero se
+fusionó la misma noche del 8. Lo que cambia está en el 77.13.)*
+
+El plan era dejar la PR #5 abierta, **sin fusionar**, a la espera de las
+credenciales de Cloudinary, que el usuario dará el 9 de diciembre. En orden:
 
 1. **Credenciales.** Formato `cloudinary://<api_key>:<api_secret>@<cloud_name>`:
    - local: `dotnet user-secrets set "Cloudinary:Url" "…" --project src/AuraStay.Web`;
@@ -8406,11 +8411,37 @@ Cloudinary, que el usuario dará el 9 de diciembre. En orden:
      bases locales y deje `Content`/`Data` en `NULL`.
 3. **Recorrido en navegador** de secciones (borrador, publicar, conflicto entre
    dos pestañas), biblioteca, Apariencia y objetos perdidos.
-4. **Fusionar la PR #5** (squash) y, ya desplegada, activar el sitio web en
-   `/admin/modules` para la propiedad que lo use.
+4. ~~**Fusionar la PR #5** (squash)~~ — ya fusionada (77.13). Queda activar el
+   sitio web en `/admin/modules` para la propiedad que lo use.
 
 Más adelante, fuera de esta PR:
 
 - una migración que borre `core.PropertyLogos.Content` y
   `ops.LostItemPhotos.Data` cuando estén vacías en todos los ambientes;
 - el sitio público que lee lo publicado.
+
+### 77.13 Corrección del 9 de diciembre: la PR #5 ya está en dev
+
+Al revisar la bitácora contra el repositorio:
+
+- **La PR #5 se fusionó en `develop` el 8 a las 20:09** (`9798ad5`, squash),
+  antes de las credenciales. El paso 4 del 77.12 se hizo primero; los pasos 1
+  a 3 siguen pendientes.
+- **Dev tiene la versión `0.2.0-dev.30` sin Cloudinary.** El despliegue
+  (run `48210746976`) terminó bien, pero con `CLOUDINARY_URL` vacío: en GitHub
+  solo existen `DEV_CONNECTION` y `UAT_CONNECTION`. `deploy-service.yml` solo
+  avisa en ese caso, así que en dev:
+  - subir imágenes al CMS, a la marca o a objetos perdidos falla;
+  - `ImageBackfillService` no puede subir lo que ya había; las rutas siguen
+    sirviendo esos logos y fotos desde la base, así que lo existente se ve;
+  - la migración `ImagesToCloudinary` ya está aplicada en la base de dev;
+  - el CMS ya no aparece para Admin hasta activarlo en `/admin/modules` (77.2).
+- **Para arreglar dev:** crear `DEV_CLOUDINARY_URL` (y `UAT_CLOUDINARY_URL`) en
+  GitHub y volver a desplegar `develop`. No hace falta código nuevo.
+- **Prueba inestable:** el commit `e5281a7` relanzó el CI porque
+  `DebouncerTests` falló por tiempos. Depende del reloj real; conviene hacerla
+  determinista antes de que vuelva a frenar una PR, más ahora que
+  `TimedNotice<T>` también usa `Debouncer`.
+- `debug.log` (errores SSL de Chrome) se añade a `.gitignore`.
+- La verificación contra Cloudinary real se hará en la rama
+  `feature/cloudinary-verification`, sin PR ni despliegue hasta terminarla.
