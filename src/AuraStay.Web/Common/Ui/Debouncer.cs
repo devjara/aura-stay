@@ -3,9 +3,10 @@ namespace AuraStay.Web.Common.Ui;
 /// <summary>
 /// Deja pasar la última llamada de una ráfaga y descarta las anteriores.
 /// </summary>
-public sealed class Debouncer(TimeSpan delay) : IDisposable
+public sealed class Debouncer(TimeSpan delay, TimeProvider timeProvider) : IDisposable
 {
     private readonly TimeSpan _delay = delay;
+    private readonly TimeProvider _time = timeProvider;
     private CancellationTokenSource? _pending;
     private bool _disposed;
 
@@ -13,6 +14,8 @@ public sealed class Debouncer(TimeSpan delay) : IDisposable
     public static readonly TimeSpan DefaultDelay = TimeSpan.FromMilliseconds(350);
 
     public Debouncer() : this(DefaultDelay) { }
+
+    public Debouncer(TimeSpan delay) : this(delay, TimeProvider.System) { }
 
     /// <summary>
     /// Programa <paramref name="action"/> y cancela lo que hubiera pendiente.
@@ -48,7 +51,7 @@ public sealed class Debouncer(TimeSpan delay) : IDisposable
     {
         try
         {
-            await Task.Delay(_delay, cts.Token);
+            await Task.Delay(_delay, _time, cts.Token);
             await action();
         }
         catch (OperationCanceledException)

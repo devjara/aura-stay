@@ -2,7 +2,7 @@
 
 **Última sesión:** 9 de diciembre de 2026, apartado 78 · front de Penpot (Multimedia, Secciones, Nueva reserva), la app ya no trae semilla ni mocks, y los webhooks llevan la propiedad real. Antes, apartado 77: CMS e imágenes en Cloudinary.
 **Último commit en develop:** `9798ad5`, squash de la PR #5. `main` es producción y no se toca.
-**Estado al cierre:** PR #4 y **PR #5 fusionadas en `develop`**. La #5 se desplegó en dev como `0.2.0-dev.30` **sin el secreto de Cloudinary**: dev no puede subir imágenes hasta que exista `DEV_CLOUDINARY_URL` y se vuelva a desplegar (77.13). La rama `feature/front-penpot-cleanup` (apartado 78) va en PR a `develop`. Suite completa: **1669/1669 pruebas**, 0 advertencias. Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
+**Estado al cierre:** PR #4 y **PR #5 fusionadas en `develop`**. La #5 se desplegó en dev como `0.2.0-dev.30` **sin el secreto de Cloudinary**: dev no puede subir imágenes hasta que exista `DEV_CLOUDINARY_URL` y se vuelva a desplegar (77.13). La rama `feature/front-penpot-cleanup` (apartado 78) va en PR a `develop`. Suite completa: **1670/1670 pruebas**, 0 advertencias. Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
 **Dónde empezar:** apartado 77.12 y 77.13 (Cloudinary y la verificación pendiente) y, para dev, el 76.5 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
@@ -146,7 +146,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 7 de diciembre de 2026 | 75 · Correcciones operativas de frontend y servicio (Codex) | PR #4 |
 | 8 de diciembre de 2026 | 76 · Revisión de las correcciones de Codex · 1624/1624 pruebas | PR #4, desplegada en dev |
 | 8 de diciembre de 2026 (tarde y noche) | 77 · CMS pasos 1 a 5 · imágenes en Cloudinary · limpieza de offline, datos demo y mocks · 1651/1651 pruebas | `9798ad5`, PR #5 |
-| 9 de diciembre de 2026 | 78 · Front de Penpot · sin semilla ni mocks en la app · webhook con la propiedad real · 1669/1669 pruebas | `feature/front-penpot-cleanup` |
+| 9 de diciembre de 2026 | 78 · Front de Penpot · sin semilla ni mocks en la app · webhook con la propiedad real · 1670/1670 pruebas | `feature/front-penpot-cleanup` |
 
 ---
 
@@ -8552,5 +8552,13 @@ La base local `AuraStay` todavía tiene los datos sembrados de antes. No se toc�
 Para probar desde cero hay que borrarla y prepararla con
 `dotnet run --project src/AuraStay.Web --launch-profile http -- --setup "<negocio>" <correo> <contraseña>`.
 
-**Siguiente:** revisar y fusionar la PR en `develop`; crear `DEV_CLOUDINARY_URL`
-y `UAT_CLOUDINARY_URL`; probar en dev con datos reales.
+### 78.5 CI: `DebouncerTests` deja de depender del reloj
+
+El primer CI de la PR #6 falló en `A_burst_of_keystrokes_runs_once`, la prueba
+inestable anotada en el 77.13. `Debouncer` recibe ahora un `TimeProvider` y
+sus pruebas usan `FakeTimeProvider`. Se añadió `Nothing_runs_before_the_delay`.
+El usuario creó en GitHub los secretos `DEV_CLOUDINARY_URL` y
+`UAT_CLOUDINARY_URL`; rotará el API secret más adelante.
+
+**Siguiente:** revisar y fusionar la PR #6 en `develop`, con lo que dev se
+despliega ya con Cloudinary; probar en dev con datos reales.
