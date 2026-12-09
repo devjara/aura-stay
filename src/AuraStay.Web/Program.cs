@@ -203,6 +203,7 @@ builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<CashShiftStore>();
 builder.Services.AddScoped<CashShiftService>();
 builder.Services.AddScoped<ReportingService>();
+builder.Services.AddScoped<AuraStay.Web.Features.Dashboard.Services.DashboardService>();
 
 builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Bookings.Services.ActiveBookingsExport>();
 

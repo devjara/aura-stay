@@ -6,6 +6,7 @@ La implementación y las pruebas son la evidencia del comportamiento actual. Las
 
 | Módulo | Código | Estado |
 |---|---|---|
+| [Panel de inicio](dashboard.md) | `Features/Dashboard` | Backend listo; pantalla pendiente (Codex) |
 | [Autenticación y sesión](authentication.md) | `Features/Auth` | Implementado; ver límites y dependencias del módulo |
 | [Usuarios, roles y bitácora](users-and-roles.md) | `Features/Admin/Roles` | Implementado; ver límites y dependencias del módulo |
 | [Módulos contratados](contracted-modules.md) | `Features/Admin/Modules` | Implementado: sitio web (CMS) por propiedad, solo SuperAdmin |

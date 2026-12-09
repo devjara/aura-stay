@@ -4410,3 +4410,122 @@ autorización anterior para Playwright. Sin reservas/pagos de prueba, commit ni 
 
 Validación final de divisa: 77/77 pruebas aprobadas, compilación sin advertencias.
 Copia local actualizada en http://localhost:5175/hospitality/bookings.
+
+## Panel de inicio: backend listo para conectar · Claude · 9 de diciembre de 2026
+
+Rama `feature/dashboard-backend`, que sale de `develop` (`8915ef3`). El backend
+está hecho y probado. **La pantalla es de Codex.** Referencia funcional:
+`docs/modules/dashboard.md`. Notas técnicas:
+`docs/technical/modules/dashboard.md`.
+
+### Lo que hizo Claude
+
+- `Features/Dashboard/Services/DashboardService.cs`, registrado como scoped en
+  `Program.cs`. **Una sola llamada** para toda la pantalla:
+  `await Dashboard.GetAsync()`. Si no se le pasa día, usa hoy.
+- `Features/Dashboard/Models/DashboardModels.cs`: los records que devuelve.
+- Cada bloque llega **`null` cuando el usuario no puede ver su módulo** o la
+  propiedad no lo contrató. El servicio ya comprueba los permisos, así que la
+  pantalla no repite esa lógica.
+- 6 pruebas contra SQL Server en `tests/AuraStay.Tests/Dashboard/`.
+
+### Contrato: `DashboardSnapshot`
+
+| Propiedad | Tipo | Cuándo es `null` | Para qué |
+|---|---|---|---|
+| `Day`, `PropertyName`, `Currency` | — | nunca | Cabecera: «Hoy, martes 9 de diciembre · Aura Cabañas» |
+| `HasProperty` | `bool` | — | `false`: sesión sin propiedad; mostrar un aviso y nada más |
+| `IsEmpty` | `bool` | — | `true`: el perfil no ve ningún módulo; explicarlo en vez de dejar la página en blanco |
+| `FrontDesk` | `DashboardFrontDesk?` | sin Reservaciones · ver | KPI de ocupación + listas de llegadas y salidas |
+| `Week` | `IReadOnlyList<DashboardNight>?` | sin Reservaciones · ver | Gráfica de 7 noches |
+| `Revenue` | `DashboardRevenue?` | sin Reportes · ver, o falló | KPI de ingresos del mes |
+| `Alerts` | `DashboardAlerts?` | sin Notificaciones · ver, o falló | Últimos 5 avisos y cuántos quedan sin leer |
+| `GuestCare` | `DashboardGuestCare?` | sin Reservaciones · ver | Conversaciones sin leer y pedidos en curso |
+| `Luggage` | `DashboardLuggage?` | sin Equipaje · ver, o falló | Folios, piezas, vencidos y objetos perdidos |
+| `Supplies` | `DashboardSupplies?` | sin Unidades · ver, o falló | Insumos en mínimo o agotados |
+| `Cash` | `DashboardCash?` | sin Pagos · ver, o falló | Turno de caja |
+
+**`DashboardFrontDesk`**: `SellableUnits`, `OccupiedTonight`, `OccupancyPct`
+(de 0 a 100), `OutOfService`, `GuestsInHouse`, `ArrivalsPending`,
+`DeparturesPending`, `BalanceDue`, `Arrivals` y `Departures`.
+
+**`DashboardStay`** (cada llegada o salida): `BookingId`, `BookingCode`,
+`GuestName`, `UnitName`, `Status`, `Adults`, `Children`, `Balance`, `Time`,
+`Notes` (peticiones especiales o `null`), `Done`, `Unconfirmed` (reserva
+pendiente de confirmar) e `IsSettled`. Las listas ya vienen ordenadas: primero
+las pendientes, por hora.
+
+**`DashboardNight`**: `Date`, `Occupied`, `Available`, `Arrivals` y
+`OccupancyPct`.
+
+**`DashboardRevenue`**: `MonthToDate`, `PreviousPeriod`, `DeltaPct` (`null` si
+el mes anterior fue 0), `OccupancyPct`, `Adr` y `RevPar`.
+
+**`DashboardAlerts`**: `Unread` y `Latest` (`AlertCard`, el mismo de la campana,
+que trae `Destination` para el enlace).
+
+**`DashboardLuggage`**: `ActiveTickets`, `PiecesInStorage`, `OverdueTickets` y
+`LostItemsOpen`.
+
+**`DashboardSupplies`**: `LowItems`, `ExhaustedItems` e `Items` (hasta 5, con
+`Name`, `Stock`, `Minimum` y `Exhausted`).
+
+**`DashboardCash`**: `ShiftOpen`, `ShiftCode`, `OpenedBy`, `OpenedAt` y
+`ExpectedCash`.
+
+### Qué tiene que hacer Codex
+
+1. **Mover la página** de `Components/Pages/Home.razor` a
+   `Features/Dashboard/Dashboard.razor`. Conservar las tres rutas (`/`,
+   `/index` y `/home`) y `[Authorize]`, y borrar `Home.razor`.
+2. `@inject DashboardService Dashboard`, y en `OnInitializedAsync`:
+   `_snapshot = await Dashboard.GetAsync();`. Mientras carga, un esqueleto o un
+   spinner, no ceros.
+3. **Una tarjeta por bloque que no sea `null`.** Un bloque `null` no se pinta:
+   ni tarjeta vacía ni «sin permiso».
+4. **Estados vacíos reales.** Desde el apartado 78 no hay datos de prueba: una
+   instalación nueva tiene 0 unidades y 0 reservas.
+   - `FrontDesk.SellableUnits == 0`: «Aún no hay unidades», con enlace a
+     `/hospitality/units`.
+   - Sin llegadas o sin salidas: «Hoy no llega nadie» o «Hoy no sale nadie».
+   - `Alerts.Latest` vacío: «Sin avisos».
+5. **Enlaces** de cada tarjeta a su módulo:
+
+   | Tarjeta | Ruta |
+   |---|---|
+   | Llegadas, salidas y saldos | `/hospitality/bookings` |
+   | Semana | `/hospitality/availability` |
+   | Ingresos | `/hospitality/reporting` |
+   | Avisos | `AlertCard.Destination` de cada aviso; «Ver todos», `/notifications` |
+   | Atención al huésped | `/services/guest-care` |
+   | Equipaje | `/luggage/storage` |
+   | Objetos perdidos | `/luggage/lost-property` |
+   | Insumos | `/hospitality/supplies` |
+   | Caja | `/hospitality/payments` |
+
+6. **Dinero** siempre con `Money.Format(importe, _snapshot.Currency)`. Nunca
+   formatear a mano ni suponer MXN.
+7. **Gráfica de la semana:** reutilizar `PropertyApexChart` (en
+   `Features/Hospitality/Reporting`) antes de meter otra librería.
+8. **Recargar:** un botón «Actualizar» que vuelva a llamar a `GetAsync()`. Si se
+   quiere refresco automático, no menos de 60 segundos, y cancelar el
+   temporizador en `Dispose`.
+9. Estilos aislados en `Dashboard.razor.css`, con móvil (390 y 320 px) y modo
+   oscuro.
+
+### Reglas
+
+- **Nada de datos de ejemplo, mocks ni ceros inventados.** Si un dato no está en
+  el contrato, se pide aquí y no se fabrica en la pantalla.
+- **No consultar la base desde el componente** ni inyectar otros servicios para
+  completar tarjetas: todo sale de `DashboardService`. Si falta algo, se anota
+  aquí y Claude lo añade al servicio.
+- **No cambiar** `DashboardService` ni sus modelos sin dejarlo anotado aquí.
+- Identificadores en inglés y textos en castellano. En el código, solo
+  `<summary>`.
+- Probar con un usuario de cada perfil: Administrador ve todo; un perfil sin
+  Pagos no debe ver la tarjeta de Caja.
+
+### Sin probar
+
+- En navegador: no hay pantalla todavía.
