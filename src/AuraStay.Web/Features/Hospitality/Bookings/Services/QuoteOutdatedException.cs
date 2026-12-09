@@ -65,4 +65,7 @@ public sealed class QuoteOutdatedException(QuoteChange changes, string message)
 public sealed record QuoteInputs(
     IReadOnlyList<RateRule> Rules,
     decimal TaxRate,
-    LongStayPolicy LongStay);
+    LongStayPolicy LongStay)
+{
+    public string Currency { get; init; } = "MXN";
+}

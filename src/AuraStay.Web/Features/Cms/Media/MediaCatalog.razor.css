@@ -1,0 +1,53 @@
+.cms-media-page {
+    --media-heading: #142e49;
+    --media-muted: #6d7d92;
+    --media-border: #e1e8ef;
+    --media-surface: #fff;
+    --media-soft: #f6f8fb;
+    --media-drop: #f8fcfa;
+    --media-drop-border: #cde3dd;
+    color: var(--media-heading);
+}
+/* En algunos modos de cabecera, el tema le da a page-header-breadcrumb un margen inferior negativo. */
+.cms-media-page > .cms-media-page-heading.page-header-breadcrumb { margin-block: 0 1.5rem; }
+.cms-media-upload-action:focus-within label { outline: 2px solid rgb(var(--primary-rgb)); outline-offset: 3px; }
+.cms-media-panel { background: var(--media-surface); border: 1px solid var(--media-border); border-radius: 14px; overflow: hidden; }
+.cms-media-panel-heading { display: flex; align-items: center; gap: 12px; min-height: 71px; padding: 20px 27px; border-bottom: 1px solid var(--media-border); }
+.cms-media-panel-heading h2 { color: var(--media-heading); font-size: 16px; font-weight: 600; margin: 0; }
+.cms-media-count { display: inline-grid; place-items: center; min-width: 27px; height: 24px; padding: 0 7px; border-radius: 20px; background: var(--media-soft); color: var(--media-muted); font-size: 12px; font-weight: 600; }
+.cms-media-panel-body { padding: 26px 27px 44px; }
+.cms-media-drop { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 412px; border: 1px solid var(--media-drop-border); border-radius: 12px; background: var(--media-drop); padding: 8px 24px 48px; text-align: center; transition: border-color .15s, background-color .15s; }
+.cms-media-empty-art { width: 280px; max-width: 100%; height: 150px; object-fit: contain; margin-bottom: 8px; }
+.cms-media-drop h3 { color: var(--media-heading); font-size: 23px; font-weight: 600; line-height: 1.3; margin: 0 0 9px; }
+.cms-media-drop p { color: var(--media-muted); font-size: 14px; line-height: 22px; margin: 0; }
+.cms-media-empty-actions { max-width: 100%; }
+.cms-media-drop-hint, .cms-media-readonly { color: var(--media-muted); font-size: 12px; }
+.cms-media-readonly { margin-top: 28px; }
+.cms-media-drop ::deep .cms-media-drop-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.cms-media-drop.can-upload:hover, .cms-media-drop.can-upload:focus-within { border-color: rgb(var(--primary-rgb)); }
+.cms-media-drop.can-upload:hover { border-style: dotted; }
+.cms-media-drop:focus-within { outline: 2px solid rgb(var(--primary-rgb)); outline-offset: 3px; }
+.cms-media-drop.is-busy { opacity: .7; }
+.cms-media-drop.is-busy ::deep input { cursor: wait; }
+.cms-media-guidelines { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 28px 24px 0; }
+.cms-media-guidelines > div { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.cms-media-guidelines > div > i { color: rgb(var(--primary-rgb)); font-size: 22px; line-height: 26px; flex-shrink: 0; }
+.cms-media-guidelines strong { font-size: 12px; font-weight: 600; line-height: 20px; }
+.cms-media-guidelines p { color: var(--media-muted); font-size: 12px; line-height: 20px; margin: 3px 0 0; }
+.cms-media-tip { color: var(--media-muted); font-size: 12px; margin: 24px 28px; }
+.cms-media-page ::deep .cms-media-library strong { overflow-wrap: anywhere; }
+/* Respeta las preferencias de apariencia del panel y el color de la marca. */
+html[data-theme-mode="dark"] .cms-media-page { --media-heading: var(--default-text-color); --media-muted: var(--text-muted); --media-border: var(--default-border); --media-surface: var(--custom-white); --media-soft: var(--light); --media-drop: rgba(var(--primary-rgb), .05); --media-drop-border: rgba(var(--primary-rgb), .25); }
+@media (max-width: 1199.98px) {
+    .cms-media-guidelines { margin-inline: 0; }
+}
+@media (max-width: 575.98px) {
+    .cms-media-panel-heading { padding: 18px; min-height: 64px; }
+    .cms-media-panel-body { padding: 16px 16px 24px; }
+    .cms-media-drop { padding: 8px 16px 32px; }
+    .cms-media-drop h3 { font-size: 21px; }
+    .cms-media-empty-art { height: auto; aspect-ratio: 28 / 15; }
+    .cms-media-desktop-break { display: none; }
+    .cms-media-guidelines { grid-template-columns: 1fr; gap: 20px; margin-top: 24px; }
+    .cms-media-tip { margin: 20px 16px; line-height: 1.6; }
+}

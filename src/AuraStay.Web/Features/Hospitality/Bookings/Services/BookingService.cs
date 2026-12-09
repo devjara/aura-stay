@@ -675,7 +675,7 @@ public sealed class BookingService : IBookingStore
 
     /// <summary>
     /// Lo necesario para cotizar un alta, leído ahora de la base: reglas,
-    /// impuesto y descuento por estancia larga.
+    /// impuesto, descuento por estancia larga y divisa para mostrar los importes.
     /// </summary>
     public async Task<QuoteInputs> GetQuoteInputsAsync(CancellationToken ct = default)
     {
@@ -688,7 +688,7 @@ public sealed class BookingService : IBookingStore
 
         var row = await _db.Properties.AsNoTracking()
             .Where(p => p.Id == propertyId)
-            .Select(p => new { p.TaxRatePercent, p.LongStayMinNights, p.LongStayPercent })
+            .Select(p => new { p.TaxRatePercent, p.LongStayMinNights, p.LongStayPercent, p.DefaultCurrency })
             .FirstOrDefaultAsync(ct);
 
         return row is null
@@ -696,7 +696,8 @@ public sealed class BookingService : IBookingStore
             : new QuoteInputs(
                 rules,
                 row.TaxRatePercent / 100m,
-                new LongStayPolicy(row.LongStayMinNights, row.LongStayPercent));
+                new LongStayPolicy(row.LongStayMinNights, row.LongStayPercent))
+                { Currency = row.DefaultCurrency.Trim() };
     }
 
     /// <summary>

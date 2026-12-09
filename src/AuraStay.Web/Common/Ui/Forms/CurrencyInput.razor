@@ -41,22 +41,30 @@
         finally { ((IDisposable)this).Dispose(); }
     }
 
-    private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("es-MX");
-    private static readonly Regex AmountPattern = new(@"^\s*\$?\s*(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]{1,2})?\s*$",
-        RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+    [Parameter] public string Currency { get; set; } = "MXN";
+    private CultureInfo CurrencyCulture => CurrencyFormatting.Culture(Currency);
 
     protected override string FormatValueAsString(decimal value) => value.ToString("C2", CurrencyCulture);
 
     protected override bool TryParseValueFromString(string? value, out decimal result, [NotNullWhen(false)] out string? validationErrorMessage)
     {
         result = 0m;
-        if (value is { Length: > 0 and <= 48 } && AmountPattern.IsMatch(value)
-            && decimal.TryParse(value, NumberStyles.Currency, CurrencyCulture, out result))
+        var culture = CurrencyCulture;
+        var symbol = culture.NumberFormat.CurrencySymbol;
+        var text = value?.Trim() ?? "";
+        if (text.StartsWith(symbol, StringComparison.Ordinal)) text = text[symbol.Length..].Trim();
+        else if (text.EndsWith(symbol, StringComparison.Ordinal)) text = text[..^symbol.Length].Trim();
+        var group = Regex.Escape(culture.NumberFormat.CurrencyGroupSeparator);
+        var separator = Regex.Escape(culture.NumberFormat.CurrencyDecimalSeparator);
+        var pattern = $@"^(?:[0-9]+|[0-9]{{1,3}}(?:{group}[0-9]{{3}})+)(?:{separator}[0-9]{{1,2}})?$";
+        if (value is { Length: > 0 and <= 48 }
+            && Regex.IsMatch(text, pattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100))
+            && decimal.TryParse(text, NumberStyles.AllowDecimalPoint | NumberStyles.AllowThousands, culture, out result))
         {
             validationErrorMessage = null;
             return true;
         }
-        validationErrorMessage = "Indica un importe válido, por ejemplo $3,500.00, con un máximo de dos decimales.";
+        validationErrorMessage = $"Indica un importe válido, por ejemplo {3500m.ToString("C2", culture)}, con un máximo de dos decimales.";
         return false;
     }
 }

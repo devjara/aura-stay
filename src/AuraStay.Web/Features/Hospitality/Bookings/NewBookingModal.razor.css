@@ -1,0 +1,42 @@
+/* Solo la apariencia de Penpot 05/06: la rejilla, los controles, la escala
+   tipográfica y el tamaño del modal siguen siendo de los estilos comunes del panel. */
+.nb-appearance .modal-content {
+    box-shadow: 0 1rem 3rem rgba(0, 0, 0, .14);
+}
+.nb-appearance .modal-header { background-color: var(--custom-white); box-shadow: inset 0 3px 0 rgb(var(--primary-rgb)); }
+.nb-appearance .modal-header, .nb-appearance .modal-footer { border-color: var(--default-border); }
+.nb-section-heading { color: var(--default-text-color); }
+.nb-section-heading > .badge { display: inline-flex; align-items: center; gap: .3rem; vertical-align: middle; }
+.nb-icon-chip { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 1.75rem; height: 1.75rem; border-radius: .5rem; color: rgb(var(--primary-rgb)); background-color: rgba(var(--primary-rgb), .08); box-shadow: inset 0 0 0 1px rgba(var(--primary-rgb), .12); }
+.nb-icon-chip > i { font-size: 1.1rem; line-height: 1; }
+.nb-stay-caption { color: rgb(var(--primary-rgb)) !important; }
+.nb-side-panel { background-color: rgba(var(--primary-rgb), .025); border-radius: var(--border-radius, .3rem); }
+.nb-summary-card { background-color: var(--custom-white); border-color: var(--default-border) !important; }
+.nb-summary-card .card-header { background-color: transparent; }
+.nb-quote-total { color: rgb(var(--primary-rgb)); }
+.nb-addon { background-color: var(--custom-white); transition: border-color .15s, background-color .15s; }
+.nb-addon > .form-check-input { margin-inline-start: 0; flex-shrink: 0; }
+.nb-addon > .form-check-label { min-width: 0; overflow-wrap: anywhere; }
+.nb-addon.is-selected { border-color: rgba(var(--primary-rgb), .45) !important; background-color: rgba(var(--primary-rgb), .07); }
+.nb-addon:hover { border-color: rgba(var(--primary-rgb), .45) !important; }
+.nb-addon:focus-within, .nb-payment-option:focus-within { outline: 2px solid rgba(var(--primary-rgb), .5); outline-offset: 2px; }
+.nb-payment-option { cursor: pointer; background-color: var(--custom-white); transition: border-color .15s, background-color .15s, box-shadow .15s; }
+.nb-payment-option:hover { border-color: rgba(var(--primary-rgb), .45) !important; }
+.nb-payment-option.is-selected { border-color: rgba(var(--primary-rgb), .45) !important; background-color: rgba(var(--primary-rgb), .06); box-shadow: inset 3px 0 0 rgb(var(--primary-rgb)); }
+.nb-payment-copy { flex: 1; min-width: 0; }
+.nb-payment-option > .form-check-input { flex-shrink: 0; float: none; margin: .35rem 0 0; }
+.nb-payment-option:not(.is-selected) .nb-icon-chip { background-color: var(--light); color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--default-border); }
+.nb-deposit-details { background-color: var(--custom-white); border-color: var(--default-border) !important; }
+.nb-deposit-details .form-label { min-height: 2.5em; margin-bottom: .35rem; }
+.nb-extras-empty { background-color: rgba(var(--primary-rgb), .035); border-color: rgba(var(--primary-rgb), .18) !important; }
+.nb-extras-empty > img { flex-shrink: 0; }
+.nb-extras-empty-copy { flex: 1 1 180px; min-width: 0; }
+.nb-extras-empty .badge { white-space: normal; text-align: start; line-height: inherit; }
+[data-theme-mode="dark"] .nb-side-panel { background-color: rgba(var(--primary-rgb), .04); }
+[data-theme-mode="dark"] .nb-section-heading > .badge,
+[data-theme-mode="dark"] .nb-summary-card .bg-primary-transparent,
+[data-theme-mode="dark"] .nb-extras-empty .badge { color: var(--default-text-color) !important; }
+[data-theme-mode="dark"] .nb-icon-chip { color: var(--default-text-color); }
+@media (max-width: 575.98px) {
+    .nb-deposit-details .form-label { min-height: 0; }
+}
