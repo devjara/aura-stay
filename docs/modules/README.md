@@ -33,7 +33,7 @@ La implementación y las pruebas son la evidencia del comportamiento actual. Las
 | [Reservas de mesa](table-bookings.md) | `Features/Restaurant/TableBookings` | Implementado; ver límites y dependencias del módulo |
 | [Catálogo de servicios del huésped](service-catalog.md) | `Features/Services/Catalog` | Implementado; ver límites y dependencias del módulo |
 | [Atención al huésped, pedidos y portal](guest-care.md) | `Features/Services/GuestCare` | Implementado; ver límites y dependencias del módulo |
-| [CMS · secciones y medios](cms.md) | `Features/Cms` | Editor y publicación de demostración en memoria; integración SQL pendiente |
+| [CMS · secciones y medios](cms.md) | `Features/Cms` | Implementado sobre SQL Server: borrador y publicado por idioma; sitio público y subida de imágenes pendientes |
 
 ## Reglas comunes
 
@@ -50,5 +50,5 @@ Consultar [Dev, UAT y preparación de CI/CD](../environments.md) para configurac
 ## Límites transversales
 
 - Falta escaneo físico de QR con Android/iPhone, en pantalla y en impresiones térmicas de 58/80 mm.
-- La placa /guest/agenda espera decisión de destino. CMS tiene un editor de demostración en memoria; persisten pendientes SQL y publicación pública.
+- La placa /guest/agenda espera decisión de destino. CMS guarda en SQL Server; falta el sitio público que lea lo publicado.
 - No hay emisor de correo configurado. El chat en tiempo real distribuye eventos dentro de un solo proceso.

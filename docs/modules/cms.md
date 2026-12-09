@@ -1,18 +1,22 @@
 # CMS · secciones del sitio web
 
 Editor estructurado de textos, imágenes, tarjetas, preguntas frecuentes y avisos
-por idioma. Esta V1 funciona con datos de demostración en memoria; todavía no escribe
-las tablas `cms` (ya creadas, ver `staydatabase.md` §3) ni publica cambios en el sitio público. Recargar o abandonar
-la pantalla reinicia el catálogo. La autenticación sigue siendo la del panel.
+por idioma, guardado en SQL Server (`staydatabase.md` §3). Cada idioma tiene un
+**borrador** y una **versión publicada**: guardar el borrador no cambia el sitio,
+publicar sí. Empieza vacío en cada propiedad, sin contenido de ejemplo.
+
+El sitio público que lee lo publicado todavía no existe: hoy el CMS prepara el
+contenido.
 
 ## Rutas y acceso
 
 | Ruta | Alcance |
 |---|---|
-| `/modulos/cms/secciones` | Tabla, filtros, edición, orden y publicación simulada |
+| `/modulos/cms/secciones` | Tabla, filtros, edición, orden y publicación |
 | `/cms/sections` | Alias compatible del enlace anterior |
-| `/modulos/cms/medios` | Catálogo de las seis imágenes disponibles, sin carga de archivos |
-| `/cms/media` | Alias del catálogo de demostración |
+| `/modulos/cms/medios` | Imágenes de la biblioteca de la propiedad |
+| `/cms/media` | Alias de la biblioteca |
+| `/cms/media/{id}` | La imagen en sí, sin sesión, para el sitio público |
 
 Consultar exige `module:cms:view`. Crear, editar, duplicar, eliminar, publicar y
 reordenar exigen CMS · editar. La portada `home · hero` no puede eliminarse.
@@ -21,61 +25,59 @@ Además, la propiedad debe tener contratado el sitio web: sin él, el CMS no
 aparece en el menú y sus rutas quedan denegadas incluso para Admin. Lo activa
 SuperAdmin en [Módulos contratados](contracted-modules.md).
 
-## Catálogo y cobertura
+Hace falta una propiedad en la sesión. SuperAdmin, que no la tiene, ve el aviso
+«Entra con un usuario de la propiedad para editar su sitio web» y no puede escribir.
 
-Son 12 bloques lógicos de cinco páginas; cada bloque agrupa sus idiomas.
-Se incluyen 12 versiones ES y 10 EN, dos traducciones pendientes y dos bloques
-ocultos, entre ellos un banner de temporada. El catálogo de páginas permite
-crear también contenido de Romance y Eventos.
+## Indicadores
 
-Los indicadores cuentan 10/12 bloques con algún idioma publicado, dos sin
-publicar, cobertura ES 100 % y EN 83 %. Cobertura significa contenido completo
-según el tipo de bloque, independientemente de su visibilidad. Un borrador
-incompleto no eleva ese porcentaje. La última actualización considera también
-duplicados, cambios de orden y eliminación.
+Secciones con algún idioma publicado, secciones sin publicar, cobertura ES y EN y
+la última actualización con quién la hizo. Cobertura significa borrador completo
+según el tipo de bloque, publicado o no: un borrador incompleto no la eleva.
 
 ## Edición y publicación
 
 La tabla filtra nombre, titular o clave, página, idioma y estado. Los movimientos
 se aplican al orden completo de la página, aunque haya filtros activos, y se
-comparten entre idiomas. Duplicar crea una clave única y deja todos los idiomas
-en borrador. Eliminar un bloque opcional exige confirmar y elimina sus idiomas.
+comparten entre idiomas. Duplicar crea una clave única (`offers_2`) y deja todos
+los idiomas como borrador sin publicar. Eliminar exige confirmar y quita la
+sección con todos sus idiomas, también del sitio.
 
-El editor conserva los cambios de ambos idiomas al alternar pestañas. Copiar
-estructura desde ES prepara imágenes, enlaces e ítems con textos vacíos para
-traducir; no simula traducción automática. Guardar conserva las versiones
-editadas; la acción de publicar o dejar en borrador se aplica al idioma activo.
-Cancelar descarta todo el borrador del editor.
+El editor abre el borrador del idioma elegido e indica si ese idioma está
+publicado. **Guardar como borrador** solo cambia el borrador: si el idioma ya
+estaba publicado, el sitio sigue mostrando la versión anterior hasta publicar.
+**Guardar y publicar** guarda y publica a la vez. El interruptor *Visible* de la
+tabla publica el borrador actual o retira el idioma del sitio sin borrarlo.
 
-Nueva sección impide duplicados de página, clave e idioma. Si el bloque existe
-pero falta el idioma solicitado, abre ese idioma del bloque. Un bloque nuevo no
-entra en la tabla hasta guardar contenido, por lo que cancelar no deja filas vacías.
+Si otra persona guardó la misma sección mientras la editabas, tu guardado se
+rechaza con un aviso en lugar de borrar sus cambios.
 
-Portada y CTA ofrecen botón, destino, biblioteca y alt; beneficios, destacados y
-ofertas ofrecen ítems; FAQ permite preguntas, respuestas y orden; el banner
-ofrece vigencia opcional y enlace. No hay HTML, CSS ni JSON editables. Los textos
-se renderizan escapados y solo se aceptan imágenes del catálogo y enlaces
-internos, anclas o URL http/https. Se validan longitudes y rangos de fechas.
+Copiar estructura desde ES prepara imágenes, enlaces e ítems con textos vacíos
+para traducir; no traduce. Nueva sección impide duplicados de página, clave e
+idioma; si el bloque existe y falta el idioma, abre ese idioma. Un bloque nuevo
+no se guarda hasta tener contenido, así que cancelar no deja filas vacías.
 
-La vista previa aproxima la estructura de la plantilla mock Aurea, con modos
-escritorio/móvil. El editor definitivo se adaptará a la plantilla real al integrar
-el backend. Los avisos duran siete segundos y se pueden cerrar manualmente.
+Portada y CTA ofrecen botón, destino, imagen y texto alternativo; beneficios,
+destacados y ofertas ofrecen tarjetas; FAQ permite preguntas, respuestas y
+orden; el banner ofrece vigencia opcional y enlace. No hay HTML, CSS ni JSON
+editables. Los textos se muestran escapados y solo se aceptan imágenes de la
+biblioteca de la propiedad y enlaces internos, anclas o URL http/https.
+
+La vista previa aproxima la estructura de la plantilla, con modos escritorio y
+móvil.
 
 ## Biblioteca de medios
 
-Incluye una fotografía local existente y cinco ilustraciones SVG nativas de
-unidad, gastronomía, naturaleza, bienvenida y temporada. El selector funciona
-en el editor. La ruta de biblioteca muestra ese catálogo; altas, reemplazos,
-borrados y persistencia de medios están fuera de esta V1.
+Lista las imágenes de la propiedad (PNG, JPEG o WebP, hasta 4 MB), guardadas en
+la base como los logos. La subida y el borrado de imágenes están en construcción.
 
-## Validación y entrega
+## Pruebas
 
-- Pruebas del contrato: `tests/AuraStay.Tests/Cms/SectionMockServiceTests.cs`.
-- Recorrido en navegador: filtros, idiomas, borrador, publicación, duplicados,
-  protección, orden, contenido, vistas previas, medios y uso con teclado.
-- No es una validación SQL ni una publicación del CMS público.
+- `tests/AuraStay.Tests/Cms/CmsSectionServiceSqlTests.cs`: borrador y publicado,
+  conflicto entre editores, imágenes y referencias, protección y orden, copias,
+  sin propiedad o sin permiso.
+- `CmsContentModelSqlTests`, `BlockCodecTests` y `SectionRulesTests`: esquema,
+  tipos de bloque y reglas del contenido.
 
-Ver [notas técnicas](../technical/modules/cms.md) y
-[relevo de frontend](../../frontendhandoff.md) para conectar el contrato a EF Core.
+Ver [notas técnicas](../technical/modules/cms.md).
 
 [Volver al índice](README.md)

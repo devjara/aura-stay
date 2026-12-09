@@ -259,6 +259,7 @@ builder.Services.AddScoped<IcalSyncService>();
 
             builder.Services.AddScoped<StaffAccessService>();
             builder.Services.AddScoped<AuraStay.Web.Features.Admin.Modules.Services.ContractedModuleService>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Cms.Sections.Services.CmsSectionService>();
 
             builder.Services.TryAddSingleton(TimeProvider.System);
             builder.Services.AddScoped<SupplyService>();
@@ -452,6 +453,22 @@ builder.Services.AddScoped<IcalSyncService>();
                         return Results.NotFound();
 
                     http.Response.Headers.CacheControl = "public, max-age=86400";
+                    http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+
+                    return Results.Bytes(file.Content, file.ContentType);
+                })
+                .AllowAnonymous();
+
+            app.MapGet("/cms/media/{id:guid}", async (Guid id, HttpContext http,
+                    Microsoft.EntityFrameworkCore.IDbContextFactory<AuraStay.Web.Common.Persistence.AppDbContext> factory,
+                    CancellationToken ct) =>
+                {
+                    var file = await AuraStay.Web.Features.Cms.Media.Services.CmsMediaEndpoint.ReadAsync(id, factory, ct);
+
+                    if (file is null)
+                        return Results.NotFound();
+
+                    http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
                     http.Response.Headers["X-Content-Type-Options"] = "nosniff";
 
                     return Results.Bytes(file.Content, file.ContentType);

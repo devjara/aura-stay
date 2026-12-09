@@ -1,45 +1,83 @@
 # CMS · secciones · notas técnicas
 
-## Arquitectura V1
+## Arquitectura
 
-`Features/Cms/Sections/Sections.razor` orquesta un `SectionMockService` privado
-de la instancia de página. Sin registro de DI, EF Core ni cambios de esquema.
-Autorización con las políticas existentes de CMS; las mutaciones comprueban
-el permiso de edición en la página, además de deshabilitar las acciones.
+`Sections.razor` usa `CmsSectionService` (*scoped*). `SectionEditor` y
+`SectionPreview` reciben parámetros y devuelven eventos; el editor trabaja sobre
+una copia profunda y solo confirma al guardar.
 
-`SectionEditor` y `SectionPreview` reciben parámetros y devuelven eventos.
-El editor trabaja sobre una copia profunda independiente. Se conservan las
-versiones editadas al cambiar de idioma y solo se confirma el borrador al guardar.
+### [`Features/Cms/Sections/Services/CmsSectionService.cs`](../../../src/AuraStay.Web/Features/Cms/Sections/Services/CmsSectionService.cs)
 
-## Contrato para backend
+#### `CmsSectionService`
 
-`SectionBlock` agrupa por `PageSlug` y `SectionKey`. Cada `SectionTranslation`
-aporta `LanguageCode`, `IsPublished` y `ContentJson`; `SortOrder` es común al
-bloque. La lectura SQL futura agrupará las filas por clave y página, sin mezclar
-propiedades. `Name` es el nombre de panel y se conserva como `panelName` en el
-JSON. Los campos calculados como `HasText` no se serializan.
+**Un contexto por operación** con `IDbContextFactory`, como `BrandingService`:
+en un circuito de Blazor el `AppDbContext` es uno por pestaña y dos acciones
+seguidas chocarían. **Filtra por la propiedad de la sesión de forma explícita**,
+además del filtro global, y comprueba `module:cms:edit` con
+`IAuthorizationService` en cada escritura. Así cuenta también el módulo
+contratado, que el atajo de `AccessGrantCache` no ve.
 
-`SectionContent` define textos principales, botón, enlace, imagen, alt,
-vigencia y una lista de `SectionItem`. FAQ usa título/respuesta en esa lista.
-Las claves canónicas están en `SectionCatalog.Kinds`. Las copias usan sufijos
-numéricos (`hero_2`, `offers_2`) para respetar la unicidad de página/clave/idioma.
-`home · hero` es la única portada con protección de eliminación; una copia es
-un bloque opcional. No hay campos de estructura visual o marcado libre.
+El contrato es el que tenía el mock (`AllAsync`, `PrepareAsync`, `SaveAsync`,
+`SetPublishedAsync`, `MoveAsync`, `DuplicateAsync`, `DeleteAsync`), para que la
+pantalla cambiara de fuente sin cambiar de modelo. `KpisAsync` pasó a `Kpis()`,
+estático, sobre la lista ya leída: evita leer dos veces.
 
-Las operaciones de lectura y mutación son asíncronas desde el comienzo:
-`AllAsync`, `KpisAsync`, `PrepareAsync`, `SaveAsync`, `SetPublishedAsync`,
-`MoveAsync`, `DuplicateAsync` y `DeleteAsync`. `PrepareAsync` no inserta filas:
-valida la identidad y prepara el editor. `SaveAsync` valida todo antes de cambiar
-el catálogo, conserva idiomas y confirma únicamente el estado del idioma activo.
+#### `CmsSectionService.SaveAsync()`
 
-La cobertura se calcula con la validación de publicación por tipo, no con la
-mera existencia de una fila. Copiar estructura no copia textos españoles a EN.
-`SetPublishedAsync` rechaza publicar un idioma vacío/incompleto. La página
-recrea el switch cuando se rechaza una acción para restaurar el estado del DOM.
+**Guarda solo el idioma activo.** El mock guardaba todos los idiomas del
+borrador; aquí el otro idioma no se toca aunque viaje en el editor, porque
+nadie lo editó en esa sesión.
 
-`MoveAsync` ordena todos los hermanos, ignora los filtros visuales y renumera
-de 1 a N. `DeleteAsync` renumera y registra la última mutación. Las copias
-profundas impiden que cancelar o editar modifique el catálogo accidentalmente.
+**Borrador y publicado.** Escribe `DraftJson`; `PublishedJson` solo si se pidió
+publicar. El `IsPublished` que manda el editor se ignora: lo decide el botón.
+
+**Concurrencia.** El `RowVersion` leído viaja en `SectionTranslation.Version` y
+se pone como valor original: si otro guardó en medio, `DbUpdateConcurrencyException`
+se traduce en `ConflictMessage`. Si el idioma no existía al abrir (`Version`
+nulo) y ahora existe, o al revés, también es conflicto.
+
+**Imágenes.** Cada URL del editor se traduce a id con `CmsMediaPaths.Parse` y
+debe pertenecer a la biblioteca de la propiedad; si no, se rechaza. Esta
+comprobación estaba en `SectionRules.Validate` contra la lista de ejemplo y se
+mudó aquí, que es donde se conoce la biblioteca.
+
+**Páginas.** `cms.Pages` se crea al guardar el primer bloque de esa página, con
+el orden del catálogo.
+
+#### `CmsSectionService.SetPublishedAsync()`
+
+Publicar copia el borrador actual y exige que esté completo; retirar pone
+`PublishedJson` a `null` sin tocar el borrador.
+
+#### `CmsSectionService.SyncReferences()`
+
+Reescribe `cms.BlockReferences` con la unión de las imágenes del borrador y de
+lo publicado. Una imagen que el borrador ya no usa pero sigue publicada no
+debe poder borrarse de la biblioteca.
+
+#### `CmsSectionService.UpgradePublished()`
+
+Borrador y publicado comparten `SchemaVersion`. Si el tipo sube de versión al
+guardar el borrador, lo publicado se convierte en el mismo momento; si no,
+quedaría marcado con una versión que no es la suya.
+
+#### `CmsSectionService.Decode()`
+
+Un contenido que no se puede leer se muestra vacío y deja un aviso en el log,
+en lugar de tumbar la pantalla entera.
+
+### [`Features/Cms/Media/Services/CmsMedia.cs`](../../../src/AuraStay.Web/Features/Cms/Media/Services/CmsMedia.cs)
+
+`/cms/media/{id}` sirve la imagen sin sesión, solo de propiedades activas, con
+`nosniff`. La URL lleva `?v=` con la hora de subida y la respuesta es
+`immutable`: una imagen no se reemplaza en su sitio, se sube otra con otro id.
+
+### Modelo del editor
+
+`SectionContent` (textos, botón, enlace, imagen, alt, vigencia e ítems) sigue
+siendo el modelo del editor; lo que se guarda es el record de su tipo (ver
+«Tipos de bloque»). Las copias usan sufijos (`hero_2`, `offers_2`). Solo
+`home · hero` está protegida (`cms.Blocks.IsRequired`).
 
 ## Modelo de datos del sitio
 
@@ -98,10 +136,10 @@ implícitos como diseños.
 - **Hecho (paso 3):** lo que se guarda ya no es `SectionContent`, sino un
   record por forma de bloque (ver «Tipos de bloque»). `SectionContent` sigue
   siendo el modelo del editor.
-- `SectionTranslation.IsPublished` se sustituye por `DraftJson` y
-  `PublishedJson`: guardar ya no cambia el sitio, solo publicar.
-- Las imágenes se referencian por id de `cms.MediaAssets` y quedan registradas
-  en `cms.BlockReferences`, en lugar de apuntar a `SectionCatalog.Media`.
+- **Hecho (paso 4):** `DraftJson` y `PublishedJson` separan borrador y
+  publicado: guardar ya no cambia el sitio, solo publicar.
+- **Hecho (paso 4):** las imágenes se referencian por id de `cms.MediaAssets` y
+  quedan registradas en `cms.BlockReferences`. La subida es el paso 5.
 - **Hecho (paso 1):** `core.PropertyModules('cms')` decide si el editor existe
   para la propiedad. Ver [Common/Modules](../common/modules.md).
 
@@ -137,11 +175,16 @@ vieja al leer. Hoy solo hay V1, así que `Read` rechaza cualquier otra versión.
 trae `null` donde no cabe falla con un mensaje, en vez de pintar un bloque a
 medias con textos nulos.
 
+**Tildes legibles.** El codificador por defecto guarda «Mía» como `Mía`.
+`JavaScriptEncoder.Create(UnicodeRanges.All)` deja las letras como son y sigue
+escapando `<`, `>`, `&` y comillas, así que el JSON se lee en la base sin dejar
+de ser seguro si alguien lo incrusta en HTML.
+
 #### [`Features/Cms/Sections/Services/SectionContentMapping.cs`](../../../src/AuraStay.Web/Features/Cms/Sections/Services/SectionContentMapping.cs)
 
 Traduce entre el modelo del editor y el record. La pantalla no cambió: el
-servicio del paso 4 traduce al guardar y al leer. Las imágenes entran y salen
-por dos funciones (URL → id, id → URL) que dará la biblioteca real del paso 5.
+servicio traduce al guardar y al leer. Las imágenes entran y salen
+por dos funciones (URL → id, id → URL) que pone `CmsSectionService`.
 En `faq`, `Title`/`Description` del editor son `Question`/`Answer`; en
 `announcement_bar`, el titular es `Message` y el texto del botón, `LinkText`.
 
@@ -151,7 +194,7 @@ Vyzor/Bootstrap, Remix Icons, cuatro KPIs, filtros en fila y tabla con tarjetas
 en móvil. Texto de interfaz y metadatos legibles, sin JSON crudo. Las previews
 escapan los textos; no usan `MarkupString`. Los enlaces aceptados son relativos
 al sitio, anclas o HTTP/HTTPS, sin rutas de red ni esquemas ejecutables.
-Las imágenes deben pertenecer a `SectionCatalog.Media`.
+Las imágenes deben pertenecer a la biblioteca de la propiedad; lo comprueba el servicio.
 
 `Sections.razor.js` solo controla foco, ciclo de Tab, retorno al disparador y
 restauración de desplazamiento del documento. La página abre/cierra los diálogos;
@@ -159,9 +202,8 @@ el JS de Bootstrap no mueve nodos. Escape cierra y descarta el borrador.
 Los avisos usan `Debouncer` de siete segundos y se retiran al abrir otro diálogo
 para no tapar el pie del editor.
 
-El catálogo de medios de demostración expone seis imágenes locales. La página
-`MediaCatalog` evita un enlace roto desde Biblioteca, pero no implementa gestión
-de archivos. La plantilla mock es Aurea; no se consulta `core.Properties`.
+`MediaCatalog` lista la biblioteca de la propiedad. La plantilla del encabezado
+aún dice Aurea; no se consulta `core.Properties.ThemeKey`.
 
 ## Pruebas
 
@@ -178,11 +220,11 @@ tiene record, el viaje editor → JSON → editor no pierde campos, cada tipo
 guarda solo lo suyo, las imágenes salen como referencias sin repetirse, se
 rechazan versiones desconocidas y JSON incompletos, y ningún record lleva precio.
 
-`SectionMockServiceTests` cubre los 12 bloques/22 versiones, 10 publicados,
-ES 100 %/EN 83 %, aislamiento de copias, protección, orden con extremos,
-duplicados únicos, creación y traducciones pendientes, borradores, publicación,
-serialización válida, eliminación, enlaces y validaciones de contenido.
+`CmsSectionServiceSqlTests`, contra SQL Server y sin datos de ejemplo: borrador
+y publicado por separado, conflicto del segundo editor, imágenes solo de la
+biblioteca y referenciadas mientras sigan publicadas, portada protegida y orden
+tras borrar, copias sin publicar con clave propia, y nada escrito sin propiedad
+o sin permiso. Limpian el contenido CMS de la propiedad antes y después.
 
-El recorrido Chromium usa el panel autenticado de una copia temporal de UAT;
-los cambios CMS permanecen en memoria. No escribe en las tablas
-`cms`. Los scripts y capturas temporales quedan fuera de Git.
+`SectionRulesTests`: enlaces seguros y validación de textos y fechas.
+

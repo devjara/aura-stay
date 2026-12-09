@@ -1,8 +1,8 @@
 # AuraStay — Progreso
 
-**Última sesión:** 8 de diciembre de 2026, apartado 77 · CMS pasos 1 a 3 en `feature/cms-design`: el sitio web como módulo contratado (`/admin/modules`). Antes, apartado 76: revisión de Codex, ya en dev `0.2.0-dev.18`.
+**Última sesión:** 8 de diciembre de 2026, apartado 77 · CMS pasos 1 a 4 en `feature/cms-design`: el sitio web como módulo contratado (`/admin/modules`). Antes, apartado 76: revisión de Codex, ya en dev `0.2.0-dev.18`.
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** PR #4 fusionada y desplegada en dev. En `feature/cms-design`: commits `7dc23e9` (diseño, paso 1 y limpieza) y `c5cab9c` (paso 2); paso 3 sin commit. Suite completa: **1641/1641 pruebas**, 0 advertencias (77.7: tipos de bloque). Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
+**Estado al cierre:** PR #4 fusionada y desplegada en dev. En `feature/cms-design`: commits `7dc23e9` (diseño, paso 1 y limpieza) , `c5cab9c` (paso 2), `f8166bc` (paso 3) y paso 4. Suite completa: **1636/1636 pruebas**, 0 advertencias (77.8: CMS sobre SQL Server). Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
 **Dónde empezar:** apartado 77 (CMS) y, para dev, el 76.5 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. El modo offline no tiene pantalla: se rehará con propósito tras un análisis. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
@@ -8296,3 +8296,31 @@ Suite: **1641/1641**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin res
 **Siguiente (paso 4):** servicio del CMS sobre EF con borrador y publicado,
 `BlockReferences` al guardar y publicar, y retirada de `SectionMockService`
 y de los SVG de ejemplo.
+
+### 77.8 Paso 4: el CMS escribe en SQL Server
+
+- **`CmsSectionService`** (*scoped*, un contexto por operación) sustituye a
+  `SectionMockService`, con el mismo contrato para que la pantalla cambiara de
+  fuente sin cambiar de modelo.
+- **Borrador y publicado.** «Guardar como borrador» solo escribe `DraftJson`;
+  publicar copia a `PublishedJson`. El interruptor *Visible* publica el
+  borrador actual o retira el idioma sin borrarlo. En el editor, el interruptor
+  «Publicada» (que no hacía nada) pasó a ser una etiqueta de estado.
+- **Concurrencia.** El `RowVersion` viaja con el idioma; si otro guardó en
+  medio, el segundo recibe un aviso en vez de pisarlo.
+- **Imágenes** solo de `cms.MediaAssets` de la propiedad, servidas en
+  `/cms/media/{id}` sin sesión. `BlockReferences` guarda las del borrador y las
+  de lo publicado. La comprobación salió de `SectionRules` y pasó al servicio.
+- **Sin datos de ejemplo:** salen `SectionMockService`, sus 13 pruebas y los
+  cinco SVG `cms-*.svg`. La pantalla tiene estado vacío propio («Tu sitio aún no
+  tiene secciones») y, sin propiedad en la sesión, un aviso y modo lectura.
+- **JSON con tildes legibles:** el codificador por defecto escribía `\u00ED`.
+- **Pruebas:** `CmsSectionServiceSqlTests` (6, contra SQL Server, limpian el
+  contenido de la propiedad) y `SectionRulesTests` (las dos del mock que
+  probaban reglas reales).
+- No se recorrió en navegador: la app de dev sigue con el binario anterior.
+
+Suite: **1636/1636**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.
+
+**Siguiente (paso 5):** subir, ver y borrar imágenes en la biblioteca, con
+validación por firma, tamaño y dimensiones, y sin borrar las que usa un bloque.

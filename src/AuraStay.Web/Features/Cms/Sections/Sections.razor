@@ -5,6 +5,7 @@
 @inject AuthenticationStateProvider Authentication
 @inject IAuthorizationService Authorization
 @inject IJSRuntime Js
+@inject CmsSectionService Store
 
 <PageTitle>Secciones del sitio web · AuraStay</PageTitle>
 
@@ -14,7 +15,10 @@
         <div class="cms-heading-actions"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Módulos</li><li class="breadcrumb-item">CMS</li><li class="breadcrumb-item active" aria-current="page">Secciones</li></ol></nav><div class="cms-heading-buttons"><a href="/hospitality/properties" class="cms-theme-pill" title="Ver configuración de Propiedad"><i class="ri-layout-masonry-line" aria-hidden="true"></i>Plantilla: <strong>Aurea</strong><i class="ri-arrow-right-up-line" aria-hidden="true"></i></a><a class="btn btn-light border" href="/modulos/cms/medios"><i class="ri-image-2-line" aria-hidden="true"></i>Biblioteca de medios</a><button class="btn btn-primary cms-new-button" type="button" disabled="@(!_canEdit)" @onclick="OpenCreate"><i class="ri-add-line" aria-hidden="true"></i>Nueva sección</button></div></div>
     </div>
 
-    <div class="cms-demo-note"><span><i class="ri-flask-line" aria-hidden="true"></i>Demostración local</span><p>Prueba contenido y publicación sin modificar el sitio público. Los cambios se reinician al recargar esta pantalla.</p></div>
+    @if (!Store.HasProperty)
+    {
+        <div class="cms-demo-note"><span><i class="ri-building-line" aria-hidden="true"></i>Sin propiedad</span><p>@CmsSectionService.NoPropertyMessage</p></div>
+    }
 
     <div class="row g-3 mb-4 cms-kpis">
         <div class="col-6 col-xl-3"><div class="card custom-card"><div class="card-body"><span class="cms-kpi-icon bg-primary-transparent"><i class="ri-checkbox-circle-line" aria-hidden="true"></i></span><div><span>Secciones publicadas</span><strong>@_kpis.Published <small>/ @_kpis.Total visibles</small></strong><p>Al menos un idioma publicado</p></div></div></div></div>
@@ -35,6 +39,10 @@
         @if (_loading)
         {
             <div class="cms-empty" role="status"><span class="spinner-border text-primary"></span><p>Preparando el contenido…</p></div>
+        }
+        else if (_all.Count == 0)
+        {
+            <div class="cms-empty"><span class="cms-empty-icon"><i class="ri-layout-row-line" aria-hidden="true"></i></span><h2>Tu sitio aún no tiene secciones</h2><p>Empieza por la portada de Inicio y agrega las demás cuando las necesites.</p>@if (_canEdit) { <button type="button" class="btn btn-primary" @onclick="OpenCreate"><i class="ri-add-line" aria-hidden="true"></i>Nueva sección</button> }</div>
         }
         else if (Visible.Count == 0)
         {
@@ -71,7 +79,7 @@
 
 @if (_editing is not null)
 {
-    <SectionEditor Draft="_editing" InitialLanguage="@_editorLanguage" CanEdit="_canEdit" Error="@_editorError" OnSave="SaveEditor" OnClose="CloseEditor" />
+    <SectionEditor Draft="_editing" Media="_media" InitialLanguage="@_editorLanguage" CanEdit="_canEdit" Error="@_editorError" OnSave="SaveEditor" OnClose="CloseEditor" />
 }
 @if (_creating)
 {
@@ -93,13 +101,13 @@
 }
 @if (_deleting is not null)
 {
-    <div class="modal-backdrop show cms-backdrop"></div><div class="modal show cms-dialog" id="cms-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="cms-delete-title" tabindex="-1" @onkeydown="DeleteKey"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title" id="cms-delete-title">Eliminar sección</h2><button type="button" class="btn-close" aria-label="Cerrar confirmación" @onclick="CloseDelete"></button></div><div class="modal-body"><span class="cms-confirm-icon bg-danger-transparent"><i class="ri-delete-bin-line" aria-hidden="true"></i></span><p>¿Eliminar <strong>@_deleting.Name</strong> de <strong>@SectionCatalog.PageName(_deleting.PageSlug)</strong>?</p><p class="text-muted">Se quitará el bloque y sus versiones ES/EN de esta demostración. Esta acción no puede deshacerse.</p></div><div class="modal-footer"><button type="button" class="btn btn-light border" @onclick="CloseDelete">Cancelar</button><button type="button" class="btn btn-danger" @onclick="ConfirmDelete">Eliminar sección</button></div></div></div></div>
+    <div class="modal-backdrop show cms-backdrop"></div><div class="modal show cms-dialog" id="cms-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="cms-delete-title" tabindex="-1" @onkeydown="DeleteKey"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title" id="cms-delete-title">Eliminar sección</h2><button type="button" class="btn-close" aria-label="Cerrar confirmación" @onclick="CloseDelete"></button></div><div class="modal-body"><span class="cms-confirm-icon bg-danger-transparent"><i class="ri-delete-bin-line" aria-hidden="true"></i></span><p>¿Eliminar <strong>@_deleting.Name</strong> de <strong>@SectionCatalog.PageName(_deleting.PageSlug)</strong>?</p><p class="text-muted">Se quitará el bloque con todos sus idiomas, también del sitio web. Esta acción no puede deshacerse.</p></div><div class="modal-footer"><button type="button" class="btn btn-light border" @onclick="CloseDelete">Cancelar</button><button type="button" class="btn btn-danger" @onclick="ConfirmDelete">Eliminar sección</button></div></div></div></div>
 }
 
 @code {
-    private readonly SectionMockService _store = new();
     private readonly AuraStay.Web.Common.Ui.Debouncer _dismissal = new(TimeSpan.FromSeconds(7));
     private IReadOnlyList<SectionBlock> _all = [];
+    private IReadOnlyList<MediaChoice> _media = [];
     private SectionKpis _kpis = new(0, 0, 100, 100, DateTime.Now, "Administración");
     private SectionFilter _filter = new();
     private bool _loading = true;
@@ -126,10 +134,10 @@
     protected override async Task OnInitializedAsync()
     {
         var state = await Authentication.GetAuthenticationStateAsync();
-        _canEdit = (await Authorization.AuthorizeAsync(state.User, ModuleAccess.Policy(ModuleAccess.Cms, AccessLevel.Edit))).Succeeded;
+        _canEdit = Store.HasProperty && (await Authorization.AuthorizeAsync(state.User, ModuleAccess.Policy(ModuleAccess.Cms, AccessLevel.Edit))).Succeeded;
         await Reload();
     }
-    private async Task Reload() { _all = await _store.AllAsync(); _kpis = await _store.KpisAsync(); _loading = false; }
+    private async Task Reload() { _all = await Store.AllAsync(); _media = await Store.MediaAsync(); _kpis = CmsSectionService.Kpis(_all); _loading = false; }
     private void SearchChanged(ChangeEventArgs args) => _filter = _filter with { Search = args.Value?.ToString() ?? "" };
     private void PageChanged(ChangeEventArgs args) => _filter = _filter with { Page = args.Value?.ToString() ?? "" };
     private void LanguageChanged(ChangeEventArgs args) => _filter = _filter with { Language = args.Value?.ToString() ?? "es" };
@@ -147,7 +155,7 @@
     private async Task SaveEditor(SectionSaveRequest request)
     {
         if (!_canEdit) return;
-        var result = await _store.SaveAsync(request);
+        var result = await Store.SaveAsync(request);
         if (!result.Ok) { _editorError = result.Message; return; }
         CloseEditor();
         await Reload();
@@ -156,21 +164,21 @@
     private async Task Toggle(Guid id, bool published)
     {
         if (!_canEdit) return;
-        var result = await _store.SetPublishedAsync(id, ActiveLanguage, published);
+        var result = await Store.SetPublishedAsync(id, ActiveLanguage, published);
         if (!result.Ok) _toggleRevisions[id] = _toggleRevisions.GetValueOrDefault(id) + 1;
         await Reload(); ShowToast(result);
     }
-    private async Task Move(Guid id, int direction) { if (!_canEdit) return; var result = await _store.MoveAsync(id, direction); await Reload(); ShowToast(result); }
-    private async Task Duplicate(Guid id) { if (!_canEdit) return; var result = await _store.DuplicateAsync(id); await Reload(); ShowToast(result); }
+    private async Task Move(Guid id, int direction) { if (!_canEdit) return; var result = await Store.MoveAsync(id, direction); await Reload(); ShowToast(result); }
+    private async Task Duplicate(Guid id) { if (!_canEdit) return; var result = await Store.DuplicateAsync(id); await Reload(); ShowToast(result); }
     private void OpenDelete(SectionBlock block) { if (_canEdit && !block.IsProtected) { _toast = null; _deleting = block; } }
     private void CloseDelete() => _deleting = null;
-    private async Task ConfirmDelete() { if (!_canEdit || _deleting is null) return; var result = await _store.DeleteAsync(_deleting.Id); CloseDelete(); await Reload(); ShowToast(result); }
-    private void OpenCreate() { if (!_canEdit) return; _toast = null; _newPage = _filter.Page.Length > 0 ? _filter.Page : "home"; _newKind = "manifesto"; _newName = ""; _newLanguage = ActiveLanguage; _newPublish = false; _createError = null; _creating = true; }
+    private async Task ConfirmDelete() { if (!_canEdit || _deleting is null) return; var result = await Store.DeleteAsync(_deleting.Id); CloseDelete(); await Reload(); ShowToast(result); }
+    private void OpenCreate() { if (!_canEdit) return; _toast = null; _newPage = _filter.Page.Length > 0 ? _filter.Page : "home"; _newKind = _all.Count == 0 ? "hero" : "manifesto"; _newName = ""; _newLanguage = ActiveLanguage; _newPublish = false; _createError = null; _creating = true; }
     private void CloseCreate() => _creating = false;
     private async Task PrepareSection()
     {
         if (!_canEdit) return;
-        var result = await _store.PrepareAsync(new(_newPage, _newKind, _newName, _newLanguage, _newPublish));
+        var result = await Store.PrepareAsync(new(_newPage, _newKind, _newName, _newLanguage, _newPublish));
         if (!result.Ok) { _createError = result.Message; return; }
         _creating = false; _editing = result.Block; _editorLanguage = _newLanguage; _editorError = null;
     }

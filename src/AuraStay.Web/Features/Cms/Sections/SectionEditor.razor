@@ -4,7 +4,7 @@
     <div class="modal show cms-dialog" id="cms-section-editor" role="dialog" aria-modal="true" aria-labelledby="cms-editor-title" tabindex="-1" @onkeydown="HandleKey">
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
             <div class="modal-header">
-                <div><span class="cms-eyebrow">Editor de contenido · Demostración</span><h2 class="modal-title" id="cms-editor-title">@_working.Name</h2><code>@_working.PageSlug · @_working.SectionKey</code></div>
+                <div><span class="cms-eyebrow">Editor de contenido</span><h2 class="modal-title" id="cms-editor-title">@_working.Name</h2><code>@_working.PageSlug · @_working.SectionKey</code></div>
                 <button type="button" class="btn-close" aria-label="Cerrar editor" @onclick="OnClose"></button>
             </div>
             <div class="modal-body cms-editor-body">
@@ -16,7 +16,7 @@
                             <button type="button" class="nav-link @(_language == language ? "active" : "")" aria-pressed="@(_language == language ? "true" : "false")" @onclick="() => SelectLanguage(selectedLanguage)">@(language == "es" ? "Español (ES)" : "Inglés (EN)")</button>
                         }
                     </div>
-                    <div class="form-check form-switch"><input type="checkbox" class="form-check-input" id="cms-editor-published" @bind="Current.IsPublished" disabled="@(!CanEdit)" /><label class="form-check-label" for="cms-editor-published">Publicada en el sitio web</label></div>
+                    <span class="badge @(Current.IsPublished ? "bg-success-transparent" : "bg-warning-transparent")" id="cms-editor-published">@(Current.IsPublished ? "Este idioma está publicado" : "Este idioma aún no se publica")</span>
                 </div>
                 @if (!Current.Content.HasText && _language == "en")
                 {
@@ -47,7 +47,8 @@
                                 @if (_mediaOpen)
                                 {
                                     <div class="cms-media-picker" role="group" aria-label="Seleccionar imagen de fondo">
-                                        @foreach (var media in SectionCatalog.Media) { <button type="button" class="@(Content.ImageUrl == media.Url ? "is-selected" : "")" aria-pressed="@(Content.ImageUrl == media.Url ? "true" : "false")" @onclick="() => SelectMedia(media)"><img src="@media.Url" alt="" /><span>@media.Name</span></button> }
+                                        @if (Media.Count == 0) { <p class="cms-field-help mb-0">Aún no hay imágenes. Súbelas en la <a href="/modulos/cms/medios">Biblioteca de medios</a>.</p> }
+                                        @foreach (var media in Media) { <button type="button" class="@(Content.ImageUrl == media.Url ? "is-selected" : "")" aria-pressed="@(Content.ImageUrl == media.Url ? "true" : "false")" @onclick="() => SelectMedia(media)"><img src="@media.Url" alt="" /><span>@media.Name</span></button> }
                                     </div>
                                 }
                                 <div class="cms-field"><label for="cms-image-alt">Texto alternativo / Alt SEO</label><input id="cms-image-alt" class="form-control" maxlength="160" @bind="Content.ImageAlt" @bind:event="oninput" /><small>Describe la imagen para personas que usan lectores de pantalla.</small></div>
@@ -66,7 +67,7 @@
                                         <div class="cms-field"><label for="@($"cms-item-description-{index}")">@(IsFaq ? "Respuesta" : "Descripción corta")</label><textarea id="@($"cms-item-description-{index}")" class="form-control form-control-sm" rows="2" maxlength="400" @bind="item.Description" @bind:event="oninput"></textarea></div>
                                         @if (!IsFaq)
                                         {
-                                            <div class="row g-2"><div class="col-sm-6 cms-field"><label for="@($"cms-item-image-{index}")">Imagen opcional</label><select id="@($"cms-item-image-{index}")" class="form-select form-select-sm" @bind="item.ImageUrl"><option value="">Sin imagen</option>@foreach (var media in SectionCatalog.Media) { <option value="@media.Url">@media.Name</option> }</select></div><div class="col-sm-6 cms-field"><label for="@($"cms-item-link-{index}")">Enlace opcional</label><input id="@($"cms-item-link-{index}")" class="form-control form-control-sm" maxlength="500" @bind="item.Link" @bind:event="oninput" /></div></div>
+                                            <div class="row g-2"><div class="col-sm-6 cms-field"><label for="@($"cms-item-image-{index}")">Imagen opcional</label><select id="@($"cms-item-image-{index}")" class="form-select form-select-sm" @bind="item.ImageUrl"><option value="">Sin imagen</option>@foreach (var media in Media) { <option value="@media.Url">@media.Name</option> }</select></div><div class="col-sm-6 cms-field"><label for="@($"cms-item-link-{index}")">Enlace opcional</label><input id="@($"cms-item-link-{index}")" class="form-control form-control-sm" maxlength="500" @bind="item.Link" @bind:event="oninput" /></div></div>
                                         }
                                     </div>
                                 }
@@ -90,13 +91,14 @@
                     </div>
                 </div>
             </div>
-            <div class="modal-footer"><span class="cms-editor-save-note">Cambios locales · no modifican el sitio público</span><button type="button" class="btn btn-light border" @onclick="OnClose">Cancelar</button><button type="button" class="btn btn-outline-primary" disabled="@(!CanEdit)" @onclick="() => Save(false)">Guardar como borrador</button><button type="button" class="btn btn-primary" disabled="@(!CanEdit)" @onclick="() => Save(true)"><i class="ri-check-line" aria-hidden="true"></i>Guardar y publicar</button></div>
+            <div class="modal-footer"><span class="cms-editor-save-note">El borrador no cambia el sitio; publicar sí</span><button type="button" class="btn btn-light border" @onclick="OnClose">Cancelar</button><button type="button" class="btn btn-outline-primary" disabled="@(!CanEdit)" @onclick="() => Save(false)">Guardar como borrador</button><button type="button" class="btn btn-primary" disabled="@(!CanEdit)" @onclick="() => Save(true)"><i class="ri-check-line" aria-hidden="true"></i>Guardar y publicar</button></div>
         </div></div>
     </div>
 }
 
 @code {
     [Parameter, EditorRequired] public SectionBlock Draft { get; set; } = null!;
+    [Parameter] public IReadOnlyList<MediaChoice> Media { get; set; } = [];
     [Parameter] public string InitialLanguage { get; set; } = "es";
     [Parameter] public bool CanEdit { get; set; }
     [Parameter] public string? Error { get; set; }
@@ -143,7 +145,7 @@
         _customLink = choice == "custom";
         if (!_customLink) Content.Link = choice;
     }
-    private void SelectMedia(MediaChoice media) { Content.ImageUrl = media.Url; if (Content.ImageAlt.Length == 0) Content.ImageAlt = media.Alt; _mediaOpen = false; }
+    private void SelectMedia(MediaChoice media) { Content.ImageUrl = media.Url; _mediaOpen = false; }
     private void ClearImage() { Content.ImageUrl = ""; Content.ImageAlt = ""; }
     private void MoveItem(int index, int direction)
     {

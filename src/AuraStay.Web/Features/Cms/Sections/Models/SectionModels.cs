@@ -4,7 +4,8 @@ namespace AuraStay.Web.Features.Cms.Sections.Models;
 
 public sealed record SectionPage(string Slug, string Name);
 public sealed record SectionKind(string Key, string Name, string Description, string Icon);
-public sealed record MediaChoice(string Id, string Name, string Url, string Alt, string Size);
+/// <summary>Una imagen de la biblioteca de la propiedad, lista para elegir en el editor.</summary>
+public sealed record MediaChoice(Guid Id, string Name, string Url, string Size);
 
 public static class SectionCatalog
 {
@@ -22,16 +23,6 @@ public static class SectionCatalog
         new("faq", "Preguntas frecuentes", "Preguntas y respuestas ordenables.", "ri-question-answer-line"),
         new("announcement_bar", "Franja de temporada", "Un aviso con vigencia y enlace opcionales.", "ri-megaphone-line"),
         new("cta", "Cierre CTA", "Imagen y botón para invitar a reservar o contactar.", "ri-cursor-line")
-    ];
-
-    public static readonly IReadOnlyList<MediaChoice> Media =
-    [
-        new("resort", "Alojamiento entre naturaleza", "/assets/images/aurastay/auth-resort.webp", "Vista del alojamiento y sus áreas exteriores", "WebP · 1600 × 1000"),
-        new("suite", "Unidad con terraza", "/assets/images/aurastay/cms-suite.svg", "Ilustración de una unidad con terraza privada", "SVG · 1200 × 720"),
-        new("dining", "Mesa de temporada", "/assets/images/aurastay/cms-dining.svg", "Ilustración de una mesa preparada para dos personas", "SVG · 1200 × 720"),
-        new("experience", "Naturaleza y descanso", "/assets/images/aurastay/cms-experience.svg", "Ilustración de un paisaje con sendero y montañas", "SVG · 1200 × 720"),
-        new("concierge", "Atención a tu llegada", "/assets/images/aurastay/cms-concierge.svg", "Ilustración de un espacio de bienvenida", "SVG · 1200 × 720"),
-        new("season", "Una pausa frente al agua", "/assets/images/aurastay/cms-season.svg", "Ilustración de una terraza junto al agua al atardecer", "SVG · 1200 × 720")
     ];
 
     public static SectionKind Kind(string key) => Kinds.FirstOrDefault(k => key == k.Key || key.StartsWith(k.Key + "_", StringComparison.Ordinal)) ?? Kinds[1];
@@ -80,8 +71,11 @@ public sealed class SectionTranslation
     public string LanguageCode { get; set; } = "es";
     public SectionContent Content { get; set; } = new();
     public bool IsPublished { get; set; }
-    public string ContentJson => JsonSerializer.Serialize(Content, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
-    public SectionTranslation Copy() => new() { LanguageCode = LanguageCode, Content = Content.Copy(), IsPublished = IsPublished };
+
+    /// <summary>El <c>RowVersion</c> leído de la base; <c>null</c> si este idioma aún no existe allí.</summary>
+    public byte[]? Version { get; set; }
+
+    public SectionTranslation Copy() => new() { LanguageCode = LanguageCode, Content = Content.Copy(), IsPublished = IsPublished, Version = Version };
 }
 
 public sealed class SectionBlock
@@ -140,9 +134,6 @@ public static class SectionRules
             errors.Add("El botón admite 40 caracteres y el texto alternativo 160.");
         if (!IsSafeLink(content.Link) || content.Items.Any(i => !IsSafeLink(i.Link)))
             errors.Add("Usa un enlace interno, un ancla o una URL http/https válida.");
-        if (content.ImageUrl.Length > 0 && !SectionCatalog.Media.Any(m => m.Url == content.ImageUrl)
-            || content.Items.Any(i => i.ImageUrl.Length > 0 && !SectionCatalog.Media.Any(m => m.Url == i.ImageUrl)))
-            errors.Add("Elige imágenes de la biblioteca disponible.");
         if (content.StartsOn is { } start && content.EndsOn is { } end && end < start)
             errors.Add("La vigencia final debe ser igual o posterior a la inicial.");
         if (content.Items.Count > 8 || content.Items.Any(i => i.Label.Length > 40 || i.Title.Length > 100 || i.Description.Length > 400))

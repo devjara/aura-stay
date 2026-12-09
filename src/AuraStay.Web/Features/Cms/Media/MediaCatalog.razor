@@ -1,9 +1,29 @@
 @page "/modulos/cms/medios"
 @page "/cms/media"
 @attribute [Authorize(Policy = "module:cms:view")]
+@inject CmsSectionService Store
 
 <PageTitle>Biblioteca de medios · AuraStay</PageTitle>
 <div class="cms-sections">
-    <div class="cms-page-heading mb-4"><div><span class="cms-eyebrow">CMS · CATÁLOGO DE DEMOSTRACIÓN</span><h1 class="page-title">Biblioteca de medios</h1><p>Seis imágenes locales disponibles para probar el contenido de tus secciones.</p></div><a class="btn btn-light border" href="/modulos/cms/secciones"><i class="ri-arrow-left-line" aria-hidden="true"></i>Volver a Secciones</a></div>
-    <div class="card custom-card"><div class="card-body"><p class="text-muted">Selecciona estas imágenes desde el editor de una sección. La carga y gestión de archivos se conectarán en una próxima entrega.</p><div class="cms-media-library">@foreach (var media in SectionCatalog.Media) { <figure><img src="@media.Url" alt="@media.Alt" /><figcaption><strong>@media.Name</strong><span>@media.Size</span></figcaption></figure> }</div></div></div>
+    <div class="cms-page-heading mb-4"><div><span class="cms-eyebrow">CMS · BIBLIOTECA</span><h1 class="page-title">Biblioteca de medios</h1><p>Las imágenes que puedes usar en las secciones de tu sitio web.</p></div><a class="btn btn-light border" href="/modulos/cms/secciones"><i class="ri-arrow-left-line" aria-hidden="true"></i>Volver a Secciones</a></div>
+    <div class="card custom-card"><div class="card-body">
+        @if (_media is null)
+        {
+            <div class="cms-empty" role="status"><span class="spinner-border text-primary"></span><p>Cargando imágenes…</p></div>
+        }
+        else if (_media.Count == 0)
+        {
+            <div class="cms-empty"><span class="cms-empty-icon"><i class="ri-image-2-line" aria-hidden="true"></i></span><h2>Aún no hay imágenes</h2><p>La carga de imágenes llega en la siguiente entrega.</p></div>
+        }
+        else
+        {
+            <div class="cms-media-library">@foreach (var media in _media) { <figure @key="media.Id"><img src="@media.Url" alt="" loading="lazy" /><figcaption><strong>@media.Name</strong><span>@media.Size</span></figcaption></figure> }</div>
+        }
+    </div></div>
 </div>
+
+@code {
+    private IReadOnlyList<MediaChoice>? _media;
+
+    protected override async Task OnInitializedAsync() => _media = await Store.MediaAsync();
+}
