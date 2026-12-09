@@ -1,8 +1,8 @@
 # CMS · secciones del sitio web
 
 Editor estructurado de textos, imágenes, tarjetas, preguntas frecuentes y avisos
-por idioma. Esta V1 funciona con datos de demostración en memoria; no escribe
-`cms.CmsSections` ni publica cambios en el sitio público. Recargar o abandonar
+por idioma. Esta V1 funciona con datos de demostración en memoria; todavía no escribe
+las tablas `cms` (ya creadas, ver `staydatabase.md` §3) ni publica cambios en el sitio público. Recargar o abandonar
 la pantalla reinicia el catálogo. La autenticación sigue siendo la del panel.
 
 ## Rutas y acceso

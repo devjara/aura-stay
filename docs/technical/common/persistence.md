@@ -33,10 +33,10 @@ UserLogins y UserTokens.
 
 core
 
-#### `AppDbContext.CmsSections`
+#### `AppDbContext.CmsPages`
 
 
-cms
+cms. Las páginas filtran por propiedad como todo lo demás. Bloques, contenidos y referencias no tienen `PropertyId`: filtran **a través de su página** (`x.Page!.PropertyId`, `x.Block!.Page!.PropertyId`…). Sin ese filtro EF avisa (10622) de que un hijo podría verse sin su página, y una consulta directa a `CmsBlockContents` leería contenido de otra propiedad.
 
 #### `AppDbContext.ResortActivities`
 
@@ -480,7 +480,13 @@ El corte suma por turno: es la consulta que más se repite del monitor.
 
 ### [`Common/Persistence/Configurations/ModuleConfigurations.cs`](../../../src/AuraStay.Web/Common/Persistence/Configurations/ModuleConfigurations.cs)
 
-#### `CmsSectionConfiguration`
+#### `CmsBlockContentConfiguration`
+
+`RowVersion` para que dos editores del mismo bloque no se pisen: el segundo recibe `DbUpdateConcurrencyException`. `PublishedJson` admite `NULL` (nunca publicado), pero si tiene algo debe ser JSON.
+
+#### `CmsBlockReferenceConfiguration`
+
+El índice `(RefKind, RefId)` responde «dónde se usa» esta imagen o unidad sin recorrer los JSON.
 
 #### `ResortActivityConfiguration`
 
@@ -1068,7 +1074,7 @@ Se sella al escribir y no se deduce por la fecha: `PaidAtUtc` la puede elegir qu
 
 ### [`Common/Persistence/Entities/ModuleEntities.cs`](../../../src/AuraStay.Web/Common/Persistence/Entities/ModuleEntities.cs)
 
-#### `CmsSection`
+#### `CmsPage`
 
 
 Entidades de los esquemas de módulo: `cms`, `events`, `restaurant` y

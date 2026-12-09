@@ -46,7 +46,7 @@ profundas impiden que cancelar o editar modifique el catálogo accidentalmente.
 Decidido el 8 de diciembre de 2026, antes de conectar el CMS a la base. Las
 tablas están en [`staydatabase.md`](../../../staydatabase.md#3-esquema-cms-contenido-web-y-medios):
 `cms.Pages`, `cms.Blocks`, `cms.BlockContents`, `cms.BlockReferences` y
-`cms.MediaAssets`. Sustituyen a `cms.CmsSections`, que nunca se escribió.
+`cms.MediaAssets`. Las crea la migración `CmsContentModel`, que retiró `cms.CmsSections` (nunca se escribió).
 
 ### El problema: N diseños
 
@@ -125,11 +125,19 @@ de archivos. La plantilla mock es Aurea; no se consulta `core.Properties`.
 
 ## Pruebas
 
+`CmsContentModelSqlTests` prueba el esquema nuevo contra SQL Server, con una
+página y un bloque por prueba y sin datos de ejemplo:
+
+- la base rechaza un borrador que no es JSON y un SVG en la biblioteca;
+- `RowVersion` da conflicto al segundo editor;
+- otra propiedad no ve páginas, bloques, contenidos ni referencias;
+- borrar la página arrastra todo lo suyo.
+
 `SectionMockServiceTests` cubre los 12 bloques/22 versiones, 10 publicados,
 ES 100 %/EN 83 %, aislamiento de copias, protección, orden con extremos,
 duplicados únicos, creación y traducciones pendientes, borradores, publicación,
 serialización válida, eliminación, enlaces y validaciones de contenido.
 
 El recorrido Chromium usa el panel autenticado de una copia temporal de UAT;
-los cambios CMS permanecen en memoria. No modifica `cms.CmsSections` ni
-`cms.MediaAssets`. Los scripts y capturas temporales quedan fuera de Git.
+los cambios CMS permanecen en memoria. No escribe en las tablas
+`cms`. Los scripts y capturas temporales quedan fuera de Git.

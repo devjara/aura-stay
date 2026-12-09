@@ -4,23 +4,19 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace AuraStay.Web.Common.Persistence.Configurations;
 
-public sealed class CmsSectionConfiguration : IEntityTypeConfiguration<CmsSection>
+public sealed class CmsPageConfiguration : IEntityTypeConfiguration<CmsPage>
 {
-    public void Configure(EntityTypeBuilder<CmsSection> b)
+    public void Configure(EntityTypeBuilder<CmsPage> b)
     {
+        b.ToTable("Pages", "cms");
+
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
 
-        b.Property(x => x.PageSlug).HasMaxLength(80).IsRequired();
-        b.Property(x => x.SectionKey).HasMaxLength(80).IsRequired();
-        b.Property(x => x.LanguageCode).HasMaxLength(2).IsFixedLength().IsRequired();
-        b.Property(x => x.ContentJson).HasColumnType("nvarchar(max)").IsRequired();
+        b.Property(x => x.PageKey).HasMaxLength(80).IsRequired();
         b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
 
-        b.HasIndex(x => new { x.PropertyId, x.PageSlug, x.SectionKey, x.LanguageCode }).IsUnique();
-
-        b.ToTable("CmsSections", "cms", t =>
-            t.HasCheckConstraint("CK_CmsSections_Json", "ISJSON([ContentJson]) = 1"));
+        b.HasIndex(x => new { x.PropertyId, x.PageKey }).IsUnique();
 
         b.HasOne<Property>()
             .WithMany()
@@ -29,18 +25,98 @@ public sealed class CmsSectionConfiguration : IEntityTypeConfiguration<CmsSectio
     }
 }
 
+public sealed class CmsBlockConfiguration : IEntityTypeConfiguration<CmsBlock>
+{
+    public void Configure(EntityTypeBuilder<CmsBlock> b)
+    {
+        b.ToTable("Blocks", "cms");
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.BlockKey).HasMaxLength(80).IsRequired();
+        b.Property(x => x.BlockType).HasMaxLength(60).IsRequired();
+        b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
+
+        b.HasIndex(x => new { x.PageId, x.BlockKey }).IsUnique();
+
+        b.HasOne(x => x.Page)
+            .WithMany(x => x.Blocks)
+            .HasForeignKey(x => x.PageId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class CmsBlockContentConfiguration : IEntityTypeConfiguration<CmsBlockContent>
+{
+    public void Configure(EntityTypeBuilder<CmsBlockContent> b)
+    {
+        b.ToTable("BlockContents", "cms", t =>
+        {
+            t.HasCheckConstraint("CK_BlockContents_Draft", "ISJSON([DraftJson]) = 1");
+            t.HasCheckConstraint("CK_BlockContents_Published", "[PublishedJson] IS NULL OR ISJSON([PublishedJson]) = 1");
+            t.HasCheckConstraint("CK_BlockContents_Schema", "[SchemaVersion] >= 1");
+        });
+
+        b.HasKey(x => new { x.BlockId, x.LanguageCode });
+
+        b.Property(x => x.LanguageCode).HasMaxLength(2).IsFixedLength();
+        b.Property(x => x.DraftJson).HasColumnType("nvarchar(max)").IsRequired();
+        b.Property(x => x.PublishedJson).HasColumnType("nvarchar(max)");
+        b.Property(x => x.PublishedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
+        b.Property(x => x.RowVersion).IsRowVersion();
+
+        b.HasOne(x => x.Block)
+            .WithMany(x => x.Contents)
+            .HasForeignKey(x => x.BlockId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        b.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.UpdatedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class CmsBlockReferenceConfiguration : IEntityTypeConfiguration<CmsBlockReference>
+{
+    public void Configure(EntityTypeBuilder<CmsBlockReference> b)
+    {
+        b.ToTable("BlockReferences", "cms", t =>
+            t.HasCheckConstraint("CK_BlockReferences_Kind", "[RefKind] IN ('media', 'unit', 'addon')"));
+
+        b.HasKey(x => new { x.BlockId, x.LanguageCode, x.RefKind, x.RefId });
+
+        b.Property(x => x.LanguageCode).HasMaxLength(2).IsFixedLength();
+        b.Property(x => x.RefKind).HasMaxLength(20);
+
+        b.HasIndex(x => new { x.RefKind, x.RefId });
+
+        b.HasOne(x => x.Content)
+            .WithMany(x => x.References)
+            .HasForeignKey(x => new { x.BlockId, x.LanguageCode })
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 public sealed class MediaAssetConfiguration : IEntityTypeConfiguration<MediaAsset>
 {
     public void Configure(EntityTypeBuilder<MediaAsset> b)
     {
-        b.ToTable("MediaAssets", "cms");
+        b.ToTable("MediaAssets", "cms", t =>
+        {
+            t.HasCheckConstraint("CK_MediaAssets_Size", "[SizeBytes] > 0 AND [SizeBytes] <= 4194304");
+            t.HasCheckConstraint("CK_MediaAssets_ContentType", "[ContentType] IN ('image/png', 'image/jpeg', 'image/webp')");
+            t.HasCheckConstraint("CK_MediaAssets_Dimensions", "[Width] > 0 AND [Height] > 0");
+        });
 
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
 
         b.Property(x => x.FileName).HasMaxLength(200).IsRequired();
-        b.Property(x => x.Url).HasMaxLength(500).IsRequired();
-        b.Property(x => x.MimeType).HasMaxLength(60).IsRequired();
+        b.Property(x => x.ContentType).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Content).HasColumnType("varbinary(max)").IsRequired();
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
 
         b.HasIndex(x => new { x.PropertyId, x.CreatedAtUtc });

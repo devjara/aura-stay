@@ -1,8 +1,8 @@
 # AuraStay — Progreso
 
-**Última sesión:** 8 de diciembre de 2026, apartado 77 · CMS paso 1 en `feature/cms-design`: el sitio web como módulo contratado (`/admin/modules`). Antes, apartado 76: revisión de Codex, ya en dev `0.2.0-dev.18`.
+**Última sesión:** 8 de diciembre de 2026, apartado 77 · CMS pasos 1 y 2 en `feature/cms-design`: el sitio web como módulo contratado (`/admin/modules`). Antes, apartado 76: revisión de Codex, ya en dev `0.2.0-dev.18`.
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** PR #4 fusionada y desplegada en dev. En `feature/cms-design`, sin commit: diseño del CMS del usuario y paso 1. Suite completa: **1626/1626 pruebas**, 0 advertencias (mocks sin uso retirados y PIN cubierto, 77.5). Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
+**Estado al cierre:** PR #4 fusionada y desplegada en dev. En `feature/cms-design`: commit `7dc23e9` (diseño, paso 1 y limpieza) y paso 2 sin commit. Suite completa: **1631/1631 pruebas**, 0 advertencias (77.6: migración `CmsContentModel`). Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
 **Dónde empezar:** apartado 77 (CMS) y, para dev, el 76.5 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. El modo offline no tiene pantalla: se rehará con propósito tras un análisis. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
@@ -8246,3 +8246,31 @@ binario, que retira `cms.CmsSections`.
   una estancia cada una.
 
 Suite: **1626/1626**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.
+
+### 77.6 Paso 2: migración `CmsContentModel`
+
+Commit previo `7dc23e9` con el diseño, el paso 1 y la limpieza.
+
+- **Tablas nuevas:** `cms.Pages`, `cms.Blocks`, `cms.BlockContents` (borrador y
+  publicado en JSON, `SchemaVersion`, `RowVersion`) y `cms.BlockReferences`,
+  según `staydatabase.md` §3.
+- **`cms.MediaAssets` pasa a guardar la imagen:** sale `Url`/`MimeType`, entra
+  `Content` (`varbinary`), `ContentType` (png, jpeg o webp, sin SVG), tamaño
+  hasta 4 MB, ancho y alto.
+- **Sale `cms.CmsSections`**, que nunca se escribió.
+- Antes de generarla se comprobó que `AuraStay` y `AuraStay_UAT` tienen 0
+  filas en `CmsSections` y `MediaAssets`, así que la migración no pierde nada ni
+  choca con las restricciones nuevas.
+- **Filtro por propiedad también en los hijos**, a través de su página. EF
+  avisaba (10622) y, sin él, una consulta directa a `CmsBlockContents` vería
+  otra propiedad.
+- **Sin datos de ejemplo:** la semilla no crea páginas ni imágenes.
+  `CmsContentModelSqlTests`, 5 pruebas con una página y un bloque cada una.
+- La migración se generó con `--configuration Release` porque la app de dev
+  tenía bloqueado `bin/Debug`. La pantalla del CMS sigue en memoria hasta el paso 4.
+
+Suite: **1631/1631**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.
+
+**Siguiente (paso 3):** separar `SectionContent` en records por tipo de bloque
+con versión; luego el paso 4 conecta el servicio a estas tablas y retira
+`SectionMockService` y los SVG de ejemplo.

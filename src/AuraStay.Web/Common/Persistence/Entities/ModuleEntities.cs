@@ -3,37 +3,97 @@ using AuraStay.Web.Common.Domain;
 namespace AuraStay.Web.Common.Persistence.Entities;
 
 
-/// <summary>Bloque de contenido de una página pública, por idioma.</summary>
-public class CmsSection
+/// <summary>Una página del sitio público de una propiedad.</summary>
+public class CmsPage
 {
     public Guid Id { get; set; }
     public Guid PropertyId { get; set; }
 
-    /// <summary><c>home</c>, <c>suites</c>, <c>dining</c>, <c>romance</c>.</summary>
-    public string PageSlug { get; set; } = "";
-
-    /// <summary><c>hero</c>, <c>manifesto</c>, <c>offers</c>.</summary>
-    public string SectionKey { get; set; } = "";
-
-    public string LanguageCode { get; set; } = "es";
-
-    /// <summary>Contenido flexible del bloque. Validado con <c>ISJSON</c> en BD.</summary>
-    public string ContentJson { get; set; } = "{}";
+    /// <summary><c>home</c>, <c>suites</c>, <c>dining</c>, <c>romance</c>, <c>events</c>.</summary>
+    public string PageKey { get; set; } = "";
 
     public int SortOrder { get; set; }
-    public bool IsPublished { get; set; }
+    public bool IsVisible { get; set; } = true;
     public DateTime UpdatedAtUtc { get; set; }
+
+    public List<CmsBlock> Blocks { get; set; } = [];
 }
 
-/// <summary>Biblioteca de imágenes y PDFs de la propiedad.</summary>
+/// <summary>Un bloque de una página: la estructura, compartida por todos los idiomas.</summary>
+public class CmsBlock
+{
+    public Guid Id { get; set; }
+    public Guid PageId { get; set; }
+
+    /// <summary>Clave estable dentro de la página: <c>hero</c>, <c>faq</c>, <c>offers-2</c>.</summary>
+    public string BlockKey { get; set; } = "";
+
+    /// <summary>Tipo del catálogo de bloques de C#: <c>hero</c>, <c>gallery</c>, <c>faq</c>.</summary>
+    public string BlockType { get; set; } = "";
+
+    public int SortOrder { get; set; }
+    public bool IsVisible { get; set; } = true;
+
+    /// <summary>No se puede eliminar, como la portada <c>home · hero</c>.</summary>
+    public bool IsRequired { get; set; }
+
+    public DateTime UpdatedAtUtc { get; set; }
+
+    public CmsPage? Page { get; set; }
+    public List<CmsBlockContent> Contents { get; set; } = [];
+}
+
+/// <summary>El contenido de un bloque en un idioma, con borrador y publicado.</summary>
+public class CmsBlockContent
+{
+    public Guid BlockId { get; set; }
+    public string LanguageCode { get; set; } = "es";
+
+    /// <summary>Versión del record del tipo de bloque con que se escribió el JSON.</summary>
+    public int SchemaVersion { get; set; } = 1;
+
+    public string DraftJson { get; set; } = "{}";
+
+    /// <summary>Lo que ve el público; <c>null</c> si nunca se publicó en este idioma.</summary>
+    public string? PublishedJson { get; set; }
+
+    public DateTime? PublishedAtUtc { get; set; }
+    public DateTime UpdatedAtUtc { get; set; }
+    public Guid? UpdatedByUserId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+
+    public CmsBlock? Block { get; set; }
+    public List<CmsBlockReference> References { get; set; } = [];
+}
+
+/// <summary>Una imagen, unidad o servicio que usa un bloque en un idioma.</summary>
+public class CmsBlockReference
+{
+    public Guid BlockId { get; set; }
+    public string LanguageCode { get; set; } = "es";
+
+    /// <summary><c>media</c>, <c>unit</c> o <c>addon</c>.</summary>
+    public string RefKind { get; set; } = "";
+
+    public Guid RefId { get; set; }
+
+    public CmsBlockContent? Content { get; set; }
+}
+
+/// <summary>Una imagen de la biblioteca del sitio, guardada en la base.</summary>
 public class MediaAsset
 {
     public Guid Id { get; set; }
     public Guid PropertyId { get; set; }
     public string FileName { get; set; } = "";
-    public string Url { get; set; } = "";
-    public string MimeType { get; set; } = "";
-    public long SizeBytes { get; set; }
+
+    /// <summary><c>image/png</c>, <c>image/jpeg</c> o <c>image/webp</c>, por la firma del archivo.</summary>
+    public string ContentType { get; set; } = "";
+
+    public byte[] Content { get; set; } = [];
+    public int SizeBytes { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
     public Guid? UploadedByUserId { get; set; }
     public DateTime CreatedAtUtc { get; set; }
 }

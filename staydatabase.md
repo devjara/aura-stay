@@ -482,9 +482,10 @@ La baja **no se aplica si la última pasada falló** (`LastSyncStatus = 'error'`
 
 ## 3. Esquema `cms` (Contenido Web y Medios)
 
-> **Modelo decidido el 8 de diciembre de 2026, todavía sin migración.**
-> Sustituye a `cms.CmsSections`, que existe en la base pero nunca se escribió:
-> el CMS V1 funciona con datos de demostración en memoria. El porqué está en
+> **Modelo decidido el 8 de diciembre de 2026; migración `CmsContentModel`.**
+> Sustituyó a `cms.CmsSections`, que nunca se escribió. El CMS V1 aún
+> funciona en memoria hasta que el servicio se conecte a estas tablas. El
+> porqué está en
 > [notas técnicas del CMS](docs/technical/modules/cms.md#modelo-de-datos-del-sitio).
 
 **Tres piezas, cada una en su sitio:**
