@@ -4131,3 +4131,9 @@ Detalle en `aurastayprogress.md`, apartados 77 a 77.11.
   `DEV_CLOUDINARY_URL` y `UAT_CLOUDINARY_URL` en GitHub antes de fusionar.
 - **En navegador:** secciones, biblioteca, marca y objetos perdidos con la app
   levantada sobre esta rama.
+
+### Pendiente (9 de diciembre de 2026)
+
+La PR #5 sigue abierta hasta probarla con las credenciales de Cloudinary. El
+orden está en `aurastayprogress.md`, apartado 77.12. **Para frontend no hay
+nada que hacer todavía**: las reglas de arriba aplican desde que se fusione.

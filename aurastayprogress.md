@@ -8386,3 +8386,31 @@ Suite: **1651/1651**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin res
   en la pantalla, los tres estados de `Photo`).
 
 Suite: **1651/1651**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.
+
+### 77.12 Pendiente para el 9 de diciembre de 2026
+
+La PR #5 queda abierta, **sin fusionar**, a la espera de las credenciales de
+Cloudinary, que el usuario dará el 9 de diciembre. En orden:
+
+1. **Credenciales.** Formato `cloudinary://<api_key>:<api_secret>@<cloud_name>`:
+   - local: `dotnet user-secrets set "Cloudinary:Url" "…" --project src/AuraStay.Web`;
+   - GitHub: secretos `DEV_CLOUDINARY_URL` y `UAT_CLOUDINARY_URL`;
+   - producción (IIS): `Cloudinary__Url` y `Cloudinary__Folder` en el grupo de aplicaciones.
+2. **Probar contra Cloudinary real**, con la app levantada sobre la rama:
+   - biblioteca del CMS: subir, ver en el editor y en `/cms/media/{id}`, y
+     borrar (y que desaparezca de Cloudinary);
+   - marca: logos, monocromo y portada; el QR con el logo dentro;
+   - objetos perdidos: foto nueva, cambiarla y quitarla; comprobar que el
+     enlace privado deja de abrir pasados diez minutos;
+   - `ImageBackfillService`: que suba los logos y fotos que ya había en las
+     bases locales y deje `Content`/`Data` en `NULL`.
+3. **Recorrido en navegador** de secciones (borrador, publicar, conflicto entre
+   dos pestañas), biblioteca, Apariencia y objetos perdidos.
+4. **Fusionar la PR #5** (squash) y, ya desplegada, activar el sitio web en
+   `/admin/modules` para la propiedad que lo use.
+
+Más adelante, fuera de esta PR:
+
+- una migración que borre `core.PropertyLogos.Content` y
+  `ops.LostItemPhotos.Data` cuando estén vacías en todos los ambientes;
+- el sitio público que lee lo publicado.
