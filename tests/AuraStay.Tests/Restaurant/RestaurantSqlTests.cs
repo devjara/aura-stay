@@ -2,7 +2,7 @@ using System.Security.Claims;
 using AuraStay.Tests.Support.Database;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
-using AuraStay.Web.Common.Persistence.Seed;
+using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using AuraStay.Web.Features.Restaurant.Menus.Models;

@@ -43,7 +43,5 @@ public sealed record RecentPropertyStay(string Code, string Guest, string Unit, 
 public static class PropertyOptions
 {
     public static readonly string[] Categories = ["Electrónica", "Documentos / Valor", "Ropa y Accesorios", "Joyería", "Otros"];
-    public static readonly string[] Units = ["Suite Aura", "Habitación 204", "Cabaña Brisa", "Villa Palma", "Loft Marea"];
     public static readonly string[] Areas = ["Beach Club", "Alberca Principal", "Restaurante", "Lobby", "Spa", "Estacionamiento"];
-    public static readonly string[] Photos = [PropertyPhoto.Mock(0), PropertyPhoto.Mock(1), PropertyPhoto.Mock(2)];
 }

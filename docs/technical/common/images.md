@@ -90,8 +90,7 @@ resultado cinco minutos.
 
 Al arrancar sube a Cloudinary los logos y las fotos que aún tienen bytes, de
 20 en 20, y pone a `null` la columna de bytes. Si se corta, sigue en el próximo
-arranque: solo toca filas con bytes y sin `PublicId`. `--seed` sigue escribiendo
-las fotos de ejemplo en la base, y este servicio las sube en el siguiente arranque.
+arranque: solo toca filas con bytes y sin `PublicId`.
 
 Mientras tanto, las rutas `/branding/…` y `/luggage/lost-property/photo/…`
 sirven los bytes de la base. Las columnas `Content` y `Data` se podrán borrar

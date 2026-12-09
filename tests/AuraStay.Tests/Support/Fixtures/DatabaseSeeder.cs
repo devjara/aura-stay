@@ -20,7 +20,12 @@ using MLuggage = AuraStay.Web.Features.Luggage.Storage.Models;
 using MBook = AuraStay.Web.Features.Hospitality.Bookings.Models;
 using MRate = AuraStay.Web.Features.Hospitality.RateRules.Models;
 
-namespace AuraStay.Web.Common.Persistence.Seed;
+using AuraStay.Web.Common.Persistence;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Domain = AuraStay.Web.Common.Domain;
+
+namespace AuraStay.Tests.Support.Fixtures;
 
 /// <summary>
 /// Siembra la base de desarrollo con los mismos datos que hoy viven en los

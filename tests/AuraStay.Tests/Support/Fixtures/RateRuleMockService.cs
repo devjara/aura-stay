@@ -2,7 +2,9 @@ using AuraStay.Web.Features.Hospitality.Bookings.Models;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
 using AuraStay.Web.Features.Hospitality.RateRules.Models;
 
-namespace AuraStay.Web.Features.Hospitality.RateRules.Services;
+using AuraStay.Web.Features.Hospitality.RateRules.Services;
+
+namespace AuraStay.Tests.Support.Fixtures;
 
 /// <summary>
 /// Generador de la semilla de reglas de tarifa, y su almacén en memoria.

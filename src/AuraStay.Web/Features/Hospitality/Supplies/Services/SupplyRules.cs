@@ -6,8 +6,7 @@ using AuraStay.Web.Features.Hospitality.Supplies.Models;
 namespace AuraStay.Web.Features.Hospitality.Supplies.Services;
 
 /// <summary>
-/// Las reglas del almacén, compartidas por <see cref="SupplyMockService"/> y
-/// <see cref="SupplyService"/>.
+/// Las reglas del almacén que aplica <see cref="SupplyService"/>.
 /// </summary>
 public static partial class SupplyRules
 {

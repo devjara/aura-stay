@@ -1,3 +1,4 @@
+using AuraStay.Tests.Support.Fixtures;
 using System.Reflection;
 using AuraStay.Web.Features.Hospitality.Bookings;
 using AuraStay.Web.Features.Hospitality.Bookings.Models;

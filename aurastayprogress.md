@@ -1,8 +1,8 @@
 # AuraStay — Progreso
 
-**Última sesión:** 8 de diciembre de 2026, apartado 77 · CMS pasos 1 a 5, sitio web como módulo contratado (`/admin/modules`) e imágenes en Cloudinary. Antes, apartado 76: revisión de Codex. Corregido el 9 de diciembre en el 77.13.
+**Última sesión:** 9 de diciembre de 2026, apartado 78 · front de Penpot (Multimedia, Secciones, Nueva reserva), la app ya no trae semilla ni mocks, y los webhooks llevan la propiedad real. Antes, apartado 77: CMS e imágenes en Cloudinary.
 **Último commit en develop:** `9798ad5`, squash de la PR #5. `main` es producción y no se toca.
-**Estado al cierre:** PR #4 y **PR #5 fusionadas en `develop`**. La #5 se desplegó en dev como `0.2.0-dev.30` **sin el secreto de Cloudinary**: dev no puede subir imágenes hasta que exista `DEV_CLOUDINARY_URL` y se vuelva a desplegar (77.13). Suite completa: **1651/1651 pruebas**, 0 advertencias. Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
+**Estado al cierre:** PR #4 y **PR #5 fusionadas en `develop`**. La #5 se desplegó en dev como `0.2.0-dev.30` **sin el secreto de Cloudinary**: dev no puede subir imágenes hasta que exista `DEV_CLOUDINARY_URL` y se vuelva a desplegar (77.13). La rama `feature/front-penpot-cleanup` (apartado 78) va en PR a `develop`. Suite completa: **1669/1669 pruebas**, 0 advertencias. Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
 **Dónde empezar:** apartado 77.12 y 77.13 (Cloudinary y la verificación pendiente) y, para dev, el 76.5 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
@@ -146,6 +146,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 7 de diciembre de 2026 | 75 · Correcciones operativas de frontend y servicio (Codex) | PR #4 |
 | 8 de diciembre de 2026 | 76 · Revisión de las correcciones de Codex · 1624/1624 pruebas | PR #4, desplegada en dev |
 | 8 de diciembre de 2026 (tarde y noche) | 77 · CMS pasos 1 a 5 · imágenes en Cloudinary · limpieza de offline, datos demo y mocks · 1651/1651 pruebas | `9798ad5`, PR #5 |
+| 9 de diciembre de 2026 | 78 · Front de Penpot · sin semilla ni mocks en la app · webhook con la propiedad real · 1669/1669 pruebas | `feature/front-penpot-cleanup` |
 
 ---
 
@@ -8499,3 +8500,57 @@ prueba y OP-0113 sin foto.
 **Siguiente:** regenerar el secret; crear `DEV_CLOUDINARY_URL` y
 `UAT_CLOUDINARY_URL` en GitHub; volver a desplegar `develop` para que dev suba
 imágenes; activar el sitio web en `/admin/modules` de dev.
+
+---
+
+## 78. Front de Penpot, la app sin semilla ni mocks y webhooks con la propiedad real · Claude · 9 de diciembre de 2026
+
+### 78.1 Front
+
+Llegaron cambios de front hechos con Codex: estados vacíos de Multimedia y
+Secciones del CMS con las ilustraciones de Penpot, la apariencia de Penpot 05/06
+en Nueva reserva y `CurrencyInput` con MXN, USD y EUR (`CurrencyFormatting`).
+Antes del commit se quitaron dos líneas en blanco sueltas en `AuthEntities.cs`,
+se pasaron al castellano los comentarios del CSS nuevo y se quitó una línea
+vacía al final de `frontendhandoff.md`. `design-qa.md` no se sube: es un informe
+de QA de Codex que dice «blocked» y apunta a rutas temporales.
+
+### 78.2 Sin semilla ni mocks en la aplicación
+
+Decisión del usuario: se prueba todo con datos reales, sin mocks y sin semilla.
+
+- Se quitó `--seed` de `Program.cs`. Una base nueva, también la local, se
+  prepara con `--setup` y se llena desde las pantallas.
+- `DatabaseSeeder`, `RestaurantSeed`, `ServiceCatalogSeed` y los diez
+  `*MockService` pasaron a `tests/AuraStay.Tests/Support/Fixtures/`. No se
+  borraron porque los mocks delegan en las clases `*Rules` reales y sus pruebas
+  cubren código de producción. Ahora solo los usan las pruebas, y
+  `SqlTestDatabase` llena con ellos la base temporal.
+- `SeedIds` se partió: la app conserva `SystemIds.SystemUser`, que crea
+  `--setup` y firma los bloqueos de iCal. Los ids de Aura Cabañas, Recepción y
+  Gerencia quedaron en las pruebas.
+- También salieron de la app las fotos SVG falsas y las unidades fijas de Objetos
+  perdidos (ahora `LostPropertySamples`, en las pruebas). `PropertyEditor` ya no
+  trae unidades por defecto.
+- Se borró código sin uso: `AppStateService`, que venía de la plantilla, y los
+  records `CarePortalRequest` y `CareQuantity`.
+- Las notas del seeder se movieron de `docs/technical/common/persistence.md` a
+  `docs/technical/testing.md`. También se actualizaron README, `staydatabase.md`,
+  `environments.md`, `cicd.md`, `program.md` y los documentos de cada módulo.
+
+### 78.3 Bug: los webhooks llevaban la propiedad de prueba
+
+Salió durante la limpieza. `NotificationDisplay.Payload` escribía siempre el id
+fijo de Aura Cabañas en `propertyId`, también en los envíos reales a n8n. Ahora
+recibe la propiedad que envía. Los ejemplos del catálogo usan `Guid.Empty`, y
+`ForProperty` les pone la propiedad real cuando se mandan como prueba. Lo vigila
+la prueba nueva `A_webhook_payload_carries_the_sending_property`.
+
+### 78.4 Base local
+
+La base local `AuraStay` todavía tiene los datos sembrados de antes. No se tocó.
+Para probar desde cero hay que borrarla y prepararla con
+`dotnet run --project src/AuraStay.Web --launch-profile http -- --setup "<negocio>" <correo> <contraseña>`.
+
+**Siguiente:** revisar y fusionar la PR en `develop`; crear `DEV_CLOUDINARY_URL`
+y `UAT_CLOUDINARY_URL`; probar en dev con datos reales.

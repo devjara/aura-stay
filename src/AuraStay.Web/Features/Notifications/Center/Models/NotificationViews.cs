@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace AuraStay.Web.Features.Notifications.Center.Models;
 
@@ -19,7 +20,7 @@ public sealed record AlertCard
     /// </summary>
     public Guid? RelatedId { get; init; }
 
-    /// <summary>El evento que la produjo: <c>booking.confirmed</c>. La semilla lo necesita para no adivinarlo.</summary>
+    /// <summary>El evento que la produjo: <c>booking.confirmed</c>.</summary>
     public string EventKey { get; init; } = "";
 
     public AlertPriority Priority { get; init; }
@@ -97,11 +98,23 @@ public static class NotificationDisplay
         var elapsed = DateTime.UtcNow - timestamp;
         return elapsed.TotalMinutes < 1 ? "Ahora" : elapsed.TotalMinutes < 60 ? $"Hace {(int)elapsed.TotalMinutes} min" : elapsed.TotalHours < 24 ? $"Hace {(int)elapsed.TotalHours} h" : $"Hace {(int)elapsed.TotalDays} días";
     }
-    public static string Payload(string eventKey, object data) => JsonSerializer.Serialize(new
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+
+    /// <summary>El cuerpo de un webhook: evento, propiedad que lo emite, hora y datos.</summary>
+    public static string Payload(string eventKey, object data, Guid propertyId) => JsonSerializer.Serialize(new
     {
         @event = eventKey,
-        propertyId = "0199c0de-0000-7000-8000-000000000001",
+        propertyId,
         timestampUtc = DateTime.UtcNow,
         data
-    }, new JsonSerializerOptions { WriteIndented = true });
+    }, Indented);
+
+    /// <summary>Un cuerpo de ejemplo del catálogo, firmado con la propiedad que lo envía y la hora actual.</summary>
+    public static string ForProperty(string samplePayload, Guid propertyId)
+    {
+        var node = JsonNode.Parse(samplePayload)!.AsObject();
+        node["propertyId"] = propertyId;
+        node["timestampUtc"] = DateTime.UtcNow;
+        return node.ToJsonString(Indented);
+    }
 }

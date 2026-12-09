@@ -1,6 +1,6 @@
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Persistence.Interceptors;
-using AuraStay.Web.Common.Persistence.Seed;
+using AuraStay.Tests.Support.Fixtures;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;

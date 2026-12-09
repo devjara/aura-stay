@@ -54,7 +54,9 @@ Mismas reglas que la vista previa: activo, entre 0 y un millón, hasta tres deci
 
 #### `SupplyCountStore.Counts()`
 
-### [`Features/Hospitality/Supplies/Services/SupplyMockService.Counts.cs`](../../../src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyMockService.Counts.cs)
+### [`tests/Support/Fixtures/SupplyMockService.Counts.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/SupplyMockService.Counts.cs)
+
+Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
 
 #### `SupplyMockService.ApplyCountAsync()`
 
@@ -68,7 +70,9 @@ En `var ana = new SupplyCountStaff("sample-ana", "Ana López");`:
 
 Ejemplos independientes de los saldos actuales: no vuelven a aplicar ajustes.
 
-### [`Features/Hospitality/Supplies/Services/SupplyMockService.cs`](../../../src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyMockService.cs)
+### [`tests/Support/Fixtures/SupplyMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/SupplyMockService.cs)
+
+Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
 
 #### `SupplyMockService.Seed()`
 

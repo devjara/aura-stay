@@ -1,7 +1,9 @@
 using AuraStay.Web.Common.Input;
 using AuraStay.Web.Features.Hospitality.Bookings.Models;
 
-namespace AuraStay.Web.Features.Hospitality.Bookings.Services;
+using AuraStay.Web.Features.Hospitality.Bookings.Services;
+
+namespace AuraStay.Tests.Support.Fixtures;
 
 /// <summary>
 /// Datos de prueba en memoria.

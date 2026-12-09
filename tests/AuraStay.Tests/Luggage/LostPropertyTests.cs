@@ -1,3 +1,4 @@
+using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Features.Luggage.LostProperty.Models;
 using AuraStay.Web.Features.Luggage.LostProperty.Services;
 using Xunit;

@@ -346,7 +346,9 @@ quita el filtro. Un segundo sitio para decir «solo el Rack A» acabaría
 discrepando con el desplegable de la barra, así que esto emite al mismo
 filtro y no guarda estado propio.
 
-### [`Features/Luggage/Storage/Services/LuggageMockService.cs`](../../../src/AuraStay.Web/Features/Luggage/Storage/Services/LuggageMockService.cs)
+### [`tests/Support/Fixtures/LuggageMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/LuggageMockService.cs)
+
+Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
 
 #### `LuggageMockService`
 

@@ -233,7 +233,7 @@ public sealed class IcalFeedSync(IDbContextFactory<AppDbContext> factory, IHttpC
                 Notes = Trim(r.Summary.Length == 0 ? label : $"{label} · {r.Summary}", 500),
 
                 ExportToIcal = true,
-                CreatedByUserId = SeedIds.SystemUser,
+                CreatedByUserId = SystemIds.SystemUser,
                 CreatedAtUtc = DateTime.UtcNow,
                 IcalFeedId = feed.Id,
                 ExternalUid = r.Uid

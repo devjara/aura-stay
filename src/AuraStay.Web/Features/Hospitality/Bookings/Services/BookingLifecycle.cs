@@ -10,8 +10,7 @@ public sealed record BookingTransition(
     string ButtonClass);
 
 /// <summary>
-/// Máquina de estados de la reserva. Es la versión mock de
-/// <c>BookingLifecycleService</c>: la UI nunca decide qué botones mostrar,
+/// Máquina de estados de la reserva: la UI nunca decide qué botones mostrar,
 /// solo pinta lo que esto devuelve.
 /// </summary>
 public static class BookingLifecycle

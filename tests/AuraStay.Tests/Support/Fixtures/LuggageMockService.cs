@@ -1,7 +1,9 @@
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Luggage.Storage.Models;
 
-namespace AuraStay.Web.Features.Luggage.Storage.Services;
+using AuraStay.Web.Features.Luggage.Storage.Services;
+
+namespace AuraStay.Tests.Support.Fixtures;
 
 /// <summary>
 /// Almacén en memoria del guardaequipaje.

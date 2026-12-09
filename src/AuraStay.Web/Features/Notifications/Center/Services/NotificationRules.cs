@@ -6,8 +6,7 @@ using AuraStay.Web.Features.Notifications.Center.Models;
 namespace AuraStay.Web.Features.Notifications.Center.Services;
 
 /// <summary>
-/// Las reglas del centro de notificaciones que comparten el mock y el
-/// servicio sobre SQL.
+/// Las reglas del centro de notificaciones que aplica el servicio sobre SQL.
 /// </summary>
 public static class NotificationRules
 {

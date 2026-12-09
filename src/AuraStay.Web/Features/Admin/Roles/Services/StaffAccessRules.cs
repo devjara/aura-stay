@@ -9,7 +9,7 @@ using AuraStay.Web.Features.Admin.Roles.Models;
 namespace AuraStay.Web.Features.Admin.Roles.Services;
 
 /// <summary>
-/// Las reglas de Usuarios y roles que comparten el mock y el servicio sobre SQL.
+/// Las reglas de Usuarios y roles que aplica el servicio sobre SQL.
 /// </summary>
 public static partial class StaffAccessRules
 {

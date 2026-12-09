@@ -3,7 +3,7 @@ using AuraStay.Tests.Support;
 using AuraStay.Tests.Support.Database;
 using AuraStay.Web.Common.Images;
 using AuraStay.Web.Common.Persistence;
-using AuraStay.Web.Common.Persistence.Seed;
+using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Features.Luggage.LostProperty.Models;
 using AuraStay.Web.Features.Luggage.LostProperty.Services;
 using Microsoft.EntityFrameworkCore;

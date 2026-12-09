@@ -4,7 +4,7 @@ using AuraStay.Tests.Support.Database;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Images;
 using AuraStay.Web.Common.Persistence;
-using AuraStay.Web.Common.Persistence.Seed;
+using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Configuration.Appearance.Models;
 using AuraStay.Web.Features.Configuration.Appearance.Services;

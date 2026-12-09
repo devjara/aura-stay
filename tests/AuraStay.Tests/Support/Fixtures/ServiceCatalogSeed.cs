@@ -1,6 +1,6 @@
 using AuraStay.Web.Common.Domain;
 
-namespace AuraStay.Web.Common.Persistence.Seed;
+namespace AuraStay.Tests.Support.Fixtures;
 
 /// <summary>
 /// El catálogo de servicios con que arranca cada propiedad.

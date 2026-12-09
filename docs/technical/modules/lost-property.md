@@ -18,7 +18,9 @@ En `private void NewDraft() => _draft = new() { Location = _units.FirstOrDefault
 El borrador nace en la primera unidad real: el valor por defecto de la
 tarjeta es un nombre del mock, que puede no existir en esta propiedad.
 
-### [`Features/Luggage/LostProperty/Services/LostPropertyMockService.cs`](../../../src/AuraStay.Web/Features/Luggage/LostProperty/Services/LostPropertyMockService.cs)
+### [`tests/Support/Fixtures/LostPropertyMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/LostPropertyMockService.cs)
+
+Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
 
 #### `LostPropertyMockService`
 

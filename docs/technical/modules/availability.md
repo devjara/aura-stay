@@ -298,7 +298,9 @@ En `if (Nights > 90)`:
 90 noches es ya una baja de inventario, no un bloqueo operativo:
 a partir de ahí lo normal es retirar la unidad del catálogo.
 
-### [`Features/Hospitality/Availability/Services/AvailabilityMockService.cs`](../../../src/AuraStay.Web/Features/Hospitality/Availability/Services/AvailabilityMockService.cs)
+### [`tests/Support/Fixtures/AvailabilityMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/AvailabilityMockService.cs)
+
+Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
 
 #### `AvailabilityMockService`
 

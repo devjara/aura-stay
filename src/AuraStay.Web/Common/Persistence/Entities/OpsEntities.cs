@@ -321,7 +321,7 @@ public class SupplyMovement
     public string Reference { get; set; } = "";
     public string Notes { get; set; } = "";
 
-    /// <summary>Quién lo registró. <c>null</c> en la semilla.</summary>
+    /// <summary>Quién lo registró. <c>null</c> si no lo registró nadie del equipo.</summary>
     public Guid? StaffUserId { get; set; }
 
     /// <summary>El nombre de quien lo registró, tal como se llamaba entonces.</summary>

@@ -1,3 +1,4 @@
+using AuraStay.Tests.Support.Fixtures;
 using System.Text;
 using System.Xml.Linq;
 using AuraStay.Web.Features.Devices.Registry.Models;

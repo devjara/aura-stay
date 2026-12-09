@@ -1111,7 +1111,9 @@ propiedad, y el mostrador vería tags ocupados que no son suyos. Es además lo
 que pide EF Core: sin él avisa con `EF10622`, y la regla de esta solución es
 compilar con cero warnings.
 
-### La semilla
+### Datos de prueba
+
+Solo en la base temporal de las pruebas (`tests/AuraStay.Tests/Support/Fixtures/`). Desde el 9 de diciembre de 2026 la aplicación no siembra nada.
 
 `DatabaseSeeder.CompleteLuggageAsync` siembra **3 bodegas, los 40 tags y 5
 folios con 16 bultos**, traduciendo lo que genera `LuggageMockService`, que es
@@ -1202,7 +1204,9 @@ y sin ese filtro EF Core avisa con `EF10622`.
 la enseña en `/luggage/lost-property/photo/{objeto}`, que exige ver objetos
 perdidos y redirige a un enlace firmado que caduca a los diez minutos.
 
-### La semilla de objetos perdidos
+### Datos de prueba de objetos perdidos
+
+Solo en la base temporal de las pruebas (`tests/AuraStay.Tests/Support/Fixtures/`). Desde el 9 de diciembre de 2026 la aplicación no siembra nada.
 
 `DatabaseSeeder.CompleteLostPropertyAsync` siembra los 8 hallazgos de
 `LostPropertyMockService`, 3 de ellos con foto. **Las estancias del mock no se
@@ -1257,7 +1261,9 @@ pública a la que apuntan (`/guest/…`, `/r/…`), así que la pantalla enseña
 Cuando exista el portal del huésped, los escaneos irán en su propia tabla de
 eventos, no en un contador.
 
-### La semilla de dispositivos
+### Datos de prueba de dispositivos
+
+Solo en la base temporal de las pruebas (`tests/AuraStay.Tests/Support/Fixtures/`). Desde el 9 de diciembre de 2026 la aplicación no siembra nada.
 
 `DatabaseSeeder.CompleteDevicesAsync`: 4 periféricos y 8 placas de
 `HardwareMockService`. Las placas de alojamiento toman unidades reales y su
@@ -1321,7 +1327,9 @@ que no hay columna que pueda desbordar `decimal(12,2)`. Una compra **no** es
 un cobro de `core.Payments` ni un asiento de caja: «Efectivo / Caja chica»
 solo clasifica el gasto.
 
-### La semilla del almacén
+### Datos de prueba del almacén
+
+Solo en la base temporal de las pruebas (`tests/AuraStay.Tests/Support/Fixtures/`). Desde el 9 de diciembre de 2026 la aplicación no siembra nada.
 
 `DatabaseSeeder.CompleteSuppliesAsync`: los 12 insumos de `SupplyMockService`,
 su saldo de apertura y los 8 movimientos de hoy (20 movimientos, 3 de ellos

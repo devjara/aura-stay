@@ -1,3 +1,4 @@
+using AuraStay.Tests.Support.Fixtures;
 using System.Security.Claims;
 using System.Text;
 using AuraStay.Tests.Support;

@@ -1,3 +1,4 @@
+using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Features.Luggage.LostProperty.Models;
 using AuraStay.Web.Features.Luggage.LostProperty.Services;
 using Xunit;
@@ -35,7 +36,7 @@ public sealed class LostPropertyRulesTests
         Assert.Equal("image/png", type);
         Assert.Equal(bytes, data);
 
-        var (svgType, svg) = LostPropertyRules.DecodePhoto(PropertyOptions.Photos[0]);
+        var (svgType, svg) = LostPropertyRules.DecodePhoto(LostPropertySamples.Photos[0]);
         Assert.Equal("image/svg+xml", svgType);
         Assert.StartsWith("<svg", System.Text.Encoding.UTF8.GetString(svg));
     }
@@ -75,7 +76,7 @@ public sealed class LostPropertyRulesTests
     {
         var draft = new LostPropertyCard { Description = "Cartera", FoundBy = "Ana Torres", Location = "Villa Arena", FoundAt = DateTime.Now.AddHours(-1) };
 
-        Assert.Throws<InvalidOperationException>(() => LostPropertyRules.Normalize(draft, PropertyOptions.Units, DateTime.Now));
+        Assert.Throws<InvalidOperationException>(() => LostPropertyRules.Normalize(draft, LostPropertySamples.Units, DateTime.Now));
         Assert.Equal("Villa Arena", LostPropertyRules.Normalize(draft, ["Villa Arena"], DateTime.Now).Location);
     }
 

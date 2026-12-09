@@ -100,6 +100,31 @@ public sealed class NotificationRulesTests
         Assert.All(NotificationCatalog.Events, e => Assert.Contains($"\"{e.Key}\"", e.SampleJson));
     }
 
+    /// <summary>
+    /// El webhook lleva la propiedad que lo envía. Antes llevaba siempre la de
+    /// los datos de prueba, y un receptor con varias propiedades no sabía de cuál era.
+    /// </summary>
+    [Fact]
+    public void A_webhook_payload_carries_the_sending_property()
+    {
+        var propertyId = Guid.CreateVersion7();
+        var sample = NotificationCatalog.Events[0];
+
+        foreach (var json in new[]
+        {
+            NotificationDisplay.Payload(sample.Key, new { code = "X" }, propertyId),
+            NotificationDisplay.ForProperty(sample.SampleJson, propertyId)
+        })
+        {
+            using var payload = System.Text.Json.JsonDocument.Parse(json);
+            Assert.Equal(propertyId, payload.RootElement.GetProperty("propertyId").GetGuid());
+        }
+
+        using var forProperty = System.Text.Json.JsonDocument.Parse(NotificationDisplay.ForProperty(sample.SampleJson, propertyId));
+        Assert.Equal(sample.Key, forProperty.RootElement.GetProperty("event").GetString());
+        Assert.True(forProperty.RootElement.TryGetProperty("data", out _));
+    }
+
     /// <summary>El mismo cliente que configura <c>Program.cs</c>: sin redirecciones y solo IPs públicas.</summary>
     private sealed class BlockingFactory : IHttpClientFactory
     {

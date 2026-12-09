@@ -8,8 +8,7 @@ using E = AuraStay.Web.Common.Persistence.Entities;
 namespace AuraStay.Web.Features.Hospitality.Bookings.Services;
 
 /// <summary>
-/// Reservaciones contra SQL Server. Sustituye a <see cref="BookingMockService"/>
-/// en la pantalla.
+/// Reservaciones contra SQL Server.
 /// </summary>
 public sealed class BookingService : IBookingStore
 {

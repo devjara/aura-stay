@@ -52,7 +52,7 @@ La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Test
 - Slice: [src/AuraStay.Web/Features/Hospitality/Supplies](../../src/AuraStay.Web/Features/Hospitality/Supplies)
 - [src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyCountService.cs](../../src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyCountService.cs)
 - [src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyCountStore.cs](../../src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyCountStore.cs)
-- [src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyMockService.Counts.cs](../../src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyMockService.Counts.cs)
+- [tests/AuraStay.Tests/Support/Fixtures/SupplyMockService.Counts.cs](../../tests/AuraStay.Tests/Support/Fixtures/SupplyMockService.Counts.cs)
 - [src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyRules.cs](../../src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyRules.cs)
 - [src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyService.cs](../../src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyService.cs)
 - [Modelo relacional](../../staydatabase.md)

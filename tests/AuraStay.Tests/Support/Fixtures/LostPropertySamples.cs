@@ -1,9 +1,13 @@
-namespace AuraStay.Web.Features.Luggage.LostProperty.Models;
+namespace AuraStay.Tests.Support.Fixtures;
 
-/// <summary>Imágenes de prueba locales en SVG, sin descargas de terceros.</summary>
-public static class PropertyPhoto
+/// <summary>Unidades y fotos SVG locales para las pruebas de Objetos perdidos.</summary>
+public static class LostPropertySamples
 {
-    public static string Mock(int index)
+    public static readonly string[] Units = ["Suite Aura", "Habitación 204", "Cabaña Brisa", "Villa Palma", "Loft Marea"];
+
+    public static readonly string[] Photos = [Photo(0), Photo(1), Photo(2)];
+
+    public static string Photo(int index)
     {
         var drawing = index switch
         {

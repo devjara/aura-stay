@@ -33,8 +33,8 @@
     [Parameter, EditorRequired] public LostPropertyCard Draft { get; set; } = new();
     [Parameter] public IReadOnlyList<RecentPropertyStay> Stays { get; set; } = [];
 
-    /// <summary>Las unidades de la propiedad. Por defecto, las del mock, para que el componente siga funcionando suelto.</summary>
-    [Parameter] public IReadOnlyList<string> Units { get; set; } = PropertyOptions.Units;
+    /// <summary>Las unidades de la propiedad.</summary>
+    [Parameter] public IReadOnlyList<string> Units { get; set; } = [];
     [Parameter] public EventCallback<LostPropertyCard> OnSave { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     private bool _linkStay;

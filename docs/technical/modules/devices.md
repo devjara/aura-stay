@@ -53,7 +53,9 @@ En `var qr = "<svg x='18' y='24' width='64' height='64' " + qrSvg[5..];`:
 
 El QR va anidado, con su propio viewBox, en el hueco de 64 × 64.
 
-### [`Features/Devices/Registry/Services/HardwareMockService.cs`](../../../src/AuraStay.Web/Features/Devices/Registry/Services/HardwareMockService.cs)
+### [`tests/Support/Fixtures/HardwareMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/HardwareMockService.cs)
+
+Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
 
 #### `HardwareMockService`
 
