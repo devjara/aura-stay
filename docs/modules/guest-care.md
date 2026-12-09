@@ -41,7 +41,6 @@ La misma implementación corre en ambos ambientes. Usar identificadores y cuenta
 
 ## Pruebas automatizadas relacionadas
 
-- [tests/AuraStay.Tests/Services/GuestCareTests.cs](../../tests/AuraStay.Tests/Services/GuestCareTests.cs)
 - [tests/AuraStay.Tests/Services/GuestCareChatTests.cs](../../tests/AuraStay.Tests/Services/GuestCareChatTests.cs)
 - [tests/AuraStay.Tests/Services/GuestCareAlertsTests.cs](../../tests/AuraStay.Tests/Services/GuestCareAlertsTests.cs)
 - [tests/AuraStay.Tests/Services/ChatAbuseTests.cs](../../tests/AuraStay.Tests/Services/ChatAbuseTests.cs)

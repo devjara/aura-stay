@@ -1,5 +1,9 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
+> **CMS · Codex · 8 de diciembre de 2026:** implementada la vista de Secciones
+> con editor bilingüe y catálogo local de medios. Ver «CMS: Secciones V1» al final.
+> Funciona en memoria; la persistencia SQL y la publicación real siguen pendientes.
+
 > **Último cierre de Codex · 7 de diciembre de 2026:** ver «Cierre y relevo para
 > el 8 de diciembre de 2026» al final y el apartado 75 de `aurastayprogress.md`.
 > Cambios locales sin commit ni despliegue; pruebas por módulo aprobadas.
@@ -4021,3 +4025,44 @@ WhatsApp, limpieza, teclado, descarte y temas claro/oscuro. Sin guardar el formu
 UAT original no se reinició; la copia temporal se detuvo al terminar.
 Evidencia: `%TEMP%/aurastay-property-live.cjs` y
 `aurastay-property-live-{1440,390,dark}.png`. Cotizaciones persistidas siguen pendientes.
+
+## CMS: Secciones V1 · Codex · 8 de diciembre de 2026
+
+Nueva ruta `/modulos/cms/secciones` (alias `/cms/sections`) y enlaces del menú.
+Catálogo en memoria por instancia de pantalla: 12 bloques lógicos, 22 versiones
+de contenido ES/EN, 10 bloques publicados, dos sin publicar y dos traducciones
+EN pendientes. La demostración se identifica en pantalla y se reinicia al volver
+a cargarla; no escribe en EF Core ni modifica el sitio público. Plantilla Aurea
+de ejemplo, con enlace a Propiedad.
+
+Cuatro mini-KPIs, filtros de búsqueda/página/idioma/estado y tabla adaptable.
+Orden por página compartido entre traducciones; publicación por idioma con
+validación y avisos de siete segundos. Duplicación con clave única y contenido
+en borrador, eliminación confirmada y protección de `home · hero`.
+
+Editor de dos columnas con cambios locales cancelables, pestañas ES/EN, copia
+de estructura sin copiar los textos y vista previa reactiva escritorio/móvil.
+Formularios para portada, manifiesto, beneficios, tarjetas, FAQ, franja temporal
+y cierre CTA; límites de texto, enlaces seguros, fechas y texto alternativo.
+Creación valida la combinación página/clave/idioma y no inserta contenido vacío
+si se cancela el editor. Sin HTML/CSS libre ni JSON expuesto al usuario.
+
+`SectionMockService` conserva el contrato asíncrono para la futura integración;
+`SectionTranslation.ContentJson` serializa el contenido estructurado con nombre
+del panel. Se mantienen las políticas `module:cms:view` / `module:cms:edit`.
+El módulo JS solo administra foco de los diálogos. CSS/SVG nativos y Vyzor.
+Biblioteca local en `/modulos/cms/medios` (alias `/cms/media`): seis recursos
+seleccionables, una fotografía existente y cinco ilustraciones SVG; sin carga
+de archivos ni escritura real de `cms.MediaAssets` todavía.
+
+Validación: 19/19 pruebas del catálogo en `tests/AuraStay.Tests/Cms`, más recorrido
+de navegador de filtros, orden, publicación, avisos, duplicación, eliminación,
+cancelación, traducción, enlaces, medios, FAQ, fechas y creación. Revisión adaptable
+de 320 a 1440 px, teclado y temas claro/oscuro. Evidencia temporal:
+`aurastay-cms-sections.cjs`, `aurastay-cms-sections-{1440,390,dark}.png` y
+`aurastay-cms-editor{,-mobile}.png`. Validación en una copia temporal de la app;
+UAT original no se reinició. Documentación funcional y técnica actualizada.
+
+Pendiente para backend: persistencia de `cms.CmsSections`, lectura real de
+`theme_key`, catálogo persistente de medios y consumo del contenido publicado
+en el sitio público. No se hizo commit ni despliegue de esta entrega.

@@ -22,25 +22,8 @@ public static class GuestCareCatalog
     }
 
     /// <summary>
-    /// La proyección anterior: platillos, extras de reserva como spa y cinco
-    /// asistencias fijas.
+    /// Los platillos disponibles hoy en los restaurantes activos.
     /// </summary>
-    public static async Task<IReadOnlyList<CareCatalogItem>> LegacyBuildAsync(
-        IMenuCatalog menus, IReadOnlyList<BookingAddon> addons)
-    {
-        var catalog = new List<CareCatalogItem>(await DishesAsync(menus));
-
-        foreach (var addon in addons)
-            catalog.Add(new("addon:" + addon.Name, addon.Name == "Masaje en suite" ? "Masaje relajante 60 min" : addon.Name,
-                addon.UnitPrice, CareCategory.Spa, "Spa", "Servicios premium · " + addon.Name));
-
-        foreach (var name in new[] { "Toallas", "Limpieza", "Hielo", "Pedir cuenta", "Falla de luz / agua" })
-            catalog.Add(new("assist:" + name, name, 0, name.StartsWith("Falla") ? CareCategory.Maintenance : CareCategory.Assistance,
-                name.StartsWith("Falla") ? "Mantenimiento" : name == "Pedir cuenta" ? "Recepción" : "Limpieza", "Asistencia rápida"));
-
-        return catalog;
-    }
-
     private static async Task<IReadOnlyList<CareCatalogItem>> DishesAsync(IMenuCatalog menus)
     {
         var dishes = new List<CareCatalogItem>();

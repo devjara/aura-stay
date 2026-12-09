@@ -1,0 +1,50 @@
+<div class="cms-block-preview @($"cms-block-{SectionCatalog.Kind(SectionKey).Key}") @(Mobile ? "is-mobile" : "")" lang="@Language">
+    @if (SectionCatalog.IsVisual(SectionKey))
+    {
+        <div class="cms-preview-hero">
+            @if (Content.ImageUrl.Length > 0) { <img src="@Content.ImageUrl" alt="@Content.ImageAlt" /> }
+            <div class="cms-preview-hero-content">
+                <span class="cms-preview-eyebrow">@Eyebrow</span><h3>@Headline</h3><p>@Description</p>
+                <span class="cms-preview-button">@(Content.ButtonText.Length > 0 ? Content.ButtonText : "Tu botón") <i class="ri-arrow-right-line" aria-hidden="true"></i></span>
+            </div>
+        </div>
+    }
+    else if (SectionCatalog.Kind(SectionKey).Key == "announcement_bar")
+    {
+        <div class="cms-preview-announcement"><i class="ri-sparkling-line" aria-hidden="true"></i><div><strong>@Headline</strong><p>@Description</p>@if (Content.ButtonText.Length > 0) { <span>@Content.ButtonText <i class="ri-arrow-right-line" aria-hidden="true"></i></span> }</div></div>
+    }
+    else
+    {
+        <div class="cms-preview-text"><span class="cms-preview-eyebrow">@Eyebrow</span><h3>@Headline</h3><p>@Description</p></div>
+        @if (SectionCatalog.Kind(SectionKey).Key == "faq")
+        {
+            @foreach (var item in Content.Items)
+            {
+                <details class="cms-preview-faq" @key="item"><summary>@(item.Title.Length > 0 ? item.Title : "Tu pregunta")</summary><p>@(item.Description.Length > 0 ? item.Description : "La respuesta aparecerá aquí.")</p></details>
+            }
+        }
+        else if (SectionCatalog.IsCards(SectionKey))
+        {
+            <div class="cms-preview-items">
+                @foreach (var item in Content.Items)
+                {
+                    <div class="cms-preview-item" @key="item">
+                        @if (item.ImageUrl.Length > 0) { <img src="@item.ImageUrl" alt="" /> }
+                        <span>@item.Label</span><h4>@(item.Title.Length > 0 ? item.Title : "Título del ítem")</h4><p>@(item.Description.Length > 0 ? item.Description : "Descripción breve del beneficio.")</p>
+                        @if (item.Link.Length > 0) { <i class="ri-arrow-right-up-line" aria-hidden="true"></i> }
+                    </div>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SectionContent Content { get; set; } = null!;
+    [Parameter] public string SectionKey { get; set; } = "hero";
+    [Parameter] public string Language { get; set; } = "es";
+    [Parameter] public bool Mobile { get; set; }
+    private string Eyebrow => Content.Eyebrow.Length > 0 ? Content.Eyebrow : "Tu alojamiento";
+    private string Headline => Content.Headline.Length > 0 ? Content.Headline : "Aquí empieza tu historia.";
+    private string Description => Content.Description.Length > 0 ? Content.Description : "Escribe el contenido y observa cómo toma forma antes de guardarlo.";
+}

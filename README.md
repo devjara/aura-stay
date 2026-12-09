@@ -71,10 +71,8 @@ pasaron juntas: la agenda de mesas lee los restaurantes de la misma tabla que la
 > `AvailabilityMockService`, `RateRuleMockService` y `LuggageMockService` ya no están en el
 > contenedor: solo son la **fuente de la semilla**. `DatabaseSeeder` los construye con `new` y
 > traduce sus datos a filas, así que lo que devuelve un `SELECT` es exactamente lo que la vista
-> pintaba antes de migrar. `GuestCareMockService` solo lo usan las pruebas. La pantalla de
-> modo offline (`/configuration/offline`) se retiró con su simulación: el modo offline se
-> rehará con propósito tras un análisis (`offline-plan.local.md`). De ella quedó el **padrón de
-> reservas activas en CSV**, ahora botón de Reservas (`ActiveBookingsExport`).
+> pintaba antes de migrar. Reservas exporta el **padrón de reservas activas en CSV**
+> (`ActiveBookingsExport`).
 
 ---
 

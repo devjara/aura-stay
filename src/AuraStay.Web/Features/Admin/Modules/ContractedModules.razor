@@ -1,0 +1,132 @@
+@page "/admin/modules"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = "module:users:critical", Roles = nameof(AuraStay.Web.Common.Domain.UserRole.SuperAdmin))]
+@rendermode InteractiveServer
+@using AuraStay.Web.Common.Ui
+@using AuraStay.Web.Features.Admin.Modules.Services
+@inject ContractedModuleService Store
+@implements IDisposable
+
+<PageTitle>Módulos contratados · AuraStay</PageTitle>
+
+<div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3">
+    <div>
+        <h1 class="page-title fw-medium fs-18 mb-1">Módulos contratados</h1>
+        <p class="fs-12 text-muted mb-0">Qué propiedades tienen su sitio web con AuraStay. Sin él, su equipo no ve el CMS.</p>
+    </div>
+    <nav aria-label="Ruta de navegación">
+        <ol class="breadcrumb mb-0">
+            <li class="breadcrumb-item">Configuración</li>
+            <li class="breadcrumb-item active" aria-current="page">Módulos contratados</li>
+        </ol>
+    </nav>
+</div>
+
+@if (_banner is { } banner)
+{
+    <div class="alert alert-@banner.Kind py-2 fs-12 d-flex justify-content-between align-items-center gap-2" role="status">
+        <span>@banner.Message</span>
+        <button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _banner = null"></button>
+    </div>
+}
+
+<div class="card custom-card">
+    <div class="card-body p-0">
+        @if (_loading)
+        {
+            <p class="text-muted fs-12 p-3 mb-0" role="status">Cargando propiedades…</p>
+        }
+        else if (_rows.Count == 0)
+        {
+            <p class="text-muted fs-12 p-3 mb-0">No hay propiedades en esta instalación.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-nowrap mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">Propiedad</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col">Sitio web (CMS)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in _rows)
+                        {
+                            <tr @key="row.PropertyId">
+                                <td>
+                                    <span class="fw-medium d-block">@row.Name</span>
+                                    <span class="fs-11 text-muted">@row.Slug</span>
+                                </td>
+                                <td>
+                                    <span class="badge @(row.IsActive ? "bg-success-transparent" : "bg-light text-muted")">
+                                        @(row.IsActive ? "Activa" : "Inactiva")
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input" type="checkbox" role="switch"
+                                               id="@($"cms-{row.PropertyId:N}")"
+                                               checked="@row.CmsEnabled" disabled="@(_saving == row.PropertyId)"
+                                               @onchange="e => ToggleAsync(row, e.Value is true)" />
+                                        <label class="form-check-label fs-12" for="@($"cms-{row.PropertyId:N}")">
+                                            @(row.CmsEnabled ? "Contratado" : "Sin contratar")
+                                        </label>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<p class="fs-11 text-muted mt-2">
+    El cambio rige en menos de un minuto. El menú de quien ya tiene sesión abierta se actualiza al recargar la página.
+</p>
+
+@code {
+    private IReadOnlyList<ContractedModuleRow> _rows = [];
+    private bool _loading = true;
+    private Guid? _saving;
+
+    private sealed record Banner(string Message, string Kind);
+
+    private TimedNotice<Banner>? _notice;
+    private TimedNotice<Banner> Notice => _notice ??= new(InvokeAsync, StateHasChanged);
+    private Banner? _banner { get => _notice?.Current; set => Notice.Show(value); }
+
+    public void Dispose() => _notice?.Dispose();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+        _loading = false;
+    }
+
+    private async Task ReloadAsync() => _rows = await Store.GetAsync();
+
+    private async Task ToggleAsync(ContractedModuleRow row, bool enabled)
+    {
+        if (_saving is not null) return;
+        _saving = row.PropertyId;
+        try
+        {
+            await Store.SetCmsAsync(row.PropertyId, enabled);
+            _banner = new Banner(enabled
+                ? $"{row.Name} ya tiene el sitio web: su equipo verá el CMS."
+                : $"{row.Name} ya no tiene el sitio web: su equipo deja de ver el CMS. El contenido se conserva.", "success");
+        }
+        catch (InvalidOperationException ex)
+        {
+            _banner = new Banner(ex.Message, "warning");
+        }
+        finally
+        {
+            _saving = null;
+            await ReloadAsync();
+        }
+    }
+}

@@ -174,6 +174,7 @@ namespace AuraStay.Web
 
             builder.Services.AddSingleton<IAuthorizationPolicyProvider, ModulePolicyProvider>();
             builder.Services.AddSingleton<AccessGrantCache>();
+            builder.Services.AddSingleton<AuraStay.Web.Common.Modules.PropertyModuleCache>();
             builder.Services.AddSingleton<IAuthorizationHandler, ModuleAccessHandler>();
 
             builder.Services.AddCascadingAuthenticationState();
@@ -257,6 +258,7 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddScoped<HardwareService>();
 
             builder.Services.AddScoped<StaffAccessService>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Admin.Modules.Services.ContractedModuleService>();
 
             builder.Services.TryAddSingleton(TimeProvider.System);
             builder.Services.AddScoped<SupplyService>();

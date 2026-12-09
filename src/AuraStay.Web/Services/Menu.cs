@@ -14,6 +14,12 @@ public class MainMenuItems
     public bool DirChange { get; set; }
     public MainMenuItems[]? Children { get; set; }
 
+    /// <summary>Módulo contratado sin el cual la entrada no se muestra: <c>cms</c>.</summary>
+    public string? PropertyModule { get; init; }
+
+    /// <summary>Solo la ve SuperAdmin, como la activación de módulos contratados.</summary>
+    public bool SuperAdminOnly { get; init; }
+
     public MainMenuItems(string title = "", string path = "", int randomNumber = 0,string svg = "", string icon = "", string type = "", string menuTitle = "", string badgeClass = "", string badgeValue = "", bool active = false, bool selected = false, bool dirChange = false, MainMenuItems[]? children = null)
     {
         MenuTitle = menuTitle;

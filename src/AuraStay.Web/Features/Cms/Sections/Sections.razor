@@ -1,0 +1,198 @@
+@page "/modulos/cms/secciones"
+@page "/cms/sections"
+@attribute [Authorize(Policy = "module:cms:view")]
+@implements IAsyncDisposable
+@inject AuthenticationStateProvider Authentication
+@inject IAuthorizationService Authorization
+@inject IJSRuntime Js
+
+<PageTitle>Secciones del sitio web · AuraStay</PageTitle>
+
+<div class="cms-sections">
+    <div class="page-header-breadcrumb cms-page-heading mb-4">
+        <div><span class="cms-eyebrow">CONTENIDO · SITIO WEB</span><h1 class="page-title">Secciones del sitio web</h1><p>Edita textos, portadas, banners de temporada y preguntas frecuentes por idioma.</p></div>
+        <div class="cms-heading-actions"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Módulos</li><li class="breadcrumb-item">CMS</li><li class="breadcrumb-item active" aria-current="page">Secciones</li></ol></nav><div class="cms-heading-buttons"><a href="/hospitality/properties" class="cms-theme-pill" title="Ver configuración de Propiedad"><i class="ri-layout-masonry-line" aria-hidden="true"></i>Plantilla: <strong>Aurea</strong><i class="ri-arrow-right-up-line" aria-hidden="true"></i></a><a class="btn btn-light border" href="/modulos/cms/medios"><i class="ri-image-2-line" aria-hidden="true"></i>Biblioteca de medios</a><button class="btn btn-primary cms-new-button" type="button" disabled="@(!_canEdit)" @onclick="OpenCreate"><i class="ri-add-line" aria-hidden="true"></i>Nueva sección</button></div></div>
+    </div>
+
+    <div class="cms-demo-note"><span><i class="ri-flask-line" aria-hidden="true"></i>Demostración local</span><p>Prueba contenido y publicación sin modificar el sitio público. Los cambios se reinician al recargar esta pantalla.</p></div>
+
+    <div class="row g-3 mb-4 cms-kpis">
+        <div class="col-6 col-xl-3"><div class="card custom-card"><div class="card-body"><span class="cms-kpi-icon bg-primary-transparent"><i class="ri-checkbox-circle-line" aria-hidden="true"></i></span><div><span>Secciones publicadas</span><strong>@_kpis.Published <small>/ @_kpis.Total visibles</small></strong><p>Al menos un idioma publicado</p></div></div></div></div>
+        <div class="col-6 col-xl-3"><div class="card custom-card"><div class="card-body"><span class="cms-kpi-icon bg-warning-transparent"><i class="ri-draft-line" aria-hidden="true"></i></span><div><span>Borradores / Ocultas</span><strong>@(_kpis.Total - _kpis.Published) <small>sin publicar</small></strong><p>Listas para seguir editando</p></div></div></div></div>
+        <div class="col-6 col-xl-3"><div class="card custom-card"><div class="card-body"><span class="cms-kpi-icon bg-info-transparent"><i class="ri-translate-2" aria-hidden="true"></i></span><div><span>Cobertura de idiomas</span><strong class="cms-kpi-language">ES @_kpis.SpanishCoverage% <small>· EN @_kpis.EnglishCoverage%</small></strong><button type="button" class="cms-kpi-link" @onclick="ShowMissing"><i class="@(_kpis.EnglishCoverage < 100 ? "ri-error-warning-line" : "ri-check-line")" aria-hidden="true"></i>@(_kpis.EnglishCoverage < 100 ? "Revisar traducciones pendientes" : "Idiomas completos")</button></div></div></div></div>
+        <div class="col-6 col-xl-3"><div class="card custom-card"><div class="card-body"><span class="cms-kpi-icon bg-success-transparent"><i class="ri-history-line" aria-hidden="true"></i></span><div><span>Última actualización</span><strong class="cms-kpi-date">@(_kpis.UpdatedAt.Date == DateTime.Today ? "Hoy" : _kpis.UpdatedAt.ToString("dd MMM")) · @_kpis.UpdatedAt.ToString("HH:mm")</strong><p>@_kpis.UpdatedBy</p></div></div></div></div>
+    </div>
+
+    <div class="card custom-card cms-list-card">
+        <div class="cms-filters">
+            <div class="cms-search"><i class="ri-search-line" aria-hidden="true"></i><input class="form-control" type="search" aria-label="Buscar secciones" placeholder="Buscar sección, titular o clave…" maxlength="100" value="@_filter.Search" @oninput="SearchChanged" /></div>
+            <div><label for="cms-filter-page" class="visually-hidden">Página</label><select id="cms-filter-page" class="form-select" value="@_filter.Page" @onchange="PageChanged"><option value="">Todas las páginas</option>@foreach (var pageOption in SectionCatalog.Pages) { <option value="@pageOption.Slug">@pageOption.Name (@pageOption.Slug)</option> }</select></div>
+            <div><label for="cms-filter-language" class="visually-hidden">Idioma base</label><select id="cms-filter-language" class="form-select" value="@_filter.Language" @onchange="LanguageChanged"><option value="es">Español (ES)</option><option value="en">Inglés (EN)</option><option value="missing">Ver faltantes de traducción</option></select></div>
+            <div><label for="cms-filter-state" class="visually-hidden">Estado</label><select id="cms-filter-state" class="form-select" value="@_filter.State" @onchange="StateChanged"><option value="">Todos los estados</option><option value="published">Publicadas</option><option value="draft">Borradores / Ocultas</option></select></div>
+            <button type="button" class="btn btn-light border cms-clear-filters" title="Limpiar filtros" aria-label="Limpiar filtros" @onclick="ClearFilters"><i class="ri-filter-off-line" aria-hidden="true"></i></button>
+        </div>
+        <div class="cms-table-caption"><span><i class="ri-layout-row-line" aria-hidden="true"></i>@Visible.Count @(Visible.Count == 1 ? "sección" : "secciones")</span><span>El orden se comparte entre ES y EN dentro de cada página.</span></div>
+        @if (_loading)
+        {
+            <div class="cms-empty" role="status"><span class="spinner-border text-primary"></span><p>Preparando el contenido…</p></div>
+        }
+        else if (Visible.Count == 0)
+        {
+            <div class="cms-empty"><span class="cms-empty-icon"><i class="ri-search-eye-line" aria-hidden="true"></i></span><h2>No hay secciones con estos filtros</h2><p>Prueba otra página, idioma o estado.</p><button type="button" class="btn btn-outline-primary" @onclick="ClearFilters">Limpiar filtros</button></div>
+        }
+        else
+        {
+            <div class="table-responsive cms-table-wrap"><table class="table cms-table align-middle mb-0"><thead><tr><th scope="col">Orden</th><th scope="col">Sección / Bloque</th><th scope="col">Página</th><th scope="col">Resumen del contenido</th><th scope="col">Idiomas</th><th scope="col">Visible</th><th scope="col" class="text-end">Acciones</th></tr></thead><tbody>
+                @foreach (var block in Visible)
+                {
+                    var translation = block.Translation(ActiveLanguage);
+                    var visual = translation?.Content.ImageUrl ?? block.Translation("es")?.Content.ImageUrl;
+                    var siblings = _all.Where(b => b.PageSlug == block.PageSlug).OrderBy(b => b.SortOrder).ToList();
+                    <tr @key="block.Id" data-section-key="@block.SectionKey" data-page="@block.PageSlug">
+                        <td data-label="Orden"><div class="cms-order"><strong>@block.SortOrder.ToString("00")</strong><div><button type="button" disabled="@(!_canEdit || siblings[0].Id == block.Id)" aria-label="@($"Subir {block.Name}")" @onclick="() => Move(block.Id, -1)"><i class="ri-arrow-up-s-line" aria-hidden="true"></i></button><button type="button" disabled="@(!_canEdit || siblings[^1].Id == block.Id)" aria-label="@($"Bajar {block.Name}")" @onclick="() => Move(block.Id, 1)"><i class="ri-arrow-down-s-line" aria-hidden="true"></i></button></div></div></td>
+                        <td data-label="Sección" class="cms-section-cell"><div class="cms-block-name">@if (!string.IsNullOrWhiteSpace(visual)) { <img src="@visual" alt="" loading="lazy" /> } else { <span class="cms-block-icon"><i class="@SectionCatalog.Kind(block.SectionKey).Icon" aria-hidden="true"></i></span> }<div><strong>@block.Name</strong><code>@block.PageSlug · @block.SectionKey</code>@if (block.IsProtected) { <span class="cms-protected"><i class="ri-lock-2-line" aria-hidden="true"></i>Portada protegida</span> }</div></div></td>
+                        <td data-label="Página"><span class="cms-page-badge">@SectionCatalog.PageName(block.PageSlug)</span></td>
+                        <td data-label="Contenido"><span class="cms-content-summary" title="@translation?.Content.Headline">@(translation?.Content.Headline is { Length: > 0 } headline ? headline : "Traducción pendiente")</span></td>
+                        <td data-label="Idiomas"><div class="cms-language-pills">@foreach (var language in new[] { "es", "en" }) { var lang = language; var complete = block.IsComplete(language); <button type="button" class="badge @(complete ? "bg-primary-transparent" : "bg-warning-transparent")" title="@($"Editar {block.Name} en {language.ToUpperInvariant()}")" aria-label="@($"Editar {block.Name} en {language.ToUpperInvariant()}")" @onclick="() => OpenEditor(new(block.Id, lang))">@language.ToUpperInvariant() <i class="@(complete ? "ri-check-line" : "ri-time-line")" aria-hidden="true"></i>@if (!complete) { <span>Pendiente</span> }</button> }</div></td>
+                        <td data-label="Visible"><div class="form-check form-switch cms-visible-switch"><input @key="(block.Id, _toggleRevisions.GetValueOrDefault(block.Id))" type="checkbox" class="form-check-input" checked="@(translation?.IsPublished == true)" disabled="@(!_canEdit)" aria-label="@($"Publicar {block.Name} en {ActiveLanguage.ToUpperInvariant()}")" @onchange="args => Toggle(block.Id, args.Value is true)" /></div></td>
+                        <td data-label="Acciones"><div class="cms-row-actions"><button class="btn btn-sm btn-light border" type="button" @onclick="() => OpenEditor(new(block.Id, ActiveLanguage))"><i class="ri-pencil-line" aria-hidden="true"></i>@(_canEdit ? "Editar" : "Ver")</button><button type="button" class="cms-icon-button" title="Duplicar" aria-label="@($"Duplicar {block.Name}")" disabled="@(!_canEdit)" @onclick="() => Duplicate(block.Id)"><i class="ri-file-copy-line" aria-hidden="true"></i></button><button type="button" class="cms-icon-button cms-delete" title="@(block.IsProtected ? "La portada de Inicio no se puede eliminar" : "Eliminar sección")" aria-label="@($"Eliminar {block.Name}")" disabled="@(!_canEdit || block.IsProtected)" @onclick="() => OpenDelete(block)"><i class="@(block.IsProtected ? "ri-lock-2-line" : "ri-delete-bin-line")" aria-hidden="true"></i></button></div></td>
+                    </tr>
+                }
+            </tbody></table></div>
+        }
+        <div class="cms-list-footer"><span><i class="ri-shield-check-line" aria-hidden="true"></i>La estructura de tu plantilla está protegida.</span><span>@_all.Count bloques · ES / EN</span></div>
+    </div>
+</div>
+
+@if (_toast is not null)
+{
+    <div class="cms-toast alert @(_toastOk ? "alert-success" : "alert-warning") shadow" role="status"><i class="@(_toastOk ? "ri-checkbox-circle-line" : "ri-error-warning-line")" aria-hidden="true"></i><span>@_toast</span><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _toast = null"></button></div>
+}
+
+@if (_editing is not null)
+{
+    <SectionEditor Draft="_editing" InitialLanguage="@_editorLanguage" CanEdit="_canEdit" Error="@_editorError" OnSave="SaveEditor" OnClose="CloseEditor" />
+}
+@if (_creating)
+{
+    <div class="modal-backdrop show cms-backdrop"></div><div class="modal show cms-dialog" id="cms-create-dialog" role="dialog" aria-modal="true" aria-labelledby="cms-create-title" tabindex="-1" @onkeydown="CreateKey"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><div><span class="cms-eyebrow">CONTENIDO ESTRUCTURADO</span><h2 class="modal-title" id="cms-create-title">Nueva sección</h2></div><button type="button" class="btn-close" aria-label="Cerrar nueva sección" @onclick="CloseCreate"></button></div>
+        <form @onsubmit="PrepareSection" @onsubmit:preventDefault>
+            <div class="modal-body cms-editor-fields">
+                @if (_createError is not null) { <div class="alert alert-warning" role="alert">@_createError</div> }
+                <div class="cms-field"><label for="cms-create-page">Página</label><select id="cms-create-page" class="form-select" @bind="_newPage">@foreach (var pageOption in SectionCatalog.Pages) { <option value="@pageOption.Slug">@pageOption.Name (@pageOption.Slug)</option> }</select></div>
+                <div class="cms-field"><label for="cms-create-kind">Tipo de bloque</label><select id="cms-create-kind" class="form-select" @bind="_newKind">@foreach (var kind in SectionCatalog.Kinds) { <option value="@kind.Key">@kind.Name</option> }</select><small>@SectionCatalog.Kind(_newKind).Description</small></div>
+                <div class="cms-field"><label for="cms-create-name">Nombre visible en panel</label><input id="cms-create-name" class="form-control" maxlength="80" required @bind="_newName" @bind:event="oninput" placeholder="Ej. Preguntas sobre tu estancia" /></div>
+                <div class="cms-field"><label for="cms-create-language">Idioma inicial</label><select id="cms-create-language" class="form-select" @bind="_newLanguage"><option value="es">Español (ES)</option><option value="en">Inglés (EN)</option></select></div>
+                <div class="form-check"><input type="checkbox" class="form-check-input" id="cms-create-publish" @bind="_newPublish" /><label for="cms-create-publish" class="form-check-label">Publicar inmediatamente al completar y guardar el contenido</label></div>
+                <p class="cms-field-help mt-3 mb-0">Abriremos el editor para completar el contenido. Puedes cancelar sin crear un bloque vacío.</p>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-light border" @onclick="CloseCreate">Cancelar</button><button type="submit" class="btn btn-primary">Crear y editar contenido<i class="ri-arrow-right-line" aria-hidden="true"></i></button></div>
+        </form>
+    </div></div></div>
+}
+@if (_deleting is not null)
+{
+    <div class="modal-backdrop show cms-backdrop"></div><div class="modal show cms-dialog" id="cms-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="cms-delete-title" tabindex="-1" @onkeydown="DeleteKey"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title" id="cms-delete-title">Eliminar sección</h2><button type="button" class="btn-close" aria-label="Cerrar confirmación" @onclick="CloseDelete"></button></div><div class="modal-body"><span class="cms-confirm-icon bg-danger-transparent"><i class="ri-delete-bin-line" aria-hidden="true"></i></span><p>¿Eliminar <strong>@_deleting.Name</strong> de <strong>@SectionCatalog.PageName(_deleting.PageSlug)</strong>?</p><p class="text-muted">Se quitará el bloque y sus versiones ES/EN de esta demostración. Esta acción no puede deshacerse.</p></div><div class="modal-footer"><button type="button" class="btn btn-light border" @onclick="CloseDelete">Cancelar</button><button type="button" class="btn btn-danger" @onclick="ConfirmDelete">Eliminar sección</button></div></div></div></div>
+}
+
+@code {
+    private readonly SectionMockService _store = new();
+    private readonly AuraStay.Web.Common.Ui.Debouncer _dismissal = new(TimeSpan.FromSeconds(7));
+    private IReadOnlyList<SectionBlock> _all = [];
+    private SectionKpis _kpis = new(0, 0, 100, 100, DateTime.Now, "Administración");
+    private SectionFilter _filter = new();
+    private bool _loading = true;
+    private bool _canEdit;
+    private bool _disposed;
+    private readonly Dictionary<Guid, int> _toggleRevisions = [];
+    private string? _toast;
+    private bool _toastOk;
+    private long _toastVersion;
+    private SectionBlock? _editing;
+    private string _editorLanguage = "es";
+    private string? _editorError;
+    private SectionBlock? _deleting;
+    private bool _creating;
+    private string _newPage = "home", _newKind = "manifesto", _newName = "", _newLanguage = "es";
+    private bool _newPublish;
+    private string? _createError;
+    private IJSObjectReference? _module;
+    private string? _syncedDialog;
+    private string ActiveLanguage => _filter.Language == "missing" ? "es" : _filter.Language;
+    private IReadOnlyList<SectionBlock> Visible => _all.Where(_filter.Matches).ToList();
+    private string? DialogId => _editing is not null ? "cms-section-editor" : _creating ? "cms-create-dialog" : _deleting is not null ? "cms-delete-dialog" : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await Authentication.GetAuthenticationStateAsync();
+        _canEdit = (await Authorization.AuthorizeAsync(state.User, ModuleAccess.Policy(ModuleAccess.Cms, AccessLevel.Edit))).Succeeded;
+        await Reload();
+    }
+    private async Task Reload() { _all = await _store.AllAsync(); _kpis = await _store.KpisAsync(); _loading = false; }
+    private void SearchChanged(ChangeEventArgs args) => _filter = _filter with { Search = args.Value?.ToString() ?? "" };
+    private void PageChanged(ChangeEventArgs args) => _filter = _filter with { Page = args.Value?.ToString() ?? "" };
+    private void LanguageChanged(ChangeEventArgs args) => _filter = _filter with { Language = args.Value?.ToString() ?? "es" };
+    private void StateChanged(ChangeEventArgs args) => _filter = _filter with { State = args.Value?.ToString() ?? "" };
+    private void ClearFilters() => _filter = new();
+    private void ShowMissing() => _filter = new(Language: "missing");
+    private void OpenEditor(SectionEditRequest request)
+    {
+        _toast = null;
+        _editing = _all.FirstOrDefault(b => b.Id == request.Id)?.Copy();
+        _editorLanguage = request.Language;
+        _editorError = null;
+    }
+    private void CloseEditor() { _editing = null; _editorError = null; }
+    private async Task SaveEditor(SectionSaveRequest request)
+    {
+        if (!_canEdit) return;
+        var result = await _store.SaveAsync(request);
+        if (!result.Ok) { _editorError = result.Message; return; }
+        CloseEditor();
+        await Reload();
+        ShowToast(result);
+    }
+    private async Task Toggle(Guid id, bool published)
+    {
+        if (!_canEdit) return;
+        var result = await _store.SetPublishedAsync(id, ActiveLanguage, published);
+        if (!result.Ok) _toggleRevisions[id] = _toggleRevisions.GetValueOrDefault(id) + 1;
+        await Reload(); ShowToast(result);
+    }
+    private async Task Move(Guid id, int direction) { if (!_canEdit) return; var result = await _store.MoveAsync(id, direction); await Reload(); ShowToast(result); }
+    private async Task Duplicate(Guid id) { if (!_canEdit) return; var result = await _store.DuplicateAsync(id); await Reload(); ShowToast(result); }
+    private void OpenDelete(SectionBlock block) { if (_canEdit && !block.IsProtected) { _toast = null; _deleting = block; } }
+    private void CloseDelete() => _deleting = null;
+    private async Task ConfirmDelete() { if (!_canEdit || _deleting is null) return; var result = await _store.DeleteAsync(_deleting.Id); CloseDelete(); await Reload(); ShowToast(result); }
+    private void OpenCreate() { if (!_canEdit) return; _toast = null; _newPage = _filter.Page.Length > 0 ? _filter.Page : "home"; _newKind = "manifesto"; _newName = ""; _newLanguage = ActiveLanguage; _newPublish = false; _createError = null; _creating = true; }
+    private void CloseCreate() => _creating = false;
+    private async Task PrepareSection()
+    {
+        if (!_canEdit) return;
+        var result = await _store.PrepareAsync(new(_newPage, _newKind, _newName, _newLanguage, _newPublish));
+        if (!result.Ok) { _createError = result.Message; return; }
+        _creating = false; _editing = result.Block; _editorLanguage = _newLanguage; _editorError = null;
+    }
+    private Task CreateKey(KeyboardEventArgs args) { if (args.Key == "Escape") CloseCreate(); return Task.CompletedTask; }
+    private Task DeleteKey(KeyboardEventArgs args) { if (args.Key == "Escape") CloseDelete(); return Task.CompletedTask; }
+    private void ShowToast(SectionResult result)
+    {
+        _toast = result.Message; _toastOk = result.Ok;
+        var version = ++_toastVersion;
+        _dismissal.Debounce(() => InvokeAsync(() => { if (_disposed || _toastVersion != version) return; _toast = null; StateHasChanged(); }));
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_syncedDialog == DialogId) return;
+        _module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./Features/Cms/Sections/Sections.razor.js");
+        await _module.InvokeVoidAsync("syncDialog", DialogId);
+        _syncedDialog = DialogId;
+    }
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true; _dismissal.Dispose();
+        if (_module is null) return;
+        try { await _module.InvokeVoidAsync("releaseDialog"); await _module.DisposeAsync(); } catch (JSDisconnectedException) { }
+    }
+}

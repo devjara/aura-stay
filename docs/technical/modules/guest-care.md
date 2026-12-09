@@ -604,34 +604,10 @@ Dos fuentes, cada una con su dueño. Los alimentos son los platillos disponibles
 
 Antes los servicios se proyectaban de los extras de reserva y de cinco asistencias escritas en el código. Esas claves viejas (`addon:…` y `assist:…`) siguen en las líneas de los pedidos ya guardados, que guardan copia de clave, nombre y precio. Nadie las vuelve a leer del catálogo.
 
-#### `GuestCareCatalog.LegacyBuildAsync()`
-
-
-Solo la usa `GuestCareMockService`, que existe para las pruebas y conserva sus pedidos de ejemplo con las claves de entonces.
-
 #### `PropertyMenuCatalog`
 
 
 La lee el portal del huésped, donde no hay usuario del personal y el filtro global por propiedad no tiene sesión de la que sacarla. Por eso la propiedad es explícita y las consultas ignoran el filtro: **solo lectura**, y solo lo que el huésped puede pedir.
-
-### [`Features/Services/GuestCare/Services/GuestCareMockService.cs`](../../../src/AuraStay.Web/Features/Services/GuestCare/Services/GuestCareMockService.cs)
-
-#### `GuestCareMockService.InitializeAsync()`
-
-
-Con `stays` (las reservas reales en casa) el mock solo pone los pedidos sobre ellas: los mensajes del chat ya viven en SQL. Sin ellas inventa tres estancias, como antes, para las pruebas.
-
-#### `GuestCareMockService.SyncStays()`
-
-
-El panel lo llama en cada refresco: entran check-ins nuevos y salen los check-outs.
-
-#### `GuestCareMockService.RequireInHouse()`
-
-
-Los pedidos dependen de que la estancia siga en casa, no del PIN: quien
-tiene la salida vencida y aún no hace el check-out puede pedir hielo por
-teléfono aunque ya no pueda entrar al portal.
 
 ### [`Features/Services/GuestCare/Services/GuestOrderService.cs`](../../../src/AuraStay.Web/Features/Services/GuestCare/Services/GuestOrderService.cs)
 
@@ -887,6 +863,22 @@ Si fueran dos, recepción podría contestar a las 12:05 un mensaje de las 11:55 
 En `var inHouse = overdue with { CheckoutAt = now.AddHours(2) };`:
 
 Y el que sí sigue en casa, al contrario en las tres.
+
+### [`tests/Services/GuestPortalPinSqlTests.cs`](../../../tests/AuraStay.Tests/Services/GuestPortalPinSqlTests.cs)
+
+El PIN del portal contra SQL Server, con el código real de los dos lados
+(`GuestCareChatService` emite el PIN y `GuestPortalService` lo comprueba):
+regenerar deja fuera el anterior y expulsa la sesión abierta, el portal se
+cierra a la hora de salida aunque no haya check-out, el check-out borra la
+fila de `ops.GuestPortalAccess` y cinco fallos bloquean incluso el PIN
+correcto durante `ChatRules.PinLockout`.
+
+Cada prueba crea **una sola estancia sin saldo** en una unidad que no tenga
+otra en casa, porque el portal entra por la unidad y encontraría la estancia
+de otra prueba. Al terminar borra el acceso y la cierra. El reloj es un
+`FakeTimeProvider`: entre dos PIN avanza un minuto, porque la sesión se ata a
+la fecha de emisión. `GuestCareAlertService` va como `null`: iniciar sesión no
+lo usa.
 
 ### [`tests/Services/GuestOrderStoreSqlTests.cs`](../../../tests/AuraStay.Tests/Services/GuestOrderStoreSqlTests.cs)
 

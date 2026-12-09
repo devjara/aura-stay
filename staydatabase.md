@@ -149,6 +149,13 @@ ficha de Propiedad (*Unidades · editar*); `BrandRules` lo normaliza antes.
 | `ModuleKey` | `string(40)` | **PK** | `hospitality`, `cms`, `events`, `restaurant`, `notifications` |
 | `IsEnabled` | `bool` | NOT NULL | Activa/oculta módulo en Vyzor y API |
 
+**Qué lee el código (8 de diciembre de 2026):** solo la fila `cms`. Sin ella
+activa, el CMS no aparece y sus rutas quedan denegadas incluso para Admin. La
+escribe SuperAdmin en *Módulos contratados* (`/admin/modules`), que crea la
+fila si falta y deja el cambio en `auth.AuditEntries`. Las demás claves siguen
+sin leerse: sus módulos ya tienen pantallas en uso y conectarlas los ocultaría
+a todos. Ver [Common/Modules](docs/technical/common/modules.md).
+
 ### `core.PropertyLogos` *(Las imágenes de la marca; migraciones `AddPropertyBranding` y `AddBrandStudio`)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|
@@ -475,30 +482,112 @@ La baja **no se aplica si la última pasada falló** (`LastSyncStatus = 'error'`
 
 ## 3. Esquema `cms` (Contenido Web y Medios)
 
-### `cms.CmsSections`
-| Columna | Tipo (C# / SQL) | Restricción | Descripción |
-|---|---|---|---|
-| `Id` | `Guid` | **PK** | Identificador |
-| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
-| `PageSlug` | `string(80)` | **UNIQUE (PropertyId, PageSlug, SectionKey, LanguageCode)** | `home`, `suites`, `dining`, `romance` |
-| `SectionKey` | `string(80)` | *(parte del UNIQUE)* | `hero`, `manifesto`, `offers` |
-| `LanguageCode` | `char(2)` | *(parte del UNIQUE)* | `es`, `en` |
-| `ContentJson` | `string(max)` | `CHECK (ISJSON = 1)` | Contenido flexible del bloque |
-| `SortOrder` | `int` | NOT NULL | Orden en página |
-| `IsPublished` | `bool` | NOT NULL | Visible en web |
-| `UpdatedAtUtc` | `DateTime` | NOT NULL | Última edición |
+> **Modelo decidido el 8 de diciembre de 2026, todavía sin migración.**
+> Sustituye a `cms.CmsSections`, que existe en la base pero nunca se escribió:
+> el CMS V1 funciona con datos de demostración en memoria. El porqué está en
+> [notas técnicas del CMS](docs/technical/modules/cms.md#modelo-de-datos-del-sitio).
 
-### `cms.MediaAssets` *(Biblioteca de imágenes/PDFs)*
+**Tres piezas, cada una en su sitio:**
+
+- **El diseño vive en el código, no en la base.** Cada piel (`aura-cabanas`,
+  `auralps-beach`, `aurea`, `coastal-almanac` y las que vengan) es un paquete
+  de componentes con un manifiesto: qué páginas tiene y qué tipos de bloque
+  sabe pintar. Cuál usa cada cliente ya lo dice `core.Properties.ThemeKey`.
+- **Los tipos de bloque se comparten entre diseños.** `hero`, `gallery`, `faq`,
+  `offers`, `units`… son records de C# con versión. N diseños no multiplican
+  esquemas: un diseño solo añade un tipo cuando trae algo realmente nuevo.
+- **El contenido va en filas.** Lo que se filtra, ordena o relaciona es
+  columna; solo los campos propios de cada tipo de bloque van en JSON,
+  validado por su record de C#.
+
+Cambiar de diseño no toca datos: los bloques cuyo tipo entiende el diseño
+nuevo se siguen viendo y los demás quedan como «no se muestran en este diseño»,
+sin borrarse.
+
+Sin `core.PropertyModules('cms')` activo, el editor no aparece. La API pública
+de precios, disponibilidad e imágenes no depende de esa bandera.
+
+### `cms.Pages`
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|
 | `Id` | `Guid` | **PK** | Identificador |
-| `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
-| `FileName` | `string(200)` | NOT NULL | Nombre original |
-| `Url` | `string(500)` | NOT NULL | URL optimizada/WebP o PDF |
-| `MimeType` | `string(60)` | NOT NULL | `image/webp`, `application/pdf` |
-| `SizeBytes` | `long` | NOT NULL | Peso del archivo |
-| `UploadedByUserId` | `Guid?` | **FK** → `auth.Users` | Quién lo subió |
-| `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de subida |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | Propiedad |
+| `PageKey` | `string(80)` | **UNIQUE (PropertyId, PageKey)** | `home`, `suites`, `dining`, `romance`, `events` |
+| `SortOrder` | `int` | NOT NULL | Orden en la navegación |
+| `IsVisible` | `bool` | NOT NULL | Oculta la página entera sin borrar su contenido |
+| `UpdatedAtUtc` | `datetime2(3)` | NOT NULL | Última edición de la estructura |
+
+### `cms.Blocks` *(La estructura: compartida por todos los idiomas)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PageId` | `Guid` | **FK** → `cms.Pages` (`Cascade`) | Página |
+| `BlockKey` | `string(80)` | **UNIQUE (PageId, BlockKey)** | Clave estable: `hero`, `faq`, `offers-2` |
+| `BlockType` | `string(60)` | NOT NULL | Tipo del catálogo de C#: `hero`, `gallery`, `faq`… |
+| `SortOrder` | `int` | NOT NULL | Orden en la página, el mismo en todos los idiomas |
+| `IsVisible` | `bool` | NOT NULL | Oculto en el sitio, conservado en el editor |
+| `IsRequired` | `bool` | NOT NULL | No se puede eliminar (`home · hero`) |
+| `UpdatedAtUtc` | `datetime2(3)` | NOT NULL | Última edición de la estructura |
+
+### `cms.BlockContents` *(El contenido por idioma, con borrador y publicado)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `BlockId` | `Guid` | **PK, FK** → `cms.Blocks` (`Cascade`) | Bloque |
+| `LanguageCode` | `char(2)` | **PK** | `es`, `en` |
+| `SchemaVersion` | `int` | NOT NULL, ≥ 1 | Versión del record del tipo con que se escribió; permite migrar el JSON al leer |
+| `DraftJson` | `nvarchar(max)` | NOT NULL, `CHECK (ISJSON = 1)` | Lo que se edita. Guardar no cambia el sitio |
+| `PublishedJson` | `nvarchar(max)?` | NULL, `CHECK (ISJSON = 1)` | Lo que ve el público. `NULL` = nunca publicado en ese idioma |
+| `PublishedAtUtc` | `datetime2(3)?` | NULL | Última publicación |
+| `UpdatedAtUtc` | `datetime2(3)` | NOT NULL | Última edición del borrador |
+| `UpdatedByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | Quién lo editó |
+| `RowVersion` | `rowversion` | Concurrencia | Dos editores no se pisan en silencio |
+
+Publicar copia `DraftJson` a `PublishedJson` en el idioma activo. El sitio
+solo lee `PublishedJson` de páginas y bloques visibles cuyo tipo entiende el
+diseño de la propiedad.
+
+**Límite conocido:** orden y visibilidad están en `cms.Blocks`, compartidos
+entre idiomas, y se aplican al guardar, sin pasar por publicar. Es como
+funciona hoy la pantalla y basta para V1.
+
+### `cms.BlockReferences` *(Lo que un bloque usa de fuera: la parte relacional del JSON)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `BlockId` | `Guid` | **PK, FK** → `cms.BlockContents` (`Cascade`, junto con `LanguageCode`) | Bloque |
+| `LanguageCode` | `char(2)` | **PK** | Idioma |
+| `RefKind` | `string(20)` | **PK**, `media` · `unit` · `addon` | Qué se referencia |
+| `RefId` | `Guid` | **PK** | El id referenciado |
+
+El servicio la reescribe al guardar el borrador y al publicar, con la unión de
+los ids de `DraftJson` y `PublishedJson`. Sirve para dos cosas que un JSON
+suelto no da:
+
+- **Integridad:** no se borra una imagen, unidad o servicio que usa un bloque,
+  ni siquiera solo la versión publicada.
+- **«Dónde se usa»:** la biblioteca puede decir qué páginas muestran una imagen.
+
+**Los precios nunca se copian al JSON.** Un bloque guarda qué unidad o servicio
+mostrar, y el sitio pide el precio al motor de tarifas en el momento.
+
+### `cms.MediaAssets` *(Biblioteca de imágenes: en la base, como los logos)*
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | Identificador |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | Propiedad |
+| `FileName` | `string(200)` | NOT NULL | Nombre original, solo para reconocerla |
+| `ContentType` | `string(20)` | NOT NULL, `image/png` · `image/jpeg` · `image/webp` | Detectado por la firma del archivo, no por la extensión |
+| `Content` | `varbinary(max)` | NOT NULL | La imagen |
+| `SizeBytes` | `int` | NOT NULL, 1 B – 4 MB | Tamaño |
+| `Width` | `int` | NOT NULL | Ancho en píxeles |
+| `Height` | `int` | NOT NULL | Alto en píxeles |
+| `UploadedByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | Quién la subió |
+| `CreatedAtUtc` | `datetime2(3)` | NOT NULL | Hora de subida; va en `?v=` para la caché |
+
+Sustituye a la versión anterior, que guardaba una `Url`. Va en la base por la
+misma razón que `core.PropertyLogos`: en una instalación en el negocio la base
+es lo único que se respalda, y el despliegue (`robocopy /MIR`) borra cualquier
+archivo escrito en la carpeta de la aplicación. **SVG no**, por la misma razón
+que en los logos. El texto alternativo es por idioma y va en el bloque, no aquí.
 
 ---
 
@@ -750,7 +839,7 @@ hacia atrás, y los indicadores cuentan las últimas 24 horas.
 
 | Relación | Cardinalidad | `DeleteBehavior` en EF Core | Motivo |
 |---|---|---|---|
-| `Properties` → `Users`, `UnitCategories`, `Units`, `Addons`, `PromoCodes`, `Guests`, `Bookings`, `Payments`, `ManualBlocks`, `CmsSections`, `MediaAssets`, `ResortActivities`, `PrivateEventInquiries`, `Restaurants`, `NotificationTemplates`, `Notifications` | `1 : N` | **`Restrict`** | Evita múltiples rutas de cascada en SQL Server (*multiple cascade paths*) y protege datos históricos. |
+| `Properties` → `Users`, `UnitCategories`, `Units`, `Addons`, `PromoCodes`, `Guests`, `Bookings`, `Payments`, `ManualBlocks`, `Pages` (cms), `MediaAssets`, `ResortActivities`, `PrivateEventInquiries`, `Restaurants`, `NotificationTemplates`, `Notifications` | `1 : N` | **`Restrict`** | Evita múltiples rutas de cascada en SQL Server (*multiple cascade paths*) y protege datos históricos. |
 | `Properties` → `PropertyModules` | `1 : N` | `Cascade` | Configuración hija directa. |
 | `Users` → `RefreshTokens` | `1 : N` | `Cascade` | Al borrar usuario, mueren sus tokens. |
 | `UnitCategories` → `Units` | `1 : N` | `Restrict` | No borrar categoría si tiene unidades. |

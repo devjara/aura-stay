@@ -1,5 +1,6 @@
 @inject AuraStay.Web.Features.Configuration.Appearance.Services.BrandingCache BrandCache
 @inject AuraStay.Web.Common.Persistence.ITenantContext Tenant
+@inject AuraStay.Web.Common.Modules.PropertyModuleCache ModuleCache
 @inject MenuDataService MenuDataService
 @inject NavigationManager Navigation
 @inject IJSRuntime JSRuntime
@@ -465,7 +466,12 @@
     protected override async Task OnInitializedAsync()
     {
         _brand = await BrandCache.ForAsync(Tenant.PropertyId);
-        
+
+        var enabledModules = Tenant.PropertyId is { } propertyId
+            ? await ModuleCache.EnabledAsync(propertyId)
+            : new HashSet<string>();
+        MenuDataService.Restrict(Tenant.IsSuperAdmin, enabledModules);
+
         menuVal = MenuDataService.GetMenuData();
         await Random(menuVal);
            

@@ -16,14 +16,13 @@
   - Sincronización iCal bidireccional (cada 15 min) con OTAs (Booking, Airbnb, Expedia).
   - Cotización dinámica (temporadas, días de semana, mínimo de noches, cupones, addons).
   - Pagos en línea (Stripe / Mercado Pago: total o anticipo) + registro de pagos en recepción.
-  - Respaldo offline ligero: reporte imprimible/PDF de llegadas y salidas del día.
+  - Hoja de operación diaria: reporte imprimible/PDF de llegadas y salidas del día.
   - CMS dinámico multi-idioma (ES/EN + extensible) y multi-moneda (MXN/USD/EUR) + switch WhatsApp.
   - Eventos (Agenda pública del resort + bandeja de solicitudes privadas/bodas).
   - Restaurante (Catálogo de restaurantes, menús PDF/JSON y reservas de mesa por turno/cupo).
   - Notificaciones (Campana en tiempo real en Vyzor vía SignalR + Email + enlace/plantilla WhatsApp + bitácora).
 - **PROHIBIDO EN V1 (Postergado a V2 como módulos cobrables):**
   - NO construir Channel Manager XML / API directa con OTAs.
-  - NO construir App Offline-First con cola de sincronización bidireccional.
   - NO construir POS de restaurante, comandas a cocina, recetas, mermas ni inventario de insumos.
   - NO construir facturación electrónica (CFDI / VeriFactu) ni contabilidad general.
 

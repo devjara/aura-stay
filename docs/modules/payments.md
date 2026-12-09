@@ -42,7 +42,6 @@ La misma implementación corre en ambos ambientes. Usar identificadores y cuenta
 - [tests/AuraStay.Tests/Payments/PaymentMovementTests.cs](../../tests/AuraStay.Tests/Payments/PaymentMovementTests.cs)
 - [tests/AuraStay.Tests/Payments/PaymentFilterTests.cs](../../tests/AuraStay.Tests/Payments/PaymentFilterTests.cs)
 - [tests/AuraStay.Tests/Payments/CashCutRulesTests.cs](../../tests/AuraStay.Tests/Payments/CashCutRulesTests.cs)
-- [tests/AuraStay.Tests/Payments/CashShiftTests.cs](../../tests/AuraStay.Tests/Payments/CashShiftTests.cs)
 - [tests/AuraStay.Tests/Payments/CashShiftStoreSqlTests.cs](../../tests/AuraStay.Tests/Payments/CashShiftStoreSqlTests.cs)
 - [tests/AuraStay.Tests/Services/GuestOrderStoreSqlTests.cs](../../tests/AuraStay.Tests/Services/GuestOrderStoreSqlTests.cs)
 

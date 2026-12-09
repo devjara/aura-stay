@@ -61,7 +61,7 @@ pregunta es otra: cuánto vende el canal propio por sí solo.
 
 En `<div class="card custom-card mb-3">`:
 
-Pestaña 4 · Operación diaria (respaldo offline).
+Pestaña 4 · Operación diaria.
 
 La hoja que recepción imprime cada mañana por si se cae internet. Todo lo
 que hace falta para operar el día sin pantalla: quién llega, quién se va,

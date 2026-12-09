@@ -19,7 +19,7 @@ crear reservas en ellas. La misma regla se comprueba al guardar.
 
 core.Bookings, core.Guests, core.BookingGuests, core.BookingNightlyRates, core.BookingAddons y core.BookingStatusHistory; pagos y servicios alimentan el folio.
 
-Las noches y precios quedan como snapshot al guardar. El PIN del portal no acredita identidad. Offline se retiró y no forma parte de esta entrega.
+Las noches y precios quedan como snapshot al guardar. El PIN del portal no acredita identidad.
 
 La confirmación de la reserva no acredita un cobro. Para completar el check-in
 debe estar liquidado el total de la reserva; un anticipo no basta. Para completar
@@ -43,7 +43,7 @@ Los siguientes casos describen el comportamiento y sirven como lista de aceptaci
 | 1 | Cotizar y guardar una reserva | Se verifican disponibilidad y precios; si cambiaron las tarifas se ofrece recotizar antes de confirmar. |
 | 2 | Registrar acompañantes | El padrón mantiene los datos capturados y valida la importación de hojas admitidas. |
 | 3 | Cambiar estado o pactar horarios | Se aplican transiciones válidas y se distinguen horarios pactados de la política de la casa. |
-| 4 | Consultar cargos o exportar padrón CSV | Los cargos se ligan al pedido y el CSV contiene reservas activas; no es un modo offline. |
+| 4 | Consultar cargos o exportar padrón CSV | Los cargos se ligan al pedido y el CSV contiene reservas activas. |
 | 5 | Cancelar desde la tabla o el detalle | Se solicita motivo y confirmación; solo al confirmar se cancela y se registra la justificación. |
 
 ## Preparación y validación por ambiente

@@ -97,6 +97,18 @@ Las demás las sigue resolviendo el proveedor de serie.
 
 SuperAdmin y Admin lo tienen todo, sin consulta: su rol viaja en la cookie, y cambiarlo rota el sello de seguridad.
 
+#### `ModuleAccessHandler`
+
+Desde el 8 de diciembre de 2026 hace dos comprobaciones. La primera es el
+permiso de la persona (`AccessGrantCache`). La segunda solo aplica a los
+módulos que se contratan (`LicensedModules.For`): que la propiedad de la
+sesión lo tenga activo (`PropertyModuleCache`). Esa segunda vale **también para
+Admin**: tener todos los permisos no da un módulo que el negocio no contrató.
+SuperAdmin pasa siempre. Ver [Common/Modules](modules.md).
+
+Al estar en el handler, cubre en un solo sitio las rutas (`[Authorize(Policy)]`)
+y las acciones que preguntan a `IAuthorizationService`, como el `_canEdit` del CMS.
+
 ### [`Common/Security/PasswordPolicy.cs`](../../../src/AuraStay.Web/Common/Security/PasswordPolicy.cs)
 
 #### `PasswordPolicy`

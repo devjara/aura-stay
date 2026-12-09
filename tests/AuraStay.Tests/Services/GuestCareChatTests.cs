@@ -261,28 +261,6 @@ public sealed class GuestCareChatTests
     }
 
     /// <summary>
-    /// Con estancias reales, el mock solo pone pedidos: ni huéspedes inventados
-    /// ni mensajes de chat de ejemplo.
-    /// </summary>
-    [Fact]
-    public async Task The_mock_on_real_stays_adds_orders_but_no_sample_chat()
-    {
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var stay = new InHouseStay(Guid.NewGuid(), "Cabaña 1", "Huésped real", "BK-1", today, today.AddDays(2),
-            DateTimeOffset.Now.AddDays(2), Pin: "");
-        var mock = new GuestCareMockService(new SeedMenuCatalog(), new BookingMockService());
-
-        await mock.InitializeAsync([stay]);
-        var snapshot = await mock.GetSnapshotAsync();
-
-        var conversation = Assert.Single(snapshot.Conversations);
-        Assert.Equal(stay.Id, conversation.Stay.Id);
-        Assert.DoesNotContain(conversation.Messages, m => m.Kind is CareMessageKind.Guest or CareMessageKind.Staff);
-        Assert.All(snapshot.Orders, o => Assert.Equal(stay.Id, o.StayId));
-        Assert.NotEmpty(snapshot.Orders);
-    }
-
-    /// <summary>
     /// Una sola regla decide si el portal abre y si la conversación se pinta.
     /// </summary>
     [Theory]
@@ -321,15 +299,5 @@ public sealed class GuestCareChatTests
         Assert.True(inHouse.HasAccess(now));
         Assert.False(inHouse.IsOverdue(now));
         Assert.True(ChatRules.StillInHouse(BookingStatus.CheckedIn, inHouse.CheckoutAt.UtcDateTime, T0));
-    }
-
-    [Fact]
-    public async Task The_mock_with_no_real_stays_has_no_orders()
-    {
-        var mock = new GuestCareMockService(new SeedMenuCatalog(), new BookingMockService());
-
-        await mock.InitializeAsync([]);
-
-        Assert.Empty((await mock.GetSnapshotAsync()).Orders);
     }
 }

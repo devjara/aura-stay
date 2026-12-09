@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 8 de diciembre de 2026, apartado 76 · revisión de Claude sobre las correcciones de Codex del 7 y 8 de diciembre (apartado 75 y entradas del 8 en `frontendhandoff.md`).
+**Última sesión:** 8 de diciembre de 2026, apartado 77 · CMS paso 1 en `feature/cms-design`: el sitio web como módulo contratado (`/admin/modules`). Antes, apartado 76: revisión de Codex, ya en dev `0.2.0-dev.18`.
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** correcciones de Codex (7 y 8 de diciembre) y de esta revisión en una sola PR a `develop`. Suite completa: **1633/1633 pruebas**, 0 advertencias. Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
-**Dónde empezar:** apartado 76.5 (qué probar en dev) y luego el 75. El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. El modo offline no tiene pantalla: se rehará con propósito tras un análisis. Para conectar
+**Estado al cierre:** PR #4 fusionada y desplegada en dev. En `feature/cms-design`, sin commit: diseño del CMS del usuario y paso 1. Suite completa: **1626/1626 pruebas**, 0 advertencias (mocks sin uso retirados y PIN cubierto, 77.5). Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
+**Dónde empezar:** apartado 77 (CMS) y, para dev, el 76.5 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. El modo offline no tiene pantalla: se rehará con propósito tras un análisis. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -8177,3 +8177,72 @@ Documentado en `docs/technical/common/ui.md`, `modules/bookings.md`,
   dev) muestra el aviso y guarda con 10.
 - Avisos de 7 s en Reservaciones, Reglas de tarifa y Servicios premium.
 - Cancelación con motivo desde Reservaciones y desde Disponibilidad.
+
+## 77. CMS · paso 1: el sitio web como módulo contratado · Claude · 8 de diciembre de 2026
+
+Rama `feature/cms-design`. Primer paso del plan del CMS acordado con el
+usuario (modelo en `staydatabase.md` §3; decisión: JSON dentro de SQL Server,
+sin MongoDB ni archivos).
+
+### 77.1 Qué cambia
+
+- **El CMS solo existe para quien tiene su web con AuraStay.**
+  `core.PropertyModules('cms')` ya existía y se sembraba desactivada, pero
+  ningún código la leía. Ahora `ModuleAccessHandler` la exige en las políticas
+  `module:cms:*`, además del permiso. Vale también para Admin; SuperAdmin pasa
+  siempre.
+- **Menú:** `MenuDataService.Restrict` quita el CMS si no está contratado y la
+  entrada de SuperAdmin para los demás. Hasta hoy el menú no filtraba nada.
+- **Pantalla nueva `/admin/modules`** («Módulos contratados», solo SuperAdmin):
+  interruptor por propiedad, crea la fila si falta y deja el cambio en la
+  bitácora.
+- Código nuevo en `Common/Modules` (`LicensedModules`, `PropertyModuleCache`) y
+  `Features/Admin/Modules`.
+
+### 77.2 Efecto en dev y UAT
+
+La semilla y las instalaciones dejan `cms` desactivado. Cuando esto llegue a
+dev, el CMS dejará de verse para Admin hasta que SuperAdmin lo active en
+`/admin/modules`. Es lo esperado, no un fallo.
+
+### 77.3 Verificación
+
+Tras el paso 1, **1661/1661**. Nuevas: `ContractedModulesTests`
+(menú, mapeo, SuperAdmin) y `ContractedModulesSqlTests` (handler real contra
+SQL Server, alta de fila, bitácora y rechazo fuera de SuperAdmin). No se
+recorrió en navegador: la app de desarrollo estaba levantada por el usuario y
+no se reinició.
+
+### 77.4 Siguiente
+
+Paso 2 del plan: la migración de `cms.Pages`, `cms.Blocks`,
+`cms.BlockContents`, `cms.BlockReferences` y `cms.MediaAssets` con contenido
+binario, que retira `cms.CmsSections`.
+
+### 77.5 Limpieza pedida por el usuario: offline, datos demo y mocks sin uso
+
+- **Offline fuera.** Se quitaron las menciones de la documentación vigente
+  (`README.md`, `SPEC.md`, `docs/modules/README.md`, `bookings.md`,
+  `reporting.md`, `guestcarechat.md`) y la clase `guest-offline-hint` del
+  portal pasó a `guest-reconnect-hint` (era el aviso de reconexión del chat).
+  La hoja de Operación diaria y el CSV de reservas activas siguen, sin llamarse
+  «offline». Las bitácoras conservan sus menciones como historia.
+  `offline-plan.local.md` (local, sin subir) lo pidió borrar el usuario; el borrado lo hace él, porque el modo automático no lo permitió.
+- **CMS sin datos de demostración.** Decisión para los pasos 2 a 4: la base no
+  siembra secciones ni imágenes de ejemplo; al conectar el CMS a EF se retiran
+  `SectionMockService` y los SVG `cms-*.svg`. Las pruebas, con los pocos datos
+  que cada una necesita.
+- **Mocks retirados** por no tener ningún uso en la aplicación:
+  `CashShiftMockService` (la pantalla usa `CashShiftService`/`CashShiftStore`)
+  y `GuestCareMockService` con `GuestCareCatalog.LegacyBuildAsync`. Con ellos
+  salen `CashShiftTests`, `GuestCareTests`, `Support/SeedMenuCatalog` y dos
+  pruebas de `GuestCareChatTests`: probaban el mock, no el código real. Los
+  demás `*MockService` siguen porque `DatabaseSeeder` los usa como fuente de
+  la semilla.
+- **Hueco cubierto:** rotar el PIN, su caducidad a la hora de salida, la
+  revocación al hacer check-out y el bloqueo por intentos solo estaban probados
+  contra el mock (el bloqueo, en ninguna parte). Ahora los prueba
+  `GuestPortalPinSqlTests` contra SQL Server con el código real: 4 pruebas,
+  una estancia cada una.
+
+Suite: **1626/1626**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.
