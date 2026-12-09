@@ -2,7 +2,7 @@
 
 **Última sesión:** 8 de diciembre de 2026, apartado 77 · CMS pasos 1 a 5 en `feature/cms-design`: el sitio web como módulo contratado (`/admin/modules`). Antes, apartado 76: revisión de Codex, ya en dev `0.2.0-dev.18`.
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** PR #4 fusionada y desplegada en dev. En `feature/cms-design`: commits `7dc23e9` (diseño, paso 1 y limpieza) , `c5cab9c` (paso 2), `f8166bc` (paso 3), `a9708c1` (paso 4) y paso 5. Suite completa: **1651/1651 pruebas**, 0 advertencias (77.10: imágenes en Cloudinary). Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
+**Estado al cierre:** PR #4 fusionada y desplegada en dev. En `feature/cms-design`: commits `7dc23e9` (diseño, paso 1 y limpieza) , `c5cab9c` (paso 2), `f8166bc` (paso 3), `a9708c1` (paso 4) y paso 5. Suite completa: **1651/1651 pruebas**, 0 advertencias (77.11: fuera el selector de imágenes mock). Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
 **Dónde empezar:** apartado 77 (CMS) y, para dev, el 76.5 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. El modo offline no tiene pantalla: se rehará con propósito tras un análisis. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
@@ -8370,5 +8370,19 @@ perdidos **privadas** con enlace que caduca, y lo que ya existe se sube al migra
 - **Pruebas** con `FakeImageStore`: `LostPropertyPhotoSqlTests` (2), y
   `BrandingSqlTests` y `CmsMediaServiceSqlTests` ampliadas.
 - **Sin probar contra Cloudinary real:** no hay credenciales en esta máquina.
+
+Suite: **1651/1651**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.
+
+### 77.11 Fuera el selector de imágenes mock de objetos perdidos
+
+- Pedido del usuario: el editor de objetos perdidos ofrecía tres «imágenes
+  mock» que ahora se subirían a Cloudinary con cada elección. Sale el selector
+  y sus estilos `.lost-photo-choice`.
+- Las tres ilustraciones siguen en `PropertyOptions.Photos` porque `--seed` las
+  usa para sus hallazgos de ejemplo; `ImageBackfillService` las sube al arrancar.
+- `frontendhandoff.md`: entrada nueva «CMS conectado e imágenes en Cloudinary»,
+  con los cambios de contrato de la pantalla y las reglas para la próxima
+  entrega (ninguna imagen guardada como `data:`, no construir URL de Cloudinary
+  en la pantalla, los tres estados de `Photo`).
 
 Suite: **1651/1651**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.

@@ -1,8 +1,13 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
+> **CMS conectado e imágenes en Cloudinary · Claude · 8 de diciembre de 2026:**
+> el CMS guarda en SQL Server, la biblioteca sube imágenes reales y todas las
+> imágenes (CMS, marca y objetos perdidos) viven en Cloudinary. Salió el selector
+> «Imágenes mock» de objetos perdidos. Reglas nuevas para la pantalla, al final.
+
 > **CMS · Codex · 8 de diciembre de 2026:** implementada la vista de Secciones
 > con editor bilingüe y catálogo local de medios. Ver «CMS: Secciones V1» al final.
-> Funciona en memoria; la persistencia SQL y la publicación real siguen pendientes.
+> Funcionaba en memoria; **superado por la entrada de Claude de arriba**.
 
 > **Último cierre de Codex · 7 de diciembre de 2026:** ver «Cierre y relevo para
 > el 8 de diciembre de 2026» al final y el apartado 75 de `aurastayprogress.md`.
@@ -4066,3 +4071,63 @@ UAT original no se reinició. Documentación funcional y técnica actualizada.
 Pendiente para backend: persistencia de `cms.CmsSections`, lectura real de
 `theme_key`, catálogo persistente de medios y consumo del contenido publicado
 en el sitio público. No se hizo commit ni despliegue de esta entrega.
+
+## CMS conectado e imágenes en Cloudinary · Claude · 8 de diciembre de 2026
+
+Cierra lo que quedó pendiente en «CMS: Secciones V1». Rama
+`feature/cms-design`, PR #5 a `develop`, **sin fusionar ni desplegar**.
+Detalle en `aurastayprogress.md`, apartados 77 a 77.11.
+
+### Lo que hizo Claude
+
+- **CMS sobre SQL Server.** `SectionMockService` sale y entra
+  `CmsSectionService`, con el mismo contrato asíncrono. Ya no hay datos de
+  ejemplo: el CMS empieza vacío y tiene estado vacío propio.
+- **Borrador y publicado por idioma.** «Guardar como borrador» no cambia el
+  sitio; «Guardar y publicar» sí. El interruptor *Visible* de la tabla publica
+  el borrador actual o retira el idioma.
+- **Biblioteca de medios real** en `/modulos/cms/medios`: subir (PNG, JPEG o
+  WebP, 4 MB, 8000 px), ver dónde se usa cada imagen y borrar con confirmación.
+  No se borra una imagen en uso.
+- **Todas las imágenes en Cloudinary:** biblioteca del CMS, logos y portada de
+  la marca, y fotos de objetos perdidos. Ver `docs/technical/common/images.md`.
+- **Objetos perdidos: fuera el selector «Imágenes mock»** del editor, con sus
+  estilos `.lost-photo-choice`. Las tres ilustraciones siguen en
+  `PropertyOptions.Photos` solo para `--seed`.
+
+### Lo que cambió en el contrato de la pantalla
+
+| Antes | Ahora |
+|---|---|
+| `SectionCatalog.Media` (seis imágenes fijas) | `CmsSectionService.MediaAsync()`; `SectionEditor` lo recibe en el parámetro `Media` |
+| `MediaChoice(Name, Url, Size)` | `MediaChoice(Id, Name, Url, Size)` |
+| `SectionTranslation.ContentJson` | Eliminado: lo que se guarda es el record de cada tipo de bloque |
+| — | `SectionTranslation.Version`: el `RowVersion`, para avisar si otro guardó antes |
+| Interruptor «Publicada» en el editor | Etiqueta de solo lectura; publicar es un botón |
+| `LostPropertyCard.Photo` = URL `data:` con la foto | `data:` solo para una foto **nueva**; una guardada es `/luggage/lost-property/photo/{id}?v=…` |
+
+### Reglas para la próxima entrega de frontend
+
+1. **Ninguna imagen guardada viaja como `data:` ni como bytes.** La pantalla
+   recibe una URL de la aplicación (`/cms/media/…`, `/branding/…`,
+   `/luggage/lost-property/photo/…`) y la pone en `src`. La ruta redirige a
+   Cloudinary.
+2. **No construir URL de Cloudinary en la pantalla.** Cambian con cada subida
+   y las privadas caducan; las da el servicio.
+3. **En el editor de objetos perdidos**, `Photo` tiene tres estados que el
+   servicio distingue:
+   - `null`: quitar la foto;
+   - una URL `data:`: foto nueva;
+   - la misma URL que llegó: no tocarla.
+4. **Nada de selectores de «imágenes de prueba»** en pantallas reales: ahora
+   cada elección se sube a Cloudinary.
+5. **Una subida puede fallar por Cloudinary** (red, cuenta sin configurar). El
+   servicio devuelve el mensaje en castellano; la pantalla lo enseña en su aviso
+   como cualquier otro error.
+
+### Sin probar
+
+- **Contra Cloudinary real:** faltan las credenciales. Hay que crear
+  `DEV_CLOUDINARY_URL` y `UAT_CLOUDINARY_URL` en GitHub antes de fusionar.
+- **En navegador:** secciones, biblioteca, marca y objetos perdidos con la app
+  levantada sobre esta rama.

@@ -826,7 +826,7 @@ body {
 .lost-property-table td, .lost-property-table th { padding: 1rem; }
 .lost-image-button { display: block; border: 0; padding: 0; background: #edf3ef; overflow: hidden; }
 .lost-image-button img { width: 100%; height: 100%; object-fit: cover; }
-.lost-image-button:focus-visible, .lost-photo-choice:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 3px; }
+.lost-image-button:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 3px; }
 .lost-image-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; background: var(--light-rgb, #f0f4f1); background: rgba(var(--primary-rgb), .055); color: var(--text-muted); }
 .lost-image-placeholder i { font-size: 2rem; opacity: .6; }
 .lost-image-placeholder span { font-size: .7rem; }
@@ -842,8 +842,6 @@ body {
 .lost-gallery-category { position: absolute; inset-inline-start: .85rem; inset-block-end: .85rem; pointer-events: none; }
 .lost-photo-upload { padding: 1rem; border: 1px dashed rgba(var(--primary-rgb), .35); border-radius: .5rem; background: rgba(var(--primary-rgb), .025); }
 .lost-editor-photo { width: 94px; height: 84px; border-radius: .4rem; object-fit: cover; }
-.lost-photo-choice { border: 1px solid var(--default-border); padding: 0; border-radius: .35rem; background: transparent; overflow: hidden; }
-.lost-photo-choice img { width: 58px; height: 42px; object-fit: cover; }
 .lost-detail-image { width: 100%; aspect-ratio: 4 / 3; border-radius: .5rem; }
 .lost-expanded-photo { display: block; width: 100%; max-height: 70vh; object-fit: contain; border-radius: .5rem; }
 .lost-timeline { display: flex; justify-content: space-between; gap: .5rem; border-bottom: 1px solid var(--default-border); padding-bottom: 1rem; }
