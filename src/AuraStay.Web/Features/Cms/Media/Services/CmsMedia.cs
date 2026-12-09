@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Images;
 using AuraStay.Web.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,22 +24,23 @@ public static class CmsMediaPaths
 }
 
 /// <summary>
-/// Sirve las imágenes del sitio sin sesión: las ve el público.
+/// Lleva de la dirección estable de una imagen del sitio a Cloudinary. La ve
+/// el público, sin sesión.
 /// </summary>
 public static class CmsMediaEndpoint
 {
-    public sealed record MediaFile(string ContentType, byte[] Content);
-
-    /// <summary>La imagen de una propiedad activa, o <c>null</c> si no existe.</summary>
-    public static async Task<MediaFile?> ReadAsync(Guid id, IDbContextFactory<AppDbContext> factory, CancellationToken ct)
+    /// <summary>La URL de Cloudinary de una imagen de una propiedad activa, o <c>null</c> si no existe.</summary>
+    public static async Task<string?> LocateAsync(Guid id, IDbContextFactory<AppDbContext> factory, IImageStore images, CancellationToken ct)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
 
-        return await (
+        var stored = await (
                 from m in db.MediaAssets.IgnoreQueryFilters().AsNoTracking()
                 join p in db.Properties.IgnoreQueryFilters() on m.PropertyId equals p.Id
                 where m.Id == id && p.IsActive
-                select new MediaFile(m.ContentType, m.Content))
+                select new { m.PublicId, m.Version })
             .FirstOrDefaultAsync(ct);
+
+        return stored is null || images.PublicUrl(stored.PublicId, stored.Version) is not { Length: > 0 } url ? null : url;
     }
 }

@@ -25,16 +25,15 @@ public sealed class LostPropertyRulesTests
 
     /// <summary>
     /// La foto llega en base64 desde el formulario y escapada desde el mock;
-    /// las dos se guardan y vuelven intactas.
+    /// de las dos salen el tipo y los bytes intactos.
     /// </summary>
     [Fact]
-    public void Photo_round_trips_from_base64_and_from_escaped_svg()
+    public void Photo_decodes_from_base64_and_from_escaped_svg()
     {
         var bytes = new byte[] { 1, 2, 3, 250 };
         var (type, data) = LostPropertyRules.DecodePhoto($"data:image/png;base64,{Convert.ToBase64String(bytes)}");
         Assert.Equal("image/png", type);
         Assert.Equal(bytes, data);
-        Assert.Equal($"data:image/png;base64,{Convert.ToBase64String(bytes)}", LostPropertyRules.EncodePhoto(type, data));
 
         var (svgType, svg) = LostPropertyRules.DecodePhoto(PropertyOptions.Photos[0]);
         Assert.Equal("image/svg+xml", svgType);

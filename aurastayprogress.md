@@ -2,7 +2,7 @@
 
 **Última sesión:** 8 de diciembre de 2026, apartado 77 · CMS pasos 1 a 5 en `feature/cms-design`: el sitio web como módulo contratado (`/admin/modules`). Antes, apartado 76: revisión de Codex, ya en dev `0.2.0-dev.18`.
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** PR #4 fusionada y desplegada en dev. En `feature/cms-design`: commits `7dc23e9` (diseño, paso 1 y limpieza) , `c5cab9c` (paso 2), `f8166bc` (paso 3), `a9708c1` (paso 4) y paso 5. Suite completa: **1646/1646 pruebas**, 0 advertencias (77.9: biblioteca de imágenes). Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
+**Estado al cierre:** PR #4 fusionada y desplegada en dev. En `feature/cms-design`: commits `7dc23e9` (diseño, paso 1 y limpieza) , `c5cab9c` (paso 2), `f8166bc` (paso 3), `a9708c1` (paso 4) y paso 5. Suite completa: **1651/1651 pruebas**, 0 advertencias (77.10: imágenes en Cloudinary). Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
 **Dónde empezar:** apartado 77 (CMS) y, para dev, el 76.5 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. El modo offline no tiene pantalla: se rehará con propósito tras un análisis. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
@@ -8342,3 +8342,33 @@ Suite: **1646/1646**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin res
 **Siguiente:** PR de `feature/cms-design` a `develop`. Después del despliegue el
 CMS empieza vacío y solo aparece en propiedades con el sitio web activado en
 `/admin/modules`. Queda el sitio público que lea lo publicado.
+
+### 77.10 Todas las imágenes a Cloudinary
+
+Decisión del usuario, con la PR #5 ya abierta: «para todo el tema de las
+imágenes vamos a utilizar Cloudinary». Se hizo dentro de la misma PR, con sus
+tres respuestas: todo (CMS, marca y objetos perdidos), las fotos de objetos
+perdidos **privadas** con enlace que caduca, y lo que ya existe se sube al migrar.
+
+- **`Common/Images`**: `IImageStore` y `CloudinaryImageStore` (SDK
+  `CloudinaryDotNet` 1.29.3). En la base solo queda `PublicId` y `Version`.
+- **Migración `ImagesToCloudinary`:** quita `cms.MediaAssets.Content` (la tabla
+  no se ha desplegado nunca) y deja opcionales `core.PropertyLogos.Content` y
+  `ops.LostItemPhotos.Data`, con un CHECK que exige bytes o referencia.
+- **`ImageBackfillService`** sube al arrancar los logos y fotos que siguen en
+  la base y les borra los bytes. Mientras tanto, las rutas los sirven desde la
+  base. Las columnas se borrarán en otra migración cuando estén vacías en todas partes.
+- **Rutas estables:** `/cms/media/{id}` y `/branding/…` redirigen a Cloudinary;
+  `/luggage/lost-property/photo/{objeto}` exige ver objetos perdidos y redirige
+  a un enlace privado de diez minutos. Se usa `private` y no `authenticated`
+  porque solo `private` caduca sin plan de pago.
+- **El QR** descarga el logo de Cloudinary, porque lo mete dentro de la imagen.
+- **Configuración:** `Cloudinary:Url` como secreto. En local, secretos de usuario
+  (se añadió `UserSecretsId`); en dev y UAT, `DEV_CLOUDINARY_URL` y
+  `UAT_CLOUDINARY_URL` en GitHub. Producción (IIS), a mano, como la conexión.
+- **Fuera** `LostPropertyRules.EncodePhoto`, que ya no usaba nadie.
+- **Pruebas** con `FakeImageStore`: `LostPropertyPhotoSqlTests` (2), y
+  `BrandingSqlTests` y `CmsMediaServiceSqlTests` ampliadas.
+- **Sin probar contra Cloudinary real:** no hay credenciales en esta máquina.
+
+Suite: **1651/1651**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.

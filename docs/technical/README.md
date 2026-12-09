@@ -15,6 +15,7 @@ Cada documento sigue el mismo orden: **Código** y después **Pruebas**. Dentro 
 | [Components y layout](app/components.md) | `Components/`, layout, menú y `_Imports` de `Features` |
 | [Services transversales](app/services.md) | `Services/` |
 | [Common/Domain](common/domain.md) | Enumeraciones y reglas del dominio |
+| [Common/Images](common/images.md) | Imágenes en Cloudinary, sus rutas y la subida de las que seguían en la base |
 | [Common/Input](common/input.md) | Saneado de entradas y teléfonos |
 | [Common/Modules](common/modules.md) | Módulos contratados por propiedad y su caché |
 | [Common/Persistence](common/persistence.md) | `AppDbContext`, entidades, configuraciones, interceptores, semilla e instalación |

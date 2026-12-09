@@ -156,20 +156,23 @@ fila si falta y deja el cambio en `auth.AuditEntries`. Las demás claves siguen
 sin leerse: sus módulos ya tienen pantallas en uso y conectarlas los ocultaría
 a todos. Ver [Common/Modules](docs/technical/common/modules.md).
 
-### `core.PropertyLogos` *(Las imágenes de la marca; migraciones `AddPropertyBranding` y `AddBrandStudio`)*
+### `core.PropertyLogos` *(Las imágenes de la marca; migraciones `AddPropertyBranding`, `AddBrandStudio` e `ImagesToCloudinary`)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|
 | `PropertyId` | `Guid` | **PK, FK** → `core.Properties` (`Cascade`) | Propiedad |
 | `Variant` | `string(10)` | **PK** | `wide` (horizontal: menú abierto y cabecera), `square` (menú contraído, favicon y centro de los QR), `monochrome` (a una tinta, para térmica) o `cover` (portada del login) |
 | `ContentType` | `string(20)` | NOT NULL, `image/png` · `image/jpeg` · `image/webp`; `monochrome` solo PNG | Tipo detectado por la firma del archivo, no por la extensión |
-| `Content` | `varbinary(max)` | NOT NULL | La imagen |
+| `Content` | `varbinary(max)?` | | Solo logos de antes de Cloudinary, hasta que el arranque los sube; lo nuevo no lo escribe |
+| `PublicId` | `string(255)?` | `CK_PropertyLogos_Stored`: hay `Content` o `PublicId` | `public_id` de la imagen en Cloudinary |
+| `Version` | `long` | NOT NULL | Versión de Cloudinary, que va en la URL |
 | `SizeBytes` | `int` | 1 B – 1 MB; `cover` hasta 4 MB | Tamaño |
 | `UploadedAtUtc` | `datetime2(3)` | NOT NULL | Hora de subida; va en `?v=` para invalidar la caché del navegador |
 | `UploadedByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | Quién lo subió |
 
-Dentro de la base, como el PDF de la carta: en una instalación en el negocio
-la base es lo único que se respalda. **SVG no** (es texto y puede llevar
-código). Se sirve sin sesión en `/branding/{propiedad}/logo/{wide|square|monochrome|cover}`, con
+En Cloudinary, como todas las imágenes, desde el 8 de diciembre de 2026; en la
+base queda la referencia. **SVG no** (es texto y puede llevar código). La ruta
+sin sesión `/branding/{propiedad}/logo/{wide|square|monochrome|cover}` redirige a
+Cloudinary (o sirve los bytes si el logo aún no se subió), con
 caché pública de un día, solo si la propiedad está activa. El nombre de la tabla
 se quedó de cuando solo había logos.
 
@@ -571,25 +574,25 @@ suelto no da:
 **Los precios nunca se copian al JSON.** Un bloque guarda qué unidad o servicio
 mostrar, y el sitio pide el precio al motor de tarifas en el momento.
 
-### `cms.MediaAssets` *(Biblioteca de imágenes: en la base, como los logos)*
+### `cms.MediaAssets` *(Biblioteca de imágenes: en Cloudinary)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|
 | `Id` | `Guid` | **PK** | Identificador |
 | `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | Propiedad |
 | `FileName` | `string(200)` | NOT NULL | Nombre original, solo para reconocerla |
 | `ContentType` | `string(20)` | NOT NULL, `image/png` · `image/jpeg` · `image/webp` | Detectado por la firma del archivo, no por la extensión |
-| `Content` | `varbinary(max)` | NOT NULL | La imagen |
+| `PublicId` | `string(255)` | NOT NULL | `public_id` de la imagen en Cloudinary |
+| `Version` | `long` | NOT NULL | Versión de Cloudinary, que va en la URL |
 | `SizeBytes` | `int` | NOT NULL, 1 B – 4 MB | Tamaño |
 | `Width` | `int` | NOT NULL | Ancho en píxeles |
 | `Height` | `int` | NOT NULL | Alto en píxeles |
 | `UploadedByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | Quién la subió |
 | `CreatedAtUtc` | `datetime2(3)` | NOT NULL | Hora de subida; va en `?v=` para la caché |
 
-Sustituye a la versión anterior, que guardaba una `Url`. Va en la base por la
-misma razón que `core.PropertyLogos`: en una instalación en el negocio la base
-es lo único que se respalda, y el despliegue (`robocopy /MIR`) borra cualquier
-archivo escrito en la carpeta de la aplicación. **SVG no**, por la misma razón
-que en los logos. El texto alternativo es por idioma y va en el bloque, no aquí.
+Sustituye a la versión anterior, que guardaba una `Url`. Las imágenes están en
+Cloudinary y aquí su referencia: el despliegue (`robocopy /MIR`) borraría
+cualquier archivo escrito en la carpeta de la aplicación. **SVG no**, por la
+misma razón que en los logos. El texto alternativo es por idioma y va en el bloque, no aquí.
 
 ---
 
@@ -1187,16 +1190,17 @@ tienen dueño si alguien lo identifica.
 |---|---|---|---|
 | `LostItemId` | `Guid` | **PK** y **FK** → `ops.LostItems` (**`Cascade`**) | Una foto por objeto |
 | `ContentType` | `string(40)` | NOT NULL | `image/jpeg`, `image/png`, `image/webp`, `image/svg+xml` |
-| `Data` | `varbinary(max)` | NOT NULL | Hasta 5 MB |
+| `Data` | `varbinary(max)?` | | Solo fotos de antes de Cloudinary, hasta que el arranque las sube |
+| `PublicId` | `string(255)?` | `CK_LostItemPhotos_Stored`: hay `Data` o `PublicId` | `public_id` en Cloudinary, de tipo **privado** |
 
 Va en tabla aparte para que avisar, entregar o descartar no arrastren cientos
 de KB que esas escrituras no tocan. Es la **cuarta excepción** a la regla de no
 navegar en un filtro global: no tiene `PropertyId`, filtra por el de su objeto,
 y sin ese filtro EF Core avisa con `EF10622`.
 
-**Es la primera vez que la base guarda bytes de una imagen.** `core.UnitImages`
-solo guarda URLs. Si un día llega un almacén de ficheros, esta tabla es la que
-se migra a él.
+**La foto es privada en Cloudinary**: son pertenencias de huéspedes. El panel
+la enseña en `/luggage/lost-property/photo/{objeto}`, que exige ver objetos
+perdidos y redirige a un enlace firmado que caduca a los diez minutos.
 
 ### La semilla de objetos perdidos
 

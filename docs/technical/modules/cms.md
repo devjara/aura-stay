@@ -68,9 +68,10 @@ en lugar de tumbar la pantalla entera.
 
 ### [`Features/Cms/Media/Services/CmsMedia.cs`](../../../src/AuraStay.Web/Features/Cms/Media/Services/CmsMedia.cs)
 
-`/cms/media/{id}` sirve la imagen sin sesión, solo de propiedades activas, con
-`nosniff`. La URL lleva `?v=` con la hora de subida y la respuesta es
+`/cms/media/{id}` redirige sin sesión a la imagen en Cloudinary, solo de
+propiedades activas. La URL lleva `?v=` con la hora de subida y la respuesta es
 `immutable`: una imagen no se reemplaza en su sitio, se sube otra con otro id.
+Ver [Common/Images](../common/images.md).
 
 
 ### [`Features/Cms/Media/Services/CmsMediaService.cs`](../../../src/AuraStay.Web/Features/Cms/Media/Services/CmsMediaService.cs)
@@ -99,7 +100,7 @@ servicio por si dos personas trabajan a la vez.
 #### `CmsMediaService.ListAsync()`
 
 Lee la imagen sin su contenido (solo id, nombre, tipo, medidas y fecha): la
-miniatura la pide el navegador a `/cms/media/{id}`, que la cachea.
+miniatura la pide el navegador a `/cms/media/{id}`, que redirige a Cloudinary.
 
 ### [`Features/Cms/Media/Services/ImageHeader.cs`](../../../src/AuraStay.Web/Features/Cms/Media/Services/ImageHeader.cs)
 

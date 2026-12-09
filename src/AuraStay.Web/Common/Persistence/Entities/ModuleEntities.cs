@@ -83,7 +83,7 @@ public class CmsBlockReference
     public CmsBlockContent? Content { get; set; }
 }
 
-/// <summary>Una imagen de la biblioteca del sitio, guardada en la base.</summary>
+/// <summary>Una imagen de la biblioteca del sitio, guardada en Cloudinary.</summary>
 public class MediaAsset
 {
     public Guid Id { get; set; }
@@ -93,7 +93,12 @@ public class MediaAsset
     /// <summary><c>image/png</c>, <c>image/jpeg</c> o <c>image/webp</c>, por la firma del archivo.</summary>
     public string ContentType { get; set; } = "";
 
-    public byte[] Content { get; set; } = [];
+    /// <summary>El <c>public_id</c> de Cloudinary.</summary>
+    public string PublicId { get; set; } = "";
+
+    /// <summary>La versión de Cloudinary, que va en la URL.</summary>
+    public long Version { get; set; }
+
     public int SizeBytes { get; set; }
     public int Width { get; set; }
     public int Height { get; set; }

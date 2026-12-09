@@ -195,11 +195,12 @@ public sealed class LostItemPhotoConfiguration : IEntityTypeConfiguration<LostIt
 {
     public void Configure(EntityTypeBuilder<LostItemPhoto> b)
     {
-        b.ToTable("LostItemPhotos", "ops");
+        b.ToTable("LostItemPhotos", "ops", t =>
+            t.HasCheckConstraint("CK_LostItemPhotos_Stored", "[Data] IS NOT NULL OR [PublicId] IS NOT NULL"));
 
         b.HasKey(x => x.LostItemId);
         b.Property(x => x.ContentType).HasMaxLength(40).IsRequired();
-        b.Property(x => x.Data).IsRequired();
+        b.Property(x => x.PublicId).HasMaxLength(255);
 
         b.HasOne(x => x.Item)
             .WithOne(x => x.Photo)

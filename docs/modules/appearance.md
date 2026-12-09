@@ -14,7 +14,7 @@ Los archivos de marca se sirven sin sesión en `/branding/{propertyId:guid}/logo
 
 ## Datos y reglas funcionales
 
-core.Properties, core.PropertyBrandSettings y core.PropertyLogos. BrandingService guarda; BrandingCache distribuye BrandSnapshot; BrandQrService genera con QRCoder.
+core.Properties, core.PropertyBrandSettings y core.PropertyLogos; las imágenes van a Cloudinary (ver Common/Images). BrandingService guarda; BrandingCache distribuye BrandSnapshot; BrandQrService genera con QRCoder.
 
 Color y logos tienen operaciones separadas de los ajustes. La marca se cachea cinco minutos. QR térmico mínimo de 30 mm con zona blanca; marco fuera del SVG. Falta validación física Android/iPhone y térmicas 58/80 mm. El alias /configuracion/apariencia fue retirado.
 

@@ -209,7 +209,7 @@ public sealed class CmsSectionServiceSqlTests(SqlTestDatabase database) : IAsync
         db.MediaAssets.Add(new MediaAsset
         {
             Id = id, PropertyId = SeedIds.Property, FileName = "vista.png", ContentType = "image/png",
-            Content = [1, 2, 3], SizeBytes = 3, Width = 1, Height = 1
+            PublicId = "test/vista", SizeBytes = 3, Width = 1, Height = 1
         });
         await db.SaveChangesAsync();
         return id;

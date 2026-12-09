@@ -1586,12 +1586,18 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("nvarchar(40)");
 
                     b.Property<byte[]>("Data")
-                        .IsRequired()
                         .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("PublicId")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
 
                     b.HasKey("LostItemId");
 
-                    b.ToTable("LostItemPhotos", "ops");
+                    b.ToTable("LostItemPhotos", "ops", t =>
+                        {
+                            t.HasCheckConstraint("CK_LostItemPhotos_Stored", "[Data] IS NOT NULL OR [PublicId] IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.LuggagePiece", b =>
@@ -1819,10 +1825,6 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<byte[]>("Content")
-                        .IsRequired()
-                        .HasColumnType("varbinary(max)");
-
                     b.Property<string>("ContentType")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1844,11 +1846,19 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid>("PropertyId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("PublicId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
                     b.Property<int>("SizeBytes")
                         .HasColumnType("int");
 
                     b.Property<Guid?>("UploadedByUserId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("Width")
                         .HasColumnType("int");
@@ -2460,13 +2470,16 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("nvarchar(10)");
 
                     b.Property<byte[]>("Content")
-                        .IsRequired()
                         .HasColumnType("varbinary(max)");
 
                     b.Property<string>("ContentType")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("PublicId")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
 
                     b.Property<int>("SizeBytes")
                         .HasColumnType("int");
@@ -2477,6 +2490,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid?>("UploadedByUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
                     b.HasKey("PropertyId", "Variant");
 
                     b.HasIndex("UploadedByUserId");
@@ -2486,6 +2502,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                             t.HasCheckConstraint("CK_PropertyLogos_ContentType", "[ContentType] IN ('image/png', 'image/jpeg', 'image/webp') AND ([Variant] <> 'monochrome' OR [ContentType] = 'image/png')");
 
                             t.HasCheckConstraint("CK_PropertyLogos_Size", "[SizeBytes] > 0 AND ([SizeBytes] <= 1048576 OR ([Variant] = 'cover' AND [SizeBytes] <= 4194304))");
+
+                            t.HasCheckConstraint("CK_PropertyLogos_Stored", "[Content] IS NOT NULL OR [PublicId] IS NOT NULL");
                         });
                 });
 

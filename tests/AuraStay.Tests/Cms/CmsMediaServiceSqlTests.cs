@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using System.Text;
+using AuraStay.Tests.Support;
 using AuraStay.Tests.Support.Database;
+using AuraStay.Web.Common.Images;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Persistence.Entities;
@@ -26,19 +28,41 @@ public sealed class CmsMediaServiceSqlTests(SqlTestDatabase database) : IAsyncLi
     public Task DisposeAsync() => CleanAsync();
 
     /// <summary>
-    /// Una imagen válida se guarda con el tipo y las medidas de su cabecera,
-    /// aunque el nombre diga otra cosa.
+    /// Una imagen válida va a Cloudinary como pública y en la base queda su
+    /// referencia con el tipo y las medidas de su cabecera, aunque el nombre
+    /// diga otra cosa.
     /// </summary>
     [Fact]
     public async Task An_image_is_stored_with_the_type_and_size_of_its_header()
     {
-        var result = await Service().UploadAsync("C:\\fotos\\portada.jpg", Stream(ImageHeaderTests.Sample("png", 1600, 900)));
+        var bytes = ImageHeaderTests.Sample("png", 1600, 900);
+        var result = await Service().UploadAsync("C:\\fotos\\portada.jpg", Stream(bytes));
 
         Assert.True(result.Ok, result.Message);
+        var (publicId, image) = _images.Stored.Single();
+        Assert.Equal(bytes, image.Content);
+        Assert.Equal(ImageAccess.Public, image.Access);
         await using var db = database.CreateContext();
         var stored = await db.MediaAssets.SingleAsync(m => m.PropertyId == SeedIds.Property);
         Assert.Equal(("portada.jpg", "image/png", 1600, 900), (stored.FileName, stored.ContentType, stored.Width, stored.Height));
-        Assert.Equal(SeedIds.Management, stored.UploadedByUserId);
+        Assert.Equal((publicId, SeedIds.Management), (stored.PublicId, stored.UploadedByUserId));
+        Assert.Equal(_images.PublicUrl(publicId, 1),
+            await CmsMediaEndpoint.LocateAsync(stored.Id, new Factory(database), _images, default));
+    }
+
+    /// <summary>
+    /// Si Cloudinary falla, el usuario recibe el aviso y no queda una fila sin imagen.
+    /// </summary>
+    [Fact]
+    public async Task A_failed_upload_leaves_nothing_behind()
+    {
+        _images.Fails = true;
+
+        var result = await Service().UploadAsync("foto.png", Stream(ImageHeaderTests.Sample("png", 10, 10)));
+
+        Assert.Equal((false, CloudinaryImageStore.UploadFailedMessage), (result.Ok, result.Message));
+        await using var db = database.CreateContext();
+        Assert.False(await db.MediaAssets.AnyAsync(m => m.PropertyId == SeedIds.Property));
     }
 
     /// <summary>
@@ -81,6 +105,8 @@ public sealed class CmsMediaServiceSqlTests(SqlTestDatabase database) : IAsyncLi
 
         await using var db = database.CreateContext();
         Assert.Equal([used], await db.MediaAssets.Where(m => m.PropertyId == SeedIds.Property).Select(m => m.Id).ToListAsync());
+        Assert.Single(_images.Deleted);
+        Assert.Single(_images.Stored);
     }
 
     /// <summary>Sin permiso de edición no se sube nada.</summary>
@@ -132,8 +158,10 @@ public sealed class CmsMediaServiceSqlTests(SqlTestDatabase database) : IAsyncLi
         var principal = new PrincipalAccessor(http, new ServiceCollection().BuildServiceProvider(), NullLogger<PrincipalAccessor>.Instance);
 
         return new CmsMediaService(new Factory(database), new Tenant(), new SessionUser(principal), principal,
-            new Authorization(canEdit), TimeProvider.System);
+            new Authorization(canEdit), _images, TimeProvider.System, NullLogger<CmsMediaService>.Instance);
     }
+
+    private readonly FakeImageStore _images = new();
 
     private sealed class Tenant : ITenantContext
     {

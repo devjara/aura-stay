@@ -1,6 +1,8 @@
 using System.Security.Claims;
+using AuraStay.Tests.Support;
 using AuraStay.Tests.Support.Database;
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Images;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Persistence.Seed;
 using AuraStay.Web.Common.Security;
@@ -156,8 +158,9 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
     }
 
     /// <summary>
-    /// La ruta pública sirve el logo con su tipo, pero no el de una propiedad
-    /// dada de baja, ni una forma que no existe.
+    /// El logo se sube a Cloudinary sin dejar bytes en la base, y la ruta
+    /// pública lleva a él; no para una propiedad dada de baja ni una forma
+    /// que no existe.
     /// </summary>
     [Fact]
     public async Task The_public_route_serves_only_active_properties_and_known_variants()
@@ -167,18 +170,80 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
             Assert.Null(await Service(propertyId).UploadLogoAsync(LogoVariant.Square, new MemoryStream(BrandRulesTests.Png)));
             var factory = new Factory(database);
 
-            var file = await BrandingEndpoint.ReadAsync(propertyId, "square", factory, default);
-            Assert.NotNull(file);
-            Assert.Equal("image/png", file.ContentType);
-            Assert.Equal(BrandRulesTests.Png, file.Content);
+            var (publicId, stored) = _images.Stored.Single();
+            Assert.Equal(BrandRulesTests.Png, stored.Content);
+            Assert.Equal(ImageAccess.Public, stored.Access);
+            await using (var db = database.CreateContext())
+                Assert.Null(await db.PropertyLogos.Where(l => l.PropertyId == propertyId).Select(l => l.Content).SingleAsync());
 
-            Assert.Null(await BrandingEndpoint.ReadAsync(propertyId, "wide", factory, default));
-            Assert.Null(await BrandingEndpoint.ReadAsync(propertyId, "favicon", factory, default));
+            var file = await BrandingEndpoint.ReadAsync(propertyId, "square", factory, _images, default);
+            Assert.NotNull(file);
+            Assert.Equal(_images.PublicUrl(publicId, 1), file.Url);
+
+            Assert.Null(await BrandingEndpoint.ReadAsync(propertyId, "wide", factory, _images, default));
+            Assert.Null(await BrandingEndpoint.ReadAsync(propertyId, "favicon", factory, _images, default));
 
             await using (var db = database.CreateContext())
                 await db.Properties.Where(p => p.Id == propertyId).ExecuteUpdateAsync(s => s.SetProperty(p => p.IsActive, false));
 
-            Assert.Null(await BrandingEndpoint.ReadAsync(propertyId, "square", factory, default));
+            Assert.Null(await BrandingEndpoint.ReadAsync(propertyId, "square", factory, _images, default));
+        });
+    }
+
+    /// <summary>
+    /// Cambiar el logo borra el anterior de Cloudinary, y quitarlo borra el último.
+    /// </summary>
+    [Fact]
+    public async Task Replacing_or_removing_a_logo_deletes_the_old_image()
+    {
+        await WithPropertyAsync(async propertyId =>
+        {
+            var service = Service(propertyId);
+            Assert.Null(await service.UploadLogoAsync(LogoVariant.Square, new MemoryStream(BrandRulesTests.Png)));
+            var first = _images.Stored.Keys.Single();
+
+            Assert.Null(await service.UploadLogoAsync(LogoVariant.Square, new MemoryStream(BrandRulesTests.Png)));
+            var second = _images.Stored.Keys.Single();
+            Assert.Equal([first], _images.Deleted);
+
+            Assert.Null(await service.RemoveLogoAsync(LogoVariant.Square));
+            Assert.Contains(second, _images.Deleted);
+            Assert.Empty(_images.Stored);
+        });
+    }
+
+    /// <summary>
+    /// Un logo que sigue en la base, de antes de Cloudinary, se sirve tal cual
+    /// hasta que el arranque lo sube; después la ruta lleva a Cloudinary.
+    /// </summary>
+    [Fact]
+    public async Task A_logo_still_in_the_database_is_served_until_it_is_moved()
+    {
+        await WithPropertyAsync(async propertyId =>
+        {
+            await using (var db = database.CreateContext())
+            {
+                db.PropertyLogos.Add(new E.PropertyLogo
+                {
+                    PropertyId = propertyId, Variant = LogoVariant.Square, ContentType = "image/png",
+                    Content = BrandRulesTests.Png, SizeBytes = BrandRulesTests.Png.Length, UploadedAtUtc = Now.UtcDateTime
+                });
+                await db.SaveChangesAsync();
+            }
+            var factory = new Factory(database);
+
+            var before = await BrandingEndpoint.ReadAsync(propertyId, "square", factory, _images, default);
+            Assert.Null(before!.Url);
+            Assert.Equal(BrandRulesTests.Png, before.Content);
+
+            var scopes = new ServiceCollection().AddScoped(_ => database.CreateContext()).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
+            var moved = await new ImageBackfillService(scopes, _images, NullLogger<ImageBackfillService>.Instance).MoveLogosAsync(default);
+
+            Assert.True(moved >= 1);
+            var after = await BrandingEndpoint.ReadAsync(propertyId, "square", factory, _images, default);
+            Assert.StartsWith("https://images.test/", after!.Url);
+            await using (var db = database.CreateContext())
+                Assert.Null(await db.PropertyLogos.Where(l => l.PropertyId == propertyId).Select(l => l.Content).SingleAsync());
         });
     }
 
@@ -512,8 +577,11 @@ public sealed class BrandingSqlTests(SqlTestDatabase database)
         return new BrandingService(new Factory(database), new FixedProperty(propertyId), new SessionUser(principal), principal,
             new AccessGrantCache(emptyScopes, NullLogger<AccessGrantCache>.Instance),
             new BrandingCache(emptyScopes, NullLogger<BrandingCache>.Instance),
+            _images,
             clock ?? new FakeTimeProvider(Now));
     }
+
+    private readonly FakeImageStore _images = new();
 
     private sealed class Factory(SqlTestDatabase database) : IDbContextFactory<AppDbContext>
     {

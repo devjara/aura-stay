@@ -12,7 +12,7 @@ Registrar objetos encontrados, fotos y ubicación; localizar posibles estancias 
 
 ## Datos y reglas funcionales
 
-ops.LostItems y ops.LostItemPhotos; LostPropertyService consulta reservas recientes para la relación con el huésped.
+ops.LostItems y ops.LostItemPhotos; la foto va a Cloudinary como privada y se ve con un enlace que caduca; LostPropertyService consulta reservas recientes para la relación con el huésped.
 
 Es distinto del equipaje recibido voluntariamente. La etiqueta exige QR térmico mínimo de 30 mm; cámaras e impresora físicas siguen pendientes de aceptación.
 

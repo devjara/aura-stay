@@ -117,7 +117,7 @@ public sealed class MediaAssetConfiguration : IEntityTypeConfiguration<MediaAsse
 
         b.Property(x => x.FileName).HasMaxLength(200).IsRequired();
         b.Property(x => x.ContentType).HasMaxLength(20).IsRequired();
-        b.Property(x => x.Content).HasColumnType("varbinary(max)").IsRequired();
+        b.Property(x => x.PublicId).HasMaxLength(255).IsRequired();
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
 
         b.HasIndex(x => new { x.PropertyId, x.CreatedAtUtc });

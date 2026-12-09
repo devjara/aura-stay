@@ -164,8 +164,4 @@ public static class LostPropertyRules
 
         return (type, data);
     }
-
-    /// <summary>La foto guardada, otra vez como URL <c>data:</c> para la etiqueta <c>img</c>.</summary>
-    public static string EncodePhoto(string contentType, byte[] data) =>
-        $"data:{contentType};base64,{Convert.ToBase64String(data)}";
 }

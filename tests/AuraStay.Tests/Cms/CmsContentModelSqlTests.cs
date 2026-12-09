@@ -43,7 +43,7 @@ public sealed class CmsContentModelSqlTests(SqlTestDatabase database)
             PropertyId = SeedIds.Property,
             FileName = "logo.svg",
             ContentType = "image/svg+xml",
-            Content = [1],
+            PublicId = "test/logo",
             SizeBytes = 1,
             Width = 1,
             Height = 1

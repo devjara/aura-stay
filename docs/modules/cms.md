@@ -67,8 +67,8 @@ móvil.
 
 ## Biblioteca de medios
 
-Sube imágenes PNG, JPEG o WebP de hasta 4 MB y 8000 px por lado, guardadas en
-la base como los logos. El tipo se reconoce por el contenido del archivo, no por
+Sube imágenes PNG, JPEG o WebP de hasta 4 MB y 8000 px por lado a Cloudinary
+(ver [Common/Images](../technical/common/images.md)). El tipo se reconoce por el contenido del archivo, no por
 su extensión; SVG no se admite. Cada imagen dice en qué secciones se usa, en
 borrador o publicadas, y solo se puede borrar cuando no la usa ninguna.
 Subir y borrar exige CMS · editar.

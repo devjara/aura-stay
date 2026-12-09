@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Images;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Configuration.Appearance.Models;
 using Microsoft.EntityFrameworkCore;
@@ -109,10 +110,15 @@ public sealed class BrandingCache(IServiceScopeFactory scopes, ILogger<BrandingC
         {
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var image = await db.PropertyLogos.IgnoreQueryFilters().AsNoTracking()
+            var row = await db.PropertyLogos.IgnoreQueryFilters().AsNoTracking()
                 .Where(l => l.PropertyId == propertyId && l.Variant == variant)
-                .Select(l => new BrandImage(l.ContentType, l.Content))
+                .Select(l => new { l.ContentType, l.PublicId, l.Version, l.Content })
                 .FirstOrDefaultAsync(ct);
+
+            var content = row?.PublicId is { } publicId
+                ? await scope.ServiceProvider.GetRequiredService<IImageStore>().DownloadAsync(publicId, row.Version, ct)
+                : row?.Content;
+            var image = row is not null && content is not null ? new BrandImage(row.ContentType, content) : null;
 
             _images[(propertyId, variant)] = (DateTime.UtcNow, image);
             return image;

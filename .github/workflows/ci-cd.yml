@@ -184,6 +184,7 @@ jobs:
       backup-path: ${{ vars.DEV_BACKUP_PATH }}
     secrets:
       connection: ${{ secrets.DEV_CONNECTION }}
+      cloudinary: ${{ secrets.DEV_CLOUDINARY_URL }}
 
   deploy-uat:
     name: Desplegar a UAT
@@ -202,6 +203,7 @@ jobs:
       backup-path: ${{ vars.UAT_BACKUP_PATH }}
     secrets:
       connection: ${{ secrets.UAT_CONNECTION }}
+      cloudinary: ${{ secrets.UAT_CLOUDINARY_URL }}
 
   deploy-production:
     name: Desplegar a producción

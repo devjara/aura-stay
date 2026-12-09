@@ -1,4 +1,5 @@
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Images;
 using AuraStay.Web.Common.Input;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
@@ -24,7 +25,9 @@ public sealed class CmsMediaService(
     SessionUser session,
     PrincipalAccessor principal,
     IAuthorizationService authorization,
-    TimeProvider clock)
+    IImageStore images,
+    TimeProvider clock,
+    ILogger<CmsMediaService> log)
 {
     public const int MaxBytes = 4 * 1024 * 1024;
     public const int MaxSide = 8000;
@@ -70,21 +73,42 @@ public sealed class CmsMediaService(
         if (ImageHeader.Read(bytes) is not { } info) return Fail("Sube una imagen PNG, JPG o WebP.");
         if (info.Width > MaxSide || info.Height > MaxSide) return Fail($"La imagen mide más de {MaxSide} px por lado. Redúcela antes de subirla.");
 
+        var propertyId = tenant.PropertyId!.Value;
+        StoredImage stored;
+        try
+        {
+            stored = await images.UploadAsync(bytes, propertyId, "cms", ImageAccess.Public, ct);
+        }
+        catch (ImageStoreException ex)
+        {
+            return Fail(ex.Message);
+        }
+
         await using var db = await factory.CreateDbContextAsync(ct);
         db.MediaAssets.Add(new E.MediaAsset
         {
             Id = Guid.CreateVersion7(),
-            PropertyId = tenant.PropertyId!.Value,
+            PropertyId = propertyId,
             FileName = Name(fileName),
             ContentType = info.ContentType,
-            Content = bytes,
+            PublicId = stored.PublicId,
+            Version = stored.Version,
             SizeBytes = bytes.Length,
             Width = info.Width,
             Height = info.Height,
             UploadedByUserId = session.Id,
             CreatedAtUtc = clock.GetUtcNow().UtcDateTime
         });
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+        {
+            log.LogError(ex, "No se guardó la imagen {PublicId} de la propiedad {PropertyId}; se borra de Cloudinary.", stored.PublicId, propertyId);
+            await images.DeleteAsync(stored.PublicId, ImageAccess.Public, CancellationToken.None);
+            return Fail("No se pudo guardar la imagen. Vuelve a intentarlo.");
+        }
 
         return new(true, "Imagen agregada a la biblioteca.");
     }
@@ -105,6 +129,7 @@ public sealed class CmsMediaService(
 
         db.MediaAssets.Remove(media);
         await db.SaveChangesAsync(ct);
+        await images.DeleteAsync(media.PublicId, ImageAccess.Public, CancellationToken.None);
         return new(true, $"«{media.FileName}» se borró de la biblioteca.");
     }
 

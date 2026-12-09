@@ -669,7 +669,7 @@ formas (`core.PropertyLogos`), desde Configuración › Apariencia
 - Las imágenes: PNG, JPEG o WebP por firma, **sin SVG**.
   - Los logos (`wide`, `square`, y `monochrome` solo en PNG), hasta 1 MB; la
     portada (`cover`), hasta 4 MB.
-  - Se sirven sin sesión en `/branding/{propiedad}/logo/{forma}?v={subida}`,
+  - Viven en Cloudinary; `/branding/{propiedad}/logo/{forma}?v={subida}` redirige sin sesión,
     con caché pública de un día.
 - **Los QR, de una sola pieza:** `BrandQr` (puro) y `BrandQrService`, sobre
   QRCoder, en SVG.

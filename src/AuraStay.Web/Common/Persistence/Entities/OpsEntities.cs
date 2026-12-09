@@ -188,7 +188,11 @@ public class LostItemPhoto
     /// <summary><c>image/jpeg</c>, <c>image/png</c>, <c>image/webp</c> o <c>image/svg+xml</c>.</summary>
     public string ContentType { get; set; } = "";
 
-    public byte[] Data { get; set; } = [];
+    /// <summary>Los bytes de antes de Cloudinary, hasta que el arranque los sube. Lo nuevo no los escribe.</summary>
+    public byte[]? Data { get; set; }
+
+    /// <summary>El <c>public_id</c> de Cloudinary, de tipo privado.</summary>
+    public string? PublicId { get; set; }
 
     public LostItem? Item { get; set; }
 }
