@@ -8445,3 +8445,57 @@ Al revisar la bitácora contra el repositorio:
 - `debug.log` (errores SSL de Chrome) se añade a `.gitignore`.
 - La verificación contra Cloudinary real se hará en la rama
   `feature/cloudinary-verification`, sin PR ni despliegue hasta terminarla.
+
+### 77.14 Verificación contra Cloudinary real · 9 de diciembre de 2026
+
+Cuenta `devjara`, app local en `:5153` sobre la rama, carpeta `aurastay/local`.
+Recorrido en Chrome como `gerencia` (Admin). Como en local no hay SuperAdmin,
+el CMS se activó directamente en `core.PropertyModules`; `/admin/modules`
+queda cubierto por `ContractedModulesSqlTests`, no por este recorrido.
+
+**Configuración.** El primer arranque no encontró la URL: el secreto se guardó
+con la clave `CLOUDINARY_URL=cloudinary://…` y luego con el `cloud_name` de
+ejemplo. Corregido a `Cloudinary:Url`. Al diagnosticarlo, el API secret quedó
+impreso en la conversación: **hay que regenerarlo** en Cloudinary y usar el
+nuevo también en GitHub.
+
+Lo que funcionó:
+
+- **`ImageBackfillService`:** subió las 3 fotos de objetos perdidos que había
+  en la base y dejó `Data` en `NULL`.
+- **Biblioteca del CMS:** subir, ver en la biblioteca, en el editor y en
+  `/cms/media/{id}` (302 a Cloudinary, sin sesión). Usada en una sección,
+  Borrar queda deshabilitado y la tarjeta dice dónde se usa; quitada de la
+  sección y publicada, se borra y Cloudinary responde 404.
+- **Secciones:** borrador, publicar (exige texto y destino del botón y texto
+  alternativo) y ocultar. **Conflicto entre dos pestañas:** la segunda en
+  guardar recibe «Otra persona guardó esta sección mientras la editabas…» y no
+  pisa la versión de la otra.
+- **Marca:** logo horizontal y cuadrado se guardan como referencia;
+  `/branding/{propiedad}/logo/wide` redirige a Cloudinary. El QR lleva el logo
+  cuadrado incrustado. Restaurar borra la fila y la imagen de Cloudinary.
+- **Objetos perdidos:** las fotos se ven en la lista; la ruta sin sesión manda
+  al login; con sesión redirige a un enlace `type=private` con `expires_at` a
+  600 s, y pasado ese tiempo Cloudinary responde 401. La URL pública del mismo
+  `public_id` da 404. Cambiar la foto borra la vieja de Cloudinary; quitarla
+  también.
+
+Hallazgos:
+
+1. **Cloudinary entrega las fotos privadas con `Cache-Control: public,
+   max-age=2592000`.** El navegador que ya vio una foto puede conservarla 30
+   días: una primera prueba de caducidad dio 200 justamente por eso. Detalle en
+   `docs/technical/common/images.md`. Queda por decidir si basta o si la ruta
+   debe servir los bytes con `private, no-store`.
+2. Las 3 fotos de la semilla eran **SVG** y se subieron así, aunque las
+   subidas nuevas no admiten SVG. Solo afecta a datos de ejemplo de `--seed`.
+3. La portada de Inicio está protegida y no se puede borrar desde la pantalla;
+   la sección de prueba se borró por SQL.
+
+Estado de la base local tras la prueba: CMS vacío y **activado** para la
+propiedad; logos restaurados a los de AuraStay; OP-0117 con una foto nueva de
+prueba y OP-0113 sin foto.
+
+**Siguiente:** regenerar el secret; crear `DEV_CLOUDINARY_URL` y
+`UAT_CLOUDINARY_URL` en GitHub; volver a desplegar `develop` para que dev suba
+imágenes; activar el sitio web en `/admin/modules` de dev.

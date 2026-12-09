@@ -72,6 +72,14 @@ Las fotos de objetos perdidos se suben con tipo `private` y se enseñan con
 `authenticated` porque `authenticated` firma la URL pero no la hace caducar; la
 caducidad con token es de los planes de pago.
 
+**Comprobado contra Cloudinary real el 9 de diciembre de 2026:** pasado
+`expires_at`, Cloudinary responde 401. Pero la descarga llega con
+`Cache-Control: public, max-age=2592000`, así que **el navegador que ya vio la
+foto puede conservarla 30 días** sin volver a pedirla, y `public` también
+permite guardarla en cachés compartidas. La caducidad impide abrir el enlace
+en otro sitio, no borra la copia de quien ya la abrió. Pendiente decidir si
+basta o si la ruta debe servir los bytes con `private, no-store`.
+
 ### `CloudinaryImageStore.DownloadAsync()`
 
 Para el QR, que mete el logo dentro de la imagen y necesita los bytes. Pide el
