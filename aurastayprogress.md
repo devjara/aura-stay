@@ -1,8 +1,8 @@
 # AuraStay — Progreso
 
-**Última sesión:** 8 de diciembre de 2026, apartado 77 · CMS pasos 1 y 2 en `feature/cms-design`: el sitio web como módulo contratado (`/admin/modules`). Antes, apartado 76: revisión de Codex, ya en dev `0.2.0-dev.18`.
+**Última sesión:** 8 de diciembre de 2026, apartado 77 · CMS pasos 1 a 3 en `feature/cms-design`: el sitio web como módulo contratado (`/admin/modules`). Antes, apartado 76: revisión de Codex, ya en dev `0.2.0-dev.18`.
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** PR #4 fusionada y desplegada en dev. En `feature/cms-design`: commit `7dc23e9` (diseño, paso 1 y limpieza) y paso 2 sin commit. Suite completa: **1631/1631 pruebas**, 0 advertencias (77.6: migración `CmsContentModel`). Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
+**Estado al cierre:** PR #4 fusionada y desplegada en dev. En `feature/cms-design`: commits `7dc23e9` (diseño, paso 1 y limpieza) y `c5cab9c` (paso 2); paso 3 sin commit. Suite completa: **1641/1641 pruebas**, 0 advertencias (77.7: tipos de bloque). Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
 **Dónde empezar:** apartado 77 (CMS) y, para dev, el 76.5 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. El modo offline no tiene pantalla: se rehará con propósito tras un análisis. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
@@ -8227,7 +8227,7 @@ binario, que retira `cms.CmsSections`.
   portal pasó a `guest-reconnect-hint` (era el aviso de reconexión del chat).
   La hoja de Operación diaria y el CSV de reservas activas siguen, sin llamarse
   «offline». Las bitácoras conservan sus menciones como historia.
-  `offline-plan.local.md` (local, sin subir) lo pidió borrar el usuario; el borrado lo hace él, porque el modo automático no lo permitió.
+  `offline-plan.local.md` (local, sin subir) se borró a petición del usuario.
 - **CMS sin datos de demostración.** Decisión para los pasos 2 a 4: la base no
   siembra secciones ni imágenes de ejemplo; al conectar el CMS a EF se retiran
   `SectionMockService` y los SVG `cms-*.svg`. Las pruebas, con los pocos datos
@@ -8274,3 +8274,25 @@ Suite: **1631/1631**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin res
 **Siguiente (paso 3):** separar `SectionContent` en records por tipo de bloque
 con versión; luego el paso 4 conecta el servicio a estas tablas y retira
 `SectionMockService` y los SVG de ejemplo.
+
+### 77.7 Paso 3: un record por tipo de bloque, con versión
+
+- `Features/Cms/Blocks/`: cinco records V1 para los ocho tipos (`VisualBlockV1`
+  para `hero` y `cta`, `TextBlockV1`, `CardsBlockV1` para las tres variantes de
+  tarjetas, `FaqBlockV1`, `AnnouncementBlockV1`). Cada uno guarda solo sus
+  campos, las imágenes por id de la biblioteca y ningún precio.
+- `BlockTypes.All` (clave, record y versión) y `BlockCodec`, que escribe y lee
+  el JSON con lectura estricta y rechaza versiones desconocidas.
+- `SectionContentMapping` traduce entre el editor y los records: la pantalla
+  del usuario no cambió.
+- **Corrección del paso 2:** `cms.Blocks` no tenía dónde guardar el nombre del
+  bloque que enseña el editor. Como la migración no estaba subida ni aplicada
+  en dev ni UAT, se regeneró `CmsContentModel` con `Name nvarchar(80)`.
+- `BlockCodecTests`: 10 casos, sin base, un contenido por forma.
+- `offline-plan.local.md` se borró a petición del usuario.
+
+Suite: **1641/1641**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.
+
+**Siguiente (paso 4):** servicio del CMS sobre EF con borrador y publicado,
+`BlockReferences` al guardar y publicar, y retirada de `SectionMockService`
+y de los SVG de ejemplo.

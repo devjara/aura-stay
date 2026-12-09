@@ -31,6 +31,9 @@ public class CmsBlock
     /// <summary>Tipo del catálogo de bloques de C#: <c>hero</c>, <c>gallery</c>, <c>faq</c>.</summary>
     public string BlockType { get; set; } = "";
 
+    /// <summary>Nombre con que el equipo reconoce el bloque en el editor; el público no lo ve.</summary>
+    public string Name { get; set; } = "";
+
     public int SortOrder { get; set; }
     public bool IsVisible { get; set; } = true;
 

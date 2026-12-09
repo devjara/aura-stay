@@ -524,7 +524,8 @@ de precios, disponibilidad e imágenes no depende de esa bandera.
 | `Id` | `Guid` | **PK** | Identificador |
 | `PageId` | `Guid` | **FK** → `cms.Pages` (`Cascade`) | Página |
 | `BlockKey` | `string(80)` | **UNIQUE (PageId, BlockKey)** | Clave estable: `hero`, `faq`, `offers-2` |
-| `BlockType` | `string(60)` | NOT NULL | Tipo del catálogo de C#: `hero`, `gallery`, `faq`… |
+| `BlockType` | `string(60)` | NOT NULL | Tipo del catálogo de C# (`BlockTypes.All`): `hero`, `cta`, `manifesto`, `trust_bar`, `highlights`, `offers`, `faq`, `announcement_bar` |
+| `Name` | `string(80)` | NOT NULL | Nombre con que el equipo reconoce el bloque en el editor; el público no lo ve |
 | `SortOrder` | `int` | NOT NULL | Orden en la página, el mismo en todos los idiomas |
 | `IsVisible` | `bool` | NOT NULL | Oculto en el sitio, conservado en el editor |
 | `IsRequired` | `bool` | NOT NULL | No se puede eliminar (`home · hero`) |

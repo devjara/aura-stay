@@ -886,6 +886,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<bool>("IsVisible")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
                     b.Property<Guid>("PageId")
                         .HasColumnType("uniqueidentifier");
 

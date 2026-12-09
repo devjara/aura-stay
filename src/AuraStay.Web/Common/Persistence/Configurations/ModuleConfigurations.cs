@@ -36,6 +36,7 @@ public sealed class CmsBlockConfiguration : IEntityTypeConfiguration<CmsBlock>
 
         b.Property(x => x.BlockKey).HasMaxLength(80).IsRequired();
         b.Property(x => x.BlockType).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(80).IsRequired();
         b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
 
         b.HasIndex(x => new { x.PageId, x.BlockKey }).IsUnique();

@@ -95,15 +95,55 @@ implícitos como diseños.
 
 ### Lo que cambia respecto a la V1 en memoria
 
-- `SectionContent` es hoy una forma genérica para todos los tipos (textos,
-  botón, imagen e ítems). Se parte en un record por tipo, y
-  `SectionCatalog.Kinds` pasa a ser el catálogo de tipos de bloque.
+- **Hecho (paso 3):** lo que se guarda ya no es `SectionContent`, sino un
+  record por forma de bloque (ver «Tipos de bloque»). `SectionContent` sigue
+  siendo el modelo del editor.
 - `SectionTranslation.IsPublished` se sustituye por `DraftJson` y
   `PublishedJson`: guardar ya no cambia el sitio, solo publicar.
 - Las imágenes se referencian por id de `cms.MediaAssets` y quedan registradas
   en `cms.BlockReferences`, en lugar de apuntar a `SectionCatalog.Media`.
-- `core.PropertyModules('cms')` decide si el editor existe para la propiedad:
-  menú, rutas y servicios. Hoy ningún código la lee.
+- **Hecho (paso 1):** `core.PropertyModules('cms')` decide si el editor existe
+  para la propiedad. Ver [Common/Modules](../common/modules.md).
+
+### Tipos de bloque
+
+#### [`Features/Cms/Blocks/BlockPayloads.cs`](../../../src/AuraStay.Web/Features/Cms/Blocks/BlockPayloads.cs)
+
+Cinco formas para ocho tipos: `VisualBlockV1` (`hero`, `cta`), `TextBlockV1`
+(`manifesto`), `CardsBlockV1` (`trust_bar`, `highlights`, `offers`),
+`FaqBlockV1` (`faq`) y `AnnouncementBlockV1` (`announcement_bar`). Cada una
+guarda solo sus campos: una portada no arrastra tarjetas vacías.
+
+Las imágenes van por **id** de la biblioteca, nunca por URL, para que
+`MediaIds()` alimente `cms.BlockReferences`. **Ningún record lleva precio**;
+una prueba lo vigila por reflexión.
+
+El nombre del bloque («Portada principal (Hero)») no va en el JSON: es
+estructura y vive en `cms.Blocks.Name`, igual en todos los idiomas.
+
+#### [`Features/Cms/Blocks/BlockCodec.cs`](../../../src/AuraStay.Web/Features/Cms/Blocks/BlockCodec.cs)
+
+`BlockTypes.All` es el catálogo compartido por todos los diseños: clave, record
+y versión vigente. `SectionCatalog.Kinds` se queda con lo que el editor
+enseña (nombre, descripción, icono), y una prueba exige que cada tipo del
+editor tenga su record.
+
+**Cambiar un record es subir de versión.** Se crea `HeroBlockV2` (o el que
+sea), se sube `Version` en el catálogo y `Read` convierte lo de la versión
+vieja al leer. Hoy solo hay V1, así que `Read` rechaza cualquier otra versión.
+
+**Lectura estricta.** `RespectNullableAnnotations` y
+`RespectRequiredConstructorParameters`: un JSON al que le falta un campo o que
+trae `null` donde no cabe falla con un mensaje, en vez de pintar un bloque a
+medias con textos nulos.
+
+#### [`Features/Cms/Sections/Services/SectionContentMapping.cs`](../../../src/AuraStay.Web/Features/Cms/Sections/Services/SectionContentMapping.cs)
+
+Traduce entre el modelo del editor y el record. La pantalla no cambió: el
+servicio del paso 4 traduce al guardar y al leer. Las imágenes entran y salen
+por dos funciones (URL → id, id → URL) que dará la biblioteca real del paso 5.
+En `faq`, `Title`/`Description` del editor son `Question`/`Answer`; en
+`announcement_bar`, el titular es `Message` y el texto del botón, `LinkText`.
 
 ## UI y accesibilidad
 
@@ -132,6 +172,11 @@ página y un bloque por prueba y sin datos de ejemplo:
 - `RowVersion` da conflicto al segundo editor;
 - otra propiedad no ve páginas, bloques, contenidos ni referencias;
 - borrar la página arrastra todo lo suyo.
+
+`BlockCodecTests`, sin base y con un contenido por forma: cada tipo del editor
+tiene record, el viaje editor → JSON → editor no pierde campos, cada tipo
+guarda solo lo suyo, las imágenes salen como referencias sin repetirse, se
+rechazan versiones desconocidas y JSON incompletos, y ningún record lleva precio.
 
 `SectionMockServiceTests` cubre los 12 bloques/22 versiones, 10 publicados,
 ES 100 %/EN 83 %, aislamiento de copias, protección, orden con extremos,

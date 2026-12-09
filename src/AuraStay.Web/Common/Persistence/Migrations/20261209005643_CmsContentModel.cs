@@ -100,6 +100,7 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     PageId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     BlockKey = table.Column<string>(type: "nvarchar(80)", maxLength: 80, nullable: false),
                     BlockType = table.Column<string>(type: "nvarchar(60)", maxLength: 60, nullable: false),
+                    Name = table.Column<string>(type: "nvarchar(80)", maxLength: 80, nullable: false),
                     SortOrder = table.Column<int>(type: "int", nullable: false),
                     IsVisible = table.Column<bool>(type: "bit", nullable: false),
                     IsRequired = table.Column<bool>(type: "bit", nullable: false),

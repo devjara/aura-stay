@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace AuraStay.Web.Common.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261209004910_CmsContentModel")]
+    [Migration("20261209005643_CmsContentModel")]
     partial class CmsContentModel
     {
         /// <inheritdoc />
@@ -888,6 +888,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.Property<bool>("IsVisible")
                         .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
 
                     b.Property<Guid>("PageId")
                         .HasColumnType("uniqueidentifier");
