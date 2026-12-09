@@ -4134,6 +4134,279 @@ Detalle en `aurastayprogress.md`, apartados 77 a 77.11.
 
 ### Pendiente (9 de diciembre de 2026)
 
-La PR #5 sigue abierta hasta probarla con las credenciales de Cloudinary. El
-orden está en `aurastayprogress.md`, apartado 77.12. **Para frontend no hay
-nada que hacer todavía**: las reglas de arriba aplican desde que se fusione.
+*(Corregido el 9 de diciembre.)* La PR #5 se fusionó en `develop` el 8 por la
+noche y está en dev como `0.2.0-dev.30`, todavía sin el secreto de
+Cloudinary: en dev no se pueden subir imágenes hasta crearlo y volver a
+desplegar. Detalle en `aurastayprogress.md`, apartados 77.12 y 77.13. **Las
+reglas de arriba ya aplican**: la próxima entrega de frontend parte de ellas.
+
+## Registro de cierre de frontend · Codex · 8 de diciembre de 2026
+
+Trabajo realizado en esta sesión:
+
+- Reglas de tarifa: avisos de acción de siete segundos, prioridad limitada a
+  valores de 1 a 10, validación de tarifa por noche en español, términos claros
+  para el usuario y captura de importes sin saltos de diez pesos.
+- Motor de precios: impedir seleccionar de nuevo «Selecciona una unidad».
+  Se explicó el alcance de la simulación; las cotizaciones persistidas quedaron
+  pendientes por decisión del usuario.
+- Servicios premium: avisos de acción de siete segundos.
+- Propiedad: rediseño de «Cómo queda» como simulador vivo con identidad web,
+  WhatsApp, ventana de limpieza, cotización corta/larga y división de pagos;
+  ajustes posteriores de tamaño de texto para mejorar la lectura.
+- CMS → Secciones: pantalla Vyzor con cuatro indicadores, filtros, orden por
+  página, editor ES/EN estructurado, vista previa reactiva, creación, duplicación,
+  publicación, eliminación confirmada y protección de la portada de Inicio.
+  Se incluyó catálogo local de seis imágenes y documentación funcional/técnica.
+  Se corrigió también el foco inicial del editor para respetar un campo que el
+  usuario ya haya seleccionado.
+
+Validación de la entrega frontend de CMS: 19/19 pruebas del catálogo local y
+recorrido en Chromium a 320, 390, 768, 1280 y 1440 px, sin desbordamiento ni
+errores JavaScript durante el recorrido. Comprobados filtros, orden, avisos de
+siete segundos, publicación, cancelación, traducciones, medios, FAQ, fechas,
+creación y navegación por teclado; revisados temas claro y oscuro. La copia
+temporal de validación se detuvo al terminar, sin reiniciar UAT original.
+
+Estas comprobaciones corresponden a la versión frontend en memoria descrita
+en «CMS: Secciones V1». No validan la integración SQL/Cloudinary posterior de
+Claude ni sustituyen sus pendientes de credenciales y navegador (la PR #5 ya
+está fusionada; ver 77.13). El catálogo local de seis imágenes y sus pruebas
+salieron después con el paso 4 del CMS.
+Para el contrato actual y el siguiente paso, prevalece su entrada inmediatamente
+anterior. No se cambió código de la aplicación al actualizar esta bitácora.
+
+## Multimedia: estado vacío desde Penpot · Codex · 9 de diciembre de 2026
+
+Revisada la entrega del 8 de diciembre, incluidas las reglas actuales de SQL y
+Cloudinary. Aplicado en `MediaCatalog.razor` el tablero de Penpot
+`01 · CMS / Biblioteca de medios · Vacío` de la página `mejoras`:
+cabecera CMS / MULTIMEDIA, tarjeta Tus imágenes con contador real, ilustración,
+mensaje de bienvenida, llamada a subir la primera imagen, límites y protección
+de imágenes en uso, y consejo final. SVG exportado directamente de Penpot en
+`wwwroot/assets/images/aurastay/cms-media-empty.svg`; estilos aislados en
+`MediaCatalog.razor.css`, con adaptación móvil y tema oscuro.
+
+El área central usa InputFile nativo para clic, teclado y arrastre. Se conservan
+la autorización, carga y borrado existentes, URLs de aplicación y validaciones
+del servicio; no se modificó el contrato SQL/Cloudinary. No se añadieron datos
+ni imágenes de ejemplo al catálogo.
+
+Compilación temporal correcta: cero errores y cero advertencias. La salida
+normal tenía el ejecutable en uso; no se detuvieron las instancias previas.
+Copia de comprobación en http://localhost:5173 (UAT). Cloudinary sigue sin
+configurarse en el ambiente local.
+
+La revisión visual e interacciones en navegador están pendientes: no hay
+navegador integrado y se solicitó autorización para usar Playwright directamente.
+`design-qa.md` registra `final result: blocked`; todavía no se declara fidelidad
+visual aprobada ni subida real validada. Sin commit ni despliegue.
+
+## CMS: modal Nueva sección desde Penpot · Codex · 9 de diciembre de 2026
+
+Aplicado el tablero `02 · CMS / Nueva sección · Modal`, nodo
+`103dd190-b701-803e-8009-1225f90e5590`: modal de 960 px, acento superior,
+cabecera con icono, pasos numerados, tarjetas de tipo de bloque, datos de
+identificación e idioma, panel de vista previa y pie con siguiente paso y acciones.
+Estilos aislados en `Sections.razor.css`, con una columna en móvil y variables
+del tema oscuro. La miniatura de portada se extrajo del SVG exportado por Penpot
+en `wwwroot/assets/images/aurastay/cms-create-preview.svg`.
+
+Las tarjetas seleccionan Portada principal y el bloque editorial existente
+`manifesto`. Este último se llama Texto de presentación en la tarjeta: el diseño
+dice Texto e imagen, pero su editor actual solo admite texto. Más bloques
+permite elegir los ocho tipos reales del catálogo; la descripción y la vista
+previa cambian con el tipo. Los ejemplos de vista previa no se guardan en el
+borrador. Se conservan la selección inicial según el catálogo, filtros, idioma,
+autorización, validaciones de PrepareAsync, cierre con Escape, captura de foco
+y retorno al editor sin persistir hasta guardar.
+
+Compilación con `--no-restore --disable-build-servers -m:1`, salida temporal
+`%TEMP%/aurastay-create-preview`: cero errores y cero advertencias.
+`git diff --check` sin errores de espacios. No se escribieron secciones de prueba.
+Revisión visual y de interacciones pendiente de la autorización anterior para
+usar Playwright directamente; no se declara aprobado el diseño en navegador.
+Referencia exportada en `%TEMP%/aurastay-create-penpot-export.svg`.
+Sin commit ni despliegue.
+
+## CMS: sitio sin secciones desde Penpot 04 · Codex · 9 de diciembre de 2026
+
+Aplicado `04 · CMS / Tu sitio aún no tiene secciones` de la página mejoras.
+Estado vacío con ilustración original exportada de Penpot, bienvenida en dos
+líneas, Crear mi primera sección y ayuda de borrador/publicación. La llamada
+prepara Inicio / Portada principal con el modal existente; no escribe hasta
+completar y guardar en el editor, respeta permisos y conserva el idioma activo.
+En solo lectura aparece ayuda sin acción de crear.
+
+En cero bloques reales, los indicadores muestran 0 publicados, 0 borradores,
+ES / EN con Sin contenido todavía y Sin cambios. Ajustadas cabecera, tarjetas,
+filtros y pie conforme al tablero; estilos aislados condicionados a
+`cms-sections-first-start`, con adaptación móvil y tema oscuro. Se conserva
+el listado con contenido y el estado sin coincidencias de filtros. Limpiar
+filtros se muestra en vacío si los filtros se modifican.
+
+Asset: `wwwroot/assets/images/aurastay/cms-sections-empty.svg`, extraído del
+SVG real de Penpot conservando capas, orden y transformaciones. Fuente original
+en `%TEMP%/aurastay-sections-empty-penpot.svg`.
+Compilación temporal sin errores ni advertencias; sin cambios en servicios o
+contratos de SQL y Cloudinary. Revisión visual e interacciones en navegador
+pendientes de la autorización previa para Playwright; `design-qa.md` registra
+el alcance y limitaciones sin declarar aprobación visual. Sin commit ni despliegue.
+
+## Secciones: legibilidad y botones uniformes · Codex · 9 de diciembre de 2026
+
+A petición del usuario, aumentada la tipografía del estado vacío: etiquetas,
+ayudas de indicadores, filtros, contador y pie a 14 px; bienvenida a 16 px;
+título principal a 28 px y título del estado vacío a 26 px (24 en móvil).
+Tarjetas más altas y líneas de texto con mayor interlineado para que el contenido
+pueda crecer sin recortes.
+
+Plantilla, Biblioteca de medios y Nueva sección comparten ancho en tres columnas,
+altura mínima de 46 px, tipografía de 14 px, iconos de 20 px, relleno y radios.
+La homologación también aplica cuando hay secciones. En móvil pasan a una columna
+con ancho completo. Crear mi primera sección usa altura de 46 px y texto de 15 px.
+La escala mayor responde a la corrección solicitada y prevalece sobre los tamaños
+pequeños de la referencia original. Sin cambios funcionales.
+
+## Secciones: homologación con el panel existente · Codex · 9 de diciembre de 2026
+
+Corregido el enfoque anterior: el usuario pide consistencia con otras páginas,
+no botones de igual ancho ni una escala de texto propia. Referencias consultadas:
+Propiedad, Reglas de tarifa (cabecera, KPIs y filtros) y Catálogo de servicios,
+así como la escala global de aurastay.css.
+
+La cabecera usa page-title / fw-medium / fs-18 y descripción fs-12. Plantilla,
+Biblioteca y Nueva sección usan btn / btn-sm con los mismos iconos me-1 y
+espaciado gap-2 de las otras páginas. Eliminados anchos fijos de 648/216 px,
+altura de 46 px, radios y tipografía locales de estos botones.
+
+KPIs reconstruidos con el mismo patrón de RateRuleKpiRow: avatar-md, etiqueta
+fs-12, valor h5 y ayuda fs-11. Filtros usan form-control / form-select sin tamaños
+locales. Estado vacío usa h6, fs-12, fs-11 y btn-sm como el vacío de Propiedad.
+Se conserva la ilustración de Penpot y los mensajes correctos para cero bloques.
+Las reglas locales de este estado ahora solo ordenan contenido y espacios;
+colores y tamaños proceden del tema y utilidades compartidas. Se mantiene el
+modal diseñado anteriormente y la lógica SQL/Cloudinary existente.
+
+La revisión visual sigue pendiente; se ha solicitado comparar Secciones con
+Propiedad y Reglas de tarifa usando Playwright, conforme a la guía de Product
+Design. Esta entrada reemplaza los criterios de tamaños y botones uniformes
+de las dos entradas anteriores. Sin commit ni despliegue.
+
+## Multimedia: botones y orden del panel · Codex · 9 de diciembre de 2026
+
+Cabecera homologada con Secciones, Propiedad y Reglas de tarifa: título fs-18,
+descripción fs-12, acciones d-flex / align-items-center / gap-2, primero Volver a
+Secciones (btn-light btn-sm), al final Subir imagen (btn-primary btn-sm).
+Retiradas las reglas propias de 42 px, ancho de 208 px, radios de 8 px, iconos de
+20 px y rellenos locales. El botón de la primera imagen también usa btn-sm sin
+ancho ni altura forzados. Se conserva InputFile, su foco visible, permisos,
+estado ocupado, carga y arrastre existentes. La cabecera ajusta las acciones
+al espacio disponible sin invertir su orden.
+
+La revisión en navegador sigue pendiente de la autorización anterior para
+Playwright. Sin cambios en servicios ni contratos; sin commit ni despliegue.
+
+## Multimedia: separación de cabecera y carga inicial · Codex · 9 de diciembre de 2026
+
+Ajustados los espacios solicitados: cabecera con 24 px de margen inferior y
+16 px entre acciones. Regla local de mayor especificidad neutraliza el margen
+inferior negativo de page-header-breadcrumb que el tema activa con ciertos
+estilos de cabecera. Se conservan los tamaños nativos btn-sm.
+
+La llamada de carga inicial agrupa botón y ayuda con mt-4 / gap-3: 24 px desde
+la descripción, 16 px hasta la indicación de arrastre y gap-2 entre icono y texto
+dentro del botón. Sin cambios en carga, permisos ni servicios. Pendiente la
+verificación visual en navegador conforme al bloqueo ya registrado.
+
+
+## Multimedia: borde punteado al pasar el cursor · Codex · 9 de diciembre de 2026
+
+El área Tu biblioteca empieza con una imagen usa border-style: dotted durante
+el hover si el usuario puede subir imágenes. Conserva color, grosor y tamaño.
+
+## Reservas: apariencia desde Penpot 05 y 06 · Codex · 9 de diciembre de 2026
+
+Revisados los tableros Nueva reserva con extras y sin extras. Se incorporan solo
+mejoras visuales compatibles con el panel actual: acento de marca en cabecera,
+icono de estancia, identificadores de sección, fondo suave de la columna derecha,
+resumen blanco, total con acento y estados seleccionados en extras y pago.
+CSS aislado en `NewBookingModal.razor.css`, sin cambiar tamaños de texto, campos,
+botones, ancho del modal, columnas Bootstrap ni distribución del formulario.
+
+El resumen distingue Por calcular / Calculando / Por revisar / Calculado según
+el estado que ya existe. Antes mostraba calculado incluso sin cotización válida.
+Extras muestra conteo de seleccionados y, si el catálogo cargó sin errores pero
+está vacío, el estado del tablero 06 con ilustración original exportada desde
+Penpot y mensaje Puedes continuar sin añadir extras. Un error al leer tarifas
+no se presenta como catálogo vacío. La selección de extras conserva cantidades,
+precios y eventos originales.
+
+No se copió la aparente opcionalidad de correo/teléfono del boceto: siguen siendo
+obligatorios según las reglas actuales. Conservados calendario, validaciones,
+acompañantes individuales/Excel, cupones, anticipo, recotización y creación.
+Comparación del bloque @code con HEAD confirma que permanece idéntico.
+45/45 pruebas existentes de cotización, cupones, pagos y horarios aprobadas.
+Compilación sin errores ni advertencias; sin escrituras de reservas de prueba.
+
+Referencias: `%TEMP%/aurastay-booking-05-penpot.svg` y
+`aurastay-booking-06-penpot.svg`. Asset extraído en
+`wwwroot/assets/images/aurastay/booking-extras-empty.svg`.
+La revisión en navegador permanece pendiente de la autorización anterior para
+Playwright; no se declara QA visual aprobado. Sin commit ni despliegue.
+
+## Reservas: iconos y paso 05 Pago · Codex · 9 de diciembre de 2026
+
+Refinados los iconos con Tabler, la biblioteca existente: calendario para Nueva
+reserva, cama para Estancia, personas para Acompañantes, destellos para Extras,
+perfil para Huésped, cartera para Pago y recibo para el resumen. Cabecera y
+resumen usan un contenedor suave con color de marca; los pasos conservan su
+numeración con icono y las utilidades de tipografía existentes.
+
+Pago presenta dos tarjetas seleccionables mediante etiquetas nativas asociadas
+a los radios originales. Pendiente usa reloj; anticipo usa tarjeta, con ayuda
+breve, borde de selección, acento lateral y foco visible. Se mantienen los
+radios, el nombre del grupo y los eventos SetDepositMode. Título y descripción
+accesibles se asocian por separado para evitar lecturas duplicadas.
+
+Al elegir anticipo se muestra el bloque de importe/método con etiquetas visibles
+y la aclaración de que se registrará al crear la reserva. Campos y botones
+conservan tamaños del panel; en móvil importe y método se apilan. Quitada una
+ValidationMessage de anticipo duplicada que ya existía. No se altera el bloque
+@code, comprobado contra HEAD; permanecen importes, validación y registro del
+anticipo. No se escribieron reservas ni pagos de prueba.
+
+Compilación temporal sin errores ni advertencias. La revisión visual e
+interacciones en navegador sigue pendiente de la autorización de Playwright
+registrada anteriormente. Sin commit ni despliegue.
+
+## Reservas: divisa del anticipo y selección de unidad · Codex · 9 de diciembre de 2026
+
+Registrar anticipo ahora usa CurrencyInput con la divisa configurada de la
+propiedad (MXN, USD o EUR), símbolo, agrupación y dos decimales; la etiqueta
+identifica la divisa. La divisa se lee junto con las tarifas ya consultadas por
+GetQuoteInputsAsync, mediante una propiedad no posicional de QuoteInputs que
+conserva sus constructores existentes y el valor predeterminado MXN.
+
+El componente compartido CurrencyInput conserva MXN por defecto para sus demás
+usos. Ahora admite Currency opcional y valida separadores, símbolo y hasta dos
+decimales según esa divisa. Rechaza negativos y formatos incompatibles sin cambiar
+silenciosamente el importe. CurrencyFormatting centraliza las culturas es-MX,
+en-US y es-ES. Money añade sobrecargas con divisa y conserva las firmas originales.
+Unidad, extras y resumen del modal usan la misma divisa que el anticipo. Solo
+cambia presentación/lectura del importe; no convierte cantidades ni modifica el
+cálculo o registro de los pagos.
+
+La indicación Selecciona una unidad queda deshabilitada en el selector: se muestra
+al iniciar un borrador, pero solo se pueden escoger unidades reales. Se conserva
+la validación obligatoria del modelo. Esta petición funcional sucede a los ajustes
+visuales anteriores y amplía deliberadamente el componente monetario y la lectura
+de metadatos de cotización. No cambia endpoints ni esquema SQL.
+
+Pruebas añadidas para MXN/USD/EUR, ida y vuelta de formato, centavos y rechazo de
+formatos ajenos; render y ediciones repetidas en las tres divisas. Ver resultado
+final de pruebas en la entrega. Revisión real en navegador pendiente de la
+autorización anterior para Playwright. Sin reservas/pagos de prueba, commit ni despliegue.
+
+Validación final de divisa: 77/77 pruebas aprobadas, compilación sin advertencias.
+Copia local actualizada en http://localhost:5175/hospitality/bookings.

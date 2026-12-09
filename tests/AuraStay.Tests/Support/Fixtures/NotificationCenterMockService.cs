@@ -1,6 +1,8 @@
 using AuraStay.Web.Features.Notifications.Center.Models;
 
-namespace AuraStay.Web.Features.Notifications.Center.Services;
+using AuraStay.Web.Features.Notifications.Center.Services;
+
+namespace AuraStay.Tests.Support.Fixtures;
 
 /// <summary>
 /// El centro de notificaciones con el que nació la pantalla. Ninguna prueba

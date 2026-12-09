@@ -67,11 +67,10 @@ de cada uno están en el [índice funcional por módulo](docs/modules/README.md)
 manuales (apartado 61 de la bitácora), y Restaurantes y Reservas de mesa (apartado 64), que
 pasaron juntas: la agenda de mesas lee los restaurantes de la misma tabla que la carta.
 
-> **Los servicios `*MockService` que quedan no son todos lo mismo.** `BookingMockService`,
-> `AvailabilityMockService`, `RateRuleMockService` y `LuggageMockService` ya no están en el
-> contenedor: solo son la **fuente de la semilla**. `DatabaseSeeder` los construye con `new` y
-> traduce sus datos a filas, así que lo que devuelve un `SELECT` es exactamente lo que la vista
-> pintaba antes de migrar. Reservas exporta el **padrón de reservas activas en CSV**
+> **La aplicación no trae semilla ni mocks** (desde el 9 de diciembre de 2026). Los
+> `*MockService` y `DatabaseSeeder` viven en `tests/AuraStay.Tests/Support/Fixtures/` y solo
+> los usan las pruebas. Una base nueva, también la local, se prepara con `--setup` y se llena
+> desde las pantallas. Reservas exporta el **padrón de reservas activas en CSV**
 > (`ActiveBookingsExport`).
 
 ---
@@ -186,7 +185,7 @@ para actualización, evidencia de UAT y preparación de CI/CD.
 
 | | Dev (`Development`) | UAT (`UAT`) |
 |---|---|---|
-| Base | `AuraStay`, con la semilla de prueba | `AuraStay_UAT`, **limpia** |
+| Base | `AuraStay`, preparada con `--setup` | `AuraStay_UAT`, **limpia** |
 | Configuración propia | `appsettings.Development.json` | `appsettings.UAT.json` (solo la cadena de conexión) |
 | iCal automático | Apagado | Cada 15 minutos, como en producción |
 | SQL en el log | Cada consulta | No |
@@ -195,7 +194,7 @@ para actualización, evidencia de UAT y preparación de CI/CD.
 - **Los dos conviven en la misma máquina y en el mismo navegador.** UAT lleva sufijo propio en la
   cookie de sesión (`AuraStay.Auth-UAT`), en el nombre de la app de Data Protection y en la carpeta
   de claves (`App_Data/keys-UAT`). Lo pone `Program.cs` según el ambiente, no un ajuste.
-- **La base de UAT nace con `--setup`**, que es lo contrario de `--seed`: migra y crea solo la
+- **Toda base nace con `--setup`**, y no hay semilla: migra y crea solo la
   propiedad, el rol Administrador, su cuenta y el usuario de sistema. Ni unidades ni reservas.
   Si la base ya tiene una propiedad, no toca nada.
   ```bash
@@ -423,12 +422,12 @@ Features/Hospitality/Bookings/
 │   ├── BookingFilter.cs        # filtro + resolución de presets + KPIs
 │   └── Money.cs                # formato es-MX centralizado
 └── Services/
-    ├── BookingMockService.cs   # Scoped: dataset sembrado, consultas y mutaciones
+    ├── BookingService.cs       # Reservas contra SQL Server
     ├── BookingLifecycle.cs     # Máquina de estados (qué transición permite cada estado)
     └── PricingEngineMock.cs    # Singleton sin estado: noches, fin de semana, cupón, impuestos
 ```
 
-**Datos de prueba.** `BookingMockService` siembra ocupación secuencial por unidad
+**Datos de prueba** (solo en las pruebas, `tests/AuraStay.Tests/Support/Fixtures/`). `BookingMockService` siembra ocupación secuencial por unidad
 sobre una ventana de −60/+75 días (8 unidades), con semilla fija para que la demo
 sea reproducible. El mes en curso muestra ~45 reservas. Es `Scoped`, así que cada
 circuito trabaja sobre su propia copia: lo que cambia un usuario no afecta a otro,
@@ -496,7 +495,7 @@ Availability/
 ├── QuickBlockModal.razor         # Bloqueo manual
 ├── Models/AvailabilityModels.cs  # ManualBlock, AvailabilityHold, UnitFamily
 ├── Models/TapeChart.cs           # Ventana, columnas, filas, segmentos y su geometría
-└── Services/AvailabilityMockService.cs
+└── Services/AvailabilityService.cs
 ```
 
 **Reutiliza, no duplica.** El panel de detalle (`BookingDetailPanel`) y el

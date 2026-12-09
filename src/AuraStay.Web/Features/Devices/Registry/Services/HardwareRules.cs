@@ -8,7 +8,7 @@ using AuraStay.Web.Features.Devices.Registry.Models;
 namespace AuraStay.Web.Features.Devices.Registry.Services;
 
 /// <summary>
-/// Las reglas de Dispositivos que comparten el mock y el servicio sobre SQL.
+/// Las reglas de Dispositivos que aplica el servicio sobre SQL.
 /// </summary>
 public static partial class HardwareRules
 {

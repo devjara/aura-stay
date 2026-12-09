@@ -1,3 +1,4 @@
+using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Features.Hospitality.Supplies.Models;
 using AuraStay.Web.Features.Hospitality.Supplies.Services;
 using Xunit;

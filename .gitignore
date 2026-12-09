@@ -83,3 +83,6 @@ src/AuraStay.Web/wwwroot/assets/video/
 **/App_Data/keys/
 # Las de cada ambiente intermedio (App_Data/keys-UAT): mismas claves, otro sufijo.
 **/App_Data/keys-*/
+
+# Registro de errores de Chrome que aparece en la raíz al automatizar el navegador.
+debug.log

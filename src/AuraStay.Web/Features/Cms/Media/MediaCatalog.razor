@@ -7,16 +7,20 @@
 @inject IAuthorizationService Authorization
 
 <PageTitle>Biblioteca de medios · AuraStay</PageTitle>
-<div class="cms-sections">
-    <div class="cms-page-heading mb-4">
-        <div><span class="cms-eyebrow">CMS · BIBLIOTECA</span><h1 class="page-title">Biblioteca de medios</h1><p>Las imágenes que puedes usar en las secciones de tu sitio web.</p></div>
-        <div class="cms-heading-buttons">
-            <a class="btn btn-light border" href="/modulos/cms/secciones"><i class="ri-arrow-left-line" aria-hidden="true"></i>Volver a Secciones</a>
+<div class="cms-sections cms-media-page">
+    <div class="page-header-breadcrumb cms-media-page-heading mb-4">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div><span class="text-primary fs-11 fw-semibold d-block mb-1">CMS / MULTIMEDIA</span><h1 class="page-title fw-medium fs-18 mb-0">Biblioteca de medios</h1><span class="text-muted fs-12">Dale vida a tu sitio con las imágenes de tu hotel.</span></div>
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <a class="btn btn-light btn-sm" href="/modulos/cms/secciones"><i class="ri-arrow-left-line me-1" aria-hidden="true"></i>Volver a Secciones</a>
             @if (_canEdit)
             {
-                <label class="btn btn-primary mb-0 @(_busy ? "disabled" : "")" for="cms-media-upload"><i class="@(_busy ? "spinner-border spinner-border-sm" : "ri-upload-2-line")" aria-hidden="true"></i>Subir imagen</label>
-                <InputFile id="cms-media-upload" class="visually-hidden" accept="image/png,image/jpeg,image/webp" OnChange="UploadAsync" disabled="@_busy" />
+                <span class="cms-media-upload-action">
+                <label class="btn btn-primary btn-sm mb-0 @(_busy ? "disabled" : "")" for="cms-media-upload"><i class="@(_busy ? "spinner-border spinner-border-sm" : "ri-upload-2-line") me-1" aria-hidden="true"></i>Subir imagen</label>
+                <InputFile id="cms-media-upload" class="visually-hidden" aria-label="Subir imagen" accept="image/png,image/jpeg,image/webp" OnChange="UploadAsync" disabled="@_busy" />
+                </span>
             }
+        </div>
         </div>
     </div>
 
@@ -33,15 +37,32 @@
         </div>
     }
 
-    <div class="card custom-card"><div class="card-body">
-        <p class="text-muted fs-12">PNG, JPG o WebP · hasta 4 MB y @CmsMediaService.MaxSide px por lado. Una imagen que usa alguna sección no se puede borrar.</p>
+    <section class="cms-media-panel" aria-labelledby="cms-media-title" aria-busy="@_busy.ToString().ToLowerInvariant()">
+        <header class="cms-media-panel-heading"><h2 id="cms-media-title">Tus imágenes</h2><span class="cms-media-count" aria-live="polite">@(_items is null ? "…" : _items.Count)</span></header>
+        <div class="cms-media-panel-body">
         @if (_items is null)
         {
             <div class="cms-empty" role="status"><span class="spinner-border text-primary"></span><p>Cargando imágenes…</p></div>
         }
         else if (_items.Count == 0)
         {
-            <div class="cms-empty"><span class="cms-empty-icon"><i class="ri-image-2-line" aria-hidden="true"></i></span><h2>Aún no hay imágenes</h2><p>@(_canEdit ? "Sube la primera para usarla en tus secciones." : "Cuando alguien suba imágenes, aparecerán aquí.")</p></div>
+            <div class="cms-media-drop @(_canEdit ? "can-upload" : "") @(_busy ? "is-busy" : "")">
+                <img class="cms-media-empty-art" src="assets/images/aurastay/cms-media-empty.svg" width="280" height="150" alt="" />
+                <h3>Tu biblioteca empieza con una imagen</h3>
+                <p>Agrega fotos de tus habitaciones, espacios y experiencias.<br class="cms-media-desktop-break" /> Después podrás usarlas en cualquier sección de tu sitio.</p>
+                @if (_canEdit)
+                {
+                    <div class="cms-media-empty-actions d-flex flex-column align-items-center gap-3 mt-4">
+                        <label class="btn btn-primary btn-sm mb-0" for="cms-media-first-upload"><span class="d-inline-flex align-items-center gap-2"><i class="@(_busy ? "spinner-border spinner-border-sm" : "ri-upload-2-line")" aria-hidden="true"></i><span>@(_busy ? "Subiendo imagen…" : "Subir mi primera imagen")</span></span></label>
+                        <span class="cms-media-drop-hint">o arrastra y suelta un archivo aquí</span>
+                    </div>
+                    <InputFile id="cms-media-first-upload" class="cms-media-drop-input" aria-label="Subir mi primera imagen" aria-describedby="cms-media-formats" accept="image/png,image/jpeg,image/webp" OnChange="UploadAsync" disabled="@_busy" />
+                }
+                else
+                {
+                    <span class="cms-media-readonly">Cuando alguien suba imágenes, aparecerán aquí.</span>
+                }
+            </div>
         }
         else
         {
@@ -69,7 +90,13 @@
                 }
             </div>
         }
-    </div></div>
+            <div class="cms-media-guidelines">
+                <div id="cms-media-formats"><i class="ri-image-2-line" aria-hidden="true"></i><div><strong>PNG, JPG o WebP</strong><p>Hasta 4 MB · Máximo @CmsMediaService.MaxSide px por lado</p></div></div>
+                <div><i class="ri-shield-check-line" aria-hidden="true"></i><div><strong>Tus imágenes en uso están protegidas</strong><p>No se pueden eliminar mientras una sección las utilice.</p></div></div>
+            </div>
+        </div>
+    </section>
+    <p class="cms-media-tip">Un buen comienzo: una portada, una habitación y un detalle de tu hotel.</p>
 </div>
 
 @code {

@@ -11,14 +11,14 @@ Cada documento sigue el mismo orden: **Código** y después **Pruebas**. Dentro 
 
 | Documento | Cubre |
 |---|---|
-| [Program.cs y arranque](app/program.md) | `Program.cs`: servicios, autenticación, Data Protection, `--seed`, `--setup` |
+| [Program.cs y arranque](app/program.md) | `Program.cs`: servicios, autenticación, Data Protection, `--setup` |
 | [Components y layout](app/components.md) | `Components/`, layout, menú y `_Imports` de `Features` |
 | [Services transversales](app/services.md) | `Services/` |
 | [Common/Domain](common/domain.md) | Enumeraciones y reglas del dominio |
 | [Common/Images](common/images.md) | Imágenes en Cloudinary, sus rutas y la subida de las que seguían en la base |
 | [Common/Input](common/input.md) | Saneado de entradas y teléfonos |
 | [Common/Modules](common/modules.md) | Módulos contratados por propiedad y su caché |
-| [Common/Persistence](common/persistence.md) | `AppDbContext`, entidades, configuraciones, interceptores, semilla e instalación |
+| [Common/Persistence](common/persistence.md) | `AppDbContext`, entidades, configuraciones, interceptores e instalación |
 | [Common/Security](common/security.md) | Permisos, sesión y políticas |
 | [Common/Ui](common/ui.md) | Formularios, diálogos, paginación, pestañas y acciones |
 | [Common/Validation](common/validation.md) | Validación compartida |

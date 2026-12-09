@@ -1,9 +1,10 @@
 using System.Security.Cryptography;
-using AuraStay.Web.Common.Persistence.Seed;
 using AuraStay.Web.Features.Devices.Registry.Models;
 using AuraStay.Web.Features.Restaurant.Menus.Services;
 
-namespace AuraStay.Web.Features.Devices.Registry.Services;
+using AuraStay.Web.Features.Devices.Registry.Services;
+
+namespace AuraStay.Tests.Support.Fixtures;
 
 /// <summary>
 /// El inventario con el que nació la pantalla; no accede a periféricos, red ni persistencia.

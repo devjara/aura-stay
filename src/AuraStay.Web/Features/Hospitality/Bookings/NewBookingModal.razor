@@ -14,13 +14,13 @@
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
 
-    <div class="modal fade @_overlay.ModalClass" style="display:block;" tabindex="-1" role="dialog"
+    <div class="modal fade nb-appearance @_overlay.ModalClass" style="display:block;" tabindex="-1" role="dialog"
          aria-modal="true" aria-label="Nueva reserva">
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
 
                 <div class="modal-header">
-                    <h6 class="modal-title fw-semibold">Nueva reserva</h6>
+                    <h6 class="modal-title fw-semibold d-flex align-items-center gap-2"><span class="nb-icon-chip" aria-hidden="true"><i class="ti ti-calendar-event"></i></span>Nueva reserva</h6>
                     <button type="button" class="btn-close" aria-label="Cerrar" disabled="@_submitting" @onclick="CloseAsync"></button>
                 </div>
 
@@ -32,7 +32,7 @@
 
                             <div class="col-lg-7">
 
-                                <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-3">Estancia</h6>
+                                <h6 class="fw-semibold fs-12 text-uppercase mb-3 nb-section-heading"><span class="badge bg-primary-transparent me-2" aria-hidden="true"><i class="ti ti-bed"></i>01</span>Estancia</h6>
                                 <div class="row g-3 mb-4">
                                     <div class="col-sm-12">
                                         <label class="form-label" for="nb-stay">Fechas de la estancia</label>
@@ -49,7 +49,7 @@
 
                                         @if (_draft.CheckIn is { } inDate && _draft.CheckOut is { } outDate)
                                         {
-                                            <span class="text-muted fs-11 d-block mt-1">
+                                            <span class="text-muted fs-11 d-block mt-1 nb-stay-caption">
                                                 Entrada @inDate.ToString("ddd dd MMM", Money.Culture)
                                                 · Salida @outDate.ToString("ddd dd MMM", Money.Culture)
                                                 · @_draft.Nights @(_draft.Nights == 1 ? "noche" : "noches")
@@ -99,11 +99,11 @@
                                         <label class="form-label" for="nb-unit">Unidad</label>
                                         <InputSelect id="nb-unit" class="form-select"
                                                      @bind-Value="_draft.UnitName" @bind-Value:after="Recalculate">
-                                            <option value="">Selecciona una unidad…</option>
+                                            <option value="" disabled>Selecciona una unidad…</option>
                                             @foreach (var unit in Units)
                                             {
                                                 <option value="@unit.Name" @key="unit.Name">
-                                                    @unit.Name — @Money.Format(unit.BaseRate)/noche
+                                                    @unit.Name — @Money.Format(unit.BaseRate, _currency)/noche
                                                 </option>
                                             }
                                         </InputSelect>
@@ -144,7 +144,8 @@
                                 @if (_draft.GuestCount > 1)
                                 {
                                     <div class="d-flex align-items-center justify-content-between mb-2">
-                                        <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-0">
+                                        <h6 class="fw-semibold fs-12 text-uppercase mb-0 nb-section-heading">
+                                            <span class="badge bg-primary-transparent me-2" aria-hidden="true"><i class="ti ti-users"></i>02</span>
                                             Acompañantes
                                         </h6>
                                         <span class="badge bg-light text-default fs-10 fw-normal">
@@ -249,12 +250,28 @@
                                     </div>
                                 }
 
-                                <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-3">Extras</h6>
+                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                                    <h6 class="fw-semibold fs-12 text-uppercase mb-0 nb-section-heading"><span class="badge bg-primary-transparent me-2" aria-hidden="true"><i class="ti ti-sparkles"></i>03</span>Extras</h6>
+                                    <span class="text-muted fs-11">Opcional @if (_addonOptions.Count > 0) { <span>· @_addonOptions.Count(o => o.Selected) seleccionados</span> }</span>
+                                </div>
                                 <div class="row g-2 mb-4">
+                                    @if (_addonOptions.Count == 0 && !_loadingPricing && _pricingError is null)
+                                    {
+                                        <div class="col-12">
+                                            <div class="nb-extras-empty d-flex align-items-center flex-wrap gap-3 p-3 border rounded">
+                                                <img src="assets/images/aurastay/booking-extras-empty.svg" width="88" height="88" alt="" />
+                                                <div class="nb-extras-empty-copy">
+                                                    <h6 class="fw-semibold mb-2">Aún no hay extras disponibles</h6>
+                                                    <p class="text-muted fs-12 mb-3">Cuando configures servicios adicionales, aparecerán aquí para agregarlos a tus reservas.</p>
+                                                    <span class="badge bg-primary-transparent fw-normal"><i class="ti ti-check me-1" aria-hidden="true"></i>Puedes continuar sin añadir extras</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
                                     @foreach (var option in _addonOptions)
                                     {
                                         <div class="col-sm-6" @key="option.Name">
-                                            <div class="form-check d-flex align-items-center gap-2 border rounded p-2 m-0">
+                                            <div class="form-check d-flex align-items-center gap-2 border rounded p-2 m-0 nb-addon @(option.Selected ? "is-selected" : "")">
                                                 <input class="form-check-input mt-0" type="checkbox"
                                                        id="@($"addon-{option.Slug}")"
                                                        checked="@option.Selected"
@@ -262,7 +279,7 @@
                                                 <label class="form-check-label flex-fill fs-12" for="@($"addon-{option.Slug}")">
                                                     @option.Name
                                                     <span class="d-block text-muted fs-11">
-                                                        @Money.Format(option.UnitPrice) @option.ChargeLabel
+                                                        @Money.Format(option.UnitPrice, _currency) @option.ChargeLabel
                                                     </span>
                                                 </label>
                                                 @if (option.Selected)
@@ -326,13 +343,13 @@
                                 </div>
                             </div>
 
-                            <div class="col-lg-5">
-                                <div class="card custom-card shadow-none border bg-light-transparent mb-3">
+                            <div class="col-lg-5 nb-side-panel">
+                                <div class="card custom-card shadow-none border mb-3 nb-summary-card">
                                     <div class="card-header">
                                         <div class="card-title fs-13">
-                                            Resumen
-                                            <span class="badge bg-primary-transparent ms-2 fs-10 fw-normal">
-                                                calculado
+                                            Resumen de la reserva
+                                            <span class="badge @(_quote.IsValid && _pricingError is null ? "bg-primary-transparent" : "bg-light text-muted") ms-2 fs-10 fw-normal">
+                                                @(_loadingPricing ? "Calculando…" : _pricingError is not null ? "Por revisar" : _quote.IsValid ? "Calculado" : "Por calcular")
                                             </span>
                                         </div>
                                     </div>
@@ -344,9 +361,10 @@
                                         }
                                         else if (!_quote.IsValid)
                                         {
-                                            <p class="text-muted fs-12 mb-0">
-                                                Elige unidad y fechas para ver la cotización.
-                                            </p>
+                                            <div class="d-flex align-items-start gap-2">
+                                                <span class="nb-icon-chip" aria-hidden="true"><i class="ti ti-receipt"></i></span>
+                                                <div><p class="fs-12 mb-1">Elige unidad y fechas para ver la cotización.</p><p class="text-muted fs-11 mb-0">Cotizaremos tu estancia y los extras.</p></div>
+                                            </div>
                                         }
                                         else
                                         {
@@ -355,24 +373,24 @@
                                                 <div class="booking-quote-update mb-3" role="status" aria-live="polite">
                                                     <strong><i class="ti ti-refresh me-1" aria-hidden="true"></i>Cotización actualizada</strong>
                                                     <p class="mb-2">@_quoteNotice</p>
-                                                    <div class="booking-quote-comparison"><span>Importe anterior <b>@Money.FormatExact(_previousQuoteTotal)</b></span><span>Nuevo importe <b>@Money.FormatExact(_quote.Total)</b></span></div>
+                                                    <div class="booking-quote-comparison"><span>Importe anterior <b>@Money.FormatExact(_previousQuoteTotal, _currency)</b></span><span>Nuevo importe <b>@Money.FormatExact(_quote.Total, _currency)</b></span></div>
                                                     <p class="mt-2 mb-0">Revisa el importe y confirma de nuevo para crear la reserva. Tus datos se conservaron.</p>
                                                 </div>
                                             }
                                             <ul class="list-unstyled fs-12 mb-0 booking-quote-lines">
                                                 <li class="d-flex justify-content-between mb-2">
                                                     <span class="text-muted">
-                                                        @_quote.Nights × @Money.Format(_quote.RatePerNight)
+                                                        @_quote.Nights × @Money.Format(_quote.RatePerNight, _currency)
                                                     </span>
-                                                    <span>@Money.FormatExact(_quote.RoomSubtotal)</span>
+                                                    <span>@Money.FormatExact(_quote.RoomSubtotal, _currency)</span>
                                                 </li>
                                                 @if (RuledNights.Count > 0)
                                                 {
                                                     @foreach (var group in RuledNights.GroupBy(n => (n.RuleName, n.Rate)))
                                                     {
                                                         <li class="booking-rate-line">
-                                                            <span><strong>@group.Key.RuleName</strong><small>@group.Count() @(group.Count() == 1 ? "noche" : "noches") · @Money.Format(group.Key.Rate) por noche</small></span>
-                                                            <span>@Money.FormatExact(group.Sum(n => n.Rate))</span>
+                                                            <span><strong>@group.Key.RuleName</strong><small>@group.Count() @(group.Count() == 1 ? "noche" : "noches") · @Money.Format(group.Key.Rate, _currency) por noche</small></span>
+                                                            <span>@Money.FormatExact(group.Sum(n => n.Rate), _currency)</span>
                                                         </li>
                                                     }
                                                 }
@@ -380,31 +398,31 @@
                                                 {
                                                     <li class="d-flex justify-content-between mb-2">
                                                         <span class="text-muted">Extras</span>
-                                                        <span>@Money.FormatExact(_quote.AddonsTotal)</span>
+                                                        <span>@Money.FormatExact(_quote.AddonsTotal, _currency)</span>
                                                     </li>
                                                 }
                                                 @if (_quote.Discount > 0)
                                                 {
                                                     <li class="booking-discount-line mb-2 text-success">
                                                         <span><strong>Descuentos aplicados</strong>@if (_quote.LongStayPercent > 0) { <small>Estancia larga · −@_quote.LongStayPercent.ToString("0.##", Money.Culture)%</small> }@if (ResolvedCoupon is { } appliedCoupon) { <small>Cupón @appliedCoupon.Code · −@appliedCoupon.Percent.ToString("0.##", Money.Culture)%</small> }</span>
-                                                        <span>−@Money.FormatExact(_quote.Discount)</span>
+                                                        <span>−@Money.FormatExact(_quote.Discount, _currency)</span>
                                                     </li>
                                                 }
                                                 <li class="d-flex justify-content-between mb-2">
                                                     <span class="text-muted">Impuestos</span>
-                                                    <span>@Money.FormatExact(_quote.Taxes)</span>
+                                                    <span>@Money.FormatExact(_quote.Taxes, _currency)</span>
                                                 </li>
                                                 <li><hr class="my-2" /></li>
-                                                <li class="d-flex justify-content-between fw-semibold fs-15">
+                                                <li class="d-flex justify-content-between fw-semibold fs-15 nb-quote-total">
                                                     <span>Total</span>
-                                                    <span>@Money.FormatExact(_quote.Total)</span>
+                                                    <span>@Money.FormatExact(_quote.Total, _currency)</span>
                                                 </li>
                                             </ul>
                                         }
                                     </div>
                                 </div>
 
-                                <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2">Datos del huésped</h6>
+                                <h6 class="fw-semibold fs-12 text-uppercase mb-2 nb-section-heading"><span class="badge bg-primary-transparent me-2" aria-hidden="true"><i class="ti ti-user-circle"></i>04</span>Datos del huésped</h6>
                                 <div class="mb-2">
                                     <TextField class="form-control" IsPersonName="true" MaxChars="80"
                                                Placeholder="Nombre completo"
@@ -429,36 +447,42 @@
                                     <ValidationMessage For="() => _draft.Notes" class="text-danger fs-11" />
                                 </div>
 
-                                <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2">Pago</h6>
-                                <div class="form-check mb-2">
+                                <h6 class="fw-semibold fs-12 text-uppercase mb-3 nb-section-heading"><span class="badge bg-primary-transparent me-2" aria-hidden="true"><i class="ti ti-wallet"></i>05</span>Pago</h6>
+                                <div class="d-grid gap-2 mb-3" role="radiogroup" aria-label="Forma de registrar el pago">
+                                <label class="nb-payment-option d-flex align-items-start gap-2 p-3 border rounded mb-0 @(!_draft.RegisterDeposit ? "is-selected" : "")" for="pay-later">
+                                    <span class="nb-icon-chip" aria-hidden="true"><i class="ti ti-clock"></i></span>
+                                    <span class="nb-payment-copy fs-12"><span class="d-block fw-medium" id="pay-later-title">Dejar pendiente de pago</span><span class="d-block text-muted fs-11 mt-1" id="pay-later-help">Crea la reserva sin registrar un pago inicial.</span></span>
                                     <input class="form-check-input" type="radio" id="pay-later"
                                            name="paymode" checked="@(!_draft.RegisterDeposit)"
+                                           aria-labelledby="pay-later-title"
+                                           aria-describedby="pay-later-help"
                                            @onchange="() => SetDepositMode(false)" />
-                                    <label class="form-check-label fs-12" for="pay-later">
-                                        Dejar pendiente de pago
-                                    </label>
-                                </div>
-                                <div class="form-check mb-2">
+                                </label>
+                                <label class="nb-payment-option d-flex align-items-start gap-2 p-3 border rounded mb-0 @(_draft.RegisterDeposit ? "is-selected" : "")" for="pay-now">
+                                    <span class="nb-icon-chip" aria-hidden="true"><i class="ti ti-credit-card"></i></span>
+                                    <span class="nb-payment-copy fs-12"><span class="d-block fw-medium" id="pay-now-title">Registrar anticipo ahora</span><span class="d-block text-muted fs-11 mt-1" id="pay-now-help">Captura el importe y el método del anticipo.</span></span>
                                     <input class="form-check-input" type="radio" id="pay-now"
                                            name="paymode" checked="@_draft.RegisterDeposit"
+                                           aria-labelledby="pay-now-title"
+                                           aria-describedby="pay-now-help"
                                            @onchange="() => SetDepositMode(true)" />
-                                    <label class="form-check-label fs-12" for="pay-now">
-                                        Registrar anticipo ahora
-                                    </label>
+                                </label>
                                 </div>
 
                                 @if (_draft.RegisterDeposit)
                                 {
-                                    <div class="row g-2 mt-1">
-                                        <div class="col-7">
-                                            <InputNumber class="form-control form-control-sm" step="0.01" min="0"
-                                                         aria-label="Importe del anticipo"
+                                    <div class="nb-deposit-details border rounded p-3">
+                                    <div class="row g-2">
+                                        <div class="col-12 col-sm-7">
+                                            <label class="form-label fs-11" for="nb-deposit-amount">Importe del anticipo (@_currency)</label>
+                                            <CurrencyInput id="nb-deposit-amount" class="form-control form-control-sm" Currency="@_currency"
+                                                         aria-label="@($"Importe del anticipo en {_currency}")"
                                                          @bind-Value="_draft.DepositAmount" />
                                             <ValidationMessage For="() => _draft.DepositAmount" class="text-danger fs-11" />
-                                            <ValidationMessage For="() => _draft.DepositAmount" class="text-danger fs-11" />
                                         </div>
-                                        <div class="col-5">
-                                            <InputSelect class="form-select form-select-sm"
+                                        <div class="col-12 col-sm-5">
+                                            <label class="form-label fs-11" for="nb-deposit-method">Método de pago</label>
+                                            <InputSelect id="nb-deposit-method" class="form-select form-select-sm"
                                                          aria-label="Método de pago"
                                                          @bind-Value="_draft.DepositMethod">
                                                 @foreach (var method in Methods)
@@ -467,6 +491,8 @@
                                                 }
                                             </InputSelect>
                                         </div>
+                                    </div>
+                                    <p class="text-muted fs-11 mt-3 mb-0"><i class="ti ti-shield-check me-1" aria-hidden="true"></i>El anticipo se registrará al crear la reserva.</p>
                                     </div>
                                 }
 
@@ -577,6 +603,7 @@
     private PricingQuote _quote = PricingQuote.Empty;
     private IReadOnlyList<AuraStay.Web.Features.Hospitality.RateRules.Models.RateRule>? _rateRules;
     private decimal _taxRate = 0.16m;
+    private string _currency = "MXN";
 
     private LongStayPolicy _longStay = LongStayPolicy.None;
     private string? _pricingError;
@@ -1191,6 +1218,7 @@
             foreach (var option in _addonOptions)
                 option.Charge = _addonCatalog.FirstOrDefault(a => a.Name == option.Name)?.Charge ?? AddonCharge.PerStay;
             _rateRules = inputs.Rules;
+            _currency = AuraStay.Web.Common.Input.CurrencyFormatting.Code(inputs.Currency);
             _taxRate = inputs.TaxRate;
             _longStay = inputs.LongStay;
             _pricingError = null;

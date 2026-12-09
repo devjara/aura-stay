@@ -1,17 +1,17 @@
-namespace AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Persistence;
+
+namespace AuraStay.Tests.Support.Fixtures;
 
 /// <summary>
-/// Identificadores fijos de la semilla.
+/// Identificadores fijos de los datos de prueba.
 /// </summary>
 public static class SeedIds
 {
-    /// <summary>Propiedad de desarrollo (Aura Cabañas).</summary>
+    /// <summary>Propiedad de prueba (Aura Cabañas).</summary>
     public static readonly Guid Property = new("0199c0de-0000-7000-8000-000000000001");
 
-    /// <summary>
-    /// Usuario de sistema: lo que entra por web, iCal o webhook.
-    /// </summary>
-    public static readonly Guid SystemUser = new("0199c0de-0000-7000-8000-000000000002");
+    /// <summary>El usuario de sistema de la aplicación.</summary>
+    public static readonly Guid SystemUser = SystemIds.SystemUser;
 
     /// <summary>El <c>CurrentStaff = "Recepción"</c> de las vistas.</summary>
     public static readonly Guid Reception = new("0199c0de-0000-7000-8000-000000000003");

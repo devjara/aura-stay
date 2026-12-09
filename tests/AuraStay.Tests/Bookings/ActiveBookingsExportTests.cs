@@ -1,3 +1,4 @@
+using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Tests.Support.Database;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Hospitality.Bookings.Models;

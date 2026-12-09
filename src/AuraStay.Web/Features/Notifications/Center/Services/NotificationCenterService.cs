@@ -226,7 +226,7 @@ public sealed class NotificationCenterService(
         if (!rule.Active)
             throw new InvalidOperationException("Activa al menos un canal para probar este evento.");
 
-        return await PublishAsync(rule, $"Prueba · {rule.Name}", $"Evento de prueba para {rule.Code}.", rule.Code, null, rule.SampleJson, isTest: true, ct);
+        return await PublishAsync(rule, $"Prueba · {rule.Name}", $"Evento de prueba para {rule.Code}.", rule.Code, null, NotificationDisplay.ForProperty(rule.SampleJson, PropertyId), isTest: true, ct);
     }
 
     /// <summary>
@@ -242,7 +242,7 @@ public sealed class NotificationCenterService(
         if (!rule.Active) return 0;
 
         return await PublishAsync(propertyId, rule, title, message, code, relatedId,
-            NotificationDisplay.Payload(eventKey, data), isTest: false, ct);
+            NotificationDisplay.Payload(eventKey, data, propertyId), isTest: false, ct);
     }
 
     private Task<int> PublishAsync(EventRuleRow rule, string title, string message, string? code, Guid? relatedId, string payload, bool isTest, CancellationToken ct) =>
@@ -328,7 +328,7 @@ public sealed class NotificationCenterService(
     {
         NotificationRules.ValidateEndpoint(draft);
 
-        var body = NotificationDisplay.Payload("ping", new { message = "Prueba de conexión desde AuraStay" });
+        var body = NotificationDisplay.Payload("ping", new { message = "Prueba de conexión desde AuraStay" }, PropertyId);
         var response = await sender.SendAsync(draft.Url.Trim(), draft.Secret.Trim(), "ping", Guid.CreateVersion7(), body, ct);
 
         return response.Error is { } error && response.HttpStatus == 0
@@ -345,7 +345,7 @@ public sealed class NotificationCenterService(
             throw new InvalidOperationException("Activa el webhook antes de enviar una prueba.");
 
         var key = NotificationRules.FirstEvent(ToCard(row));
-        var response = await DeliverAsync(row, key, NotificationCatalog.Find(key)!.SampleJson, ct);
+        var response = await DeliverAsync(row, key, NotificationDisplay.ForProperty(NotificationCatalog.Find(key)!.SampleJson, row.PropertyId), ct);
 
         return new EndpointProbeResult(response.HttpStatus, response.LatencyMs);
     }
@@ -359,7 +359,7 @@ public sealed class NotificationCenterService(
         foreach (var row in rows.Where(r => r.Subscriptions.Count > 0))
         {
             var key = NotificationRules.FirstEvent(ToCard(row));
-            if ((await DeliverAsync(row, key, NotificationCatalog.Find(key)!.SampleJson, ct)).Successful)
+            if ((await DeliverAsync(row, key, NotificationDisplay.ForProperty(NotificationCatalog.Find(key)!.SampleJson, row.PropertyId), ct)).Successful)
                 ok++;
         }
 

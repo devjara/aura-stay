@@ -76,7 +76,7 @@ namespace AuraStay.Web
             builder.Services.AddScoped<SessionService>();
             builder.Services.AddScoped<ScriptLoaderService>();
             var consoleTool =
-                args.Contains("--seed") || args.Contains("--set-password") || args.Contains("--setup");
+                args.Contains("--set-password") || args.Contains("--setup");
 
             if (consoleTool)
             {
@@ -305,13 +305,6 @@ builder.Services.AddScoped<IcalSyncService>();
             });
 
             var app = builder.Build();
-
-            if (args.Contains("--seed"))
-            {
-                using var scope = app.Services.CreateScope();
-                Common.Persistence.Seed.DatabaseSeeder.RunAsync(scope.ServiceProvider).GetAwaiter().GetResult();
-                return;
-            }
 
             var passwordSwitch = Array.IndexOf(args, "--set-password");
 

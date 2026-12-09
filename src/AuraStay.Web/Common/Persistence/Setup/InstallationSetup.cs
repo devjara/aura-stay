@@ -94,7 +94,7 @@ public static class InstallationSetup
 
         db.Users.Add(Account(Guid.CreateVersion7(), propertyId, "Administrador", email, UserRole.Admin, active: true, adminRole.Id, now));
 
-        db.Users.Add(Account(SeedIds.SystemUser, propertyId, "Sistema", "sistema@aurastay.invalid", UserRole.Staff, active: false, accessRoleId: null, now));
+        db.Users.Add(Account(SystemIds.SystemUser, propertyId, "Sistema", "sistema@aurastay.invalid", UserRole.Staff, active: false, accessRoleId: null, now));
 
         await db.SaveChangesAsync(ct);
 
@@ -130,7 +130,7 @@ public static class InstallationSetup
     }
 
     /// <summary>
-    /// Una cuenta construida a mano, como en la semilla, con lo que Identity
+    /// Una cuenta construida a mano, con lo que Identity
     /// rellenaría solo. Sin contraseña: la pone <c>--setup</c> justo después,
     /// por <c>AuthService.SetPasswordAsync</c>, que aplica la política.
     /// </summary>

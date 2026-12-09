@@ -229,7 +229,7 @@ Si había un `dotnet run` ocupando el puerto, se detiene. El primer push a la ra
 6. Crea el servicio si no existe, le pone sus variables de entorno (ambiente, URL, conexión y carpeta de claves) y lo **arranca**.
 7. **Prueba de humo:** `/login`, `/_framework/blazor.web.js` y `/assets/css/aurastay.css` tienen que responder 200.
 
-Nunca hay dos despliegues a la vez sobre el mismo ambiente. **Nunca usa `--seed`, `--setup` ni `EnsureDeleted`.**
+Nunca hay dos despliegues a la vez sobre el mismo ambiente. **Nunca usa `--setup` ni `EnsureDeleted`.**
 
 Comandos útiles:
 

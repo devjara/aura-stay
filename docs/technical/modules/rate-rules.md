@@ -389,7 +389,9 @@ verdad**, no por su fecha de inicio: una regla de solo viernes puede
 empezar un lunes, y resolver ese lunes contestaría por una noche que
 la regla no tocaba.
 
-### [`Features/Hospitality/RateRules/Services/RateRuleMockService.cs`](../../../src/AuraStay.Web/Features/Hospitality/RateRules/Services/RateRuleMockService.cs)
+### [`tests/Support/Fixtures/RateRuleMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/RateRuleMockService.cs)
+
+Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
 
 #### `RateRuleMockService`
 

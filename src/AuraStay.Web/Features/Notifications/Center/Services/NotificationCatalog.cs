@@ -49,5 +49,5 @@ public static class NotificationCatalog
     private static EventDefinition Define(
         string key, string name, string group, string module, string destination, string code,
         bool panel, bool email, bool webhook, object data, AlertPriority priority = AlertPriority.Operational) =>
-        new(key, name, group, module, destination, code, priority, panel, email, webhook, NotificationDisplay.Payload(key, data));
+        new(key, name, group, module, destination, code, priority, panel, email, webhook, NotificationDisplay.Payload(key, data, Guid.Empty));
 }

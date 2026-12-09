@@ -179,7 +179,7 @@ no se registra.
 
 En `builder.Services.AddScoped<BookingService>();`:
 
-Reservaciones ya no lee del mock: lee y escribe en SQL Server. La
+Reservaciones lee y escribe en SQL Server. La
 vista inyecta IBookingStore, asi que pasar de uno a otro es esta
 linea y nada mas.
 
@@ -291,20 +291,8 @@ dura el circuito.
 
 En `builder.Services.AddScoped<LostPropertyService>();`:
 
-LuggageMockService ya NO se registra: ninguna vista lo inyecta.
-La clase sigue existiendo porque es la fuente de la SEMILLA
-—DatabaseSeeder la construye con `new` y traduce sus cinco
-folios a filas, igual que hace con las reservas y la
-disponibilidad— y porque es el banco de pruebas de las reglas
-del mostrador. Un registro que nadie resuelve es justo lo que
-hace pensar que la pantalla sigue leyendo del mock.
-
-En `builder.Services.AddScoped<LostPropertyService>();`:
-
-Objetos perdidos, contra ops.LostItems. Mismo caso que el
-guardaequipaje: LostPropertyMockService no se registra, solo lo
-construye la semilla. Las reglas viven en LostPropertyRules y las
-usan los dos, para que las pruebas del mock cubran tambien esto.
+Objetos perdidos, contra ops.LostItems. Las reglas viven en
+LostPropertyRules.
 
 En `builder.Services.AddHttpClient(WebhookSender.ClientName, c => c.Timeout = WebhookSender.Timeout)`:
 
@@ -332,8 +320,6 @@ pasan por los validadores, el hash y la rotacion del sello.
 En `builder.Services.TryAddSingleton(TimeProvider.System);`:
 
 Insumos y almacén, contra ops.SupplyItems y ops.SupplyMovements.
-Como en las demás, SupplyMockService no se registra: lo construye
-la semilla y lo usan las pruebas de SupplyRules.
 
 En `builder.Services.AddScoped<SupplyCountStore>();`:
 
@@ -377,25 +363,9 @@ SQL: reservas por IBookingStore, bloqueos y retenciones web por
 ManualBlockStore. Los tres comparten AvailabilityService, así
 que un bloqueo liberado en una pantalla se ve en las otras.
 
-En `builder.Services.AddHttpContextAccessor();`:
-
-BookingMockService, AvailabilityMockService y RateRuleMockService
-ya no se registran: no los lee ninguna pantalla. Siguen como
-clases porque DatabaseSeeder los construye con `new` para generar
-la semilla, y las pruebas los usan como datos de ejemplo.
-
 En `options.IdleTimeout = TimeSpan.FromMinutes(30);`:
 
 Adjust timeout as needed
-
-En `if (args.Contains("--seed"))`:
-
-`dotnet run -- --seed` siembra y termina, sin levantar Kestrel.
-
-Un interruptor y no una siembra automática al arrancar: así se
-ve cuándo se tocan los datos, se puede repetir sin servidor, y
-la aplicación no queda corriendo bloqueando el .dll para la
-compilación siguiente.
 
 En `var passwordSwitch = Array.IndexOf(args, "--set-password");`:
 
@@ -403,7 +373,7 @@ En `var passwordSwitch = Array.IndexOf(args, "--set-password");`:
 contrasena y termina.
 
 Por consola y no por una ruta web, y sin ninguna contrasena por
-defecto en el repositorio: la semilla deja un centinela que no
+defecto en el repositorio: las cuentas nacen sin contrasena (NULL), que no
 verifica nunca, asi que la primera credencial real la pone quien
 administra la instalacion y no llega a estar escrita en el
 codigo ni en el historial de Git.
@@ -414,8 +384,9 @@ En `var setupSwitch = Array.IndexOf(args, "--setup");`:
 una base LIMPIA lista para entrar: migra, crea la propiedad, su
 administrador y el usuario de sistema, y fija la contrasena.
 
-Es lo contrario de `--seed`, que llena la base de datos de
-prueba. Es lo que necesita UAT y cualquier instalacion real. Si
+Es la unica forma de preparar una base: desde el 9 de diciembre
+de 2026 no hay semilla. Es lo que necesitan desarrollo local, dev,
+UAT y cualquier instalacion real. Si
 la base ya tiene una propiedad no toca nada.
 
 En `if (!app.Environment.IsDevelopment())`:

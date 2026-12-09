@@ -2,7 +2,9 @@ using AuraStay.Web.Features.Hospitality.Availability.Models;
 using AuraStay.Web.Features.Hospitality.Bookings.Models;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
 
-namespace AuraStay.Web.Features.Hospitality.Availability.Services;
+using AuraStay.Web.Features.Hospitality.Availability.Services;
+
+namespace AuraStay.Tests.Support.Fixtures;
 
 /// <summary>
 /// Monta el tape chart y guarda lo que es propio de esta vista: los bloqueos

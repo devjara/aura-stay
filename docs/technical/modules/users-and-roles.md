@@ -13,7 +13,9 @@ En `private readonly bool _sendInvitation = false;`:
 Sin emisor de correo no hay invitación que mandar: la alta siempre da
 una contraseña temporal. El campo del contrato se conserva para el mock.
 
-### [`Features/Admin/Roles/Services/StaffAccessMockService.cs`](../../../src/AuraStay.Web/Features/Admin/Roles/Services/StaffAccessMockService.cs)
+### [`tests/Support/Fixtures/StaffAccessMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/StaffAccessMockService.cs)
+
+Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
 
 #### `StaffAccessMockService`
 

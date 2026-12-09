@@ -18,12 +18,16 @@ Es `Notification.RelatedEntityId`, que ya se guardaba y no se proyectaba. No se 
 
 El título permite distinguir ambos avisos con el contrato actual.
 
+#### `NotificationDisplay.Payload()` y `NotificationDisplay.ForProperty()`
+
+El cuerpo de cada webhook lleva en `propertyId` la propiedad que lo envía. Hasta el 9 de diciembre de 2026 llevaba siempre el id de la propiedad de los datos de prueba (Aura Cabañas), así que un receptor como n8n con varias propiedades no podía distinguirlas. Los ejemplos del catálogo se generan con `Guid.Empty`. Al enviarlos como prueba, `ForProperty` les pone la propiedad real y la hora actual. La prueba `A_webhook_payload_carries_the_sending_property` lo vigila.
+
 ### [`Features/Notifications/Center/NotificationCenter.razor`](../../../src/AuraStay.Web/Features/Notifications/Center/NotificationCenter.razor)
 
 En `private IReadOnlyList<AlertCard> _alerts = [];`:
 
-Lee y escribe en notify.* y envía los webhooks de verdad. El mock de
-Codex sigue como fuente de la semilla y banco de pruebas.
+Lee y escribe en notify.* y envía los webhooks de verdad. El mock vive en
+el proyecto de pruebas.
 
 En `private async Task RunAsync(Func<Task> action, string success) { try { await action(); await RefreshAsync()...`:
 
@@ -65,7 +69,9 @@ El webhook llega apagado a propósito: estos dos eventos se emiten
 dentro de la petición del huésped, así que encenderlo hace que su
 mensaje espere al POST (hasta WebhookSender.Timeout, 5 s).
 
-### [`Features/Notifications/Center/Services/NotificationCenterMockService.cs`](../../../src/AuraStay.Web/Features/Notifications/Center/Services/NotificationCenterMockService.cs)
+### [`tests/Support/Fixtures/NotificationCenterMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/NotificationCenterMockService.cs)
+
+Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
 
 #### `NotificationCenterMockService`
 

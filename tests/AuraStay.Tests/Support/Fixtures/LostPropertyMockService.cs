@@ -1,6 +1,8 @@
 using AuraStay.Web.Features.Luggage.LostProperty.Models;
 
-namespace AuraStay.Web.Features.Luggage.LostProperty.Services;
+using AuraStay.Web.Features.Luggage.LostProperty.Services;
+
+namespace AuraStay.Tests.Support.Fixtures;
 
 /// <summary>
 /// Los objetos de muestra con los que nació la pantalla.
@@ -28,9 +30,9 @@ public sealed class LostPropertyMockService
         Add(117, "Audífonos inalámbricos", "Electrónica", "Loft Marea", false, "Mariana López", 1, PropertyStatus.Found, 4);
         Add(118, "Sombrero de palma", "Ropa y Accesorios", "Alberca Principal", true, "Luis Méndez", 35, PropertyStatus.Found, null);
         Add(119, "Botella térmica verde", "Otros", "Restaurante", true, "Elena Cruz", 40, PropertyStatus.Disposed, null);
-        _items[0].Photo = PropertyOptions.Photos[0];
-        _items[1].Photo = PropertyOptions.Photos[1];
-        _items[5].Photo = PropertyOptions.Photos[2];
+        _items[0].Photo = LostPropertySamples.Photos[0];
+        _items[1].Photo = LostPropertySamples.Photos[1];
+        _items[5].Photo = LostPropertySamples.Photos[2];
     }
 
     private void Add(int code, string description, string category, string location, bool common, string staff, int age, PropertyStatus status, int? stay, bool valuable = false)
@@ -50,7 +52,7 @@ public sealed class LostPropertyMockService
     public Task<LostPropertyCard?> FindAsync(string code) => Task.FromResult(_items.FirstOrDefault(x => x.Code.Equals(code.Trim(), StringComparison.OrdinalIgnoreCase)));
     public Task<LostPropertyCard> SaveAsync(LostPropertyCard draft)
     {
-        var saved = LostPropertyRules.Normalize(draft, PropertyOptions.Units, DateTime.Now);
+        var saved = LostPropertyRules.Normalize(draft, LostPropertySamples.Units, DateTime.Now);
         if (saved.Code.Length == 0) { saved.Code = $"OP-{_nextCode++:0000}"; _items.Insert(0, saved); }
         else { var index = _items.FindIndex(x => x.Code == saved.Code); if (index < 0) throw new InvalidOperationException("No se encontró el objeto."); _items[index] = saved; }
         return Task.FromResult(saved);

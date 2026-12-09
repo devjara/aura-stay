@@ -878,7 +878,9 @@ Misma regla que usa la semilla, y por eso vive aquí y no duplicada en las dos: 
 
 Un código que no termine en número cuenta como 0, que es lo que hacía el mock: así una fila importada con otro formato no bloquea el alta siguiente.
 
-### [`Features/Hospitality/Bookings/Services/BookingMockService.cs`](../../../src/AuraStay.Web/Features/Hospitality/Bookings/Services/BookingMockService.cs)
+### [`tests/Support/Fixtures/BookingMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/BookingMockService.cs)
+
+Datos de prueba. Desde el 9 de diciembre de 2026 vive en el proyecto de pruebas y la aplicación no lo usa: la «semilla» que se menciona abajo es la de la base temporal de las pruebas.
 
 #### `BookingMockService`
 

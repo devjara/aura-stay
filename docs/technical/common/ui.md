@@ -107,6 +107,8 @@ Para los buscadores que filtran mientras se teclea. Sin esto, «Camila» son sei
 
 **La acción no vuelve sola al circuito.** El retardo corre fuera del hilo de renderizado de Blazor, así que lo que se le pase tiene que envolverse en `InvokeAsync` o tocará el estado del componente desde donde no debe. Es responsabilidad de quien llama, no de esta clase, porque esta no conoce ningún componente.
 
+Recibe un `TimeProvider` (por omisión `TimeProvider.System`) para que `DebouncerTests` use un reloj falso. Con el reloj real, `A_burst_of_keystrokes_runs_once` fallaba de vez en cuando en el runner de CI (9 de diciembre de 2026).
+
 #### `Debouncer.DefaultDelay`
 
 

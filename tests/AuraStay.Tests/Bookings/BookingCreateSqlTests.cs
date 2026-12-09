@@ -1,3 +1,4 @@
+using AuraStay.Tests.Support.Fixtures;
 using System.Security.Claims;
 using AuraStay.Tests.Support.Database;
 using AuraStay.Web.Common.Persistence;

@@ -1,11 +1,11 @@
 using System.Globalization;
+using AuraStay.Web.Common.Input;
 
 namespace AuraStay.Web.Features.Hospitality.Bookings.Models;
 
 /// <summary>
-/// Formato monetario único para todo el slice. La cultura está fijada aquí
-/// y no en cada componente: cuando el CMS exponga multi-moneda (MXN/USD/EUR),
-/// este es el punto a cambiar.
+/// Formato monetario para el slice. Los usos existentes conservan MXN;
+/// las pantallas que conocen la divisa de la propiedad la indican explícitamente.
 /// </summary>
 public static class Money
 {
@@ -16,4 +16,8 @@ public static class Money
 
     /// <summary>Importe con decimales, para desgloses financieros.</summary>
     public static string FormatExact(decimal amount) => amount.ToString("C2", Culture);
+
+    public static string Format(decimal amount, string currency) => amount.ToString("C0", CurrencyFormatting.Culture(currency));
+
+    public static string FormatExact(decimal amount, string currency) => amount.ToString("C2", CurrencyFormatting.Culture(currency));
 }

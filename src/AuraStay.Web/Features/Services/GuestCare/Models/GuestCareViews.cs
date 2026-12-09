@@ -62,8 +62,6 @@ public sealed record CareKpis(int UnreadConversations, int ActiveOrders, int Res
 public sealed record CareSnapshot(IReadOnlyList<CareConversation> Conversations, IReadOnlyList<CareOrderRow> Orders,
     IReadOnlyList<CareCatalogItem> Catalog, IReadOnlyList<CareChargeRow> Charges, CareKpis Kpis);
 public sealed record CareSendRequest(string Text, bool Internal);
-public sealed record CarePortalRequest(Guid StayId, string Pin, string Text);
-public sealed record CareQuantity(string CatalogKey, int Quantity);
 public sealed record CareOrderDraft
 {
     public Guid StayId { get; set; }

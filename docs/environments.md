@@ -57,9 +57,9 @@ Para una base ya instalada, ejecutar las migraciones pendientes contra el ambien
 dotnet ef database update --project src/AuraStay.Web -- --environment UAT
 ```
 
-Para dev, usar `--environment Development`. En el CI/CD, las migraciones viajan como bundle (`efbundle.exe`) dentro del artefacto y se aplican con `--connection`; no hace falta el SDK en el servidor. El despliegue debe comprobar el nombre de ambiente y de base de destino antes de aplicar cambios. No usar `--seed`, `--setup`, `EnsureDeleted` ni borrar `AuraStay_UAT` como procedimiento de actualización.
+Para dev, usar `--environment Development`. En el CI/CD, las migraciones viajan como bundle (`efbundle.exe`) dentro del artefacto y se aplican con `--connection`; no hace falta el SDK en el servidor. El despliegue debe comprobar el nombre de ambiente y de base de destino antes de aplicar cambios. No usar `--setup`, `EnsureDeleted` ni borrar `AuraStay_UAT` como procedimiento de actualización.
 
-`--setup` se reserva para la primera instalación: migra y crea propiedad, administrador, rol y usuario de sistema. Si ya existe una propiedad, no instala datos nuevos. `--seed` crea datos de demostración para desarrollo. Ninguna de estas operaciones debe formar parte del arranque ordinario de UAT.
+`--setup` se reserva para la primera instalación: migra y crea propiedad, administrador, rol y usuario de sistema. Si ya existe una propiedad, no instala datos nuevos. Desde el 9 de diciembre de 2026 no hay semilla ni datos de demostración: también la base local se prepara con `--setup` y se llena desde las pantallas. `--setup` no forma parte del arranque ordinario de ningún ambiente.
 
 El historial de migraciones vive en `core.__EFMigrationsHistory`. La revisión de esta sesión encontró en ambas bases la última migración del repositorio: `20261206160807_AddBrandStudio`. Los archivos y ajustes de Centro de Marca están en SQL; las claves de Data Protection están fuera de Git y deben conservarse entre despliegues.
 
@@ -73,7 +73,7 @@ dotnet test tests/AuraStay.Tests/AuraStay.Tests.csproj --no-restore
 La suite incluye pruebas de reglas, renderizado, generación y lectura de QR, autorización y persistencia/concurrencia en SQL Server real. No basta con disponer del SDK.
 
 - `SqlTestDatabase` usa LocalDB en Windows por omisión. Un runner sin LocalDB debe proporcionar SQL Server accesible y `AURASTAY_TEST_SQL` con la cadena del servidor de pruebas.
-- La fixture reemplaza el nombre de base por uno temporal `AuraStay_Tests_*`, aplica las migraciones y la semilla y elimina esa base al terminar. La cuenta de CI necesita permisos para crear y borrar esas bases temporales.
+- La fixture reemplaza el nombre de base por uno temporal `AuraStay_Tests_*`, aplica las migraciones, la llena con los datos de prueba de `tests/AuraStay.Tests/Support/Fixtures/` y elimina esa base al terminar. La cuenta de CI necesita permisos para crear y borrar esas bases temporales.
 - Esa conexión debe pertenecer al servidor de pruebas; no usar el servidor de UAT como recurso de CI.
 - El último resultado de código registrado para `v0.1.0` es **1543 aprobadas, 0 fallos, 0 omitidas**. Esta entrega posterior cambia documentación y no altera código ni pruebas.
 

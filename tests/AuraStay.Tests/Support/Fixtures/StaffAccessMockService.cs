@@ -1,6 +1,8 @@
 using AuraStay.Web.Features.Admin.Roles.Models;
 
-namespace AuraStay.Web.Features.Admin.Roles.Services;
+using AuraStay.Web.Features.Admin.Roles.Services;
+
+namespace AuraStay.Tests.Support.Fixtures;
 
 /// <summary>Equipo, permisos y bitácora en memoria. No cambia Identity, sesiones ni credenciales reales.</summary>
 public sealed class StaffAccessMockService

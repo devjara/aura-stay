@@ -1,4 +1,5 @@
 ﻿using AuraStay.Web.Features.Hospitality.Bookings.Services;
+using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Features.Hospitality.RateRules.Models;
 using AuraStay.Web.Features.Hospitality.RateRules.Services;
 using Xunit;

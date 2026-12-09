@@ -9,40 +9,78 @@
 
 <PageTitle>Secciones del sitio web · AuraStay</PageTitle>
 
-<div class="cms-sections">
-    <div class="page-header-breadcrumb cms-page-heading mb-4">
-        <div><span class="cms-eyebrow">CONTENIDO · SITIO WEB</span><h1 class="page-title">Secciones del sitio web</h1><p>Edita textos, portadas, banners de temporada y preguntas frecuentes por idioma.</p></div>
-        <div class="cms-heading-actions"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Módulos</li><li class="breadcrumb-item">CMS</li><li class="breadcrumb-item active" aria-current="page">Secciones</li></ol></nav><div class="cms-heading-buttons"><a href="/hospitality/properties" class="cms-theme-pill" title="Ver configuración de Propiedad"><i class="ri-layout-masonry-line" aria-hidden="true"></i>Plantilla: <strong>Aurea</strong><i class="ri-arrow-right-up-line" aria-hidden="true"></i></a><a class="btn btn-light border" href="/modulos/cms/medios"><i class="ri-image-2-line" aria-hidden="true"></i>Biblioteca de medios</a><button class="btn btn-primary cms-new-button" type="button" disabled="@(!_canEdit)" @onclick="OpenCreate"><i class="ri-add-line" aria-hidden="true"></i>Nueva sección</button></div></div>
+<div class="cms-sections @(IsEmptySite ? "cms-sections-first-start" : "")">
+    <div class="page-header-breadcrumb mb-3">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div>
+                <span class="text-primary fs-11 fw-semibold d-block mb-1">CONTENIDO · SITIO WEB</span>
+                <h1 class="page-title fw-medium fs-18 mb-0">Secciones del sitio web</h1>
+                <span class="text-muted fs-12">Edita textos, portadas, banners de temporada y preguntas frecuentes por idioma.</span>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <a href="/hospitality/properties" class="btn btn-light btn-sm" title="Ver configuración de Propiedad"><i class="ri-global-line me-1" aria-hidden="true"></i>Plantilla: Áurea</a>
+                <a href="/modulos/cms/medios" class="btn btn-light btn-sm"><i class="ri-image-2-line me-1" aria-hidden="true"></i>Biblioteca de medios</a>
+                <button class="btn btn-primary btn-sm cms-new-button" type="button" disabled="@(!_canEdit)" @onclick="OpenCreate"><i class="ri-add-line me-1" aria-hidden="true"></i>Nueva sección</button>
+            </div>
+        </div>
     </div>
-
     @if (!Store.HasProperty)
     {
         <div class="cms-demo-note"><span><i class="ri-building-line" aria-hidden="true"></i>Sin propiedad</span><p>@CmsSectionService.NoPropertyMessage</p></div>
     }
 
-    <div class="row g-3 mb-4 cms-kpis">
-        <div class="col-6 col-xl-3"><div class="card custom-card"><div class="card-body"><span class="cms-kpi-icon bg-primary-transparent"><i class="ri-checkbox-circle-line" aria-hidden="true"></i></span><div><span>Secciones publicadas</span><strong>@_kpis.Published <small>/ @_kpis.Total visibles</small></strong><p>Al menos un idioma publicado</p></div></div></div></div>
-        <div class="col-6 col-xl-3"><div class="card custom-card"><div class="card-body"><span class="cms-kpi-icon bg-warning-transparent"><i class="ri-draft-line" aria-hidden="true"></i></span><div><span>Borradores / Ocultas</span><strong>@(_kpis.Total - _kpis.Published) <small>sin publicar</small></strong><p>Listas para seguir editando</p></div></div></div></div>
-        <div class="col-6 col-xl-3"><div class="card custom-card"><div class="card-body"><span class="cms-kpi-icon bg-info-transparent"><i class="ri-translate-2" aria-hidden="true"></i></span><div><span>Cobertura de idiomas</span><strong class="cms-kpi-language">ES @_kpis.SpanishCoverage% <small>· EN @_kpis.EnglishCoverage%</small></strong><button type="button" class="cms-kpi-link" @onclick="ShowMissing"><i class="@(_kpis.EnglishCoverage < 100 ? "ri-error-warning-line" : "ri-check-line")" aria-hidden="true"></i>@(_kpis.EnglishCoverage < 100 ? "Revisar traducciones pendientes" : "Idiomas completos")</button></div></div></div></div>
-        <div class="col-6 col-xl-3"><div class="card custom-card"><div class="card-body"><span class="cms-kpi-icon bg-success-transparent"><i class="ri-history-line" aria-hidden="true"></i></span><div><span>Última actualización</span><strong class="cms-kpi-date">@(_kpis.UpdatedAt.Date == DateTime.Today ? "Hoy" : _kpis.UpdatedAt.ToString("dd MMM")) · @_kpis.UpdatedAt.ToString("HH:mm")</strong><p>@_kpis.UpdatedBy</p></div></div></div></div>
+    <div class="row g-3 mb-3 cms-section-kpis">
+        @foreach (var card in KpiCards)
+        {
+            <div class="col-xl-3 col-sm-6" @key="card.Label">
+                <div class="card custom-card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="lh-1"><span class="avatar avatar-md @card.Tone avatar-rounded"><i class="@card.Icon fs-5" aria-hidden="true"></i></span></div>
+                            <div class="flex-fill"><span class="text-muted fs-12 d-block">@card.Label</span><h5 class="fw-semibold mb-0">@card.Value</h5></div>
+                        </div>
+                        @if (!IsEmptySite && card.Label == "Cobertura de idiomas")
+                        {
+                            <button type="button" class="cms-kpi-link fs-11 d-block mt-2" @onclick="ShowMissing">@card.Caption</button>
+                        }
+                        else
+                        {
+                            <span class="text-muted fs-11 d-block mt-2">@card.Caption</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
     </div>
-
     <div class="card custom-card cms-list-card">
-        <div class="cms-filters">
-            <div class="cms-search"><i class="ri-search-line" aria-hidden="true"></i><input class="form-control" type="search" aria-label="Buscar secciones" placeholder="Buscar sección, titular o clave…" maxlength="100" value="@_filter.Search" @oninput="SearchChanged" /></div>
+        <div class="cms-section-filters">
+            <div class="cms-section-search"><i class="ri-search-line" aria-hidden="true"></i><input class="form-control" type="search" aria-label="Buscar secciones" placeholder="Buscar sección, titular o clave…" maxlength="100" value="@_filter.Search" @oninput="SearchChanged" /></div>
             <div><label for="cms-filter-page" class="visually-hidden">Página</label><select id="cms-filter-page" class="form-select" value="@_filter.Page" @onchange="PageChanged"><option value="">Todas las páginas</option>@foreach (var pageOption in SectionCatalog.Pages) { <option value="@pageOption.Slug">@pageOption.Name (@pageOption.Slug)</option> }</select></div>
             <div><label for="cms-filter-language" class="visually-hidden">Idioma base</label><select id="cms-filter-language" class="form-select" value="@_filter.Language" @onchange="LanguageChanged"><option value="es">Español (ES)</option><option value="en">Inglés (EN)</option><option value="missing">Ver faltantes de traducción</option></select></div>
             <div><label for="cms-filter-state" class="visually-hidden">Estado</label><select id="cms-filter-state" class="form-select" value="@_filter.State" @onchange="StateChanged"><option value="">Todos los estados</option><option value="published">Publicadas</option><option value="draft">Borradores / Ocultas</option></select></div>
-            <button type="button" class="btn btn-light border cms-clear-filters" title="Limpiar filtros" aria-label="Limpiar filtros" @onclick="ClearFilters"><i class="ri-filter-off-line" aria-hidden="true"></i></button>
+            @if (!IsEmptySite || _filter != new SectionFilter()) { <button type="button" class="btn btn-light border cms-clear-filters" title="Limpiar filtros" aria-label="Limpiar filtros" @onclick="ClearFilters"><i class="ri-filter-off-line" aria-hidden="true"></i></button> }
         </div>
-        <div class="cms-table-caption"><span><i class="ri-layout-row-line" aria-hidden="true"></i>@Visible.Count @(Visible.Count == 1 ? "sección" : "secciones")</span><span>El orden se comparte entre ES y EN dentro de cada página.</span></div>
+        <div class="cms-section-caption d-flex justify-content-between flex-wrap gap-2 text-muted fs-11"><span><i class="ri-layout-row-line" aria-hidden="true"></i>@Visible.Count @(Visible.Count == 1 ? "sección" : "secciones")</span><span>El orden se comparte entre ES y EN dentro de cada página.</span></div>
         @if (_loading)
         {
             <div class="cms-empty" role="status"><span class="spinner-border text-primary"></span><p>Preparando el contenido…</p></div>
         }
         else if (_all.Count == 0)
         {
-            <div class="cms-empty"><span class="cms-empty-icon"><i class="ri-layout-row-line" aria-hidden="true"></i></span><h2>Tu sitio aún no tiene secciones</h2><p>Empieza por la portada de Inicio y agrega las demás cuando las necesites.</p>@if (_canEdit) { <button type="button" class="btn btn-primary" @onclick="OpenCreate"><i class="ri-add-line" aria-hidden="true"></i>Nueva sección</button> }</div>
+            <div class="cms-first-section">
+                <img src="assets/images/aurastay/cms-sections-empty.svg" class="cms-first-section-art" width="220" height="140" alt="" />
+                <h2 class="h6 fw-semibold mb-2">Tu sitio aún no tiene secciones</h2>
+                <p class="text-muted fs-12 mb-0">Dale la bienvenida a tus huéspedes con una portada de Inicio.<br class="cms-first-section-break" /> Después, agrega las demás secciones a tu ritmo.</p>
+                @if (_canEdit)
+                {
+                    <button type="button" class="btn btn-primary btn-sm" @onclick="OpenFirstSection"><i class="ri-add-line" aria-hidden="true"></i>Crear mi primera sección</button>
+                    <small class="text-muted fs-11">Empieza en borrador. Publica cuando esté lista.</small>
+                }
+                else
+                {
+                    <small class="text-muted fs-11">Cuando tu equipo cree la primera sección, aparecerá aquí.</small>
+                }
+            </div>
         }
         else if (Visible.Count == 0)
         {
@@ -68,7 +106,7 @@
                 }
             </tbody></table></div>
         }
-        <div class="cms-list-footer"><span><i class="ri-shield-check-line" aria-hidden="true"></i>La estructura de tu plantilla está protegida.</span><span>@_all.Count bloques · ES / EN</span></div>
+        <div class="cms-section-footer d-flex justify-content-between flex-wrap gap-2 text-muted fs-11"><span><i class="ri-shield-check-line" aria-hidden="true"></i>La estructura de tu plantilla está protegida.</span><span>@_all.Count bloques · ES / EN</span></div>
     </div>
 </div>
 
@@ -83,19 +121,51 @@
 }
 @if (_creating)
 {
-    <div class="modal-backdrop show cms-backdrop"></div><div class="modal show cms-dialog" id="cms-create-dialog" role="dialog" aria-modal="true" aria-labelledby="cms-create-title" tabindex="-1" @onkeydown="CreateKey"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
-        <div class="modal-header"><div><span class="cms-eyebrow">CONTENIDO ESTRUCTURADO</span><h2 class="modal-title" id="cms-create-title">Nueva sección</h2></div><button type="button" class="btn-close" aria-label="Cerrar nueva sección" @onclick="CloseCreate"></button></div>
+    <div class="modal-backdrop show cms-backdrop"></div><div class="modal show cms-dialog cms-create-dialog" id="cms-create-dialog" role="dialog" aria-modal="true" aria-labelledby="cms-create-title" aria-describedby="cms-create-description" tabindex="-1" @onkeydown="CreateKey"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header cms-create-header">
+            <div class="cms-create-heading"><span class="cms-create-heading-icon"><i class="ri-stack-line" aria-hidden="true"></i></span><div><span class="cms-eyebrow">CONSTRUYE TU SITIO</span><h2 class="modal-title" id="cms-create-title">Nueva sección</h2></div></div>
+            <button type="button" class="cms-create-close" aria-label="Cerrar nueva sección" @onclick="CloseCreate"><i class="ri-close-line" aria-hidden="true"></i></button>
+            <p id="cms-create-description">Elige dónde irá y qué contenido quieres contar.</p>
+        </div>
         <form @onsubmit="PrepareSection" @onsubmit:preventDefault>
-            <div class="modal-body cms-editor-fields">
-                @if (_createError is not null) { <div class="alert alert-warning" role="alert">@_createError</div> }
+            <div class="cms-create-layout">
+            <div class="cms-create-fields">
+                @if (_createError is not null) { <div class="alert alert-warning" role="alert" id="cms-create-error">@_createError</div> }
+                <h3 class="cms-create-step"><span>01</span>Ubicación y contenido</h3>
                 <div class="cms-field"><label for="cms-create-page">Página</label><select id="cms-create-page" class="form-select" @bind="_newPage">@foreach (var pageOption in SectionCatalog.Pages) { <option value="@pageOption.Slug">@pageOption.Name (@pageOption.Slug)</option> }</select></div>
-                <div class="cms-field"><label for="cms-create-kind">Tipo de bloque</label><select id="cms-create-kind" class="form-select" @bind="_newKind">@foreach (var kind in SectionCatalog.Kinds) { <option value="@kind.Key">@kind.Name</option> }</select><small>@SectionCatalog.Kind(_newKind).Description</small></div>
-                <div class="cms-field"><label for="cms-create-name">Nombre visible en panel</label><input id="cms-create-name" class="form-control" maxlength="80" required @bind="_newName" @bind:event="oninput" placeholder="Ej. Preguntas sobre tu estancia" /></div>
+                <fieldset class="cms-create-kind-field"><legend>Tipo de bloque</legend>
+                    <div class="cms-create-kinds">
+                        <button type="button" class="cms-create-kind @(_newKind == "hero" ? "is-selected" : "")" aria-pressed="@(_newKind == "hero" ? "true" : "false")" @onclick='() => SelectCreateKind("hero")'><i class="ri-image-2-line" aria-hidden="true"></i>@if (_newKind == "hero") { <i class="ri-checkbox-circle-fill cms-create-selected" aria-hidden="true"></i> }<strong>Portada principal</strong><small>Imagen + titular</small></button>
+                        <button type="button" class="cms-create-kind @(_newKind == "manifesto" ? "is-selected" : "")" aria-pressed="@(_newKind == "manifesto" ? "true" : "false")" @onclick='() => SelectCreateKind("manifesto")'><i class="ri-stack-line" aria-hidden="true"></i>@if (_newKind == "manifesto") { <i class="ri-checkbox-circle-fill cms-create-selected" aria-hidden="true"></i> }<strong>Texto de presentación</strong><small>Contenido editorial</small></button>
+                        <button type="button" class="cms-create-kind @(_moreCreateKinds || _newKind is not ("hero" or "manifesto") ? "is-selected" : "")" aria-expanded="@(_moreCreateKinds ? "true" : "false")" aria-controls="cms-create-more-kinds" @onclick="() => _moreCreateKinds = !_moreCreateKinds"><i class="ri-layout-grid-line" aria-hidden="true"></i><strong>Más bloques</strong><small>@(_newKind is not ("hero" or "manifesto") ? SectionCatalog.Kind(_newKind).Name : "Ver todos los tipos")</small></button>
+                    </div>
+                    @if (_moreCreateKinds)
+                    {
+                        <div class="cms-create-more-kinds" id="cms-create-more-kinds"><label for="cms-create-kind">Todos los tipos de bloque</label><select id="cms-create-kind" class="form-select" @bind="_newKind">@foreach (var kind in SectionCatalog.Kinds) { <option value="@kind.Key">@kind.Name</option> }</select><small>@SectionCatalog.Kind(_newKind).Description</small></div>
+                    }
+                </fieldset>
+                <h3 class="cms-create-step"><span>02</span>Identificación e idioma</h3>
+                <div class="cms-create-identity">
+                <div class="cms-field"><label for="cms-create-name">Nombre visible en panel</label><input id="cms-create-name" class="form-control" maxlength="80" required @bind="_newName" @bind:event="oninput" placeholder="Ej. Portada de bienvenida" aria-describedby="cms-create-name-help" /><small id="cms-create-name-help">Este nombre solo lo verá tu equipo.</small></div>
                 <div class="cms-field"><label for="cms-create-language">Idioma inicial</label><select id="cms-create-language" class="form-select" @bind="_newLanguage"><option value="es">Español (ES)</option><option value="en">Inglés (EN)</option></select></div>
-                <div class="form-check"><input type="checkbox" class="form-check-input" id="cms-create-publish" @bind="_newPublish" /><label for="cms-create-publish" class="form-check-label">Publicar inmediatamente al completar y guardar el contenido</label></div>
-                <p class="cms-field-help mt-3 mb-0">Abriremos el editor para completar el contenido. Puedes cancelar sin crear un bloque vacío.</p>
+                </div>
+                <div class="form-check cms-create-publish"><input type="checkbox" class="form-check-input" id="cms-create-publish" @bind="_newPublish" aria-describedby="cms-create-publish-help" /><label for="cms-create-publish" class="form-check-label">Publicar al completar y guardar el contenido</label><small id="cms-create-publish-help">Si lo dejas desmarcado, se guardará como borrador.</small></div>
             </div>
-            <div class="modal-footer"><button type="button" class="btn btn-light border" @onclick="CloseCreate">Cancelar</button><button type="submit" class="btn btn-primary">Crear y editar contenido<i class="ri-arrow-right-line" aria-hidden="true"></i></button></div>
+            <aside class="cms-create-preview" aria-label="Vista previa del tipo de bloque">
+                <span class="cms-create-preview-eyebrow">ASÍ EMPIEZA TU SECCIÓN</span>
+                @if (_newKind == "hero")
+                {
+                    <img class="cms-create-preview-art" src="assets/images/aurastay/cms-create-preview.svg" width="350" height="245" alt="Ejemplo de portada con imagen, titular y botón: Una estancia para recordar." />
+                }
+                else
+                {
+                    <div class="cms-create-live-preview"><SectionPreview SectionKey="@_newKind" Language="@_newLanguage" Content="@CreatePreviewContent" /></div>
+                }
+                <div class="cms-create-preview-copy" aria-live="polite"><h3>@SectionCatalog.Kind(_newKind).Name</h3><p>@(_newKind == "hero" ? "La primera impresión de tu hotel." : SectionCatalog.Kind(_newKind).Description)</p><p>@CreatePreviewHelp</p></div>
+                <p class="cms-create-protection"><i class="ri-shield-check-line" aria-hidden="true"></i>La estructura de Áurea está protegida.</p>
+            </aside>
+            </div>
+            <div class="modal-footer cms-create-footer"><p>Siguiente: completa textos e imágenes.</p><div><button type="button" class="btn btn-light border" @onclick="CloseCreate">Cancelar</button><button type="submit" class="btn btn-primary">Crear y editar contenido<i class="ri-arrow-right-line" aria-hidden="true"></i></button></div></div>
         </form>
     </div></div></div>
 }
@@ -124,11 +194,20 @@
     private bool _creating;
     private string _newPage = "home", _newKind = "manifesto", _newName = "", _newLanguage = "es";
     private bool _newPublish;
+    private bool _moreCreateKinds;
     private string? _createError;
     private IJSObjectReference? _module;
     private string? _syncedDialog;
     private string ActiveLanguage => _filter.Language == "missing" ? "es" : _filter.Language;
     private IReadOnlyList<SectionBlock> Visible => _all.Where(_filter.Matches).ToList();
+    private bool IsEmptySite => !_loading && _all.Count == 0;
+    private (string Label, string Value, string Caption, string Icon, string Tone)[] KpiCards =>
+    [
+        ("Secciones publicadas", _kpis.Published.ToString(), IsEmptySite ? "Ningún idioma publicado" : "Al menos un idioma publicado", "ri-checkbox-circle-line", "bg-primary-transparent"),
+        ("Borradores / Ocultas", (_kpis.Total - _kpis.Published).ToString(), "Listas para seguir editando", "ri-draft-line", "bg-warning-transparent"),
+        ("Cobertura de idiomas", IsEmptySite ? "ES / EN" : $"ES {_kpis.SpanishCoverage}% · EN {_kpis.EnglishCoverage}%", IsEmptySite ? "Sin contenido todavía" : _kpis.EnglishCoverage < 100 ? "Revisar traducciones pendientes" : "Idiomas completos", "ri-translate-2", "bg-info-transparent"),
+        ("Última actualización", IsEmptySite ? "Sin cambios" : $"{(_kpis.UpdatedAt.Date == DateTime.Today ? "Hoy" : _kpis.UpdatedAt.ToString("dd MMM"))} · {_kpis.UpdatedAt:HH:mm}", IsEmptySite ? "Crea tu primera sección" : _kpis.UpdatedBy, "ri-history-line", "bg-success-transparent")
+    ];
     private string? DialogId => _editing is not null ? "cms-section-editor" : _creating ? "cms-create-dialog" : _deleting is not null ? "cms-delete-dialog" : null;
 
     protected override async Task OnInitializedAsync()
@@ -173,7 +252,27 @@
     private void OpenDelete(SectionBlock block) { if (_canEdit && !block.IsProtected) { _toast = null; _deleting = block; } }
     private void CloseDelete() => _deleting = null;
     private async Task ConfirmDelete() { if (!_canEdit || _deleting is null) return; var result = await Store.DeleteAsync(_deleting.Id); CloseDelete(); await Reload(); ShowToast(result); }
-    private void OpenCreate() { if (!_canEdit) return; _toast = null; _newPage = _filter.Page.Length > 0 ? _filter.Page : "home"; _newKind = _all.Count == 0 ? "hero" : "manifesto"; _newName = ""; _newLanguage = ActiveLanguage; _newPublish = false; _createError = null; _creating = true; }
+    private void OpenCreate() { if (!_canEdit) return; _toast = null; _newPage = _filter.Page.Length > 0 ? _filter.Page : "home"; _newKind = _all.Count == 0 ? "hero" : "manifesto"; _newName = ""; _newLanguage = ActiveLanguage; _newPublish = false; _moreCreateKinds = false; _createError = null; _creating = true; }
+    private void OpenFirstSection() { OpenCreate(); _newPage = "home"; _newKind = "hero"; }
+    private void SelectCreateKind(string kind) { _newKind = kind; _moreCreateKinds = false; }
+    private string CreatePreviewHelp => _newKind switch
+    {
+        "hero" or "cta" => "Añade una imagen, un titular y un botón en el siguiente paso.",
+        "faq" => "Añade las preguntas y respuestas de tus huéspedes en el siguiente paso.",
+        "trust_bar" or "highlights" or "offers" => "Completa los títulos y las descripciones de cada tarjeta en el siguiente paso.",
+        "announcement_bar" => "Completa el aviso y su vigencia en el siguiente paso.",
+        _ => "Escribe el titular y la presentación de tu hotel en el siguiente paso."
+    };
+    private SectionContent CreatePreviewContent => new()
+    {
+        Eyebrow = SectionCatalog.PageName(_newPage),
+        Headline = _newKind == "faq" ? "Antes de tu llegada" : "Una estancia para recordar",
+        Description = SectionCatalog.Kind(_newKind).Description,
+        ButtonText = "Descubre el hotel",
+        Items = _newKind == "faq"
+            ? [new() { Title = "¿Cómo preparo mi llegada?", Description = "Aquí podrás responder las dudas de tus huéspedes." }]
+            : [new() { Title = "Tu experiencia", Description = "Cuenta lo que hace especial a tu hotel." }]
+    };
     private void CloseCreate() => _creating = false;
     private async Task PrepareSection()
     {

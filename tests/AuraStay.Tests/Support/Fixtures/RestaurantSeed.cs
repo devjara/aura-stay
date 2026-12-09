@@ -1,7 +1,7 @@
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
 
-namespace AuraStay.Web.Common.Persistence.Seed;
+namespace AuraStay.Tests.Support.Fixtures;
 
 /// <summary>
 /// Los cuatro restaurantes de la semilla, con sus turnos y su carta.

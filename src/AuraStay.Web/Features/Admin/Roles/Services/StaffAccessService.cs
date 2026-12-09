@@ -402,7 +402,7 @@ public sealed class StaffAccessService(
     /// que entra por web, iCal o webhook y no es nadie del equipo.
     /// </summary>
     private IQueryable<E.User> MembersQuery() =>
-        db.Users.Where(u => u.PropertyId == PropertyId && u.Id != SeedIds.SystemUser && u.Role != UserRole.SuperAdmin);
+        db.Users.Where(u => u.PropertyId == PropertyId && u.Id != SystemIds.SystemUser && u.Role != UserRole.SuperAdmin);
 
     private async Task<E.User> RequireMemberAsync(Guid id, CancellationToken ct) =>
         await MembersQuery().FirstOrDefaultAsync(u => u.Id == id, ct)

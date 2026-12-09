@@ -1,7 +1,9 @@
 using AuraStay.Web.Common.Input;
 using AuraStay.Web.Features.Hospitality.Supplies.Models;
 
-namespace AuraStay.Web.Features.Hospitality.Supplies.Services;
+using AuraStay.Web.Features.Hospitality.Supplies.Services;
+
+namespace AuraStay.Tests.Support.Fixtures;
 
 /// <summary>Inventario ligero por página. Cada cambio de saldo conserva su movimiento.</summary>
 public sealed partial class SupplyMockService
