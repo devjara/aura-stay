@@ -45,7 +45,8 @@ public sealed class PropertyLogoConfiguration : IEntityTypeConfiguration<Propert
         b.Property(x => x.Variant).HasConversion(EnumMaps.LogoVariant).HasMaxLength(10);
 
         b.Property(x => x.ContentType).HasMaxLength(20).IsRequired();
-        b.Property(x => x.Content).HasColumnType("varbinary(max)").IsRequired();
+        b.Property(x => x.Content).HasColumnType("varbinary(max)");
+        b.Property(x => x.PublicId).HasMaxLength(255);
         b.Property(x => x.UploadedAtUtc).HasColumnType("datetime2(3)");
 
         b.ToTable("PropertyLogos", "core", t =>
@@ -55,6 +56,8 @@ public sealed class PropertyLogoConfiguration : IEntityTypeConfiguration<Propert
 
             t.HasCheckConstraint("CK_PropertyLogos_ContentType",
                 "[ContentType] IN ('image/png', 'image/jpeg', 'image/webp') AND ([Variant] <> 'monochrome' OR [ContentType] = 'image/png')");
+
+            t.HasCheckConstraint("CK_PropertyLogos_Stored", "[Content] IS NOT NULL OR [PublicId] IS NOT NULL");
         });
 
         b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Cascade);

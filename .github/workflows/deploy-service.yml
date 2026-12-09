@@ -37,6 +37,8 @@ on:
     secrets:
       connection:
         required: false
+      cloudinary:
+        required: false
 
 jobs:
   deploy:
@@ -48,6 +50,7 @@ jobs:
       cancel-in-progress: false
     env:
       TARGET_CONNECTION: ${{ secrets.connection }}
+      CLOUDINARY_URL: ${{ secrets.cloudinary }}
       SERVICE_NAME: ${{ inputs.service-name }}
       INSTALL_PATH: ${{ inputs.install-path }}
       URLS: ${{ inputs.urls }}
@@ -132,7 +135,10 @@ jobs:
             "ASPNETCORE_URLS=$env:URLS"
             "ConnectionStrings__AuraStay=$env:TARGET_CONNECTION"
             "DataProtection__KeysPath=$keys"
+            "Cloudinary__Url=$env:CLOUDINARY_URL"
+            "Cloudinary__Folder=aurastay/$($env:ENVIRONMENT_NAME.ToLowerInvariant())"
           )
+          if (-not $env:CLOUDINARY_URL) { Write-Warning "Sin secreto de Cloudinary: el servidor no podrá subir imágenes." }
           Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$env:SERVICE_NAME" -Name Environment -Type MultiString -Value $variables
           Start-Service -Name $env:SERVICE_NAME
           (Get-Service -Name $env:SERVICE_NAME).WaitForStatus('Running', [TimeSpan]::FromSeconds(60))

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Images;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Configuration.Appearance.Models;
@@ -19,6 +20,7 @@ public sealed class BrandingService(
     PrincipalAccessor principal,
     AccessGrantCache grants,
     BrandingCache cache,
+    IImageStore images,
     TimeProvider clock)
 {
     public const string NoEditMessage = "Tu perfil permite ver la apariencia, pero no cambiarla.";
@@ -239,6 +241,16 @@ public sealed class BrandingService(
                 ? "La portada tiene que ser una imagen PNG, JPG o WebP."
                 : "El logo tiene que ser una imagen PNG, JPG o WebP.";
 
+        StoredImage stored;
+        try
+        {
+            stored = await images.UploadAsync(bytes, actor.PropertyId, "branding", ImageAccess.Public, ct);
+        }
+        catch (ImageStoreException ex)
+        {
+            return ex.Message;
+        }
+
         await using var db = await factory.CreateDbContextAsync(ct);
         var logo = await db.PropertyLogos
             .FirstOrDefaultAsync(l => l.PropertyId == actor.PropertyId && l.Variant == variant, ct);
@@ -249,8 +261,11 @@ public sealed class BrandingService(
             db.PropertyLogos.Add(logo);
         }
 
+        var replaced = logo.PublicId;
         logo.ContentType = contentType;
-        logo.Content = bytes;
+        logo.Content = null;
+        logo.PublicId = stored.PublicId;
+        logo.Version = stored.Version;
         logo.SizeBytes = bytes.Length;
         logo.UploadedAtUtc = clock.GetUtcNow().UtcDateTime;
         logo.UploadedByUserId = actor.UserId;
@@ -260,8 +275,19 @@ public sealed class BrandingService(
 
         Audit(db, actor, $"Subió {VariantLabel(variant)} ({Math.Max(1, bytes.Length / 1024)} KB)");
 
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            await images.DeleteAsync(stored.PublicId, ImageAccess.Public, CancellationToken.None);
+            return "No se pudo guardar la imagen. Vuelve a intentarlo.";
+        }
         cache.Invalidate(actor.PropertyId);
+
+        if (replaced is not null)
+            await images.DeleteAsync(replaced, ImageAccess.Public, CancellationToken.None);
 
         return null;
     }
@@ -288,6 +314,9 @@ public sealed class BrandingService(
 
         await db.SaveChangesAsync(ct);
         cache.Invalidate(actor.PropertyId);
+
+        if (logo.PublicId is { } publicId)
+            await images.DeleteAsync(publicId, ImageAccess.Public, CancellationToken.None);
 
         return null;
     }
@@ -360,7 +389,8 @@ public sealed class BrandingService(
 /// <summary>Lo que sirve <c>/branding/{propiedad}/logo/{forma}</c>.</summary>
 public static class BrandingEndpoint
 {
-    public sealed record LogoFile(string ContentType, byte[] Content);
+    /// <summary>Dónde está el logo: en Cloudinary, o todavía en la base si el arranque no lo ha subido.</summary>
+    public sealed record LogoFile(string ContentType, string? Url, byte[]? Content);
 
     /// <summary>
     /// El logo de una propiedad activa, sin sesión: lo ven el huésped y la
@@ -368,18 +398,26 @@ public static class BrandingEndpoint
     /// que no se ha subido.
     /// </summary>
     public static async Task<LogoFile?> ReadAsync(Guid propertyId, string segment,
-        IDbContextFactory<AppDbContext> factory, CancellationToken ct)
+        IDbContextFactory<AppDbContext> factory, IImageStore images, CancellationToken ct)
     {
         if (BrandingPaths.Parse(segment) is not { } variant)
             return null;
 
         await using var db = await factory.CreateDbContextAsync(ct);
 
-        return await (
+        var logo = await (
                 from l in db.PropertyLogos.IgnoreQueryFilters().AsNoTracking()
                 join p in db.Properties on l.PropertyId equals p.Id
                 where l.PropertyId == propertyId && l.Variant == variant && p.IsActive
-                select new LogoFile(l.ContentType, l.Content))
+                select new { l.ContentType, l.PublicId, l.Version, l.Content })
             .FirstOrDefaultAsync(ct);
+
+        if (logo is null)
+            return null;
+
+        if (logo.PublicId is { } publicId && images.PublicUrl(publicId, logo.Version) is { Length: > 0 } url)
+            return new LogoFile(logo.ContentType, url, null);
+
+        return logo.Content is { } content ? new LogoFile(logo.ContentType, null, content) : null;
     }
 }

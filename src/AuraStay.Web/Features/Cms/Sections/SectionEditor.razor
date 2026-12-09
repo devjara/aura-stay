@@ -1,0 +1,165 @@
+@if (_working is not null)
+{
+    <div class="modal-backdrop show cms-backdrop"></div>
+    <div class="modal show cms-dialog" id="cms-section-editor" role="dialog" aria-modal="true" aria-labelledby="cms-editor-title" tabindex="-1" @onkeydown="HandleKey">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+            <div class="modal-header">
+                <div><span class="cms-eyebrow">Editor de contenido</span><h2 class="modal-title" id="cms-editor-title">@_working.Name</h2><code>@_working.PageSlug · @_working.SectionKey</code></div>
+                <button type="button" class="btn-close" aria-label="Cerrar editor" @onclick="OnClose"></button>
+            </div>
+            <div class="modal-body cms-editor-body">
+                <div class="cms-editor-toolbar">
+                    <div class="nav nav-pills cms-language-tabs" role="group" aria-label="Idioma del contenido">
+                        @foreach (var language in new[] { "es", "en" })
+                        {
+                            var selectedLanguage = language;
+                            <button type="button" class="nav-link @(_language == language ? "active" : "")" aria-pressed="@(_language == language ? "true" : "false")" @onclick="() => SelectLanguage(selectedLanguage)">@(language == "es" ? "Español (ES)" : "Inglés (EN)")</button>
+                        }
+                    </div>
+                    <span class="badge @(Current.IsPublished ? "bg-success-transparent" : "bg-warning-transparent")" id="cms-editor-published">@(Current.IsPublished ? "Este idioma está publicado" : "Este idioma aún no se publica")</span>
+                </div>
+                @if (!Current.Content.HasText && _language == "en")
+                {
+                    <div class="cms-translation-notice"><i class="ri-translate-2" aria-hidden="true"></i><span>Esta traducción está pendiente.</span><button type="button" class="btn btn-sm btn-outline-primary" disabled="@(!CanEdit)" @onclick="CopyStructure">Copiar estructura desde ES</button></div>
+                }
+                @if (_structureCopied) { <div class="alert alert-info py-2" role="status">Estructura copiada. Traduce los textos; las imágenes y los enlaces ya están preparados.</div> }
+                @if (_issues.Count > 0 || !string.IsNullOrWhiteSpace(Error))
+                {
+                    <div class="alert alert-danger py-2" role="alert">@if (!string.IsNullOrWhiteSpace(Error)) { <div>@Error</div> }@foreach (var issue in _issues) { <div>@issue</div> }</div>
+                }
+                <div class="row g-4">
+                    <div class="col-lg-7">
+                        <fieldset disabled="@(!CanEdit)" class="cms-editor-fields">
+                            <div class="cms-field"><label for="cms-eyebrow">Micro-etiqueta <span>(Eyebrow)</span></label><input id="cms-eyebrow" class="form-control" maxlength="40" @bind="Content.Eyebrow" @bind:event="oninput" placeholder="TU ALOJAMIENTO · UNA PAUSA PARA TI" /><small>@Content.Eyebrow.Length / 40 caracteres</small></div>
+                            <div class="cms-field"><label for="cms-headline">Titular principal</label><input id="cms-headline" class="form-control" maxlength="70" @bind="Content.Headline" @bind:event="oninput" placeholder="El arte de no tener prisa." /><small>@Content.Headline.Length / 70 caracteres</small></div>
+                            <div class="cms-field"><label for="cms-description">Subtítulo / Párrafo breve</label><textarea id="cms-description" class="form-control" rows="3" maxlength="220" @bind="Content.Description" @bind:event="oninput"></textarea><small>@Content.Description.Length / 220 caracteres</small></div>
+
+                            @if (SectionCatalog.IsVisual(_working.SectionKey))
+                            {
+                                <div class="cms-editor-subheading"><i class="ri-cursor-line" aria-hidden="true"></i>Botón e imagen principal</div>
+                                <div class="cms-field"><label for="cms-button">Texto del botón (CTA)</label><input id="cms-button" class="form-control" maxlength="40" @bind="Content.ButtonText" @bind:event="oninput" /><small>@Content.ButtonText.Length / 40 caracteres</small></div>
+                                <div class="cms-field"><label for="cms-link-choice">Enlace de destino</label><select id="cms-link-choice" class="form-select" value="@LinkChoice" @onchange="SelectLink"><option value="">Selecciona un destino</option><option value="/unidades">Unidades</option><option value="/reservar">Reservar</option><option value="/concierge">Concierge</option><option value="#motor">Motor de reservas</option><option value="custom">URL personalizada</option></select></div>
+                                @if (_customLink) { <div class="cms-field"><label for="cms-custom-link">URL personalizada</label><input id="cms-custom-link" class="form-control" maxlength="500" placeholder="https://… o /ruta-interna" @bind="Content.Link" @bind:event="oninput" /></div> }
+                                <div class="cms-media-current">
+                                    @if (Content.ImageUrl.Length > 0) { <img src="@Content.ImageUrl" alt="@Content.ImageAlt" /> } else { <span><i class="ri-image-2-line" aria-hidden="true"></i></span> }
+                                    <div><strong>Imagen de fondo</strong><button type="button" class="btn btn-sm btn-light border" @onclick="() => _mediaOpen = !_mediaOpen">Elegir de Biblioteca de Medios</button>@if (Content.ImageUrl.Length > 0) { <button type="button" class="btn btn-sm btn-link text-muted" @onclick="ClearImage">Quitar imagen</button> }</div>
+                                </div>
+                                @if (_mediaOpen)
+                                {
+                                    <div class="cms-media-picker" role="group" aria-label="Seleccionar imagen de fondo">
+                                        @if (Media.Count == 0) { <p class="cms-field-help mb-0">Aún no hay imágenes. Súbelas en la <a href="/modulos/cms/medios">Biblioteca de medios</a>.</p> }
+                                        @foreach (var media in Media) { <button type="button" class="@(Content.ImageUrl == media.Url ? "is-selected" : "")" aria-pressed="@(Content.ImageUrl == media.Url ? "true" : "false")" @onclick="() => SelectMedia(media)"><img src="@media.Url" alt="" /><span>@media.Name</span></button> }
+                                    </div>
+                                }
+                                <div class="cms-field"><label for="cms-image-alt">Texto alternativo / Alt SEO</label><input id="cms-image-alt" class="form-control" maxlength="160" @bind="Content.ImageAlt" @bind:event="oninput" /><small>Describe la imagen para personas que usan lectores de pantalla.</small></div>
+                            }
+                            @if (SectionCatalog.IsCards(_working.SectionKey) || IsFaq)
+                            {
+                                <div class="cms-editor-subheading"><i class="@(IsFaq ? "ri-question-answer-line" : "ri-layout-grid-line")" aria-hidden="true"></i>@(IsFaq ? "Preguntas y respuestas" : "Tarjetas de contenido")<span>@Content.Items.Count / 8</span></div>
+                                @for (var i = 0; i < Content.Items.Count; i++)
+                                {
+                                    var index = i;
+                                    var item = Content.Items[index];
+                                    <div class="cms-item-editor" @key="item">
+                                        <div class="cms-item-heading"><strong>@(IsFaq ? "Pregunta" : "Ítem") @(index + 1)</strong><div><button type="button" class="btn btn-sm btn-light" aria-label="@($"Subir ítem {index + 1}")" disabled="@(index == 0)" @onclick="() => MoveItem(index, -1)"><i class="ri-arrow-up-line" aria-hidden="true"></i></button><button type="button" class="btn btn-sm btn-light" aria-label="@($"Bajar ítem {index + 1}")" disabled="@(index == Content.Items.Count - 1)" @onclick="() => MoveItem(index, 1)"><i class="ri-arrow-down-line" aria-hidden="true"></i></button><button type="button" class="btn btn-sm btn-light text-danger" aria-label="@($"Eliminar ítem {index + 1}")" @onclick="() => Content.Items.Remove(item)"><i class="ri-delete-bin-line" aria-hidden="true"></i></button></div></div>
+                                        @if (!IsFaq) { <div class="cms-field"><label for="@($"cms-item-label-{index}")">Etiqueta</label><input id="@($"cms-item-label-{index}")" class="form-control form-control-sm" maxlength="40" @bind="item.Label" @bind:event="oninput" /></div> }
+                                        <div class="cms-field"><label for="@($"cms-item-title-{index}")">@(IsFaq ? "Pregunta" : "Título")</label><input id="@($"cms-item-title-{index}")" class="form-control form-control-sm" maxlength="100" @bind="item.Title" @bind:event="oninput" /></div>
+                                        <div class="cms-field"><label for="@($"cms-item-description-{index}")">@(IsFaq ? "Respuesta" : "Descripción corta")</label><textarea id="@($"cms-item-description-{index}")" class="form-control form-control-sm" rows="2" maxlength="400" @bind="item.Description" @bind:event="oninput"></textarea></div>
+                                        @if (!IsFaq)
+                                        {
+                                            <div class="row g-2"><div class="col-sm-6 cms-field"><label for="@($"cms-item-image-{index}")">Imagen opcional</label><select id="@($"cms-item-image-{index}")" class="form-select form-select-sm" @bind="item.ImageUrl"><option value="">Sin imagen</option>@foreach (var media in Media) { <option value="@media.Url">@media.Name</option> }</select></div><div class="col-sm-6 cms-field"><label for="@($"cms-item-link-{index}")">Enlace opcional</label><input id="@($"cms-item-link-{index}")" class="form-control form-control-sm" maxlength="500" @bind="item.Link" @bind:event="oninput" /></div></div>
+                                        }
+                                    </div>
+                                }
+                                <button type="button" class="btn btn-sm btn-outline-primary" disabled="@(Content.Items.Count >= 8)" @onclick="() => Content.Items.Add(new())"><i class="ri-add-line" aria-hidden="true"></i>@(IsFaq ? "Agregar pregunta" : "Agregar ítem")</button>
+                            }
+                            @if (SectionCatalog.Kind(_working.SectionKey).Key == "announcement_bar")
+                            {
+                                <p class="cms-field-help">El titular será el mensaje corto de temporada.</p>
+                                <div class="row g-3"><div class="col-sm-6 cms-field"><label for="cms-start">Visible desde (opcional)</label><input id="cms-start" type="date" class="form-control" @bind="Content.StartsOn" /></div><div class="col-sm-6 cms-field"><label for="cms-end">Visible hasta (opcional)</label><input id="cms-end" type="date" class="form-control" @bind="Content.EndsOn" /></div></div>
+                                <div class="cms-field"><label for="cms-season-button">Texto de enlace</label><input id="cms-season-button" class="form-control" maxlength="40" @bind="Content.ButtonText" @bind:event="oninput" /></div>
+                                <div class="cms-field"><label for="cms-season-link">Destino del enlace</label><input id="cms-season-link" class="form-control" maxlength="500" placeholder="/reservar" @bind="Content.Link" @bind:event="oninput" /></div>
+                            }
+                        </fieldset>
+                    </div>
+                    <div class="col-lg-5">
+                        <div class="cms-editor-preview">
+                            <div class="cms-preview-toolbar"><strong>VISTA PREVIA APROXIMADA</strong><div role="group" aria-label="Tamaño de vista previa"><button type="button" class="@(!_mobile ? "is-active" : "")" aria-pressed="@(!_mobile ? "true" : "false")" @onclick="() => _mobile = false">Escritorio</button><button type="button" class="@(_mobile ? "is-active" : "")" aria-pressed="@(_mobile ? "true" : "false")" @onclick="() => _mobile = true">Móvil</button></div></div>
+                            <SectionPreview Content="Content" SectionKey="@_working.SectionKey" Language="@_language" Mobile="_mobile" />
+                            <p class="cms-preview-note"><i class="ri-information-line" aria-hidden="true"></i>La tipografía y espaciado final se adaptan automáticamente a tu plantilla activa.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer"><span class="cms-editor-save-note">El borrador no cambia el sitio; publicar sí</span><button type="button" class="btn btn-light border" @onclick="OnClose">Cancelar</button><button type="button" class="btn btn-outline-primary" disabled="@(!CanEdit)" @onclick="() => Save(false)">Guardar como borrador</button><button type="button" class="btn btn-primary" disabled="@(!CanEdit)" @onclick="() => Save(true)"><i class="ri-check-line" aria-hidden="true"></i>Guardar y publicar</button></div>
+        </div></div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public SectionBlock Draft { get; set; } = null!;
+    [Parameter] public IReadOnlyList<MediaChoice> Media { get; set; } = [];
+    [Parameter] public string InitialLanguage { get; set; } = "es";
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback<SectionSaveRequest> OnSave { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    private SectionBlock? _working;
+    private string _language = "es";
+    private bool _mobile;
+    private bool _mediaOpen;
+    private bool _customLink;
+    private bool _structureCopied;
+    private IReadOnlyList<string> _issues = [];
+    private SectionTranslation Current => _working!.Translations[_language];
+    private SectionContent Content => Current.Content;
+    private bool IsFaq => SectionCatalog.Kind(_working!.SectionKey).Key == "faq";
+    private static readonly string[] Destinations = ["", "/unidades", "/reservar", "/concierge", "#motor"];
+    private string LinkChoice => _customLink ? "custom" : Content.Link;
+
+    protected override void OnParametersSet()
+    {
+        if (_working?.Id == Draft.Id) return;
+        _working = Draft.Copy();
+        SelectLanguage(InitialLanguage);
+    }
+    private void SelectLanguage(string language)
+    {
+        _language = language;
+        _working!.Translations.TryAdd(language, new() { LanguageCode = language });
+        _customLink = !Destinations.Contains(Content.Link);
+        _issues = [];
+        _structureCopied = false;
+        _mediaOpen = false;
+    }
+    private void CopyStructure()
+    {
+        if (!CanEdit) return;
+        Current.Content = _working!.Translation("es")?.Content.Structure() ?? new();
+        _structureCopied = true;
+        _customLink = !Destinations.Contains(Content.Link);
+    }
+    private void SelectLink(ChangeEventArgs args)
+    {
+        var choice = args.Value?.ToString() ?? "";
+        _customLink = choice == "custom";
+        if (!_customLink) Content.Link = choice;
+    }
+    private void SelectMedia(MediaChoice media) { Content.ImageUrl = media.Url; _mediaOpen = false; }
+    private void ClearImage() { Content.ImageUrl = ""; Content.ImageAlt = ""; }
+    private void MoveItem(int index, int direction)
+    {
+        var target = index + direction;
+        if (target >= 0 && target < Content.Items.Count) (Content.Items[index], Content.Items[target]) = (Content.Items[target], Content.Items[index]);
+    }
+    private async Task Save(bool publish)
+    {
+        if (!CanEdit) return;
+        _issues = SectionRules.Validate(_working!.SectionKey, Content, publish);
+        if (!Content.HasText) _issues = ["Escribe contenido antes de guardar este idioma."];
+        if (_issues.Count > 0) return;
+        Current.IsPublished = publish;
+        await OnSave.InvokeAsync(new(_working.Copy(), _language, publish));
+    }
+    private Task HandleKey(KeyboardEventArgs args) => args.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+}

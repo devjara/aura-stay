@@ -9,8 +9,8 @@
 /// Al construir una vista: cambiar su type de "empty" a "link". El Path ya está
 /// definido, así que no hay que tocar nada más.
 ///
-/// Pendiente del SPEC: el sidebar debe filtrarse por `enabled_modules`
-/// (ver Common/Modules/EnabledModulesGuard). Hoy se muestran todos los módulos.
+/// Es una lista por circuito: <see cref="Restrict"/> poda lo que la sesión no
+/// puede abrir sin afectar a otras sesiones.
 /// </summary>
 public class MenuDataService
 {
@@ -167,19 +167,19 @@ public class MenuDataService
             children: new MainMenuItems[]
             {
                 new MainMenuItems(
-                    type: "empty",
+                    type: "link",
                     title: "Secciones",
-                    path: "/cms/sections",
-                    icon: "ti ti-layout-board"
+                    path: "/modulos/cms/secciones",
+                    icon: "ri-layout-masonry-line"
                 ),
                 new MainMenuItems(
-                    type: "empty",
+                    type: "link",
                     title: "Multimedia",
-                    path: "/cms/media",
-                    icon: "ti ti-photo"
+                    path: "/modulos/cms/medios",
+                    icon: "ri-image-2-line"
                 )
             }
-        ),
+        ) { PropertyModule = AuraStay.Web.Common.Modules.LicensedModules.Cms },
 
         new MainMenuItems(
             type: "sub",
@@ -271,11 +271,30 @@ public class MenuDataService
             title: "Apariencia",
             path: "/configuration/appearance",
             icon: "ti ti-palette"
-        )
+        ),
+        new MainMenuItems(
+            type: "link",
+            title: "Módulos contratados",
+            path: "/admin/modules",
+            icon: "ti ti-puzzle"
+        ) { SuperAdminOnly = true }
     };
 
     public List<MainMenuItems> GetMenuData()
     {
         return MenuData;
+    }
+
+    /// <summary>
+    /// Quita lo que esta sesión no puede abrir: lo reservado a SuperAdmin y los
+    /// módulos que su propiedad no tiene contratados. SuperAdmin lo ve todo.
+    /// </summary>
+    public void Restrict(bool isSuperAdmin, IReadOnlySet<string> enabledModules)
+    {
+        if (isSuperAdmin)
+            return;
+
+        MenuData.RemoveAll(item => item.SuperAdminOnly
+            || item.PropertyModule is { } module && !enabledModules.Contains(module));
     }
 }

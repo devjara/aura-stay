@@ -8,6 +8,7 @@ La implementación y las pruebas son la evidencia del comportamiento actual. Las
 |---|---|---|
 | [Autenticación y sesión](authentication.md) | `Features/Auth` | Implementado; ver límites y dependencias del módulo |
 | [Usuarios, roles y bitácora](users-and-roles.md) | `Features/Admin/Roles` | Implementado; ver límites y dependencias del módulo |
+| [Módulos contratados](contracted-modules.md) | `Features/Admin/Modules` | Implementado: sitio web (CMS) por propiedad, solo SuperAdmin |
 | [Apariencia y Centro de Marca](appearance.md) | `Features/Configuration/Appearance` | Implementado; ver límites y dependencias del módulo |
 | [Dispositivos, placas y tags](devices.md) | `Features/Devices/Registry` | Implementado; ver límites y dependencias del módulo |
 | [Agenda de actividades](event-agenda.md) | `Features/Events/Agenda` | Implementado; ver límites y dependencias del módulo |
@@ -32,7 +33,7 @@ La implementación y las pruebas son la evidencia del comportamiento actual. Las
 | [Reservas de mesa](table-bookings.md) | `Features/Restaurant/TableBookings` | Implementado; ver límites y dependencias del módulo |
 | [Catálogo de servicios del huésped](service-catalog.md) | `Features/Services/Catalog` | Implementado; ver límites y dependencias del módulo |
 | [Atención al huésped, pedidos y portal](guest-care.md) | `Features/Services/GuestCare` | Implementado; ver límites y dependencias del módulo |
-| [CMS y multimedia pendientes](cms.md) | `Features/Cms` | Pendiente de implementación |
+| [CMS · secciones y medios](cms.md) | `Features/Cms` | Implementado sobre SQL Server: borrador y publicado por idioma y biblioteca de imágenes; sitio público pendiente |
 
 ## Reglas comunes
 
@@ -49,6 +50,5 @@ Consultar [Dev, UAT y preparación de CI/CD](../environments.md) para configurac
 ## Límites transversales
 
 - Falta escaneo físico de QR con Android/iPhone, en pantalla y en impresiones térmicas de 58/80 mm.
-- Offline está fuera del alcance actual; el CSV de Reservas no lo sustituye.
-- La placa /guest/agenda espera decisión de destino. CMS todavía no tiene pantalla funcional.
+- La placa /guest/agenda espera decisión de destino. CMS guarda en SQL Server; falta el sitio público que lea lo publicado.
 - No hay emisor de correo configurado. El chat en tiempo real distribuye eventos dentro de un solo proceso.

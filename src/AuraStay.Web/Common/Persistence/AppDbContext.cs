@@ -54,7 +54,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<IcalFeed> IcalFeeds => Set<IcalFeed>();
 
-    public DbSet<CmsSection> CmsSections => Set<CmsSection>();
+    public DbSet<CmsPage> CmsPages => Set<CmsPage>();
+    public DbSet<CmsBlock> CmsBlocks => Set<CmsBlock>();
+    public DbSet<CmsBlockContent> CmsBlockContents => Set<CmsBlockContent>();
+    public DbSet<CmsBlockReference> CmsBlockReferences => Set<CmsBlockReference>();
     public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
 
     public DbSet<ResortActivity> ResortActivities => Set<ResortActivity>();
@@ -136,7 +139,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         b.Entity<ManualBlock>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<Payment>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<IcalFeed>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
-        b.Entity<CmsSection>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<CmsPage>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<CmsBlock>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.Page!.PropertyId == _tenant.PropertyId);
+        b.Entity<CmsBlockContent>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.Block!.Page!.PropertyId == _tenant.PropertyId);
+        b.Entity<CmsBlockReference>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.Content!.Block!.Page!.PropertyId == _tenant.PropertyId);
         b.Entity<MediaAsset>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<ResortActivity>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<PrivateEventInquiry>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);

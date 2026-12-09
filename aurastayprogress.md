@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 8 de diciembre de 2026, apartado 76 · revisión de Claude sobre las correcciones de Codex del 7 y 8 de diciembre (apartado 75 y entradas del 8 en `frontendhandoff.md`).
+**Última sesión:** 8 de diciembre de 2026, apartado 77 · CMS pasos 1 a 5 en `feature/cms-design`: el sitio web como módulo contratado (`/admin/modules`). Antes, apartado 76: revisión de Codex, ya en dev `0.2.0-dev.18`.
 **Último commit en develop:** ver `git log`. `main` es producción y no se toca.
-**Estado al cierre:** correcciones de Codex (7 y 8 de diciembre) y de esta revisión en una sola PR a `develop`. Suite completa: **1633/1633 pruebas**, 0 advertencias. Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
-**Dónde empezar:** apartado 76.5 (qué probar en dev) y luego el 75. El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. El modo offline no tiene pantalla: se rehará con propósito tras un análisis. Para conectar
+**Estado al cierre:** PR #4 fusionada y desplegada en dev. En `feature/cms-design`: commits `7dc23e9` (diseño, paso 1 y limpieza) , `c5cab9c` (paso 2), `f8166bc` (paso 3), `a9708c1` (paso 4) y paso 5. Suite completa: **1651/1651 pruebas**, 0 advertencias (77.11: fuera el selector de imágenes mock). Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
+**Dónde empezar:** apartado 77 (CMS) y, para dev, el 76.5 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. El modo offline no tiene pantalla: se rehará con propósito tras un análisis. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -8177,3 +8177,240 @@ Documentado en `docs/technical/common/ui.md`, `modules/bookings.md`,
   dev) muestra el aviso y guarda con 10.
 - Avisos de 7 s en Reservaciones, Reglas de tarifa y Servicios premium.
 - Cancelación con motivo desde Reservaciones y desde Disponibilidad.
+
+## 77. CMS · paso 1: el sitio web como módulo contratado · Claude · 8 de diciembre de 2026
+
+Rama `feature/cms-design`. Primer paso del plan del CMS acordado con el
+usuario (modelo en `staydatabase.md` §3; decisión: JSON dentro de SQL Server,
+sin MongoDB ni archivos).
+
+### 77.1 Qué cambia
+
+- **El CMS solo existe para quien tiene su web con AuraStay.**
+  `core.PropertyModules('cms')` ya existía y se sembraba desactivada, pero
+  ningún código la leía. Ahora `ModuleAccessHandler` la exige en las políticas
+  `module:cms:*`, además del permiso. Vale también para Admin; SuperAdmin pasa
+  siempre.
+- **Menú:** `MenuDataService.Restrict` quita el CMS si no está contratado y la
+  entrada de SuperAdmin para los demás. Hasta hoy el menú no filtraba nada.
+- **Pantalla nueva `/admin/modules`** («Módulos contratados», solo SuperAdmin):
+  interruptor por propiedad, crea la fila si falta y deja el cambio en la
+  bitácora.
+- Código nuevo en `Common/Modules` (`LicensedModules`, `PropertyModuleCache`) y
+  `Features/Admin/Modules`.
+
+### 77.2 Efecto en dev y UAT
+
+La semilla y las instalaciones dejan `cms` desactivado. Cuando esto llegue a
+dev, el CMS dejará de verse para Admin hasta que SuperAdmin lo active en
+`/admin/modules`. Es lo esperado, no un fallo.
+
+### 77.3 Verificación
+
+Tras el paso 1, **1661/1661**. Nuevas: `ContractedModulesTests`
+(menú, mapeo, SuperAdmin) y `ContractedModulesSqlTests` (handler real contra
+SQL Server, alta de fila, bitácora y rechazo fuera de SuperAdmin). No se
+recorrió en navegador: la app de desarrollo estaba levantada por el usuario y
+no se reinició.
+
+### 77.4 Siguiente
+
+Paso 2 del plan: la migración de `cms.Pages`, `cms.Blocks`,
+`cms.BlockContents`, `cms.BlockReferences` y `cms.MediaAssets` con contenido
+binario, que retira `cms.CmsSections`.
+
+### 77.5 Limpieza pedida por el usuario: offline, datos demo y mocks sin uso
+
+- **Offline fuera.** Se quitaron las menciones de la documentación vigente
+  (`README.md`, `SPEC.md`, `docs/modules/README.md`, `bookings.md`,
+  `reporting.md`, `guestcarechat.md`) y la clase `guest-offline-hint` del
+  portal pasó a `guest-reconnect-hint` (era el aviso de reconexión del chat).
+  La hoja de Operación diaria y el CSV de reservas activas siguen, sin llamarse
+  «offline». Las bitácoras conservan sus menciones como historia.
+  `offline-plan.local.md` (local, sin subir) se borró a petición del usuario.
+- **CMS sin datos de demostración.** Decisión para los pasos 2 a 4: la base no
+  siembra secciones ni imágenes de ejemplo; al conectar el CMS a EF se retiran
+  `SectionMockService` y los SVG `cms-*.svg`. Las pruebas, con los pocos datos
+  que cada una necesita.
+- **Mocks retirados** por no tener ningún uso en la aplicación:
+  `CashShiftMockService` (la pantalla usa `CashShiftService`/`CashShiftStore`)
+  y `GuestCareMockService` con `GuestCareCatalog.LegacyBuildAsync`. Con ellos
+  salen `CashShiftTests`, `GuestCareTests`, `Support/SeedMenuCatalog` y dos
+  pruebas de `GuestCareChatTests`: probaban el mock, no el código real. Los
+  demás `*MockService` siguen porque `DatabaseSeeder` los usa como fuente de
+  la semilla.
+- **Hueco cubierto:** rotar el PIN, su caducidad a la hora de salida, la
+  revocación al hacer check-out y el bloqueo por intentos solo estaban probados
+  contra el mock (el bloqueo, en ninguna parte). Ahora los prueba
+  `GuestPortalPinSqlTests` contra SQL Server con el código real: 4 pruebas,
+  una estancia cada una.
+
+Suite: **1626/1626**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.
+
+### 77.6 Paso 2: migración `CmsContentModel`
+
+Commit previo `7dc23e9` con el diseño, el paso 1 y la limpieza.
+
+- **Tablas nuevas:** `cms.Pages`, `cms.Blocks`, `cms.BlockContents` (borrador y
+  publicado en JSON, `SchemaVersion`, `RowVersion`) y `cms.BlockReferences`,
+  según `staydatabase.md` §3.
+- **`cms.MediaAssets` pasa a guardar la imagen:** sale `Url`/`MimeType`, entra
+  `Content` (`varbinary`), `ContentType` (png, jpeg o webp, sin SVG), tamaño
+  hasta 4 MB, ancho y alto.
+- **Sale `cms.CmsSections`**, que nunca se escribió.
+- Antes de generarla se comprobó que `AuraStay` y `AuraStay_UAT` tienen 0
+  filas en `CmsSections` y `MediaAssets`, así que la migración no pierde nada ni
+  choca con las restricciones nuevas.
+- **Filtro por propiedad también en los hijos**, a través de su página. EF
+  avisaba (10622) y, sin él, una consulta directa a `CmsBlockContents` vería
+  otra propiedad.
+- **Sin datos de ejemplo:** la semilla no crea páginas ni imágenes.
+  `CmsContentModelSqlTests`, 5 pruebas con una página y un bloque cada una.
+- La migración se generó con `--configuration Release` porque la app de dev
+  tenía bloqueado `bin/Debug`. La pantalla del CMS sigue en memoria hasta el paso 4.
+
+Suite: **1631/1631**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.
+
+**Siguiente (paso 3):** separar `SectionContent` en records por tipo de bloque
+con versión; luego el paso 4 conecta el servicio a estas tablas y retira
+`SectionMockService` y los SVG de ejemplo.
+
+### 77.7 Paso 3: un record por tipo de bloque, con versión
+
+- `Features/Cms/Blocks/`: cinco records V1 para los ocho tipos (`VisualBlockV1`
+  para `hero` y `cta`, `TextBlockV1`, `CardsBlockV1` para las tres variantes de
+  tarjetas, `FaqBlockV1`, `AnnouncementBlockV1`). Cada uno guarda solo sus
+  campos, las imágenes por id de la biblioteca y ningún precio.
+- `BlockTypes.All` (clave, record y versión) y `BlockCodec`, que escribe y lee
+  el JSON con lectura estricta y rechaza versiones desconocidas.
+- `SectionContentMapping` traduce entre el editor y los records: la pantalla
+  del usuario no cambió.
+- **Corrección del paso 2:** `cms.Blocks` no tenía dónde guardar el nombre del
+  bloque que enseña el editor. Como la migración no estaba subida ni aplicada
+  en dev ni UAT, se regeneró `CmsContentModel` con `Name nvarchar(80)`.
+- `BlockCodecTests`: 10 casos, sin base, un contenido por forma.
+- `offline-plan.local.md` se borró a petición del usuario.
+
+Suite: **1641/1641**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.
+
+**Siguiente (paso 4):** servicio del CMS sobre EF con borrador y publicado,
+`BlockReferences` al guardar y publicar, y retirada de `SectionMockService`
+y de los SVG de ejemplo.
+
+### 77.8 Paso 4: el CMS escribe en SQL Server
+
+- **`CmsSectionService`** (*scoped*, un contexto por operación) sustituye a
+  `SectionMockService`, con el mismo contrato para que la pantalla cambiara de
+  fuente sin cambiar de modelo.
+- **Borrador y publicado.** «Guardar como borrador» solo escribe `DraftJson`;
+  publicar copia a `PublishedJson`. El interruptor *Visible* publica el
+  borrador actual o retira el idioma sin borrarlo. En el editor, el interruptor
+  «Publicada» (que no hacía nada) pasó a ser una etiqueta de estado.
+- **Concurrencia.** El `RowVersion` viaja con el idioma; si otro guardó en
+  medio, el segundo recibe un aviso en vez de pisarlo.
+- **Imágenes** solo de `cms.MediaAssets` de la propiedad, servidas en
+  `/cms/media/{id}` sin sesión. `BlockReferences` guarda las del borrador y las
+  de lo publicado. La comprobación salió de `SectionRules` y pasó al servicio.
+- **Sin datos de ejemplo:** salen `SectionMockService`, sus 13 pruebas y los
+  cinco SVG `cms-*.svg`. La pantalla tiene estado vacío propio («Tu sitio aún no
+  tiene secciones») y, sin propiedad en la sesión, un aviso y modo lectura.
+- **JSON con tildes legibles:** el codificador por defecto escribía `\u00ED`.
+- **Pruebas:** `CmsSectionServiceSqlTests` (6, contra SQL Server, limpian el
+  contenido de la propiedad) y `SectionRulesTests` (las dos del mock que
+  probaban reglas reales).
+- No se recorrió en navegador: la app de dev sigue con el binario anterior.
+
+Suite: **1636/1636**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.
+
+**Siguiente (paso 5):** subir, ver y borrar imágenes en la biblioteca, con
+validación por firma, tamaño y dimensiones, y sin borrar las que usa un bloque.
+
+### 77.9 Paso 5: biblioteca de imágenes
+
+- **`CmsMediaService`**: subir, listar con su uso y borrar. El tipo sale de la
+  firma del archivo y las medidas de la cabecera (`ImageHeader`, sin librería
+  nueva). PNG, JPEG o WebP, hasta 4 MB y 8000 px por lado; SVG no.
+- **Borrar solo lo que no se usa**, ni en borrador ni publicado
+  (`cms.BlockReferences`); el aviso dice en qué secciones está.
+- **`/modulos/cms/medios`** sube, muestra dónde se usa cada imagen y borra con
+  confirmación. Sin propiedad o sin permiso, solo lectura.
+- **Pruebas:** `CmsMediaServiceSqlTests` (4) e `ImageHeaderTests` (6).
+- No se recorrió en navegador: la app de dev sigue con el binario anterior.
+
+Suite: **1646/1646**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.
+
+**Siguiente:** PR de `feature/cms-design` a `develop`. Después del despliegue el
+CMS empieza vacío y solo aparece en propiedades con el sitio web activado en
+`/admin/modules`. Queda el sitio público que lea lo publicado.
+
+### 77.10 Todas las imágenes a Cloudinary
+
+Decisión del usuario, con la PR #5 ya abierta: «para todo el tema de las
+imágenes vamos a utilizar Cloudinary». Se hizo dentro de la misma PR, con sus
+tres respuestas: todo (CMS, marca y objetos perdidos), las fotos de objetos
+perdidos **privadas** con enlace que caduca, y lo que ya existe se sube al migrar.
+
+- **`Common/Images`**: `IImageStore` y `CloudinaryImageStore` (SDK
+  `CloudinaryDotNet` 1.29.3). En la base solo queda `PublicId` y `Version`.
+- **Migración `ImagesToCloudinary`:** quita `cms.MediaAssets.Content` (la tabla
+  no se ha desplegado nunca) y deja opcionales `core.PropertyLogos.Content` y
+  `ops.LostItemPhotos.Data`, con un CHECK que exige bytes o referencia.
+- **`ImageBackfillService`** sube al arrancar los logos y fotos que siguen en
+  la base y les borra los bytes. Mientras tanto, las rutas los sirven desde la
+  base. Las columnas se borrarán en otra migración cuando estén vacías en todas partes.
+- **Rutas estables:** `/cms/media/{id}` y `/branding/…` redirigen a Cloudinary;
+  `/luggage/lost-property/photo/{objeto}` exige ver objetos perdidos y redirige
+  a un enlace privado de diez minutos. Se usa `private` y no `authenticated`
+  porque solo `private` caduca sin plan de pago.
+- **El QR** descarga el logo de Cloudinary, porque lo mete dentro de la imagen.
+- **Configuración:** `Cloudinary:Url` como secreto. En local, secretos de usuario
+  (se añadió `UserSecretsId`); en dev y UAT, `DEV_CLOUDINARY_URL` y
+  `UAT_CLOUDINARY_URL` en GitHub. Producción (IIS), a mano, como la conexión.
+- **Fuera** `LostPropertyRules.EncodePhoto`, que ya no usaba nadie.
+- **Pruebas** con `FakeImageStore`: `LostPropertyPhotoSqlTests` (2), y
+  `BrandingSqlTests` y `CmsMediaServiceSqlTests` ampliadas.
+- **Sin probar contra Cloudinary real:** no hay credenciales en esta máquina.
+
+Suite: **1651/1651**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.
+
+### 77.11 Fuera el selector de imágenes mock de objetos perdidos
+
+- Pedido del usuario: el editor de objetos perdidos ofrecía tres «imágenes
+  mock» que ahora se subirían a Cloudinary con cada elección. Sale el selector
+  y sus estilos `.lost-photo-choice`.
+- Las tres ilustraciones siguen en `PropertyOptions.Photos` porque `--seed` las
+  usa para sus hallazgos de ejemplo; `ImageBackfillService` las sube al arrancar.
+- `frontendhandoff.md`: entrada nueva «CMS conectado e imágenes en Cloudinary»,
+  con los cambios de contrato de la pantalla y las reglas para la próxima
+  entrega (ninguna imagen guardada como `data:`, no construir URL de Cloudinary
+  en la pantalla, los tres estados de `Photo`).
+
+Suite: **1651/1651**, 0 advertencias. Las comprobaciones de `CLAUDE.md`, sin resultados.
+
+### 77.12 Pendiente para el 9 de diciembre de 2026
+
+La PR #5 queda abierta, **sin fusionar**, a la espera de las credenciales de
+Cloudinary, que el usuario dará el 9 de diciembre. En orden:
+
+1. **Credenciales.** Formato `cloudinary://<api_key>:<api_secret>@<cloud_name>`:
+   - local: `dotnet user-secrets set "Cloudinary:Url" "…" --project src/AuraStay.Web`;
+   - GitHub: secretos `DEV_CLOUDINARY_URL` y `UAT_CLOUDINARY_URL`;
+   - producción (IIS): `Cloudinary__Url` y `Cloudinary__Folder` en el grupo de aplicaciones.
+2. **Probar contra Cloudinary real**, con la app levantada sobre la rama:
+   - biblioteca del CMS: subir, ver en el editor y en `/cms/media/{id}`, y
+     borrar (y que desaparezca de Cloudinary);
+   - marca: logos, monocromo y portada; el QR con el logo dentro;
+   - objetos perdidos: foto nueva, cambiarla y quitarla; comprobar que el
+     enlace privado deja de abrir pasados diez minutos;
+   - `ImageBackfillService`: que suba los logos y fotos que ya había en las
+     bases locales y deje `Content`/`Data` en `NULL`.
+3. **Recorrido en navegador** de secciones (borrador, publicar, conflicto entre
+   dos pestañas), biblioteca, Apariencia y objetos perdidos.
+4. **Fusionar la PR #5** (squash) y, ya desplegada, activar el sitio web en
+   `/admin/modules` para la propiedad que lo use.
+
+Más adelante, fuera de esta PR:
+
+- una migración que borre `core.PropertyLogos.Content` y
+  `ops.LostItemPhotos.Data` cuando estén vacías en todos los ambientes;
+- el sitio público que lee lo publicado.

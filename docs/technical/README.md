@@ -15,7 +15,9 @@ Cada documento sigue el mismo orden: **Código** y después **Pruebas**. Dentro 
 | [Components y layout](app/components.md) | `Components/`, layout, menú y `_Imports` de `Features` |
 | [Services transversales](app/services.md) | `Services/` |
 | [Common/Domain](common/domain.md) | Enumeraciones y reglas del dominio |
+| [Common/Images](common/images.md) | Imágenes en Cloudinary, sus rutas y la subida de las que seguían en la base |
 | [Common/Input](common/input.md) | Saneado de entradas y teléfonos |
+| [Common/Modules](common/modules.md) | Módulos contratados por propiedad y su caché |
 | [Common/Persistence](common/persistence.md) | `AppDbContext`, entidades, configuraciones, interceptores, semilla e instalación |
 | [Common/Security](common/security.md) | Permisos, sesión y políticas |
 | [Common/Ui](common/ui.md) | Formularios, diálogos, paginación, pestañas y acciones |
@@ -30,6 +32,7 @@ Cada uno tiene el mismo nombre que su [referencia funcional](../modules/README.m
 |---|---|---|
 | Autenticación y sesión | [authentication](modules/authentication.md) | [→](../modules/authentication.md) |
 | Usuarios, roles y bitácora | [users-and-roles](modules/users-and-roles.md) | [→](../modules/users-and-roles.md) |
+| Módulos contratados | [contracted-modules](modules/contracted-modules.md) | [→](../modules/contracted-modules.md) |
 | Apariencia y Centro de Marca | [appearance](modules/appearance.md) | [→](../modules/appearance.md) |
 | Dispositivos, placas y tags | [devices](modules/devices.md) | [→](../modules/devices.md) |
 | Agenda de actividades | [event-agenda](modules/event-agenda.md) | [→](../modules/event-agenda.md) |
@@ -55,7 +58,7 @@ Cada uno tiene el mismo nombre que su [referencia funcional](../modules/README.m
 | Catálogo de servicios | [service-catalog](modules/service-catalog.md) | [→](../modules/service-catalog.md) |
 | Atención al huésped | [guest-care](modules/guest-care.md) | [→](../modules/guest-care.md) |
 
-CMS no tiene notas técnicas porque todavía no tiene código.
+CMS cuenta con [notas del editor de secciones en memoria](modules/cms.md); su integración con SQL y el sitio público sigue pendiente.
 
 ## Al escribir código nuevo
 

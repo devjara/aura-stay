@@ -1,50 +1,88 @@
-# CMS y multimedia pendientes
+# CMS · secciones del sitio web
 
-Reserva de estructura para gestionar secciones y medios de las futuras pieles públicas. Todavía no hay una pantalla operativa en este slice.
+Editor estructurado de textos, imágenes, tarjetas, preguntas frecuentes y avisos
+por idioma, guardado en SQL Server (`staydatabase.md` §3). Cada idioma tiene un
+**borrador** y una **versión publicada**: guardar el borrador no cambia el sitio,
+publicar sí. Empieza vacío en cada propiedad, sin contenido de ejemplo.
+
+El sitio público que lee lo publicado todavía no existe: hoy el CMS prepara el
+contenido.
 
 ## Rutas y acceso
 
-| Ruta | Página |
+| Ruta | Alcance |
 |---|---|
-| Sin ruta operativa | Estructura pendiente |
+| `/modulos/cms/secciones` | Tabla, filtros, edición, orden y publicación |
+| `/cms/sections` | Alias compatible del enlace anterior |
+| `/modulos/cms/medios` | Imágenes de la biblioteca de la propiedad |
+| `/cms/media` | Alias de la biblioteca |
+| `/cms/media/{id}` | La imagen en sí, sin sesión, para el sitio público |
 
-No hay política de página operativa en este slice.
+Consultar exige `module:cms:view`. Crear, editar, duplicar, eliminar, publicar y
+reordenar exigen CMS · editar. La portada `home · hero` no puede eliminarse.
 
-## Datos y reglas funcionales
+Además, la propiedad debe tener contratado el sitio web: sin él, el CMS no
+aparece en el menú y sus rutas quedan denegadas incluso para Admin. Lo activa
+SuperAdmin en [Módulos contratados](contracted-modules.md).
 
-El modelo contempla cms.CmsSections y cms.MediaAssets; Features/Cms solo contiene .gitkeep.
+Hace falta una propiedad en la sesión. SuperAdmin, que no la tiene, ve el aviso
+«Entra con un usuario de la propiedad para editar su sitio web» y no puede escribir.
 
-No confundir el Centro de Marca o el PDF de la carta con un CMS terminado. No hay pruebas funcionales específicas de este slice.
+## Indicadores
 
-## Casos de uso
+Secciones con algún idioma publicado, secciones sin publicar, cobertura ES y EN y
+la última actualización con quién la hizo. Cobertura significa borrador completo
+según el tipo de bloque, publicado o no: un borrador incompleto no la eleva.
 
-Los siguientes casos describen el comportamiento y sirven como lista de aceptación en ambos ambientes; no afirman que cada recorrido se haya ejecutado en esta sesión.
+## Edición y publicación
 
-| Caso | Acción | Resultado esperado |
-|---|---|---|
-| 1 | Consultar el alcance actual | Se identifica como pendiente, sin prometer edición o publicación funcional. |
-| 2 | Revisar el modelo | Se encuentran entidades y configuraciones, que por sí solas no implementan un flujo de usuario. |
+La tabla filtra nombre, titular o clave, página, idioma y estado. Los movimientos
+se aplican al orden completo de la página, aunque haya filtros activos, y se
+comparten entre idiomas. Duplicar crea una clave única (`offers_2`) y deja todos
+los idiomas como borrador sin publicar. Eliminar exige confirmar y quita la
+sección con todos sus idiomas, también del sitio.
 
-## Preparación y validación por ambiente
+El editor abre el borrador del idioma elegido e indica si ese idioma está
+publicado. **Guardar como borrador** solo cambia el borrador: si el idioma ya
+estaba publicado, el sitio sigue mostrando la versión anterior hasta publicar.
+**Guardar y publicar** guarda y publica a la vez. El interruptor *Visible* de la
+tabla publica el borrador actual o retira el idioma del sitio sin borrarlo.
 
-| Ambiente | Datos y recorrido |
-|---|---|
-| Dev — Development | No hay recorrido funcional de pantalla para este módulo. |
-| UAT | No incluirlo como criterio de aceptación de una función implementada ni como comprobación HTTP de una ruta inexistente. |
+Si otra persona guardó la misma sección mientras la editabas, tu guardado se
+rechaza con un aviso en lugar de borrar sus cambios.
 
-La misma implementación corre en ambos ambientes. Usar identificadores y cuentas de su propia base; no copiar cookies, PIN o secretos entre ambientes. Tras una escritura admitida, recargar y abrir otra sesión para comprobar persistencia. Comprobar consulta sin edición cuando aplique. Para configuración, arranque y entrega, consultar [la guía de ambientes](../environments.md).
+Copiar estructura desde ES prepara imágenes, enlaces e ítems con textos vacíos
+para traducir; no traduce. Nueva sección impide duplicados de página, clave e
+idioma; si el bloque existe y falta el idioma, abre ese idioma. Un bloque nuevo
+no se guarda hasta tener contenido, así que cancelar no deja filas vacías.
 
-## Pruebas automatizadas relacionadas
+Portada y CTA ofrecen botón, destino, imagen y texto alternativo; beneficios,
+destacados y ofertas ofrecen tarjetas; FAQ permite preguntas, respuestas y
+orden; el banner ofrece vigencia opcional y enlace. No hay HTML, CSS ni JSON
+editables. Los textos se muestran escapados y solo se aceptan imágenes de la
+biblioteca de la propiedad y enlaces internos, anclas o URL http/https.
 
-Sin suite funcional específica del módulo.
+La vista previa aproxima la estructura de la plantilla, con modos escritorio y
+móvil.
 
-La suite completa se ejecuta con `dotnet test tests/AuraStay.Tests/AuraStay.Tests.csproj --no-restore` después de restaurar dependencias. Las pruebas SQL usan una base temporal y requieren SQL Server; no usan la base de UAT. El último resultado registrado es **1543 aprobadas, 0 fallos y 0 omitidas** (6 de diciembre de 2026, código de v0.1.0).
+## Biblioteca de medios
 
-## Referencias de implementación
+Sube imágenes PNG, JPEG o WebP de hasta 4 MB y 8000 px por lado a Cloudinary
+(ver [Common/Images](../technical/common/images.md)). El tipo se reconoce por el contenido del archivo, no por
+su extensión; SVG no se admite. Cada imagen dice en qué secciones se usa, en
+borrador o publicadas, y solo se puede borrar cuando no la usa ninguna.
+Subir y borrar exige CMS · editar.
 
-- Slice: [src/AuraStay.Web/Features/Cms](../../src/AuraStay.Web/Features/Cms)
-- Entidades y configuraciones: `Common/Persistence`; no hay un servicio funcional de CMS registrado para una pantalla.
-- [Modelo relacional](../../staydatabase.md)
-- [Historial de integración](../../frontendhandoff.md)
+## Pruebas
+
+- `tests/AuraStay.Tests/Cms/CmsSectionServiceSqlTests.cs`: borrador y publicado,
+  conflicto entre editores, imágenes y referencias, protección y orden, copias,
+  sin propiedad o sin permiso.
+- `CmsMediaServiceSqlTests` e `ImageHeaderTests`: subida, rechazos, uso y
+  borrado de imágenes.
+- `CmsContentModelSqlTests`, `BlockCodecTests` y `SectionRulesTests`: esquema,
+  tipos de bloque y reglas del contenido.
+
+Ver [notas técnicas](../technical/modules/cms.md).
 
 [Volver al índice](README.md)

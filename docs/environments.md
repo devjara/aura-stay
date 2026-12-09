@@ -25,6 +25,8 @@ La funcionalidad y las migraciones son las mismas. Los datos, cuentas, archivos 
 
 La conexión se lee de `ConnectionStrings:AuraStay`. En una instalación automatizada puede suministrarse con `ConnectionStrings__AuraStay` desde la configuración privada del ambiente. No incrustar secretos en el YAML ni copiarlos desde dev. Los archivos actuales contienen configuración de la instalación local; el pipeline deberá resolver la conexión del destino.
 
+Las imágenes van a Cloudinary con `Cloudinary:Url` (`cloudinary://clave:secreto@nube`), que también es un secreto: en local, secretos de usuario; en dev y UAT, los secretos de GitHub `DEV_CLOUDINARY_URL` y `UAT_CLOUDINARY_URL`, que el despliegue pasa al servicio junto con la carpeta `aurastay/<ambiente>`. Ver [Common/Images](technical/common/images.md).
+
 ## Arranque local
 
 Con .NET 10 SDK y SQL Server accesible:

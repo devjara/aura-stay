@@ -1,0 +1,140 @@
+@page "/modulos/cms/medios"
+@page "/cms/media"
+@attribute [Authorize(Policy = "module:cms:view")]
+@implements IDisposable
+@inject CmsMediaService Library
+@inject AuthenticationStateProvider Authentication
+@inject IAuthorizationService Authorization
+
+<PageTitle>Biblioteca de medios · AuraStay</PageTitle>
+<div class="cms-sections">
+    <div class="cms-page-heading mb-4">
+        <div><span class="cms-eyebrow">CMS · BIBLIOTECA</span><h1 class="page-title">Biblioteca de medios</h1><p>Las imágenes que puedes usar en las secciones de tu sitio web.</p></div>
+        <div class="cms-heading-buttons">
+            <a class="btn btn-light border" href="/modulos/cms/secciones"><i class="ri-arrow-left-line" aria-hidden="true"></i>Volver a Secciones</a>
+            @if (_canEdit)
+            {
+                <label class="btn btn-primary mb-0 @(_busy ? "disabled" : "")" for="cms-media-upload"><i class="@(_busy ? "spinner-border spinner-border-sm" : "ri-upload-2-line")" aria-hidden="true"></i>Subir imagen</label>
+                <InputFile id="cms-media-upload" class="visually-hidden" accept="image/png,image/jpeg,image/webp" OnChange="UploadAsync" disabled="@_busy" />
+            }
+        </div>
+    </div>
+
+    @if (!Library.HasProperty)
+    {
+        <div class="cms-demo-note"><span><i class="ri-building-line" aria-hidden="true"></i>Sin propiedad</span><p>@CmsMediaService.NoPropertyMessage</p></div>
+    }
+
+    @if (_banner is { } banner)
+    {
+        <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
+            <i class="@banner.Icon me-2" aria-hidden="true"></i>@banner.Message
+            <button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _banner = null"></button>
+        </div>
+    }
+
+    <div class="card custom-card"><div class="card-body">
+        <p class="text-muted fs-12">PNG, JPG o WebP · hasta 4 MB y @CmsMediaService.MaxSide px por lado. Una imagen que usa alguna sección no se puede borrar.</p>
+        @if (_items is null)
+        {
+            <div class="cms-empty" role="status"><span class="spinner-border text-primary"></span><p>Cargando imágenes…</p></div>
+        }
+        else if (_items.Count == 0)
+        {
+            <div class="cms-empty"><span class="cms-empty-icon"><i class="ri-image-2-line" aria-hidden="true"></i></span><h2>Aún no hay imágenes</h2><p>@(_canEdit ? "Sube la primera para usarla en tus secciones." : "Cuando alguien suba imágenes, aparecerán aquí.")</p></div>
+        }
+        else
+        {
+            <div class="cms-media-library">
+                @foreach (var item in _items)
+                {
+                    <figure @key="item.Media.Id">
+                        <img src="@item.Media.Url" alt="" loading="lazy" />
+                        <figcaption>
+                            <strong>@item.Media.Name</strong><span>@item.Media.Size</span>
+                            <span class="fs-11 text-muted">@(item.UsedIn.Count == 0 ? "Sin usar" : $"Se usa en {string.Join(", ", item.UsedIn)}")</span>
+                            @if (_canEdit)
+                            {
+                                @if (_confirming == item.Media.Id)
+                                {
+                                    <span class="d-flex gap-1 mt-1"><button type="button" class="btn btn-sm btn-danger" disabled="@_busy" @onclick="() => DeleteAsync(item.Media.Id)">Borrar</button><button type="button" class="btn btn-sm btn-light border" @onclick="() => _confirming = null">Cancelar</button></span>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-sm btn-link text-danger p-0 mt-1 align-self-start" disabled="@(_busy || item.UsedIn.Count > 0)" title="@(item.UsedIn.Count > 0 ? "Quítala de sus secciones antes de borrarla" : "Borrar imagen")" aria-label="@($"Borrar {item.Media.Name}")" @onclick="() => _confirming = item.Media.Id"><i class="ri-delete-bin-line" aria-hidden="true"></i> Borrar</button>
+                                }
+                            }
+                        </figcaption>
+                    </figure>
+                }
+            </div>
+        }
+    </div></div>
+</div>
+
+@code {
+    private IReadOnlyList<MediaItem>? _items;
+    private bool _canEdit;
+    private bool _busy;
+    private Guid? _confirming;
+    private AuraStay.Web.Common.Ui.TimedNotice<Banner>? _notice;
+    private AuraStay.Web.Common.Ui.TimedNotice<Banner> Notice => _notice ??= new(InvokeAsync, StateHasChanged);
+    private Banner? _banner { get => _notice?.Current; set => Notice.Show(value); }
+
+    private sealed record Banner(string Message, string Kind, string Icon);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await Authentication.GetAuthenticationStateAsync();
+        _canEdit = Library.HasProperty && (await Authorization.AuthorizeAsync(state.User, ModuleAccess.Policy(ModuleAccess.Cms, AccessLevel.Edit))).Succeeded;
+        _items = await Library.ListAsync();
+    }
+
+    private async Task UploadAsync(InputFileChangeEventArgs args)
+    {
+        if (!_canEdit || _busy) return;
+        _busy = true;
+        try
+        {
+            if (args.File.Size > CmsMediaService.MaxBytes)
+            {
+                Show(new(false, "La imagen pesa más de 4 MB. Redúcela antes de subirla."));
+                return;
+            }
+            await using var stream = args.File.OpenReadStream(CmsMediaService.MaxBytes + 1);
+            Show(await Library.UploadAsync(args.File.Name, stream));
+            _items = await Library.ListAsync();
+        }
+        catch (IOException)
+        {
+            Show(new(false, "No se pudo leer el archivo. Vuelve a intentarlo."));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeleteAsync(Guid id)
+    {
+        if (!_canEdit || _busy) return;
+        _busy = true;
+        try
+        {
+            Show(await Library.DeleteAsync(id));
+            _confirming = null;
+            _items = await Library.ListAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Show(MediaResult result) =>
+        _banner = result.Ok
+            ? new Banner(result.Message, "success", "ri-checkbox-circle-line")
+            : new Banner(result.Message, "warning", "ri-error-warning-line");
+
+    public void Dispose() => _notice?.Dispose();
+}

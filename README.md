@@ -71,10 +71,8 @@ pasaron juntas: la agenda de mesas lee los restaurantes de la misma tabla que la
 > `AvailabilityMockService`, `RateRuleMockService` y `LuggageMockService` ya no están en el
 > contenedor: solo son la **fuente de la semilla**. `DatabaseSeeder` los construye con `new` y
 > traduce sus datos a filas, así que lo que devuelve un `SELECT` es exactamente lo que la vista
-> pintaba antes de migrar. `GuestCareMockService` solo lo usan las pruebas. La pantalla de
-> modo offline (`/configuration/offline`) se retiró con su simulación: el modo offline se
-> rehará con propósito tras un análisis (`offline-plan.local.md`). De ella quedó el **padrón de
-> reservas activas en CSV**, ahora botón de Reservas (`ActiveBookingsExport`).
+> pintaba antes de migrar. Reservas exporta el **padrón de reservas activas en CSV**
+> (`ActiveBookingsExport`).
 
 ---
 
@@ -671,7 +669,7 @@ formas (`core.PropertyLogos`), desde Configuración › Apariencia
 - Las imágenes: PNG, JPEG o WebP por firma, **sin SVG**.
   - Los logos (`wide`, `square`, y `monochrome` solo en PNG), hasta 1 MB; la
     portada (`cover`), hasta 4 MB.
-  - Se sirven sin sesión en `/branding/{propiedad}/logo/{forma}?v={subida}`,
+  - Viven en Cloudinary; `/branding/{propiedad}/logo/{forma}?v={subida}` redirige sin sesión,
     con caché pública de un día.
 - **Los QR, de una sola pieza:** `BrandQr` (puro) y `BrandQrService`, sobre
   QRCoder, en SVG.

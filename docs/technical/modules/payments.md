@@ -540,7 +540,7 @@ En `private async Task SubmitAsync()`:
 #### `CashCutRules`
 
 
-`Validate` y `Reconcile` nacieron en `CashShiftMockService`; se mudaron aquí sin cambiar su comportamiento para que el servidor y la vista previa juzguen un corte con la misma vara.
+`Validate` y `Reconcile` los usan el servidor y la vista previa de la pantalla, para que los dos juzguen un corte con la misma vara.
 
 Lo que el servidor añade y la vista no puede: el esperado lo recalcula él con lo que hay en la base, y las identidades se buscan en el personal real de la propiedad, no en una lista que mande el navegador.
 
@@ -559,32 +559,17 @@ Solo la sesión está comprobada. Si contó otra persona, el ticket lo dice: un 
 
 Lo llaman los cuatro sitios que escriben en `core.Payments` desde recepción: el alta de reserva con anticipo, Pagos (cobro y reembolso) y la entrega de un pedido cobrado. Las pasarelas no se sellan: llegan solas y el corte las cuenta por la ventana del turno.
 
-### [`Features/Hospitality/Payments/Services/CashShiftMockService.cs`](../../../src/AuraStay.Web/Features/Hospitality/Payments/Services/CashShiftMockService.cs)
-
-#### `CashShiftMockService.SaveAsync()`
-
-En `if (_history.FirstOrDefault(x => x.CommandId == draft.CommandId) is { } previous) return Task.FromResult(pr...`:
-
-El mismo comando devuelve la misma instantánea, incluso después de cerrar el turno.
-
-#### `CashShiftMockService.Reconcile()`
-
-
-Las reglas viven en `CashCutRules`, que es lo que usa el servidor. Estos
-dos alias quedan para que la vista previa no cambie mientras la pantalla
-no se conecte a `CashShiftService`.
-
 ### [`Features/Hospitality/Payments/Services/CashShiftService.cs`](../../../src/AuraStay.Web/Features/Hospitality/Payments/Services/CashShiftService.cs)
 
 #### `CashShiftService`
 
 
-**Lo que la pantalla tiene que cambiar para conectarse**, frente a `CashShiftMockService`:
+**El contrato con la pantalla:**
 
 - `GetSnapshotAsync()` ya no recibe la tarjeta de sesión: la construye el servidor (`SessionStaff`).
 - `Active` puede venir `null`: no hay turno abierto y la pantalla tiene que ofrecer `OpenAsync`, con el fondo de `SuggestedOpeningFloatAsync`.
-- Las salidas de efectivo se registran con `RegisterOutflowAsync`; antes eran de muestra.
-- `Staff` es el personal activo de la propiedad. Los ids son `Guid` en texto, no «ana» o «carlos».
+- Las salidas de efectivo se registran con `RegisterOutflowAsync`.
+- `Staff` es el personal activo de la propiedad, con ids `Guid` en texto.
 
 Ver: `Pagos y cortes`. Abrir, registrar salidas y cortar: `Pagos y cortes · editar`, el mismo permiso que cobrar.
 
@@ -605,7 +590,7 @@ Ver: `Pagos y cortes`. Abrir, registrar salidas y cortar: `Pagos y cortes · edi
 #### `CashShiftStore`
 
 
-**Sustituye a `CashShiftMockService`** con el mismo contrato de `CashShiftViews.cs`, para que la pantalla cambie de fuente sin cambiar de modelo. Lo único que la vista previa no tenía es abrir turno y registrar una salida: allí el turno ya venía abierto y las salidas eran de muestra.
+**Implementa el contrato de `CashShiftViews.cs`.** Abre turno, registra salidas y corta.
 
 **De dónde sale el esperado.** Efectivo, transferencia y terminal: los movimientos de `core.Payments` sellados con el turno. Stripe y Mercado Pago: los de la ventana del turno, porque nadie los teclea. Salidas: las de `ops.CashOutflows` y las compras de Insumos pagadas en efectivo de `ops.SupplyMovements`, leídas de su fila y nunca copiadas.
 
@@ -863,14 +848,6 @@ El corte habría congelado un esperado sin esa salida. El `RowVersion` del turno
 No hay directorio de personal con PIN contra el que verificar. Un ticket que dijera «contó Gerencia» como hecho comprobado mentiría.
 
 #### `CashShiftStoreSqlTests.Store()`
-
-### [`tests/Payments/CashShiftTests.cs`](../../../tests/AuraStay.Tests/Payments/CashShiftTests.cs)
-
-#### `CashShiftTests.ReadyAsync()`
-
-En `draft.Denominations.Single(x => x.Value == 1000).Quantity = 2;`:
-
-4150: el fondo más cobros, menos reembolsos y las dos salidas.
 
 ### [`tests/Payments/PaymentFilterTests.cs`](../../../tests/AuraStay.Tests/Payments/PaymentFilterTests.cs)
 

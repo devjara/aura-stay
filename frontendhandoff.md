@@ -1,5 +1,14 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
+> **CMS conectado e imágenes en Cloudinary · Claude · 8 de diciembre de 2026:**
+> el CMS guarda en SQL Server, la biblioteca sube imágenes reales y todas las
+> imágenes (CMS, marca y objetos perdidos) viven en Cloudinary. Salió el selector
+> «Imágenes mock» de objetos perdidos. Reglas nuevas para la pantalla, al final.
+
+> **CMS · Codex · 8 de diciembre de 2026:** implementada la vista de Secciones
+> con editor bilingüe y catálogo local de medios. Ver «CMS: Secciones V1» al final.
+> Funcionaba en memoria; **superado por la entrada de Claude de arriba**.
+
 > **Último cierre de Codex · 7 de diciembre de 2026:** ver «Cierre y relevo para
 > el 8 de diciembre de 2026» al final y el apartado 75 de `aurastayprogress.md`.
 > Cambios locales sin commit ni despliegue; pruebas por módulo aprobadas.
@@ -4021,3 +4030,110 @@ WhatsApp, limpieza, teclado, descarte y temas claro/oscuro. Sin guardar el formu
 UAT original no se reinició; la copia temporal se detuvo al terminar.
 Evidencia: `%TEMP%/aurastay-property-live.cjs` y
 `aurastay-property-live-{1440,390,dark}.png`. Cotizaciones persistidas siguen pendientes.
+
+## CMS: Secciones V1 · Codex · 8 de diciembre de 2026
+
+Nueva ruta `/modulos/cms/secciones` (alias `/cms/sections`) y enlaces del menú.
+Catálogo en memoria por instancia de pantalla: 12 bloques lógicos, 22 versiones
+de contenido ES/EN, 10 bloques publicados, dos sin publicar y dos traducciones
+EN pendientes. La demostración se identifica en pantalla y se reinicia al volver
+a cargarla; no escribe en EF Core ni modifica el sitio público. Plantilla Aurea
+de ejemplo, con enlace a Propiedad.
+
+Cuatro mini-KPIs, filtros de búsqueda/página/idioma/estado y tabla adaptable.
+Orden por página compartido entre traducciones; publicación por idioma con
+validación y avisos de siete segundos. Duplicación con clave única y contenido
+en borrador, eliminación confirmada y protección de `home · hero`.
+
+Editor de dos columnas con cambios locales cancelables, pestañas ES/EN, copia
+de estructura sin copiar los textos y vista previa reactiva escritorio/móvil.
+Formularios para portada, manifiesto, beneficios, tarjetas, FAQ, franja temporal
+y cierre CTA; límites de texto, enlaces seguros, fechas y texto alternativo.
+Creación valida la combinación página/clave/idioma y no inserta contenido vacío
+si se cancela el editor. Sin HTML/CSS libre ni JSON expuesto al usuario.
+
+`SectionMockService` conserva el contrato asíncrono para la futura integración;
+`SectionTranslation.ContentJson` serializa el contenido estructurado con nombre
+del panel. Se mantienen las políticas `module:cms:view` / `module:cms:edit`.
+El módulo JS solo administra foco de los diálogos. CSS/SVG nativos y Vyzor.
+Biblioteca local en `/modulos/cms/medios` (alias `/cms/media`): seis recursos
+seleccionables, una fotografía existente y cinco ilustraciones SVG; sin carga
+de archivos ni escritura real de `cms.MediaAssets` todavía.
+
+Validación: 19/19 pruebas del catálogo en `tests/AuraStay.Tests/Cms`, más recorrido
+de navegador de filtros, orden, publicación, avisos, duplicación, eliminación,
+cancelación, traducción, enlaces, medios, FAQ, fechas y creación. Revisión adaptable
+de 320 a 1440 px, teclado y temas claro/oscuro. Evidencia temporal:
+`aurastay-cms-sections.cjs`, `aurastay-cms-sections-{1440,390,dark}.png` y
+`aurastay-cms-editor{,-mobile}.png`. Validación en una copia temporal de la app;
+UAT original no se reinició. Documentación funcional y técnica actualizada.
+
+Pendiente para backend: persistencia de `cms.CmsSections`, lectura real de
+`theme_key`, catálogo persistente de medios y consumo del contenido publicado
+en el sitio público. No se hizo commit ni despliegue de esta entrega.
+
+## CMS conectado e imágenes en Cloudinary · Claude · 8 de diciembre de 2026
+
+Cierra lo que quedó pendiente en «CMS: Secciones V1». Rama
+`feature/cms-design`, PR #5 a `develop`, **sin fusionar ni desplegar**.
+Detalle en `aurastayprogress.md`, apartados 77 a 77.11.
+
+### Lo que hizo Claude
+
+- **CMS sobre SQL Server.** `SectionMockService` sale y entra
+  `CmsSectionService`, con el mismo contrato asíncrono. Ya no hay datos de
+  ejemplo: el CMS empieza vacío y tiene estado vacío propio.
+- **Borrador y publicado por idioma.** «Guardar como borrador» no cambia el
+  sitio; «Guardar y publicar» sí. El interruptor *Visible* de la tabla publica
+  el borrador actual o retira el idioma.
+- **Biblioteca de medios real** en `/modulos/cms/medios`: subir (PNG, JPEG o
+  WebP, 4 MB, 8000 px), ver dónde se usa cada imagen y borrar con confirmación.
+  No se borra una imagen en uso.
+- **Todas las imágenes en Cloudinary:** biblioteca del CMS, logos y portada de
+  la marca, y fotos de objetos perdidos. Ver `docs/technical/common/images.md`.
+- **Objetos perdidos: fuera el selector «Imágenes mock»** del editor, con sus
+  estilos `.lost-photo-choice`. Las tres ilustraciones siguen en
+  `PropertyOptions.Photos` solo para `--seed`.
+
+### Lo que cambió en el contrato de la pantalla
+
+| Antes | Ahora |
+|---|---|
+| `SectionCatalog.Media` (seis imágenes fijas) | `CmsSectionService.MediaAsync()`; `SectionEditor` lo recibe en el parámetro `Media` |
+| `MediaChoice(Name, Url, Size)` | `MediaChoice(Id, Name, Url, Size)` |
+| `SectionTranslation.ContentJson` | Eliminado: lo que se guarda es el record de cada tipo de bloque |
+| — | `SectionTranslation.Version`: el `RowVersion`, para avisar si otro guardó antes |
+| Interruptor «Publicada» en el editor | Etiqueta de solo lectura; publicar es un botón |
+| `LostPropertyCard.Photo` = URL `data:` con la foto | `data:` solo para una foto **nueva**; una guardada es `/luggage/lost-property/photo/{id}?v=…` |
+
+### Reglas para la próxima entrega de frontend
+
+1. **Ninguna imagen guardada viaja como `data:` ni como bytes.** La pantalla
+   recibe una URL de la aplicación (`/cms/media/…`, `/branding/…`,
+   `/luggage/lost-property/photo/…`) y la pone en `src`. La ruta redirige a
+   Cloudinary.
+2. **No construir URL de Cloudinary en la pantalla.** Cambian con cada subida
+   y las privadas caducan; las da el servicio.
+3. **En el editor de objetos perdidos**, `Photo` tiene tres estados que el
+   servicio distingue:
+   - `null`: quitar la foto;
+   - una URL `data:`: foto nueva;
+   - la misma URL que llegó: no tocarla.
+4. **Nada de selectores de «imágenes de prueba»** en pantallas reales: ahora
+   cada elección se sube a Cloudinary.
+5. **Una subida puede fallar por Cloudinary** (red, cuenta sin configurar). El
+   servicio devuelve el mensaje en castellano; la pantalla lo enseña en su aviso
+   como cualquier otro error.
+
+### Sin probar
+
+- **Contra Cloudinary real:** faltan las credenciales. Hay que crear
+  `DEV_CLOUDINARY_URL` y `UAT_CLOUDINARY_URL` en GitHub antes de fusionar.
+- **En navegador:** secciones, biblioteca, marca y objetos perdidos con la app
+  levantada sobre esta rama.
+
+### Pendiente (9 de diciembre de 2026)
+
+La PR #5 sigue abierta hasta probarla con las credenciales de Cloudinary. El
+orden está en `aurastayprogress.md`, apartado 77.12. **Para frontend no hay
+nada que hacer todavía**: las reglas de arriba aplican desde que se fusione.

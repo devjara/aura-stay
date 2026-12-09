@@ -174,6 +174,7 @@ namespace AuraStay.Web
 
             builder.Services.AddSingleton<IAuthorizationPolicyProvider, ModulePolicyProvider>();
             builder.Services.AddSingleton<AccessGrantCache>();
+            builder.Services.AddSingleton<AuraStay.Web.Common.Modules.PropertyModuleCache>();
             builder.Services.AddSingleton<IAuthorizationHandler, ModuleAccessHandler>();
 
             builder.Services.AddCascadingAuthenticationState();
@@ -257,6 +258,16 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddScoped<HardwareService>();
 
             builder.Services.AddScoped<StaffAccessService>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Admin.Modules.Services.ContractedModuleService>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Cms.Sections.Services.CmsSectionService>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Cms.Media.Services.CmsMediaService>();
+
+            builder.Services.Configure<AuraStay.Web.Common.Images.CloudinaryOptions>(
+                builder.Configuration.GetSection(AuraStay.Web.Common.Images.CloudinaryOptions.Section));
+            builder.Services.AddHttpClient(AuraStay.Web.Common.Images.CloudinaryImageStore.HttpClientName,
+                c => c.Timeout = TimeSpan.FromSeconds(15));
+            builder.Services.AddSingleton<AuraStay.Web.Common.Images.IImageStore, AuraStay.Web.Common.Images.CloudinaryImageStore>();
+            builder.Services.AddHostedService<AuraStay.Web.Common.Images.ImageBackfillService>();
 
             builder.Services.TryAddSingleton(TimeProvider.System);
             builder.Services.AddScoped<SupplyService>();
@@ -441,10 +452,11 @@ builder.Services.AddScoped<IcalSyncService>();
             app.MapGet("/branding/{propertyId:guid}/logo/{variant}", async (Guid propertyId, string variant,
                     HttpContext http,
                     Microsoft.EntityFrameworkCore.IDbContextFactory<AuraStay.Web.Common.Persistence.AppDbContext> factory,
+                    AuraStay.Web.Common.Images.IImageStore images,
                     CancellationToken ct) =>
                 {
                     var file = await AuraStay.Web.Features.Configuration.Appearance.Services.BrandingEndpoint
-                        .ReadAsync(propertyId, variant, factory, ct);
+                        .ReadAsync(propertyId, variant, factory, images, ct);
 
                     if (file is null)
                         return Results.NotFound();
@@ -452,9 +464,43 @@ builder.Services.AddScoped<IcalSyncService>();
                     http.Response.Headers.CacheControl = "public, max-age=86400";
                     http.Response.Headers["X-Content-Type-Options"] = "nosniff";
 
-                    return Results.Bytes(file.Content, file.ContentType);
+                    return file.Url is { } url ? Results.Redirect(url) : Results.Bytes(file.Content!, file.ContentType);
                 })
                 .AllowAnonymous();
+
+            app.MapGet("/cms/media/{id:guid}", async (Guid id, HttpContext http,
+                    Microsoft.EntityFrameworkCore.IDbContextFactory<AuraStay.Web.Common.Persistence.AppDbContext> factory,
+                    AuraStay.Web.Common.Images.IImageStore images,
+                    CancellationToken ct) =>
+                {
+                    var url = await AuraStay.Web.Features.Cms.Media.Services.CmsMediaEndpoint.LocateAsync(id, factory, images, ct);
+
+                    if (url is null)
+                        return Results.NotFound();
+
+                    http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+
+                    return Results.Redirect(url);
+                })
+                .AllowAnonymous();
+
+            app.MapGet("/luggage/lost-property/photo/{id:guid}", async (Guid id, HttpContext http,
+                    AuraStay.Web.Common.Persistence.AppDbContext db,
+                    AuraStay.Web.Common.Images.IImageStore images,
+                    CancellationToken ct) =>
+                {
+                    var photo = await AuraStay.Web.Features.Luggage.LostProperty.Services.LostPropertyPhotos.LocateAsync(id, db, images, ct);
+
+                    if (photo is not { } found)
+                        return Results.NotFound();
+
+                    http.Response.Headers.CacheControl = "private, max-age=300";
+                    http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                    http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+
+                    return found.Url is { } url ? Results.Redirect(url) : Results.Bytes(found.Content!, found.ContentType);
+                })
+                .RequireAuthorization(AuraStay.Web.Common.Security.ModuleAccess.ViewLuggage);
 
             app.MapGet("/api/ical/{unitId:guid}/{token}.ics", async (Guid unitId, string token, HttpContext http,
                     Microsoft.EntityFrameworkCore.IDbContextFactory<AuraStay.Web.Common.Persistence.AppDbContext> factory,

@@ -28,9 +28,8 @@ de la bitácora). Lo que falta es el backend y el tiempo real.
    contraseñas, identificaciones. **Aun así, el hilo es un dato personal**:
    va ligado a una reserva con nombre y el huésped escribe lo que quiere. Por
    eso el histórico nunca queda en texto plano al alcance de cualquiera.
-4. **Una sola base operativa por defecto.** Es la misma decisión del traspaso
-   de Local Offline. Una segunda base solo entra si una prueba de carga la
-   justifica (sección 4).
+4. **Una sola base operativa por defecto.** Una segunda base solo entra si
+   una prueba de carga la justifica (sección 4).
 
 ---
 

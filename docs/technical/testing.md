@@ -182,9 +182,3 @@ Crear la base, migrarla y sembrarla lleva segundos; hacerlo por clase multiplica
 
 Cada prueba trae la suya para no depender de lo que dejó otra ni del estado de la semilla, que se calcula relativo a hoy. Cuelgan de una unidad sembrada; `core.Bookings` no impide dos reservas en la misma unidad —eso lo hace `core.BookingLocks` al reservar—, así que no chocan.
 
-### [`tests/Support/SeedMenuCatalog.cs`](../../tests/AuraStay.Tests/Support/SeedMenuCatalog.cs)
-
-#### `SeedMenuCatalog`
-
-
-Sustituye a `MenuMockService` en las pruebas de Atención al huésped. Lee los mismos datos que siembra `DatabaseSeeder`, así que lo probado y lo sembrado no se separan.

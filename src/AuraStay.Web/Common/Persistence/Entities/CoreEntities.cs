@@ -53,7 +53,15 @@ public class PropertyLogo
     /// <summary><c>image/png</c>, <c>image/jpeg</c> o <c>image/webp</c>.</summary>
     public string ContentType { get; set; } = "";
 
-    public byte[] Content { get; set; } = [];
+    /// <summary>Los bytes de antes de Cloudinary, hasta que el arranque los sube. Lo nuevo no los escribe.</summary>
+    public byte[]? Content { get; set; }
+
+    /// <summary>El <c>public_id</c> de Cloudinary.</summary>
+    public string? PublicId { get; set; }
+
+    /// <summary>La versión de Cloudinary, que va en la URL.</summary>
+    public long Version { get; set; }
+
     public int SizeBytes { get; set; }
     public DateTime UploadedAtUtc { get; set; }
     public Guid? UploadedByUserId { get; set; }

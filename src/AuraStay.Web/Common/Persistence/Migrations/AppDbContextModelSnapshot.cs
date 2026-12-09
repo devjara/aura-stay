@@ -865,36 +865,34 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CmsSection", b =>
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CmsBlock", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("ContentJson")
+                    b.Property<string>("BlockKey")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
 
-                    b.Property<bool>("IsPublished")
+                    b.Property<string>("BlockType")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<bool>("IsRequired")
                         .HasColumnType("bit");
 
-                    b.Property<string>("LanguageCode")
-                        .IsRequired()
-                        .HasMaxLength(2)
-                        .HasColumnType("nchar(2)")
-                        .IsFixedLength();
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("bit");
 
-                    b.Property<string>("PageSlug")
+                    b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
 
-                    b.Property<Guid>("PropertyId")
+                    b.Property<Guid>("PageId")
                         .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("SectionKey")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("nvarchar(80)");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
@@ -906,13 +904,120 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PropertyId", "PageSlug", "SectionKey", "LanguageCode")
+                    b.HasIndex("PageId", "BlockKey")
                         .IsUnique();
 
-                    b.ToTable("CmsSections", "cms", t =>
+                    b.ToTable("Blocks", "cms");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CmsBlockContent", b =>
+                {
+                    b.Property<Guid>("BlockId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("LanguageCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("nchar(2)")
+                        .IsFixedLength();
+
+                    b.Property<string>("DraftJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("PublishedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("PublishedJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("BlockId", "LanguageCode");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.ToTable("BlockContents", "cms", t =>
                         {
-                            t.HasCheckConstraint("CK_CmsSections_Json", "ISJSON([ContentJson]) = 1");
+                            t.HasCheckConstraint("CK_BlockContents_Draft", "ISJSON([DraftJson]) = 1");
+
+                            t.HasCheckConstraint("CK_BlockContents_Published", "[PublishedJson] IS NULL OR ISJSON([PublishedJson]) = 1");
+
+                            t.HasCheckConstraint("CK_BlockContents_Schema", "[SchemaVersion] >= 1");
                         });
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CmsBlockReference", b =>
+                {
+                    b.Property<Guid>("BlockId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("LanguageCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("nchar(2)")
+                        .IsFixedLength();
+
+                    b.Property<string>("RefKind")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("RefId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("BlockId", "LanguageCode", "RefKind", "RefId");
+
+                    b.HasIndex("RefKind", "RefId");
+
+                    b.ToTable("BlockReferences", "cms", t =>
+                        {
+                            t.HasCheckConstraint("CK_BlockReferences_Kind", "[RefKind] IN ('media', 'unit', 'addon')");
+                        });
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CmsPage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PageKey")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PropertyId", "PageKey")
+                        .IsUnique();
+
+                    b.ToTable("Pages", "cms");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Dish", b =>
@@ -1481,12 +1586,18 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("nvarchar(40)");
 
                     b.Property<byte[]>("Data")
-                        .IsRequired()
                         .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("PublicId")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
 
                     b.HasKey("LostItemId");
 
-                    b.ToTable("LostItemPhotos", "ops");
+                    b.ToTable("LostItemPhotos", "ops", t =>
+                        {
+                            t.HasCheckConstraint("CK_LostItemPhotos_Stored", "[Data] IS NOT NULL OR [PublicId] IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.LuggagePiece", b =>
@@ -1714,6 +1825,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(3)")
@@ -1724,24 +1840,28 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<string>("MimeType")
-                        .IsRequired()
-                        .HasMaxLength(60)
-                        .HasColumnType("nvarchar(60)");
+                    b.Property<int>("Height")
+                        .HasColumnType("int");
 
                     b.Property<Guid>("PropertyId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<long>("SizeBytes")
-                        .HasColumnType("bigint");
+                    b.Property<string>("PublicId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("int");
 
                     b.Property<Guid?>("UploadedByUserId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("Url")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -1749,7 +1869,14 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.HasIndex("PropertyId", "CreatedAtUtc");
 
-                    b.ToTable("MediaAssets", "cms");
+                    b.ToTable("MediaAssets", "cms", t =>
+                        {
+                            t.HasCheckConstraint("CK_MediaAssets_ContentType", "[ContentType] IN ('image/png', 'image/jpeg', 'image/webp')");
+
+                            t.HasCheckConstraint("CK_MediaAssets_Dimensions", "[Width] > 0 AND [Height] > 0");
+
+                            t.HasCheckConstraint("CK_MediaAssets_Size", "[SizeBytes] > 0 AND [SizeBytes] <= 4194304");
+                        });
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Notification", b =>
@@ -2343,13 +2470,16 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("nvarchar(10)");
 
                     b.Property<byte[]>("Content")
-                        .IsRequired()
                         .HasColumnType("varbinary(max)");
 
                     b.Property<string>("ContentType")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("PublicId")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
 
                     b.Property<int>("SizeBytes")
                         .HasColumnType("int");
@@ -2360,6 +2490,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid?>("UploadedByUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
                     b.HasKey("PropertyId", "Variant");
 
                     b.HasIndex("UploadedByUserId");
@@ -2369,6 +2502,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                             t.HasCheckConstraint("CK_PropertyLogos_ContentType", "[ContentType] IN ('image/png', 'image/jpeg', 'image/webp') AND ([Variant] <> 'monochrome' OR [ContentType] = 'image/png')");
 
                             t.HasCheckConstraint("CK_PropertyLogos_Size", "[SizeBytes] > 0 AND ([SizeBytes] <= 1048576 OR ([Variant] = 'cover' AND [SizeBytes] <= 4194304))");
+
+                            t.HasCheckConstraint("CK_PropertyLogos_Stored", "[Content] IS NOT NULL OR [PublicId] IS NOT NULL");
                         });
                 });
 
@@ -4171,7 +4306,45 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CmsSection", b =>
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CmsBlock", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.CmsPage", "Page")
+                        .WithMany("Blocks")
+                        .HasForeignKey("PageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Page");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CmsBlockContent", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.CmsBlock", "Block")
+                        .WithMany("Contents")
+                        .HasForeignKey("BlockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Block");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CmsBlockReference", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.CmsBlockContent", "Content")
+                        .WithMany("References")
+                        .HasForeignKey("BlockId", "LanguageCode")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Content");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CmsPage", b =>
                 {
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
                         .WithMany()
@@ -5046,6 +5219,21 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Navigation("Cuts");
 
                     b.Navigation("Outflows");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CmsBlock", b =>
+                {
+                    b.Navigation("Contents");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CmsBlockContent", b =>
+                {
+                    b.Navigation("References");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CmsPage", b =>
+                {
+                    b.Navigation("Blocks");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Dish", b =>

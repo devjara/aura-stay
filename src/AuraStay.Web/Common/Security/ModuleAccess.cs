@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Claims;
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Modules;
 using AuraStay.Web.Common.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -119,13 +120,23 @@ public sealed class ModulePolicyProvider(IOptions<AuthorizationOptions> options)
     }
 }
 
-public sealed class ModuleAccessHandler(AccessGrantCache cache) : AuthorizationHandler<ModuleRequirement>
+/// <summary>
+/// Concede una política <c>module:*</c> si la persona tiene el permiso y, en
+/// los módulos que se contratan, si además su propiedad lo tiene activo.
+/// </summary>
+public sealed class ModuleAccessHandler(AccessGrantCache cache, PropertyModuleCache modules) : AuthorizationHandler<ModuleRequirement>
 {
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, ModuleRequirement requirement)
     {
         var grants = await cache.ForAsync(context.User);
-        if (grants.Allows(requirement.Module, requirement.Level))
-            context.Succeed(requirement);
+        if (!grants.Allows(requirement.Module, requirement.Level))
+            return;
+
+        if (LicensedModules.For(requirement.Module) is { } licensed
+            && !await modules.IsAvailableAsync(SessionTenantContext.ReadScope(context.User), licensed))
+            return;
+
+        context.Succeed(requirement);
     }
 }
 

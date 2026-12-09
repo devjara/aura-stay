@@ -1,4 +1,5 @@
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Images;
 using AuraStay.Web.Common.Input;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Luggage.LostProperty.Models;
@@ -10,7 +11,7 @@ namespace AuraStay.Web.Features.Luggage.LostProperty.Services;
 /// <summary>
 /// Objetos perdidos contra SQL Server (<c>ops.LostItems</c>).
 /// </summary>
-public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, ILogger<LostPropertyService> log)
+public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, IImageStore images, ILogger<LostPropertyService> log)
 {
     /// <summary>Cuántos días atrás cuenta una estancia como «reciente» para vincular un hallazgo.</summary>
     public const int RecentStayDays = 30;
@@ -95,7 +96,10 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
                 ?? throw new InvalidOperationException("La estancia seleccionada ya no existe.");
         }
 
-        var photo = clean.Photo is { Length: > 0 } dataUrl ? LostPropertyRules.DecodePhoto(dataUrl) : ((string, byte[])?)null;
+        var photo = clean.Photo is { } dataUrl && dataUrl.StartsWith("data:", StringComparison.OrdinalIgnoreCase)
+            ? LostPropertyRules.DecodePhoto(dataUrl)
+            : ((string, byte[])?)null;
+        var keepPhoto = photo is null && clean.Photo is { Length: > 0 };
 
         E.LostItem row;
         if (clean.Code.Length == 0)
@@ -125,18 +129,43 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
         row.StorageLocation = clean.Storage;
         row.BookingId = bookingId;
 
+        string? orphan = null;
+        StoredImage? uploaded = null;
         if (photo is { } p)
         {
+            try
+            {
+                uploaded = await images.UploadAsync(p.Item2, row.PropertyId, "lost-property", ImageAccess.Private, ct);
+            }
+            catch (ImageStoreException ex)
+            {
+                throw new InvalidOperationException(ex.Message);
+            }
+
             row.Photo ??= new E.LostItemPhoto { LostItemId = row.Id };
+            orphan = row.Photo.PublicId;
             row.Photo.ContentType = p.Item1;
-            row.Photo.Data = p.Item2;
+            row.Photo.Data = null;
+            row.Photo.PublicId = uploaded.PublicId;
         }
-        else if (row.Photo is not null)
+        else if (!keepPhoto && row.Photo is not null)
         {
+            orphan = row.Photo.PublicId;
             db.LostItemPhotos.Remove(row.Photo);
         }
 
-        await SaveOrExplainAsync($"guardar el objeto {row.Code}", ct);
+        try
+        {
+            await SaveOrExplainAsync($"guardar el objeto {row.Code}", ct);
+        }
+        catch when (uploaded is not null)
+        {
+            await images.DeleteAsync(uploaded.PublicId, ImageAccess.Private, CancellationToken.None);
+            throw;
+        }
+
+        if (orphan is not null)
+            await images.DeleteAsync(orphan, ImageAccess.Private, CancellationToken.None);
 
         log.LogInformation("Objeto perdido guardado: {Code} · {Category} · {Place}.",
             row.Code, row.Category, clean.Location);
@@ -246,7 +275,7 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
             Description = row.Description,
             Category = LostPropertyRules.Label(row.Category),
             HighValue = row.IsHighValue,
-            Photo = row.Photo is { } photo ? LostPropertyRules.EncodePhoto(photo.ContentType, photo.Data) : null,
+            Photo = row.Photo is { } photo ? LostPropertyPhotos.Url(row.Id, photo.PublicId) : null,
             CommonArea = row.Area is not null,
 
             Location = row.Area ?? row.Unit?.Name ?? "Unidad dada de baja",
@@ -277,4 +306,36 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
         string.IsNullOrWhiteSpace(national)
             ? ""
             : InputSanitizer.FormatPhoneInternational(national, PhoneCountries.Find(country));
+}
+
+/// <summary>
+/// La foto de un objeto perdido: privada en Cloudinary, se ve con un enlace
+/// que caduca y que solo da el panel a quien puede ver objetos perdidos.
+/// </summary>
+public static class LostPropertyPhotos
+{
+    public static readonly TimeSpan LinkLifetime = TimeSpan.FromMinutes(10);
+
+    private const string Prefix = "/luggage/lost-property/photo/";
+
+    /// <summary>La dirección del panel. Cambia con cada foto nueva para que el navegador no enseñe la anterior.</summary>
+    public static string Url(Guid lostItemId, string? publicId) =>
+        $"{Prefix}{lostItemId:N}?v={(publicId is null ? "db" : publicId[(publicId.LastIndexOf('/') + 1)..])}";
+
+    /// <summary>Dónde está la foto: un enlace firmado de Cloudinary, o los bytes si el arranque aún no la subió.</summary>
+    public static async Task<(string? Url, string ContentType, byte[]? Content)?> LocateAsync(Guid lostItemId, AppDbContext db, IImageStore images, CancellationToken ct)
+    {
+        var photo = await db.LostItems.AsNoTracking()
+            .Where(i => i.Id == lostItemId && i.Photo != null)
+            .Select(i => new { i.Photo!.ContentType, i.Photo.PublicId, i.Photo.Data })
+            .FirstOrDefaultAsync(ct);
+
+        if (photo is null)
+            return null;
+
+        if (photo.PublicId is { } publicId && images.PrivateUrl(publicId, photo.ContentType, LinkLifetime) is { Length: > 0 } url)
+            return (url, photo.ContentType, null);
+
+        return photo.Data is { } data ? (null, photo.ContentType, data) : null;
+    }
 }

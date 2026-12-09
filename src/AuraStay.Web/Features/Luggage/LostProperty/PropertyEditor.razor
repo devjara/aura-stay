@@ -9,7 +9,6 @@
                     <div class="flex-fill"><label for="lost-photo" class="form-label fw-medium">Subir o tomar foto</label><InputFile id="lost-photo" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp" OnChange="UploadAsync" /><div class="fs-11 text-muted mt-1">Arrastra una imagen al selector o elige desde tu cámara · Máximo 5 MB</div></div>
                     @if (Draft.Photo is not null) { <button type="button" class="btn btn-sm btn-light" @onclick="() => Draft.Photo = null">Quitar</button> }
                 </div>
-                <div class="d-flex gap-2 mt-3 align-items-center"><span class="fs-11 text-muted">Imágenes mock:</span>@for (var i = 0; i < 3; i++) { var index = i; <button type="button" class="lost-photo-choice" title="Elegir imagen de prueba @(i + 1)" @onclick="() => Draft.Photo = PropertyOptions.Photos[index]"><img src="@PropertyOptions.Photos[i]" alt="@(i == 0 ? "Cargador" : i == 1 ? "Lentes" : "Audífonos")" /></button> }</div>
             </div>
             <div class="row g-3">
                 <div class="col-md-7"><label for="lost-description" class="form-label">Descripción corta *</label><input id="lost-description" class="form-control" maxlength="120" required @bind="Draft.Description" /></div>
