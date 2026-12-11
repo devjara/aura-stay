@@ -1,0 +1,186 @@
+@using AuraStay.Web.Features.Dashboard.Services
+@using D = AuraStay.Web.Common.Domain
+<nav class="dash-unit-nav" aria-label="Otras mesas del mismo turno">
+    <a class="btn btn-light" href="/?vista=restaurante"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>Volver al salón</a>
+    <div class="dash-unit-others">
+        @foreach (var other in Table.SameTurn)
+        {
+            var (fill, stroke, _) = FloorRules.Colors(other.Status);
+            <a class="dash-unit-pill" href="@($"/inicio/mesa/{other.Id}")" aria-current="@(other.Id == T.Id ? "page" : null)" @key="other.Id">
+                <span class="dash-unit-dot" style="background:@fill;box-shadow:0 0 0 1px @stroke" aria-hidden="true"></span>@LastName(other.Guest) · @other.Party
+            </a>
+        }
+    </div>
+</nav>
+
+<div class="dash-grid dash-grid-main">
+    <DashboardSection Title="La mesa" HeadingId="dashboard-table-floor-title" Icon="ti-armchair" Tone="teal"
+                      Subtitle="@($"{Table.Restaurant} · {FloorRules.Time(T.Time)} · {DashboardText.Count(T.Party, "persona", "personas")}")"
+                      Tag="@FloorRules.Label(T.Status)" TagTone="@FloorRules.Tone(T.Status)">
+        <svg viewBox="0 0 @DashboardArt.N(Canvas) @DashboardArt.N(Height)" role="img" aria-label="@Aria" class="dash-unit-room">
+            @if (Round)
+            {
+                <circle cx="@DashboardArt.N(Canvas / 2)" cy="@DashboardArt.N(Cy)" r="58" style="fill:@Fill;stroke:@Stroke;stroke-width:1.8"></circle>
+            }
+            else
+            {
+                <rect x="40" y="@DashboardArt.N(Cy - 42)" width="@DashboardArt.N(Canvas - 80)" height="84" rx="14" style="fill:@Fill;stroke:@Stroke;stroke-width:1.8"></rect>
+            }
+            <g><text x="@DashboardArt.N(Canvas / 2)" y="@DashboardArt.N(Cy + 4)" style="font-size:12px;font-weight:700;text-anchor:middle;fill:@Ink">@FloorRules.Label(T.Status)</text></g>
+            @foreach (var (seat, index) in Seats.Select((s, i) => (s, i)))
+            {
+                var person = Table.People[index];
+                var (bg, ink) = DashboardArt.Person(person.Role);
+                <circle cx="@DashboardArt.N(seat.PlateX)" cy="@DashboardArt.N(seat.PlateY)" r="11" style="fill:#fff;stroke:#d5dbe3;stroke-width:1.2;stroke-dasharray:3 3"></circle>
+                <circle cx="@DashboardArt.N(seat.X)" cy="@DashboardArt.N(seat.Y)" r="15"
+                        style="@(Seated ? $"fill:{bg};stroke:#fff;stroke-width:2" : "fill:#f8fafc;stroke:#94a3b8;stroke-width:1.5;stroke-dasharray:3 3")"></circle>
+                <g><text x="@DashboardArt.N(seat.X)" y="@DashboardArt.N(seat.Y + 4)" style="font-size:11px;font-weight:700;text-anchor:middle;fill:@(Seated ? ink : "#94a3b8")">@Mark(person, index)</text></g>
+            }
+        </svg>
+        <div class="dash-doors-legend">
+            <span><span class="dash-doors-swatch" style="background:#dbeafe;border-color:#fff"></span>Titular</span>
+            <span><span class="dash-doors-swatch" style="background:#e9e3fb;border-color:#fff"></span>Acompañante</span>
+            <span><span class="dash-doors-swatch" style="background:#fdf0c4;border-color:#fff"></span>Menor</span>
+            <span><span class="dash-doors-swatch dash-doors-swatch-dashed"></span>Aún no se sienta</span>
+        </div>
+    </DashboardSection>
+
+    <DashboardSection Title="Quién viene" HeadingId="dashboard-table-people-title" Icon="ti-users" Tone="info"
+                      Subtitle="@(T.InHouse ? "Los nombres salen de su estancia." : "Solo se conoce a quien reservó.")"
+                      Tag="@(Missing > 0 ? DashboardText.Count(Missing, "comensal sin nombre", "comensales sin nombre") : null)" TagTone="neutral">
+        <ul class="dash-unit-people">
+            @foreach (var (person, index) in Table.People.Select((p, i) => (p, i)))
+            {
+                var (bg, ink) = DashboardArt.Person(person.Role);
+                <li>
+                    <span class="dash-unit-avatar" style="background:@(Seated ? bg : "#f8fafc");color:@(Seated ? ink : "#64748b")" data-dashed="@(Seated ? "false" : "true")" aria-hidden="true">@Mark(person, index)</span>
+                    <span class="flex-fill min-w-0">
+                        <strong>@person.Name</strong>
+                        <span>@RoleLabel(person.Role)</span>
+                    </span>
+                </li>
+            }
+        </ul>
+    </DashboardSection>
+</div>
+
+<div class="dash-grid dash-grid-3">
+    <DashboardSection Title="Dieta y alergias" HeadingId="dashboard-table-diet-title" Icon="ti-alert-triangle" Tone="orange"
+                      Subtitle="Lo que anotaron al reservar.">
+        @if (T.HasDiet)
+        {
+            <p class="dash-table-diet">@T.Diet</p>
+            <p class="dash-doors-note">Pasa la nota a cocina antes de que la mesa pida.</p>
+        }
+        else
+        {
+            <DashboardEmpty Icon="ti-circle-check" Tone="success" Title="Sin notas" Text="La reserva no trae alergias ni dieta." />
+        }
+    </DashboardSection>
+
+    <DashboardSection Title="Reserva de mesa" HeadingId="dashboard-table-booking-title" Icon="ti-calendar" Tone="purple"
+                      Subtitle="@Table.Restaurant" Href="/restaurant/table-bookings" Action="Reservas de mesa">
+        <dl class="dash-doors-facts">
+            <dt>Reservó</dt><dd>@T.Guest</dd>
+            <dt>Hora</dt><dd>@FloorRules.Time(T.Time)</dd>
+            <dt>Personas</dt><dd>@T.Party</dd>
+            <dt>Estado</dt><dd data-tone="@FloorRules.Tone(T.Status)">@FloorRules.Label(T.Status)</dd>
+            <dt>Origen</dt><dd data-tone="@(T.InHouse ? "teal" : null)">@(T.InHouse ? T.Unit is { } unit ? $"Hospedado · {unit}" : "Hospedado" : "Externo")</dd>
+        </dl>
+        @if (Table.BookingCode is { } stayCode)
+        {
+            <a class="btn btn-light align-self-start mt-2" href="@($"/hospitality/bookings?buscar={Uri.EscapeDataString(stayCode)}")">Abrir la estancia @stayCode</a>
+        }
+    </DashboardSection>
+
+    <DashboardSection Title="Comanda" HeadingId="dashboard-table-order-title" Icon="ti-tools-kitchen-2" Tone="neutral"
+                      Subtitle="Qué pidió cada quien.">
+        <DashboardEmpty Icon="ti-clipboard-list" Tone="neutral" Title="Aún sin comanda por silla"
+                        Text="AuraStay todavía no registra lo que pide cada comensal. Cuando se capture, aquí se verá platillo por silla." />
+    </DashboardSection>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DashboardTableToday Table { get; set; } =
+        new(new(default, default, default, "", 0, default, null, null, null), "", null, [], []);
+
+    private sealed record Seat(double X, double Y, double PlateX, double PlateY);
+
+    private FloorTable T => Table.Table;
+
+    private bool Seated => T.Status == D.TableStatus.Seated;
+
+    private int Missing => Table.People.Count(p => p.Role == StayPersonRole.Unnamed);
+
+    private int Count => Table.People.Count;
+
+    private bool Round => Count <= 4;
+
+    private int Top => (Count + 1) / 2;
+
+    private double Canvas => Round ? 300 : Math.Max(300, 80 + Top * 44);
+
+    private double Cy => 126;
+
+    private double Height => 252;
+
+    private (string Fill, string Stroke, string Ink) Palette => FloorRules.Colors(T.Status);
+    private string Fill => Palette.Fill;
+    private string Stroke => Palette.Stroke;
+    private string Ink => Palette.Ink;
+
+    /// <summary>
+    /// Dónde va cada comensal: en círculo alrededor de una mesa de hasta
+    /// cuatro, o repartidos a lo largo de los dos lados de una mesa larga.
+    /// </summary>
+    private IReadOnlyList<Seat> Seats
+    {
+        get
+        {
+            var seats = new List<Seat>();
+            var cx = Canvas / 2;
+            if (Round)
+            {
+                var start = Count == 2 ? 180 : -90;
+                for (var k = 0; k < Count; k++)
+                {
+                    var a = (start + 360d * k / Count) * Math.PI / 180;
+                    seats.Add(new(cx + 100 * Math.Cos(a), Cy + 100 * Math.Sin(a), cx + 36 * Math.Cos(a), Cy + 36 * Math.Sin(a)));
+                }
+                return seats;
+            }
+            var span = Canvas - 80;
+            for (var k = 0; k < Top; k++)
+            {
+                var x = 40 + span * (k + .5) / Top;
+                seats.Add(new(x, Cy - 69, x, Cy - 21));
+            }
+            var bottom = Count - Top;
+            for (var k = 0; k < bottom; k++)
+            {
+                var x = 40 + span * (k + .5) / bottom;
+                seats.Add(new(x, Cy + 69, x, Cy + 21));
+            }
+            return seats;
+        }
+    }
+
+    private string Aria => $"Mesa de {T.Guest} con {DashboardText.Count(Count, "persona", "personas")}: " + string.Join(", ", Table.People.Select(p => p.Name));
+
+    private static string Mark(StayPerson person, int index) =>
+        person.Role == StayPersonRole.Unnamed ? (index + 1).ToString() : DashboardText.Initials(person.Name);
+
+    private static string RoleLabel(StayPersonRole role) => role switch
+    {
+        StayPersonRole.Holder => "Reservó la mesa",
+        StayPersonRole.Child => "Menor de la estancia",
+        StayPersonRole.Companion => "Acompañante de la estancia",
+        _ => "Sin nombre registrado"
+    };
+
+    private static string LastName(string guest)
+    {
+        var parts = guest.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 0 ? guest : parts[^1];
+    }
+}

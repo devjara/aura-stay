@@ -8907,3 +8907,27 @@ Antes de tocar código se acordó con el usuario un lienzo con dos vistas por pe
 - Fase 2: la vista Restaurante. Fase 3: pulseras por huésped (migración). Fase 4: pedidos por asiento y cuenta de mesa (migración). Fase 5: el área Restaurante en las metas.
 - Preguntas abiertas para el usuario: tipo de puerta a mano o por precio, cuenta dividida, propina y pulseras por persona.
 - A `uat` no se pasa nada: solo `develop`.
+
+## 83. Panel de inicio: vista Restaurante y detalle de la mesa (fase 2) · Claude · 10 de diciembre de 2026
+
+### 83.1 Fase 1 en develop
+
+El usuario aprobó el PR #8 y se fusionó a `develop`.
+
+### 83.2 Fase 2
+
+- **Vista Restaurante** (`?vista=restaurante`), para quien tiene el permiso de Restaurante:
+  - Cubiertos de hoy, con barras por turno y seis cifras: reservadas, sentadas, por confirmar, no llegaron, hospedados y alergias;
+  - Requiere atención: mesas por confirmar, alergias y el turno más lleno;
+  - el salón por turno en SVG, con una ficha al lado y la lista del servicio;
+  - indicadores con anillo y los próximos 7 días.
+- **Detalle de la mesa** en `/inicio/mesa/{id}`: la mesa con los comensales alrededor, quién viene (con los nombres de la estancia si es huésped), dieta y alergias, la reserva y la comanda vacía con su explicación.
+- Sin migraciones. Cada reserva de mesa es una mesa, porque la base no guarda mesas físicas. Las metas de partida viven en `FloorRules` hasta la fase 5.
+
+**Pruebas:** 1747/1747, 0 advertencias. Las nuevas están en `RestaurantViewTests` y `RestaurantBoardServiceSqlTests`.
+
+**Pendiente:**
+
+- Revisar en dev, con sesión iniciada, las vistas Reservas y Restaurante.
+- Fase 3: pulseras por huésped (migración). Fase 4: comanda por silla y cuenta de mesa (migración). Fase 5: área Restaurante en metas.
+- A `uat` no se pasa nada: solo `develop`.

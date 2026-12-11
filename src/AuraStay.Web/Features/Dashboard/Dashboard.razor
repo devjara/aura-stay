@@ -2,9 +2,11 @@
 @page "/index"
 @page "/home"
 @page "/inicio/unidad/{UnitId:guid}"
+@page "/inicio/mesa/{TableId:guid}"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @inject DashboardService Store
 @inject ReceptionBoardService Board
+@inject RestaurantBoardService Dining
 @inject TimeProvider Clock
 @inject ILogger<Dashboard> Log
 @implements IAsyncDisposable
@@ -16,7 +18,7 @@
             <span class="dash-eyebrow">@Subtitle</span>
             <h1 class="dash-title">@Heading</h1>
         </div>
-        @if (UnitId is null && _views.Count > 1)
+        @if (!IsDetail && _views.Count > 1)
         {
             <nav class="dash-views" aria-label="Vista del panel">
                 @foreach (var view in _views)
@@ -35,7 +37,7 @@
             <button type="button" class="btn btn-light" disabled="@_loading" @onclick="RefreshAsync" aria-label="Actualizar el panel">
                 <i class="ti ti-refresh @(_loading ? "" : "me-1")" aria-hidden="true"></i>@(_loading ? "Actualizando…" : "Actualizar")
             </button>
-            @if (UnitId is null && _snapshot?.FrontDesk is not null)
+            @if (!IsDetail && _view != DashboardView.Restaurant && _snapshot?.FrontDesk is not null)
             {
                 <a class="btn btn-primary" href="/hospitality/bookings?nueva=1">
                     <i class="ti ti-plus me-1" aria-hidden="true"></i>Nueva reserva
@@ -74,18 +76,37 @@
                 <div class="dash-card"><DashboardEmpty Icon="ti-door-off" Tone="neutral" Title="No encontramos esa unidad" Text="Puede que se haya dado de baja o sea de otra propiedad." Action="Volver a las unidades" Href="/?vista=reservas" /></div>
             }
         }
+        else if (TableId is not null)
+        {
+            @if (_tableDenied)
+            {
+                <div class="dash-card"><DashboardEmpty Icon="ti-lock" Tone="neutral" Title="Sin acceso a Restaurante" Text="Pide al administrador el permiso de Restaurante para ver el detalle de una mesa." /></div>
+            }
+            else if (_table is not null)
+            {
+                <DashboardTableDetail Table="_table" />
+            }
+            else if (!_loading && !_error)
+            {
+                <div class="dash-card"><DashboardEmpty Icon="ti-armchair-off" Tone="neutral" Title="No encontramos esa mesa" Text="Puede que la reserva se haya borrado o sea de otra propiedad." Action="Volver al salón" Href="/?vista=restaurante" /></div>
+            }
+        }
         else if (_snapshot is not null)
         {
             @if (_view == DashboardView.Reservations && _reception is not null && _snapshot.HasProperty)
             {
                 <DashboardReceptionContent Snapshot="_snapshot" Reception="_reception" />
             }
+            else if (_view == DashboardView.Restaurant && _dining is not null && _snapshot.HasProperty)
+            {
+                <DashboardRestaurantContent View="_dining" Now="LocalTime" />
+            }
             else
             {
                 <DashboardContent Snapshot="_snapshot" />
             }
         }
-        @if (_snapshot is null && _unit is null && _loading)
+        @if (_snapshot is null && _unit is null && _table is null && _loading)
         {
             <div class="dash-card align-items-center py-5">
                 <div class="spinner-border text-primary" role="status">
@@ -101,6 +122,9 @@
     private DashboardReception? _reception;
     private DashboardUnitToday? _unit;
     private bool _unitDenied;
+    private DashboardRestaurantView? _dining;
+    private DashboardTableToday? _table;
+    private bool _tableDenied;
     private IReadOnlyList<DashboardView> _views = [];
     private DashboardView _view;
     private string? _loadedKey;
@@ -108,7 +132,10 @@
     /// <summary>La unidad cuyo detalle se abre; <c>null</c> en el panel.</summary>
     [Parameter] public Guid? UnitId { get; set; }
 
-    /// <summary>La vista pedida en la dirección: <c>direccion</c> o <c>reservas</c>.</summary>
+    /// <summary>La mesa (reserva de restaurante) cuyo detalle se abre; <c>null</c> en el panel.</summary>
+    [Parameter] public Guid? TableId { get; set; }
+
+    /// <summary>La vista pedida en la dirección: <c>direccion</c>, <c>reservas</c> o <c>restaurante</c>.</summary>
     [SupplyParameterFromQuery(Name = DashboardViews.Query)]
     public string? ViewFromQuery { get; set; }
     private bool _loading;
@@ -125,24 +152,40 @@
         _ => "Buenas noches"
     };
 
+    private bool IsDetail => UnitId is not null || TableId is not null;
+
+    private TimeOnly LocalTime => TimeOnly.FromDateTime(Clock.GetLocalNow().DateTime);
+
     private string Subtitle => UnitId is not null
         ? $"Reservas · {Spanish.TextInfo.ToTitleCase(Board.Today.ToString("dddd d 'de' MMMM", Spanish))}"
-        : _snapshot is { HasProperty: true } data
+        : TableId is not null
+            ? $"Restaurante · {(_table is { } table ? $"{table.Restaurant} · {FloorRules.Time(table.Table.Time)}" : Spanish.TextInfo.ToTitleCase(Dining.Today.ToString("dddd d 'de' MMMM", Spanish)))}"
+            : _snapshot is { HasProperty: true } data
             ? $"{Spanish.TextInfo.ToTitleCase(data.Day.ToString("dddd d 'de' MMMM", Spanish))} · {data.PropertyName}"
             : "El día de tu propiedad, en un solo lugar.";
 
-    private string Heading => UnitId is null ? Greeting : _unit is { } unit ? $"{unit.Name} · {DoorRules.Label(unit.Style)}" : "Detalle de la unidad";
+    private string Heading => UnitId is not null
+        ? _unit is { } unit ? $"{unit.Name} · {DoorRules.Label(unit.Style)}" : "Detalle de la unidad"
+        : TableId is not null
+            ? _table is { } table ? $"Mesa de {table.Table.Guest}" : "Detalle de la mesa"
+            : Greeting;
 
-    private string PageTitle => UnitId is null ? "Inicio · AuraStay" : $"{_unit?.Name ?? "Unidad"} · AuraStay";
+    private string PageTitle => UnitId is not null
+        ? $"{_unit?.Name ?? "Unidad"} · AuraStay"
+        : TableId is not null
+            ? $"Mesa de {_table?.Table.Guest ?? "restaurante"} · AuraStay"
+            : "Inicio · AuraStay";
 
     /// <summary>Al cambiar de vista o de unidad se vuelve a leer; el resto de los parámetros no.</summary>
     protected override async Task OnParametersSetAsync()
     {
-        var key = $"{UnitId}|{ViewFromQuery}";
+        var key = $"{UnitId}|{TableId}|{ViewFromQuery}";
         if (key == _loadedKey) return;
         _loadedKey = key;
         _unit = null;
         _unitDenied = false;
+        _table = null;
+        _tableDenied = false;
         await RefreshAsync();
     }
 
@@ -189,10 +232,16 @@
                 _unitDenied = !_views.Contains(DashboardView.Reservations);
                 _unit = _unitDenied ? null : await Board.GetUnitAsync(unitId, ct: _refreshCancellation.Token);
             }
+            else if (TableId is { } tableId)
+            {
+                _tableDenied = !_views.Contains(DashboardView.Restaurant);
+                _table = _tableDenied ? null : await Dining.GetTableAsync(tableId, _refreshCancellation.Token);
+            }
             else
             {
                 _snapshot = await Store.GetAsync(ct: _refreshCancellation.Token);
                 _reception = _view == DashboardView.Reservations ? await Board.GetAsync(ct: _refreshCancellation.Token) : null;
+                _dining = _view == DashboardView.Restaurant ? await Dining.GetAsync(ct: _refreshCancellation.Token) : null;
             }
             _updatedAt = DateTimeOffset.Now;
         }

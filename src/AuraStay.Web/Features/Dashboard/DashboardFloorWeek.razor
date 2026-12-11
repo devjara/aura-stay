@@ -1,0 +1,26 @@
+<DashboardSection Title="Próximos 7 días" HeadingId="dashboard-floor-week-title" Icon="ti-calendar-week" Tone="info"
+                  Subtitle="Cubiertos reservados por día, en todos los restaurantes." Href="/restaurant/table-bookings" Action="Reservas de mesa">
+    @if (Week.All(d => d.Covers == 0))
+    {
+        <DashboardEmpty Icon="ti-calendar-off" Tone="neutral" Title="Sin reservas de mesa" Text="Ningún día de la semana tiene mesas reservadas todavía." />
+    }
+    else
+    {
+        <ul class="dash-floor-week">
+            @foreach (var (day, index) in Week.Select((d, i) => (d, i)))
+            {
+                <li @key="day.Day" data-today="@(index == 0 ? "true" : "false")">
+                    <span class="dash-floor-week-day">@(index == 0 ? "Hoy" : DashboardText.DayShort(day.Day.ToString("ddd d", DashboardText.Spanish)))</span>
+                    <span class="dash-doors-meter flex-fill"><span style="width:@DashboardArt.N(Max == 0 ? 0 : day.Covers * 100d / Max)%"></span></span>
+                    <span class="dash-floor-week-value">@DashboardText.Count(day.Covers, "cubierto", "cubiertos")</span>
+                </li>
+            }
+        </ul>
+    }
+</DashboardSection>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<FloorDay> Week { get; set; } = [];
+
+    private int Max => Week.Count == 0 ? 0 : Week.Max(d => d.Covers);
+}

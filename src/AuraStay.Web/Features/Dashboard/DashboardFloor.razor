@@ -1,0 +1,214 @@
+@using AuraStay.Web.Features.Dashboard.Services
+<DashboardSection Title="@Title" HeadingId="dashboard-floor-title" Icon="ti-armchair" Tone="teal"
+                  Subtitle="Cada mesa es una reserva del turno: su color dice el estado y los puntos si es de un huésped o trae alergias. Toca una mesa."
+                  Href="/restaurant/table-bookings" Action="Reservas de mesa" Class="dash-card-block">
+    @if (Floor.Restaurants.Count == 0)
+    {
+        <DashboardEmpty Icon="ti-tools-kitchen-2" Tone="neutral" Title="Aún no hay restaurantes"
+                        Text="Da de alta tu restaurante y su carta para ver el salón." Action="Configurar el restaurante" Href="/restaurant/menus" Tall="true" />
+    }
+    else
+    {
+        @if (Floor.Restaurants.Count > 1)
+        {
+            <div class="dash-doors-days" role="group" aria-label="Restaurante">
+                @foreach (var place in Floor.Restaurants)
+                {
+                    <button type="button" class="dash-doors-day" aria-pressed="@(place.Id == Restaurant.Id ? "true" : "false")"
+                            @onclick="() => PickRestaurant(place.Id)" @key="place.Id">@place.Name</button>
+                }
+            </div>
+        }
+
+        @if (Restaurant.Turns.Count == 0)
+        {
+            <DashboardEmpty Icon="ti-calendar-off" Tone="neutral" Title="@($"Hoy no hay mesas reservadas en {Restaurant.Name}")"
+                            Text="Cuando entren reservas de mesa, el salón se arma solo por turno." Action="Reservar una mesa" Href="/restaurant/table-bookings" Tall="true" />
+        }
+        else
+        {
+            <div class="dash-doors-days" role="group" aria-label="Turno">
+                @foreach (var turn in Restaurant.Turns)
+                {
+                    <button type="button" class="dash-doors-day" aria-pressed="@(turn == Turn ? "true" : "false")"
+                            @onclick="() => PickTurn(turn)" @key="turn">@FloorRules.Time(turn)</button>
+                }
+            </div>
+
+            var (placed, height) = FloorRules.Layout(InTurn);
+            <div class="dash-doors">
+                <div class="dash-doors-map">
+                    <svg viewBox="0 0 800 @DashboardArt.N(height)" role="img" aria-label="@FloorAria" class="dash-doors-svg">
+                        <rect x="0" y="0" width="800" height="@DashboardArt.N(height)" rx="18" style="fill:#f8fafc"></rect>
+                        <rect x="12" y="12" width="776" height="@DashboardArt.N(height - 24)" rx="14" style="fill:#fbf8f2;stroke:#ece4d6;stroke-width:1"></rect>
+                        @foreach (var item in placed)
+                        {
+                            var table = item.Table;
+                            var shape = item.Shape;
+                            var (fill, stroke, ink) = FloorRules.Colors(table.Status);
+                            var selected = table.Id == SelectedId;
+                            <g class="dash-table" transform="translate(@DashboardArt.N(item.X) @DashboardArt.N(item.Y))" role="button" tabindex="0"
+                               aria-label="@TableAria(table)" aria-pressed="@(selected ? "true" : "false")"
+                               @onclick="() => _selected = table.Id" @onkeydown="e => OnKey(e, table.Id)" @key="table.Id">
+                                @if (selected)
+                                {
+                                    <rect x="@DashboardArt.N(shape.X - 22)" y="@DashboardArt.N(shape.Y - 24)" width="@DashboardArt.N(shape.W + 44)" height="@DashboardArt.N(shape.H + 48)" rx="16"
+                                          style="fill:rgba(20,120,110,.07);stroke:#14786e;stroke-width:2;stroke-dasharray:5 4"></rect>
+                                }
+                                @foreach (var (cx, cy) in shape.Chairs)
+                                {
+                                    <rect x="@DashboardArt.N(cx)" y="@DashboardArt.N(cy)" width="12" height="12" rx="3" style="fill:#fff;stroke:@stroke;stroke-width:1.2"></rect>
+                                }
+                                <rect x="@DashboardArt.N(shape.X)" y="@DashboardArt.N(shape.Y)" width="@DashboardArt.N(shape.W)" height="@DashboardArt.N(shape.H)" rx="@DashboardArt.N(shape.R)"
+                                      style="fill:@fill;stroke:@stroke;stroke-width:@(selected ? "2.5" : "1.5")"></rect>
+                                <g><text x="0" y="5" style="font-size:15px;font-weight:700;text-anchor:middle;fill:@ink">@table.Party</text></g>
+                                <g><text x="0" y="@DashboardArt.N(shape.LabelY)" style="font-size:10px;font-weight:600;text-anchor:middle;fill:#334155">@Short(LastName(table.Guest), 14)</text></g>
+                                @if (table.InHouse)
+                                {
+                                    <circle cx="@DashboardArt.N(shape.X + shape.W - 2)" cy="@DashboardArt.N(shape.Y + 2)" r="5.5" style="fill:#14786e;stroke:#fff;stroke-width:1.5"></circle>
+                                }
+                                @if (table.HasDiet)
+                                {
+                                    <circle cx="@DashboardArt.N(shape.X + shape.W - (table.InHouse ? 16 : 2))" cy="@DashboardArt.N(shape.Y + 2)" r="5.5" style="fill:#c2410c;stroke:#fff;stroke-width:1.5"></circle>
+                                }
+                            </g>
+                        }
+                    </svg>
+                    <div class="dash-doors-legend">
+                        @foreach (var status in Legend)
+                        {
+                            var (fill, stroke, _) = FloorRules.Colors(status);
+                            <span><span class="dash-doors-swatch" style="background:@fill;border-color:@stroke;border-radius:4px"></span>@FloorRules.Label(status)</span>
+                        }
+                        <span><span class="dash-doors-swatch" style="background:#14786e;border-color:#14786e"></span>Huésped hospedado</span>
+                        <span><span class="dash-doors-swatch" style="background:#c2410c;border-color:#c2410c"></span>Alergia o dieta</span>
+                    </div>
+                </div>
+
+                @if (Selected is { } picked)
+                {
+                    <aside class="dash-doors-side" aria-labelledby="dashboard-table-name">
+                        <div class="dash-doors-side-top">
+                            <span>Turno de las @FloorRules.Time(Turn)</span>
+                            <strong>@TurnCovers de @Restaurant.Capacity cubiertos</strong>
+                        </div>
+                        <div class="dash-doors-meter"><span style="width:@DashboardArt.N(TurnPct)%"></span></div>
+                        <h3 id="dashboard-table-name" class="dash-doors-name">@picked.Guest</h3>
+                        <span class="dash-tag align-self-start" data-tone="@FloorRules.Tone(picked.Status)">@FloorRules.Label(picked.Status)</span>
+                        <dl class="dash-doors-facts">
+                            <dt>Personas</dt><dd>@picked.Party</dd>
+                            <dt>Origen</dt><dd data-tone="@(picked.InHouse ? "teal" : null)">@Origin(picked)</dd>
+                            <dt>Dieta</dt><dd data-tone="@(picked.HasDiet ? "orange" : null)">@(picked.HasDiet ? picked.Diet : "Sin notas")</dd>
+                        </dl>
+                        <a class="btn btn-primary" href="@($"/inicio/mesa/{picked.Id}")">Ver la mesa<i class="ti ti-arrow-right ms-1" aria-hidden="true"></i></a>
+                    </aside>
+                }
+            </div>
+
+            <h3 class="dash-floor-subtitle">Servicio de las @FloorRules.Time(Turn)</h3>
+            <ul class="dash-floor-list">
+                @foreach (var table in InTurn)
+                {
+                    <li @key="table.Id">
+                        <a href="@($"/inicio/mesa/{table.Id}")">
+                            <span class="dash-floor-party" data-tone="@FloorRules.Tone(table.Status)">@table.Party</span>
+                            <span class="flex-fill min-w-0">
+                                <strong>@table.Guest</strong>
+                                <span>@Origin(table)@(table.HasDiet ? $" · {table.Diet}" : "")</span>
+                            </span>
+                            <span class="dash-tag" data-tone="@FloorRules.Tone(table.Status)">@FloorRules.Label(table.Status)</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    }
+</DashboardSection>
+
+@code {
+    [Parameter, EditorRequired] public RestaurantFloor Floor { get; set; } = new(default, [], [], []);
+
+    /// <summary>La hora local, para abrir en el turno que está por servirse.</summary>
+    [Parameter] public TimeOnly? Now { get; set; }
+
+    private Guid? _restaurant;
+    private TimeOnly? _turn;
+    private Guid? _selected;
+
+    private static readonly AuraStay.Web.Common.Domain.TableStatus[] Legend =
+    [
+        AuraStay.Web.Common.Domain.TableStatus.Confirmed,
+        AuraStay.Web.Common.Domain.TableStatus.Seated,
+        AuraStay.Web.Common.Domain.TableStatus.Pending,
+        AuraStay.Web.Common.Domain.TableStatus.NoShow
+    ];
+
+    private FloorRestaurant Restaurant =>
+        Floor.Restaurants.FirstOrDefault(r => r.Id == _restaurant)
+        ?? Floor.Restaurants.FirstOrDefault(r => r.Turns.Count > 0)
+        ?? Floor.Restaurants[0];
+
+    /// <summary>El turno elegido; si no, el primero que no ha pasado hace más de una hora, o el último.</summary>
+    private TimeOnly Turn
+    {
+        get
+        {
+            var turns = Restaurant.Turns;
+            if (_turn is { } chosen && turns.Contains(chosen)) return chosen;
+            if (Now is { } now)
+                return turns.FirstOrDefault(t => t.ToTimeSpan() >= now.ToTimeSpan() - TimeSpan.FromHours(1), turns[^1]);
+            return turns[0];
+        }
+    }
+
+    private IReadOnlyList<FloorTable> InTurn =>
+        Floor.Tables.Where(t => t.RestaurantId == Restaurant.Id && t.Time == Turn).ToList();
+
+    private Guid? SelectedId => InTurn.FirstOrDefault(t => t.Id == _selected)?.Id ?? InTurn.FirstOrDefault()?.Id;
+
+    private FloorTable? Selected => InTurn.FirstOrDefault(t => t.Id == SelectedId);
+
+    private int TurnCovers => InTurn.Where(t => t.Live).Sum(t => t.Party);
+
+    private double TurnPct => Restaurant.Capacity == 0 ? 0 : Math.Min(100, TurnCovers * 100d / Restaurant.Capacity);
+
+    private string Title => Floor.Restaurants.Count == 0 || Restaurant.Turns.Count == 0
+        ? "El salón"
+        : $"El salón · {Restaurant.Name} · turno de las {FloorRules.Time(Turn)}";
+
+    private string FloorAria => $"Salón del turno de las {FloorRules.Time(Turn)}: " +
+        string.Join("; ", InTurn.Select(t => $"{t.Guest}, {t.Party} personas, {FloorRules.Label(t.Status)}"));
+
+    private static string TableAria(FloorTable table) =>
+        $"Mesa de {table.Guest}, {table.Party} personas, {FloorRules.Label(table.Status)}"
+        + (table.InHouse ? ", huésped hospedado" : "") + (table.HasDiet ? $", {table.Diet}" : "");
+
+    private static string Origin(FloorTable table) =>
+        table.InHouse ? table.Unit is { } unit ? $"Hospedado · {unit}" : "Hospedado" : "Externo";
+
+    private void PickRestaurant(Guid id)
+    {
+        _restaurant = id;
+        _turn = null;
+        _selected = null;
+    }
+
+    private void PickTurn(TimeOnly turn)
+    {
+        _turn = turn;
+        _selected = null;
+    }
+
+    private void OnKey(KeyboardEventArgs e, Guid id)
+    {
+        if (e.Key is "Enter" or " ") _selected = id;
+    }
+
+    private static string LastName(string guest)
+    {
+        var parts = guest.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 0 ? guest : parts[^1];
+    }
+
+    private static string Short(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
+}

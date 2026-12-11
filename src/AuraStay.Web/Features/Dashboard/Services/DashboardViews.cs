@@ -11,14 +11,16 @@ public static class DashboardViews
     public const string Query = "vista";
 
     /// <summary>
-    /// Reportes abre Dirección; Reservas sin Reportes abre Reservas. Quien no
-    /// tiene ninguno de los dos se queda con el panel general de sus módulos.
+    /// Reportes abre Dirección; Reservas sin Reportes abre Reservas; solo
+    /// Restaurante abre Restaurante. Quien no tiene ninguno se queda con el
+    /// panel general de sus módulos.
     /// </summary>
-    public static IReadOnlyList<DashboardView> Available(bool reports, bool bookings)
+    public static IReadOnlyList<DashboardView> Available(bool reports, bool bookings, bool restaurant)
     {
         var views = new List<DashboardView>();
-        if (reports || !bookings) views.Add(DashboardView.Management);
+        if (reports || (!bookings && !restaurant)) views.Add(DashboardView.Management);
         if (bookings) views.Add(DashboardView.Reservations);
+        if (restaurant) views.Add(DashboardView.Restaurant);
         return views;
     }
 
@@ -29,14 +31,30 @@ public static class DashboardViews
         {
             "reservas" => DashboardView.Reservations,
             "direccion" => DashboardView.Management,
+            "restaurante" => DashboardView.Restaurant,
             _ => (DashboardView?)null
         };
         return asked is { } view && available.Contains(view) ? view : available[0];
     }
 
-    public static string Slug(DashboardView view) => view == DashboardView.Reservations ? "reservas" : "direccion";
+    public static string Slug(DashboardView view) => view switch
+    {
+        DashboardView.Reservations => "reservas",
+        DashboardView.Restaurant => "restaurante",
+        _ => "direccion"
+    };
 
-    public static string Label(DashboardView view) => view == DashboardView.Reservations ? "Reservas" : "Dirección";
+    public static string Label(DashboardView view) => view switch
+    {
+        DashboardView.Reservations => "Reservas",
+        DashboardView.Restaurant => "Restaurante",
+        _ => "Dirección"
+    };
 
-    public static string Icon(DashboardView view) => view == DashboardView.Reservations ? "ti-door" : "ti-layout-dashboard";
+    public static string Icon(DashboardView view) => view switch
+    {
+        DashboardView.Reservations => "ti-door",
+        DashboardView.Restaurant => "ti-tools-kitchen-2",
+        _ => "ti-layout-dashboard"
+    };
 }

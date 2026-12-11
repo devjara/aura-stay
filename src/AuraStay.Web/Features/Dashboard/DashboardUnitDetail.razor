@@ -40,7 +40,7 @@ else
                     var (x, y) = DashboardArt.Slots[index];
                     var child = person.Role == StayPersonRole.Child;
                     var r = child ? 12 : 15;
-                    var (bg, ink) = Colors(person.Role);
+                    var (bg, ink) = DashboardArt.Person(person.Role);
                     <circle cx="@DashboardArt.N(x)" cy="@DashboardArt.N(y)" r="@r"
                             style="@(stay.InHouse ? $"fill:{bg};stroke:#fff;stroke-width:2" : "fill:#f8fafc;stroke:#94a3b8;stroke-width:1.5;stroke-dasharray:3 3")"></circle>
                     <g><text x="@DashboardArt.N(x)" y="@DashboardArt.N(y + (child ? 3.5 : 4.5))"
@@ -61,7 +61,7 @@ else
             <ul class="dash-unit-people">
                 @foreach (var person in unitStay.People)
                 {
-                    var (bg, ink) = Colors(person.Role);
+                    var (bg, ink) = DashboardArt.Person(person.Role);
                     <li>
                         <span class="dash-unit-avatar" style="background:@(stay.InHouse ? bg : "#f8fafc");color:@(stay.InHouse ? ink : "#64748b")" data-dashed="@(stay.InHouse ? "false" : "true")" aria-hidden="true">@(person.Role == StayPersonRole.Unnamed ? "?" : DashboardText.Initials(person.Name))</span>
                         <span class="flex-fill min-w-0">
@@ -134,14 +134,6 @@ else
     private string? NewBookingHref => Unit.State == DoorState.Free
         ? $"/hospitality/bookings?nueva=1&unidad={Uri.EscapeDataString(Unit.Name)}&entrada={Unit.Day:yyyy-MM-dd}&salida={Unit.Day.AddDays(1):yyyy-MM-dd}"
         : null;
-
-    private static (string Bg, string Ink) Colors(StayPersonRole role) => role switch
-    {
-        StayPersonRole.Holder => ("#dbeafe", "#1e4f8f"),
-        StayPersonRole.Child => ("#fdf0c4", "#7a4d00"),
-        StayPersonRole.Companion => ("#e9e3fb", "#5b3fa8"),
-        _ => ("#eef2f6", "#64748b")
-    };
 
     private static string RoleLabel(StayPersonRole role) => role switch
     {

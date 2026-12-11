@@ -18,13 +18,16 @@
             </figure>
         }
     </div>
-    <p class="dash-kpi-note">Las metas salen del catálogo de KPI y Reportes. El valor se calcula con los datos de hoy, no con lo capturado a mano.</p>
+    <p class="dash-kpi-note">@Note</p>
 </DashboardSection>
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter, EditorRequired] public string HeadingId { get; set; } = "";
     [Parameter, EditorRequired] public IReadOnlyList<DashboardKpi> Kpis { get; set; } = [];
+
+    /// <summary>De dónde salen las metas y cómo se calcula el valor.</summary>
+    [Parameter] public string Note { get; set; } = "Las metas salen del catálogo de KPI y Reportes. El valor se calcula con los datos de hoy, no con lo capturado a mano.";
 
     private const double Circumference = 301.59;
 
