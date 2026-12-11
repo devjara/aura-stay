@@ -1,0 +1,38 @@
+<DashboardDoors Doors="Reception.Doors" />
+
+<div class="dash-grid dash-grid-main">
+    <DashboardKpiRings Title="Indicadores de Recepción" HeadingId="dashboard-reception-kpi-title" Kpis="Reception.Kpis" />
+    <DashboardAccessCard Access="Reception.Access" />
+</div>
+
+@if (Snapshot.FrontDesk is { } desk)
+{
+    <div class="dash-grid @(Snapshot.Week is null ? "dash-grid-1" : "dash-grid-main")">
+        <DashboardMovements FrontDesk="desk" Currency="@Snapshot.Currency" />
+        @if (Snapshot.Week is { } week)
+        {
+            <div class="dash-stack">
+                <DashboardWeek Nights="week" Today="Snapshot.Day" />
+            </div>
+        }
+    </div>
+}
+
+@if (Snapshot.Sales is not null || Snapshot.Collections is { Aging: not null })
+{
+    <div class="dash-grid @(Snapshot.Sales is not null && Snapshot.Collections is { Aging: not null } ? "dash-grid-2" : "dash-grid-1")">
+        @if (Snapshot.Sales is { } sales)
+        {
+            <DashboardSalesCard Sales="sales" Currency="@Snapshot.Currency" />
+        }
+        @if (Snapshot.Collections is { Aging: not null } receivables)
+        {
+            <DashboardReceivables Collections="receivables" Currency="@Snapshot.Currency" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public DashboardSnapshot Snapshot { get; set; } = DashboardSnapshot.NoProperty(default);
+    [Parameter, EditorRequired] public DashboardReception Reception { get; set; } = new(new(default, []), new(0, 0, 0, 0, 0, []), []);
+}

@@ -8881,3 +8881,29 @@ cero».
 - Rotar el secreto de Cloudinary. Lo hace el usuario en la consola de
   Cloudinary, y luego se actualizan `DEV_CLOUDINARY_URL` y el del servicio.
 - A `uat` no se pasa nada: por indicación del usuario, solo `develop`.
+
+## 82. Panel de inicio: vista Reservas y detalle de la unidad (fase 1) · Claude · 10 de diciembre de 2026
+
+### 82.1 Diseño primero
+
+Antes de tocar código se acordó con el usuario un lienzo con dos vistas por perfil, Restaurante y Reservas. Cada una tiene sus KPI y un detalle aparte para la mesa y para la cabaña. A petición suya, el detalle es una vista nueva y no un panel encima. La propuesta escrita está en `docs/technical/modules/dashboard-views-proposal.md`, con cinco fases. El usuario pidió llevarla por fases, no todo junto.
+
+### 82.2 Fase 1
+
+- El panel tiene ahora vistas. Reportes abre Dirección y puede cambiar a Reservas; Reservas sin Reportes abre directo en su vista. La elección viaja en `?vista=`.
+- Vista Reservas:
+  - las unidades como puertas en SVG, agrupadas por tipo (Estándar, Premium, Suite), con selector de siete días y una ficha lateral;
+  - indicadores con anillo (ocupación esta noche, venta directa, reservas directas, extras del mes);
+  - Accesos de hoy: portales, llegadas sin portal, pulseras listas y lectores NFC y QR;
+  - debajo, los movimientos, la semana, las ventas y la cartera de siempre.
+- El detalle de la unidad está en `/inicio/unidad/{id}`: el plano con los avatares, quién está (con los nombres por capturar), los pedidos a la habitación, el acceso y la estancia.
+- Todo sale de lo que ya guarda la base, sin migraciones. El tipo de puerta se deduce del precio base promedio de cada categoría (ver `docs/technical/modules/dashboard.md`).
+
+**Pruebas:** 1735/1735, 0 advertencias. Las nuevas están en `ReceptionViewTests` y `ReceptionBoardServiceSqlTests`.
+
+**Pendiente:**
+
+- Revisar en dev, con sesión iniciada, la vista Reservas y el detalle.
+- Fase 2: la vista Restaurante. Fase 3: pulseras por huésped (migración). Fase 4: pedidos por asiento y cuenta de mesa (migración). Fase 5: el área Restaurante en las metas.
+- Preguntas abiertas para el usuario: tipo de puerta a mano o por precio, cuenta dividida, propina y pulseras por persona.
+- A `uat` no se pasa nada: solo `develop`.

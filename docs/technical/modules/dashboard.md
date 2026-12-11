@@ -229,6 +229,85 @@ Sustituye al título nativo del navegador.
 
 `DashboardKpiRow`, `DashboardToday` y `DashboardControlCard` se retiraron el 9 de diciembre de 2026.
 
+### Vistas por perfil (desde el 10 de diciembre de 2026)
+
+La propuesta completa, con las cinco fases, está en [`dashboard-views-proposal.md`](dashboard-views-proposal.md). La fase 1 es la vista Reservas con el detalle de la unidad, hecha con lo que ya guarda la base y sin migraciones.
+
+### [`Features/Dashboard/Services/DashboardViews.cs`](../../../src/AuraStay.Web/Features/Dashboard/Services/DashboardViews.cs)
+
+#### `DashboardViews.Available()`
+
+Reportes da la vista Dirección. Reservas da la vista Reservas. Quien no tiene ninguno de los dos permisos se queda con Dirección, que es el panel general de los módulos que sí ve: así nadie se queda sin pantalla de inicio. La elección viaja en `?vista=` y no se guarda en la base.
+
+#### `DashboardViews.Pick()`
+
+Si la dirección pide una vista sin permiso, se abre la primera disponible en lugar de dar error. Un enlace compartido entre perfiles sigue funcionando.
+
+#### `DashboardService.ViewsAsync()`
+
+Comprueba las mismas políticas que el resto del panel (`ViewReports`, `ViewBookings`), con el mismo `CanAsync`.
+
+### [`Features/Dashboard/Services/DoorRules.cs`](../../../src/AuraStay.Web/Features/Dashboard/Services/DoorRules.cs)
+
+#### `DoorRules.Styles()`
+
+`UnitCategory` no guarda precio ni nivel. Por eso el tipo de puerta se deduce del precio base promedio de las unidades de cada categoría: la más barata es Estándar, la más cara Suite (solo si hay tres categorías o más) y las de en medio Premium. Si hay empate de precio decide el orden de la categoría. Así se resuelve por ahora la pregunta abierta 1 de la propuesta; si un día se quiere elegir a mano, hará falta una columna.
+
+#### `DoorRules.Resolve()`
+
+El orden importa:
+
+1. Mantenimiento de la unidad.
+2. Bloqueo manual.
+3. Las estancias con salida registrada no cuentan: la unidad ya se puede vender.
+4. Sale y llega el mismo día: «Sale y llega», y la ficha enseña a quien llega.
+5. Llegada: «Ocupada» si ya registró su llegada, si no «Llega».
+6. Salida.
+7. Estancia que abarca el día.
+8. Libre.
+
+`today` se pasa aparte para que, en los días siguientes del selector, una llegada registrada no se pinte como ocupada antes de tiempo.
+
+### [`Features/Dashboard/Services/ReceptionBoardService.cs`](../../../src/AuraStay.Web/Features/Dashboard/Services/ReceptionBoardService.cs)
+
+#### `ReceptionBoardService.GetAsync()`
+
+Lee en una sola consulta por tabla las unidades activas, sus bloqueos, las reservas que ocupan los siete días y los portales emitidos, y arma las puertas día por día en memoria. Las unidades inactivas no salen; las que están en mantenimiento sí, con su estado.
+
+#### `ReceptionBoardService.AccessAsync()`
+
+Las pulseras se cuentan del inventario de etiquetas (`Kind = Wristband`, en buen estado). Hasta la fase 3 no hay asignación por huésped, así que la tarjeta dice cuántas hay listas y no a quién se entregaron. Los lectores son los periféricos activos de tipo NFC o QR, y su estado es el de la última prueba (`LastProbeOk`).
+
+#### `ReceptionBoardService.KpisAsync()`
+
+Las metas salen de `StaffGoalCatalog`, no de las metas asignadas al personal. La venta directa cuenta las reservas web y manuales creadas en el mes, sin canceladas. Los extras son los pedidos entregados en el mes. Los límites del mes se pasan a UTC con el huso de `TimeProvider`. La respuesta en chat y los turnos equilibrados no se calculan todavía: no hay de dónde sacarlos sin capturarlos a mano.
+
+#### `ReceptionBoardService.GetUnitAsync()`
+
+Las personas son el titular, los acompañantes de `BookingGuests` y, si faltan para llegar a adultos más menores, filas «Sin nombre». Los pedidos son los de la reserva sin los cancelados, del más nuevo al más viejo; un pedido «cargado» es el que tiene referencia de cargo.
+
+### Pantalla de las vistas
+
+#### `Dashboard.razor`
+
+Atiende también `/inicio/unidad/{UnitId}`. Así el detalle reutiliza el CSS con alcance del panel (`.dash ::deep`) y su recarga cada minuto. El detalle solo se abre con la vista Reservas; sin ella sale un aviso, no un error. `OnParametersSetAsync` vuelve a leer solo cuando cambian la unidad o la vista.
+
+#### `DashboardDoors.razor`
+
+Es un SVG con una fila por tipo de puerta y seis puertas por fila. Cada puerta es un `<g role="button">` con teclado (Enter y Espacio). La ficha lateral sustituye al título nativo, que el proyecto no usa. El enlace al interior solo aparece en el día de hoy: el detalle es de hoy.
+
+#### `DashboardArt.cs` y `DashboardShapes.razor`
+
+`DashboardArt` arma las figuras (puerta, plano de la unidad) como datos y `DashboardShapes` las pinta. Los números se formatean con la cultura invariante, porque con la cultura española el SVG recibiría comas decimales. Razor reserva `<text>` cuando abre marcado desde código, así que los textos del SVG van envueltos en un `<g>`.
+
+#### `DashboardKpiRings.razor`
+
+El anillo usa la circunferencia de r = 48 (301,59) y nunca baja del 2 %, para que un cero se vea como anillo y no como vacío. Etiquetas y tonos son los de `TeamGoalRules`, los mismos de KPI y Reportes.
+
+#### `DashboardUnitDetail.razor`
+
+Los avatares ocupan las posiciones de `DashboardArt.Slots` (seis como mucho). Cuando la estancia aún no llega, el borde es punteado. La bandeja con el número de pedidos se pinta ámbar si alguno sigue abierto.
+
 ## Pruebas
 
 ### [`tests/Dashboard/DashboardServiceSqlTests.cs`](../../../tests/AuraStay.Tests/Dashboard/DashboardServiceSqlTests.cs)
@@ -252,3 +331,11 @@ Renderizan `DashboardContent` con `HtmlRenderer` y contratos construidos en la p
 `A_crowded_level_keeps_one_row_and_folds_the_rest` arma un nivel con 5 asuntos y comprueba que, plegado, se pintan 2 fichas y la casilla «+3».
 
 `A_brand_new_property_starts_by_asking_for_its_units` y `With_units_and_no_bookings_nothing_pretends_to_be_the_busiest_night` arman con `NewProperty()` lo que el servicio devuelve a una propiedad nueva con todos los permisos, sin unidades y con 5. `A_single_movement_removes_the_flat_chart_label` comprueba que el rótulo de gráfica vacía depende de cada serie.
+
+### [`tests/Dashboard/ReceptionViewTests.cs`](../../../tests/AuraStay.Tests/Dashboard/ReceptionViewTests.cs)
+
+Sin base: las reglas de las puertas, la elección de vista y el render de las puertas, el detalle y los anillos con `HtmlRenderer`. Los componentes no inyectan servicios, así que basta con registrar el registro de eventos (logging).
+
+### [`tests/Dashboard/ReceptionBoardServiceSqlTests.cs`](../../../tests/AuraStay.Tests/Dashboard/ReceptionBoardServiceSqlTests.cs)
+
+Trabajan sobre un día a 310 días de hoy, lejos del de `DashboardServiceSqlTests`. Borran pedidos con sus líneas, portales, acompañantes, reservas y bloqueos. `Each_door_tells_what_happens_on_the_day` calcula la ocupación esperada a partir de las puertas que devuelve, porque la semilla puede traer unidades en mantenimiento.

@@ -1,0 +1,41 @@
+<DashboardSection Title="@Title" HeadingId="@HeadingId" Icon="ti-target-arrow" Tone="purple"
+                  Subtitle="@Summary" Tag="Calculado hoy" TagTone="neutral">
+    <div class="dash-kpi-rings">
+        @foreach (var kpi in Kpis)
+        {
+            var tone = TeamGoalRules.Tone(kpi.Status);
+            <figure class="dash-kpi-ring" data-tone="@tone" @key="kpi.Key">
+                <svg viewBox="0 0 120 120" role="img" aria-label="@Aria(kpi)">
+                    <circle cx="60" cy="60" r="48" class="dash-kpi-track"></circle>
+                    <circle cx="60" cy="60" r="48" class="dash-kpi-fill" stroke-dasharray="@Dash(kpi)" transform="rotate(-90 60 60)"></circle>
+                    <g><text x="60" y="58" class="dash-kpi-value">@TeamGoalRules.Number(kpi.Actual, kpi.Unit)</text></g>
+                    <g><text x="60" y="76" class="dash-kpi-goal">@(kpi.IsCap ? "Tope" : "Meta") @TeamGoalRules.Number(kpi.Target, kpi.Unit)</text></g>
+                </svg>
+                <figcaption>
+                    <span class="dash-kpi-title">@kpi.Title</span>
+                    <span class="dash-tag" data-tone="@tone">@TeamGoalRules.Label(kpi.Status)</span>
+                </figcaption>
+            </figure>
+        }
+    </div>
+    <p class="dash-kpi-note">Las metas salen del catálogo de KPI y Reportes. El valor se calcula con los datos de hoy, no con lo capturado a mano.</p>
+</DashboardSection>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string HeadingId { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<DashboardKpi> Kpis { get; set; } = [];
+
+    private const double Circumference = 301.59;
+
+    private string Summary => $"{Kpis.Count(k => k.Status == GoalStatus.Achieved)} de {Kpis.Count} en meta.";
+
+    private static string Dash(DashboardKpi kpi)
+    {
+        var fill = Math.Max(0.02, Math.Min(1, (double)kpi.Progress / 100));
+        return $"{DashboardArt.N(fill * Circumference)} {DashboardArt.N(Circumference)}";
+    }
+
+    private static string Aria(DashboardKpi kpi) =>
+        $"{kpi.Title}: {TeamGoalRules.Number(kpi.Actual, kpi.Unit)}, {(kpi.IsCap ? "tope" : "meta")} {TeamGoalRules.Number(kpi.Target, kpi.Unit)}, {TeamGoalRules.Label(kpi.Status)}";
+}
