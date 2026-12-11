@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 11 de diciembre de 2026, apartados 85 y 86 · análisis de la bitácora del 10, Guardaequipaje reconoce la pulsera de la estancia, decisiones de cobro y propina, y maqueta de la fase 4 por aprobar. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
+**Última sesión:** 11 de diciembre de 2026, apartados 85 a 88 · análisis de la bitácora del 10, Guardaequipaje reconoce la pulsera de la estancia, decisiones de cobro y propina, maqueta de la fase 4 aprobada, su migración y sus servicios. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
 **Último commit en develop:** el squash de la PR #9, vista Restaurante (fase 2). `main` es producción y no se toca.
-**Estado al cierre:** PR #7, #8 y #9 fusionadas en `develop`; la PR #10 (pulseras, fase 3, y el apartado 85) espera aprobación, con el CI en verde. A `uat` no se pasa nada: solo `develop`. Suite completa: **1761/1761 pruebas**, 0 advertencias. Pendientes en el 85.5.
-**Dónde empezar:** apartado 85.5 y `docs/technical/modules/dashboard-views-proposal.md` (§7, preguntas abiertas) y, para dev, el 84.3 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
+**Estado al cierre:** PR #7, #8 y #9 fusionadas en `develop`; la PR #10 (pulseras, fase 3, y el apartado 85) espera aprobación, con el CI en verde. La fase 4 va en `feature/dashboard-table-orders`, que sale de la #10: migración y servicios hechos, pantallas pendientes. A `uat` no se pasa nada: solo `develop`. Suite completa: **1780/1780 pruebas**, 0 advertencias. Pendientes en el 88.3 y el 85.5.
+**Dónde empezar:** apartado 88.3, `docs/technical/modules/table-service.md` y la maqueta en `docs/design/dashboard-views/` (Servicio, Cuentas y Propinas); para dev, el 84.3 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -9091,3 +9091,45 @@ El usuario aprobó los tableros Servicio, Cuentas y Propinas sin cambios.
    - el reparto de propinas.
 2. **Pantallas:** Servicio, Cuentas y Propinas contra la maqueta, y la comanda en el detalle de mesa del panel.
 3. `DoorStyle` en `UnitCategories`. Siguen los del 85.5. Nada a `uat`.
+
+## 88. Fase 4: servicios de la comanda, las cuentas y las propinas · Claude · 11 de diciembre de 2026
+
+### 88.1 Lo que hay
+
+Todo está en `Features/Restaurant/TableService/`.
+
+- **`TableOrderStore`, la comanda:**
+  - sentar una mesa reservada o a quien llega sin reserva;
+  - las alergias por silla, donde la silla 0 es toda la mesa;
+  - anotar, quitar lo no mandado, mandar a cocina y servir.
+
+  Lo que choca con una alergia no se bloquea al pedirlo: se avisa. «Servir todo» lo deja en cocina, y servirlo uno por uno pide confirmar.
+- **`TableCheckStore`, las cuentas:**
+  - las cuatro formas de pagar: uno paga, cada quien, grupos y parcial;
+  - volver a repartir rehace solo las cuentas abiertas;
+  - lo que se pide después cae en la cuenta abierta de esa silla;
+  - el cobro.
+
+  Al folio sube los servicios y el total de la reserva, sin cobro de consumo; con terminal o en efectivo deja el cobro en la caja abierta. La propina va como cobro aparte, `Tip`. Sin caja abierta no se cobra en la mesa, y una cuenta se cobra cuando todo lo suyo está servido.
+- **`TipPayoutStore`, las propinas:** las propinas del día por cuenta y el reparto del encargado. El reparto sale de la caja por `CashShiftStore.RegisterOutflowAsync`, así que respeta caja abierta y efectivo suficiente, y el mismo comando no reparte dos veces.
+- **`TableServiceDesk`, los permisos del módulo Restaurante:**
+  - ver la mesa pide **Ver**;
+  - comandar y cobrar piden **Editar**;
+  - repartir propinas pide **Crítico**.
+- **Reglas puras:** `TableCheckRules` y `DietClash`.
+
+**Pruebas:** 1780/1780, 0 advertencias. Las nuevas son `TableServiceSqlTests` (7) y `TableCheckRulesTests` (8).
+
+### 88.2 Decisiones
+
+- **La propina con terminal solo cuando se paga con terminal.** Al folio y en efectivo llega en efectivo, como ya sostiene la base.
+- **El cargo al folio necesita la estancia «en casa».** Si ya salió, se cobra en la mesa.
+- **La terminal entra al corte**, igual que en recepción: `DeskProviders` incluye `PosTerminal`.
+
+### 88.3 Pendientes
+
+1. **Las pantallas**, contra la maqueta aprobada: Servicio, Cuentas, Propinas, y la comanda en el detalle de mesa del panel.
+2. `DoorStyle` en `UnitCategories`.
+3. **Cuando se fusione la #10:** rebase de la rama sobre `develop`.
+
+Siguen los del 85.5. Nada a `uat`.

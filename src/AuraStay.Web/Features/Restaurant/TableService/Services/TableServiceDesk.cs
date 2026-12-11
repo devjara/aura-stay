@@ -1,0 +1,114 @@
+using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Security;
+using AuraStay.Web.Features.Hospitality.Payments.Models;
+using AuraStay.Web.Features.Restaurant.TableService.Models;
+
+namespace AuraStay.Web.Features.Restaurant.TableService.Services;
+
+/// <summary>
+/// Servicio, Cuentas y Propinas para las pantallas: sesión, propiedad y
+/// permisos. Ver la mesa pide ver el restaurante; tomar la comanda y cobrar
+/// piden editarlo; repartir propinas pide el nivel crítico, que es del encargado.
+/// </summary>
+public sealed class TableServiceDesk(
+    TableOrderStore orders,
+    TableCheckStore checks,
+    TipPayoutStore tips,
+    ITenantContext tenant,
+    SessionUser session,
+    PrincipalAccessor principal,
+    AccessGrantCache grants)
+{
+    public const string NoViewMessage = "Tu perfil no permite ver el servicio del restaurante.";
+    public const string NoEditMessage = "Tu perfil puede ver las mesas, pero no tomar comandas ni cobrar.";
+    public const string NoPayoutMessage = "Repartir las propinas le toca al encargado.";
+
+    public async Task<TableView?> GetAsync(Guid reservationId, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.View, NoViewMessage);
+        return await orders.GetAsync(PropertyId, reservationId, ct);
+    }
+
+    public async Task<TableView> SeatAsync(Guid reservationId, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        return await orders.SeatAsync(PropertyId, reservationId, ct);
+    }
+
+    public async Task<TableView> WalkInAsync(Guid restaurantId, int partySize, string? guestName, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        return await orders.WalkInAsync(PropertyId, restaurantId, partySize, guestName, ct);
+    }
+
+    public async Task<TableView> SetFlagsAsync(Guid reservationId, int seat, IReadOnlyCollection<DietFlag> flags, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        return await orders.SetFlagsAsync(PropertyId, reservationId, seat, flags, ct);
+    }
+
+    public async Task<TableView> AddLineAsync(Guid reservationId, int seat, Guid dishId, int quantity, string? notes, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        return await orders.AddLineAsync(PropertyId, reservationId, seat, dishId, quantity, notes, session.Id, ct);
+    }
+
+    public async Task<TableView> RemoveLineAsync(Guid lineId, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        return await orders.RemoveLineAsync(PropertyId, lineId, ct);
+    }
+
+    public async Task<TableView> SendToKitchenAsync(Guid reservationId, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        return await orders.SendToKitchenAsync(PropertyId, reservationId, ct);
+    }
+
+    public async Task<TableView> ServeAsync(Guid lineId, bool confirmClash, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        return await orders.ServeAsync(PropertyId, lineId, confirmClash, ct);
+    }
+
+    public async Task<TableView> ServeKitchenAsync(Guid reservationId, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        return await orders.ServeKitchenAsync(PropertyId, reservationId, ct);
+    }
+
+    public async Task<TableView> SplitAsync(Guid reservationId, SplitRequest request, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        return await checks.SplitAsync(PropertyId, reservationId, request, ct);
+    }
+
+    public async Task<TableView> PayAsync(Guid checkId, CheckPayment payment, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Edit, NoEditMessage);
+        return await checks.PayAsync(PropertyId, checkId, payment, session.Id, ct);
+    }
+
+    public async Task<TipDay> TipDayAsync(DateOnly day, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.View, NoViewMessage);
+        return await tips.DayAsync(PropertyId, day, ct);
+    }
+
+    public async Task<TipPayoutView> PayoutAsync(DateOnly day, TipPayoutMethod method, IReadOnlyCollection<TipShare> shares, Guid command,
+        CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Critical, NoPayoutMessage);
+        var staff = new CashStaffCard(session.Id?.ToString() ?? "", string.IsNullOrWhiteSpace(session.FullName) ? "Usuario actual" : session.FullName);
+        return await tips.PayoutAsync(PropertyId, day, method, shares, command, staff, ct);
+    }
+
+    private Guid PropertyId => tenant.PropertyId ?? throw new InvalidOperationException("No hay una propiedad activa.");
+
+    private async Task RequireAsync(AccessLevel level, string message)
+    {
+        if (principal.Current is not { } user || !(await grants.ForAsync(user)).Allows(ModuleAccess.Restaurant, level))
+            throw new InvalidOperationException(message);
+    }
+}

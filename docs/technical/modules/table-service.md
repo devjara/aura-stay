@@ -32,7 +32,75 @@ Lleva `Code` (`CHK-0412`), que la propuesta no tenía: la maqueta lo enseña en 
 - **`DashboardService.CollectionsAsync()` y `ReportingService.PaymentRowsAsync()`:** dejan fuera `PaymentType.Tip`. La propina no es ingreso del negocio.
 - **`CashShiftStore`:** no cambia. Toma todo lo sellado con el turno, así que los cobros de mesa y sus propinas entran al corte, que es lo decidido.
 
+## Servicios
+
+Todos están en [`Features/Restaurant/TableService/Services/`](../../../src/AuraStay.Web/Features/Restaurant/TableService/Services/). Los stores reciben la propiedad y el usuario; `TableServiceDesk` pone la sesión y los permisos del módulo Restaurante:
+
+- ver la mesa pide **Ver**;
+- comandar y cobrar piden **Editar**;
+- repartir propinas pide **Crítico**, que es del encargado.
+
+### `TableOrderStore`
+
+#### `ReadAsync()`
+
+Es `internal` y la comparten la comanda y las cuentas, para que las dos pantallas calculen igual los choques, los totales y las sillas. Los choques no se guardan: corregir las etiquetas de un platillo en la carta corrige los avisos.
+
+#### `AddLineAsync()`
+
+- Copia el nombre y el precio del platillo: si la carta cambia, la comanda ya pedida no.
+- Si la silla ya está en una cuenta abierta, el platillo nuevo cae en ella. Así lo que pide alguien de «Lo pendiente» no se queda fuera.
+- No bloquea un platillo que choca con una alergia: avisa. El mesero confirma con el comensal.
+
+#### `ServeKitchenAsync()` y `ServeAsync()`
+
+«Servir todo» deja en cocina lo que choca con una alergia. Eso se sirve uno por uno, con `confirmClash`.
+
+### `TableCheckStore`
+
+#### `SplitAsync()`
+
+Rehace las cuentas abiertas en una transacción y no toca las cobradas. El folio `CHK-0000` se calcula y se reintenta si otra mesa lo toma a la vez, igual que el folio de turno de caja.
+
+#### `PayAsync()`
+
+**Requisitos:** que todo lo de la cuenta esté servido y que haya caja abierta, salvo un cargo al folio sin propina.
+
+**Al folio:** suma el consumo a `ServicesAmount` y `TotalAmount` de la reserva, que tiene que estar en casa, y escribe el código de la cuenta en `ChargeReference`. No deja cobro: lo paga la estancia en su salida.
+
+**Con terminal o en efectivo:** deja un cobro `Full` de la cuenta, sin reserva.
+
+**La propina:** va siempre como un cobro aparte, `Tip`. Todo lo que cobra la mesa se sella con el turno abierto, como en recepción.
+
+### `TipPayoutStore`
+
+#### `PayoutAsync()`
+
+- **Lo que se puede repartir:** lo que queda del día, la suma de las propinas de las cuentas cerradas ese día (hora local) menos lo ya repartido.
+- **El efectivo:** sale por `CashShiftStore.RegisterOutflowAsync()` con el mismo comando. Si la caja no tiene el efectivo, el reparto no se registra.
+- **El mismo comando dos veces:** devuelve el reparto que ya existe.
+- **El nombre de cada persona:** se copia de `Users` al repartir.
+
+### `TableCheckRules` y `DietClash`
+
+Son reglas puras. Así reaccionan las alergias ante los platillos:
+
+- **Mariscos y frutos secos:** chocan si el platillo los lleva.
+- **Celiaco, lactosa, vegetariano y vegano:** chocan si el platillo no dice que es apto.
+- **Un platillo que ya no está en la carta:** no avisa nada, porque no se sabe qué lleva.
+
 ## Pruebas
+
+### [`tests/Restaurant/TableServiceSqlTests.cs`](../../../tests/AuraStay.Tests/Restaurant/TableServiceSqlTests.cs)
+
+Prueba los stores contra la base. Cada prueba crea su restaurante y su carta; si cobra, abre su caja con 500 de fondo y la borra al terminar.
+
+- **Sin caja abierta:** si otra prueba de la colección dejó una caja abierta, esta prueba no puede comprobarlo y termina sin afirmar nada.
+- **El reparto:** usa la fecha local de hoy, porque las cuentas se cierran con el reloj real.
+
+### [`tests/Restaurant/TableCheckRulesTests.cs`](../../../tests/AuraStay.Tests/Restaurant/TableCheckRulesTests.cs)
+
+Prueba las cuatro formas de pagar, la propina según el pago, los folios, el reparto y los choques de alergia.
 
 ### [`tests/Restaurant/TableOrderSchemaSqlTests.cs`](../../../tests/AuraStay.Tests/Restaurant/TableOrderSchemaSqlTests.cs)
 
