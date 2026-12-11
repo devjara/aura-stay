@@ -1,0 +1,26 @@
+@foreach (var s in Shapes)
+{
+    @switch (s.Kind)
+    {
+        case 'r':
+            <rect x="@DashboardArt.N(s.X)" y="@DashboardArt.N(s.Y)" width="@DashboardArt.N(s.W)" height="@DashboardArt.N(s.H)" rx="@DashboardArt.N(s.R)" style="@s.Style"></rect>
+            break;
+        case 'c':
+            <circle cx="@DashboardArt.N(s.X)" cy="@DashboardArt.N(s.Y)" r="@DashboardArt.N(s.R)" style="@s.Style"></circle>
+            break;
+        case 'p':
+            <polygon points="@s.Path" style="@s.Style"></polygon>
+            break;
+        case 'd':
+            <path d="@s.Path" style="@s.Style"></path>
+            break;
+        case 't':
+            <g><text x="@DashboardArt.N(s.X)" y="@DashboardArt.N(s.Y)" style="@s.Style">@s.Text</text></g>
+            break;
+    }
+}
+
+@code {
+    /// <summary>Las figuras a pintar, en orden: las primeras quedan debajo.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<SvgShape> Shapes { get; set; } = [];
+}

@@ -1,0 +1,201 @@
+@using AuraStay.Web.Features.Dashboard.Services
+<DashboardSection Title="@($"Las unidades · {DayLong}")" HeadingId="dashboard-doors-title" Icon="ti-door" Tone="primary"
+                  Subtitle="Cada puerta dice su categoría, su estado ese día y si el huésped ya tiene su portal. Toca una puerta."
+                  Href="/hospitality/availability" Action="Calendario" Class="dash-card-block">
+    @if (Doors.Units.Count == 0)
+    {
+        <DashboardEmpty Icon="ti-door-off" Tone="neutral" Title="Aún no hay unidades"
+                        Text="Da de alta tus unidades para ver sus puertas." Action="Configurar unidades" Href="/hospitality/units" Tall="true" />
+    }
+    else
+    {
+        <div class="dash-doors-days" role="group" aria-label="Día">
+            @for (var i = 0; i < Doors.Days; i++)
+            {
+                var index = i;
+                <button type="button" class="dash-doors-day" aria-pressed="@(index == _day ? "true" : "false")" @onclick="() => _day = index">@DayLabel(index)</button>
+            }
+        </div>
+
+        <div class="dash-doors">
+            <div class="dash-doors-map">
+                <svg viewBox="0 0 800 @DashboardArt.N(Height)" role="img" aria-label="@MapAria" class="dash-doors-svg">
+                    <rect x="0" y="0" width="800" height="@DashboardArt.N(Height)" rx="18" style="fill:#f8fafc"></rect>
+                    @foreach (var row in Rows)
+                    {
+                        var top = row.Top;
+                        <rect x="150" y="@DashboardArt.N(top + 56)" width="636" height="124" rx="10" style="fill:@Wall(row.Style)"></rect>
+                        <rect x="150" y="@DashboardArt.N(top + 180)" width="636" height="5" style="fill:@Floor(row.Style)"></rect>
+                        <g><text x="20" y="@DashboardArt.N(top + 112)" style="font-size:13px;font-weight:700;fill:#334155">@DoorRules.Label(row.Style)</text></g>
+                        <g><text x="20" y="@DashboardArt.N(top + 130)" style="font-size:11px;fill:#475569">@Short(row.Categories, 22)</text></g>
+                        @foreach (var (unit, slot) in row.Units.Select((u, k) => (u, k)))
+                        {
+                            var door = unit.Days[_day];
+                            var x = 220 + slot * 95;
+                            var w = DashboardArt.Width(unit.Style);
+                            var selected = unit.Id == SelectedId;
+                            <g class="dash-door" transform="translate(@x @DashboardArt.N(top + 180))" role="button" tabindex="0"
+                               aria-label="@DoorAria(unit, door)" aria-pressed="@(selected ? "true" : "false")"
+                               @onclick="() => _selected = unit.Id" @onkeydown="e => OnKey(e, unit.Id)" @key="unit.Id">
+                                @if (selected)
+                                {
+                                    <rect x="@DashboardArt.N(-w / 2 - 14)" y="-146" width="@DashboardArt.N(w + 28)" height="186" rx="14" style="fill:rgba(20,120,110,.07);stroke:#14786e;stroke-width:2;stroke-dasharray:5 4"></rect>
+                                }
+                                <DashboardShapes Shapes="DashboardArt.Door(door.State, unit.Style)" />
+                                <g><text x="0" y="@DashboardArt.N(DashboardArt.PlateY(unit.Style) + 10)" style="font-size:9px;font-weight:700;text-anchor:middle;fill:#334155">@Short(unit.Name, 10)</text></g>
+                                <g><text x="0" y="16" style="font-size:10px;font-weight:600;fill:#334155;text-anchor:middle">@Short(door.Stay is { } s ? LastName(s.Guest) : DoorRules.Label(door.State), 12)</text></g>
+                                @if (door.Stay is { } stay)
+                                {
+                                    <rect x="-30" y="22" width="16" height="16" rx="4" style="@(stay.PortalActive ? "fill:#14786e" : "fill:#fff;stroke:#94a3b8;stroke-width:1")"></rect>
+                                    <rect x="-26" y="26" width="3" height="3" style="fill:@(stay.PortalActive ? "#fff" : "#94a3b8")"></rect>
+                                    <rect x="-21" y="26" width="3" height="3" style="fill:@(stay.PortalActive ? "#fff" : "#94a3b8")"></rect>
+                                    <rect x="-26" y="31" width="3" height="3" style="fill:@(stay.PortalActive ? "#fff" : "#94a3b8")"></rect>
+                                    <rect x="-10" y="22" width="40" height="16" rx="8" style="fill:#eef2f6;stroke:#cbd5e1;stroke-width:1"></rect>
+                                    <g><text x="10" y="34" style="font-size:10px;font-weight:700;text-anchor:middle;fill:#334155">@stay.People pers.</text></g>
+                                }
+                            </g>
+                        }
+                    }
+                </svg>
+                <div class="dash-doors-legend">
+                    @foreach (var state in Legend)
+                    {
+                        var (fill, stroke) = DashboardArt.Leaf(state);
+                        <span><span class="dash-doors-swatch" style="background:@fill;border-color:@stroke"></span>@DoorRules.Label(state)</span>
+                    }
+                    <span><span class="dash-doors-swatch" style="background:#14786e;border-color:#14786e"></span>Portal del huésped activo</span>
+                </div>
+            </div>
+
+            @if (Selected is { } picked)
+            {
+                var door = picked.Days[_day];
+                <aside class="dash-doors-side" aria-labelledby="dashboard-door-name">
+                    <div class="dash-doors-side-top">
+                        <span>@DayLong</span>
+                        <strong>@SleepingCaption</strong>
+                    </div>
+                    <div class="dash-doors-meter"><span style="width:@DashboardArt.N(SleepingPct)%"></span></div>
+                    <h3 id="dashboard-door-name" class="dash-doors-name">@picked.Name · @DoorRules.Label(picked.Style)</h3>
+                    <span class="dash-tag align-self-start" data-tone="@DoorRules.Tone(door.State)">@DoorRules.Label(door.State)</span>
+                    @if (door.Stay is { } stay)
+                    {
+                        <dl class="dash-doors-facts">
+                            <dt>Huésped</dt><dd>@stay.Guest · @DashboardText.Count(stay.People, "persona", "personas")</dd>
+                            <dt>Estancia</dt><dd>@DashboardText.Day(stay.CheckIn) → @DashboardText.Day(stay.CheckOut) · @DashboardText.Count(stay.Nights, "noche", "noches")</dd>
+                            <dt>Saldo</dt><dd data-tone="@(stay.Balance > 0 ? "orange" : "success")">@(stay.Balance > 0 ? stay.Balance.ToString("C0", DashboardText.Spanish) : "Pagado")</dd>
+                            <dt>Portal</dt><dd data-tone="@(stay.PortalActive ? "success" : "warning")">@(stay.PortalActive ? "Activo" : "Sin acceso")</dd>
+                        </dl>
+                        @if (_day == 0)
+                        {
+                            <a class="btn btn-primary" href="@($"/inicio/unidad/{picked.Id}")">Ver la unidad por dentro<i class="ti ti-arrow-right ms-1" aria-hidden="true"></i></a>
+                        }
+                        <a class="btn btn-light" href="@($"/hospitality/bookings?buscar={Uri.EscapeDataString(stay.Code)}")">Abrir la reserva @stay.Code</a>
+                    }
+                    else
+                    {
+                        <p class="dash-doors-note">@FreeText(door.State)</p>
+                        @if (door.State == DoorState.Free)
+                        {
+                            <a class="btn btn-primary" href="@NewBookingHref(picked, door.Date)">Nueva reserva<i class="ti ti-arrow-right ms-1" aria-hidden="true"></i></a>
+                        }
+                    }
+                </aside>
+            }
+        </div>
+    }
+</DashboardSection>
+
+@code {
+    [Parameter, EditorRequired] public DashboardDoorMap Doors { get; set; } = new(default, []);
+
+    private int _day;
+    private Guid? _selected;
+
+    private const int PerRow = 6;
+    private const double RowHeight = 230;
+
+    private sealed record Row(DoorStyle Style, string Categories, IReadOnlyList<DoorUnit> Units, double Top);
+
+    private static readonly DoorState[] Legend =
+        [DoorState.Free, DoorState.Arriving, DoorState.Occupied, DoorState.Departing, DoorState.Maintenance, DoorState.Blocked];
+
+    /// <summary>Las filas del plano: una pared por forma de puerta, seis puertas por fila.</summary>
+    private IReadOnlyList<Row> Rows
+    {
+        get
+        {
+            var rows = new List<Row>();
+            foreach (var group in Doors.Units.GroupBy(u => u.Style))
+            {
+                var categories = string.Join(", ", group.Select(u => u.Category).Where(c => c.Length > 0).Distinct());
+                foreach (var chunk in group.Chunk(PerRow))
+                    rows.Add(new Row(group.Key, categories, chunk, 10 + rows.Count * RowHeight));
+            }
+            return rows;
+        }
+    }
+
+    private double Height => 20 + Rows.Count * RowHeight;
+
+    private Guid SelectedId => _selected
+        ?? Doors.Units.FirstOrDefault(u => u.Days[0].Stay is not null)?.Id
+        ?? Doors.Units[0].Id;
+
+    private DoorUnit? Selected => Doors.Units.FirstOrDefault(u => u.Id == SelectedId);
+
+    private DateOnly Date => Doors.From.AddDays(_day);
+
+    private string DayLong => _day == 0 ? "hoy" : Date.ToString("dddd d", DashboardText.Spanish);
+
+    private string DayLabel(int index) =>
+        index == 0 ? "Hoy" : DashboardText.DayShort(Doors.From.AddDays(index).ToString("ddd d", DashboardText.Spanish));
+
+    private int Sellable => Doors.Units.Count(u => u.Days[_day].State is not (DoorState.Maintenance or DoorState.Blocked));
+    private int Sleeping => Doors.Units.Count(u => DoorRules.SleepsTonight(u.Days[_day].State));
+    private double SleepingPct => Sellable == 0 ? 0 : Math.Min(100, Sleeping * 100d / Sellable);
+    private string SleepingCaption => $"{Sleeping} de {Sellable} ocupadas esa noche";
+
+    private string MapAria => $"Puertas de {DayLong}: " + string.Join("; ",
+        Doors.Units.Select(u => $"{u.Name}, {DoorRules.Label(u.Days[_day].State)}"));
+
+    private static string DoorAria(DoorUnit unit, DoorDay door) =>
+        $"{unit.Name}, {DoorRules.Label(unit.Style)}, {DoorRules.Label(door.State)}" + (door.Stay is { } s ? $", {s.Guest}" : "");
+
+    private void OnKey(KeyboardEventArgs e, Guid id)
+    {
+        if (e.Key is "Enter" or " ") _selected = id;
+    }
+
+    private static string Wall(DoorStyle style) => style switch
+    {
+        DoorStyle.Suite => "#efe6d9",
+        DoorStyle.Premium => "#e6f1f4",
+        _ => "#f1ede4"
+    };
+
+    private static string Floor(DoorStyle style) => style switch
+    {
+        DoorStyle.Suite => "#d8c6aa",
+        DoorStyle.Premium => "#bcd6dd",
+        _ => "#d9cfbd"
+    };
+
+    private static string LastName(string guest)
+    {
+        var parts = guest.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 0 ? guest : parts[^1];
+    }
+
+    private static string Short(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
+
+    private static string FreeText(DoorState state) => state switch
+    {
+        DoorState.Maintenance => "Fuera de venta por mantenimiento.",
+        DoorState.Blocked => "Bloqueada ese día.",
+        _ => "Sin reserva ese día. Se puede vender."
+    };
+
+    private static string NewBookingHref(DoorUnit unit, DateOnly date) =>
+        $"/hospitality/bookings?nueva=1&unidad={Uri.EscapeDataString(unit.Name)}&entrada={date:yyyy-MM-dd}&salida={date.AddDays(1):yyyy-MM-dd}";
+}

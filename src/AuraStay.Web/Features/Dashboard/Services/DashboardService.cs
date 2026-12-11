@@ -86,6 +86,10 @@ public sealed class DashboardService(
             await CanAsync(ModuleAccess.ViewReports) ? await SafeAsync("metas", () => TeamAsync(date, ct)) : null);
     }
 
+    /// <summary>Las vistas del panel que el usuario de la sesión puede abrir, en orden.</summary>
+    public async Task<IReadOnlyList<DashboardView>> ViewsAsync() =>
+        DashboardViews.Available(await CanAsync(ModuleAccess.ViewReports), await CanAsync(ModuleAccess.ViewBookings));
+
     private async Task<bool> CanAsync(string policy) =>
         principal.Current is { } user && (await authorization.AuthorizeAsync(user, policy)).Succeeded;
 

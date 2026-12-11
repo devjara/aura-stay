@@ -1,0 +1,51 @@
+<DashboardSection Title="Accesos de hoy" HeadingId="dashboard-access-title" Icon="ti-qrcode" Tone="teal"
+                  Subtitle="Portales del huésped, pulseras y lectores." Href="/devices" Action="Dispositivos">
+    <div class="dash-access-tiles">
+        <div class="dash-access-tile" data-tone="teal">
+            <span class="dash-access-label">Portales activos</span>
+            <strong class="dash-access-figure">@Access.PortalsActive<small> de @Access.InHouse</small></strong>
+            <span class="dash-access-hint">@(Access.InHouse == 0 ? "Nadie hospedado ahora" : "huéspedes en casa con su QR")</span>
+        </div>
+        <div class="dash-access-tile" data-tone="@(Access.ArrivalsWithoutPortal > 0 ? "warning" : "success")">
+            <span class="dash-access-label">Llegadas sin portal</span>
+            <strong class="dash-access-figure">@Access.ArrivalsWithoutPortal<small> de @Access.ArrivalsToday</small></strong>
+            <span class="dash-access-hint">@(Access.ArrivalsToday == 0 ? "Hoy no llega nadie" : "por enviar antes de que lleguen")</span>
+        </div>
+        <div class="dash-access-tile" data-tone="info">
+            <span class="dash-access-label">Pulseras listas</span>
+            <strong class="dash-access-figure">@Access.WristbandsReady</strong>
+            <span class="dash-access-hint">en buen estado en el inventario</span>
+        </div>
+    </div>
+
+    <div class="dash-access-readers">
+        <span class="dash-access-label">Lectores NFC y QR</span>
+        @if (Access.Readers.Count == 0)
+        {
+            <span class="dash-access-hint">No hay lectores registrados. Dalos de alta en Dispositivos.</span>
+        }
+        else
+        {
+            <ul>
+                @foreach (var reader in Access.Readers)
+                {
+                    <li>
+                        <span class="dash-access-dot" data-tone="@Tone(reader.Ok)" aria-hidden="true"></span>
+                        <span class="flex-fill">@reader.Name <span class="dash-access-hint">· @Kind(reader.Kind) · @reader.Station</span></span>
+                        <span class="dash-access-state" data-tone="@Tone(reader.Ok)">@State(reader.Ok)</span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</DashboardSection>
+
+@code {
+    [Parameter, EditorRequired] public DashboardAccess Access { get; set; } = new(0, 0, 0, 0, 0, []);
+
+    private static string Tone(bool? ok) => ok switch { true => "success", false => "danger", _ => "neutral" };
+
+    private static string State(bool? ok) => ok switch { true => "Responde", false => "Sin respuesta", _ => "Sin probar" };
+
+    private static string Kind(DeviceKind kind) => kind == DeviceKind.NfcReader ? "NFC" : "QR";
+}

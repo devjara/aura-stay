@@ -1,18 +1,32 @@
 @page "/"
 @page "/index"
 @page "/home"
+@page "/inicio/unidad/{UnitId:guid}"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @inject DashboardService Store
+@inject ReceptionBoardService Board
+@inject TimeProvider Clock
 @inject ILogger<Dashboard> Log
 @implements IAsyncDisposable
 
-<PageTitle>Inicio · AuraStay</PageTitle>
+<PageTitle>@PageTitle</PageTitle>
 <div class="dash">
     <header class="dash-head">
         <div>
             <span class="dash-eyebrow">@Subtitle</span>
-            <h1 class="dash-title">@Greeting</h1>
+            <h1 class="dash-title">@Heading</h1>
         </div>
+        @if (UnitId is null && _views.Count > 1)
+        {
+            <nav class="dash-views" aria-label="Vista del panel">
+                @foreach (var view in _views)
+                {
+                    <a class="dash-view" href="@($"/?{DashboardViews.Query}={DashboardViews.Slug(view)}")" aria-current="@(view == _view ? "page" : null)">
+                        <i class="ti @DashboardViews.Icon(view)" aria-hidden="true"></i>@DashboardViews.Label(view)
+                    </a>
+                }
+            </nav>
+        }
         <div class="dash-actions">
             @if (_updatedAt is { } updatedAt)
             {
@@ -21,7 +35,7 @@
             <button type="button" class="btn btn-light" disabled="@_loading" @onclick="RefreshAsync" aria-label="Actualizar el panel">
                 <i class="ti ti-refresh @(_loading ? "" : "me-1")" aria-hidden="true"></i>@(_loading ? "Actualizando…" : "Actualizar")
             </button>
-            @if (_snapshot?.FrontDesk is not null)
+            @if (UnitId is null && _snapshot?.FrontDesk is not null)
             {
                 <a class="btn btn-primary" href="/hospitality/bookings?nueva=1">
                     <i class="ti ti-plus me-1" aria-hidden="true"></i>Nueva reserva
@@ -45,11 +59,33 @@
     }
 
     <div aria-busy="@(_loading ? "true" : "false")">
-        @if (_snapshot is not null)
+        @if (UnitId is not null)
         {
-            <DashboardContent Snapshot="_snapshot" />
+            @if (_unitDenied)
+            {
+                <div class="dash-card"><DashboardEmpty Icon="ti-lock" Tone="neutral" Title="Sin acceso a Reservas" Text="Pide al administrador el permiso de Reservas para ver el detalle de una unidad." /></div>
+            }
+            else if (_unit is not null)
+            {
+                <DashboardUnitDetail Unit="_unit" TimeZone="Clock.LocalTimeZone" />
+            }
+            else if (!_loading && !_error)
+            {
+                <div class="dash-card"><DashboardEmpty Icon="ti-door-off" Tone="neutral" Title="No encontramos esa unidad" Text="Puede que se haya dado de baja o sea de otra propiedad." Action="Volver a las unidades" Href="/?vista=reservas" /></div>
+            }
         }
-        else if (_loading)
+        else if (_snapshot is not null)
+        {
+            @if (_view == DashboardView.Reservations && _reception is not null && _snapshot.HasProperty)
+            {
+                <DashboardReceptionContent Snapshot="_snapshot" Reception="_reception" />
+            }
+            else
+            {
+                <DashboardContent Snapshot="_snapshot" />
+            }
+        }
+        @if (_snapshot is null && _unit is null && _loading)
         {
             <div class="dash-card align-items-center py-5">
                 <div class="spinner-border text-primary" role="status">
@@ -62,6 +98,19 @@
 
 @code {
     private DashboardSnapshot? _snapshot;
+    private DashboardReception? _reception;
+    private DashboardUnitToday? _unit;
+    private bool _unitDenied;
+    private IReadOnlyList<DashboardView> _views = [];
+    private DashboardView _view;
+    private string? _loadedKey;
+
+    /// <summary>La unidad cuyo detalle se abre; <c>null</c> en el panel.</summary>
+    [Parameter] public Guid? UnitId { get; set; }
+
+    /// <summary>La vista pedida en la dirección: <c>direccion</c> o <c>reservas</c>.</summary>
+    [SupplyParameterFromQuery(Name = DashboardViews.Query)]
+    public string? ViewFromQuery { get; set; }
     private bool _loading;
     private bool _error;
     private DateTimeOffset? _updatedAt;
@@ -76,11 +125,26 @@
         _ => "Buenas noches"
     };
 
-    private string Subtitle => _snapshot is { HasProperty: true } data
-        ? $"{Spanish.TextInfo.ToTitleCase(data.Day.ToString("dddd d 'de' MMMM", Spanish))} · {data.PropertyName}"
-        : "El día de tu propiedad, en un solo lugar.";
+    private string Subtitle => UnitId is not null
+        ? $"Reservas · {Spanish.TextInfo.ToTitleCase(Board.Today.ToString("dddd d 'de' MMMM", Spanish))}"
+        : _snapshot is { HasProperty: true } data
+            ? $"{Spanish.TextInfo.ToTitleCase(data.Day.ToString("dddd d 'de' MMMM", Spanish))} · {data.PropertyName}"
+            : "El día de tu propiedad, en un solo lugar.";
 
-    protected override Task OnInitializedAsync() => RefreshAsync();
+    private string Heading => UnitId is null ? Greeting : _unit is { } unit ? $"{unit.Name} · {DoorRules.Label(unit.Style)}" : "Detalle de la unidad";
+
+    private string PageTitle => UnitId is null ? "Inicio · AuraStay" : $"{_unit?.Name ?? "Unidad"} · AuraStay";
+
+    /// <summary>Al cambiar de vista o de unidad se vuelve a leer; el resto de los parámetros no.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = $"{UnitId}|{ViewFromQuery}";
+        if (key == _loadedKey) return;
+        _loadedKey = key;
+        _unit = null;
+        _unitDenied = false;
+        await RefreshAsync();
+    }
 
     protected override void OnAfterRender(bool firstRender)
     {
@@ -117,7 +181,19 @@
         _error = false;
         try
         {
-            _snapshot = await Store.GetAsync(ct: _refreshCancellation.Token);
+            if (_views.Count == 0) _views = await Store.ViewsAsync();
+            _view = DashboardViews.Pick(_views, ViewFromQuery);
+
+            if (UnitId is { } unitId)
+            {
+                _unitDenied = !_views.Contains(DashboardView.Reservations);
+                _unit = _unitDenied ? null : await Board.GetUnitAsync(unitId, ct: _refreshCancellation.Token);
+            }
+            else
+            {
+                _snapshot = await Store.GetAsync(ct: _refreshCancellation.Token);
+                _reception = _view == DashboardView.Reservations ? await Board.GetAsync(ct: _refreshCancellation.Token) : null;
+            }
             _updatedAt = DateTimeOffset.Now;
         }
         catch (OperationCanceledException) when (_refreshCancellation.IsCancellationRequested)
