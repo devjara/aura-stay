@@ -16,11 +16,22 @@
 | Detalle de mesa | `Mesa.dc.html` | La mesa con sus sillas, los comensales con su platillo y su estado, la **Cuenta**, Alergias y avisos, y Tiempos del servicio | 2 (sin comanda) y **4** |
 | Detalle de cabaña | `Habitacion.dc.html` | La cabaña por dentro, Quién está, Pedidos a la habitación, Acceso (QR y pulseras) y Estancia | 1 ✔ y 3 (pulseras) |
 | Propuesta | `Propuesta.dc.html` | Qué pasa al tocar una mesa o una puerta, cómo se elige la vista, las tres piezas nuevas, las banderas de alergia, el orden de entrega y las preguntas | — |
-| Servicio · tableta del mesero | `Servicio.dc.html` | Las mesas del turno, «Sentar sin reserva», las sillas con lo que pidió cada una (por mandar, en cocina, servido), la carta con solo lo disponible hoy y el aviso si un platillo choca con la alergia de esa silla | 4 · *por aprobar* |
-| Cuentas de la mesa | `Cuentas.dc.html` | Las cuatro formas de pagar (uno paga todo, cada quien lo suyo, por grupos, pago parcial), cómo paga cada cuenta (al folio, terminal o efectivo) y su propina, separada en terminal o efectivo | 4 · *por aprobar* |
-| Propinas | `Propinas.dc.html` | Lo que dejó cada cuenta, en terminal y en efectivo, y el reparto del encargado (partes iguales, por cuentas atendidas o a mano), que sale de la caja como una salida | 4 · *por aprobar* |
+| Servicio · tableta del mesero | `Servicio.dc.html` | Las mesas del turno, «Sentar sin reserva», las sillas con lo que pidió cada una (por mandar, en cocina, servido), la carta con solo lo disponible hoy y el aviso si un platillo choca con la alergia de esa silla | 4 · aprobado el 11 dic 2026 |
+| Cuentas de la mesa | `Cuentas.dc.html` | Las cuatro formas de pagar (uno paga todo, cada quien lo suyo, por grupos, pago parcial), cómo paga cada cuenta (al folio, terminal o efectivo) y su propina, separada en terminal o efectivo | 4 · aprobado el 11 dic 2026 |
+| Propinas | `Propinas.dc.html` | Lo que dejó cada cuenta, en terminal y en efectivo, y el reparto del encargado (partes iguales, por cuentas atendidas o a mano), que sale de la caja como una salida | 4 · aprobado el 11 dic 2026 |
 
 El detalle de mesa (`Mesa.dc.html`) ganó el 11 de diciembre un enlace, «Dividir la cuenta o pagar por partes», que lleva al tablero de Cuentas. Es el único cambio a un tablero ya aprobado.
+
+### Desvíos al construir la fase 4
+
+Las pantallas están en `/restaurant/service`, `/restaurant/checks/{mesa}` y `/restaurant/tips`. Se apartan de la maqueta en lo siguiente:
+
+- **Las sillas:** se llaman «Silla 1», «Silla 2»… La maqueta usa nombres, pero AuraStay solo conoce el de quien reservó.
+- **Las alergias:** cada silla y la mesa entera tienen un botón «Alergias» para marcarlas. La maqueta las da por capturadas.
+- **Servir lo que choca con una alergia:** pide un segundo toque, «Ya confirmé, servir».
+- **Por grupos y pago parcial:** las sillas se eligen y luego se pulsa «Armar las cuentas». «Uno paga todo» y «Cada quien lo suyo» arman las cuentas al tocarlas.
+- **Propinas:** tiene un selector de día. Cada persona del reparto se marca con una casilla, y a mano el monto se teclea en vez de los botones de más y menos 50.
+- **Lo que no existe:** el mesero en la cabecera de Servicio y el nombre del encargado en Propinas. El reparto lo registra quien tenga el permiso crítico de Restaurante.
 
 ## Lo que la fase 4 toma de la maqueta (detalle de mesa)
 

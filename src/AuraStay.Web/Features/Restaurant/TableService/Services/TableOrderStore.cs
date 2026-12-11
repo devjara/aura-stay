@@ -25,6 +25,65 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
         return await ReadAsync(db, propertyId, reservationId, ct);
     }
 
+    /// <summary>Los restaurantes abiertos de la propiedad, por nombre.</summary>
+    public async Task<IReadOnlyList<VenueOption>> VenuesAsync(Guid propertyId, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        return await db.Restaurants.IgnoreQueryFilters().AsNoTracking()
+            .Where(r => r.PropertyId == propertyId && !r.IsDeleted && r.IsActive)
+            .OrderBy(r => r.Name)
+            .Select(r => new VenueOption(r.Id, r.Name))
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Las mesas de un restaurante en un día, sin las canceladas ni las que no
+    /// llegaron, con lo que tienen por mandar y en cocina.
+    /// </summary>
+    public async Task<IReadOnlyList<TableSummary>> TablesAsync(Guid propertyId, Guid restaurantId, DateOnly day, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+
+        var tables = await db.RestaurantReservations.AsNoTracking()
+            .Where(r => r.RestaurantId == restaurantId && r.ReservationDate == day
+                && r.Status != TableStatus.Cancelled && r.Status != TableStatus.NoShow
+                && db.Restaurants.IgnoreQueryFilters().Any(x => x.Id == r.RestaurantId && x.PropertyId == propertyId))
+            .OrderBy(r => r.TimeSlot).ThenBy(r => r.GuestName)
+            .Select(r => new { r.Id, r.GuestName, r.PartySize, r.TimeSlot, r.Status, InHouse = r.BookingId != null })
+            .ToListAsync(ct);
+
+        var ids = tables.Select(t => t.Id).ToList();
+        var lines = await db.TableOrderLines.IgnoreQueryFilters().AsNoTracking()
+            .Where(l => l.PropertyId == propertyId && ids.Contains(l.RestaurantReservationId) && l.State != TableLineState.Cancelled)
+            .Select(l => new { l.RestaurantReservationId, l.State, Closed = l.Check != null && l.Check.ClosedAtUtc != null })
+            .ToListAsync(ct);
+
+        return
+        [
+            .. tables.Select(t =>
+            {
+                var own = lines.Where(l => l.RestaurantReservationId == t.Id).ToList();
+                return new TableSummary(t.Id, t.GuestName, t.PartySize, t.TimeSlot, t.Status, t.InHouse,
+                    own.Count(l => l.State == TableLineState.Pending),
+                    own.Count(l => l.State == TableLineState.InKitchen),
+                    own.Count > 0 && own.All(l => l.Closed));
+            })
+        ];
+    }
+
+    /// <summary>La carta del restaurante con sus etiquetas, lo agotado al final.</summary>
+    public async Task<IReadOnlyList<DishOption>> MenuAsync(Guid propertyId, Guid restaurantId, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var dishes = await db.Dishes.IgnoreQueryFilters().AsNoTracking()
+            .Where(d => d.PropertyId == propertyId && d.RestaurantId == restaurantId)
+            .OrderByDescending(d => d.IsAvailableToday).ThenBy(d => d.Category).ThenBy(d => d.Name)
+            .Select(d => new { d.Id, d.Name, d.Price, d.IsAvailableToday, Tags = d.Tags.Select(t => t.Tag).ToList() })
+            .ToListAsync(ct);
+
+        return [.. dishes.Select(d => new DishOption(d.Id, d.Name, d.Price, d.IsAvailableToday, d.Tags))];
+    }
+
     /// <summary>Sienta una mesa reservada.</summary>
     public async Task<TableView> SeatAsync(Guid propertyId, Guid reservationId, CancellationToken ct = default)
     {
@@ -276,6 +335,11 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
                 c.ClosedAtUtc is null ? own.Sum(l => l.LineTotal) : c.Total, c.TipCard, c.TipCash, c.Billing, c.ChargeReference, c.ClosedAtUtc);
         }).ToList();
 
-        return new TableView(table.Id, table.RestaurantId, table.GuestName, table.PartySize, table.Status, table.BookingId, flags, views, checkViews);
+        var restaurant = await db.Restaurants.IgnoreQueryFilters().AsNoTracking().Where(x => x.Id == table.RestaurantId).Select(x => x.Name).FirstAsync(ct);
+        var unit = table.BookingId is { } stay
+            ? await db.Bookings.IgnoreQueryFilters().AsNoTracking().Where(b => b.Id == stay).Select(b => b.Unit!.Name).FirstOrDefaultAsync(ct)
+            : null;
+
+        return new TableView(table.Id, table.RestaurantId, restaurant, table.TimeSlot, unit, table.GuestName, table.PartySize, table.Status, table.BookingId, flags, views, checkViews);
     }
 }

@@ -89,6 +89,32 @@ Son reglas puras. Así reaccionan las alergias ante los platillos:
 - **Celiaco, lactosa, vegetariano y vegano:** chocan si el platillo no dice que es apto.
 - **Un platillo que ya no está en la carta:** no avisa nada, porque no se sabe qué lleva.
 
+## Pantallas
+
+Todas están en [`Features/Restaurant/TableService/`](../../../src/AuraStay.Web/Features/Restaurant/TableService/). Los estilos viven en [`wwwroot/table-service.css`](../../../src/AuraStay.Web/wwwroot/table-service.css) y no en CSS aislado: `FlagPicker` es un componente hijo, y el CSS aislado de la página no lo alcanza. Todas las clases llevan el prefijo `ts-`. Los desvíos respecto a la maqueta están en [`docs/design/dashboard-views/README.md`](../../design/dashboard-views/README.md).
+
+### `Service.razor` · `/restaurant/service`
+
+- **`?restaurante=`** elige el restaurante. **`?mesa=`** abre una mesa y su turno.
+- **El turno inicial:** el último que empezó o está por empezar en 30 minutos.
+- **Botones según el permiso:** sin permiso de edición se ve la comanda, pero no hay botones.
+
+### `Checks.razor` · `/restaurant/checks/{mesa}`
+
+- **La forma de pagar:** al abrir, se deduce de las etiquetas de las cuentas que ya existen.
+- **La propina:** se elige en porcentaje (10, 15, 20 %) y se redondea a centavos.
+- **Al folio:** solo aparece cuando la mesa es de un hospedado.
+
+### `Tips.razor` · `/restaurant/tips`
+
+- **La propuesta de reparto:** sale de `TableCheckRules.Suggest()`. Al abrir, se marca a quien cobró cuentas ese día.
+- **El comando:** se genera una vez por reparto. Si se pulsa dos veces, no se reparte dos veces.
+
+### Detalle de mesa del panel
+
+- **`Dashboard.razor`:** lee la comanda con `TableServiceDesk` y se la pasa a `DashboardTableDetail` como `Order`. El componente no inyecta servicios, así que sus pruebas lo pintan sin base de datos.
+- **Si la comanda no se lee:** queda en el log, y la tarjeta enseña «Todavía no pide».
+
 ## Pruebas
 
 ### [`tests/Restaurant/TableServiceSqlTests.cs`](../../../tests/AuraStay.Tests/Restaurant/TableServiceSqlTests.cs)

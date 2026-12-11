@@ -219,6 +219,18 @@ public class MenuDataService
                     title: "Reservas de mesa",
                     path: "/restaurant/table-bookings",
                     icon: "ti ti-armchair"
+                ),
+                new MainMenuItems(
+                    type: "link",
+                    title: "Servicio",
+                    path: "/restaurant/service",
+                    icon: "ti ti-clipboard-list"
+                ),
+                new MainMenuItems(
+                    type: "link",
+                    title: "Propinas",
+                    path: "/restaurant/tips",
+                    icon: "ti ti-coins"
                 )
             }
         ),

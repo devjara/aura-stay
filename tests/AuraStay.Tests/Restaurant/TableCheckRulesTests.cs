@@ -80,6 +80,27 @@ public sealed class TableCheckRulesTests
     }
 
     /// <summary>
+    /// El reparto propuesto cuadra al centavo: en partes iguales o según las
+    /// cuentas cobradas, y si nadie cobró ninguna, en partes iguales.
+    /// </summary>
+    [Fact]
+    public void The_suggested_payout_adds_up_to_the_cent()
+    {
+        StaffOption[] people = [new(Guid.NewGuid(), "Luis", "", 4, 0m), new(Guid.NewGuid(), "Ana", "", 2, 0m), new(Guid.NewGuid(), "Rafa", "", 0, 0m)];
+
+        var equal = TableCheckRules.Suggest(TipPayoutMethod.Equal, 100m, people);
+        Assert.Equal(100m, equal.Sum(s => s.Amount));
+        Assert.Equal([33.34m, 33.33m, 33.33m], equal.Select(s => s.Amount));
+
+        var byChecks = TableCheckRules.Suggest(TipPayoutMethod.ByChecks, 1148m, people);
+        Assert.Equal(1148m, byChecks.Sum(s => s.Amount));
+        Assert.Equal([765.33m, 382.67m, 0m], byChecks.Select(s => s.Amount));
+
+        StaffOption[] nobody = [new(Guid.NewGuid(), "Rafa", "", 0, 0m), new(Guid.NewGuid(), "Sol", "", 0, 0m)];
+        Assert.Equal([5m, 5m], TableCheckRules.Suggest(TipPayoutMethod.ByChecks, 10m, nobody).Select(s => s.Amount));
+    }
+
+    /// <summary>
     /// Mariscos y frutos secos chocan si el platillo los lleva; celiaco,
     /// lactosa y las dietas chocan si el platillo no dice que es apto.
     /// </summary>

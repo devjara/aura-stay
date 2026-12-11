@@ -43,6 +43,9 @@ public sealed record TableCheckView(
 public sealed record TableView(
     Guid ReservationId,
     Guid RestaurantId,
+    string Restaurant,
+    TimeOnly Time,
+    string? Unit,
     string GuestName,
     int PartySize,
     TableStatus Status,
@@ -112,3 +115,24 @@ public sealed record TipDay(DateOnly Day, IReadOnlyList<TipLine> Lines, IReadOnl
 
     public decimal Remaining => Pool - PaidOut;
 }
+
+/// <summary>Un restaurante de la propiedad, para elegir dónde se sirve.</summary>
+public sealed record VenueOption(Guid Id, string Name);
+
+/// <summary>Una mesa del día en la lista de Servicio.</summary>
+public sealed record TableSummary(
+    Guid Id,
+    string GuestName,
+    int PartySize,
+    TimeOnly Time,
+    TableStatus Status,
+    bool InHouse,
+    int Pending,
+    int InKitchen,
+    bool Settled);
+
+/// <summary>Un platillo de la carta, como lo ofrece Servicio.</summary>
+public sealed record DishOption(Guid Id, string Name, decimal Price, bool Available, IReadOnlyList<Menus.Models.DietTag> Tags);
+
+/// <summary>Alguien del equipo que puede recibir propina, con las cuentas que cerró ese día.</summary>
+public sealed record StaffOption(Guid Id, string Name, string Role, int Checks, decimal Tips);

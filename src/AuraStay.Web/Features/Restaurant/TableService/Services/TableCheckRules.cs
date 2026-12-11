@@ -98,6 +98,31 @@ public static class TableCheckRules
     }
 
     /// <summary>
+    /// Propone el reparto: en partes iguales o según las cuentas que cobró
+    /// cada quien. Siempre suma exactamente lo que hay, al centavo; los
+    /// centavos que sobran van a quien más le tocaba.
+    /// </summary>
+    public static IReadOnlyList<TipShare> Suggest(TipPayoutMethod method, decimal pool, IReadOnlyList<StaffOption> people)
+    {
+        if (people.Count == 0 || pool <= 0) return [.. people.Select(p => new TipShare(p.Id, p.Name, 0m))];
+
+        var weights = method == TipPayoutMethod.ByChecks && people.Any(p => p.Checks > 0)
+            ? people.Select(p => (decimal)p.Checks).ToList()
+            : people.Select(_ => 1m).ToList();
+
+        var cents = (long)decimal.Round(pool * 100, 0, MidpointRounding.ToZero);
+        var total = weights.Sum();
+        var exact = weights.Select(w => cents * w / total).ToList();
+        var floor = exact.Select(e => (long)decimal.Floor(e)).ToList();
+        var left = cents - floor.Sum();
+
+        foreach (var index in exact.Select((e, i) => (Fraction: e - floor[i], Index: i)).OrderByDescending(x => x.Fraction).ThenBy(x => x.Index).Take((int)left).Select(x => x.Index))
+            floor[index]++;
+
+        return [.. people.Select((p, i) => new TipShare(p.Id, p.Name, floor[i] / 100m))];
+    }
+
+    /// <summary>
     /// Revisa un reparto de propinas: alguien recibe, nadie dos veces, montos
     /// con dos decimales y un total que no pasa de lo que queda.
     /// </summary>

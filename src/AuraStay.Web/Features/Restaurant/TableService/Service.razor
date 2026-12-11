@@ -1,0 +1,448 @@
+@page "/restaurant/service"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewRestaurant)]
+@inject TableServiceDesk Desk
+@inject NavigationManager Nav
+
+<PageTitle>Servicio · AuraStay</PageTitle>
+<HeadContent><link rel="stylesheet" href="@Assets["table-service.css"]" /></HeadContent>
+
+<div class="ts-page">
+    <header class="ts-head">
+        <div class="ts-head-text">
+            <span class="ts-kicker">Restaurante · Servicio@(_venues.Count > 0 ? $" · {VenueName}" : "")</span>
+            <h1>@(_turn is { } turn ? $"Turno de las {T.Time(turn)}" : "Todo el día")</h1>
+        </div>
+        <div class="ts-head-tools">
+            @if (_venues.Count > 1)
+            {
+                <label class="visually-hidden" for="ts-venue">Restaurante</label>
+                <select id="ts-venue" class="form-select ts-select" value="@_venue" @onchange="PickVenueAsync">
+                    @foreach (var venue in _venues)
+                    {
+                        <option value="@venue.Id">@venue.Name</option>
+                    }
+                </select>
+            }
+            <div role="group" aria-label="Turno" class="ts-pills">
+                <button type="button" class="ts-pill" aria-pressed="@(_turn is null ? "true" : "false")" @onclick="() => _turn = null">Todo el día</button>
+                @foreach (var slot in Turns)
+                {
+                    <button type="button" class="ts-pill" aria-pressed="@(_turn == slot ? "true" : "false")" @onclick="() => _turn = slot" @key="slot">@T.Time(slot)</button>
+                }
+            </div>
+            <a class="ts-pill" href="/restaurant/tips"><i class="ti ti-coins" aria-hidden="true"></i>Propinas</a>
+        </div>
+    </header>
+
+    @if (_error is { } error)
+    {
+        <div class="ts-alert" role="alert">
+            <span>@error</span>
+            <button type="button" class="btn-close" aria-label="Cerrar el aviso" @onclick="() => _error = null"></button>
+        </div>
+    }
+
+    @if (_loading)
+    {
+        <div class="ts-card ts-empty">Cargando el servicio…</div>
+    }
+    else if (_venues.Count == 0)
+    {
+        <div class="ts-card ts-empty">
+            No hay restaurantes abiertos. <a href="/restaurant/menus">Da de alta uno en Restaurantes y menús.</a>
+        </div>
+    }
+    else
+    {
+        <div class="ts-columns">
+            <section class="ts-card ts-col-tables" aria-labelledby="ts-tables-title">
+                <div class="ts-row-between">
+                    <h2 id="ts-tables-title">Mesas</h2>
+                    @if (_access.Edit)
+                    {
+                        <button type="button" class="ts-act ts-act-soft ts-act-small" @onclick="() => _walkIn = !_walkIn" aria-expanded="@(_walkIn ? "true" : "false")">Sentar sin reserva</button>
+                    }
+                </div>
+
+                @if (_walkIn)
+                {
+                    <form class="ts-walkin" @onsubmit="WalkInAsync" @onsubmit:preventDefault>
+                        <label for="ts-walkin-name">Nombre (opcional)</label>
+                        <input id="ts-walkin-name" class="form-control" maxlength="150" @bind="_walkInName" />
+                        <label for="ts-walkin-party">Personas</label>
+                        <input id="ts-walkin-party" class="form-control" type="number" min="1" max="40" @bind="_walkInParty" />
+                        <button type="submit" class="ts-act ts-act-main" disabled="@_busy">Sentar</button>
+                    </form>
+                }
+
+                @if (VisibleTables.Count == 0)
+                {
+                    <p class="ts-muted">@(_turn is null ? "Hoy no hay mesas en este restaurante." : "No hay mesas en este turno.")</p>
+                }
+                @foreach (var table in VisibleTables)
+                {
+                    var on = table.Id == _view?.ReservationId;
+                    <button type="button" class="ts-tile" aria-pressed="@(on ? "true" : "false")" @onclick="() => SelectAsync(table.Id)" @key="table.Id">
+                        <span class="ts-dot" style="background:@(table.Status == TableStatus.Seated ? "#1f8a78" : "#3d74b8")" aria-hidden="true"></span>
+                        <span class="ts-tile-text">
+                            <strong>@table.GuestName</strong>
+                            <span>@T.Time(table.Time) · @T.Count(table.PartySize, "persona", "personas") · @TableOrigin(table)</span>
+                        </span>
+                        @if (table.Settled)
+                        {
+                            <span class="ts-chip" style="background:#d5f2ea;color:#0f5e57">Cobrada</span>
+                        }
+                        else if (table.Pending > 0)
+                        {
+                            <span class="ts-chip" style="background:#eef2f6;color:#334155">@table.Pending por mandar</span>
+                        }
+                        else if (table.InKitchen > 0)
+                        {
+                            <span class="ts-chip" style="background:#fdf0c4;color:#7a4d00">@table.InKitchen en cocina</span>
+                        }
+                    </button>
+                }
+            </section>
+
+            <section class="ts-card ts-col-table" aria-labelledby="ts-table-title">
+                @if (_view is not { } view)
+                {
+                    <p class="ts-muted ts-empty">Elige una mesa de la lista.</p>
+                }
+                else
+                {
+                    var seated = view.Status == TableStatus.Seated;
+                    <div class="ts-row-between ts-wrap">
+                        <div class="ts-stack">
+                            <h2 id="ts-table-title" class="ts-title">@view.GuestName</h2>
+                            <div class="ts-chips">
+                                <span class="ts-chip" style="background:#eef2f6;color:#334155">@T.Count(view.PartySize, "persona", "personas")</span>
+                                <span class="ts-chip" style="@(view.BookingId is null ? "background:#eef2f6;color:#334155" : "background:#d5f2ea;color:#0f5e57")">@(view.BookingId is null ? "Externo" : view.Unit is { } unit ? $"Hospedado · {unit}" : "Hospedado")</span>
+                                <span class="ts-chip" style="@(seated ? "background:#d5f2ea;color:#0f5e57" : "background:#dbeafe;color:#1e4f8f")">@(seated ? "Sentada" : view.Status == TableStatus.Confirmed ? "Confirmada" : "Por confirmar")</span>
+                            </div>
+                        </div>
+                        @if (!seated && _access.Edit)
+                        {
+                            <button type="button" class="ts-act ts-act-main" disabled="@_busy" @onclick="() => RunAsync(() => Desk.SeatAsync(view.ReservationId))">Sentar</button>
+                        }
+                    </div>
+
+                    @if (OpenClashes(view) is { Count: > 0 } clashes)
+                    {
+                        <div class="ts-warn" role="alert">
+                            <strong>Choca con su alergia:</strong>
+                            @string.Join("; ", clashes.Select(l => $"silla {l.Seat}, {l.Name} ({string.Join(", ", l.Clashes.Select(DietClash.Label))})")).
+                            Confirma con el comensal antes de servirlo.
+                        </div>
+                    }
+
+                    @if (!seated)
+                    {
+                        <div class="ts-waiting">La mesa aún no llega. Al sentarla, cada silla puede pedir.</div>
+                    }
+                    else
+                    {
+                        <div class="ts-table-flags">
+                            <span>Toda la mesa:</span>
+                            @foreach (var flag in view.Flags.GetValueOrDefault(0, []))
+                            {
+                                <span class="ts-chip ts-chip-flag">@DietClash.Label(flag)</span>
+                            }
+                            @if (_access.Edit)
+                            {
+                                <button type="button" class="ts-link" @onclick="() => ToggleFlags(0)">@(_flagsSeat == 0 ? "Listo" : "Alergias de la mesa")</button>
+                            }
+                        </div>
+                        @if (_flagsSeat == 0)
+                        {
+                            <FlagPicker Selected="@view.Flags.GetValueOrDefault(0, [])" OnToggle="flag => ToggleFlagAsync(0, flag)" Disabled="_busy" />
+                        }
+
+                        @for (var seat = 1; seat <= view.PartySize; seat++)
+                        {
+                            var n = seat;
+                            var on = n == _seat;
+                            var lines = view.Lines.Where(l => l.Seat == n && l.State != TableLineState.Cancelled).ToList();
+                            var (avBg, avInk) = T.Avatar(n);
+                            <div class="ts-seat" data-on="@(on ? "true" : "false")" @key="n">
+                                <div class="ts-seat-head">
+                                    <span class="ts-avatar" style="background:@avBg;color:@avInk" aria-hidden="true">@n</span>
+                                    <span class="ts-tile-text">
+                                        <strong>Silla @n</strong>
+                                        <span>@(lines.Count > 0 ? T.Count(lines.Count, "platillo", "platillos") : "aún no pide")</span>
+                                    </span>
+                                    @foreach (var flag in view.Flags.GetValueOrDefault(n, []))
+                                    {
+                                        <span class="ts-chip ts-chip-flag">@DietClash.Label(flag)</span>
+                                    }
+                                    @if (_access.Edit)
+                                    {
+                                        <button type="button" class="ts-link" @onclick="() => ToggleFlags(n)" aria-expanded="@(_flagsSeat == n ? "true" : "false")">Alergias</button>
+                                        <button type="button" class="ts-act ts-act-small @(on ? "ts-act-main" : "ts-act-soft")" aria-pressed="@(on ? "true" : "false")" @onclick="() => _seat = n">@(on ? "Pidiendo de la carta" : "Agregar platillo")</button>
+                                    }
+                                </div>
+                                @if (_flagsSeat == n)
+                                {
+                                    <FlagPicker Selected="@view.Flags.GetValueOrDefault(n, [])" OnToggle="flag => ToggleFlagAsync(n, flag)" Disabled="_busy" />
+                                }
+                                @foreach (var line in lines)
+                                {
+                                    var (label, chip, ink) = T.State(line.State);
+                                    <div class="ts-line" @key="line.Id">
+                                        <span class="ts-stack">
+                                            <span>@(line.Quantity > 1 ? $"{line.Quantity} × " : "")@line.Name</span>
+                                            @if (line.HasClash)
+                                            {
+                                                <span class="ts-note-warn">Choca con: @string.Join(", ", line.Clashes.Select(DietClash.Label))</span>
+                                            }
+                                            @if (line.Notes is { } notes)
+                                            {
+                                                <span class="ts-note">@notes</span>
+                                            }
+                                        </span>
+                                        <span class="ts-line-tools">
+                                            <strong>@T.Money(line.LineTotal)</strong>
+                                            <span class="ts-chip" style="background:@chip;color:@ink">@label</span>
+                                            @if (_access.Edit && line.State == TableLineState.InKitchen)
+                                            {
+                                                @if (_confirm == line.Id)
+                                                {
+                                                    <button type="button" class="ts-act ts-act-small ts-act-danger" disabled="@_busy" @onclick="() => ServeAsync(line, true)">Ya confirmé, servir</button>
+                                                }
+                                                else
+                                                {
+                                                    <button type="button" class="ts-act ts-act-small ts-act-soft" disabled="@_busy" @onclick="() => ServeAsync(line, false)">Servido</button>
+                                                }
+                                            }
+                                            @if (_access.Edit && line.State == TableLineState.Pending)
+                                            {
+                                                <button type="button" class="ts-act ts-act-small ts-act-drop" aria-label="@($"Quitar {line.Name}")" disabled="@_busy" @onclick="() => RunAsync(() => Desk.RemoveLineAsync(line.Id))">Quitar</button>
+                                            }
+                                        </span>
+                                    </div>
+                                }
+                            </div>
+                        }
+
+                        <div class="ts-foot">
+                            <span>@(view.Lines.Any(l => l.State != TableLineState.Cancelled) ? $"{T.Count(view.Lines.Count(l => l.State != TableLineState.Cancelled), "platillo", "platillos")} · {T.Money(view.Total)}" : "Sin platillos todavía")</span>
+                            <div class="ts-chips">
+                                @if (_access.Edit && view.Lines.Any(l => l.State == TableLineState.Pending))
+                                {
+                                    <button type="button" class="ts-act ts-act-main" disabled="@_busy" @onclick="() => RunAsync(() => Desk.SendToKitchenAsync(view.ReservationId))">Mandar a cocina (@view.Lines.Count(l => l.State == TableLineState.Pending))</button>
+                                }
+                                @if (_access.Edit && view.Lines.Any(l => l.State == TableLineState.InKitchen && !l.HasClash))
+                                {
+                                    <button type="button" class="ts-act ts-act-soft" disabled="@_busy" @onclick="() => RunAsync(() => Desk.ServeKitchenAsync(view.ReservationId))">Servir lo de cocina</button>
+                                }
+                                <a class="ts-act ts-act-blue" href="@($"/restaurant/checks/{view.ReservationId}")">Ir a la cuenta</a>
+                            </div>
+                        </div>
+                    }
+                }
+            </section>
+
+            <section class="ts-card ts-col-menu" aria-labelledby="ts-menu-title">
+                <div class="ts-stack">
+                    <h2 id="ts-menu-title">Carta</h2>
+                    <span class="ts-muted">@MenuHint</span>
+                </div>
+                @if (_menu.Count == 0)
+                {
+                    <p class="ts-muted">Este restaurante no tiene platillos en la carta.</p>
+                }
+                @foreach (var dish in _menu)
+                {
+                    var clash = CanOrder ? DietClash.Find(DietClash.ForSeat(_view!.Flags, _seat), dish.Tags) : [];
+                    var off = !dish.Available || !CanOrder || _busy;
+                    <button type="button" class="ts-dish" data-clash="@(clash.Count > 0 ? "true" : "false")" disabled="@off" @onclick="() => AddAsync(dish)" @key="dish.Id">
+                        <span class="ts-stack">
+                            <strong>@dish.Name</strong>
+                            <span class="@(clash.Count > 0 && dish.Available ? "ts-note-warn" : "ts-note")">
+                                @(!dish.Available ? "Agotado hoy" : clash.Count > 0 ? $"Choca con: {string.Join(", ", clash.Select(DietClash.Label))}" : string.Join(" · ", dish.Tags.Select(t => t.Label())))
+                            </span>
+                        </span>
+                        <strong class="ts-nowrap">@T.Money(dish.Price)</strong>
+                    </button>
+                }
+            </section>
+        </div>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "restaurante")] public Guid? VenueQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "mesa")] public Guid? TableQuery { get; set; }
+
+    private IReadOnlyList<VenueOption> _venues = [];
+    private IReadOnlyList<TableSummary> _tables = [];
+    private IReadOnlyList<DishOption> _menu = [];
+    private (bool View, bool Edit, bool Payout) _access;
+    private Guid _venue;
+    private TimeOnly? _turn;
+    private TableView? _view;
+    private int _seat = 1;
+    private int? _flagsSeat;
+    private Guid? _confirm;
+    private bool _walkIn;
+    private string? _walkInName;
+    private int _walkInParty = 2;
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+
+    private string VenueName => _venues.FirstOrDefault(v => v.Id == _venue)?.Name ?? "";
+
+    private IReadOnlyList<TimeOnly> Turns => [.. _tables.Select(t => t.Time).Distinct().Order()];
+
+    private IReadOnlyList<TableSummary> VisibleTables => [.. _tables.Where(t => _turn is null || t.Time == _turn)];
+
+    private bool CanOrder => _access.Edit && _view is { Status: TableStatus.Seated };
+
+    private string MenuHint => _view is null ? "Elige una mesa para pedir."
+        : _view.Status != TableStatus.Seated ? "Sienta la mesa para pedir."
+        : !_access.Edit ? "Tu perfil puede ver la comanda, pero no pedir."
+        : $"Para la silla {_seat}. Solo lo disponible hoy.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _access = await Desk.AccessAsync();
+            _venues = await Desk.VenuesAsync();
+
+            if (_venues.Count == 0) return;
+
+            Guid? fromTable = null;
+            if (TableQuery is { } wanted && await Desk.GetAsync(wanted) is { } found)
+            {
+                fromTable = found.RestaurantId;
+                _view = found;
+            }
+
+            _venue = fromTable ?? (_venues.Any(v => v.Id == VenueQuery) ? VenueQuery!.Value : _venues[0].Id);
+            await LoadVenueAsync();
+
+            if (_view is { } table)
+                _turn = table.Time;
+            else
+                _turn = CurrentTurn();
+        }
+        catch (InvalidOperationException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private TimeOnly? CurrentTurn()
+    {
+        if (Turns.Count == 0) return null;
+        var now = Desk.Now.AddMinutes(30);
+        var past = Turns.Where(t => t <= now).ToList();
+        return past.Count > 0 ? past[^1] : Turns[0];
+    }
+
+    private async Task LoadVenueAsync()
+    {
+        _tables = await Desk.TablesAsync(_venue, Desk.Today);
+        _menu = await Desk.MenuAsync(_venue);
+    }
+
+    private async Task PickVenueAsync(ChangeEventArgs e)
+    {
+        if (!Guid.TryParse(e.Value?.ToString(), out var id)) return;
+        _venue = id;
+        _view = null;
+        _flagsSeat = null;
+        await GuardAsync(async () =>
+        {
+            await LoadVenueAsync();
+            _turn = CurrentTurn();
+        });
+        Nav.NavigateTo($"/restaurant/service?restaurante={id}", replace: true);
+    }
+
+    private async Task SelectAsync(Guid id)
+    {
+        _seat = 1;
+        _flagsSeat = null;
+        _confirm = null;
+        await GuardAsync(async () => _view = await Desk.GetAsync(id));
+        Nav.NavigateTo($"/restaurant/service?mesa={id}", replace: true);
+    }
+
+    private async Task WalkInAsync()
+    {
+        await RunAsync(() => Desk.WalkInAsync(_venue, _walkInParty, _walkInName));
+        if (_error is null && _view is { } view)
+        {
+            _walkIn = false;
+            _walkInName = null;
+            _walkInParty = 2;
+            _turn = view.Time;
+        }
+    }
+
+    private Task AddAsync(DishOption dish) =>
+        RunAsync(() => Desk.AddLineAsync(_view!.ReservationId, _seat, dish.Id, 1, null));
+
+    private async Task ServeAsync(TableLineView line, bool confirmed)
+    {
+        if (line.HasClash && !confirmed)
+        {
+            _confirm = line.Id;
+            return;
+        }
+
+        _confirm = null;
+        await RunAsync(() => Desk.ServeAsync(line.Id, confirmed));
+    }
+
+    private void ToggleFlags(int seat) => _flagsSeat = _flagsSeat == seat ? null : seat;
+
+    private Task ToggleFlagAsync(int seat, DietFlag flag)
+    {
+        var current = _view!.Flags.GetValueOrDefault(seat, []);
+        IReadOnlyCollection<DietFlag> next = current.Contains(flag) ? [.. current.Where(f => f != flag)] : [.. current, flag];
+        return RunAsync(() => Desk.SetFlagsAsync(_view.ReservationId, seat, next));
+    }
+
+    private async Task RunAsync(Func<Task<TableView>> action)
+    {
+        await GuardAsync(async () =>
+        {
+            _view = await action();
+            _tables = await Desk.TablesAsync(_venue, Desk.Today);
+        });
+    }
+
+    private async Task GuardAsync(Func<Task> action)
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            await action();
+        }
+        catch (InvalidOperationException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string TableOrigin(TableSummary table) =>
+        table.Status == TableStatus.Seated ? table.InHouse ? "Hospedado" : "Externo"
+        : table.Status == TableStatus.Confirmed ? "Confirmada" : "Por confirmar";
+
+    private static IReadOnlyList<TableLineView> OpenClashes(TableView view) =>
+        [.. view.Lines.Where(l => l.HasClash && l.State is TableLineState.Pending or TableLineState.InKitchen)];
+}

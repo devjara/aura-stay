@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 11 de diciembre de 2026, apartados 85 a 88 · análisis de la bitácora del 10, Guardaequipaje reconoce la pulsera de la estancia, decisiones de cobro y propina, maqueta de la fase 4 aprobada, su migración y sus servicios. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
+**Última sesión:** 11 de diciembre de 2026, apartados 85 a 89 · análisis de la bitácora del 10, Guardaequipaje reconoce la pulsera de la estancia, decisiones de cobro y propina, maqueta de la fase 4 aprobada, su migración, sus servicios y sus pantallas. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
 **Último commit en develop:** el squash de la PR #9, vista Restaurante (fase 2). `main` es producción y no se toca.
-**Estado al cierre:** PR #7, #8 y #9 fusionadas en `develop`; la PR #10 (pulseras, fase 3, y el apartado 85) espera aprobación, con el CI en verde. La fase 4 va en `feature/dashboard-table-orders`, que sale de la #10: migración y servicios hechos, pantallas pendientes. A `uat` no se pasa nada: solo `develop`. Suite completa: **1780/1780 pruebas**, 0 advertencias. Pendientes en el 88.3 y el 85.5.
-**Dónde empezar:** apartado 88.3, `docs/technical/modules/table-service.md` y la maqueta en `docs/design/dashboard-views/` (Servicio, Cuentas y Propinas); para dev, el 84.3 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
+**Estado al cierre:** PR #7, #8 y #9 fusionadas en `develop`; la PR #10 (pulseras, fase 3, y el apartado 85) espera aprobación, con el CI en verde. La fase 4 va en `feature/dashboard-table-orders`, que sale de la #10: migración, servicios y pantallas hechos, en la PR #11. A `uat` no se pasa nada: solo `develop`. Suite completa: **1782/1782 pruebas**, 0 advertencias. Pendientes en el 89.3 y el 85.5.
+**Dónde empezar:** apartado 89.3, `docs/technical/modules/table-service.md` y la maqueta en `docs/design/dashboard-views/` (Servicio, Cuentas y Propinas); para dev, el 84.3 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -9131,5 +9131,53 @@ Todo está en `Features/Restaurant/TableService/`.
 1. **Las pantallas**, contra la maqueta aprobada: Servicio, Cuentas, Propinas, y la comanda en el detalle de mesa del panel.
 2. `DoorStyle` en `UnitCategories`.
 3. **Cuando se fusione la #10:** rebase de la rama sobre `develop`.
+
+Siguen los del 85.5. Nada a `uat`.
+
+## 89. Fase 4: pantallas Servicio, Cuentas y Propinas · Claude · 11 de diciembre de 2026
+
+### 89.1 Lo que hay
+
+Las tres pantallas están en el menú Restaurante, sobre la maqueta aprobada:
+
+- **Servicio** (`/restaurant/service`):
+  - los turnos del día;
+  - las mesas, con lo que tienen por mandar o en cocina;
+  - sentar, y sentar sin reserva;
+  - cada silla con lo suyo y sus alergias;
+  - la carta, que avisa del choque con una alergia;
+  - mandar a cocina, servir e «Ir a la cuenta».
+- **Cuentas** (`/restaurant/checks/{mesa}`):
+  - consumo, pagado y pendiente;
+  - las cuatro formas de pagar;
+  - cada cuenta con su forma de pago, su propina en porcentaje, si la propina llega en terminal o en efectivo, y el cobro.
+- **Propinas** (`/restaurant/tips`):
+  - lo que dejó cada cuenta;
+  - el reparto propuesto: en partes iguales, por cuentas cobradas o a mano;
+  - el registro, que sale de la caja;
+  - los repartos hechos.
+- **El detalle de mesa del panel:** su tarjeta «Comanda» ya enseña lo pedido por silla y enlaza a Servicio y a la cuenta.
+
+Los desvíos de la maqueta están en `docs/design/dashboard-views/README.md`.
+
+**Pruebas:** 1782/1782, 0 advertencias. Las nuevas son el reparto propuesto al centavo y el detalle de mesa con comanda. En una copia local, las tres rutas responden y piden sesión, y la hoja de estilos se sirve. No se revisaron con sesión iniciada: Claude no usa la contraseña del usuario.
+
+### 89.2 Decisiones
+
+- **`DashboardTableDetail` recibe la comanda como parámetro.** No la pide a un servicio, para seguir pintándose sin base de datos en sus pruebas.
+- **El reparto propuesto cuadra al centavo.** Los centavos que sobran van a quien más le tocaba.
+
+### 89.3 Pendientes
+
+1. **Probar en dev con sesión, después de desplegar la migración `RestaurantTableOrders`:**
+   - sentar sin reserva;
+   - pedir con alergia;
+   - mandar a cocina y servir;
+   - cobrar en las cuatro formas con caja abierta;
+   - repartir propinas con un usuario con permiso crítico de Restaurante;
+   - revisar el corte.
+2. Dar el permiso crítico de Restaurante al perfil del encargado en Roles.
+3. `DoorStyle` en `UnitCategories`.
+4. Cuando se fusione la #10, rebase de la #11 sobre `develop`.
 
 Siguen los del 85.5. Nada a `uat`.

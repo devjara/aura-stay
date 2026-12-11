@@ -47,6 +47,31 @@ public sealed class TipPayoutStore(IDbContextFactory<AppDbContext> factory, Cash
     }
 
     /// <summary>
+    /// El equipo activo de la propiedad, con las cuentas que cerró ese día y
+    /// la propina que dejaron; primero quien más cerró.
+    /// </summary>
+    public async Task<IReadOnlyList<StaffOption>> StaffAsync(Guid propertyId, TipDay day, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var users = await db.Users.IgnoreQueryFilters().AsNoTracking()
+            .Where(u => u.PropertyId == propertyId && u.IsActive)
+            .Select(u => new { u.Id, u.FullName, u.Role })
+            .ToListAsync(ct);
+
+        return
+        [
+            .. users.Select(u =>
+                {
+                    var own = day.Lines.Where(l => l.ServedBy == u.Id).ToList();
+                    return new StaffOption(u.Id, string.IsNullOrWhiteSpace(u.FullName) ? "Sin nombre" : u.FullName,
+                        own.Count > 0 ? $"{own.Count} {(own.Count == 1 ? "cuenta" : "cuentas")} cobradas" : "Sin cuentas hoy",
+                        own.Count, own.Sum(l => l.Card + l.Cash));
+                })
+                .OrderByDescending(s => s.Checks).ThenBy(s => s.Name)
+        ];
+    }
+
+    /// <summary>
     /// Registra un reparto. El mismo comando devuelve el reparto ya hecho en
     /// vez de repartir otra vez.
     /// </summary>

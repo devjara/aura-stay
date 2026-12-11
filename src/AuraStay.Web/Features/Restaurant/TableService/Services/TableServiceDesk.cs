@@ -18,11 +18,52 @@ public sealed class TableServiceDesk(
     ITenantContext tenant,
     SessionUser session,
     PrincipalAccessor principal,
-    AccessGrantCache grants)
+    AccessGrantCache grants,
+    TimeProvider clock)
 {
     public const string NoViewMessage = "Tu perfil no permite ver el servicio del restaurante.";
     public const string NoEditMessage = "Tu perfil puede ver las mesas, pero no tomar comandas ni cobrar.";
     public const string NoPayoutMessage = "Repartir las propinas le toca al encargado.";
+
+    /// <summary>El día de la propiedad, en su hora local.</summary>
+    public DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+
+    /// <summary>La hora de la propiedad.</summary>
+    public TimeOnly Now => TimeOnly.FromDateTime(clock.GetLocalNow().DateTime);
+
+    /// <summary>Lo que la sesión puede hacer aquí: ver, comandar y cobrar, repartir.</summary>
+    public async Task<(bool View, bool Edit, bool Payout)> AccessAsync()
+    {
+        if (principal.Current is not { } user) return (false, false, false);
+        var mine = await grants.ForAsync(user);
+        return (mine.Allows(ModuleAccess.Restaurant, AccessLevel.View),
+            mine.Allows(ModuleAccess.Restaurant, AccessLevel.Edit),
+            mine.Allows(ModuleAccess.Restaurant, AccessLevel.Critical));
+    }
+
+    public async Task<IReadOnlyList<VenueOption>> VenuesAsync(CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.View, NoViewMessage);
+        return await orders.VenuesAsync(PropertyId, ct);
+    }
+
+    public async Task<IReadOnlyList<TableSummary>> TablesAsync(Guid restaurantId, DateOnly day, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.View, NoViewMessage);
+        return await orders.TablesAsync(PropertyId, restaurantId, day, ct);
+    }
+
+    public async Task<IReadOnlyList<DishOption>> MenuAsync(Guid restaurantId, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.View, NoViewMessage);
+        return await orders.MenuAsync(PropertyId, restaurantId, ct);
+    }
+
+    public async Task<IReadOnlyList<StaffOption>> StaffAsync(TipDay day, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.View, NoViewMessage);
+        return await tips.StaffAsync(PropertyId, day, ct);
+    }
 
     public async Task<TableView?> GetAsync(Guid reservationId, CancellationToken ct = default)
     {
