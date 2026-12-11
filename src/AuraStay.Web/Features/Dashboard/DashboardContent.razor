@@ -1,0 +1,128 @@
+@if (!Snapshot.HasProperty)
+{
+    <div class="dash-card">
+        <div class="dash-empty py-5">
+            <i class="ti ti-building" aria-hidden="true"></i>
+            <strong>No hay una propiedad en esta sesión</strong>
+            <span>Pide al administrador que asigne una propiedad a tu cuenta para consultar el panel.</span>
+        </div>
+    </div>
+}
+else if (Snapshot.IsEmpty)
+{
+    <div class="dash-card">
+        <div class="dash-empty py-5">
+            <i class="ti ti-layout-dashboard" aria-hidden="true"></i>
+            <strong>Tu panel aún no tiene módulos disponibles</strong>
+            <span>Consulta con el administrador los módulos habilitados y los permisos de tu perfil.</span>
+        </div>
+    </div>
+}
+else
+{
+    <DashboardHero Snapshot="Snapshot" />
+
+    @if (Snapshot.FrontDesk is { SellableUnits: 0 } && !UnitsInAttention)
+    {
+        <div class="dash-allclear" role="note">
+            <i class="ti ti-home" aria-hidden="true"></i>
+            <span class="flex-fill"><strong>Aún no hay unidades.</strong> Configura tus unidades para empezar a operar.</span>
+            <a class="btn btn-primary btn-sm" href="/hospitality/units">Ver unidades</a>
+        </div>
+    }
+
+    @if (Snapshot.Collections is { Aging: not null } receivables)
+    {
+        <div class="dash-grid dash-grid-main dash-grid-attention">
+            <DashboardAttention Snapshot="Snapshot" Paired="true" />
+            <DashboardReceivables Collections="receivables" Currency="@Snapshot.Currency" />
+        </div>
+    }
+    else
+    {
+        <DashboardAttention Snapshot="Snapshot" />
+    }
+
+    @if (Snapshot.FrontDesk is not null || Side.Count > 0)
+    {
+        <div class="dash-grid @(Snapshot.FrontDesk is not null && Side.Count > 0 ? "dash-grid-main" : Side.Count > 1 ? "dash-grid-2" : "dash-grid-1")">
+            @if (Snapshot.FrontDesk is { } desk)
+            {
+                <DashboardMovements FrontDesk="desk" Currency="@Snapshot.Currency" />
+            }
+            @if (Side.Count > 0)
+            {
+                <div class="dash-stack">
+                    @foreach (var block in Side)
+                    {
+                        @block
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @if (Snapshot.Team is { } team)
+    {
+        <div class="dash-grid @(team.Members.Count > 0 ? "dash-grid-main" : "dash-grid-1")">
+            <DashboardGoals Team="team" Today="Snapshot.Day" />
+            @if (team.Members.Count > 0)
+            {
+                <DashboardTeamCard Team="team" />
+            }
+        </div>
+    }
+
+    @if (Business.Count > 0)
+    {
+        <div class="dash-grid @BusinessGrid">
+            @foreach (var block in Business)
+            {
+                @block
+            }
+        </div>
+    }
+
+    <DashboardAreas Snapshot="Snapshot" />
+
+    <div class="dash-foot">
+        <span>AuraStay · @Snapshot.PropertyName</span>
+        <span>Cifras en @Snapshot.Currency</span>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public DashboardSnapshot Snapshot { get; set; } = DashboardSnapshot.NoProperty(default);
+
+    /// <summary>La columna junto a «Hoy en el hotel»: la ocupación de los próximos 7 días.</summary>
+    private List<RenderFragment> Side { get; } = [];
+
+    /// <summary>«Requiere atención» va junto a «Cartera por cobrar»; sin unidades, el aviso para darlas de alta vive dentro de la tarjeta.</summary>
+    private bool Paired => Snapshot.Collections is { Aging: not null };
+
+    /// <summary>Sin asuntos, la tarjeta de atención ya pide dar de alta las unidades: el aviso de arriba sobraría.</summary>
+    private bool UnitsInAttention => Paired && DashboardAttention.Build(Snapshot).Count == 0;
+    private List<RenderFragment> Business { get; } = [];
+
+    /// <summary>Una fila por tarjeta de negocio: tres arriba y una sola abajo se ve cojo.</summary>
+    private string BusinessGrid => Business.Count switch
+    {
+        1 => "dash-grid-1",
+        2 => "dash-grid-2",
+        4 => "dash-grid-4",
+        _ => "dash-grid-3"
+    };
+
+    protected override void OnParametersSet()
+    {
+        var s = Snapshot;
+        Side.Clear();
+        Business.Clear();
+
+        if (s.Week is { } week) Side.Add(@<DashboardWeek Nights="week" Today="s.Day" />);
+
+        if (s.Collections is not null) Business.Add(@<DashboardMoney Collections="s.Collections" Cash="s.Cash" Currency="@s.Currency" />);
+        if (s.Sales is { } sales) Business.Add(@<DashboardSalesCard Sales="sales" Currency="@s.Currency" />);
+        if (s.Events is { } events) Business.Add(@<DashboardEventsCard Events="events" />);
+    }
+}

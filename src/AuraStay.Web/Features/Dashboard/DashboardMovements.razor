@@ -1,0 +1,287 @@
+@inject NavigationManager Navigation
+
+<section class="dash-card" aria-labelledby="dashboard-reception-title">
+    <div class="dash-card-head">
+        <span class="dash-card-icon" data-tone="primary"><i class="ti ti-building-cottage" aria-hidden="true"></i></span>
+        <div class="min-w-0">
+            <h2 class="dash-card-title" id="dashboard-reception-title">Hoy en el hotel</h2>
+            <span class="dash-card-sub">Llegadas y salidas del día, con su saldo.</span>
+        </div>
+        <span class="dash-tag ms-auto" data-tone="@(Pending > 0 ? "warning" : Quiet ? "neutral" : "success")">
+            @(Pending > 0 ? $"{Pending} {(Pending == 1 ? "pendiente" : "pendientes")}" : Quiet ? "Sin movimientos" : "Todo hecho")
+        </span>
+        <a class="dash-link ms-2" href="/hospitality/bookings">Ver reservas<i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+    </div>
+
+    <div class="dash-today-stats">
+        <div class="dash-today-stat" data-tone="info">
+            <span><i class="ti ti-login" aria-hidden="true"></i>Llegadas</span>
+            <strong>@FrontDesk.Arrivals.Count</strong>
+            <small>@FrontDesk.Arrivals.Count(a => a.Done) recibidas</small>
+        </div>
+        <div class="dash-today-stat" data-tone="orange">
+            <span><i class="ti ti-logout" aria-hidden="true"></i>Salidas</span>
+            <strong>@FrontDesk.Departures.Count</strong>
+            <small>@FrontDesk.Departures.Count(d => d.Done) completadas</small>
+        </div>
+        <div class="dash-today-stat" data-tone="primary">
+            <span><i class="ti ti-users" aria-hidden="true"></i>En casa</span>
+            <strong>@FrontDesk.GuestsInHouse</strong>
+            <small>huéspedes hospedados</small>
+        </div>
+        <div class="dash-today-stat" data-tone="teal">
+            <span><i class="ti ti-bed" aria-hidden="true"></i>Esta noche</span>
+            <strong>@DashboardText.Percent(FrontDesk.OccupancyPct)</strong>
+            <small>@FrontDesk.OccupiedTonight de @FrontDesk.SellableUnits unidades</small>
+        </div>
+    </div>
+
+    @if (FrontDesk.Arrivals.Count == 0 && FrontDesk.Departures.Count == 0)
+    {
+        <DashboardEmpty Tall="true" Icon="ti-calendar-off" Tone="info" Title="Hoy no hay llegadas ni salidas"
+                        Text="@(FrontDesk.SellableUnits > 0 ? "Cuando alguien llegue o se vaya hoy, aparecerá aquí con su saldo." : "Da de alta tus unidades para empezar a recibir reservas.")"
+                        Action="@(FrontDesk.SellableUnits > 0 ? "Nueva reserva" : "Configurar unidades")"
+                        Href="@(FrontDesk.SellableUnits > 0 ? "/hospitality/bookings?nueva=1" : "/hospitality/units")" />
+    }
+    else
+    {
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="dash-segment" role="tablist" aria-label="Llegadas y salidas de hoy">
+            <button type="button" role="tab" id="dashboard-tab-arrivals" aria-controls="dashboard-movements-panel"
+                    aria-selected="@(_kind == MovementKind.Arrivals ? "true" : "false")" @onclick="() => OnKindChanged(MovementKind.Arrivals)">
+                Llegadas<span class="dash-count">@FrontDesk.Arrivals.Count</span>
+            </button>
+            <button type="button" role="tab" id="dashboard-tab-departures" aria-controls="dashboard-movements-panel"
+                    aria-selected="@(_kind == MovementKind.Departures ? "true" : "false")" @onclick="() => OnKindChanged(MovementKind.Departures)">
+                Salidas<span class="dash-count">@FrontDesk.Departures.Count</span>
+            </button>
+        </div>
+        <span class="text-muted fs-12">@_slice.RangeLabel</span>
+    </div>
+
+    <div class="dash-toolbar">
+        <SearchField Placeholder="Buscar huésped, unidad o código AUR-…" AriaLabel="Buscar en los movimientos de hoy"
+                     Value="@_search" ValueChanged="OnSearchChanged" />
+        <select class="form-select" aria-label="Estado del movimiento" value="@_scope" @onchange="OnScopeChanged">
+            <option value="@Scope.All">Todos los estados</option>
+            <option value="@Scope.Pending">Pendientes</option>
+            <option value="@Scope.Done">@(_kind == MovementKind.Arrivals ? "Con check-in" : "Con check-out")</option>
+            <option value="@Scope.Unconfirmed">Sin confirmar</option>
+            <option value="@Scope.WithBalance">Con saldo</option>
+        </select>
+    </div>
+
+    <div class="dash-table-frame" id="dashboard-movements-panel" role="tabpanel"
+         aria-labelledby="@(_kind == MovementKind.Arrivals ? "dashboard-tab-arrivals" : "dashboard-tab-departures")">
+        <div class="dash-table-body" style="--dash-rows: @Rows">
+            @if (_slice.TotalItems == 0)
+            {
+                <div class="table-responsive">
+                    <table class="table dash-table mb-0" aria-hidden="true">
+                        @Columns
+                        @Header
+                    </table>
+                </div>
+                <div class="dash-table-empty">
+                    @if (Source.Count == 0)
+                    {
+                        <i class="ti @(_kind == MovementKind.Arrivals ? "ti-login" : "ti-logout")" aria-hidden="true"></i>
+                        <strong>@(_kind == MovementKind.Arrivals ? "Hoy no llega nadie" : "Hoy no sale nadie")</strong>
+                        <span class="fs-12">Las reservas del día aparecerán aquí en cuanto existan.</span>
+                    }
+                    else
+                    {
+                        <i class="ti ti-filter-off" aria-hidden="true"></i>
+                        <strong>Ningún movimiento encaja con los filtros</strong>
+                        <button type="button" class="btn btn-light btn-sm mt-2" @onclick="ClearFilters">Limpiar filtros</button>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table text-nowrap table-hover align-middle dash-table mb-0">
+                        <caption class="visually-hidden">@(_kind == MovementKind.Arrivals ? "Llegadas" : "Salidas") de hoy con hora, saldo y estado</caption>
+                        @Columns
+                        @Header
+                        <tbody>
+                            @foreach (var stay in _slice.Items)
+                            {
+                                <tr @key="stay.BookingId">
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2 min-w-0">
+                                            <span class="dash-avatar">@DashboardText.Initials(stay.GuestName)</span>
+                                            <div class="min-w-0">
+                                                <span class="dash-cell-main" title="@stay.GuestName">@stay.GuestName</span>
+                                                @if (!string.IsNullOrWhiteSpace(stay.Notes))
+                                                {
+                                                    <span class="dash-note" title="@stay.Notes"><i class="ti ti-note me-1" aria-hidden="true"></i>@stay.Notes</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="dash-cell-sub">@stay.BookingCode · @Guests(stay)</span>
+                                                }
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td><span class="dash-cell-main" title="@stay.UnitName">@stay.UnitName</span></td>
+                                    <td class="fw-medium">@stay.Time.ToString("HH:mm")</td>
+                                    <td>
+                                        <span class="dash-cell-main">@Money.Format(stay.Balance, Currency)</span>
+                                        <span class="dash-cell-sub @(stay.IsSettled ? "text-success" : "dash-note")">@(stay.IsSettled ? "Liquidado" : "Saldo pendiente")</span>
+                                    </td>
+                                    <td>
+                                        @if (stay.Done)
+                                        {
+                                            <span class="dash-tag" data-tone="success"><i class="ti ti-check" aria-hidden="true"></i>@(_kind == MovementKind.Arrivals ? "Check-in realizado" : "Check-out realizado")</span>
+                                        }
+                                        else if (stay.Unconfirmed)
+                                        {
+                                            <span class="dash-tag" data-tone="warning">Sin confirmar</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="dash-tag" data-tone="info">@(_kind == MovementKind.Arrivals ? "Por llegar" : "Por salir")</span>
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        <RowActions MenuLabel="@($"Acciones de {stay.BookingCode}")" Actions="@ActionsFor(stay)" />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+            <TablePager TItem="DashboardStay" Slice="_slice" Label="Páginas de los movimientos de hoy" PageChanged="GoTo" />
+    </div>
+    }
+</section>
+
+@code {
+    public const int PageSize = 10;
+
+    [Parameter, EditorRequired] public DashboardFrontDesk FrontDesk { get; set; } = new(0, 0, 0, 0, [], []);
+    [Parameter, EditorRequired] public string Currency { get; set; } = "MXN";
+
+    public enum MovementKind { Arrivals, Departures }
+
+    private enum Scope { All, Pending, Done, Unconfirmed, WithBalance }
+
+    private MovementKind _kind;
+    private bool _kindChosen;
+    private Scope _scope;
+    private string? _search;
+    private int _page = 1;
+    private PageSlice<DashboardStay> _slice = PageSlice<DashboardStay>.Empty;
+
+    private int Pending => FrontDesk.ArrivalsPending + FrontDesk.DeparturesPending;
+
+    /// <summary>Un día sin llegadas ni salidas no está «hecho»: simplemente no hubo movimientos.</summary>
+    private bool Quiet => FrontDesk.Arrivals.Count == 0 && FrontDesk.Departures.Count == 0;
+
+    /// <summary>Alto reservado: el de la pestaña con más filas, para que cambiar de pestaña no mueva la tarjeta.</summary>
+    private int Rows => Math.Clamp(Math.Max(FrontDesk.Arrivals.Count, FrontDesk.Departures.Count), 1, PageSize);
+
+    private IReadOnlyList<DashboardStay> Source => _kind == MovementKind.Arrivals ? FrontDesk.Arrivals : FrontDesk.Departures;
+
+    /// <summary>Anchos fijos: al cambiar de pestaña o de página las columnas no se mueven.</summary>
+    private RenderFragment Columns => @<colgroup>
+        <col style="width: 28%" />
+        <col style="width: 14%" />
+        <col style="width: 9%" />
+        <col style="width: 16%" />
+        <col style="width: 15%" />
+        <col style="width: 18%" />
+    </colgroup>;
+
+    private RenderFragment Header => @<thead>
+        <tr>
+            <th scope="col">Huésped</th>
+            <th scope="col">Unidad</th>
+            <th scope="col">@(_kind == MovementKind.Arrivals ? "Llegada" : "Salida")</th>
+            <th scope="col">Saldo</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="text-end">Acciones</th>
+        </tr>
+    </thead>;
+
+    protected override void OnParametersSet()
+    {
+        if (!_kindChosen && FrontDesk.ArrivalsPending == 0 && FrontDesk.DeparturesPending > 0)
+            _kind = MovementKind.Departures;
+        Slice();
+    }
+
+    private static string Guests(DashboardStay stay) =>
+        DashboardText.Count(stay.Adults, "adulto", "adultos")
+        + (stay.Children > 0 ? $" · {DashboardText.Count(stay.Children, "menor", "menores")}" : "");
+
+    private void Slice()
+    {
+        var term = _search?.Trim();
+        var rows = Source.Where(s => _scope switch
+            {
+                Scope.Pending => !s.Done,
+                Scope.Done => s.Done,
+                Scope.Unconfirmed => !s.Done && s.Unconfirmed,
+                Scope.WithBalance => !s.IsSettled,
+                _ => true
+            })
+            .Where(s => string.IsNullOrEmpty(term)
+                || s.GuestName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || s.UnitName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || s.BookingCode.Contains(term, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        _slice = PageSlice<DashboardStay>.Of(rows, _page, PageSize);
+        _page = _slice.Page;
+    }
+
+    private void OnKindChanged(MovementKind kind)
+    {
+        _kind = kind;
+        _kindChosen = true;
+        _page = 1;
+        Slice();
+    }
+
+    private void OnSearchChanged(string? value)
+    {
+        _search = value;
+        _page = 1;
+        Slice();
+    }
+
+    private void OnScopeChanged(ChangeEventArgs e)
+    {
+        _scope = Enum.TryParse<Scope>(e.Value?.ToString(), out var scope) ? scope : Scope.All;
+        _page = 1;
+        Slice();
+    }
+
+    private void ClearFilters()
+    {
+        _search = null;
+        _scope = Scope.All;
+        _page = 1;
+        Slice();
+    }
+
+    private void GoTo(int page)
+    {
+        _page = page;
+        Slice();
+    }
+
+    private IEnumerable<RowAction?> ActionsFor(DashboardStay stay) =>
+    [
+        new RowAction("Ver", "ti ti-eye", ActionTone.View,
+            () => { Navigation.NavigateTo($"/hospitality/bookings?buscar={Uri.EscapeDataString(stay.BookingCode)}"); return Task.CompletedTask; },
+            Hint: "Abrir la reserva", AriaLabel: $"Ver la reserva {stay.BookingCode}"),
+        stay.IsSettled ? null : new RowAction("Cobrar", "ti ti-cash", ActionTone.Positive,
+            () => { Navigation.NavigateTo("/hospitality/payments"); return Task.CompletedTask; },
+            Hint: "Registrar el cobro en Pagos", AriaLabel: $"Cobrar el saldo de {stay.BookingCode}")
+    ];
+}

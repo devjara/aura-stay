@@ -1,0 +1,87 @@
+<DashboardSection Title="Dinero de hoy" HeadingId="dashboard-money-title" Icon="ti-wallet" Tone="success"
+                  Href="/hospitality/payments" Action="Pagos">
+    @if (Collections is { } money)
+    {
+        <div class="dash-biz-band" data-tone="success">
+            <div class="dash-biz-top">
+                <div class="min-w-0">
+                    <span class="dash-biz-label">Cobrado hoy, neto de devoluciones</span>
+                    <span class="dash-biz-figure">@Money.Format(money.Today, Currency)</span>
+                </div>
+                @if (money.DeltaPct is { } delta)
+                {
+                    <span class="dash-trend" data-tone="@(delta < 0 ? "danger" : "success")">
+                        <i class="ti @(delta < 0 ? "ti-arrow-down-right" : "ti-arrow-up-right")" aria-hidden="true"></i>@DashboardText.Signed(delta) vs. ayer
+                    </span>
+                }
+            </div>
+            @if (money.Trend is { } trend)
+            {
+                <DashboardSpark Points="trend" Tone="success" Wide="true" FlatLabel="Sin cobros en los últimos 7 días" Caption="Cobrado, últimos 7 días"
+                                Format="@(v => Money.Format(v, Currency))" Short="@DashboardText.DayShort" />
+            }
+        </div>
+
+        <div class="dash-biz-tiles">
+            <div class="dash-biz-tile" data-tone="neutral">
+                <span><i class="ti ti-history" aria-hidden="true"></i>Ayer</span>
+                <strong>@Money.Format(money.Yesterday, Currency)</strong>
+            </div>
+            <div class="dash-biz-tile" data-tone="warning">
+                <span><i class="ti ti-receipt" aria-hidden="true"></i>Por cobrar</span>
+                <strong title="Saldo pendiente de reservas vigentes">@Money.Format(money.Outstanding, Currency)</strong>
+            </div>
+            @if (Cash is { } cash)
+            {
+                @CashTile(cash)
+            }
+        </div>
+
+        <h3 class="dash-subhead">Por medio de pago</h3>
+        @if (money.ByMethod.Count == 0)
+        {
+            <DashboardEmpty Icon="ti-coin" Tone="success" Title="Sin cobros todavía" Text="Hoy todavía no se ha cobrado nada." />
+        }
+        else
+        {
+            <ul class="dash-list">
+                @foreach (var method in money.ByMethod)
+                {
+                    <li class="dash-list-item" @key="method.Provider">
+                        <span class="dash-card-icon" data-tone="success"><i class="@method.Provider.Icon()" aria-hidden="true"></i></span>
+                        <span class="flex-fill min-w-0">
+                            <span class="d-flex justify-content-between fs-13">
+                                <span class="dash-cell-main">@method.Provider.Label()</span>
+                                <span class="fw-semibold">@Money.Format(method.Net, Currency)</span>
+                            </span>
+                            <span class="dash-share" data-tone="success"><span style="width: @Share(money, method.Net)%"></span></span>
+                            <span class="dash-cell-sub">@DashboardText.Count(method.Count, "cobro", "cobros")</span>
+                        </span>
+                    </li>
+                }
+            </ul>
+        }
+    }
+    else if (Cash is { } cash)
+    {
+        <div class="dash-biz-tiles">@CashTile(cash)</div>
+    }
+</DashboardSection>
+
+@code {
+    [Parameter] public DashboardCollections? Collections { get; set; }
+    [Parameter] public DashboardCash? Cash { get; set; }
+    [Parameter, EditorRequired] public string Currency { get; set; } = "MXN";
+
+    private RenderFragment CashTile(DashboardCash cash) => @<div class="dash-biz-tile" data-tone="@(cash.ShiftOpen ? "teal" : "neutral")" id="dashboard-cash-title">
+        <span><i class="ti ti-cash" aria-hidden="true"></i>@(cash.ShiftOpen ? $"Caja · {cash.OpenedBy}" : "Caja")</span>
+        <strong>@(cash.ShiftOpen ? Money.Format(cash.ExpectedCash, Currency) : "Cerrada")</strong>
+        <small>@(cash.ShiftOpen ? "en efectivo" : "No hay un turno abierto")</small>
+    </div>;
+
+    private static string Share(DashboardCollections money, decimal value)
+    {
+        var total = money.ByMethod.Sum(m => Math.Max(0m, m.Net));
+        return (total <= 0 ? 0 : Math.Clamp(Math.Round(value * 100 / total, 1), 0, 100)).ToString(CultureInfo.InvariantCulture);
+    }
+}

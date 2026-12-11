@@ -1,0 +1,136 @@
+@page "/"
+@page "/index"
+@page "/home"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inject DashboardService Store
+@inject ILogger<Dashboard> Log
+@implements IAsyncDisposable
+
+<PageTitle>Inicio · AuraStay</PageTitle>
+<div class="dash">
+    <header class="dash-head">
+        <div>
+            <span class="dash-eyebrow">@Subtitle</span>
+            <h1 class="dash-title">@Greeting</h1>
+        </div>
+        <div class="dash-actions">
+            @if (_updatedAt is { } updatedAt)
+            {
+                <span class="dash-updated" role="status"><i class="ti ti-point-filled" aria-hidden="true"></i>Actualizado a las @updatedAt.ToString("HH:mm")</span>
+            }
+            <button type="button" class="btn btn-light" disabled="@_loading" @onclick="RefreshAsync" aria-label="Actualizar el panel">
+                <i class="ti ti-refresh @(_loading ? "" : "me-1")" aria-hidden="true"></i>@(_loading ? "Actualizando…" : "Actualizar")
+            </button>
+            @if (_snapshot?.FrontDesk is not null)
+            {
+                <a class="btn btn-primary" href="/hospitality/bookings?nueva=1">
+                    <i class="ti ti-plus me-1" aria-hidden="true"></i>Nueva reserva
+                </a>
+            }
+        </div>
+    </header>
+
+    @if (_error)
+    {
+        <div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
+            <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+            <span>
+                No se pudo actualizar el panel. Intenta de nuevo con Actualizar.
+                @if (_snapshot is not null)
+                {
+                    <span>Se conservan los datos de la última consulta.</span>
+                }
+            </span>
+        </div>
+    }
+
+    <div aria-busy="@(_loading ? "true" : "false")">
+        @if (_snapshot is not null)
+        {
+            <DashboardContent Snapshot="_snapshot" />
+        }
+        else if (_loading)
+        {
+            <div class="dash-card align-items-center py-5">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Cargando el panel de inicio…</span>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private DashboardSnapshot? _snapshot;
+    private bool _loading;
+    private bool _error;
+    private DateTimeOffset? _updatedAt;
+    private readonly CancellationTokenSource _refreshCancellation = new();
+    private Task? _refreshTask;
+    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-MX");
+
+    private string Greeting => DateTime.Now.Hour switch
+    {
+        < 12 => "Buenos días",
+        < 19 => "Buenas tardes",
+        _ => "Buenas noches"
+    };
+
+    private string Subtitle => _snapshot is { HasProperty: true } data
+        ? $"{Spanish.TextInfo.ToTitleCase(data.Day.ToString("dddd d 'de' MMMM", Spanish))} · {data.PropertyName}"
+        : "El día de tu propiedad, en un solo lugar.";
+
+    protected override Task OnInitializedAsync() => RefreshAsync();
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender) _refreshTask = AutoRefreshAsync();
+    }
+
+    private async Task AutoRefreshAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_refreshCancellation.Token))
+                await InvokeAsync(async () => { await RefreshAsync(); StateHasChanged(); });
+        }
+        catch (OperationCanceledException) when (_refreshCancellation.IsCancellationRequested)
+        {
+        }
+        catch (ObjectDisposedException) when (_refreshCancellation.IsCancellationRequested)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _refreshCancellation.CancelAsync();
+        if (_refreshTask is not null) await _refreshTask;
+        _refreshCancellation.Dispose();
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (_loading) return;
+        _loading = true;
+        _error = false;
+        try
+        {
+            _snapshot = await Store.GetAsync(ct: _refreshCancellation.Token);
+            _updatedAt = DateTimeOffset.Now;
+        }
+        catch (OperationCanceledException) when (_refreshCancellation.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "No se pudo cargar el panel de inicio.");
+            _error = true;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

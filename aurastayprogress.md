@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 9 de diciembre de 2026, apartado 79 · backend del panel de inicio (`DashboardService`) en `feature/dashboard-backend`; la pantalla la hace Codex con `frontendhandoff.md`. Antes, apartado 78: PR #6 (sin semilla ni mocks) fusionada y dev con Cloudinary.
-**Último commit en develop:** `8915ef3`, squash de la PR #6. `main` es producción y no se toca.
-**Estado al cierre:** PR #4, #5 y **#6 fusionadas en `develop`**. Dev corre `0.2.0-dev.35` **con Cloudinary** (78.6). La rama `feature/dashboard-backend` (apartado 79) espera la pantalla de Codex. Suite completa: **1676/1676 pruebas**, 0 advertencias. Se mantienen pendientes el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
-**Dónde empezar:** apartado 79 (panel de inicio) y la entrada «Panel de inicio: backend listo para conectar» de `frontendhandoff.md` y, para dev, el 76.5 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
+**Última sesión:** 10 de diciembre de 2026, apartado 81 · panel de inicio con una tarjeta por sección, «Requiere atención» por gravedad, «Cartera por cobrar» y el panel en cero. Antes, apartado 80: tablas de la casa y bloques de dirección.
+**Último commit en develop:** el squash de la PR del panel de inicio (apartados 79–81). `main` es producción y no se toca.
+**Estado al cierre:** PR #4, #5 y #6 fusionadas en `develop`; la rama `feature/dashboard-backend` (apartados 79–81) va a `develop` por PR. A `uat` no se pasa nada todavía. Suite completa: **1717/1717 pruebas**, 0 advertencias. Pendientes: revisar el panel en dev, rotar el secreto de Cloudinary, y el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
+**Dónde empezar:** apartado 81 y `docs/technical/modules/dashboard.md` (panel de inicio) y, para dev, el 76.5 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -148,6 +148,8 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 8 de diciembre de 2026 (tarde y noche) | 77 · CMS pasos 1 a 5 · imágenes en Cloudinary · limpieza de offline, datos demo y mocks · 1651/1651 pruebas | `9798ad5`, PR #5 |
 | 9 de diciembre de 2026 | 78 · Front de Penpot · sin semilla ni mocks en la app · webhook con la propiedad real · 1670/1670 pruebas | `8915ef3`, PR #6, en dev como `0.2.0-dev.35` |
 | 9 de diciembre de 2026 (tarde) | 79 · Backend del panel de inicio · 1676/1676 pruebas | `feature/dashboard-backend` |
+| 9 de diciembre de 2026 (noche) | 80 · Panel de inicio con las tablas de la casa y bloques de dirección · 1703/1703 pruebas | `feature/dashboard-backend` |
+| 10 de diciembre de 2026 | 81 · Tarjetas por sección · atención por gravedad · cartera por cobrar · panel en cero · 1717/1717 pruebas | PR a `develop` |
 
 ---
 
@@ -8603,3 +8605,279 @@ de `frontendhandoff.md` («Panel de inicio: backend listo para conectar»).
 
 **Siguiente:** Codex construye `Features/Dashboard/Dashboard.razor` en esta rama.
 Después, una PR a `develop`.
+
+---
+
+## 80. Panel de inicio: tablas de la casa y bloques de dirección · Claude · 9 de diciembre de 2026
+
+El usuario revisó la pantalla de Codex y la rechazó. Lo que vio: no respetaba
+nuestras tablas ni tenía buscadores, el control operativo no le servía al dueño
+y le faltaba información.
+
+Lo que había:
+
+- Un estilo propio (`dashboard-panel`, 731 líneas de CSS) en lugar de las
+  tarjetas del tema.
+- Una tabla de estancias sin buscador, filtro ni paginador.
+- Una «Vista de ejemplo» con cifras inventadas que se abría por defecto en
+  Development.
+
+**Backend.** `DashboardService` añade cinco bloques con datos reales:
+
+- **Dinero de hoy** (Pagos · ver): lo cobrado hoy, neto de devoluciones y por
+  canal, contra ayer; el saldo por cobrar; los cobros pendientes y los fallidos.
+- **Venta del día** (Reservaciones · ver): las reservas creadas hoy y su
+  importe por canal; las cancelaciones de hoy, sacadas de `BookingStatusHistory`;
+  las reservas pendientes que llegan esta semana; lo reservado a 30 días.
+- **Restaurante hoy** (Restaurante · ver): las reservas de mesa, los comensales,
+  sentados, por confirmar y «no llegó», y las próximas mesas.
+- **Eventos y agenda** (Eventos · ver): las actividades de hoy, las solicitudes
+  nuevas y en revisión, y los eventos privados confirmados a 30 días.
+- **Metas del equipo** (Reportes · ver): sale de `StaffGoalService`, con su
+  promedio ponderado y sus estados.
+
+Personal en turno, reclamos y paquetes no tienen tabla, así que no se muestran.
+
+**Pantalla.** Se rehízo con las piezas de siempre:
+
+- `card custom-card` y la tira de KPI de Reservaciones.
+- **Movimientos de hoy** con `AppTabs` (llegadas y salidas), `SearchField`,
+  filtro por estado, `TablePager` y `RowActions`. «Ver reserva» abre
+  `/hospitality/bookings?buscar=<código>`; ese parámetro es nuevo en
+  `Bookings.razor`.
+- **Qué atender hoy** incluye también cobros fallidos, reservas de la semana por
+  confirmar, mesas por confirmar y solicitudes de evento.
+- Secciones **Dirección**, **Restaurante y eventos** y **Control operativo**.
+- El CSS aislado bajó a unas 30 líneas.
+
+**Archivos retirados.** Salieron la vista de ejemplo, su CSS, sus pruebas,
+`DashboardMetric` y `DashboardStays`. Hay copia de lo que hizo Codex en el
+scratchpad de la sesión.
+
+**Pruebas.** 4 pruebas SQL nuevas: cobros, venta, restaurante y eventos. Las de
+render se reescribieron (16). Suite completa **1697/1697**. Se corrió con `-o`
+porque la app local estaba levantada.
+
+**Pendiente:** revisión en navegador con un perfil de dueño y otro de
+recepción, en escritorio, 390 px y modo oscuro. Después, la PR a `develop`.
+
+### 80.1 Segunda pasada visual
+
+El usuario volvió a rechazar el panel: «diseño súper pobre», el control
+operativo amontonado y Movimientos de hoy saltaba al cambiar entre llegadas y
+salidas.
+
+Se tomó el tablero 08 de Penpot como referencia visual y se rehízo la capa
+visual con datos reales:
+
+- **Un sistema propio pero pequeño en `Dashboard.razor.css`**, sobre las
+  variables del tema para que valga en claro y oscuro:
+  - tarjeta de sección (`DashboardSection`);
+  - tira de KPI;
+  - tarjeta de control con estado, valor, detalle en color y pie con enlace;
+  - etiquetas y chips por tono;
+  - rejillas con 24 px de separación.
+- **Movimientos de hoy fijo**: control segmentado de ancho fijo,
+  `table-layout: fixed` con `colgroup`, alto reservado para 5 filas y para el
+  paginador. Con o sin filas, nada cambia de tamaño.
+- **Orden**:
+  1. indicadores;
+  2. semana y qué atender hoy;
+  3. movimientos y restaurante;
+  4. metas del equipo;
+  5. venta, dinero y eventos;
+  6. control operativo en rejilla de tres (con caja e ingresos del mes, como
+     en el tablero).
+- **Errores que salieron en las pruebas y se corrigieron**:
+  - Con un aviso crítico, la tarjeta de avisos ya no llevaba al centro de
+    avisos.
+  - «Qué atender hoy» no se podía volver a plegar.
+
+**Pruebas:** 28 del panel; suite completa **1698/1698**.
+
+**Pendiente:** verla en navegador con sesión iniciada. Claude no inicia sesión
+con la contraseña del usuario; la copia corre en `localhost:5177`.
+
+### 80.2 Tercera pasada: diseño con jerarquía
+
+El usuario pidió entender primero el diseño, no añadir datos. Diagnóstico con
+sus datos reales:
+
+- todo blanco y del mismo peso;
+- rojo en textos normales, porque el `secondary` del tema es terracota y se
+  usaba como gris;
+- ceros y vacíos en cajas enormes;
+- la misma cifra repetida tres veces;
+- una gráfica sin explicar.
+
+**Rediseño:**
+
+- banda de color con el mes;
+- «Requiere atención» con fondos por gravedad;
+- «Hoy en el hotel» con cifras de color;
+- la semana con barras propias;
+- una fila de negocio de cuatro tarjetas;
+- una franja compacta de áreas.
+
+Revisado en pantalla con la cuenta de gerencia de Development.
+
+**Pruebas:** suite completa 1699/1699.
+
+**Pendiente:**
+
+- revisarlo en móvil, porque la ventana del navegador estaba maximizada;
+- el dinero en riesgo (saldos vencidos frente a futuros) y lo vendido a
+  30/60/90 días necesitan consultas nuevas.
+
+### 80.3 Panel de metas del equipo
+
+El usuario aprobó la tercera pasada («ahora sí, mira qué diferencia») y pidió
+ver cómo van las metas de su gente, como dueño.
+
+Se añadió un renglón propio, igual que «Hoy en el hotel»:
+
+- cuatro cifras de avance;
+- pestañas por estado;
+- la tabla de cada meta: responsable, lleva contra objetivo o tope, avance,
+  estado y días que faltan;
+- al lado, «Por persona» con el promedio por área.
+
+El servicio ya leía las metas: ahora también devuelve cada fila
+(`DashboardGoal`).
+
+**Pruebas:** 1701/1701.
+
+### 80.4 Buscador en metas, mini gráficas y áreas segmentadas
+
+- **Metas:** buscador y paginador siempre visibles.
+- **Mini gráficas** junto a la cifra principal: cobrado y vendido de los
+  últimos 7 días, y solicitudes de eventos de las últimas 6 semanas.
+- **Estado de las áreas en contenedores** con su salud y su detalle:
+  - insumos con categoría, ubicación y último registro;
+  - equipaje con rack y tiempo en bodega;
+  - objetos perdidos con quién los encontró;
+  - restaurante, avisos y atención.
+
+El insumo no tiene responsable en la base: se muestra quién lo movió por
+última vez.
+
+**Pruebas:** 1703/1703.
+
+### 80.5 Estado de las áreas: diseño afinado
+
+Las áreas se ordenan por gravedad. Cada contenedor tiene una cabecera con
+fondo de color, cifra y pastillas de desglose. Los renglones llevan iconos de
+estado, datos con iconos y el valor en una pastilla; en insumos, además, una
+barra de existencia contra el mínimo. Todos los contenedores tienen la misma
+altura y el pie dice «+N más».
+
+### 80.6 Diez por lista, orden por estatus y la tarjeta Por persona / Por área
+
+- Hoy en el hotel, Metas, Por persona y las áreas muestran 10 renglones,
+  ordenados por estatus y luego por lo más reciente.
+- En Hoy en el hotel, el buscador y el paginador quedan siempre visibles.
+- **Por persona:** franjas con color de estado, una barra con marcas en 75 % y
+  90 %, y su pastilla.
+- **Por área:** fichas con un anillo de avance.
+
+**Pruebas:** 1703/1703.
+
+### 80.7 Estados vacíos y tarjetas de negocio
+
+- **Estados vacíos:** icono con halo, título y explicación, más los indicadores
+  del área en cero (por ejemplo, Sin leer 0 y Pedidos en curso 0; Comensales,
+  Sentadas y No llegaron en 0).
+- **Dinero, Venta y Eventos:** banda de color con la cifra principal, mini
+  gráfica ancha con la etiqueta de cada barra, tres fichas de indicadores y
+  listas con barras de participación.
+
+**Pruebas:** 1703/1703.
+
+### 80.8 Paleta pastel
+
+Los colores del panel bajan a tonos pastel: un tono suave para fondos, barras
+e iconos y uno más oscuro para los textos. Los iconos y los avatares pasan de
+un fondo sólido a uno pastel, y la banda principal se aclara.
+
+### 80.9 Banda de ingresos clara, globo en las gráficas y títulos
+
+- **Banda de ingresos:** fondo pastel claro con texto oscuro y la gráfica del
+  ingreso por día del mes. Seis fichas: ocupación con noches, ADR, RevPAR,
+  venta directa con la comisión ahorrada, extras y mejor unidad. Debajo, el
+  canal que más vende.
+- **Mini gráficas:** globo propio con la fecha y el valor al pasar el ratón.
+- **Títulos:** los de sección y de tarjeta se distinguen con acento, peso y
+  línea divisoria.
+
+**Pruebas:** 1703/1703.
+
+### 80.10 Próximos 7 días: niveles por noche y globo con el detalle
+
+- **Banda:** la ocupación de la semana, con noches libres y llegadas.
+- **Barras por nivel:** menta lleno, azul a medias y durazno por vender, con el
+  fin de semana marcado y hoy con un anillo.
+- **Globo propio:** ocupadas, libres y llegadas de la noche.
+- **Fichas:** noche más llena, noches libres con la más floja, y llegadas.
+
+**Pruebas:** 1703/1703. Sin commit, a pedido.
+
+**Pendiente:** el usuario revisa la pantalla antes de subir los cambios de la
+sesión 80 a `feature/dashboard-backend`.
+
+## 81. Panel de inicio: tarjetas por sección, atención, cartera y el panel en cero · Claude · 10 de diciembre de 2026
+
+### 81.1 Análisis de la bitácora de la sesión 80
+
+Se revisaron los apartados 77.12 a 80.10. Se agregan aquí la fila de la
+sesión 80, que faltaba en la tabla, y la cabecera al día.
+
+### 81.2 Cada sección, su tarjeta
+
+El panel ya no va sobre un fondo blanco que lo une todo: el lienzo es gris
+claro y cada sección es una tarjeta, con las fichas internas en un gris
+todavía más suave. El contenedor blanco del estilo de página «flat»
+(`.main-body-container`) se vuelve transparente **solo en el panel**, con
+`:has(.dash)` en `app.css`. El resto de la aplicación queda como estaba.
+
+### 81.3 «Requiere atención» por gravedad
+
+Sin cambiar los colores, los asuntos se agrupan en tres niveles (Urgente,
+Para hoy, Por revisar), con el resumen arriba y cada nivel en una sola fila
+de 3 fichas. Si un nivel no cabe, la última ficha dice «+N asuntos más» y lo
+despliega. Plegado es lo de inicio. Desde 1400 px, lo desplegado se desplaza
+dentro de la tarjeta, que no crece más que la cartera.
+
+### 81.4 Cartera por cobrar
+
+La fila de atención se comparte con una tarjeta nueva: el saldo pendiente
+repartido por la llegada de cada reserva (vencido, llegan hoy, en 1 a 7 días,
+en 8 a 30 y más de 30), con barra apilada y lista. Sale de
+`CollectionsAsync`, con los tramos en `DashboardService.Span()`.
+
+### 81.5 El panel en cero
+
+Lo que ve un cliente recién dado de alta. Los problemas se encontraron en
+Chrome, pintando lo que el servicio devuelve a una propiedad nueva, sin
+unidades y con 5. Las correcciones se comprobaron con pruebas, no en el
+navegador: la sesión caducó al reiniciar la app.
+
+- «Requiere atención» sin asuntos es una tarjeta del mismo alto que la
+  cartera, sin el hueco de antes. Sin unidades pide «Empieza por tus
+  unidades», y el aviso de arriba ya no se repite.
+- «Hoy en el hotel» dice «Sin movimientos» en vez de «Todo hecho», y ofrece
+  «Nueva reserva».
+- «Próximos 7 días» no nombra una «noche más llena» al 0 %.
+- Las gráficas de barras todas en cero llevan un rótulo («Aún sin ingresos
+  este mes», «Sin cobros en los últimos 7 días», …).
+
+El detalle está en `docs/technical/modules/dashboard.md`, en «El panel en
+cero».
+
+**Pruebas:** 1717/1717, 0 advertencias.
+
+**Pendiente:**
+
+- Revisar en dev, con sesión iniciada, el panel en cero.
+- Rotar el secreto de Cloudinary. Lo hace el usuario en la consola de
+  Cloudinary, y luego se actualizan `DEV_CLOUDINARY_URL` y el del servicio.
+- A `uat` no se pasa nada: por indicación del usuario, solo `develop`.

@@ -1,0 +1,71 @@
+<DashboardSection Title="Venta" HeadingId="dashboard-sales-title" Icon="ti-calendar-dollar" Tone="info"
+                  Href="/hospitality/bookings" Action="Reservas">
+    <div class="dash-biz-band" data-tone="info">
+        <div class="dash-biz-top">
+            <div class="min-w-0">
+                <span class="dash-biz-label">Reservado para los próximos 30 días</span>
+                <span class="dash-biz-figure">@Money.Format(Sales.OnTheBooksNextMonth, Currency)</span>
+            </div>
+        </div>
+        @if (Sales.Trend is { } trend)
+        {
+            <DashboardSpark Points="trend" Tone="info" Wide="true" FlatLabel="Sin ventas en los últimos 7 días" Caption="Vendido, últimos 7 días"
+                            Format="@(v => Money.Format(v, Currency))" Short="@DashboardText.DayShort" />
+        }
+    </div>
+
+    <div class="dash-biz-tiles">
+        <div class="dash-biz-tile" data-tone="info">
+            <span><i class="ti ti-calendar-plus" aria-hidden="true"></i>Reservas nuevas</span>
+            <strong>@Sales.NewBookings</strong>
+            <small>@Money.Format(Sales.NewBookingsValue, Currency) hoy</small>
+        </div>
+        <div class="dash-biz-tile" data-tone="@(Sales.Cancellations > 0 ? "danger" : "neutral")">
+            <span><i class="ti ti-calendar-x" aria-hidden="true"></i>Cancelaciones</span>
+            <strong>@Sales.Cancellations</strong>
+            <small>hoy</small>
+        </div>
+        <div class="dash-biz-tile" data-tone="@(Sales.UnconfirmedNextWeek > 0 ? "warning" : "neutral")">
+            <span><i class="ti ti-phone-call" aria-hidden="true"></i>Sin confirmar</span>
+            <strong>@Sales.UnconfirmedNextWeek</strong>
+            <small>esta semana</small>
+        </div>
+    </div>
+
+    <h3 class="dash-subhead">Canales de hoy</h3>
+    @if (Sales.BySource.Count == 0)
+    {
+        <DashboardEmpty Icon="ti-world" Tone="info" Title="Sin reservas nuevas hoy" Text="Cuando entre una reserva verás aquí de qué canal llegó." />
+    }
+    else
+    {
+        <ul class="dash-list">
+            @foreach (var source in Sales.BySource)
+            {
+                var shown = AuraStay.Web.Features.Hospitality.Bookings.Services.BookingMapping.ToModel(source.Source);
+                <li class="dash-list-item" @key="source.Source">
+                    <span class="dash-card-icon" data-tone="info"><i class="@shown.Icon()" aria-hidden="true"></i></span>
+                    <span class="flex-fill min-w-0">
+                        <span class="d-flex justify-content-between fs-13">
+                            <span class="dash-cell-main">@shown.Label()</span>
+                            <span class="fw-semibold">@Money.Format(source.Value, Currency)</span>
+                        </span>
+                        <span class="dash-share" data-tone="info"><span style="width: @Share(source.Value)%"></span></span>
+                        <span class="dash-cell-sub">@DashboardText.Count(source.Count, "reserva", "reservas")</span>
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+</DashboardSection>
+
+@code {
+    [Parameter, EditorRequired] public DashboardSales Sales { get; set; } = new(0, 0, 0, [], 0, 0);
+    [Parameter, EditorRequired] public string Currency { get; set; } = "MXN";
+
+    private string Share(decimal value)
+    {
+        var total = Sales.BySource.Sum(s => s.Value);
+        return (total == 0 ? 0 : Math.Round(value * 100 / total, 1)).ToString(CultureInfo.InvariantCulture);
+    }
+}

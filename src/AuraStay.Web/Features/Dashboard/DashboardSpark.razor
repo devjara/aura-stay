@@ -1,0 +1,52 @@
+@if (Points.Count > 0)
+{
+    <figure class="dash-spark @(Wide ? "dash-spark-wide" : "")" data-tone="@Tone" data-flat="@(Flat ? "true" : "false")" aria-label="@Summary">
+        <div class="dash-spark-bars" aria-hidden="true">
+            @foreach (var (point, index) in Points.Select((p, i) => (p, i)))
+            {
+                <span class="dash-spark-bar" data-current="@(point.Current ? "true" : "false")" data-edge="@Edge(index)" style="--h: @Height(point.Value)">
+                    <span style="height: @Height(point.Value)%"></span>
+                    <span class="dash-spark-tip"><small>@point.Label</small><strong>@Format(point.Value)</strong></span>
+                    @if (Wide)
+                    {
+                        <small>@(point.Current ? CurrentLabel : Short(point.Label))</small>
+                    }
+                </span>
+            }
+        </div>
+        @if (Flat && Wide)
+        {
+            <span class="dash-spark-flat" aria-hidden="true"><span class="dash-spark-flat-label">@FlatLabel</span></span>
+        }
+        <figcaption>@Caption</figcaption>
+    </figure>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<DashboardPoint> Points { get; set; } = [];
+    [Parameter] public string Tone { get; set; } = "primary";
+    [Parameter] public string Caption { get; set; } = "Últimos 7 días";
+    [Parameter] public Func<decimal, string> Format { get; set; } = v => v.ToString("0.#", CultureInfo.InvariantCulture);
+
+    /// <summary>A todo lo ancho de la tarjeta y con la etiqueta de cada barra debajo.</summary>
+    [Parameter] public bool Wide { get; set; }
+
+    [Parameter] public string CurrentLabel { get; set; } = "Hoy";
+    [Parameter] public Func<string, string> Short { get; set; } = label => label;
+
+    private decimal Max => Points.Count == 0 ? 0 : Points.Max(p => p.Value);
+
+    /// <summary>Todo en cero: sin un rótulo, una fila de rayas parece una gráfica que no cargó.</summary>
+    private bool Flat => Points.All(p => p.Value == 0);
+
+    [Parameter] public string FlatLabel { get; set; } = "Sin movimientos todavía";
+
+    /// <summary>Un día en cero deja una raya mínima: se ve que existe y que no hubo nada.</summary>
+    private string Height(decimal value) =>
+        (Max <= 0 || value <= 0 ? 6m : Math.Max(6m, Math.Round(value / Max * 100, 1))).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Las barras de las orillas abren el globo hacia adentro para que no se salga de la tarjeta.</summary>
+    private string Edge(int index) => index < 2 ? "start" : index >= Points.Count - 2 ? "end" : "middle";
+
+    private string Summary => $"{Caption}: " + string.Join(", ", Points.Select(p => $"{p.Label} {Format(p.Value)}"));
+}

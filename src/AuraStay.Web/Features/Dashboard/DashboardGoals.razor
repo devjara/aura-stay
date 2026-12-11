@@ -1,0 +1,236 @@
+<section class="dash-card" aria-labelledby="dashboard-team-title">
+    <div class="dash-card-head">
+        <span class="dash-card-icon" data-tone="purple"><i class="ti ti-target-arrow" aria-hidden="true"></i></span>
+        <div class="min-w-0">
+            <h2 class="dash-card-title" id="dashboard-team-title">Metas del equipo</h2>
+            <span class="dash-card-sub">Cómo va tu gente en @Today.ToString("MMMM", DashboardText.Spanish), meta por meta.</span>
+        </div>
+        @if (Team.Goals > 0)
+        {
+            <span class="dash-tag ms-auto" data-tone="@TeamGoalRules.Tone(TeamGoalRules.Status(Team.Average))">@Team.Achieved de @Team.Goals metas cumplidas</span>
+        }
+        <a class="dash-link @(Team.Goals > 0 ? "ms-2" : "")" href="/hospitality/reporting">Abrir KPI<i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+    </div>
+
+    @if (Team.Goals == 0)
+    {
+        <div class="dash-empty">
+            <i class="ti ti-target-off" aria-hidden="true"></i>
+            <strong>Este mes no hay metas asignadas</strong>
+            <span>Asígnalas desde KPI y Reportes para seguir aquí el avance de cada persona.</span>
+        </div>
+    }
+    else
+    {
+        <div class="dash-today-stats">
+            <div class="dash-today-stat" data-tone="purple">
+                <span><i class="ti ti-gauge" aria-hidden="true"></i>Avance promedio</span>
+                <strong>@DashboardText.Percent(Team.Average)</strong>
+                <small>las de prioridad alta pesan doble</small>
+            </div>
+            <div class="dash-today-stat" data-tone="success">
+                <span><i class="ti ti-circle-check" aria-hidden="true"></i>Cumplidas</span>
+                <strong>@Team.Achieved</strong>
+                <small>de @Team.Goals metas · 90 % o más</small>
+            </div>
+            <div class="dash-today-stat" data-tone="warning">
+                <span><i class="ti ti-alert-triangle" aria-hidden="true"></i>En riesgo</span>
+                <strong>@Team.AtRisk</strong>
+                <small>entre 75 % y 90 %</small>
+            </div>
+            <div class="dash-today-stat" data-tone="danger">
+                <span><i class="ti ti-trending-down" aria-hidden="true"></i>Fuera de meta</span>
+                <strong>@Team.OffTarget</strong>
+                <small>por debajo de 75 %</small>
+            </div>
+        </div>
+
+        @if (Team.GoalRows.Count > 0)
+        {
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                <div class="dash-segment" role="tablist" aria-label="Metas por estado">
+                    @foreach (var (filter, label, count) in Filters)
+                    {
+                        <button type="button" role="tab" aria-controls="dashboard-goals-panel" aria-selected="@(_filter == filter ? "true" : "false")"
+                                @onclick="() => OnFilterChanged(filter)">
+                            @label<span class="dash-count">@count</span>
+                        </button>
+                    }
+                </div>
+                <span class="text-muted fs-12">@_slice.RangeLabel</span>
+            </div>
+
+            <div class="mb-3">
+                <SearchField Placeholder="Buscar meta, responsable o área…" AriaLabel="Buscar en las metas del equipo"
+                             Value="@_search" ValueChanged="OnSearchChanged" />
+            </div>
+
+            <div class="dash-table-frame" id="dashboard-goals-panel" role="tabpanel">
+                <div class="dash-table-body" style="--dash-rows: @Rows">
+                    @if (_slice.TotalItems == 0)
+                    {
+                        <div class="dash-table-empty">
+                            <i class="ti ti-mood-smile" aria-hidden="true"></i>
+                            <strong>@EmptyText</strong>
+                            @if (!string.IsNullOrWhiteSpace(_search))
+                            {
+                                <button type="button" class="btn btn-light btn-sm mt-2" @onclick="() => OnSearchChanged(null)">Limpiar búsqueda</button>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table text-nowrap table-hover align-middle dash-table mb-0">
+                                <caption class="visually-hidden">Metas del mes con responsable, avance, estado y vencimiento</caption>
+                                <colgroup>
+                                    <col style="width: 30%" />
+                                    <col style="width: 22%" />
+                                    <col style="width: 22%" />
+                                    <col style="width: 13%" />
+                                    <col style="width: 13%" />
+                                </colgroup>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Meta</th>
+                                        <th scope="col">Responsable</th>
+                                        <th scope="col">Avance</th>
+                                        <th scope="col">Estado</th>
+                                        <th scope="col">Vence</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var goal in _slice.Items)
+                                    {
+                                        var status = TeamGoalRules.Status(goal.Progress);
+                                        var tone = TeamGoalRules.Tone(status);
+                                        <tr @key="goal.Id">
+                                            <td>
+                                                <span class="dash-cell-main" title="@goal.Title">@goal.Title</span>
+                                                <span class="dash-cell-sub">
+                                                    @(goal.IsCap ? "Tope" : "Objetivo") @TeamGoalRules.Number(goal.Target, goal.Unit)@(goal.HighPriority ? " · Prioridad alta" : "")
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div class="d-flex align-items-center gap-2 min-w-0">
+                                                    <span class="dash-avatar">@DashboardText.Initials(goal.MemberName)</span>
+                                                    <div class="min-w-0">
+                                                        <span class="dash-cell-main" title="@goal.MemberName">@goal.MemberName</span>
+                                                        <span class="dash-cell-sub">@goal.Area</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <div class="progress flex-fill" style="height: .375rem" role="progressbar" aria-label="@($"Avance de {goal.Title}")"
+                                                         aria-valuenow="@goal.Progress" aria-valuemin="0" aria-valuemax="100">
+                                                        <div class="progress-bar bg-@tone" style="width: @goal.Progress.ToString(CultureInfo.InvariantCulture)%"></div>
+                                                    </div>
+                                                    <strong class="fs-12 text-@tone">@DashboardText.Percent(goal.Progress)</strong>
+                                                </div>
+                                                <span class="dash-cell-sub">Lleva @TeamGoalRules.Number(goal.Actual, goal.Unit)</span>
+                                            </td>
+                                            <td><span class="dash-tag" data-tone="@tone">@TeamGoalRules.Label(status)</span></td>
+                                            <td>
+                                                <span class="dash-cell-main fs-12">@DashboardText.Day(goal.End)</span>
+                                                <span class="dash-cell-sub">@DueText(goal.End)</span>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+                <TablePager TItem="DashboardGoal" Slice="_slice" Label="Páginas de las metas" PageChanged="GoTo" />
+            </div>
+        }
+    }
+</section>
+
+@code {
+    public const int PageSize = 10;
+
+    [Parameter, EditorRequired] public DashboardTeam Team { get; set; } = new(0, 0, 0, 0, 0, []);
+    [Parameter] public DateOnly Today { get; set; }
+
+    public enum GoalFilter { All, OffTarget, AtRisk, Achieved }
+
+    private GoalFilter _filter;
+    private string? _search;
+    private int _page = 1;
+    private PageSlice<DashboardGoal> _slice = PageSlice<DashboardGoal>.Empty;
+
+    private IEnumerable<(GoalFilter Filter, string Label, int Count)> Filters =>
+    [
+        (GoalFilter.All, "Todas", Team.GoalRows.Count),
+        (GoalFilter.OffTarget, "Fuera de meta", Count(GoalStatus.OffTarget)),
+        (GoalFilter.AtRisk, "En riesgo", Count(GoalStatus.AtRisk)),
+        (GoalFilter.Achieved, "Cumplidas", Count(GoalStatus.Achieved))
+    ];
+
+    /// <summary>Alto reservado para todas las metas, con tope: cambiar de pestaña no mueve la tarjeta.</summary>
+    private int Rows => Math.Clamp(Team.GoalRows.Count, 1, PageSize);
+
+    private string EmptyText => _filter switch
+    {
+        GoalFilter.OffTarget => "Ninguna meta está fuera de meta.",
+        GoalFilter.AtRisk => "Ninguna meta está en riesgo.",
+        GoalFilter.Achieved => "Todavía no hay metas cumplidas este mes.",
+        _ => string.IsNullOrWhiteSpace(_search) ? "No hay metas." : "Ninguna meta coincide con la búsqueda."
+    };
+
+    protected override void OnParametersSet() => Slice();
+
+    private int Count(GoalStatus status) => Team.GoalRows.Count(g => TeamGoalRules.Status(g.Progress) == status);
+
+    private string DueText(DateOnly end)
+    {
+        var days = end.DayNumber - Today.DayNumber;
+        return days switch
+        {
+            < 0 => "Vencida",
+            0 => "Vence hoy",
+            1 => "Falta 1 día",
+            _ => $"Faltan {days} días"
+        };
+    }
+
+    private void Slice()
+    {
+        var rows = Team.GoalRows.Where(g => _filter switch
+        {
+            GoalFilter.OffTarget => TeamGoalRules.Status(g.Progress) == GoalStatus.OffTarget,
+            GoalFilter.AtRisk => TeamGoalRules.Status(g.Progress) == GoalStatus.AtRisk,
+            GoalFilter.Achieved => TeamGoalRules.Status(g.Progress) == GoalStatus.Achieved,
+            _ => true
+        })
+        .Where(g => string.IsNullOrWhiteSpace(_search)
+            || g.Title.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
+            || g.MemberName.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
+            || g.Area.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))
+        .ToList();
+        _slice = PageSlice<DashboardGoal>.Of(rows, _page, PageSize);
+        _page = _slice.Page;
+    }
+
+    private void OnFilterChanged(GoalFilter filter)
+    {
+        _filter = filter;
+        _page = 1;
+        Slice();
+    }
+
+    private void OnSearchChanged(string? value)
+    {
+        _search = value;
+        _page = 1;
+        Slice();
+    }
+
+    private void GoTo(int page)
+    {
+        _page = page;
+        Slice();
+    }
+}

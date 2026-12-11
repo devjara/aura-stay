@@ -1,0 +1,84 @@
+<DashboardSection Title="Por persona" HeadingId="dashboard-people-title" Icon="ti-users" Tone="purple"
+                  Subtitle="De quien va más atrasado a quien va mejor."
+                  Tag="@DashboardText.Count(Team.Members.Count, "persona", "personas")" TagTone="purple">
+    @if (Team.Members.Count == 0)
+    {
+        <p class="text-muted fs-13 mb-0">Nadie tiene metas asignadas este mes.</p>
+    }
+    else
+    {
+        <ul class="dash-people">
+            @foreach (var member in _slice.Items)
+            {
+                var status = TeamGoalRules.Status(member.Average);
+                var tone = TeamGoalRules.Tone(status);
+                <li class="dash-person" data-tone="@tone" @key="member.Id">
+                    <span class="dash-person-avatar">@DashboardText.Initials(member.Name)</span>
+                    <div class="dash-person-body">
+                        <div class="dash-person-top">
+                            <span class="dash-cell-main" title="@member.Name">@member.Name</span>
+                            <strong class="dash-person-pct">@DashboardText.Percent(member.Average)</strong>
+                        </div>
+                        <div class="dash-person-meta">
+                            <span><i class="ti ti-briefcase" aria-hidden="true"></i>@member.Area</span>
+                            <span><i class="ti ti-target-arrow" aria-hidden="true"></i>@member.Achieved de @member.Goals cumplidas</span>
+                        </div>
+                        <div class="dash-person-track" role="progressbar" aria-label="@($"Avance de {member.Name}")"
+                             aria-valuenow="@Math.Min(100, member.Average)" aria-valuemin="0" aria-valuemax="100">
+                            <span style="width: @Width(member.Average)%"></span>
+                            <i style="left: 75%" title="75 %: en riesgo"></i>
+                            <i style="left: 90%" title="90 %: cumplida"></i>
+                        </div>
+                    </div>
+                    <span class="dash-tag" data-tone="@tone">@TeamGoalRules.Label(status)</span>
+                </li>
+            }
+        </ul>
+        <div class="dash-people-pager">
+            <TablePager TItem="DashboardTeamMember" Slice="_slice" Label="Páginas del equipo" PageChanged="GoTo" />
+        </div>
+
+        <h3 class="dash-subhead">Por área</h3>
+        <div class="dash-area-tiles">
+            @foreach (var area in Areas)
+            {
+                var tone = TeamGoalRules.Tone(TeamGoalRules.Status(area.Average));
+                <div class="dash-area-tile" data-tone="@tone" @key="area.Name">
+                    <span class="dash-ring" style="--pct: @Width(area.Average)" role="img" aria-label="@($"{area.Name}: {DashboardText.Percent(area.Average)}")">
+                        <span>@Math.Round(area.Average, 0).ToString(CultureInfo.InvariantCulture)<small>%</small></span>
+                    </span>
+                    <div class="min-w-0">
+                        <span class="dash-cell-main" title="@area.Name">@area.Name</span>
+                        <span class="dash-cell-sub">@DashboardText.Count(area.People, "persona", "personas") · @area.Achieved de @area.Goals metas</span>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</DashboardSection>
+
+@code {
+    public const int PageSize = 10;
+
+    [Parameter, EditorRequired] public DashboardTeam Team { get; set; } = new(0, 0, 0, 0, 0, []);
+
+    private int _page = 1;
+    private PageSlice<DashboardTeamMember> _slice = PageSlice<DashboardTeamMember>.Empty;
+
+    /// <summary>El promedio de cada área pesa a cada persona por cuántas metas tiene.</summary>
+    private IEnumerable<(string Name, int People, int Goals, int Achieved, decimal Average)> Areas => Team.Members
+        .GroupBy(m => m.Area)
+        .Select(g => (g.Key, g.Count(), g.Sum(m => m.Goals), g.Sum(m => m.Achieved),
+            Math.Round(g.Sum(m => m.Average * m.Goals) / Math.Max(1, g.Sum(m => m.Goals)), 1)))
+        .OrderBy(a => a.Item5);
+
+    private static string Width(decimal value) => Math.Clamp(value, 0m, 100m).ToString("0.#", CultureInfo.InvariantCulture);
+
+    protected override void OnParametersSet() => GoTo(_page);
+
+    private void GoTo(int page)
+    {
+        _slice = PageSlice<DashboardTeamMember>.Of(Team.Members, page, PageSize);
+        _page = _slice.Page;
+    }
+}

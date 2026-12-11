@@ -1,0 +1,106 @@
+@if (Snapshot.Revenue is { } revenue)
+{
+    <section class="dash-hero" aria-labelledby="dashboard-hero-title">
+        <div class="dash-hero-grid">
+            <div class="dash-hero-main">
+                <h2 class="dash-hero-label" id="dashboard-hero-title"><i class="ti ti-chart-line" aria-hidden="true"></i>Ingresos de @Month hasta hoy</h2>
+                <div class="dash-hero-value">@Money.Format(revenue.MonthToDate, Snapshot.Currency)</div>
+                @if (revenue.DeltaPct is { } delta)
+                {
+                    <span class="dash-hero-delta" data-trend="@(delta < 0 ? "down" : "up")">
+                        <i class="ti @(delta < 0 ? "ti-trending-down" : "ti-trending-up")" aria-hidden="true"></i>
+                        @DashboardText.Signed(delta) vs. mismo tramo del mes anterior (@Money.Format(revenue.PreviousPeriod, Snapshot.Currency))
+                    </span>
+                }
+                else
+                {
+                    <span class="dash-hero-delta">Sin base de comparación del mes anterior (@Money.Format(revenue.PreviousPeriod, Snapshot.Currency))</span>
+                }
+                @if (revenue.Trend is { Count: > 1 } trend)
+                {
+                    <DashboardSpark Points="trend" Tone="primary" Wide="true" FlatLabel="Aún sin ingresos este mes" CurrentLabel="@(revenue.WeeklyTrend ? "Esta" : "Hoy")"
+                                    Caption="@(revenue.WeeklyTrend ? "Ingreso por semana del mes" : "Ingreso por día del mes")"
+                                    Format="@(v => Money.Format(v, Snapshot.Currency))" Short="@ShortDate" />
+                }
+            </div>
+            <div class="dash-hero-side">
+                <div class="dash-hero-metrics">
+                    <div class="dash-hero-metric" data-tone="teal">
+                        <span><i class="ti ti-bed" aria-hidden="true"></i>Ocupación del mes</span>
+                        <strong>@DashboardText.Percent(revenue.OccupancyPct)</strong>
+                        <small>@(revenue.NightsAvailable > 0 ? $"{revenue.NightsSold} de {revenue.NightsAvailable} noches vendidas" : "noches vendidas sobre disponibles")</small>
+                        <span class="dash-hero-meter"><span style="width: @Width(revenue.OccupancyPct)%"></span></span>
+                    </div>
+                    <div class="dash-hero-metric" data-tone="info">
+                        <span><i class="ti ti-tag" aria-hidden="true"></i>Tarifa media (ADR)</span>
+                        <strong>@Money.Format(revenue.Adr, Snapshot.Currency)</strong>
+                        <small>por noche vendida</small>
+                    </div>
+                    <div class="dash-hero-metric" data-tone="purple">
+                        <span><i class="ti ti-chart-bar" aria-hidden="true"></i>RevPAR</span>
+                        <strong>@Money.Format(revenue.RevPar, Snapshot.Currency)</strong>
+                        <small>ingreso por unidad disponible</small>
+                    </div>
+                    <div class="dash-hero-metric" data-tone="success">
+                        <span><i class="ti ti-world-www" aria-hidden="true"></i>Venta directa</span>
+                        <strong>@DashboardText.Percent(revenue.DirectPct)</strong>
+                        <small>@(revenue.CommissionSaved > 0 ? $"{Money.Format(revenue.CommissionSaved, Snapshot.Currency)} ahorrados en comisión" : "de las reservas del mes")</small>
+                    </div>
+                    <div class="dash-hero-metric" data-tone="orange">
+                        <span><i class="ti ti-shopping-bag" aria-hidden="true"></i>Extras vendidos</span>
+                        <strong>@Money.Format(revenue.Addons, Snapshot.Currency)</strong>
+                        <small>@Share(revenue.Addons, revenue.MonthToDate) del ingreso</small>
+                    </div>
+                    <div class="dash-hero-metric" data-tone="warning">
+                        <span><i class="ti ti-trophy" aria-hidden="true"></i>Mejor unidad</span>
+                        <strong title="@revenue.TopUnit">@(revenue.TopUnit ?? "—")</strong>
+                        <small>@(revenue.TopUnit is null ? "sin noches vendidas" : $"{Money.Format(revenue.TopUnitRevenue, Snapshot.Currency)} este mes")</small>
+                    </div>
+                </div>
+                @if (revenue.TopChannel is { } channel)
+                {
+                    <p class="dash-hero-foot"><i class="ti ti-route" aria-hidden="true"></i>Canal que más vende: <strong>@channel</strong> · @DashboardText.Percent(revenue.TopChannelPct) del ingreso</p>
+                }
+            </div>
+        </div>
+    </section>
+}
+else if (Snapshot.FrontDesk is { } desk)
+{
+    <section class="dash-hero" aria-labelledby="dashboard-hero-title">
+        <div class="dash-hero-grid">
+            <div class="dash-hero-main">
+                <h2 class="dash-hero-label" id="dashboard-hero-title"><i class="ti ti-bed" aria-hidden="true"></i>Ocupación de esta noche</h2>
+                <div class="dash-hero-value">@DashboardText.Percent(desk.OccupancyPct)</div>
+                <span class="dash-hero-delta">@desk.OccupiedTonight de @desk.SellableUnits unidades ocupadas</span>
+            </div>
+            <div class="dash-hero-side">
+                <div class="dash-hero-metrics">
+                    <div class="dash-hero-metric" data-tone="info"><span><i class="ti ti-login" aria-hidden="true"></i>Llegadas</span><strong>@desk.Arrivals.Count</strong><small>@desk.ArrivalsPending por recibir</small></div>
+                    <div class="dash-hero-metric" data-tone="orange"><span><i class="ti ti-logout" aria-hidden="true"></i>Salidas</span><strong>@desk.Departures.Count</strong><small>@desk.DeparturesPending por completar</small></div>
+                    <div class="dash-hero-metric" data-tone="teal"><span><i class="ti ti-users" aria-hidden="true"></i>Huéspedes en casa</span><strong>@desk.GuestsInHouse</strong><small>@desk.OutOfService fuera de servicio</small></div>
+                </div>
+            </div>
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public DashboardSnapshot Snapshot { get; set; } = DashboardSnapshot.NoProperty(default);
+
+    private string Month => Snapshot.Day.ToString("MMMM", DashboardText.Spanish);
+
+    private static string Width(double pct) => Math.Clamp(pct, 0, 100).ToString("0.#", CultureInfo.InvariantCulture);
+
+    private static string Share(decimal part, decimal total) =>
+        DashboardText.Percent(total <= 0 ? 0m : Math.Round(part * 100 / total, 1));
+
+    /// <summary>De «martes 08 de diciembre» o «Semana del 01 de diciembre» deja «8 dic» o «1 dic».</summary>
+    private static string ShortDate(string hint)
+    {
+        var parts = hint.Replace("Semana del ", "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var day = parts.FirstOrDefault(p => int.TryParse(p, out _));
+        var month = parts.LastOrDefault();
+        return day is null || month is null ? hint : $"{int.Parse(day, CultureInfo.InvariantCulture)} {month[..Math.Min(3, month.Length)]}";
+    }
+}
