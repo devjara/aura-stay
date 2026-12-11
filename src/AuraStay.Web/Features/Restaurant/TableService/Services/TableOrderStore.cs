@@ -1,0 +1,345 @@
+using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Input;
+using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Features.Restaurant.Menus.Models;
+using AuraStay.Web.Features.Restaurant.TableService.Models;
+using Microsoft.EntityFrameworkCore;
+using E = AuraStay.Web.Common.Persistence.Entities;
+
+namespace AuraStay.Web.Features.Restaurant.TableService.Services;
+
+/// <summary>
+/// La comanda por silla contra SQL Server: sentar, pedir, mandar a cocina y
+/// servir. Recibe la propiedad y el mesero; los permisos los pone
+/// <see cref="TableServiceDesk"/>.
+/// </summary>
+public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, TimeProvider clock, ILogger<TableOrderStore> log)
+{
+    public const int MaxNotes = 200;
+    public const int MaxQuantity = 20;
+
+    /// <summary>La mesa con su comanda, sus alergias y sus cuentas; <c>null</c> si no es de la propiedad.</summary>
+    public async Task<TableView?> GetAsync(Guid propertyId, Guid reservationId, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        return await ReadAsync(db, propertyId, reservationId, ct);
+    }
+
+    /// <summary>Los restaurantes abiertos de la propiedad, por nombre.</summary>
+    public async Task<IReadOnlyList<VenueOption>> VenuesAsync(Guid propertyId, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        return await db.Restaurants.IgnoreQueryFilters().AsNoTracking()
+            .Where(r => r.PropertyId == propertyId && !r.IsDeleted && r.IsActive)
+            .OrderBy(r => r.Name)
+            .Select(r => new VenueOption(r.Id, r.Name))
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Las mesas de un restaurante en un día, sin las canceladas ni las que no
+    /// llegaron, con lo que tienen por mandar y en cocina.
+    /// </summary>
+    public async Task<IReadOnlyList<TableSummary>> TablesAsync(Guid propertyId, Guid restaurantId, DateOnly day, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+
+        var tables = await db.RestaurantReservations.AsNoTracking()
+            .Where(r => r.RestaurantId == restaurantId && r.ReservationDate == day
+                && r.Status != TableStatus.Cancelled && r.Status != TableStatus.NoShow
+                && db.Restaurants.IgnoreQueryFilters().Any(x => x.Id == r.RestaurantId && x.PropertyId == propertyId))
+            .OrderBy(r => r.TimeSlot).ThenBy(r => r.GuestName)
+            .Select(r => new { r.Id, r.GuestName, r.PartySize, r.TimeSlot, r.Status, InHouse = r.BookingId != null })
+            .ToListAsync(ct);
+
+        var ids = tables.Select(t => t.Id).ToList();
+        var lines = await db.TableOrderLines.IgnoreQueryFilters().AsNoTracking()
+            .Where(l => l.PropertyId == propertyId && ids.Contains(l.RestaurantReservationId) && l.State != TableLineState.Cancelled)
+            .Select(l => new { l.RestaurantReservationId, l.State, Closed = l.Check != null && l.Check.ClosedAtUtc != null })
+            .ToListAsync(ct);
+
+        return
+        [
+            .. tables.Select(t =>
+            {
+                var own = lines.Where(l => l.RestaurantReservationId == t.Id).ToList();
+                return new TableSummary(t.Id, t.GuestName, t.PartySize, t.TimeSlot, t.Status, t.InHouse,
+                    own.Count(l => l.State == TableLineState.Pending),
+                    own.Count(l => l.State == TableLineState.InKitchen),
+                    own.Count > 0 && own.All(l => l.Closed));
+            })
+        ];
+    }
+
+    /// <summary>La carta del restaurante con sus etiquetas, lo agotado al final.</summary>
+    public async Task<IReadOnlyList<DishOption>> MenuAsync(Guid propertyId, Guid restaurantId, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var dishes = await db.Dishes.IgnoreQueryFilters().AsNoTracking()
+            .Where(d => d.PropertyId == propertyId && d.RestaurantId == restaurantId)
+            .OrderByDescending(d => d.IsAvailableToday).ThenBy(d => d.Category).ThenBy(d => d.Name)
+            .Select(d => new { d.Id, d.Name, d.Price, d.IsAvailableToday, Tags = d.Tags.Select(t => t.Tag).ToList() })
+            .ToListAsync(ct);
+
+        return [.. dishes.Select(d => new DishOption(d.Id, d.Name, d.Price, d.IsAvailableToday, d.Tags))];
+    }
+
+    /// <summary>Sienta una mesa reservada.</summary>
+    public async Task<TableView> SeatAsync(Guid propertyId, Guid reservationId, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var table = await TableAsync(db, propertyId, reservationId, ct);
+
+        if (table.Status is TableStatus.Cancelled or TableStatus.NoShow)
+            throw new InvalidOperationException("Esa mesa está cancelada o no llegó: no se puede sentar.");
+
+        table.Status = TableStatus.Seated;
+        await db.SaveChangesAsync(ct);
+
+        return (await ReadAsync(db, propertyId, reservationId, ct))!;
+    }
+
+    /// <summary>
+    /// Sienta a quien llega sin reserva: se le crea su reserva de mesa, ya
+    /// sentada, para el turno de ahora.
+    /// </summary>
+    public async Task<TableView> WalkInAsync(Guid propertyId, Guid restaurantId, int partySize, string? guestName, CancellationToken ct = default)
+    {
+        if (partySize is < 1 or > 40)
+            throw new InvalidOperationException("Indica cuántas personas llegan, entre 1 y 40.");
+
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var restaurant = await db.Restaurants.IgnoreQueryFilters().AsNoTracking()
+            .AnyAsync(r => r.Id == restaurantId && r.PropertyId == propertyId && !r.IsDeleted && r.IsActive, ct);
+
+        if (!restaurant)
+            throw new InvalidOperationException("Ese restaurante no existe o está cerrado.");
+
+        var now = clock.GetLocalNow();
+        var table = new E.RestaurantReservation
+        {
+            Id = Guid.CreateVersion7(),
+            RestaurantId = restaurantId,
+            ReservationDate = DateOnly.FromDateTime(now.DateTime),
+            TimeSlot = new TimeOnly(now.Hour, now.Minute),
+            PartySize = partySize,
+            GuestName = InputSanitizer.Text(guestName, 150) is { Length: > 0 } name ? name : "Sin reserva",
+            Status = TableStatus.Seated,
+            CreatedAtUtc = now.UtcDateTime
+        };
+
+        db.RestaurantReservations.Add(table);
+        await db.SaveChangesAsync(ct);
+
+        log.LogInformation("Mesa sin reserva de {Party} sentada en el restaurante {RestaurantId}.", partySize, restaurantId);
+        return (await ReadAsync(db, propertyId, table.Id, ct))!;
+    }
+
+    /// <summary>Cambia las alergias de una silla; la silla 0 es toda la mesa.</summary>
+    public async Task<TableView> SetFlagsAsync(Guid propertyId, Guid reservationId, int seat, IReadOnlyCollection<DietFlag> flags, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var table = await TableAsync(db, propertyId, reservationId, ct);
+
+        if (seat < 0 || seat > table.PartySize)
+            throw new InvalidOperationException($"La mesa tiene {table.PartySize} sillas.");
+
+        await db.ReservationDietFlags.Where(f => f.RestaurantReservationId == reservationId && f.Seat == seat).ExecuteDeleteAsync(ct);
+        db.ReservationDietFlags.AddRange(flags.Distinct().Select(f => new E.ReservationDietFlag { RestaurantReservationId = reservationId, Seat = seat, Flag = f }));
+        await db.SaveChangesAsync(ct);
+
+        return (await ReadAsync(db, propertyId, reservationId, ct))!;
+    }
+
+    /// <summary>
+    /// Anota un platillo en una silla, por mandar. Si choca con su alergia no
+    /// se impide: la pantalla avisa y el mesero confirma con el comensal.
+    /// </summary>
+    public async Task<TableView> AddLineAsync(Guid propertyId, Guid reservationId, int seat, Guid dishId, int quantity, string? notes,
+        Guid? waiterId, CancellationToken ct = default)
+    {
+        if (quantity is < 1 or > MaxQuantity)
+            throw new InvalidOperationException($"La cantidad va de 1 a {MaxQuantity}.");
+
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var table = await TableAsync(db, propertyId, reservationId, ct);
+
+        if (table.Status != TableStatus.Seated)
+            throw new InvalidOperationException("Primero sienta la mesa.");
+
+        if (seat < 1 || seat > table.PartySize)
+            throw new InvalidOperationException($"La mesa tiene {table.PartySize} sillas.");
+
+        var dish = await db.Dishes.IgnoreQueryFilters().AsNoTracking()
+            .FirstOrDefaultAsync(d => d.Id == dishId && d.PropertyId == propertyId && d.RestaurantId == table.RestaurantId, ct)
+            ?? throw new InvalidOperationException("Ese platillo no es de la carta de este restaurante.");
+
+        if (!dish.IsAvailableToday)
+            throw new InvalidOperationException($"{dish.Name} está agotado hoy.");
+
+        var check = await db.TableOrderLines.IgnoreQueryFilters().AsNoTracking()
+            .Where(l => l.RestaurantReservationId == reservationId && l.Seat == seat && l.TableCheckId != null && l.Check!.ClosedAtUtc == null)
+            .Select(l => l.TableCheckId)
+            .FirstOrDefaultAsync(ct);
+
+        db.TableOrderLines.Add(new E.TableOrderLine
+        {
+            Id = Guid.CreateVersion7(),
+            PropertyId = propertyId,
+            RestaurantReservationId = reservationId,
+            Seat = seat,
+            DishId = dish.Id,
+            Name = dish.Name,
+            UnitPrice = dish.Price,
+            Quantity = quantity,
+            State = TableLineState.Pending,
+            Notes = InputSanitizer.Text(notes, MaxNotes) is { Length: > 0 } clean ? clean : null,
+            TableCheckId = check,
+            CreatedAtUtc = clock.GetUtcNow().UtcDateTime,
+            CreatedByUserId = waiterId
+        });
+
+        await db.SaveChangesAsync(ct);
+        return (await ReadAsync(db, propertyId, reservationId, ct))!;
+    }
+
+    /// <summary>Quita un platillo que todavía no se mandó a cocina.</summary>
+    public async Task<TableView> RemoveLineAsync(Guid propertyId, Guid lineId, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var line = await LineAsync(db, propertyId, lineId, ct);
+
+        if (line.State != TableLineState.Pending)
+            throw new InvalidOperationException("Solo se quita lo que no se ha mandado a cocina.");
+
+        db.TableOrderLines.Remove(line);
+        await db.SaveChangesAsync(ct);
+
+        return (await ReadAsync(db, propertyId, line.RestaurantReservationId, ct))!;
+    }
+
+    /// <summary>Manda a cocina todo lo anotado en la mesa.</summary>
+    public async Task<TableView> SendToKitchenAsync(Guid propertyId, Guid reservationId, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        await TableAsync(db, propertyId, reservationId, ct);
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var sent = await db.TableOrderLines.IgnoreQueryFilters()
+            .Where(l => l.RestaurantReservationId == reservationId && l.PropertyId == propertyId && l.State == TableLineState.Pending)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.State, TableLineState.InKitchen).SetProperty(l => l.SentAtUtc, now), ct);
+
+        if (sent == 0)
+            throw new InvalidOperationException("No hay nada por mandar a cocina.");
+
+        return (await ReadAsync(db, propertyId, reservationId, ct))!;
+    }
+
+    /// <summary>
+    /// Marca servido un platillo de cocina. Si choca con la alergia de su silla
+    /// hace falta <paramref name="confirmClash"/>: se sirve uno por uno y confirmando.
+    /// </summary>
+    public async Task<TableView> ServeAsync(Guid propertyId, Guid lineId, bool confirmClash, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var line = await LineAsync(db, propertyId, lineId, ct);
+
+        if (line.State != TableLineState.InKitchen)
+            throw new InvalidOperationException("Solo se sirve lo que está en cocina.");
+
+        var view = (await ReadAsync(db, propertyId, line.RestaurantReservationId, ct))!;
+        var clashes = view.Lines.Single(l => l.Id == lineId).Clashes;
+
+        if (clashes.Count > 0 && !confirmClash)
+            throw new InvalidOperationException($"{line.Name} choca con: {string.Join(", ", clashes.Select(DietClash.Label))}. Confirma con el comensal antes de servirlo.");
+
+        line.State = TableLineState.Served;
+        line.ServedAtUtc = clock.GetUtcNow().UtcDateTime;
+        await db.SaveChangesAsync(ct);
+
+        return (await ReadAsync(db, propertyId, line.RestaurantReservationId, ct))!;
+    }
+
+    /// <summary>Sirve todo lo de cocina menos lo que choca con una alergia, que va uno por uno.</summary>
+    public async Task<TableView> ServeKitchenAsync(Guid propertyId, Guid reservationId, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var view = await ReadAsync(db, propertyId, reservationId, ct)
+            ?? throw new InvalidOperationException("Esa mesa no existe.");
+
+        var ready = view.Lines.Where(l => l.State == TableLineState.InKitchen && !l.HasClash).Select(l => l.Id).ToList();
+
+        if (ready.Count == 0)
+            throw new InvalidOperationException("No hay nada en cocina que se pueda servir de golpe.");
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        await db.TableOrderLines.IgnoreQueryFilters().Where(l => ready.Contains(l.Id) && l.PropertyId == propertyId)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.State, TableLineState.Served).SetProperty(l => l.ServedAtUtc, now), ct);
+
+        return (await ReadAsync(db, propertyId, reservationId, ct))!;
+    }
+
+    private static async Task<E.RestaurantReservation> TableAsync(AppDbContext db, Guid propertyId, Guid reservationId, CancellationToken ct) =>
+        await db.RestaurantReservations
+            .Where(r => r.Id == reservationId && db.Restaurants.IgnoreQueryFilters().Any(x => x.Id == r.RestaurantId && x.PropertyId == propertyId))
+            .FirstOrDefaultAsync(ct)
+        ?? throw new InvalidOperationException("Esa mesa no existe.");
+
+    private static async Task<E.TableOrderLine> LineAsync(AppDbContext db, Guid propertyId, Guid lineId, CancellationToken ct) =>
+        await db.TableOrderLines.IgnoreQueryFilters().FirstOrDefaultAsync(l => l.Id == lineId && l.PropertyId == propertyId, ct)
+        ?? throw new InvalidOperationException("Ese platillo ya no está en la comanda.");
+
+    /// <summary>
+    /// Lee la mesa entera. La comparten Servicio y Cuentas para que las dos
+    /// pantallas calculen choques, totales y sillas igual.
+    /// </summary>
+    internal static async Task<TableView?> ReadAsync(AppDbContext db, Guid propertyId, Guid reservationId, CancellationToken ct)
+    {
+        var table = await db.RestaurantReservations.AsNoTracking()
+            .Where(r => r.Id == reservationId && db.Restaurants.IgnoreQueryFilters().Any(x => x.Id == r.RestaurantId && x.PropertyId == propertyId))
+            .FirstOrDefaultAsync(ct);
+
+        if (table is null) return null;
+
+        var flags = (await db.ReservationDietFlags.AsNoTracking().Where(f => f.RestaurantReservationId == reservationId).ToListAsync(ct))
+            .GroupBy(f => f.Seat)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<DietFlag>)[.. g.Select(f => f.Flag).Order()]);
+
+        var lines = await db.TableOrderLines.IgnoreQueryFilters().AsNoTracking()
+            .Where(l => l.RestaurantReservationId == reservationId && l.PropertyId == propertyId)
+            .OrderBy(l => l.Seat).ThenBy(l => l.CreatedAtUtc)
+            .ToListAsync(ct);
+
+        var dishIds = lines.Where(l => l.DishId != null).Select(l => l.DishId!.Value).Distinct().ToList();
+        var tags = (await db.DishDietTags.AsNoTracking().Where(t => dishIds.Contains(t.DishId)).ToListAsync(ct))
+            .GroupBy(t => t.DishId)
+            .ToDictionary(g => g.Key, g => g.Select(t => t.Tag).ToList());
+
+        IReadOnlyCollection<DietTag>? TagsOf(Guid? dishId) =>
+            dishId is { } id ? (tags.TryGetValue(id, out var found) ? found : []) : null;
+
+        var views = lines.Select(l => new TableLineView(
+            l.Id, l.Seat, l.DishId, l.Name, l.UnitPrice, l.Quantity, l.State, l.Notes, l.TableCheckId,
+            l.State == TableLineState.Cancelled ? [] : DietClash.Find(DietClash.ForSeat(flags, l.Seat), TagsOf(l.DishId)),
+            l.CreatedAtUtc, l.SentAtUtc, l.ServedAtUtc)).ToList();
+
+        var checks = await db.TableChecks.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => c.RestaurantReservationId == reservationId && c.PropertyId == propertyId)
+            .OrderBy(c => c.CreatedAtUtc).ThenBy(c => c.Code)
+            .ToListAsync(ct);
+
+        var checkViews = checks.Select(c =>
+        {
+            var own = views.Where(l => l.CheckId == c.Id && l.State != TableLineState.Cancelled).ToList();
+            return new TableCheckView(c.Id, c.Code, c.Label, [.. own.Select(l => l.Seat).Distinct().Order()],
+                c.ClosedAtUtc is null ? own.Sum(l => l.LineTotal) : c.Total, c.TipCard, c.TipCash, c.Billing, c.ChargeReference, c.ClosedAtUtc);
+        }).ToList();
+
+        var restaurant = await db.Restaurants.IgnoreQueryFilters().AsNoTracking().Where(x => x.Id == table.RestaurantId).Select(x => x.Name).FirstAsync(ct);
+        var unit = table.BookingId is { } stay
+            ? await db.Bookings.IgnoreQueryFilters().AsNoTracking().Where(b => b.Id == stay).Select(b => b.Unit!.Name).FirstOrDefaultAsync(ct)
+            : null;
+
+        return new TableView(table.Id, table.RestaurantId, restaurant, table.TimeSlot, unit, table.GuestName, table.PartySize, table.Status, table.BookingId, flags, views, checkViews);
+    }
+}

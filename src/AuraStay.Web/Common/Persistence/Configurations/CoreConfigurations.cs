@@ -598,7 +598,8 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
 {
     public void Configure(EntityTypeBuilder<Payment> b)
     {
-        b.ToTable("Payments", "core");
+        b.ToTable("Payments", "core", t =>
+            t.HasCheckConstraint("CK_Payments_Owner", "([BookingId] IS NOT NULL AND [TableCheckId] IS NULL) OR ([BookingId] IS NULL AND [TableCheckId] IS NOT NULL)"));
 
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
@@ -642,6 +643,12 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
             .OnDelete(DeleteBehavior.Restrict);
 
         b.HasIndex(x => x.CashShiftId).HasFilter("[CashShiftId] IS NOT NULL");
+        b.HasIndex(x => x.TableCheckId).HasFilter("[TableCheckId] IS NOT NULL");
+
+        b.HasOne<TableCheck>()
+            .WithMany()
+            .HasForeignKey(x => x.TableCheckId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         b.HasOne<CashShift>()
             .WithMany()

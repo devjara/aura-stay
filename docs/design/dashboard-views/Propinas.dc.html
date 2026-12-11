@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Restaurante · propinas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.card{background:#fff;border:1px solid rgba(100,116,139,.13);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 20px -10px rgba(16,24,40,.12)}
+.pill{font:inherit;cursor:pointer;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;min-height:40px;display:inline-flex;align-items:center;gap:6px}
+.act{font:inherit;cursor:pointer;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;min-height:44px}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px}
+.t th{font-size:12px;font-weight:600;color:#64748b;text-align:left;padding:10px 12px;border-bottom:1px solid #e2e8f0}
+.t td{padding:11px 12px;border-bottom:1px solid #eef2f6}
+.t tbody tr:last-child td{border-bottom:1px solid #e2e8f0}
+.t tfoot td{border-bottom:0;font-weight:700}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1e293b; padding: 28px 32px 48px; box-sizing: border-box">
+<div style="max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; color: #64748b">Restaurante · Propinas</span>
+<h1 style="margin: 0; font-size: 28px; letter-spacing: -.01em">Propinas de hoy</h1>
+<span style="font-size: 14px; color: #475569">Jueves 11 de diciembre · las reparte el encargado, Jorge Salas.</span>
+</div>
+<a href="Cuentas.dc.html" style="font-size: 14px; font-weight: 600">Ver cómo se cobra una cuenta</a>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<sc-for list="{{tiles}}" as="k" hint-placeholder-count="4"><section class="card" style="flex: 1 1 220px; min-width: 0; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; background: {{k.bg}}">
+<span style="font-size: 13px; font-weight: 600; color: {{k.ink}}">{{k.label}}</span>
+<strong style="font-size: 28px; letter-spacing: -.01em">{{k.value}}</strong>
+<span style="font-size: 12px; color: #475569">{{k.note}}</span>
+</section></sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<section class="card" aria-labelledby="d-t" style="flex: 3 1 620px; min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap"><h2 id="d-t" style="margin: 0; font-size: 18px">Lo que dejó cada cuenta</h2><span style="font-size: 13px; color: #64748b">8 cuentas con propina</span></div>
+<div style="overflow-x: auto">
+<table class="t">
+<thead><tr><th scope="col" style="width: 10%">Hora</th><th scope="col" style="width: 26%">Mesa</th><th scope="col" style="width: 14%">Cuenta</th><th scope="col" style="width: 20%">Atendió</th><th scope="col" style="width: 15%; text-align: right">Terminal</th><th scope="col" style="width: 15%; text-align: right">Efectivo</th></tr></thead>
+<tbody>
+<tr><td>13:52</td><td>Tomás Vidal</td><td style="color: #64748b">CHK-0398</td><td>Ana Ruiz</td><td style="text-align: right">$82</td><td style="text-align: right; color: #94a3b8">—</td></tr>
+<tr><td>14:10</td><td>Familia Ortega</td><td style="color: #64748b">CHK-0401</td><td>Luis Ferrer</td><td style="text-align: right; color: #94a3b8">—</td><td style="text-align: right">$250</td></tr>
+<tr><td>14:48</td><td>Andrea Solís</td><td style="color: #64748b">CHK-0403</td><td>Luis Ferrer</td><td style="text-align: right">$105</td><td style="text-align: right; color: #94a3b8">—</td></tr>
+<tr><td>15:05</td><td>Marta Gil</td><td style="color: #64748b">CHK-0405</td><td>Ana Ruiz</td><td style="text-align: right; color: #94a3b8">—</td><td style="text-align: right">$120</td></tr>
+<tr><td>20:21</td><td>Elena Castro</td><td style="color: #64748b">CHK-0409</td><td>Luis Ferrer</td><td style="text-align: right">$93</td><td style="text-align: right; color: #94a3b8">—</td></tr>
+<tr><td>20:47</td><td>Familia Núñez · Iker</td><td style="color: #64748b">CHK-0412</td><td>Luis Ferrer</td><td style="text-align: right">$38</td><td style="text-align: right; color: #94a3b8">—</td></tr>
+<tr><td>21:15</td><td>Grupo Luna</td><td style="color: #64748b">CHK-0414</td><td>Carlos Mena</td><td style="text-align: right; color: #94a3b8">—</td><td style="text-align: right">$300</td></tr>
+<tr><td>21:40</td><td>Sara Molina</td><td style="color: #64748b">CHK-0416</td><td>Carlos Mena</td><td style="text-align: right">$160</td><td style="text-align: right; color: #94a3b8">—</td></tr>
+</tbody>
+<tfoot><tr><td>Total</td><td><br></td><td><br></td><td><br></td><td style="text-align: right">$478</td><td style="text-align: right">$670</td></tr></tfoot>
+</table>
+</div>
+<span style="font-size: 12px; color: #64748b">La de terminal entra al banco con el cobro y el corte la suma a lo esperado en terminal. La de efectivo está en la caja.</span>
+</section>
+
+<section class="card" aria-labelledby="r-t" style="flex: 2 1 380px; min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 id="r-t" style="margin: 0; font-size: 18px">Repartir</h2><span style="font-size: 13px; color: #64748b">{{poolHint}}</span></div>
+<div role="group" aria-label="Cómo se reparte" style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{ways}}" as="w" hint-placeholder-count="3"><button type="button" class="pill" onClick="{{w.pick}}" aria-pressed="{{w.on}}" disabled="{{done}}" style="border: 1.5px solid {{w.line}}; background: {{w.bg}}; color: {{w.ink}}">{{w.label}}</button></sc-for>
+</div>
+<sc-for list="{{people}}" as="p" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #f8fafc">
+<span style="flex: 0 0 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: {{p.avBg}}; color: {{p.avInk}}">{{p.initials}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">{{p.name}}</span><span style="font-size: 12px; color: #64748b">{{p.role}}</span></span>
+<sc-if value="{{p.manual}}" hint-placeholder-val="{{false}}"><div style="display: flex; align-items: center; gap: 4px"><button type="button" class="pill" onClick="{{p.less}}" aria-label="Quitar 50 a {{p.name}}" style="min-height: 36px; padding: 4px 10px; border: 1px solid #d9e2ec; background: #fff; color: #475569">−</button><button type="button" class="pill" onClick="{{p.more}}" aria-label="Sumar 50 a {{p.name}}" style="min-height: 36px; padding: 4px 10px; border: 1px solid #d9e2ec; background: #fff; color: #475569">+</button></div></sc-if>
+<strong style="font-size: 16px; min-width: 64px; text-align: right">{{p.amount}}</strong>
+</div>
+</sc-for>
+<div style="display: flex; justify-content: space-between; align-items: baseline; border-top: 1px dashed #e2e8f0; padding-top: 10px"><span style="font-size: 13px; color: {{leftInk}}">{{leftLabel}}</span><strong style="font-size: 20px">{{shareTotal}}</strong></div>
+<sc-if value="{{canRegister}}" hint-placeholder-val="{{true}}"><button type="button" class="act" onClick="{{register}}" style="align-self: flex-start; background: #14786e; color: #fff; border: 0">Registrar reparto</button></sc-if>
+<span style="font-size: 12px; color: #64748b">Se entrega en efectivo. Al registrarlo, sale de la caja como una salida «Reparto de propinas» y el corte la descuenta del efectivo esperado.</span>
+</section>
+
+</div>
+
+<section class="card" aria-labelledby="h-t" style="padding: 22px; display: flex; flex-direction: column; gap: 10px">
+<h2 id="h-t" style="margin: 0; font-size: 18px">Repartos registrados</h2>
+<sc-if value="{{noHistory}}" hint-placeholder-val="{{true}}"><span style="font-size: 14px; color: #64748b">Hoy todavía no se reparte nada.</span></sc-if>
+<sc-for list="{{history}}" as="h" hint-placeholder-count="1"><div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: #eef8f5; font-size: 14px; flex-wrap: wrap"><span><strong>{{h.when}}</strong> · {{h.who}}</span><span style="color: #0f5e57; font-weight: 600">{{h.what}}</span></div></sc-for>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+const POOL = 1148;
+const STAFF = [
+  { name: 'Luis Ferrer', role: 'Mesero · 4 cuentas', checks: 4, tips: 486, av: ['#dbeafe', '#1e4f8f'] },
+  { name: 'Ana Ruiz', role: 'Mesera · 2 cuentas', checks: 2, tips: 202, av: ['#fde8d9', '#9a4a17'] },
+  { name: 'Carlos Mena', role: 'Mesero · 2 cuentas', checks: 2, tips: 460, av: ['#e9e3fb', '#5b3fa8'] },
+  { name: 'Rafa Ortiz', role: 'Cocina', checks: 0, tips: 0, av: ['#d5f2ea', '#0f5e57'] }
+];
+const WAYS = [['equal', 'Partes iguales'], ['tables', 'Por cuentas atendidas'], ['manual', 'A mano']];
+const peso = (v) => '$' + Math.round(v).toLocaleString('es-MX');
+const pick = (on) => ({ line: on ? '#14786e' : '#d9e2ec', bg: on ? '#e6f4f1' : '#fff', ink: on ? '#0f5e57' : '#475569', on: String(on) });
+const initialsOf = (n) => n.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+
+class Component extends DCLogic {
+  state = { way: 'equal', manual: { 0: 400, 1: 250, 2: 350, 3: 148 }, done: false };
+
+  shares() {
+    const { way, manual } = this.state;
+    if (way === 'manual') return STAFF.map((_, i) => manual[i] || 0);
+    if (way === 'tables') {
+      const n = STAFF.reduce((a, s) => a + s.checks, 0);
+      const raw = STAFF.map((s) => Math.floor(POOL * s.checks / n));
+      raw[0] += POOL - raw.reduce((a, b) => a + b, 0);
+      return raw;
+    }
+    const each = Math.floor(POOL / STAFF.length);
+    return STAFF.map((_, i) => each + (i === 0 ? POOL - each * STAFF.length : 0));
+  }
+
+  renderVals() {
+    const { way, manual, done } = this.state;
+    const shares = this.shares();
+    const total = shares.reduce((a, b) => a + b, 0), left = POOL - total;
+    const paid = done ? total : 0;
+    const bump = (i, d) => this.setState({ manual: { ...manual, [i]: Math.max(0, (manual[i] || 0) + d) } });
+    return {
+      tiles: [
+        { label: 'Con la terminal', value: peso(478), note: 'Entra al banco con cada cobro', bg: '#fff', ink: '#1e4f8f' },
+        { label: 'En efectivo', value: peso(670), note: 'Está en la caja de recepción', bg: '#fff', ink: '#9a4a17' },
+        { label: 'Repartido', value: peso(paid), note: done ? 'Salió de la caja hoy' : 'Nada todavía', bg: done ? '#eef8f5' : '#fff', ink: '#0f5e57' },
+        { label: 'Por repartir', value: peso(POOL - paid), note: done ? 'Todo repartido' : 'De 8 cuentas de hoy', bg: done ? '#fff' : '#fdf6e3', ink: '#7a4d00' }
+      ],
+      poolHint: done ? 'El reparto de hoy ya se registró.' : peso(POOL) + ' de hoy, terminal y efectivo juntos.',
+      done,
+      ways: WAYS.map(([key, label]) => ({ label, ...pick(way === key), pick: () => this.setState({ way: key }) })),
+      people: STAFF.map((s, i) => ({
+        name: s.name, role: s.role, initials: initialsOf(s.name), avBg: s.av[0], avInk: s.av[1],
+        amount: peso(shares[i]), manual: way === 'manual' && !done,
+        less: () => bump(i, -50), more: () => bump(i, 50)
+      })),
+      shareTotal: peso(total),
+      leftLabel: left === 0 ? 'Cuadra con lo de hoy' : left > 0 ? 'Faltan ' + peso(left) + ' por asignar' : 'Te pasas por ' + peso(-left),
+      leftInk: left === 0 ? '#0f5e57' : '#c2410c',
+      canRegister: !done && left === 0,
+      register: () => this.setState({ done: true }),
+      noHistory: !done,
+      history: done ? [{ when: '22:05', who: 'Jorge Salas, encargado · ' + WAYS.find((w) => w[0] === way)[1].toLowerCase(), what: peso(total) + ' en efectivo · salida de caja en T-20261211-01' }] : []
+    };
+  }
+}
+</script>
+</body>
+</html>

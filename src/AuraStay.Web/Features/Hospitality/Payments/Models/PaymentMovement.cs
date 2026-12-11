@@ -160,6 +160,7 @@ public static class PaymentText
         PaymentType.Balance => "Saldo",
         PaymentType.Full => "Pago total",
         PaymentType.Refund => "Reembolso",
+        PaymentType.Tip => "Propina",
         _ => concept.ToString()
     };
 

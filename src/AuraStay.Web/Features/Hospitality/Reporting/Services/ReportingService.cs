@@ -232,6 +232,7 @@ public sealed class ReportingService(AppDbContext db)
 
         return await db.Payments
             .Where(p => p.Status == PaymentStatus.Succeeded
+                     && p.PaymentType != PaymentType.Tip
                      && p.PaidAtUtc >= fromUtc
                      && p.PaidAtUtc < toUtc)
             .Select(p => new PaymentRow(p.Provider, p.PaymentType, p.Amount))

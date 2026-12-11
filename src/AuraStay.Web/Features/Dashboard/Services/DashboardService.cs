@@ -360,7 +360,7 @@ public sealed class DashboardService(
         var midnight = StartUtc(day);
         var to = StartUtc(day.AddDays(1));
 
-        var rows = await db.Payments.AsNoTracking().Where(p => p.PropertyId == propertyId)
+        var rows = await db.Payments.AsNoTracking().Where(p => p.PropertyId == propertyId && p.PaymentType != PaymentType.Tip)
             .Where(p => p.PaidAtUtc >= from && p.PaidAtUtc < to)
             .Select(p => new { p.Provider, p.PaymentType, p.Status, p.Amount, p.PaidAtUtc })
             .ToListAsync(ct);
@@ -390,7 +390,7 @@ public sealed class DashboardService(
             .CountAsync(p => p.Status == PaymentStatus.Pending, ct);
 
         var weekStart = StartUtc(day.AddDays(1 - TrendDays));
-        var week = (await db.Payments.AsNoTracking().Where(p => p.PropertyId == propertyId)
+        var week = (await db.Payments.AsNoTracking().Where(p => p.PropertyId == propertyId && p.PaymentType != PaymentType.Tip)
                 .Where(p => p.Status == PaymentStatus.Succeeded && p.PaidAtUtc >= weekStart && p.PaidAtUtc < to)
                 .Select(p => new { p.PaymentType, p.Amount, p.PaidAtUtc })
                 .ToListAsync(ct))

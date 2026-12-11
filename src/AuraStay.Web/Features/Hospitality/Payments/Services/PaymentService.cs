@@ -72,7 +72,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             select new
             {
                 p.Id,
-                p.BookingId,
+                BookingId = b.Id,
                 b.BookingCode,
                 GuestFirst = g != null ? g.FirstName : null,
                 GuestLast = g != null ? g.LastName : null,
@@ -325,7 +325,8 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
 
         await db.SaveChangesAsync(ct);
 
-        await SyncPaidAmountAsync(original.BookingId, ct);
+        if (original.BookingId is { } bookingId)
+            await SyncPaidAmountAsync(bookingId, ct);
 
         return await ProjectAsync(refund.Id, ct);
     }

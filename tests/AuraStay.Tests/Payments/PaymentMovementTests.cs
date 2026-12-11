@@ -187,13 +187,15 @@ public class PaymentMovementTests
     }
 
     [Fact]
-    public void All_four_concepts_have_their_own_name()
+    public void All_five_concepts_have_their_own_name()
     {
         var concepts = Enum.GetValues<PaymentType>();
 
-        Assert.Equal(4, concepts.Length);
-        Assert.Equal(4, concepts.Select(PaymentText.Label).Distinct().Count());
+        Assert.Equal(5, concepts.Length);
+        Assert.Equal(5, concepts.Select(PaymentText.Label).Distinct().Count());
         Assert.Equal("Reembolso", PaymentType.Refund.Label());
+        Assert.Equal("Propina", PaymentType.Tip.Label());
+        Assert.DoesNotContain(PaymentType.Tip, PaymentText.DeskConcepts);
     }
 
     /// <summary>

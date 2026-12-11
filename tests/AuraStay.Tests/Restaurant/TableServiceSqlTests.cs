@@ -1,0 +1,424 @@
+using AuraStay.Tests.Support.Database;
+using AuraStay.Tests.Support.Fixtures;
+using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Features.Hospitality.Payments.Models;
+using AuraStay.Web.Features.Hospitality.Payments.Services;
+using AuraStay.Web.Features.Restaurant.Menus.Models;
+using AuraStay.Web.Features.Restaurant.TableService.Models;
+using AuraStay.Web.Features.Restaurant.TableService.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+using E = AuraStay.Web.Common.Persistence.Entities;
+
+namespace AuraStay.Tests.Restaurant;
+
+/// <summary>
+/// La comanda, las cuentas y el reparto de propinas contra SQL Server, por
+/// los stores. Cada prueba crea su restaurante, su carta y, si cobra, la caja
+/// abierta, y lo borra todo al terminar.
+/// </summary>
+[Collection(SqlCollection.Name)]
+public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifetime
+{
+    private static readonly Guid Property = SeedIds.Property;
+    private static readonly CashStaffCard Manager = new(SeedIds.Management.ToString(), "Gerencia");
+
+    private readonly List<Guid> _restaurants = [];
+    private readonly List<Guid> _bookings = [];
+    private Guid? _shift;
+    private Guid _restaurant;
+
+    public async Task InitializeAsync()
+    {
+        await using var db = database.CreateContext();
+        var restaurant = new E.Restaurant
+        {
+            Id = Guid.CreateVersion7(),
+            PropertyId = Property,
+            Name = $"Terraza {Guid.NewGuid():N}"[..20],
+            CuisineType = "Mexicana",
+            MaxCapacityPerSlot = 40
+        };
+
+        db.Restaurants.Add(restaurant);
+        await db.SaveChangesAsync();
+        _restaurants.Add(restaurant.Id);
+        _restaurant = restaurant.Id;
+    }
+
+    public async Task DisposeAsync()
+    {
+        await using var db = database.CreateContext();
+        var tables = db.RestaurantReservations.IgnoreQueryFilters().Where(r => _restaurants.Contains(r.RestaurantId)).Select(r => r.Id);
+        var checks = db.TableChecks.IgnoreQueryFilters().Where(c => tables.Contains(c.RestaurantReservationId)).Select(c => c.Id);
+
+        await db.TableOrderLines.IgnoreQueryFilters().Where(l => tables.Contains(l.RestaurantReservationId)).ExecuteDeleteAsync();
+        await db.TableChecks.IgnoreQueryFilters().Where(c => checks.Contains(c.Id))
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.PaymentId, (Guid?)null).SetProperty(c => c.TipPaymentId, (Guid?)null));
+        await db.Payments.IgnoreQueryFilters().Where(p => p.TableCheckId != null && checks.Contains(p.TableCheckId.Value)).ExecuteDeleteAsync();
+        await db.TableChecks.IgnoreQueryFilters().Where(c => checks.Contains(c.Id)).ExecuteDeleteAsync();
+        await db.ReservationDietFlags.Where(f => tables.Contains(f.RestaurantReservationId)).ExecuteDeleteAsync();
+        await db.RestaurantReservations.IgnoreQueryFilters().Where(r => _restaurants.Contains(r.RestaurantId)).ExecuteDeleteAsync();
+        await db.DishDietTags.Where(t => db.Dishes.IgnoreQueryFilters().Any(d => d.Id == t.DishId && _restaurants.Contains(d.RestaurantId))).ExecuteDeleteAsync();
+        await db.Dishes.IgnoreQueryFilters().Where(d => _restaurants.Contains(d.RestaurantId)).ExecuteDeleteAsync();
+        await db.Restaurants.IgnoreQueryFilters().Where(r => _restaurants.Contains(r.Id)).ExecuteDeleteAsync();
+        await db.Bookings.IgnoreQueryFilters().Where(b => _bookings.Contains(b.Id)).ExecuteDeleteAsync();
+
+        if (_shift is { } shift)
+        {
+            var ids = await db.CashOutflows.IgnoreQueryFilters().Where(o => o.CashShiftId == shift).Select(o => o.Id).ToListAsync();
+            await db.TipPayouts.IgnoreQueryFilters().Where(p => ids.Contains(p.CashOutflowId)).ExecuteDeleteAsync();
+            await db.CashOutflows.IgnoreQueryFilters().Where(o => o.CashShiftId == shift).ExecuteDeleteAsync();
+            await db.CashShifts.IgnoreQueryFilters().Where(s => s.Id == shift).ExecuteDeleteAsync();
+        }
+    }
+
+    /// <summary>
+    /// Quien llega sin reserva se sienta, pide y el aviso de alergia sale en
+    /// su silla: «servir todo» deja ese platillo en cocina y servirlo uno por
+    /// uno pide confirmar.
+    /// </summary>
+    [Fact]
+    public async Task A_walk_in_orders_and_the_clashing_dish_waits_for_confirmation()
+    {
+        var shrimp = await DishAsync("Aguachile", 290m, DietTag.Shellfish, DietTag.GlutenFree);
+        var salad = await DishAsync("Ensalada", 180m, DietTag.GlutenFree, DietTag.Vegan);
+
+        var table = await Orders.WalkInAsync(Property, _restaurant, 3, "  ");
+        Assert.Equal("Sin reserva", table.GuestName);
+        Assert.Equal(TableStatus.Seated, table.Status);
+
+        await Orders.SetFlagsAsync(Property, table.ReservationId, 2, [DietFlag.Shellfish]);
+        await Orders.AddLineAsync(Property, table.ReservationId, 1, shrimp, 1, null, SeedIds.Reception);
+        await Orders.AddLineAsync(Property, table.ReservationId, 2, shrimp, 1, "sin cebolla", SeedIds.Reception);
+        var view = await Orders.AddLineAsync(Property, table.ReservationId, 2, salad, 2, null, SeedIds.Reception);
+
+        var clash = Assert.Single(view.Lines, l => l.HasClash);
+        Assert.Equal(2, clash.Seat);
+        Assert.Equal([DietFlag.Shellfish], clash.Clashes);
+        Assert.All(view.Lines, l => Assert.Equal(TableLineState.Pending, l.State));
+        Assert.Equal(290m + 290m + 360m, view.Total);
+
+        view = await Orders.SendToKitchenAsync(Property, table.ReservationId);
+        Assert.All(view.Lines, l => Assert.NotNull(l.SentAtUtc));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.SendToKitchenAsync(Property, table.ReservationId));
+
+        view = await Orders.ServeKitchenAsync(Property, table.ReservationId);
+        Assert.Equal(TableLineState.InKitchen, view.Lines.Single(l => l.Id == clash.Id).State);
+        Assert.Equal(2, view.Lines.Count(l => l.State == TableLineState.Served));
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.ServeAsync(Property, clash.Id, confirmClash: false));
+        Assert.Contains("Mariscos", refused.Message);
+
+        view = await Orders.ServeAsync(Property, clash.Id, confirmClash: true);
+        Assert.All(view.Lines, l => Assert.Equal(TableLineState.Served, l.State));
+    }
+
+    /// <summary>
+    /// Lo que no salió a cocina se quita; lo mandado ya no. Una silla que no
+    /// existe y un platillo agotado tampoco entran.
+    /// </summary>
+    [Fact]
+    public async Task Only_unsent_dishes_come_off_and_impossible_orders_are_refused()
+    {
+        var dish = await DishAsync("Tacos", 150m);
+        var gone = await DishAsync("Pescado del día", 320m, available: false);
+        var table = await Orders.WalkInAsync(Property, _restaurant, 2, "Familia Soto");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.AddLineAsync(Property, table.ReservationId, 3, dish, 1, null, null));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.AddLineAsync(Property, table.ReservationId, 1, gone, 1, null, null));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.AddLineAsync(Property, table.ReservationId, 1, dish, 21, null, null));
+
+        var view = await Orders.AddLineAsync(Property, table.ReservationId, 1, dish, 1, null, null);
+        view = await Orders.RemoveLineAsync(Property, view.Lines[0].Id);
+        Assert.Empty(view.Lines);
+
+        view = await Orders.AddLineAsync(Property, table.ReservationId, 2, dish, 1, null, null);
+        await Orders.SendToKitchenAsync(Property, table.ReservationId);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.RemoveLineAsync(Property, view.Lines[0].Id));
+    }
+
+    /// <summary>
+    /// De cinco, uno paga con terminal y deja propina; los otros cuatro siguen
+    /// en «Lo pendiente», y lo que pidan después cae en esa misma cuenta.
+    /// </summary>
+    [Fact]
+    public async Task One_of_five_pays_and_the_rest_stays_pending()
+    {
+        await OpenShiftAsync();
+        var dish = await DishAsync("Molcajete", 200m);
+        var table = await ServedTableAsync(dish, seats: 5);
+
+        var view = await Checks.SplitAsync(Property, table, new SplitRequest(SplitMode.Partial, PayNow: [1]));
+        Assert.Equal(["Paga ahora", "Lo pendiente"], view.Checks.Select(c => c.Label));
+        Assert.Equal([200m, 800m], view.Checks.Select(c => c.Subtotal));
+
+        var now = view.Checks.Single(c => c.Label == "Paga ahora");
+        view = await Checks.PayAsync(Property, now.Id, new CheckPayment(TableCheckBilling.Pos, 30m, TipByCard: true, "AUT-118"), SeedIds.Reception);
+
+        var paid = view.Checks.Single(c => c.Id == now.Id);
+        Assert.True(paid.IsClosed);
+        Assert.Equal(30m, paid.TipCard);
+        Assert.Equal(200m, view.Paid);
+        Assert.Equal(800m, view.Due);
+
+        await using (var db = database.CreateContext())
+        {
+            var payments = await db.Payments.IgnoreQueryFilters().Where(p => p.TableCheckId == now.Id).ToListAsync();
+            Assert.Equal(2, payments.Count);
+            Assert.All(payments, p => Assert.Equal(_shift, p.CashShiftId));
+            Assert.All(payments, p => Assert.Null(p.BookingId));
+            Assert.Equal(30m, payments.Single(p => p.PaymentType == PaymentType.Tip).Amount);
+        }
+
+        view = await Orders.AddLineAsync(Property, table, 4, dish, 1, null, null);
+        var pending = view.Checks.Single(c => c.Label == "Lo pendiente");
+        Assert.Equal(1000m, pending.Subtotal);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Checks.PayAsync(Property, pending.Id, new CheckPayment(TableCheckBilling.Cash), null));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Checks.PayAsync(Property, now.Id, new CheckPayment(TableCheckBilling.Cash), null));
+    }
+
+    /// <summary>
+    /// Repartir de nuevo rehace las cuentas abiertas y no toca las cobradas:
+    /// cada quien lo suyo da una cuenta por silla y los grupos juntan sillas.
+    /// </summary>
+    [Fact]
+    public async Task Splitting_again_rebuilds_only_the_open_checks()
+    {
+        await OpenShiftAsync();
+        var dish = await DishAsync("Sopa", 100m);
+        var table = await ServedTableAsync(dish, seats: 4);
+
+        var view = await Checks.SplitAsync(Property, table, new SplitRequest(SplitMode.Each));
+        Assert.Equal(4, view.Checks.Count);
+        Assert.Equal(4, view.Checks.Select(c => c.Code).Distinct().Count());
+
+        view = await Checks.PayAsync(Property, view.Checks[0].Id, new CheckPayment(TableCheckBilling.Cash, 10m), null);
+
+        view = await Checks.SplitAsync(Property, table,
+            new SplitRequest(SplitMode.Groups, Groups: new Dictionary<int, string> { [2] = "a", [3] = "b", [4] = "a" }));
+
+        Assert.Equal(["Silla 1", "Grupo A", "Grupo B"], view.Checks.Select(c => c.Label));
+        Assert.Equal([2, 4], view.Checks.Single(c => c.Label == "Grupo A").Seats);
+        Assert.True(view.Checks[0].IsClosed);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Checks.SplitAsync(Property, table, new SplitRequest(SplitMode.Groups, Groups: new Dictionary<int, string> { [2] = "a" })));
+    }
+
+    /// <summary>
+    /// La mesa de un hospedado se carga al folio: sube los servicios de su
+    /// reserva y no deja cobro de consumo. La propina no va al folio; en
+    /// efectivo, entra a la caja.
+    /// </summary>
+    [Fact]
+    public async Task A_guest_table_charges_the_folio_and_leaves_the_tip_in_cash()
+    {
+        await OpenShiftAsync();
+        var dish = await DishAsync("Rib eye", 650m);
+        var booking = await BookAsync(BookingStatus.CheckedIn);
+        var table = await ServedTableAsync(dish, seats: 2, booking);
+
+        var view = await Checks.SplitAsync(Property, table, new SplitRequest(SplitMode.One));
+        var check = Assert.Single(view.Checks);
+        Assert.Equal(TableCheckBilling.Room, check.Billing);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Checks.PayAsync(Property, check.Id, new CheckPayment(TableCheckBilling.Room, 100m, TipByCard: true), null));
+
+        view = await Checks.PayAsync(Property, check.Id, new CheckPayment(TableCheckBilling.Room, 100m), SeedIds.Reception);
+        Assert.Equal(check.Code, view.Checks[0].ChargeReference);
+
+        await using var db = database.CreateContext();
+        var stay = await db.Bookings.IgnoreQueryFilters().SingleAsync(b => b.Id == booking);
+        Assert.Equal(1300m, stay.ServicesAmount);
+        Assert.Equal(2000m + 1300m, stay.TotalAmount);
+        Assert.Equal(0m, stay.PaidAmount);
+
+        var tip = Assert.Single(await db.Payments.IgnoreQueryFilters().Where(p => p.TableCheckId == check.Id).ToListAsync());
+        Assert.Equal(PaymentType.Tip, tip.PaymentType);
+        Assert.Equal(PaymentProvider.Cash, tip.Provider);
+    }
+
+    /// <summary>
+    /// Sin caja abierta no se cobra en la mesa: el dinero tiene que caer en un
+    /// turno para que el corte lo vea.
+    /// </summary>
+    [Fact]
+    public async Task Without_an_open_shift_the_table_cannot_be_charged()
+    {
+        if (await OpenShiftIdAsync() is not null) return;
+
+        var dish = await DishAsync("Postre", 90m);
+        var table = await ServedTableAsync(dish, seats: 1);
+        var view = await Checks.SplitAsync(Property, table, new SplitRequest(SplitMode.One));
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Checks.PayAsync(Property, view.Checks[0].Id, new CheckPayment(TableCheckBilling.Cash), null));
+        Assert.Contains("caja abierta", refused.Message);
+    }
+
+    /// <summary>
+    /// El encargado reparte lo del día: sale de la caja como salida de
+    /// efectivo, no pasa de lo que queda y el mismo comando no reparte dos veces.
+    /// </summary>
+    [Fact]
+    public async Task The_manager_pays_out_the_day_tips_once_through_the_cash_register()
+    {
+        await OpenShiftAsync();
+        var dish = await DishAsync("Pozole", 250m);
+        var table = await ServedTableAsync(dish, seats: 2);
+        var view = await Checks.SplitAsync(Property, table, new SplitRequest(SplitMode.Each));
+        await Checks.PayAsync(Property, view.Checks[0].Id, new CheckPayment(TableCheckBilling.Pos, 40m, TipByCard: true), SeedIds.Reception);
+        await Checks.PayAsync(Property, view.Checks[1].Id, new CheckPayment(TableCheckBilling.Cash, 20m), SeedIds.Reception);
+
+        var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeProvider.System.LocalTimeZone));
+        var tips = await Tips.DayAsync(Property, day);
+        Assert.Equal(40m, tips.Card);
+        Assert.Equal(20m, tips.Cash);
+
+        TipShare[] tooMuch = [new(SeedIds.Reception, "", 61m)];
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Tips.PayoutAsync(Property, day, TipPayoutMethod.Manual, tooMuch, Guid.NewGuid(), Manager));
+
+        var command = Guid.NewGuid();
+        TipShare[] shares = [new(SeedIds.Reception, "", 35m), new(SeedIds.Management, "", 25m)];
+        var payout = await Tips.PayoutAsync(Property, day, TipPayoutMethod.ByChecks, shares, command, Manager);
+        var again = await Tips.PayoutAsync(Property, day, TipPayoutMethod.ByChecks, shares, command, Manager);
+
+        Assert.Equal(payout.Id, again.Id);
+        Assert.Equal(60m, payout.Total);
+        Assert.Equal(0m, (await Tips.DayAsync(Property, day)).Remaining);
+
+        await using var db = database.CreateContext();
+        var outflow = await db.CashOutflows.IgnoreQueryFilters().SingleAsync(o => o.Id == payout.CashOutflowId);
+        Assert.Equal(TipPayoutStore.Concept, outflow.Concept);
+        Assert.Equal(60m, outflow.Amount);
+        Assert.Equal(_shift, outflow.CashShiftId);
+        Assert.Equal(2, await db.TipPayoutShares.IgnoreQueryFilters().CountAsync(s => s.TipPayoutId == payout.Id));
+    }
+
+    private TableOrderStore Orders => new(new Factory(database), TimeProvider.System, NullLogger<TableOrderStore>.Instance);
+
+    private TableCheckStore Checks => new(new Factory(database), TimeProvider.System, NullLogger<TableCheckStore>.Instance);
+
+    private TipPayoutStore Tips => new(new Factory(database),
+        new CashShiftStore(database.CreateContext(), TimeProvider.System, NullLogger<CashShiftStore>.Instance),
+        TimeProvider.System, NullLogger<TipPayoutStore>.Instance);
+
+    private async Task<Guid> ServedTableAsync(Guid dish, int seats, Guid? booking = null)
+    {
+        var table = await Orders.WalkInAsync(Property, _restaurant, seats, "Mesa de prueba");
+
+        if (booking is { } bookingId)
+        {
+            await using var db = database.CreateContext();
+            await db.RestaurantReservations.IgnoreQueryFilters().Where(r => r.Id == table.ReservationId)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.BookingId, bookingId));
+        }
+
+        for (var seat = 1; seat <= seats; seat++)
+            await Orders.AddLineAsync(Property, table.ReservationId, seat, dish, 1, null, null);
+
+        await Orders.SendToKitchenAsync(Property, table.ReservationId);
+        await Orders.ServeKitchenAsync(Property, table.ReservationId);
+        return table.ReservationId;
+    }
+
+    private async Task<Guid> DishAsync(string name, decimal price, params DietTag[] tags) => await DishAsync(name, price, true, tags);
+
+    private async Task<Guid> DishAsync(string name, decimal price, bool available, params DietTag[] tags)
+    {
+        await using var db = database.CreateContext();
+        var dish = new E.Dish
+        {
+            Id = Guid.CreateVersion7(),
+            PropertyId = Property,
+            RestaurantId = _restaurant,
+            Name = name,
+            Category = DishCategory.MainCourses,
+            Price = price,
+            IsAvailableToday = available,
+            CreatedAtUtc = DateTime.UtcNow,
+            Tags = [.. tags.Select(t => new E.DishDietTag { Tag = t })]
+        };
+
+        db.Dishes.Add(dish);
+        await db.SaveChangesAsync();
+        return dish.Id;
+    }
+
+    private async Task<Guid> BookAsync(BookingStatus status)
+    {
+        await using var db = database.CreateContext();
+        var now = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var booking = new E.Booking
+        {
+            Id = Guid.CreateVersion7(),
+            PropertyId = Property,
+            UnitId = await db.Units.IgnoreQueryFilters().Where(u => u.PropertyId == Property).Select(u => u.Id).FirstAsync(),
+            BookingCode = $"TBL-{Guid.NewGuid():N}"[..20],
+            Source = BookingSource.Manual,
+            CheckIn = today.AddDays(400),
+            CheckOut = today.AddDays(403),
+            Adults = 2,
+            Status = status,
+            Currency = "MXN",
+            SubtotalAmount = 2000m,
+            TotalAmount = 2000m,
+            PaidAmount = 0m,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        };
+
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+        _bookings.Add(booking.Id);
+        return booking.Id;
+    }
+
+    private async Task<Guid?> OpenShiftIdAsync()
+    {
+        await using var db = database.CreateContext();
+        return await db.CashShifts.IgnoreQueryFilters()
+            .Where(s => s.PropertyId == Property && s.Status == CashShiftStatus.Open)
+            .Select(s => (Guid?)s.Id).FirstOrDefaultAsync();
+    }
+
+    private async Task OpenShiftAsync()
+    {
+        Assert.Null(await OpenShiftIdAsync());
+
+        await using var db = database.CreateContext();
+        var now = DateTime.UtcNow;
+        var shift = new E.CashShift
+        {
+            Id = Guid.CreateVersion7(),
+            PropertyId = Property,
+            Code = $"T-{Guid.NewGuid():N}"[..20],
+            CommandId = Guid.NewGuid(),
+            Status = CashShiftStatus.Open,
+            OpeningFloat = 500m,
+            OpenedByUserId = SeedIds.Management,
+            OpenedByName = "Gerencia",
+            OpenedAtUtc = now,
+            UpdatedAtUtc = now
+        };
+
+        db.CashShifts.Add(shift);
+        await db.SaveChangesAsync();
+        _shift = shift.Id;
+    }
+
+    private sealed class Factory(SqlTestDatabase database) : IDbContextFactory<AppDbContext>
+    {
+        public AppDbContext CreateDbContext() => database.CreateContext();
+    }
+}

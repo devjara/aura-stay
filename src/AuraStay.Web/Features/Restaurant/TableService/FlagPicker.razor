@@ -1,0 +1,16 @@
+<div role="group" aria-label="Alergias y dieta" class="ts-flag-picker">
+    @foreach (var flag in Enum.GetValues<DietFlag>())
+    {
+        var on = Selected.Contains(flag);
+        <button type="button" class="ts-pill ts-pill-small" aria-pressed="@(on ? "true" : "false")" disabled="@Disabled" @onclick="() => OnToggle.InvokeAsync(flag)" @key="flag">@DietClash.Label(flag)</button>
+    }
+</div>
+
+@code {
+    /// <summary>Las alergias que ya tiene la silla.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<DietFlag> Selected { get; set; } = [];
+
+    [Parameter, EditorRequired] public EventCallback<DietFlag> OnToggle { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+}

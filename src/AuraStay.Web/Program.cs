@@ -25,6 +25,7 @@ using AuraStay.Web.Features.Hospitality.Reporting.Services;
 using AuraStay.Web.Features.Hospitality.Units.Services;
 using AuraStay.Web.Features.Restaurant.Menus.Services;
 using AuraStay.Web.Features.Restaurant.TableBookings.Services;
+using AuraStay.Web.Features.Restaurant.TableService.Services;
 using AuraStay.Web.Features.Luggage.Storage.Services;
 using AuraStay.Web.Features.Luggage.LostProperty.Services;
 using AuraStay.Web.Features.Notifications.Center.Services;
@@ -202,6 +203,10 @@ builder.Services.AddScoped<PaymentService>();
 
 builder.Services.AddScoped<CashShiftStore>();
 builder.Services.AddScoped<CashShiftService>();
+builder.Services.AddScoped<TableOrderStore>();
+builder.Services.AddScoped<TableCheckStore>();
+builder.Services.AddScoped<TipPayoutStore>();
+builder.Services.AddScoped<TableServiceDesk>();
 builder.Services.AddScoped<ReportingService>();
 builder.Services.AddScoped<AuraStay.Web.Features.Dashboard.Services.DashboardService>();
 builder.Services.AddScoped<AuraStay.Web.Features.Dashboard.Services.ReceptionBoardService>();

@@ -4,6 +4,7 @@ using AuraStay.Web.Features.Dashboard;
 using AuraStay.Web.Features.Dashboard.Models;
 using AuraStay.Web.Features.Dashboard.Services;
 using AuraStay.Web.Features.Hospitality.Reporting.Models;
+using AuraStay.Web.Features.Restaurant.TableService.Models;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -172,7 +173,36 @@ public sealed class RestaurantViewTests
         Assert.Contains("Hospedado · Cabaña 7", html);
         Assert.Contains("/hospitality/bookings?buscar=AUR-1234", html);
         Assert.Contains("Paz · 2", html);
-        Assert.Contains("Aún sin comanda por silla", html);
+        Assert.Contains("Todavía no pide", html);
+    }
+
+    /// <summary>
+    /// Con comanda, el detalle enseña lo que pidió cada silla, cuánto va y
+    /// avisa del platillo que choca con una alergia.
+    /// </summary>
+    [Fact]
+    public async Task The_table_detail_shows_the_order_by_seat()
+    {
+        var table = Table(Dinner, 2, TableStatus.Seated, guest: "Diego Paz");
+        var detail = new DashboardTableToday(table, "La Palapa", null,
+            [new("Diego Paz", StayPersonRole.Holder), new("Comensal 2", StayPersonRole.Unnamed)], [table]);
+        var now = DateTime.UtcNow;
+        var order = new TableView(table.Id, Place, "La Palapa", Dinner, null, "Diego Paz", 2, TableStatus.Seated, null,
+            new Dictionary<int, IReadOnlyList<DietFlag>> { [2] = [DietFlag.Shellfish] },
+            [
+                new(Guid.NewGuid(), 1, null, "Arrachera", 410m, 1, TableLineState.Served, null, null, [], now, now, now),
+                new(Guid.NewGuid(), 2, null, "Tacos de camarón", 260m, 1, TableLineState.InKitchen, null, null, [DietFlag.Shellfish], now, now, null)
+            ],
+            []);
+
+        var html = await RenderAsync<DashboardTableDetail>(new() { ["Table"] = detail, ["Order"] = order });
+
+        Assert.Contains("Arrachera (servido)", html);
+        Assert.Contains("Tacos de camarón (en cocina)", html);
+        Assert.Contains("Consumo $670", html);
+        Assert.Contains("choca con una alergia", html);
+        Assert.Contains($"/restaurant/checks/{table.Id}", html);
+        Assert.DoesNotContain("Todavía no pide", html);
     }
 
     private static RestaurantFloor Floor(params FloorTable[] tables) =>

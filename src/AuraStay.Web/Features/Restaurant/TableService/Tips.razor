@@ -1,0 +1,260 @@
+@page "/restaurant/tips"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewRestaurant)]
+@inject TableServiceDesk Desk
+@inject TimeProvider Clock
+
+<PageTitle>Propinas · AuraStay</PageTitle>
+<HeadContent><link rel="stylesheet" href="@Assets["table-service.css"]" /></HeadContent>
+
+<div class="ts-page">
+    <header class="ts-head">
+        <div class="ts-head-text">
+            <span class="ts-kicker">Restaurante · Propinas</span>
+            <h1>@(_day == Desk.Today ? "Propinas de hoy" : $"Propinas del {_day.ToString("d 'de' MMMM", Mx)}")</h1>
+            <span class="ts-muted">@_day.ToString("dddd d 'de' MMMM", Mx) · las reparte el encargado.</span>
+        </div>
+        <div class="ts-head-tools">
+            <label class="visually-hidden" for="ts-day">Día</label>
+            <input id="ts-day" type="date" class="form-control ts-select" value="@_day.ToString("yyyy-MM-dd")" max="@Desk.Today.ToString("yyyy-MM-dd")" @onchange="PickDayAsync" />
+            <a class="ts-pill" href="/restaurant/service">Servicio</a>
+        </div>
+    </header>
+
+    @if (_error is { } error)
+    {
+        <div class="ts-alert" role="alert">
+            <span>@error</span>
+            <button type="button" class="btn-close" aria-label="Cerrar el aviso" @onclick="() => _error = null"></button>
+        </div>
+    }
+    @if (_done is { } done)
+    {
+        <div class="ts-ok" role="status">@done</div>
+    }
+
+    @if (_tips is not { } tips)
+    {
+        <div class="ts-card ts-empty">@(_error is null ? "Cargando las propinas…" : "No se pudieron cargar las propinas.")</div>
+    }
+    else
+    {
+        <div class="ts-tiles">
+            <section class="ts-card"><span>En terminal</span><strong>@T.Money(tips.Card)</strong><span>Entra al banco con el cobro.</span></section>
+            <section class="ts-card"><span>En efectivo</span><strong>@T.Money(tips.Cash)</strong><span>Está en la caja.</span></section>
+            <section class="ts-card"><span>Repartido</span><strong>@T.Money(tips.PaidOut)</strong><span>@T.Count(tips.Payouts.Count, "reparto", "repartos")</span></section>
+            <section class="ts-card"><span>Por repartir</span><strong>@T.Money(tips.Remaining)</strong><span>Sale de la caja en efectivo.</span></section>
+        </div>
+
+        <div class="ts-split">
+            <section class="ts-card" aria-labelledby="ts-day-title">
+                <div class="ts-row-between ts-wrap">
+                    <h2 id="ts-day-title">Lo que dejó cada cuenta</h2>
+                    <span class="ts-muted">@T.Count(tips.Lines.Count, "cuenta con propina", "cuentas con propina")</span>
+                </div>
+                @if (tips.Lines.Count == 0)
+                {
+                    <p class="ts-muted">Ese día ninguna cuenta dejó propina.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="ts-table">
+                            <thead><tr><th scope="col">Hora</th><th scope="col">Mesa</th><th scope="col">Cuenta</th><th scope="col">Cobró</th><th scope="col" class="ts-num">Terminal</th><th scope="col" class="ts-num">Efectivo</th></tr></thead>
+                            <tbody>
+                                @foreach (var line in tips.Lines)
+                                {
+                                    <tr @key="line.CheckId">
+                                        <td>@T.Time(line.ClosedAtUtc, Clock)</td>
+                                        <td>@line.Table</td>
+                                        <td>@line.Code</td>
+                                        <td>@line.ServedByName</td>
+                                        <td class="ts-num">@(line.Card > 0 ? T.Money(line.Card) : "—")</td>
+                                        <td class="ts-num">@(line.Cash > 0 ? T.Money(line.Cash) : "—")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot><tr><td colspan="4">Total</td><td class="ts-num">@T.Money(tips.Card)</td><td class="ts-num">@T.Money(tips.Cash)</td></tr></tfoot>
+                        </table>
+                    </div>
+                }
+                <span class="ts-muted">La de terminal entra al banco con el cobro y el corte la suma a lo esperado en terminal. La de efectivo está en la caja.</span>
+            </section>
+
+            <section class="ts-card" aria-labelledby="ts-share-title">
+                <div class="ts-stack">
+                    <h2 id="ts-share-title">Repartir</h2>
+                    <span class="ts-muted">@(tips.Remaining > 0 ? $"Quedan {T.Money(tips.Remaining)} por repartir." : "No queda nada por repartir.")</span>
+                </div>
+
+                @if (!_access.Payout)
+                {
+                    <p class="ts-muted">Repartir las propinas le toca al encargado. Tu perfil puede verlas.</p>
+                }
+                else if (tips.Remaining > 0)
+                {
+                    <div role="group" aria-label="Cómo se reparte" class="ts-pills">
+                        @foreach (var method in Enum.GetValues<TipPayoutMethod>())
+                        {
+                            <button type="button" class="ts-pill" aria-pressed="@(_method == method ? "true" : "false")" @onclick="() => PickMethod(method)" @key="method">@T.Method(method)</button>
+                        }
+                    </div>
+
+                    @foreach (var person in _staff)
+                    {
+                        var (bg, ink) = T.Avatar(_staff.ToList().IndexOf(person) + 1);
+                        var on = _chosen.Contains(person.Id);
+                        <div class="ts-person" @key="person.Id">
+                            <input type="checkbox" class="form-check-input" id="@($"ts-who-{person.Id}")" checked="@on" @onchange="() => Toggle(person.Id)" />
+                            <span class="ts-avatar" style="background:@bg;color:@ink" aria-hidden="true">@T.Initials(person.Name)</span>
+                            <label class="ts-tile-text" for="@($"ts-who-{person.Id}")"><strong>@person.Name</strong><span>@person.Role</span></label>
+                            @if (_method == TipPayoutMethod.Manual && on)
+                            {
+                                <label class="visually-hidden" for="@($"ts-amount-{person.Id}")">Monto para @person.Name</label>
+                                <input id="@($"ts-amount-{person.Id}")" type="number" min="0" step="0.01" class="form-control ts-amount" value="@AmountOf(person.Id).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" @onchange="e => SetAmount(person.Id, e.Value?.ToString())" />
+                            }
+                            else
+                            {
+                                <strong class="ts-nowrap">@T.Money(on ? AmountOf(person.Id) : 0)</strong>
+                            }
+                        </div>
+                    }
+
+                    <div class="ts-check-sum">
+                        <span>@(ShareTotal == tips.Remaining ? "Se reparte todo" : ShareTotal > tips.Remaining ? $"Pasa por {T.Money(ShareTotal - tips.Remaining)}" : $"Quedan {T.Money(tips.Remaining - ShareTotal)} sin repartir")</span>
+                        <strong>@T.Money(ShareTotal)</strong>
+                    </div>
+                    <button type="button" class="ts-act ts-act-main" disabled="@(_busy || ShareTotal <= 0 || ShareTotal > tips.Remaining)" @onclick="RegisterAsync">Registrar reparto</button>
+                }
+                <span class="ts-muted">Se entrega en efectivo. Al registrarlo, sale de la caja como una salida «Reparto de propinas» y el corte la descuenta del efectivo esperado.</span>
+            </section>
+        </div>
+
+        <section class="ts-card" aria-labelledby="ts-history-title">
+            <h2 id="ts-history-title">Repartos registrados</h2>
+            @if (tips.Payouts.Count == 0)
+            {
+                <p class="ts-muted">@(_day == Desk.Today ? "Hoy todavía no se reparte nada." : "Ese día no se repartió nada.")</p>
+            }
+            @foreach (var payout in tips.Payouts)
+            {
+                <div class="ts-check-line" @key="payout.Id">
+                    <span><strong>@T.Time(payout.CreatedAtUtc, Clock)</strong> · @T.Method(payout.Method) · @T.Money(payout.Total)</span>
+                    <span class="ts-muted">@string.Join(", ", payout.Shares.Where(s => s.Amount > 0).Select(s => $"{s.Name} {T.Money(s.Amount)}"))</span>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private static readonly System.Globalization.CultureInfo Mx = System.Globalization.CultureInfo.GetCultureInfo("es-MX");
+
+    private (bool View, bool Edit, bool Payout) _access;
+    private DateOnly _day;
+    private TipDay? _tips;
+    private IReadOnlyList<StaffOption> _staff = [];
+    private readonly HashSet<Guid> _chosen = [];
+    private readonly Dictionary<Guid, decimal> _manual = [];
+    private IReadOnlyList<TipShare> _suggested = [];
+    private TipPayoutMethod _method = TipPayoutMethod.ByChecks;
+    private Guid _command = Guid.NewGuid();
+    private bool _busy;
+    private string? _error;
+    private string? _done;
+
+    private decimal ShareTotal => _chosen.Sum(AmountOf);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _day = Desk.Today;
+        try
+        {
+            _access = await Desk.AccessAsync();
+            await LoadAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _tips = await Desk.TipDayAsync(_day);
+        _staff = await Desk.StaffAsync(_tips);
+        _chosen.Clear();
+        _manual.Clear();
+        foreach (var person in _staff.Where(s => s.Checks > 0))
+            _chosen.Add(person.Id);
+        Suggest();
+    }
+
+    private async Task PickDayAsync(ChangeEventArgs e)
+    {
+        if (!DateOnly.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var day)) return;
+        _day = day;
+        _done = null;
+        _error = null;
+        try
+        {
+            await LoadAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void PickMethod(TipPayoutMethod method)
+    {
+        _method = method;
+        if (method == TipPayoutMethod.Manual)
+            foreach (var share in _suggested)
+                _manual[share.UserId] = share.Amount;
+        Suggest();
+    }
+
+    private void Toggle(Guid id)
+    {
+        if (!_chosen.Remove(id)) _chosen.Add(id);
+        Suggest();
+    }
+
+    private void Suggest()
+    {
+        var people = _staff.Where(s => _chosen.Contains(s.Id)).ToList();
+        _suggested = TableCheckRules.Suggest(_method == TipPayoutMethod.Manual ? TipPayoutMethod.Equal : _method, _tips?.Remaining ?? 0m, people);
+    }
+
+    private decimal AmountOf(Guid id) => _method == TipPayoutMethod.Manual
+        ? _manual.GetValueOrDefault(id)
+        : _suggested.FirstOrDefault(s => s.UserId == id)?.Amount ?? 0m;
+
+    private void SetAmount(Guid id, string? raw) =>
+        _manual[id] = decimal.TryParse(raw, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var value)
+            ? Math.Max(0m, decimal.Round(value, 2)) : 0m;
+
+    private async Task RegisterAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = null;
+        _done = null;
+        try
+        {
+            var shares = _staff.Where(s => _chosen.Contains(s.Id)).Select(s => new TipShare(s.Id, s.Name, AmountOf(s.Id))).Where(s => s.Amount > 0).ToList();
+            var payout = await Desk.PayoutAsync(_day, _method, shares, _command);
+            _command = Guid.NewGuid();
+            _done = $"Reparto de {T.Money(payout.Total)} registrado: salió de la caja.";
+            await LoadAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

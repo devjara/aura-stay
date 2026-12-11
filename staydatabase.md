@@ -451,17 +451,22 @@ Con `EndDate` exclusivo, `EndDate = hoy` deja la unidad vendible **esa misma noc
 |---|---|---|---|
 | `Id` | `Guid` | **PK** | Identificador |
 | `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad (acelera cortes) |
-| `BookingId` | `Guid` | **FK** → `core.Bookings` | Reserva pagada |
+| `BookingId` | `Guid?` | **FK** → `core.Bookings` | Reserva pagada. Opcional desde la migración `RestaurantTableOrders` (11 de diciembre de 2026): un cobro del restaurante no la lleva |
+| `TableCheckId` | `Guid?` | **FK** → `restaurant.TableChecks`, `Restrict` | La cuenta de mesa que paga. Índice filtrado `IS NOT NULL`. Añadida el 11 de diciembre de 2026 |
 | `Provider` | `string(30)` | NOT NULL | `stripe`, `mercadopago`, `transfer`, `cash`, `pos_terminal` |
 | `ProviderEventId` | `string(150)?` | **UNIQUE (Provider, ProviderEventId)** | Idempotencia webhook (filtrado) |
 | `ProviderPaymentRef` | `string(150)?` | NULL | ID de cargo/transacción |
-| `PaymentType` | `string(20)` | NOT NULL | `deposit`, `full`, `balance`, `refund` |
+| `PaymentType` | `string(20)` | NOT NULL | `deposit`, `full`, `balance`, `refund`, `tip` |
 | `Amount` | `decimal(12,2)` | NOT NULL | Monto del movimiento |
 | `Currency` | `char(3)` | NOT NULL | Moneda |
 | `Status` | `string(20)` | NOT NULL | `pending`, `succeeded`, `failed`, `refunded` |
 | `RecordedByUserId` | `Guid?` | **FK** → `auth.Users` | `NULL` si fue webhook; staff si fue en recepción |
 | `PaidAtUtc` | `DateTime` | NOT NULL | Fecha efectiva del pago |
 | `CashShiftId` | `Guid?` | **FK** → `ops.CashShifts`, `Restrict` | El turno de caja abierto cuando recepción lo registró (efectivo, transferencia, terminal). **Se sella al escribir, no se deduce de `PaidAtUtc`**, que quien cobra puede fechar en el pasado. `null` en pasarelas, semilla y lo cobrado sin caja abierta. Índice filtrado `IS NOT NULL`. Añadida el 3 de diciembre de 2026 |
+
+**CHECK** `CK_Payments_Owner`: un cobro es **o** de una estancia (`BookingId`) **o** de una cuenta de mesa (`TableCheckId`), nunca de las dos ni de ninguna. Si un cobro del restaurante llevara también la reserva, `Booking.PaidAmount` lo sumaría como pago de la estancia.
+
+**`tip`** es la propina de una cuenta de mesa: entra al corte de su turno de caja (efectivo o terminal) pero no es ingreso. El panel de inicio y Reportes la dejan fuera.
 
 ### `core.IcalFeeds` *(Sincronización OTAs)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
@@ -737,6 +742,80 @@ escriben solo la subida y la baja del PDF, nunca la ficha del restaurante.
 | `Status` | `string(20)` | NOT NULL | `pending`, `confirmed`, `seated`, `cancelled`, `no_show` |
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de registro |
 
+### `restaurant.TableOrderLines` *(La comanda por silla; migración `RestaurantTableOrders`)* — 11 de diciembre de 2026
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | Filtro global |
+| `RestaurantReservationId` | `Guid` | **FK** → `restaurant.RestaurantReservations` (`Restrict`) | La mesa. Un comensal sin reserva también tiene la suya, ya sentada |
+| `Seat` | `int` | CHECK `>= 1` | Silla. Que no pase de `PartySize` lo valida el servicio |
+| `DishId` | `Guid?` | **FK** → `restaurant.Dishes` (`SetNull`) | Referencia viva, para cruzar las etiquetas de dieta |
+| `Name` | `string(120)` | NOT NULL | **Copia** del nombre al pedir |
+| `UnitPrice` | `decimal(10,2)` | CHECK `>= 0` | **Copia** del precio al pedir |
+| `Quantity` | `int` | CHECK entre 1 y 20 | |
+| `State` | `string(20)` | NOT NULL | `pending`, `in_kitchen`, `served`, `cancelled` |
+| `Notes` | `string(200)?` | NULL | «Sin cebolla», «término medio» |
+| `TableCheckId` | `Guid?` | **FK** → `restaurant.TableChecks` (`Restrict`) | La cuenta que la paga. `NULL` mientras la mesa no se parte. Índice filtrado |
+| `CreatedAtUtc` | `DateTime` | `DATETIME2(3)`, `SYSUTCDATETIME()` | |
+| `SentAtUtc` / `ServedAtUtc` / `CancelledAtUtc` | `DateTime?` | `DATETIME2(3)` | Los tiempos del servicio |
+| `CreatedByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | El mesero |
+
+**Índice** (`RestaurantReservationId`, `Seat`).
+
+### `restaurant.TableChecks` *(Las cuentas de una mesa)* — 11 de diciembre de 2026
+Una mesa tiene una o varias: uno paga todo, cada quien lo suyo, por grupos o en parte.
+
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
+| `RestaurantReservationId` | `Guid` | **FK** (`Restrict`), índice | Varias cuentas por mesa |
+| `Code` | `string(20)` | **UNIQUE** (`PropertyId`, `Code`) | `CHK-0412` |
+| `Label` | `string(40)` | NOT NULL | «Mesa completa», «Silla 2», «Grupo A» |
+| `Total` | `decimal(12,2)` | CHECK `>= 0` | Lo servido de esta cuenta, congelado al cerrar |
+| `TipCard` / `TipCash` | `decimal(12,2)` | CHECK `>= 0` | Propina por terminal y en efectivo |
+| `Billing` | `string(20)` | NOT NULL | `room`, `pos`, `cash` |
+| `ChargeReference` | `string(40)?` | NULL | El folio del cargo a la estancia |
+| `PaymentId` / `TipPaymentId` | `Guid?` | **FK** → `core.Payments` (`Restrict`) | El cobro del consumo y el de la propina |
+| `CreatedAtUtc` / `ClosedAtUtc` | `DateTime` / `DateTime?` | `DATETIME2(3)` | |
+| `ClosedByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | |
+| `RowVersion` | `rowversion` | | Dos cierres a la vez no cobran dos veces |
+
+**CHECK** `CK_TableChecks_RoomTip` y `CK_TableChecks_CashTip`: una cuenta al folio o en efectivo no lleva propina de terminal. Al folio va solo el consumo; la propina de un hospedado se deja en efectivo.
+**Índice** (`PropertyId`, `ClosedAtUtc`): las cuentas del día, que lee el apartado de Propinas.
+
+### `restaurant.ReservationDietFlags` *(Alergias por silla)* — 11 de diciembre de 2026
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `RestaurantReservationId` | `Guid` | **PK** compuesta, **FK** (`Cascade`) | |
+| `Seat` | `int` | **PK** compuesta, CHECK `>= 0` | `0` = toda la mesa |
+| `Flag` | `string(20)` | **PK** compuesta | `nuts`, `shellfish`, `gluten`, `lactose`, `vegetarian`, `vegan` |
+
+El choque con la carta **no se guarda**: se calcula al pintar contra `DishDietTags`, para que corregir una etiqueta corrija los avisos al momento. El texto libre `DietaryNotes` se queda.
+
+### `restaurant.TipPayouts` *(Repartos de propina del encargado)* — 11 de diciembre de 2026
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** (`Restrict`) | |
+| `CommandId` | `Guid` | **UNIQUE** (`PropertyId`, `CommandId`) | Un doble clic no reparte dos veces |
+| `ServiceDate` | `DateOnly` | índice con `PropertyId` | El día cuyas propinas se reparten |
+| `Method` | `string(20)` | NOT NULL | `equal`, `by_checks`, `manual` |
+| `Total` | `decimal(12,2)` | CHECK `> 0` | |
+| `CashOutflowId` | `Guid` | **FK** → `ops.CashOutflows` (`Restrict`), **UNIQUE** | La salida de caja con que se entregó |
+| `RegisteredByUserId` | `Guid` | **FK** → `auth.Users` (`Restrict`) | El encargado |
+| `CreatedAtUtc` | `DateTime` | `DATETIME2(3)`, `SYSUTCDATETIME()` | |
+
+### `restaurant.TipPayoutShares` — 11 de diciembre de 2026
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `TipPayoutId` | `Guid` | **PK** compuesta, **FK** (`Cascade`) | |
+| `UserId` | `Guid` | **PK** compuesta, **FK** → `auth.Users` (`Restrict`) | Quien recibe |
+| `Name` | `string(120)` | NOT NULL | **Copia** del nombre |
+| `Amount` | `decimal(12,2)` | CHECK `>= 0` | |
+
+Que las partes sumen `Total`, y que `Total` no pase de lo que queda por repartir ese día, lo valida el servicio.
+
 ---
 
 ## 6. Esquema `notify` (Alertas, Plantillas y Bitácora)
@@ -867,6 +946,12 @@ hacia atrás, y los indicadores cuentan las últimas 24 horas.
 | `LuggageTickets` → `LuggagePieces` | `1 : N` | **`Cascade`** | Un bulto no significa nada sin su folio. |
 | `Bookings`, `LuggageTags` → `WristbandAssignments` | `1 : N` | `Restrict` | La asignación es el historial de quién llevó qué pulsera; no se borra con la reserva ni con el tag. |
 | `BookingGuests` → `WristbandAssignments` | `1 : N` *(opcional)* | `SetNull` | Borrar un acompañante deja la pulsera a nombre del titular, no la borra. |
+| `RestaurantReservations` → `TableOrderLines`, `TableChecks` | `1 : N` | `Restrict` | La comanda y las cuentas son historial de cobro: no se borran con la mesa. |
+| `TableChecks` → `TableOrderLines` | `1 : N` *(opcional)* | `Restrict` | Una cuenta con líneas no se borra. |
+| `TableChecks` → `Payments` | `1 : N` *(opcional)* | `Restrict` | Igual que `Bookings` → `Payments`: los cobros no se borran en cascada. |
+| `RestaurantReservations` → `ReservationDietFlags` | `1 : N` | **`Cascade`** | Una bandera no significa nada sin su mesa. |
+| `CashOutflows` → `TipPayouts` | `1 : 0..1` | `Restrict` | El reparto queda ligado al efectivo que salió de la caja. |
+| `TipPayouts` → `TipPayoutShares` | `1 : N` | **`Cascade`** | Una parte no significa nada sin su reparto. |
 
 ---
 
@@ -908,7 +993,11 @@ hacia atrás, y los indicadores cuentan las últimas 24 horas.
 | `BookingSource` | `Bookings.Source` | `web`, `booking_ical`, `airbnb_ical`, `manual` |
 | `BlockKind` | `ManualBlocks.Reason` | `maintenance`, `deep_clean`, `owner_use`, `internal`, `private_event`, `seasonal_close` |
 | `PaymentProvider` | `Payments.Provider` | `stripe`, `mercadopago`, `transfer`, `cash`, `pos_terminal` |
-| `PaymentType` | `Payments.PaymentType` | `deposit`, `full`, `balance`, `refund` |
+| `PaymentType` | `Payments.PaymentType` | `deposit`, `full`, `balance`, `refund`, `tip` |
+| `TableLineState` | `TableOrderLines.State` | `pending`, `in_kitchen`, `served`, `cancelled` |
+| `TableCheckBilling` | `TableChecks.Billing` | `room`, `pos`, `cash` |
+| `DietFlag` | `ReservationDietFlags.Flag` | `nuts`, `shellfish`, `gluten`, `lactose`, `vegetarian`, `vegan` |
+| `TipPayoutMethod` | `TipPayouts.Method` | `equal`, `by_checks`, `manual` |
 | `PaymentStatus` | `Payments.Status` | `pending`, `succeeded`, `failed`, `refunded` |
 | `AddonPricingType` | `Addons.PricingType` | `per_stay`, `per_night`, `per_guest` |
 | `DiscountType` | `PromoCodes.DiscountType` | `percentage`, `fixed` |

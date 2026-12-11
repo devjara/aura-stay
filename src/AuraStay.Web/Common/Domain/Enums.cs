@@ -54,7 +54,13 @@ public enum PaymentType
     Deposit,
     Full,
     Balance,
-    Refund
+    Refund,
+
+    /// <summary>
+    /// Propina de una cuenta del restaurante. No es pago de la estancia: no
+    /// suma a <c>Booking.PaidAmount</c>.
+    /// </summary>
+    Tip
 }
 
 public enum PaymentStatus
@@ -449,4 +455,46 @@ public enum LogoVariant
 
     /// <summary>La portada propia del login, hasta 4 MB.</summary>
     Cover
+}
+
+/// <summary>En qué va un platillo de la comanda de una mesa.</summary>
+public enum TableLineState
+{
+    /// <summary>Anotado en la silla, todavía sin mandar a cocina.</summary>
+    Pending,
+
+    InKitchen,
+    Served,
+    Cancelled
+}
+
+/// <summary>Cómo se paga una cuenta de la mesa.</summary>
+public enum TableCheckBilling
+{
+    /// <summary>Cargo al folio de un hospedado.</summary>
+    Room,
+
+    /// <summary>Con la terminal.</summary>
+    Pos,
+
+    Cash
+}
+
+/// <summary>Una alergia o dieta marcada en una reserva de mesa.</summary>
+public enum DietFlag
+{
+    Nuts,
+    Shellfish,
+    Gluten,
+    Lactose,
+    Vegetarian,
+    Vegan
+}
+
+/// <summary>Cómo repartió el encargado las propinas.</summary>
+public enum TipPayoutMethod
+{
+    Equal,
+    ByChecks,
+    Manual
 }

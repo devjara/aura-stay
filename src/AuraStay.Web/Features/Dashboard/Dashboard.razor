@@ -7,6 +7,7 @@
 @inject DashboardService Store
 @inject ReceptionBoardService Board
 @inject RestaurantBoardService Dining
+@inject AuraStay.Web.Features.Restaurant.TableService.Services.TableServiceDesk TableDesk
 @inject TimeProvider Clock
 @inject ILogger<Dashboard> Log
 @implements IAsyncDisposable
@@ -84,7 +85,7 @@
             }
             else if (_table is not null)
             {
-                <DashboardTableDetail Table="_table" />
+                <DashboardTableDetail Table="_table" Order="_order" />
             }
             else if (!_loading && !_error)
             {
@@ -124,6 +125,7 @@
     private bool _unitDenied;
     private DashboardRestaurantView? _dining;
     private DashboardTableToday? _table;
+    private AuraStay.Web.Features.Restaurant.TableService.Models.TableView? _order;
     private bool _tableDenied;
     private IReadOnlyList<DashboardView> _views = [];
     private DashboardView _view;
@@ -236,6 +238,18 @@
             {
                 _tableDenied = !_views.Contains(DashboardView.Restaurant);
                 _table = _tableDenied ? null : await Dining.GetTableAsync(tableId, _refreshCancellation.Token);
+                _order = null;
+                if (_table is not null)
+                {
+                    try
+                    {
+                        _order = await TableDesk.GetAsync(tableId, _refreshCancellation.Token);
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        Log.LogWarning(ex, "No se pudo leer la comanda de la mesa {TableId}.", tableId);
+                    }
+                }
             }
             else
             {
