@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Restaurante · servicio del mesero</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.card{background:#fff;border:1px solid rgba(100,116,139,.13);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 20px -10px rgba(16,24,40,.12)}
+.pill{font:inherit;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;color:#475569;min-height:44px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.act{font:inherit;cursor:pointer;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;min-height:44px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.tile{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%;display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;min-height:56px}
+.dish{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;min-height:56px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1e293b; padding: 24px 28px 40px; box-sizing: border-box">
+<div style="max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px">
+
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; color: #64748b">Restaurante · Servicio</span>
+<h1 style="margin: 0; font-size: 26px; letter-spacing: -.01em">Turno de las {{turnLabel}}</h1>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<div role="group" aria-label="Turno" style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{turns}}" as="t" hint-placeholder-count="5"><button type="button" class="pill" onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="border: 1px solid {{t.line}}; background: {{t.bg}}; color: {{t.ink}}">{{t.label}}</button></sc-for>
+</div>
+<span style="font-size: 13px; padding: 8px 14px; border-radius: 999px; background: #fff; border: 1px solid #d9e2ec; color: #334155; font-weight: 600">Mesero: Luis Ferrer</span>
+</div>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start">
+
+<section class="card" aria-labelledby="tb-t" style="flex: 1 1 260px; min-width: 0; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><h2 id="tb-t" style="margin: 0; font-size: 17px">Mesas</h2><button type="button" class="act" onClick="{{walkIn}}" style="min-height: 40px; padding: 6px 12px; font-size: 13px; background: #fff; color: #0f5e57; border: 1px solid #b9dcd5">Sentar sin reserva</button></div>
+<sc-for list="{{tables}}" as="m" hint-placeholder-count="5"><button type="button" class="tile" onClick="{{m.pick}}" aria-pressed="{{m.on}}" style="border: 1.5px solid {{m.line}}; background: {{m.bg}}">
+<span style="width: 10px; height: 10px; border-radius: 50%; background: {{m.dot}}; flex: 0 0 10px"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">{{m.name}}</span><span style="font-size: 12px; color: #64748b">{{m.sub}}</span></span>
+<sc-if value="{{m.hasBadge}}" hint-placeholder-val="{{false}}"><span style="font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: {{m.badgeBg}}; color: {{m.badgeInk}}">{{m.badge}}</span></sc-if>
+</button></sc-for>
+</section>
+
+<section class="card" aria-labelledby="mt-t" style="flex: 3 1 520px; min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h2 id="mt-t" style="margin: 0; font-size: 20px">{{tableName}}</h2>
+<div style="display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px">
+<sc-for list="{{meta}}" as="x" hint-placeholder-count="3"><span style="padding: 4px 10px; border-radius: 999px; background: {{x.bg}}; color: {{x.ink}}; font-weight: 600">{{x.text}}</span></sc-for>
+</div>
+</div>
+<sc-if value="{{canSeat}}" hint-placeholder-val="{{false}}"><button type="button" class="act" onClick="{{seatTable}}" style="background: #14786e; color: #fff; border: 0">Sentar</button></sc-if>
+</div>
+
+<sc-if value="{{clashOpen}}" hint-placeholder-val="{{false}}"><div role="alert" style="padding: 12px 16px; border-radius: 12px; background: #fdeee6; color: #9a3412; font-size: 14px"><strong>Choca con su alergia:</strong> {{clashText}}</div></sc-if>
+
+<sc-if value="{{waiting}}" hint-placeholder-val="{{false}}"><div style="padding: 28px; border-radius: 14px; background: #f8fafc; color: #64748b; font-size: 14px; text-align: center">La mesa aún no llega. Al sentarla, cada silla puede pedir.</div></sc-if>
+
+<sc-for list="{{seats}}" as="s" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; border: 1.5px solid {{s.line}}; background: {{s.bg}}">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="flex: 0 0 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; background: {{s.avBg}}; color: {{s.avInk}}">{{s.initials}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">{{s.name}}</span><span style="font-size: 12px; color: #64748b">{{s.label}}</span></span>
+<sc-for list="{{s.flags}}" as="f" hint-placeholder-count="1"><span style="font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #fdeee6; color: #9a3412">{{f}}</span></sc-for>
+<button type="button" class="act" onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="min-height: 40px; padding: 6px 12px; font-size: 13px; background: {{s.addBg}}; color: {{s.addInk}}; border: 1px solid {{s.addLine}}">{{s.addLabel}}</button>
+</div>
+<sc-for list="{{s.lines}}" as="l" hint-placeholder-count="1">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 52px; font-size: 14px">
+<span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span>{{l.name}}</span><sc-if value="{{l.hasNote}}" hint-placeholder-val="{{false}}"><span style="font-size: 12px; color: #64748b">{{l.note}}</span></sc-if></span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="font-weight: 600">{{l.price}}</span><span style="font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: {{l.chip}}; color: {{l.ink}}">{{l.state}}</span>
+<sc-if value="{{l.canServe}}" hint-placeholder-val="{{false}}"><button type="button" class="act" onClick="{{l.serve}}" style="min-height: 36px; padding: 4px 10px; font-size: 12px; background: #fff; color: #0f5e57; border: 1px solid #b9dcd5">Servido</button></sc-if>
+<sc-if value="{{l.canDrop}}" hint-placeholder-val="{{false}}"><button type="button" class="act" onClick="{{l.drop}}" aria-label="Quitar {{l.name}}" style="min-height: 36px; padding: 4px 10px; font-size: 12px; background: #fff; color: #9b2c2c; border: 1px solid #f0c4c4">Quitar</button></sc-if></span>
+</div>
+</sc-for>
+</div>
+</sc-for>
+
+<sc-if value="{{seated}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px dashed #e2e8f0; padding-top: 14px">
+<span style="font-size: 14px; color: #475569">{{summary}}</span>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<sc-if value="{{hasPending}}" hint-placeholder-val="{{true}}"><button type="button" class="act" onClick="{{sendKitchen}}" style="background: #14786e; color: #fff; border: 0">{{sendLabel}}</button></sc-if>
+<sc-if value="{{hasKitchen}}" hint-placeholder-val="{{false}}"><button type="button" class="act" onClick="{{serveAll}}" style="background: #fff; color: #0f5e57; border: 1px solid #b9dcd5">Servir lo de cocina</button></sc-if>
+<a href="Cuentas.dc.html" class="act" style="background: #fff; color: #1e4f8f; border: 1px solid #bcd3f0">Ir a la cuenta</a>
+</div>
+</div>
+</sc-if>
+</section>
+
+<section class="card" aria-labelledby="ca-t" style="flex: 2 1 340px; min-width: 0; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px"><h2 id="ca-t" style="margin: 0; font-size: 17px">Carta</h2><span style="font-size: 13px; color: #64748b">{{menuHint}}</span></div>
+<sc-for list="{{menu}}" as="d" hint-placeholder-count="8"><button type="button" class="dish" onClick="{{d.add}}" disabled="{{d.off}}" style="border: 1.5px solid {{d.line}}; background: {{d.bg}}; opacity: {{d.op}}">
+<span style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span style="font-size: 14px; font-weight: 600">{{d.name}}</span><span style="font-size: 12px; color: {{d.tagInk}}">{{d.tags}}</span></span>
+<span style="font-size: 14px; font-weight: 600; white-space: nowrap">{{d.price}}</span>
+</button></sc-for>
+</section>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1150}}'>
+const TURNS = ['13:30', '14:30', '19:30', '20:30', '21:30'];
+const DISH = [
+  ['ceviche', 'Ceviche de pescado', 240, ['Sin gluten', 'Sin lactosa'], true],
+  ['tacos', 'Tacos de camarón', 260, ['Mariscos', 'Sin lactosa'], true],
+  ['pesca', 'Pesca del día a la talla', 380, ['Sin gluten', 'Sin lactosa'], true],
+  ['risotto', 'Risotto de hongos', 290, ['Vegetariano', 'Sin gluten'], true],
+  ['quinoa', 'Ensalada de quinoa', 210, ['Vegana', 'Sin gluten', 'Sin lactosa'], true],
+  ['pulpo', 'Pulpo a las brasas', 420, ['Mariscos', 'Sin gluten'], false],
+  ['arrachera', 'Arrachera', 410, ['Sin gluten', 'Sin lactosa'], true],
+  ['brownie', 'Brownie con nuez', 130, ['Contiene nuez'], true],
+  ['agua', 'Agua fresca', 60, ['Vegana', 'Sin gluten', 'Sin lactosa'], true]
+];
+const FLAG = {
+  'Frutos secos': (t) => t.includes('Contiene nuez'),
+  'Mariscos': (t) => t.includes('Mariscos'),
+  'Celiaco': (t) => !t.includes('Sin gluten'),
+  'Lactosa': (t) => !t.includes('Sin lactosa'),
+  'Vegetariano': (t) => !t.includes('Vegetariano') && !t.includes('Vegana'),
+  'Vegano': (t) => !t.includes('Vegana')
+};
+const TABLES = [
+  { id: 'r6', name: 'Familia Núñez', party: 5, status: 'seated', unit: 'Cabaña 3', people: ['Rosa Núñez', 'Iker Núñez', 'Paula Núñez', 'Bruno Núñez', 'Elena Núñez'], flags: { 2: ['Mariscos'] }, start: [[0, 'arrachera', 'kitchen'], [1, 'pesca', 'kitchen'], [2, 'risotto', 'served'], [3, 'quinoa', 'served']] },
+  { id: 'r12', name: 'Sara Molina', party: 4, status: 'seated', unit: '', people: ['Sara Molina', 'Diego Molina', 'Camila Molina', 'Hugo Molina'], flags: { 0: ['Frutos secos'] }, start: [[1, 'arrachera', 'served']] },
+  { id: 'r11', name: 'Diego Paz', party: 2, status: 'confirmed', unit: '', people: ['Diego Paz', 'Lucía Paz'], flags: {}, start: [] },
+  { id: 'r10', name: 'Grupo Luna', party: 4, status: 'seated', unit: 'Cabaña 7', people: ['Valeria Luna', 'Andrés Luna', 'Sofía Luna', 'Mateo Luna'], flags: { 0: ['Vegetariano'], 3: ['Celiaco'] }, start: [] }
+];
+const LS = {
+  pending: { label: 'Por mandar', chip: '#eef2f6', ink: '#334155' },
+  kitchen: { label: 'En cocina', chip: '#fdf0c4', ink: '#7a4d00' },
+  served: { label: 'Servido', chip: '#d5f2ea', ink: '#0f5e57' }
+};
+const AV = [['#dbeafe', '#1e4f8f'], ['#fde8d9', '#9a4a17'], ['#e9e3fb', '#5b3fa8'], ['#d5f2ea', '#0f5e57'], ['#fdf0c4', '#7a4d00']];
+const peso = (v) => '$' + v.toLocaleString('es-MX');
+const initialsOf = (n) => n.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+let seq = 0;
+
+class Component extends DCLogic {
+  state = { turn: 2, sel: 'r6', seat: 2, extra: {}, status: {}, walkins: 0, lines: Object.fromEntries(TABLES.map((t) => [t.id, t.start.map(([seat, key, st]) => ({ id: 'l' + (seq++), seat, key, st }))])) };
+
+  renderVals() {
+    const { turn, sel, seat, lines, status, walkins } = this.state;
+    const list = TABLES.concat(Array.from({ length: walkins }, (_, k) => ({ id: 'w' + k, name: 'Sin reserva ' + (k + 1), party: 2, status: 'seated', unit: '', people: ['Comensal 1', 'Comensal 2'], flags: {}, start: [] })));
+    const all = list.map((t) => ({ ...t, status: status[t.id] || t.status }));
+    const t = all.find((x) => x.id === sel) || all[0];
+    const mine = lines[t.id] || [];
+    const seated = t.status === 'seated';
+    const set = (id, fn) => this.setState({ lines: { ...lines, [id]: fn(lines[id] || []) } });
+    const clashes = (seatIdx, tags) => (t.flags[seatIdx] || []).filter((f) => FLAG[f](tags));
+    const dish = (key) => DISH.find((d) => d[0] === key);
+    const seatIdx = Math.min(seat, t.party - 1);
+
+    const open = mine.filter((l) => l.st !== 'served' && clashes(l.seat, dish(l.key)[3]).length);
+    return {
+      turnLabel: TURNS[turn],
+      turns: TURNS.map((label, k) => ({ label, on: String(k === turn), pick: () => this.setState({ turn: k }), line: k === turn ? '#14786e' : '#d9e2ec', bg: k === turn ? '#e6f4f1' : '#fff', ink: k === turn ? '#0f5e57' : '#475569' })),
+      walkIn: () => this.setState({ walkins: walkins + 1, sel: 'w' + walkins, seat: 0 }),
+      tables: all.map((x) => {
+        const ls = lines[x.id] || [], k = ls.filter((l) => l.st === 'kitchen').length, p = ls.filter((l) => l.st === 'pending').length;
+        const on = x.id === t.id;
+        return {
+          name: x.name, sub: x.party + ' personas · ' + (x.status === 'seated' ? (x.unit ? 'Hospedado' : 'Externo') : x.status === 'confirmed' ? 'Confirmada' : 'Por confirmar'),
+          dot: x.status === 'seated' ? '#1f8a78' : '#3d74b8', on: String(on), line: on ? '#14786e' : '#e5e9f0', bg: on ? '#f3faf8' : '#fff',
+          hasBadge: k + p > 0, badge: p ? p + ' por mandar' : k + ' en cocina', badgeBg: p ? '#eef2f6' : '#fdf0c4', badgeInk: p ? '#334155' : '#7a4d00',
+          pick: () => this.setState({ sel: x.id, seat: 0 })
+        };
+      }),
+      tableName: t.name,
+      meta: [
+        { text: t.party + ' personas', bg: '#eef2f6', ink: '#334155' },
+        { text: t.unit ? 'Hospedado · ' + t.unit : 'Externo', bg: t.unit ? '#d5f2ea' : '#eef2f6', ink: t.unit ? '#0f5e57' : '#334155' },
+        { text: seated ? 'Sentada' : 'Confirmada', bg: seated ? '#d5f2ea' : '#dbeafe', ink: seated ? '#0f5e57' : '#1e4f8f' }
+      ],
+      canSeat: !seated, seatTable: () => this.setState({ status: { ...status, [t.id]: 'seated' } }),
+      waiting: !seated, seated,
+      clashOpen: open.length > 0,
+      clashText: open.map((l) => 'silla ' + (l.seat + 1) + ', ' + dish(l.key)[1] + ' (' + clashes(l.seat, dish(l.key)[3]).join(', ') + ')').join('; ') + '. Confirma con el comensal antes de mandarlo.',
+      seats: seated ? t.people.map((name, k) => {
+        const on = k === seatIdx, av = AV[k % AV.length];
+        const ls = mine.filter((l) => l.seat === k);
+        return {
+          name, initials: initialsOf(name), label: 'Silla ' + (k + 1) + (ls.length ? ' · ' + ls.length + (ls.length === 1 ? ' platillo' : ' platillos') : ' · aún no pide'),
+          avBg: av[0], avInk: av[1], flags: t.flags[k] || [],
+          line: on ? '#14786e' : '#e5e9f0', bg: on ? '#f3faf8' : '#fff', on: String(on),
+          addLabel: on ? 'Pidiendo de la carta' : 'Agregar platillo', addBg: on ? '#14786e' : '#fff', addInk: on ? '#fff' : '#0f5e57', addLine: on ? '#14786e' : '#b9dcd5',
+          pick: () => this.setState({ seat: k }),
+          lines: ls.map((l) => {
+            const d = dish(l.key), c = clashes(k, d[3]);
+            return {
+              name: d[1], price: peso(d[2]), state: LS[l.st].label, chip: LS[l.st].chip, ink: LS[l.st].ink,
+              hasNote: c.length > 0, note: c.length ? 'Choca con: ' + c.join(', ') : '',
+              canServe: l.st === 'kitchen', serve: () => set(t.id, (xs) => xs.map((y) => y.id === l.id ? { ...y, st: 'served' } : y)),
+              canDrop: l.st === 'pending', drop: () => set(t.id, (xs) => xs.filter((y) => y.id !== l.id))
+            };
+          })
+        };
+      }) : [],
+      summary: mine.length ? mine.length + ' platillos · ' + peso(mine.reduce((a, l) => a + dish(l.key)[2], 0)) : 'Sin platillos todavía',
+      hasPending: mine.some((l) => l.st === 'pending'),
+      sendLabel: 'Mandar a cocina (' + mine.filter((l) => l.st === 'pending').length + ')',
+      sendKitchen: () => set(t.id, (xs) => xs.map((y) => y.st === 'pending' ? { ...y, st: 'kitchen' } : y)),
+      hasKitchen: mine.some((l) => l.st === 'kitchen'),
+      serveAll: () => set(t.id, (xs) => xs.map((y) => y.st === 'kitchen' && !clashes(y.seat, dish(y.key)[3]).length ? { ...y, st: 'served' } : y)),
+      menuHint: seated ? 'Para la silla ' + (seatIdx + 1) + (t.people[seatIdx] ? ', ' + t.people[seatIdx].split(' ')[0] : '') + '. Solo lo disponible hoy.' : 'Sienta la mesa para pedir.',
+      menu: DISH.map((d) => {
+        const c = seated ? clashes(seatIdx, d[3]) : [], off = !d[4] || !seated;
+        return {
+          name: d[1], price: peso(d[2]), off, op: off ? .55 : 1,
+          tags: !d[4] ? 'Agotado hoy' : c.length ? 'Choca con: ' + c.join(', ') : d[3].join(' · '),
+          tagInk: !d[4] ? '#64748b' : c.length ? '#c2410c' : '#64748b',
+          line: c.length ? '#f5b48f' : '#e5e9f0', bg: c.length ? '#fff8f4' : '#fff',
+          add: () => set(t.id, (xs) => xs.concat({ id: 'l' + (seq++), seat: seatIdx, key: d[0], st: 'pending' }))
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

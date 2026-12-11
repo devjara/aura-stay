@@ -3,11 +3,11 @@
 **Es la base del diseño del panel de inicio desde el 10 de diciembre de 2026.** Cada fase se construye contra ella; lo que se aparte de la maqueta se anota en la sección «Desvíos» de abajo, con el porqué.
 
 - **Original:** [Panel de inicio · vistas Restaurante y Reservas](https://claude.ai/artifact/5kDHT6XxPgkiSvTWCoR4By), en claude.ai. El enlace solo lo abre su dueño.
-- **Copia en el repo:** esta carpeta, con las cinco páginas (`*.dc.html`) y `canvas.json`, que guarda la posición de cada tablero. Se copió el 10 de diciembre de 2026, versión `1796958216-ea85`. Las páginas usan el motor de diseño de claude.ai: abiertas sueltas en el navegador se ven sin estilos ni datos, así que sirven para leer la estructura y los textos. Para verlas bien, hay que abrir el original.
+- **Copia en el repo:** esta carpeta, con las ocho páginas (`*.dc.html`) y `canvas.json`, que guarda la posición de cada tablero. Se copió el 10 de diciembre de 2026, versión `1796958216-ea85`, y se puso al día el 11 con los tres tableros de la fase 4, versión `1797003323-b92e`. Las páginas usan el motor de diseño de claude.ai: abiertas sueltas en el navegador se ven sin estilos ni datos, así que sirven para leer la estructura y los textos. Para verlas bien, hay que abrir el original.
 - **Cómo se construye:** [`docs/technical/modules/dashboard-views-proposal.md`](../../technical/modules/dashboard-views-proposal.md).
 - Todos los datos de la maqueta son de ejemplo. En la aplicación no hay datos de ejemplo.
 
-## Los cinco tableros
+## Los tableros
 
 | Tablero | Fichero | Qué tiene | Fase |
 |---|---|---|---|
@@ -16,6 +16,11 @@
 | Detalle de mesa | `Mesa.dc.html` | La mesa con sus sillas, los comensales con su platillo y su estado, la **Cuenta**, Alergias y avisos, y Tiempos del servicio | 2 (sin comanda) y **4** |
 | Detalle de cabaña | `Habitacion.dc.html` | La cabaña por dentro, Quién está, Pedidos a la habitación, Acceso (QR y pulseras) y Estancia | 1 ✔ y 3 (pulseras) |
 | Propuesta | `Propuesta.dc.html` | Qué pasa al tocar una mesa o una puerta, cómo se elige la vista, las tres piezas nuevas, las banderas de alergia, el orden de entrega y las preguntas | — |
+| Servicio · tableta del mesero | `Servicio.dc.html` | Las mesas del turno, «Sentar sin reserva», las sillas con lo que pidió cada una (por mandar, en cocina, servido), la carta con solo lo disponible hoy y el aviso si un platillo choca con la alergia de esa silla | 4 · *por aprobar* |
+| Cuentas de la mesa | `Cuentas.dc.html` | Las cuatro formas de pagar (uno paga todo, cada quien lo suyo, por grupos, pago parcial), cómo paga cada cuenta (al folio, terminal o efectivo) y su propina, separada en terminal o efectivo | 4 · *por aprobar* |
+| Propinas | `Propinas.dc.html` | Lo que dejó cada cuenta, en terminal y en efectivo, y el reparto del encargado (partes iguales, por cuentas atendidas o a mano), que sale de la caja como una salida | 4 · *por aprobar* |
+
+El detalle de mesa (`Mesa.dc.html`) ganó el 11 de diciembre un enlace, «Dividir la cuenta o pagar por partes», que lleva al tablero de Cuentas. Es el único cambio a un tablero ya aprobado.
 
 ## Lo que la fase 4 toma de la maqueta (detalle de mesa)
 

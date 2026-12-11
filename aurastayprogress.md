@@ -9026,3 +9026,33 @@ El porqué está en `docs/technical/modules/luggage-storage.md` y en `wristbands
 4. **Fase 4:** comanda por silla y varias cuentas por mesa, en una rama nueva desde `develop`. Revisar `TableChecks` contra la maqueta `Mesa.dc.html`, que enseña una sola cuenta, y anotar el desvío.
 5. **Escaneo físico** Android/iPhone e **impresión térmica** de 58/80 mm.
 6. Nada a `uat`.
+
+## 86. Fase 4: decisiones de cobro y maqueta de servicio, cuentas y propinas · Claude · 11 de diciembre de 2026
+
+### 86.1 Respuestas del usuario
+
+- **Pregunta 1, la puerta:** las dos. `DoorStyle` en `UnitCategories` para elegirla a mano y, si está vacío, por precio. Pendiente de hacer.
+- **Pregunta 3, la propina:** la reparte el encargado, en su propio apartado.
+- **Pregunta 4, las pulseras:** también los menores. La fase 3 ya lo hacía; deja de ser provisional.
+- **La caja:** lo que se cobra en el restaurante entra en la caja abierta en recepción y en su corte X/Z. Como hoy todo cobro necesita una reserva, `core.Payments.BookingId` pasará a opcional y ganará `TableCheckId`.
+- **La propina en el corte:** aparte. La de terminal se suma a lo esperado en terminal; la de efectivo sale de la caja como una salida «Reparto de propinas» cuando el encargado reparte.
+- **Arranque:** maqueta primero.
+
+El modelo completo está en la §4.1 de `docs/technical/modules/dashboard-views-proposal.md`.
+
+### 86.2 Maqueta
+
+Tres tableros nuevos en el lienzo de la maqueta base, fila «Fase 4 · comanda, cuentas y propinas». La copia está en `docs/design/dashboard-views/`:
+
+- **Servicio** (`Servicio.dc.html`): la tableta del mesero.
+- **Cuentas** (`Cuentas.dc.html`): las cuatro formas de pagar y la propina por cuenta.
+- **Propinas** (`Propinas.dc.html`): lo que dejó cada cuenta y el reparto del encargado.
+
+El detalle de mesa solo ganó el enlace «Dividir la cuenta o pagar por partes».
+
+### 86.3 Pendientes
+
+1. **Aprobación de la maqueta** de Servicio, Cuentas y Propinas por el usuario.
+2. Después, la migración `RestaurantTableOrders`, los servicios y sus pruebas, en `feature/dashboard-table-orders`. La rama sale de `feature/dashboard-wristbands` porque su migración va después de `WristbandAssignments`; se rebasa sobre `develop` cuando se fusione el #10.
+3. `DoorStyle` en `UnitCategories` (pregunta 1).
+4. Siguen los del 85.5: fusionar el #10, probar en dev, escaneo físico e impresión térmica. Nada a `uat`.

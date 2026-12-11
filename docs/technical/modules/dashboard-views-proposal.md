@@ -91,9 +91,10 @@ Una mesa puede tener varias cuentas (pregunta 2 de la §7). Cada línea de `Tabl
 | `Total` | `decimal(12,2)` | CHECK `>= 0` | Suma de las líneas servidas de esta cuenta, congelada al cerrar |
 | `TipCard` | `decimal(12,2)` | CHECK `>= 0` | Propina cobrada con la terminal |
 | `TipCash` | `decimal(12,2)` | CHECK `>= 0` | Propina en efectivo, para que el corte de caja cuadre |
-| `Billing` | `string(20)` | NOT NULL | `room` (al folio) / `on_table` (en la mesa) |
+| `Billing` | `string(20)` | NOT NULL | `room` (al folio) / `pos` (terminal) / `cash` (efectivo) |
 | `ChargeReference` | `string(40)` | NULL | El folio del cargo. Su presencia prueba que se escribió en la reserva, igual que en `ServiceOrders` |
-| `PaymentId` | `Guid?` | **FK** → `core.Payments` | Si se cobró en la mesa |
+| `PaymentId` | `Guid?` | **FK** → `core.Payments` | El cobro del consumo, si se pagó en la mesa |
+| `TipPaymentId` | `Guid?` | **FK** → `core.Payments` | El movimiento de la propina, aparte del consumo |
 | `ClosedAtUtc` | `datetime2(3)` | | |
 | `ClosedByUserId` | `Guid?` | **FK** → `auth.Users` | |
 | `RowVersion` | `rowversion` | | Dos cierres a la vez no cargan el folio dos veces |
@@ -133,6 +134,53 @@ Pantalla nueva **Restaurante → Servicio**, pensada para la tableta del mesero:
 4. **Cerrar cuenta**: al folio si está hospedado, o cobro en la mesa con Pagos.
 
 El panel de inicio **solo lee** la comanda. Desde ahí se puede servir lo que está en cocina, y lo demás se hace en Servicio.
+
+#### Lo cobrado en el restaurante va a la caja de recepción
+
+*Decidido por el usuario el 11 de diciembre de 2026.* El restaurante no tiene caja propia: lo que se cobra en la mesa entra en el turno de caja abierto en recepción y en su corte X/Z. Hoy `core.Payments.BookingId` es obligatorio, y un comensal externo no tiene reserva, así que la fase 4 cambia `core.Payments`:
+
+- `BookingId` pasa a `Guid?`. Un cobro sin reserva lleva `TableCheckId`; un CHECK exige que tenga uno de los dos.
+- `TableCheckId` (`Guid?`, **FK** → `restaurant.TableChecks`).
+- `PaymentType` gana `Tip`. La propina es un movimiento aparte del consumo, para que el corte la vea y para que `Booking.PaidAmount` no la cuente como pago de la estancia.
+
+Hay que revisar cada lectura de `core.Payments` que da por hecho una reserva (folio, estado de cuenta, reportes de ingresos): un cobro de mesa no es ingreso de hospedaje.
+
+#### Propina en el corte
+
+*Decidido el mismo día:* va aparte y se descuenta.
+
+- **Terminal:** un `Payment` `Tip` con `PosTerminal`. El corte lo suma a lo esperado en terminal y lo enseña como propina.
+- **Efectivo:** un `Payment` `Tip` con `Cash`. Entra al efectivo esperado; cuando el encargado reparte, sale como un `CashOutflow` «Reparto de propinas» y el corte lo descuenta.
+- Un cargo al folio lleva solo el consumo; si el hospedado deja propina, es en efectivo.
+
+#### El apartado de Propinas
+
+*Decidido el 11 de diciembre de 2026:* las reparte **el encargado**. Maqueta: tablero «Propinas» de [`docs/design/dashboard-views/`](../../design/dashboard-views/README.md).
+
+**`restaurant.TipPayouts`**
+
+| Columna | Tipo | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** | |
+| `CommandId` | `Guid` | **UNIQUE** con `PropertyId` | Un doble clic no reparte dos veces |
+| `ServiceDate` | `date` | NOT NULL | El día cuyas propinas se reparten |
+| `Method` | `string(20)` | NOT NULL | `equal` / `by_checks` / `manual` |
+| `Total` | `decimal(12,2)` | CHECK `> 0` | |
+| `CashOutflowId` | `Guid` | **FK** → `ops.CashOutflows` | La salida de caja que lo paga |
+| `RegisteredByUserId` | `Guid` | **FK** → `auth.Users` | El encargado |
+| `CreatedAtUtc` | `datetime2(3)` | | |
+
+**`restaurant.TipPayoutShares`**
+
+| Columna | Tipo | Restricción | Descripción |
+|---|---|---|---|
+| `TipPayoutId` | `Guid` | **PK** compuesta, **FK** | |
+| `UserId` | `Guid` | **PK** compuesta, **FK** → `auth.Users` | Quien recibe |
+| `Name` | `string(120)` | NOT NULL | **Copia** del nombre, por si el usuario se renombra |
+| `Amount` | `decimal(12,2)` | CHECK `>= 0` | |
+
+La suma de las partes tiene que dar `Total`, y `Total` no puede pasar de lo que queda por repartir ese día. Lo valida el servicio.
 
 ### 4.2 Pulseras asignadas a una reserva
 
@@ -189,9 +237,9 @@ Métricas nuevas de Reservas que dependen de §4.2: `wristbands_on_arrival` (Pul
 | Migración | Tablas | Fase |
 |---|---|---|
 | `WristbandAssignments` | `ops.WristbandAssignments` | 3 |
-| `RestaurantTableOrders` | `restaurant.TableOrderLines`, `restaurant.TableChecks`, `restaurant.ReservationDietFlags` | 4 |
+| `RestaurantTableOrders` | `restaurant.TableOrderLines`, `restaurant.TableChecks`, `restaurant.ReservationDietFlags`, `restaurant.TipPayouts`, `restaurant.TipPayoutShares`; en `core.Payments`, `BookingId` opcional, `TableCheckId` y el tipo `Tip` | 4 |
 
-Las dos son solo de alta de tablas: no tocan datos existentes. `staydatabase.md` se actualiza en la misma PR que cada migración.
+La de la fase 3 solo da de alta una tabla. La de la fase 4 también cambia `core.Payments`, pero sin tocar filas: `BookingId` pasa a opcional y las columnas nuevas nacen vacías. `staydatabase.md` se actualiza en la misma PR que cada migración.
 
 ## 6. Orden de entrega
 

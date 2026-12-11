@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Restaurante · cuentas de la mesa</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.card{background:#fff;border:1px solid rgba(100,116,139,.13);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 20px -10px rgba(16,24,40,.12)}
+.pill{font:inherit;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;color:#475569;min-height:36px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.act{font:inherit;cursor:pointer;border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;min-height:44px}
+.mode{font:inherit;color:inherit;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:14px;min-height:72px;flex:1 1 220px}
+.chip{font:inherit;cursor:pointer;border-radius:10px;padding:6px 12px;font-size:13px;font-weight:600;min-height:40px}
+.seat{font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 10px;border-radius:14px;min-width:116px;flex:1 1 116px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1e293b; padding: 28px 32px 48px; box-sizing: border-box">
+<div style="max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+
+<nav aria-label="Navegación de la cuenta" style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<a href="Mesa.dc.html" class="pill" style="background: #fff; border: 1px solid #d9e2ec; color: #0f5e57">← Volver a la mesa</a>
+<a href="Servicio.dc.html" class="pill" style="background: #fff; border: 1px solid #d9e2ec; color: #0f5e57">Servicio</a>
+<span style="font-size: 13px; color: #64748b">Restaurante · turno de las 20:30</span>
+</nav>
+
+<section class="card" aria-labelledby="c-t" style="padding: 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<h1 id="c-t" style="margin: 0; font-size: 28px; letter-spacing: -.01em">Cuenta · Familia Núñez</h1>
+<span style="font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 999px; background: {{stateBg}}; color: {{stateInk}}">{{stateLabel}}</span>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px">
+<span style="padding: 5px 12px; border-radius: 999px; background: #eef2f6; color: #334155; font-weight: 600">5 personas</span>
+<span style="padding: 5px 12px; border-radius: 999px; background: #d5f2ea; color: #0f5e57; font-weight: 600">Hospedado · Cabaña 3</span>
+<span style="padding: 5px 12px; border-radius: 999px; background: #eef2f6; color: #334155; font-weight: 600">Atiende: Luis Ferrer</span>
+</div>
+</div>
+<div style="display: flex; gap: 24px; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #64748b">Consumo</span><strong style="font-size: 22px">{{tableTotal}}</strong></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #64748b">Pagado</span><strong style="font-size: 22px; color: #0f5e57">{{paidTotal}}</strong></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #64748b">Pendiente</span><strong style="font-size: 22px; color: {{dueInk}}">{{dueTotal}}</strong></div>
+</div>
+</section>
+
+<section class="card" aria-labelledby="mo-t" style="padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 id="mo-t" style="margin: 0; font-size: 18px">¿Cómo pagan?</h2>
+<div role="group" aria-label="Forma de pagar" style="display: flex; flex-wrap: wrap; gap: 12px">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="4"><button type="button" class="mode" onClick="{{m.pick}}" aria-pressed="{{m.on}}" disabled="{{locked}}" style="border: 1.5px solid {{m.line}}; background: {{m.bg}}"><span style="font-size: 15px; font-weight: 700; color: {{m.ink}}">{{m.label}}</span><span style="font-size: 13px; color: #64748b">{{m.desc}}</span></button></sc-for>
+</div>
+<sc-if value="{{locked}}" hint-placeholder-val="{{false}}"><span style="font-size: 13px; color: #64748b">Ya hay una cuenta cobrada: la forma de pagar queda fija para lo que falta.</span></sc-if>
+</section>
+
+<section class="card" aria-labelledby="se-t" style="padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap"><h2 id="se-t" style="margin: 0; font-size: 18px">Las sillas</h2><span style="font-size: 13px; color: #64748b">{{seatHint}}</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<sc-for list="{{seats}}" as="s" hint-placeholder-count="5"><button type="button" class="seat" onClick="{{s.pick}}" disabled="{{s.off}}" aria-label="{{s.aria}}" style="border: 1.5px solid {{s.line}}; background: {{s.bg}}">
+<span style="width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; background: {{s.avBg}}; color: {{s.avInk}}">{{s.initials}}</span>
+<span style="font-size: 13px; font-weight: 600">{{s.first}}</span>
+<span style="font-size: 12px; color: #64748b">{{s.amount}}</span>
+<span style="font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: {{s.tagBg}}; color: {{s.tagInk}}">{{s.tag}}</span>
+</button></sc-for>
+</div>
+<sc-if value="{{isGroups}}" hint-placeholder-val="{{false}}"><div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; color: #475569"><span>Toca una silla para pasarla a</span><sc-for list="{{groupPicks}}" as="g" hint-placeholder-count="3"><button type="button" class="chip" onClick="{{g.pick}}" aria-pressed="{{g.on}}" style="border: 1.5px solid {{g.line}}; background: {{g.bg}}; color: {{g.ink}}">{{g.label}}</button></sc-for></div></sc-if>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
+<sc-for list="{{checks}}" as="k" hint-placeholder-count="2">
+<section class="card" aria-label="{{k.label}}" style="flex: 1 1 360px; min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 12px; border: 1.5px solid {{k.frame}}">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><h3 style="margin: 0; font-size: 17px">{{k.label}}</h3><span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: {{k.chip}}; color: {{k.ink}}">{{k.state}}</span></div>
+<span style="font-size: 13px; color: #64748b">{{k.who}}</span>
+<sc-for list="{{k.lines}}" as="l" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 14px"><span>{{l.text}}</span><span style="font-weight: 600">{{l.total}}</span></div></sc-for>
+<div style="border-top: 1px dashed #e2e8f0; padding-top: 10px; display: flex; justify-content: space-between; font-size: 14px"><span style="color: #64748b">Consumo</span><strong>{{k.subtotal}}</strong></div>
+
+<sc-if value="{{k.open}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; font-weight: 600; color: #334155">Cómo paga</span>
+<div role="group" aria-label="Cómo paga" style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{k.methods}}" as="p" hint-placeholder-count="3"><button type="button" class="chip" onClick="{{p.pick}}" aria-pressed="{{p.on}}" style="border: 1.5px solid {{p.line}}; background: {{p.bg}}; color: {{p.ink}}">{{p.label}}</button></sc-for></div>
+<span style="font-size: 13px; font-weight: 600; color: #334155">Propina</span>
+<div role="group" aria-label="Propina" style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{k.tips}}" as="p" hint-placeholder-count="4"><button type="button" class="chip" onClick="{{p.pick}}" aria-pressed="{{p.on}}" style="border: 1.5px solid {{p.line}}; background: {{p.bg}}; color: {{p.ink}}">{{p.label}}</button></sc-for></div>
+<sc-if value="{{k.hasTip}}" hint-placeholder-val="{{true}}"><div role="group" aria-label="La propina llega" style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center"><span style="font-size: 13px; color: #475569">La propina llega</span><sc-for list="{{k.tipWays}}" as="p" hint-placeholder-count="2"><button type="button" class="chip" onClick="{{p.pick}}" aria-pressed="{{p.on}}" disabled="{{p.off}}" style="border: 1.5px solid {{p.line}}; background: {{p.bg}}; color: {{p.ink}}; opacity: {{p.op}}">{{p.label}}</button></sc-for></div></sc-if>
+<span style="font-size: 12px; color: #64748b">{{k.tipHint}}</span>
+</div>
+</sc-if>
+
+<div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: #64748b">{{k.tipLine}}</span><span style="font-weight: 600">{{k.tip}}</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 13px; color: #64748b">{{k.dest}}</span><strong style="font-size: 22px">{{k.total}}</strong></div>
+<sc-if value="{{k.open}}" hint-placeholder-val="{{true}}"><button type="button" class="act" onClick="{{k.pay}}" style="align-self: flex-start; background: #14786e; color: #fff; border: 0">{{k.payLabel}}</button></sc-if>
+<sc-if value="{{k.paid}}" hint-placeholder-val="{{false}}"><span style="font-size: 13px; color: #0f5e57">{{k.receipt}}</span></sc-if>
+</section>
+</sc-for>
+</div>
+
+<section class="card" aria-labelledby="n-t" style="padding: 20px 24px; display: flex; flex-direction: column; gap: 8px">
+<h2 id="n-t" style="margin: 0; font-size: 16px">Cómo se cierra</h2>
+<ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #475569">
+<li>La mesa se cierra cuando ninguna silla queda pendiente.</li>
+<li>Lo cobrado en la mesa entra en la caja abierta en recepción y en su corte X/Z, aunque el comensal no esté hospedado.</li>
+<li>La propina se guarda aparte: la de terminal se suma a lo esperado en terminal; la de efectivo queda en caja hasta que el encargado la reparte en <a href="Propinas.dc.html">Propinas</a>.</li>
+<li>Al folio solo se carga el consumo de un hospedado; su propina, si la deja, va en efectivo.</li>
+</ul>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+const PEOPLE = [
+  { name: 'Rosa Núñez', lines: [['Arrachera', 410], ['Agua fresca', 60]] },
+  { name: 'Iker Núñez', lines: [['Pesca del día a la talla', 380]] },
+  { name: 'Paula Núñez', lines: [['Risotto de hongos', 290], ['Pay de limón', 120]] },
+  { name: 'Bruno Núñez', lines: [['Ensalada de quinoa', 210], ['Agua fresca', 60]] },
+  { name: 'Elena Núñez', lines: [['Ceviche de pescado', 240]] }
+];
+const AV = [['#dbeafe', '#1e4f8f'], ['#fde8d9', '#9a4a17'], ['#e9e3fb', '#5b3fa8'], ['#d5f2ea', '#0f5e57'], ['#fdf0c4', '#7a4d00']];
+const GROUPS = [['A', '#dbeafe', '#1e4f8f'], ['B', '#fde8d9', '#9a4a17'], ['C', '#e9e3fb', '#5b3fa8']];
+const MODES = [
+  ['one', 'Uno paga todo', 'Una sola cuenta con las cinco sillas.'],
+  ['each', 'Cada quien lo suyo', 'Una cuenta por silla.'],
+  ['groups', 'Por grupos', 'Se reparten las sillas en dos o tres cuentas.'],
+  ['partial', 'Pago parcial', 'Paga una parte ahora; las demás sillas siguen pendientes.']
+];
+const METHODS = [['room', 'Cargo al folio'], ['pos', 'Terminal'], ['cash', 'Efectivo']];
+const peso = (v) => '$' + Math.round(v).toLocaleString('es-MX');
+const sum = (idx) => idx.reduce((a, i) => a + PEOPLE[i].lines.reduce((b, l) => b + l[1], 0), 0);
+const initialsOf = (n) => n.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+const pick = (on) => ({ line: on ? '#14786e' : '#d9e2ec', bg: on ? '#e6f4f1' : '#fff', ink: on ? '#0f5e57' : '#475569', on: String(on) });
+
+class Component extends DCLogic {
+  state = { mode: 'partial', group: { 0: 'A', 1: 'A', 2: 'B', 3: 'B', 4: 'C' }, brush: 'A', now: { 1: true }, pay: {}, tip: {}, way: {}, paid: {} };
+
+  build() {
+    const { mode, group, now } = this.state;
+    if (mode === 'one') return [{ id: 'all', label: 'Mesa completa', seats: [0, 1, 2, 3, 4] }];
+    if (mode === 'each') return PEOPLE.map((p, i) => ({ id: 's' + i, label: 'Silla ' + (i + 1) + ' · ' + p.name.split(' ')[0], seats: [i] }));
+    if (mode === 'groups') return GROUPS.map(([g]) => ({ id: 'g' + g, label: 'Grupo ' + g, seats: PEOPLE.map((_, i) => i).filter((i) => group[i] === g) })).filter((c) => c.seats.length);
+    const nowSeats = PEOPLE.map((_, i) => i).filter((i) => now[i]);
+    const rest = PEOPLE.map((_, i) => i).filter((i) => !now[i]);
+    const first = !!this.state.paid.now;
+    return [{ id: 'now', label: 'Paga ahora', seats: nowSeats }, { id: 'rest', label: first ? 'Lo pendiente' : 'Pendiente', seats: rest, later: !first }].filter((c) => c.seats.length);
+  }
+
+  renderVals() {
+    const { mode, group, brush, now, pay, tip, way, paid } = this.state;
+    const checks = this.build();
+    const locked = Object.keys(paid).length > 0;
+    const seatCheck = {};
+    checks.forEach((c) => c.seats.forEach((i) => { seatCheck[i] = c; }));
+    const table = sum([0, 1, 2, 3, 4]);
+    const paidSum = checks.filter((c) => paid[c.id]).reduce((a, c) => a + sum(c.seats), 0);
+    const due = table - paidSum;
+
+    return {
+      tableTotal: peso(table), paidTotal: peso(paidSum), dueTotal: peso(due), dueInk: due ? '#9a4a17' : '#0f5e57',
+      stateLabel: due === 0 ? 'Mesa cerrada' : paidSum ? 'Pagada en parte' : 'Abierta',
+      stateBg: due === 0 ? '#d5f2ea' : paidSum ? '#fdf0c4' : '#eef2f6', stateInk: due === 0 ? '#0f5e57' : paidSum ? '#7a4d00' : '#475569',
+      locked,
+      modes: MODES.map(([key, label, desc]) => ({ label, desc, ...pick(mode === key), pick: () => this.setState({ mode: key }) })),
+      isGroups: mode === 'groups',
+      groupPicks: GROUPS.map(([g, bg, ink]) => ({ label: 'Grupo ' + g, ...pick(brush === g), pick: () => this.setState({ brush: g }) })),
+      seatHint: mode === 'partial' ? 'Toca quién paga ahora.' : mode === 'groups' ? 'Cada silla va en un grupo.' : mode === 'each' ? 'Cada silla es su propia cuenta.' : 'Todas van en una cuenta.',
+      seats: PEOPLE.map((p, i) => {
+        const c = seatCheck[i], done = c && paid[c.id], av = AV[i];
+        const g = GROUPS.find((x) => x[0] === group[i]);
+        const tag = done ? 'Pagada' : mode === 'partial' ? (now[i] ? 'Paga ahora' : 'Pendiente') : mode === 'groups' ? 'Grupo ' + group[i] : mode === 'each' ? 'Su cuenta' : 'Mesa';
+        return {
+          initials: initialsOf(p.name), first: p.name.split(' ')[0], amount: peso(sum([i])), avBg: av[0], avInk: av[1], aria: 'Silla ' + (i + 1) + ', ' + p.name + ', ' + tag,
+          tag, tagBg: done ? '#d5f2ea' : mode === 'groups' ? g[1] : mode === 'partial' && now[i] ? '#d5f2ea' : '#eef2f6', tagInk: done ? '#0f5e57' : mode === 'groups' ? g[2] : mode === 'partial' && now[i] ? '#0f5e57' : '#475569',
+          line: mode === 'partial' && now[i] && !done ? '#14786e' : '#e5e9f0', bg: done ? '#f8fafc' : '#fff', off: !!done || locked || mode === 'one' || mode === 'each',
+          pick: () => mode === 'partial' ? this.setState({ now: { ...now, [i]: !now[i] } }) : mode === 'groups' ? this.setState({ group: { ...group, [i]: brush } }) : null
+        };
+      }),
+      checks: checks.map((c) => {
+        const sub = sum(c.seats), isPaid = !!paid[c.id];
+        const m = pay[c.id] || 'pos', pct = tip[c.id] ?? 10, w = m === 'pos' ? (way[c.id] || 'pos') : 'cash';
+        const tipAmt = Math.round(sub * pct / 100);
+        const lines = c.seats.flatMap((i) => PEOPLE[i].lines.map((l) => ({ text: (c.seats.length > 1 ? 'S' + (i + 1) + ' · ' : '') + l[0], total: peso(l[1]) })));
+        const methodLabel = METHODS.find((x) => x[0] === m)[1];
+        return {
+          label: c.label, who: c.seats.map((i) => PEOPLE[i].name.split(' ')[0]).join(', '),
+          lines, subtotal: peso(sub), open: !isPaid && !c.later, paid: isPaid,
+          frame: isPaid ? '#b9dcd5' : c.later ? '#e5e9f0' : 'rgba(100,116,139,.13)',
+          state: isPaid ? 'Pagada' : c.later ? 'Pendiente' : 'Por cobrar', chip: isPaid ? '#d5f2ea' : c.later ? '#fdf0c4' : '#eef2f6', ink: isPaid ? '#0f5e57' : c.later ? '#7a4d00' : '#475569',
+          methods: METHODS.map(([key, label]) => ({ label, ...pick(m === key), pick: () => this.setState({ pay: { ...pay, [c.id]: key } }) })),
+          tips: [0, 10, 15, 20].map((v) => ({ label: v ? v + ' %' : 'Sin propina', ...pick(pct === v), pick: () => this.setState({ tip: { ...tip, [c.id]: v } }) })),
+          hasTip: pct > 0,
+          tipWays: [['pos', 'Con la terminal'], ['cash', 'En efectivo']].map(([key, label]) => ({ label, ...pick(w === key), off: key === 'pos' && m !== 'pos', op: key === 'pos' && m !== 'pos' ? .5 : 1, pick: () => this.setState({ way: { ...way, [c.id]: key } }) })),
+          tipHint: m === 'room' ? 'Al folio va solo el consumo; la propina de un hospedado se deja en efectivo.' : m === 'cash' ? 'En efectivo, la propina también llega en efectivo.' : 'Con terminal, la propina puede ir en el mismo cobro o dejarse en efectivo.',
+          tipLine: c.later ? 'Propina' : 'Propina' + (pct ? (w === 'pos' ? ' · terminal' : ' · efectivo') : ''),
+          tip: c.later ? 'Al pagar' : peso(tipAmt),
+          dest: c.later ? 'Queda abierta en la mesa' : m === 'room' ? 'Consumo al folio · Cabaña 3' : methodLabel,
+          total: peso(c.later ? sub : sub + tipAmt),
+          payLabel: m === 'room' ? 'Cargar ' + peso(sub) + ' al folio' : 'Cobrar ' + peso(sub + (w === 'pos' ? tipAmt : 0)) + (m === 'pos' ? ' con terminal' : ' en efectivo'),
+          receipt: m === 'room' ? 'Cargado al folio de la Cabaña 3 · CHK-0412' : 'Cobrado · CHK-0412 · turno de caja T-20261211-01',
+          pay: () => this.setState({ paid: { ...paid, [c.id]: true } })
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>
