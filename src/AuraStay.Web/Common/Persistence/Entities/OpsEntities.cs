@@ -52,6 +52,32 @@ public class LuggageTag
     public TagCondition Condition { get; set; } = TagCondition.Ok;
 }
 
+/// <summary>
+/// Una pulsera puesta a alguien de una estancia. Está puesta mientras no
+/// tenga devolución; libre o puesta se deriva de aquí, no se guarda en el tag.
+/// </summary>
+public class WristbandAssignment
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+
+    public Guid LuggageTagId { get; set; }
+    public Guid BookingId { get; set; }
+
+    /// <summary>A quién se le puso; <c>null</c> es el titular o alguien sin nombre capturado.</summary>
+    public Guid? BookingGuestId { get; set; }
+
+    public DateTime AssignedAtUtc { get; set; }
+    public Guid? AssignedByUserId { get; set; }
+
+    public DateTime? ReturnedAtUtc { get; set; }
+    public Guid? ReturnedByUserId { get; set; }
+
+    public LuggageTag? Tag { get; set; }
+    public Booking? Booking { get; set; }
+    public BookingGuest? Guest { get; set; }
+}
+
 /// <summary>Un folio de guardaequipaje: lo que un huésped dejó de una vez.</summary>
 public class LuggageTicket
 {

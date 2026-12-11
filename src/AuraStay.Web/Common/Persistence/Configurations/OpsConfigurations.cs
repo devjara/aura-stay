@@ -27,6 +27,36 @@ public sealed class StorageRackConfiguration : IEntityTypeConfiguration<StorageR
     }
 }
 
+public sealed class WristbandAssignmentConfiguration : IEntityTypeConfiguration<WristbandAssignment>
+{
+    public void Configure(EntityTypeBuilder<WristbandAssignment> b)
+    {
+        b.ToTable("WristbandAssignments", "ops", t =>
+            t.HasCheckConstraint(
+                "CK_WristbandAssignments_Returned",
+                "[ReturnedAtUtc] IS NULL OR [ReturnedAtUtc] >= [AssignedAtUtc]"));
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.AssignedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
+        b.Property(x => x.ReturnedAtUtc).HasColumnType("datetime2(3)");
+
+        b.HasIndex(x => x.LuggageTagId)
+            .IsUnique()
+            .HasFilter("[ReturnedAtUtc] IS NULL");
+
+        b.HasIndex(x => new { x.BookingId, x.ReturnedAtUtc });
+
+        b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Tag).WithMany().HasForeignKey(x => x.LuggageTagId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Booking).WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Guest).WithMany().HasForeignKey(x => x.BookingGuestId).OnDelete(DeleteBehavior.SetNull);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.AssignedByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.ReturnedByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public sealed class LuggageTagConfiguration : IEntityTypeConfiguration<LuggageTag>
 {
     public void Configure(EntityTypeBuilder<LuggageTag> b)

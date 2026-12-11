@@ -108,6 +108,11 @@ else
                 <dt>Cerradura</dt><dd data-tone="@(stay.InHouse ? "success" : "warning")">@(stay.InHouse ? "Activa" : "Se activa al registrar la llegada")</dd>
             </dl>
             <a class="btn btn-light align-self-start mt-2" href="@($"/services/guest-care?bookingId={stay.BookingId}")">@(stay.PortalActive ? "Ver el portal" : "Dar acceso al portal")</a>
+            @if (Unit.UsesWristbands && stay.Status is AuraStay.Web.Common.Domain.BookingStatus.Confirmed or AuraStay.Web.Common.Domain.BookingStatus.CheckedIn)
+            {
+                <h3 class="dash-floor-subtitle">Pulseras</h3>
+                <AuraStay.Web.Features.Hospitality.Wristbands.WristbandPanel @key="stay.BookingId" BookingId="stay.BookingId" IdPrefix="unit-wristband" />
+            }
         </DashboardSection>
 
         <DashboardSection Title="Estancia" HeadingId="dashboard-unit-stay-title" Icon="ti-calendar" Tone="purple" Subtitle="@stay.Code"

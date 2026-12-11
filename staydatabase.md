@@ -865,6 +865,8 @@ hacia atrás, y los indicadores cuentan las últimas 24 horas.
 | `StorageRacks` → `LuggageTickets` | `1 : N` | `Restrict` | Una bodega con folios no se borra: se cierra con `IsDeleted`. |
 | `Bookings` → `LuggageTickets` | `1 : N` *(opcional)* | `SetNull` | Por lo mismo que las reservas de mesa: borrar la reserva no puede borrar el registro de unas maletas que están en la bodega. |
 | `LuggageTickets` → `LuggagePieces` | `1 : N` | **`Cascade`** | Un bulto no significa nada sin su folio. |
+| `Bookings`, `LuggageTags` → `WristbandAssignments` | `1 : N` | `Restrict` | La asignación es el historial de quién llevó qué pulsera; no se borra con la reserva ni con el tag. |
+| `BookingGuests` → `WristbandAssignments` | `1 : N` *(opcional)* | `SetNull` | Borrar un acompañante deja la pulsera a nombre del titular, no la borra. |
 
 ---
 
@@ -1027,6 +1029,31 @@ es un paso que se pueda olvidar**.
 
 Esta tabla existe para saber **qué etiquetas se grabaron** y poder dar una de
 baja cuando se rompa, no para llevar su estado momento a momento.
+
+### `ops.WristbandAssignments` *(Pulseras puestas a una estancia; migración `WristbandAssignments`)* — 10 de diciembre de 2026
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
+| `LuggageTagId` | `Guid` | **FK** → `ops.LuggageTags` (`Restrict`) | Solo tags con `Kind = wristband`; lo valida el servicio |
+| `BookingId` | `Guid` | **FK** → `core.Bookings` (`Restrict`) | La estancia |
+| `BookingGuestId` | `Guid?` | **FK** → `core.BookingGuests` (`SetNull`) | A quién se le puso. `NULL` = el titular o alguien sin nombre capturado |
+| `AssignedAtUtc` | `DateTime` | `DATETIME2(3)`, `SYSUTCDATETIME()` | |
+| `AssignedByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | |
+| `ReturnedAtUtc` | `DateTime?` | `DATETIME2(3)` | `NULL` mientras la lleva puesta |
+| `ReturnedByUserId` | `Guid?` | **FK** → `auth.Users` (`Restrict`) | |
+
+**UNIQUE filtrado** (`LuggageTagId`) `WHERE ReturnedAtUtc IS NULL`: una pulsera no puede estar puesta en dos estancias a la vez. Si dos sesiones la ponen al mismo tiempo, la segunda choca aquí y el servicio lo explica.
+**CHECK** `CK_WristbandAssignments_Returned`: `ReturnedAtUtc IS NULL OR ReturnedAtUtc >= AssignedAtUtc`.
+**Índice** (`BookingId`, `ReturnedAtUtc`): las pulseras puestas de una estancia, que es lo que leen la puerta del panel y el detalle de la reserva.
+
+**Libre o puesta se deriva, no se guarda**, por la misma razón que dejó a `ops.LuggageTags` sin columna de estado.
+- Una pulsera está puesta si tiene una asignación sin `ReturnedAtUtc`.
+- Las libres son `Kind = wristband AND Condition = ok`, sin asignación abierta y sin un folio de equipaje sin entregar que la tenga en `WristbandId`.
+- Una que no regresa en la salida se cierra igual y el tag pasa a `Condition = lost`.
+
+**El historial se queda.** Devolver no borra la fila: deja quién la puso, quién la recibió y cuándo. Por eso `Bookings` y `LuggageTags` son `Restrict`.
+`BookingGuests` es `SetNull` porque borrar un acompañante no debe borrar el registro de una pulsera que sí se entregó.
 
 ### `ops.LuggageTickets`
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |

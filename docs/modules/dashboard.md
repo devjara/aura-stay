@@ -2,6 +2,8 @@
 
 **Código:** `Features/Dashboard` · **Ruta:** `/` (también `/index` y `/home`) · **Estado:** pantalla y servicio conectados (9 de diciembre de 2026); sin datos de ejemplo.
 
+**Diseño base de las vistas por perfil:** la maqueta de [`docs/design/dashboard-views/`](../design/dashboard-views/README.md), con las vistas Reservas y Restaurante y el detalle de mesa y de cabaña.
+
 ## Propósito
 
 Es lo primero que ve el equipo al entrar. Muestra cómo va el día en la propiedad y desde ahí se salta al módulo que corresponda. No edita nada.

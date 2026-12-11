@@ -65,6 +65,7 @@ public static class StaffGoalCatalog
         new("chat", "Tiempo máximo de respuesta en chat", TeamArea.Reception, "min", GoalRule.Maximum, 10),
         new("upsell", "Ventas de extras / upsells", TeamArea.Reception, "$", GoalRule.Minimum, 12000),
         new("bookings", "Reservas directas o cotizaciones cerradas", TeamArea.Reception, "#", GoalRule.Minimum, 15),
+        new("wristbands_on_arrival", "Pulseras puestas al llegar", TeamArea.Reception, "%", GoalRule.Minimum, 100),
         new("counts", "Conteos físicos realizados", TeamArea.Operations, "#", GoalRule.Minimum, 4),
         new("delivery", "Pedidos a unidad entregados a tiempo", TeamArea.Operations, "%", GoalRule.Minimum, 95),
         new("inventory", "Exactitud de inventario", TeamArea.Operations, "%", GoalRule.Minimum, 98)

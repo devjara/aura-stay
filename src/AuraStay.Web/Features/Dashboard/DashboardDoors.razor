@@ -50,8 +50,16 @@
                                     <rect x="-26" y="26" width="3" height="3" style="fill:@(stay.PortalActive ? "#fff" : "#94a3b8")"></rect>
                                     <rect x="-21" y="26" width="3" height="3" style="fill:@(stay.PortalActive ? "#fff" : "#94a3b8")"></rect>
                                     <rect x="-26" y="31" width="3" height="3" style="fill:@(stay.PortalActive ? "#fff" : "#94a3b8")"></rect>
-                                    <rect x="-10" y="22" width="40" height="16" rx="8" style="fill:#eef2f6;stroke:#cbd5e1;stroke-width:1"></rect>
-                                    <g><text x="10" y="34" style="font-size:10px;font-weight:700;text-anchor:middle;fill:#334155">@stay.People pers.</text></g>
+                                    @if (Doors.UsesWristbands)
+                                    {
+                                        <rect x="-10" y="22" width="40" height="16" rx="8" style="@(stay.WristbandsComplete ? "fill:#d5f2ea;stroke:#1f8a78" : "fill:#fdf0c4;stroke:#d69e2e");stroke-width:1"></rect>
+                                        <g><text x="10" y="34" style="font-size:10px;font-weight:700;text-anchor:middle;fill:@(stay.WristbandsComplete ? "#0f5e57" : "#7a4d00")">@stay.Wristbands/@stay.People</text></g>
+                                    }
+                                    else
+                                    {
+                                        <rect x="-10" y="22" width="40" height="16" rx="8" style="fill:#eef2f6;stroke:#cbd5e1;stroke-width:1"></rect>
+                                        <g><text x="10" y="34" style="font-size:10px;font-weight:700;text-anchor:middle;fill:#334155">@stay.People pers.</text></g>
+                                    }
                                 }
                             </g>
                         }
@@ -64,6 +72,10 @@
                         <span><span class="dash-doors-swatch" style="background:@fill;border-color:@stroke"></span>@DoorRules.Label(state)</span>
                     }
                     <span><span class="dash-doors-swatch" style="background:#14786e;border-color:#14786e"></span>Portal del huésped activo</span>
+                    @if (Doors.UsesWristbands)
+                    {
+                        <span><span class="dash-doors-swatch" style="background:#fdf0c4;border-color:#d69e2e;border-radius:4px"></span>Pulseras puestas de personas</span>
+                    }
                 </div>
             </div>
 
@@ -85,6 +97,10 @@
                             <dt>Estancia</dt><dd>@DashboardText.Day(stay.CheckIn) → @DashboardText.Day(stay.CheckOut) · @DashboardText.Count(stay.Nights, "noche", "noches")</dd>
                             <dt>Saldo</dt><dd data-tone="@(stay.Balance > 0 ? "orange" : "success")">@(stay.Balance > 0 ? stay.Balance.ToString("C0", DashboardText.Spanish) : "Pagado")</dd>
                             <dt>Portal</dt><dd data-tone="@(stay.PortalActive ? "success" : "warning")">@(stay.PortalActive ? "Activo" : "Sin acceso")</dd>
+                            @if (Doors.UsesWristbands)
+                            {
+                                <dt>Pulseras</dt><dd data-tone="@(stay.WristbandsComplete ? "success" : "warning")">@stay.Wristbands de @stay.People puestas</dd>
+                            }
                         </dl>
                         @if (_day == 0)
                         {
@@ -160,7 +176,7 @@
         Doors.Units.Select(u => $"{u.Name}, {DoorRules.Label(u.Days[_day].State)}"));
 
     private static string DoorAria(DoorUnit unit, DoorDay door) =>
-        $"{unit.Name}, {DoorRules.Label(unit.Style)}, {DoorRules.Label(door.State)}" + (door.Stay is { } s ? $", {s.Guest}" : "");
+        $"{unit.Name}, {DoorRules.Label(unit.Style)}, {DoorRules.Label(door.State)}" + (door.Stay is { } s ? $", {s.Guest}, {s.Wristbands} de {s.People} pulseras" : "");
 
     private void OnKey(KeyboardEventArgs e, Guid id)
     {

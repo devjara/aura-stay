@@ -38,9 +38,9 @@ public sealed class ReceptionBoardService(
                 Enumerable.Range(0, DoorDays).Select(i => board.Day(u, today.AddDays(i), today)).ToList()))
             .ToList();
 
-        var doors = new DashboardDoorMap(today, units);
         var access = await AccessAsync(db, propertyId, today, units, ct);
-        var kpis = await KpisAsync(db, propertyId, today, units, ct);
+        var doors = new DashboardDoorMap(today, units, access.UsesWristbands);
+        var kpis = await KpisAsync(db, propertyId, today, units, access.UsesWristbands, ct);
         return new DashboardReception(doors, access, kpis);
     }
 
@@ -73,7 +73,8 @@ public sealed class ReceptionBoardService(
             stay = new UnitStay(s, people, orders);
         }
 
-        return new DashboardUnitToday(unit.Id, unit.Name, unit.Category, unit.Style, today, door.State, stay, others);
+        var usesWristbands = await db.LuggageTags.AsNoTracking().AnyAsync(t => t.PropertyId == propertyId && t.Kind == TagKind.Wristband, ct);
+        return new DashboardUnitToday(unit.Id, unit.Name, unit.Category, unit.Style, today, door.State, stay, others, usesWristbands);
     }
 
     private sealed record UnitRow(Guid Id, string Name, string Category, DoorStyle Style, bool Maintenance);
@@ -145,6 +146,13 @@ public sealed class ReceptionBoardService(
                 .ToListAsync(ct))
             .ToHashSet();
 
+        var worn = (await db.WristbandAssignments.AsNoTracking()
+                .Where(a => a.PropertyId == propertyId && a.ReturnedAtUtc == null && ids.Contains(a.BookingId))
+                .GroupBy(a => a.BookingId)
+                .Select(g => new { g.Key, Count = g.Count() })
+                .ToListAsync(ct))
+            .ToDictionary(x => x.Key, x => x.Count);
+
         var stays = bookings.ToLookup(b => b.UnitId, b => new DoorStay(
             b.Id,
             b.BookingCode,
@@ -155,7 +163,8 @@ public sealed class ReceptionBoardService(
             b.CheckIn,
             b.CheckOut,
             Math.Max(0m, b.TotalAmount - b.PaidAmount),
-            portals.Contains(b.Id)));
+            portals.Contains(b.Id),
+            worn.GetValueOrDefault(b.Id)));
 
         return new Board(rows, blocks.ToLookup(b => b.UnitId, b => (b.StartDate, b.EndDate)), stays);
     }
@@ -172,8 +181,20 @@ public sealed class ReceptionBoardService(
         var inHouse = todays.Where(s => s.InHouse).ToList();
         var arrivals = todays.Where(s => s.CheckIn == today && !s.InHouse).ToList();
 
-        var wristbands = await db.LuggageTags.AsNoTracking()
-            .CountAsync(t => t.PropertyId == propertyId && t.Kind == TagKind.Wristband && t.Condition == TagCondition.Ok, ct);
+        var stock = await db.LuggageTags.AsNoTracking()
+            .Where(t => t.PropertyId == propertyId && t.Kind == TagKind.Wristband)
+            .Select(t => new { t.Id, t.Code, t.Condition })
+            .ToListAsync(ct);
+        var taken = await db.WristbandAssignments.AsNoTracking()
+            .Where(a => a.PropertyId == propertyId && a.ReturnedAtUtc == null)
+            .Select(a => a.LuggageTagId)
+            .ToListAsync(ct);
+        var inLuggage = await db.LuggageTickets.AsNoTracking()
+            .Where(t => t.PropertyId == propertyId && t.DeliveredAtUtc == null && t.WristbandId != null)
+            .Select(t => t.WristbandId!)
+            .ToListAsync(ct);
+        var wristbands = stock.Count(t => t.Condition == TagCondition.Ok && !taken.Contains(t.Id)
+            && !inLuggage.Contains(t.Code, StringComparer.OrdinalIgnoreCase));
 
         var readers = await db.Peripherals.AsNoTracking()
             .Where(p => p.PropertyId == propertyId && p.IsActive && Readers.Contains(p.Kind))
@@ -187,10 +208,13 @@ public sealed class ReceptionBoardService(
             arrivals.Count,
             arrivals.Count(s => !s.PortalActive),
             wristbands,
-            readers);
+            readers,
+            taken.Count,
+            stock.Count);
     }
 
-    private async Task<IReadOnlyList<DashboardKpi>> KpisAsync(AppDbContext db, Guid propertyId, DateOnly today, IReadOnlyList<DoorUnit> units, CancellationToken ct)
+    private async Task<IReadOnlyList<DashboardKpi>> KpisAsync(
+        AppDbContext db, Guid propertyId, DateOnly today, IReadOnlyList<DoorUnit> units, bool usesWristbands, CancellationToken ct)
     {
         var sellable = units.Count(u => u.Days[0].State is not (DoorState.Maintenance or DoorState.Blocked));
         var tonight = units.Count(u => DoorRules.SleepsTonight(u.Days[0].State));
@@ -209,13 +233,20 @@ public sealed class ReceptionBoardService(
             .Where(o => o.PropertyId == propertyId && o.State == ServiceOrderState.Delivered && o.DeliveredAtUtc >= fromUtc && o.DeliveredAtUtc < toUtc)
             .SumAsync(o => (decimal?)o.Total, ct) ?? 0m;
 
-        return
-        [
+        var kpis = new List<DashboardKpi>
+        {
             Kpi("occupancy", "Ocupación esta noche", sellable == 0 ? 0 : Math.Round(tonight * 100m / sellable, 1)),
             Kpi("direct", "Venta directa del mes", sources.Count == 0 ? 0 : Math.Round(direct * 100m / sources.Count, 1)),
             Kpi("bookings", "Reservas directas del mes", direct),
             Kpi("upsell", "Extras vendidos en el mes", extras)
-        ];
+        };
+
+        var arrived = units.Select(u => u.Days[0].Stay).OfType<DoorStay>().Where(s => s.CheckIn == today && s.InHouse).ToList();
+        if (usesWristbands && arrived.Count > 0)
+            kpis.Add(Kpi("wristbands_on_arrival", "Pulseras puestas al llegar",
+                Math.Round(arrived.Count(s => s.WristbandsComplete) * 100m / arrived.Count, 1)));
+
+        return kpis;
     }
 
     private static DashboardKpi Kpi(string key, string title, decimal actual)

@@ -5,6 +5,7 @@
 @inject BookingService ServiceCharges
 @inject ActiveBookingsExport Register
 @inject IJSRuntime Js
+@inject AuraStay.Web.Features.Hospitality.Wristbands.Services.WristbandService Wristbands
 @implements IDisposable
 
 <PageTitle>Reservaciones · AuraStay</PageTitle>
@@ -67,7 +68,8 @@ else
                     OnClose="CloseDetail"
                     OnTransition="ApplyTransitionAsync"
                     OnRegisterPayment="RegisterPaymentAsync"
-                    WhatsAppEnabled="WhatsAppEnabled" />
+                    WhatsAppEnabled="WhatsAppEnabled"
+                    ShowWristbands="_usesWristbands" />
 
 <NewBookingModal IsOpen="_showNewBooking"
                  Preset="_preset"
@@ -84,6 +86,12 @@ else
 {
     <BookingCancellationModal @key="cancellation.Id" Booking="cancellation" OnConfirm="ConfirmCancellationAsync"
                               OnClose="() => _cancellationBooking = null" />
+}
+
+@if (_wristbandStep is { } step)
+{
+    <AuraStay.Web.Features.Hospitality.Wristbands.WristbandStepModal @key="step.Booking.Id" Booking="step.Booking" Target="step.Target"
+                                                                     OnConfirm="ConfirmWristbandStepAsync" OnClose="() => _wristbandStep = null" />
 }
 
 @code {
@@ -130,6 +138,8 @@ else
     private BookingKpis _kpis = BookingKpis.Empty;
     private Booking? _selected;
     private Booking? _cancellationBooking;
+    private (Booking Booking, BookingStatus Target)? _wristbandStep;
+    private bool _usesWristbands;
     private bool _showNewBooking;
     private bool _openingNewBooking;
     private bool _loading = true;
@@ -171,6 +181,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        _usesWristbands = await Wristbands.UsesAsync();
         _units = await Store.GetUnitsAsync();
         _addons = await Store.GetAddonsAsync();
         _houseTimes = await Store.GetStayTimesAsync();
@@ -297,6 +308,24 @@ else
             _cancellationBooking = args.Booking;
             return;
         }
+        if (args.Target is BookingStatus.CheckedIn or BookingStatus.CheckedOut
+            && await Wristbands.NeedsStepAsync(args.Booking.Id, args.Target == BookingStatus.CheckedOut))
+        {
+            _wristbandStep = args;
+            return;
+        }
+        await TransitionAsync(args);
+    }
+
+    private async Task<string?> ConfirmWristbandStepAsync()
+    {
+        if (_wristbandStep is not { } step) return "La reserva ya no está seleccionada.";
+        await TransitionAsync(step);
+        return null;
+    }
+
+    private async Task TransitionAsync((Booking Booking, BookingStatus Target) args)
+    {
         Booking? updated;
 
         try

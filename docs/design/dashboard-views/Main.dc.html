@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Panel de inicio · vista Restaurante</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.card{background:#fff;border:1px solid rgba(100,116,139,.13);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 20px -10px rgba(16,24,40,.12)}
+.pill{font:inherit;cursor:pointer;border:1px solid transparent;background:transparent;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;color:#475569;min-height:36px}
+.svc{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.svc th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;font-weight:600;text-align:left;padding:10px 12px;border-bottom:1px solid #e5e9f0}
+.svc td{padding:12px;border-bottom:1px solid #eef1f5;color:#1e293b;vertical-align:middle}
+.svc tbody tr:last-child td{border-bottom:0}
+.act{font:inherit;cursor:pointer;border-radius:10px;padding:9px 14px;font-size:13px;font-weight:600;min-height:40px}
+.tbl{cursor:pointer}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1e293b; padding: 28px 32px 48px; box-sizing: border-box; max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div>
+<div style="font-size: 13px; color: #64748b">Jueves 10 de diciembre · La Terraza · Aura Cabañas</div>
+<h1 style="margin: 4px 0 0; font-size: 28px; font-weight: 700">Buenas tardes</h1>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<nav aria-label="Vista del panel" style="display: flex; gap: 4px; padding: 4px; background: #fff; border: 1px solid rgba(100,116,139,.15); border-radius: 999px">
+<a href="#" class="pill" style="text-decoration: none; display: inline-flex; align-items: center">Dirección</a>
+<a href="Reservas.dc.html" class="pill" style="text-decoration: none; display: inline-flex; align-items: center">Reservas</a>
+<a href="#" aria-current="page" class="pill" style="text-decoration: none; display: inline-flex; align-items: center; background: #d5f2ea; color: #0f5e57">Restaurante</a>
+</nav>
+<button type="button" class="act" style="background: #14786e; color: #fff; border: 0">+ Nueva mesa</button>
+</div>
+</header>
+
+<section class="card" aria-labelledby="hero-t" style="padding: 24px; display: flex; flex-wrap: wrap; gap: 24px; background: #f4fbf9">
+<div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 8px; justify-content: space-between">
+<h2 id="hero-t" style="margin: 0; font-size: 15px; font-weight: 600; color: #0f5e57">Cubiertos de hoy</h2>
+<span style="font-size: 11px; color: #475569; border: 1px dashed #9fb3c8; border-radius: 999px; padding: 2px 8px">Reutiliza · banda principal</span>
+</div>
+<div style="display: flex; align-items: baseline; gap: 10px; margin-top: 6px">
+<span style="font-size: 44px; font-weight: 700; letter-spacing: -.02em">{{covers}}</span>
+<span style="font-size: 15px; color: #475569">de {{capDay}} lugares · {{dayPct}}</span>
+</div>
+<div style="height: 8px; border-radius: 99px; background: #dcefe9; margin-top: 10px; overflow: hidden"><div style="height: 100%; width: {{dayPct}}; background: #1f8a78; border-radius: 99px"></div></div>
+<div role="img" aria-label="{{turnAria}}" style="display: flex; align-items: flex-end; gap: 10px; height: 96px; margin-top: auto; padding-top: 20px">
+<sc-for list="{{turnBars}}" as="b" hint-placeholder-count="5">
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end">
+<span style="font-size: 11px; font-weight: 600; color: #0f5e57">{{b.covers}}</span>
+<div style="width: 100%; height: {{b.h}}; border-radius: 6px 6px 3px 3px; background: {{b.bg}}"></div>
+<span style="font-size: 11px; color: {{b.ink}}; font-weight: {{b.weight}}">{{b.label}}</span>
+</div>
+</sc-for>
+</div>
+<div style="font-size: 11px; color: #64748b; text-align: right; margin-top: 6px">Cubiertos por turno · capacidad {{cap}} por turno</div>
+</div>
+<div style="flex: 1 1 460px; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{tiles}}" as="k" hint-placeholder-count="6">
+<div style="background: #fff; border-radius: 12px; padding: 14px; border: 1px solid rgba(100,116,139,.12)">
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #475569"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{k.dot}}"></span>{{k.label}}</div>
+<div style="font-size: 24px; font-weight: 700; margin-top: 6px">{{k.value}}</div>
+<div style="font-size: 11px; color: #64748b; margin-top: 2px">{{k.hint}}</div>
+</div>
+</sc-for>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
+<section class="card" aria-labelledby="floor-t" style="flex: 999 1 640px; min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<div>
+<h2 id="floor-t" style="margin: 0; font-size: 17px; font-weight: 700">El salón · turno de las {{turnLabel}}</h2>
+<div style="font-size: 13px; color: #64748b; margin-top: 2px">Cada mesa es una reserva: su tamaño sale de las personas y su color del estado. Toca una mesa.</div>
+</div>
+<div role="group" aria-label="Turno" style="display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: #f1f5f9; border-radius: 999px">
+<sc-for list="{{turns}}" as="t" hint-placeholder-count="5">
+<button type="button" class="pill" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}" style="background: {{t.bg}}; color: {{t.ink}}">{{t.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<div style="flex: 999 1 460px; min-width: 0">
+<svg viewBox="0 0 800 440" role="img" aria-label="{{floorAria}}" style="width: 100%; height: auto; display: block">
+<rect x="20" y="30" width="460" height="395" rx="18" style="fill:#f3faf8;stroke:#d3ebe5"></rect>
+<rect x="495" y="30" width="285" height="395" rx="18" style="fill:#f6f7fb;stroke:#e1e5ee"></rect>
+<path d="M28 412 q20 -10 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0" style="fill:none;stroke:#9ed3c7;stroke-width:2"></path>
+<text x="40" y="58" style="font-size:12px;font-weight:600;fill:#0f5e57">Terraza · vista al mar</text>
+<text x="515" y="58" style="font-size:12px;font-weight:600;fill:#475569">Interior</text>
+<rect x="520" y="72" width="235" height="22" rx="7" style="fill:#ebe5d8"></rect>
+<text x="637" y="87" style="font-size:10px;font-weight:600;fill:#6b5b3e;text-anchor:middle">Barra</text>
+<text x="637" y="436" style="font-size:10px;fill:#64748b;text-anchor:middle">Entrada</text>
+<sc-for list="{{tables}}" as="t" hint-placeholder-count="15">
+<g transform="{{t.tf}}" class="tbl" onClick="{{t.pick}}">
+<sc-if value="{{t.selected}}" hint-placeholder-val="{{false}}"><rect x="{{t.hx}}" y="{{t.hy}}" width="{{t.hw}}" height="{{t.hh}}" rx="{{t.hr}}" style="fill:rgba(20,120,110,.10);stroke:#14786e;stroke-width:2;stroke-dasharray:5 4"></rect></sc-if>
+<sc-for list="{{t.chairs}}" as="c" hint-placeholder-count="4"><rect x="{{c.x}}" y="{{c.y}}" width="12" height="12" rx="4" style="{{c.st}};"></rect></sc-for>
+<rect x="{{t.x}}" y="{{t.y}}" width="{{t.w}}" height="{{t.h}}" rx="{{t.r}}" style="{{t.style}};"></rect>
+<text x="0" y="5" style="{{t.numStyle}};">{{t.num}}</text>
+<text x="0" y="{{t.ly}}" style="font-size:10px;font-weight:600;fill:#334155;text-anchor:middle">{{t.label}}</text>
+<sc-if value="{{t.house}}" hint-placeholder-val="{{false}}"><circle cx="{{t.mx}}" cy="{{t.my}}" r="7" style="fill:#14786e;stroke:#fff;stroke-width:2"></circle></sc-if>
+<sc-if value="{{t.diet}}" hint-placeholder-val="{{false}}"><circle cx="{{t.dx}}" cy="{{t.my}}" r="7" style="fill:#c2410c;stroke:#fff;stroke-width:2"></circle></sc-if>
+</g>
+</sc-for>
+</svg>
+<div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #475569; margin-top: 8px">
+<sc-for list="{{legend}}" as="l" hint-placeholder-count="7"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: {{l.r}}; background: {{l.fill}}; border: 1.5px {{l.line}} {{l.stroke}}"></span>{{l.label}}</span></sc-for>
+</div>
+</div>
+<aside aria-labelledby="det-t" style="flex: 1 1 320px; min-width: 0; background: #f8fafc; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+<span style="font-size: 12px; color: #64748b">Turno de las {{turnLabel}}</span>
+<span style="font-size: 12px; font-weight: 600; color: {{meterInk}}">{{turnCovers}} / {{cap}} · {{turnPct}}</span>
+</div>
+<div style="height: 6px; border-radius: 99px; background: #e2e8f0; overflow: hidden"><div style="height: 100%; width: {{turnPct}}; background: {{meterInk}}"></div></div>
+<sc-if value="{{hasSel}}" hint-placeholder-val="{{true}}">
+<div style="border-top: 1px solid #e5e9f0; padding-top: 12px; display: flex; flex-direction: column; gap: 10px">
+<h3 id="det-t" style="margin: 0; font-size: 16px; font-weight: 700">{{d.name}}</h3>
+<span style="align-self: flex-start; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: {{d.chip}}; color: {{d.ink}}">{{d.statusLabel}}</span>
+<dl style="margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13px">
+<dt style="color: #64748b">Hora</dt><dd style="margin: 0; font-weight: 600">{{turnLabel}}</dd>
+<dt style="color: #64748b">Personas</dt><dd style="margin: 0; font-weight: 600">{{d.party}}</dd>
+<dt style="color: #64748b">Huésped</dt><dd style="margin: 0; font-weight: 600">{{d.unitLabel}}</dd>
+<dt style="color: #64748b">Notas</dt><dd style="margin: 0; font-weight: 600; color: {{d.dietInk}}">{{d.dietLabel}}</dd>
+</dl>
+<div style="border-top: 1px solid #e5e9f0; padding-top: 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><strong style="font-size: 14px">Comanda</strong><span style="font-size: 12px; color: #64748b">{{d.orderSummary}}</span></div>
+<sc-if value="{{d.conflict}}" hint-placeholder-val="{{false}}"><div role="alert" style="display: flex; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #fdeee6; color: #9a3412; font-size: 12px; line-height: 1.4"><strong style="flex: 0 0 auto">Revisar</strong><span>{{d.conflictText}}</span></div></sc-if>
+<sc-if value="{{d.hasOrder}}" hint-placeholder-val="{{true}}"><div style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: #64748b">{{d.billing}}</span><strong>{{d.total}}</strong></div></sc-if>
+<sc-if value="{{d.noOrder}}" hint-placeholder-val="{{false}}"><div style="font-size: 13px; color: #475569">{{d.noOrderText}}</div></sc-if>
+<a href="Mesa.dc.html" class="act" style="display: flex; justify-content: center; align-items: center; text-decoration: none; background: #14786e; color: #fff; min-height: 40px">Ver detalle de la mesa →</a>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px">
+<sc-if value="{{d.hasKitchen}}" hint-placeholder-val="{{false}}"><button type="button" class="act" onClick="{{serve}}" style="background: #14786e; color: #fff; border: 0">Servir lo de cocina</button></sc-if>
+<button type="button" class="act" onClick="{{seat}}" style="background: #fff; color: #0f5e57; border: 1px solid #bfe3da">Sentar</button>
+<button type="button" class="act" onClick="{{confirm}}" style="background: #fff; color: #1e4f8f; border: 1px solid #bcd3f0">Confirmar</button>
+<button type="button" class="act" onClick="{{noshow}}" style="background: #fff; color: #9b2c2c; border: 1px solid #f0c4c4">No llegó</button>
+</div>
+</div>
+</sc-if>
+</aside>
+</div>
+</section>
+
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<section class="card" aria-labelledby="att-t" style="padding: 20px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><h2 id="att-t" style="margin: 0; font-size: 17px; font-weight: 700">Requiere atención</h2><span style="font-size: 11px; color: #475569; border: 1px dashed #9fb3c8; border-radius: 999px; padding: 2px 8px">Reutiliza</span></div>
+<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 14px">
+<sc-for list="{{alerts}}" as="a" hint-placeholder-count="3">
+<a href="#" style="display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 12px; background: {{a.bg}}; text-decoration: none; color: #1e293b; min-height: 44px">
+<span style="width: 4px; align-self: stretch; border-radius: 4px; background: {{a.bar}}"></span>
+<span style="font-size: 22px; font-weight: 700; color: {{a.ink}}; min-width: 28px">{{a.value}}</span>
+<span style="display: flex; flex-direction: column"><strong style="font-size: 13px">{{a.title}}</strong><span style="font-size: 12px; color: #475569">{{a.hint}}</span></span>
+</a>
+</sc-for>
+</div>
+</section>
+<section class="card" aria-labelledby="wk-t" style="padding: 20px; flex: 1">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><h2 id="wk-t" style="margin: 0; font-size: 17px; font-weight: 700">Próximos 7 días</h2><span style="font-size: 11px; color: #475569; border: 1px dashed #9fb3c8; border-radius: 999px; padding: 2px 8px">Reutiliza · barras</span></div>
+<div style="font-size: 13px; color: #64748b; margin-top: 2px">Cubiertos reservados contra la capacidad del día</div>
+<div role="img" aria-label="Cubiertos reservados de los próximos 7 días" style="display: flex; gap: 8px; align-items: flex-end; height: 180px; margin-top: 16px">
+<sc-for list="{{week}}" as="w" hint-placeholder-count="7">
+<div style="flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<span style="font-size: 11px; font-weight: 600; color: {{w.ink}}">{{w.pct}}</span>
+<div style="flex: 1; width: 100%; max-width: 30px; background: {{w.track}}; border-radius: 8px; display: flex; align-items: flex-end; overflow: hidden"><div style="width: 100%; height: {{w.pct}}; background: {{w.fill}}; border-radius: 8px"></div></div>
+<span style="font-size: 11px; color: #475569; font-weight: {{w.weight}}">{{w.day}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+</div>
+</div>
+
+<section class="card" aria-labelledby="kpi-t" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="kpi-t" style="margin: 0; font-size: 17px; font-weight: 700">{{kpiTitle}}</h2><span style="font-size: 11px; color: #475569; border: 1px dashed #9fb3c8; border-radius: 999px; padding: 2px 8px">Reutiliza · metas del personal</span><sc-if value="{{kpiNew}}" hint-placeholder-val="{{false}}"><span style="font-size: 11px; color: #7a4d00; border: 1px dashed #d69e2e; border-radius: 999px; padding: 2px 8px">Nuevo · área Restaurante</span></sc-if></div>
+<div style="font-size: 13px; color: #64748b; margin-top: 2px">Contra las metas que gerencia asigna en KPI y Reportes. {{kpiSummary}}</div>
+</div>
+<div role="group" aria-label="Periodo" style="display: flex; gap: 4px; padding: 4px; background: #f1f5f9; border-radius: 999px">
+<sc-for list="{{periods}}" as="p" hint-placeholder-count="2">
+<button type="button" aria-pressed="{{p.pressed}}" onClick="{{p.pick}}" style="font: inherit; cursor: pointer; border: 0; border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 600; min-height: 36px; background: {{p.bg}}; color: {{p.ink}}">{{p.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<div style="flex: 999 1 600px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 12px; border-radius: 14px; background: #f8fafc">
+<div style="position: relative; width: 112px; height: 112px">
+<svg viewBox="0 0 120 120" aria-hidden="true" style="width: 112px; height: 112px; transform: rotate(-90deg)">
+<circle cx="60" cy="60" r="48" style="fill:none;stroke:#e2e8f0;stroke-width:10"></circle>
+<circle cx="60" cy="60" r="48" style="fill:none;stroke:{{k.color}};stroke-width:10;stroke-linecap:round;stroke-dasharray:{{k.dash}};"></circle>
+</svg>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center"><strong style="font-size: 20px; font-weight: 700">{{k.value}}</strong><span style="font-size: 11px; color: #64748b">{{k.goal}}</span></div>
+</div>
+<div style="font-size: 13px; font-weight: 600; text-align: center; line-height: 1.3">{{k.title}}</div>
+<span style="font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: {{k.chip}}; color: {{k.ink}}">{{k.status}}</span>
+</div>
+</sc-for>
+</div>
+<aside aria-labelledby="team-t" style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><h3 id="team-t" style="margin: 0; font-size: 15px; font-weight: 700">{{teamTitle}}</h3><a href="#" style="font-size: 13px; font-weight: 600">Abrir KPI</a></div>
+<sc-for list="{{team}}" as="m" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; border: 1px solid #e5e9f0">
+<span style="width: 40px; height: 40px; flex: 0 0 40px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: {{m.bg}}; color: {{m.ink}}">{{m.initials}}</span>
+<div style="flex: 1; min-width: 0">
+<div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-size: 13px">{{m.name}}</strong><span style="font-size: 13px; font-weight: 700; color: {{m.scoreInk}}">{{m.score}}</span></div>
+<div style="font-size: 12px; color: #64748b">{{m.role}} · {{m.goals}}</div>
+<div style="height: 6px; border-radius: 99px; background: #e2e8f0; margin-top: 6px; overflow: hidden"><div style="height: 100%; width: {{m.bar}}; background: {{m.scoreInk}}"></div></div>
+</div>
+</div>
+</sc-for>
+</aside>
+</div>
+</section>
+
+<section class="card" aria-labelledby="svc-t" style="padding: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px">
+<div><h2 id="svc-t" style="margin: 0; font-size: 17px; font-weight: 700">Servicio de las {{turnLabel}}</h2><div style="font-size: 13px; color: #64748b; margin-top: 2px">Las mismas mesas del salón, en lista.</div></div>
+<span style="font-size: 11px; color: #475569; border: 1px dashed #9fb3c8; border-radius: 999px; padding: 2px 8px">Reutiliza · tabla de la casa</span>
+</div>
+<div style="overflow-x: auto">
+<table class="svc" style="min-width: 720px">
+<thead><tr><th scope="col" style="width: 24%">Reserva</th><th scope="col" style="width: 10%">Personas</th><th scope="col" style="width: 16%">Estado</th><th scope="col" style="width: 16%">Huésped</th><th scope="col" style="width: 22%">Notas</th><th scope="col" style="width: 12%"><span style="position: absolute; left: -9999px">Acción</span></th></tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+<tr><th scope="row" style="text-align: left; padding: 12px; border-bottom: 1px solid #eef1f5; font-weight: 600">{{r.name}}</th><td>{{r.party}}</td><td><span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: {{r.chip}}; color: {{r.ink}}">{{r.statusLabel}}</span></td><td>{{r.unitLabel}}</td><td style="color: {{r.dietInk}}">{{r.dietLabel}}</td><td><button type="button" class="act" onClick="{{r.pick}}" style="background: #fff; color: #0f5e57; border: 1px solid #bfe3da; padding: 6px 12px; min-height: 36px">Ver en el salón</button></td></tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2220}}'>
+const TURNS = ['13:30', '14:30', '19:30', '20:30', '21:30'];
+const CAP = 40;
+const R = [
+  ['r1',0,'Familia Ortega',6,'seated','Cabaña 3',''],['r2',0,'Lucía Méndez',2,'seated','',''],['r3',0,'Grupo Ríos',4,'seated','Cabaña 7','Sin gluten'],['r4',0,'Tomás Vidal',2,'seated','',''],
+  ['r5',1,'Andrea Solís',3,'seated','Cabaña 1',''],['r6',1,'Familia Núñez',5,'seated','','Alergia a mariscos'],['r7',1,'Pablo Herrera',2,'noshow','',''],['r8',1,'Marta Gil',4,'seated','Cabaña 5',''],
+  ['r9',2,'Elena Castro',2,'seated','Cabaña 2',''],['r10',2,'Grupo Luna',8,'seated','','Vegetariano ×3'],['r11',2,'Diego Paz',2,'confirmed','',''],['r12',2,'Sara Molina',4,'seated','Cabaña 6','Alergia a frutos secos'],
+  ['r14',3,'Familia Campos',6,'confirmed','Cabaña 8','Sin lactosa'],['r15',3,'Carla Ibáñez',2,'confirmed','',''],['r16',3,'Javier León',4,'pending','',''],['r17',3,'Noelia Ruiz',2,'confirmed','Cabaña 4',''],['r18',3,'Grupo Sol',7,'confirmed','',''],['r19',3,'Hugo Prieto',3,'pending','Cabaña 9','Alergia a frutos secos'],['r20',3,'Rosa Vega',4,'confirmed','',''],['r21',3,'Álvaro Cano',2,'confirmed','',''],['r22',3,'Inés Duarte',4,'confirmed','Cabaña 10',''],
+  ['r23',4,'Bruno Sanz',2,'confirmed','',''],['r24',4,'Lía Fuentes',4,'pending','Cabaña 2',''],['r25',4,'Mateo Guerra',2,'confirmed','','Sin gluten']
+];
+const ST = {
+  confirmed: { label: 'Confirmada', fill: '#d6e6fb', stroke: '#3d74b8', ink: '#1e4f8f', chip: '#dbeafe' },
+  seated: { label: 'Sentada', fill: '#bfe8dc', stroke: '#1f8a78', ink: '#0f5e57', chip: '#d5f2ea' },
+  pending: { label: 'Por confirmar', fill: '#fbe7b0', stroke: '#b7791f', ink: '#7a4d00', chip: '#fdf0c4' },
+  noshow: { label: 'No llegó', fill: '#f7d4d4', stroke: '#c0504d', ink: '#9b2c2c', chip: '#fde2e2' }
+};
+const DISH = {
+  ceviche: { name: 'Ceviche de pescado', price: 240, tags: ['Sin gluten'] }, tacos: { name: 'Tacos de camarón', price: 260, tags: ['Mariscos'], shell: true },
+  pesca: { name: 'Pesca del día a la talla', price: 380, tags: ['Sin gluten'] }, risotto: { name: 'Risotto de hongos', price: 290, tags: ['Vegetariano'] },
+  quinoa: { name: 'Ensalada de quinoa', price: 210, tags: ['Vegana', 'Sin gluten'] }, pulpo: { name: 'Pulpo a las brasas', price: 420, tags: ['Mariscos'], shell: true },
+  arrachera: { name: 'Arrachera', price: 410, tags: ['Sin gluten'] }, pay: { name: 'Pay de limón', price: 120, tags: [] },
+  brownie: { name: 'Brownie con nuez', price: 130, tags: ['Lleva nuez'], nuts: true }, agua: { name: 'Agua fresca', price: 60, tags: ['Vegana'] }
+};
+const S = 'served', K = 'kitchen';
+const ORDERS = {
+  r1: [['pesca', S], ['tacos', S], ['arrachera', S], ['quinoa', S], ['ceviche', S], ['pay', S]], r2: [['ceviche', S], ['tacos', S]],
+  r3: [['pesca', S], ['arrachera', S], ['quinoa', S], ['ceviche', S]], r4: [['risotto', S], ['pay', S]],
+  r5: [['tacos', S], ['pesca', S], ['agua', S]], r6: [['arrachera', S], ['pesca', S], ['risotto', S], ['quinoa', S], ['pay', S]],
+  r8: [['pulpo', S], ['ceviche', S], ['arrachera', S], ['pay', S]], r9: [['ceviche', S], ['pesca', K]],
+  r10: [['risotto', S], ['quinoa', S], ['quinoa', S], ['pesca', K], ['arrachera', K], ['tacos', K], ['pulpo', K], ['agua', S]],
+  r12: [['pulpo', K], ['arrachera', K], ['risotto', S], ['brownie', K]]
+};
+const LINE = { served: { label: 'Servido', chip: '#d5f2ea', ink: '#0f5e57', chair: 'fill:#bfe8dc;stroke:#1f8a78;stroke-width:1.2' }, kitchen: { label: 'En cocina', chip: '#fdf0c4', ink: '#7a4d00', chair: 'fill:#fbe7b0;stroke:#b7791f;stroke-width:1.2' } };
+const ART = {
+  fish: [['e', 0, 0, 8, 4.5, 'fill:#f2c48d;stroke:#c98b4a;stroke-width:.8'], ['a', 'M7 0 L12 -4.5 L12 4.5 Z', 'fill:#f2c48d;stroke:#c98b4a;stroke-width:.8'], ['c', -4, -1, 1, 'fill:#334155'], ['c', -5, 6.5, 2.6, 'fill:#f6e27a;stroke:#d6b740;stroke-width:.6']],
+  taco: [['a', 'M-10 4 A10 10 0 0 1 10 4 Z', 'fill:#f3d38b;stroke:#c99a3d;stroke-width:.9'], ['c', -4.5, 0.5, 2.2, 'fill:#f08a6c'], ['c', 0, -2.5, 2.2, 'fill:#7bbf6a'], ['c', 4.5, 0.5, 2.2, 'fill:#f08a6c']],
+  bowl: [['c', 0, 0, 9.5, 'fill:#fff4e3;stroke:#e9b97a;stroke-width:.9'], ['c', -3.5, -2, 2.4, 'fill:#fde7c7;stroke:#e9c79a;stroke-width:.5'], ['c', 3, -3, 2.2, 'fill:#fde7c7;stroke:#e9c79a;stroke-width:.5'], ['c', 2, 3.5, 2, 'fill:#c86b9a'], ['c', -3, 4, 1.6, 'fill:#7bbf6a'], ['c', 5, 1, 1.4, 'fill:#7bbf6a']],
+  risotto: [['c', 0, 0, 9.5, 'fill:#f5e6b8;stroke:#d8bf7a;stroke-width:.9'], ['e', -3, -2, 2.6, 1.6, 'fill:#a0794f'], ['e', 3.5, 1, 2.6, 1.6, 'fill:#a0794f'], ['e', -1, 4.5, 2.2, 1.4, 'fill:#a0794f'], ['c', 2, -4.5, 1.4, 'fill:#7bbf6a']],
+  salad: [['c', -3.5, -2.5, 4.5, 'fill:#9fd38a'], ['c', 3.5, -2, 4.2, 'fill:#7bbf6a'], ['c', 0, 3.5, 4.5, 'fill:#b7e0a3'], ['c', 4, 4, 2, 'fill:#f08a6c'], ['c', -4.5, 3.5, 1.8, 'fill:#f6e27a']],
+  octo: [['c', 0, -2, 5.5, 'fill:#c98bb9;stroke:#a8669a;stroke-width:.8'], ['a', 'M-7 3 q2 5 5 1 M-1 4 q1 5 4 2 M4 3 q3 4 5 0', 'fill:none;stroke:#a8669a;stroke-width:1.6;stroke-linecap:round'], ['c', -2, -3, .9, 'fill:#fff'], ['c', 2, -3, .9, 'fill:#fff']],
+  meat: [['q', -9, -5.5, 18, 11, 3, 'fill:#a0623c;stroke:#7a4526;stroke-width:.8'], ['a', 'M-6 -3 L-1 3 M-1 -3 L4 3 M4 -3 L8 1', 'fill:none;stroke:#5e3219;stroke-width:1.1;stroke-linecap:round'], ['c', 7, 6.5, 2.2, 'fill:#7bbf6a']],
+  slice: [['a', 'M-8 6 L8 6 L0 -8 Z', 'fill:#f6e27a;stroke:#d6b740;stroke-width:.9'], ['q', -8.5, 4.5, 17, 3, 1.5, 'fill:#e3b56f'], ['c', 0, -2, 1.6, 'fill:#fff']],
+  brownie: [['q', -6.5, -6.5, 13, 13, 2.5, 'fill:#5b3a29;stroke:#3f281c;stroke-width:.8'], ['c', -2.5, -2, 1.6, 'fill:#d9b382'], ['c', 2.5, 1, 1.6, 'fill:#d9b382'], ['c', -1, 3.5, 1.3, 'fill:#d9b382']],
+  glass: [['q', -5, -8, 10, 16, 2.5, 'fill:#fde2ec;stroke:#e7a2bd;stroke-width:.9'], ['a', 'M2 -8 L5 -12', 'fill:none;stroke:#14786e;stroke-width:1.3;stroke-linecap:round'], ['c', -1.5, -2, 1.3, 'fill:#fff']]
+};
+const ART_OF = { ceviche: 'bowl', tacos: 'taco', pesca: 'fish', risotto: 'risotto', quinoa: 'salad', pulpo: 'octo', arrachera: 'meat', pay: 'slice', brownie: 'brownie', agua: 'glass' };
+const parts = (kind) => (ART[kind] || []).map((p) => p[0] === 'c' ? { c: true, x: p[1], y: p[2], r: p[3], st: p[4] } : p[0] === 'e' ? { e: true, x: p[1], y: p[2], rx: p[3], ry: p[4], st: p[5] } : p[0] === 'q' ? { q: true, x: p[1], y: p[2], w: p[3], h: p[4], rr: p[5], st: p[6] } : { a: true, d: p[1], st: p[2] });
+const FIRST = ['Lucía', 'Mateo', 'Valeria', 'Diego', 'Camila', 'Andrés', 'Sofía', 'Iker', 'Paula', 'Hugo', 'Elena', 'Bruno'];
+const AV = [['#dbeafe', '#1e4f8f'], ['#fde8d9', '#9a4a17'], ['#e9e3fb', '#5b3fa8'], ['#d5f2ea', '#0f5e57'], ['#fdf0c4', '#7a4d00'], ['#fde2ec', '#9d2a5a']];
+const initialsOf = (n) => n.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+const peso = (v) => '$' + v.toLocaleString('es-MX');
+const BIG = [[135, 125], [335, 125], [637, 365]];
+const SMALL = [[80, 240], [180, 240], [280, 240], [380, 240], [80, 350], [180, 350], [280, 350], [380, 350], [555, 160], [720, 160], [555, 262], [720, 262]];
+const WEEK = [['Vie 11', 142], ['Sáb 12', 188], ['Dom 13', 121], ['Lun 14', 64], ['Mar 15', 58], ['Mié 16', 77]];
+const pct = (a, b) => Math.round(b ? a * 100 / b : 0) + '%';
+const tone = (p) => p >= 80 ? ['#1f8a78', '#d5f2ea', '#0f5e57'] : p >= 50 ? ['#5b8fd1', '#dbeafe', '#1e4f8f'] : ['#e8a87c', '#fde8d9', '#9a4a17'];
+
+const KPI_ST = { ok: ['Cumplida', '#1f8a78', '#d5f2ea', '#0f5e57'], risk: ['En riesgo', '#d69e2e', '#fdf0c4', '#7a4d00'], off: ['Fuera de meta', '#e07a72', '#fde2e2', '#9b2c2c'] };
+const fmtK = (v, u) => u === '%' ? Math.round(v * 10) / 10 + ' %' : u === '$' ? '$' + Math.round(v).toLocaleString('es-MX') : u === 'min' ? v + ' min' : String(v);
+function kpi(title, unit, cap, actual, target) {
+  const key = cap ? (actual <= target ? 'ok' : actual <= target * 1.2 ? 'risk' : 'off') : (actual >= target ? 'ok' : actual >= target * .8 ? 'risk' : 'off');
+  const s = KPI_ST[key], fill = Math.max(.02, Math.min(1, actual / target));
+  return { title, value: fmtK(actual, unit), goal: (cap ? 'Tope ' : 'Meta ') + fmtK(target, unit), status: s[0], color: s[1], chip: s[2], ink: s[3], dash: (fill * 301.6).toFixed(1) + ' 301.6', ok: key === 'ok' };
+}
+function member(name, role, goals, done, score) {
+  const t = score >= 95 ? ['#d5f2ea', '#0f5e57', '#1f8a78'] : score >= 80 ? ['#fdf0c4', '#7a4d00', '#d69e2e'] : ['#fde2e2', '#9b2c2c', '#e07a72'];
+  return { name, role, initials: name.split(' ').map((w) => w[0]).join('').slice(0, 2), goals: done + ' de ' + goals + ' metas', score: score + ' %', bar: Math.min(100, score) + '%', bg: t[0], ink: t[1], scoreInk: t[2] };
+}
+function kpiBlock(self, list) {
+  const period = self.state.period || 'today';
+  const kpis = list.map((k) => kpi(k[0], k[1], k[2], period === 'today' ? k[3] : k[4], k[5]));
+  return {
+    kpis, kpiSummary: kpis.filter((k) => k.ok).length + ' de ' + kpis.length + ' en meta ' + (period === 'today' ? 'hoy.' : 'este mes.'),
+    periods: [['today', 'Hoy'], ['month', 'Este mes']].map(([key, label]) => ({ label, pressed: period === key ? 'true' : 'false', bg: period === key ? '#fff' : 'transparent', ink: period === key ? '#0f5e57' : '#475569', pick: () => self.setState({ period: key }) }))
+  };
+}
+
+class Component extends DCLogic {
+  state = { turn: 2, sel: 'r12', ov: {}, period: 'today', served: {}, seat: 3, told: {} };
+
+  diners(r) {
+    const words = r.name.split(' '), surname = words[words.length - 1];
+    const seed = [...r.name].reduce((a, ch) => a + ch.charCodeAt(0), 0);
+    const group = words[0] === 'Familia' || words[0] === 'Grupo';
+    return Array.from({ length: r.party }, (_, k) => {
+      const name = k === 0 && !group ? r.name : FIRST[(seed + k * 5) % FIRST.length] + ' ' + surname;
+      const av = AV[(seed + k) % AV.length];
+      return { name, initials: initialsOf(name), bg: av[0], ink: av[1], holder: k === 0 };
+    });
+  }
+
+  clashOf(r, l) {
+    const dz = (r.diet || '').toLowerCase();
+    return !!l && ((l.nuts && dz.includes('frutos secos')) || (l.shell && dz.includes('mariscos')));
+  }
+
+  tableView(r) {
+    if (!r) return { tv: { seats: [], h: 240 }, sc: { has: false } };
+    const n = r.party, seated = r.status === 'seated', lines = this.linesOf(r), people = this.diners(r);
+    const round = n <= 4, cy = round ? 126 : 124, pos = [];
+    if (round) {
+      const a0 = n === 2 ? 180 : -90;
+      for (let k = 0; k < n; k++) { const a = (a0 + 360 * k / n) * Math.PI / 180; pos.push({ ax: 150 + 100 * Math.cos(a), ay: cy + 100 * Math.sin(a), px: 150 + 36 * Math.cos(a), py: cy + 36 * Math.sin(a) }); }
+    } else {
+      const top = Math.ceil(n / 2);
+      for (let k = 0; k < top; k++) { const x = 40 + 220 * (k + .5) / top; pos.push({ ax: x, ay: cy - 42 - 27, px: x, py: cy - 42 + 21 }); }
+      for (let k = 0; k < n - top; k++) { const x = 40 + 220 * (k + .5) / (n - top); pos.push({ ax: x, ay: cy + 42 + 27, px: x, py: cy + 42 - 21 }); }
+    }
+    const seatIdx = Math.min(this.state.seat, n - 1);
+    const seats = pos.map((p, k) => {
+      const l = lines[k], who = people[k], sel = k === seatIdx, clash = this.clashOf(r, l), told = !!(l && this.state.told[l.id]);
+      const ring = l ? (l.state === 'served' ? 'stroke:#1f8a78;stroke-width:2.2' : 'stroke:#b7791f;stroke-width:2;stroke-dasharray:4 3') : 'stroke:#d5dbe3;stroke-width:1.2;stroke-dasharray:3 3';
+      return {
+        ...p, initials: seated ? who.initials : '?', tf: 'translate(' + p.px + ' ' + p.py + ')', parts: l ? parts(ART_OF[l.key]) : [],
+        plateSt: 'fill:#fff;' + (clash && !told ? 'stroke:#c2410c;stroke-width:2.4' : ring), dishOp: 'opacity:' + (l && l.state === 'kitchen' ? .45 : 1),
+        wait: !!l && l.state === 'kitchen', bx: p.px + 13, by: p.py - 13, clock: 'M' + (p.px + 13) + ' ' + (p.py - 16) + ' V' + (p.py - 13) + ' H' + (p.px + 15.5),
+        avSt: seated ? 'fill:' + who.bg + ';stroke:' + (sel ? '#14786e' : '#fff') + ';stroke-width:' + (sel ? 3 : 2) : 'fill:#f8fafc;stroke:' + (sel ? '#14786e' : '#94a3b8') + ';stroke-width:' + (sel ? 2.5 : 1.5) + ';stroke-dasharray:' + (sel ? 'none' : '3 3'),
+        avText: 'font-size:12px;font-weight:700;text-anchor:middle;fill:' + (seated ? who.ink : '#94a3b8'), ty: p.ay + 4,
+        clash, cx: p.ax + 13, cy: p.ay - 13, cty: p.ay - 9.5, clashMark: told ? '✓' : '!', clashSt: told ? 'fill:#14786e;stroke:#fff;stroke-width:1.5' : 'fill:#c2410c;stroke:#fff;stroke-width:1.5',
+        pick: () => this.setState({ seat: k })
+      };
+    });
+    const l = lines[seatIdx], who = people[seatIdx], clash = this.clashOf(r, l), told = !!(l && this.state.told[l.id]);
+    const sc = {
+      has: true, name: seated ? who.name : 'Comensal ' + (seatIdx + 1), initials: seated ? who.initials : '?', bg: seated ? who.bg : '#eef2f6', ink: seated ? who.ink : '#64748b',
+      seatLabel: 'Silla ' + (seatIdx + 1) + (who.holder ? ' · titular' : ''), border: clash && !told ? '#f5b48f' : '#e5e9f0',
+      hasDish: !!l, noDish: !l, emptyText: seated ? 'Ya está sentado y aún no pide.' : 'Aún no llega: la comanda empieza al sentar la mesa.'
+    };
+    if (l) Object.assign(sc, {
+      dish: l.name, parts: parts(ART_OF[l.key]), price: peso(l.price), tags: l.tags.length ? l.tags.join(' · ') : 'Sin etiquetas de dieta', tagInk: clash ? '#c2410c' : '#64748b',
+      stateLabel: LINE[l.state].label, chip: LINE[l.state].chip, stInk: LINE[l.state].ink,
+      hasNote: clash, note: told ? 'Cocina avisada: cambiar el platillo o confirmar con el comensal.' : 'Choca con «' + r.diet + '» de la reserva.', noteInk: told ? '#0f5e57' : '#c2410c',
+      canAct: l.state === 'kitchen' && !(clash && told),
+      actLabel: clash ? 'Avisar a cocina' : 'Marcar servido', actBg: clash ? '#fdeee6' : '#14786e', actInk: clash ? '#9a3412' : '#fff', actLine: clash ? '#f5b48f' : '#14786e',
+      act: clash ? () => this.setState({ told: { ...this.state.told, [l.id]: true } }) : () => this.setState({ served: { ...this.state.served, [l.id]: true } })
+    });
+    return {
+      tv: { seats, round, rect: !round, cy, h: round ? 252 : 248, ty: cy - 42, ly: cy + 4, label: seated ? (lines.length ? lines.filter((x) => x.state === 'served').length + ' de ' + lines.length + ' servidos' : 'Sin comanda') : ST[r.status].label,
+        aria: 'Mesa de ' + r.name + ', ' + n + ' personas: ' + seats.map((x, k) => (seated ? people[k].name : 'comensal ' + (k + 1)) + (lines[k] ? ', ' + lines[k].name + ' ' + LINE[lines[k].state].label.toLowerCase() : '')).join('; ') },
+      sc
+    };
+  }
+
+  linesOf(r) {
+    if (!r || r.status !== 'seated') return [];
+    return (ORDERS[r.id] || []).map(([key, state], i) => ({ ...DISH[key], key, seat: i + 1, state: this.state.served[r.id + '-' + i] ? 'served' : state, id: r.id + '-' + i }));
+  }
+
+  shape(party, kind, i) {
+    const n = party || (kind === 'L' ? 6 : i % 2 ? 4 : 2);
+    if (n >= 5) {
+      const top = Math.ceil(n / 2), chairs = [];
+      for (let k = 0; k < top; k++) chairs.push({ x: -48 + 96 * (k + .5) / top - 6, y: -40 });
+      for (let k = 0; k < n - top; k++) chairs.push({ x: -48 + 96 * (k + .5) / (n - top) - 6, y: 28 });
+      return { n, x: -48, y: -22, w: 96, h: 44, r: 10, chairs, ly: 56 };
+    }
+    if (n >= 3) {
+      const all = [{ x: -6, y: -40 }, { x: -6, y: 28 }, { x: -40, y: -6 }, { x: 28, y: -6 }];
+      return { n, x: -22, y: -22, w: 44, h: 44, r: 9, chairs: all.slice(0, n), ly: 56 };
+    }
+    return { n, x: -20, y: -20, w: 40, h: 40, r: 20, chairs: [{ x: -38, y: -6 }, { x: 26, y: -6 }].slice(0, Math.max(n, 2)), ly: 36 };
+  }
+
+  table(r, pos, kind, i, selId) {
+    const s = this.shape(r && r.party, kind, i);
+    const st = r ? ST[r.status] : null;
+    const selected = !!r && r.id === selId;
+    const lines = this.linesOf(r);
+    return {
+      tf: 'translate(' + pos[0] + ' ' + pos[1] + ')', ...s,
+      chairs: s.chairs.map((c, k) => ({ ...c, st: lines[k] ? LINE[lines[k].state].chair : st ? 'fill:#fff;stroke:' + st.stroke + ';stroke-width:1.2' : 'fill:#f8fafc;stroke:#cbd5e1;stroke-width:1' })),
+      hx: s.x - 22, hy: s.y - 24, hw: s.w + 44, hh: s.h + 48, hr: 16, selected,
+      style: st ? 'fill:' + st.fill + ';stroke:' + st.stroke + ';stroke-width:' + (selected ? 2.5 : 1.5) : 'fill:#fff;stroke:#b8c2d0;stroke-width:1.2;stroke-dasharray:4 3',
+      chairStyle: st ? 'fill:#fff;stroke:' + st.stroke + ';stroke-width:1.2' : 'fill:#f8fafc;stroke:#cbd5e1;stroke-width:1',
+      numStyle: 'font-size:' + (r ? 15 : 11) + 'px;font-weight:700;text-anchor:middle;fill:' + (st ? st.ink : '#94a3b8'),
+      num: r ? r.party : 'libre', label: r ? r.name.split(' ').slice(-1)[0] : '',
+      house: !!(r && r.unit), diet: !!(r && r.diet), mx: s.x + s.w - 2, dx: s.x + s.w - (r && r.unit ? 18 : 2), my: s.y + 2,
+      pick: r ? () => this.setState({ sel: r.id, seat: 0 }) : () => {}
+    };
+  }
+
+  setStatus(status) {
+    const sel = this.current && this.current.id;
+    if (sel) this.setState({ ov: { ...this.state.ov, [sel]: status } });
+  }
+
+  renderVals() {
+    const { turn, sel, ov } = this.state;
+    const all = R.map((r) => ({ id: r[0], turn: r[1], name: r[2], party: r[3], status: ov[r[0]] || r[4], unit: r[5], diet: r[6] }));
+    const live = all.filter((r) => r.status !== 'noshow');
+    const covers = live.reduce((a, r) => a + r.party, 0);
+    const capDay = CAP * TURNS.length;
+    const inT = all.filter((r) => r.turn === turn);
+    const current = inT.find((r) => r.id === sel) || inT[0];
+    this.current = current;
+    const big = inT.filter((r) => r.party >= 5), small = inT.filter((r) => r.party < 5);
+    const tables = [...BIG.map((p, i) => this.table(big[i], p, 'L', i, current && current.id)), ...SMALL.map((p, i) => this.table(small[i], p, 'S', i, current && current.id))];
+    const turnCovers = inT.filter((r) => r.status !== 'noshow').reduce((a, r) => a + r.party, 0);
+    const tp = turnCovers * 100 / CAP;
+    const byTurn = TURNS.map((_, i) => live.filter((r) => r.turn === i).reduce((a, r) => a + r.party, 0));
+    const order = (r) => {
+      const lines = this.linesOf(r), total = lines.reduce((a, l) => a + l.price, 0), kitchen = lines.filter((l) => l.state === 'kitchen').length;
+      const diet = (r.diet || '').toLowerCase();
+      const bad = lines.filter((l) => !this.state.told[l.id] && ((l.nuts && diet.includes('frutos secos')) || (l.shell && diet.includes('mariscos'))));
+      return {
+        lines: lines.map((l) => ({ ...l, price: peso(l.price), tags: l.tags.length ? l.tags.join(' · ') : 'Sin etiquetas de dieta', tagInk: (l.nuts && diet.includes('frutos secos')) || (l.shell && diet.includes('mariscos')) ? '#c2410c' : '#64748b', stateLabel: LINE[l.state].label, chip: LINE[l.state].chip, ink: LINE[l.state].ink, border: bad.includes(l) ? '#f5b48f' : '#e5e9f0' })),
+        hasOrder: lines.length > 0, noOrder: lines.length === 0, hasKitchen: kitchen > 0,
+        orderSummary: lines.length ? lines.length + ' platillos · ' + kitchen + ' en cocina' : '',
+        total: peso(total), billing: r.unit ? 'Cargo al folio · ' + r.unit : 'Se cobra en la mesa',
+        conflict: bad.length > 0, conflictText: bad.map((l) => 'Silla ' + l.seat + ': ' + l.name).join(', ') + ' choca con «' + r.diet + '». Avisar a cocina antes de servir.',
+        noOrderText: r.status === 'seated' ? 'Ya están sentados y aún no piden.' : 'La comanda empieza cuando la mesa se sienta.'
+      };
+    };
+    const decorate = (r) => ({ ...r, statusLabel: ST[r.status].label, chip: ST[r.status].chip, ink: ST[r.status].ink, unitLabel: r.unit ? 'Hospedado · ' + r.unit : 'Externo', dietLabel: r.diet || 'Sin notas', dietInk: r.diet ? '#c2410c' : '#64748b', pick: () => this.setState({ sel: r.id }) });
+    const count = (s) => all.filter((r) => r.status === s).length;
+    const later = all.filter((r) => r.turn >= 2);
+    const pendingLater = later.filter((r) => r.status === 'pending').length;
+    const dietToday = all.filter((r) => r.diet && r.status !== 'noshow').length;
+    const peak = byTurn.indexOf(Math.max(...byTurn));
+    const inHouse = live.filter((r) => r.unit).reduce((a, r) => a + r.party, 0);
+    const confirmedPct = live.length ? live.filter((r) => r.status === 'confirmed' || r.status === 'seated').length * 100 / live.length : 0;
+    const kb = kpiBlock(this, [
+      ['Ocupación del restaurante', '%', false, covers * 100 / capDay, 54, 60],
+      ['Mesas confirmadas antes del turno', '%', false, confirmedPct, 88, 90],
+      ['No-shows', '%', true, count('noshow') * 100 / all.length, 3.2, 5],
+      ['Cubiertos de huéspedes hospedados', '%', false, covers ? inHouse * 100 / covers : 0, 58, 50],
+      ['Alergias avisadas a cocina', '%', false, 100, 97, 100]
+    ]);
+    return {
+      ...kb, kpiTitle: 'KPI del restaurante', kpiNew: true, teamTitle: 'Equipo del restaurante',
+      team: [member('Ana Beltrán', 'Capitana de meseros', 3, 2, 92), member('Marco Díaz', 'Host', 2, 1, 81), member('Luis Ferrer', 'Mesero', 2, 0, 64)],
+      covers, capDay, cap: CAP, dayPct: pct(covers, capDay),
+      turnBars: byTurn.map((c, i) => ({ covers: c, label: TURNS[i], h: Math.max(6, c * 100 / CAP) + '%', bg: i === turn ? '#1f8a78' : 'rgba(31,138,120,.28)', ink: i === turn ? '#0f5e57' : '#64748b', weight: i === turn ? 700 : 500 })),
+      turnAria: byTurn.map((c, i) => TURNS[i] + ': ' + c + ' cubiertos').join(', '),
+      tiles: [
+        { label: 'Mesas reservadas', value: all.length, hint: 'en 5 turnos', dot: '#5b8fd1' },
+        { label: 'Sentadas', value: count('seated'), hint: 'servidas o en curso', dot: '#1f8a78' },
+        { label: 'Por confirmar', value: count('pending'), hint: 'llamar antes del turno', dot: '#d69e2e' },
+        { label: 'No llegaron', value: count('noshow'), hint: 'liberan su lugar', dot: '#c0504d' },
+        { label: 'Hospedados', value: pct(inHouse, covers), hint: 'de los cubiertos', dot: '#14786e' },
+        { label: 'Alergias o dieta', value: dietToday, hint: 'avisar a cocina', dot: '#c2410c' }
+      ],
+      turns: TURNS.map((t, i) => ({ label: t, pressed: i === turn ? 'true' : 'false', bg: i === turn ? '#fff' : 'transparent', ink: i === turn ? '#0f5e57' : '#475569', pick: () => this.setState({ turn: i, sel: null }) })),
+      turnLabel: TURNS[turn], tables,
+      floorAria: 'Salón del turno de las ' + TURNS[turn] + ': ' + inT.map((r) => r.name + ', ' + r.party + ' personas, ' + ST[r.status].label).join('; '),
+      legend: [
+        { label: 'Confirmada', fill: ST.confirmed.fill, stroke: ST.confirmed.stroke, line: 'solid', r: '4px' },
+        { label: 'Sentada', fill: ST.seated.fill, stroke: ST.seated.stroke, line: 'solid', r: '4px' },
+        { label: 'Por confirmar', fill: ST.pending.fill, stroke: ST.pending.stroke, line: 'solid', r: '4px' },
+        { label: 'No llegó', fill: ST.noshow.fill, stroke: ST.noshow.stroke, line: 'solid', r: '4px' },
+        { label: 'Libre', fill: '#fff', stroke: '#b8c2d0', line: 'dashed', r: '4px' },
+        { label: 'Hospedado', fill: '#14786e', stroke: '#14786e', line: 'solid', r: '50%' },
+        { label: 'Alergia o dieta', fill: '#c2410c', stroke: '#c2410c', line: 'solid', r: '50%' },
+        { label: 'Silla servida', fill: '#bfe8dc', stroke: '#1f8a78', line: 'solid', r: '3px' },
+        { label: 'Silla en cocina', fill: '#fbe7b0', stroke: '#b7791f', line: 'solid', r: '3px' }
+      ],
+      turnCovers, turnPct: pct(turnCovers, CAP), meterInk: tp >= 90 ? '#b45309' : '#14786e',
+      hasSel: !!current, d: current ? { ...decorate(current), ...order(current) } : {},
+      ...this.tableView(current),
+      serve: () => { const extra = {}; const dz = (current.diet || '').toLowerCase(); this.linesOf(current).forEach((l) => { const clash = (l.nuts && dz.includes('frutos secos')) || (l.shell && dz.includes('mariscos')); if (l.state === 'kitchen' && !clash) extra[l.id] = true; }); this.setState({ served: { ...this.state.served, ...extra } }); },
+      seat: () => this.setStatus('seated'), confirm: () => this.setStatus('confirmed'), noshow: () => this.setStatus('noshow'),
+      alerts: [
+        { value: pendingLater, title: 'Mesas por confirmar para la cena', hint: 'Turnos de 19:30 a 21:30', bg: '#fdf6e3', bar: '#d69e2e', ink: '#7a4d00' },
+        { value: dietToday, title: 'Mesas con alergia o dieta', hint: 'Pasar la lista a cocina', bg: '#fdeee6', bar: '#c2410c', ink: '#9a3412' },
+        { value: pct(byTurn[peak], CAP), title: 'Turno más lleno: ' + TURNS[peak], hint: 'Quedan ' + Math.max(0, CAP - byTurn[peak]) + ' lugares', bg: '#eef5fd', bar: '#5b8fd1', ink: '#1e4f8f' }
+      ],
+      week: [['Hoy', covers], ...WEEK].map(([day, c], i) => { const p = Math.round(c * 100 / capDay); const t = tone(p); return { day, pct: p + '%', fill: t[0], track: t[1], ink: t[2], weight: i === 0 ? 700 : 500 }; }),
+      rows: inT.map(decorate)
+    };
+  }
+}
+</script>
+</body>
+</html>

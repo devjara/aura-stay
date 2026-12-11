@@ -1,4 +1,5 @@
 using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Features.Hospitality.Wristbands.Services;
 using AuraStay.Web.Features.Luggage.Storage.Models;
 using Microsoft.EntityFrameworkCore;
 using D = AuraStay.Web.Common.Domain;
@@ -393,6 +394,16 @@ public sealed class LuggageService
         if (clash is not null)
             return $"El tag {clash.Tag} ya está en uso por el folio {_takenTags[clash.Tag]}.";
 
+        var bookingCode = Clean(draft.BookingCode);
+
+        if (Clean(draft.WristbandId) is { } band && await StayWearingAsync(band, ct) is { } worn)
+        {
+            if (bookingCode is not null && !string.Equals(bookingCode, worn.Booking, StringComparison.OrdinalIgnoreCase))
+                return $"La pulsera {worn.Code} la lleva la reserva {worn.Booking}, no la {bookingCode}. Vincula el folio a esa reserva o usa otra pulsera.";
+
+            bookingCode = worn.Booking;
+        }
+
         var row = new E.LuggageTicket
         {
             Id = draft.Id,
@@ -422,7 +433,7 @@ public sealed class LuggageService
             ]
         };
 
-        if (Clean(draft.BookingCode) is { } code)
+        if (bookingCode is { } code)
         {
             row.BookingId = await _db.Bookings
                 .Where(b => b.BookingCode == code)
@@ -518,6 +529,34 @@ public sealed class LuggageService
         await RefreshPoolAsync(ct);
 
         return null;
+    }
+
+    /// <summary>
+    /// La pulsera del inventario que coincide con la lectura y la reserva que
+    /// la lleva puesta, o nada si no está puesta en ninguna estancia.
+    /// </summary>
+    private async Task<(string Code, string Booking)?> StayWearingAsync(string read, CancellationToken ct)
+    {
+        var propertyId = _tenant.PropertyId ?? Guid.Empty;
+
+        var bands = await _db.LuggageTags
+            .AsNoTracking()
+            .Where(t => t.PropertyId == propertyId && t.Kind == D.TagKind.Wristband)
+            .Select(t => new { t.Id, t.Code, t.Uid })
+            .ToListAsync(ct);
+
+        var band = bands.FirstOrDefault(t => WristbandRules.Matches(read, t.Code, t.Uid));
+
+        if (band is null)
+            return null;
+
+        var booking = await _db.WristbandAssignments
+            .AsNoTracking()
+            .Where(a => a.LuggageTagId == band.Id && a.ReturnedAtUtc == null)
+            .Select(a => a.Booking!.BookingCode)
+            .FirstOrDefaultAsync(ct);
+
+        return booking is null ? null : (band.Code, booking);
     }
 
     /// <summary>

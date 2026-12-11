@@ -12,9 +12,9 @@
             <span class="dash-access-hint">@(Access.ArrivalsToday == 0 ? "Hoy no llega nadie" : "por enviar antes de que lleguen")</span>
         </div>
         <div class="dash-access-tile" data-tone="info">
-            <span class="dash-access-label">Pulseras listas</span>
+            <span class="dash-access-label">Pulseras libres</span>
             <strong class="dash-access-figure">@Access.WristbandsReady</strong>
-            <span class="dash-access-hint">en buen estado en el inventario</span>
+            <span class="dash-access-hint">@(Access.UsesWristbands ? $"{Access.WristbandsWorn} puestas ahora" : "Sin pulseras en el inventario")</span>
         </div>
     </div>
 

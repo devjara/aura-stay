@@ -36,6 +36,9 @@ public sealed record ReusableTagRow
     public string Material { get; set; } = "Acrílico / 3D";
     public ReusableTagStatus Status { get; set; }
     public string? AssignmentCode { get; set; }
+
+    /// <summary>La pulsera la lleva una estancia; si no, el código es de un folio de equipaje.</summary>
+    public bool AssignedToStay { get; set; }
     public string? GuestName { get; set; }
     public int UseCycles { get; set; }
     public DateTime? LastScannedAtUtc { get; set; }
