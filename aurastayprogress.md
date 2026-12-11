@@ -9056,3 +9056,38 @@ El detalle de mesa solo ganó el enlace «Dividir la cuenta o pagar por partes»
 2. Después, la migración `RestaurantTableOrders`, los servicios y sus pruebas, en `feature/dashboard-table-orders`. La rama sale de `feature/dashboard-wristbands` porque su migración va después de `WristbandAssignments`; se rebasa sobre `develop` cuando se fusione el #10.
 3. `DoorStyle` en `UnitCategories` (pregunta 1).
 4. Siguen los del 85.5: fusionar el #10, probar en dev, escaneo físico e impresión térmica. Nada a `uat`.
+
+## 87. Fase 4: migración `RestaurantTableOrders` · Claude · 11 de diciembre de 2026
+
+### 87.1 Maqueta aprobada
+
+El usuario aprobó los tableros Servicio, Cuentas y Propinas sin cambios.
+
+### 87.2 La migración
+
+- **Tablas nuevas en `restaurant`:**
+  - `TableOrderLines`: la comanda por silla;
+  - `TableChecks`: varias cuentas por mesa;
+  - `ReservationDietFlags`: las alergias por silla;
+  - `TipPayouts` y `TipPayoutShares`: el reparto del encargado, ligado a una salida de caja.
+- **`core.Payments`:** `BookingId` pasa a opcional y entra `TableCheckId`. `CK_Payments_Owner` exige exactamente uno de los dos. Si un cobro del restaurante llevara también la reserva, `SyncPaidAmountAsync` lo sumaría al pago de la estancia.
+- **`PaymentType.Tip`:** la propina va aparte del consumo. La caja la cuenta y el corte la ve. El panel de inicio y Reportes la dejan fuera, porque no es ingreso.
+- **Desvíos de la propuesta**, que pide la maqueta:
+  - el estado `pending` («Por mandar»);
+  - `SentAtUtc`;
+  - `Code` en la cuenta.
+
+  Están en `docs/technical/modules/table-service.md`.
+- **Documentación:** `staydatabase.md` al día (tablas, relaciones y enums).
+
+**Pruebas:** 1765/1765, 0 advertencias. Las nuevas están en `TableOrderSchemaSqlTests`. Se ajustó `PaymentMovementTests` por el quinto concepto.
+
+### 87.3 Pendientes
+
+1. **Servicios sobre las tablas, con sus pruebas:**
+   - comanda: sentar, sentar sin reserva, agregar, mandar a cocina y servir;
+   - el choque de alergias (`DietClash`);
+   - cuentas: las cuatro formas de pagar y el cobro con propina;
+   - el reparto de propinas.
+2. **Pantallas:** Servicio, Cuentas y Propinas contra la maqueta, y la comanda en el detalle de mesa del panel.
+3. `DoorStyle` en `UnitCategories`. Siguen los del 85.5. Nada a `uat`.

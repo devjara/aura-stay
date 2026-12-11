@@ -44,7 +44,32 @@ public static class EnumMaps
         (Domain.PaymentType.Deposit, "deposit"),
         (Domain.PaymentType.Full, "full"),
         (Domain.PaymentType.Balance, "balance"),
-        (Domain.PaymentType.Refund, "refund"));
+        (Domain.PaymentType.Refund, "refund"),
+        (Domain.PaymentType.Tip, "tip"));
+
+    public static readonly ValueConverter<TableLineState, string> TableLineState = For(
+        (Domain.TableLineState.Pending, "pending"),
+        (Domain.TableLineState.InKitchen, "in_kitchen"),
+        (Domain.TableLineState.Served, "served"),
+        (Domain.TableLineState.Cancelled, "cancelled"));
+
+    public static readonly ValueConverter<TableCheckBilling, string> TableCheckBilling = For(
+        (Domain.TableCheckBilling.Room, "room"),
+        (Domain.TableCheckBilling.Pos, "pos"),
+        (Domain.TableCheckBilling.Cash, "cash"));
+
+    public static readonly ValueConverter<DietFlag, string> DietFlag = For(
+        (Domain.DietFlag.Nuts, "nuts"),
+        (Domain.DietFlag.Shellfish, "shellfish"),
+        (Domain.DietFlag.Gluten, "gluten"),
+        (Domain.DietFlag.Lactose, "lactose"),
+        (Domain.DietFlag.Vegetarian, "vegetarian"),
+        (Domain.DietFlag.Vegan, "vegan"));
+
+    public static readonly ValueConverter<TipPayoutMethod, string> TipPayoutMethod = For(
+        (Domain.TipPayoutMethod.Equal, "equal"),
+        (Domain.TipPayoutMethod.ByChecks, "by_checks"),
+        (Domain.TipPayoutMethod.Manual, "manual"));
 
     public static readonly ValueConverter<PaymentStatus, string> PaymentStatus = For(
         (Domain.PaymentStatus.Pending, "pending"),

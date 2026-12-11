@@ -531,7 +531,15 @@ public class Payment
     /// <summary>Acelera los cortes de caja por propiedad.</summary>
     public Guid PropertyId { get; set; }
 
-    public Guid BookingId { get; set; }
+    /// <summary>
+    /// La estancia del folio. <c>null</c> en un cobro del restaurante a un
+    /// comensal externo, que lleva <see cref="TableCheckId"/>.
+    /// </summary>
+    public Guid? BookingId { get; set; }
+
+    /// <summary>La cuenta de mesa que paga, si el cobro es del restaurante.</summary>
+    public Guid? TableCheckId { get; set; }
+
     public PaymentProvider Provider { get; set; }
 
     /// <summary>Id del evento del proveedor. Da idempotencia al webhook.</summary>

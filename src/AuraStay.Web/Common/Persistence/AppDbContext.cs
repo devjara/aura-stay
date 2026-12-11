@@ -70,6 +70,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<Dish> Dishes => Set<Dish>();
     public DbSet<DishDietTag> DishDietTags => Set<DishDietTag>();
     public DbSet<RestaurantMenuDocument> RestaurantMenuDocuments => Set<RestaurantMenuDocument>();
+    public DbSet<TableOrderLine> TableOrderLines => Set<TableOrderLine>();
+    public DbSet<TableCheck> TableChecks => Set<TableCheck>();
+    public DbSet<ReservationDietFlag> ReservationDietFlags => Set<ReservationDietFlag>();
+    public DbSet<TipPayout> TipPayouts => Set<TipPayout>();
+    public DbSet<TipPayoutShare> TipPayoutShares => Set<TipPayoutShare>();
 
     public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();
     public DbSet<Notification> Notifications => Set<Notification>();
@@ -188,6 +193,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
 
         b.Entity<ServiceOrder>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<ServiceOrderLine>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+
+        b.Entity<TableOrderLine>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<TableCheck>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<TipPayout>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<TipPayoutShare>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.Payout!.PropertyId == _tenant.PropertyId);
 
         b.Entity<StaffGoal>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<StaffGoalNote>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);

@@ -2002,7 +2002,7 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
 
-                    b.Property<Guid>("BookingId")
+                    b.Property<Guid?>("BookingId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("CashShiftId")
@@ -2053,6 +2053,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<Guid?>("TableCheckId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("BookingId");
@@ -2065,13 +2068,19 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasIndex("RefundsPaymentId")
                         .HasFilter("[RefundsPaymentId] IS NOT NULL");
 
+                    b.HasIndex("TableCheckId")
+                        .HasFilter("[TableCheckId] IS NOT NULL");
+
                     b.HasIndex("PropertyId", "PaidAtUtc");
 
                     b.HasIndex("Provider", "ProviderEventId")
                         .IsUnique()
                         .HasFilter("[ProviderEventId] IS NOT NULL");
 
-                    b.ToTable("Payments", "core");
+                    b.ToTable("Payments", "core", t =>
+                        {
+                            t.HasCheckConstraint("CK_Payments_Owner", "([BookingId] IS NOT NULL AND [TableCheckId] IS NULL) OR ([BookingId] IS NULL AND [TableCheckId] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Peripheral", b =>
@@ -2629,6 +2638,26 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("RefreshTokens", "auth");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ReservationDietFlag", b =>
+                {
+                    b.Property<Guid>("RestaurantReservationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Seat")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Flag")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("RestaurantReservationId", "Seat", "Flag");
+
+                    b.ToTable("ReservationDietFlags", "restaurant", t =>
+                        {
+                            t.HasCheckConstraint("CK_ReservationDietFlags_Seat", "[Seat] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ResortActivity", b =>
@@ -3593,6 +3622,256 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                             t.HasCheckConstraint("CK_SupplyMovements_Purchase", "([Payment] IS NULL AND [PurchaseUnitCost] IS NULL AND [PreviousUnitCost] IS NULL) OR ([Payment] IS NOT NULL AND [Type] = 'entry' AND [PurchaseUnitCost] >= 0 AND [PurchaseUnitCost] <= 1000000 AND ([Payment] <> 'courtesy' OR [PurchaseUnitCost] = 0))");
 
                             t.HasCheckConstraint("CK_SupplyMovements_Unit", "[UnitId] IS NULL OR ([Type] = 'exit' AND [Area] = 'units')");
+                        });
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.TableCheck", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Billing")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ChargeReference")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("ClosedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid?>("PaymentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RestaurantReservationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<decimal>("TipCard")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<decimal>("TipCash")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<Guid?>("TipPaymentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClosedByUserId");
+
+                    b.HasIndex("PaymentId");
+
+                    b.HasIndex("RestaurantReservationId");
+
+                    b.HasIndex("TipPaymentId");
+
+                    b.HasIndex("PropertyId", "ClosedAtUtc");
+
+                    b.HasIndex("PropertyId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("TableChecks", "restaurant", t =>
+                        {
+                            t.HasCheckConstraint("CK_TableChecks_Amounts", "[Total] >= 0 AND [TipCard] >= 0 AND [TipCash] >= 0");
+
+                            t.HasCheckConstraint("CK_TableChecks_CashTip", "[Billing] <> 'cash' OR [TipCard] = 0");
+
+                            t.HasCheckConstraint("CK_TableChecks_RoomTip", "[Billing] <> 'room' OR [TipCard] = 0");
+                        });
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.TableOrderLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("DishId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RestaurantReservationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Seat")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SentAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<DateTime?>("ServedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid?>("TableCheckId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("DishId");
+
+                    b.HasIndex("PropertyId");
+
+                    b.HasIndex("TableCheckId")
+                        .HasFilter("[TableCheckId] IS NOT NULL");
+
+                    b.HasIndex("RestaurantReservationId", "Seat");
+
+                    b.ToTable("TableOrderLines", "restaurant", t =>
+                        {
+                            t.HasCheckConstraint("CK_TableOrderLines_Price", "[UnitPrice] >= 0");
+
+                            t.HasCheckConstraint("CK_TableOrderLines_Quantity", "[Quantity] BETWEEN 1 AND 20");
+
+                            t.HasCheckConstraint("CK_TableOrderLines_Seat", "[Seat] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.TipPayout", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CashOutflowId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CommandId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RegisteredByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("ServiceDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CashOutflowId")
+                        .IsUnique();
+
+                    b.HasIndex("RegisteredByUserId");
+
+                    b.HasIndex("PropertyId", "CommandId")
+                        .IsUnique();
+
+                    b.HasIndex("PropertyId", "ServiceDate");
+
+                    b.ToTable("TipPayouts", "restaurant", t =>
+                        {
+                            t.HasCheckConstraint("CK_TipPayouts_Total", "[Total] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.TipPayoutShare", b =>
+                {
+                    b.Property<Guid>("TipPayoutId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("TipPayoutId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("TipPayoutShares", "restaurant", t =>
+                        {
+                            t.HasCheckConstraint("CK_TipPayoutShares_Amount", "[Amount] >= 0");
                         });
                 });
 
@@ -4702,8 +4981,7 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Booking", null)
                         .WithMany("Payments")
                         .HasForeignKey("BookingId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.CashShift", null)
                         .WithMany()
@@ -4724,6 +5002,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Payment", null)
                         .WithMany()
                         .HasForeignKey("RefundsPaymentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.TableCheck", null)
+                        .WithMany()
+                        .HasForeignKey("TableCheckId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -4835,6 +5118,15 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ReservationDietFlag", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.RestaurantReservation", null)
+                        .WithMany()
+                        .HasForeignKey("RestaurantReservationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.ResortActivity", b =>
@@ -5112,6 +5404,110 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Navigation("Unit");
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.TableCheck", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ClosedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.RestaurantReservation", "Reservation")
+                        .WithMany()
+                        .HasForeignKey("RestaurantReservationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("TipPaymentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Reservation");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.TableOrderLine", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Dish", null)
+                        .WithMany()
+                        .HasForeignKey("DishId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.RestaurantReservation", "Reservation")
+                        .WithMany()
+                        .HasForeignKey("RestaurantReservationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.TableCheck", "Check")
+                        .WithMany("Lines")
+                        .HasForeignKey("TableCheckId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Check");
+
+                    b.Navigation("Reservation");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.TipPayout", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.CashOutflow", null)
+                        .WithMany()
+                        .HasForeignKey("CashOutflowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("RegisteredByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.TipPayoutShare", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.TipPayout", "Payout")
+                        .WithMany("Shares")
+                        .HasForeignKey("TipPayoutId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Payout");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Unit", b =>
                 {
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
@@ -5374,6 +5770,16 @@ namespace AuraStay.Web.Common.Persistence.Migrations
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.SupplyCount", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.TableCheck", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.TipPayout", b =>
+                {
+                    b.Navigation("Shares");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Unit", b =>

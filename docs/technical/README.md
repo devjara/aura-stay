@@ -57,6 +57,7 @@ Cada uno tiene el mismo nombre que su [referencia funcional](../modules/README.m
 | Notificaciones | [notifications](modules/notifications.md) | [→](../modules/notifications.md) |
 | Restaurantes y cartas | [restaurant-menus](modules/restaurant-menus.md) | [→](../modules/restaurant-menus.md) |
 | Reservas de mesa | [table-bookings](modules/table-bookings.md) | [→](../modules/table-bookings.md) |
+| Servicio de mesa, cuentas y propinas | [table-service](modules/table-service.md) | — |
 | Catálogo de servicios | [service-catalog](modules/service-catalog.md) | [→](../modules/service-catalog.md) |
 | Atención al huésped | [guest-care](modules/guest-care.md) | [→](../modules/guest-care.md) |
 
