@@ -65,7 +65,7 @@ public sealed class ReceptionBoardServiceSqlTests(SqlTestDatabase database) : IA
         var sellable = states.Values.Count(s => s is not (DoorState.Maintenance or DoorState.Blocked));
         var occupancy = board.Kpis.Single(k => k.Key == "occupancy");
         Assert.Equal(Math.Round(3 * 100m / sellable, 1), occupancy.Actual);
-        Assert.Equal(["occupancy", "direct", "bookings", "upsell"], board.Kpis.Select(k => k.Key));
+        Assert.Equal(["occupancy", "direct", "bookings", "upsell"], board.Kpis.Select(k => k.Key).Take(4));
     }
 
     /// <summary>

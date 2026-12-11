@@ -206,6 +206,7 @@ builder.Services.AddScoped<ReportingService>();
 builder.Services.AddScoped<AuraStay.Web.Features.Dashboard.Services.DashboardService>();
 builder.Services.AddScoped<AuraStay.Web.Features.Dashboard.Services.ReceptionBoardService>();
 builder.Services.AddScoped<AuraStay.Web.Features.Dashboard.Services.RestaurantBoardService>();
+builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Wristbands.Services.WristbandService>();
 
 builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Bookings.Services.ActiveBookingsExport>();
 

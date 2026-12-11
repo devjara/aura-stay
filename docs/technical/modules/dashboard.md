@@ -308,6 +308,17 @@ El anillo usa la circunferencia de r = 48 (301,59) y nunca baja del 2 %, para qu
 
 Los avatares ocupan las posiciones de `DashboardArt.Slots` (seis como mucho). Cuando la estancia aún no llega, el borde es punteado. La bandeja con el número de pedidos se pinta ámbar si alguno sigue abierto.
 
+### Pulseras en la vista Reservas (fase 3, desde el 10 de diciembre de 2026)
+
+- `DoorStay.Wristbands` cuenta las pulseras puestas en cada estancia.
+- `DashboardDoorMap.UsesWristbands` decide si la puerta dice «puestas/personas» o «N pers.».
+- `DashboardAccess.WristbandsReady` ahora cuenta las **libres**: en buen estado, sin asignación abierta y sin folio de equipaje. `WristbandsWorn` cuenta las puestas.
+- En `ReceptionBoardService.GetAsync()` los accesos se calculan antes que las puertas, porque el mapa necesita saber si la propiedad usa pulseras.
+- El indicador `wristbands_on_arrival` es la parte de las llegadas de hoy, ya en casa, que tienen una pulsera por persona.
+- El detalle de la unidad enseña el panel de lectura solo si hay inventario.
+
+Lo demás está en [`wristbands.md`](wristbands.md).
+
 ### Vista Restaurante (fase 2, desde el 10 de diciembre de 2026)
 
 Se hizo con lo que ya guarda la base y sin migraciones: el salón por turno, el detalle de la mesa sin comanda, las alergias en texto y los indicadores calculados, sin área en metas.

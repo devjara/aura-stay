@@ -42,11 +42,15 @@ public sealed record DoorStay(
     DateOnly CheckIn,
     DateOnly CheckOut,
     decimal Balance,
-    bool PortalActive)
+    bool PortalActive,
+    int Wristbands = 0)
 {
     public int People => Adults + Children;
     public int Nights => CheckOut.DayNumber - CheckIn.DayNumber;
     public bool InHouse => Status == D.BookingStatus.CheckedIn;
+
+    /// <summary>Ya lleva una pulsera cada persona de la estancia.</summary>
+    public bool WristbandsComplete => Wristbands >= People;
 }
 
 /// <summary>Una puerta un día: su estado y, si la hay, la estancia.</summary>
@@ -56,7 +60,7 @@ public sealed record DoorDay(DateOnly Date, DoorState State, DoorStay? Stay);
 public sealed record DoorUnit(Guid Id, string Name, string Category, DoorStyle Style, IReadOnlyList<DoorDay> Days);
 
 /// <summary>Las puertas de la propiedad en los próximos días, empezando hoy.</summary>
-public sealed record DashboardDoorMap(DateOnly From, IReadOnlyList<DoorUnit> Units)
+public sealed record DashboardDoorMap(DateOnly From, IReadOnlyList<DoorUnit> Units, bool UsesWristbands = false)
 {
     public int Days => Units.Count == 0 ? 0 : Units[0].Days.Count;
 }
@@ -71,8 +75,13 @@ public sealed record DashboardAccess(
     int ArrivalsToday,
     int ArrivalsWithoutPortal,
     int WristbandsReady,
-    IReadOnlyList<DashboardReader> Readers)
+    IReadOnlyList<DashboardReader> Readers,
+    int WristbandsWorn = 0,
+    int WristbandStock = 0)
 {
+    /// <summary>La propiedad tiene pulseras en el inventario.</summary>
+    public bool UsesWristbands => WristbandStock > 0;
+
     public int ReadersDown => Readers.Count(r => r.Ok == false);
 }
 
@@ -140,4 +149,5 @@ public sealed record DashboardUnitToday(
     DateOnly Day,
     DoorState State,
     UnitStay? Stay,
-    IReadOnlyList<UnitLink> Others);
+    IReadOnlyList<UnitLink> Others,
+    bool UsesWristbands = false);

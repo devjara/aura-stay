@@ -8931,3 +8931,34 @@ El usuario aprobó el PR #8 y se fusionó a `develop`.
 - Revisar en dev, con sesión iniciada, las vistas Reservas y Restaurante.
 - Fase 3: pulseras por huésped (migración). Fase 4: comanda por silla y cuenta de mesa (migración). Fase 5: área Restaurante en metas.
 - A `uat` no se pasa nada: solo `develop`.
+
+## 84. Panel de inicio: pulseras por huésped (fase 3) · Claude · 10 de diciembre de 2026
+
+### 84.1 Fase 2 en develop
+
+El usuario aprobó el PR #9. Se fusionó a `develop` cuando terminó el CI.
+
+### 84.2 Fase 3
+
+- **Tabla `ops.WristbandAssignments`** (migración `WristbandAssignments`): qué pulsera lleva cada persona de una estancia. Una pulsera no puede estar en dos estancias a la vez (índice único filtrado). Libre o puesta se deriva, igual que los tags de equipaje.
+- **Llegada:** al registrar el Check-in, desde Reservas o Disponibilidad, sale el paso «Pulseras». El lector USB teclea el UID; también vale el código impreso. Se puede registrar la llegada aunque falten.
+- **Salida:** se marcan las que regresaron. Las que no, se cierran igual y el tag queda extraviado.
+- **Detalle de la reserva:** sección Pulseras para poner, ver y devolver.
+- **Dispositivos:** una pulsera puesta sale «En uso», lleva a la reserva y no se libera desde ahí.
+- **Panel, vista Reservas:**
+  - «puestas/personas» bajo cada puerta;
+  - «Pulseras libres» en Accesos;
+  - el indicador «Pulseras puestas al llegar» (`wristbands_on_arrival`, meta 100 %, ya en `StaffGoalCatalog`);
+  - la lectura desde el detalle de la unidad.
+- Si la propiedad no tiene pulseras en el inventario, nada de esto aparece y la llegada no cambia.
+
+**Decisión provisional:** una pulsera por persona, menores incluidos (pregunta abierta 4 de la propuesta). Si se decide «solo adultos», cambian `StayWristbands.Expected` y `DoorStay.WristbandsComplete`.
+
+**Pruebas:** 1760/1760, 0 advertencias. Las nuevas están en `WristbandRulesTests` y `WristbandServiceSqlTests`.
+
+**Pendiente:**
+
+- Revisar en dev el paso de pulseras con un lector real.
+- Guardaequipaje todavía deja poner en un folio una pulsera que lleva una estancia. Es anterior a esta fase.
+- Fase 4: comanda por silla y cuenta de mesa (migración). Fase 5: área Restaurante en metas.
+- A `uat` no se pasa nada: solo `develop`.

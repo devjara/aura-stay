@@ -41,6 +41,22 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
                 holders.TryAdd(wristband, (ticket.Code, ticket.GuestName));
         }
 
+        var worn = await db.WristbandAssignments
+            .AsNoTracking()
+            .Where(a => a.ReturnedAtUtc == null)
+            .Select(a => new
+            {
+                a.Tag!.Code,
+                a.Booking!.BookingCode,
+                First = a.Booking.Guest != null ? a.Booking.Guest.FirstName : "",
+                Last = a.Booking.Guest != null ? a.Booking.Guest.LastName : ""
+            })
+            .ToListAsync(ct);
+        var stays = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var stay in worn)
+            if (holders.TryAdd(stay.Code, (stay.BookingCode, $"{stay.First} {stay.Last}".Trim())))
+                stays.Add(stay.Code);
+
         var pieceUse = await db.LuggagePieces
             .AsNoTracking()
             .GroupBy(p => p.Tag)
@@ -78,6 +94,7 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
                         Material = t.Material,
                         Status = HardwareRules.StatusFor(t.Condition, held),
                         AssignmentCode = held ? holder.Code : null,
+                        AssignedToStay = held && stays.Contains(t.Code),
                         GuestName = held ? holder.Guest : null,
                         UseCycles = use.Uses,
                         LastScannedAtUtc = use.Uses > 0 ? Utc(use.Last) : null
@@ -220,7 +237,7 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
         {
             var holder = await HolderAsync(row.Code, ct);
             if (holder is not null && (row.Kind != kind || row.Code != clean.Code))
-                throw new InvalidOperationException($"El folio {holder} lo tiene ahora. Entrega el folio antes de cambiar su código o su tipo.");
+                throw new InvalidOperationException($"Lo tiene {holder}. Libéralo antes de cambiar su código o su tipo.");
         }
 
         row.Code = clean.Code;
@@ -266,7 +283,9 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
 
         throw holder is null
             ? new InvalidOperationException("Este tag no está asignado.")
-            : new InvalidOperationException($"El tag lo tiene el folio {holder}, que sigue en bodega. Se libera solo al entregarlo en Guardaequipaje.");
+            : holder.StartsWith("la reserva", StringComparison.Ordinal)
+                ? new InvalidOperationException($"La pulsera la lleva {holder}. Se libera al devolverla desde la reserva o al registrar la salida.")
+                : new InvalidOperationException($"El tag lo tiene {holder}, que sigue en bodega. Se libera solo al entregarlo en Guardaequipaje.");
     }
 
     public async Task ChangeTagStatusAsync(Guid id, ReusableTagStatus status, CancellationToken ct = default)
@@ -274,7 +293,7 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
         var row = await RequireTagAsync(id, ct);
 
         if (await HolderAsync(row.Code, ct) is { } holder)
-            throw new InvalidOperationException($"El folio {holder} lo tiene ahora. Entrégalo antes de cambiar el estado del tag.");
+            throw new InvalidOperationException($"Lo tiene {holder} ahora. Libéralo antes de cambiar el estado del tag.");
 
         row.Condition = HardwareRules.ConditionFor(status);
         await db.SaveChangesAsync(ct);
@@ -321,11 +340,21 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
     private Guid PropertyId => tenant.PropertyId ?? throw new InvalidOperationException("Selecciona una propiedad antes de registrar dispositivos.");
 
     /// <summary>El folio sin entregar que tiene este tag, o <c>null</c>.</summary>
-    private async Task<string?> HolderAsync(string code, CancellationToken ct) =>
-        await db.LuggageTickets
+    /// <summary>Quién tiene el tag ahora, ya escrito para un mensaje: «el folio X» o «la reserva X».</summary>
+    private async Task<string?> HolderAsync(string code, CancellationToken ct)
+    {
+        var ticket = await db.LuggageTickets
             .Where(t => t.DeliveredAtUtc == null && (t.WristbandId == code || t.Pieces.Any(p => p.Tag == code)))
             .Select(t => t.Code)
             .FirstOrDefaultAsync(ct);
+        if (ticket is not null) return $"el folio {ticket}";
+
+        var stay = await db.WristbandAssignments
+            .Where(a => a.ReturnedAtUtc == null && a.Tag!.Code == code)
+            .Select(a => a.Booking!.BookingCode)
+            .FirstOrDefaultAsync(ct);
+        return stay is null ? null : $"la reserva {stay}";
+    }
 
     private async Task<HardwareProbeResult> ProbeAsync(DeviceConnection connection, string ip, int port, bool reportedFailure, CancellationToken ct)
     {

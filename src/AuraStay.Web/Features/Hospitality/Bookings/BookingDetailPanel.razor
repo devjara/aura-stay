@@ -199,6 +199,16 @@
                 </div>
             </div>
 
+            @if (ShowWristbands && booking.Status is BookingStatus.Confirmed or BookingStatus.CheckedIn)
+            {
+                <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2">Pulseras</h6>
+                <div class="card custom-card shadow-none border mb-4">
+                    <div class="card-body">
+                        <AuraStay.Web.Features.Hospitality.Wristbands.WristbandPanel @key="booking.Id" BookingId="booking.Id" IdPrefix="booking-wristband" />
+                    </div>
+                </div>
+            }
+
             <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-2">Desglose</h6>
             <div class="card custom-card shadow-none border mb-4">
                 <div class="card-body">
@@ -372,6 +382,10 @@
 
     [Parameter]
     public EventCallback<(Booking Booking, BookingStatus Target)> OnTransition { get; set; }
+
+    /// <summary>La propiedad usa pulseras: se enseña la sección para ponerlas y devolverlas.</summary>
+    [Parameter]
+    public bool ShowWristbands { get; set; }
 
     [Parameter]
     public EventCallback<(Booking Booking, decimal Amount, PaymentMethod Method, string? Reference)> OnRegisterPayment { get; set; }

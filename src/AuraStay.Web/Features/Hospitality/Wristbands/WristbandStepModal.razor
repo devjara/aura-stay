@@ -1,0 +1,121 @@
+@using AuraStay.Web.Common.Ui.Dialogs
+@using AuraStay.Web.Features.Hospitality.Bookings.Models
+@using AuraStay.Web.Features.Hospitality.Wristbands.Models
+@using AuraStay.Web.Features.Hospitality.Wristbands.Services
+@inject WristbandService Wristbands
+
+@if (Booking is { } booking)
+{
+    <AppDialog Id="wristband-step" Title="@(CheckingOut ? "Registrar salida · pulseras" : "Registrar llegada · pulseras")" OnClose="CloseAsync">
+        <div class="modal-body" aria-busy="@(_submitting ? "true" : "false")">
+            <p class="mb-3">Reserva <strong>@booking.Code</strong> de @booking.GuestName.</p>
+
+            @if (!CheckingOut)
+            {
+                <WristbandPanel BookingId="booking.Id" IdPrefix="wristband-step" AutoFocus="true" OnChanged="s => _state = s" />
+                @if (_state is { Missing: > 0 } pending)
+                {
+                    <div class="form-text mt-2">Faltan @pending.Missing por poner. Se pueden poner después desde el detalle de la reserva o el panel de inicio.</div>
+                }
+            }
+            else if (_state is { } state)
+            {
+                <p class="fs-12 text-muted">Marca las pulseras que regresaron. Las que no, se cierran y quedan como extraviadas en Dispositivos.</p>
+                <ul class="list-unstyled mb-0 d-flex flex-column gap-2">
+                    @foreach (var worn in state.Worn)
+                    {
+                        var id = $"wristband-back-{worn.AssignmentId:N}";
+                        <li class="form-check" @key="worn.AssignmentId">
+                            <input id="@id" class="form-check-input" type="checkbox" checked="@(!_lost.Contains(worn.AssignmentId))"
+                                   disabled="@_submitting" @onchange="e => Toggle(worn.AssignmentId, e.Value is true)" />
+                            <label class="form-check-label" for="@id"><strong class="font-monospace">@worn.Code</strong> · @worn.Wearer</label>
+                        </li>
+                    }
+                </ul>
+                @if (_lost.Count > 0)
+                {
+                    <div class="alert alert-warning py-2 px-3 fs-12 mt-3 mb-0" role="status">
+                        @LostText(_lost.Count)
+                    </div>
+                }
+            }
+
+            @if (_error is not null)
+            {
+                <div class="alert alert-danger mt-3 mb-0" role="alert">@_error</div>
+            }
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-light" disabled="@_submitting" @onclick="CloseAsync">Volver</button>
+            <button type="button" class="btn btn-primary" disabled="@_submitting" @onclick="ConfirmAsync">
+                @(_submitting ? "Registrando…" : CheckingOut ? "Devolver y registrar salida" : "Registrar llegada")
+            </button>
+        </div>
+    </AppDialog>
+}
+
+@code {
+    [Parameter] public Booking? Booking { get; set; }
+
+    /// <summary>El estado al que va la reserva: llegada o salida.</summary>
+    [Parameter] public BookingStatus Target { get; set; }
+
+    /// <summary>Hace la transición; devuelve el error para la pantalla o <c>null</c> si salió bien.</summary>
+    [Parameter] public Func<Task<string?>>? OnConfirm { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private StayWristbands? _state;
+    private readonly HashSet<Guid> _lost = [];
+    private bool _submitting;
+    private string? _error;
+    private Guid? _loadedFor;
+
+    private bool CheckingOut => Target == BookingStatus.CheckedOut;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Booking is null || _loadedFor == Booking.Id) return;
+        _loadedFor = Booking.Id;
+        _lost.Clear();
+        _error = null;
+        _state = await Wristbands.GetAsync(Booking.Id);
+    }
+
+    private void Toggle(Guid assignmentId, bool back)
+    {
+        if (back) _lost.Remove(assignmentId);
+        else _lost.Add(assignmentId);
+    }
+
+    private static string LostText(int count) =>
+        count == 1 ? "1 pulsera quedará marcada como extraviada." : $"{count} pulseras quedarán marcadas como extraviadas.";
+
+    private async Task ConfirmAsync()
+    {
+        if (_submitting || Booking is null || OnConfirm is null) return;
+        _submitting = true;
+        _error = null;
+        try
+        {
+            if (CheckingOut && _state is { Worn.Count: > 0 })
+            {
+                var closed = await Wristbands.ReturnAllAsync(Booking.Id, _lost);
+                if (!closed.Ok)
+                {
+                    _error = closed.Message;
+                    return;
+                }
+            }
+
+            _error = await OnConfirm();
+            if (_error is null) await OnClose.InvokeAsync();
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}

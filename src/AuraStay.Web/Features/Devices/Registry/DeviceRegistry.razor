@@ -83,7 +83,9 @@
     private async Task ReleaseAsync() { if (_release is null) return; var id = _release.Id; _release = null; await RunAsync(() => Store.ReleaseTagAsync(id), "Tag liberado y disponible. Ciclo de uso registrado."); }
     private void ShowTagStatus(ReusableTagRow item) { _statusTag = item; _newStatus = item.Status == ReusableTagStatus.Available ? ReusableTagStatus.Damaged : item.Status; }
     private async Task ChangeTagStatusAsync() { if (_statusTag is null) return; var id = _statusTag.Id; _statusTag = null; await RunAsync(() => Store.ChangeTagStatusAsync(id, _newStatus), "Estado del tag actualizado."); }
-    private void ShowAssignment(ReusableTagRow item) => Navigation.NavigateTo("/luggage/storage");
+    private void ShowAssignment(ReusableTagRow item) => Navigation.NavigateTo(item.AssignedToStay
+        ? $"/hospitality/bookings?buscar={Uri.EscapeDataString(item.AssignmentCode ?? "")}"
+        : "/luggage/storage");
     private void NewPlate() { _isNew = true; _plateDraft = new(); }
     private void EditPlate(FixedPlateRow item) { _isNew = false; _plateDraft = item with { }; }
     private async Task SavePlateAsync(FixedPlateRow draft) { if (HardwareRules.IsSafeTarget(draft.Target) && AuraStay.Web.Features.Configuration.Appearance.Services.BrandQrService.Check(Navigation.ToAbsoluteUri(draft.Target).ToString()) is { } qrError) throw new InvalidOperationException(qrError); await Store.SavePlateAsync(draft); _plateDraft = null; await RefreshAsync(); Banner("Placa guardada. Inventario actualizado."); }

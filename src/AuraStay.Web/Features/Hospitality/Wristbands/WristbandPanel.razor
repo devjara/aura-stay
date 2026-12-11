@@ -1,0 +1,165 @@
+@using AuraStay.Web.Features.Hospitality.Wristbands.Models
+@using AuraStay.Web.Features.Hospitality.Wristbands.Services
+@inject WristbandService Wristbands
+
+<div class="wristband-panel" aria-busy="@(_busy ? "true" : "false")">
+    @if (_state is null)
+    {
+        <p class="text-muted fs-12 mb-0">@(_loaded ? "No se encontró la reserva." : "Cargando pulseras…")</p>
+    }
+    else if (!_state.Used)
+    {
+        <p class="text-muted fs-12 mb-0">
+            La propiedad no tiene pulseras en el inventario. Si las usa, dalas de alta en
+            <a href="/devices">Dispositivos</a>.
+        </p>
+    }
+    else
+    {
+        <div class="wristband-head">
+            <strong>@_state.Worn.Count de @_state.Expected puestas</strong>
+            <span class="text-muted fs-12">@_state.Free libres en el inventario</span>
+        </div>
+
+        @if (_state.CanEdit && Editable)
+        {
+            <form class="wristband-read" @onsubmit="AssignAsync" @onsubmit:preventDefault>
+                <label class="form-label fs-12 mb-1" for="@($"{IdPrefix}-read")">Pulsera</label>
+                <div class="input-group">
+                    <input id="@($"{IdPrefix}-read")" class="form-control font-monospace" maxlength="40" autocomplete="off"
+                           placeholder="Acerca la pulsera al lector o escribe su código"
+                           @ref="_input" @bind="_read" @bind:event="oninput" disabled="@_busy" />
+                    <button type="submit" class="btn btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_read))">Poner</button>
+                </div>
+                @if (Unworn.Count > 0)
+                {
+                    <label class="form-label fs-12 mb-1 mt-2" for="@($"{IdPrefix}-who")">Para</label>
+                    <select id="@($"{IdPrefix}-who")" class="form-select form-select-sm" @bind="_who" disabled="@_busy">
+                        <option value="">@HolderLabel</option>
+                        @foreach (var person in Unworn)
+                        {
+                            <option value="@person.BookingGuestId">@person.Name@(person.IsChild ? " (menor)" : "")</option>
+                        }
+                    </select>
+                }
+                <div class="form-text">El lector USB escribe el UID como si fuera un teclado; con el cursor en el campo basta acercar la pulsera.</div>
+            </form>
+        }
+
+        @if (_state.Worn.Count > 0)
+        {
+            <ul class="wristband-list">
+                @foreach (var worn in _state.Worn)
+                {
+                    <li @key="worn.AssignmentId">
+                        <i class="ti ti-nfc" aria-hidden="true"></i>
+                        <span class="flex-fill min-w-0"><strong class="font-monospace">@worn.Code</strong> · @worn.Wearer</span>
+                        @if (_state.CanEdit && Editable)
+                        {
+                            <button type="button" class="btn btn-sm btn-light" disabled="@_busy" @onclick="() => ReturnAsync(worn)"
+                                    aria-label="@($"Devolver la pulsera {worn.Code} de {worn.Wearer}")">Devolver</button>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        else
+        {
+            <p class="text-muted fs-12 mb-0 mt-2">Aún no hay pulseras puestas en esta estancia.</p>
+        }
+
+        @if (_message is not null)
+        {
+            <div class="alert @(_ok ? "alert-success" : "alert-warning") py-2 px-3 fs-12 mt-2 mb-0" role="status">@_message</div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid BookingId { get; set; }
+
+    /// <summary>Prefijo de los ids de los campos, para que dos paneles en la misma página no choquen.</summary>
+    [Parameter] public string IdPrefix { get; set; } = "wristband";
+
+    /// <summary>Con <c>false</c> solo enseña lo puesto, sin poner ni devolver.</summary>
+    [Parameter] public bool Editable { get; set; } = true;
+
+    /// <summary>Pone el cursor en el campo al abrir, para que el lector escriba ahí sin tocar nada.</summary>
+    [Parameter] public bool AutoFocus { get; set; }
+
+    /// <summary>Avisa a la página cada vez que cambian las pulseras puestas.</summary>
+    [Parameter] public EventCallback<StayWristbands> OnChanged { get; set; }
+
+    private StayWristbands? _state;
+    private bool _loaded, _busy, _ok, _focus;
+    private string _read = "";
+    private string _who = "";
+    private string? _message;
+    private Guid _loadedFor;
+    private ElementReference _input;
+
+    private IReadOnlyList<WristbandPerson> Unworn => _state is null
+        ? []
+        : _state.People.Where(p => p.BookingGuestId is { } id && _state.Worn.All(w => w.BookingGuestId != id)).ToList();
+
+    private string HolderLabel => _state?.People.FirstOrDefault() is { } holder ? $"{holder.Name} (titular) o sin nombre" : "Titular o sin nombre";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedFor == BookingId && _loaded) return;
+        _loadedFor = BookingId;
+        _message = null;
+        _state = await Wristbands.GetAsync(BookingId);
+        _loaded = true;
+        _focus = AutoFocus;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focus || _state is not { Used: true, CanEdit: true } || !Editable) return;
+        _focus = false;
+        try { await _input.FocusAsync(); }
+        catch (Exception ex) when (ex is InvalidOperationException or JSException) { }
+    }
+
+    private async Task AssignAsync()
+    {
+        if (_busy || string.IsNullOrWhiteSpace(_read)) return;
+        _busy = true;
+        try
+        {
+            var who = Guid.TryParse(_who, out var id) ? id : (Guid?)null;
+            var result = await Wristbands.AssignAsync(BookingId, _read, who);
+            await ApplyAsync(result);
+            if (result.Ok)
+            {
+                _read = "";
+                _who = "";
+            }
+        }
+        finally
+        {
+            _busy = false;
+            _focus = true;
+        }
+    }
+
+    private async Task ReturnAsync(WristbandWorn worn)
+    {
+        if (_busy) return;
+        _busy = true;
+        try { await ApplyAsync(await Wristbands.ReturnAsync(BookingId, worn.AssignmentId)); }
+        finally { _busy = false; }
+    }
+
+    private async Task ApplyAsync(WristbandResult result)
+    {
+        _ok = result.Ok;
+        _message = result.Message;
+        if (result.State is { } state)
+        {
+            _state = state;
+            if (result.Ok) await OnChanged.InvokeAsync(state);
+        }
+    }
+}
