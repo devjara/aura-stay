@@ -101,20 +101,20 @@ public sealed class ReceptionViewTests
     [Fact]
     public void The_view_comes_from_the_permissions()
     {
-        Assert.Equal([DashboardView.Management, DashboardView.Reservations], DashboardViews.Available(reports: true, bookings: true));
-        Assert.Equal([DashboardView.Reservations], DashboardViews.Available(reports: false, bookings: true));
-        Assert.Equal([DashboardView.Management], DashboardViews.Available(reports: false, bookings: false));
+        Assert.Equal([DashboardView.Management, DashboardView.Reservations], DashboardViews.Available(reports: true, bookings: true, restaurant: false));
+        Assert.Equal([DashboardView.Reservations], DashboardViews.Available(reports: false, bookings: true, restaurant: false));
+        Assert.Equal([DashboardView.Management], DashboardViews.Available(reports: false, bookings: false, restaurant: false));
     }
 
     /// <summary>Pedir en la dirección una vista sin permiso abre la que sí se puede.</summary>
     [Fact]
     public void Asking_for_a_forbidden_view_opens_the_allowed_one()
     {
-        var both = DashboardViews.Available(true, true);
+        var both = DashboardViews.Available(true, true, false);
         Assert.Equal(DashboardView.Reservations, DashboardViews.Pick(both, "reservas"));
         Assert.Equal(DashboardView.Management, DashboardViews.Pick(both, null));
-        Assert.Equal(DashboardView.Management, DashboardViews.Pick(DashboardViews.Available(true, false), "reservas"));
-        Assert.Equal(DashboardView.Reservations, DashboardViews.Pick(DashboardViews.Available(false, true), "direccion"));
+        Assert.Equal(DashboardView.Management, DashboardViews.Pick(DashboardViews.Available(true, false, false), "reservas"));
+        Assert.Equal(DashboardView.Reservations, DashboardViews.Pick(DashboardViews.Available(false, true, false), "direccion"));
     }
 
     /// <summary>

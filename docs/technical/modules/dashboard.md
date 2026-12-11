@@ -237,7 +237,7 @@ La propuesta completa, con las cinco fases, está en [`dashboard-views-proposal.
 
 #### `DashboardViews.Available()`
 
-Reportes da la vista Dirección. Reservas da la vista Reservas. Quien no tiene ninguno de los dos permisos se queda con Dirección, que es el panel general de los módulos que sí ve: así nadie se queda sin pantalla de inicio. La elección viaja en `?vista=` y no se guarda en la base.
+Reportes da la vista Dirección, Reservas da la vista Reservas y Restaurante da la vista Restaurante. Quien no tiene ninguno de los tres permisos se queda con Dirección, que es el panel general de los módulos que sí ve: así nadie se queda sin pantalla de inicio. La elección viaja en `?vista=` y no se guarda en la base.
 
 #### `DashboardViews.Pick()`
 
@@ -308,6 +308,78 @@ El anillo usa la circunferencia de r = 48 (301,59) y nunca baja del 2 %, para qu
 
 Los avatares ocupan las posiciones de `DashboardArt.Slots` (seis como mucho). Cuando la estancia aún no llega, el borde es punteado. La bandeja con el número de pedidos se pinta ámbar si alguno sigue abierto.
 
+### Vista Restaurante (fase 2, desde el 10 de diciembre de 2026)
+
+Se hizo con lo que ya guarda la base y sin migraciones: el salón por turno, el detalle de la mesa sin comanda, las alergias en texto y los indicadores calculados, sin área en metas.
+
+### [`Features/Dashboard/Services/FloorRules.cs`](../../../src/AuraStay.Web/Features/Dashboard/Services/FloorRules.cs)
+
+#### `FloorRules.Metrics`
+
+Las cuatro metas de partida de la propuesta (ocupación 60 %, mesas confirmadas 90 %, no-shows con tope de 5 % y cubiertos de hospedados 50 %). Viven aquí y no en `StaffGoalCatalog` porque el área Restaurante entra a metas en la fase 5; entonces se pasan al catálogo. «Alergias avisadas a cocina» no se calcula: hace falta la comanda de la fase 4.
+
+#### `FloorRules.Kpis()`
+
+- La ocupación divide los cubiertos vivos (ni cancelados ni no-shows) entre el cupo por turno multiplicado por los turnos con reservas ese día.
+- Las confirmadas cuentan confirmadas y sentadas sobre las mesas vivas.
+- Los no-shows se cuentan sobre todas las mesas sin las canceladas.
+- Sin mesas, todo queda en cero, sin dividir entre cero.
+
+#### `FloorRules.Layout()`
+
+AuraStay no guarda mesas físicas ni un plano del salón, así que cada reserva de mesa se dibuja como una mesa. Se acomodan en filas, primero las largas (de cinco en adelante) y luego las chicas, y saltan de fila cuando ya no caben en los 800 de ancho. El alto del SVG sale del número de filas. Si un día se guarda el plano real, `Layout` es lo único que cambia.
+
+#### `FloorRules.Shape()`
+
+Dos van en mesa redonda, de tres a cuatro en cuadrada y de cinco en adelante en mesa larga, que se alarga 22 por cada silla de un lado a partir de 96.
+
+### [`Features/Dashboard/Services/RestaurantBoardService.cs`](../../../src/AuraStay.Web/Features/Dashboard/Services/RestaurantBoardService.cs)
+
+#### `RestaurantBoardService.GetAsync()`
+
+- Los turnos de un restaurante son las horas con reservas ese día, no las de `RestaurantSchedules`: un turno sin mesas no aporta nada al salón y sí inflaría el cupo del día.
+- Las canceladas no se leen.
+- Las mesas de huéspedes traen el nombre de la cabaña por la reserva de hotel.
+- La semana suma los cubiertos vivos de los siete días, de todos los restaurantes.
+
+#### `RestaurantBoardService.GetTableAsync()`
+
+- Las personas son quien reservó la mesa y, si es un huésped, los acompañantes de su estancia. No se repite el nombre de quien reservó.
+- Se recortan al tamaño de la mesa y, si faltan, se completan con «Comensal N».
+- Las demás mesas del turno no incluyen las canceladas.
+
+#### `DashboardViews.Available()` con tres permisos
+
+Restaurante sin Reportes ni Reservas abre directo en Restaurante. Con Reservas y Restaurante salen las dos en el selector, y con Reportes salen las tres.
+
+### Pantalla de la vista Restaurante
+
+#### `Dashboard.razor` y `/inicio/mesa/{TableId}`
+
+El detalle de la mesa vive en la misma página que el de la unidad y solo se abre con la vista Restaurante. En la vista Restaurante no sale el botón «Nueva reserva» del encabezado, que es de hotel.
+
+#### `DashboardFloor.razor`
+
+- Abre en el primer turno que no pasó hace más de una hora; si ya pasaron todos, en el último.
+- Si hay varios restaurantes, sale un selector y se abre el primero con reservas.
+- El modelo se llama `RestaurantFloor` y no `DashboardFloor`: dentro del componente, ese nombre apunta al propio componente.
+
+#### `DashboardCovers.razor`, `DashboardFloorAttention.razor` y `DashboardFloorWeek.razor`
+
+- Las barras de turno juntan los restaurantes que comparten la hora, con la suma de sus cupos.
+- Atención solo cuenta como «por confirmar» las mesas de turnos que aún no llegan.
+- La semana mide contra el día más lleno, porque el cupo de un día futuro depende de turnos que todavía no tienen reservas.
+
+#### `DashboardTableDetail.razor`
+
+- Los comensales van en círculo alrededor de una mesa de hasta cuatro, o a lo largo de los dos lados de una mesa larga; el lienzo se ensancha con la mesa.
+- Los platos van vacíos y la tarjeta Comanda lo explica.
+- La variable del código de reserva no se llama `code`: en Razor, `@code` es la directiva.
+
+#### `DashboardArt.Person()`
+
+Los colores del avatar por papel (titular, acompañante, menor, sin nombre), compartidos por los detalles de la unidad y de la mesa.
+
 ## Pruebas
 
 ### [`tests/Dashboard/DashboardServiceSqlTests.cs`](../../../tests/AuraStay.Tests/Dashboard/DashboardServiceSqlTests.cs)
@@ -339,3 +411,11 @@ Sin base: las reglas de las puertas, la elección de vista y el render de las pu
 ### [`tests/Dashboard/ReceptionBoardServiceSqlTests.cs`](../../../tests/AuraStay.Tests/Dashboard/ReceptionBoardServiceSqlTests.cs)
 
 Trabajan sobre un día a 310 días de hoy, lejos del de `DashboardServiceSqlTests`. Borran pedidos con sus líneas, portales, acompañantes, reservas y bloqueos. `Each_door_tells_what_happens_on_the_day` calcula la ocupación esperada a partir de las puertas que devuelve, porque la semilla puede traer unidades en mantenimiento.
+
+### [`tests/Dashboard/RestaurantViewTests.cs`](../../../tests/AuraStay.Tests/Dashboard/RestaurantViewTests.cs)
+
+Sin base: los indicadores, la forma y el acomodo de las mesas, la elección de vista con Restaurante y el render del salón, de los cubiertos y la atención y del detalle de la mesa. `Tables_wrap_into_rows_inside_the_floor` comprueba que ninguna mesa, con sus sillas, se salga de los 800 de ancho.
+
+### [`tests/Dashboard/RestaurantBoardServiceSqlTests.cs`](../../../tests/AuraStay.Tests/Dashboard/RestaurantBoardServiceSqlTests.cs)
+
+Cada prueba crea su restaurante en un día a 320 días de hoy y al terminar borra sus reservas de mesa, el restaurante, los acompañantes y las reservas de hotel. La semana se compara con «al menos», porque otro restaurante de la semilla podría tener mesas ese día.

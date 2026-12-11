@@ -1,0 +1,84 @@
+@using AuraStay.Web.Features.Dashboard.Services
+@using D = AuraStay.Web.Common.Domain
+<DashboardSection Title="Cubiertos de hoy" HeadingId="dashboard-covers-title" Icon="ti-users-group" Tone="teal"
+                  Subtitle="@Subtitle" Tag="@(Floor.DayCapacity > 0 ? DashboardText.Percent(DayPct) : null)" TagTone="teal">
+    @if (Turns.Count > 0)
+    {
+        <div class="dash-covers-bars" role="img" aria-label="@BarsAria">
+            @foreach (var turn in Turns)
+            {
+                <div class="dash-covers-bar" @key="turn.Time">
+                    <span class="dash-covers-value">@turn.Covers</span>
+                    <span class="dash-covers-track"><span style="height:@DashboardArt.N(turn.Height)%"></span></span>
+                    <span class="dash-covers-label">@FloorRules.Time(turn.Time)</span>
+                </div>
+            }
+        </div>
+    }
+
+    <div class="dash-access-tiles mt-3">
+        <div class="dash-access-tile" data-tone="info">
+            <span class="dash-access-label">Mesas reservadas</span>
+            <strong class="dash-access-figure">@Counted</strong>
+            <span class="dash-access-hint">@DashboardText.Count(Turns.Count, "turno", "turnos")</span>
+        </div>
+        <div class="dash-access-tile" data-tone="success">
+            <span class="dash-access-label">Sentadas</span>
+            <strong class="dash-access-figure">@Count(D.TableStatus.Seated)</strong>
+            <span class="dash-access-hint">servidas o en curso</span>
+        </div>
+        <div class="dash-access-tile" data-tone="warning">
+            <span class="dash-access-label">Por confirmar</span>
+            <strong class="dash-access-figure">@Count(D.TableStatus.Pending)</strong>
+            <span class="dash-access-hint">llamar antes del turno</span>
+        </div>
+        <div class="dash-access-tile" data-tone="danger">
+            <span class="dash-access-label">No llegaron</span>
+            <strong class="dash-access-figure">@Count(D.TableStatus.NoShow)</strong>
+            <span class="dash-access-hint">liberan su lugar</span>
+        </div>
+        <div class="dash-access-tile" data-tone="teal">
+            <span class="dash-access-label">Hospedados</span>
+            <strong class="dash-access-figure">@DashboardText.Percent(InHousePct)</strong>
+            <span class="dash-access-hint">de los cubiertos</span>
+        </div>
+        <div class="dash-access-tile" data-tone="orange">
+            <span class="dash-access-label">Alergias o dieta</span>
+            <strong class="dash-access-figure">@Diets</strong>
+            <span class="dash-access-hint">avisar a cocina</span>
+        </div>
+    </div>
+</DashboardSection>
+
+@code {
+    [Parameter, EditorRequired] public RestaurantFloor Floor { get; set; } = new(default, [], [], []);
+
+    private sealed record TurnBar(TimeOnly Time, int Covers, int Capacity)
+    {
+        public double Height => Capacity == 0 ? 6 : Math.Max(6, Math.Min(100, Covers * 100d / Capacity));
+    }
+
+    /// <summary>Los turnos del día en todos los restaurantes, con el cupo de los que lo tienen.</summary>
+    private IReadOnlyList<TurnBar> Turns => Floor.Restaurants
+        .SelectMany(r => r.Turns.Select(t => (Time: t, r.Capacity)))
+        .GroupBy(x => x.Time)
+        .OrderBy(g => g.Key)
+        .Select(g => new TurnBar(g.Key, Floor.Tables.Where(t => t.Live && t.Time == g.Key).Sum(t => t.Party), g.Sum(x => x.Capacity)))
+        .ToList();
+
+    private int Counted => Floor.Tables.Count(t => t.Status != D.TableStatus.Cancelled);
+
+    private int Count(D.TableStatus status) => Floor.Tables.Count(t => t.Status == status);
+
+    private int Diets => Floor.Tables.Count(t => t.Live && t.HasDiet);
+
+    private double DayPct => Floor.DayCapacity == 0 ? 0 : Math.Round(Floor.Covers * 100d / Floor.DayCapacity, 1);
+
+    private double InHousePct => Floor.Covers == 0 ? 0 : Math.Round(Floor.InHouseCovers * 100d / Floor.Covers, 1);
+
+    private string Subtitle => Floor.DayCapacity > 0
+        ? $"{Floor.Covers} de {Floor.DayCapacity} lugares en los turnos reservados."
+        : "Aún no hay mesas reservadas hoy.";
+
+    private string BarsAria => string.Join(", ", Turns.Select(t => $"{FloorRules.Time(t.Time)}: {t.Covers} cubiertos"));
+}

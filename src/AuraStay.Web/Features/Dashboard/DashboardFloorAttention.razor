@@ -1,0 +1,59 @@
+@using AuraStay.Web.Features.Dashboard.Services
+@using D = AuraStay.Web.Common.Domain
+<DashboardSection Title="Requiere atención" HeadingId="dashboard-floor-attention-title" Icon="ti-bell" Tone="orange"
+                  Subtitle="Lo que conviene resolver antes del siguiente turno.">
+    @if (Items.Count == 0)
+    {
+        <DashboardEmpty Icon="ti-circle-check" Tone="success" Title="Sin asuntos" Text="No hay mesas por confirmar ni alergias por avisar." />
+    }
+    else
+    {
+        <ul class="dash-floor-alerts">
+            @foreach (var item in Items)
+            {
+                <li data-tone="@item.Tone">
+                    <strong>@item.Value</strong>
+                    <span><span class="dash-floor-alert-title">@item.Title</span><span class="dash-access-hint">@item.Hint</span></span>
+                </li>
+            }
+        </ul>
+    }
+</DashboardSection>
+
+@code {
+    [Parameter, EditorRequired] public RestaurantFloor Floor { get; set; } = new(default, [], [], []);
+
+    /// <summary>La hora local: solo cuentan por confirmar las mesas que aún no pasan.</summary>
+    [Parameter] public TimeOnly? Now { get; set; }
+
+    private sealed record Item(string Value, string Title, string Hint, string Tone);
+
+    private IReadOnlyList<Item> Items
+    {
+        get
+        {
+            var items = new List<Item>();
+            var pending = Floor.Tables.Where(t => t.Status == D.TableStatus.Pending && (Now is not { } now || t.Time >= now)).ToList();
+            if (pending.Count > 0)
+                items.Add(new(pending.Count.ToString(), "Mesas por confirmar", $"Desde las {FloorRules.Time(pending.Min(t => t.Time))}", "warning"));
+
+            var diets = Floor.Tables.Count(t => t.Live && t.HasDiet);
+            if (diets > 0)
+                items.Add(new(diets.ToString(), "Mesas con alergia o dieta", "Pasar la lista a cocina", "orange"));
+
+            var busiest = Floor.Restaurants
+                .SelectMany(r => r.Turns.Select(t => (Place: r, Time: t, Covers: Floor.Tables.Where(x => x.Live && x.RestaurantId == r.Id && x.Time == t).Sum(x => x.Party))))
+                .Where(x => x.Place.Capacity > 0 && x.Covers > 0)
+                .OrderByDescending(x => x.Covers * 1d / x.Place.Capacity)
+                .FirstOrDefault();
+            if (busiest.Place is { } place)
+            {
+                var pct = Math.Round(busiest.Covers * 100d / place.Capacity);
+                var left = Math.Max(0, place.Capacity - busiest.Covers);
+                items.Add(new(DashboardText.Percent(pct), $"Turno más lleno: {FloorRules.Time(busiest.Time)}",
+                    left == 0 ? "Sin lugares libres" : $"Quedan {DashboardText.Count(left, "lugar", "lugares")}", pct >= 90 ? "danger" : "info"));
+            }
+            return items;
+        }
+    }
+}

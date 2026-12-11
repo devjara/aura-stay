@@ -7,7 +7,8 @@ namespace AuraStay.Web.Features.Dashboard.Models;
 public enum DashboardView
 {
     Management,
-    Reservations
+    Reservations,
+    Restaurant
 }
 
 /// <summary>La forma de la puerta de una unidad, según el precio de su categoría.</summary>

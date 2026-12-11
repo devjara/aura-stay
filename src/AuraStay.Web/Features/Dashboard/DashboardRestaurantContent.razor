@@ -1,0 +1,19 @@
+<div class="dash-grid dash-grid-main">
+    <DashboardCovers Floor="View.Floor" />
+    <DashboardFloorAttention Floor="View.Floor" Now="Now" />
+</div>
+
+<DashboardFloor Floor="View.Floor" Now="Now" />
+
+<div class="dash-grid dash-grid-main">
+    <DashboardKpiRings Title="Indicadores del restaurante" HeadingId="dashboard-restaurant-kpi-title" Kpis="View.Kpis"
+                       Note="Metas de partida, que se podrán ajustar cuando el restaurante tenga su área en KPI y Reportes. El valor se calcula con las mesas de hoy." />
+    <DashboardFloorWeek Week="View.Floor.Week" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DashboardRestaurantView View { get; set; } = new(new(default, [], [], []), []);
+
+    /// <summary>La hora local, para el turno con el que abre el salón y lo que queda por confirmar.</summary>
+    [Parameter] public TimeOnly? Now { get; set; }
+}

@@ -197,6 +197,15 @@ public static class DashboardArt
         SvgShape.Label(61, 202, "Sala", "font-size:9px;fill:#7a6aa8;text-anchor:middle")
     ];
 
+    /// <summary>Fondo y tinta del avatar de una persona según su papel en la reserva.</summary>
+    public static (string Bg, string Ink) Person(StayPersonRole role) => role switch
+    {
+        StayPersonRole.Holder => ("#dbeafe", "#1e4f8f"),
+        StayPersonRole.Child => ("#fdf0c4", "#7a4d00"),
+        StayPersonRole.Companion => ("#e9e3fb", "#5b3fa8"),
+        _ => ("#eef2f6", "#64748b")
+    };
+
     /// <summary>Un número para un atributo SVG, siempre con punto decimal.</summary>
     public static string N(double value) => value.ToString("0.##", Inv);
 }
