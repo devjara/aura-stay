@@ -7,6 +7,8 @@ using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Dashboard.Models;
 using AuraStay.Web.Features.Dashboard.Services;
 using AuraStay.Web.Features.Hospitality.Wristbands.Services;
+using AuraStay.Web.Features.Luggage.Storage.Models;
+using AuraStay.Web.Features.Luggage.Storage.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -89,6 +91,46 @@ public sealed class WristbandServiceSqlTests(SqlTestDatabase database) : IAsyncL
         Assert.Contains("folio de equipaje", (await Service().AssignAsync(booking, held)).Message);
         Assert.Contains("No hay una pulsera", (await Service().AssignAsync(booking, "NO-EXISTE-999")).Message);
         Assert.Empty((await Service().GetAsync(booking))!.Worn);
+    }
+
+    /// <summary>
+    /// La pulsera que lleva una estancia identifica al huésped en Guardaequipaje:
+    /// el folio se vincula a esa reserva, se lea por UID o por código. Si el
+    /// folio dice otra reserva, no entra.
+    /// </summary>
+    [Fact]
+    public async Task Luggage_links_a_worn_wristband_to_its_stay_and_refuses_another_booking()
+    {
+        var booking = await BookAsync(BookingStatus.CheckedIn);
+        var other = await BookAsync(BookingStatus.CheckedIn);
+        var (_, worn, uid) = await TagAsync(TagKind.Wristband);
+        Assert.True((await Service().AssignAsync(booking, worn)).Ok);
+        var rack = await RackAsync();
+        string otherCode;
+        await using (var read = database.CreateContext())
+            otherCode = await read.Bookings.Where(b => b.Id == other).Select(b => b.BookingCode).SingleAsync();
+
+        await using var db = database.CreateContext();
+        var luggage = new LuggageService(db, new Tenant(SeedIds.Property), NullLogger<LuggageService>.Instance);
+
+        (Guid Id, StorageTicket Ticket) Draft(string band, string? bookingCode = null)
+        {
+            var id = Guid.NewGuid();
+            _tickets.Add(id);
+            return (id, new StorageTicket(id, "", "Huésped de equipaje", rack, StorageMoment.PostCheckOut, DateTime.Now,
+                [new StoragePiece(Guid.NewGuid(), $"WT-{Guid.NewGuid():N}"[..12], LuggagePieceKind.Bag, false, null)])
+            {
+                WristbandId = band,
+                BookingCode = bookingCode
+            });
+        }
+
+        var refused = await luggage.CreateAsync(Draft(worn.ToLowerInvariant(), otherCode).Ticket);
+        var (linkedId, linked) = Draft(uid.Replace(":", ""));
+
+        Assert.Contains("la lleva la reserva", refused);
+        Assert.Null(await luggage.CreateAsync(linked));
+        Assert.Equal(booking, await db.LuggageTickets.Where(t => t.Id == linkedId).Select(t => t.BookingId).SingleAsync());
     }
 
     /// <summary>
@@ -250,6 +292,16 @@ public sealed class WristbandServiceSqlTests(SqlTestDatabase database) : IAsyncL
         await db.SaveChangesAsync();
         _tags.Add(tag.Id);
         return (tag.Id, tag.Code, tag.Uid!);
+    }
+
+    private async Task<Guid> RackAsync()
+    {
+        await using var db = database.CreateContext();
+        var rack = new E.StorageRack { Id = Guid.CreateVersion7(), PropertyId = SeedIds.Property, Area = "Prueba", Name = "Rack de prueba", Capacity = 4 };
+        db.StorageRacks.Add(rack);
+        await db.SaveChangesAsync();
+        _racks.Add(rack.Id);
+        return rack.Id;
     }
 
     private async Task TicketAsync(string wristbandCode)

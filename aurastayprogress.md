@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 10 de diciembre de 2026, apartado 81 · panel de inicio con una tarjeta por sección, «Requiere atención» por gravedad, «Cartera por cobrar» y el panel en cero. Antes, apartado 80: tablas de la casa y bloques de dirección.
-**Último commit en develop:** el squash de la PR #7, panel de inicio (apartados 79–81). `main` es producción y no se toca.
-**Estado al cierre:** PR #4, #5 y #6 fusionadas en `develop`; la rama `feature/dashboard-backend` (apartados 79–81) va a `develop` por la PR #7. A `uat` no se pasa nada todavía. Suite completa: **1717/1717 pruebas**, 0 advertencias. Pendientes: revisar el panel en dev, rotar el secreto de Cloudinary, y el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
-**Dónde empezar:** apartado 81 y `docs/technical/modules/dashboard.md` (panel de inicio) y, para dev, el 76.5 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
+**Última sesión:** 11 de diciembre de 2026, apartado 85 · análisis de la bitácora del 10, cuenta y propina respondidas para la fase 4, Guardaequipaje reconoce la pulsera de la estancia. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
+**Último commit en develop:** el squash de la PR #9, vista Restaurante (fase 2). `main` es producción y no se toca.
+**Estado al cierre:** PR #7, #8 y #9 fusionadas en `develop`; la PR #10 (pulseras, fase 3, y el apartado 85) espera aprobación, con el CI en verde. A `uat` no se pasa nada: solo `develop`. Suite completa: **1761/1761 pruebas**, 0 advertencias. Pendientes en el 85.5.
+**Dónde empezar:** apartado 85.5 y `docs/technical/modules/dashboard-views-proposal.md` (§7, preguntas abiertas) y, para dev, el 84.3 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -150,6 +150,10 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 9 de diciembre de 2026 (tarde) | 79 · Backend del panel de inicio · 1676/1676 pruebas | `feature/dashboard-backend` |
 | 9 de diciembre de 2026 (noche) | 80 · Panel de inicio con las tablas de la casa y bloques de dirección · 1703/1703 pruebas | `feature/dashboard-backend` |
 | 10 de diciembre de 2026 | 81 · Tarjetas por sección · atención por gravedad · cartera por cobrar · panel en cero · 1717/1717 pruebas | PR #7 a `develop` |
+| 10 de diciembre de 2026 (tarde) | 82 · Vista Reservas y detalle de la unidad, fase 1 · 1735/1735 pruebas | PR #8, fusionada |
+| 10 de diciembre de 2026 (tarde) | 83 · Vista Restaurante y detalle de la mesa, fase 2 · 1747/1747 pruebas | PR #9, fusionada |
+| 10 de diciembre de 2026 (noche) | 84 · Pulseras por huésped, fase 3 (migración `WristbandAssignments`) · relevo de frontend · maqueta base documentada · 1760/1760 pruebas | PR #10, abierta |
+| 11 de diciembre de 2026 | 85 · Análisis de la bitácora del 10 · cuenta y propina para la fase 4 · Guardaequipaje con la pulsera de la estancia · 1761/1761 pruebas | PR #10 |
 
 ---
 
@@ -8978,4 +8982,47 @@ El usuario aprobó el PR #9. Se fusionó a `develop` cuando terminó el CI.
 5. **Fase 4:** comanda por silla y cuenta de mesa (migración), en una rama nueva desde `develop` una vez fusionado el #10.
    - **La base es la maqueta:** el tablero «Detalle de mesa» de [`docs/design/dashboard-views/`](docs/design/dashboard-views/README.md), que lista lo que toma la fase 4.
    - **Antes de la migración, preguntar al usuario:** la 2 (¿cuenta por silla o por mesa?) y la 3 (¿se registra la propina, y a quién se reparte?).
+6. Nada a `uat`.
+
+## 85. Análisis de la bitácora del 10, cuenta y propina para la fase 4, y Guardaequipaje con la pulsera de la estancia · Claude · 11 de diciembre de 2026
+
+### 85.1 Análisis de la bitácora del 10
+
+Se revisaron los apartados 81 a 84 contra git y GitHub. Lo que estaba mal:
+
+- La cabecera se había quedado en el apartado 81: 1717 pruebas y la PR #7 pendiente. Corregida.
+- A la tabla de sesiones le faltaban las filas 82, 83 y 84. Añadidas.
+- Tres pendientes se habían caído al pasar de un apartado a otro: el escaneo físico Android/iPhone con la impresión térmica de 58/80 mm, la pregunta abierta 1 (tipo de puerta) y la rotación del secreto de Cloudinary. Los dos primeros vuelven al 85.5. **Cloudinary sale de la lista por indicación del usuario.**
+- `design-qa.md`, el QA de Penpot del 9 de diciembre que quedó fuera de git, se archiva en `docs/design/qa/penpot-dashboard-2026-12-09.md`.
+
+### 85.2 Cuenta de la mesa (pregunta 2)
+
+El usuario respondió que una mesa se paga de cuatro formas: uno paga todo, cada quien lo suyo, por grupos, o en parte (de cinco, uno paga lo suyo y las otras cuatro sillas siguen pendientes). La cuenta deja de ser única por mesa: en la propuesta, `restaurant.TableChecks` pierde la `UNIQUE`, gana `Label`, y cada línea de la comanda lleva `TableCheckId`. Está en la §4.1 y la §7 de `docs/technical/modules/dashboard-views-proposal.md`.
+
+### 85.3 Propina (pregunta 3)
+
+Se registra en cada cuenta, separada en **terminal** (`TipCard`) y **efectivo** (`TipCash`), para que el corte de caja cuadre. Sigue abierto a quién se reparte.
+
+### 85.4 Guardaequipaje y la pulsera de la estancia
+
+El hueco del 84.3 punto 4. Al revisarlo, el campo «Pulsera NFC» del folio resultó ser la pulsera que el huésped lleva puesta (resorts de todo incluido). Prohibirla sin más habría impedido el uso para el que existe. Lo que hace ahora `LuggageService.CreateAsync()`:
+
+- reconoce la pulsera por UID o código, con la misma llave que `WristbandService`;
+- si la lleva una estancia, vincula el folio a esa reserva;
+- si el folio trae el código de otra reserva, no lo guarda y dice cuál la lleva.
+
+El porqué está en `docs/technical/modules/luggage-storage.md` y en `wristbands.md`.
+
+**Pruebas:** 1761/1761, 0 advertencias. La nueva es `Luggage_links_a_worn_wristband_to_its_stay_and_refuses_another_booking`, en `WristbandServiceSqlTests`.
+
+### 85.5 Pendientes
+
+1. **Aprobar y fusionar la PR #10** a `develop`. Antes, `git pull` en `develop`: el local va dos commits por detrás.
+2. **Probar en dev, con sesión iniciada**, la lista del 84.3 punto 2, más el panel en cero, la vista Reservas y la vista Restaurante, que no se han visto en el navegador. Añadir: dejar maletas leyendo la pulsera de un huésped en casa y comprobar que el folio queda vinculado a su reserva.
+3. **Preguntas abiertas, respondidas por el usuario al cierre:**
+   - 1: **las dos.** `DoorStyle` en `UnitCategories` para elegir la puerta a mano; si queda vacío, se deduce del precio, como hoy. Pendiente de hacer.
+   - 3: la propina la reparte **el encargado**, y tiene **su propio apartado**. Entra en la fase 4.
+   - 4: **los menores también** llevan pulsera. Es lo que ya hace la fase 3; deja de ser provisional.
+4. **Fase 4:** comanda por silla y varias cuentas por mesa, en una rama nueva desde `develop`. Revisar `TableChecks` contra la maqueta `Mesa.dc.html`, que enseña una sola cuenta, y anotar el desvío.
+5. **Escaneo físico** Android/iPhone e **impresión térmica** de 58/80 mm.
 6. Nada a `uat`.

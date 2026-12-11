@@ -46,7 +46,7 @@ Deja solo letras y números en mayúsculas. El lector USB teclea el UID con el f
 
 #### `StayWristbands.Expected`
 
-Una pulsera por persona, menores incluidos. Es la respuesta provisional a la pregunta abierta 4 de la propuesta; si se decide «solo adultos», basta con cambiar esta propiedad y `DoorStay.WristbandsComplete`.
+Una pulsera por persona, menores incluidos. El usuario lo confirmó el 11 de diciembre de 2026 (pregunta 4 de la propuesta).
 
 ### [`Features/Hospitality/Wristbands/WristbandPanel.razor`](../../../src/AuraStay.Web/Features/Hospitality/Wristbands/WristbandPanel.razor)
 
@@ -68,7 +68,7 @@ El paso de pulseras entre el botón de llegada o salida y la transición.
 - **Dispositivos:** `HardwareService.GetTagsAsync()` marca como «En uso» la pulsera puesta en una estancia, y su botón lleva a la reserva. `HolderAsync()` devuelve «el folio X» o «la reserva X» para que liberar o cambiar el estado lo explique. El diálogo «Liberar tag reutilizable» de `DeviceRegistry.razor` cambia su texto y su botón según `AssignedToStay`.
 - **Panel de inicio:** `ReceptionBoardService` cuenta las pulseras de cada puerta, las libres y las puestas, y calcula «Pulseras puestas al llegar» (`wristbands_on_arrival` en `StaffGoalCatalog`, meta 100 %). Ese indicador solo sale si la propiedad usa pulseras y alguien registró su llegada ese día; sin llegadas no hay nada que medir.
 
-**Pendiente:** Guardaequipaje todavía no impide poner en un folio una pulsera que lleva una estancia (`LuggageService` no valida `WristbandId` contra el inventario). Es anterior a esta fase.
+- **Guardaequipaje:** desde el 11 de diciembre de 2026, `LuggageService.CreateAsync()` reconoce una pulsera puesta (por UID o código, con `WristbandRules.Matches`). Un huésped en casa enseña su pulsera al dejar maletas: el folio se vincula a esa reserva. Si el folio trae el código de otra reserva, no se guarda. Ver `StayWearingAsync()` en [`luggage-storage.md`](luggage-storage.md).
 
 ## Pruebas
 

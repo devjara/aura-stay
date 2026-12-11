@@ -37,7 +37,10 @@
   El texto libre de la reserva se sigue mostrando como «Nota de la reserva».
 - **Tiempos del servicio:** cuándo se reservó, se sentó, se pidió y se sirvió.
 
-**Antes de empezar la fase 4 hay que responder** las preguntas 2 (¿la cuenta se divide por silla o basta una por mesa?) y 3 (¿se registra la propina, y a quién se reparte?). Las dos cambian las tablas.
+**Respuestas para la fase 4** (11 de diciembre de 2026, ver la §7 de [`dashboard-views-proposal.md`](../../technical/modules/dashboard-views-proposal.md)):
+
+- **Cuenta:** una mesa puede tener varias cuentas. Uno paga todo, cada quien lo suyo, por grupos de sillas, o pago parcial (uno paga y las demás sillas siguen pendientes). La maqueta enseña una sola cuenta, así que el detalle de mesa tendrá que mostrar varias: es un desvío que hay que anotar.
+- **Propina:** se registra por cuenta, separada en terminal y efectivo. Falta decidir a quién se reparte.
 
 ## Desvíos respecto a la maqueta
 

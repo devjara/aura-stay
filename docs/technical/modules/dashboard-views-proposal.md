@@ -70,6 +70,7 @@ Se reutilizan tal cual `DashboardAttention`, `DashboardWeek`, `DashboardReceivab
 | `Quantity` | `int` | NOT NULL, CHECK entre 1 y 20 | |
 | `State` | `TableLineState` → `string(20)` | NOT NULL | `in_kitchen` / `served` / `cancelled` |
 | `Notes` | `string(200)` | NULL | «Sin cebolla», «término medio» |
+| `TableCheckId` | `Guid?` | **FK** → `restaurant.TableChecks` (`Restrict`) | La cuenta que la paga. Nulo mientras la mesa no se parte |
 | `CreatedAtUtc` / `ServedAtUtc` / `CancelledAtUtc` | `datetime2(3)` | | |
 | `CreatedByUserId` | `Guid?` | **FK** → `auth.Users` | El mesero |
 
@@ -77,14 +78,19 @@ Se reutilizan tal cual `DashboardAttention`, `DashboardWeek`, `DashboardReceivab
 
 **Por qué se copian el precio y el nombre:** por lo mismo que en los pedidos a la habitación. Cambiar la carta no puede reescribir una cuenta cerrada.
 
-#### `restaurant.TableChecks` (la cuenta de la mesa)
+#### `restaurant.TableChecks` (las cuentas de la mesa)
+
+Una mesa puede tener varias cuentas (pregunta 2 de la §7). Cada línea de `TableOrderLines` lleva un `TableCheckId` nulo hasta que se asigna a una cuenta; al partir por silla o por grupo, las líneas de esas sillas pasan a su cuenta. *Esta tabla es el punto de partida de la fase 4; se revisa antes de escribir la migración.*
 
 | Columna | Tipo | Restricción | Descripción |
 |---|---|---|---|
 | `Id` | `Guid` | **PK** | |
 | `PropertyId` | `Guid` | **FK** | |
-| `RestaurantReservationId` | `Guid` | **FK**, **UNIQUE** | Una cuenta por mesa |
-| `Total` | `decimal(12,2)` | CHECK `>= 0` | Suma de las líneas servidas, congelada al cerrar |
+| `RestaurantReservationId` | `Guid` | **FK** | Varias cuentas por mesa |
+| `Label` | `string(40)` | NOT NULL | «Mesa completa», «Silla 2», «Grupo A» |
+| `Total` | `decimal(12,2)` | CHECK `>= 0` | Suma de las líneas servidas de esta cuenta, congelada al cerrar |
+| `TipCard` | `decimal(12,2)` | CHECK `>= 0` | Propina cobrada con la terminal |
+| `TipCash` | `decimal(12,2)` | CHECK `>= 0` | Propina en efectivo, para que el corte de caja cuadre |
 | `Billing` | `string(20)` | NOT NULL | `room` (al folio) / `on_table` (en la mesa) |
 | `ChargeReference` | `string(40)` | NULL | El folio del cargo. Su presencia prueba que se escribió en la reserva, igual que en `ServiceOrders` |
 | `PaymentId` | `Guid?` | **FK** → `core.Payments` | Si se cobró en la mesa |
@@ -201,7 +207,13 @@ Cada fase llega por PR a `develop` con sus pruebas: render con `HtmlRenderer` pa
 
 ## 7. Preguntas abiertas
 
-1. **Forma de puerta por categoría.** La maqueta usa Estándar (sencilla, marco gris), Premium (marco dorado con paneles) y Suite (doble con arco). ¿Se elige por categoría en Unidades, con un campo nuevo `DoorStyle` en `UnitCategories`, o se fija por el orden de precio de la categoría?
-2. **Cuenta dividida** *(hay que responderla antes de la fase 4)*. ¿Hace falta dividir la cuenta por silla en la fase 4, o basta una cuenta por mesa?
-3. **Propina** *(hay que responderla antes de la fase 4)* en la cuenta de la mesa: ¿se registra, y en dónde?
-4. **Pulseras por persona:** ¿siempre una por persona, incluidos los menores, o solo adultos? *Por ahora la fase 3 pone una por persona, menores incluidos.*
+1. **Forma de puerta por categoría.** *Respondida por el usuario el 11 de diciembre de 2026: las dos.* La maqueta usa Estándar (sencilla, marco gris), Premium (marco dorado con paneles) y Suite (doble con arco). Unidades tendrá un campo `DoorStyle` en `UnitCategories` para elegirla a mano; si queda vacío, se deduce del precio, como hoy.
+2. **Cuenta dividida.** *Respondida por el usuario el 11 de diciembre de 2026.* Una mesa admite cuatro formas de pagar:
+   - **uno paga todo**;
+   - **cada quien paga lo suyo**;
+   - **por grupos**: la mesa se parte en varias cuentas, cada una con sus sillas;
+   - **pago parcial**: de cinco, uno paga lo suyo y se va, y las otras cuatro sillas siguen pendientes.
+
+   Por eso la cuenta no puede ser única por mesa: la `UNIQUE` sobre `RestaurantReservationId` de `restaurant.TableChecks` (§4.1) se retira. Una mesa tiene varias cuentas, cada línea de la comanda pertenece a una sola, y la mesa queda cerrada cuando no queda ninguna línea en una cuenta abierta. «Uno paga todo» es el caso de una sola cuenta con todas las sillas.
+3. **Propina.** *Respondida en parte el 11 de diciembre de 2026.* Se registra en cada cuenta y se distingue cómo llegó: **con la terminal**, junto al pago con tarjeta, o **en efectivo**. Las dos se guardan por separado para que el corte de caja cuadre. *Reparto, respondido el mismo día:* lo hace **el encargado**, y la propina tiene **su propio apartado**: lo acumulado por turno, separado en terminal y efectivo, y el reparto que registra el encargado.
+4. **Pulseras por persona.** *Respondida por el usuario el 11 de diciembre de 2026:* una por persona, **menores incluidos**, que es lo que ya hace la fase 3.

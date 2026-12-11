@@ -544,6 +544,14 @@ Un folio nace en bodega. No se toma del borrador aunque el
 registro lo lleve: dejar que la pantalla escribiera la entrega
 al dar de alta permitiría inventar un folio ya cerrado.
 
+En `if (Clean(draft.WristbandId) is { } band && await StayWearingAsync(band, ct) is { } worn)`:
+
+El campo «Pulsera NFC» del folio es la pulsera que el huésped lleva puesta. Si una estancia la tiene asignada en `ops.WristbandAssignments`, el folio se vincula a esa reserva aunque el modal no la haya elegido. Si el modal eligió otra reserva, el folio no se guarda: una misma pulsera no puede identificar a dos estancias.
+
+#### `LuggageService.StayWearingAsync()`
+
+Busca la pulsera en memoria entre las del inventario de la propiedad, igual que `WristbandService.AssignAsync()`, porque la lectura puede venir con o sin dos puntos y en minúsculas. Prueba: `Luggage_links_a_worn_wristband_to_its_stay_and_refuses_another_booking`, en `tests/Wristbands/WristbandServiceSqlTests.cs`.
+
 En `if (Clean(draft.BookingCode) is { } code)`:
 
 La reserva se resuelve por su código, que es lo que el modal
