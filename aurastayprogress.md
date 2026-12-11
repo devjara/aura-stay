@@ -8962,3 +8962,18 @@ El usuario aprobó el PR #9. Se fusionó a `develop` cuando terminó el CI.
 - Guardaequipaje todavía deja poner en un folio una pulsera que lleva una estancia. Es anterior a esta fase.
 - Fase 4: comanda por silla y cuenta de mesa (migración). Fase 5: área Restaurante en metas.
 - A `uat` no se pasa nada: solo `develop`.
+
+### 84.3 Pendientes para mañana (11 de diciembre de 2026)
+
+1. **Revisar y fusionar el PR #10** a `develop` cuando el usuario lo apruebe. Antes, esperar el CI («Versionar, compilar y probar»).
+2. **Probar en dev, con sesión iniciada:**
+   - Dar de alta dos o tres pulseras en Dispositivos (tipo pulsera, con el UID leído).
+   - Registrar una llegada desde Reservas y otra desde Disponibilidad, y poner pulseras con el lector y con el código impreso.
+   - Revisar que la puerta del panel pase a «1/N» y que «Pulseras libres» baje.
+   - Registrar una salida desmarcando una pulsera, y confirmar que sale extraviada en Dispositivos.
+   - En Dispositivos, intentar liberar una pulsera puesta: el diálogo debe nombrar la reserva y llevar a ella.
+   - Revisar a 390 px y en modo oscuro el panel de pulseras, el modal del paso y la sección del detalle de la reserva.
+3. **Pregunta abierta 4:** confirmar con el usuario si los menores llevan pulsera o solo los adultos. Si es «solo adultos», cambian `StayWristbands.Expected` y `DoorStay.WristbandsComplete`, junto con sus pruebas.
+4. **Guardaequipaje:** impedir que se ponga en un folio una pulsera que lleva una estancia (`LuggageService`). Es un hueco anterior a la fase 3.
+5. **Fase 4:** comanda por silla y cuenta de mesa (migración), en una rama nueva desde `develop` una vez fusionado el #10.
+6. Nada a `uat`.

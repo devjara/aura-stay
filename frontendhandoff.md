@@ -4871,3 +4871,48 @@ Las pruebas y capturas anteriores corresponden a las versiones revisadas por Cod
 Para continuar, conservar la dirección visual aprobada y reutilizar los componentes de la solución para tablas, búsqueda, paginación y acciones. No restaurar la vista de ejemplo eliminada basándose en entradas antiguas. La comprobación en navegador de la implementación integrada, los perfiles y los datos operativos debe partir del código actual y de los pendientes que dejó Claude.
 
 En este cierre se actualizó **únicamente frontendhandoff.md**. No se modificó código ni se ejecutaron compilaciones o pruebas nuevas.
+
+## Pulseras de estancia · Claude · 10 de diciembre de 2026
+
+El frontend nuevo de la fase 3 (PR #10), sin contar el panel de inicio. El panel ya tiene su entrada en `docs/technical/modules/dashboard.md`. Se hizo con piezas de la casa (`AppDialog`, `form-control`, `input-group`, `form-check`, alertas del tema), sin maqueta en Penpot. **Está pendiente una revisión visual.**
+
+### Componentes nuevos (carpeta `Features/Hospitality/Wristbands/`)
+
+| Fichero | Qué es | Dónde aparece |
+|---|---|---|
+| `WristbandPanel.razor` + `.razor.css` | Leer y poner una pulsera, la lista de las puestas y «Devolver» | Detalle de la reserva, modal de llegada, detalle de la unidad |
+| `WristbandStepModal.razor` | El paso entre «Registrar Check-in/Check-out» y la transición | Reservas y Disponibilidad |
+
+**`WristbandPanel`**
+- Parámetros:
+  - `BookingId`;
+  - `IdPrefix`, obligatorio si el panel sale dos veces en la página: `booking-wristband`, `unit-wristband`, `wristband-step`;
+  - `Editable`;
+  - `AutoFocus`, solo en el modal;
+  - `OnChanged`.
+- La cabecera dice «N de M puestas» y «N libres en el inventario».
+- El formulario tiene el campo **Pulsera** en monoespaciada, con el botón **Poner** pegado (`input-group`). Si la estancia tiene más de una persona, aparece el selector **Para**. Debajo, el `form-text` explica el lector USB.
+- La lista va en `.wristband-list`: tarjetas de una línea con borde suave, icono `ti-nfc` verde azulado, el código en monoespaciada, quién la lleva y el botón **Devolver**.
+- Los avisos son `alert-success` o `alert-warning` con `role="status"`.
+- Si la propiedad no tiene pulseras, sale un texto con enlace a `/devices` y no hay formulario.
+- Sin permiso de edición se ve la lista, pero no aparecen el formulario ni **Devolver**.
+
+**`WristbandStepModal`**
+- **Llegada:** título «Registrar llegada · pulseras», el panel con el cursor en el campo y la nota «Faltan N por poner…». El botón principal registra la llegada aunque falten.
+- **Salida:** título «Registrar salida · pulseras». Una casilla por pulsera, todas marcadas al inicio. Si se desmarca alguna, sale un `alert-warning` que dice cuáles quedarán extraviadas.
+- El pie siempre tiene **Volver** y el botón principal. Mientras se guarda, los dos quedan desactivados.
+
+### Pantallas existentes que cambiaron
+
+- **`BookingDetailPanel.razor`:** una sección «Pulseras» antes de «Desglose», con el mismo `h6` en versalitas que las demás. Sale con `ShowWristbands`, que la página calcula una vez al abrir, y solo si la reserva está confirmada o en casa.
+- **`Bookings.razor` y `Availability.razor`:** pintan el modal del paso después del de cancelación.
+- **Dispositivos (`DeviceRegistry.razor`):**
+  - una pulsera puesta sale «En uso» con el código de la reserva y el huésped, y el botón lleva a `/hospitality/bookings?buscar=…`;
+  - el diálogo «Liberar tag reutilizable» ahora distingue los dos casos: con una reserva dice quién la lleva y ofrece **Ir a la reserva**, con un folio sigue igual.
+
+### Para quien lo retome en frontend
+
+- No se usó `title` nativo ni colores fuera del tema. El único color propio es el verde azulado del icono (`rgb(18,118,108)`), el mismo del portal del huésped en el panel.
+- El campo de lectura **no debe perder el `autocomplete="off"`**: el autocompletado del navegador tapa la lectura del lector.
+- El Enter del lector envía el formulario, así que no hay que añadir un manejador de teclas.
+- **Sin probar en navegador:** 390 px, modo oscuro, el foco al abrir el modal y el orden de tabulación del selector **Para**.

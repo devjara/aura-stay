@@ -65,7 +65,7 @@ El paso de pulseras entre el botón de llegada o salida y la transición.
 
 - `Bookings.razor` y `Availability.razor` pasan por `NeedsStepAsync` antes de `TransitionAsync`. La transición quedó en un método propio para que el modal la llame sin volver a abrir el paso.
 - `BookingDetailPanel` enseña la sección Pulseras con `ShowWristbands`, que la página calcula una vez al abrir. Así las pruebas del panel no necesitan el servicio.
-- **Dispositivos:** `HardwareService.GetTagsAsync()` marca como «En uso» la pulsera puesta en una estancia, y su botón lleva a la reserva. `HolderAsync()` devuelve «el folio X» o «la reserva X» para que liberar o cambiar el estado lo explique.
+- **Dispositivos:** `HardwareService.GetTagsAsync()` marca como «En uso» la pulsera puesta en una estancia, y su botón lleva a la reserva. `HolderAsync()` devuelve «el folio X» o «la reserva X» para que liberar o cambiar el estado lo explique. El diálogo «Liberar tag reutilizable» de `DeviceRegistry.razor` cambia su texto y su botón según `AssignedToStay`.
 - **Panel de inicio:** `ReceptionBoardService` cuenta las pulseras de cada puerta, las libres y las puestas, y calcula «Pulseras puestas al llegar» (`wristbands_on_arrival` en `StaffGoalCatalog`, meta 100 %). Ese indicador solo sale si la propiedad usa pulseras y alguien registró su llegada ese día; sin llegadas no hay nada que medir.
 
 **Pendiente:** Guardaequipaje todavía no impide poner en un folio una pulsera que lleva una estancia (`LuggageService` no valida `WristbandId` contra el inventario). Es anterior a esta fase.
