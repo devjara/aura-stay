@@ -1,8 +1,8 @@
 # AuraStay — Progreso
 
 **Última sesión:** 10 de diciembre de 2026, apartado 81 · panel de inicio con una tarjeta por sección, «Requiere atención» por gravedad, «Cartera por cobrar» y el panel en cero. Antes, apartado 80: tablas de la casa y bloques de dirección.
-**Último commit en develop:** el squash de la PR del panel de inicio (apartados 79–81). `main` es producción y no se toca.
-**Estado al cierre:** PR #4, #5 y #6 fusionadas en `develop`; la rama `feature/dashboard-backend` (apartados 79–81) va a `develop` por PR. A `uat` no se pasa nada todavía. Suite completa: **1717/1717 pruebas**, 0 advertencias. Pendientes: revisar el panel en dev, rotar el secreto de Cloudinary, y el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
+**Último commit en develop:** el squash de la PR #7, panel de inicio (apartados 79–81). `main` es producción y no se toca.
+**Estado al cierre:** PR #4, #5 y #6 fusionadas en `develop`; la rama `feature/dashboard-backend` (apartados 79–81) va a `develop` por la PR #7. A `uat` no se pasa nada todavía. Suite completa: **1717/1717 pruebas**, 0 advertencias. Pendientes: revisar el panel en dev, rotar el secreto de Cloudinary, y el escaneo físico Android/iPhone y la impresión térmica de 58/80 mm.
 **Dónde empezar:** apartado 81 y `docs/technical/modules/dashboard.md` (panel de inicio) y, para dev, el 76.5 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
@@ -149,7 +149,7 @@ bitácora: qué se hizo, qué se decidió y por qué, y qué quedó pendiente.
 | 9 de diciembre de 2026 | 78 · Front de Penpot · sin semilla ni mocks en la app · webhook con la propiedad real · 1670/1670 pruebas | `8915ef3`, PR #6, en dev como `0.2.0-dev.35` |
 | 9 de diciembre de 2026 (tarde) | 79 · Backend del panel de inicio · 1676/1676 pruebas | `feature/dashboard-backend` |
 | 9 de diciembre de 2026 (noche) | 80 · Panel de inicio con las tablas de la casa y bloques de dirección · 1703/1703 pruebas | `feature/dashboard-backend` |
-| 10 de diciembre de 2026 | 81 · Tarjetas por sección · atención por gravedad · cartera por cobrar · panel en cero · 1717/1717 pruebas | PR a `develop` |
+| 10 de diciembre de 2026 | 81 · Tarjetas por sección · atención por gravedad · cartera por cobrar · panel en cero · 1717/1717 pruebas | PR #7 a `develop` |
 
 ---
 
