@@ -1,6 +1,6 @@
 # AuraStay — Progreso
 
-**Última sesión:** 11 de diciembre de 2026, apartado 85 · análisis de la bitácora del 10, cuenta y propina respondidas para la fase 4, Guardaequipaje reconoce la pulsera de la estancia. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
+**Última sesión:** 11 de diciembre de 2026, apartados 85 y 86 · análisis de la bitácora del 10, Guardaequipaje reconoce la pulsera de la estancia, decisiones de cobro y propina, y maqueta de la fase 4 por aprobar. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
 **Último commit en develop:** el squash de la PR #9, vista Restaurante (fase 2). `main` es producción y no se toca.
 **Estado al cierre:** PR #7, #8 y #9 fusionadas en `develop`; la PR #10 (pulseras, fase 3, y el apartado 85) espera aprobación, con el CI en verde. A `uat` no se pasa nada: solo `develop`. Suite completa: **1761/1761 pruebas**, 0 advertencias. Pendientes en el 85.5.
 **Dónde empezar:** apartado 85.5 y `docs/technical/modules/dashboard-views-proposal.md` (§7, preguntas abiertas) y, para dev, el 84.3 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
