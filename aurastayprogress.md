@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 11 de diciembre de 2026, apartados 85 a 89 · análisis de la bitácora del 10, Guardaequipaje reconoce la pulsera de la estancia, decisiones de cobro y propina, maqueta de la fase 4 aprobada, su migración, sus servicios y sus pantallas. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
-**Último commit en develop:** el squash de la PR #9, vista Restaurante (fase 2). `main` es producción y no se toca.
-**Estado al cierre:** PR #7, #8 y #9 fusionadas en `develop`; la PR #10 (pulseras, fase 3, y el apartado 85) espera aprobación, con el CI en verde. La fase 4 va en `feature/dashboard-table-orders`, que sale de la #10: migración, servicios y pantallas hechos, en la PR #11. A `uat` no se pasa nada: solo `develop`. Suite completa: **1782/1782 pruebas**, 0 advertencias. Pendientes en el 89.3 y el 85.5.
-**Dónde empezar:** apartado 89.3, `docs/technical/modules/table-service.md` y la maqueta en `docs/design/dashboard-views/` (Servicio, Cuentas y Propinas); para dev, el 84.3 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
+**Última sesión:** 11 de diciembre de 2026, apartados 85 a 90 · análisis de la bitácora del 10, Guardaequipaje reconoce la pulsera de la estancia, decisiones de cobro y propina, maqueta de la fase 4 aprobada, su migración, sus servicios y sus pantallas. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
+**Último commit en develop:** el squash de la PR #11, fase 4 (servicio de mesa, cuentas y propinas), sobre la #10 (pulseras). Desplegado en dev como 0.2.0-dev.65. `main` es producción y no se toca.
+**Estado al cierre:** PR #7 a #11 fusionadas en `develop` y desplegadas en dev. Las mejoras visuales de la fase 4 son de Codex, en `feature/table-service-visual` (relevo en `frontendhandoff.md`). A `uat` no se pasa nada: solo `develop`. Suite completa: **1782/1782 pruebas**, 0 advertencias. Pendientes en el 90.2 y el 85.5.
+**Dónde empezar:** apartado 90.2, `docs/technical/modules/table-service.md` y la maqueta en `docs/design/dashboard-views/` (Servicio, Cuentas y Propinas); para dev, el 84.3 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -9179,5 +9179,26 @@ Los desvíos de la maqueta están en `docs/design/dashboard-views/README.md`.
 2. Dar el permiso crítico de Restaurante al perfil del encargado en Roles.
 3. `DoorStyle` en `UnitCategories`.
 4. Cuando se fusione la #10, rebase de la #11 sobre `develop`.
+
+Siguen los del 85.5. Nada a `uat`.
+
+## 90. Fase 4 en develop y relevo visual a Codex · Claude · 11 de diciembre de 2026
+
+### 90.1 Lo que se hizo
+
+- **Las pantallas en local:** el usuario las probó y daban `Invalid object name 'restaurant.TableChecks'`. A su base local le faltaban `WristbandAssignments` y `RestaurantTableOrders`. Se aplicaron con `dotnet ef database update` tras comprobar que solo agregan. Los datos demo siguen intactos: 177 reservas, 125 cobros, 4 restaurantes, 23 reservas de mesa y 44 platillos.
+- **El relevo a Codex:** está en `frontendhandoff.md`, en «Fase 4 · Servicio, Cuentas y Propinas: mejoras visuales para Codex». Dice qué mejorar, qué no tocar y cómo probar.
+- **Las fusiones:**
+  - la PR #10 (pulseras) se fusionó en `develop` con squash;
+  - la #11 se rebasó sobre `develop`, el CI pasó y también se fusionó con squash;
+  - el pipeline de `develop` desplegó a dev la 0.2.0-dev.65, con las migraciones.
+- **La rama de Codex:** `feature/table-service-visual`, que sale de `develop`.
+
+### 90.2 Pendientes
+
+1. **Codex:** las mejoras visuales de la fase 4, en `feature/table-service-visual`.
+2. **Probar en dev con sesión** el recorrido del 89.3.
+3. Dar el permiso crítico de Restaurante al encargado.
+4. `DoorStyle` en `UnitCategories`.
 
 Siguen los del 85.5. Nada a `uat`.
