@@ -1,5 +1,7 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
+> **Fase 4 para Codex · Claude · 11 de diciembre de 2026:** mejoras visuales de Servicio, Cuentas y Propinas en la rama `feature/table-service-visual`. Ver «Fase 4 · Servicio, Cuentas y Propinas: mejoras visuales para Codex» al final.
+
 > **Último cierre de Codex · 9 de diciembre de 2026:** ver «Cierre de frontend · Codex · 9 de diciembre de 2026» al final. Incluye las decisiones visuales aprobadas, la homologación de tablas y los límites de la validación. La integración posterior de Claude con datos reales sustituye la vista de ejemplo usada durante el diseño.
 
 > **CMS conectado e imágenes en Cloudinary · Claude · 8 de diciembre de 2026:**
@@ -4925,3 +4927,82 @@ El frontend de las vistas Reservas y Restaurante, del detalle de mesa y del deta
 - Su `README.md` dice qué tiene cada tablero, qué toma cada fase y los desvíos con su porqué.
 - **Fase 4:** el tablero «Detalle de mesa» (`Mesa.dc.html`) es la referencia para la comanda por silla, la cuenta, las alergias por bandera y los tiempos del servicio.
 - Cualquier cambio visual en estas pantallas se compara primero contra la maqueta. Si se aparta de ella, se anota en la tabla de desvíos.
+
+## Fase 4 · Servicio, Cuentas y Propinas: mejoras visuales para Codex · Claude · 11 de diciembre de 2026
+
+El usuario probó las tres pantallas en local, funcionan, y pidió que **Codex haga las mejoras visuales**. La lógica, los permisos y la base están cerrados y probados (1782/1782). Este trabajo es **solo de presentación**.
+
+- **Rama:** `feature/table-service-visual`, que sale de `develop` con la fase 4 ya fusionada (PR #10 y #11).
+- **Cómo se sube:** una PR a `develop`. Nada a `uat`.
+- **La maqueta aprobada:** tableros Servicio, Cuentas y Propinas de [la maqueta](https://claude.ai/artifact/5kDHT6XxPgkiSvTWCoR4By). Hay copia en `docs/design/dashboard-views/` (`Servicio.dc.html`, `Cuentas.dc.html`, `Propinas.dc.html`). Los desvíos ya aceptados están en el `README.md` de esa carpeta. Si cambias algo respecto a la maqueta, anótalo ahí.
+- **Las notas técnicas:** `docs/technical/modules/table-service.md`, en el apartado «Pantallas».
+
+### Dónde está cada cosa
+
+| Pantalla | Ruta | Archivo |
+|---|---|---|
+| Servicio | `/restaurant/service` (`?restaurante=`, `?mesa=`) | `Features/Restaurant/TableService/Service.razor` |
+| Cuentas | `/restaurant/checks/{mesa}` | `Features/Restaurant/TableService/Checks.razor` |
+| Propinas | `/restaurant/tips` | `Features/Restaurant/TableService/Tips.razor` |
+| Alergias de una silla | componente | `Features/Restaurant/TableService/FlagPicker.razor` |
+| Comanda en el panel | `/inicio/mesa/{id}` | `Features/Dashboard/DashboardTableDetail.razor`, tarjeta «Comanda» |
+| Estilos | — | `wwwroot/table-service.css`, con el prefijo `ts-` |
+| Textos y colores de estado | — | `Features/Restaurant/TableService/Models/TableServiceText.cs` |
+
+Los estilos van en una hoja global, cargada con `<HeadContent>` en cada página, porque el CSS aislado de la página no llega a `FlagPicker`. Si los pasas a CSS aislado, usa `::deep` o mueve el selector dentro de la página.
+
+### Lo que se pide
+
+1. **Homologar la cabecera.** Las tres pantallas usan una cabecera propia de la maqueta (`.ts-head`). El resto de Restaurante usa `page-header-breadcrumb`, con migas y título `fs-18`. Decide con el usuario cuál queda. Si se homologa, que sea igual en las tres.
+2. **Modo oscuro.** `table-service.css` tiene colores pastel fijos: tarjetas blancas, fondos `#f8fafc`, tinta `#1e293b`. Hacen falta las variantes para el tema oscuro de Vyzor, o pasar a sus variables.
+3. **Tableta y móvil.** El mesero usa tableta.
+   - Revisa 768 px y 1024 px en las dos orientaciones, y 390 px.
+   - En Servicio, las tres columnas (Mesas, Mesa y Carta) se apilan con `flex-wrap`. En tableta vertical, la Carta queda muy abajo de la silla que está pidiendo. Propón algo: la carta fija, en un panel lateral o en un cajón.
+   - Las píldoras de turno no deben desbordar la cabecera.
+4. **Servicio.**
+   - El aviso de choque de alergia y el botón de segundo toque «Ya confirmé, servir» (`ts-act-danger`) tienen que verse claros, sin ser alarmistas.
+   - El selector de alergias (`FlagPicker`) se abre debajo de la silla. Revisa que no empuje mal la lista.
+   - El formulario «Sentar sin reserva» es muy básico: nombre y personas. Puede ir en línea o en un modal.
+5. **Cuentas.**
+   - En «Por grupos», el grupo de cada silla (A, B, C) solo sale como texto. La maqueta lo pinta con un color por grupo.
+   - La propina solo se elige en porcentaje (sin, 10, 15 o 20 %). Si el usuario quiere un monto libre, el servicio ya lo acepta: `CheckPayment.Tip` es un decimal. Solo cambia la pantalla.
+   - El recibo de la cuenta cobrada (`.ts-ok`) puede parecerse más al de la maqueta.
+6. **Propinas.**
+   - En el reparto «A mano», el monto se teclea en un `input`. La maqueta usaba botones de −/+ 50. Elige con el usuario.
+   - Revisa la tabla en móvil: hoy usa `table-responsive`. Compárala con la homologación de tablas del 9 de diciembre.
+7. **Comanda en el detalle de mesa.** Hoy es una lista simple por silla. La maqueta `Mesa.dc.html` la pinta más rica: el estado de cada platillo como chip y los tiempos del servicio.
+8. **Estados vacíos y de carga.** Hoy son texto en una tarjeta («Cargando el servicio…», «Elige una mesa de la lista.»). Puedes usar el patrón `DashboardEmpty` o el de la casa.
+
+### Lo que no se toca
+
+- **Los servicios, los modelos y los textos de error** que devuelven:
+  - `TableServiceDesk`;
+  - `TableOrderStore`, `TableCheckStore` y `TipPayoutStore`;
+  - `TableCheckRules` y `DietClash`.
+- **Los permisos:**
+  - **Ver** enseña todo, sin botones;
+  - **Editar** comanda y cobra;
+  - **Crítico** reparte.
+
+  La pantalla ya oculta los botones según `Desk.AccessAsync()`.
+- **Las reglas de la casa:**
+  - sin `title` nativo;
+  - paleta pastel con texto en tono oscuro;
+  - identificadores en inglés;
+  - en el código solo `<summary>`;
+  - nada de `sed -i`.
+- **La prueba del panel** `RestaurantViewTests.The_table_detail_shows_the_order_by_seat` busca estos textos: «Arrachera (servido)», «Consumo $670», «choca con una alergia» y el enlace a la cuenta. Si cambias esos textos, actualiza la prueba.
+
+### Para probar en local
+
+- La base local ya tiene las migraciones `WristbandAssignments` y `RestaurantTableOrders`. Si se usa otra base, se aplican con `dotnet ef database update`; solo agregan.
+- **Para cobrar** hace falta una caja abierta en Pagos.
+- **Para repartir** hace falta el permiso «Crítico» de Restaurante.
+- **El recorrido completo:**
+  1. sentar sin reserva;
+  2. marcar una alergia en una silla;
+  3. pedir un platillo que choque con ella;
+  4. mandar a cocina;
+  5. servir lo de cocina, que deja en cocina el platillo que choca, y luego «Ya confirmé, servir»;
+  6. ir a la cuenta y cobrar en «Pago parcial»;
+  7. repartir en Propinas.
