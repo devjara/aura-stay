@@ -1,0 +1,36 @@
+<div class="dash-empty-state @(Tall ? "dash-empty-tall" : "")" data-tone="@Tone">
+    <span class="dash-empty-art" aria-hidden="true"><i class="ti @Icon"></i></span>
+    <strong>@Title</strong>
+    <span class="dash-empty-text">@Text</span>
+    @if (Facts.Count > 0)
+    {
+        <dl class="dash-empty-facts">
+            @foreach (var (icon, label, value) in Facts)
+            {
+                <div>
+                    <dt><i class="ti @icon" aria-hidden="true"></i>@label</dt>
+                    <dd>@value</dd>
+                </div>
+            }
+        </dl>
+    }
+    @if (Href is not null && Action is not null)
+    {
+        <a class="btn btn-sm dash-empty-action" href="@Href">@Action<i class="ti ti-arrow-right ms-1" aria-hidden="true"></i></a>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Icon { get; set; } = "ti-circle-check";
+    [Parameter] public string Tone { get; set; } = "success";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    [Parameter] public string? Action { get; set; }
+    [Parameter] public string? Href { get; set; }
+
+    /// <summary>Los indicadores del área en cero: confirman que se revisó y no hay nada, en vez de un hueco.</summary>
+    [Parameter] public IReadOnlyList<(string Icon, string Label, string Value)> Facts { get; set; } = [];
+
+    /// <summary>Ocupa todo el alto del contenedor de un área, para que todos midan lo mismo.</summary>
+    [Parameter] public bool Tall { get; set; }
+}

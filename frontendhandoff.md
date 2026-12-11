@@ -1,5 +1,7 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
+> **Último cierre de Codex · 9 de diciembre de 2026:** ver «Cierre de frontend · Codex · 9 de diciembre de 2026» al final. Incluye las decisiones visuales aprobadas, la homologación de tablas y los límites de la validación. La integración posterior de Claude con datos reales sustituye la vista de ejemplo usada durante el diseño.
+
 > **CMS conectado e imágenes en Cloudinary · Claude · 8 de diciembre de 2026:**
 > el CMS guarda en SQL Server, la biblioteca sube imágenes reales y todas las
 > imágenes (CMS, marca y objetos perdidos) viven en Cloudinary. Salió el selector
@@ -9,7 +11,7 @@
 > con editor bilingüe y catálogo local de medios. Ver «CMS: Secciones V1» al final.
 > Funcionaba en memoria; **superado por la entrada de Claude de arriba**.
 
-> **Último cierre de Codex · 7 de diciembre de 2026:** ver «Cierre y relevo para
+> **Cierre anterior de Codex · 7 de diciembre de 2026:** ver «Cierre y relevo para
 > el 8 de diciembre de 2026» al final y el apartado 75 de `aurastayprogress.md`.
 > Cambios locales sin commit ni despliegue; pruebas por módulo aprobadas.
 > El recuento de 1543 de la entrega siguiente corresponde al 6 de diciembre.
@@ -4410,3 +4412,462 @@ autorización anterior para Playwright. Sin reservas/pagos de prueba, commit ni 
 
 Validación final de divisa: 77/77 pruebas aprobadas, compilación sin advertencias.
 Copia local actualizada en http://localhost:5175/hospitality/bookings.
+
+## Panel de inicio: backend listo para conectar · Claude · 9 de diciembre de 2026
+
+Rama `feature/dashboard-backend`, que sale de `develop` (`8915ef3`). El backend
+está hecho y probado. **La pantalla es de Codex.** Referencia funcional:
+`docs/modules/dashboard.md`. Notas técnicas:
+`docs/technical/modules/dashboard.md`.
+
+### Lo que hizo Claude
+
+- `Features/Dashboard/Services/DashboardService.cs`, registrado como scoped en
+  `Program.cs`. **Una sola llamada** para toda la pantalla:
+  `await Dashboard.GetAsync()`. Si no se le pasa día, usa hoy.
+- `Features/Dashboard/Models/DashboardModels.cs`: los records que devuelve.
+- Cada bloque llega **`null` cuando el usuario no puede ver su módulo** o la
+  propiedad no lo contrató. El servicio ya comprueba los permisos, así que la
+  pantalla no repite esa lógica.
+- 6 pruebas contra SQL Server en `tests/AuraStay.Tests/Dashboard/`.
+
+### Contrato: `DashboardSnapshot`
+
+| Propiedad | Tipo | Cuándo es `null` | Para qué |
+|---|---|---|---|
+| `Day`, `PropertyName`, `Currency` | — | nunca | Cabecera: «Hoy, martes 9 de diciembre · Aura Cabañas» |
+| `HasProperty` | `bool` | — | `false`: sesión sin propiedad; mostrar un aviso y nada más |
+| `IsEmpty` | `bool` | — | `true`: el perfil no ve ningún módulo; explicarlo en vez de dejar la página en blanco |
+| `FrontDesk` | `DashboardFrontDesk?` | sin Reservaciones · ver | KPI de ocupación + listas de llegadas y salidas |
+| `Week` | `IReadOnlyList<DashboardNight>?` | sin Reservaciones · ver | Gráfica de 7 noches |
+| `Revenue` | `DashboardRevenue?` | sin Reportes · ver, o falló | KPI de ingresos del mes |
+| `Alerts` | `DashboardAlerts?` | sin Notificaciones · ver, o falló | Últimos 5 avisos y cuántos quedan sin leer |
+| `GuestCare` | `DashboardGuestCare?` | sin Reservaciones · ver | Conversaciones sin leer y pedidos en curso |
+| `Luggage` | `DashboardLuggage?` | sin Equipaje · ver, o falló | Folios, piezas, vencidos y objetos perdidos |
+| `Supplies` | `DashboardSupplies?` | sin Unidades · ver, o falló | Insumos en mínimo o agotados |
+| `Cash` | `DashboardCash?` | sin Pagos · ver, o falló | Turno de caja |
+
+**`DashboardFrontDesk`**: `SellableUnits`, `OccupiedTonight`, `OccupancyPct`
+(de 0 a 100), `OutOfService`, `GuestsInHouse`, `ArrivalsPending`,
+`DeparturesPending`, `BalanceDue`, `Arrivals` y `Departures`.
+
+**`DashboardStay`** (cada llegada o salida): `BookingId`, `BookingCode`,
+`GuestName`, `UnitName`, `Status`, `Adults`, `Children`, `Balance`, `Time`,
+`Notes` (peticiones especiales o `null`), `Done`, `Unconfirmed` (reserva
+pendiente de confirmar) e `IsSettled`. Las listas ya vienen ordenadas: primero
+las pendientes, por hora.
+
+**`DashboardNight`**: `Date`, `Occupied`, `Available`, `Arrivals` y
+`OccupancyPct`.
+
+**`DashboardRevenue`**: `MonthToDate`, `PreviousPeriod`, `DeltaPct` (`null` si
+el mes anterior fue 0), `OccupancyPct`, `Adr` y `RevPar`.
+
+**`DashboardAlerts`**: `Unread` y `Latest` (`AlertCard`, el mismo de la campana,
+que trae `Destination` para el enlace).
+
+**`DashboardLuggage`**: `ActiveTickets`, `PiecesInStorage`, `OverdueTickets` y
+`LostItemsOpen`.
+
+**`DashboardSupplies`**: `LowItems`, `ExhaustedItems` e `Items` (hasta 5, con
+`Name`, `Stock`, `Minimum` y `Exhausted`).
+
+**`DashboardCash`**: `ShiftOpen`, `ShiftCode`, `OpenedBy`, `OpenedAt` y
+`ExpectedCash`.
+
+### Qué tiene que hacer Codex
+
+1. **Mover la página** de `Components/Pages/Home.razor` a
+   `Features/Dashboard/Dashboard.razor`. Conservar las tres rutas (`/`,
+   `/index` y `/home`) y `[Authorize]`, y borrar `Home.razor`.
+2. `@inject DashboardService Dashboard`, y en `OnInitializedAsync`:
+   `_snapshot = await Dashboard.GetAsync();`. Mientras carga, un esqueleto o un
+   spinner, no ceros.
+3. **Una tarjeta por bloque que no sea `null`.** Un bloque `null` no se pinta:
+   ni tarjeta vacía ni «sin permiso».
+4. **Estados vacíos reales.** Desde el apartado 78 no hay datos de prueba: una
+   instalación nueva tiene 0 unidades y 0 reservas.
+   - `FrontDesk.SellableUnits == 0`: «Aún no hay unidades», con enlace a
+     `/hospitality/units`.
+   - Sin llegadas o sin salidas: «Hoy no llega nadie» o «Hoy no sale nadie».
+   - `Alerts.Latest` vacío: «Sin avisos».
+5. **Enlaces** de cada tarjeta a su módulo:
+
+   | Tarjeta | Ruta |
+   |---|---|
+   | Llegadas, salidas y saldos | `/hospitality/bookings` |
+   | Semana | `/hospitality/availability` |
+   | Ingresos | `/hospitality/reporting` |
+   | Avisos | `AlertCard.Destination` de cada aviso; «Ver todos», `/notifications` |
+   | Atención al huésped | `/services/guest-care` |
+   | Equipaje | `/luggage/storage` |
+   | Objetos perdidos | `/luggage/lost-property` |
+   | Insumos | `/hospitality/supplies` |
+   | Caja | `/hospitality/payments` |
+
+6. **Dinero** siempre con `Money.Format(importe, _snapshot.Currency)`. Nunca
+   formatear a mano ni suponer MXN.
+7. **Gráfica de la semana:** reutilizar `PropertyApexChart` (en
+   `Features/Hospitality/Reporting`) antes de meter otra librería.
+8. **Recargar:** un botón «Actualizar» que vuelva a llamar a `GetAsync()`. Si se
+   quiere refresco automático, no menos de 60 segundos, y cancelar el
+   temporizador en `Dispose`.
+9. Estilos aislados en `Dashboard.razor.css`, con móvil (390 y 320 px) y modo
+   oscuro.
+
+### Reglas
+
+- **Nada de datos de ejemplo, mocks ni ceros inventados.** Si un dato no está en
+  el contrato, se pide aquí y no se fabrica en la pantalla.
+- **No consultar la base desde el componente** ni inyectar otros servicios para
+  completar tarjetas: todo sale de `DashboardService`. Si falta algo, se anota
+  aquí y Claude lo añade al servicio.
+- **No cambiar** `DashboardService` ni sus modelos sin dejarlo anotado aquí.
+- Identificadores en inglés y textos en castellano. En el código, solo
+  `<summary>`.
+- Probar con un usuario de cada perfil: Administrador ve todo; un perfil sin
+  Pagos no debe ver la tarjeta de Caja.
+
+### Sin probar
+
+- En navegador: no hay pantalla todavía.
+
+## Panel de inicio: pantalla conectada · Codex · 9 de diciembre de 2026
+
+Implementada la entrega anterior en `Features/Dashboard/Dashboard.razor` y
+eliminado el marcador de `Components/Pages/Home.razor`. Se conservan `/`,
+`/index`, `/home` y `[Authorize]`. El servicio se inyecta como `Store` por la
+colisión del nombre `Dashboard` con la clase Razor; se usa exclusivamente
+`GetAsync()`, sin cambios en el servicio ni en los modelos.
+
+Recepción y semana ocupan la primera fila. Recepción reúne ocupación,
+huéspedes, movimientos pendientes y saldos, con listas de llegadas/salidas
+que conservan hora, estado, notas y liquidación. La semana reutiliza
+`PropertyApexChart` y ofrece tabla desplegable con llegadas. Los demás bloques
+se muestran con sus destinos: ingresos, avisos, atención al huésped, equipaje,
+insumos y caja. Un bloque nulo se omite; sin propiedad o módulos se explica el
+estado. Una propiedad nueva muestra sus estados vacíos, sin datos inventados.
+
+Controles `btn-sm`, títulos, métricas y textos con las clases ya usadas en el
+panel. CSS aislado, variables de tema y columnas apiladas en móvil. Los
+importes usan `Money.Format(importe, Snapshot.Currency)`. Actualizar bloquea
+llamadas simultáneas; la primera carga muestra un indicador, los refrescos
+conservan los datos anteriores y un error permite reintentar.
+
+Validación: 10/10 pruebas nuevas de componentes y 6/6 del servicio contra una
+base SQL de pruebas aislada. Cubren estados vacíos, bloques omitidos, Caja
+presente/ausente, divisas MXN/USD/EUR, estados de estancias, escape de notas,
+gráfica y destinos. No se agregaron registros de ejemplo a la propiedad.
+
+Pendiente: revisión visual e interacción en navegador con usuarios reales de
+cada perfil, escritorio, 390/320 px y modo oscuro. No hay navegador integrado;
+la autorización solicitada previamente para Playwright sigue sin respuesta.
+Las pruebas de render no se presentan como comprobación visual. Sin commit
+ni despliegue.
+
+Compilación final: 0 errores y 0 advertencias. Copia local actualizada en
+http://localhost:5175/ (entorno UAT, salida temporal). Su conexión SQL requiere
+ejecución fuera del aislamiento; se inició con la autorización correspondiente.
+
+## Dashboard · adaptación del tablero 08 de Penpot · Codex · 9 de diciembre de 2026
+
+Fuente seleccionada por el usuario: **08 · Dashboard / Dirección y operación ·
+Referencia ejemplodash**, id `103dd190-b701-803e-8009-1264018d8bda`, página
+mejoras del archivo de Penpot. Se abrió la captura completa y la del bloque de
+Control operativo, y se leyeron medidas y estilos de sus capas.
+
+Adaptada la composición al frontend existente: cabecera «El pulso de tu hotel»,
+indicadores independientes, gráfica amplia con resumen lateral de recepción,
+tabla de reservas esperadas hoy y rejilla de seis tarjetas de Control operativo
+(Avisos, Insumos, Equipaje, Atención al huésped, Caja e Ingresos del mes).
+Cada bloque sigue condicionado al contrato recibido. Tipografía, tamaños de
+botones y escalas de texto siguen las clases de AuraStay; no se copian los
+textos pequeños de la referencia ni se cambia la navegación global.
+
+`DashboardControlCard.razor` homologa iconos, etiquetas de estado, valores y
+enlaces inferiores. Llegadas y salidas conservan hora, saldo, estado, huéspedes
+y notas. Avisos, insumos y rendimiento tienen detalle desplegable. El CTA Nueva
+reserva utiliza la ruta existente `/hospitality/bookings?nueva=1`. Fecha de hoy
+informativa, sin simular un filtro de fechas. Columnas apiladas en móvil, tablas
+con desplazamiento propio y variables para ambos temas.
+
+**Datos que necesita exponer Claude para completar los nuevos bloques de la
+referencia:** no se cambió `DashboardService` ni `DashboardModels`.
+
+| Bloque de Penpot | Ampliación del contrato requerida |
+|---|---|
+| Ingresos de hoy y gráfica del día | Total diario, desglose hospedaje/restaurante, meta diaria, comparación anterior y serie por franjas horarias, con el criterio contable de Reportes |
+| Quién está en turno | Personal realmente asignado al turno vigente, horario, puesto y estado; no inferirlo de usuarios existentes ni del responsable de Caja |
+| Metas del equipo | Responsable, indicador, resultado/meta, avance y estado del periodo; reutilizar las reglas de Metas del personal |
+| Restaurante hoy | Ingresos, reservas/comensales del día, mesas ocupadas/capacidad, pedidos activos y próximas reservas de mesa |
+| Paquetes que se acercan | Paquetes reales de los próximos siete días con fechas, noches, reservas, inclusiones y destino |
+
+Revisado `staydatabase.md`: existen datos de restaurantes/reservas, metas del
+personal y turnos de caja. Lo que falta aquí es su exposición en el contrato del
+dashboard, no se declara que falten esos módulos en el sistema. Los turnos de
+caja no representan por sí solos la plantilla en turno, ni la agenda pública se
+presenta como paquetes. Hasta ampliar el contrato, los ingresos se identifican
+como mensuales y la gráfica como noches de la semana; no hay datos ilustrativos.
+
+Validación de la adaptación: 12/12 pruebas de componentes aprobadas, incluida
+la omisión de bloques, las divisas, las estancias y el resumen de pendientes.
+El resumen solo cuenta áreas recibidas con avisos sin leer, insumos por reponer,
+equipaje vencido/objetos sin entregar y conversaciones/pedidos pendientes. Una
+caja sin turno no se considera un pendiente por sí sola.
+
+Revisión visual pendiente: no hay navegador integrado; se solicitó permiso para
+usar Playwright de acuerdo con la skill de diseño. No se afirma fidelidad visual
+verificada sin comparar la implementación con la captura del tablero 08.
+
+Validación final de esta adaptación: 12/12 pruebas aprobadas y compilación sin
+advertencias. Copia local actualizada en http://localhost:5175/. Sin commit
+ni despliegue.
+
+## Dashboard · corrección de apariencia tras revisión del usuario · Codex
+
+El usuario rechazó la primera adaptación por genérica y poco fiel al tablero
+08. Se volvió a abrir la captura de Penpot y a leer sus proporciones y escala
+tipográfica. Se comprobó por HTTP que el CSS del dashboard sí se estaba
+sirviendo. Un problema concreto era que los h2 con clase card-title fuera de
+card-header heredaban el tamaño de h2, mientras los indicadores usaban h5:
+la jerarquía no correspondía al diseño.
+
+Ahora los paneles usan clases propias dashboard-panel y dashboard-panel-body,
+sin heredar el aspecto de custom-card. Título principal 28 px, indicadores
+30 px, títulos de sección 16 px y valores operativos 28 px, con controles
+btn-sm y la fuente existente. La gráfica y recepción tienen proporción 1.62:1,
+en lugar de 2:1; cuatro indicadores en escritorio y control operativo en tres
+columnas. Bordes finos, radios de 10 px, iconos de contorno sobre recuadros
+suaves y etiquetas planas reproducen la apariencia de la referencia.
+
+Paleta de estado aislada: avisos críticos sin leer en coral, pendientes en
+ámbar, estados normales en el color primario e ingresos en azul. Variantes
+oscuras explícitas. Tablas con cabecera suave, textos legibles y filas sin
+el borde inferior final. No se cambian datos, permisos ni contratos.
+
+La comprobación visual real sigue pendiente: no hay navegador integrado y
+no se recibió autorización para Playwright. No se afirma equivalencia visual
+por el solo hecho de compilar o pasar pruebas.
+
+Validación final de esta corrección: 12/12 pruebas aprobadas, compilación sin
+advertencias y copia local actualizada en http://localhost:5175/.
+
+## Dashboard · información operativa e interacción · Codex · 9 de diciembre de 2026
+
+El usuario volvió a señalar que el panel no informaba y la gráfica solo parecía
+un título. La revisión anterior había comprobado compilación y CSS, pero no
+había contrastado una página autenticada con los datos del entorno utilizado.
+
+Comprobación de solo lectura a SQL local: AuraStay_UAT tiene una propiedad,
+cero unidades activas y cero estancias para hoy. AuraStay (Development) tiene
+ocho unidades activas, una estancia para esta noche y una llegada ya recibida.
+Hay un bloqueo vigente esta noche y dos salidas pendientes. No se insertaron
+registros para llenar el panel ni se cambiaron DashboardService o sus modelos.
+Se solicitó al usuario la URL que está viendo para descartar otra instancia;
+esa respuesta sigue pendiente.
+
+### Cambios de contenido
+
+- DashboardWeek sustituye el título genérico por «Ocupación y habitaciones
+  libres», fechas reales, ocupación ponderada, noche de mayor demanda y
+  llegadas del periodo. Las series comparan ocupadas con libres: libres se
+  calcula como capacidad vendible menos ocupadas, sin llamar libres al total
+  de capacidad. Los bloqueos se explican en pantalla.
+- Siete botones permiten elegir una noche y cambian sus cifras de ocupadas,
+  libres y llegadas sin otra consulta. Fechas, porcentajes y libres permanecen
+  renderizados en HTML aunque no se dibuje ApexCharts. Sin capacidad se
+  muestra un estado explicativo, sin barras inventadas.
+- DashboardToday presenta «Qué atender hoy»: aviso prioritario, próxima llegada
+  o salida con hora/huésped/unidad, reservas sin confirmar, saldo, insumos,
+  conversaciones, pedidos y equipaje. Cada asunto tiene destino al módulo.
+  Una llegada ya realizada no se presenta como pendiente.
+- Avisos, insumos y comparación de ingresos están abiertos por defecto.
+- Actualización automática cada 60 segundos en el circuito interactivo,
+  con hora visible de la última lectura, bloqueo de consultas simultáneas
+  y cancelación del temporizador al disponer la página.
+
+### Evidencia y entorno
+
+La revisión usa ahora Development, con los datos existentes de AuraStay.
+Se habilitó HTTPS local para comprobar la cookie segura sin modificar la
+configuración de autenticación. El chequeo temporal de solo lectura al
+dashboard usa el acceso documentado en acceso-desarrollo.local.md, sin imprimir
+credenciales, cookies ni nombres de huéspedes.
+
+Página autenticada HTTP 200: ingresos del mes $101,580; ocupación de hoy 12.5%;
+una llegada total; saldo $7,229. Las siete noches muestran 6, 4, 2, 2, 1, 0 y 4
+habitaciones libres. El lunes 14 alcanza el 100% de ocupación prevista.
+La llegada de hoy ya tiene check-in, por eso no aparece como pendiente.
+El 12.5% superior usa ocho unidades activas; el 14.3% de esta noche en la
+gráfica descuenta el bloqueo vigente y divide entre siete vendibles.
+
+Pruebas añadidas: selección de noche con cambio de cifras y cálculo de libres,
+estado sin capacidad y lista real de asuntos. Son pruebas de componentes,
+no capturas ni comprobación de JavaScript en navegador. La validación visual
+y la sesión interactiva real siguen pendientes de la autorización de Playwright.
+
+Validación final: **15/15 pruebas aprobadas**, sin advertencias de compilación.
+La copia de revisión queda en **https://localhost:7215/**, Development,
+con certificado local de desarrollo; HTTP 5175 redirige a HTTPS. Se respetan
+las demás instancias en 5153, 5162, 5173 y 5174.
+
+El chequeo autenticado de la copia final devuelve HTTP 200 y confirma el título
+informativo, resumen del periodo, siete botones de noche, detalle seleccionado,
+lista de asuntos, dos salidas pendientes, seis habitaciones libres esta noche,
+mensaje de mayor demanda al 100% y leyenda de actualización automática. El
+script comprueba HTML recibido; no ejecuta el JavaScript de ApexCharts ni
+acredita una captura visual.
+
+## 2026-12-09 · Dashboard completo para revisión visual
+
+El usuario autorizó mostrar datos ficticios para valorar el diseño, y después autorizó Chromium/Playwright. Esta autorización sustituye la limitación anterior de no representar bloques sin contrato en el ejemplo de diseño.
+
+`DashboardDesignPreview.razor` y su CSS presentan el tablero 08 completo: cuatro indicadores, ingresos por hora, cinco personas en turno con asignaciones, metas del equipo con avances, llegadas, restaurante con tres metas, paquetes y seis controles operativos. Se añade Reclamos y seguimiento con prioridad, responsable, detalle y resolución ilustrativa. Hoy/Ayer, filtros, asignaciones y estados de reclamos funcionan en memoria. No se agregan tablas, servicios ni escrituras.
+
+En Development la página inicia en **Vista de ejemplo** y permite volver a **Operación real**. UAT y producción conservan la operación real. La vista de ejemplo está identificada en cabecera y pie; sus cambios se restablecen al recargar. La integración de estos bloques nuevos con datos operativos sigue pendiente de ampliar DashboardSnapshot.
+
+La revisión autenticada se realizó en https://localhost:7215/ con Chromium: gráfico Apex dibujado con seis barras; selección de periodo; filtro de metas; asignación del personal; resolución y filtro de reclamos; cambio a operación real y regreso. Se revisaron escritorio 1600 px, tablet 768 px, móviles 390 y 320 px y modo oscuro. Las tablas contienen su desplazamiento; se corrigió el desbordamiento de sus elementos accesibles y el contraste teal oscuro. Se conserva la tipografía y el tamaño nativo de los botones del producto.
+
+Evidencias en `C:/Users/devjara16/AppData/Local/Temp/aurastay-dashboard-design-qa/`: referencia Penpot, captura de escritorio, comparación conjunta, detalle de reclamo, capturas responsivas y tema oscuro. La revisión anterior sin navegador queda superada por esta comprobación real. Las pruebas de componentes pasan 19/19. Consultar la última entrada de design-qa.md para el resultado visual final.
+
+### Ajuste aprobado: fondos suaves y paginación
+
+Los cuatro indicadores usan menta, azul, lavanda y arena suaves, con borde, icono y texto de apoyo coordinados y variantes legibles en oscuro. Se conservan tamaños, cifras y distribución.
+
+Se agregó DashboardPager a personal, metas del equipo, reservas esperadas, metas del restaurante, reclamos y paquetes. Cada bloque mantiene su página, rango visible y total. Personal y equipo muestran tres registros por página; reservas, restaurante y reclamos muestran dos; paquetes muestran tres. Las flechas se deshabilitan en los extremos y cuando solo hay una página. Los filtros reinician a la primera página y resolver un reclamo ajusta una última página que deje de existir. No se agregaron registros de ejemplo para simular más páginas.
+
+Validación: 19/19 pruebas de componentes; navegador autenticado con los seis paginadores, avance/retroceso, reinicio al filtrar, ajuste al resolver el último reclamo de la segunda página y página única. Capturas revisadas en escritorio, 768/390/320 px y oscuro, sin desbordamiento de página ni errores de consola. Evidencias: `C:/Users/devjara16/AppData/Local/Temp/aurastay-dashboard-polish-qa/`. Vista actualizada: https://localhost:7215/.
+
+Se añadieron separadores de 1 px entre las personas de Quién está en turno. Usan el mismo color de borde del dashboard, adaptable al tema, sin añadir una línea al último registro ni alterar la paginación.
+
+### Homologación de tablas con la solución
+
+Se retiró la apariencia exclusiva de las tablas del dashboard: encabezados en mayúsculas y fondo gris, tamaños propios, bordes redondeados y celdas con espaciados distintos. Metas, reservas y reclamos usan ahora las clases nativas `table text-nowrap table-hover align-middle mb-0`. También se eliminaron las sobrescrituras visuales de la tabla de estancias en Operación real.
+
+Los estados y las prioridades usan badges del tema; el avance usa progress/progress-bar; las acciones de reclamos reutilizan RowActions con Ver detalle. Los seis paginadores reutilizan TablePager y PageSlice, compartidos con otras pantallas. Se eliminaron DashboardPager y su CSS. Se conservan los fondos suaves de los indicadores, la composición aprobada, los separadores de turno y el comportamiento de filtros y páginas.
+
+Validación: 19/19 pruebas y navegador autenticado. Los estilos calculados de encabezados coinciden exactamente con Reservas: fuente 13.6 px, peso 500, sin mayúsculas forzadas, padding vertical 16 px y horizontal 20 px, mismos colores de fondo, texto y borde. Se revisó la comparación conjunta `native-table-comparison.png`, junto con escritorio, móvil y oscuro. Se verificaron detalle/resolución de reclamos, paginación y filtros, sin errores de consola ni desbordamiento de página. Evidencias: `C:/Users/devjara16/AppData/Local/Temp/aurastay-dashboard-tables-qa/`. La vista queda ejecutándose en https://localhost:7215/.
+
+## Panel de inicio: revisión de Claude y bloques de dirección · Claude · 9 de diciembre de 2026
+
+El usuario rechazó la adaptación anterior por tres razones:
+
+- No respetaba nuestras tablas ni tenía buscadores.
+- El control operativo no le servía al dueño.
+- Le faltaba información.
+
+Corregido en la misma rama `feature/dashboard-backend`.
+
+### Qué cambió en la pantalla
+
+- **Fuera la Vista de ejemplo.** Se retiraron `DashboardDesignPreview` y sus
+  pruebas: el proyecto no muestra cifras inventadas en ningún entorno, tampoco
+  en Development. Los bloques que pedía el tablero 08 ahora salen con datos reales.
+- **Nada de estilo propio.** Todo usa las piezas que ya usan Reservaciones,
+  Equipaje o Pagos:
+  - `card custom-card` con `card-header`/`card-title`.
+  - La tira de KPI con avatar.
+  - `table text-nowrap table-hover align-middle`.
+  - `AppTabs`, `SearchField`, `TablePager` con `PageSlice<T>` y `RowActions`.
+
+  `Dashboard.razor.css` pasó de 731 líneas a unas 30: solo las notas largas
+  dentro de una tabla y la tira de noches.
+- **Movimientos de hoy** (`DashboardMovements.razor`) sustituye a
+  `DashboardStays`:
+  - Pestañas Llegadas/Salidas con contador.
+  - Buscador por huésped, unidad o código.
+  - Filtro por estado y paginador de 6.
+  - **Ver reserva** abre `/hospitality/bookings?buscar=<código>`. `Bookings.razor`
+    acepta ahora ese parámetro.
+  - **Cobrar** lleva a Pagos.
+- **Dirección**: venta del día, ingresos del mes y metas del equipo, este con
+  tabla paginada de la persona más atrasada a la más avanzada.
+- **Restaurante hoy** (tabla paginada) y **Eventos y agenda**.
+- **Control operativo** queda en cuatro tarjetas compactas: avisos, insumos,
+  equipaje y atención al huésped. Caja se mueve dentro de **Dinero de hoy**.
+- `DashboardMetric` desaparece. La tira de indicadores es ahora `DashboardKpiRow`.
+
+### Qué se añadió al contrato
+
+`DashboardSnapshot` suma cinco bloques opcionales al final. Cada uno es `null`
+sin permiso, igual que los demás.
+
+| Bloque | Permiso | Tipo |
+|---|---|---|
+| `Collections` | Pagos · ver | `DashboardCollections(Today, Yesterday, ByMethod, Outstanding, PendingCount, FailedToday)` + `DeltaPct` |
+| `Sales` | Reservaciones · ver | `DashboardSales(NewBookings, NewBookingsValue, Cancellations, BySource, UnconfirmedNextWeek, OnTheBooksNextMonth)` |
+| `Restaurant` | Restaurante · ver | `DashboardRestaurant(Reservations, Covers, Seated, Pending, NoShows, Cancelled, Upcoming)` |
+| `Events` | Eventos · ver | `DashboardEvents(Today, NewInquiries, InReview, Upcoming)` |
+| `Team` | Reportes · ver | `DashboardTeam(Goals, Achieved, AtRisk, OffTarget, Average, Members)` |
+
+Las reglas de cada cifra están en `docs/modules/dashboard.md`.
+
+### Lo que sigue sin datos
+
+El tablero 08 también pedía personal en turno, reclamos y paquetes. No existen
+tablas para ellos y **no se dibujan**. Cuando haya módulo, se añaden al servicio
+y se anotan aquí.
+
+### Para seguir tocando la pantalla
+
+- No volver a introducir clases `dashboard-panel` ni tipografías propias. Si una
+  tarjeta necesita algo, primero mirar cómo lo resuelve otra pantalla.
+- Cualquier tabla nueva lleva `TablePager`. Si tiene más de un puñado de filas,
+  también `SearchField`.
+- No usar datos de ejemplo. Si un dato falta, se pide aquí.
+
+### Comprobado
+
+- 16 pruebas de render y 10 SQL en `tests/AuraStay.Tests/Dashboard`. Suite
+  completa: 1697/1697.
+
+### Sin probar
+
+- En navegador: perfil de dueño y de recepción, 390 px y modo oscuro.
+
+### Segunda pasada (mismo día)
+
+El usuario pidió el nivel visual del tablero 08 de Penpot. El panel tiene ahora
+su propio sistema pequeño en `Dashboard.razor.css`, construido sobre las
+variables del tema:
+
+- `DashboardSection` para cada tarjeta de sección.
+- `.dash-kpi`, `.dash-control`, `.dash-tag` y `.dash-chip` con `data-tone`.
+- Rejillas `.dash-row-*` con 24 px de separación.
+
+Lo que se mantiene de la regla anterior:
+
+- Las tablas siguen siendo las de la casa, con `SearchField`, `TablePager` y
+  `RowActions`.
+- Movimientos de hoy tiene alto y columnas fijas: no debe volver a moverse al
+  cambiar de pestaña.
+- No se añaden tipografías ni colores fuera del tema.
+
+El detalle está en `docs/technical/modules/dashboard.md` → Pantalla.
+
+## Cierre de frontend · Codex · 9 de diciembre de 2026
+
+### Trabajo realizado y decisiones del usuario
+
+- Se revisó el tablero **08 · Dashboard / Dirección y operación · Referencia ejemplodash** en Penpot y se adaptó su composición al frontend. El usuario pidió trabajar el diseño y mostrar personal en turno, metas del equipo, metas del restaurante y reclamos, autorizando datos ficticios para esa revisión.
+- Se construyó y revisó una vista de ejemplo completa, con gráfica por hora, asignaciones del personal, avances de metas, llegadas, restaurante, seguimiento de reclamos, paquetes y control operativo. El usuario aprobó esa dirección visual.
+- Después pidió fondos suaves en los cuatro indicadores: **menta en ingresos, azul en ocupación, lavanda en llegadas y arena en restaurante**, con iconos y bordes coordinados y adaptación a oscuro.
+- Se añadió paginación independiente a las listas, con rango y total, reinicio al cambiar filtros y ajuste de página al resolver un reclamo. No se inventaron registros para simular más páginas.
+- Se añadieron líneas divisoras suaves entre las personas de **Quién está en turno**, sin duplicar el separador inferior del paginador.
+- Ante la corrección del usuario sobre las datatables, se retiraron los estilos exclusivos de las tablas y se homologaron con la solución: clases nativas de tabla, encabezados sin mayúsculas forzadas, hover, espaciado, badges y barras de avance del tema. Se reutilizaron **TablePager, PageSlice y RowActions** y se eliminó el paginador propio del dashboard.
+
+### Validación realizada durante estas iteraciones
+
+El usuario autorizó expresamente Chromium/Playwright. Se hicieron recorridos autenticados y capturas de escritorio de 1600 px, 768/390/320 px y modo oscuro. Se comprobaron gráfica, filtros, paginadores, asignaciones, apertura y resolución de reclamos, cambio de vista y foco de teclado. Se corrigieron el desbordamiento móvil de las tablas, el contraste de acentos oscuros y el foco ocultado por el CSS global.
+
+La homologación se comparó visualmente con Reservas y mediante estilos calculados: encabezados con fuente de 13.6 px, peso 500, padding vertical de 16 px y horizontal de 20 px, mismos colores de texto, fondo y bordes. La última ejecución de esa versión terminó sin errores de consola ni desbordamiento de página y con **19/19 pruebas de componentes aprobadas**.
+
+Evidencias temporales: `aurastay-dashboard-design-qa`, `aurastay-dashboard-polish-qa` y `aurastay-dashboard-tables-qa`, dentro de `C:/Users/devjara16/AppData/Local/Temp/`. La copia utilizada para esas revisiones se sirvió en `https://localhost:7215/`.
+
+### Estado del relevo
+
+Las pruebas y capturas anteriores corresponden a las versiones revisadas por Codex durante el diseño; **no acreditan automáticamente la versión posterior de Claude**. Las entradas de Claude inmediatamente anteriores documentan su integración con datos reales, la retirada de la vista de ejemplo y los componentes actuales. Esa integración posterior prevalece sobre las referencias históricas a DashboardDesignPreview y sus cifras ficticias.
+
+Para continuar, conservar la dirección visual aprobada y reutilizar los componentes de la solución para tablas, búsqueda, paginación y acciones. No restaurar la vista de ejemplo eliminada basándose en entradas antiguas. La comprobación en navegador de la implementación integrada, los perfiles y los datos operativos debe partir del código actual y de los pendientes que dejó Claude.
+
+En este cierre se actualizó **únicamente frontendhandoff.md**. No se modificó código ni se ejecutaron compilaciones o pruebas nuevas.

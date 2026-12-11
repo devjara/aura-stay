@@ -1,0 +1,98 @@
+<DashboardSection Title="Cartera por cobrar" HeadingId="dashboard-receivables-title" Icon="ti-report-money" Tone="warning"
+                  Subtitle="¿Cuándo entra lo que falta cobrar?" Href="/hospitality/payments" Action="Pagos" Class="dash-receivables">
+    @if (Collections.Outstanding <= 0m)
+    {
+        <DashboardEmpty Icon="ti-circle-check" Tone="success" Title="Nada por cobrar"
+                        Text="Ninguna reserva vigente tiene saldo pendiente." />
+    }
+    else
+    {
+        <div class="dash-biz-band" data-tone="warning">
+            <div class="dash-biz-top">
+                <div class="min-w-0">
+                    <span class="dash-biz-label">Saldo pendiente de reservas vigentes</span>
+                    <span class="dash-biz-figure">@Money.Format(Collections.Outstanding, Currency)</span>
+                </div>
+                <span class="dash-tag" data-tone="warning">@DashboardText.Count(Buckets.Sum(b => b.Bookings), "reserva", "reservas")</span>
+            </div>
+            <div class="dash-aging-bar" role="img" aria-label="@BarLabel">
+                @foreach (var bucket in Buckets.Where(b => b.Amount > 0m))
+                {
+                    <span data-tone="@Tone(bucket.Span)" style="width: @Share(bucket.Amount)%" @key="bucket.Span"></span>
+                }
+            </div>
+        </div>
+
+        @if (Overdue is { Amount: > 0m } overdue)
+        {
+            <div class="dash-aging-note" data-tone="danger">
+                <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+                <span><strong>@Money.Format(overdue.Amount, Currency)</strong> ya debería estar cobrado: @DashboardText.Count(overdue.Bookings, "reserva", "reservas") con la llegada pasada.</span>
+            </div>
+        }
+
+        <ul class="dash-list dash-aging-list">
+            @foreach (var bucket in Buckets)
+            {
+                <li class="dash-list-item" data-empty="@(bucket.Bookings == 0 ? "true" : "false")" @key="bucket.Span">
+                    <span class="dash-aging-dot" data-tone="@Tone(bucket.Span)" aria-hidden="true"></span>
+                    <span class="flex-fill min-w-0">
+                        <span class="d-flex justify-content-between gap-2 fs-13">
+                            <span class="dash-cell-main">@Label(bucket.Span)</span>
+                            <span class="fw-semibold">@Money.Format(bucket.Amount, Currency)</span>
+                        </span>
+                        <span class="dash-share" data-tone="@Tone(bucket.Span)"><span style="width: @Share(bucket.Amount)%"></span></span>
+                        <span class="d-flex justify-content-between gap-2">
+                            <span class="dash-cell-sub">@Hint(bucket.Span)</span>
+                            <span class="dash-cell-sub">@DashboardText.Count(bucket.Bookings, "reserva", "reservas")</span>
+                        </span>
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+</DashboardSection>
+
+@code {
+    [Parameter, EditorRequired] public DashboardCollections Collections { get; set; } = new(0, 0, [], 0, 0, 0);
+    [Parameter, EditorRequired] public string Currency { get; set; } = "MXN";
+
+    private IReadOnlyList<DashboardAgingBucket> Buckets => Collections.Aging ?? [];
+
+    private DashboardAgingBucket? Overdue => Buckets.FirstOrDefault(b => b.Span == DashboardAgingSpan.Overdue);
+
+    private string BarLabel => string.Join(" · ", Buckets.Where(b => b.Amount > 0m)
+        .Select(b => $"{Label(b.Span)}: {Money.Format(b.Amount, Currency)}"));
+
+    /// <summary>Lo que ya pasó pesa más; lo lejano es informativo.</summary>
+    private static string Tone(DashboardAgingSpan span) => span switch
+    {
+        DashboardAgingSpan.Overdue => "danger",
+        DashboardAgingSpan.Today => "warning",
+        DashboardAgingSpan.NextWeek => "orange",
+        DashboardAgingSpan.NextMonth => "info",
+        _ => "neutral"
+    };
+
+    private static string Label(DashboardAgingSpan span) => span switch
+    {
+        DashboardAgingSpan.Overdue => "Vencido",
+        DashboardAgingSpan.Today => "Llegan hoy",
+        DashboardAgingSpan.NextWeek => "En 1 a 7 días",
+        DashboardAgingSpan.NextMonth => "En 8 a 30 días",
+        _ => "Más de 30 días"
+    };
+
+    private static string Hint(DashboardAgingSpan span) => span switch
+    {
+        DashboardAgingSpan.Overdue => "En casa o con la llegada pasada",
+        DashboardAgingSpan.Today => "Cobrar al registrar la llegada",
+        DashboardAgingSpan.NextWeek => "Conviene pedir el anticipo",
+        DashboardAgingSpan.NextMonth => "Con tiempo para recordar el pago",
+        _ => "Reservado con anticipación"
+    };
+
+    private string Share(decimal value) =>
+        (Collections.Outstanding <= 0m ? 0m : Math.Clamp(Math.Round(value * 100 / Collections.Outstanding, 1), 0m, 100m))
+        .ToString(CultureInfo.InvariantCulture);
+}

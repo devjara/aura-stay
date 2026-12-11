@@ -58,3 +58,10 @@ h1:focus {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+html:not([data-theme-mode=dark]) .app-content:has(.dash) {
+    background-color: #eef2f6;
+}
+
+.app-content .main-body-container:has(.dash) {
+    background-color: transparent;
+}

@@ -1,0 +1,102 @@
+<DashboardSection Title="Próximos 7 días" HeadingId="dashboard-week-title" Icon="ti-chart-bar" Tone="teal"
+                  Subtitle="¿Cuánto tengo vendido cada noche?" Href="/hospitality/availability" Action="Calendario">
+    @if (!HasCapacity)
+    {
+        <DashboardEmpty Icon="ti-bed-off" Tone="neutral" Title="No hay capacidad disponible en este periodo"
+                        Text="Revisa tus unidades y bloqueos en el calendario." Action="Ver unidades" Href="/hospitality/units" />
+    }
+    else
+    {
+        <div class="dash-biz-band" data-tone="teal">
+            <div class="dash-biz-top">
+                <div class="min-w-0">
+                    <span class="dash-biz-label">Ocupación de la semana</span>
+                    <span class="dash-biz-figure">@DashboardText.Percent(PeriodOccupancy)</span>
+                </div>
+                <div class="dash-week-chips">
+                    <span class="dash-tag" data-tone="orange"><i class="ti ti-bed" aria-hidden="true"></i>@DashboardText.Count(Nights.Sum(Free), "noche libre", "noches libres")</span>
+                    <span class="dash-tag" data-tone="info"><i class="ti ti-login" aria-hidden="true"></i>@DashboardText.Count(Nights.Sum(n => n.Arrivals), "llegada", "llegadas")</span>
+                </div>
+            </div>
+
+            <div class="dash-bars" role="img" aria-label="@AriaSummary">
+                @foreach (var (night, index) in Nights.Select((n, i) => (n, i)))
+                {
+                    var level = Level(night.OccupancyPct);
+                    <div class="dash-bar" data-today="@(night.Date == Today ? "true" : "false")" data-tone="@level.Tone"
+                         data-weekend="@(IsWeekend(night.Date) ? "true" : "false")"
+                         data-edge="@(index < 2 ? "start" : index >= Nights.Count - 2 ? "end" : "middle")" @key="night.Date">
+                        <span class="dash-bar-pct">@DashboardText.Percent(night.OccupancyPct)</span>
+                        <div class="dash-bar-track">
+                            <div class="dash-bar-fill" style="height: @(Math.Max(4, Math.Min(100, night.OccupancyPct)).ToString(CultureInfo.InvariantCulture))%"></div>
+                        </div>
+                        <span class="dash-bar-day">@(night.Date == Today ? "Hoy" : night.Date.ToString("ddd d", DashboardText.Spanish))</span>
+                        <span class="dash-week-tip" aria-hidden="true">
+                            <small>@night.Date.ToString("dddd d 'de' MMMM", DashboardText.Spanish)</small>
+                            <strong>@DashboardText.Percent(night.OccupancyPct) · @level.Label</strong>
+                            <span><i class="ti ti-bed" aria-hidden="true"></i>@night.Occupied de @night.Available ocupadas</span>
+                            <span><i class="ti ti-door" aria-hidden="true"></i>@DashboardText.Count(Free(night), "libre", "libres") por vender</span>
+                            <span><i class="ti ti-login" aria-hidden="true"></i>@DashboardText.Count(night.Arrivals, "llegada", "llegadas")</span>
+                        </span>
+                    </div>
+                }
+            </div>
+            <div class="dash-legend">
+                <span><i data-tone="teal"></i>Lleno · 80 % o más</span>
+                <span><i data-tone="info"></i>A medias</span>
+                <span><i data-tone="orange"></i>Por vender · menos de 50 %</span>
+            </div>
+        </div>
+
+        <div class="dash-biz-tiles">
+            <div class="dash-biz-tile" data-tone="teal">
+                <span><i class="ti ti-flame" aria-hidden="true"></i>Noche más llena</span>
+                <strong>@(Sold ? DashboardText.Day(Peak!.Date) : "—")</strong>
+                <small>@(Sold ? $"{DashboardText.Percent(Peak!.OccupancyPct)} ocupada" : "aún sin noches vendidas")</small>
+            </div>
+            <div class="dash-biz-tile" data-tone="orange">
+                <span><i class="ti ti-bed" aria-hidden="true"></i>Noches libres por vender</span>
+                <strong>@Nights.Sum(Free)</strong>
+                <small>@(!Sold ? "todas por vender" : Emptiest is { } low ? $"la más floja: {DashboardText.Day(low.Date)}" : "")</small>
+            </div>
+            <div class="dash-biz-tile" data-tone="info">
+                <span><i class="ti ti-login" aria-hidden="true"></i>Llegadas previstas</span>
+                <strong>@Nights.Sum(n => n.Arrivals)</strong>
+                <small>en los 7 días</small>
+            </div>
+        </div>
+    }
+</DashboardSection>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<DashboardNight> Nights { get; set; } = [];
+    [Parameter] public DateOnly Today { get; set; }
+
+    private bool HasCapacity => Nights.Count > 0 && Nights.Any(n => n.Available > 0);
+
+    /// <summary>Sin una sola noche vendida no hay «noche más llena» ni «más floja» que nombrar.</summary>
+    private bool Sold => Nights.Any(n => n.Occupied > 0);
+
+    private DashboardNight? Peak => Nights.OrderByDescending(n => n.OccupancyPct).ThenBy(n => n.Date).FirstOrDefault();
+
+    private DashboardNight? Emptiest => Nights.Where(n => n.Available > 0).OrderBy(n => n.OccupancyPct).ThenBy(n => n.Date).FirstOrDefault();
+
+    private double PeriodOccupancy =>
+        Nights.Sum(n => n.Available) == 0 ? 0 : Math.Round(Nights.Sum(n => n.Occupied) * 100d / Nights.Sum(n => n.Available), 1);
+
+    /// <summary>Libres es lo vendible esa noche menos lo ya ocupado.</summary>
+    private static int Free(DashboardNight night) => Math.Max(0, night.Available - night.Occupied);
+
+    /// <summary>Lo que importa de cada noche: si ya está llena o si todavía hay que salir a venderla.</summary>
+    private static (string Tone, string Label) Level(double pct) => pct switch
+    {
+        >= 80 => ("teal", "Lleno"),
+        >= 50 => ("info", "A medias"),
+        _ => ("orange", "Por vender")
+    };
+
+    private static bool IsWeekend(DateOnly date) => date.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Saturday;
+
+    private string AriaSummary => string.Join("; ", Nights.Select(n =>
+        $"{DashboardText.Day(n.Date)}: {n.Occupied} ocupadas, {Free(n)} libres"));
+}

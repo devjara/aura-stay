@@ -30,6 +30,7 @@ Cada uno tiene el mismo nombre que su [referencia funcional](../modules/README.m
 
 | Módulo | Notas técnicas | Funcional |
 |---|---|---|
+| Panel de inicio | [dashboard](modules/dashboard.md) | [→](../modules/dashboard.md) |
 | Autenticación y sesión | [authentication](modules/authentication.md) | [→](../modules/authentication.md) |
 | Usuarios, roles y bitácora | [users-and-roles](modules/users-and-roles.md) | [→](../modules/users-and-roles.md) |
 | Módulos contratados | [contracted-modules](modules/contracted-modules.md) | [→](../modules/contracted-modules.md) |

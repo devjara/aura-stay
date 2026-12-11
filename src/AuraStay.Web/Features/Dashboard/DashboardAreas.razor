@@ -1,0 +1,231 @@
+@if (Areas.Count > 0)
+{
+    <section aria-labelledby="dashboard-operations-title">
+        <div class="dash-block-head">
+            <div>
+                <h2 id="dashboard-operations-title">Estado de las áreas</h2>
+                <p>La salud de cada módulo: qué falta, dónde está y quién lo tiene. Primero lo crítico.</p>
+            </div>
+            <div class="dash-health-legend" aria-hidden="true">
+                <span><i data-tone="danger"></i>Crítico</span>
+                <span><i data-tone="warning"></i>Atención</span>
+                <span><i data-tone="success"></i>Saludable</span>
+            </div>
+        </div>
+        <div class="dash-health-grid">
+            @foreach (var area in Areas.OrderBy(a => Rank(a.Tone)))
+            {
+                <article class="dash-health" data-tone="@area.Tone" aria-labelledby="@area.Id" @key="area.Id">
+                    <header class="dash-health-head">
+                        <div class="dash-health-title">
+                            <span class="dash-health-icon"><i class="ti @area.Icon" aria-hidden="true"></i></span>
+                            <h3 id="@area.Id">@area.Title</h3>
+                            <span class="dash-health-pill">@Health(area.Tone)</span>
+                        </div>
+                        <div class="dash-health-kpi">
+                            <strong>@area.Value</strong>
+                            <span>@area.Label</span>
+                        </div>
+                        @if (area.Chips.Count > 0)
+                        {
+                            <div class="dash-health-chips">
+                                @foreach (var (tone, text) in area.Chips)
+                                {
+                                    <span class="dash-tag" data-tone="@tone">@text</span>
+                                }
+                            </div>
+                        }
+                    </header>
+
+                    @if (area.Rows.Count == 0)
+                    {
+                        <DashboardEmpty Tall="true" Icon="@area.EmptyIcon" Tone="@(area.Tone == "neutral" ? "neutral" : "success")" Title="@area.EmptyTitle" Text="@area.EmptyText" Facts="area.Facts" />
+                    }
+                    else
+                    {
+                        <ul class="dash-health-list">
+                            @foreach (var row in area.Rows.Take(Details))
+                            {
+                                <li class="dash-health-row" @key="row.Key">
+                                    <span class="dash-health-badge" data-tone="@row.Tone"><i class="ti @row.Icon" aria-hidden="true"></i></span>
+                                    <div class="dash-health-main">
+                                        @if (row.Href is { } href)
+                                        {
+                                            <a class="dash-cell-main text-reset" href="@href" title="@row.Title">@row.Title</a>
+                                        }
+                                        else
+                                        {
+                                            <span class="dash-cell-main" title="@row.Title">@row.Title</span>
+                                        }
+                                        <span class="dash-health-meta">
+                                            @foreach (var (icon, text) in row.Meta.Where(m => !string.IsNullOrWhiteSpace(m.Text)))
+                                            {
+                                                <span title="@text"><i class="ti @icon" aria-hidden="true"></i>@text</span>
+                                            }
+                                        </span>
+                                        @if (row.Fill is { } fill)
+                                        {
+                                            <span class="dash-health-meter" data-tone="@row.Tone"><span style="width: @fill.ToString(CultureInfo.InvariantCulture)%"></span></span>
+                                        }
+                                    </div>
+                                    <div class="dash-health-side">
+                                        <span class="dash-tag" data-tone="@row.Tone">@row.Value</span>
+                                        @if (!string.IsNullOrWhiteSpace(row.Note))
+                                        {
+                                            <small>@row.Note</small>
+                                        }
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                    <a class="dash-health-foot" href="@area.Href">
+                        <span>@area.Action</span>
+                        <span class="d-inline-flex align-items-center gap-2">
+                            @if (area.Total > Details)
+                            {
+                                <span class="dash-health-more">+@(area.Total - Details) más</span>
+                            }
+                            <i class="ti ti-arrow-right" aria-hidden="true"></i>
+                        </span>
+                    </a>
+                </article>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    /// <summary>Renglones de detalle por área: lo suficiente para decidir sin abrir el módulo.</summary>
+    public const int Details = 10;
+
+    [Parameter, EditorRequired] public DashboardSnapshot Snapshot { get; set; } = DashboardSnapshot.NoProperty(default);
+
+    private sealed record Row(string Key, string Tone, string Icon, string Title, IReadOnlyList<(string Icon, string? Text)> Meta,
+        string Value, string? Note = null, decimal? Fill = null, string? Href = null);
+
+    private sealed record Area(string Id, string Title, string Icon, string Tone, string Value, string Label,
+        IReadOnlyList<(string Tone, string Text)> Chips, IReadOnlyList<Row> Rows, int Total,
+        string EmptyIcon, string EmptyTitle, string EmptyText, string Action, string Href)
+    {
+        public IReadOnlyList<(string Icon, string Label, string Value)> Facts { get; init; } = [];
+    }
+
+    private List<Area> Areas { get; set; } = [];
+
+    protected override void OnParametersSet() => Areas = Build(Snapshot);
+
+    private static List<Area> Build(DashboardSnapshot s)
+    {
+        var list = new List<Area>();
+        string N(int n) => n.ToString(CultureInfo.InvariantCulture);
+
+        if (s.Supplies is { } supplies)
+        {
+            var low = supplies.LowItems - supplies.ExhaustedItems;
+            list.Add(new("dashboard-supplies-title", "Insumos", "ti-box",
+                supplies.ExhaustedItems > 0 ? "danger" : supplies.LowItems > 0 ? "warning" : "success",
+                N(supplies.LowItems), supplies.LowItems == 1 ? "producto en mínimo" : "productos en mínimo",
+                Chips(("danger", supplies.ExhaustedItems, "agotado", "agotados"), ("warning", low, "bajo", "bajos")),
+                [.. supplies.Items.Select(i => new Row(i.Name, i.Exhausted ? "danger" : "warning", i.Exhausted ? "ti-box-off" : "ti-box", i.Name,
+                    [("ti-tag", i.Category), ("ti-map-pin", i.Location), ("ti-user", i.LastBy is null ? null : $"Último registro: {i.LastBy}")],
+                    i.Exhausted ? "Agotado" : $"{Qty(i.Stock)} {i.Unit}".Trim(), $"mínimo {Qty(i.Minimum)}",
+                    i.Minimum <= 0 ? null : Math.Min(100, Math.Round(i.Stock / i.Minimum * 100, 1))))],
+                supplies.LowItems, "ti-checklist", "Inventario en orden", "No hay insumos en mínimo o agotados.", "Revisar inventario", "/hospitality/supplies"));
+        }
+
+        if (s.Luggage is { } luggage)
+        {
+            var tickets = luggage.Tickets ?? [];
+            list.Add(new("dashboard-luggage-title", "Equipaje", "ti-luggage", luggage.OverdueTickets > 0 ? "warning" : "success",
+                N(luggage.PiecesInStorage), luggage.PiecesInStorage == 1 ? "pieza en bodega" : "piezas en bodega",
+                Chips(("warning", luggage.OverdueTickets, "folio vencido", "folios vencidos"), ("info", luggage.ActiveTickets, "folio activo", "folios activos")),
+                [.. tickets.Select(t => new Row(t.Code, t.Overdue ? "warning" : "success", "ti-tag", t.GuestName,
+                    [("ti-ticket", t.Code), ("ti-map-pin", t.Rack)],
+                    Ago(t.ReceivedAt), DashboardText.Count(t.Pieces, "pieza", "piezas")))],
+                luggage.ActiveTickets, "ti-luggage", "Bodega vacía", "No hay equipaje en bodega.", "Gestionar equipaje", "/luggage/storage") { Facts = [("ti-ticket", "Folios activos", N(luggage.ActiveTickets)), ("ti-briefcase", "Piezas", N(luggage.PiecesInStorage))] });
+
+            var lost = luggage.Lost ?? [];
+            var highValue = lost.Count(i => i.HighValue);
+            list.Add(new("dashboard-lost-title", "Objetos perdidos", "ti-search", highValue > 0 ? "danger" : luggage.LostItemsOpen > 0 ? "info" : "success",
+                N(luggage.LostItemsOpen), luggage.LostItemsOpen == 1 ? "objeto sin entregar" : "objetos sin entregar",
+                Chips(("danger", highValue, "de alto valor", "de alto valor")),
+                [.. lost.Select(i => new Row(i.Code, i.HighValue ? "danger" : "info", i.HighValue ? "ti-diamond" : "ti-package", i.Description,
+                    [("ti-map-pin", i.Area), ("ti-user", $"Lo encontró {i.FoundBy}")],
+                    Ago(i.FoundAt), i.HighValue ? "Alto valor" : i.Code))],
+                luggage.LostItemsOpen, "ti-mood-happy", "Nada por entregar", "No hay objetos pendientes de entregar.", "Ver objetos perdidos", "/luggage/lost-property"));
+        }
+
+        if (s.Restaurant is { } restaurant)
+            list.Add(new("dashboard-restaurant-area-title", "Restaurante", "ti-tools-kitchen-2",
+                restaurant.Pending > 0 ? "warning" : restaurant.Reservations > 0 ? "success" : "neutral",
+                N(restaurant.Reservations), restaurant.Reservations == 1 ? "mesa hoy" : "mesas hoy",
+                Chips(("info", restaurant.Covers, "comensal", "comensales"), ("warning", restaurant.Pending, "por confirmar", "por confirmar"), ("danger", restaurant.NoShows, "no llegó", "no llegaron")),
+                [.. restaurant.Upcoming.Select(t => new Row(t.Id.ToString(), t.Status == TableStatus.Pending ? "warning" : "success", "ti-armchair", t.GuestName,
+                    [("ti-building-store", t.Restaurant), ("ti-users", DashboardText.Count(t.PartySize, "persona", "personas")), ("ti-home", t.InHouseGuest ? "Hospedado" : null)],
+                    t.Time.ToString("HH:mm"), t.Status == TableStatus.Pending ? "Por confirmar" : "Confirmada"))],
+                restaurant.Upcoming.Count, "ti-tools-kitchen-2", restaurant.Reservations == 0 ? "Salón libre hoy" : "Servicio al día", restaurant.Reservations == 0 ? "Sin mesas reservadas hoy." : "Todas las mesas ya están sentadas.",
+                "Abrir el salón", "/restaurant/table-bookings") { Facts = [("ti-users", "Comensales", N(restaurant.Covers)), ("ti-armchair", "Sentadas", N(restaurant.Seated)), ("ti-user-x", "No llegaron", N(restaurant.NoShows))] });
+
+        if (s.Alerts is { } alerts)
+        {
+            var critical = alerts.Latest.Count(a => !a.IsRead && a.Priority == AlertPriority.Critical);
+            list.Add(new("dashboard-alerts-title", "Avisos", "ti-bell", critical > 0 ? "danger" : alerts.Unread > 0 ? "warning" : "success",
+                N(alerts.Unread), alerts.Unread == 1 ? "aviso sin leer" : "avisos sin leer",
+                Chips(("danger", critical, "crítico", "críticos")),
+                [.. alerts.Latest.OrderByDescending(a => !a.IsRead && a.Priority == AlertPriority.Critical).ThenByDescending(a => !a.IsRead).ThenByDescending(a => a.CreatedAtUtc).Select(a => new Row(a.Id.ToString(),
+                    a.Priority == AlertPriority.Critical ? (a.IsRead ? "neutral" : "danger") : a.IsRead ? "neutral" : "warning",
+                    a.Priority == AlertPriority.Critical ? "ti-alert-octagon" : "ti-bell", a.Title,
+                    [("ti-apps", a.Module), ("ti-eye", a.IsRead ? "Leído" : null)],
+                    a.RelativeTime, Href: string.IsNullOrWhiteSpace(a.Destination) ? "/notifications" : a.Destination))],
+                alerts.Latest.Count, "ti-bell-check", "Todo tranquilo", "Sin avisos.", "Centro de avisos", "/notifications"));
+        }
+
+        if (s.GuestCare is { } care)
+        {
+            var busy = care.UnreadConversations + care.ActiveOrders;
+            var rows = new List<Row>();
+            if (care.UnreadConversations > 0)
+                rows.Add(new("chats", "warning", "ti-message-circle", "Conversaciones sin leer", [("ti-clock", "Huéspedes esperando respuesta")], N(care.UnreadConversations)));
+            if (care.ActiveOrders > 0)
+                rows.Add(new("orders", "warning", "ti-clipboard-list", "Pedidos a la unidad en curso", [("ti-truck-delivery", "Por entregar")], N(care.ActiveOrders)));
+            list.Add(new("dashboard-care-title", "Atención al huésped", "ti-messages", busy > 0 ? "warning" : "success",
+                N(busy), busy == 1 ? "pendiente de huéspedes" : "pendientes de huéspedes", [], rows, rows.Count,
+                "ti-message-check", "Todo al día", "No hay mensajes sin leer ni pedidos a la unidad en curso.", "Abrir atención al huésped", "/services/guest-care") { Facts = [("ti-message-circle", "Sin leer", N(care.UnreadConversations)), ("ti-clipboard-list", "Pedidos en curso", N(care.ActiveOrders))] });
+        }
+
+        if (s.Cash is { } cash && s.Collections is null)
+            list.Add(new("dashboard-cash-title", "Caja", "ti-cash", cash.ShiftOpen ? "success" : "neutral",
+                cash.ShiftOpen ? Money.Format(cash.ExpectedCash, s.Currency) : "—", cash.ShiftOpen ? "efectivo esperado" : "No hay un turno abierto", [],
+                cash.ShiftOpen ? [new Row("shift", "success", "ti-user", cash.OpenedBy ?? "Sin responsable", [("ti-receipt", cash.ShiftCode)], "Abierta")] : [],
+                cash.ShiftOpen ? 1 : 0, "ti-cash-off", "Caja cerrada", "Ábrelo desde Pagos antes de cobrar en efectivo.", "Consultar caja", "/hospitality/payments"));
+
+        return list;
+    }
+
+    private static List<(string, string)> Chips(params (string Tone, int Count, string One, string Many)[] chips) =>
+        [.. chips.Where(c => c.Count > 0).Select(c => (c.Tone, DashboardText.Count(c.Count, c.One, c.Many)))];
+
+    private static int Rank(string tone) => tone switch { "danger" => 0, "warning" => 1, "info" => 2, "success" => 3, _ => 4 };
+
+    private static string Health(string tone) => tone switch
+    {
+        "danger" => "Crítico",
+        "warning" => "Atención",
+        "info" => "Pendiente",
+        "neutral" => "Sin actividad",
+        _ => "Saludable"
+    };
+
+    private static string Qty(decimal value) => value.ToString("0.##", DashboardText.Spanish);
+
+    /// <summary>Cuánto lleva algo esperando, en la unidad que se entiende de un vistazo.</summary>
+    private static string Ago(DateTimeOffset since)
+    {
+        var span = DateTimeOffset.UtcNow - since;
+        return span.TotalHours < 1 ? "Hace minutos"
+            : span.TotalHours < 48 ? $"{(int)span.TotalHours} h"
+            : $"{(int)span.TotalDays} días";
+    }
+}

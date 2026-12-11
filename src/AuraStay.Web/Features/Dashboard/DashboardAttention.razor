@@ -1,0 +1,224 @@
+@if (Items.Count == 0 && Paired)
+{
+    <section class="dash-card dash-card-block dash-attention-clear" aria-labelledby="dashboard-attention-title">
+        <div class="dash-block-head">
+            <div>
+                <h2 id="dashboard-attention-title">Requiere atención</h2>
+                <p>@(NoUnits ? "Primero, lo que hace falta para empezar a operar." : "Nada pendiente en los módulos que puedes ver.")</p>
+            </div>
+        </div>
+        @if (NoUnits)
+        {
+            <DashboardEmpty Tall="true" Icon="ti-home-plus" Tone="info" Title="Empieza por tus unidades"
+                            Text="Da de alta tus cabañas o habitaciones para recibir reservas. Aquí verás lo que necesite tu atención."
+                            Action="Configurar unidades" Href="/hospitality/units" />
+        }
+        else
+        {
+            <DashboardEmpty Tall="true" Icon="ti-circle-check" Tone="success" Title="Todo en orden"
+                            Text="No hay saldos, avisos ni pendientes que requieran tu atención." />
+        }
+    </section>
+}
+else if (Items.Count == 0)
+{
+    <div class="dash-allclear" role="status" id="dashboard-attention-title">
+        <i class="ti ti-circle-check" aria-hidden="true"></i>
+        <span><strong>Todo en orden.</strong> No hay nada que requiera tu atención en los módulos que puedes ver.</span>
+    </div>
+}
+else
+{
+    <section class="dash-card dash-card-block" aria-labelledby="dashboard-attention-title">
+        <div class="dash-block-head">
+            <div>
+                <h2 id="dashboard-attention-title">Requiere atención</h2>
+                <p>@DashboardText.Count(Items.Count, "asunto", "asuntos"), de lo más urgente a lo menos.</p>
+            </div>
+            <div class="dash-attention-summary">
+                @foreach (var group in Groups)
+                {
+                    <span class="dash-tag" data-tone="@group.Level.Tone" @key="group.Level.Rank">
+                        <strong>@group.Items.Count</strong>@(group.Items.Count == 1 ? group.Level.One : group.Level.Many)
+                    </span>
+                }
+            </div>
+        </div>
+        <div class="dash-attention-groups">
+            @foreach (var group in Groups)
+            {
+                <div class="dash-attention-group" role="group" aria-labelledby="dashboard-attention-level-@group.Level.Rank" @key="group.Level.Rank">
+                    <div class="dash-attention-label" data-tone="@group.Level.Tone" id="dashboard-attention-level-@group.Level.Rank">
+                        <span class="dash-attention-dot" aria-hidden="true"></span>
+                        <strong>@group.Level.Title</strong>
+                        <span>@group.Level.Hint</span>
+                    </div>
+                    <div class="dash-attention" id="dashboard-attention-items-@group.Level.Rank">
+                        @foreach (var item in Visible(group))
+                        {
+                            <a class="dash-alert" data-tone="@item.Tone" href="@item.Href" @key="item.Title">
+                                <span class="dash-alert-icon"><i class="ti @item.Icon" aria-hidden="true"></i></span>
+                                <span class="dash-alert-body">
+                                    <span class="dash-alert-value">@item.Value</span>
+                                    <span class="dash-alert-title">@item.Title</span>
+                                    <span class="dash-alert-detail" title="@item.Detail">@item.Detail</span>
+                                </span>
+                                <i class="ti ti-chevron-right dash-alert-go" aria-hidden="true"></i>
+                            </a>
+                        }
+                        @if (group.Items.Count > RowSize)
+                        {
+                            var open = _expanded.Contains(group.Level.Rank);
+                            <button type="button" class="dash-alert dash-alert-more" data-tone="@group.Level.Tone"
+                                    aria-expanded="@(open ? "true" : "false")" aria-controls="dashboard-attention-items-@group.Level.Rank"
+                                    @onclick="() => Toggle(group.Level.Rank)">
+                                <span class="dash-alert-icon"><i class="ti @(open ? "ti-chevrons-up" : "ti-dots")" aria-hidden="true"></i></span>
+                                <span class="dash-alert-body">
+                                    @if (open)
+                                    {
+                                        <span class="dash-alert-title">Ver menos</span>
+                                        <span class="dash-alert-detail">Dejar solo los @(RowSize - 1) primeros</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="dash-alert-value">+@Hidden(group)</span>
+                                        <span class="dash-alert-title">@(Hidden(group) == 1 ? "asunto más" : "asuntos más")</span>
+                                        <span class="dash-alert-detail" title="@string.Join(", ", group.Items.Skip(RowSize - 1).Select(i => i.Title))">@string.Join(", ", group.Items.Skip(RowSize - 1).Select(i => i.Title))</span>
+                                    }
+                                </span>
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public DashboardSnapshot Snapshot { get; set; } = DashboardSnapshot.NoProperty(default);
+
+    /// <summary>Comparte fila con «Cartera por cobrar»: sin asuntos, es una tarjeta del mismo alto y no una franja que deja un hueco.</summary>
+    [Parameter] public bool Paired { get; set; }
+
+    /// <summary>Una propiedad sin unidades: lo primero que le hace falta es darlas de alta.</summary>
+    private bool NoUnits => Snapshot.FrontDesk is { SellableUnits: 0 };
+
+    /// <summary>Un asunto que pide una decisión: gravedad, cifra, qué es y adónde ir a resolverlo.</summary>
+    public sealed record AttentionItem(int Rank, string Tone, string Icon, string Value, string Title, string Detail, string Href);
+
+    /// <summary>Un nivel de gravedad: cómo se nombra el grupo y cómo se cuenta en el resumen.</summary>
+    public sealed record AttentionLevel(int Rank, string Tone, string Title, string Hint, string One, string Many);
+
+    /// <summary>Los asuntos de un mismo nivel, en el orden en que los dejó <see cref="Build"/>.</summary>
+    public sealed record AttentionGroup(AttentionLevel Level, List<AttentionItem> Items);
+
+    /// <summary>Los tres niveles, del que cuesta dinero o frena la operación al que solo espera respuesta.</summary>
+    public static readonly AttentionLevel[] Levels =
+    [
+        new(0, "danger", "Urgente", "Cuesta dinero o frena la operación", " urgente", " urgentes"),
+        new(1, "warning", "Para hoy", "Conviene resolverlo antes del cierre", " para hoy", " para hoy"),
+        new(2, "info", "Por revisar", "Espera respuesta, sin prisa", " por revisar", " por revisar")
+    ];
+
+    /// <summary>
+    /// Casillas por fila. Un nivel ocupa como mucho una fila: si no le caben
+    /// sus asuntos, la última casilla los resume y los despliega.
+    /// </summary>
+    public const int RowSize = 3;
+
+    private List<AttentionItem> Items { get; set; } = [];
+    private List<AttentionGroup> Groups { get; set; } = [];
+    private readonly HashSet<int> _expanded = [];
+
+    /// <summary>Los asuntos que se ven del nivel: todos si caben o está desplegado; si no, los primeros y la casilla «más».</summary>
+    private IEnumerable<AttentionItem> Visible(AttentionGroup group) =>
+        group.Items.Count <= RowSize || _expanded.Contains(group.Level.Rank) ? group.Items : group.Items.Take(RowSize - 1);
+
+    private static int Hidden(AttentionGroup group) => group.Items.Count - (RowSize - 1);
+
+    private void Toggle(int rank)
+    {
+        if (!_expanded.Remove(rank)) _expanded.Add(rank);
+    }
+
+    protected override void OnParametersSet()
+    {
+        Items = Build(Snapshot);
+        Groups = Group(Items);
+    }
+
+    /// <summary>Reparte los asuntos por nivel y deja fuera los niveles vacíos.</summary>
+    public static List<AttentionGroup> Group(IReadOnlyList<AttentionItem> items) =>
+    [
+        .. Levels
+            .Select(level => new AttentionGroup(level, [.. items.Where(i => i.Rank == level.Rank)]))
+            .Where(g => g.Items.Count > 0)
+    ];
+
+    /// <summary>
+    /// Solo entra lo que tiene algo pendiente. Primero lo que cuesta dinero o
+    /// rompe la operación, después lo que espera respuesta.
+    /// </summary>
+    public static List<AttentionItem> Build(DashboardSnapshot s)
+    {
+        var items = new List<AttentionItem>();
+        string N(int n) => n.ToString(CultureInfo.InvariantCulture);
+
+        if (s.Alerts is { } alerts && alerts.Latest.FirstOrDefault(a => !a.IsRead && a.Priority == AlertPriority.Critical) is { } critical)
+            items.Add(new(0, "danger", "ti-alert-octagon", N(alerts.Latest.Count(a => !a.IsRead && a.Priority == AlertPriority.Critical)), "Aviso prioritario", critical.Title,
+                string.IsNullOrWhiteSpace(critical.Destination) ? "/notifications" : critical.Destination));
+
+        if (s.Collections is { FailedToday: > 0 } failed)
+            items.Add(new(0, "danger", "ti-credit-card-off", N(failed.FailedToday),
+                failed.FailedToday == 1 ? "Cobro fallido hoy" : "Cobros fallidos hoy", "Revisa la pasarela o contacta al huésped", "/hospitality/payments"));
+
+        if (s.Supplies is { } supplies && (supplies.LowItems > 0 || supplies.ExhaustedItems > 0))
+            items.Add(new(supplies.ExhaustedItems > 0 ? 0 : 1, supplies.ExhaustedItems > 0 ? "danger" : "warning", "ti-box", N(supplies.LowItems),
+                supplies.LowItems == 1 ? "Insumo por reponer" : "Insumos por reponer",
+                $"{DashboardText.Count(supplies.ExhaustedItems, "agotado", "agotados")} · {string.Join(", ", supplies.Items.Take(2).Select(i => i.Name))}",
+                "/hospitality/supplies"));
+
+        if (s.FrontDesk is { BalanceDue: > 0 } desk)
+            items.Add(new(1, "warning", "ti-cash", Money.Format(desk.BalanceDue, s.Currency), "Por cobrar hoy",
+                "Saldo de quienes llegan o se van hoy", "/hospitality/payments"));
+
+        if (s.Sales is { UnconfirmedNextWeek: > 0 } sales)
+            items.Add(new(1, "warning", "ti-calendar-question", N(sales.UnconfirmedNextWeek),
+                sales.UnconfirmedNextWeek == 1 ? "Reserva sin confirmar" : "Reservas sin confirmar", "Llegan en los próximos 7 días", "/hospitality/bookings"));
+
+        if (s.Collections is { PendingCount: > 0 } pending)
+            items.Add(new(1, "warning", "ti-clock-dollar", N(pending.PendingCount),
+                pending.PendingCount == 1 ? "Cobro por confirmar" : "Cobros por confirmar", "Pagos que aún no se acreditan", "/hospitality/payments"));
+
+        if (s.Luggage is { OverdueTickets: > 0 } luggage)
+            items.Add(new(1, "warning", "ti-luggage", N(luggage.OverdueTickets),
+                luggage.OverdueTickets == 1 ? "Folio de equipaje vencido" : "Folios de equipaje vencidos", $"{luggage.PiecesInStorage} piezas en bodega", "/luggage/storage"));
+
+        if (s.Restaurant is { Pending: > 0 } restaurant)
+            items.Add(new(1, "warning", "ti-tools-kitchen-2", N(restaurant.Pending),
+                restaurant.Pending == 1 ? "Mesa por confirmar" : "Mesas por confirmar", "Reservas de restaurante de hoy", "/restaurant/table-bookings"));
+
+        if (s.Events is { NewInquiries: > 0 } events)
+            items.Add(new(2, "purple", "ti-confetti", N(events.NewInquiries),
+                events.NewInquiries == 1 ? "Solicitud de evento sin responder" : "Solicitudes de evento sin responder", "Bodas y eventos privados", "/events/leads"));
+
+        if (s.GuestCare is { UnreadConversations: > 0 } chats)
+            items.Add(new(2, "info", "ti-messages", N(chats.UnreadConversations),
+                chats.UnreadConversations == 1 ? "Conversación sin leer" : "Conversaciones sin leer", "Mensajes de huéspedes", "/services/guest-care"));
+
+        if (s.GuestCare is { ActiveOrders: > 0 } orders)
+            items.Add(new(2, "info", "ti-clipboard-list", N(orders.ActiveOrders),
+                orders.ActiveOrders == 1 ? "Pedido en curso" : "Pedidos en curso", "Servicios a la unidad", "/services/guest-care"));
+
+        if (s.Alerts is { Unread: > 0 } unread && !items.Any(i => i.Icon == "ti-alert-octagon"))
+            items.Add(new(2, "info", "ti-bell", N(unread.Unread),
+                unread.Unread == 1 ? "Aviso por revisar" : "Avisos por revisar", unread.Latest.FirstOrDefault()?.Title ?? "Centro de avisos", "/notifications"));
+
+        if (s.Luggage is { LostItemsOpen: > 0 } lost)
+            items.Add(new(2, "info", "ti-search", N(lost.LostItemsOpen),
+                lost.LostItemsOpen == 1 ? "Objeto sin entregar" : "Objetos sin entregar", "Objetos perdidos por reclamar", "/luggage/lost-property"));
+
+        return [.. items.OrderBy(i => i.Rank)];
+    }
+}

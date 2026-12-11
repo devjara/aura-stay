@@ -1,0 +1,35 @@
+<section class="dash-card @Class" aria-labelledby="@HeadingId">
+    <div class="dash-card-head">
+        <span class="dash-card-icon" data-tone="@Tone"><i class="ti @Icon" aria-hidden="true"></i></span>
+        <div class="min-w-0">
+            <h2 class="dash-card-title" id="@HeadingId">@Title</h2>
+            @if (!string.IsNullOrWhiteSpace(Subtitle))
+            {
+                <span class="dash-card-sub">@Subtitle</span>
+            }
+        </div>
+        @if (!string.IsNullOrWhiteSpace(Tag))
+        {
+            <span class="dash-tag ms-auto" data-tone="@TagTone">@Tag</span>
+        }
+        @if (!string.IsNullOrWhiteSpace(Href))
+        {
+            <a class="dash-link @(string.IsNullOrWhiteSpace(Tag) ? "" : "ms-2")" href="@Href">@Action<i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+        }
+    </div>
+    @ChildContent
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string HeadingId { get; set; } = "";
+    [Parameter] public string Icon { get; set; } = "ti-layout-dashboard";
+    [Parameter] public string Tone { get; set; } = "primary";
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public string? Tag { get; set; }
+    [Parameter] public string TagTone { get; set; } = "neutral";
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public string Action { get; set; } = "Ver todo";
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

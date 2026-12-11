@@ -1,0 +1,76 @@
+<DashboardSection Title="Eventos" HeadingId="dashboard-events-title" Icon="ti-confetti" Tone="purple"
+                  Href="/events/leads" Action="Solicitudes">
+    <div class="dash-biz-band" data-tone="purple">
+        <div class="dash-biz-top">
+            <div class="min-w-0">
+                <span class="dash-biz-label">Solicitudes abiertas</span>
+                <span class="dash-biz-figure">@(Events.NewInquiries + Events.InReview)</span>
+            </div>
+        </div>
+        @if (Events.Trend is { } trend)
+        {
+            <DashboardSpark Points="trend" Tone="purple" Wide="true" FlatLabel="Sin solicitudes en 6 semanas" Caption="Recibidas, últimas 6 semanas" CurrentLabel="Esta"
+                            Short="@(l => l.Replace("Semana del ", ""))" />
+        }
+    </div>
+
+    <div class="dash-biz-tiles">
+        <div class="dash-biz-tile" data-tone="@(Events.NewInquiries > 0 ? "purple" : "neutral")">
+            <span><i class="ti ti-mail" aria-hidden="true"></i>Nuevas</span>
+            <strong>@Events.NewInquiries</strong>
+            <small>sin responder</small>
+        </div>
+        <div class="dash-biz-tile" data-tone="@(Events.InReview > 0 ? "info" : "neutral")">
+            <span><i class="ti ti-file-search" aria-hidden="true"></i>En revisión</span>
+            <strong>@Events.InReview</strong>
+            <small>con propuesta</small>
+        </div>
+        <div class="dash-biz-tile" data-tone="teal">
+            <span><i class="ti ti-calendar-event" aria-hidden="true"></i>Agenda</span>
+            <strong>@(Events.Today.Count + Events.Upcoming.Count)</strong>
+            <small>hoy y 30 días</small>
+        </div>
+    </div>
+
+    <h3 class="dash-subhead">Agenda</h3>
+    @if (Events.Upcoming.Count == 0 && Events.Today.Count == 0)
+    {
+        <DashboardEmpty Icon="ti-calendar-off" Tone="purple" Title="Agenda libre" Text="No hay actividades hoy ni eventos confirmados en los próximos 30 días." />
+    }
+    else
+    {
+        <ul class="dash-list">
+            @foreach (var activity in Events.Today.Take(2))
+            {
+                <li class="dash-list-item" @key="activity.Id">
+                    <span class="dash-date-block" data-tone="teal"><strong>@activity.Start.ToString("HH:mm")</strong><small>Hoy</small></span>
+                    <span class="flex-fill min-w-0">
+                        <span class="dash-cell-main fs-13">@activity.Title</span>
+                        <span class="dash-cell-sub">@(activity.Location ?? "Sin lugar asignado")@(activity.Capacity is { } cap ? $" · cupo {cap}" : "")@(activity.Published ? "" : " · No publicada")</span>
+                    </span>
+                </li>
+            }
+            @foreach (var item in Events.Upcoming.Take(3))
+            {
+                <li class="dash-list-item" @key="item.Id">
+                    <span class="dash-date-block" data-tone="purple"><strong>@item.Date.Day</strong><small>@item.Date.ToString("MMM", DashboardText.Spanish)</small></span>
+                    <span class="flex-fill min-w-0">
+                        <span class="dash-cell-main fs-13">@item.Title</span>
+                        <span class="dash-cell-sub">@item.ClientName · @item.Guests invitados</span>
+                    </span>
+                    <span class="dash-tag" data-tone="purple">@DaysTo(item.Date)</span>
+                </li>
+            }
+        </ul>
+    }
+</DashboardSection>
+
+@code {
+    [Parameter, EditorRequired] public DashboardEvents Events { get; set; } = new([], 0, 0, []);
+
+    private static string DaysTo(DateOnly date)
+    {
+        var days = date.DayNumber - DateOnly.FromDateTime(DateTime.Today).DayNumber;
+        return days <= 0 ? "Hoy" : days == 1 ? "Mañana" : $"En {days} días";
+    }
+}

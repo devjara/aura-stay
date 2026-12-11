@@ -123,6 +123,10 @@ else
     [SupplyParameterFromQuery(Name = "salida")]
     private string? CheckOutFromQuery { get; set; }
 
+    /// <summary>Código o huésped con que llegar ya filtrado, por ejemplo desde el panel de inicio.</summary>
+    [SupplyParameterFromQuery(Name = "buscar")]
+    private string? SearchFromQuery { get; set; }
+
     private BookingKpis _kpis = BookingKpis.Empty;
     private Booking? _selected;
     private Booking? _cancellationBooking;
@@ -187,6 +191,9 @@ else
     /// </summary>
     private void ApplyQueryPreset()
     {
+        if (!string.IsNullOrWhiteSpace(SearchFromQuery))
+            _filter = _filter with { Search = SearchFromQuery.Trim(), Preset = DateRangePreset.Custom, CustomFrom = null, CustomTo = null };
+
         if (OpenNewFromQuery != "1")
         {
             return;
