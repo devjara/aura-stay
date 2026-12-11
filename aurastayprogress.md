@@ -8976,4 +8976,6 @@ El usuario aprobó el PR #9. Se fusionó a `develop` cuando terminó el CI.
 3. **Pregunta abierta 4:** confirmar con el usuario si los menores llevan pulsera o solo los adultos. Si es «solo adultos», cambian `StayWristbands.Expected` y `DoorStay.WristbandsComplete`, junto con sus pruebas.
 4. **Guardaequipaje:** impedir que se ponga en un folio una pulsera que lleva una estancia (`LuggageService`). Es un hueco anterior a la fase 3.
 5. **Fase 4:** comanda por silla y cuenta de mesa (migración), en una rama nueva desde `develop` una vez fusionado el #10.
+   - **La base es la maqueta:** el tablero «Detalle de mesa» de [`docs/design/dashboard-views/`](docs/design/dashboard-views/README.md), que lista lo que toma la fase 4.
+   - **Antes de la migración, preguntar al usuario:** la 2 (¿cuenta por silla o por mesa?) y la 3 (¿se registra la propina, y a quién se reparte?).
 6. Nada a `uat`.

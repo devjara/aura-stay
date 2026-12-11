@@ -4916,3 +4916,12 @@ El frontend nuevo de la fase 3 (PR #10), sin contar el panel de inicio. El panel
 - El campo de lectura **no debe perder el `autocomplete="off"`**: el autocompletado del navegador tapa la lectura del lector.
 - El Enter del lector envía el formulario, así que no hay que añadir un manejador de teclas.
 - **Sin probar en navegador:** 390 px, modo oscuro, el foco al abrir el modal y el orden de tabulación del selector **Para**.
+
+## Maqueta base del panel por perfil · Claude · 10 de diciembre de 2026
+
+El frontend de las vistas Reservas y Restaurante, del detalle de mesa y del detalle de cabaña **sigue la maqueta [Panel de inicio · vistas Restaurante y Reservas](https://claude.ai/artifact/5kDHT6XxPgkiSvTWCoR4By)**. Es la base acordada con el usuario.
+
+- Hay una copia en `docs/design/dashboard-views/`, con las cinco páginas.
+- Su `README.md` dice qué tiene cada tablero, qué toma cada fase y los desvíos con su porqué.
+- **Fase 4:** el tablero «Detalle de mesa» (`Mesa.dc.html`) es la referencia para la comanda por silla, la cuenta, las alergias por bandera y los tiempos del servicio.
+- Cualquier cambio visual en estas pantallas se compara primero contra la maqueta. Si se aparta de ella, se anota en la tabla de desvíos.

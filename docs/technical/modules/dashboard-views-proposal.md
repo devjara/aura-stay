@@ -1,7 +1,13 @@
 # Propuesta · Panel por perfil: vistas Reservas y Restaurante, con el detalle de mesa y de habitación
 
-**Estado:** propuesta del 10 de diciembre de 2026, pendiente de aprobación.
-**Maqueta:** [Panel de inicio · vistas Restaurante y Reservas](https://claude.ai/artifact/5kDHT6XxPgkiSvTWCoR4By) (datos de ejemplo).
+**Estado:** aprobada el 10 de diciembre de 2026.
+- Fases 1 y 2 en `develop` (PR #8 y #9).
+- Fase 3 en el PR #10.
+- Fase 4 sigue el 11 de diciembre.
+
+**Maqueta base:** [Panel de inicio · vistas Restaurante y Reservas](https://claude.ai/artifact/5kDHT6XxPgkiSvTWCoR4By) (datos de ejemplo).
+- **Es la base del diseño de todas las fases.**
+- Hay una copia en [`docs/design/dashboard-views/`](../../design/dashboard-views/README.md), con qué tiene cada tablero y los desvíos de cada fase.
 **Se aprueba:** el diseño de las dos vistas ya está aprobado. Aquí se aprueba **cómo** se construye: qué se reutiliza, las tres piezas nuevas de datos y el orden de entrega.
 
 ---
@@ -196,6 +202,6 @@ Cada fase llega por PR a `develop` con sus pruebas: render con `HtmlRenderer` pa
 ## 7. Preguntas abiertas
 
 1. **Forma de puerta por categoría.** La maqueta usa Estándar (sencilla, marco gris), Premium (marco dorado con paneles) y Suite (doble con arco). ¿Se elige por categoría en Unidades, con un campo nuevo `DoorStyle` en `UnitCategories`, o se fija por el orden de precio de la categoría?
-2. **Cuenta dividida.** ¿Hace falta dividir la cuenta por silla en la fase 4, o basta una cuenta por mesa?
-3. **Propina** en la cuenta de la mesa: ¿se registra, y en dónde?
-4. **Pulseras por persona:** ¿siempre una por persona, incluidos los menores, o solo adultos?
+2. **Cuenta dividida** *(hay que responderla antes de la fase 4)*. ¿Hace falta dividir la cuenta por silla en la fase 4, o basta una cuenta por mesa?
+3. **Propina** *(hay que responderla antes de la fase 4)* en la cuenta de la mesa: ¿se registra, y en dónde?
+4. **Pulseras por persona:** ¿siempre una por persona, incluidos los menores, o solo adultos? *Por ahora la fase 3 pone una por persona, menores incluidos.*

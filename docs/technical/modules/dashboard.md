@@ -308,6 +308,10 @@ El anillo usa la circunferencia de r = 48 (301,59) y nunca baja del 2 %, para qu
 
 Los avatares ocupan las posiciones de `DashboardArt.Slots` (seis como mucho). Cuando la estancia aún no llega, el borde es punteado. La bandeja con el número de pedidos se pinta ámbar si alguno sigue abierto.
 
+### Maqueta base de las vistas por perfil
+
+Las vistas Reservas y Restaurante y los dos detalles (mesa y unidad) se construyen contra la maqueta de [`docs/design/dashboard-views/`](../../design/dashboard-views/README.md). Ahí está qué toma cada fase y lo que se apartó de ella.
+
 ### Pulseras en la vista Reservas (fase 3, desde el 10 de diciembre de 2026)
 
 - `DoorStay.Wristbands` cuenta las pulseras puestas en cada estancia.

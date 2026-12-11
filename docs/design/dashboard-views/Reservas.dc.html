@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Panel de inicio · vista Reservas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#eef2f6}
+a{color:#0f5e57}a:hover{color:#0b4741}
+.card{background:#fff;border:1px solid rgba(100,116,139,.13);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 20px -10px rgba(16,24,40,.12)}
+.pill{font:inherit;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;color:#475569;min-height:36px;text-decoration:none;display:inline-flex;align-items:center}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;font-weight:600;text-align:left;padding:10px 12px;border-bottom:1px solid #e5e9f0}
+.t td{padding:11px 12px;border-bottom:1px solid #eef1f5;vertical-align:middle}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.act{font:inherit;cursor:pointer;border-radius:10px;padding:6px 12px;font-size:13px;font-weight:600;min-height:36px}
+.tag{font-size:11px;color:#475569;border:1px dashed #9fb3c8;border-radius:999px;padding:2px 8px;white-space:nowrap}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1e293b; padding: 28px 32px 48px; box-sizing: border-box; max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div>
+<div style="font-size: 13px; color: #64748b">Jueves 10 de diciembre · Aura Cabañas</div>
+<h1 style="margin: 4px 0 0; font-size: 28px; font-weight: 700">Buenas tardes</h1>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<nav aria-label="Vista del panel" style="display: flex; gap: 4px; padding: 4px; background: #fff; border: 1px solid rgba(100,116,139,.15); border-radius: 999px">
+<a href="#" class="pill">Dirección</a>
+<a href="#" aria-current="page" class="pill" style="background: #dbeafe; color: #1e4f8f">Reservas</a>
+<a href="Main.dc.html" class="pill">Restaurante</a>
+</nav>
+<a href="#" class="act" style="background: #14786e; color: #fff; text-decoration: none; display: inline-flex; align-items: center; padding: 9px 14px; min-height: 40px; box-sizing: border-box">+ Nueva reserva</a>
+</div>
+</header>
+
+<section class="card" aria-labelledby="hero-t" style="padding: 24px; display: flex; flex-wrap: wrap; gap: 24px; background: #f3f8fe">
+<div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<h2 id="hero-t" style="margin: 0; font-size: 15px; font-weight: 600; color: #1e4f8f">Reservado para los próximos 30 días</h2>
+<span class="tag">Reutiliza · banda principal</span>
+</div>
+<div style="font-size: 44px; font-weight: 700; letter-spacing: -.02em; margin-top: 6px">$486,200</div>
+<div style="font-size: 13px; color: #475569">62 % de las noches vendidas · 18 % más que hace un mes</div>
+<div role="img" aria-label="Vendido por día, últimos 14 días" style="display: flex; align-items: flex-end; gap: 6px; height: 92px; margin-top: auto; padding-top: 20px">
+<sc-for list="{{spark}}" as="s" hint-placeholder-count="14">
+<div style="flex: 1; height: {{s.h}}; border-radius: 5px 5px 2px 2px; background: {{s.bg}}"></div>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #64748b; margin-top: 6px"><span>27 nov</span><span>Vendido por día, últimos 14 días</span><span style="font-weight: 700; color: #1e4f8f">Hoy</span></div>
+</div>
+<div style="flex: 1 1 460px; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{tiles}}" as="k" hint-placeholder-count="6">
+<div style="background: #fff; border-radius: 12px; padding: 14px; border: 1px solid rgba(100,116,139,.12)">
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #475569"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{k.dot}}"></span>{{k.label}}</div>
+<div style="font-size: 24px; font-weight: 700; margin-top: 6px">{{k.value}}</div>
+<div style="font-size: 11px; color: #64748b; margin-top: 2px">{{k.hint}}</div>
+</div>
+</sc-for>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
+<section class="card" aria-labelledby="map-t" style="flex: 999 1 680px; min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<div>
+<h2 id="map-t" style="margin: 0; font-size: 17px; font-weight: 700">Las cabañas · {{dayLong}}</h2>
+<div style="font-size: 13px; color: #64748b; margin-top: 2px">Cada puerta dice su categoría, su estado ese día, la luz de su cerradura NFC, su QR y sus pulseras. Toca una puerta.</div>
+</div>
+<div role="group" aria-label="Día" style="display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: #f1f5f9; border-radius: 999px">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+<button type="button" aria-pressed="{{d.pressed}}" onClick="{{d.pick}}" style="font: inherit; cursor: pointer; border: 0; border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 600; min-height: 36px; background: {{d.bg}}; color: {{d.ink}}">{{d.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<div style="flex: 999 1 480px; min-width: 0">
+<svg viewBox="0 0 800 440" role="img" aria-label="{{mapAria}}" style="width: 100%; height: auto; display: block">
+<rect x="0" y="0" width="800" height="440" rx="18" style="fill:#f8fafc"></rect>
+<rect x="150" y="56" width="636" height="124" rx="10" style="fill:#f1ede4"></rect>
+<rect x="150" y="180" width="636" height="5" style="fill:#d9cfbd"></rect>
+<rect x="150" y="266" width="636" height="124" rx="10" style="fill:#e6f1f4"></rect>
+<rect x="150" y="390" width="636" height="5" style="fill:#bcd6dd"></rect>
+<text x="20" y="112" style="font-size:13px;font-weight:700;fill:#3f6b43">Jardín</text>
+<text x="20" y="130" style="font-size:11px;fill:#475569">Estándar</text>
+<text x="20" y="322" style="font-size:13px;font-weight:700;fill:#2b7a8f">Frente al mar</text>
+<text x="20" y="340" style="font-size:11px;fill:#475569">Premium y suites</text>
+<sc-for list="{{cabins}}" as="c" hint-placeholder-count="12">
+<g transform="{{c.tf}}" onClick="{{c.pick}}" style="cursor: pointer">
+<sc-if value="{{c.selected}}" hint-placeholder-val="{{false}}"><rect x="{{c.hx}}" y="-146" width="{{c.hw}}" height="182" rx="14" style="fill:rgba(20,120,110,.07);stroke:#14786e;stroke-width:2;stroke-dasharray:5 4"></rect></sc-if>
+<sc-for list="{{c.parts}}" as="p" hint-placeholder-count="8">
+<sc-if value="{{p.rect}}" hint-placeholder-val="{{false}}"><rect x="{{p.x}}" y="{{p.y}}" width="{{p.w}}" height="{{p.h}}" rx="{{p.r}}" style="{{p.st}};"></rect></sc-if>
+<sc-if value="{{p.poly}}" hint-placeholder-val="{{false}}"><polygon points="{{p.pts}}" style="{{p.st}};"></polygon></sc-if>
+<sc-if value="{{p.path}}" hint-placeholder-val="{{false}}"><path d="{{p.d}}" style="{{p.st}};"></path></sc-if>
+<sc-if value="{{p.circle}}" hint-placeholder-val="{{false}}"><circle cx="{{p.x}}" cy="{{p.y}}" r="{{p.r}}" style="{{p.st}};"></circle></sc-if>
+</sc-for>
+<text x="0" y="{{c.plateY}}" style="font-size:9px;font-weight:700;text-anchor:middle;fill:#334155">{{c.num}}</text>
+<text x="0" y="16" style="font-size:10px;font-weight:600;fill:#334155;text-anchor:middle">{{c.label}}</text>
+<sc-if value="{{c.hasGuest}}" hint-placeholder-val="{{false}}">
+<rect x="-30" y="22" width="16" height="16" rx="4" style="{{c.qrStyle}};"></rect>
+<rect x="-26" y="26" width="3" height="3" style="{{c.qrDot}};"></rect><rect x="-21" y="26" width="3" height="3" style="{{c.qrDot}};"></rect><rect x="-26" y="31" width="3" height="3" style="{{c.qrDot}};"></rect><rect x="-20" y="32" width="2" height="2" style="{{c.qrDot}};"></rect>
+<rect x="-10" y="22" width="40" height="16" rx="8" style="{{c.bandStyle}};"></rect>
+<text x="10" y="34" style="{{c.bandText}};">{{c.bands}}</text>
+</sc-if>
+</g>
+</sc-for>
+</svg>
+<div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #475569; margin-top: 8px">
+<sc-for list="{{legend}}" as="l" hint-placeholder-count="8"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: {{l.r}}; background: {{l.fill}}; border: 1.5px {{l.line}} {{l.stroke}}"></span>{{l.label}}</span></sc-for>
+</div>
+</div>
+<aside aria-labelledby="cab-t" style="flex: 1 1 320px; min-width: 0; background: #f8fafc; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #64748b"><span>{{dayLong}}</span><span style="font-weight: 600; color: #1e4f8f">{{occText}}</span></div>
+<div style="height: 6px; border-radius: 99px; background: #e2e8f0; overflow: hidden"><div style="height: 100%; width: {{occPct}}; background: #3d74b8"></div></div>
+<div style="border-top: 1px solid #e5e9f0; padding-top: 12px; display: flex; flex-direction: column; gap: 10px">
+<h3 id="cab-t" style="margin: 0; font-size: 16px; font-weight: 700">{{s.unit}}</h3>
+<span style="align-self: flex-start; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: {{s.chip}}; color: {{s.ink}}">{{s.stateLabel}}</span>
+<sc-if value="{{s.hasGuest}}" hint-placeholder-val="{{true}}">
+<dl style="margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13px">
+<dt style="color: #64748b">Huésped</dt><dd style="margin: 0; font-weight: 600">{{s.guest}}</dd>
+<dt style="color: #64748b">Estancia</dt><dd style="margin: 0; font-weight: 600">{{s.stay}}</dd>
+<dt style="color: #64748b">Saldo</dt><dd style="margin: 0; font-weight: 600; color: {{s.balInk}}">{{s.balance}}</dd>
+<dt style="color: #64748b">Portal QR</dt><dd style="margin: 0; font-weight: 600; color: {{s.qrInk}}">{{s.qrLabel}}</dd>
+<dt style="color: #64748b">Pulseras</dt><dd style="margin: 0; font-weight: 600; color: {{s.bandInk}}">{{s.bandLabel}}</dd>
+</dl>
+<div style="border-top: 1px solid #e5e9f0; padding-top: 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><strong style="font-size: 14px">Quién está</strong><span style="font-size: 12px; color: {{s.missingInk}}">{{s.missing}}</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{s.people}}" as="p" hint-placeholder-count="3"><span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; background: #fff; border: 1px solid #e5e9f0; font-size: 12px"><span style="width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; background: {{p.bg}}; color: {{p.ink}}">{{p.initials}}</span>{{p.name}}</span></sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: #64748b">Pedidos a la habitación</span><strong>{{s.ordersShort}}</strong></div>
+<a href="Habitacion.dc.html" class="act" style="display: flex; justify-content: center; align-items: center; text-decoration: none; background: #14786e; color: #fff; min-height: 40px">Ver la cabaña por dentro →</a>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px">
+<sc-if value="{{s.canCheckIn}}" hint-placeholder-val="{{false}}"><button type="button" class="act" onClick="{{checkIn}}" style="background: #14786e; color: #fff; border: 0; min-height: 40px">Registrar llegada</button></sc-if>
+<button type="button" class="act" onClick="{{assignBand}}" style="background: #fff; color: #0f5e57; border: 1px solid #bfe3da; min-height: 40px">Leer pulsera NFC</button>
+<button type="button" class="act" onClick="{{toggleQr}}" style="background: #fff; color: #1e4f8f; border: 1px solid #bcd3f0; min-height: 40px">{{s.qrAction}}</button>
+</div>
+</sc-if>
+<sc-if value="{{s.noGuest}}" hint-placeholder-val="{{false}}"><div style="font-size: 13px; color: #475569">{{s.emptyText}}</div></sc-if>
+</div>
+</aside>
+</div>
+</section>
+
+<section class="card" aria-labelledby="acc-t" style="flex: 1 1 340px; min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><h2 id="acc-t" style="margin: 0; font-size: 17px; font-weight: 700">Accesos de hoy</h2><span class="tag" style="border-color: #d69e2e; color: #7a4d00">Nuevo</span></div>
+<div style="font-size: 13px; color: #64748b; margin-top: -8px">QR del portal, pulseras NFC y lectores</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="background: #eef5fd; border-radius: 12px; padding: 12px"><div style="font-size: 12px; color: #1e4f8f; font-weight: 600">Portales QR activos</div><div style="font-size: 22px; font-weight: 700; margin-top: 4px">{{qrActive}}</div><div style="font-size: 11px; color: #475569">{{qrPendingText}}</div></div>
+<div style="background: #eef8f5; border-radius: 12px; padding: 12px"><div style="font-size: 12px; color: #0f5e57; font-weight: 600">Pulseras puestas</div><div style="font-size: 22px; font-weight: 700; margin-top: 4px">{{bandsOn}}</div><div style="font-size: 11px; color: #475569">{{bandsFree}} libres de {{pool}}</div></div>
+</div>
+<div style="font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .04em">Llegadas de hoy</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{arrivals}}" as="a" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid #e5e9f0">
+<div style="flex: 1; min-width: 0"><div style="font-size: 13px; font-weight: 600">{{a.guest}}</div><div style="font-size: 12px; color: #64748b">{{a.unit}} · {{a.people}}</div></div>
+<span style="font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: {{a.qrBg}}; color: {{a.qrInk}}">QR {{a.qrShort}}</span>
+<span style="font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: {{a.bandBg}}; color: {{a.bandInk}}">{{a.bands}}</span>
+<button type="button" class="act" onClick="{{a.pick}}" aria-label="Ver {{a.unit}} en el plano" style="background: #fff; color: #0f5e57; border: 1px solid #bfe3da; padding: 6px 10px">Ver</button>
+</div>
+</sc-for>
+</div>
+<div style="font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .04em">Lectores</div>
+<div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px">
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #1f8a78"></span><span style="flex: 1">Lector NFC · Recepción</span><span style="color: #0f5e57; font-weight: 600">Conectado</span></div>
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #1f8a78"></span><span style="flex: 1">Escáner QR · Recepción</span><span style="color: #0f5e57; font-weight: 600">Conectado</span></div>
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #d69e2e"></span><span style="flex: 1">Lector NFC · Bell Desk</span><span style="color: #7a4d00; font-weight: 600">Sin probar</span></div>
+</div>
+</section>
+</div>
+
+<section class="card" aria-labelledby="kpi-t" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="kpi-t" style="margin: 0; font-size: 17px; font-weight: 700">{{kpiTitle}}</h2><span style="font-size: 11px; color: #475569; border: 1px dashed #9fb3c8; border-radius: 999px; padding: 2px 8px">Reutiliza · metas del personal</span><sc-if value="{{kpiNew}}" hint-placeholder-val="{{false}}"><span style="font-size: 11px; color: #7a4d00; border: 1px dashed #d69e2e; border-radius: 999px; padding: 2px 8px">Nuevo · área Restaurante</span></sc-if></div>
+<div style="font-size: 13px; color: #64748b; margin-top: 2px">Contra las metas que gerencia asigna en KPI y Reportes. {{kpiSummary}}</div>
+</div>
+<div role="group" aria-label="Periodo" style="display: flex; gap: 4px; padding: 4px; background: #f1f5f9; border-radius: 999px">
+<sc-for list="{{periods}}" as="p" hint-placeholder-count="2">
+<button type="button" aria-pressed="{{p.pressed}}" onClick="{{p.pick}}" style="font: inherit; cursor: pointer; border: 0; border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 600; min-height: 36px; background: {{p.bg}}; color: {{p.ink}}">{{p.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<div style="flex: 999 1 600px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 12px; border-radius: 14px; background: #f8fafc">
+<div style="position: relative; width: 112px; height: 112px">
+<svg viewBox="0 0 120 120" aria-hidden="true" style="width: 112px; height: 112px; transform: rotate(-90deg)">
+<circle cx="60" cy="60" r="48" style="fill:none;stroke:#e2e8f0;stroke-width:10"></circle>
+<circle cx="60" cy="60" r="48" style="fill:none;stroke:{{k.color}};stroke-width:10;stroke-linecap:round;stroke-dasharray:{{k.dash}};"></circle>
+</svg>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center"><strong style="font-size: 20px; font-weight: 700">{{k.value}}</strong><span style="font-size: 11px; color: #64748b">{{k.goal}}</span></div>
+</div>
+<div style="font-size: 13px; font-weight: 600; text-align: center; line-height: 1.3">{{k.title}}</div>
+<span style="font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: {{k.chip}}; color: {{k.ink}}">{{k.status}}</span>
+</div>
+</sc-for>
+</div>
+<aside aria-labelledby="team-t" style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><h3 id="team-t" style="margin: 0; font-size: 15px; font-weight: 700">{{teamTitle}}</h3><a href="#" style="font-size: 13px; font-weight: 600">Abrir KPI</a></div>
+<sc-for list="{{team}}" as="m" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; border: 1px solid #e5e9f0">
+<span style="width: 40px; height: 40px; flex: 0 0 40px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: {{m.bg}}; color: {{m.ink}}">{{m.initials}}</span>
+<div style="flex: 1; min-width: 0">
+<div style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-size: 13px">{{m.name}}</strong><span style="font-size: 13px; font-weight: 700; color: {{m.scoreInk}}">{{m.score}}</span></div>
+<div style="font-size: 12px; color: #64748b">{{m.role}} · {{m.goals}}</div>
+<div style="height: 6px; border-radius: 99px; background: #e2e8f0; margin-top: 6px; overflow: hidden"><div style="height: 100%; width: {{m.bar}}; background: {{m.scoreInk}}"></div></div>
+</div>
+</div>
+</sc-for>
+</aside>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
+<section class="card" aria-labelledby="pc-t" style="flex: 999 1 620px; min-width: 0; padding: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px">
+<div><h2 id="pc-t" style="margin: 0; font-size: 17px; font-weight: 700">Por confirmar · próximos 7 días</h2><div style="font-size: 13px; color: #64748b; margin-top: 2px">{{pendingText}}</div></div>
+<span class="tag" style="border-color: #d69e2e; color: #7a4d00">Nuevo</span>
+</div>
+<sc-if value="{{hasPending}}" hint-placeholder-val="{{true}}">
+<div style="overflow-x: auto">
+<table class="t" style="min-width: 640px">
+<thead><tr><th scope="col" style="width: 26%">Huésped</th><th scope="col" style="width: 18%">Llegada</th><th scope="col" style="width: 16%">Canal</th><th scope="col" style="width: 16%">Total</th><th scope="col" style="width: 24%"><span style="position: absolute; left: -9999px">Acciones</span></th></tr></thead>
+<tbody>
+<sc-for list="{{pending}}" as="p" hint-placeholder-count="5">
+<tr><th scope="row" style="text-align: left; padding: 11px 12px; border-bottom: 1px solid #eef1f5"><div style="font-weight: 600">{{p.guest}}</div><div style="font-size: 12px; color: #64748b; font-weight: 400">{{p.code}} · {{p.unit}}</div></th><td><div style="font-weight: 600; color: {{p.whenInk}}">{{p.when}}</div><div style="font-size: 12px; color: #64748b">{{p.nights}}</div></td><td>{{p.channel}}</td><td style="font-weight: 600">{{p.total}}</td><td><div style="display: flex; gap: 6px; justify-content: flex-end"><button type="button" class="act" onClick="{{p.confirm}}" style="background: #14786e; color: #fff; border: 0">Confirmar</button><button type="button" class="act" style="background: #fff; color: #0f5e57; border: 1px solid #bfe3da">WhatsApp</button></div></td></tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</sc-if>
+<sc-if value="{{noPending}}" hint-placeholder-val="{{false}}">
+<div style="text-align: center; padding: 36px 16px; border: 1px dashed #b7dccf; border-radius: 14px; background: #f6fbf9; color: #475569; font-size: 13px"><div style="font-size: 15px; font-weight: 600; color: #0f5e57">Todo confirmado</div>No hay reservas por confirmar en los próximos 7 días.</div>
+</sc-if>
+</section>
+
+<section class="card" aria-labelledby="ch-t" style="flex: 1 1 340px; min-width: 0; padding: 20px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><h2 id="ch-t" style="margin: 0; font-size: 17px; font-weight: 700">Canales del mes</h2><span class="tag">Reutiliza · venta</span></div>
+<div style="font-size: 13px; color: #64748b; margin-top: 2px">De dónde llegan las reservas de diciembre</div>
+<div role="img" aria-label="Directo 38 %, Booking 31 %, Airbnb 19 %, Teléfono 12 %" style="display: flex; height: 14px; border-radius: 99px; overflow: hidden; margin-top: 18px; gap: 2px">
+<div style="width: 38%; background: #1f8a78"></div><div style="width: 31%; background: #5b8fd1"></div><div style="width: 19%; background: #e8a87c"></div><div style="width: 12%; background: #a88bd6"></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; margin-top: 18px; font-size: 13px">
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #1f8a78"></span><span style="flex: 1">Directo · web y mostrador</span><strong>38 %</strong><span style="color: #64748b; width: 72px; text-align: right">23 reservas</span></div>
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #5b8fd1"></span><span style="flex: 1">Booking</span><strong>31 %</strong><span style="color: #64748b; width: 72px; text-align: right">19 reservas</span></div>
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #e8a87c"></span><span style="flex: 1">Airbnb</span><strong>19 %</strong><span style="color: #64748b; width: 72px; text-align: right">12 reservas</span></div>
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #a88bd6"></span><span style="flex: 1">Teléfono</span><strong>12 %</strong><span style="color: #64748b; width: 72px; text-align: right">7 reservas</span></div>
+</div>
+<div style="margin-top: 18px; padding: 12px; border-radius: 12px; background: #eef8f5; font-size: 13px; color: #0f5e57"><strong>$31,800</strong> de comisión ahorrada con la venta directa este mes.</div>
+</section>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
+<section class="card" aria-labelledby="hoy-t" style="flex: 999 1 620px; min-width: 0; padding: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px">
+<div><h2 id="hoy-t" style="margin: 0; font-size: 17px; font-weight: 700">Hoy en el hotel</h2><div style="font-size: 13px; color: #64748b; margin-top: 2px">Llegadas y salidas del día, con su saldo.</div></div>
+<span class="tag">Reutiliza · tal cual</span>
+</div>
+<div style="overflow-x: auto">
+<table class="t" style="min-width: 600px">
+<thead><tr><th scope="col" style="width: 30%">Huésped</th><th scope="col" style="width: 16%">Movimiento</th><th scope="col" style="width: 18%">Unidad</th><th scope="col" style="width: 16%">Hora</th><th scope="col" style="width: 20%">Saldo</th></tr></thead>
+<tbody>
+<tr><th scope="row" style="text-align: left; padding: 11px 12px; border-bottom: 1px solid #eef1f5; font-weight: 600">Laura Esquivel</th><td><span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #dbeafe; color: #1e4f8f">Llega</span></td><td>Cabaña 4</td><td>15:00</td><td style="font-weight: 600; color: #9a4a17">$2,400</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 11px 12px; border-bottom: 1px solid #eef1f5; font-weight: 600">Familia Robles</th><td><span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #dbeafe; color: #1e4f8f">Llega</span></td><td>Cabaña 8</td><td>16:30</td><td style="font-weight: 600; color: #9a4a17">$6,800</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 11px 12px; border-bottom: 1px solid #eef1f5; font-weight: 600">Óscar Medina</th><td><span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #d5f2ea; color: #0f5e57">Llegó</span></td><td>Cabaña 2</td><td>13:10</td><td style="color: #0f5e57">Pagado</td></tr>
+<tr><th scope="row" style="text-align: left; padding: 11px 12px; border-bottom: 1px solid #eef1f5; font-weight: 600">Valeria Ponce</th><td><span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #fde8d9; color: #9a4a17">Sale</span></td><td>Cabaña 6</td><td>12:00</td><td style="font-weight: 600; color: #9a4a17">$3,200</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="card" aria-labelledby="ca-t" style="flex: 1 1 340px; min-width: 0; padding: 20px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><h2 id="ca-t" style="margin: 0; font-size: 17px; font-weight: 700">Cartera por cobrar</h2><span class="tag">Reutiliza · tal cual</span></div>
+<div style="font-size: 13px; color: #64748b; margin-top: 2px">¿Cuándo entra lo que falta cobrar?</div>
+<div style="font-size: 28px; font-weight: 700; margin-top: 14px">$214,600</div>
+<div role="img" aria-label="Vencido 8 %, hoy 6 %, 1 a 7 días 21 %, 8 a 30 días 38 %, más de 30 días 27 %" style="display: flex; height: 12px; border-radius: 99px; overflow: hidden; margin-top: 12px; gap: 2px">
+<div style="width: 8%; background: #e07a72"></div><div style="width: 6%; background: #e3b341"></div><div style="width: 21%; background: #e8a87c"></div><div style="width: 38%; background: #5b8fd1"></div><div style="width: 27%; background: #a3b1c2"></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px; font-size: 13px">
+<div style="display: flex; gap: 10px; align-items: center"><span style="width: 10px; height: 10px; border-radius: 50%; background: #e07a72"></span><span style="flex: 1">Vencido</span><strong>$17,200</strong></div>
+<div style="display: flex; gap: 10px; align-items: center"><span style="width: 10px; height: 10px; border-radius: 50%; background: #e3b341"></span><span style="flex: 1">Llegan hoy</span><strong>$12,400</strong></div>
+<div style="display: flex; gap: 10px; align-items: center"><span style="width: 10px; height: 10px; border-radius: 50%; background: #e8a87c"></span><span style="flex: 1">En 1 a 7 días</span><strong>$45,100</strong></div>
+<div style="display: flex; gap: 10px; align-items: center"><span style="width: 10px; height: 10px; border-radius: 50%; background: #5b8fd1"></span><span style="flex: 1">En 8 a 30 días</span><strong>$81,500</strong></div>
+<div style="display: flex; gap: 10px; align-items: center"><span style="width: 10px; height: 10px; border-radius: 50%; background: #a3b1c2"></span><span style="flex: 1">Más de 30 días</span><strong>$58,400</strong></div>
+</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2420}}'>
+const SOLD = [12, 18, 9, 22, 15, 30, 26, 11, 19, 24, 14, 33, 28, 21];
+const PENDING = [
+  { id: 'p1', guest: 'Carmen Aguirre', code: 'AUR-2041', unit: 'Cabaña 3', when: 'Mañana', whenInk: '#9a4a17', nights: '3 noches', channel: 'Directo', total: '$7,200' },
+  { id: 'p2', guest: 'Roberto Salinas', code: 'AUR-2044', unit: 'Cabaña 7', when: 'Sáb 12 dic', whenInk: '#1e293b', nights: '2 noches', channel: 'Teléfono', total: '$4,600' },
+  { id: 'p3', guest: 'Familia Treviño', code: 'AUR-2047', unit: 'Cabaña 9', when: 'Sáb 12 dic', whenInk: '#1e293b', nights: '4 noches', channel: 'Booking', total: '$11,900' },
+  { id: 'p4', guest: 'Natalia Bravo', code: 'AUR-2052', unit: 'Cabaña 1', when: 'Lun 14 dic', whenInk: '#1e293b', nights: '2 noches', channel: 'Directo', total: '$4,100' },
+  { id: 'p5', guest: 'Ernesto Lara', code: 'AUR-2055', unit: 'Cabaña 5', when: 'Mié 16 dic', whenInk: '#1e293b', nights: '5 noches', channel: 'Airbnb', total: '$13,750' }
+];
+
+const B = [
+  ['b1', 1, 'Andrea Solís', -1, 3, 3, 3, 'active', 0, true], ['b2', 1, 'Natalia Bravo', 4, 6, 2, 0, 'pending', 4100, false],
+  ['b3', 2, 'Óscar Medina', 0, 3, 2, 2, 'active', 0, true],
+  ['b4', 3, 'Familia Ortega', -2, 1, 5, 5, 'active', 0, true], ['b5', 3, 'Carmen Aguirre', 1, 4, 2, 0, 'pending', 7200, false],
+  ['b6', 4, 'Laura Esquivel', 0, 4, 2, 0, 'pending', 2400, false],
+  ['b7', 5, 'Marta Gil', -4, 2, 2, 2, 'active', 0, true], ['b8', 5, 'Ernesto Lara', 6, 11, 3, 0, 'pending', 13750, false],
+  ['b9', 6, 'Valeria Ponce', -3, 0, 2, 2, 'active', 3200, true],
+  ['b10', 7, 'Grupo Ríos', -1, 2, 4, 4, 'active', 0, true], ['b11', 7, 'Roberto Salinas', 2, 4, 2, 0, 'pending', 4600, false],
+  ['b12', 8, 'Familia Robles', 0, 5, 4, 0, 'pending', 6800, false],
+  ['b13', 9, 'Hugo Prieto', -2, 1, 3, 3, 'active', 0, true], ['b14', 9, 'Familia Treviño', 2, 6, 4, 0, 'pending', 11900, false],
+  ['b15', 10, 'Inés Duarte', 1, 5, 2, 0, 'pending', 0, false]
+];
+const COMP = {
+  b1: [['Jorge Solís'], ['Mía Solís', 1]], b3: [['Ana Medina']], b4: [['Rosa Ortega'], ['Carmen Ortega'], ['Iker Ortega', 1], ['Leo Ortega', 1]],
+  b6: [['Pablo Esquivel']], b7: [['Lucía Gil']], b9: [['Raúl Ponce']], b10: [['Carla Ríos'], ['Mateo Ríos'], ['Sara Ríos']],
+  b12: [['Elsa Robles'], ['Tomás Robles', 1]], b13: [['Irene Prieto'], ['Bruno Prieto', 1]]
+};
+const RS = {
+  b1: [{ code: 'SRV-0141', time: '09:10', channel: 'Portal', state: 'delivered', lines: [[2, 'Desayuno americano', 180, 'Restaurante'], [1, 'Jugo verde', 70, 'Restaurante']] }],
+  b3: [{ code: 'SRV-0154', time: '17:55', channel: 'Portal', state: 'received', lines: [[2, 'Ceviche de pescado', 240, 'Restaurante'], [2, 'Agua fresca', 60, 'Restaurante']] }],
+  b4: [{ code: 'SRV-0150', time: '13:40', channel: 'Teléfono', state: 'in_progress', lines: [[2, 'Club sándwich', 190, 'Restaurante'], [3, 'Agua fresca', 60, 'Restaurante']] }],
+  b7: [{ code: 'SRV-0152', time: '18:30', channel: 'Portal', state: 'received', lines: [[1, 'Masaje relajante 60 min', 950, 'Spa']] }],
+  b10: [{ code: 'SRV-0146', time: '14:20', channel: 'Portal', state: 'delivered', lines: [[1, 'Pulpo a las brasas', 420, 'Restaurante'], [2, 'Cerveza artesanal', 85, 'Restaurante']] }, { code: 'SRV-0153', time: '17:40', channel: 'Portal', state: 'received', lines: [[1, 'Toallas extra', 0, 'Ama de llaves']] }]
+};
+const ROOM_BASE = [
+  ['q', 8, 8, 284, 198, 10, 'fill:#fbf8f3;stroke:#c9bba1;stroke-width:3'],
+  ['q', 127, 202, 46, 8, 0, 'fill:#fbf8f3'],
+  ['a', 'M128 206 L128 172', 'fill:none;stroke:#8a7a5c;stroke-width:3;stroke-linecap:round'],
+  ['a', 'M128 172 A34 34 0 0 1 162 206', 'fill:none;stroke:#b9ab90;stroke-width:1;stroke-dasharray:3 3'],
+  ['c', 236, 140, 19, 'fill:#efe6d6;stroke:#c9b28c;stroke-width:1.2'],
+  ['q', 262, 133, 10, 14, 4, 'fill:#e4d7bf'], ['q', 200, 133, 10, 14, 4, 'fill:#e4d7bf']
+];
+const BATH = (x, w) => [['q', x, 8, w, 64, 6, 'fill:#eef6f8;stroke:#c9bba1;stroke-width:1.5'], ['a', 'M' + (x + w / 3) + ' 8 V72 M' + (x + 2 * w / 3) + ' 8 V72 M' + x + ' 40 H' + (x + w), 'fill:none;stroke:#dbe9ee;stroke-width:1'], ['t', x + w / 2, 44, 'font-size:10px;font-weight:600;fill:#5b7a86;text-anchor:middle', 'Baño']];
+const BED = (x, y, w, h, quilt) => [['q', x, y, w, h, 6, 'fill:#fff;stroke:#c9b28c;stroke-width:1.2'], ['q', x, y, w, 11, 4, 'fill:#c9b28c'], ['q', x + 6, y + 15, w / 2 - 9, 14, 4, 'fill:#f4efe6;stroke:#e0d5c2;stroke-width:.8'], ['q', x + w / 2 + 3, y + 15, w / 2 - 9, 14, 4, 'fill:#f4efe6;stroke:#e0d5c2;stroke-width:.8'], ['q', x + 2, y + 34, w - 4, h - 36, 4, 'fill:' + quilt], ['a', 'M' + (x + 2) + ' ' + (y + 46) + ' H' + (x + w - 2), 'fill:none;stroke:rgba(255,255,255,.7);stroke-width:2']];
+const ROOMS = {
+  std: [...BED(24, 24, 92, 112, '#dbe7f6'), ...BATH(212, 80)],
+  prem: [...BED(24, 24, 116, 118, '#f4e3c3'), ...BATH(212, 80), ['q', 24, 160, 74, 32, 10, 'fill:#e9e3fb;stroke:#c7b9ee;stroke-width:1.2'], ['t', 61, 202, 'font-size:9px;fill:#7a6aa8;text-anchor:middle', 'Sala']],
+  suite: [...BED(24, 24, 104, 112, '#f4e3c3'), ['a', 'M140 8 V104', 'fill:none;stroke:#c9bba1;stroke-width:3'], ...BED(150, 24, 38, 72, '#d5f2ea'), ...BED(194, 24, 38, 72, '#d5f2ea'), ...BATH(240, 52), ['q', 24, 160, 74, 32, 10, 'fill:#e9e3fb;stroke:#c7b9ee;stroke-width:1.2'], ['t', 61, 202, 'font-size:9px;fill:#7a6aa8;text-anchor:middle', 'Sala']]
+};
+const SLOTS = [[150, 118], [188, 112], [150, 156], [104, 166], [194, 164], [62, 172]];
+const shapes = (list) => list.map((f) => f[0] === 'q' ? { q: true, x: f[1], y: f[2], w: f[3], h: f[4], rr: f[5], st: f[6] } : f[0] === 'c' ? { c: true, x: f[1], y: f[2], r: f[3], st: f[4] } : f[0] === 't' ? { t: true, x: f[1], y: f[2], st: f[3], text: f[4] } : { a: true, d: f[1], st: f[2] });
+const OST = { received: { label: 'Recibido', chip: '#dbeafe', ink: '#1e4f8f', next: 'in_progress', action: 'Pasar a preparación' }, in_progress: { label: 'En preparación', chip: '#fdf0c4', ink: '#7a4d00', next: 'delivered', action: 'Marcar entregado' }, delivered: { label: 'Entregado', chip: '#d5f2ea', ink: '#0f5e57' } };
+const MAINT = 11, BLOCK = { unit: 12, from: 2, to: 5 }, POOL = 30;
+const DAYS = ['Hoy', 'Vie 11', 'Sáb 12', 'Dom 13', 'Lun 14', 'Mar 15', 'Mié 16'];
+const DAYS_LONG = ['hoy', 'viernes 11', 'sábado 12', 'domingo 13', 'lunes 14', 'martes 15', 'miércoles 16'];
+const XS = [220, 315, 410, 505, 600, 695];
+const CST = {
+  occ: { label: 'Ocupada', fill: '#d6e6fb', stroke: '#3d74b8', ink: '#1e4f8f', chip: '#dbeafe' },
+  arr: { label: 'Llega', fill: '#fbe7b0', stroke: '#b7791f', ink: '#7a4d00', chip: '#fdf0c4' },
+  dep: { label: 'Sale', fill: '#fde0cc', stroke: '#d97a3a', ink: '#9a4a17', chip: '#fde8d9' },
+  turn: { label: 'Sale y llega', fill: '#fde0cc', stroke: '#b7791f', ink: '#9a4a17', chip: '#fde8d9' },
+  free: { label: 'Libre', fill: '#ffffff', stroke: '#b8c2d0', ink: '#64748b', chip: '#f1f5f9' },
+  maint: { label: 'Mantenimiento', fill: '#e5e7eb', stroke: '#6b7280', ink: '#374151', chip: '#e5e7eb' },
+  blocked: { label: 'Bloqueada', fill: '#ede4fb', stroke: '#7c5cc4', ink: '#5b3a91', chip: '#ede4fb' }
+};
+const TIER = {
+  std: { label: 'Estándar', frame: '#cbd5e1', trim: '#94a3b8', handle: '#64748b' },
+  prem: { label: 'Premium', frame: '#e2c47a', trim: '#b8913a', handle: '#a3801f' },
+  suite: { label: 'Suite', frame: '#b08a57', trim: '#7d5c33', handle: '#e2c47a' }
+};
+const TIER_OF = (u) => u <= 6 ? 'std' : u === 7 || u === 12 ? 'suite' : 'prem';
+const LED = { free: '#22a06b', occ: '#3d74b8', arr: '#e3a008', dep: '#d97a3a', turn: '#d97a3a', maint: '#9ca3af', blocked: '#7c5cc4' };
+const R = (x, y, w, h, r, st) => ({ rect: true, x, y, w, h, r, st });
+const P = (pts, st) => ({ poly: true, pts, st });
+
+function door(key, tierKey, c, open) {
+  const t = TIER[tierKey], suite = tierKey === 'suite', W = suite ? 72 : 52, H = 92, hw = W / 2;
+  const leaf = 'fill:' + (key === 'free' ? '#ffffff' : c.fill) + ';stroke:' + (key === 'free' ? '#b8c2d0' : c.stroke) + ';stroke-width:1.5';
+  const parts = [R(-hw - 5, -H - 5, W + 10, H + 5, 3, 'fill:' + t.frame)];
+  if (suite) parts.push({ path: true, d: 'M' + (-hw - 5) + ' ' + (-H - 4) + ' Q 0 ' + (-H - 30) + ' ' + (hw + 5) + ' ' + (-H - 4) + ' Z', st: 'fill:' + t.frame });
+  if (open) {
+    parts.push(R(-hw, -H, W, H, 0, 'fill:#fde9b8'));
+    if (suite) {
+      parts.push(P(-hw + ',' + (-H) + ' ' + (-hw + 14) + ',' + (-H + 6) + ' ' + (-hw + 14) + ',-6 ' + -hw + ',0', leaf));
+      parts.push(P(hw + ',' + (-H) + ' ' + (hw - 14) + ',' + (-H + 6) + ' ' + (hw - 14) + ',-6 ' + hw + ',0', leaf));
+    } else parts.push(P(-hw + ',' + (-H) + ' ' + (-hw + 22) + ',' + (-H + 7) + ' ' + (-hw + 22) + ',-7 ' + -hw + ',0', leaf));
+    parts.push(R(-hw - 4, 2, W + 8, 5, 2, 'fill:#d4a24c;opacity:.7'));
+  } else if (suite) {
+    parts.push(R(-hw, -H, hw, H, 1, leaf), R(0, -H, hw, H, 1, leaf));
+    parts.push(R(-hw + 6, -H + 8, hw - 12, H - 16, 3, 'fill:none;stroke:' + t.trim + ';stroke-width:1;opacity:.7'));
+    parts.push(R(6, -H + 8, hw - 12, H - 16, 3, 'fill:none;stroke:' + t.trim + ';stroke-width:1;opacity:.7'));
+    parts.push({ circle: true, x: -5, y: -H * .48, r: 2.5, st: 'fill:' + t.handle }, { circle: true, x: 5, y: -H * .48, r: 2.5, st: 'fill:' + t.handle });
+  } else {
+    parts.push(R(-hw, -H, W, H, 1, leaf));
+    if (tierKey === 'prem') {
+      parts.push(R(-hw + 7, -H + 8, W - 14, 32, 3, 'fill:none;stroke:' + t.trim + ';stroke-width:1;opacity:.7'));
+      parts.push(R(-hw + 7, -H + 46, W - 14, 38, 3, 'fill:none;stroke:' + t.trim + ';stroke-width:1;opacity:.7'));
+    }
+    parts.push({ circle: true, x: hw - 8, y: -H * .48, r: 2.5, st: 'fill:' + t.handle });
+  }
+  parts.push(R(hw + 6, -H * .62, 8, 16, 2, 'fill:#475569'), { circle: true, x: hw + 10, y: -H * .62 + 5, r: 2.2, st: 'fill:' + LED[key] });
+  if (key === 'maint') parts.push(P((-hw - 6) + ',-34 ' + (hw + 6) + ',-56 ' + (hw + 6) + ',-48 ' + (-hw - 6) + ',-26', 'fill:#f4c542;opacity:.9'));
+  if (key === 'blocked') parts.push(R(-hw - 3, -54, W + 6, 8, 3, 'fill:#c9b5ef;stroke:#7c5cc4;stroke-width:1'));
+  if (key === 'dep' || key === 'turn') parts.push(R(hw + 4, -15, 15, 13, 2, 'fill:#e9a06a;stroke:#b4642c;stroke-width:1'), R(hw + 8, -18, 7, 4, 1, 'fill:none;stroke:#b4642c;stroke-width:1.2'));
+  const plateY = suite ? -H - 30 : -H - 20;
+  parts.push(R(-12, plateY, 24, 13, 3, 'fill:#fff;stroke:' + t.trim + ';stroke-width:1'));
+  return { parts, plateY: plateY + 10, hx: -hw - 14, hw: W + 28 };
+}
+
+const money = (v) => v > 0 ? '$' + v.toLocaleString('es-MX') : 'Pagado';
+const dateOf = (d) => (10 + d) + ' dic';
+
+const KPI_ST = { ok: ['Cumplida', '#1f8a78', '#d5f2ea', '#0f5e57'], risk: ['En riesgo', '#d69e2e', '#fdf0c4', '#7a4d00'], off: ['Fuera de meta', '#e07a72', '#fde2e2', '#9b2c2c'] };
+const fmtK = (v, u) => u === '%' ? Math.round(v * 10) / 10 + ' %' : u === '$' ? '$' + Math.round(v).toLocaleString('es-MX') : u === 'min' ? v + ' min' : String(v);
+function kpi(title, unit, cap, actual, target) {
+  const key = cap ? (actual <= target ? 'ok' : actual <= target * 1.2 ? 'risk' : 'off') : (actual >= target ? 'ok' : actual >= target * .8 ? 'risk' : 'off');
+  const s = KPI_ST[key], fill = Math.max(.02, Math.min(1, actual / target));
+  return { title, value: fmtK(actual, unit), goal: (cap ? 'Tope ' : 'Meta ') + fmtK(target, unit), status: s[0], color: s[1], chip: s[2], ink: s[3], dash: (fill * 301.6).toFixed(1) + ' 301.6', ok: key === 'ok' };
+}
+function member(name, role, goals, done, score) {
+  const t = score >= 95 ? ['#d5f2ea', '#0f5e57', '#1f8a78'] : score >= 80 ? ['#fdf0c4', '#7a4d00', '#d69e2e'] : ['#fde2e2', '#9b2c2c', '#e07a72'];
+  return { name, role, initials: name.split(' ').map((w) => w[0]).join('').slice(0, 2), goals: done + ' de ' + goals + ' metas', score: score + ' %', bar: Math.min(100, score) + '%', bg: t[0], ink: t[1], scoreInk: t[2] };
+}
+function kpiBlock(self, list) {
+  const period = self.state.period || 'today';
+  const kpis = list.map((k) => kpi(k[0], k[1], k[2], period === 'today' ? k[3] : k[4], k[5]));
+  return {
+    kpis, kpiSummary: kpis.filter((k) => k.ok).length + ' de ' + kpis.length + ' en meta ' + (period === 'today' ? 'hoy.' : 'este mes.'),
+    periods: [['today', 'Hoy'], ['month', 'Este mes']].map(([key, label]) => ({ label, pressed: period === key ? 'true' : 'false', bg: period === key ? '#fff' : 'transparent', ink: period === key ? '#0f5e57' : '#475569', pick: () => self.setState({ period: key }) }))
+  };
+}
+
+class Component extends DCLogic {
+  state = { done: [], day: 0, unit: 7, ov: {}, period: 'today', rs: {}, person: 0 };
+
+  maskOf(b) { return b.mask ? [...b.mask] : Array.from({ length: b.bands }, (_, k) => k); }
+
+  bookings() {
+    const ov = this.state.ov;
+    return B.map((b) => ({ id: b[0], unit: b[1], guest: b[2], ci: b[3], co: b[4], people: b[5], bands: b[6], qr: b[7], balance: b[8], checkedIn: b[9], ...(ov[b[0]] || {}) }));
+  }
+
+  stateOf(unit, d, all) {
+    if (unit === MAINT) return { key: 'maint' };
+    if (unit === BLOCK.unit && d >= BLOCK.from && d < BLOCK.to) return { key: 'blocked' };
+    const mine = all.filter((b) => b.unit === unit);
+    const arr = mine.find((b) => b.ci === d), dep = mine.find((b) => b.co === d), stay = mine.find((b) => b.ci < d && b.co > d);
+    if (arr && dep) return { key: 'turn', b: arr };
+    if (arr) return { key: d === 0 && arr.checkedIn ? 'occ' : 'arr', b: arr };
+    if (dep) return { key: 'dep', b: dep };
+    if (stay) return { key: 'occ', b: stay };
+    return { key: 'free' };
+  }
+
+  roomDetail(b) {
+    if (!b) return {};
+    const comp = COMP[b.id] || [];
+    const people = [{ name: b.guest, role: 'titular', initials: b.guest.split(' ').map((w) => w[0]).join('').slice(0, 2), bg: '#dbeafe', ink: '#1e4f8f' },
+      ...comp.map(([name, child]) => ({ name, role: child ? 'menor' : '', initials: name.split(' ').map((w) => w[0]).join('').slice(0, 2), bg: child ? '#fdf0c4' : '#eef2f6', ink: child ? '#7a4d00' : '#334155' }))];
+    const missing = b.people - people.length;
+    const orders = (RS[b.id] || []).map((o) => {
+      const state = this.state.rs[o.code] || o.state, st = OST[state], total = o.lines.reduce((a, l) => a + l[0] * l[2], 0);
+      return {
+        code: o.code, time: o.time, channel: o.channel, stateLabel: st.label + (state === 'delivered' && total > 0 ? ' · cargado' : ''), chip: st.chip, ink: st.ink,
+        lines: o.lines.map(([qty, name, price, kind]) => ({ qty, name, kind, total: price ? money(qty * price) : 'Sin cargo' })),
+        total: total ? money(total) : 'Sin cargo', billing: 'Cargo a la habitación',
+        canAdvance: !!st.next, advanceLabel: st.action || '', advance: () => this.setState({ rs: { ...this.state.rs, [o.code]: st.next } })
+      };
+    });
+    const pendingOrders = orders.filter((o) => o.canAdvance).length;
+    const day = this.state.day, present = b.ci < day || (b.ci === day && day === 0 && b.checkedIn) || (b.ci < 0);
+    const mask = this.maskOf(b), unit = b.unit, tier = TIER_OF(unit);
+    const everyone = Array.from({ length: b.people }, (_, k) => people[k] || { name: 'Sin nombre', role: 'falta capturar', initials: '?', bg: '#eef2f6', ink: '#64748b', unnamed: true });
+    const pIdx = Math.min(this.state.person, b.people - 1);
+    const avatars = everyone.slice(0, SLOTS.length).map((p, k) => {
+      const [x, y] = SLOTS[k], kid = p.role === 'menor', r = kid ? 12 : 15, on = mask.includes(k), sel = k === pIdx;
+      return {
+        x, y, r, initials: p.initials, ty: y + (kid ? 3.5 : 4.5),
+        st: present ? 'fill:' + p.bg + ';stroke:' + (sel ? '#14786e' : '#fff') + ';stroke-width:' + (sel ? 3 : 2) : 'fill:#f8fafc;stroke:' + (sel ? '#14786e' : '#94a3b8') + ';stroke-width:' + (sel ? 2.5 : 1.5) + ';stroke-dasharray:' + (sel ? 'none' : '3 3'),
+        tst: 'font-size:' + (kid ? 10 : 11) + 'px;font-weight:700;text-anchor:middle;fill:' + (present ? p.ink : '#94a3b8'),
+        bx: x - 11, by: y + r - 2, bandSt: on ? 'fill:#14786e;stroke:#fff;stroke-width:1.2' : 'fill:#fff;stroke:#b7791f;stroke-width:1.2;stroke-dasharray:3 2',
+        pick: () => this.setState({ person: k })
+      };
+    });
+    const who = everyone[pIdx], whoOn = mask.includes(pIdx);
+    const uid = 'WB-' + String(400 + unit * 7 + pIdx).padStart(4, '0');
+    const active = orders.filter((o) => o.canAdvance).length;
+    const pc = {
+      name: who.name, initials: who.initials, bg: present ? who.bg : '#eef2f6', ink: present ? who.ink : '#64748b',
+      role: who.unnamed ? 'Falta capturar su nombre' : who.role === 'titular' ? 'Titular' : who.role === 'menor' ? 'Menor' : 'Acompañante',
+      band: whoOn ? 'Pulsera ' + uid + ' · puesta' : present ? 'Sin pulsera' : 'Por llegar: la pulsera se pone en el registro de llegada',
+      bandInk: whoOn ? '#0f5e57' : '#7a4d00', bandCss: whoOn ? 'background: #14786e' : 'border: 1.5px dashed #b7791f',
+      canBand: present && !whoOn,
+      giveBand: () => this.patch((bk) => { const m = this.maskOf(bk); if (!m.includes(pIdx)) m.push(pIdx); return { mask: m, bands: m.length }; })
+    };
+    return {
+      furniture: shapes([...ROOM_BASE, ...ROOMS[tier], ['q', 176, 194, 10, 12, 2, 'fill:#fff;stroke:#8a7a5c;stroke-width:1'], ['c', 181, 199, 2, 'fill:' + (present ? '#14786e' : '#cbd5e1')]]),
+      avatars, hasPerson: true, pc,
+      hasTray: orders.length > 0, trayCount: orders.length, trayBadge: active ? 'fill:#d69e2e;stroke:#fff;stroke-width:1.5' : 'fill:#1f8a78;stroke:#fff;stroke-width:1.5',
+      roomAria: 'Cabaña ' + unit + ' por dentro: ' + everyone.map((p, k) => p.name + (mask.includes(k) ? ' con pulsera' : ' sin pulsera')).join(', ') + (orders.length ? '; ' + orders.length + ' pedidos a la habitación' : ''),
+      people, missing: missing > 0 ? (missing === 1 ? 'Falta 1 nombre' : 'Faltan ' + missing + ' nombres') : people.length + ' de ' + b.people + ' con nombre', missingInk: missing > 0 ? '#9a4a17' : '#64748b',
+      orders, hasOrders: orders.length > 0, noOrders: orders.length === 0,
+      ordersShort: orders.length ? orders.length + (pendingOrders ? ' · ' + pendingOrders + ' en curso' : '') : 'Ninguno',
+      ordersSummary: orders.length ? orders.length + (orders.length === 1 ? ' pedido' : ' pedidos') + (pendingOrders ? ' · ' + pendingOrders + ' en curso' : '') : ''
+    };
+  }
+
+  patch(fn) {
+    const b = this.shown;
+    if (b) this.setState({ ov: { ...this.state.ov, [b.id]: { ...(this.state.ov[b.id] || {}), ...fn(b) } } });
+  }
+
+  renderVals() {
+    const max = Math.max(...SOLD);
+    const left = PENDING.filter((p) => !this.state.done.includes(p.id));
+    const { day, unit } = this.state;
+    const all = this.bookings();
+    const bandsOn = all.filter((b) => b.co >= 0 && b.ci <= 0).reduce((a, b) => a + b.bands, 0);
+    const cabins = [];
+    let night = 0;
+    for (let u = 1; u <= 12; u++) {
+      const st = this.stateOf(u, day, all), c = CST[st.key], b = st.b;
+      if (['occ', 'arr', 'turn'].includes(st.key)) night++;
+      const full = b && b.bands >= b.people, qrOn = b && b.qr === 'active';
+      cabins.push({
+        tf: 'translate(' + XS[(u - 1) % 6] + ' ' + (u <= 6 ? 180 : 390) + ')', num: u,
+        ...door(st.key, TIER_OF(u), c, st.key === 'arr' || st.key === 'turn'),
+        label: b ? b.guest.split(' ').slice(-1)[0] : c.label, selected: u === unit, hasGuest: !!b,
+        qrStyle: qrOn ? 'fill:#14786e' : 'fill:#fff;stroke:#94a3b8;stroke-width:1', qrDot: qrOn ? 'fill:#fff' : 'fill:#94a3b8',
+        bandStyle: full ? 'fill:#d5f2ea;stroke:#1f8a78;stroke-width:1' : 'fill:#fdf0c4;stroke:#b7791f;stroke-width:1',
+        bandText: 'font-size:10px;font-weight:700;text-anchor:middle;fill:' + (full ? '#0f5e57' : '#7a4d00'),
+        bands: b ? b.bands + '/' + b.people : '', pick: () => this.setState({ unit: u, person: 0 })
+      });
+    }
+    const sel = this.stateOf(unit, day, all), sc = CST[sel.key], sb = sel.b;
+    this.shown = sb;
+    const arrivals = all.filter((b) => b.ci === 0);
+    const qrPending = all.filter((b) => (b.ci === 0 || b.ci === 1) && b.qr !== 'active').length;
+    const present = all.filter((b) => b.ci <= 0 && b.co >= 0 && (b.ci < 0 || b.checkedIn));
+    let tonight = 0; for (let u = 1; u <= 12; u++) { if (['occ', 'arr', 'turn'].includes(this.stateOf(u, 0, all).key)) tonight++; }
+    const kb = kpiBlock(this, [
+      ['Ocupación esta noche', '%', false, tonight * 100 / 11, 71, 80],
+      ['Venta directa', '%', false, 38, 38, 45],
+      ['Reservas directas o cotizaciones cerradas', '#', false, 11, 11, 15],
+      ['Tiempo de respuesta en chat', 'min', true, 7, 8, 10],
+      ['Pulseras puestas al llegar', '%', false, present.reduce((a, b) => a + b.bands, 0) * 100 / Math.max(1, present.reduce((a, b) => a + b.people, 0)), 92, 100],
+      ['Cortes de turno cuadrados', '%', false, 96, 96, 95]
+    ]);
+    return {
+      ...kb, kpiTitle: 'KPI de reservas', kpiNew: false, teamTitle: 'Equipo de reservas y recepción',
+      team: [member('Paola Ruiz', 'Reservas', 3, 2, 94), member('Daniel Ortiz', 'Recepción', 3, 1, 78), member('Sofía Lara', 'Recepción', 2, 2, 101)],
+      spark: SOLD.map((v, i) => ({ h: Math.max(6, v * 100 / max) + '%', bg: i === SOLD.length - 1 ? '#3d74b8' : 'rgba(61,116,184,.28)' })),
+      tiles: [
+        { label: 'Reservas nuevas', value: 6, hint: '$38,400 hoy', dot: '#5b8fd1' },
+        { label: 'Por confirmar', value: left.length, hint: 'en los próximos 7 días', dot: '#d69e2e' },
+        { label: 'Llegadas hoy', value: arrivals.length, hint: arrivals.filter((b) => b.checkedIn).length + ' ya registradas', dot: '#1f8a78' },
+        { label: 'Saldo de quien llega', value: money(arrivals.filter((b) => !b.checkedIn).reduce((a, b) => a + b.balance, 0)), hint: 'cobrar al registrar', dot: '#e8a87c' },
+        { label: 'Pulseras libres', value: POOL - bandsOn, hint: 'de ' + POOL + ' en el inventario', dot: '#14786e' },
+        { label: 'Cancelaciones', value: 1, hint: 'hoy', dot: '#c0504d' }
+      ],
+      pending: left.map((p) => ({ ...p, confirm: () => this.setState({ done: [...this.state.done, p.id] }) })),
+      hasPending: left.length > 0, noPending: left.length === 0,
+      pendingText: left.length ? left.length + (left.length === 1 ? ' reserva espera' : ' reservas esperan') + ' confirmación; la más cercana, ' + left[0].when.toLowerCase() + '.' : 'Todas las llegadas de la semana están confirmadas.',
+      days: DAYS.map((l, i) => ({ label: l, pressed: i === day ? 'true' : 'false', bg: i === day ? '#fff' : 'transparent', ink: i === day ? '#1e4f8f' : '#475569', pick: () => this.setState({ day: i }) })),
+      dayLong: DAYS_LONG[day], cabins,
+      mapAria: 'Cabañas, ' + DAYS_LONG[day] + ': ' + cabins.map((c, i) => 'Cabaña ' + (i + 1) + ' ' + CST[this.stateOf(i + 1, day, all).key].label).join('; '),
+      legend: [
+        { label: 'Ocupada', fill: CST.occ.fill, stroke: CST.occ.stroke, line: 'solid', r: '3px' },
+        { label: 'Llega · puerta abierta', fill: '#fde9b8', stroke: CST.arr.stroke, line: 'solid', r: '3px' },
+        { label: 'Sale · con maleta', fill: CST.dep.fill, stroke: CST.dep.stroke, line: 'solid', r: '3px' },
+        { label: 'Libre · lista', fill: '#fff', stroke: '#b8c2d0', line: 'solid', r: '3px' },
+        { label: 'Bloqueada', fill: CST.blocked.fill, stroke: CST.blocked.stroke, line: 'solid', r: '3px' },
+        { label: 'Mantenimiento · cinta', fill: '#f4c542', stroke: '#c79a12', line: 'solid', r: '3px' },
+        { label: 'Marco gris: Estándar', fill: TIER.std.frame, stroke: TIER.std.trim, line: 'solid', r: '3px' },
+        { label: 'Marco dorado con paneles: Premium', fill: TIER.prem.frame, stroke: TIER.prem.trim, line: 'solid', r: '3px' },
+        { label: 'Doble puerta con arco: Suite', fill: TIER.suite.frame, stroke: TIER.suite.trim, line: 'solid', r: '3px' },
+        { label: 'Luz de la cerradura NFC = estado', fill: '#475569', stroke: '#22a06b', line: 'solid', r: '50%' },
+        { label: 'QR del portal activo', fill: '#14786e', stroke: '#14786e', line: 'solid', r: '3px' },
+        { label: 'Pulseras puestas / personas', fill: '#d5f2ea', stroke: '#1f8a78', line: 'solid', r: '99px' }
+      ],
+      occText: night + ' de 11 ocupadas esa noche', occPct: Math.round(night * 100 / 11) + '%',
+      s: {
+        unit: 'Cabaña ' + unit + ' · ' + TIER[TIER_OF(unit)].label, stateLabel: sc.label, chip: sc.chip, ink: sc.ink, hasGuest: !!sb, noGuest: !sb,
+        emptyText: sel.key === 'maint' ? 'Fuera de venta por mantenimiento.' : sel.key === 'blocked' ? 'Bloqueada del 12 al 14 de diciembre.' : 'Sin reserva ese día. Se puede vender.',
+        guest: sb ? sb.guest + ' · ' + sb.people + ' personas' : '', stay: sb ? dateOf(sb.ci) + ' → ' + dateOf(sb.co) + ' · ' + (sb.co - sb.ci) + ' noches' : '',
+        balance: sb ? money(sb.balance) : '', balInk: sb && sb.balance > 0 ? '#9a4a17' : '#0f5e57',
+        qrLabel: sb && sb.qr === 'active' ? 'Activo · /guest/cabana-' + unit : 'Por enviar', qrInk: sb && sb.qr === 'active' ? '#0f5e57' : '#7a4d00',
+        qrAction: sb && sb.qr === 'active' ? 'Revocar QR' : 'Enviar QR por WhatsApp',
+        bandLabel: sb ? sb.bands + ' de ' + sb.people + ' puestas' : '', bandInk: sb && sb.bands >= sb.people ? '#0f5e57' : '#7a4d00',
+        canCheckIn: !!sb && day === 0 && sb.ci === 0 && !sb.checkedIn,
+        ...this.roomDetail(sb)
+      },
+      checkIn: () => this.patch(() => ({ checkedIn: true })),
+      assignBand: () => this.patch((b) => { const m = this.maskOf(b); const k = Array.from({ length: b.people }, (_, i) => i).find((i) => !m.includes(i)); if (k !== undefined && bandsOn < POOL) m.push(k); return { mask: m, bands: m.length }; }),
+      toggleQr: () => this.patch((b) => ({ qr: b.qr === 'active' ? 'pending' : 'active' })),
+      qrActive: all.filter((b) => b.ci <= 0 && b.co >= 0 && (b.ci < 0 || b.checkedIn) && b.qr === 'active').length,
+      qrPendingText: qrPending + ' por enviar a llegadas de hoy y mañana',
+      bandsOn, bandsFree: POOL - bandsOn, pool: POOL,
+      arrivals: arrivals.map((b) => ({
+        guest: b.guest, unit: 'Cabaña ' + b.unit, people: b.people + ' personas',
+        qrShort: b.qr === 'active' ? 'activo' : 'por enviar', qrBg: b.qr === 'active' ? '#d5f2ea' : '#fdf0c4', qrInk: b.qr === 'active' ? '#0f5e57' : '#7a4d00',
+        bands: 'Pulseras ' + b.bands + '/' + b.people, bandBg: b.bands >= b.people ? '#d5f2ea' : '#fdf0c4', bandInk: b.bands >= b.people ? '#0f5e57' : '#7a4d00',
+        pick: () => this.setState({ day: 0, unit: b.unit })
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>
