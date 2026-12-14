@@ -4,7 +4,7 @@
         <div class="col-12"><div class="access-role-summary"><span class="d-block fs-11 text-muted mb-2">Acceso a módulos con este rol</span><div class="d-flex gap-1 flex-wrap">@if (SelectedRole?.VisibleModules.Count > 0) { @foreach (var module in SelectedRole.VisibleModules) { <span class="badge bg-@SelectedRole.Color-transparent">@module</span> } } else { <span class="fs-12 text-muted">Este rol todavía no tiene acceso a módulos.</span> }</div></div></div>
         <div class="col-md-6"><label for="member-pin" class="form-label">PIN rápido de mostrador (4 dígitos, opcional)</label><div class="input-group"><input id="member-pin" type="@(_showPin ? "text" : "password")" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="form-control font-monospace" autocomplete="new-password" @bind="Draft.Pin" /><button type="button" class="btn btn-light" aria-label="@(_showPin ? "Ocultar PIN" : "Mostrar PIN")" @onclick="() => _showPin = !_showPin"><i aria-hidden="true" class="@(_showPin ? "ri-eye-off-line" : "ri-eye-line")"></i></button><button type="button" class="btn btn-sm btn-primary-light" @onclick="GeneratePin">Generar PIN</button></div><span class="fs-11 text-muted">@(Draft.HasPin ? "Tiene PIN guardado. Escribe uno nuevo solo para cambiarlo." : "Se guarda cifrado. Aún no hay pantalla de acceso por PIN.")</span></div>
         <div class="col-md-6 d-flex align-items-center"><span title="@(Draft.Protected ? Draft.IsCurrent ? "No puedes suspender tu propia cuenta" : "Es el único administrador activo" : null)"><span class="form-check form-switch mb-0"><input id="member-active" type="checkbox" role="switch" class="form-check-input" disabled="@Draft.Protected" @bind="Draft.AccessEnabled" /><label for="member-active" class="form-check-label">Acceso activo</label></span></span></div>
-        @if (IsNew) { <div class="col-12"><div class="alert alert-info py-2 fs-12 mb-0"><i aria-hidden="true" class="ri-key-2-line me-1"></i>Al guardar verás una <strong>contraseña temporal</strong>, una sola vez. Entrégasela a la persona: no hay correo de invitación.</div></div> }
+        @if (IsNew) { <div class="col-12"><span class="form-check mb-2"><input id="member-invite" type="checkbox" class="form-check-input" @bind="_sendInvitation" /><label for="member-invite" class="form-check-label">Enviarle por correo un enlace para fijar su contraseña</label></span><div class="alert alert-info py-2 fs-12 mb-0"><i aria-hidden="true" class="ri-key-2-line me-1"></i>Al guardar verás también una <strong>contraseña temporal</strong>, una sola vez, por si prefieres entregársela en mano. El enlace del correo caduca en 24 horas.</div></div> }
     </div><div class="d-flex justify-content-end gap-2 mt-4 border-top pt-3"><button type="button" class="btn btn-sm btn-light" @onclick="OnClose">Cancelar</button><button type="submit" class="btn btn-sm btn-primary">@(IsNew ? "Crear cuenta" : "Guardar usuario")</button></div></EditForm></ChildContent></AccessDialog>
 @code {
     [Parameter, EditorRequired] public StaffMemberRow Draft { get; set; } = new();
@@ -12,7 +12,7 @@
     [Parameter] public bool IsNew { get; set; }
     [Parameter] public EventCallback<InviteMemberRequest> OnSave { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
-    private readonly bool _sendInvitation = false;
+    private bool _sendInvitation = true;
     private bool _showPin;
     private string? _error;
     private RoleProfileCard? SelectedRole => Roles.FirstOrDefault(x => x.Id == Draft.RoleId);

@@ -146,7 +146,7 @@ public class StaffAccessRulesTests
     [Fact]
     public void Every_panel_page_requires_a_module_policy()
     {
-        string[] open = ["/", "/home", "/index", "/login", "/logout", "/Error", "/error/error401", "/access-denied",
+        string[] open = ["/", "/home", "/index", "/login", "/logout", "/account/set-password", "/Error", "/error/error401", "/access-denied",
             "/guest/{UnitSlug}", "/guest/{PropertySlug}/{UnitSlug}", "/menu/{VenueId:guid}"];
 
         var pages = typeof(AccessCatalog).Assembly.GetTypes()

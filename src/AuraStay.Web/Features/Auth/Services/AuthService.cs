@@ -146,20 +146,6 @@ public sealed class AuthService(
     }
 
     /// <summary>
-    /// Arranca la recuperación de contraseña.
-    /// </summary>
-    public async Task RequestPasswordResetAsync(string email, CancellationToken ct = default)
-    {
-        var normalized = email.Trim().ToLowerInvariant();
-        var user = await users.FindByEmailAsync(normalized);
-
-        log.LogWarning(
-            "Recuperación de contraseña solicitada para {Email} (existe={Exists}). " +
-            "No se envió correo: el módulo de notificaciones no está construido.",
-            normalized, user is { IsActive: true });
-    }
-
-    /// <summary>
     /// Fija la contraseña de un usuario. La usa el comando
     /// <c>--set-password</c>, nunca una ruta web.
     /// </summary>

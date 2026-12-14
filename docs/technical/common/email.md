@@ -1,0 +1,190 @@
+# Common/Email · notas técnicas
+
+El correo sale por **Resend** desde el 14 de diciembre de 2026. Cada propiedad
+firma de una de dos formas:
+
+- **Sin dominio propio** (por omisión): con el de AuraStay, por ejemplo
+  `"Aura Cabañas" <aura-cabanas@correo.aurastay.com>`, y con *reply-to* a la
+  dirección que ponga la propiedad.
+- **Con su dominio**, por ejemplo `"Aura Cabañas" <reservas@aura-cabanas.mx>`,
+  en cuanto Resend lo verifica. Mientras falte el DNS sigue saliendo con el de
+  AuraStay: un correo desde un dominio sin verificar lo rechaza Resend o cae
+  en spam.
+
+Por qué Resend, y no SES, Postmark o SMTP, está en el apartado 95 de la
+bitácora. El proveedor queda detrás de `IEmailTransport` y
+`IEmailDomainRegistry`: cambiarlo es escribir otra clase.
+
+## Cómo fluye un correo
+
+1. Quien lo origina (por ahora la invitación al personal y la recuperación de
+   contraseña) llama a `EmailOutbox.EnqueueAsync()`. El correo queda en
+   `notify.EmailMessages` como `queued`, ya redactado y con su remitente.
+2. `EmailDispatchService` pasa cada 15 segundos y entrega lo que toca con
+   `EmailDispatcher`.
+3. Resend avisa por webhook (`POST /api/webhooks/resend`) de entregados,
+   rebotes y quejas. `EmailEventHandler` actualiza la fila y, si rebotó de
+   forma definitiva o lo marcaron como spam, suprime la dirección en
+   `notify.EmailSuppressions`.
+
+## Configuración
+
+Sección `Email`:
+
+| Clave | Qué es |
+|---|---|
+| `ResendApiKey` | **Secreto.** Vacía = los correos no salen: `LogEmailTransport` los da por enviados y los escribe en el log |
+| `WebhookSecret` | **Secreto.** El `whsec_…` del webhook en Resend. Vacío = todo aviso se rechaza con 401 |
+| `PlatformDomain` | El dominio de AuraStay, verificado en Resend: `correo.aurastay.com`. Ninguna propiedad lo puede reclamar como suyo |
+| `PublicBaseUrl` | La raíz del panel en ese ambiente, para los enlaces. Vacía = no se mandan correos con enlace |
+| `PollInterval` | Cada cuánto mira el worker la bandeja. Por omisión, 15 s |
+
+Dónde se pone:
+
+- **Local:** `appsettings.Development.json` trae `PlatformDomain =
+  correo.aurastay.test` y `PublicBaseUrl = https://localhost:7201`. Sin clave,
+  el correo se escribe en el log **con su cuerpo**, enlace incluido, para poder
+  abrirlo. Para enviar de verdad:
+  `dotnet user-secrets set "Email:ResendApiKey" "re_…" --project src/AuraStay.Web`.
+- **Dev y UAT:** `deploy-service.yml` los pasa al servicio como
+  `Email__ResendApiKey`, `Email__WebhookSecret`, `Email__PlatformDomain` y
+  `Email__PublicBaseUrl`. Salen de:
+  - secretos de GitHub `DEV_RESEND_API_KEY`, `DEV_RESEND_WEBHOOK_SECRET`,
+    `UAT_RESEND_API_KEY` y `UAT_RESEND_WEBHOOK_SECRET`;
+  - variables `DEV_PUBLIC_URL`, `UAT_PUBLIC_URL` y `EMAIL_PLATFORM_DOMAIN`.
+
+  Si falta alguno, el despliegue avisa con un *warning* y sigue.
+- **Producción (IIS):** como con Cloudinary, se ponen a mano en las variables
+  del sitio.
+
+**Ojo con dev:** el servicio de dev corre con `ASPNETCORE_ENVIRONMENT =
+Development` y lee `appsettings.Development.json`. Por eso `PublicBaseUrl`
+siempre se pasa desde el despliegue (si no, los enlaces apuntarían a
+`localhost`). Por eso también `LogEmailTransport` decide si escribe el cuerpo
+según la URL pública (`IsLocal`) y no según el ambiente: en un servidor, el
+cuerpo lleva enlaces para fijar contraseñas y no debe quedar en el log.
+
+## Puesta en marcha en Resend (una vez)
+
+1. Crear la cuenta y una clave con permiso de envío y de dominios.
+2. Dar de alta el dominio de AuraStay (el de `PlatformDomain`, mejor un
+   subdominio solo para esto) y poner en su DNS los registros que da Resend:
+   SPF, DKIM y el MX de rebotes. Añadir un DMARC (`_dmarc`, al menos `p=none`).
+3. Crear el webhook a `https://<panel>/api/webhooks/resend` con los eventos
+   `email.delivered`, `email.delivery_delayed`, `email.bounced`,
+   `email.complained` y `email.failed`, y guardar su secreto.
+4. Comprobar con mail-tester.com y con «Mostrar original» en Gmail que SPF,
+   DKIM y DMARC dicen PASS.
+
+## [`Common/Email/EmailSenderRules.cs`](../../../src/AuraStay.Web/Common/Email/EmailSenderRules.cs)
+
+### `EmailSenderRules.Resolve()`
+
+El dominio propio solo cuenta con `DomainStatus = Verified`. Cualquier otro
+estado firma con el de AuraStay y el nombre corto de la propiedad
+(`PlatformLocalPart`, del `Slug`).
+
+### `EmailSenderRules.NormalizeDomain()`
+
+Acepta el dominio como lo pegaría cualquiera (`https://Hotel.MX/contacto`) y
+lo deja en ASCII (`IdnMapping`: `cabañas.mx` → `xn--cabaas-zwa.mx`). Rechaza
+el de AuraStay y sus subdominios: una propiedad no puede firmar como otra
+desde el dominio compartido.
+
+### `EmailSenderRules.DisplayName()`
+
+Siempre entre comillas, sin `"`, `\`, `<`, `>`, y con los saltos de línea
+convertidos en espacio. Un nombre de propiedad no puede inyectar cabeceras.
+
+## [`Common/Email/ResendClient.cs`](../../../src/AuraStay.Web/Common/Email/ResendClient.cs)
+
+### `ResendClient`
+
+HTTP directo y no el SDK: son cuatro llamadas y así no entra otra
+dependencia. Es a la vez `IEmailTransport` e `IEmailDomainRegistry`.
+
+### `ResendClient.SendAsync()`
+
+- Manda `Idempotency-Key` con el `Id` de la fila: si el worker se cae entre
+  enviar y guardar, el reintento no duplica el correo.
+- **Se reintenta** un 429, un 408 o un 5xx, y también la falta de conexión.
+  **No se reintenta** un 4xx (dominio sin verificar, dirección mala):
+  fallaría igual.
+- La etiqueta `kind` deja filtrar en el panel de Resend por tipo de correo.
+
+## [`Common/Email/EmailOutbox.cs`](../../../src/AuraStay.Web/Common/Email/EmailOutbox.cs)
+
+### `EmailOutbox.EnqueueAsync()`
+
+Guarda el correo **ya redactado y con su remitente**. Si la propiedad cambia
+de dominio después, lo que ya estaba en la bandeja sale como se redactó.
+
+Lee con `IgnoreQueryFilters()` y la propiedad explícita: se llama también sin
+sesión (la recuperación de contraseña es anónima), y ahí el filtro de
+propiedad lo vaciaría todo.
+
+### `EmailOutbox.BrandAsync()`
+
+El logo del panel es una ruta relativa (`/branding/…`); en el correo se
+vuelve absoluta con `PublicBaseUrl`. `EmailTemplates` solo pinta logos
+`https`, así que en local (`https://localhost`) sale, pero el cliente de
+correo no lo podrá cargar.
+
+## [`Common/Email/EmailDispatcher.cs`](../../../src/AuraStay.Web/Common/Email/EmailDispatcher.cs)
+
+### `EmailDispatcher.Backoff()`
+
+1 min, 5 min, 30 min y 2 h. Al quinto intento fallido (`MaxAttempts`), el
+correo queda `failed`.
+
+### `EmailDispatchService`
+
+Un solo worker por proceso, sin reclamar filas: hay un proceso por ambiente.
+Si algún día hay varios, la clave de idempotencia evita duplicados en Resend
+durante 24 h, pero convendría reclamar con `UPDATE … OUTPUT`.
+
+## [`Common/Email/EmailWebhook.cs`](../../../src/AuraStay.Web/Common/Email/EmailWebhook.cs)
+
+### `WebhookSignature`
+
+Resend firma con el esquema de Svix: HMAC-SHA256 de `id.timestamp.cuerpo` con
+el secreto en base64 tras `whsec_`. Puede llegar más de una firma separada por
+espacio (cuando se rota el secreto). Se rechaza lo que tenga más de 5 minutos,
+para que no se pueda reenviar un aviso capturado.
+
+### `EmailEventHandler.ApplyAsync()`
+
+Solo suprime con un rebote **definitivo** (`bounce.type` distinto de
+`Transient`) o con una queja. Un buzón lleno no debe dejar a nadie sin sus
+correos para siempre.
+
+Un aviso de un correo que no está en la bandeja (de otro ambiente que comparte
+cuenta, o ya borrado) responde 200 igualmente: si respondiera error, Resend lo
+reintentaría durante días.
+
+## [`Common/Email/EmailTemplates.cs`](../../../src/AuraStay.Web/Common/Email/EmailTemplates.cs)
+
+HTML de tablas con estilos en línea: es lo único que respetan todos los
+clientes de correo. Siempre va con versión de texto plano, que además ayuda a
+no caer en spam.
+
+Escapa con `HtmlEncoder.Create(UnicodeRanges.All)` y no con
+`WebUtility.HtmlEncode`, que convierte las vocales acentuadas en entidades
+numéricas.
+
+El color de la propiedad solo entra si es `#RRGGBB`; si no, va el teal de
+AuraStay. Así un valor raro no puede meter CSS.
+
+## Pruebas
+
+En `tests/AuraStay.Tests/Email/`:
+
+- `EmailSenderRulesTests`, `EmailTemplatesTests` y `WebhookSignatureTests`:
+  reglas puras.
+- `ResendClientTests`: el cliente contra un `HttpMessageHandler` falso. Qué
+  manda, cuándo reintenta y cómo lee los registros DNS.
+- `EmailDeliverySqlTests`: la bandeja, el worker con `FakeTimeProvider`, los
+  avisos de entrega y el dominio propio de la propiedad, contra SQL Server.
+  Usa direcciones con un sufijo propio de la corrida y lo borra al terminar.
+  Los dos correos que comparan el orden de entrega se encolan con un segundo
+  de diferencia: con el mismo `NextAttemptAtUtc` el orden no está garantizado.

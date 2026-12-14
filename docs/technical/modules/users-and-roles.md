@@ -8,10 +8,21 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ### [`Features/Admin/Roles/MemberEditor.razor`](../../../src/AuraStay.Web/Features/Admin/Roles/MemberEditor.razor)
 
-En `private readonly bool _sendInvitation = false;`:
+En `private bool _sendInvitation = true;`:
 
-Sin emisor de correo no hay invitación que mandar: la alta siempre da
-una contraseña temporal. El campo del contrato se conserva para el mock.
+Desde el 14 de diciembre de 2026 hay correo: al dar de alta a alguien, la
+casilla «Enviarle por correo un enlace para fijar su contraseña» viene
+marcada. La contraseña temporal se sigue enseñando una vez, para quien
+prefiera entregarla en mano o si el correo no llega.
+
+### [`Features/Admin/Roles/Services/StaffAccessService.cs`](../../../src/AuraStay.Web/Features/Admin/Roles/Services/StaffAccessService.cs)
+
+#### `StaffAccessService.SaveMemberAsync()` · la invitación
+
+La invitación sale con `PasswordLinkService.SendInvitationAsync()`, después de
+crear la cuenta, y queda en la bitácora («Envió por correo la invitación…»).
+Si falta `Email:PublicBaseUrl` no se manda y no se anota: la cuenta queda
+creada igual, con su contraseña temporal.
 
 ### [`tests/Support/Fixtures/StaffAccessMockService.cs`](../../../tests/AuraStay.Tests/Support/Fixtures/StaffAccessMockService.cs)
 

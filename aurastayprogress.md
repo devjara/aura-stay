@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 14 de diciembre de 2026, apartado 93 · integración del rediseño de Codex (Reservas, Restaurante, Detalle de unidad y de mesa, Servicio y Propinas), PR a `develop` y rama nueva `feature/staff-profiles` para el armado de perfiles. Antes, 12 de diciembre, apartados 91–92 · cierre de semana con Codex sin commit. Antes, 11 de diciembre, apartados 85 a 90 · análisis de la bitácora del 10, Guardaequipaje reconoce la pulsera de la estancia, decisiones de cobro y propina, maqueta de la fase 4 aprobada, su migración, sus servicios y sus pantallas. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
-**Último commit en develop:** el squash de la PR #11, fase 4 (servicio de mesa, cuentas y propinas), sobre la #10 (pulseras). Desplegado en dev como 0.2.0-dev.65. `main` es producción y no se toca.
-**Estado al cierre:** PR #7 a #11 fusionadas en `develop` y desplegadas en dev; el rediseño de Codex va en la PR de `feature/table-service-visual` (apartado 93). A `uat` no se pasa nada: solo `develop`. Suite completa: **1818/1818 pruebas**. Pendientes en el 93.3, el 90.2 y el 85.5.
-**Dónde empezar:** apartado 91.2 (la lista del lunes), luego el 90.2, `docs/technical/modules/table-service.md` y la maqueta en `docs/design/dashboard-views/` (Servicio, Cuentas y Propinas); para dev, el 84.3 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
+**Última sesión:** 14 de diciembre de 2026, apartados 93 a 95 · integración del rediseño de Codex y PR #12 a `develop` (dev 0.2.0-dev.70), equipo de prueba en la base local para los perfiles, y correo por Resend con dominio propio opcional por propiedad en `feature/email-resend`. Antes, 12 de diciembre, apartados 91–92 · cierre de semana con Codex sin commit. Antes, 11 de diciembre, apartados 85 a 90 · análisis de la bitácora del 10, Guardaequipaje reconoce la pulsera de la estancia, decisiones de cobro y propina, maqueta de la fase 4 aprobada, su migración, sus servicios y sus pantallas. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
+**Último commit en develop:** el squash de la PR #12, rediseño visual de Codex (`4ce4c78`). Desplegado en dev como 0.2.0-dev.70. `main` es producción y no se toca.
+**Estado al cierre:** PR #7 a #12 fusionadas en `develop` y desplegadas en dev. El correo por Resend está en `feature/email-resend` (apartado 95), que lleva dentro el commit del 94 de `feature/staff-profiles`. A `uat` no se pasa nada: solo `develop`. Suite completa: **1870/1870 pruebas**. Pendientes en el 95.4, el 94.3, el 93.3, el 90.2 y el 85.5.
+**Dónde empezar:** apartado 95.4; lo que falta en Resend para que salga correo de verdad está pendiente del usuario en `docs/setup/email-resend-checklist.md`; para perfiles, el 94. Antes, el 91.2 y el 90.2, `docs/technical/modules/table-service.md` y la maqueta en `docs/design/dashboard-views/` (Servicio, Cuentas y Propinas); para dev, el 84.3 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -9276,3 +9276,81 @@ PR de `feature/table-service-visual` a `develop`, squash con el CI en verde y de
 2. Probar en dev con sesión el rediseño y el recorrido del 89.3.
 3. Cuentas no tuvo rediseño visual.
 4. Siguen los del 90.2 (permiso crítico de Restaurante para el encargado, `DoorStyle`) y los del 85.5. Nada a `uat`.
+
+## 94. Despliegue a dev, prueba intermitente y equipo de prueba en local · Claude · 14 de diciembre de 2026
+
+### 94.1 La PR #12 en dev
+
+- Squash en `develop` (`4ce4c78`). En el pipeline de `develop` falló `TimedNoticeTests.A_new_notice_restarts_the_countdown`, que mide tiempos con el reloj real; el mismo código había pasado en la PR.
+- El token de `gh` no puede relanzar Actions: lo relanzó el usuario desde GitHub. Pasó y se desplegó en dev como **0.2.0-dev.70**.
+- **Arreglo:** `TimedNotice` recibe un `TimeProvider` (sobrecarga; las páginas no cambian) y sus pruebas usan `FakeTimeProvider`, igual que `DebouncerTests` desde el 9 de diciembre. Detalle en `docs/technical/common/ui.md`. Suite: 1818/1818.
+
+### 94.2 Equipo de prueba en la base local
+
+Para recorrer los flujos de cada puesto antes de diseñar los perfiles. Solo en la base **local**, por SQL en una transacción; no es semilla ni código del repositorio. Todas las cuentas comparten una contraseña de desarrollo, que se le dio al usuario en la conversación y no se escribe aquí. Correos `nombre.apellido@aura-cabanas.test`.
+
+| Perfil de acceso | Personas | Permisos (ver · editar · crítico) | Área de metas |
+|---|---|---|---|
+| Recepción (ya existía) | Mariana López, Diego Ramírez, Sofía Hernández, Andrés Castillo | los que ya tenía | Recepción |
+| Limpieza (ya existía) | Guadalupe Martínez, Rosa Elena Pérez, Juana Gómez, Leticia Torres, María José Reyes | los que ya tenía (Equipaje; Unidades solo ver) | Operación |
+| **Cocina** (nuevo) | Fernando Aguilar, Brenda Salazar | Restaurante ver y editar | — |
+| **Meseros** (nuevo) | Luis Navarro, Valeria Domínguez, Jorge Medina, Paola Rangel | Restaurante ver y editar; Reservas solo ver | — |
+| **Gerencia** (nuevo) | Alejandro Fuentes | todo ver y editar; crítico en Reservas, Tarifas, Unidades, Pagos, Reportes, Eventos, Restaurante y Equipaje | Gerencia |
+
+Los meseros los eligió Claude: cuatro, uno por cada restaurante de la base local. Cocina y Meseros quedan sin área de metas hasta que exista el área Restaurante (fase 5).
+
+### 94.3 Pendientes
+
+1. Entrar con una cuenta de cada puesto y anotar qué ve y qué le falta. Con eso se arma la maqueta de perfiles en `feature/staff-profiles`.
+2. Siguen los del 93.3.
+
+## 95. Correo por Resend, con dominio propio opcional por propiedad · Claude · 14 de diciembre de 2026
+
+Rama `feature/email-resend`, que sale de `feature/staff-profiles` y lleva su commit del 94 (reloj falso en `TimedNotice` y la bitácora).
+
+### 95.1 Decisiones
+
+- **Proveedor: Resend**, por decisión del usuario. API HTTP sencilla, dominios por API (cada propiedad puede verificar el suyo), webhooks de entrega y un plan gratuito que alcanza para dev. Se descartaron:
+  - SES, por la configuración pesada; conviene cuando haya mucho volumen;
+  - Postmark, más caro y sin plan gratuito; es el cambio natural si Resend diera problemas de entrega;
+  - el SMTP de Google u Office, por sus límites bajos y porque no avisa de rebotes;
+  - SendGrid, que quitó el plan gratuito.
+- **Dominio por propiedad, opcional.** Sin dominio propio, la propiedad firma con el de AuraStay (`"Aura Cabañas" <aura-cabanas@correo.aurastay.com>`), con *reply-to* a su correo. Con dominio propio, firma con él en cuanto Resend lo verifica; mientras tanto sigue con el de AuraStay.
+- **Lo que llega a spam lo decide sobre todo el DNS** (SPF, DKIM, DMARC) y la reputación del dominio, no el proveedor. El dominio de AuraStay conviene que sea un subdominio solo para esto.
+- **Bandeja de salida en SQL** (`notify.EmailMessages`) y un worker con reintentos: el correo no se pierde si Resend falla un rato, y queda constancia de cada uno.
+- **El proveedor queda detrás de dos interfaces** (`IEmailTransport`, `IEmailDomainRegistry`). Cambiarlo es escribir una clase.
+
+### 95.2 Lo que se hizo
+
+- `Common/Email/`: opciones, reglas del remitente, cliente HTTP de Resend (correos y dominios), plantillas en castellano con el logo y el color de la propiedad, bandeja, worker y webhook firmado (`/api/webhooks/resend`, esquema Svix).
+- Migración **`EmailDelivery`**: `notify.EmailMessages`, `notify.EmailSuppressions` y `notify.PropertyEmailSettings`. Solo crea tablas. Aplicada en la base local.
+- **Correos que ya salen:**
+  - **Invitación al personal:** la casilla viene marcada en el alta. Lleva un enlace de un solo uso para fijar la contraseña; la contraseña temporal se sigue enseñando.
+  - **Recuperar contraseña** desde el login. Antes solo escribía en el log. Tiene un freno de 2 minutos por cuenta.
+- **Página nueva `/account/set-password`**, anónima, con el estilo del login. Al terminar vuelve al login con «Contraseña lista».
+- `PropertyEmailService`: nombre del remitente, respuesta, conectar, comprobar y quitar el dominio propio. **Solo backend**; la pantalla espera maqueta.
+- Despliegue: `deploy-service.yml` y `ci-cd.yml` pasan la clave, el secreto del webhook, el dominio y la URL pública.
+- Sin clave, los correos se escriben en el log y no salen. Con la URL pública en `localhost` se escribe también el cuerpo, para poder abrir el enlace en local.
+- Pruebas nuevas en `tests/AuraStay.Tests/Email/`. **Suite: 1870/1870.** Greps de CLAUDE.md limpios.
+- Documentación: `docs/technical/common/email.md` (nuevo), `authentication.md`, `users-and-roles.md`, `notifications.md`, `staydatabase.md` y `README.md`.
+
+### 95.3 Lo que hace falta del usuario para que salga correo de verdad
+
+**Queda pendiente por decisión del usuario.** La lista completa, paso a paso, está en [`docs/setup/email-resend-checklist.md`](docs/setup/email-resend-checklist.md). En resumen:
+
+1. Crear la cuenta en Resend y elegir el dominio de AuraStay (por ejemplo `correo.aurastay.com`). Poner en su DNS los registros que da Resend, más un DMARC.
+2. Crear el webhook a `https://<panel de dev>/api/webhooks/resend` y guardar su secreto.
+3. En GitHub:
+   - secretos `DEV_RESEND_API_KEY` y `DEV_RESEND_WEBHOOK_SECRET`;
+   - variables `DEV_PUBLIC_URL` y `EMAIL_PLATFORM_DOMAIN`.
+
+   Los de UAT, cuando toque.
+4. En local, si se quiere probar el envío real: `dotnet user-secrets set "Email:ResendApiKey" …`.
+
+### 95.4 Pendientes
+
+1. **Maqueta y pantalla del remitente y del dominio propio**, probablemente junto al Centro de Marca.
+2. **Correos de reserva al huésped** (confirmación, recordatorio), con su diseño.
+3. **El canal correo de las notificaciones** sigue encolando filas `pending` para «rol: staff». Falta decidir quién las recibe y pasarlas por la bandeja nueva.
+4. Una vista del historial de correos (enviados, rebotados) para la propiedad.
+5. Siguen los del 94.3 (perfiles) y los del 93.3. Nada a `uat`.

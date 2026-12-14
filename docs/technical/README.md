@@ -15,6 +15,7 @@ Cada documento sigue el mismo orden: **Código** y después **Pruebas**. Dentro 
 | [Components y layout](app/components.md) | `Components/`, layout, menú y `_Imports` de `Features` |
 | [Services transversales](app/services.md) | `Services/` |
 | [Common/Domain](common/domain.md) | Enumeraciones y reglas del dominio |
+| [Common/Email](common/email.md) | Correo por Resend: bandeja de salida, remitente por propiedad, dominios propios y avisos de entrega |
 | [Common/Images](common/images.md) | Imágenes en Cloudinary, sus rutas y la subida de las que seguían en la base |
 | [Common/Input](common/input.md) | Saneado de entradas y teléfonos |
 | [Common/Modules](common/modules.md) | Módulos contratados por propiedad y su caché |

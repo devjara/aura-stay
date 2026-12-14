@@ -269,6 +269,26 @@ public enum NotifyStatus
     Failed
 }
 
+/// <summary>Dónde va un correo de la bandeja de salida, desde que se encola hasta que el proveedor confirma.</summary>
+public enum EmailStatus
+{
+    Queued,
+    Sent,
+    Delivered,
+    Bounced,
+    Complained,
+    Failed,
+    Suppressed
+}
+
+/// <summary>Cómo va la verificación del dominio propio de una propiedad en el proveedor.</summary>
+public enum EmailDomainStatus
+{
+    Pending,
+    Verified,
+    Failed
+}
+
 /// <summary>
 /// Días de la semana de una regla de tarifa, como máscara de bits.
 /// </summary>

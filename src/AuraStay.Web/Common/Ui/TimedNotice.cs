@@ -4,14 +4,16 @@ namespace AuraStay.Web.Common.Ui;
 /// Aviso de página que se retira solo pasado un plazo. Cada aviso nuevo
 /// reinicia la cuenta y cerrarlo a mano sigue funcionando.
 /// </summary>
-public sealed class TimedNotice<T>(TimeSpan lifetime, Func<Action, Task> dispatch, Action repaint) : IDisposable
+public sealed class TimedNotice<T>(TimeSpan lifetime, TimeProvider time, Func<Action, Task> dispatch, Action repaint) : IDisposable
     where T : class
 {
     /// <summary>Lo que dura en pantalla un aviso de resultado.</summary>
     public static readonly TimeSpan DefaultLifetime = TimeSpan.FromSeconds(7);
 
-    private readonly Debouncer _timer = new(lifetime);
+    private readonly Debouncer _timer = new(lifetime, time);
     private bool _disposed;
+
+    public TimedNotice(TimeSpan lifetime, Func<Action, Task> dispatch, Action repaint) : this(lifetime, TimeProvider.System, dispatch, repaint) { }
 
     public TimedNotice(Func<Action, Task> dispatch, Action repaint) : this(DefaultLifetime, dispatch, repaint) { }
 

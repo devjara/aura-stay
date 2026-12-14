@@ -182,9 +182,13 @@ jobs:
       install-path: ${{ vars.DEV_INSTALL_PATH }}
       urls: ${{ vars.DEV_URLS }}
       backup-path: ${{ vars.DEV_BACKUP_PATH }}
+      public-url: ${{ vars.DEV_PUBLIC_URL }}
+      email-domain: ${{ vars.EMAIL_PLATFORM_DOMAIN }}
     secrets:
       connection: ${{ secrets.DEV_CONNECTION }}
       cloudinary: ${{ secrets.DEV_CLOUDINARY_URL }}
+      resend-key: ${{ secrets.DEV_RESEND_API_KEY }}
+      resend-webhook-secret: ${{ secrets.DEV_RESEND_WEBHOOK_SECRET }}
 
   deploy-uat:
     name: Desplegar a UAT
@@ -201,9 +205,13 @@ jobs:
       install-path: ${{ vars.UAT_INSTALL_PATH }}
       urls: ${{ vars.UAT_URLS }}
       backup-path: ${{ vars.UAT_BACKUP_PATH }}
+      public-url: ${{ vars.UAT_PUBLIC_URL }}
+      email-domain: ${{ vars.EMAIL_PLATFORM_DOMAIN }}
     secrets:
       connection: ${{ secrets.UAT_CONNECTION }}
       cloudinary: ${{ secrets.UAT_CLOUDINARY_URL }}
+      resend-key: ${{ secrets.UAT_RESEND_API_KEY }}
+      resend-webhook-secret: ${{ secrets.UAT_RESEND_WEBHOOK_SECRET }}
 
   deploy-production:
     name: Desplegar a producción

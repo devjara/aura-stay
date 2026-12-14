@@ -330,6 +330,86 @@ public class Notification
     public DateTime CreatedAtUtc { get; set; }
 }
 
+/// <summary>Un correo de la bandeja de salida: se encola en la misma transacción que lo origina y un worker lo entrega.</summary>
+public class EmailMessage
+{
+    public Guid Id { get; set; }
+    public Guid PropertyId { get; set; }
+
+    /// <summary>Qué correo es: <c>staff.invitation</c>, <c>auth.password_reset</c>.</summary>
+    public string Kind { get; set; } = "";
+
+    public string ToAddress { get; set; } = "";
+    public string? ToName { get; set; }
+
+    /// <summary>El remitente con el que salió, tal cual: <c>Aura Cabañas &lt;reservas@aura.mx&gt;</c>.</summary>
+    public string FromAddress { get; set; } = "";
+    public string? ReplyTo { get; set; }
+
+    public string Subject { get; set; } = "";
+    public string HtmlBody { get; set; } = "";
+    public string TextBody { get; set; } = "";
+
+    public EmailStatus Status { get; set; }
+
+    /// <summary>El id que devolvió el proveedor; con él casan sus avisos de entrega.</summary>
+    public string? ProviderMessageId { get; set; }
+
+    public int Attempts { get; set; }
+    public DateTime NextAttemptAtUtc { get; set; }
+    public string? LastError { get; set; }
+
+    /// <summary>Usuario, reserva o notificación que lo originó.</summary>
+    public Guid? RelatedEntityId { get; set; }
+
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime? SentAtUtc { get; set; }
+    public DateTime? DeliveredAtUtc { get; set; }
+}
+
+/// <summary>Una dirección a la que ya no se escribe: rebotó o marcó un correo como spam.</summary>
+public class EmailSuppression
+{
+    public Guid Id { get; set; }
+
+    /// <summary>En minúsculas y sin espacios.</summary>
+    public string Address { get; set; } = "";
+
+    /// <summary><c>bounced</c> o <c>complained</c>.</summary>
+    public string Reason { get; set; } = "";
+
+    public string? ProviderMessageId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+}
+
+/// <summary>Cómo firma sus correos una propiedad: con el dominio de AuraStay o con el suyo, ya verificado.</summary>
+public class PropertyEmailSettings
+{
+    public Guid PropertyId { get; set; }
+
+    /// <summary>El nombre que ve el huésped en el remitente. <c>null</c> = el de la propiedad.</summary>
+    public string? SenderName { get; set; }
+
+    /// <summary>A dónde llegan las respuestas. <c>null</c> = sin respuesta posible.</summary>
+    public string? ReplyTo { get; set; }
+
+    /// <summary>El dominio propio, en minúsculas: <c>aura-cabanas.mx</c>. <c>null</c> = el de AuraStay.</summary>
+    public string? CustomDomain { get; set; }
+
+    /// <summary>La parte antes de la arroba con el dominio propio: <c>reservas</c>.</summary>
+    public string CustomLocalPart { get; set; } = "reservas";
+
+    public string? ProviderDomainId { get; set; }
+    public EmailDomainStatus? DomainStatus { get; set; }
+
+    /// <summary>Los registros DNS que pide el proveedor, en JSON, para enseñarlos tal cual.</summary>
+    public string? DnsRecordsJson { get; set; }
+
+    public DateTime? DomainCheckedAtUtc { get; set; }
+    public DateTime? DomainVerifiedAtUtc { get; set; }
+    public DateTime UpdatedAtUtc { get; set; }
+}
+
 /// <summary>
 /// Qué canales tiene encendidos un evento en una propiedad.
 /// </summary>

@@ -46,6 +46,6 @@ public sealed class RouteAuthorizationTests
             .Order()
             .ToArray();
 
-        Assert.Equal(["Error401", "GuestPortal", "Login", "PublicMenuPage"], anonymous);
+        Assert.Equal(["Error401", "GuestPortal", "Login", "PublicMenuPage", "SetPassword"], anonymous);
     }
 }
