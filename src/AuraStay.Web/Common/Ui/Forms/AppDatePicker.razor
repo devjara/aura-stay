@@ -4,7 +4,7 @@
 
 <div class="app-date-picker input-group input-group-sm" @ref="_root">
     <span class="input-group-text bg-transparent"><i class="ri-calendar-line" aria-hidden="true"></i></span>
-    <input id="@Id" type="text" class="form-control" aria-label="@Label" readonly />
+    <input id="@Id" type="text" class="form-control" aria-label="@Label" disabled="@Disabled" readonly />
 </div>
 
 @code {
@@ -14,6 +14,7 @@
     [Parameter] public DateOnly? Min { get; set; }
     [Parameter] public DateOnly? Max { get; set; }
     [Parameter] public bool MonthOnly { get; set; }
+    [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<DateOnly> ValueChanged { get; set; }
     private ElementReference _root;
     private IJSObjectReference? _module;
@@ -29,7 +30,7 @@
             _self ??= DotNetObjectReference.Create(this);
             await _module.InvokeVoidAsync("sync", _root, _self, new
             {
-                value = Value.ToString("yyyy-MM-dd"), min = Min?.ToString("yyyy-MM-dd"), max = Max?.ToString("yyyy-MM-dd"), monthOnly = MonthOnly, label = Label
+                value = Value.ToString("yyyy-MM-dd"), min = Min?.ToString("yyyy-MM-dd"), max = Max?.ToString("yyyy-MM-dd"), monthOnly = MonthOnly, label = Label, disabled = Disabled
             });
         }
         catch (JSDisconnectedException) { }
@@ -38,9 +39,17 @@
     [JSInvokable]
     public Task SelectAsync(string value)
     {
-        if (_disposed || !DateOnly.TryParseExact(value, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day)) return Task.CompletedTask;
+        if (_disposed || Disabled || !DateOnly.TryParseExact(value, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day)) return Task.CompletedTask;
         if ((Min is { } min && day < min) || (Max is { } max && day > max)) return Task.CompletedTask;
         return ValueChanged.InvokeAsync(day);
+    }
+
+    /// <summary>Enfoca y abre el calendario compartido desde una acción de la pantalla.</summary>
+    public async Task OpenAsync()
+    {
+        if (_disposed || Disabled || _module is null) return;
+        try { await _module.InvokeVoidAsync("open", _root); }
+        catch (JSDisconnectedException) { }
     }
 
     public async ValueTask DisposeAsync()

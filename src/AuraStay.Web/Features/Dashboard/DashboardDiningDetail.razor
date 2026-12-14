@@ -1,0 +1,33 @@
+<section class="dining-detail" data-status="@Table.Status" aria-labelledby="@HeadingId">
+    <div class="dining-detail-main">
+        <div class="dining-detail-visual"><img src="@ImageSource" alt="" width="340" height="350" /></div>
+        <div class="dining-detail-content">
+            <span class="dining-detail-eyebrow">Reserva seleccionada</span>
+            <h3 id="@HeadingId">@Table.Guest</h3>
+            <span class="dining-detail-status"><i class="ti @StatusIcon" aria-hidden="true"></i>@FloorRules.Label(Table.Status)</span>
+            <div class="dining-detail-meta"><span><i class="ti ti-tools-kitchen-2" aria-hidden="true"></i>@Restaurant</span><span><i class="ti ti-clock" aria-hidden="true"></i>Turno @FloorRules.Time(Table.Time)</span><span><i class="ti ti-users" aria-hidden="true"></i>@DashboardText.Count(Table.Party, "persona", "personas")</span><span><i class="ti @(Table.InHouse ? "ti-bed" : "ti-walk")" aria-hidden="true"></i>@Origin</span></div>
+            @if (Table.HasDiet)
+            {
+                <div class="dining-diet-note"><i class="ti ti-alert-triangle" aria-hidden="true"></i><div><strong>Alergias y dieta</strong><p>@Table.Diet</p><span>Comparte esta nota con cocina antes de tomar la orden.</span></div></div>
+            }
+            else
+            {
+                <div class="dining-diet-clear"><i class="ti ti-circle-check" aria-hidden="true"></i><div><strong>Sin notas de dieta</strong><span>La reserva no trae indicaciones de alergias o dieta.</span></div></div>
+            }
+            <div class="dining-detail-actions"><a class="btn btn-primary" href="@($"/inicio/mesa/{Table.Id}")">Ver mesa<i class="ti ti-arrow-right ms-2" aria-hidden="true"></i></a><a class="btn btn-outline-primary" href="@($"/restaurant/service?restaurante={Table.RestaurantId}&mesa={Table.Id}")">Abrir servicio<i class="ti ti-external-link ms-2" aria-hidden="true"></i></a></div>
+        </div>
+    </div>
+    <dl class="dining-detail-facts"><div><dt>Origen</dt><dd>@Origin</dd></div><div><dt>Personas</dt><dd>@Table.Party</dd></div><div><dt>Alergias y dieta</dt><dd>@(Table.HasDiet ? Table.Diet : "Sin notas")</dd></div></dl>
+    <div class="dining-detail-capacity"><i class="ti ti-armchair" aria-hidden="true"></i><span><strong>@Covers de @Capacity cubiertos</strong> reservados en este turno</span></div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public FloorTable Table { get; set; } = default!;
+    [Parameter, EditorRequired] public string Restaurant { get; set; } = "";
+    [Parameter] public int Capacity { get; set; }
+    [Parameter] public int Covers { get; set; }
+    [Parameter, EditorRequired] public string ImageSource { get; set; } = "";
+    [Parameter, EditorRequired] public string HeadingId { get; set; } = "";
+    private string Origin => Table.InHouse ? Table.Unit is { } unit ? $"Hospedado · {unit}" : "Hospedado" : "Externo";
+    private string StatusIcon => Table.Status switch { TableStatus.Seated => "ti-armchair", TableStatus.Confirmed => "ti-circle-check", TableStatus.NoShow => "ti-user-x", _ => "ti-clock" };
+}

@@ -1,9 +1,9 @@
 # AuraStay — Progreso
 
-**Última sesión:** 11 de diciembre de 2026, apartados 85 a 89 · análisis de la bitácora del 10, Guardaequipaje reconoce la pulsera de la estancia, decisiones de cobro y propina, maqueta de la fase 4 aprobada, su migración, sus servicios y sus pantallas. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
-**Último commit en develop:** el squash de la PR #9, vista Restaurante (fase 2). `main` es producción y no se toca.
-**Estado al cierre:** PR #7, #8 y #9 fusionadas en `develop`; la PR #10 (pulseras, fase 3, y el apartado 85) espera aprobación, con el CI en verde. La fase 4 va en `feature/dashboard-table-orders`, que sale de la #10: migración, servicios y pantallas hechos, en la PR #11. A `uat` no se pasa nada: solo `develop`. Suite completa: **1782/1782 pruebas**, 0 advertencias. Pendientes en el 89.3 y el 85.5.
-**Dónde empezar:** apartado 89.3, `docs/technical/modules/table-service.md` y la maqueta en `docs/design/dashboard-views/` (Servicio, Cuentas y Propinas); para dev, el 84.3 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
+**Última sesión:** 14 de diciembre de 2026, apartado 93 · integración del rediseño de Codex (Reservas, Restaurante, Detalle de unidad y de mesa, Servicio y Propinas), PR a `develop` y rama nueva `feature/staff-profiles` para el armado de perfiles. Antes, 12 de diciembre, apartados 91–92 · cierre de semana con Codex sin commit. Antes, 11 de diciembre, apartados 85 a 90 · análisis de la bitácora del 10, Guardaequipaje reconoce la pulsera de la estancia, decisiones de cobro y propina, maqueta de la fase 4 aprobada, su migración, sus servicios y sus pantallas. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
+**Último commit en develop:** el squash de la PR #11, fase 4 (servicio de mesa, cuentas y propinas), sobre la #10 (pulseras). Desplegado en dev como 0.2.0-dev.65. `main` es producción y no se toca.
+**Estado al cierre:** PR #7 a #11 fusionadas en `develop` y desplegadas en dev; el rediseño de Codex va en la PR de `feature/table-service-visual` (apartado 93). A `uat` no se pasa nada: solo `develop`. Suite completa: **1818/1818 pruebas**. Pendientes en el 93.3, el 90.2 y el 85.5.
+**Dónde empezar:** apartado 91.2 (la lista del lunes), luego el 90.2, `docs/technical/modules/table-service.md` y la maqueta en `docs/design/dashboard-views/` (Servicio, Cuentas y Propinas); para dev, el 84.3 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -9181,3 +9181,98 @@ Los desvíos de la maqueta están en `docs/design/dashboard-views/README.md`.
 4. Cuando se fusione la #10, rebase de la #11 sobre `develop`.
 
 Siguen los del 85.5. Nada a `uat`.
+
+## 90. Fase 4 en develop y relevo visual a Codex · Claude · 11 de diciembre de 2026
+
+### 90.1 Lo que se hizo
+
+- **Las pantallas en local:** el usuario las probó y daban `Invalid object name 'restaurant.TableChecks'`. A su base local le faltaban `WristbandAssignments` y `RestaurantTableOrders`. Se aplicaron con `dotnet ef database update` tras comprobar que solo agregan. Los datos demo siguen intactos: 177 reservas, 125 cobros, 4 restaurantes, 23 reservas de mesa y 44 platillos.
+- **El relevo a Codex:** está en `frontendhandoff.md`, en «Fase 4 · Servicio, Cuentas y Propinas: mejoras visuales para Codex». Dice qué mejorar, qué no tocar y cómo probar.
+- **Las fusiones:**
+  - la PR #10 (pulseras) se fusionó en `develop` con squash;
+  - la #11 se rebasó sobre `develop`, el CI pasó y también se fusionó con squash;
+  - el pipeline de `develop` desplegó a dev la 0.2.0-dev.65, con las migraciones.
+- **La rama de Codex:** `feature/table-service-visual`, que sale de `develop`.
+
+### 90.2 Pendientes
+
+1. **Codex:** las mejoras visuales de la fase 4, en `feature/table-service-visual`.
+2. **Probar en dev con sesión** el recorrido del 89.3.
+3. Dar el permiso crítico de Restaurante al encargado.
+4. `DoorStyle` en `UnitCategories`.
+
+Siguen los del 85.5. Nada a `uat`.
+
+## 91. Cierre de la semana: Codex trabajando en la rama, sin commit · Claude · 12 de diciembre de 2026
+
+### 91.1 Estado al cierre
+
+- **`develop`** sigue en el squash de la PR #11, desplegado en dev como 0.2.0-dev.65. No se fusionó ni desplegó nada más.
+- **`feature/table-service-visual`** tiene un solo commit, `12fdf2c` (la bitácora 90). Lo demás es trabajo de Codex **sin commit** en el árbol de trabajo. Por decisión del usuario, hoy no se sube nada: se retoma el lunes 14 de diciembre.
+- **Lo que Codex lleva hecho.** Su propio registro está al principio y al final de `frontendhandoff.md`. Resumen:
+  - **Reservas** (`/?vista=reservas`): cuadrícula de cuartos con puertas ilustradas, búsqueda, filtros, paginación 8/16/24 y ficha `DashboardRoomDetail`.
+  - **Restaurante** (`/?vista=restaurante`): directorio de mesas con ficha `DashboardDiningDetail`, búsqueda, filtros y paginación. El resumen del día queda plegado.
+  - **Detalle de mesa** (`/inicio/mesa/{id}`): mesa ilustrada; reserva, dieta y comanda en forma de ticket.
+  - **Servicio**: pedido por silla y la carta al lado, en el nuevo `ServiceWorkspace`, con el selector de mesa compacto en `ServiceTableDirectory`.
+  - **Propinas**: el nuevo `TipsWorkspace`, `AppDatePicker` en lugar del `input date` y estados vacíos.
+  - **Imágenes y guías:** ilustraciones WebP en `wwwroot/assets/images/rooms/` y `restaurant/`, más la guía `docs/design/illustration-guide.md`.
+  - **Pruebas e informe:** pruebas nuevas en `AppDatePickerTests`, `ServiceWorkspaceTests` y `TipsWorkspaceTests`, y su informe de revisión visual en `design-qa.md`.
+- **Revisión rápida, sin ejecutar pruebas** (la app y Codex siguen trabajando):
+  - El grep de comentarios y el de nombres de CLAUDE.md salen limpios.
+  - Codex no tocó `Services/`, `Models/`, el dominio ni la infraestructura: solo Razor, CSS, pruebas, documentos e imágenes. Respeta lo que el relevo pedía no tocar.
+
+### 91.2 Para el lunes
+
+1. Preguntarle a Codex si terminó y leer su último cierre en `frontendhandoff.md`.
+2. Detener la app y correr la **suite completa**. Lo último verde fue 1782/1782, antes de sus pruebas nuevas. Repetir los dos greps.
+3. Revisar el diff con la regla de la paleta pastel y sin `title` nativo.
+4. Decidir si `design-qa.md` entra al repositorio o se queda fuera, y comprobar el peso de las imágenes WebP (la más grande es `table-square.webp`, de unos 200 KB).
+5. Hacer commit en `feature/table-service-visual`, abrir la PR a `develop` y, con el CI verde, fusionarla con squash y desplegar a dev.
+6. Siguen los pendientes del 90.2: probar en dev con sesión el recorrido del 89.3, el permiso crítico de Restaurante para el encargado y `DoorStyle`. También siguen los del 85.5. Nada a `uat`.
+
+## 92. Cierre de frontend para retomar el lunes 14 · Codex · 12 de diciembre de 2026
+
+El trabajo solicitado a Codex quedó implementado y documentado, todavía **local y sin commit**, en `feature/table-service-visual`. No se abrió PR, fusionó ni desplegó. El cierre operativo completo está al final de `frontendhandoff.md`, en «Cierre de Codex para el lunes 14 de diciembre».
+
+### 92.1 Últimas correcciones posteriores al resumen de Claude
+
+- **Servicio:** aplicada la referencia exacta `exec-cb47b85e-b7cc-4e07-886d-c9f65d1ccaab.png`: directorio lateral con búsqueda/filtros/paginación, todas las sillas visibles en el centro y carta a la derecha. `ServiceTableDirectory` es el directorio, no el selector compacto. Sustituye la versión de sillas plegadas descrita en notas anteriores. Acciones por platillo en menú de puntos y resumen dentro de la comanda.
+- **Propinas:** calendario operacional, únicamente `Desk.Today`, con límites mínimo y máximo y rechazo de otra fecha en el callback. Sin selección de otros meses o años; acción «Ver día del servicio». Mantener el calendario compartido y el margen inferior de 3rem de `.tips-history`.
+- Se preservan todos los rediseños anteriores de Reservas, Restaurante y detalle de mesa, la homologación de botones y la guía de ilustraciones. Cuentas no se rediseñó en esta sesión.
+
+### 92.2 Evidencia y siguiente sesión
+
+- Compilación final correcta y **44/44 pruebas focalizadas** aprobadas; detalle de clases y navegador en `frontendhandoff.md` y `design-qa.md`. Persiste el aviso NU1902 existente de Identity 10.0.15. No se ejecutó la suite completa posterior a estos cambios; el dato anterior de 1782 no cubre este cierre.
+- Navegador en claro/oscuro y hasta 320 px: sin errores de consola ni desbordamiento; pedido y alergias probados en memoria, sin escrituras de prueba SQL. Sin cambios de servicios, modelos, dominio ni infraestructura.
+- El lunes: revisar el cierre y las notas posteriores de Claude, conservar el árbol local, recompilar en Visual Studio sobre 7201 y comprobar Servicio y Propinas con la fecha del día. El preview separado usa 5177; no asumir que el proceso siga activo. No iniciar otra app en 7201.
+- Después corresponde la revisión completa de integración del apartado 91.2, incluida suite completa con la app detenida y convenciones. Commit, PR, fusión y despliegue siguen sin realizarse; esperar la siguiente instrucción del usuario. Se conservan los pendientes anteriores de Claude. Nada a UAT.
+
+
+### Detalle de unidad · propuesta 1 · Codex · 14 de diciembre de 2026
+
+Implementada la primera imagen elegida: puerta y estancia a la izquierda, huéspedes/accesos/pulseras a la derecha y pedidos debajo. CSS aislado, selector de unidades compacto y botones nativos. Sin cambios de servicios, modelos ni permisos. Compilación correcta y 53/53 pruebas de renderizado; Chrome en claro/oscuro y 320–1568 px sin desbordamiento ni errores. No se asignaron pulseras de prueba ni se ejecutó la suite SQL completa. Revisión en puerto 5181, binarios %TEMP%/aurastay-unit-detail-final; Visual Studio conserva 7201. Detalles en frontendhandoff.md y design-qa.md. Sin commit ni despliegue.
+
+## 93. Integración del rediseño de Codex y rama nueva para perfiles · Claude · 14 de diciembre de 2026
+
+### 93.1 Revisión de la entrega
+
+- **Backend:** el rediseño de Codex (Reservas, Restaurante, Detalle de unidad, Detalle de mesa, Servicio y Propinas) no pide nada nuevo. Usa los servicios y modelos que ya había; Codex no tocó `Services/`, `Models/`, dominio ni infraestructura.
+- **«Resumen del día e indicadores»** de la vista Restaurante abre desplegado por petición del usuario (atributo `open` del `<details>`).
+- **Suite completa: 1818/1818**, compilada a una carpeta aparte (`dotnet test --artifacts-path …`) porque la app seguía levantada en Visual Studio. Esa vía evita el bloqueo del `.dll` sin detener la app.
+- **Una prueba rota por el rediseño:** `Doors_show_worn_of_people_only_when_the_property_uses_wristbands`.
+  - Su arnés no registraba `IJSRuntime`, y la vista de puertas ahora tiene buscador (`TextField`). Se añadió el `NoBrowserJs` que usan las demás pruebas de render.
+  - La tarjeta de la puerta ya no muestra «2/3»; el conteo de pulseras vive en la ficha (`DashboardRoomDetail`, «2 de 3 puestas»). La regla es la misma: solo aparece si la propiedad usa pulseras. Se ajustó la aserción.
+- **Greps de CLAUDE.md:** limpios. Las pantallas tocadas no usan `title` nativo.
+- **`design-qa.md`** entra al repositorio: `frontendhandoff.md` lo cita como el informe de revisión visual de Codex.
+- **Imágenes:** las mesas pesan 110–205 KB y las puertas 18–40 KB. Se aceptan así; reducirlas queda como mejora.
+
+### 93.2 Entrega
+
+PR de `feature/table-service-visual` a `develop`, squash con el CI en verde y despliegue a dev por el pipeline. Después, rama `feature/staff-profiles` desde `develop` para el armado de perfiles: qué ve y qué contenido tiene cada persona que trabaja en la propiedad. Siguiendo la regla de diseño primero, se arranca por la maqueta.
+
+### 93.3 Pendientes
+
+1. **Perfiles del personal:** acordar la maqueta antes de tocar datos o código.
+2. Probar en dev con sesión el rediseño y el recorrido del 89.3.
+3. Cuentas no tuvo rediseño visual.
+4. Siguen los del 90.2 (permiso crítico de Restaurante para el encargado, `DoorStyle`) y los del 85.5. Nada a `uat`.

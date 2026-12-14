@@ -1,5 +1,29 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
+> **Para retomar el lunes 14 de diciembre de 2026:** cierre de Codex terminado. Leer primero «Cierre de Codex para el lunes 14 de diciembre» al final de este archivo y el apartado 92 de `aurastayprogress.md`. La última referencia válida de Servicio es `exec-cb47b85e-b7cc-4e07-886d-c9f65d1ccaab.png`; sustituye la propuesta con sillas plegadas. Propinas es operativa y solo permite hoy. Todo sigue local, sin commit, PR ni despliegue.
+
+> **Servicio · referencia corregida y Propinas operativas · Codex · 12 de diciembre de 2026:** el usuario indicó expresamente `exec-cb47b85e-b7cc-4e07-886d-c9f65d1ccaab.png`. Ahora se usa directorio lateral, todas las sillas visibles en el centro y carta a la derecha; acciones por platillo en menú de puntos y resumen dentro de la comanda. Sustituye la referencia anterior de propuesta 2. Propinas permite solo `Desk.Today` (`Min = Max` y validación del callback), sin meses/años pasados o futuros; la acción se llama «Ver día del servicio». Sin cambios en servicios/modelos ni escrituras de prueba en SQL. Revisión final en 5177 con `aurastay-service-reference-final`; en 7201 al recompilar.
+
+> **Propinas · margen inferior de historial · Codex:** corrección explícita de `.tips-history`: `margin-bottom: 3rem`. Faltaba espacio exterior inferior respecto a la tarjeta contenedora; el padding anterior no lo resolvía. Chromium midió 48 px reales tanto en 1568 como en 320 px. Revisión en 5177 con `aurastay-tips-history-margin`.
+
+> **Propinas · calendario y separación · Codex · 11 de diciembre de 2026:** sustituido el `input date` por `AppDatePicker`, el calendario compartido de AuraStay con Flatpickr en español. «Consultar otro día» abre ese calendario, con límite hasta hoy y bloqueo durante registro. Repartos registrados tiene más espacio exterior e interior. 25/25 pruebas y navegador en claro, oscuro y 320–1568 px; se comprobó también el calendario de Disponibilidad. Revisión en 5177 con `aurastay-tips-calendar`; en 7201 al recompilar. Sin cambios SQL ni servicios.
+
+> **Propinas · estados vacíos · Codex · 11 de diciembre de 2026:** ajuste solicitado sobre la propuesta 3 aprobada. Reparto con guía y acceso a Servicio; cuentas con consulta de otro día; historial con explicación de entregas. Iconos Tabler en superficies teal, azul y ámbar, entrada y movimiento decorativo breve, interacción con cursor/teclado y respeto a movimiento reducido. Se conserva la distribución elegida y los botones nativos. Sin cambios en servicios ni reparto real. Evidencia e informe en `design-qa.md`.
+
+> **Propinas · propuesta 3 · Codex · 11 de diciembre de 2026:** elegida `exec-04d19bd2-eda4-4e4e-8a65-90c3af4de7b9.png`. Saldo y origen a la izquierda, reparto al equipo a la derecha; cuentas e historial debajo. `TipsWorkspace` presenta los datos y devuelve eventos a `Tips.razor`; sus cálculos, servicios, comando de reparto y permisos se conservan. Botones nativos, tema oscuro, estados vacíos y fichas de cuenta en móvil. Revisión local en `http://localhost:5177/restaurant/tips`; en 7201 al recompilar desde Visual Studio. Ver informe en `design-qa.md`. Sin commit ni despliegue.
+
+> **Detalle de mesa · ficha y ticket · Codex · 11 de diciembre de 2026:** implementada la última maqueta elegida, con el ajuste de Dieta y alergias aprobado (`exec-5382a87a-33c4-40d2-9d48-c56899255ab4.png`). Reserva con cabecera teal y cinco datos con iconos; dieta con escudo, nota original o estado sin notas y recordatorio; comanda vacía como ticket. Sustituye los ajustes anteriores de estos tres bloques. 61/61 pruebas y Chromium en claro, oscuro y 320–1568 px, incluyendo pedido, alergias, grupos y enlaces; botones nativos comprobados. Revisión en 5177, compilación aislada `aurastay-table-ticket-polish`. Visual Studio recoge el cambio en 7201 al recompilar. Sin commit ni despliegue.
+
+> **Detalle de mesa · Codex · 11 de diciembre de 2026:** propuesta 2 elegida para `/inicio/mesa/{id}`. Mesa ilustrada y reserva a la izquierda; personas, dieta y comanda a la derecha. Acciones homologadas, adaptación móvil y vínculo con Servicio. Ver «Detalle de mesa · propuesta 2» al final. Revisión separada en 5177.
+
+> **Servicio · propuesta 2 · Codex · 11 de diciembre de 2026:** pedido enfocado por silla, carta al lado, selector compacto de mesa, otras sillas plegables, búsqueda y adaptación móvil. Se conservan reglas, stores, permisos y confirmación de alergias. Ver «Servicio · pedido por silla y carta contigua» al final. Revisión en puerto 5177, separado de Visual Studio en 7201.
+
+> **Ilustraciones y botones · Codex · 11 de diciembre de 2026:** guía reutilizable en [`docs/design/illustration-guide.md`](docs/design/illustration-guide.md), con referencias, plantillas y preparación WebP de puertas y mesas. Por petición del usuario, los botones de cabecera y ficha de Restaurante usan las medidas nativas de `.btn`, sin alturas, fuentes o padding locales. Chromium comprobó equivalencia con el botón estándar: 37.5 px de alto, fuente 13 px, padding 8 × 22 px, borde 1 px y radio 8 px; móvil de 390/320 px sin desbordamiento. Compilación correcta con aviso NU1902 de la dependencia existente `Microsoft.AspNetCore.Identity.EntityFrameworkCore` 10.0.15; sin cambios en dependencias. Evidencia: `after-standard-buttons*.png` en la carpeta temporal de Restaurante.
+
+> **Restaurante · Codex · 11 de diciembre de 2026:** propuesta visual 3 aplicada en `/?vista=restaurante`: directorio con ficha, ilustraciones de mesas, búsqueda, filtros y paginación 8/16/24. Salón primero e indicadores desplegables. Ver «Restaurante · propuesta 3 y directorio de mesas» al final. Este cambio se limita al dashboard; las pantallas de Servicio, Cuentas y Propinas conservan su comportamiento.
+
+> **Reservas · Codex · 11 de diciembre de 2026:** el usuario priorizó el rediseño de cuartos en `/?vista=reservas`, eligió la primera propuesta visual y pidió paginación. Implementación local completada con cuadrícula, ilustraciones, búsqueda, filtros, ficha adaptable y 8/16/24 cuartos por página. Ver «Reservas · cuadrícula de cuartos y paginación» al final. La fase 4 de Restaurante sigue siendo otro encargo.
+
 > **Fase 4 para Codex · Claude · 11 de diciembre de 2026:** mejoras visuales de Servicio, Cuentas y Propinas en la rama `feature/table-service-visual`. Ver «Fase 4 · Servicio, Cuentas y Propinas: mejoras visuales para Codex» al final.
 
 > **Último cierre de Codex · 9 de diciembre de 2026:** ver «Cierre de frontend · Codex · 9 de diciembre de 2026» al final. Incluye las decisiones visuales aprobadas, la homologación de tablas y los límites de la validación. La integración posterior de Claude con datos reales sustituye la vista de ejemplo usada durante el diseño.
@@ -5006,3 +5030,121 @@ Los estilos van en una hoja global, cargada con `<HeadContent>` en cada página,
   5. servir lo de cocina, que deja en cocina el platillo que choca, y luego «Ya confirmé, servir»;
   6. ir a la cuenta y cobrar en «Pago parcial»;
   7. repartir en Propinas.
+
+## Reservas · cuadrícula de cuartos y paginación · Codex · 11 de diciembre de 2026
+
+El usuario pidió mejorar primero la distribución y el diseño de los cuartos en `https://localhost:7201/?vista=reservas`. Se capturó la vista real, se presentaron tres propuestas y eligió la primera: cuadrícula con puertas ilustradas y ficha lateral. Añadió la petición de un paginador para cuando haya más cuartos.
+
+### Implementado
+
+- `DashboardDoors.razor` sustituye el plano SVG que encogía todos los cuartos por tarjetas independientes con nombres completos, categoría real, estado, huésped, personas y portal.
+- Búsqueda por cuarto, categoría, huésped o folio, sin distinguir acentos ni mayúsculas. Filtros combinables de categoría y estado, con contadores y estado vacío que permite limpiar.
+- Selector de los siete días ya disponibles. Los totales del día se calculan sobre todas las unidades y la ficha corresponde a ese día; no se abre el detalle de hoy desde una fecha futura.
+- `TablePager` y `PageSlice<DoorUnit>` de la solución: **8 cuartos por página**, con selector de **16 o 24**, rango, anterior, siguiente y números. Filtros, búsqueda, día y tamaño reinician la página. La selección permanece dentro de la página visible.
+- `DashboardRoomDetail.razor` es presentacional: conserva reserva exacta, fechas, saldo, portal y pulseras. Cuarto libre ofrece nueva reserva con unidad y fechas; mantenimiento y bloqueo no la ofrecen.
+- Escritorio con cuatro o tres columnas y ficha lateral según el ancho real del bloque. Tableta estrecha y móvil con dos columnas; al tocar un cuarto, su ficha se abre después de la pareja de tarjetas y se puede plegar al tocar de nuevo. No se despliega de entrada para dejar recorrer los cuartos.
+- Seis ilustraciones generadas desde la propuesta elegida, optimizadas a WebP con transparencia, dentro de `wwwroot/assets/images/rooms/`. «Sale y llega» comparte ilustración de llegada pero conserva su etiqueta e icono.
+- CSS aislado con superficies del tema, variantes de estado y acentos adaptables a oscuro; sin nuevos estilos globales de tabla. Los movimientos del día preceden ahora a indicadores y accesos en `DashboardReceptionContent`.
+
+### Validación y límites
+
+- Compilación sin errores ni advertencias; **53/53 pruebas** de `ReceptionViewTests` y `DashboardRenderingTests` aprobadas. Incluyen una propiedad de 19 cuartos solo en la prueba para recorrer páginas; no se inventaron unidades en la aplicación.
+- Chromium/Playwright autenticado: búsqueda, filtros, vacío, limpieza, selección, fechas, enlaces, foco de teclado, oscuro y anchos 1568, 1280, 1024, 768, 390 y 320 px. Sin errores JavaScript ni de consola en la ejecución final.
+- El bloque de cuartos no desborda. A 320 px el documento existente tiene 7 px adicionales incluso ocultando este bloque; queda documentado para una revisión general, sin ocultarlo con CSS global.
+- No se modificaron servicios, modelos, permisos ni datos de reservas; no se ejecutó una suite SQL completa nueva ni se probó hardware físico.
+- Evidencias temporales: `C:/Users/devjara16/AppData/Local/Temp/aurastay-reservations-design/`. Comparaciones conjunta y enfocada revisadas. Informe: `design-qa.md`, `final result: passed`.
+- Actualizados `docs/technical/modules/dashboard.md` y los desvíos de `docs/design/dashboard-views/README.md`. Aplicación local ejecutándose en `https://localhost:7201/`. Sin commit, PR ni despliegue en este turno.
+
+## Restaurante · propuesta 3 y directorio de mesas
+
+**Codex · 11 de diciembre de 2026.** El usuario pidió mejorar el diseño de Restaurante mediante propuestas y eligió la tercera: directorio de reservas con ficha de mesa. Implementado en `/?vista=restaurante`.
+
+- `DashboardFloor` conserva restaurante y turno y añade búsqueda por comensal, unidad y dieta, filtros por estado y paginador nativo de 8/16/24. Contadores del turno completo; canceladas excluidas y no-shows sin sumar cubiertos.
+- La selección se limita a la página visible y se corrige al cambiar filtros o refrescar datos. La búsqueda ignora acentos. En móvil, tocar una fila abre o pliega su ficha en la lista; en escritorio aparece a la derecha.
+- `DashboardDiningDetail` presenta nombre, estado, turno, personas, origen, nota original de dieta y enlaces reales a «Ver mesa» y «Abrir servicio». No deduce alérgenos ni confirma comunicación con cocina.
+- Tres ilustraciones generadas de mesas redonda, cuadrada y larga, optimizadas WebP transparentes. Son decorativas, no un plano físico ni una asignación de sillas. La cantidad escrita usa el dato real.
+- El salón aparece primero. Cubiertos, atención, indicadores y semana se mantienen en «Resumen del día e indicadores», abierto inicialmente (cambio del 14 de diciembre, a petición del usuario). Colores del tema, oscuro, foco y ajustes por ancho del contenedor mediante CSS aislado.
+- No se modificaron servicios, modelos, permisos, reglas de operación ni registros SQL. Servicio, Cuentas y Propinas siguen siendo otro alcance.
+
+Validación: compilación sin errores ni advertencias; **66/66 pruebas** de `RestaurantViewTests`, `ReceptionViewTests` y `DashboardRenderingTests`. Chromium comprobó datos reales, restaurante vacío, búsqueda, estados, notas de dieta, selección, enlaces, teclado, oscuro y anchos 320–1568 px, sin errores JavaScript ni desbordamiento del bloque. Seis reservas para comparar la propuesta y 19 para recorrer páginas viven exclusivamente en un host temporal de pruebas; la aplicación conserva los datos locales reales.
+
+Evidencias: `C:/Users/devjara16/AppData/Local/Temp/aurastay-restaurant-design/`. Comparaciones conjunta y de ficha revisadas en `design-qa.md`. La aplicación queda ejecutándose en `https://localhost:7201/`, con compilación aislada en `C:/Users/devjara16/AppData/Local/Temp/aurastay-dining-final/`. Cambios locales sin commit, PR ni despliegue.
+
+## Servicio · pedido por silla y carta contigua
+
+**Codex · 11 de diciembre de 2026.** El usuario pidió rediseñar `/restaurant/service?restaurante=…&mesa=…` con maqueta y propuestas y eligió la **segunda imagen mostrada**, `exec-10921b08-c724-45cd-ae6c-88b118146d5c.png`: dos columnas, foco en la silla que pide, carta al lado y resumen de mesa abajo.
+
+- `Service.razor` conserva la carga, permisos, errores y callbacks a `TableServiceDesk`. Se cambia la columna de mesas por un selector compacto con restaurante y turno. Se limpia la ficha cuando el turno elegido no incluye la mesa. «Sentar sin reserva» sigue en un formulario plegable; cancelar no escribe.
+- Nuevo `ServiceWorkspace.razor`, presentacional: ilustración existente, nombre y estado reales, selector de sillas, pedido activo, otras sillas en `details`, carta con búsqueda sin acentos y selector de destino. El total y las acciones siguen siendo de toda la mesa, aunque una silla esté plegada.
+- Las alergias de mesa/silla siguen cruzándose con `DietClash`. Un choque de otra silla permanece visible fuera de su sección plegada. «Ya confirmé, servir» y la exclusión de choques del servido por lote conservan el comportamiento existente. No se cambiaron modelos, stores, reglas de cobro ni permisos.
+- Por debajo de 680 px de contenedor, Comanda/Carta alternan en el mismo espacio, manteniendo la silla seleccionada y el resumen al pie. Grupos grandes conservan selector de sillas con altura limitada y desplazamiento. Modo oscuro mediante variables del tema, foco visible de 3 px y acciones con `.btn`, sin modificar sus medidas nativas.
+- Reutilizadas las mesas WebP de la familia ya aprobada. Sin imágenes nuevas ni datos de demostración en la propiedad. `FlagPicker.StandardButtons` solo activa botones nativos para este consumidor; Cuentas, Propinas y su CSS compartido conservan la presentación anterior.
+
+**Validación:** 39/39 pruebas de `ServiceWorkspaceTests` (siete casos nuevos), `RestaurantReadOnlyRenderingTests`, `TableCheckRulesTests` y `Dashboard.RestaurantViewTests`. Compilación correcta; persiste el aviso NU1902 de `Microsoft.AspNetCore.Identity.EntityFrameworkCore` 10.0.15, sin cambios en dependencias. Chromium validó la mesa local pendiente sin escribir y un host temporal aislado con silla 2 activa, tres platillos y alergia a mariscos. En ese host se probaron agregar/quitar, envío y servido, segundo toque, consulta, búsqueda, cambios de silla, teclado, oscuro, 40 sillas y anchos 320–1568 px. Sin errores JavaScript ni desbordamiento horizontal en la ejecución final. No se repitió toda la suite SQL ni un dispositivo físico.
+
+Evidencia: `C:/Users/devjara16/AppData/Local/Temp/aurastay-service-design/`, comparaciones general y de silla revisadas. Informe completo en `design-qa.md`. Notas en `docs/technical/modules/table-service.md` y desvíos en `docs/design/dashboard-views/README.md`.
+
+**Ejecución:** se conserva la instancia de Visual Studio del usuario en 7201. La revisión del código nuevo se abre en `http://localhost:5177/restaurant/service?restaurante=b1a5a000-0000-4000-8000-000000000001&mesa=01a26727-3f50-741b-b54e-13bf45d5421a`, con binarios temporales de `aurastay-service-tests`. Para ver el código nuevo en 7201, recompilar desde Visual Studio. No iniciar otra instancia sobre ese puerto. Cambios locales sin commit, PR ni despliegue.
+
+## Detalle de mesa · propuesta 2
+
+**Ajuste posterior solicitado:** «Datos de la reserva» aprovecha el ancho con titular destacado, cuatro datos en dos columnas, iconos, separadores y fondo teal suave adaptable al tema. Compilación correcta y Chromium en claro, oscuro, 768/390/320 px sin desbordamiento. Revisión actual en 5177 con binarios de `aurastay-table-detail-accent`.
+
+**Iconos y comanda vacía:** por petición posterior, los cinco campos de reserva destacan sus iconos en bases teal. «Todavía no pide» usa panel lila, cubiertos y reloj, con indicación para registrar el primer platillo en Servicio. Sin cambios de lógica ni medidas de botones. La revisión posterior usa `aurastay-table-detail-icons` en el mismo puerto 5177.
+
+**Codex · 11 de diciembre de 2026.** El usuario pidió mejorar `/inicio/mesa/01a26727-3f50-741b-b54e-13bf45d5421a` y eligió la segunda imagen mostrada, `exec-2b649652-45de-4ba4-bf70-9f0f0626f877.png`.
+
+- `DashboardTableDetail` cambia el plano SVG por las ilustraciones WebP ya aprobadas y agrupa dos columnas: mesa/reserva y personas/dieta/comanda. Conserva titular, acompañantes, menores y nombres desconocidos, origen, enlace a estancia y nota original de dieta.
+- La comanda muestra cantidades, notas, precios y estados por silla. Mantiene consumo, pagado, cuenta y aviso de choque. Excluye canceladas de líneas y alertas, y descarta una comanda cuyo identificador no corresponda a la reserva actual. Sin cambios en modelos, servicios ni permisos.
+- Otras mesas del turno en un desplegable con nombres completos; se oculta cuando solo hay una. En móvil «Abrir Servicio» sube a la navegación, sin duplicar acciones visibles. Listas largas de personas y pedido tienen desplazamiento acotado.
+- CSS aislado con superficies del tema, oscuro y foco de 3 px. Botones nativos: Chromium confirmó la misma altura 37.5 px, fuente 13 px, padding 8 × 22 px y radio 8 px que «Actualizar». No se generan nuevas imágenes ni se añaden operaciones de escritura.
+- Se ajustó el encuadre para mostrar completas las mesas cuadradas/largas y se evitó que una comanda extensa estire la columna de reserva y genere un hueco sobre sus datos.
+
+**Validación:** 61/61 pruebas entre `RestaurantViewTests`, `DashboardRenderingTests` y `ServiceWorkspaceTests`. Cinco casos nuevos para las familias de mesa de 2/4/12 personas, reserva de comanda y canceladas; se actualizó la expectativa de estados del pedido para chips separados. Compilación correcta con aviso NU1902 ya existente de Identity 10.0.15, sin cambios en dependencias.
+
+Chromium comprueba la reserva real pendiente sin escribir, el enlace a Servicio y la actualización. Un host temporal prueba comanda, alergias, estancia, otras mesas, 40 personas y «No llegó», solo en memoria. Se revisaron escritorio, tableta, 390/320 px y oscuro; evidencia en `C:/Users/devjara16/AppData/Local/Temp/aurastay-table-detail-design/`, comparaciones general y enfocada. Informe en `design-qa.md`. No se repitió la suite SQL completa ni un dispositivo físico.
+
+**Revisión:** `http://localhost:5177/inicio/mesa/01a26727-3f50-741b-b54e-13bf45d5421a`, binarios de `aurastay-table-detail-tests`; el CSS final se regeneró con compilación aislada `aurastay-table-detail-style`. Visual Studio conserva su puerto 7201 y recoge el cambio al recompilar. No iniciar otra instancia allí. Documentación técnica y desvíos actualizados; cambios locales sin commit ni despliegue.
+
+## Cierre de Codex para el lunes 14 de diciembre
+
+**12 de diciembre de 2026.** El frontend solicitado está implementado en `feature/table-service-visual`. Este cierre complementa el apartado 91 de Claude y corrige su descripción provisional de Servicio. Conservar todos los cambios locales, incluidos los archivos nuevos y las ilustraciones; no restaurarlos por considerarlos ajenos a esta última corrección.
+
+### Decisiones vigentes
+
+- Reservas: cuadrícula de cuartos, ilustraciones de puertas, búsqueda, filtros y paginación 8/16/24.
+- Restaurante: propuesta 3, directorio y ficha con mesas ilustradas, búsqueda, filtros y paginación. Botones homologados con `.btn` nativo.
+- Detalle de mesa: última maqueta aprobada con reserva teal, cinco datos con iconos, Dieta y alergias mejorada y comanda vacía como ticket. Referencia `exec-5382a87a-33c4-40d2-9d48-c56899255ab4.png`.
+- Servicio: referencia definitiva `exec-cb47b85e-b7cc-4e07-886d-c9f65d1ccaab.png`. Tres columnas: `ServiceTableDirectory` a la izquierda, todas las sillas abiertas en `ServiceWorkspace` al centro y carta a la derecha. Directorio con búsqueda, filtros y paginación; acciones del platillo en menú de puntos. La propuesta anterior de una silla abierta y las demás plegadas queda sustituida. Se mantienen permisos, callbacks, cantidades, estados y confirmación de alergias.
+- Propinas: propuesta 3, estados vacíos con movimiento breve y respeto a movimiento reducido. Preservar `.tips-history { margin-bottom: 3rem; }`: se comprobaron 48 px de separación exterior inferior. El calendario compartido `AppDatePicker` tiene `Min = Max = Desk.Today`, con validación también en el callback; solo hoy, sin meses ni años alternativos. La acción se llama «Ver día del servicio». Esta restricción pertenece a Propinas; no bloquear calendarios históricos de otros módulos.
+
+### Comprobaciones y límites
+
+Compilación final correcta en `%TEMP%/aurastay-service-reference-final`, con el aviso NU1902 ya existente de Identity 10.0.15. Última ejecución: **44/44 pruebas** entre `ServiceWorkspaceTests`, `ServiceTableDirectoryTests`, `TipsWorkspaceTests`, `AppDatePickerTests`, `RestaurantReadOnlyRenderingTests` y `TableCheckRulesTests`. No equivale a la suite completa: los 1782 casos que cita Claude son de una ejecución anterior a este cierre.
+
+Chromium comprobó tres columnas, todas las sillas, búsqueda/filtros, pedido y confirmación de alergias en memoria, consulta, oscuro, móvil hasta 320 px y 40 sillas, sin errores de consola ni desbordamiento. Propinas mostró un único día habilitado y ningún mes/año alternativo. Informe en `design-qa.md`; capturas y comparación con la referencia en `%TEMP%/aurastay-service-reference-qa/`. No hubo escrituras de prueba en SQL ni cambios de servicios, modelos, dominio o infraestructura. No se probó un dispositivo físico.
+
+La reserva real consultada ya tenía consumo al cierre; no confundirla con la maqueta. El directorio depende del día y turno reales: una reserva enlazada de otro día puede abrirse sin aparecer en el directorio de hoy. La muestra visual comparativa se ejecutó en un host temporal en memoria, sin insertar datos de demostración en la base.
+
+### Arranque del lunes
+
+1. Leer este cierre, el apartado 92 de `aurastayprogress.md` y cualquier anotación posterior de Claude; revisar `git status` antes de editar.
+2. Recompilar desde Visual Studio para ver el código actual en `https://localhost:7201`. No iniciar otra instancia en ese puerto: provoca el error de dirección ocupada. La revisión separada usó 5177; al retomar comprobar si sigue activa y reconstruirla si hace falta, sin depender de procesos ni temporales persistentes.
+3. Revisar Servicio en `/restaurant/service?restaurante=b1a5a000-0000-4000-8000-000000000001&mesa=01a26727-3f50-741b-b54e-13bf45d5421a` y Propinas en `/restaurant/tips`, con la fecha real del lunes. El límite del calendario debe seguir `Desk.Today`, no la fecha fija de las capturas del sábado.
+4. Continuar la revisión de integración indicada por Claude: detener la app antes de la suite completa normal, comprobar convenciones, paleta, ausencia de `title` nativo y peso de imágenes. Decidir el destino de `design-qa.md` al preparar la entrega. No dar por ejecutada esa revisión completa.
+5. Cuentas no recibió un rediseño en esta sesión. Si se retoma la fase 4 visual completa, revisar ese alcance con el usuario. No hay autorización nueva para commit, PR, fusión o despliegue; conservar el cierre local hasta la siguiente instrucción. Nada a UAT.
+
+Guía de ilustraciones: `docs/design/illustration-guide.md`. Notas vigentes: `docs/technical/modules/table-service.md`, `docs/technical/common/ui.md` y `docs/design/dashboard-views/README.md`.
+
+
+## Detalle de unidad · propuesta 1 · Codex · 14 de diciembre de 2026
+
+El usuario eligió la primera imagen mostrada para `/inicio/unidad/0199c0de-0002-7000-8000-000000000000`: `exec-9f01b4e2-dc64-43a5-9b94-967ad8c89297.png`, en `%CODEX_HOME%/generated_images/01a2752e-63fd-7172-88dc-a1e5cba64849/`.
+
+- `DashboardUnitDetail` sustituye el plano SVG por la puerta WebP del estado real. Dos columnas: ilustración y estancia con cabecera teal, iconos, folio, fechas y saldo; huéspedes y accesos con el `WristbandPanel` existente. Pedidos debajo, con vacío compacto o líneas reales con canal, hora local, estado y total.
+- Otras unidades en `details` con nombres completos y unidad actual marcada. Listas extensas con desplazamiento acotado; móvil apila las columnas. CSS aislado, variables del tema y foco visible. Botones conservan 37.5 px de altura, 13 px de fuente, padding 8 × 22 px y radio 8 px.
+- Se conservan permisos, servicios, modelos, operaciones y condiciones para nueva reserva. Sin pulseras asignadas/devoluciones de prueba ni datos ficticios en SQL. No se probó hardware ni se ejecutó la suite SQL completa.
+
+Validación: compilación final correcta en `%TEMP%/aurastay-unit-detail-final`, con aviso NU1902 preexistente de Identity 10.0.15; 53/53 pruebas de `ReceptionViewTests` y `DashboardRenderingTests` aprobadas. Chrome comprueba reserva real, formulario sin envío, teclado, selector de unidades, enlaces, actualizar, oscuro y anchos 320/390/768/1024/1280/1568 sin desbordamiento ni errores de consola. Evidencia y comparación en `%TEMP%/aurastay-unit-proposals/`; informe añadido en `design-qa.md`.
+
+Revisión: `http://localhost:5181/inicio/unidad/0199c0de-0002-7000-8000-000000000000`. Visual Studio conserva 7201; recompilar allí para ver el cambio. Cambios locales sin commit, PR ni despliegue.

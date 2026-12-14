@@ -6,6 +6,13 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### `Forms/AppDatePicker.razor` y `AppDatePicker.razor.js`
+
+- Calendario compartido de AuraStay con Flatpickr en español, entrada visible de solo lectura y formato de presentación local. `Min` y `Max` se aplican al selector y a `SelectAsync`; `MonthOnly` conserva el selector mensual de Disponibilidad.
+- `Disabled` es opcional y vale falso por defecto. Deshabilita la entrada original y la visible, cierra el calendario y descarta callbacks de selección; los consumidores existentes conservan su comportamiento.
+- `OpenAsync` enfoca la entrada visible y abre el calendario mediante el módulo del componente. No actúa cuando está deshabilitado, eliminado o aún sin inicializar. Propinas lo usa desde «Consultar otro día».
+- Si `Min` y `Max` coinciden, el popup recibe `aurastay-date-single-day`: el tema atenúa los demás días y les quita interacción de puntero. Propinas usa este modo operativo y abre desde «Ver día del servicio». Los demás calendarios conservan sus propios límites.
+
 ### `Common/Ui/Forms/CodeField.razor`: `UpdateOnInput`
 
 El parámetro opcional `UpdateOnInput` permite publicar el valor saneado mientras
@@ -387,6 +394,10 @@ En `private Task SelectAsync(TValue value) => Disabled ? Task.CompletedTask : Va
 Mantiene el foco durante recargas asíncronas; el bloqueo se aplica también al evento.
 
 ## Pruebas
+
+### `Availability/AppDatePickerTests.cs`
+
+Seis casos verifican selección con límites, fecha inválida y estado deshabilitado. Chromium comprobó el cambio de día y el límite futuro en Propinas y la apertura mensual en Disponibilidad. Sin cambios de persistencia.
 
 ### [`tests/Common/DebouncerTests.cs`](../../../tests/AuraStay.Tests/Common/DebouncerTests.cs)
 

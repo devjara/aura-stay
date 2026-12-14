@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Dashboard;
 using AuraStay.Web.Features.Dashboard.Models;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
 using Xunit;
 
 namespace AuraStay.Tests.Dashboard;
@@ -132,7 +134,7 @@ public sealed class ReceptionViewTests
 
         Assert.Contains("Cabaña 1", html);
         Assert.Contains("Suite Mar", html);
-        Assert.Contains("Suite Mar · Suite", html);
+        Assert.Contains("Categoría · Suite", html);
         Assert.Contains("Laura Esquivel", html);
         Assert.Contains($"/inicio/unidad/{busy.Id}", html);
         Assert.Contains($"/hospitality/bookings?buscar={guest.Code}", html);
@@ -147,6 +149,106 @@ public sealed class ReceptionViewTests
         var html = await RenderAsync<DashboardDoors>(new() { ["Doors"] = new DashboardDoorMap(Today, []) });
         Assert.Contains("Aún no hay unidades", html);
         Assert.Contains("/hospitality/units", html);
+    }
+
+    /// <summary>Una propiedad grande se recorre por páginas y buscar desde la última vuelve al primer resultado.</summary>
+    [Fact]
+    public async Task Rooms_page_without_losing_the_visible_selection_and_search_resets_the_page()
+    {
+        var units = Enumerable.Range(1, 19).Select(i => Unit($"Cuarto {i:00}", DoorStyle.Standard, DoorState.Free, null)).ToArray();
+        await WithDoorsAsync(new(Today, units), async (component, html) =>
+        {
+            Assert.Contains("1–8 de 19", html());
+            Assert.DoesNotContain("Cuarto 09", html());
+            await component.ActAsync("ChangePage", 2);
+            Assert.Contains("9–16 de 19", html());
+            Assert.Contains("Cuarto 09", html());
+            Assert.DoesNotContain("Cuarto 01", html());
+            await component.ActAsync("ChangePage", 3);
+            Assert.Contains("17–19 de 19", html());
+            await component.ActAsync("ChangeSearch", "Cuarto 02");
+            Assert.Contains("1–1 de 1", html());
+            Assert.Contains("Cuarto 02", html());
+            Assert.DoesNotContain("Cuarto 17", html());
+            await component.ActAsync("ClearFilters");
+            await component.ActAsync("ChangePageSize", new ChangeEventArgs { Value = "16" });
+            Assert.Contains("1–16 de 19", html());
+            Assert.DoesNotContain("Cuarto 17", html());
+        });
+    }
+
+    /// <summary>Los filtros combinados no dejan visible la ficha de un cuarto que ya no pertenece al resultado.</summary>
+    [Fact]
+    public async Task Room_filters_clear_a_hidden_detail_and_find_guests_without_accents()
+    {
+        var guest = Stay(Today, Today.AddDays(2), BookingStatus.Confirmed) with { Guest = "Julián Salazar", Code = "AUR-TEST-010" };
+        var arriving = Unit("Suite del Mar", DoorStyle.Suite, DoorState.Arriving, guest) with { Category = "Suite" };
+        var free = Unit("Cabaña Jardín", DoorStyle.Standard, DoorState.Free, null) with { Category = "Jardín" };
+        await WithDoorsAsync(new(Today, [arriving, free]), async (component, html) =>
+        {
+            await component.ActAsync("ChangeSearch", "julian");
+            Assert.Contains("Julián Salazar", html());
+            Assert.Contains("1–1 de 1", html());
+            await component.ActAsync("ChangeSearch", "aur-test-010");
+            Assert.Contains("1–1 de 1", html());
+            await component.ActAsync("ChangeState", DoorState.Free);
+            Assert.Contains("No encontramos cuartos", html());
+            Assert.DoesNotContain("Folio: AUR-TEST-010", html());
+            await component.ActAsync("ClearFilters");
+            await component.ActAsync("ChangeCategory", new ChangeEventArgs { Value = "Jardín" });
+            Assert.Contains("Cabaña Jardín", html());
+            Assert.DoesNotContain("Julián Salazar", html());
+            Assert.Contains("Nueva reserva", html());
+        });
+    }
+
+    /// <summary>La ficha del futuro corresponde al día elegido y no abre por error el detalle de hoy.</summary>
+    [Fact]
+    public async Task Future_days_use_their_own_stay_and_refresh_clamps_the_page()
+    {
+        var todayStay = Stay(Today.AddDays(-1), Today.AddDays(1), BookingStatus.CheckedIn) with { Guest = "Huésped de hoy" };
+        var futureStay = Stay(Today.AddDays(1), Today.AddDays(3), BookingStatus.Confirmed) with { Guest = "Huésped de mañana" };
+        var unit = Unit("Cuarto cambiante", DoorStyle.Standard, DoorState.Occupied, todayStay);
+        unit = unit with { Days = [unit.Days[0], new(Today.AddDays(1), DoorState.Arriving, futureStay)] };
+        await WithDoorsAsync(new(Today, [unit]), async (component, html) =>
+        {
+            await component.ActAsync("ChangeDay", 1);
+            Assert.Contains("Huésped de mañana", html());
+            Assert.DoesNotContain("Huésped de hoy", html());
+            Assert.DoesNotContain("/inicio/unidad/", html());
+            Assert.Contains($"buscar={futureStay.Code}", html());
+            await component.ReplaceAsync(new(Today, []));
+            Assert.Contains("Aún no hay unidades", html());
+            Assert.DoesNotContain("Huésped de mañana", html());
+        });
+    }
+
+    private sealed class InteractiveDoors : DashboardDoors
+    {
+        public static InteractiveDoors Current { get; private set; } = null!;
+        protected override void OnInitialized() => Current = this;
+        public Task ActAsync(string method, params object?[] arguments) => InvokeAsync(() =>
+        {
+            typeof(DashboardDoors).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(this, arguments);
+            StateHasChanged();
+        });
+        public Task ReplaceAsync(DashboardDoorMap doors) => InvokeAsync(() =>
+        {
+            Doors = doors;
+            base.OnParametersSet();
+            StateHasChanged();
+        });
+    }
+
+    private static async Task WithDoorsAsync(DashboardDoorMap doors, Func<InteractiveDoors, Func<string>, Task> check)
+    {
+        await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime, NoBrowserJs>().BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<InteractiveDoors>(ParameterView.FromDictionary(new Dictionary<string, object?> { ["Doors"] = doors }));
+            await check(InteractiveDoors.Current, () => WebUtility.HtmlDecode(root.ToHtmlString()));
+        });
     }
 
     /// <summary>
@@ -215,9 +317,15 @@ public sealed class ReceptionViewTests
         new(Guid.NewGuid(), name, "Categoría", style,
             Enumerable.Range(0, ReceptionBoardService.DoorDays).Select(i => new DoorDay(Today.AddDays(i), i == 0 ? state : DoorState.Free, i == 0 ? stay : null)).ToList());
 
+    private sealed class NoBrowserJs : IJSRuntime
+    {
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => ValueTask.FromResult(default(TValue)!);
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => ValueTask.FromResult(default(TValue)!);
+    }
+
     private static async Task<string> RenderAsync<T>(Dictionary<string, object?> parameters) where T : IComponent
     {
-        await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
+        await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime, NoBrowserJs>().BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {

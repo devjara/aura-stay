@@ -52,9 +52,20 @@ export function sync(root, receiver, options) {
     }
     entry.picker.set('minDate', options.min || undefined);
     entry.picker.set('maxDate', options.max || undefined);
+    entry.picker.input.disabled = !!options.disabled;
+    entry.picker.altInput.disabled = !!options.disabled;
+    if (options.disabled) entry.picker.close();
+    entry.picker.calendarContainer.classList.toggle('aurastay-date-single-day', !!options.min && options.min === options.max);
     clampYear(entry.picker);
     const current = entry.picker.selectedDates[0];
     if (!current || entry.picker.formatDate(current, 'Y-m-d') !== options.value) entry.picker.setDate(options.value, false, 'Y-m-d');
+}
+
+export function open(root) {
+    const entry = pickers.get(root);
+    if (!entry || entry.disposed || entry.picker.altInput.disabled) return;
+    entry.picker.altInput.focus();
+    entry.picker.open();
 }
 
 export function disconnect(root) {

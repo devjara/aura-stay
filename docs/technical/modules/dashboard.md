@@ -294,7 +294,21 @@ Atiende también `/inicio/unidad/{UnitId}`. Así el detalle reutiliza el CSS con
 
 #### `DashboardDoors.razor`
 
-Es un SVG con una fila por tipo de puerta y seis puertas por fila. Cada puerta es un `<g role="button">` con teclado (Enter y Espacio). La ficha lateral sustituye al título nativo, que el proyecto no usa. El enlace al interior solo aparece en el día de hoy: el detalle es de hoy.
+Desde el rediseño aprobado el 11 de diciembre de 2026, cada cuarto es un botón nativo independiente en una cuadrícula adaptable. Los nombres completos, categoría, huésped y estado son texto HTML; las ilustraciones decorativas son imágenes WebP con transparencia en `wwwroot/assets/images/rooms/`, generadas con Image Gen a partir de la propuesta elegida. Hay seis imágenes; «Sale y llega» comparte la puerta entreabierta de llegada y se distingue por su texto e icono. No se deduce disponibilidad del dibujo.
+
+La búsqueda usa nombre del cuarto, categoría, huésped y folio, sin distinguir mayúsculas ni acentos. Categoría y estado se combinan; los contadores de estado respetan la búsqueda y categoría. Cambiar búsqueda, categoría, estado, día o tamaño reinicia la página. `PageSlice<DoorUnit>` y `TablePager` muestran 8 cuartos por defecto, con opciones de 16 y 24, rango, anterior/siguiente y números. Se conserva la selección mientras siga en la página visible; en caso contrario se elige su primer cuarto con estancia o el primero disponible. Al actualizar datos, la página se ajusta al nuevo total. Una búsqueda vacía no conserva la ficha de un resultado anterior.
+
+`DashboardDoors.razor.css` usa consultas del ancho real del bloque, para responder también al menú lateral. En escritorio la ficha permanece al lado; con menos de 890 px de contenido se abre al tocar y se muestra después de la pareja de tarjetas que contiene al cuarto seleccionado, sin dejar un hueco en la cuadrícula. Volver a tocar la selección la pliega; no se despliega automáticamente al entrar en móvil. Los identificadores de ambas presentaciones son diferentes y la presentación oculta sale del árbol accesible. El día y sus contadores se calculan sobre todas las unidades, no solo las filtradas o paginadas.
+
+Los assets se generaron con Image Gen integrado, tomando la primera propuesta aprobada como referencia. Instrucción común: puerta frontal completa, marco de piedra arena con arco suave, lector de tarjeta, tirador de latón, ilustración editorial de volumen suave, sin nombre ni texto, fondo transparente y margen pequeño; destino aproximado 112 × 158 px en la tarjeta. Variantes: libre marfil con maceta verde, llegada arena entreabierta, ocupada azul con flores lavanda, salida durazno con maleta, bloqueada lavanda con candado, mantenimiento marfil con señal de mantenimiento. Se conservan los originales de generación; las copias de consumo se encuadraron y comprimieron a seis WebP de 480 px de alto, 162,228 bytes en total. El informe `design-qa.md` documenta la comparación visual y sus límites.
+
+#### `DashboardRoomDetail.razor`
+
+Ficha presentacional compartida entre escritorio y móvil. Recibe la unidad, el día, si es hoy y si la propiedad usa pulseras, sin consultar servicios. Conserva el enlace a la reserva exacta y ofrece crear una reserva para el cuarto libre con nombre y fechas precargados. El enlace al interior solo aparece en el día de hoy: ese detalle corresponde a hoy. Mantenimiento y bloqueo nunca muestran «Nueva reserva».
+
+#### `DashboardReceptionContent.razor`
+
+Las unidades abren la vista, seguidas por los movimientos del día y la ocupación semanal. Indicadores y accesos quedan después como apoyo a la operación; ventas y cartera conservan sus datos y acciones.
 
 #### `DashboardArt.cs` y `DashboardShapes.razor`
 
@@ -306,7 +320,11 @@ El anillo usa la circunferencia de r = 48 (301,59) y nunca baja del 2 %, para qu
 
 #### `DashboardUnitDetail.razor`
 
-Los avatares ocupan las posiciones de `DashboardArt.Slots` (seis como mucho). Cuando la estancia aún no llega, el borde es punteado. La bandeja con el número de pedidos se pinta ámbar si alguno sigue abierto.
+Desde el 14 de diciembre de 2026 sigue la propuesta visual 1: puerta WebP decorativa y datos de estancia a la izquierda; huéspedes, acceso y pulseras a la derecha; pedidos a la habitación debajo. `DashboardUnitDetail.razor.css` usa variables del tema y consultas del contenedor; por debajo de 740 px las columnas se apilan. Reutiliza las puertas de Reservas según `DoorState`, sin dibujar un plano físico. La lista muestra todas las personas con desplazamiento acotado, roles, nombres pendientes y borde punteado antes de la llegada.
+
+«Otras unidades» usa un desplegable nativo `details`, con nombres completos, estado y `aria-current`; se oculta si solo hay una. Reserva, fecha, saldo, portal y pedidos conservan los datos y enlaces existentes. `WristbandPanel` mantiene permisos, callbacks e ids `unit-wristband`, `autocomplete="off"` y el envío con Enter; solo cambia su distribución mediante `::deep`, sin afectar otros consumidores. Los pedidos conservan canal, hora en el huso de la propiedad, líneas, importes y estado. Unidad libre, mantenimiento o bloqueo conservan las condiciones previas para ofrecer nueva reserva.
+
+Validación: 53/53 pruebas existentes de `ReceptionViewTests` y `DashboardRenderingTests`; Chrome sobre datos reales, teclado, desplegable, formulario sin envío, enlaces, actualizar, oscuro y anchos 320–1568 px. Sin desbordamiento de componente o documento ni errores de consola en la ejecución final. No se realizaron asignaciones/devoluciones de prueba, pedidos de demostración ni cambios de servicios/modelos. Evidencia en `%TEMP%/aurastay-unit-proposals/`, informe en `design-qa.md`.
 
 ### Maqueta base de las vistas por perfil
 
@@ -342,7 +360,7 @@ Las cuatro metas de partida de la propuesta (ocupación 60 %, mesas confirmadas 
 
 #### `FloorRules.Layout()`
 
-AuraStay no guarda mesas físicas ni un plano del salón, así que cada reserva de mesa se dibuja como una mesa. Se acomodan en filas, primero las largas (de cinco en adelante) y luego las chicas, y saltan de fila cuando ya no caben en los 800 de ancho. El alto del SVG sale del número de filas. Si un día se guarda el plano real, `Layout` es lo único que cambia.
+AuraStay no guarda mesas físicas ni un plano del salón. La regla existente acomoda reservas en filas, primero las largas y luego las chicas, dentro de 800 de ancho. Desde el rediseño del 11 de diciembre, `DashboardFloor` presenta un directorio con ficha y deja de dibujar ese SVG; la regla y sus pruebas se conservan.
 
 #### `FloorRules.Shape()`
 
@@ -378,6 +396,16 @@ El detalle de la mesa vive en la misma página que el de la unidad y solo se abr
 - Abre en el primer turno que no pasó hace más de una hora; si ya pasaron todos, en el último.
 - Si hay varios restaurantes, sale un selector y se abre el primero con reservas.
 - El modelo se llama `RestaurantFloor` y no `DashboardFloor`: dentro del componente, ese nombre apunta al propio componente.
+- Desde el 11 de diciembre aplica la propuesta visual 3 elegida por el usuario: directorio a la izquierda y ficha de reserva a la derecha. Busca por comensal, unidad y nota de dieta, sin distinguir mayúsculas ni acentos. Los filtros son Todas, Por confirmar, Confirmadas, Sentadas y No llegaron.
+- Reutiliza `PageSlice` y `TablePager`, con 8/16/24 reservas por página. Buscar, filtrar o cambiar restaurante/turno reinicia la página. La ficha siempre pertenece a una reserva de la página visible; al refrescar datos se corrige la página y no queda una selección desaparecida.
+- Los contadores superiores y la capacidad corresponden al turno completo, independientemente de búsqueda y página. Las canceladas se excluyen; los no-shows se pueden consultar pero no suman cubiertos vivos.
+- `DashboardDiningDetail.razor` es presentacional: recibe la reserva, restaurante, capacidad, cubiertos e imagen. Muestra la nota original de dieta, sin inferir alérgenos ni afirmar que cocina la recibió, y enlaza al detalle y al servicio con los identificadores reales.
+- Las tres imágenes WebP de `assets/images/restaurant/` representan grupos de hasta dos, tres/cuatro y cinco o más personas. Son ilustraciones decorativas; la cantidad escrita procede de la reserva y no hay asignación de mesa física.
+- Por debajo de 760 px del contenedor, tocar una reserva abre su ficha debajo de esa fila. La ficha lateral queda fuera de la presentación accesible. Colores del tema, foco visible y controles nativos se conservan.
+- `DashboardRestaurantContent` coloca el salón primero y mantiene cubiertos, atención, indicadores y semana dentro de «Resumen del día e indicadores», abierto al entrar (atributo `open` del `<details>`); el usuario lo puede plegar.
+- Los botones de cabecera y ficha de Restaurante heredan tipografía, altura, padding y bordes de `.btn`; el CSS aislado solo distribuye las acciones. No introducir tamaños propios del rediseño, tampoco en móvil. La guía para variantes de sus imágenes está en [`docs/design/illustration-guide.md`](../../design/illustration-guide.md).
+
+La revisión del rediseño incluye 66 pruebas de Restaurante, Reservas y render del dashboard, más Chromium en tamaños de 320 a 1568 px, oscuro y teclado. Las seis reservas de la comparación y las 19 del paginador viven únicamente en un host temporal de prueba; no se agregaron registros a SQL. Evidencia y límites en `design-qa.md` de la raíz.
 
 #### `DashboardCovers.razor`, `DashboardFloorAttention.razor` y `DashboardFloorWeek.razor`
 
@@ -387,9 +415,18 @@ El detalle de la mesa vive en la misma página que el de la unidad y solo se abr
 
 #### `DashboardTableDetail.razor`
 
-- Los comensales van en círculo alrededor de una mesa de hasta cuatro, o a lo largo de los dos lados de una mesa larga; el lienzo se ensancha con la mesa.
-- Los platos van vacíos y la tarjeta Comanda lo explica.
+- Versión vigente tras la aprobación de la maqueta de ficha y ticket: cabecera teal en reserva, titular a todo el ancho y cuatro datos en parejas con iconos. Se elimina el resumen duplicado bajo la ilustración. Dieta usa un bloque con escudo, documento y nota original; cuando no existe muestra «Sin notas registradas» y pide confirmar con la mesa. La comanda vacía usa ticket teal con borde perforado; con platillos conserva el pedido por silla, importes, estados y enlaces. Botones con medidas nativas. La revisión posterior volvió a aprobar las 61 pruebas indicadas abajo y Chromium en claro/oscuro y 320–1568 px; comparación y evidencia `ticket-*` en `design-qa.md`.
+- Ajuste solicitado tras elegir la propuesta: «Datos de la reserva» usa superficie teal suave del tema, titular a todo el ancho y hora/personas/estado/origen en dos columnas con iconos y separadores. Comprobado en claro, oscuro y hasta 320 px sin desbordamiento.
+- Los cinco iconos de los datos usan bases teal para reforzar su visibilidad. La comanda vacía muestra un panel lila con cubiertos y reloj, «Todavía no pide» e indicación de registrar el primer platillo en Servicio; conserva el acceso principal a Servicio de la pantalla.
+- Desde el 11 de diciembre, el usuario eligió la propuesta visual 2 para el detalle: ilustración y datos de reserva a la izquierda; comensales, nota de dieta y comanda a la derecha. Se sustituye el plano SVG por los WebP existentes de mesa redonda, cuadrada y larga. La cantidad real sigue escrita; la ilustración no asigna una mesa física.
+- Es un componente de consulta, sin servicios inyectados ni operaciones de escritura. «Abrir Servicio» conserva el identificador de la reserva y las operaciones viven en la pantalla de Servicio. Los botones heredan medidas nativas de `.btn`.
+- Las otras mesas del turno se consultan en un desplegable nativo con nombres completos, número de personas y estado. No aparece cuando solo hay una mesa. Los comensales conservan el papel de titular, acompañante, menor o sin nombre; no se inventan nombres ni posiciones físicas.
+- La dieta conserva el texto original de la reserva y la indicación de compartirlo con cocina, sin afirmar que ya se avisó. Sin nota se conserva «Sin notas».
+- La comanda agrupa líneas vivas por silla y muestra cantidades, precio, notas y etiqueta de estado. Las canceladas no aparecen ni generan alertas de alergia. Se conserva consumo, pagado y el enlace a la cuenta cuando hay pedido. `CurrentOrder` descarta una comanda que no corresponda al identificador de esta reserva.
+- CSS aislado con variables del tema, foco visible y dos columnas por encima de 760 px del contenedor. En móvil se apilan y «Abrir Servicio» aparece en la navegación superior; su duplicado de escritorio queda oculto. La lista de comensales y la comanda tienen altura acotada para grupos grandes.
 - La variable del código de reserva no se llama `code`: en Razor, `@code` es la directiva.
+
+Validación del rediseño: **61/61** entre `RestaurantViewTests`, `DashboardRenderingTests` y `ServiceWorkspaceTests`. Los cinco casos añadidos verifican la familia de ilustración para 2/4/12 personas, la exclusión de una comanda de otra reserva y las líneas canceladas. Se actualizaron las expectativas de texto plano de estado a los nuevos chips, conservando la comprobación de platillo, consumo y alerta. Chromium revisa datos reales sin escribir y escenarios temporales de comanda, dieta y 40 personas. Evidencia y comparación con la opción elegida en `design-qa.md` de la raíz.
 
 #### `DashboardArt.Person()`
 
@@ -421,7 +458,7 @@ Renderizan `DashboardContent` con `HtmlRenderer` y contratos construidos en la p
 
 ### [`tests/Dashboard/ReceptionViewTests.cs`](../../../tests/AuraStay.Tests/Dashboard/ReceptionViewTests.cs)
 
-Sin base: las reglas de las puertas, la elección de vista y el render de las puertas, el detalle y los anillos con `HtmlRenderer`. Los componentes no inyectan servicios, así que basta con registrar el registro de eventos (logging).
+Sin base: las reglas de las puertas, la elección de vista y el render de los cuartos, el detalle y los anillos con `HtmlRenderer`. La cuadrícula reutiliza `SearchField`, cuyo `TextField` necesita un `IJSRuntime` sin navegador en este render estático. Las pruebas de interacción siguen el patrón de las otras tarjetas del panel: subclase y llamadas de eventos dentro del dispatcher del renderer. Cubren 19 cuartos, cambio de página, reinicio al buscar, tamaño de 16, búsqueda por huésped sin acento y por folio, combinación de filtros, resultado vacío, días futuros y retirada de fichas obsoletas al refrescar. Los datos de prueba nunca se incorporan a la aplicación.
 
 ### [`tests/Dashboard/ReceptionBoardServiceSqlTests.cs`](../../../tests/AuraStay.Tests/Dashboard/ReceptionBoardServiceSqlTests.cs)
 

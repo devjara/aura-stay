@@ -1,0 +1,109 @@
+.dining-panel {
+    --dining-ink: color-mix(in srgb, var(--primary-color) 35%, var(--default-text-color));
+    container: dining / inline-size;
+    padding: 1.5rem;
+    border: 1px solid var(--default-border);
+    border-radius: 1rem;
+    color: var(--default-text-color);
+    background: var(--custom-white);
+}
+
+.dining-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+.dining-heading > div:first-child { min-width: 0; }
+.dining-eyebrow { color: var(--dining-ink); font-size: .75rem; font-weight: 600; }
+.dining-heading h2 { margin: .25rem 0; font-size: 1.7rem; font-weight: 700; letter-spacing: -.035em; }
+.dining-heading p { margin: 0; color: var(--text-muted); font-size: .875rem; }
+.dining-heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; }
+.dining-heading-actions a { display: inline-flex; align-items: center; justify-content: center; }
+.dining-heading-actions .btn-outline-primary { color: var(--dining-ink); }
+.dining-context { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; padding: 1.25rem 0; }
+.dining-restaurants { display: flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; background: var(--default-background); border-radius: .875rem; }
+.dining-restaurants button, .dining-turns button { min-height: 2.5rem; padding: .5rem .875rem; border: 1px solid transparent; border-radius: .625rem; color: var(--text-muted); background: transparent; font: inherit; font-size: .8125rem; font-weight: 600; cursor: pointer; }
+.dining-restaurants button[aria-pressed="true"], .dining-turns button[aria-pressed="true"] { border-color: rgba(var(--primary-rgb), .18); background: var(--custom-white); color: var(--dining-ink); box-shadow: 0 1px 3px rgba(15, 23, 42, .04); }
+.dining-turns { display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; padding-inline-start: 1rem; border-inline-start: 1px solid var(--default-border); }
+.dining-turns > span { color: var(--text-muted); font-size: .75rem; margin-inline-end: .25rem; }
+.dining-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; padding: 1rem 0; margin-bottom: 1.25rem; border-block: 1px solid var(--default-border); font-size: .8125rem; }
+.dining-summary > span { display: inline-flex; align-items: center; gap: .4rem; }
+.dining-summary .ti { color: var(--text-muted); font-size: 1.05rem; }
+.dining-summary strong { font-weight: 700; }
+.dining-summary .dining-capacity { margin-inline-start: auto; color: var(--dining-ink); font-weight: 600; }
+.dining-workspace { display: grid; grid-template-columns: minmax(20rem, .9fr) minmax(0, 1.6fr); gap: 1.25rem; align-items: start; }
+.dining-directory { min-width: 0; }
+.dining-directory ::deep .input-group { min-height: 2.75rem; }
+.dining-directory ::deep .form-control { font-size: .8125rem; }
+.dining-filters { display: flex; flex-wrap: wrap; gap: .4rem; padding: 1rem 0; }
+.dining-filters button { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.5rem; padding: .4rem .65rem; border: 1px solid var(--default-border); border-radius: .625rem; color: var(--default-text-color); background: var(--custom-white); font: inherit; font-size: .75rem; cursor: pointer; }
+.dining-filters button > span { display: grid; place-items: center; min-width: 1.2rem; min-height: 1.2rem; padding: .1rem .2rem; border-radius: .4rem; background: color-mix(in srgb, var(--dining-state, var(--primary-color)) 14%, var(--custom-white)); font-size: .6875rem; font-weight: 700; }
+.dining-filters button[aria-pressed="true"] { border-color: var(--primary-color); background: rgba(var(--primary-rgb), .06); }
+[data-status="Pending"] { --dining-state: #d6a24b; }
+[data-status="Confirmed"] { --dining-state: #689bd2; }
+[data-status="Seated"] { --dining-state: #63b49e; }
+[data-status="NoShow"] { --dining-state: #d78e8e; }
+.dining-results { padding-bottom: .75rem; color: var(--text-muted); font-size: .6875rem; }
+.dining-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--default-border); }
+.dining-list > li { border-bottom: 1px solid var(--default-border); }
+.dining-reservation { display: grid; grid-template-columns: 3.75rem minmax(0, 1fr) auto; gap: .75rem; align-items: center; width: 100%; min-height: 5rem; padding: .625rem .5rem; border: 1px solid transparent; border-radius: .75rem; color: var(--default-text-color); background: transparent; font: inherit; text-align: start; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
+.dining-reservation:hover { background: var(--default-background); }
+.dining-reservation[aria-pressed="true"] { border-color: var(--primary-color); background: rgba(var(--primary-rgb), .045); }
+.dining-reservation > img { display: block; width: 3.75rem; height: 3.75rem; object-fit: contain; }
+.dining-reservation-info { display: flex; flex-direction: column; min-width: 0; gap: .3rem; }
+.dining-reservation-info > strong { font-size: .9375rem; font-weight: 700; letter-spacing: -.015em; line-height: 1.4; overflow-wrap: anywhere; }
+.dining-reservation-info > span { color: var(--text-muted); font-size: .75rem; line-height: 1.5; overflow-wrap: anywhere; }
+.dining-reservation-info .dining-note { display: flex; align-items: baseline; gap: .35rem; color: var(--default-text-color); }
+.dining-note .ti { flex-shrink: 0; color: color-mix(in srgb, #b7791f 70%, var(--default-text-color)); }
+.dining-status { border-radius: .625rem; padding: .35rem .5rem; font-size: .6875rem; line-height: 1.3; font-weight: 600; background: color-mix(in srgb, var(--dining-state) 20%, var(--custom-white)); }
+.dining-inspector { position: sticky; top: 5.5rem; min-width: 0; }
+.dining-inline-detail { display: none; }
+.dining-no-selection { display: grid; place-items: center; min-height: 25rem; padding: 2rem; border: 1px solid var(--default-border); border-radius: 1rem; }
+.dining-empty { display: flex; flex-direction: column; align-items: center; padding: 1.5rem .5rem; border: 1px dashed var(--default-border); border-radius: .75rem; }
+.dining-pagination { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; margin-top: 1rem; }
+.dining-pagination > label { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; color: var(--text-muted); font-size: .6875rem; }
+.dining-pagination select { width: 4rem; min-height: 2.5rem; }
+.dining-pagination ::deep > div { flex: 1 1 100%; border-top: 0 !important; padding: 0 !important; }
+.dining-pagination ::deep .page-link { display: grid; place-items: center; min-width: 2.25rem; min-height: 2.5rem; }
+.dining-attention { display: flex; align-items: center; flex-wrap: wrap; gap: .625rem 1.25rem; padding: 1rem 1.25rem; margin-top: 1.5rem; border: 1px solid var(--default-border); border-radius: .875rem; background: color-mix(in srgb, #e7bc75 7%, var(--custom-white)); font-size: .8125rem; }
+.dining-attention > .ti { color: color-mix(in srgb, #b7791f 70%, var(--default-text-color)); font-size: 1.25rem; }
+.dining-attention > strong { font-weight: 600; }
+.dining-attention > span { color: var(--text-muted); }
+.dining-panel button:focus-visible, .dining-panel a:focus-visible { outline: 3px solid var(--primary-color) !important; outline-offset: 3px; }
+.dining-directory ::deep input:focus-visible, .dining-pagination select:focus-visible { outline: 2px solid var(--primary-color) !important; outline-offset: 2px; }
+
+@container dining (max-width: 1050px) {
+    .dining-workspace { grid-template-columns: minmax(17rem, .95fr) minmax(0, 1.5fr); gap: 1rem; }
+    .dining-reservation { grid-template-columns: 3.5rem minmax(0, 1fr); gap: .25rem .625rem; }
+    .dining-reservation > img { grid-row: 1 / span 2; width: 3.5rem; height: 4.25rem; }
+    .dining-status { grid-column: 2; justify-self: start; }
+}
+
+@container dining (max-width: 760px) {
+    .dining-workspace { grid-template-columns: minmax(0, 1fr); }
+    .dining-inspector { display: none; }
+    .dining-reservation { grid-template-columns: 4.5rem minmax(0, 1fr) auto; gap: .75rem; }
+    .dining-reservation > img { grid-row: auto; width: 4.5rem; height: 4.5rem; }
+    .dining-status { grid-column: auto; }
+    .dining-inline-detail { display: block; padding: .75rem 0; }
+    .dining-summary .dining-capacity { margin-inline-start: 0; }
+    .dining-pagination ::deep > div { flex: 1; }
+}
+
+@container dining (max-width: 460px) {
+    .dining-heading h2 { font-size: 1.5rem; }
+    .dining-heading p { font-size: .8125rem; }
+    .dining-heading-actions { width: 100%; }
+    .dining-heading-actions a { flex: 1 1 auto; }
+    .dining-heading-actions a > .ti { margin-inline-end: .35rem !important; }
+    .dining-context { align-items: flex-start; gap: .75rem; padding: 1rem 0; }
+    .dining-restaurants { width: 100%; border-radius: .75rem; }
+    .dining-restaurants button { flex: 1 1 40%; padding: .5rem; font-size: .75rem; }
+    .dining-turns { padding-inline-start: 0; border-inline-start: 0; }
+    .dining-summary { gap: .625rem 1rem; font-size: .75rem; }
+    .dining-reservation { grid-template-columns: 3.5rem minmax(0, 1fr); gap: .375rem .625rem; }
+    .dining-reservation > img { grid-row: 1 / span 2; width: 3.5rem; height: 4rem; }
+    .dining-status { grid-column: 2; }
+    .dining-pagination ::deep > div { flex: 1 1 100%; }
+    .dining-attention { padding: .875rem; gap: .5rem; }
+    .dining-attention > span { flex-basis: 100%; }
+}
+
+@media (max-width: 575.98px) { .dining-panel { padding: 1rem; } }
+@media (prefers-reduced-motion: reduce) { .dining-reservation { transition: none; } }

@@ -1,0 +1,59 @@
+.dining-detail { padding: 1.5rem; border: 1px solid var(--default-border); border-radius: 1rem; background: var(--custom-white); color: var(--default-text-color); }
+[data-status="Pending"] { --dining-state: #d6a24b; }
+[data-status="Confirmed"] { --dining-state: #689bd2; }
+[data-status="Seated"] { --dining-state: #63b49e; }
+[data-status="NoShow"] { --dining-state: #d78e8e; }
+.dining-detail-main { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.25fr); align-items: center; gap: 1.25rem; }
+.dining-detail-visual { display: grid; place-items: center; min-width: 0; }
+.dining-detail-visual img { display: block; width: 100%; height: 20rem; object-fit: contain; }
+.dining-detail-content { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; gap: 1rem; }
+.dining-detail-eyebrow { font-size: .6875rem; color: var(--text-muted); }
+.dining-detail-content h3 { margin: 0; font-size: 1.85rem; font-weight: 700; letter-spacing: -.04em; line-height: 1.2; overflow-wrap: anywhere; }
+.dining-detail-status { display: inline-flex; align-items: center; gap: .4rem; padding: .4rem .75rem; border-radius: .625rem; font-size: .8125rem; font-weight: 600; background: color-mix(in srgb, var(--dining-state) 20%, var(--custom-white)); }
+.dining-detail-status > .ti { font-size: 1rem; }
+.dining-detail-meta { display: flex; flex-wrap: wrap; gap: .625rem 1rem; font-size: .75rem; line-height: 1.5; }
+.dining-detail-meta > span { display: flex; align-items: center; gap: .35rem; min-width: 0; overflow-wrap: anywhere; }
+.dining-detail-meta .ti { color: var(--text-muted); font-size: 1rem; }
+.dining-diet-note, .dining-diet-clear { display: flex; align-items: flex-start; gap: .75rem; width: 100%; padding: 1rem; border-radius: .75rem; background: color-mix(in srgb, #e6b861 14%, var(--custom-white)); }
+.dining-diet-note > .ti { color: color-mix(in srgb, #b7791f 70%, var(--default-text-color)); font-size: 1.5rem; flex-shrink: 0; }
+.dining-diet-note > div, .dining-diet-clear > div { display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+.dining-diet-note strong { font-size: .875rem; font-weight: 600; }
+.dining-diet-note p { margin: 0; font-size: .9375rem; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
+.dining-diet-note span { color: var(--text-muted); font-size: .75rem; line-height: 1.6; }
+.dining-diet-clear { background: var(--default-background); }
+.dining-diet-clear > .ti { font-size: 1.25rem; color: var(--dining-ink, var(--primary-color)); }
+.dining-diet-clear strong { font-size: .8125rem; font-weight: 600; }
+.dining-diet-clear span { font-size: .75rem; color: var(--text-muted); line-height: 1.6; }
+.dining-detail-actions { display: flex; align-items: stretch; flex-wrap: wrap; width: 100%; gap: .625rem; padding-top: .25rem; }
+.dining-detail-actions a { display: inline-flex; align-items: center; justify-content: center; flex: 1 1 8rem; }
+.dining-detail-actions .btn-outline-primary { color: var(--dining-ink, var(--primary-color)); }
+.dining-detail-facts { display: grid; grid-template-columns: minmax(0, 1fr) .65fr minmax(0, 1.25fr); margin: 1.5rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--default-border); }
+.dining-detail-facts > div { min-width: 0; padding-inline: 1rem; border-inline-end: 1px solid var(--default-border); }
+.dining-detail-facts > div:first-child { padding-inline-start: 0; }
+.dining-detail-facts > div:last-child { border: 0; padding-inline-end: 0; }
+.dining-detail-facts dt { margin-bottom: .35rem; font-size: .75rem; font-weight: 400; color: var(--text-muted); }
+.dining-detail-facts dd { margin: 0; font-size: .875rem; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.dining-detail-capacity { display: flex; align-items: center; gap: .5rem; padding-top: 1.25rem; font-size: .75rem; color: var(--text-muted); }
+.dining-detail-capacity > .ti { font-size: 1rem; flex-shrink: 0; }
+.dining-detail-capacity strong { font-weight: 600; color: var(--default-text-color); }
+.dining-detail a:focus-visible { outline: 3px solid var(--primary-color) !important; outline-offset: 3px; }
+
+@container dining (max-width: 1050px) and (min-width: 761px) {
+    .dining-detail { padding: 1.25rem; }
+    .dining-detail-main { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+    .dining-detail-visual img { height: 13rem; }
+    .dining-detail-content h3 { font-size: 1.55rem; }
+}
+
+@container dining (max-width: 460px) {
+    .dining-detail { padding: 1rem; }
+    .dining-detail-main { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .dining-detail-visual img { height: 12rem; }
+    .dining-detail-content { gap: .875rem; }
+    .dining-detail-content h3 { font-size: 1.5rem; }
+    .dining-detail-facts { grid-template-columns: 1fr; gap: .75rem; padding-top: 1rem; margin-top: 1rem; }
+    .dining-detail-facts > div { padding: 0; border: 0; }
+    .dining-detail-facts dt { margin-bottom: .15rem; }
+    .dining-detail-actions { flex-direction: column; }
+    .dining-detail-actions a { flex-basis: auto; }
+}

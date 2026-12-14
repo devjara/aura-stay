@@ -1,138 +1,132 @@
 @using AuraStay.Web.Features.Dashboard.Services
-<nav class="dash-unit-nav" aria-label="Otras unidades con huéspedes hoy">
-    <a class="btn btn-light" href="/?vista=reservas"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>Volver a las unidades</a>
-    <div class="dash-unit-others">
-        @foreach (var other in Unit.Others)
+<div class="unit-detail">
+    <nav class="unit-nav" aria-label="Navegación de unidades">
+        <a class="btn btn-light" href="/?vista=reservas"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>Volver a las unidades</a>
+        @if (Unit.Others.Count > 1)
         {
-            <a class="dash-unit-pill" href="@($"/inicio/unidad/{other.Id}")" aria-current="@(other.Id == Unit.UnitId ? "page" : null)" @key="other.Id">
-                <span class="dash-unit-dot" style="background:@DashboardArt.Led(other.State)" aria-hidden="true"></span>@other.Name
-            </a>
+            <details class="unit-switcher" @key="Unit.UnitId">
+                <summary class="btn btn-light">Otras unidades<i class="ti ti-chevron-down ms-2" aria-hidden="true"></i></summary>
+                <div class="unit-options">
+                    @foreach (var other in Unit.Others)
+                    {
+                        <a href="@($"/inicio/unidad/{other.Id}")" aria-current="@(other.Id == Unit.UnitId ? "page" : null)" @key="other.Id">
+                            <span>@other.Name</span><small>@DoorRules.Label(other.State)</small>
+                        </a>
+                    }
+                </div>
+            </details>
         }
-    </div>
-</nav>
-
-@if (Unit.Stay is not { } unitStay)
-{
-    <div class="dash-card">
-        <DashboardEmpty Icon="ti-door" Tone="neutral" Title="@($"Hoy no hay estancia en {Unit.Name}")"
-                        Text="@DoorRules.Label(Unit.State)" Action="@(Unit.State == DoorState.Free ? "Nueva reserva" : null)"
-                        Href="@NewBookingHref" Tall="true" />
-    </div>
-}
-else
-{
-    var stay = unitStay.Stay;
-    <div class="dash-grid dash-grid-main">
-        <DashboardSection Title="La unidad por dentro" HeadingId="dashboard-unit-room-title" Icon="ti-home" Tone="primary"
-                          Subtitle="@RoomSubtitle" Tag="@DoorRules.Label(Unit.State)" TagTone="@DoorRules.Tone(Unit.State)">
-            <svg viewBox="0 0 300 214" role="img" aria-label="@RoomAria(unitStay)" class="dash-unit-room">
-                <DashboardShapes Shapes="DashboardArt.Room(Unit.Style, stay.InHouse)" />
-                @if (unitStay.Orders.Count > 0)
-                {
-                    <rect x="220" y="131" width="32" height="18" rx="4" style="fill:#fff;stroke:#b8c2d0;stroke-width:1.2"></rect>
-                    <circle cx="229" cy="140" r="4.5" style="fill:#f2c48d;stroke:#c98b4a;stroke-width:.7"></circle>
-                    <circle cx="243" cy="140" r="4.5" style="fill:#fde2ec;stroke:#e7a2bd;stroke-width:.7"></circle>
-                    <circle cx="254" cy="128" r="8" style="@(unitStay.Orders.Any(o => o.Open) ? "fill:#d69e2e" : "fill:#1f8a78");stroke:#fff;stroke-width:1.5"></circle>
-                    <g><text x="254" y="131.5" style="font-size:10px;font-weight:700;fill:#fff;text-anchor:middle">@unitStay.Orders.Count</text></g>
-                }
-                @foreach (var (person, index) in unitStay.People.Take(DashboardArt.Slots.Length).Select((p, i) => (p, i)))
-                {
-                    var (x, y) = DashboardArt.Slots[index];
-                    var child = person.Role == StayPersonRole.Child;
-                    var r = child ? 12 : 15;
-                    var (bg, ink) = DashboardArt.Person(person.Role);
-                    <circle cx="@DashboardArt.N(x)" cy="@DashboardArt.N(y)" r="@r"
-                            style="@(stay.InHouse ? $"fill:{bg};stroke:#fff;stroke-width:2" : "fill:#f8fafc;stroke:#94a3b8;stroke-width:1.5;stroke-dasharray:3 3")"></circle>
-                    <g><text x="@DashboardArt.N(x)" y="@DashboardArt.N(y + (child ? 3.5 : 4.5))"
-                          style="font-size:@(child ? 10 : 11)px;font-weight:700;text-anchor:middle;fill:@(stay.InHouse ? ink : "#94a3b8")">@(person.Role == StayPersonRole.Unnamed ? "?" : DashboardText.Initials(person.Name))</text></g>
-                }
-            </svg>
-            <div class="dash-doors-legend">
-                <span><span class="dash-doors-swatch" style="background:#dbeafe;border-color:#fff"></span>Titular</span>
-                <span><span class="dash-doors-swatch" style="background:#fdf0c4;border-color:#fff"></span>Menor</span>
-                <span><span class="dash-doors-swatch dash-doors-swatch-dashed"></span>Aún no llega</span>
-                <span><span class="dash-doors-swatch" style="background:#fff;border-color:#b8c2d0;border-radius:3px"></span>Pedido a la habitación</span>
-                <span><span class="dash-doors-swatch" style="background:#14786e;border-color:#14786e"></span>Cerradura activa</span>
+    </nav>
+    @if (Unit.Stay is not { } unitStay)
+    {
+        <div class="unit-empty">
+            <DashboardEmpty Icon="ti-door" Tone="neutral" Title="@($"Hoy no hay estancia en {Unit.Name}")"
+                            Text="@DoorRules.Label(Unit.State)" Action="@(Unit.State == DoorState.Free ? "Nueva reserva" : null)"
+                            Href="@NewBookingHref" Tall="true" />
+        </div>
+    }
+    else
+    {
+        var stay = unitStay.Stay;
+        <div class="unit-columns">
+            <section class="unit-overview" aria-labelledby="dashboard-unit-room-title">
+                <div class="unit-room">
+                    <img src="@ImageSource" width="307" height="464" alt="" />
+                    <div>
+                        <span class="unit-status" data-tone="@DoorRules.Tone(Unit.State)">@DoorRules.Label(Unit.State)</span>
+                        <h2 id="dashboard-unit-room-title">@Unit.Name · @DoorRules.Label(Unit.Style)</h2>
+                        <p>@RoomSubtitle</p>
+                        <span class="unit-occupants"><i class="ti ti-users" aria-hidden="true"></i>@PeopleSubtitle(unitStay)</span>
+                    </div>
+                </div>
+                <section class="unit-stay" aria-labelledby="dashboard-unit-stay-title">
+                    <h3 id="dashboard-unit-stay-title"><i class="ti ti-calendar-event" aria-hidden="true"></i>Datos de la estancia</h3>
+                    <dl>
+                        <div class="unit-holder"><dt><i class="ti ti-user" aria-hidden="true"></i>Titular</dt><dd>@stay.Guest<small>@stay.Code</small></dd></div>
+                        <div><dt><i class="ti ti-calendar-plus" aria-hidden="true"></i>Llegada</dt><dd>@DashboardText.Day(stay.CheckIn)<small>@(stay.InHouse ? "Registrada" : "Por registrar")</small></dd></div>
+                        <div><dt><i class="ti ti-calendar-minus" aria-hidden="true"></i>Salida</dt><dd>@DashboardText.Day(stay.CheckOut)</dd></div>
+                        <div><dt><i class="ti ti-moon" aria-hidden="true"></i>Noches</dt><dd>@stay.Nights</dd></div>
+                        <div><dt><i class="ti ti-wallet" aria-hidden="true"></i>@(stay.Balance > 0 ? "Saldo pendiente" : "Saldo")</dt><dd class="unit-balance" data-tone="@(stay.Balance > 0 ? "warning" : "success")">@(stay.Balance > 0 ? stay.Balance.ToString("C0", DashboardText.Spanish) : "Pagado")</dd></div>
+                    </dl>
+                    <div class="unit-booking-action"><a class="btn btn-primary" href="@($"/hospitality/bookings?buscar={Uri.EscapeDataString(stay.Code)}")"><i class="ti ti-external-link me-2" aria-hidden="true"></i>Abrir la reserva</a></div>
+                </section>
+            </section>
+            <div class="unit-activity">
+                <section aria-labelledby="dashboard-unit-people-title">
+                    <header class="unit-heading"><span class="unit-icon" data-tone="blue"><i class="ti ti-users" aria-hidden="true"></i></span><div><h2 id="dashboard-unit-people-title">Quién está</h2><p>@PeopleSubtitle(unitStay)</p></div></header>
+                    @if (unitStay.MissingNames > 0)
+                    {
+                        <p class="unit-missing">@DashboardText.Count(unitStay.MissingNames, "nombre por capturar", "nombres por capturar")</p>
+                    }
+                    <ul class="unit-people">
+                        @foreach (var person in unitStay.People)
+                        {
+                            <li>
+                                <span class="unit-avatar" data-role="@person.Role" data-waiting="@(!stay.InHouse ? "true" : "false")" aria-hidden="true">@(person.Role == StayPersonRole.Unnamed ? "?" : DashboardText.Initials(person.Name))</span>
+                                <div><strong>@person.Name</strong><span>@RoleLabel(person.Role)</span></div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+                <section class="unit-access" aria-labelledby="dashboard-unit-access-title">
+                    <header class="unit-heading"><span class="unit-icon"><i class="ti ti-key" aria-hidden="true"></i></span><h2 id="dashboard-unit-access-title">@(Unit.UsesWristbands ? "Acceso y pulseras" : "Acceso")</h2></header>
+                    <dl class="unit-access-facts">
+                        <div><i class="ti ti-qrcode unit-icon" aria-hidden="true"></i><div><dt>Portal QR</dt><dd data-tone="@(stay.PortalActive ? "success" : "warning")">@(stay.PortalActive ? "Activo" : "Sin acceso")</dd></div></div>
+                        <div><i class="ti ti-lock unit-icon" aria-hidden="true"></i><div><dt>Cerradura</dt><dd data-tone="@(stay.InHouse ? "success" : "warning")">@(stay.InHouse ? "Activa" : "Se activa al registrar la llegada")</dd></div></div>
+                    </dl>
+                    <a class="btn btn-light" href="@($"/services/guest-care?bookingId={stay.BookingId}")">@(stay.PortalActive ? "Ver el portal" : "Dar acceso al portal")</a>
+                    @if (Unit.UsesWristbands && stay.Status is AuraStay.Web.Common.Domain.BookingStatus.Confirmed or AuraStay.Web.Common.Domain.BookingStatus.CheckedIn)
+                    {
+                        <div class="unit-wristbands">
+                            <h3>Pulseras</h3>
+                            <AuraStay.Web.Features.Hospitality.Wristbands.WristbandPanel @key="stay.BookingId" BookingId="stay.BookingId" IdPrefix="unit-wristband" />
+                        </div>
+                    }
+                </section>
             </div>
-        </DashboardSection>
-
-        <DashboardSection Title="Quién está" HeadingId="dashboard-unit-people-title" Icon="ti-users" Tone="info"
-                          Subtitle="@PeopleSubtitle(unitStay)" Tag="@(unitStay.MissingNames > 0 ? DashboardText.Count(unitStay.MissingNames, "nombre por capturar", "nombres por capturar") : null)" TagTone="warning">
-            <ul class="dash-unit-people">
-                @foreach (var person in unitStay.People)
-                {
-                    var (bg, ink) = DashboardArt.Person(person.Role);
-                    <li>
-                        <span class="dash-unit-avatar" style="background:@(stay.InHouse ? bg : "#f8fafc");color:@(stay.InHouse ? ink : "#64748b")" data-dashed="@(stay.InHouse ? "false" : "true")" aria-hidden="true">@(person.Role == StayPersonRole.Unnamed ? "?" : DashboardText.Initials(person.Name))</span>
-                        <span class="flex-fill min-w-0">
-                            <strong>@person.Name</strong>
-                            <span>@RoleLabel(person.Role)</span>
-                        </span>
-                    </li>
-                }
-            </ul>
-        </DashboardSection>
-    </div>
-
-    <div class="dash-grid dash-grid-3">
-        <DashboardSection Title="Pedidos a la habitación" HeadingId="dashboard-unit-orders-title" Icon="ti-tools-kitchen-2" Tone="orange"
-                          Subtitle="@OrdersSubtitle(unitStay)" Href="@($"/services/guest-care?bookingId={stay.BookingId}")" Action="Atención al huésped">
+        </div>
+        <section class="unit-orders" aria-labelledby="dashboard-unit-orders-title">
             @if (unitStay.Orders.Count == 0)
             {
-                <DashboardEmpty Icon="ti-tools-kitchen-2" Tone="neutral" Title="Sin pedidos" Text="Esta estancia no ha pedido nada a la habitación." />
+                <div class="unit-order-empty"><span class="unit-icon" data-tone="warning"><i class="ti ti-bell-ringing" aria-hidden="true"></i></span><div><h2 id="dashboard-unit-orders-title">Sin pedidos</h2><p>Esta estancia no ha pedido nada a la habitación.</p></div></div>
+                <a href="@($"/services/guest-care?bookingId={stay.BookingId}")" class="unit-care-link">Atención al huésped<i class="ti ti-arrow-right ms-2" aria-hidden="true"></i></a>
             }
             else
             {
-                <ul class="dash-unit-orders">
+                <header class="unit-orders-heading"><div class="unit-heading"><span class="unit-icon" data-tone="warning"><i class="ti ti-tools-kitchen-2" aria-hidden="true"></i></span><div><h2 id="dashboard-unit-orders-title">Pedidos a la habitación</h2><p>@OrdersSubtitle(unitStay)</p></div></div><a class="unit-care-link" href="@($"/services/guest-care?bookingId={stay.BookingId}")">Atención al huésped<i class="ti ti-arrow-right ms-2" aria-hidden="true"></i></a></header>
+                <ul class="unit-order-list">
                     @foreach (var order in unitStay.Orders)
                     {
                         <li @key="order.Id">
-                            <div class="dash-unit-order-top">
-                                <span><strong>@order.Code</strong> · @Local(order.CreatedAtUtc) · @(order.Channel == ServiceOrderChannel.Portal ? "Portal" : "Teléfono")</span>
-                                <span class="dash-tag" data-tone="@OrderTone(order.State)">@OrderLabel(order)</span>
-                            </div>
+                            <div class="unit-order-top"><span><strong>@order.Code</strong> · @Local(order.CreatedAtUtc) · @(order.Channel == ServiceOrderChannel.Portal ? "Portal" : "Teléfono")</span><span class="unit-status" data-tone="@OrderTone(order.State)">@OrderLabel(order)</span></div>
                             @foreach (var line in order.Lines)
                             {
-                                <div class="dash-unit-order-line"><span>@line.Quantity× @line.Name</span><span>@(line.Total > 0 ? line.Total.ToString("C0", DashboardText.Spanish) : "Sin cargo")</span></div>
+                                <div class="unit-order-line"><span>@line.Quantity× @line.Name</span><span>@(line.Total > 0 ? line.Total.ToString("C0", DashboardText.Spanish) : "Sin cargo")</span></div>
                             }
-                            <div class="dash-unit-order-total"><span>Total</span><strong>@(order.Total > 0 ? order.Total.ToString("C0", DashboardText.Spanish) : "Sin cargo")</strong></div>
+                            <div class="unit-order-total"><span>Total</span><strong>@(order.Total > 0 ? order.Total.ToString("C0", DashboardText.Spanish) : "Sin cargo")</strong></div>
                         </li>
                     }
                 </ul>
             }
-        </DashboardSection>
-
-        <DashboardSection Title="Acceso" HeadingId="dashboard-unit-access-title" Icon="ti-qrcode" Tone="teal" Subtitle="Portal del huésped y cerradura.">
-            <dl class="dash-doors-facts">
-                <dt>Portal QR</dt><dd data-tone="@(stay.PortalActive ? "success" : "warning")">@(stay.PortalActive ? "Activo" : "Sin acceso")</dd>
-                <dt>Cerradura</dt><dd data-tone="@(stay.InHouse ? "success" : "warning")">@(stay.InHouse ? "Activa" : "Se activa al registrar la llegada")</dd>
-            </dl>
-            <a class="btn btn-light align-self-start mt-2" href="@($"/services/guest-care?bookingId={stay.BookingId}")">@(stay.PortalActive ? "Ver el portal" : "Dar acceso al portal")</a>
-            @if (Unit.UsesWristbands && stay.Status is AuraStay.Web.Common.Domain.BookingStatus.Confirmed or AuraStay.Web.Common.Domain.BookingStatus.CheckedIn)
-            {
-                <h3 class="dash-floor-subtitle">Pulseras</h3>
-                <AuraStay.Web.Features.Hospitality.Wristbands.WristbandPanel @key="stay.BookingId" BookingId="stay.BookingId" IdPrefix="unit-wristband" />
-            }
-        </DashboardSection>
-
-        <DashboardSection Title="Estancia" HeadingId="dashboard-unit-stay-title" Icon="ti-calendar" Tone="purple" Subtitle="@stay.Code"
-                          Href="@($"/hospitality/bookings?buscar={Uri.EscapeDataString(stay.Code)}")" Action="Abrir la reserva">
-            <dl class="dash-doors-facts">
-                <dt>Titular</dt><dd>@stay.Guest</dd>
-                <dt>Llegada</dt><dd data-tone="@(stay.InHouse ? null : "warning")">@DashboardText.Day(stay.CheckIn)@(stay.InHouse ? " · registrada" : " · por registrar")</dd>
-                <dt>Salida</dt><dd>@DashboardText.Day(stay.CheckOut)</dd>
-                <dt>Noches</dt><dd>@stay.Nights</dd>
-                <dt>Saldo</dt><dd data-tone="@(stay.Balance > 0 ? "orange" : "success")">@(stay.Balance > 0 ? stay.Balance.ToString("C0", DashboardText.Spanish) : "Pagado")</dd>
-            </dl>
-        </DashboardSection>
-    </div>
-}
+        </section>
+    }
+</div>
 
 @code {
     [Parameter, EditorRequired] public DashboardUnitToday Unit { get; set; } = new(default, "", "", DoorStyle.Standard, default, DoorState.Free, null, []);
 
     /// <summary>El huso de la propiedad, para leer la hora de los pedidos.</summary>
     [Parameter] public TimeZoneInfo TimeZone { get; set; } = TimeZoneInfo.Local;
+
+    private string ImageSource => "/assets/images/rooms/door-" + (Unit.State switch
+    {
+        DoorState.Occupied => "occupied",
+        DoorState.Arriving or DoorState.Turnover => "arriving",
+        DoorState.Departing => "departing",
+        DoorState.Maintenance => "maintenance",
+        DoorState.Blocked => "blocked",
+        _ => "free"
+    }) + ".webp";
 
     private string RoomSubtitle => Unit.Category.Length > 0 ? $"{Unit.Category} · {DoorRules.Label(Unit.Style)}" : DoorRules.Label(Unit.Style);
 
@@ -156,10 +150,6 @@ else
         var open = stay.Orders.Count(o => o.Open);
         return stay.Orders.Count == 0 ? "Nada pedido" : DashboardText.Count(stay.Orders.Count, "pedido", "pedidos") + (open > 0 ? $" · {open} en curso" : "");
     }
-
-    private static string RoomAria(UnitStay stay) =>
-        "Unidad por dentro: " + string.Join(", ", stay.People.Select(p => p.Name))
-        + (stay.Orders.Count > 0 ? $"; {DashboardText.Count(stay.Orders.Count, "pedido", "pedidos")} a la habitación" : "");
 
     private string Local(DateTime utc) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZone).ToString("HH:mm");
