@@ -319,6 +319,8 @@ desde un temporizador, fuera del circuito, y tiene que volver a él antes de
 tocar el estado: por eso se le pasa la acción y no un simple `refresh` como en
 `OverlayAnimator`.
 
+**Parámetro `time`:** se lo pasa al `Debouncer`; las páginas usan la sobrecarga sin él, que toma `TimeProvider.System`. Existe para que `TimedNoticeTests` use `FakeTimeProvider`: con el reloj real, `A_new_notice_restarts_the_countdown` falló al azar en el pipeline de `develop` el 14 de diciembre de 2026, con el mismo código que había pasado en la PR #12.
+
 **Uso en una página:** el componente no puede pasar `InvokeAsync` en un
 inicializador de campo, así que se crea al primer uso:
 

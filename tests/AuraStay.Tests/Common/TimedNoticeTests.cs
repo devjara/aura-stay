@@ -1,22 +1,29 @@
 using AuraStay.Web.Common.Ui;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
 namespace AuraStay.Tests.Common;
 
 /// <summary>
 /// Los avisos de resultado de Reservaciones, Reglas de tarifa y Servicios premium.
+/// El tiempo es falso: con el reloj real la prueba fallaba al azar en el runner lento de CI.
 /// </summary>
 public class TimedNoticeTests
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromMilliseconds(200);
 
-    /// <summary>Lo bastante para que el plazo haya pasado de sobra.</summary>
-    private static readonly TimeSpan WellPast = TimeSpan.FromMilliseconds(800);
+    /// <summary>Lo que se espera a que la retirada llegue a ejecutarse.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
+    /// <summary>Lo que se deja correr al hilo de fondo para ver que algo NO pasa.</summary>
+    private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(100);
+
+    private readonly FakeTimeProvider _time = new();
 
     private sealed record Note(string Text);
 
-    private static TimedNotice<Note> Create(Action repaint) =>
-        new(Lifetime, action => { action(); return Task.CompletedTask; }, repaint);
+    private TimedNotice<Note> Create(Action repaint) =>
+        new(Lifetime, _time, action => { action(); return Task.CompletedTask; }, repaint);
 
     /// <summary>
     /// Pasado el plazo, el aviso desaparece y la página se repinta.
@@ -25,15 +32,17 @@ public class TimedNoticeTests
     public async Task A_notice_expires_and_repaints()
     {
         var repaints = 0;
-        using var notice = Create(() => repaints++);
+        using var repainted = new SemaphoreSlim(0);
+        using var notice = Create(() => { Interlocked.Increment(ref repaints); repainted.Release(); });
 
         notice.Show(new Note("Guardado"));
         Assert.NotNull(notice.Current);
 
-        await Task.Delay(WellPast);
+        _time.Advance(Lifetime);
 
+        Assert.True(await repainted.WaitAsync(Patience));
         Assert.Null(notice.Current);
-        Assert.Equal(1, repaints);
+        Assert.Equal(1, Volatile.Read(ref repaints));
     }
 
     /// <summary>
@@ -42,17 +51,21 @@ public class TimedNoticeTests
     [Fact]
     public async Task A_new_notice_restarts_the_countdown()
     {
-        using var notice = Create(() => { });
+        using var repainted = new SemaphoreSlim(0);
+        using var notice = Create(() => repainted.Release());
 
         notice.Show(new Note("Primero"));
-        await Task.Delay(Lifetime / 2);
+        _time.Advance(Lifetime / 2);
         var second = new Note("Segundo");
         notice.Show(second);
-        await Task.Delay(Lifetime * 0.75);
+        _time.Advance(Lifetime * 0.75);
+        await Task.Delay(Settle);
 
         Assert.Same(second, notice.Current);
 
-        await Task.Delay(WellPast);
+        _time.Advance(Lifetime);
+
+        Assert.True(await repainted.WaitAsync(Patience));
         Assert.Null(notice.Current);
     }
 
@@ -63,13 +76,14 @@ public class TimedNoticeTests
     public async Task Disposing_cancels_the_pending_dismissal()
     {
         var repaints = 0;
-        var notice = Create(() => repaints++);
+        var notice = Create(() => Interlocked.Increment(ref repaints));
 
         notice.Show(new Note("Guardado"));
         notice.Dispose();
-        await Task.Delay(WellPast);
+        _time.Advance(Lifetime * 2);
+        await Task.Delay(Settle);
 
-        Assert.Equal(0, repaints);
+        Assert.Equal(0, Volatile.Read(ref repaints));
     }
 
     /// <summary>

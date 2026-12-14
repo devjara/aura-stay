@@ -9276,3 +9276,30 @@ PR de `feature/table-service-visual` a `develop`, squash con el CI en verde y de
 2. Probar en dev con sesión el rediseño y el recorrido del 89.3.
 3. Cuentas no tuvo rediseño visual.
 4. Siguen los del 90.2 (permiso crítico de Restaurante para el encargado, `DoorStyle`) y los del 85.5. Nada a `uat`.
+
+## 94. Despliegue a dev, prueba intermitente y equipo de prueba en local · Claude · 14 de diciembre de 2026
+
+### 94.1 La PR #12 en dev
+
+- Squash en `develop` (`4ce4c78`). En el pipeline de `develop` falló `TimedNoticeTests.A_new_notice_restarts_the_countdown`, que mide tiempos con el reloj real; el mismo código había pasado en la PR.
+- El token de `gh` no puede relanzar Actions: lo relanzó el usuario desde GitHub. Pasó y se desplegó en dev como **0.2.0-dev.70**.
+- **Arreglo:** `TimedNotice` recibe un `TimeProvider` (sobrecarga; las páginas no cambian) y sus pruebas usan `FakeTimeProvider`, igual que `DebouncerTests` desde el 9 de diciembre. Detalle en `docs/technical/common/ui.md`. Suite: 1818/1818.
+
+### 94.2 Equipo de prueba en la base local
+
+Para recorrer los flujos de cada puesto antes de diseñar los perfiles. Solo en la base **local**, por SQL en una transacción; no es semilla ni código del repositorio. Todas las cuentas comparten una contraseña de desarrollo, que se le dio al usuario en la conversación y no se escribe aquí. Correos `nombre.apellido@aura-cabanas.test`.
+
+| Perfil de acceso | Personas | Permisos (ver · editar · crítico) | Área de metas |
+|---|---|---|---|
+| Recepción (ya existía) | Mariana López, Diego Ramírez, Sofía Hernández, Andrés Castillo | los que ya tenía | Recepción |
+| Limpieza (ya existía) | Guadalupe Martínez, Rosa Elena Pérez, Juana Gómez, Leticia Torres, María José Reyes | los que ya tenía (Equipaje; Unidades solo ver) | Operación |
+| **Cocina** (nuevo) | Fernando Aguilar, Brenda Salazar | Restaurante ver y editar | — |
+| **Meseros** (nuevo) | Luis Navarro, Valeria Domínguez, Jorge Medina, Paola Rangel | Restaurante ver y editar; Reservas solo ver | — |
+| **Gerencia** (nuevo) | Alejandro Fuentes | todo ver y editar; crítico en Reservas, Tarifas, Unidades, Pagos, Reportes, Eventos, Restaurante y Equipaje | Gerencia |
+
+Los meseros los eligió Claude: cuatro, uno por cada restaurante de la base local. Cocina y Meseros quedan sin área de metas hasta que exista el área Restaurante (fase 5).
+
+### 94.3 Pendientes
+
+1. Entrar con una cuenta de cada puesto y anotar qué ve y qué le falta. Con eso se arma la maqueta de perfiles en `feature/staff-profiles`.
+2. Siguen los del 93.3.
