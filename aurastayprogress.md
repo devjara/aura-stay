@@ -3,7 +3,7 @@
 **Última sesión:** 14 de diciembre de 2026, apartados 93 a 95 · integración del rediseño de Codex y PR #12 a `develop` (dev 0.2.0-dev.70), equipo de prueba en la base local para los perfiles, y correo por Resend con dominio propio opcional por propiedad en `feature/email-resend`. Antes, 12 de diciembre, apartados 91–92 · cierre de semana con Codex sin commit. Antes, 11 de diciembre, apartados 85 a 90 · análisis de la bitácora del 10, Guardaequipaje reconoce la pulsera de la estancia, decisiones de cobro y propina, maqueta de la fase 4 aprobada, su migración, sus servicios y sus pantallas. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
 **Último commit en develop:** el squash de la PR #12, rediseño visual de Codex (`4ce4c78`). Desplegado en dev como 0.2.0-dev.70. `main` es producción y no se toca.
 **Estado al cierre:** PR #7 a #12 fusionadas en `develop` y desplegadas en dev. El correo por Resend está en `feature/email-resend` (apartado 95), que lleva dentro el commit del 94 de `feature/staff-profiles`. A `uat` no se pasa nada: solo `develop`. Suite completa: **1870/1870 pruebas**. Pendientes en el 95.4, el 94.3, el 93.3, el 90.2 y el 85.5.
-**Dónde empezar:** apartado 95.3 (lo que falta en Resend para que salga correo de verdad) y 95.4; para perfiles, el 94. Antes, el 91.2 y el 90.2, `docs/technical/modules/table-service.md` y la maqueta en `docs/design/dashboard-views/` (Servicio, Cuentas y Propinas); para dev, el 84.3 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
+**Dónde empezar:** apartado 95.4; lo que falta en Resend para que salga correo de verdad está pendiente del usuario en `docs/setup/email-resend-checklist.md`; para perfiles, el 94. Antes, el 91.2 y el 90.2, `docs/technical/modules/table-service.md` y la maqueta en `docs/design/dashboard-views/` (Servicio, Cuentas y Propinas); para dev, el 84.3 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
 Pedidos, cortes de caja, conteo de insumos y metas del personal ya están en
@@ -9335,6 +9335,8 @@ Rama `feature/email-resend`, que sale de `feature/staff-profiles` y lleva su com
 - Documentación: `docs/technical/common/email.md` (nuevo), `authentication.md`, `users-and-roles.md`, `notifications.md`, `staydatabase.md` y `README.md`.
 
 ### 95.3 Lo que hace falta del usuario para que salga correo de verdad
+
+**Queda pendiente por decisión del usuario.** La lista completa, paso a paso, está en [`docs/setup/email-resend-checklist.md`](docs/setup/email-resend-checklist.md). En resumen:
 
 1. Crear la cuenta en Resend y elegir el dominio de AuraStay (por ejemplo `correo.aurastay.com`). Poner en su DNS los registros que da Resend, más un DMARC.
 2. Crear el webhook a `https://<panel de dev>/api/webhooks/resend` y guardar su secreto.
