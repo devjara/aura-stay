@@ -13,6 +13,7 @@
 @using AuraStay.Web.Features.Configuration.Appearance.Services
 @inject BrandingCache BrandCache
 @inject AuthService Auth
+@inject PasswordLinkService PasswordLinks
 @inject NavigationManager Nav
 
 <PageTitle>Iniciar sesión · AuraStay</PageTitle>
@@ -48,6 +49,14 @@
                     <div class="alert alert-warning auth-alert" role="status">
                         <i class="ri-time-line me-2"></i>
                         Tu sesión cerró por inactividad. Vuelve a ingresar para continuar.
+                    </div>
+                }
+
+                @if (PasswordReady && Problem is null)
+                {
+                    <div class="alert alert-success auth-alert" role="status">
+                        <i class="ri-checkbox-circle-line me-2"></i>
+                        Contraseña lista. Ya puedes ingresar con tu correo.
                     </div>
                 }
 
@@ -225,6 +234,11 @@
     [SupplyParameterFromQuery(Name = "expired")]
     private bool SessionExpired { get; set; }
 
+    [SupplyParameterFromQuery(Name = "contrasena")]
+    private string? PasswordState { get; set; }
+
+    private bool PasswordReady => PasswordState == "lista";
+
     [SupplyParameterFromQuery(Name = "modo")]
     private string? Mode { get; set; }
 
@@ -282,7 +296,7 @@
     private async Task RequestResetAsync()
     {
         if (AuthService.LooksLikeEmail(Recover.Email))
-            await Auth.RequestPasswordResetAsync(Recover.Email!, HttpContext.RequestAborted);
+            await PasswordLinks.SendResetAsync(Recover.Email!, HttpContext.RequestAborted);
 
         ResetRequested = true;
     }

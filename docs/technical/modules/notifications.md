@@ -270,3 +270,42 @@ Rechaza loopback, redes privadas (10/8, 172.16/12, 192.168/16), CGNAT (100.64/10
 En `|| (first & 0xFE) == 0xFC);`:
 
 fc00::/7, direcciones locales únicas
+
+### [`Features/Notifications/Email/Services/PropertyEmailService.cs`](../../../src/AuraStay.Web/Features/Notifications/Email/Services/PropertyEmailService.cs)
+
+Desde el 14 de diciembre de 2026. Solo backend: la pantalla para elegir el
+remitente y conectar el dominio propio está pendiente de maqueta. El cómo se
+envía está en [`Common/Email`](../common/email.md).
+
+#### `PropertyEmailService`
+
+**Permisos:** como `NotificationCenterService`, no los comprueba por dentro;
+los pondrá la página con `ModuleAccess.Notifications`. Conectar o quitar un
+dominio debería pedir el nivel crítico.
+
+Todas sus consultas llevan la propiedad explícita además del filtro global.
+Un SuperAdmin no tiene filtro, y sin el `PropertyId` en la consulta leería la
+fila de otra propiedad.
+
+#### `PropertyEmailService.ConnectDomainAsync()`
+
+Un dominio por propiedad, y un dominio no lo pueden usar dos propiedades
+(índice único filtrado en `CustomDomain`). Para cambiarlo hay que quitar el
+actual: así no queda un dominio huérfano en Resend.
+
+#### `PropertyEmailService.CheckDomainAsync()`
+
+Pide a Resend que vuelva a mirar el DNS (`/verify`) y luego lee el estado. Es
+el botón «Comprobar» de la futura pantalla. El DNS puede tardar horas en
+propagarse, así que `pending` durante un rato es lo normal.
+
+#### `PropertyEmailService.RemoveDomainAsync()`
+
+Si Resend falla al borrar, se quita igual de nuestro lado y queda un aviso en
+el log: lo importante es que la propiedad vuelva a firmar con el de AuraStay.
+
+#### `PropertyEmailService.MapStatus()`
+
+Resend tiene `not_started`, `pending`, `verified`, `failed` y
+`temporary_failure`. Todo lo que no es `verified` ni `failed` cuenta como
+pendiente.

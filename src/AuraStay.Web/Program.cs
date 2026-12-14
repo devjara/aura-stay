@@ -279,6 +279,28 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddHostedService<AuraStay.Web.Common.Images.ImageBackfillService>();
 
             builder.Services.TryAddSingleton(TimeProvider.System);
+
+            builder.Services.Configure<AuraStay.Web.Common.Email.EmailOptions>(
+                builder.Configuration.GetSection(AuraStay.Web.Common.Email.EmailOptions.Section));
+            builder.Services.AddHttpClient(AuraStay.Web.Common.Email.ResendClient.HttpClientName, c =>
+            {
+                c.BaseAddress = new Uri("https://api.resend.com/");
+                c.Timeout = TimeSpan.FromSeconds(15);
+            });
+            builder.Services.AddSingleton<AuraStay.Web.Common.Email.ResendClient>();
+            builder.Services.AddSingleton<AuraStay.Web.Common.Email.LogEmailTransport>();
+            builder.Services.AddSingleton<AuraStay.Web.Common.Email.IEmailDomainRegistry>(sp => sp.GetRequiredService<AuraStay.Web.Common.Email.ResendClient>());
+            builder.Services.AddSingleton<AuraStay.Web.Common.Email.IEmailTransport>(sp =>
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuraStay.Web.Common.Email.EmailOptions>>().Value.SendsForReal
+                    ? sp.GetRequiredService<AuraStay.Web.Common.Email.ResendClient>()
+                    : sp.GetRequiredService<AuraStay.Web.Common.Email.LogEmailTransport>());
+            builder.Services.AddScoped<AuraStay.Web.Common.Email.EmailOutbox>();
+            builder.Services.AddScoped<AuraStay.Web.Common.Email.EmailDispatcher>();
+            builder.Services.AddScoped<AuraStay.Web.Common.Email.EmailEventHandler>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Notifications.Email.Services.PropertyEmailService>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Auth.Services.PasswordLinkService>();
+            builder.Services.AddHostedService<AuraStay.Web.Common.Email.EmailDispatchService>();
+
             builder.Services.AddScoped<SupplyService>();
 
             builder.Services.AddScoped<SupplyCountStore>();
@@ -519,6 +541,28 @@ builder.Services.AddScoped<IcalSyncService>();
                     return Results.Text(calendar, "text/calendar; charset=utf-8");
                 })
                 .AllowAnonymous();
+
+            app.MapPost("/api/webhooks/resend", async (HttpContext http,
+                    Microsoft.Extensions.Options.IOptions<AuraStay.Web.Common.Email.EmailOptions> options,
+                    AuraStay.Web.Common.Email.EmailEventHandler handler, TimeProvider clock, CancellationToken ct) =>
+                {
+                    if (http.Request.ContentLength is > 262_144)
+                        return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+
+                    using var reader = new StreamReader(http.Request.Body);
+                    var body = await reader.ReadToEndAsync(ct);
+                    if (body.Length > 262_144)
+                        return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+
+                    var headers = http.Request.Headers;
+                    if (!AuraStay.Web.Common.Email.WebhookSignature.IsValid(options.Value.WebhookSecret,
+                            headers["svix-id"], headers["svix-timestamp"], headers["svix-signature"], body, clock.GetUtcNow()))
+                        return Results.Unauthorized();
+
+                    return await handler.ApplyAsync(body, ct) ? Results.Ok() : Results.BadRequest();
+                })
+                .AllowAnonymous()
+                .DisableAntiforgery();
 
             app.MapRazorComponents<App>()
                 .AddInteractiveServerRenderMode()

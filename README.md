@@ -29,7 +29,8 @@ de cada uno están en el [índice funcional por módulo](docs/modules/README.md)
 | Suite de pruebas | ✅ 1543 aprobadas, 0 fallos y 0 omitidas (6 de diciembre de 2026) |
 | Minimal APIs de las 4 pieles | ⬜ Pendiente |
 | Módulo CMS (Secciones, Multimedia) | ⬜ Sin pantalla operativa |
-| Notificaciones y campana | ✅ SQL, webhooks firmados e integración de chat/pedidos e iCal; correo sin emisor |
+| Notificaciones y campana | ✅ SQL, webhooks firmados e integración de chat/pedidos e iCal |
+| Correo (Resend) | 🟡 Bandeja, worker, avisos de entrega y dominio propio por propiedad; salen la invitación al personal y la recuperación de contraseña. Faltan la pantalla del remitente y los correos de reservas y notificaciones |
 
 ### Vistas principales y origen de sus datos
 

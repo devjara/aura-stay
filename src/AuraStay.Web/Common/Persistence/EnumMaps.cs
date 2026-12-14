@@ -314,6 +314,20 @@ public static class EnumMaps
         (Domain.NotifyStatus.Sent, "sent"),
         (Domain.NotifyStatus.Failed, "failed"));
 
+    public static readonly ValueConverter<EmailStatus, string> EmailStatus = For(
+        (Domain.EmailStatus.Queued, "queued"),
+        (Domain.EmailStatus.Sent, "sent"),
+        (Domain.EmailStatus.Delivered, "delivered"),
+        (Domain.EmailStatus.Bounced, "bounced"),
+        (Domain.EmailStatus.Complained, "complained"),
+        (Domain.EmailStatus.Failed, "failed"),
+        (Domain.EmailStatus.Suppressed, "suppressed"));
+
+    public static readonly ValueConverter<EmailDomainStatus, string> EmailDomainStatus = For(
+        (Domain.EmailDomainStatus.Pending, "pending"),
+        (Domain.EmailDomainStatus.Verified, "verified"),
+        (Domain.EmailDomainStatus.Failed, "failed"));
+
     /// <summary>
     /// Convertidor de ida y vuelta a partir de los pares declarados.
     /// </summary>

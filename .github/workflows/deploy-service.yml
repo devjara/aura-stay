@@ -34,10 +34,22 @@ on:
         type: string
         required: false
         default: ''
+      public-url:
+        type: string
+        required: false
+        default: ''
+      email-domain:
+        type: string
+        required: false
+        default: ''
     secrets:
       connection:
         required: false
       cloudinary:
+        required: false
+      resend-key:
+        required: false
+      resend-webhook-secret:
         required: false
 
 jobs:
@@ -51,6 +63,10 @@ jobs:
     env:
       TARGET_CONNECTION: ${{ secrets.connection }}
       CLOUDINARY_URL: ${{ secrets.cloudinary }}
+      RESEND_KEY: ${{ secrets.resend-key }}
+      RESEND_WEBHOOK_SECRET: ${{ secrets.resend-webhook-secret }}
+      PUBLIC_URL: ${{ inputs.public-url }}
+      EMAIL_DOMAIN: ${{ inputs.email-domain }}
       SERVICE_NAME: ${{ inputs.service-name }}
       INSTALL_PATH: ${{ inputs.install-path }}
       URLS: ${{ inputs.urls }}
@@ -137,8 +153,15 @@ jobs:
             "DataProtection__KeysPath=$keys"
             "Cloudinary__Url=$env:CLOUDINARY_URL"
             "Cloudinary__Folder=aurastay/$($env:ENVIRONMENT_NAME.ToLowerInvariant())"
+            "Email__ResendApiKey=$env:RESEND_KEY"
+            "Email__WebhookSecret=$env:RESEND_WEBHOOK_SECRET"
+            "Email__PlatformDomain=$env:EMAIL_DOMAIN"
+            "Email__PublicBaseUrl=$env:PUBLIC_URL"
           )
           if (-not $env:CLOUDINARY_URL) { Write-Warning "Sin secreto de Cloudinary: el servidor no podrá subir imágenes." }
+          if (-not $env:RESEND_KEY) { Write-Warning "Sin clave de Resend: los correos se escriben en el log y no salen." }
+          if (-not $env:EMAIL_DOMAIN) { Write-Warning "Sin dominio de correo de AuraStay: las propiedades sin dominio propio no pueden enviar." }
+          if (-not $env:PUBLIC_URL) { Write-Warning "Sin URL pública: los correos no pueden llevar enlaces al panel." }
           Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$env:SERVICE_NAME" -Name Environment -Type MultiString -Value $variables
           Start-Service -Name $env:SERVICE_NAME
           (Get-Service -Name $env:SERVICE_NAME).WaitForStatus('Running', [TimeSpan]::FromSeconds(60))

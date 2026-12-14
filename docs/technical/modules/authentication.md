@@ -246,10 +246,56 @@ El de Identity y no `http.SignOutAsync`: borra también las cookies
 auxiliares de acceso externo y de segundo factor, que es lo que
 hace falta el día que alguna de las dos se use.
 
-#### `AuthService.RequestPasswordResetAsync()`
+#### `AuthService.RequestPasswordResetAsync()` (retirado el 14 de diciembre de 2026)
 
+Solo escribía en el log: no había por dónde mandar el correo. Lo sustituye
+`PasswordLinkService.SendResetAsync()`, que sí lo manda.
 
-**Siempre responde lo mismo**, exista el correo o no: lo contrario sería el mismo oráculo de enumeración que el formulario de acceso evita con tanto cuidado.  Todavía **no envía nada**: no hay módulo de notificaciones, así que no hay por dónde mandar el correo. Queda registrado en el log y nada más. Es deliberado y no un olvido: fingir el envío dejaría al personal esperando un mensaje que no existe. Cuando exista, el token sale de `GeneratePasswordResetTokenAsync`, que ya está disponible porque los proveedores de token de Identity están registrados.
+### [`Features/Auth/Services/PasswordLinkService.cs`](../../../src/AuraStay.Web/Features/Auth/Services/PasswordLinkService.cs)
+
+#### `PasswordLinkService`
+
+Fuera de `AuthService` a propósito: `AuthService` lo usan también las
+herramientas de consola (`--set-password`, `--setup`), y no necesitan la
+bandeja de correo.
+
+El enlace lleva el token de restablecimiento de Identity
+(`GeneratePasswordResetTokenAsync`). Caduca a las 24 horas (el plazo por
+defecto de `DataProtectorTokenProvider`, que no se cambia) y **deja de servir
+en cuanto la contraseña cambia**, porque va atado al sello de seguridad. Por
+eso el mismo enlace no se puede usar dos veces.
+
+#### `PasswordLinkService.SendResetAsync()`
+
+**Siempre responde lo mismo**, exista el correo o no: lo contrario sería el
+mismo oráculo de enumeración que el formulario de acceso evita con tanto
+cuidado. Solo escribe al log si la cuenta no existe o está suspendida.
+
+**Freno:** si ya salió un correo de recuperación a esa cuenta en los últimos
+dos minutos (`ResetCooldown`), no manda otro. Sin eso, el formulario serviría
+para llenarle el buzón a alguien.
+
+Una cuenta sin propiedad (SuperAdmin) firma con la propiedad de la
+instalación (`BrandingCache.SingleActivePropertyAsync`). Si no hay ninguna, o
+falta `Email:PublicBaseUrl`, no se manda nada y queda un error en el log.
+
+#### `PasswordLinkService.CompleteAsync()`
+
+Un token inválido o caducado da el mismo mensaje que una cuenta inexistente
+o suspendida: «el enlace ya se usó o caducó». Los errores de la política de
+contraseña sí se enseñan tal cual, porque los necesita para elegir otra.
+
+### [`Features/Auth/SetPassword.razor`](../../../src/AuraStay.Web/Features/Auth/SetPassword.razor)
+
+`/account/set-password?uid=…&token=…`. Anónima y en renderizado estático,
+como `Login`: la abre alguien que todavía no tiene sesión. Está en las listas
+cerradas de `RouteAuthorizationTests` y `StaffAccessRulesTests`.
+
+El token viaja en la URL. No se filtra a recursos externos (la portada de
+Cloudinary) porque toda la aplicación manda `Referrer-Policy: no-referrer`.
+
+Al terminar redirige a `/login?contrasena=lista`, que enseña «Contraseña
+lista».
 
 #### `AuthService.SetPasswordAsync()`
 

@@ -517,3 +517,95 @@ public sealed class WebhookDeliveryConfiguration : IEntityTypeConfiguration<Webh
             .OnDelete(DeleteBehavior.SetNull);
     }
 }
+
+public sealed class EmailMessageConfiguration : IEntityTypeConfiguration<EmailMessage>
+{
+    public void Configure(EntityTypeBuilder<EmailMessage> b)
+    {
+        b.ToTable("EmailMessages", "notify", t =>
+            t.HasCheckConstraint("CK_EmailMessages_Attempts", "[Attempts] >= 0"));
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.Kind).HasMaxLength(60).IsRequired();
+        b.Property(x => x.ToAddress).HasMaxLength(254).IsRequired();
+        b.Property(x => x.ToName).HasMaxLength(150);
+        b.Property(x => x.FromAddress).HasMaxLength(320).IsRequired();
+        b.Property(x => x.ReplyTo).HasMaxLength(254);
+        b.Property(x => x.Subject).HasMaxLength(200).IsRequired();
+        b.Property(x => x.HtmlBody).HasColumnType("nvarchar(max)").IsRequired();
+        b.Property(x => x.TextBody).HasColumnType("nvarchar(max)").IsRequired();
+        b.Property(x => x.Status).HasConversion(EnumMaps.EmailStatus).HasMaxLength(20).IsRequired();
+        b.Property(x => x.ProviderMessageId).HasMaxLength(100);
+        b.Property(x => x.LastError).HasMaxLength(500);
+        b.Property(x => x.NextAttemptAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
+        b.Property(x => x.SentAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.DeliveredAtUtc).HasColumnType("datetime2(3)");
+
+        b.HasIndex(x => x.NextAttemptAtUtc)
+            .HasFilter("[Status] = N'queued'")
+            .HasDatabaseName("IX_EmailMessages_Due");
+
+        b.HasIndex(x => x.ProviderMessageId)
+            .IsUnique()
+            .HasFilter("[ProviderMessageId] IS NOT NULL");
+
+        b.HasIndex(x => new { x.PropertyId, x.CreatedAtUtc });
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class EmailSuppressionConfiguration : IEntityTypeConfiguration<EmailSuppression>
+{
+    public void Configure(EntityTypeBuilder<EmailSuppression> b)
+    {
+        b.ToTable("EmailSuppressions", "notify");
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+
+        b.Property(x => x.Address).HasMaxLength(254).IsRequired();
+        b.Property(x => x.Reason).HasMaxLength(20).IsRequired();
+        b.Property(x => x.ProviderMessageId).HasMaxLength(100);
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
+
+        b.HasIndex(x => x.Address).IsUnique();
+    }
+}
+
+public sealed class PropertyEmailSettingsConfiguration : IEntityTypeConfiguration<PropertyEmailSettings>
+{
+    public void Configure(EntityTypeBuilder<PropertyEmailSettings> b)
+    {
+        b.ToTable("PropertyEmailSettings", "notify");
+
+        b.HasKey(x => x.PropertyId);
+        b.Property(x => x.PropertyId).ValueGeneratedNever();
+
+        b.Property(x => x.SenderName).HasMaxLength(100);
+        b.Property(x => x.ReplyTo).HasMaxLength(254);
+        b.Property(x => x.CustomDomain).HasMaxLength(253);
+        b.Property(x => x.CustomLocalPart).HasMaxLength(64).IsRequired();
+        b.Property(x => x.ProviderDomainId).HasMaxLength(100);
+        b.Property(x => x.DomainStatus).HasConversion(EnumMaps.EmailDomainStatus).HasMaxLength(20);
+        b.Property(x => x.DnsRecordsJson).HasColumnType("nvarchar(max)");
+        b.Property(x => x.DomainCheckedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.DomainVerifiedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
+
+        b.HasIndex(x => x.CustomDomain)
+            .IsUnique()
+            .HasFilter("[CustomDomain] IS NOT NULL");
+
+        b.HasOne<Property>()
+            .WithOne()
+            .HasForeignKey<PropertyEmailSettings>(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

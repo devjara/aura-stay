@@ -917,6 +917,57 @@ tiene `PropertyId` y filtra por el de su endpoint.
 **Índice** (`PropertyId`, `CreatedAtUtc`): el historial se lee de lo más reciente
 hacia atrás, y los indicadores cuentan las últimas 24 horas.
 
+### `notify.EmailMessages`
+La bandeja de salida del correo (migración `EmailDelivery`, 14 de diciembre de 2026). Cada correo se guarda ya redactado y con su remitente; un worker lo entrega por Resend. Detalle en [`docs/technical/common/email.md`](docs/technical/common/email.md).
+
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | También la clave de idempotencia en Resend |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`) | |
+| `Kind` | `string(60)` | NOT NULL | `staff.invitation`, `auth.password_reset` |
+| `ToAddress` / `ToName` | `string(254)` / `string(150)?` | | La dirección, en minúsculas |
+| `FromAddress` | `string(320)` | NOT NULL | El remitente con el que salió, tal cual |
+| `ReplyTo` | `string(254)?` | NULL | |
+| `Subject` | `string(200)` | NOT NULL | |
+| `HtmlBody` / `TextBody` | `nvarchar(max)` | NOT NULL | |
+| `Status` | `string(20)` | NOT NULL | `queued`, `sent`, `delivered`, `bounced`, `complained`, `failed`, `suppressed` |
+| `ProviderMessageId` | `string(100)?` | único filtrado (`IS NOT NULL`) | El id de Resend; con él casan sus avisos |
+| `Attempts` | `int` | `CHECK >= 0` | |
+| `NextAttemptAtUtc` | `DateTime` | `DATETIME2(3)` | Cuándo le toca al worker |
+| `LastError` | `string(500)?` | NULL | |
+| `RelatedEntityId` | `Guid?` | NULL | Usuario, reserva o notificación que lo originó |
+| `CreatedAtUtc` / `SentAtUtc` / `DeliveredAtUtc` | `DateTime` / `DateTime?` | `DATETIME2(3)` | |
+
+**Índices:** `IX_EmailMessages_Due` sobre `NextAttemptAtUtc`, filtrado a `Status = 'queued'` (lo que lee el worker cada 15 s), y (`PropertyId`, `CreatedAtUtc`) para el historial.
+
+### `notify.EmailSuppressions`
+Direcciones a las que ya no se escribe: rebotaron de forma definitiva o marcaron un correo como spam. **Sin `PropertyId`**: un buzón que no existe no existe para ninguna propiedad, y seguir escribiéndole le resta reputación a todas.
+
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `Id` | `Guid` | **PK** | |
+| `Address` | `string(254)` | **único** | En minúsculas |
+| `Reason` | `string(20)` | NOT NULL | `bounced` o `complained` |
+| `ProviderMessageId` | `string(100)?` | NULL | El correo que lo provocó |
+| `CreatedAtUtc` | `DateTime` | `DATETIME2(3)` | |
+
+### `notify.PropertyEmailSettings`
+Cómo firma sus correos una propiedad. Sin fila, o sin dominio verificado, firma con el de AuraStay.
+
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `PropertyId` | `Guid` | **PK**, **FK** → `core.Properties` (`Cascade`) | Una fila por propiedad |
+| `SenderName` | `string(100)?` | NULL | El nombre visible; `NULL` = el de la propiedad |
+| `ReplyTo` | `string(254)?` | NULL | A dónde llegan las respuestas |
+| `CustomDomain` | `string(253)?` | único filtrado (`IS NOT NULL`) | En minúsculas y ASCII; un dominio no lo comparten dos propiedades |
+| `CustomLocalPart` | `string(64)` | NOT NULL, `reservas` | Lo de antes de la arroba con el dominio propio |
+| `ProviderDomainId` | `string(100)?` | NULL | El id del dominio en Resend |
+| `DomainStatus` | `string(20)?` | NULL | `pending`, `verified` o `failed`. Solo `verified` firma con él |
+| `DnsRecordsJson` | `nvarchar(max)?` | NULL | Los registros que pide Resend, para enseñarlos tal cual |
+| `DomainCheckedAtUtc` / `DomainVerifiedAtUtc` / `UpdatedAtUtc` | `DateTime?` / `DateTime?` / `DateTime` | `DATETIME2(3)` | |
+
+`Cascade` y no `Restrict` porque son ajustes de la propiedad y no historial: no hay nada que conservar sin ella.
+
 ---
 
 ## 7. Mapa de Relaciones y Reglas de Eliminación (`DeleteBehavior`)

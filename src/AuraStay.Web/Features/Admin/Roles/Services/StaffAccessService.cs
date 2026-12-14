@@ -18,6 +18,7 @@ public sealed class StaffAccessService(
     SessionUser session,
     PrincipalAccessor principal,
     AccessGrantCache grants,
+    AuraStay.Web.Features.Auth.Services.PasswordLinkService passwordLinks,
     ILogger<StaffAccessService> log)
 {
     public const string AuditModule = "Usuarios";
@@ -141,6 +142,9 @@ public sealed class StaffAccessService(
             Check(await users.CreateAsync(user, password));
 
             await AuditAsync($"Dio de alta a {user.FullName} con el perfil {role.Name} y contraseña temporal", ct);
+
+            if (request.SendInvitation && await passwordLinks.SendInvitationAsync(user, role.Name, ct))
+                await AuditAsync($"Envió por correo la invitación a {user.FullName}", ct);
         }
         else
         {
