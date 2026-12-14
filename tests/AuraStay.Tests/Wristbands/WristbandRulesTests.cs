@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
 using Xunit;
 
 namespace AuraStay.Tests.Wristbands;
@@ -50,8 +51,8 @@ public sealed class WristbandRulesTests
     }
 
     /// <summary>
-    /// Con pulseras en el inventario, cada puerta dice cuántas lleva de
-    /// cuántas personas; sin inventario sigue diciendo cuántas personas son.
+    /// Con pulseras en el inventario, la ficha de la puerta dice cuántas lleva
+    /// de cuántas personas; sin inventario solo dice cuántas personas son.
     /// </summary>
     [Fact]
     public async Task Doors_show_worn_of_people_only_when_the_property_uses_wristbands()
@@ -63,10 +64,9 @@ public sealed class WristbandRulesTests
         var with = await RenderAsync<DashboardDoors>(new() { ["Doors"] = new DashboardDoorMap(Today, [unit], UsesWristbands: true) });
         var without = await RenderAsync<DashboardDoors>(new() { ["Doors"] = new DashboardDoorMap(Today, [unit]) });
 
-        Assert.Contains("2/3", with);
         Assert.Contains("2 de 3 puestas", with);
-        Assert.DoesNotContain("2/3", without);
-        Assert.Contains("3 pers.", without);
+        Assert.DoesNotContain("puestas", without);
+        Assert.Contains("3 personas", without);
     }
 
     /// <summary>La tarjeta de accesos cuenta las libres y las puestas, o avisa que no hay inventario.</summary>
@@ -83,12 +83,20 @@ public sealed class WristbandRulesTests
 
     private static async Task<string> RenderAsync<T>(Dictionary<string, object?> parameters) where T : IComponent
     {
-        await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
+        await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime, NoBrowserJs>().BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
             var root = await renderer.RenderComponentAsync<T>(ParameterView.FromDictionary(parameters));
             return WebUtility.HtmlDecode(root.ToHtmlString());
         });
+    }
+
+    private sealed class NoBrowserJs : IJSRuntime
+    {
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) =>
+            ValueTask.FromException<TValue>(new InvalidOperationException("El render estático no ejecuta JavaScript."));
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+            InvokeAsync<TValue>(identifier, args);
     }
 }

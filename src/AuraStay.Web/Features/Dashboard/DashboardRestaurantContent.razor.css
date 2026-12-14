@@ -1,0 +1,9 @@
+.restaurant-view { display: flex; flex-direction: column; gap: 1.5rem; }
+.restaurant-support { border: 1px solid var(--default-border); border-radius: 1rem; background: var(--custom-white); }
+.restaurant-support > summary { display: flex; align-items: center; gap: .75rem; min-height: 3.5rem; padding: 1rem 1.25rem; font-size: .875rem; font-weight: 600; color: var(--default-text-color); cursor: pointer; list-style: none; }
+.restaurant-support > summary::-webkit-details-marker { display: none; }
+.restaurant-support > summary > .ti:first-child { color: var(--primary-color); font-size: 1.125rem; }
+.restaurant-support > summary > .ti:last-child { margin-inline-start: auto; color: var(--text-muted); }
+.restaurant-support[open] > summary > .ti:last-child { transform: rotate(180deg); }
+.restaurant-support > summary:focus-visible { outline: 3px solid var(--primary-color) !important; outline-offset: 3px; border-radius: 1rem; }
+.restaurant-support-content { display: flex; flex-direction: column; gap: 1.5rem; padding: 0 1rem 1rem; }

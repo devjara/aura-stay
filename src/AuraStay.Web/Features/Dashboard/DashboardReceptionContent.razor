@@ -1,10 +1,5 @@
 <DashboardDoors Doors="Reception.Doors" />
 
-<div class="dash-grid dash-grid-main">
-    <DashboardKpiRings Title="Indicadores de Recepción" HeadingId="dashboard-reception-kpi-title" Kpis="Reception.Kpis" />
-    <DashboardAccessCard Access="Reception.Access" />
-</div>
-
 @if (Snapshot.FrontDesk is { } desk)
 {
     <div class="dash-grid @(Snapshot.Week is null ? "dash-grid-1" : "dash-grid-main")">
@@ -17,6 +12,11 @@
         }
     </div>
 }
+
+<div class="dash-grid dash-grid-main">
+    <DashboardKpiRings Title="Indicadores de Recepción" HeadingId="dashboard-reception-kpi-title" Kpis="Reception.Kpis" />
+    <DashboardAccessCard Access="Reception.Access" />
+</div>
 
 @if (Snapshot.Sales is not null || Snapshot.Collections is { Aging: not null })
 {

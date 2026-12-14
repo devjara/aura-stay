@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Dashboard;
 using AuraStay.Web.Features.Dashboard.Models;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
 using Xunit;
 
 namespace AuraStay.Tests.Dashboard;
@@ -172,7 +174,7 @@ public sealed class RestaurantViewTests
         Assert.Contains("Sin gluten", html);
         Assert.Contains("Hospedado · Cabaña 7", html);
         Assert.Contains("/hospitality/bookings?buscar=AUR-1234", html);
-        Assert.Contains("Paz · 2", html);
+        Assert.Contains("Diego Paz", html);
         Assert.Contains("Todavía no pide", html);
     }
 
@@ -197,12 +199,174 @@ public sealed class RestaurantViewTests
 
         var html = await RenderAsync<DashboardTableDetail>(new() { ["Table"] = detail, ["Order"] = order });
 
-        Assert.Contains("Arrachera (servido)", html);
-        Assert.Contains("Tacos de camarón (en cocina)", html);
+        Assert.Contains("Arrachera", html);
+        Assert.Contains("Servido", html);
+        Assert.Contains("Tacos de camarón", html);
+        Assert.Contains("En cocina", html);
         Assert.Contains("Consumo $670", html);
         Assert.Contains("choca con una alergia", html);
         Assert.Contains($"/restaurant/checks/{table.Id}", html);
         Assert.DoesNotContain("Todavía no pide", html);
+    }
+
+    [Theory]
+    [InlineData(2, "round")]
+    [InlineData(4, "square")]
+    [InlineData(12, "long")]
+    public async Task The_detail_uses_the_table_family_and_keeps_the_real_guest_count(int party, string shape)
+    {
+        var table = Table(Lunch, party, TableStatus.Pending, guest: "Camila Gallardo");
+        var detail = new DashboardTableToday(table, "Brasa & Mar", null, [new("Camila Gallardo", StayPersonRole.Holder)], [table]);
+        var html = await RenderAsync<DashboardTableDetail>(new() { ["Table"] = detail });
+        Assert.Contains($"/assets/images/restaurant/table-{shape}.webp", html);
+        Assert.Contains($"{party} personas", html);
+        Assert.Contains("La mesa aún no llega.", html);
+        Assert.Contains($"/restaurant/service?mesa={table.Id}", html);
+        Assert.DoesNotContain("<svg", html);
+        Assert.DoesNotContain("Ver la cuenta", html);
+    }
+
+    [Fact]
+    public async Task The_detail_never_shows_an_order_from_another_reservation()
+    {
+        var table = Table(Lunch, 2, TableStatus.Pending);
+        var detail = new DashboardTableToday(table, "Brasa & Mar", null, [], [table]);
+        var now = DateTime.UtcNow;
+        var order = new TableView(Guid.NewGuid(), Place, "Brasa & Mar", Lunch, null, "Otra mesa", 2, TableStatus.Seated, null,
+            new Dictionary<int, IReadOnlyList<DietFlag>>(), [new(Guid.NewGuid(), 1, null, "Pedido ajeno", 410m, 1, TableLineState.Pending, null, null, [], now, null, null)], []);
+        var html = await RenderAsync<DashboardTableDetail>(new() { ["Table"] = detail, ["Order"] = order });
+        Assert.DoesNotContain("Pedido ajeno", html);
+        Assert.DoesNotContain("Consumo", html);
+        Assert.Contains("Todavía no pide", html);
+    }
+
+    [Fact]
+    public async Task Cancelled_lines_do_not_show_in_the_order_or_raise_allergy_warnings()
+    {
+        var table = Table(Lunch, 2, TableStatus.Seated);
+        var detail = new DashboardTableToday(table, "Brasa & Mar", null, [], [table]);
+        var now = DateTime.UtcNow;
+        var order = new TableView(table.Id, Place, "Brasa & Mar", Lunch, null, table.Guest, 2, TableStatus.Seated, null,
+            new Dictionary<int, IReadOnlyList<DietFlag>>(), [new(Guid.NewGuid(), 1, null, "Agua", 60m, 2, TableLineState.Served, "Sin hielo", null, [], now, now, now), new(Guid.NewGuid(), 2, null, "Pulpo cancelado", 620m, 1, TableLineState.Cancelled, null, null, [DietFlag.Shellfish], now, null, null)], []);
+        var html = await RenderAsync<DashboardTableDetail>(new() { ["Table"] = detail, ["Order"] = order });
+        Assert.Contains("2 × Agua", html);
+        Assert.Contains("Sin hielo", html);
+        Assert.Contains("Consumo $120", html);
+        Assert.DoesNotContain("Pulpo cancelado", html);
+        Assert.DoesNotContain("choca con una alergia", html);
+        Assert.Contains("La mesa ya está sentada.", html);
+    }
+
+    /// <summary>La paginación mantiene la selección visible y se reinicia al buscar, cambiar tamaño o reducir los datos.</summary>
+    [Fact]
+    public async Task The_directory_pages_large_turns_and_keeps_the_detail_inside_the_results()
+    {
+        var tables = Enumerable.Range(1, 19).Select(i => Table(Lunch, 2, TableStatus.Confirmed, guest: $"Comensal {i:00}")).ToArray();
+        await WithFloorAsync(Floor(tables), async (component, html) =>
+        {
+            Assert.Contains("1–8 de 19", html());
+            Assert.DoesNotContain("Comensal 09", html());
+            await component.ActAsync("GoTo", 3);
+            Assert.Contains("17–19 de 19", html());
+            Assert.DoesNotContain("Comensal 01", html());
+            await component.ActAsync("Search", "Comensal 02");
+            Assert.Contains("1–1 de 1", html());
+            Assert.Contains($"/inicio/mesa/{tables[1].Id}", html());
+            Assert.DoesNotContain($"/inicio/mesa/{tables[16].Id}", html());
+            await component.ActAsync("ClearFilters");
+            await component.ActAsync("ResizePage", new ChangeEventArgs { Value = "16" });
+            Assert.Contains("1–16 de 19", html());
+            await component.ActAsync("GoTo", 2);
+            await component.ReplaceAsync(Floor(tables[..2]));
+            Assert.Contains("1–2 de 2", html());
+            Assert.DoesNotContain("Comensal 17", html());
+        });
+    }
+
+    /// <summary>Nombre, unidad y notas se buscan sin acentos; un vacío nunca conserva una mesa anterior.</summary>
+    [Fact]
+    public async Task Searching_and_status_filters_preserve_diet_notes_without_a_stale_selection()
+    {
+        var guest = Table(Lunch, 4, TableStatus.Seated, guest: "Lucía Méndez", unit: "Cabaña Azul", diet: "Alergia a mariscos");
+        var waiting = Table(Lunch, 2, TableStatus.Pending, guest: "Camila Gallardo");
+        var absent = Table(Lunch, 2, TableStatus.NoShow, guest: "Diego Paz");
+        await WithFloorAsync(Floor(guest, waiting, absent), async (component, html) =>
+        {
+            Assert.Contains("6 de 40 cubiertos", html());
+            await component.ActAsync("Search", "lucia");
+            Assert.Contains("1–1 de 1", html());
+            Assert.Contains("Lucía Méndez", html());
+            await component.ActAsync("Filter", TableStatus.Pending);
+            Assert.Contains("No encontramos reservas", html());
+            Assert.DoesNotContain($"/inicio/mesa/{guest.Id}", html());
+            await component.ActAsync("ClearFilters");
+            await component.ActAsync("Search", "azul");
+            Assert.Contains("1–1 de 1", html());
+            await component.ActAsync("Search", "MARISCOS");
+            Assert.Contains("Alergia a mariscos", html());
+            Assert.Contains("Comparte esta nota con cocina", html());
+            await component.ActAsync("ClearFilters");
+            await component.ActAsync("Filter", TableStatus.NoShow);
+            Assert.Contains("Diego Paz", html());
+            Assert.DoesNotContain("Lucía Méndez", html());
+            Assert.Contains("6 de 40 cubiertos", html());
+        });
+    }
+
+    /// <summary>Turno y restaurante reinician los filtros sin mezclar comensales de otro salón.</summary>
+    [Fact]
+    public async Task Switching_restaurants_and_turns_clears_filters_and_handles_an_empty_venue()
+    {
+        var early = Table(Lunch, 2, TableStatus.Pending, guest: "Lucía Méndez");
+        var late = Table(Dinner, 4, TableStatus.Confirmed, guest: "Sara Molina");
+        var empty = Guid.NewGuid();
+        var floor = Floor(early, late);
+        floor = floor with { Restaurants = [.. floor.Restaurants, new(empty, "Restaurante vacío", 30, [])] };
+        await WithFloorAsync(floor, async (component, html) =>
+        {
+            await component.ActAsync("PickTurn", Dinner);
+            await component.ActAsync("Search", "Sara");
+            await component.ActAsync("Filter", TableStatus.Confirmed);
+            Assert.Contains("Sara Molina", html());
+            await component.ActAsync("PickTurn", Lunch);
+            Assert.Contains("Lucía Méndez", html());
+            Assert.DoesNotContain("Sara Molina", html());
+            await component.ActAsync("PickRestaurant", empty);
+            Assert.Contains("Hoy no hay mesas reservadas en Restaurante vacío", html());
+            Assert.DoesNotContain("Lucía Méndez", html());
+            Assert.Contains($"/restaurant/service?restaurante={empty}", html());
+            await component.ReplaceAsync(new(Today, [], [], []));
+            Assert.Contains("Aún no hay restaurantes", html());
+            Assert.DoesNotContain($"restaurante={empty}", html());
+        });
+    }
+
+    private sealed class InteractiveFloor : DashboardFloor
+    {
+        public static InteractiveFloor Current { get; private set; } = null!;
+        protected override void OnInitialized() => Current = this;
+        public Task ActAsync(string method, params object?[] arguments) => InvokeAsync(() =>
+        {
+            typeof(DashboardFloor).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(this, arguments);
+            StateHasChanged();
+        });
+        public Task ReplaceAsync(RestaurantFloor floor) => InvokeAsync(() =>
+        {
+            Floor = floor;
+            base.OnParametersSet();
+            StateHasChanged();
+        });
+    }
+
+    private static async Task WithFloorAsync(RestaurantFloor floor, Func<InteractiveFloor, Func<string>, Task> check)
+    {
+        await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime, NoBrowserJs>().BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<InteractiveFloor>(ParameterView.FromDictionary(new Dictionary<string, object?> { ["Floor"] = floor }));
+            await check(InteractiveFloor.Current, () => WebUtility.HtmlDecode(root.ToHtmlString()));
+        });
     }
 
     private static RestaurantFloor Floor(params FloorTable[] tables) =>
@@ -214,9 +378,15 @@ public sealed class RestaurantViewTests
     private static FloorTable Table(TimeOnly time, int party, TableStatus status, string guest = "Mesa de prueba", string? unit = null, string? diet = null) =>
         new(Guid.NewGuid(), Place, time, guest, party, status, unit is null ? null : Guid.NewGuid(), unit, diet);
 
+    private sealed class NoBrowserJs : IJSRuntime
+    {
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => ValueTask.FromResult(default(TValue)!);
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => ValueTask.FromResult(default(TValue)!);
+    }
+
     private static async Task<string> RenderAsync<T>(Dictionary<string, object?> parameters) where T : IComponent
     {
-        await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
+        await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime, NoBrowserJs>().BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {

@@ -1365,6 +1365,7 @@ html:has(.app-dialog[open]) { overflow: hidden; }
 .availability-calendar .app-date-picker input { min-width: 0; }
 .flatpickr-calendar.aurastay-date-popup { background: var(--custom-white); color: var(--default-text-color); border: 1px solid var(--default-border); max-width: calc(100vw - 16px); box-shadow: 0 8px 28px rgba(0,0,0,.12); }
 .flatpickr-calendar.aurastay-date-popup.open { animation: none; }
+.aurastay-date-popup.aurastay-date-single-day .flatpickr-day.flatpickr-disabled { opacity: .35; cursor: default; pointer-events: none; }
 .aurastay-date-popup .numInputWrapper > .arrowUp, .aurastay-date-popup .numInputWrapper > .arrowDown { display: none; }
 .aurastay-date-popup .flatpickr-monthSelect-month { color: var(--default-text-color); }
 .aurastay-date-popup .flatpickr-monthSelect-month.selected { background: var(--primary-color); color: white; border-color: var(--primary-color); }
