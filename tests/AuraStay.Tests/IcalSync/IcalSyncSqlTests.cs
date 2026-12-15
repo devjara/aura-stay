@@ -226,7 +226,7 @@ public sealed class IcalSyncSqlTests(SqlTestDatabase database)
             var center = new NotificationCenterService(db, new Factory(database), new FixedProperty(),
                 new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(),
                 new WebhookSender(new Clients(new HttpClient(new FakeOta())), NullLogger<WebhookSender>.Instance),
-                NullLogger<NotificationCenterService>.Instance);
+                NullLogger<NotificationCenterService>.Instance, StaffMailFixture.Mailer(database, db), StaffMailFixture.Session());
 
             var alerts = new IcalAlerts(center, NullLogger<IcalAlerts>.Instance);
             var sync = Sync(new FakeOta { Status = HttpStatusCode.NotFound }, alerts);
@@ -239,6 +239,18 @@ public sealed class IcalSyncSqlTests(SqlTestDatabase database)
         Assert.Equal(IcalAlerts.ErrorEvent, alert.EventType);
         Assert.Equal(SeedIds.Property, alert.PropertyId);
         Assert.StartsWith("No se pudo sincronizar Otra", alert.Title);
+
+        var mails = await check.Notifications
+            .Where(n => n.RelatedEntityId == feedId && n.Channel == D.NotifyChannel.Email)
+            .ToListAsync();
+        Assert.NotEmpty(mails);
+        Assert.All(mails, n => Assert.Equal(D.NotifyStatus.Sent, n.Status));
+
+        var queued = await check.EmailMessages.IgnoreQueryFilters()
+            .Where(m => m.RelatedEntityId == feedId && m.Kind == StaffAlertMailer.Kind)
+            .Select(m => m.ToAddress)
+            .ToListAsync();
+        Assert.Equal(mails.Select(n => n.Recipient).Order(), queued.Order());
     }
 
     /// <summary>Apunta qué avisos se pidieron, en orden.</summary>

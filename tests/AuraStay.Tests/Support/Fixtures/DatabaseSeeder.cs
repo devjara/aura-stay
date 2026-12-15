@@ -2121,7 +2121,7 @@ public static class DatabaseSeeder
                 Channel = NotifyChannel.InApp,
                 Status = NotifyStatus.Sent,
                 EventType = alert.EventKey,
-                Recipient = NotificationCenterService.StaffRecipient,
+                Recipient = NotificationCenterService.PanelRecipient,
                 Title = alert.Title,
                 MessageBody = message,
                 ReferenceCode = code,

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Notifications.Center.Models;
 using AuraStay.Web.Features.Services.GuestCare.Chat;
 using Microsoft.AspNetCore.DataProtection;
@@ -18,10 +19,12 @@ public sealed class NotificationCenterService(
     ITenantContext tenant,
     IDataProtectionProvider protection,
     WebhookSender sender,
-    ILogger<NotificationCenterService> log)
+    ILogger<NotificationCenterService> log,
+    StaffAlertMailer mailer,
+    SessionUser session)
 {
-    /// <summary>A quién va el correo de un evento. No hay lista de destinatarios todavía.</summary>
-    public const string StaffRecipient = "rol: staff";
+    /// <summary>El destinatario de los avisos de la campana: todo el equipo que ve el panel.</summary>
+    public const string PanelRecipient = "panel";
 
     private readonly IDataProtector _secrets = protection.CreateProtector(SecretPurpose);
 
@@ -251,12 +254,28 @@ public sealed class NotificationCenterService(
     private async Task<int> PublishAsync(Guid propertyId, EventRuleRow rule, string title, string message, string? code, Guid? relatedId, string payload, bool isTest, CancellationToken ct)
     {
         if (rule.Panel)
-            db.Notifications.Add(NewNotification(propertyId, NotifyChannel.InApp, NotifyStatus.Sent, rule.Key, title, message, code, relatedId));
+            db.Notifications.Add(NewNotification(propertyId, NotifyChannel.InApp, NotifyStatus.Sent, rule.Key, title, message, code, relatedId, PanelRecipient));
 
-        if (rule.Email)
-            db.Notifications.Add(NewNotification(propertyId, NotifyChannel.Email, NotifyStatus.Pending, rule.Key, title, message, code, relatedId));
+        var recipients = !rule.Email ? []
+            : isTest ? await mailer.TesterAsync(propertyId, session.Id, ct)
+            : await mailer.RecipientsAsync(propertyId, rule.Key, ct);
+
+        if (rule.Email && recipients.Count == 0)
+        {
+            db.Notifications.Add(NewNotification(propertyId, NotifyChannel.Email, NotifyStatus.Failed, rule.Key, title, message, code, relatedId,
+                $"perfil: {StaffEmailRules.ModuleName(StaffEmailRules.ModuleOf(rule.Key))}",
+                isTest ? "Tu cuenta no tiene correo: la prueba no tiene a quién llegar." : StaffEmailRules.NoRecipientsMessage));
+        }
+
+        foreach (var person in recipients)
+        {
+            db.Notifications.Add(NewNotification(propertyId, NotifyChannel.Email, NotifyStatus.Sent, rule.Key, title, message, code, relatedId,
+                person.Email.Length <= 200 ? person.Email : person.Email[..200]));
+        }
 
         await db.SaveChangesAsync(ct);
+
+        await mailer.SendAsync(propertyId, recipients, rule.Key, title, message, code, rule.Destination, relatedId, ct);
 
         if (!rule.Webhook)
             return 0;
@@ -436,20 +455,21 @@ public sealed class NotificationCenterService(
         return response;
     }
 
-    private static E.Notification NewNotification(Guid propertyId, NotifyChannel channel, NotifyStatus status, string key, string title, string message, string? code, Guid? relatedId) => new()
+    private static E.Notification NewNotification(Guid propertyId, NotifyChannel channel, NotifyStatus status, string key,
+        string title, string message, string? code, Guid? relatedId, string recipient, string? error = null) => new()
     {
         Id = Guid.CreateVersion7(),
         PropertyId = propertyId,
         Channel = channel,
         Status = status,
         EventType = key,
-        Recipient = StaffRecipient,
+        Recipient = recipient,
         Title = title,
         MessageBody = message,
         ReferenceCode = code,
         RelatedEntityId = relatedId,
         CreatedAtUtc = DateTime.UtcNow,
-        ErrorMessage = channel == NotifyChannel.Email ? "Sin emisor de correo configurado todavía." : null
+        ErrorMessage = error
     };
 
     /// <summary>

@@ -62,8 +62,25 @@ public static class EmailTemplates
         action: ("Elegir contraseña nueva", link),
         note: $"El enlace sirve una sola vez y caduca en {Hours(LinkLifetime)} horas. Si no lo pediste, ignora este correo: tu contraseña sigue igual.");
 
+    /// <summary>
+    /// Un aviso del panel por correo para quien, por su perfil, ve el módulo del tema. Sin enlace si la instalación no tiene dirección pública.
+    /// </summary>
+    public static EmailContent StaffAlert(EmailBrand brand, string personName, string title, string message, string? code,
+        string? link, string module) => Build(
+        brand,
+        subject: string.IsNullOrWhiteSpace(code) ? $"{title} · {brand.PropertyName}" : $"{title} · {code}",
+        preheader: message,
+        heading: title,
+        paragraphs:
+        [
+            $"{Greeting(personName)}.",
+            message
+        ],
+        action: link is null ? null : ("Abrir en el panel", link),
+        note: $"Te llega porque tu perfil ve {module}. Los avisos por correo se encienden o apagan por evento en Notificaciones.");
+
     private static EmailContent Build(EmailBrand brand, string subject, string preheader, string heading,
-        IReadOnlyList<string> paragraphs, (string Label, string Url) action, string note)
+        IReadOnlyList<string> paragraphs, (string Label, string Url)? action, string note)
     {
         var e = (string s) => Html.Encode(s);
         var color = brand.SafeColor;
@@ -88,11 +105,14 @@ public static class EmailTemplates
         foreach (var p in paragraphs)
             html.Append("<p style=\"margin:0 0 14px;font-size:15px;line-height:1.6;\">").Append(e(p)).Append("</p>");
 
-        html.Append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:22px 0;\"><tr><td style=\"border-radius:8px;background:").Append(color).Append(";\">");
-        html.Append("<a href=\"").Append(e(action.Url)).Append("\" style=\"display:inline-block;padding:12px 24px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;\">").Append(e(action.Label)).Append("</a>");
-        html.Append("</td></tr></table>");
-        html.Append("<p style=\"margin:0 0 8px;font-size:13px;line-height:1.5;color:#6b7280;\">Si el botón no funciona, copia este enlace en tu navegador:</p>");
-        html.Append("<p style=\"margin:0 0 18px;font-size:12px;line-height:1.5;word-break:break-all;color:#6b7280;\">").Append(e(action.Url)).Append("</p>");
+        if (action is { } button)
+        {
+            html.Append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:22px 0;\"><tr><td style=\"border-radius:8px;background:").Append(color).Append(";\">");
+            html.Append("<a href=\"").Append(e(button.Url)).Append("\" style=\"display:inline-block;padding:12px 24px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;\">").Append(e(button.Label)).Append("</a>");
+            html.Append("</td></tr></table>");
+            html.Append("<p style=\"margin:0 0 8px;font-size:13px;line-height:1.5;color:#6b7280;\">Si el botón no funciona, copia este enlace en tu navegador:</p>");
+            html.Append("<p style=\"margin:0 0 18px;font-size:12px;line-height:1.5;word-break:break-all;color:#6b7280;\">").Append(e(button.Url)).Append("</p>");
+        }
         html.Append("<p style=\"margin:0 0 24px;font-size:13px;line-height:1.5;color:#6b7280;\">").Append(e(note)).Append("</p>");
         html.Append("</td></tr><tr><td style=\"padding:16px 32px 24px;border-top:1px solid #e5e7eb;font-size:12px;color:#9ca3af;\">");
         html.Append("Correo enviado por AuraStay en nombre de ").Append(e(brand.PropertyName)).Append('.');
@@ -102,7 +122,8 @@ public static class EmailTemplates
         text.AppendLine(heading).AppendLine();
         foreach (var p in paragraphs)
             text.AppendLine(p).AppendLine();
-        text.Append(action.Label).Append(": ").AppendLine(action.Url).AppendLine();
+        if (action is { } textButton)
+            text.Append(textButton.Label).Append(": ").AppendLine(textButton.Url).AppendLine();
         text.AppendLine(note).AppendLine();
         text.Append("Correo enviado por AuraStay en nombre de ").Append(brand.PropertyName).Append('.');
 

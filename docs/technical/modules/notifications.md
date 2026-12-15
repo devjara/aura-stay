@@ -94,7 +94,7 @@ al hilo: lo que escribió el huésped no se copia aquí.
 
 - **Panel:** filas `in_app` de `notify.Notifications`.
 - **Webhooks:** POST firmado de verdad, vía `WebhookSender`, y el resultado real queda en `notify.WebhookDeliveries`.
-- **Correo:** se encola como fila `email` en estado `pending`. **No hay emisor de correo todavía**: la fila espera a que lo haya, y la pantalla lo dice.
+- **Correo:** desde el 15 de diciembre de 2026, **según el tema y por perfil** (decisión del usuario). Se manda por la bandeja de Resend (`StaffAlertMailer`, ver abajo). Antes se encolaba una sola fila `pending` para «rol: staff», que no tenía dirección y nunca salía.
 
 Ningún evento de los demás módulos se dispara todavía desde aquí: lo único que emite eventos hoy es el botón «Probar». Conectar cada módulo con `PublishAsync` es el paso siguiente.
 
@@ -166,6 +166,29 @@ Es la puerta por la que entran los demás módulos. La propiedad se dice a mano 
 **Un evento apagado no es un error.** Si la propiedad no quiere ese aviso, no se escribe nada y devuelve cero.
 
 **Devuelve:** A cuántos webhooks se envió.
+
+### [`Features/Notifications/Center/Services/StaffAlertMailer.cs`](../../../src/AuraStay.Web/Features/Notifications/Center/Services/StaffAlertMailer.cs) · correo según el tema y por perfil · 15 de diciembre de 2026
+
+El correo de un aviso le llega a **quien, por su perfil, ve el módulo del tema**. Así no hay una lista de direcciones que mantener a mano: quien entra al equipo con un perfil recibe lo que ese perfil ve, y quien lo pierde deja de recibirlo.
+
+- **Tema → módulo** (`StaffEmailRules.ModuleOf`):
+  - reservas y Atención al huésped → Reservas (es el permiso que pide la pantalla de Atención);
+  - pagos → Pagos;
+  - iCal → Sincronización iCal;
+  - eventos → Eventos;
+  - mesas → Restaurante;
+  - unidad lista → Unidades;
+  - equipaje, objetos perdidos y resguardos → Equipaje.
+
+  Una prueba vigila que ningún evento del catálogo caiga en el módulo de reserva.
+- **Quién:** las personas activas de la propiedad con correo, cuyo perfil (con sus excepciones) **ve** ese módulo (`AccessGrantCache.ForUserAsync`). El administrador lo ve todo y lo recibe todo. No entran el usuario del sistema ni el superadministrador. Una dirección repetida recibe un solo correo.
+- **Qué queda escrito:** una fila `email` de `notify.Notifications` por persona, con su dirección en `Recipient` y estado `sent`. Quiere decir «entregado a la bandeja», no «llegó». La entrega real se sigue en `notify.EmailMessages` (`Kind = staff.alert`, mismo `RelatedEntityId`).
+- **Si nadie lo ve:** queda una sola fila `failed` con `Recipient = perfil: <módulo>` y el motivo, para que la pantalla lo pueda decir.
+- **El botón «Probar»** de Notificaciones manda el correo solo a quien prueba (`TesterAsync`), no a todo el equipo.
+- **Plantilla:** `EmailTemplates.StaffAlert`, con la marca de la propiedad. El enlace «Abrir en el panel» sale de `Email:PublicBaseUrl`; sin esa dirección, el correo sale sin botón. Al pie dice por qué le llega: «Te llega porque tu perfil ve Pagos».
+- **Encender o apagar** sigue siendo por evento, en Notificaciones. No hay preferencia por persona.
+
+Hoy disparan avisos de verdad iCal (error de sincronización) y Atención al huésped. Los demás eventos del catálogo usarán este mismo reparto en cuanto su módulo llame a `PublishAsync`.
 
 #### `NotificationCenterService.SetEndpointActiveAsync()`
 

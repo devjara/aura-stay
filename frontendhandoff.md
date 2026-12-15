@@ -5332,3 +5332,4 @@ Al **quinto fallo seguido** el PIN se bloquea, y solo lo desbloquea otra persona
    - la vista del historial de correos (enviados y rebotados).
 
    Los datos de los dos últimos **esperan a Claude**.
+5. **Notificaciones › reglas** (opcional, para proponer al usuario): el correo de cada aviso ya va **según el tema y por perfil**; por ejemplo, «Pago recibido» llega a quien ve Pagos. La columna «Correo» podría decirlo («a quien ve Pagos») con `StaffEmailRules.ModuleName(StaffEmailRules.ModuleOf(key))`. Las filas `email` del registro traen la dirección en `Recipient`, o `perfil: <módulo>` con estado fallido si nadie lo ve. El botón «Probar» manda el correo solo a quien prueba.

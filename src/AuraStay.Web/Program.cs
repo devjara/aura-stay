@@ -264,6 +264,7 @@ builder.Services.AddScoped<IcalSyncService>();
                 });
             builder.Services.AddScoped<WebhookSender>();
             builder.Services.AddScoped<NotificationCenterService>();
+            builder.Services.AddScoped<StaffAlertMailer>();
 
             builder.Services.AddScoped<HardwareService>();
 

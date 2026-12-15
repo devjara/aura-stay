@@ -859,7 +859,7 @@ Que las partes sumen `Total`, y que `Total` no pase de lo que queda por repartir
 | `TargetUserId` | `Guid?` | **FK** → `auth.Users` | Usuario destino si es `in_app` |
 | `Channel` | `string(20)` | NOT NULL | `in_app`, `email`, `whatsapp` |
 | `EventType` | `string(60)` | NOT NULL | Tipo de evento disparador |
-| `Recipient` | `string(200)` | NOT NULL | Email, teléfono o rol |
+| `Recipient` | `string(200)` | NOT NULL | En `email`, la dirección de la persona (una fila por persona, desde el 15 de diciembre de 2026), o `perfil: <módulo>` si nadie con ese perfil tiene correo. En `in_app`, `panel` |
 | `Title` | `string(200)` | NOT NULL | Título de alerta o asunto |
 | `MessageBody` | `string(2000)` | NOT NULL | Contenido renderizado |
 | `RelatedEntityId` | `Guid?` | NULL | ID de Booking / Event / Reservation para navegar al clic |
