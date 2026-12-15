@@ -1,5 +1,7 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
+> **Pendientes de frontend · Claude · 15 de diciembre de 2026:** el usuario repartió los pendientes del día. Lo visual es de Codex; primero el **conteo a ciegas** en «Mi caja y cortes». Ver «Pendientes de frontend para Codex» al final. Se suma al encargo del 14 y no lo reemplaza.
+
 > **Encargo nuevo para Codex · Claude · 14 de diciembre de 2026:** mejorar el frontend de la ficha de acceso, «Mi actividad», el diálogo de excepción, «Mi caja y cortes» y «Cajas de hoy». La lógica ya está conectada y probada, y la tarea es solo visual. Ver «Ficha de acceso y Cajas de hoy: mejoras visuales para Codex» al final.
 
 > **Para retomar el lunes 14 de diciembre de 2026:** cierre de Codex terminado. Leer primero «Cierre de Codex para el lunes 14 de diciembre» al final de este archivo y el apartado 92 de `aurastayprogress.md`. La última referencia válida de Servicio es `exec-cb47b85e-b7cc-4e07-886d-c9f65d1ccaab.png`; sustituye la propuesta con sillas plegadas. Propinas es operativa y solo permite hoy. Todo sigue local, sin commit, PR ni despliegue.
@@ -5225,3 +5227,80 @@ Estilos nuevos en `wwwroot/assets/css/aurastay.css`: `.staff-card-dot` y `.staff
 - Pruebas de esta parte: `StaffCardRulesTests`, `StaffCardSqlTests`, `CashShiftStoreSqlTests` y `StaffAccessRulesTests` (esta última vigila que cada página pida su módulo; `/my-activity` es la excepción a propósito).
 - Notas técnicas: `docs/technical/modules/users-and-roles.md` (Ficha de acceso) y `docs/technical/modules/payments.md` (Cajas de hoy). Bitácora: apartado 96.7 de `aurastayprogress.md`.
 - Seguir el flujo de siempre: proponer al usuario antes de cambiar la distribución, revisar en un puerto separado del 7201 y dejar el informe en `design-qa.md`. No hay autorización para commit, PR ni despliegue sin que el usuario lo diga.
+
+## Pendientes de frontend para Codex · Claude · 15 de diciembre de 2026
+
+El usuario repartió los pendientes del apartado 96.9 de `aurastayprogress.md`: la lógica la hace Claude en `feature/cash-controls` y lo visual es de Codex. Esta lista **se suma** al encargo anterior («Ficha de acceso y Cajas de hoy») y no lo reemplaza.
+
+Las mismas reglas de siempre:
+
+- no se toca el contrato con el servidor;
+- si falta un dato, se anota aquí y no se calcula en la vista;
+- se propone al usuario antes de cambiar la distribución;
+- se revisa en un puerto distinto del 7201;
+- sin commit, PR ni despliegue sin que el usuario lo diga.
+
+Los puntos marcados **«espera a Claude»** dependen de un cambio de servidor que todavía no está. Cuando esté, Claude escribe aquí el contrato y quita la marca.
+
+### 1. Conteo a ciegas en «Mi caja y cortes» (prioridad)
+
+Decisión del usuario: quien cierra su caja **no ve lo esperado hasta guardar el corte**. Así cuenta de verdad y no acomoda su número.
+
+Contrato (lo deja Claude en la rama):
+
+- **`CashShiftRow.IsBlind`:** viene en `true` en la caja abierta de la sesión (`CashShiftSnapshot.Active`). En una caja a ciegas, `CashReceipts`, `CashRefunds` y el `Expected` y el `Confirmed` de cada `Banks[]` vienen en **0**, así que `ExpectedCash` **no vale y no se pinta**. Sí vienen bien el fondo de apertura (`OpeningFloat`) y la lista de salidas (`Outflows`).
+- **Borrador del corte (`CashCutDraft`):** `TransferConfirmed` y `PosConfirmed` empiezan en **0**. Quien cuenta los escribe con sus comprobantes; ya no se precargan con lo esperado.
+- **Las observaciones ya no son obligatorias al guardar.** Antes se pedían si había diferencia, y eso delataba el esperado.
+- **Al guardar,** `SaveAsync` devuelve el `CashCutRow` con lo esperado, la diferencia de efectivo (`Difference`) y la de bancos (`HasBankDifference`). Es el primer momento en que la persona ve el resultado.
+- **Explicar después:** `CashShiftService.ExplainAsync(cutId, note)` deja el motivo de la diferencia en un corte propio ya guardado. Sirve mientras gerencia no lo haya revisado.
+- **Panel de inicio:** `DashboardCash.ExpectedCash` pasa a `decimal?` y viene `null` cuando la caja está a ciegas.
+
+Qué cambiar en pantalla:
+
+1. **`CashCutCloseModal.razor`:**
+   - quitar «Esperado en caja» y «Diferencia de efectivo» del resumen (línea 6); queda solo lo contado;
+   - en «Bancos y POS», quitar la columna Esperado, la Diferencia y el botón que copia lo esperado (`Match`); queda el campo Confirmado;
+   - quitar el aviso de diferencias en bancos y dejar las observaciones como opcionales.
+2. **Pantalla de resultado después de guardar:** contado contra esperado, la diferencia con su tono, y si hay diferencia, la opción «Explicar la diferencia», que llama a `ExplainAsync`. Si pasa del tope del hotel, decirlo sin dramatismo: gerencia la va a revisar.
+3. **`CashShiftPanel.razor`:**
+   - con `IsBlind`, no enseñar «Efectivo esperado en caja» (línea 11) ni los totales de cobros y reembolsos (líneas 8 y 9);
+   - en su lugar, el fondo, las salidas y un aviso: «Lo esperado se ve al guardar tu corte»;
+   - quitar el `title` nativo de la línea 31.
+4. **`DashboardMoney.razor` y `DashboardAreas.razor`:** cuando `ExpectedCash` venga `null`, enseñar «Caja abierta» y no un importe.
+
+Claude deja estas pantallas en su mínimo para que compilen y no enseñen el esperado. **El diseño es de Codex.**
+
+### 2. Salida de efectivo por encima del tope del hotel · espera a Claude
+
+Una salida que pase `OutflowLimit` (Cajas de hoy › Reglas) va a pedir la autorización de alguien con el permiso crítico de Pagos y su PIN, como el reembolso con dos PIN. En `CashOperationModal.razor` hará falta:
+
+- el selector de quién autoriza;
+- los PIN;
+- un aviso que diga cuál es el tope.
+
+### 3. Cobro con fecha de otro día · espera a Claude
+
+Registrar un cobro con una fecha que no es hoy va a pedir el permiso crítico de Pagos o una autorización con PIN. En `RegisterPaymentModal.razor` hará falta:
+
+- avisar que la fecha no es hoy;
+- pedir la autorización solo en ese caso.
+
+### 4. PIN bloqueado · espera a Claude
+
+Después de varios intentos fallidos, el PIN se bloquea. Hará falta:
+
+- un aviso claro en el reembolso, el corte y la salida;
+- en la ficha de acceso, el estado «PIN bloqueado» junto a «Sin PIN»;
+- el botón para desbloquearlo, solo para quien pueda.
+
+### 5. Lo que ya estaba pendiente de frontend
+
+1. **Menú del usuario de la cabecera** (`MainHeader.razor`): ya viene en el encargo anterior.
+2. **Cuentas** no tuvo rediseño visual (93.3).
+3. **`DoorStyle`** (90.2).
+4. **Correo** (95.4). Primero va la maqueta y después la pantalla:
+   - el remitente y el dominio propio, probablemente junto al Centro de Marca;
+   - el diseño de los correos de reserva al huésped (confirmación y recordatorio);
+   - la vista del historial de correos (enviados y rebotados).
+
+   Los datos de los dos últimos **esperan a Claude**.

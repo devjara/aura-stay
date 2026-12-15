@@ -14,10 +14,12 @@ public sealed class CashShiftService(CashShiftStore store, ITenantContext tenant
     public CashStaffCard SessionStaff =>
         new(session.Id?.ToString() ?? "", string.IsNullOrWhiteSpace(session.FullName) ? "Usuario actual" : session.FullName);
 
+    /// <summary>Tu caja y tus cortes. La caja abierta llega a ciegas: lo esperado se ve al guardar el corte.</summary>
     public async Task<CashShiftSnapshot> GetSnapshotAsync(CancellationToken ct = default)
     {
         await RequireAsync(AccessLevel.View, "Tu perfil no permite ver los cortes de caja.");
-        return await store.GetSnapshotAsync(PropertyId, SessionId, ct);
+        var snapshot = await store.GetSnapshotAsync(PropertyId, SessionId, ct);
+        return snapshot with { Active = snapshot.Active?.Blind() };
     }
 
     public async Task<decimal> SuggestedOpeningFloatAsync(CancellationToken ct = default)
@@ -49,6 +51,13 @@ public sealed class CashShiftService(CashShiftStore store, ITenantContext tenant
     {
         await RequireEditAsync();
         return await store.SaveCutAsync(PropertyId, draft, SessionStaff, ct);
+    }
+
+    /// <summary>El motivo de una diferencia, que quien contó deja después de ver su resultado.</summary>
+    public async Task ExplainAsync(Guid cutId, string note, CancellationToken ct = default)
+    {
+        await RequireEditAsync();
+        await store.ExplainAsync(PropertyId, cutId, note, SessionStaff, ct);
     }
 
     /// <summary>Las cajitas de todos en un día. Es de gerencia: pide el permiso crítico de Pagos.</summary>

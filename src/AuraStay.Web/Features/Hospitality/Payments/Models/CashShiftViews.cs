@@ -28,10 +28,24 @@ public sealed record CashBankRow(CashBankMethod Method, decimal Expected, decima
     };
 }
 public sealed record CashOutflowRow(Guid Id, DateTimeOffset At, string Concept, decimal Amount, CashAuditStamp RegisteredBy, bool IsSupplyPurchase);
+/// <summary>
+/// Una caja con sus importes. Si <see cref="IsBlind"/> es verdadero, es la caja abierta tal como la ve su dueño: sin cobros, reembolsos ni esperados de banco, y su <see cref="ExpectedCash"/> no vale.
+/// </summary>
 public sealed record CashShiftRow(Guid Id, string Code, CashAuditStamp OpenedBy, decimal OpeningFloat,
     decimal CashReceipts, decimal CashRefunds, IReadOnlyList<CashOutflowRow> Outflows, IReadOnlyList<CashBankRow> Banks)
 {
+    public bool IsBlind { get; init; }
+
     public decimal ExpectedCash => OpeningFloat + CashReceipts - CashRefunds - Outflows.Sum(x => x.Amount);
+
+    /// <summary>La misma caja, a ciegas: lo que delataría el esperado se va en cero.</summary>
+    public CashShiftRow Blind() => this with
+    {
+        CashReceipts = 0m,
+        CashRefunds = 0m,
+        Banks = [.. Banks.Select(b => b with { Expected = 0m, Confirmed = 0m })],
+        IsBlind = true
+    };
 }
 public sealed class CashCutDraft
 {

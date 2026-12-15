@@ -51,6 +51,28 @@ public sealed class CashCutRulesTests
     }
 
     /// <summary>
+    /// A ciegas la caja conserva el fondo y las salidas, pero no lo que delataría el esperado.
+    /// </summary>
+    [Fact]
+    public void A_blind_box_hides_receipts_refunds_and_bank_figures()
+    {
+        var stamp = new CashAuditStamp("1", "Recepción", DateTimeOffset.Now);
+        var outflow = new CashOutflowRow(Guid.NewGuid(), DateTimeOffset.Now, "Retiro", 100m, stamp, false);
+        var shift = new CashShiftRow(Guid.NewGuid(), "T-20261215-01", stamp, 500m, 800m, 50m, [outflow],
+            [new(CashBankMethod.Transfer, 200m, 200m), new(CashBankMethod.Pos, 300m, 300m)]);
+
+        var blind = shift.Blind();
+
+        Assert.False(shift.IsBlind);
+        Assert.True(blind.IsBlind);
+        Assert.Equal(500m, blind.OpeningFloat);
+        Assert.Equal(0m, blind.CashReceipts);
+        Assert.Equal(0m, blind.CashRefunds);
+        Assert.Single(blind.Outflows);
+        Assert.All(blind.Banks, b => Assert.Equal((0m, 0m), (b.Expected, b.Confirmed)));
+    }
+
+    /// <summary>
     /// Solo la sesión está comprobada; cualquier otro que contó es declarado.
     /// </summary>
     [Fact]

@@ -63,7 +63,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
         ?? new E.PropertyCashSettings { PropertyId = propertyId };
 
     /// <summary>
-    /// Un borrador de arqueo con las confirmaciones de banco ya puestas en lo esperado.
+    /// Un borrador de arqueo a ciegas: las confirmaciones de banco empiezan en cero y las pone quien cuenta.
     /// </summary>
     public async Task<CashCutDraft> CreateDraftAsync(Guid propertyId, CashCutKind kind, Guid countedBy,
         CancellationToken ct = default)
@@ -71,15 +71,11 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
         var open = await OpenShiftAsync(propertyId, countedBy, tracked: false, ct)
             ?? throw new InvalidOperationException("No hay un turno abierto para arquear.");
 
-        var live = await LiveAsync(open, clock.GetUtcNow().UtcDateTime, ct);
-
         return new CashCutDraft
         {
             ShiftId = open.Id,
             Kind = kind,
             CountedById = countedBy.ToString(),
-            TransferConfirmed = Bank(live, CashBankMethod.Transfer).Expected,
-            PosConfirmed = Bank(live, CashBankMethod.Pos).Expected,
             RetainedFloat = open.OpeningFloat
         };
     }
@@ -399,6 +395,41 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
 
         await db.SaveChangesAsync(ct);
         log.LogInformation("Bandera roja del corte {Code} revisada.", cut.Code);
+    }
+
+    /// <summary>
+    /// Quien contó deja el motivo de la diferencia de su corte, ya con el resultado a la vista. Una sola vez y antes de la revisión de gerencia.
+    /// </summary>
+    public async Task ExplainAsync(Guid propertyId, Guid cutId, string note, CashStaffCard author, CancellationToken ct = default)
+    {
+        var authorId = ParseStaff(author.Id);
+        var clean = note?.Trim() ?? "";
+
+        if (clean.Length == 0)
+            throw new InvalidOperationException("Escribe el motivo de la diferencia.");
+        if (clean.Length > CashCutRules.MaxNotes)
+            throw new InvalidOperationException($"El motivo admite hasta {CashCutRules.MaxNotes} caracteres.");
+
+        var cut = await Cuts(propertyId).AsNoTracking().Include(c => c.Shift).FirstOrDefaultAsync(c => c.Id == cutId, ct)
+            ?? throw new InvalidOperationException("Ese corte ya no existe.");
+
+        if (cut.Shift!.OpenedByUserId != authorId)
+            throw new InvalidOperationException("Solo quien tiene la caja explica la diferencia de su corte.");
+        if (!CashCutRules.HasDifference(cut))
+            throw new InvalidOperationException("Ese corte cuadró: no hay diferencia que explicar.");
+        if (cut.ReviewedAtUtc is not null)
+            throw new InvalidOperationException($"Ya lo revisó {cut.ReviewedByName}.");
+        if (cut.Notes.Length > 0)
+            throw new InvalidOperationException("Ese corte ya tiene su explicación.");
+
+        var written = await Cuts(propertyId)
+            .Where(c => c.Id == cutId && c.Notes == "" && c.ReviewedAtUtc == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.Notes, clean), ct);
+
+        if (written == 0)
+            throw new InvalidOperationException("El corte cambió hace un instante. Actualiza la vista.");
+
+        log.LogInformation("Diferencia del corte {Code} explicada por quien contó.", cut.Code);
     }
 
     /// <summary>Guarda las reglas de caja del hotel.</summary>

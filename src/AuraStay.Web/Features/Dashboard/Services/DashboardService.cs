@@ -344,7 +344,7 @@ public sealed class DashboardService(
 
         return active is null
             ? new DashboardCash(false, null, null, null, 0m)
-            : new DashboardCash(true, active.Code, active.OpenedBy.Name, active.OpenedBy.At, active.ExpectedCash);
+            : new DashboardCash(true, active.Code, active.OpenedBy.Name, active.OpenedBy.At, active.IsBlind ? null : active.ExpectedCash);
     }
 
     /// <summary>

@@ -554,6 +554,28 @@ Solo la sesión está comprobada. Si contó otra persona, el ticket lo dice: un 
 
 **Parámetro `cashOnHand`:** El efectivo esperado en caja en este momento.
 
+**Desde el 15 de diciembre de 2026 el mensaje ya no dice cuánto hay** («No hay tanto efectivo en tu caja»). Antes enseñaba el importe, y con eso bastaba probar una salida grande para saber el esperado y romper el conteo a ciegas.
+
+#### `CashCutRules.Validate()` · conteo a ciegas
+
+Desde el 15 de diciembre de 2026 **las observaciones ya no son obligatorias cuando hay diferencia**. Pedirlas delataba el esperado: bastaba con que el error saltara o no. El motivo se deja después de guardar, con `CashShiftStore.ExplainAsync`. El tope de las observaciones es `MaxNotes` (1000, igual que la columna).
+
+#### `CashCutRules.HasDifference()`
+
+Se lee del corte guardado, no del borrador: el efectivo contado contra el esperado y las confirmaciones de transferencia y terminal contra lo suyo. Las pasarelas no cuentan, porque en los cortes nuevos van en cero.
+
+### [`Features/Hospitality/Payments/Models/CashShiftViews.cs`](../../../src/AuraStay.Web/Features/Hospitality/Payments/Models/CashShiftViews.cs) · conteo a ciegas
+
+#### `CashShiftRow.Blind()` y `CashShiftRow.IsBlind`
+
+Decisión del usuario del 14 de diciembre de 2026 (apartado 96.1 de la bitácora): quien cierra su caja **no ve lo esperado hasta guardar el corte**. Así cuenta de verdad y no acomoda su número.
+
+- **No basta con esconderlo en la vista:** el dato llegaría al navegador. `CashShiftService.GetSnapshotAsync` aplica `Blind()` a la caja abierta antes de devolverla.
+- **Qué se pone en cero:** cobros, reembolsos y el esperado y el confirmado de cada banco. Con eso `ExpectedCash` ya no vale, y la vista lo sabe por `IsBlind`.
+- **Qué se queda:** el fondo de apertura y las salidas. Son lo que la persona puso o sacó con su propia mano.
+- **Dónde no se aplica:** `CashShiftStore` sigue devolviendo la caja completa, porque la necesitan el corte, las salidas y las pruebas. Por eso la regla va en el servicio, que es lo que llega a la pantalla.
+- **Los cortes guardados** (`CashCutRow.Shift`) vienen completos: ya se contó.
+
 #### `CashShiftStamp`
 
 
@@ -569,7 +591,8 @@ Solo la sesión está comprobada. Si contó otra persona, el ticket lo dice: un 
 
 **El contrato con la pantalla:**
 
-- `GetSnapshotAsync()` ya no recibe la tarjeta de sesión: la construye el servidor (`SessionStaff`).
+- `GetSnapshotAsync()` ya no recibe la tarjeta de sesión: la construye el servidor (`SessionStaff`). Desde el 15 de diciembre de 2026 devuelve la caja abierta **a ciegas** (`CashShiftRow.Blind()`). El panel de inicio la lee por aquí, así que su «Caja» tampoco enseña el esperado (`DashboardCash.ExpectedCash` viene `null`).
+- `ExplainAsync()` deja el motivo de una diferencia en un corte propio ya guardado. Pide editar Pagos.
 - `Active` puede venir `null`: no hay turno abierto y la pantalla tiene que ofrecer `OpenAsync`, con el fondo de `SuggestedOpeningFloatAsync`.
 - Las salidas de efectivo se registran con `RegisterOutflowAsync`.
 - `Staff` es el personal activo de la propiedad, con ids `Guid` en texto.
@@ -613,7 +636,7 @@ La pestaña de antes se llama ahora «Mi caja y cortes». `CashShiftPanel` habla
 
 - **Cuenta su dueño:** `SaveCutAsync` rechaza un corte cuyo «Contó» no sea el dueño de la cajita. El Z sigue pidiendo que reciba otra persona: a quien se entrega el sobre.
 - **Fondo sugerido:** el `CashFloat` de la persona (`auth.Users`) o, si no tiene, el `DefaultFloat` del hotel. Ya no es lo que dejó el último Z: con sobre, cada quien entrega todo y recibe su fondo al abrir.
-- **Bandera roja:** al guardar un Z se congela el tope del hotel (`DiscrepancyLimit`) y se marca `IsFlagged` si la diferencia, faltante o sobrante, lo pasa (`CashCutRules.IsFlagged`). La diferencia ya exigía motivo en las notas.
+- **Bandera roja:** al guardar un Z se congela el tope del hotel (`DiscrepancyLimit`) y se marca `IsFlagged` si la diferencia, faltante o sobrante, lo pasa (`CashCutRules.IsFlagged`). Desde el conteo a ciegas, el motivo se deja después con `ExplainAsync`.
 - **Vista de gerencia:** `DayAsync` da las cajitas del día (las abiertas ese día y las que siguen abiertas). De una abierta no da lo esperado: nadie puede avisar antes de que cuente. Cuenta también las banderas del mes de cada persona.
 - **Revisión:** `ReviewAsync` deja nota y revisor; la bandera se queda. Pide nota, no la hace el dueño de la cajita y no se revisa dos veces.
 - **Reglas del hotel:** `SettingsAsync` y `SaveRulesAsync` sobre `ops.PropertyCashSettings`; sin fila valen 50 de tope, 500 de salida sin autorización y 0 de fondo. El límite de salida todavía no se aplica: espera la autorización con PIN.
@@ -627,6 +650,19 @@ La pestaña de antes se llama ahora «Mi caja y cortes». `CashShiftPanel` habla
 
 
 El fondo que se queda arranca en el de apertura, que es lo normal: el turno siguiente empieza con lo mismo que empezó este.
+
+Desde el 15 de diciembre de 2026 **las confirmaciones de transferencia y terminal empiezan en cero**. Antes venían con lo esperado, y eso era enseñarlo. Quien cuenta las escribe con sus comprobantes.
+
+#### `CashShiftStore.ExplainAsync()`
+
+El motivo de la diferencia, que se deja ya con el resultado a la vista:
+
+- solo el dueño de la caja;
+- solo si hubo diferencia (`CashCutRules.HasDifference`);
+- una sola vez;
+- antes de que gerencia lo revise.
+
+Una sola vez, para que no se reescriba después de una conversación con gerencia. La escritura es condicional en SQL (`Notes = ''` y sin revisión) porque el corte no tiene `RowVersion`: si gerencia revisa en el mismo instante, gana la revisión.
 
 #### `CashShiftStore.OpenAsync()`
 
@@ -906,6 +942,16 @@ Es la razón de las cajitas: el cobro de Recepción no aparece en la de Gerencia
 Comprueba también la vista de gerencia del día: diferencia, bandera y el conteo de banderas del mes.
 
 #### `CashShiftStoreSqlTests.An_open_box_shows_no_expected_figure_to_management()`
+
+#### `CashShiftStoreSqlTests.A_blind_draft_starts_empty_and_a_difference_saves_without_notes()`
+
+El borrador no trae lo de los bancos, y un corte con faltante se guarda sin observaciones. El resultado (diferencia de efectivo y de bancos) llega con el corte guardado.
+
+#### `CashShiftStoreSqlTests.Only_the_counter_explains_a_difference_and_only_once()`
+
+Otra persona no explica tu corte. El dueño lo explica una vez y el texto se guarda recortado; la segunda vez se rechaza.
+
+#### `CashShiftStoreSqlTests.A_square_cut_has_nothing_to_explain()`
 
 #### `CashShiftStoreSqlTests.A_flag_is_reviewed_once_by_someone_else_with_a_note()`
 

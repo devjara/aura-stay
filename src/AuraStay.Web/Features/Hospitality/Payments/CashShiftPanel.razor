@@ -5,10 +5,20 @@
         <div class="card custom-card"><div class="card-header justify-content-between gap-3"><div><h2 class="card-title mb-1">Mi caja <span class="badge bg-success-transparent ms-2">Abierta</span></h2><span class="text-muted fs-12">@shift.Code · Abrió @shift.OpenedBy.Name · @shift.OpenedBy.At.ToString("dd/MM/yyyy HH:mm")</span></div><div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-sm btn-warning-light" disabled="@(!CanEdit || Busy)" @onclick="OnOutflow"><i class="ri-arrow-right-up-line me-1" aria-hidden="true"></i>Registrar salida</button><button type="button" class="btn btn-sm btn-info-light" disabled="@(!CanEdit || Busy)" @onclick="() => OnCount.InvokeAsync(CashCutKind.Partial)"><i class="ri-file-list-3-line me-1" aria-hidden="true"></i>Corte parcial X</button><button type="button" class="btn btn-sm btn-primary" disabled="@(!CanEdit || Busy)" @onclick="() => OnCount.InvokeAsync(CashCutKind.Final)"><i class="ri-safe-2-line me-1" aria-hidden="true"></i>Cerrar mi caja</button></div></div>
             <div class="card-body"><div class="row g-3">
                 <div class="col-6 col-xl"><span class="text-muted fs-11 d-block">Fondo de apertura</span><strong class="fs-18">@CashDisplay.Money(shift.OpeningFloat)</strong></div>
-                <div class="col-6 col-xl"><span class="text-muted fs-11 d-block">Cobros en efectivo</span><strong class="fs-18 text-success">@CashDisplay.Money(shift.CashReceipts)</strong></div>
-                <div class="col-6 col-xl"><span class="text-muted fs-11 d-block">Reembolsos</span><strong class="fs-18">@CashDisplay.Money(shift.CashRefunds)</strong></div>
+                @if (!shift.IsBlind)
+                {
+                    <div class="col-6 col-xl"><span class="text-muted fs-11 d-block">Cobros en efectivo</span><strong class="fs-18 text-success">@CashDisplay.Money(shift.CashReceipts)</strong></div>
+                    <div class="col-6 col-xl"><span class="text-muted fs-11 d-block">Reembolsos</span><strong class="fs-18">@CashDisplay.Money(shift.CashRefunds)</strong></div>
+                }
                 <div class="col-6 col-xl"><span class="text-muted fs-11 d-block">Salidas y retiros</span><strong class="fs-18">@CashDisplay.Money(shift.Outflows.Sum(x => x.Amount))</strong></div>
-                <div class="col-12 col-xl"><div class="bg-primary-transparent rounded p-2"><span class="fs-11 d-block">Efectivo esperado en caja</span><strong class="fs-20">@CashDisplay.Money(shift.ExpectedCash)</strong></div></div>
+                @if (shift.IsBlind)
+                {
+                    <div class="col-12 col-xl"><div class="bg-primary-transparent rounded p-2"><span class="fs-11 d-block">Conteo a ciegas</span><strong class="fs-13">Lo esperado se ve al guardar tu corte</strong></div></div>
+                }
+                else
+                {
+                    <div class="col-12 col-xl"><div class="bg-primary-transparent rounded p-2"><span class="fs-11 d-block">Efectivo esperado en caja</span><strong class="fs-20">@CashDisplay.Money(shift.ExpectedCash)</strong></div></div>
+                }
             </div>
             @if (shift.Outflows.Count > 0)
             {
@@ -28,7 +38,7 @@
     @foreach (var row in Slice.Items)
     {
         <tr @key="row.Id"><td><strong>@row.Code</strong><span class="badge bg-@(row.Kind == CashCutKind.Final ? "primary" : "info")-transparent ms-2">@row.KindLabel</span><small class="text-muted d-block">@row.CountedBy.At.ToString("dd/MM/yyyy HH:mm") · @row.Shift.Code</small></td>
-            <td title="@($"Abrió: {row.Shift.OpenedBy.Name}")"><strong class="fs-12">Contó: @row.CountedBy.Name</strong><small class="text-muted d-block">Recibió: @(row.ReceivedBy?.Name ?? "Sin asignar · parcial X")</small></td><td class="text-end cash-numeric">@CashDisplay.Money(row.Shift.ExpectedCash)</td><td class="text-end cash-numeric">@CashDisplay.Money(row.CountedCash)</td>
+            <td><strong class="fs-12">Contó: @row.CountedBy.Name</strong><small class="text-muted d-block">Recibió: @(row.ReceivedBy?.Name ?? "Sin asignar · parcial X")</small></td><td class="text-end cash-numeric">@CashDisplay.Money(row.Shift.ExpectedCash)</td><td class="text-end cash-numeric">@CashDisplay.Money(row.CountedCash)</td>
             <td><span class="badge bg-@CashDisplay.Tone(row.Difference)-transparent">Efectivo · @CashDisplay.Difference(row.Difference)</span>@if (row.HasBankDifference) { <small class="d-block text-warning mt-1"><i class="ri-alert-line me-1" aria-hidden="true"></i>Diferencia en bancos / POS</small> }</td>
             <td><RowActions MenuLabel="@($"Acciones del corte {row.Code}")" Actions="@([
                 new("Ver detalle", "ri-eye-line", ActionTone.View, () => OnDetail.InvokeAsync(row)),

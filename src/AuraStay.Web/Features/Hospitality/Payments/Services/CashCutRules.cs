@@ -15,6 +15,7 @@ public static class CashCutRules
     public const string FinalPrefix = "Z-";
     public const string PartialPrefix = "X-";
     public const int MaxConcept = 200;
+    public const int MaxNotes = 1000;
 
     /// <summary>Lo que se puede cobrar desde el mostrador, y por tanto se sella con el turno.</summary>
     public static readonly PaymentProvider[] DeskProviders =
@@ -44,11 +45,15 @@ public static class CashCutRules
         decimal[] amounts = [draft.TransferConfirmed, draft.PosConfirmed, draft.RetainedFloat];
         if (amounts.Any(x => x < 0 || x > 1_000_000_000 || decimal.Round(x, 2) != x)) return "Los importes deben ser positivos o cero y tener hasta dos decimales.";
         if (draft.RetainedFloat > draft.CountedCash) return "El fondo para el siguiente turno no puede superar el efectivo contado.";
-        if ((draft.CountedCash != shift.ExpectedCash || Reconcile(shift, draft).Any(x => x.Difference != 0)) && string.IsNullOrWhiteSpace(draft.Notes))
-            return "Escribe el motivo de las diferencias de efectivo, transferencias o terminal POS.";
-        if (draft.Notes.Length > 1000) return "Las observaciones admiten hasta 1000 caracteres.";
+        if (draft.Notes.Length > MaxNotes) return $"Las observaciones admiten hasta {MaxNotes} caracteres.";
         return null;
     }
+
+    /// <summary>Si el corte guardado se aparta de lo esperado, en efectivo o en banco.</summary>
+    public static bool HasDifference(Common.Persistence.Entities.CashCut cut) =>
+        cut.CountedCash != cut.ExpectedCash
+        || cut.TransferConfirmed != cut.TransferExpected
+        || cut.PosConfirmed != cut.PosExpected;
 
     /// <summary>
     /// Cómo se sabe quién contó.
@@ -82,8 +87,7 @@ public static class CashCutRules
             throw new InvalidOperationException("El importe debe ser mayor que cero, con hasta dos decimales.");
 
         if (amount > cashOnHand)
-            throw new InvalidOperationException(
-                $"No puede salir más efectivo del que hay en caja ({CashDisplay.Money(cashOnHand)}).");
+            throw new InvalidOperationException("No hay tanto efectivo en tu caja. Revisa el importe.");
 
         return (clean, amount);
     }
