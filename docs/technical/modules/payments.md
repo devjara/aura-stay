@@ -554,6 +554,28 @@ Solo la sesión está comprobada. Si contó otra persona, el ticket lo dice: un 
 
 **Parámetro `cashOnHand`:** El efectivo esperado en caja en este momento.
 
+**Desde el 15 de diciembre de 2026 el mensaje ya no dice cuánto hay** («No hay tanto efectivo en tu caja»). Antes enseñaba el importe, y con eso bastaba probar una salida grande para saber el esperado y romper el conteo a ciegas.
+
+#### `CashCutRules.Validate()` · conteo a ciegas
+
+Desde el 15 de diciembre de 2026 **las observaciones ya no son obligatorias cuando hay diferencia**. Pedirlas delataba el esperado: bastaba con que el error saltara o no. El motivo se deja después de guardar, con `CashShiftStore.ExplainAsync`. El tope de las observaciones es `MaxNotes` (1000, igual que la columna).
+
+#### `CashCutRules.HasDifference()`
+
+Se lee del corte guardado, no del borrador: el efectivo contado contra el esperado y las confirmaciones de transferencia y terminal contra lo suyo. Las pasarelas no cuentan, porque en los cortes nuevos van en cero.
+
+### [`Features/Hospitality/Payments/Models/CashShiftViews.cs`](../../../src/AuraStay.Web/Features/Hospitality/Payments/Models/CashShiftViews.cs) · conteo a ciegas
+
+#### `CashShiftRow.Blind()` y `CashShiftRow.IsBlind`
+
+Decisión del usuario del 14 de diciembre de 2026 (apartado 96.1 de la bitácora): quien cierra su caja **no ve lo esperado hasta guardar el corte**. Así cuenta de verdad y no acomoda su número.
+
+- **No basta con esconderlo en la vista:** el dato llegaría al navegador. `CashShiftService.GetSnapshotAsync` aplica `Blind()` a la caja abierta antes de devolverla.
+- **Qué se pone en cero:** cobros, reembolsos y el esperado y el confirmado de cada banco. Con eso `ExpectedCash` ya no vale, y la vista lo sabe por `IsBlind`.
+- **Qué se queda:** el fondo de apertura y las salidas. Son lo que la persona puso o sacó con su propia mano.
+- **Dónde no se aplica:** `CashShiftStore` sigue devolviendo la caja completa, porque la necesitan el corte, las salidas y las pruebas. Por eso la regla va en el servicio, que es lo que llega a la pantalla.
+- **Los cortes guardados** (`CashCutRow.Shift`) vienen completos: ya se contó.
+
 #### `CashShiftStamp`
 
 
@@ -569,7 +591,8 @@ Solo la sesión está comprobada. Si contó otra persona, el ticket lo dice: un 
 
 **El contrato con la pantalla:**
 
-- `GetSnapshotAsync()` ya no recibe la tarjeta de sesión: la construye el servidor (`SessionStaff`).
+- `GetSnapshotAsync()` ya no recibe la tarjeta de sesión: la construye el servidor (`SessionStaff`). Desde el 15 de diciembre de 2026 devuelve la caja abierta **a ciegas** (`CashShiftRow.Blind()`). El panel de inicio la lee por aquí, así que su «Caja» tampoco enseña el esperado (`DashboardCash.ExpectedCash` viene `null`).
+- `ExplainAsync()` deja el motivo de una diferencia en un corte propio ya guardado. Pide editar Pagos.
 - `Active` puede venir `null`: no hay turno abierto y la pantalla tiene que ofrecer `OpenAsync`, con el fondo de `SuggestedOpeningFloatAsync`.
 - Las salidas de efectivo se registran con `RegisterOutflowAsync`.
 - `Staff` es el personal activo de la propiedad, con ids `Guid` en texto.
@@ -613,7 +636,7 @@ La pestaña de antes se llama ahora «Mi caja y cortes». `CashShiftPanel` habla
 
 - **Cuenta su dueño:** `SaveCutAsync` rechaza un corte cuyo «Contó» no sea el dueño de la cajita. El Z sigue pidiendo que reciba otra persona: a quien se entrega el sobre.
 - **Fondo sugerido:** el `CashFloat` de la persona (`auth.Users`) o, si no tiene, el `DefaultFloat` del hotel. Ya no es lo que dejó el último Z: con sobre, cada quien entrega todo y recibe su fondo al abrir.
-- **Bandera roja:** al guardar un Z se congela el tope del hotel (`DiscrepancyLimit`) y se marca `IsFlagged` si la diferencia, faltante o sobrante, lo pasa (`CashCutRules.IsFlagged`). La diferencia ya exigía motivo en las notas.
+- **Bandera roja:** al guardar un Z se congela el tope del hotel (`DiscrepancyLimit`) y se marca `IsFlagged` si la diferencia, faltante o sobrante, lo pasa (`CashCutRules.IsFlagged`). Desde el conteo a ciegas, el motivo se deja después con `ExplainAsync`.
 - **Vista de gerencia:** `DayAsync` da las cajitas del día (las abiertas ese día y las que siguen abiertas). De una abierta no da lo esperado: nadie puede avisar antes de que cuente. Cuenta también las banderas del mes de cada persona.
 - **Revisión:** `ReviewAsync` deja nota y revisor; la bandera se queda. Pide nota, no la hace el dueño de la cajita y no se revisa dos veces.
 - **Reglas del hotel:** `SettingsAsync` y `SaveRulesAsync` sobre `ops.PropertyCashSettings`; sin fila valen 50 de tope, 500 de salida sin autorización y 0 de fondo. El límite de salida todavía no se aplica: espera la autorización con PIN.
@@ -627,6 +650,19 @@ La pestaña de antes se llama ahora «Mi caja y cortes». `CashShiftPanel` habla
 
 
 El fondo que se queda arranca en el de apertura, que es lo normal: el turno siguiente empieza con lo mismo que empezó este.
+
+Desde el 15 de diciembre de 2026 **las confirmaciones de transferencia y terminal empiezan en cero**. Antes venían con lo esperado, y eso era enseñarlo. Quien cuenta las escribe con sus comprobantes.
+
+#### `CashShiftStore.ExplainAsync()`
+
+El motivo de la diferencia, que se deja ya con el resultado a la vista:
+
+- solo el dueño de la caja;
+- solo si hubo diferencia (`CashCutRules.HasDifference`);
+- una sola vez;
+- antes de que gerencia lo revise.
+
+Una sola vez, para que no se reescriba después de una conversación con gerencia. La escritura es condicional en SQL (`Notes = ''` y sin revisión) porque el corte no tiene `RowVersion`: si gerencia revisa en el mismo instante, gana la revisión.
 
 #### `CashShiftStore.OpenAsync()`
 
@@ -706,18 +742,43 @@ Va contra SQL como Cupones, Extras, Propiedad y Unidades. La tabla existe desde 
 Desde el 14 de diciembre de 2026, **el servidor revisa el permiso antes de mover dinero**. Hasta entonces la página solo pedía «ver» Pagos, y con eso se podía registrar un cobro y reembolsar cualquier importe.
 
 - Registrar un cobro pide **editar** Pagos.
-- Pedir un reembolso pide **editar** Pagos, y lo **autoriza otra persona** con el permiso crítico (ver `RefundApproval`). Unas horas antes, el mismo 14 de diciembre de 2026, reembolsar pedía el crítico a quien lo hacía; la autorización con dos PIN lo cambió.
+- Pedir un reembolso pide **editar** Pagos, y lo **autoriza otra persona** con el permiso crítico (ver `TwoPinApproval`, antes `RefundApproval`). Unas horas antes, el mismo 14 de diciembre de 2026, reembolsar pedía el crítico a quien lo hacía; la autorización con dos PIN lo cambió.
 
 Es estática para que las pruebas la recorran sin sesión, y la página la usa para esconder «Registrar pago» y «Devolver» a quien no puede. El texto del rechazo vive en `NoRegisterMessage` y `NoRefundMessage`.
 
-#### `RefundApproval` y `PaymentService.RefundApproversAsync()` · reembolso con dos PIN
+#### `TwoPinApproval` y `TwoPinVerifier` · autorización con dos PIN y bloqueo · 15 de diciembre de 2026
+
+El 15 de diciembre de 2026 la autorización del reembolso pasó a ser **una pieza compartida**:
+
+- `RefundApproval` se llama ahora `TwoPinApproval`, y `RefundApprover` se llama `CashApprover`.
+- `PaymentService.RefundApproversAsync` pasó a `ApproversAsync`.
+- La comprobación contra la base vive en `TwoPinVerifier` (registrado en `Program.cs`).
+
+La usan tres sitios, con la misma regla de dos personas y dos PIN:
+
+- el reembolso (`PaymentService.RefundAsync`);
+- la salida de efectivo por encima del tope (`CashShiftService.RegisterOutflowAsync`);
+- el cobro fechado en otro día por alguien sin el crítico de Pagos (`PaymentService.RegisterAsync`).
+
+**Bloqueo del PIN.** Lo decidió el usuario el 15 de diciembre de 2026: al **quinto fallo seguido** el PIN se bloquea (`auth.Users.PinLockedAtUtc`), y solo lo desbloquea otra persona con el permiso crítico de Usuarios.
+
+- **Cuenta por persona:** cada fallo cuenta para el dueño del PIN equivocado (`FailedPinAttempts`), sea quien pide o quien autoriza. Un acierto la pone en cero.
+- **Escritura atómica:** el incremento y el bloqueo van en un solo `ExecuteUpdate`. Dos intentos a la vez no se pisan.
+- **Avisos:** dicen cuántos intentos quedan (`AfterFailure`). En el log queda cada fallo con el id y la acción, nunca el PIN.
+- **Lista de quien autoriza:** no ofrece a nadie con el PIN bloqueado.
+- **Desbloqueo:** con `StaffAccessService.UnlockPinAsync` o asignando un PIN nuevo. Nadie se desbloquea a sí mismo, ni con un PIN nuevo.
+- **Riesgo aceptado:** alguien puede bloquear el PIN de un supervisor tecleando mal a propósito. Queda en el log con su id, y el supervisor sigue entrando al sistema; solo no autoriza hasta que lo desbloqueen.
+
+`CheckAsync` recibe ya leídos los permisos de quien autoriza. `FailureAsync` los lee con `AccessGrantCache` y la llama. Se separó para probar el bloqueo contra SQL sin montar la caché.
+
+#### `TwoPinApproval` (antes `RefundApproval`) · reembolso con dos PIN
 
 
 Un reembolso lo **pide** quien atiende con su PIN de mostrador y lo **autoriza** otra persona con su PIN y el permiso crítico de Pagos. Así lo decidió el usuario sobre la maqueta: lo autoriza alguien de arriba y lo confirma quien está.
 
 - **Dos personas, siempre:** ni el administrador se autoriza a sí mismo (`SelfApprovalMessage`). En un hotel con una sola persona con permiso crítico, esa persona pide y otra con crítico autoriza; si no hay otra, no hay reembolso desde Pagos.
 - **Quién puede autorizar:** se mira con `AccessGrantCache.ForUserAsync(id)`, que lee los permisos de alguien que no es la sesión, con sus excepciones, y da todo al administrador. `RefundApproversAsync` llena la lista del modal: activos de la propiedad, con PIN, sin quien pide.
-- **Los PIN:** se comprueban con el `IPasswordHasher<User>` de Identity, el mismo que los cifra en Usuarios y roles. Primero el de quien pide (`PinFailure`). Un PIN que falla deja una advertencia en el log con los dos ids, nunca el PIN. Todavía no hay bloqueo tras varios intentos.
+- **Los PIN:** se comprueban con el `IPasswordHasher<User>` de Identity, el mismo que los cifra en Usuarios y roles. Primero el de quien pide (`PinFailure`). Un PIN que falla deja una advertencia en el log con el id de su dueño, nunca el PIN. Desde el 15 de diciembre de 2026 hay bloqueo al quinto fallo seguido (ver arriba).
 - **Qué se guarda:** `Payments.ApprovedByUserId` en la fila del reembolso; el detalle del movimiento lo enseña como «Autorizó». Los PIN no se guardan y el modal los borra tras cada intento.
 - La anulación de un pedido de servicio (`GuestOrderStore.ReverseAsync`) también escribe un reembolso, pero no pasa por aquí: la hace quien tiene el permiso crítico de Servicio.
 
@@ -777,6 +838,22 @@ En `var shift = await CashShiftStamp.ForAsync(db, propertyId, session.Id, draft.
 El turno se sella al registrar, no se deduce de `PaidOn`: un
 cobro de ayer tecleado hoy entra en la caja de hoy, que es
 donde está el dinero.
+
+**La fecha del cobro** (`PaymentService.Dating`, desde el 15 de diciembre de 2026). Cerraba el tercer hueco de Pagos: cualquiera con editar podía fechar un cobro en otro día, y con eso moverlo de periodo en Reportes y en el corte del día.
+
+- **Hoy** pasa sin más.
+- **Un día anterior** pasa si quien cobra tiene el crítico de Pagos (`CanBackdateAloneAsync`). Si no, lo autoriza otra persona con dos PIN (`PaymentDraft.RequesterPin`, `ApproverId` y `ApproverPin`), y queda en `ApprovedByUserId`.
+- **Una fecha futura** no pasa nunca (`FutureDateMessage`). Antes solo lo impedía el calendario de la pantalla.
+
+#### `CashShiftService.RegisterOutflowAsync()` · salida por encima del tope
+
+Una salida que pasa `OutflowLimit` (`CashCutRules.NeedsApproval`; alcanzarlo justo no cuenta) la autoriza **siempre otra persona**, con el crítico de Pagos y su PIN, más el PIN de quien saca el dinero (`CashApproval`). Ni gerencia se autoriza a sí misma: lo decidió el usuario el 15 de diciembre de 2026.
+
+- **Doble defensa:** el servicio comprueba los PIN, y el almacén vuelve a mirar el tope y rechaza la salida si no trae `approvedBy`. Así nadie que llame al almacén directamente se salta la regla.
+- **`ops.CashOutflows.ApprovedByUserId`** guarda a quien autorizó.
+- **El reparto de propinas no pasa por el tope** (`computedByServer: true` en `TipPayoutStore`). El tope vigila lo que alguien teclea; el importe del reparto lo calcula el servidor con las propinas del día. Con el tope por defecto de $500, el reparto de un día normal se habría bloqueado.
+- **Las compras de Insumos en efectivo tampoco pasan:** no son salidas registradas aquí, se leen de su movimiento.
+- `OutflowLimitAsync` y `ApproversAsync` le dan a la pantalla el tope y la lista de quién puede autorizar.
 
 #### `PaymentService.RefundAsync()`
 
@@ -907,6 +984,16 @@ Comprueba también la vista de gerencia del día: diferencia, bandera y el conte
 
 #### `CashShiftStoreSqlTests.An_open_box_shows_no_expected_figure_to_management()`
 
+#### `CashShiftStoreSqlTests.A_blind_draft_starts_empty_and_a_difference_saves_without_notes()`
+
+El borrador no trae lo de los bancos, y un corte con faltante se guarda sin observaciones. El resultado (diferencia de efectivo y de bancos) llega con el corte guardado.
+
+#### `CashShiftStoreSqlTests.Only_the_counter_explains_a_difference_and_only_once()`
+
+Otra persona no explica tu corte. El dueño lo explica una vez y el texto se guarda recortado; la segunda vez se rechaza.
+
+#### `CashShiftStoreSqlTests.A_square_cut_has_nothing_to_explain()`
+
 #### `CashShiftStoreSqlTests.A_flag_is_reviewed_once_by_someone_else_with_a_note()`
 
 #### `CashShiftStoreSqlTests.The_suggested_float_is_the_persons_own_else_the_hotel_default()`
@@ -1020,7 +1107,23 @@ Es la única cifra de la tira que no sigue al filtro, y no puede seguirlo: sale 
 #### `PaymentPermissionTests`
 
 
-Recorren `PaymentService.Denied` con las combinaciones de ver, editar y crítico, más el perfil de sistema y un usuario sin Pagos. La primera prueba es el hueco que había: con solo ver no se cobra ni se reembolsa. Desde el reembolso con dos PIN también recorren `RefundApproval`: sin quien autorice, autorizarse a uno mismo, quien autoriza sin el crítico y el orden de los PIN.
+Recorren `PaymentService.Denied` con las combinaciones de ver, editar y crítico, más el perfil de sistema y un usuario sin Pagos. La primera prueba es el hueco que había: con solo ver no se cobra ni se reembolsa. Desde el reembolso con dos PIN también recorren `TwoPinApproval`: sin quien autorice, autorizarse a uno mismo, quien autoriza sin el crítico y el orden de los PIN. Desde el 15 de diciembre de 2026 recorren además la cuenta atrás del bloqueo, la regla de la fecha del cobro (`PaymentService.Dating`) y la del tope de salida (`CashCutRules.NeedsApproval`).
+
+### [`tests/Payments/TwoPinVerifierSqlTests.cs`](../../../tests/AuraStay.Tests/Payments/TwoPinVerifierSqlTests.cs)
+
+#### `TwoPinVerifierSqlTests`
+
+El bloqueo del PIN contra SQL Server, con dos personas creadas para la prueba y borradas al terminar: así no se tocan los PIN del equipo sembrado. Llaman a `CheckAsync` con los permisos ya dados, sin montar `AccessGrantCache`.
+
+- Con los dos PIN bien, la autorización vale y nadie suma fallos.
+- Cuatro fallos avisan; el quinto bloquea, y después ni el PIN correcto entra.
+- Un acierto pone la cuenta en cero.
+- El fallo del PIN de quien autoriza cuenta para quien autoriza.
+- Con el PIN de quien autoriza bloqueado, la autorización no pasa.
+
+#### `CashShiftStoreSqlTests.An_outflow_beyond_the_limit_needs_an_approver()`
+
+Sin autorización, una salida por encima del tope no entra. Con autorización, queda el nombre de quien autorizó. El reparto de propinas pasa sin autorización.
 
 ### [`tests/Payments/PaymentMovementTests.cs`](../../../tests/AuraStay.Tests/Payments/PaymentMovementTests.cs)
 

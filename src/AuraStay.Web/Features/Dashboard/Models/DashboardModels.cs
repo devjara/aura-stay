@@ -133,8 +133,8 @@ public sealed record DashboardSupplyAlert(
     string? Unit = null,
     string? LastBy = null);
 
-/// <summary>El turno de caja abierto, si lo hay.</summary>
-public sealed record DashboardCash(bool ShiftOpen, string? ShiftCode, string? OpenedBy, DateTimeOffset? OpenedAt, decimal ExpectedCash);
+/// <summary>El turno de caja abierto, si lo hay. Lo esperado viene vacío mientras la caja está a ciegas.</summary>
+public sealed record DashboardCash(bool ShiftOpen, string? ShiftCode, string? OpenedBy, DateTimeOffset? OpenedAt, decimal? ExpectedCash);
 
 /// <summary>
 /// Lo cobrado hoy y ayer, con el mismo criterio que Pagos: cobros aplicados

@@ -164,6 +164,19 @@ En `GetAsync`:
 - «Lo que registró hoy» junta pagos, apertura de caja, cortes y salidas. Solo
   movimientos del sistema.
 
+### [`Features/Admin/Roles/Services/StaffAccessService.cs`](../../../src/AuraStay.Web/Features/Admin/Roles/Services/StaffAccessService.cs) · `UnlockPinAsync` · 15 de diciembre de 2026
+
+El PIN de mostrador se bloquea al quinto fallo seguido al autorizar (ver
+`TwoPinVerifier` en `payments.md`). Lo desbloquea otra persona con el permiso
+crítico de Usuarios, y a un administrador solo otro administrador. Queda en la
+bitácora de Usuarios.
+
+- **Nadie se desbloquea a sí mismo,** ni poniéndose un PIN nuevo desde su
+  propia edición (`SaveMemberAsync` lo rechaza).
+- **Un PIN nuevo** asignado por otra persona también desbloquea y pone la
+  cuenta en cero.
+- **La ficha** trae `StaffCardPerson.PinLocked` para enseñarlo junto a «Sin PIN».
+
 ### [`Features/Admin/Roles/Services/StaffAccessService.cs`](../../../src/AuraStay.Web/Features/Admin/Roles/Services/StaffAccessService.cs) · `SaveCashFloatAsync`
 
 El fondo propio es una regla de caja, así que pide el crítico de Pagos y no

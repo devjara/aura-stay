@@ -2,7 +2,6 @@ using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Hospitality.Payments.Models;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
 
@@ -19,6 +18,23 @@ public sealed record PaymentDraft
 
     /// <summary>Fecha del cobro en hora local. La hora la pone el servicio.</summary>
     public required DateOnly PaidOn { get; init; }
+
+    /// <summary>El PIN de mostrador de quien cobra. Solo hace falta si la fecha no es hoy y no tiene el permiso crítico de Pagos.</summary>
+    public string RequesterPin { get; init; } = "";
+
+    /// <summary>Quien autoriza fechar el cobro en otro día: otra persona con el permiso crítico de Pagos.</summary>
+    public Guid? ApproverId { get; init; }
+
+    public string ApproverPin { get; init; } = "";
+}
+
+/// <summary>Qué pide la fecha de un cobro.</summary>
+public enum PaymentDating
+{
+    Today,
+    PastAllowed,
+    PastNeedsApproval,
+    Future
 }
 
 /// <summary>Lo que pide el modal de reembolso.</summary>
@@ -48,13 +64,23 @@ public sealed record PaymentResult(bool Ok, string? Error, PaymentMovement? Move
 /// El libro de cobros y reembolsos contra <c>core.Payments</c>.
 /// </summary>
 public sealed class PaymentService(AppDbContext db, ITenantContext tenant, SessionUser session,
-    PrincipalAccessor principal, AccessGrantCache grants, IPasswordHasher<E.User> pins, ILogger<PaymentService> log)
+    PrincipalAccessor principal, AccessGrantCache grants, TwoPinVerifier approvals)
 {
     public const string NoRegisterMessage = "Tu perfil permite ver los pagos, pero no registrar cobros.";
     public const string NoRefundMessage = "Tu perfil permite ver los pagos, pero no pedir reembolsos.";
+    public const string FutureDateMessage = "Un cobro no se registra con fecha futura.";
 
     /// <summary>
-    /// Por qué estos permisos no dejan registrar un cobro (<c>refund</c> falso) o pedir un reembolso; <c>null</c> si sí. El reembolso lo autoriza además otra persona (<see cref="RefundApproval"/>).
+    /// Qué pide la fecha de un cobro: hoy pasa sin más; un día anterior pasa con el permiso crítico de Pagos o con la autorización de dos PIN; una fecha futura no pasa.
+    /// </summary>
+    public static PaymentDating Dating(DateOnly paidOn, DateOnly today, bool critical) =>
+        paidOn == today ? PaymentDating.Today
+        : paidOn > today ? PaymentDating.Future
+        : critical ? PaymentDating.PastAllowed
+        : PaymentDating.PastNeedsApproval;
+
+    /// <summary>
+    /// Por qué estos permisos no dejan registrar un cobro (<c>refund</c> falso) o pedir un reembolso; <c>null</c> si sí. El reembolso lo autoriza además otra persona (<see cref="TwoPinApproval"/>).
     /// </summary>
     public static string? Denied(UserGrants grants, bool refund) =>
         refund
@@ -257,6 +283,24 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
 
         var reference = Trim(draft.Reference, 150);
 
+        var dating = Dating(draft.PaidOn, DateOnly.FromDateTime(DateTime.Now), await CanBackdateAloneAsync());
+        Guid? approvedBy = null;
+
+        if (dating == PaymentDating.Future)
+            return PaymentResult.Fail(FutureDateMessage);
+
+        if (dating == PaymentDating.PastNeedsApproval)
+        {
+            if (session.Id is not { } requesterId)
+                return PaymentResult.Fail(NoRegisterMessage);
+
+            if (await approvals.FailureAsync(propertyId, requesterId, draft.RequesterPin, draft.ApproverId,
+                    draft.ApproverPin, "fechar un cobro en otro día", ct) is { } refused)
+                return PaymentResult.Fail(refused);
+
+            approvedBy = draft.ApproverId;
+        }
+
         var shift = await CashShiftStamp.ForAsync(db, propertyId, session.Id, draft.Provider, ct);
 
         if (CashShiftStamp.MissingCashBox(draft.Provider, shift))
@@ -278,6 +322,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             Status = PaymentStatus.Succeeded,
             RecordedByUserId = session.Id,
             PaidAtUtc = LocalDayToUtc(draft.PaidOn),
+            ApprovedByUserId = approvedBy,
 
             CashShiftId = shift
         };
@@ -383,71 +428,24 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
     }
 
     /// <summary>
-    /// Quienes pueden autorizar un reembolso de quien está en sesión: activos de la propiedad, con PIN y con el permiso crítico de Pagos.
+    /// Quienes pueden autorizar a quien está en sesión: activos de la propiedad, con PIN sin bloquear y con el permiso crítico de Pagos.
     /// </summary>
-    public async Task<IReadOnlyList<RefundApprover>> RefundApproversAsync(CancellationToken ct = default)
-    {
-        if (tenant.PropertyId is not { } propertyId)
-            return [];
-
-        var people = await db.Users.AsNoTracking()
-            .Where(u => u.PropertyId == propertyId && u.IsActive && u.PinHash != null && u.Id != session.Id)
-            .OrderBy(u => u.FullName)
-            .Select(u => new RefundApprover(u.Id, u.FullName))
-            .ToListAsync(ct);
-
-        var able = new List<RefundApprover>();
-
-        foreach (var person in people)
-        {
-            if ((await grants.ForUserAsync(person.Id)).Allows(ModuleAccess.Payments, AccessLevel.Critical))
-                able.Add(person);
-        }
-
-        return able;
-    }
+    public async Task<IReadOnlyList<CashApprover>> ApproversAsync(CancellationToken ct = default) =>
+        tenant.PropertyId is { } propertyId && session.Id is { } me
+            ? await approvals.ApproversAsync(propertyId, me, ct)
+            : [];
 
     /// <summary>
-    /// Por qué no vale la autorización del reembolso; <c>null</c> si quien pide y quien autoriza son quienes dicen ser.
+    /// Si quien está en sesión tiene el permiso crítico de Pagos: con él, un cobro de otro día no pide autorización.
     /// </summary>
-    private async Task<string?> ApprovalFailureAsync(Guid propertyId, RefundDraft draft, CancellationToken ct)
-    {
-        if (session.Id is not { } requesterId)
-            return NoRefundMessage;
+    public async Task<bool> CanBackdateAloneAsync() =>
+        principal.Current is { } user && (await grants.ForAsync(user)).Allows(ModuleAccess.Payments, AccessLevel.Critical);
 
-        var approverGrants = draft.ApproverId is { } approverId ? await grants.ForUserAsync(approverId) : null;
-
-        if (RefundApproval.Denied(requesterId, draft.ApproverId, approverGrants) is { } denied)
-            return denied;
-
-        var people = await db.Users.AsNoTracking()
-            .Where(u => u.PropertyId == propertyId && u.IsActive && (u.Id == requesterId || u.Id == draft.ApproverId))
-            .ToListAsync(ct);
-
-        var requester = people.FirstOrDefault(u => u.Id == requesterId);
-        var approver = people.FirstOrDefault(u => u.Id == draft.ApproverId);
-
-        if (approver is null)
-            return RefundApproval.ApproverCannotMessage;
-
-        var failure = RefundApproval.PinFailure(
-            requester?.PinHash is not null,
-            PinMatches(requester, draft.RequesterPin),
-            PinMatches(approver, draft.ApproverPin));
-
-        if (failure is not null)
-        {
-            log.LogWarning("Reembolso rechazado por PIN: lo pidió {RequesterId} y lo iba a autorizar {ApproverId}. {Failure}",
-                requesterId, approver.Id, failure);
-        }
-
-        return failure;
-    }
-
-    private bool PinMatches(E.User? user, string? pin) =>
-        user?.PinHash is { } hash
-        && !string.IsNullOrWhiteSpace(pin)
-        && pins.VerifyHashedPassword(user, hash, pin.Trim()) != PasswordVerificationResult.Failed;
+    private async Task<string?> ApprovalFailureAsync(Guid propertyId, RefundDraft draft, CancellationToken ct) =>
+        session.Id is { } requesterId
+            ? await approvals.FailureAsync(propertyId, requesterId, draft.RequesterPin, draft.ApproverId,
+                draft.ApproverPin, "autorizar un reembolso", ct)
+            : NoRefundMessage;
 
     /// <summary>
     /// Recalcula <c>Bookings.PaidAmount</c> desde las filas de pago.

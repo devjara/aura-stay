@@ -75,8 +75,8 @@
 
     private RenderFragment CashTile(DashboardCash cash) => @<div class="dash-biz-tile" data-tone="@(cash.ShiftOpen ? "teal" : "neutral")" id="dashboard-cash-title">
         <span><i class="ti ti-cash" aria-hidden="true"></i>@(cash.ShiftOpen ? $"Caja · {cash.OpenedBy}" : "Caja")</span>
-        <strong>@(cash.ShiftOpen ? Money.Format(cash.ExpectedCash, Currency) : "Cerrada")</strong>
-        <small>@(cash.ShiftOpen ? "en efectivo" : "No hay un turno abierto")</small>
+        <strong>@(!cash.ShiftOpen ? "Cerrada" : cash.ExpectedCash is { } expected ? Money.Format(expected, Currency) : "Abierta")</strong>
+        <small>@(!cash.ShiftOpen ? "No hay un turno abierto" : cash.ExpectedCash is null ? "lo esperado se ve al cerrar" : "en efectivo")</small>
     </div>;
 
     private static string Share(DashboardCollections money, decimal value)

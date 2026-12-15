@@ -120,6 +120,7 @@ public sealed class UnitCategoryConfiguration : IEntityTypeConfiguration<UnitCat
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Name).HasMaxLength(80).IsRequired();
+        b.Property(x => x.DoorStyle).HasConversion(EnumMaps.DoorStyle).HasMaxLength(10);
 
         b.HasIndex(x => new { x.PropertyId, x.SortOrder });
 

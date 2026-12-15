@@ -158,6 +158,9 @@ public sealed class StaffAccessService(
             if (me && (roleChanged || !clean.AccessEnabled))
                 throw new InvalidOperationException("No puedes cambiar tu propio perfil ni suspender tu propia cuenta.");
 
+            if (me && clean.Pin.Length > 0 && user.PinLockedAtUtc is not null)
+                throw new InvalidOperationException("Tu PIN está bloqueado: el PIN nuevo te lo asigna otra persona.");
+
             if (wasAdmin && (!role.IsSystem || !clean.AccessEnabled) && await ActiveAdminsAsync(ct) <= 1 && user.IsActive)
                 throw new InvalidOperationException("Es el único administrador activo: la propiedad se quedaría sin nadie que gestione usuarios.");
 
@@ -181,7 +184,11 @@ public sealed class StaffAccessService(
             user.IsActive = clean.AccessEnabled;
 
             if (clean.Pin.Length > 0)
+            {
                 user.PinHash = users.PasswordHasher.HashPassword(user, clean.Pin);
+                user.FailedPinAttempts = 0;
+                user.PinLockedAtUtc = null;
+            }
 
             Check(await users.UpdateAsync(user));
             await AuditAsync($"Editó a {user.FullName}{(changes.Count > 0 ? " · " + string.Join(" · ", changes) : "")}", ct);
@@ -189,6 +196,30 @@ public sealed class StaffAccessService(
 
         grants.Invalidate();
         return password;
+    }
+
+    /// <summary>
+    /// Desbloquea el PIN de mostrador que se bloqueó por intentos fallidos. Pide el permiso crítico de Usuarios y queda en la bitácora.
+    /// </summary>
+    public async Task UnlockPinAsync(Guid id, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Critical);
+        var user = await RequireMemberAsync(id, ct);
+
+        if (user.PinLockedAtUtc is null && user.FailedPinAttempts == 0)
+            return;
+
+        if (user.Id == session.Id)
+            throw new InvalidOperationException("No puedes desbloquear tu propio PIN: pídeselo a otra persona.");
+
+        if (user.Role == UserRole.Admin)
+            RequireAdmin("Solo un administrador puede desbloquear el PIN de otro administrador.");
+
+        user.FailedPinAttempts = 0;
+        user.PinLockedAtUtc = null;
+        Check(await users.UpdateAsync(user));
+
+        await AuditAsync($"Desbloqueó el PIN de {user.FullName}", ct);
     }
 
     public async Task SetAccessAsync(Guid id, bool enabled, CancellationToken ct = default)

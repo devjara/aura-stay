@@ -147,6 +147,42 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
     }
 
     /// <summary>
+    /// Una salida por encima del tope no entra sin quien la autorice; con autorización, queda su nombre. El reparto de propinas, que calcula el servidor, no pasa por el tope.
+    /// </summary>
+    [Fact]
+    public async Task An_outflow_beyond_the_limit_needs_an_approver()
+    {
+        try
+        {
+            await RulesAsync(new CashRules(50m, 100m, 0m));
+            await CloseOpenShiftsAsync();
+            var shift = await OpenAsync(1000m);
+
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                OutflowAsync(shift.Id, "Retiro a gerencia", 300m));
+            Assert.Equal(CashCutRules.OutflowApprovalMessage, error.Message);
+
+            await using (var db = database.CreateContext())
+            {
+                var approved = await Store(db).RegisterOutflowAsync(Property, shift.Id, Guid.NewGuid(), "Retiro a gerencia",
+                    300m, Reception, SeedIds.Management);
+                Assert.Equal(SeedIds.Management, (await db.CashOutflows.SingleAsync(o => o.Id == approved.Id)).ApprovedByUserId);
+            }
+
+            await using (var db = database.CreateContext())
+            {
+                var tips = await Store(db).RegisterOutflowAsync(Property, shift.Id, Guid.NewGuid(), "Reparto de propinas",
+                    200m, Reception, computedByServer: true);
+                Assert.Null((await db.CashOutflows.SingleAsync(o => o.Id == tips.Id)).ApprovedByUserId);
+            }
+        }
+        finally
+        {
+            await ResetRulesAsync();
+        }
+    }
+
+    /// <summary>
     /// Una compra de Insumos en efectivo resta de la caja sin copiarse.
     /// </summary>
     [Fact]
@@ -423,6 +459,84 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
         Assert.True(box.IsOpen);
         Assert.Null(box.Expected);
         Assert.Null(box.Difference);
+    }
+
+    /// <summary>
+    /// A ciegas: el borrador no trae lo que dicen los bancos, y un corte con diferencia se guarda sin motivo.
+    /// El resultado llega con el corte guardado.
+    /// </summary>
+    [Fact]
+    public async Task A_blind_draft_starts_empty_and_a_difference_saves_without_notes()
+    {
+        await CloseOpenShiftsAsync();
+        await OpenAsync(500m);
+        var stay = await TestStays.CheckedInAsync(database);
+        await PayAsync(stay.Id, PaymentProvider.Transfer, 200m);
+
+        var draft = await DraftAsync(CashCutKind.Partial);
+        Assert.Equal(0m, draft.TransferConfirmed);
+        Assert.Equal(0m, draft.PosConfirmed);
+
+        Count(draft, (await ActiveAsync()).ExpectedCash - 30m);
+        draft.RetainedFloat = 0m;
+        var cut = await SaveAsync(draft);
+
+        Assert.Equal(-30m, cut.Difference);
+        Assert.True(cut.HasBankDifference);
+        Assert.Equal("", cut.Notes);
+    }
+
+    /// <summary>
+    /// El motivo lo deja quien contó, una sola vez, después de ver su resultado.
+    /// </summary>
+    [Fact]
+    public async Task Only_the_counter_explains_a_difference_and_only_once()
+    {
+        await CloseOpenShiftsAsync();
+        await OpenAsync(500m);
+        var draft = await DraftAsync(CashCutKind.Partial);
+        Count(draft, (await ActiveAsync()).ExpectedCash - 10m);
+        draft.RetainedFloat = 0m;
+        var cut = await SaveAsync(draft);
+
+        await using (var db = database.CreateContext())
+        {
+            var other = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Store(db).ExplainAsync(Property, cut.Id, "No fui yo", Management));
+            Assert.Contains("Solo quien tiene la caja", other.Message);
+        }
+
+        await using (var db = database.CreateContext())
+            await Store(db).ExplainAsync(Property, cut.Id, "  Di mal un cambio.  ", Reception);
+
+        await using (var db = database.CreateContext())
+        {
+            Assert.Equal("Di mal un cambio.", (await db.CashCuts.SingleAsync(c => c.Id == cut.Id)).Notes);
+
+            var again = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Store(db).ExplainAsync(Property, cut.Id, "Otra versión", Reception));
+            Assert.Contains("ya tiene su explicación", again.Message);
+        }
+    }
+
+    /// <summary>
+    /// Un corte que cuadró no tiene nada que explicar.
+    /// </summary>
+    [Fact]
+    public async Task A_square_cut_has_nothing_to_explain()
+    {
+        await CloseOpenShiftsAsync();
+        await OpenAsync(300m);
+        var draft = await DraftAsync(CashCutKind.Partial);
+        Count(draft, (await ActiveAsync()).ExpectedCash);
+        draft.RetainedFloat = 0m;
+        var cut = await SaveAsync(draft);
+
+        await using var db = database.CreateContext();
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Store(db).ExplainAsync(Property, cut.Id, "Nada", Reception));
+
+        Assert.Contains("cuadró", error.Message);
     }
 
     /// <summary>

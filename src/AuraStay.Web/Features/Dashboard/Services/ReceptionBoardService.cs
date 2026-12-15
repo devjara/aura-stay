@@ -101,6 +101,7 @@ public sealed class ReceptionBoardService(
                 u.UnitCategoryId,
                 Category = u.Category != null ? u.Category.Name : "",
                 Sort = u.Category != null ? u.Category.SortOrder : 0,
+                Chosen = u.Category != null ? u.Category.DoorStyle : null,
                 u.BasePrice,
                 u.Status
             })
@@ -108,7 +109,7 @@ public sealed class ReceptionBoardService(
 
         var styles = DoorRules.Styles(units
             .GroupBy(u => u.UnitCategoryId)
-            .Select(g => new DoorRules.CategoryPrice(g.Key, g.Average(u => u.BasePrice), g.First().Sort)));
+            .Select(g => new DoorRules.CategoryPrice(g.Key, g.Average(u => u.BasePrice), g.First().Sort, g.First().Chosen)));
 
         var rows = units
             .Select(u => new UnitRow(u.Id, u.Name, u.Category, styles[u.UnitCategoryId], u.Status == UnitStatus.Maintenance))

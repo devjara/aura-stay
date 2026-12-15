@@ -337,7 +337,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
     private PaymentMovement? _selected;
     private PaymentMovement? _reversed;
     private decimal _refundable;
-    private IReadOnlyList<RefundApprover> _approvers = [];
+    private IReadOnlyList<CashApprover> _approvers = [];
 
     private Banner? _banner;
 
@@ -429,7 +429,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
         _selected = movement;
 
         _refundable = await Store.RefundableAsync(movement.Id);
-        _approvers = await Store.RefundApproversAsync();
+        _approvers = await Store.ApproversAsync();
 
         if (_refundable <= 0m)
         {

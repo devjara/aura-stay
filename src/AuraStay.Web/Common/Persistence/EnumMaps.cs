@@ -276,6 +276,11 @@ public static class EnumMaps
         (Domain.CashCutType.Final, "final"));
 
 
+    public static readonly ValueConverter<Features.Dashboard.Models.DoorStyle, string> DoorStyle = For(
+        (Features.Dashboard.Models.DoorStyle.Standard, "standard"),
+        (Features.Dashboard.Models.DoorStyle.Premium, "premium"),
+        (Features.Dashboard.Models.DoorStyle.Suite, "suite"));
+
     public static readonly ValueConverter<Goals.TeamArea, string> TeamArea = For(
         (Goals.TeamArea.Management, "management"),
         (Goals.TeamArea.Reception, "reception"),
