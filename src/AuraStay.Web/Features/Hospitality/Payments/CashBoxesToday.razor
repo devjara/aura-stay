@@ -89,7 +89,7 @@
         }
         else if (box.IsFlagged)
         {
-            <span class="badge bg-secondary-transparent">Revisada</span><small class="d-block text-muted" title="@box.ReviewNote">@box.ReviewedByName: «@box.ReviewNote»</small>
+            <span class="badge bg-secondary-transparent">Revisada</span><small class="d-block text-muted">@box.ReviewedByName: «@box.ReviewNote»</small>
         }
         else if (box.Difference is { } difference && difference != 0)
         {

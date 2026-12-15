@@ -1,5 +1,7 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
+> **Encargo nuevo para Codex · Claude · 14 de diciembre de 2026:** mejorar el frontend de la ficha de acceso, «Mi actividad», el diálogo de excepción, «Mi caja y cortes» y «Cajas de hoy». La lógica ya está conectada y probada, y la tarea es solo visual. Ver «Ficha de acceso y Cajas de hoy: mejoras visuales para Codex» al final.
+
 > **Para retomar el lunes 14 de diciembre de 2026:** cierre de Codex terminado. Leer primero «Cierre de Codex para el lunes 14 de diciembre» al final de este archivo y el apartado 92 de `aurastayprogress.md`. La última referencia válida de Servicio es `exec-cb47b85e-b7cc-4e07-886d-c9f65d1ccaab.png`; sustituye la propuesta con sillas plegadas. Propinas es operativa y solo permite hoy. Todo sigue local, sin commit, PR ni despliegue.
 
 > **Servicio · referencia corregida y Propinas operativas · Codex · 12 de diciembre de 2026:** el usuario indicó expresamente `exec-cb47b85e-b7cc-4e07-886d-c9f65d1ccaab.png`. Ahora se usa directorio lateral, todas las sillas visibles en el centro y carta a la derecha; acciones por platillo en menú de puntos y resumen dentro de la comanda. Sustituye la referencia anterior de propuesta 2. Propinas permite solo `Desk.Today` (`Min = Max` y validación del callback), sin meses/años pasados o futuros; la acción se llama «Ver día del servicio». Sin cambios en servicios/modelos ni escrituras de prueba en SQL. Revisión final en 5177 con `aurastay-service-reference-final`; en 7201 al recompilar.
@@ -5148,3 +5150,78 @@ El usuario eligió la primera imagen mostrada para `/inicio/unidad/0199c0de-0002
 Validación: compilación final correcta en `%TEMP%/aurastay-unit-detail-final`, con aviso NU1902 preexistente de Identity 10.0.15; 53/53 pruebas de `ReceptionViewTests` y `DashboardRenderingTests` aprobadas. Chrome comprueba reserva real, formulario sin envío, teclado, selector de unidades, enlaces, actualizar, oscuro y anchos 320/390/768/1024/1280/1568 sin desbordamiento ni errores de consola. Evidencia y comparación en `%TEMP%/aurastay-unit-proposals/`; informe añadido en `design-qa.md`.
 
 Revisión: `http://localhost:5181/inicio/unidad/0199c0de-0002-7000-8000-000000000000`. Visual Studio conserva 7201; recompilar allí para ver el cambio. Cambios locales sin commit, PR ni despliegue.
+
+
+## Ficha de acceso y Cajas de hoy: mejoras visuales para Codex · Claude · 14 de diciembre de 2026
+
+**El encargo:** mejorar el frontend de las pantallas nuevas de perfiles y cajas. Hoy funcionan con datos reales y pasan las pruebas, pero están maquetadas con utilidades de Bootstrap y les falta el acabado del resto del panel. Es trabajo **solo visual**: no se tocan servicios, modelos, permisos ni reglas.
+
+### Referencia aprobada
+
+- La maqueta que aprobó el usuario está en https://claude.ai/artifact/8rzBEVE6UGLx3sxHCz3KLa. Tiene los tableros «Ficha de acceso», «Excepción», «Mi caja» y «Cajas de hoy».
+- Va en paleta pastel combinada y con el texto en tono oscuro. Nada de bandas oscuras ni de `title` nativo.
+- Valen también el tema oscuro, la adaptación hasta 320 px, el foco visible y los botones `.btn` nativos con sus medidas, sin alturas ni padding locales.
+
+### Criterio que no se negocia: «no somos RH»
+
+La ficha guarda solo el acceso y el dinero.
+
+- **Lo que no se agrega:** ni como campo ni como texto de ejemplo, ni sueldo, contrato, domicilio, documentos, familia, horarios, asistencia, vacaciones ni evaluaciones.
+- **El recuadro «Esta ficha no es un expediente»** se queda.
+- **En Cajas de hoy no hay horarios de turno ni fila «sin abrir».** Solo se ven las horas reales de apertura y cierre.
+
+### Pantallas y archivos (los `.razor` son de Codex)
+
+| Pantalla | Ruta | Archivo |
+|---|---|---|
+| Ficha de acceso | `/configuration/users-and-roles/{id}` (desde el nombre o «Ver ficha» en Usuarios y roles) | `Features/Admin/Roles/StaffProfile.razor` + `StaffCardView.razor` |
+| Mi actividad | `/my-activity` (menú del usuario en la cabecera) | `Features/Admin/Roles/MyActivity.razor` + `StaffCardView.razor` |
+| Agregar excepción | diálogo de la ficha | `Features/Admin/Roles/ExceptionEditor.razor` |
+| Mi caja y cortes | `/hospitality/payments`, segunda pestaña | `Features/Hospitality/Payments/CashShiftPanel.razor` |
+| Cajas de hoy | `/hospitality/payments`, tercera pestaña (solo con el permiso crítico de Pagos) | `Features/Hospitality/Payments/CashBoxesToday.razor` |
+
+Estilos nuevos en `wwwroot/assets/css/aurastay.css`: `.staff-card-dot` y `.staff-card-note`. Se pueden pasar a CSS aislado.
+
+### El contrato: no cambiar
+
+- **Ficha:** `StaffCard` y sus registros en `Features/Admin/Roles/Models/StaffCardViews.cs`.
+- **Cajas:** `CashBoxDay`, `CashBoxDayRow` y `CashRules` en `Features/Hospitality/Payments/Models/CashShiftViews.cs`.
+- **Parámetros y eventos de los componentes:**
+  - `OnEditAccount`, `OnAddException`, `OnRemoveException` y `OnSaveFloat`.
+  - `OnDayChanged`, `OnReview` y `OnSaveRules`.
+  - `CloseFloat()` y `CloseReview()`.
+- **Regla de `StaffCardView`:** un botón solo aparece si la ficha lo permite (`CanGrant`, `CanSetFloat`, `CanEditAccount`) **y** la página le pasó su acción. Así «Mi actividad» sale sin botones. Hay que conservarlo.
+- **Si hace falta un dato que el modelo no trae,** se anota aquí para Claude y no se calcula en la vista.
+
+### Qué mejorar
+
+1. **Ficha:**
+   - una cabecera como la de la maqueta;
+   - los cuatro indicadores con su icono y su color pastel;
+   - «Qué puede hacer» con el antes y el después más legible: chips de nivel y la marca «por excepción»;
+   - las excepciones vencidas, claramente apagadas;
+   - «Lo que registró hoy» con más jerarquía (hora, concepto e importe) y un estado vacío con ilustración o icono, como en Propinas.
+2. **Su caja:**
+   - el fondo, el PIN y los cortes como en la maqueta;
+   - el formulario «Darle otro» integrado y no como bloque suelto;
+   - la bandera roja y la nota de revisión bien diferenciadas.
+3. **Agregar excepción:**
+   - un selector de nivel segmentado como el de la maqueta, que funcione con teclado;
+   - una vista previa del antes y el después más visual;
+   - el aviso de «es lo mismo que su perfil».
+4. **Mi caja y cortes:** acercarla al tablero «Mi caja»: título «Mi caja · Nombre», el fondo con su origen y la lista de entradas y salidas. El conteo a ciegas todavía **no** está hecho (pendiente de Claude), así que de momento no se oculta el esperado.
+5. **Cajas de hoy:**
+   - la tabla por persona con estados en chips: Abierta, Cuadra, Dentro del tope, Bandera roja y Revisada;
+   - el panel de revisión como tarjeta destacada;
+   - las reglas en una tarjeta propia;
+   - en móvil, la tabla pasa a fichas.
+6. **Menú del usuario de la cabecera** (`Components/Layout/MainHeader.razor`): sigue con textos de plantilla («Tom Phillip», «View Profile», «Support»…). Solo «Mi actividad» es real. Hay que proponer al usuario cómo dejarlo, con el nombre y el correo de la sesión.
+
+### Cómo probar
+
+- Recepción tiene ficha propia en `/configuration/users-and-roles/0199c0de-0000-7000-8000-000000000003`. Para ver «Cajas de hoy» con datos, abre una caja desde «Mi caja y cortes».
+- **No** se guardan excepciones, fondos ni reglas de prueba en SQL sin avisar al usuario.
+- En la base local el fondo por defecto del hotel está en $0. Es un dato del usuario: no se corrige por él.
+- Pruebas de esta parte: `StaffCardRulesTests`, `StaffCardSqlTests`, `CashShiftStoreSqlTests` y `StaffAccessRulesTests` (esta última vigila que cada página pida su módulo; `/my-activity` es la excepción a propósito).
+- Notas técnicas: `docs/technical/modules/users-and-roles.md` (Ficha de acceso) y `docs/technical/modules/payments.md` (Cajas de hoy). Bitácora: apartado 96.7 de `aurastayprogress.md`.
+- Seguir el flujo de siempre: proponer al usuario antes de cambiar la distribución, revisar en un puerto separado del 7201 y dejar el informe en `design-qa.md`. No hay autorización para commit, PR ni despliegue sin que el usuario lo diga.
