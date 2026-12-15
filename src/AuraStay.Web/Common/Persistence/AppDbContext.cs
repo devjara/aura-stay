@@ -30,6 +30,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<AccessRole> AccessRoles => Set<AccessRole>();
     public DbSet<AccessRoleGrant> AccessRoleGrants => Set<AccessRoleGrant>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    public DbSet<UserAccessException> UserAccessExceptions => Set<UserAccessException>();
 
     public DbSet<Property> Properties => Set<Property>();
     public DbSet<PropertyModule> PropertyModules => Set<PropertyModule>();
@@ -215,6 +216,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
 
         b.Entity<AccessRole>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<AuditEntry>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<UserAccessException>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
 
         b.Entity<AccessRoleGrant>().HasQueryFilter(x =>
             _tenant.IsSuperAdmin || x.Role!.PropertyId == _tenant.PropertyId);

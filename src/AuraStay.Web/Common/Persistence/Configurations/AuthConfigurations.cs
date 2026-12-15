@@ -101,6 +101,35 @@ public sealed class AccessRoleGrantConfiguration : IEntityTypeConfiguration<Acce
     }
 }
 
+public sealed class UserAccessExceptionConfiguration : IEntityTypeConfiguration<UserAccessException>
+{
+    public void Configure(EntityTypeBuilder<UserAccessException> b)
+    {
+        b.ToTable("UserAccessExceptions", "auth", t =>
+            t.HasCheckConstraint("CK_UserAccessExceptions_ViewFirst",
+                "[CanView] = 1 OR ([CanEdit] = 0 AND [CanCritical] = 0)"));
+
+        b.HasKey(x => new { x.UserId, x.Module });
+        b.Property(x => x.Module).HasMaxLength(40);
+        b.Property(x => x.Reason).HasMaxLength(200).IsRequired();
+        b.Property(x => x.GrantedByName).HasMaxLength(150).IsRequired();
+        b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)").HasDefaultValueSql("SYSUTCDATETIME()");
+        b.Property(x => x.ExpiresAtUtc).HasColumnType("datetime2(3)");
+
+        b.HasIndex(x => x.PropertyId);
+
+        b.HasOne(x => x.User)
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        b.HasOne<Property>()
+            .WithMany()
+            .HasForeignKey(x => x.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEntry>
 {
     public void Configure(EntityTypeBuilder<AuditEntry> b)

@@ -93,6 +93,20 @@ Un manejador lee la matriz del usuario de esta tabla (no de la cookie), con 30 s
 de caché que la pantalla de Usuarios invalida al guardar. Hoy se aplica Ver en
 todo el panel; Editar y Críticas, solo en Usuarios y roles.
 
+### `auth.UserAccessExceptions` *(Excepciones por persona)* — 14 de diciembre de 2026
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `UserId` | `Guid` | **PK**, **FK** → `auth.Users` (`Cascade`) | La persona |
+| `Module` | `string(40)` | **PK** | Clave de `ModuleAccess.Keys` |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`), índice | Filtro global |
+| `CanView` / `CanEdit` / `CanCritical` | `bool` | CHECK `CK_UserAccessExceptions_ViewFirst` | Lo que puede en ese módulo **en lugar** de lo del perfil. Los tres en falso quitan el módulo |
+| `Reason` | `string(200)` | NOT NULL | Motivo obligatorio |
+| `GrantedByUserId` / `GrantedByName` | `Guid?` / `string(150)` | sin FK | Quién la dio, con el nombre copiado |
+| `CreatedAtUtc` | `datetime2(3)` | DEFAULT `SYSUTCDATETIME()` | |
+| `ExpiresAtUtc` | `datetime2(3)?` | NULL | Fin del día de vencimiento; `NULL` = no vence. Vencida deja de contar sin borrarse |
+
+La lee `AccessGrantCache` junto con la matriz del perfil. Detalle en `docs/technical/modules/users-and-roles.md`.
+
 ### `auth.AuditEntries`
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|

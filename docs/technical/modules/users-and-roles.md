@@ -104,6 +104,16 @@ En `Check(await users.ResetPasswordAsync(user, token, password));`:
 
 ResetPasswordAsync rota el sello: sus sesiones abiertas se cierran.
 
+### Excepciones por persona · 14 de diciembre de 2026
+
+Una excepción da o quita un módulo a **una sola persona**, encima de lo que dice su perfil, sin tocar a los demás del mismo perfil. Vive en `auth.UserAccessExceptions`, una fila por persona y módulo.
+
+- **Cómo se suma:** `AccessExceptions.Apply` (en `Common/Security/ModuleAccess.cs`) toma la matriz del perfil y pone encima cada excepción vigente. Con «ver» sustituye el nivel de ese módulo, también hacia abajo; sin «ver» lo quita. `AccessGrantCache` la aplica al leer, así que vale para las políticas de las páginas y para los servicios por igual.
+- **Vencimiento:** opcional. Vence al terminar ese día en la hora del hotel (`StaffAccessRules.ExpiresAtUtc`) y desde ahí no cuenta; no hace falta borrarla. La caché tarda hasta 30 s en notarlo.
+- **Quién la da:** permiso crítico de Usuarios. Nadie se da excepciones a sí mismo, el Administrador no las lleva (ya tiene todo) y nadie da en un módulo más de lo que su propio perfil tiene (`StaffAccessRules.CannotGrant`). Quitar un módulo no pide nada extra.
+- **Huella:** motivo obligatorio, quién la dio (nombre copiado, sin clave foránea, para que sobreviva a su cuenta) y una línea en la bitácora de actividad al darla y al quitarla.
+- **Servicio:** `StaffAccessService.GetExceptionsAsync`, `SaveExceptionAsync` (sustituye la que hubiera en ese módulo) y `RemoveExceptionAsync`. La pantalla va en la ficha de la persona (maqueta del apartado 96).
+
 ### [`Features/Admin/Roles/StaffAccess.razor`](../../../src/AuraStay.Web/Features/Admin/Roles/StaffAccess.razor)
 
 En `[Inject] private StaffAccessService Store { get; set; } = default!;`:
@@ -123,6 +133,10 @@ Una cuenta puede no tener perfil (creada antes de esta pantalla): se
 pinta como «Sin perfil» en vez de romper la tabla.
 
 ## Pruebas
+
+### [`tests/Admin/AccessExceptionTests.cs`](../../../tests/AuraStay.Tests/Admin/AccessExceptionTests.cs)
+
+La suma sobre el perfil (dar, quitar, sustituir hacia abajo, vencidas y futuras, sin tocar el perfil original) y las reglas del formulario: motivo, módulo conocido, vencimiento futuro, «ver» implícito y que nadie dé más de lo que tiene.
 
 ### [`tests/Admin/StaffAccessRulesTests.cs`](../../../tests/AuraStay.Tests/Admin/StaffAccessRulesTests.cs)
 

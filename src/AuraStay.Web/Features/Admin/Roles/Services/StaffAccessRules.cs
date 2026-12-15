@@ -63,6 +63,52 @@ public static partial class StaffAccessRules
     }
 
     /// <summary>
+    /// Una excepción lista para guardar: módulo conocido, motivo escrito, «ver» antes que lo demás y vencimiento futuro.
+    /// </summary>
+    public static AccessExceptionRequest NormalizeException(AccessExceptionRequest draft, DateOnly today)
+    {
+        if (!ModuleAccess.Keys.Contains(draft.Module))
+            throw new InvalidOperationException("Elige un módulo de la lista.");
+
+        var reason = draft.Reason?.Trim() ?? "";
+        if (reason.Length == 0)
+            throw new InvalidOperationException("Escribe el motivo de la excepción.");
+        if (reason.Length > 200)
+            throw new InvalidOperationException("El motivo admite hasta 200 caracteres.");
+
+        if (draft.ExpiresOn is { } end && end <= today)
+            throw new InvalidOperationException("El vencimiento tiene que ser a partir de mañana.");
+
+        var view = draft.View || draft.Edit || draft.Critical;
+        return draft with { Reason = reason, View = view, Edit = view && draft.Edit, Critical = view && draft.Critical };
+    }
+
+    /// <summary>
+    /// Por qué quien da la excepción no puede darla; <c>null</c> si puede. Nadie da más de lo que tiene.
+    /// </summary>
+    public static string? CannotGrant(UserGrants granter, AccessExceptionRequest request)
+    {
+        var name = AccessCatalog.Modules.First(m => m.Key == request.Module).ShortName;
+
+        if ((request.Critical && !granter.Allows(request.Module, AccessLevel.Critical))
+            || (request.Edit && !granter.Allows(request.Module, AccessLevel.Edit))
+            || (request.View && !granter.Allows(request.Module, AccessLevel.View)))
+            return $"No puedes dar en {name} más de lo que tu perfil tiene.";
+
+        return null;
+    }
+
+    /// <summary>El nivel en palabras, para la bitácora y la ficha.</summary>
+    public static string LevelLabel(bool view, bool edit, bool critical) =>
+        !view ? "sin acceso" : critical ? (edit ? "ver, editar y crítico" : "ver y crítico") : edit ? "ver y editar" : "solo ver";
+
+    /// <summary>El final del día de vencimiento, en UTC: vence al terminar ese día en la hora del hotel.</summary>
+    public static DateTime? ExpiresAtUtc(DateOnly? expiresOn) =>
+        expiresOn is { } day
+            ? DateTime.SpecifyKind(day.AddDays(1).ToDateTime(TimeOnly.MinValue), DateTimeKind.Local).ToUniversalTime()
+            : null;
+
+    /// <summary>
     /// Quién no se puede suspender, degradar ni borrar.
     /// </summary>
     public static bool IsProtected(bool isCurrent, bool isAdmin, bool isActive, int activeAdmins) =>

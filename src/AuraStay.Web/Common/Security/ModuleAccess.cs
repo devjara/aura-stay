@@ -97,6 +97,38 @@ public sealed record UserGrants(bool All, IReadOnlyDictionary<string, (bool View
     }
 }
 
+/// <summary>Una excepción vigente o vencida, como la lee la caché.</summary>
+public sealed record AccessException(string Module, bool View, bool Edit, bool Critical, DateTime? ExpiresAtUtc);
+
+/// <summary>
+/// Las excepciones por persona sobre la matriz de su perfil.
+/// </summary>
+public static class AccessExceptions
+{
+    /// <summary>
+    /// Lo del perfil con cada excepción vigente encima. Una vencida no cuenta; una sin «ver» quita el módulo.
+    /// </summary>
+    public static IReadOnlyDictionary<string, (bool View, bool Edit, bool Critical)> Apply(
+        IReadOnlyDictionary<string, (bool View, bool Edit, bool Critical)> profile,
+        IEnumerable<AccessException> exceptions, DateTime nowUtc)
+    {
+        var result = new Dictionary<string, (bool View, bool Edit, bool Critical)>(profile);
+
+        foreach (var exception in exceptions)
+        {
+            if (exception.ExpiresAtUtc is { } end && end <= nowUtc)
+                continue;
+
+            if (exception.View)
+                result[exception.Module] = (true, exception.Edit, exception.Critical);
+            else
+                result.Remove(exception.Module);
+        }
+
+        return result;
+    }
+}
+
 /// <summary>Pide un nivel sobre un módulo.</summary>
 public sealed record ModuleRequirement(string Module, AccessLevel Level) : IAuthorizationRequirement;
 
@@ -196,12 +228,20 @@ public sealed class AccessGrantCache(IServiceScopeFactory scopes, ILogger<Access
         if (row.IsSystem)
             return UserGrants.Everything;
 
-        if (row.Grants is null)
+        var exceptions = await db.UserAccessExceptions
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .Select(x => new AccessException(x.Module, x.CanView, x.CanEdit, x.CanCritical, x.ExpiresAtUtc))
+            .ToListAsync();
+
+        if (row.Grants is null && exceptions.Count == 0)
         {
             log.LogInformation("El usuario {UserId} no tiene perfil de acceso: no ve ningún módulo.", userId);
             return UserGrants.None;
         }
 
-        return new UserGrants(false, row.Grants.ToDictionary(g => g.Module, g => (g.CanView, g.CanEdit, g.CanCritical)));
+        var profile = (row.Grants ?? []).ToDictionary(g => g.Module, g => (g.CanView, g.CanEdit, g.CanCritical));
+        return new UserGrants(false, AccessExceptions.Apply(profile, exceptions, DateTime.UtcNow));
     }
 }
