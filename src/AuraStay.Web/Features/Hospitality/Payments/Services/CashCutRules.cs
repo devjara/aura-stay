@@ -56,6 +56,12 @@ public static class CashCutRules
     public static string IdentitySource(string countedById, string recordedById) =>
         countedById == recordedById ? SessionIdentity : DeclaredIdentity;
 
+    /// <summary>
+    /// Bandera roja: un Z cuyo efectivo contado se aparta de lo esperado más que el tope del hotel.
+    /// </summary>
+    public static bool IsFlagged(CashCutKind kind, decimal expected, decimal counted, decimal limit) =>
+        kind == CashCutKind.Final && Math.Abs(counted - expected) > limit;
+
     /// <summary>El fondo de apertura: cero o más, con centavos exactos.</summary>
     public static decimal OpeningFloat(decimal value) =>
         value < 0 || value > 1_000_000 || decimal.Round(value, 2) != value
@@ -121,15 +127,33 @@ public static class CashCutRules
 /// </summary>
 public static class CashShiftStamp
 {
-    /// <summary>El turno abierto de la propiedad, si lo hay y el método es de mostrador.</summary>
-    public static async Task<Guid?> ForAsync(AppDbContext db, Guid propertyId, PaymentProvider provider,
+    public const string NoOpenBoxMessage = "Abre tu caja en Pagos antes de cobrar o devolver en efectivo.";
+
+    /// <summary>
+    /// La cajita abierta de quien mueve el dinero, si la tiene y el método es de mostrador.
+    /// </summary>
+    public static async Task<Guid?> ForAsync(AppDbContext db, Guid propertyId, Guid? holderUserId, PaymentProvider provider,
         CancellationToken ct = default)
     {
-        if (!CashCutRules.DeskProviders.Contains(provider)) return null;
+        if (holderUserId is not { } holder || !CashCutRules.DeskProviders.Contains(provider)) return null;
 
         return await db.CashShifts.IgnoreQueryFilters()
-            .Where(s => s.PropertyId == propertyId && s.Status == CashShiftStatus.Open)
+            .Where(s => s.PropertyId == propertyId && s.Status == CashShiftStatus.Open && s.OpenedByUserId == holder)
             .Select(s => (Guid?)s.Id)
             .FirstOrDefaultAsync(ct);
+    }
+
+    /// <summary>
+    /// Efectivo sin cajita abierta: ese dinero no entraría en ningún corte, así que no se registra.
+    /// </summary>
+    public static bool MissingCashBox(PaymentProvider provider, Guid? shiftId) =>
+        provider == PaymentProvider.Cash && shiftId is null;
+
+    /// <summary>Como <see cref="ForAsync"/>, pero el efectivo sin cajita abierta se rechaza.</summary>
+    public static async Task<Guid?> RequireAsync(AppDbContext db, Guid propertyId, Guid? holderUserId, PaymentProvider provider,
+        CancellationToken ct = default)
+    {
+        var shift = await ForAsync(db, propertyId, holderUserId, provider, ct);
+        return MissingCashBox(provider, shift) ? throw new InvalidOperationException(NoOpenBoxMessage) : shift;
     }
 }

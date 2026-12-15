@@ -28,6 +28,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
     private readonly List<Guid> _restaurants = [];
     private readonly List<Guid> _bookings = [];
     private Guid? _shift;
+    private Guid? _managerShift;
     private Guid _restaurant;
 
     public async Task InitializeAsync()
@@ -66,7 +67,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         await db.Restaurants.IgnoreQueryFilters().Where(r => _restaurants.Contains(r.Id)).ExecuteDeleteAsync();
         await db.Bookings.IgnoreQueryFilters().Where(b => _bookings.Contains(b.Id)).ExecuteDeleteAsync();
 
-        if (_shift is { } shift)
+        foreach (var shift in new[] { _shift, _managerShift }.OfType<Guid>())
         {
             var ids = await db.CashOutflows.IgnoreQueryFilters().Where(o => o.CashShiftId == shift).Select(o => o.Id).ToListAsync();
             await db.TipPayouts.IgnoreQueryFilters().Where(p => ids.Contains(p.CashOutflowId)).ExecuteDeleteAsync();
@@ -199,7 +200,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         Assert.Equal(4, view.Checks.Count);
         Assert.Equal(4, view.Checks.Select(c => c.Code).Distinct().Count());
 
-        view = await Checks.PayAsync(Property, view.Checks[0].Id, new CheckPayment(TableCheckBilling.Cash, 10m), null);
+        view = await Checks.PayAsync(Property, view.Checks[0].Id, new CheckPayment(TableCheckBilling.Cash, 10m), SeedIds.Reception);
 
         view = await Checks.SplitAsync(Property, table,
             new SplitRequest(SplitMode.Groups, Groups: new Dictionary<int, string> { [2] = "a", [3] = "b", [4] = "a" }));
@@ -253,7 +254,6 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
     [Fact]
     public async Task Without_an_open_shift_the_table_cannot_be_charged()
     {
-        if (await OpenShiftIdAsync() is not null) return;
 
         var dish = await DishAsync("Postre", 90m);
         var table = await ServedTableAsync(dish, seats: 1);
@@ -300,7 +300,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         var outflow = await db.CashOutflows.IgnoreQueryFilters().SingleAsync(o => o.Id == payout.CashOutflowId);
         Assert.Equal(TipPayoutStore.Concept, outflow.Concept);
         Assert.Equal(60m, outflow.Amount);
-        Assert.Equal(_shift, outflow.CashShiftId);
+        Assert.Equal(_managerShift, outflow.CashShiftId);
         Assert.Equal(2, await db.TipPayoutShares.IgnoreQueryFilters().CountAsync(s => s.TipPayoutId == payout.Id));
     }
 
@@ -384,37 +384,12 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         return booking.Id;
     }
 
-    private async Task<Guid?> OpenShiftIdAsync()
-    {
-        await using var db = database.CreateContext();
-        return await db.CashShifts.IgnoreQueryFilters()
-            .Where(s => s.PropertyId == Property && s.Status == CashShiftStatus.Open)
-            .Select(s => (Guid?)s.Id).FirstOrDefaultAsync();
-    }
-
+    /// <summary>Cierra las cajitas que dejaran otras pruebas y abre la de quien cobra y la del encargado.</summary>
     private async Task OpenShiftAsync()
     {
-        Assert.Null(await OpenShiftIdAsync());
-
-        await using var db = database.CreateContext();
-        var now = DateTime.UtcNow;
-        var shift = new E.CashShift
-        {
-            Id = Guid.CreateVersion7(),
-            PropertyId = Property,
-            Code = $"T-{Guid.NewGuid():N}"[..20],
-            CommandId = Guid.NewGuid(),
-            Status = CashShiftStatus.Open,
-            OpeningFloat = 500m,
-            OpenedByUserId = SeedIds.Management,
-            OpenedByName = "Gerencia",
-            OpenedAtUtc = now,
-            UpdatedAtUtc = now
-        };
-
-        db.CashShifts.Add(shift);
-        await db.SaveChangesAsync();
-        _shift = shift.Id;
+        await TestCashBoxes.CloseAllAsync(database);
+        _shift = await TestCashBoxes.EnsureOpenAsync(database, SeedIds.Reception);
+        _managerShift = await TestCashBoxes.EnsureOpenAsync(database, SeedIds.Management);
     }
 
     private sealed class Factory(SqlTestDatabase database) : IDbContextFactory<AppDbContext>

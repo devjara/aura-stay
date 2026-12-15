@@ -17,13 +17,13 @@ public sealed class CashShiftService(CashShiftStore store, ITenantContext tenant
     public async Task<CashShiftSnapshot> GetSnapshotAsync(CancellationToken ct = default)
     {
         await RequireAsync(AccessLevel.View, "Tu perfil no permite ver los cortes de caja.");
-        return await store.GetSnapshotAsync(PropertyId, ct);
+        return await store.GetSnapshotAsync(PropertyId, SessionId, ct);
     }
 
     public async Task<decimal> SuggestedOpeningFloatAsync(CancellationToken ct = default)
     {
         await RequireAsync(AccessLevel.View, "Tu perfil no permite ver los cortes de caja.");
-        return await store.SuggestedOpeningFloatAsync(PropertyId, ct);
+        return await store.SuggestedOpeningFloatAsync(PropertyId, SessionId, ct);
     }
 
     public async Task<CashShiftRow> OpenAsync(Guid command, decimal openingFloat, CancellationToken ct = default)
@@ -42,7 +42,7 @@ public sealed class CashShiftService(CashShiftStore store, ITenantContext tenant
     public async Task<CashCutDraft> CreateDraftAsync(CashCutKind kind, CancellationToken ct = default)
     {
         await RequireEditAsync();
-        return await store.CreateDraftAsync(PropertyId, kind, session.Id ?? Guid.Empty, ct);
+        return await store.CreateDraftAsync(PropertyId, kind, SessionId, ct);
     }
 
     public async Task<CashCutRow> SaveAsync(CashCutDraft draft, CancellationToken ct = default)
@@ -51,7 +51,38 @@ public sealed class CashShiftService(CashShiftStore store, ITenantContext tenant
         return await store.SaveCutAsync(PropertyId, draft, SessionStaff, ct);
     }
 
+    /// <summary>Las cajitas de todos en un día. Es de gerencia: pide el permiso crítico de Pagos.</summary>
+    public async Task<CashBoxDay> DayAsync(DateOnly day, CancellationToken ct = default)
+    {
+        await RequireCriticalAsync();
+        return await store.DayAsync(PropertyId, day, ct);
+    }
+
+    public async Task ReviewAsync(Guid cutId, string note, CancellationToken ct = default)
+    {
+        await RequireCriticalAsync();
+        await store.ReviewAsync(PropertyId, cutId, note, SessionStaff, ct);
+    }
+
+    public async Task<CashRules> GetRulesAsync(CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.View, "Tu perfil no permite ver los cortes de caja.");
+        var row = await store.SettingsAsync(PropertyId, ct);
+        return new CashRules(row.DiscrepancyLimit, row.OutflowLimit, row.DefaultFloat);
+    }
+
+    public async Task<CashRules> SaveRulesAsync(CashRules rules, CancellationToken ct = default)
+    {
+        await RequireCriticalAsync();
+        return await store.SaveRulesAsync(PropertyId, rules, ct);
+    }
+
+    private Task RequireCriticalAsync() =>
+        RequireAsync(AccessLevel.Critical, "Las cajas de todos y sus reglas son de quien tiene el permiso crítico de Pagos.");
+
     private Guid PropertyId => tenant.PropertyId ?? throw new InvalidOperationException("No hay una propiedad activa.");
+
+    private Guid SessionId => session.Id ?? throw new InvalidOperationException("No hay un usuario de sesión para su caja.");
 
     private Task RequireEditAsync() =>
         RequireAsync(AccessLevel.Edit, "Tu perfil permite ver los cortes, pero no registrar movimientos de caja.");

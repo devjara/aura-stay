@@ -1,8 +1,8 @@
 # AuraStay — Progreso
 
-**Última sesión:** 14 de diciembre de 2026, apartados 93 a 96 · integración del rediseño de Codex y PR #12 a `develop` (dev 0.2.0-dev.70), equipo de prueba en la base local para los perfiles, y correo por Resend (PR #13, dev 0.2.0-dev.73), y maqueta de perfiles con el hueco de Pagos cerrado en `feature/staff-profiles`. Antes, 12 de diciembre, apartados 91–92 · cierre de semana con Codex sin commit. Antes, 11 de diciembre, apartados 85 a 90 · análisis de la bitácora del 10, Guardaequipaje reconoce la pulsera de la estancia, decisiones de cobro y propina, maqueta de la fase 4 aprobada, su migración, sus servicios y sus pantallas. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
+**Última sesión:** 14 de diciembre de 2026, apartados 93 a 96 · integración del rediseño de Codex y PR #12 a `develop` (dev 0.2.0-dev.70), equipo de prueba en la base local para los perfiles, y correo por Resend (PR #13, dev 0.2.0-dev.73), y en `feature/staff-profiles` la maqueta de perfiles aprobada, el hueco de Pagos cerrado, las excepciones por persona y las cajitas por persona. Antes, 12 de diciembre, apartados 91–92 · cierre de semana con Codex sin commit. Antes, 11 de diciembre, apartados 85 a 90 · análisis de la bitácora del 10, Guardaequipaje reconoce la pulsera de la estancia, decisiones de cobro y propina, maqueta de la fase 4 aprobada, su migración, sus servicios y sus pantallas. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
 **Último commit en develop:** el squash de la PR #13, correo por Resend (`d980c7d`). Desplegado en dev como 0.2.0-dev.73. `main` es producción y no se toca.
-**Estado al cierre:** PR #7 a #13 fusionadas en `develop` y desplegadas en dev. Perfiles y seguridad de cobros en `feature/staff-profiles` (apartado 96). A `uat` no se pasa nada: solo `develop`. Suite completa: **1875/1875 pruebas**. Pendientes en el 96.4, el 95.4, el 94.3, el 93.3, el 90.2 y el 85.5.
+**Estado al cierre:** PR #7 a #13 fusionadas en `develop` y desplegadas en dev. Perfiles y seguridad de cobros en `feature/staff-profiles` (apartado 96). A `uat` no se pasa nada: solo `develop`. Suite completa: **1909/1909 pruebas**. Pendientes en el 96.6, el 95.4, el 94.3, el 93.3, el 90.2 y el 85.5.
 **Dónde empezar:** apartado 96 (perfiles y cajitas virtuales), luego el 95.4; lo que falta en Resend para que salga correo de verdad está pendiente del usuario en `docs/setup/email-resend-checklist.md`; para perfiles, el 94. Antes, el 91.2 y el 90.2, `docs/technical/modules/table-service.md` y la maqueta en `docs/design/dashboard-views/` (Servicio, Cuentas y Propinas); para dev, el 84.3 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
@@ -9369,7 +9369,10 @@ Rama `feature/email-resend`, que sale de `feature/staff-profiles` y lleva su com
 - **Entre compañeros del mismo perfil no se ve la actividad del otro.** De ahí salen los KPI de cada persona; si todos ven lo de todos, no hay control individual. Cada quien ve «Mi actividad»; gerencia ve la de todos.
 - **Las excepciones por persona** sirven para cualquier perfil, también los que se creen después.
 - **Un descuadre sobre el tope es bandera roja**, y el tope es **configurable por hotel** (la maqueta usa $50).
-- **Cajitas virtuales:** cada persona lleva su propia caja virtual, ligada a la caja física. Sirve para cuadrar lo que cada quien reporta contra lo que hay de verdad. Pendiente de dibujar en la maqueta.
+- **Cajitas virtuales, opción A:** cada persona lleva su propia caja virtual, ligada a la caja física: recibe un fondo al abrir y al cerrar entrega todo en un **sobre ciego**. Sirve para cuadrar lo que cada quien reporta contra lo que hay de verdad. Dibujada en la maqueta (tableros «Mi caja» y «Cajas de gerencia») y **aprobada**.
+- **Reembolso con dos PIN:** lo autoriza alguien de arriba con su PIN y lo confirma con el suyo quien está atendiendo. Añadido a la maqueta.
+- **Mismas pantallas para todos los departamentos:** la base es la misma; lo que cambia por área son los KPI, y solo quien maneja dinero tiene cajita.
+- **Todo se configura por persona en Usuarios y roles:** la cajita (su fondo) y las excepciones van en la ficha de cada quien; no hace falta otro módulo.
 
 ### 96.3 Hueco cerrado en Pagos
 
@@ -9380,10 +9383,28 @@ Con solo «ver» Pagos se podía registrar un cobro y reembolsar cualquier impor
 - **Efecto:** Recepción (editar, sin crítico) ya no reembolsa sola; lo hace gerencia hasta que exista la autorización con PIN de la maqueta.
 - Suite: **1875/1875**. Detalle en `docs/technical/modules/payments.md`.
 
-### 96.4 Pendientes
+### 96.4 Excepciones por persona (commit `062d612`)
 
-1. Dibujar las cajitas virtuales en la maqueta y que el usuario la apruebe.
-2. Los otros dos huecos de Pagos, que dependen de la maqueta: cobrar en efectivo sin caja abierta y fechar un cobro en otro día.
-3. Excepciones por persona: tabla nueva junto a `auth.AccessRoleGrants`, y `AccessGrantCache` que las sume.
-4. «Mi actividad» y los KPI por persona.
-5. Siguen los del 95.4 y el 94.3.
+- Tabla `auth.UserAccessExceptions` (migración `UserAccessExceptions`): una fila por persona y módulo, con motivo, quién la dio y vencimiento opcional.
+- `AccessGrantCache` las aplica encima del perfil (`AccessExceptions.Apply`): sin «ver» quitan el módulo, con «ver» reemplazan el nivel; las vencidas no cuentan.
+- `StaffAccessService.SaveExceptionAsync` pide el permiso crítico de Usuarios, no deja dártela a ti ni al administrador, y nadie da más de lo que tiene (`StaffAccessRules.CannotGrant`). Queda en la auditoría.
+- Falta la pantalla: la ficha de la persona en Usuarios y roles.
+
+### 96.5 Cajitas por persona
+
+- Migración `CashBoxesPerPerson`: `UX_CashShifts_OneOpen` pasa a ser único por persona, `ops.CashCuts` gana la bandera roja (tope congelado y `IsFlagged`) y la revisión de gerencia, tabla nueva `ops.PropertyCashSettings` (tope de descuadre 50, salida sin autorización 500, fondo por defecto) y `auth.Users.CashFloat`.
+- Cada cobro, reembolso, salida y corte va a la cajita de **quien lo hace**. Efectivo sin cajita abierta se rechaza en todos lados: Pagos, llegada con cobro, pedidos de servicio, cuentas de mesa y reparto de propinas. Se cierra así el segundo hueco de Pagos.
+- Solo el dueño cuenta su cajita. Las pasarelas ya no entran en ninguna.
+- Gerencia tiene `DayAsync` (cajas del día, sin esperado mientras siguen abiertas), `ReviewAsync` y `SaveRulesAsync`, con el permiso crítico de Pagos.
+- Suite: **1909/1909**. Detalle en `docs/technical/modules/payments.md` y `staydatabase.md`.
+- **Aviso para la base de dev:** el turno compartido abierto se queda como cajita de quien lo abrió. Los demás tienen que abrir la suya antes de cobrar en efectivo.
+
+### 96.6 Pendientes
+
+1. Reembolso con dos PIN: el que lo pide y un superior distinto con el permiso crítico, y guardar quién autorizó.
+2. Salida de efectivo sobre el límite del hotel con autorización.
+3. Pantallas: «Mi caja» y «Cajas de hoy» en Pagos › Cortes con el formulario de reglas, la ficha de la persona en Usuarios y roles (excepciones, fondo, actividad, cortes) y los dos PIN en el reembolso.
+4. Conteo a ciegas: quien cuenta no ve lo esperado hasta cerrar.
+5. El tercer hueco de Pagos: fechar un cobro en otro día pide permiso crítico o autorización.
+6. «Mi actividad» y los KPI por persona.
+7. Siguen los del 95.4 y el 94.3.

@@ -42,7 +42,7 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
     }
 
     /// <summary>
-    /// Con una caja abierta no se abre otra.
+    /// Con su caja abierta, la misma persona no abre otra.
     /// </summary>
     [Fact]
     public async Task A_second_shift_cannot_open_while_one_is_open()
@@ -52,15 +52,15 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => OpenAsync(300m));
 
-        Assert.Contains("Ya hay un turno abierto", error.Message);
+        Assert.Contains("Ya tienes tu caja abierta", error.Message);
         Assert.Equal(1, await OpenShiftCountAsync());
     }
 
     /// <summary>
-    /// Dos recepciones abriendo a la vez: el índice filtrado deja una caja.
+    /// La misma persona abriendo su caja en dos pantallas a la vez: el índice filtrado deja una.
     /// </summary>
     [Fact]
-    public async Task Two_receptions_opening_at_once_leave_one_open_shift()
+    public async Task The_same_person_opening_in_two_screens_at_once_leaves_one_open_box()
     {
         await CloseOpenShiftsAsync();
 
@@ -69,12 +69,12 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             OpenAsync(500m, interceptors: [otherOpensFirst]));
 
-        Assert.Contains("Otra recepción acaba de abrir", error.Message);
+        Assert.Contains("se acaba de abrir en otra pantalla", error.Message);
         Assert.Equal(1, await OpenShiftCountAsync());
     }
 
     /// <summary>
-    /// El esperado sale de los cobros sellados con el turno, por canal.
+    /// El esperado sale de los cobros sellados con la cajita, por canal. Las pasarelas no son de nadie: no entran.
     /// </summary>
     [Fact]
     public async Task The_expected_figures_come_from_payments_stamped_with_the_shift()
@@ -97,7 +97,7 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
         Assert.Equal(50m, live.CashRefunds);
         Assert.Equal(200m, Bank(live, CashBankMethod.Transfer));
         Assert.Equal(400m, Bank(live, CashBankMethod.Pos));
-        Assert.Equal(150m, Bank(live, CashBankMethod.Stripe));
+        Assert.Equal(0m, Bank(live, CashBankMethod.Stripe));
         Assert.Equal(500m + 300m - 50m - live.Outflows.Sum(o => o.Amount), live.ExpectedCash);
     }
 
@@ -279,10 +279,10 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
     }
 
     /// <summary>
-    /// El PIN no se guarda, y quien contó sin ser la sesión queda como declarado.
+    /// La cajita la cuenta su dueño; nadie la cuenta por él. El PIN tampoco se guarda.
     /// </summary>
     [Fact]
-    public async Task Someone_else_counting_is_recorded_as_declared_and_the_pin_is_dropped()
+    public async Task Nobody_counts_someone_elses_box_and_the_pin_is_dropped()
     {
         await CloseOpenShiftsAsync();
         await OpenAsync(0m);
@@ -292,33 +292,213 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
         draft.CountedById = Management.Id;
         draft.CounterPin = "1234";
 
-        var cut = await SaveAsync(draft);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => SaveAsync(draft));
 
+        Assert.Contains("la cuenta quien la tiene", error.Message);
         Assert.Equal("", draft.CounterPin);
-        Assert.Equal(CashCutRules.DeclaredIdentity, cut.IdentitySource);
-        Assert.Equal("Gerencia", cut.CountedBy.Name);
-        Assert.Equal("Recepción", cut.RecordedBy.Name);
     }
 
     /// <summary>
-    /// El fondo que se propone al abrir es el que dejó el último Z.
+    /// El fondo que se propone al abrir es el de la persona; si no tiene uno, el del hotel.
     /// </summary>
     [Fact]
-    public async Task The_suggested_opening_float_is_what_the_last_final_cut_left()
+    public async Task The_suggested_float_is_the_persons_own_else_the_hotel_default()
+    {
+        try
+        {
+            await RulesAsync(new CashRules(50m, 500m, 800m));
+            Assert.Equal(800m, await SuggestedAsync(SeedIds.Reception));
+
+            await SetCashFloatAsync(SeedIds.Reception, 1000m);
+            Assert.Equal(1000m, await SuggestedAsync(SeedIds.Reception));
+        }
+        finally
+        {
+            await SetCashFloatAsync(SeedIds.Reception, null);
+            await ResetRulesAsync();
+        }
+    }
+
+    /// <summary>
+    /// Cada quien tiene su cajita: dos personas con caja abierta a la vez.
+    /// </summary>
+    [Fact]
+    public async Task Two_people_hold_open_boxes_at_once()
     {
         await CloseOpenShiftsAsync();
-        await OpenAsync(700m);
-        var draft = await DraftAsync(CashCutKind.Final);
-        Count(draft, (await ActiveAsync()).ExpectedCash);
-        draft.ReceiverId = Management.Id;
-        draft.RetainedFloat = 650m;
-        draft.Notes = "Se retiran 50 a gerencia.";
-        await SaveAsync(draft);
+
+        var mine = await OpenAsync(500m);
+        var theirs = await OpenAsync(300m, holder: Management);
+
+        Assert.NotEqual(mine.Id, theirs.Id);
+        Assert.Equal(2, await OpenShiftCountAsync());
+    }
+
+    /// <summary>
+    /// Un cobro cae en la cajita de quien lo registra, no en la del compañero.
+    /// </summary>
+    [Fact]
+    public async Task A_payment_lands_in_the_payers_own_box()
+    {
+        await CloseOpenShiftsAsync();
+        await OpenAsync(0m);
+        await OpenAsync(0m, holder: Management);
+        var stay = await TestStays.CheckedInAsync(database);
+
+        await PayAsync(stay.Id, PaymentProvider.Cash, 300m);
+
+        Assert.Equal(300m, (await ActiveAsync()).CashReceipts);
 
         await using var db = database.CreateContext();
-        var store = Store(db);
+        var theirs = (await Store(db).GetSnapshotAsync(Property, SeedIds.Management)).Active!;
+        Assert.Equal(0m, theirs.CashReceipts);
+    }
 
-        Assert.Equal(650m, await store.SuggestedOpeningFloatAsync(Property));
+    /// <summary>
+    /// Un Z que pasa del tope queda con bandera roja y con el tope de ese momento congelado.
+    /// </summary>
+    [Fact]
+    public async Task A_final_cut_beyond_the_limit_is_flagged_with_the_limit_frozen()
+    {
+        try
+        {
+            await RulesAsync(new CashRules(50m, 500m, 0m));
+            await CloseOpenShiftsAsync();
+            var shift = await OpenAsync(1000m);
+
+            var draft = await DraftAsync(CashCutKind.Final);
+            Count(draft, (await ActiveAsync()).ExpectedCash - 120m);
+            draft.ReceiverId = Management.Id;
+            draft.RetainedFloat = 0m;
+            draft.Notes = "Creo que di mal un cambio.";
+            var cut = await SaveAsync(draft);
+
+            await using var db = database.CreateContext();
+            var row = await db.CashCuts.SingleAsync(c => c.Id == cut.Id);
+            Assert.True(row.IsFlagged);
+            Assert.Equal(50m, row.DiscrepancyLimit);
+
+            var day = await Store(db).DayAsync(Property, DateOnly.FromDateTime(DateTime.Now));
+            var box = Assert.Single(day.Boxes, b => b.ShiftId == shift.Id);
+            Assert.Equal(-120m, box.Difference);
+            Assert.True(box.IsFlagged);
+            Assert.True(box.FlagsThisMonth >= 1);
+        }
+        finally
+        {
+            await ResetRulesAsync();
+        }
+    }
+
+    [Fact]
+    public async Task A_difference_within_the_limit_is_not_flagged()
+    {
+        await CloseOpenShiftsAsync();
+        await OpenAsync(1000m);
+
+        var draft = await DraftAsync(CashCutKind.Final);
+        Count(draft, (await ActiveAsync()).ExpectedCash + 20m);
+        draft.ReceiverId = Management.Id;
+        draft.RetainedFloat = 0m;
+        draft.Notes = "Sobró el cambio de un huésped.";
+        var cut = await SaveAsync(draft);
+
+        await using var db = database.CreateContext();
+        Assert.False((await db.CashCuts.SingleAsync(c => c.Id == cut.Id)).IsFlagged);
+    }
+
+    /// <summary>
+    /// Gerencia no ve lo esperado de una cajita abierta: así nadie avisa antes de que cuente.
+    /// </summary>
+    [Fact]
+    public async Task An_open_box_shows_no_expected_figure_to_management()
+    {
+        await CloseOpenShiftsAsync();
+        var shift = await OpenAsync(500m);
+
+        await using var db = database.CreateContext();
+        var box = Assert.Single((await Store(db).DayAsync(Property, DateOnly.FromDateTime(DateTime.Now))).Boxes,
+            b => b.ShiftId == shift.Id);
+
+        Assert.True(box.IsOpen);
+        Assert.Null(box.Expected);
+        Assert.Null(box.Difference);
+    }
+
+    /// <summary>
+    /// Revisar una bandera pide nota, no la hace el dueño de la caja y no se revisa dos veces.
+    /// </summary>
+    [Fact]
+    public async Task A_flag_is_reviewed_once_by_someone_else_with_a_note()
+    {
+        try
+        {
+            await RulesAsync(new CashRules(10m, 500m, 0m));
+            await CloseOpenShiftsAsync();
+            await OpenAsync(1000m);
+
+            var draft = await DraftAsync(CashCutKind.Final);
+            Count(draft, (await ActiveAsync()).ExpectedCash - 100m);
+            draft.ReceiverId = Management.Id;
+            draft.RetainedFloat = 0m;
+            draft.Notes = "Faltante sin explicar.";
+            var cut = await SaveAsync(draft);
+
+            await using (var db = database.CreateContext())
+            {
+                var store = Store(db);
+                await Assert.ThrowsAsync<InvalidOperationException>(() => store.ReviewAsync(Property, cut.Id, "", Management));
+                var own = await Assert.ThrowsAsync<InvalidOperationException>(() => store.ReviewAsync(Property, cut.Id, "Todo bien", Reception));
+                Assert.Contains("tu propia caja", own.Message);
+            }
+
+            await using (var db = database.CreateContext())
+                await Store(db).ReviewAsync(Property, cut.Id, "Se habló con ella; repone el viernes.", Management);
+
+            await using (var db = database.CreateContext())
+            {
+                var row = await db.CashCuts.SingleAsync(c => c.Id == cut.Id);
+                Assert.True(row.IsFlagged);
+                Assert.Equal("Gerencia", row.ReviewedByName);
+                await Assert.ThrowsAsync<InvalidOperationException>(() => Store(db).ReviewAsync(Property, cut.Id, "Otra vez", Management));
+            }
+        }
+        finally
+        {
+            await ResetRulesAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Rules_with_negative_amounts_are_refused()
+    {
+        await using var db = database.CreateContext();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Store(db).SaveRulesAsync(Property, new CashRules(-1m, 500m, 0m)));
+    }
+
+    private async Task RulesAsync(CashRules rules)
+    {
+        await using var db = database.CreateContext();
+        await Store(db).SaveRulesAsync(Property, rules);
+    }
+
+    private async Task ResetRulesAsync()
+    {
+        await using var db = database.CreateContext();
+        await db.PropertyCashSettings.Where(s => s.PropertyId == Property).ExecuteDeleteAsync();
+    }
+
+    private async Task<decimal> SuggestedAsync(Guid holder)
+    {
+        await using var db = database.CreateContext();
+        return await Store(db).SuggestedOpeningFloatAsync(Property, holder);
+    }
+
+    private async Task SetCashFloatAsync(Guid userId, decimal? value)
+    {
+        await using var db = database.CreateContext();
+        await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(u => u.SetProperty(x => x.CashFloat, value));
     }
 
     private CashShiftStore Store(AppDbContext db) =>
@@ -340,10 +520,11 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
         return await db.CashShifts.CountAsync(s => s.PropertyId == Property && s.Status == CashShiftStatus.Open);
     }
 
-    private async Task<CashShiftRow> OpenAsync(decimal openingFloat, Guid? command = null, IInterceptor[]? interceptors = null)
+    private async Task<CashShiftRow> OpenAsync(decimal openingFloat, Guid? command = null, IInterceptor[]? interceptors = null,
+        CashStaffCard? holder = null)
     {
         await using var db = database.CreateContext(interceptors ?? []);
-        return await Store(db).OpenAsync(Property, command ?? Guid.NewGuid(), openingFloat, Reception);
+        return await Store(db).OpenAsync(Property, command ?? Guid.NewGuid(), openingFloat, holder ?? Reception);
     }
 
     private async Task<CashOutflowRow> OutflowAsync(Guid shiftId, string concept, decimal amount)
@@ -355,7 +536,7 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
     private async Task<CashShiftSnapshot> SnapshotAsync()
     {
         await using var db = database.CreateContext();
-        return await Store(db).GetSnapshotAsync(Property);
+        return await Store(db).GetSnapshotAsync(Property, SeedIds.Reception);
     }
 
     private async Task<CashShiftRow> ActiveAsync() =>
@@ -391,7 +572,7 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
             Status = PaymentStatus.Succeeded,
             RecordedByUserId = SeedIds.Reception,
             PaidAtUtc = DateTime.UtcNow,
-            CashShiftId = stamp ? await CashShiftStamp.ForAsync(db, Property, provider) : null
+            CashShiftId = stamp ? await CashShiftStamp.ForAsync(db, Property, SeedIds.Reception, provider) : null
         });
 
         await db.SaveChangesAsync();

@@ -94,11 +94,13 @@ public sealed class TipPayoutStore(IDbContextFactory<AppDbContext> factory, Cash
         if (names.Count != ids.Count)
             throw new InvalidOperationException("Alguien del reparto ya no es usuario de la propiedad.");
 
+        var payer = Guid.Parse(registeredBy.Id);
+
         var shift = await db.CashShifts.IgnoreQueryFilters().AsNoTracking()
-            .Where(s => s.PropertyId == propertyId && s.Status == CashShiftStatus.Open)
+            .Where(s => s.PropertyId == propertyId && s.Status == CashShiftStatus.Open && s.OpenedByUserId == payer)
             .Select(s => (Guid?)s.Id)
             .FirstOrDefaultAsync(ct)
-            ?? throw new InvalidOperationException("No hay caja abierta. Ábrela en Pagos para entregar las propinas.");
+            ?? throw new InvalidOperationException("No tienes tu caja abierta. Ábrela en Pagos para entregar las propinas.");
 
         var outflow = await cash.RegisterOutflowAsync(propertyId, shift, command, Concept, total, registeredBy, ct);
 

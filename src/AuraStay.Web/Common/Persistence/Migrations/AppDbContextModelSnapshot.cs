@@ -561,6 +561,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2(3)");
 
+                    b.Property<decimal?>("DiscrepancyLimit")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
                     b.Property<decimal>("ExpectedCash")
                         .HasPrecision(14, 2)
                         .HasColumnType("decimal(14,2)");
@@ -569,6 +573,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
+
+                    b.Property<bool>("IsFlagged")
+                        .HasColumnType("bit");
 
                     b.Property<decimal>("MercadoPagoExpected")
                         .HasPrecision(14, 2)
@@ -617,6 +624,20 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasPrecision(14, 2)
                         .HasColumnType("decimal(14,2)");
 
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("ReviewedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("ReviewedByName")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal>("StripeExpected")
                         .HasPrecision(14, 2)
                         .HasColumnType("decimal(14,2)");
@@ -654,6 +675,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("PropertyId", "CreatedAtUtc");
+
+                    b.HasIndex("PropertyId", "IsFlagged")
+                        .HasFilter("[IsFlagged] = 1");
 
                     b.ToTable("CashCuts", "ops", t =>
                         {
@@ -846,16 +870,16 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
                     b.HasIndex("OpenedByUserId");
 
-                    b.HasIndex("PropertyId")
-                        .IsUnique()
-                        .HasDatabaseName("UX_CashShifts_OneOpen")
-                        .HasFilter("[Status] = 'open'");
-
                     b.HasIndex("PropertyId", "Code")
                         .IsUnique();
 
                     b.HasIndex("PropertyId", "CommandId")
                         .IsUnique();
+
+                    b.HasIndex("PropertyId", "OpenedByUserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_CashShifts_OneOpen")
+                        .HasFilter("[Status] = 'open'");
 
                     b.ToTable("CashShifts", "ops", t =>
                         {
@@ -2596,6 +2620,34 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertyCashSettings", b =>
+                {
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("DefaultFloat")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<decimal>("DiscrepancyLimit")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<decimal>("OutflowLimit")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.HasKey("PropertyId");
+
+                    b.ToTable("PropertyCashSettings", "ops", t =>
+                        {
+                            t.HasCheckConstraint("CK_PropertyCashSettings_Amounts", "[DiscrepancyLimit] >= 0 AND [OutflowLimit] >= 0 AND [DefaultFloat] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertyEmailSettings", b =>
                 {
                     b.Property<Guid>("PropertyId")
@@ -4211,6 +4263,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid?>("AccessRoleId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal?>("CashFloat")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasMaxLength(100)
@@ -5295,6 +5351,15 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("UpdatedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertyCashSettings", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
+                        .WithOne()
+                        .HasForeignKey("AuraStay.Web.Common.Persistence.Entities.PropertyCashSettings", "PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PropertyEmailSettings", b =>

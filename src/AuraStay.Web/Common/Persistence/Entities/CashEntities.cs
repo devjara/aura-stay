@@ -131,6 +131,19 @@ public class CashCut
     public string Notes { get; set; } = "";
     public DateTime CreatedAtUtc { get; set; }
 
+    /// <summary>El tope de descuadre del hotel al cortar, congelado. <c>null</c> en los cortes de antes de las cajitas.</summary>
+    public decimal? DiscrepancyLimit { get; set; }
+
+    /// <summary>Bandera roja: un Z cuya diferencia pasó del tope. Se queda aunque se revise.</summary>
+    public bool IsFlagged { get; set; }
+
+    /// <summary>Quién de gerencia revisó la bandera, cuándo y qué anotó.</summary>
+    public Guid? ReviewedByUserId { get; set; }
+
+    public string? ReviewedByName { get; set; }
+    public DateTime? ReviewedAtUtc { get; set; }
+    public string? ReviewNote { get; set; }
+
     public CashShift? Shift { get; set; }
     public ICollection<CashCutDenomination> Denominations { get; set; } = [];
     public ICollection<CashCutOutflow> Outflows { get; set; } = [];
@@ -173,4 +186,26 @@ public class CashCutOutflow
     public DateTime AtUtc { get; set; }
 
     public CashCut? Cut { get; set; }
+}
+
+/// <summary>
+/// Las reglas de caja de un hotel. Sin fila, valen los valores por defecto.
+/// </summary>
+public class PropertyCashSettings
+{
+    public const decimal DefaultDiscrepancyLimit = 50m;
+    public const decimal DefaultOutflowLimit = 500m;
+
+    public Guid PropertyId { get; set; }
+
+    /// <summary>Una diferencia mayor en el Z de una cajita es bandera roja.</summary>
+    public decimal DiscrepancyLimit { get; set; } = DefaultDiscrepancyLimit;
+
+    /// <summary>Hasta cuánto saca efectivo alguien sin autorización.</summary>
+    public decimal OutflowLimit { get; set; } = DefaultOutflowLimit;
+
+    /// <summary>El fondo que recibe quien no tiene uno propio.</summary>
+    public decimal DefaultFloat { get; set; }
+
+    public DateTime UpdatedAtUtc { get; set; }
 }

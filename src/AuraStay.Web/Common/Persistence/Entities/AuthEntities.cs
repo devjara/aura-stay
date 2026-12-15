@@ -41,6 +41,9 @@ public class User : IdentityUser<Guid>
     /// </summary>
     public string? PinHash { get; set; }
 
+    /// <summary>El fondo que recibe al abrir su cajita. <c>null</c> = el fondo por defecto del hotel.</summary>
+    public decimal? CashFloat { get; set; }
+
     /// <summary>Cuándo se dio de alta con contraseña temporal. <c>null</c> en las cuentas sembradas.</summary>
     public DateTime? InvitedAtUtc { get; set; }
 

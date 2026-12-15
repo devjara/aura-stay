@@ -243,6 +243,11 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
 
         var reference = Trim(draft.Reference, 150);
 
+        var shift = await CashShiftStamp.ForAsync(db, propertyId, session.Id, draft.Provider, ct);
+
+        if (CashShiftStamp.MissingCashBox(draft.Provider, shift))
+            return PaymentResult.Fail(CashShiftStamp.NoOpenBoxMessage);
+
         var payment = new E.Payment
         {
             Id = Guid.CreateVersion7(),
@@ -260,7 +265,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             RecordedByUserId = session.Id,
             PaidAtUtc = LocalDayToUtc(draft.PaidOn),
 
-            CashShiftId = await CashShiftStamp.ForAsync(db, propertyId, draft.Provider, ct)
+            CashShiftId = shift
         };
 
         db.Payments.Add(payment);
@@ -315,6 +320,11 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
                 $"Solo quedan {Bookings.Models.Money.FormatExact(refundable)} por devolver de este cobro.");
         }
 
+        var refundShift = await CashShiftStamp.ForAsync(db, propertyId, session.Id, original.Provider, ct);
+
+        if (CashShiftStamp.MissingCashBox(original.Provider, refundShift))
+            return PaymentResult.Fail(CashShiftStamp.NoOpenBoxMessage);
+
         var refund = new E.Payment
         {
             Id = Guid.CreateVersion7(),
@@ -338,7 +348,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             RefundsPaymentId = original.Id,
             RefundReason = Trim(reason, 300),
 
-            CashShiftId = await CashShiftStamp.ForAsync(db, propertyId, original.Provider, ct)
+            CashShiftId = refundShift
         };
 
         db.Payments.Add(refund);

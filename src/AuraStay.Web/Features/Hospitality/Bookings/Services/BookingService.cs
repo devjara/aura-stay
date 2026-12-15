@@ -320,7 +320,7 @@ public sealed class BookingService : IBookingStore
 
             PaidAtUtc = now,
 
-            CashShiftId = await Payments.Services.CashShiftStamp.ForAsync(_db, row.PropertyId, provider, ct)
+            CashShiftId = await Payments.Services.CashShiftStamp.RequireAsync(_db, row.PropertyId, _user.Id, provider, ct)
         });
 
         row.PaidAmount += amount;

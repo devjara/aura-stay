@@ -69,6 +69,28 @@ public sealed record CashCutRow(Guid Id, Guid CommandId, string Code, CashCutKin
     public string KindLabel => Kind == CashCutKind.Final ? "Cierre Z" : "Parcial X";
 }
 public sealed record CashShiftSnapshot(CashShiftRow? Active, IReadOnlyList<CashCutRow> History, IReadOnlyList<CashStaffCard> Staff);
+/// <summary>
+/// La cajita de una persona en la vista de gerencia. Mientras está abierta no lleva lo esperado: nadie avisa antes de que cuente.
+/// </summary>
+public sealed record CashBoxDayRow(Guid ShiftId, string Code, CashStaffCard Holder, DateTimeOffset OpenedAt,
+    DateTimeOffset? ClosedAt, decimal OpeningFloat, decimal? Expected, decimal? Counted, Guid? FinalCutId,
+    string? CutCode, string Notes, bool IsFlagged, int FlagsThisMonth, string? ReviewedByName, string? ReviewNote)
+{
+    public bool IsOpen => ClosedAt is null;
+    public decimal? Difference => Expected is { } e && Counted is { } c ? c - e : null;
+}
+
+/// <summary>Las cajitas de un día y lo que suman los sobres entregados.</summary>
+public sealed record CashBoxDay(DateOnly Day, decimal DiscrepancyLimit, IReadOnlyList<CashBoxDayRow> Boxes)
+{
+    public decimal Delivered => Boxes.Sum(b => b.Counted ?? 0m);
+    public decimal Difference => Boxes.Sum(b => b.Difference ?? 0m);
+    public int Flags => Boxes.Count(b => b.IsFlagged && b.ReviewedByName is null);
+}
+
+/// <summary>Las reglas de caja del hotel, como las edita gerencia.</summary>
+public sealed record CashRules(decimal DiscrepancyLimit, decimal OutflowLimit, decimal DefaultFloat);
+
 public static class CashDisplay
 {
     public const string PreviewNotice = "Vista previa de cortes con datos de muestra. Los arqueos se conservan solo durante esta sesión y no modifican cobros, bancos ni compras reales.";

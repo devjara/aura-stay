@@ -47,6 +47,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .OnDelete(DeleteBehavior.Restrict);
 
         b.Property(x => x.PinHash).HasMaxLength(255);
+        b.Property(x => x.CashFloat).HasPrecision(12, 2);
         b.Property(x => x.InvitedAtUtc).HasColumnType("datetime2(3)");
 
         b.HasOne(x => x.AccessRole)
