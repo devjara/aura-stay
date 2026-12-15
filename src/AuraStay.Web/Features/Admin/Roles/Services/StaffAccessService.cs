@@ -474,6 +474,28 @@ public sealed class StaffAccessService(
         await AuditAsync($"Quitó la excepción de {member.FullName} en {name}", ct);
     }
 
+    /// <summary>
+    /// El fondo propio con el que abre su caja una persona; vacío, recibe el del hotel. Es regla de caja: pide el permiso crítico de Pagos.
+    /// </summary>
+    public async Task SaveCashFloatAsync(Guid userId, decimal? amount, CancellationToken ct = default)
+    {
+        if (principal.Current is not { } current || !(await grants.ForAsync(current)).Allows(ModuleAccess.Payments, AccessLevel.Critical))
+            throw new InvalidOperationException("El fondo de cada persona es de quien tiene el permiso crítico de Pagos.");
+
+        var clean = StaffCardRules.NormalizeFloat(amount);
+        var member = await RequireMemberAsync(userId, ct);
+
+        if (member.Id == session.Id)
+            throw new InvalidOperationException("Tu propio fondo lo fija otra persona con permiso.");
+
+        member.CashFloat = clean;
+        await db.SaveChangesAsync(ct);
+
+        await AuditAsync(clean is { } value
+            ? $"Fondo de caja propio para {member.FullName}: {value.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("es-MX"))}"
+            : $"{member.FullName} vuelve al fondo de caja del hotel", ct);
+    }
+
     private Guid PropertyId => tenant.PropertyId ?? throw new InvalidOperationException("Selecciona una propiedad antes de gestionar su equipo.");
 
     /// <summary>

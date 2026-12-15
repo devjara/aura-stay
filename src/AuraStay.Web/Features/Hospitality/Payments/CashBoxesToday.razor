@@ -1,0 +1,107 @@
+<section aria-label="Cajas de hoy" class="cash-boxes-today">
+    <div class="d-flex flex-wrap gap-2 align-items-end justify-content-between mb-3"><div><span class="fs-12 text-muted d-block">La caja de cada persona: lo que debía entregar según sus cobros, contra lo que contó en su sobre.</span></div><div class="d-flex gap-2 align-items-center"><label for="cash-boxes-day" class="fs-12 text-muted mb-0">Día</label><input id="cash-boxes-day" type="date" class="form-control form-control-sm" max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@Day.Day.ToString("yyyy-MM-dd")" @onchange="ChangeDayAsync" /><span class="badge bg-info-transparent text-nowrap">Tope de descuadre: @CashDisplay.Money(Day.DiscrepancyLimit)</span></div></div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><span class="fs-12 text-muted d-block">Cajas abiertas</span><h5 class="fw-semibold mb-0">@Open.Count</h5><span class="fs-11 text-muted">@(Open.Count == 0 ? "ninguna" : string.Join(", ", Open.Select(b => $"{b.Holder.Name} desde las {b.OpenedAt:HH:mm}")))</span></div></div></div>
+        <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><span class="fs-12 text-muted d-block">Sobres entregados</span><h5 class="fw-semibold mb-0">@Closed.Count</h5><span class="fs-11 text-muted">@CashDisplay.Money(Day.Delivered) en total</span></div></div></div>
+        <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><span class="fs-12 text-muted d-block">Diferencia del día</span><h5 class="fw-semibold mb-0 text-@CashDisplay.Tone(Day.Difference)">@Signed(Day.Difference)</h5><span class="fs-11 text-muted">faltan @CashDisplay.Money(-Closed.Where(b => b.Difference < 0).Sum(b => b.Difference ?? 0)), sobran @CashDisplay.Money(Closed.Where(b => b.Difference > 0).Sum(b => b.Difference ?? 0))</span></div></div></div>
+        <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><span class="fs-12 text-muted d-block">Banderas rojas</span><h5 class="fw-semibold mb-0 @(Day.Flags > 0 ? "text-danger" : "")">@Day.Flags</h5><span class="fs-11 text-muted">por revisar</span></div></div></div>
+    </div>
+
+    <div class="card custom-card"><div class="table-responsive"><table class="table align-middle mb-0 fs-13"><caption class="visually-hidden">Cajas del día por persona, con lo que debía entregar y lo que entregó</caption><thead><tr><th scope="col">Persona</th><th scope="col">Abrió · cerró</th><th scope="col" class="text-end">Fondo</th><th scope="col" class="text-end">Debía entregar</th><th scope="col" class="text-end">Entregó</th><th scope="col" class="text-end">Diferencia</th><th scope="col">Estado</th></tr></thead><tbody>
+        @foreach (var box in Day.Boxes)
+        {
+            <tr @key="box.ShiftId" class="@(_selected?.ShiftId == box.ShiftId ? "table-active" : "")"><td><a class="fw-semibold text-reset" href="@($"/configuration/users-and-roles/{box.Holder.Id}")">@box.Holder.Name</a><small class="d-block text-muted">@box.Code</small>@if (box.Notes.Length > 0) { <small class="d-block text-muted">Su motivo: «@box.Notes»</small> }</td>
+                <td class="text-nowrap">@box.OpenedAt.ToString("HH:mm") · @(box.ClosedAt?.ToString("HH:mm") ?? "—")</td>
+                <td class="text-end">@CashDisplay.Money(box.OpeningFloat)</td>
+                <td class="text-end">@(box.Expected is { } expected ? CashDisplay.Money(expected) : box.IsOpen ? "al cerrar" : "—")</td>
+                <td class="text-end">@(box.Counted is { } counted ? CashDisplay.Money(counted) : "—")</td>
+                <td class="text-end text-nowrap">@(box.Difference is { } difference ? Signed(difference) : "—")</td>
+                <td>@Status(box)</td></tr>
+        }
+        @if (Day.Boxes.Count == 0) { <tr><td colspan="7" class="text-center py-4 fs-12 text-muted">Ese día nadie abrió caja.</td></tr> }
+    </tbody></table></div><div class="card-footer fs-11 text-muted">Mientras una caja está abierta no se ve cuánto debería tener: así nadie puede avisar antes de que cuente.</div></div>
+
+    @if (_selected is { } review)
+    {
+        <div class="card custom-card border-danger-subtle"><div class="card-body"><h3 class="fs-15 fw-semibold mb-1">Revisar: @review.Holder.Name, @Signed(review.Difference ?? 0)</h3><p class="fs-12 mb-3">Debía entregar @CashDisplay.Money(review.Expected ?? 0) (con un fondo de @CashDisplay.Money(review.OpeningFloat)) y su sobre trae @CashDisplay.Money(review.Counted ?? 0). @(review.FlagsThisMonth > 1 ? $"Lleva {review.FlagsThisMonth} banderas rojas este mes." : "Es su primera bandera roja del mes.")</p>
+            <EditForm Model="this" OnSubmit="ReviewAsync"><label for="cash-review-note" class="form-label">Nota de gerencia *</label><textarea id="cash-review-note" class="form-control" rows="2" maxlength="300" required @bind="_note"></textarea>
+                @if (ReviewError is not null) { <div class="text-danger fs-12 mt-1" role="alert">@ReviewError</div> }
+                <div class="d-flex gap-2 mt-2 flex-wrap align-items-center"><button type="submit" class="btn btn-sm btn-primary" disabled="@Busy">Cerrar la revisión</button><button type="button" class="btn btn-sm btn-light" @onclick="() => _selected = null">Cancelar</button><span class="fs-11 text-muted">La bandera se queda en su ficha con la nota, aunque se cierre la revisión.</span></div></EditForm></div></div>
+    }
+
+    <div class="card custom-card"><div class="card-header"><h3 class="card-title fs-14 mb-0">Reglas de caja del hotel</h3></div><div class="card-body"><EditForm Model="this" OnSubmit="SaveRulesAsync"><div class="row g-3">
+        <div class="col-md-4"><label for="cash-rule-limit" class="form-label fs-12">Tope de descuadre antes de bandera roja</label><div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="cash-rule-limit" type="number" min="0" step="0.01" class="form-control" @bind="_limit" /></div></div>
+        <div class="col-md-4"><label for="cash-rule-float" class="form-label fs-12">Fondo por defecto</label><div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="cash-rule-float" type="number" min="0" step="0.01" class="form-control" @bind="_float" /></div><span class="fs-11 text-muted">Quien necesite otro lo lleva en su ficha.</span></div>
+        <div class="col-md-4"><label for="cash-rule-outflow" class="form-label fs-12">Salida de efectivo sin autorización, hasta</label><div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="cash-rule-outflow" type="number" min="0" step="0.01" class="form-control" @bind="_outflow" /></div></div>
+    </div>@if (RulesError is not null) { <div class="text-danger fs-12 mt-2" role="alert">@RulesError</div> }<div class="mt-3"><button type="submit" class="btn btn-sm btn-primary" disabled="@Busy">Guardar reglas</button></div></EditForm></div></div>
+</section>
+@code {
+    [Parameter, EditorRequired] public CashBoxDay Day { get; set; } = default!;
+    [Parameter, EditorRequired] public CashRules Rules { get; set; } = default!;
+    [Parameter] public string CurrentStaffId { get; set; } = "";
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? ReviewError { get; set; }
+    [Parameter] public string? RulesError { get; set; }
+    [Parameter] public EventCallback<DateOnly> OnDayChanged { get; set; }
+    [Parameter] public EventCallback<(Guid CutId, string Note)> OnReview { get; set; }
+    [Parameter] public EventCallback<CashRules> OnSaveRules { get; set; }
+
+    private CashBoxDayRow? _selected;
+    private string _note = "";
+    private decimal _limit, _float, _outflow;
+    private CashRules? _loadedRules;
+
+    private IReadOnlyList<CashBoxDayRow> Open => Day.Boxes.Where(b => b.IsOpen).ToList();
+    private IReadOnlyList<CashBoxDayRow> Closed => Day.Boxes.Where(b => b.Counted is not null).ToList();
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_loadedRules, Rules)) { _loadedRules = Rules; _limit = Rules.DiscrepancyLimit; _float = Rules.DefaultFloat; _outflow = Rules.OutflowLimit; }
+        if (_selected is { } selected && Day.Boxes.FirstOrDefault(b => b.ShiftId == selected.ShiftId) is not { IsFlagged: true, ReviewedByName: null }) _selected = null;
+    }
+
+    /// <summary>Cierra el panel de revisión después de guardarla.</summary>
+    public void CloseReview() { _selected = null; _note = ""; }
+
+    private async Task ChangeDayAsync(ChangeEventArgs e)
+    {
+        if (DateOnly.TryParse(e.Value?.ToString(), out var day)) { _selected = null; await OnDayChanged.InvokeAsync(day); }
+    }
+
+    private void Select(CashBoxDayRow box) { _selected = box; _note = ""; }
+    private Task ReviewAsync() => _selected?.FinalCutId is { } cut ? OnReview.InvokeAsync((cut, _note)) : Task.CompletedTask;
+    private Task SaveRulesAsync() => OnSaveRules.InvokeAsync(new CashRules(_limit, _outflow, _float));
+
+    private static string Signed(decimal value) => value == 0 ? CashDisplay.Money(0) : value < 0 ? $"−{CashDisplay.Money(-value)}" : $"+{CashDisplay.Money(value)}";
+
+    private RenderFragment Status(CashBoxDayRow box) => __builder =>
+    {
+        if (box.IsOpen)
+        {
+            <span class="badge bg-success-transparent">Abierta</span>
+        }
+        else if (box.IsFlagged && box.ReviewedByName is null)
+        {
+            <span class="badge bg-danger-transparent me-1">Bandera roja</span>
+            @if (box.Holder.Id != CurrentStaffId) { <button type="button" class="btn btn-sm btn-link p-0" @onclick="() => Select(box)">Revisar</button> }
+            else { <small class="d-block text-muted">La revisa otra persona</small> }
+        }
+        else if (box.IsFlagged)
+        {
+            <span class="badge bg-secondary-transparent">Revisada</span><small class="d-block text-muted" title="@box.ReviewNote">@box.ReviewedByName: «@box.ReviewNote»</small>
+        }
+        else if (box.Difference is { } difference && difference != 0)
+        {
+            <span class="badge bg-warning-transparent">@(difference > 0 ? "Sobra" : "Falta"), dentro del tope</span>
+        }
+        else if (box.Counted is not null)
+        {
+            <span class="badge bg-success-transparent">Cuadra</span>
+        }
+        else
+        {
+            <span class="badge bg-light text-muted">Cerrada sin corte</span>
+        }
+    };
+}

@@ -588,6 +588,18 @@ Ver: `Pagos y cortes`. Abrir, registrar salidas y cortar: `Pagos y cortes · edi
 
 #### `CashShiftService.PropertyId`
 
+### [`Features/Hospitality/Payments/CashBoxesToday.razor`](../../../src/AuraStay.Web/Features/Hospitality/Payments/CashBoxesToday.razor) · pestaña «Cajas de hoy» · 14 de diciembre de 2026
+
+- **Quién la ve:** solo quien tiene el crítico de Pagos (`_canSeeBoxes` en `Payments.razor`). Para los demás la pestaña no existe.
+- **Qué lee:** `DayAsync`, `ReviewAsync` y `SaveRulesAsync`, que ya pedían ese permiso en el servidor.
+- **Día:** por defecto hoy; se puede elegir otro día pasado.
+- **Columna «Abrió · cerró»:** horas reales, no horarios de turno. No hay fila de «sin abrir», porque eso supondría saber quién debía trabajar, y eso es de RH.
+- **Revisar una bandera:** se abre desde su fila. Nadie ve «Revisar» en su propia caja, y el servidor también lo impide.
+- **Reglas:** el formulario guarda las tres juntas.
+- **Fondo por defecto:** es uno solo para el hotel. Quien necesite otro lo lleva en su ficha (`StaffAccessService.SaveCashFloatAsync`).
+
+La pestaña de antes se llama ahora «Mi caja y cortes». `CashShiftPanel` habla de «mi caja» en lugar de «turno» porque cada caja es de una persona.
+
 ### [`Features/Hospitality/Payments/Services/CashShiftStore.cs`](../../../src/AuraStay.Web/Features/Hospitality/Payments/Services/CashShiftStore.cs)
 
 #### `CashShiftStore`
