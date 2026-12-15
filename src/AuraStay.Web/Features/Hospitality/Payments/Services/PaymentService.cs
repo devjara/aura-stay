@@ -38,8 +38,25 @@ public sealed record PaymentResult(bool Ok, string? Error, PaymentMovement? Move
 /// <summary>
 /// El libro de cobros y reembolsos contra <c>core.Payments</c>.
 /// </summary>
-public sealed class PaymentService(AppDbContext db, ITenantContext tenant, SessionUser session)
+public sealed class PaymentService(AppDbContext db, ITenantContext tenant, SessionUser session,
+    PrincipalAccessor principal, AccessGrantCache grants)
 {
+    public const string NoRegisterMessage = "Tu perfil permite ver los pagos, pero no registrar cobros.";
+    public const string NoRefundMessage = "Reembolsar requiere el permiso crítico de Pagos. Pide a gerencia que lo haga.";
+
+    /// <summary>
+    /// Por qué estos permisos no dejan registrar un cobro (<c>refund</c> falso) o reembolsar; <c>null</c> si sí.
+    /// </summary>
+    public static string? Denied(UserGrants grants, bool refund) =>
+        refund
+            ? grants.Allows(ModuleAccess.Payments, AccessLevel.Critical) ? null : NoRefundMessage
+            : grants.Allows(ModuleAccess.Payments, AccessLevel.Edit) ? null : NoRegisterMessage;
+
+    private async Task<string?> DeniedAsync(bool refund) =>
+        principal.Current is { } user
+            ? Denied(await grants.ForAsync(user), refund)
+            : refund ? NoRefundMessage : NoRegisterMessage;
+
     /// <summary>Los estados en los que una reserva todavía debe dinero.</summary>
     private static readonly BookingStatus[] OwingStatuses =
     [
@@ -190,6 +207,9 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
         if (tenant.PropertyId is not { } propertyId)
             return PaymentResult.Fail("No hay propiedad activa en la sesión.");
 
+        if (await DeniedAsync(refund: false) is { } denied)
+            return PaymentResult.Fail(denied);
+
         if (!PaymentText.DeskProviders.Contains(draft.Provider))
             return PaymentResult.Fail("Desde recepción solo se registran efectivo, transferencia y terminal.");
 
@@ -259,6 +279,9 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
     {
         if (tenant.PropertyId is not { } propertyId)
             return PaymentResult.Fail("No hay propiedad activa en la sesión.");
+
+        if (await DeniedAsync(refund: true) is { } denied)
+            return PaymentResult.Fail(denied);
 
         var reason = draft.Reason?.Trim() ?? "";
 

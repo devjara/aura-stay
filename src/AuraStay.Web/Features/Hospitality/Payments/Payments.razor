@@ -42,9 +42,12 @@
                 <i class="ti ti-file-download me-1"></i>Exportar corte
             </button>
 
+            @if (_canRegister)
+            {
             <button type="button" class="btn btn-primary btn-sm" @onclick="() => _showRegister = true">
                 <i class="ti ti-plus me-1"></i>Registrar pago
             </button>
+            }
             }
         </div>
     </div>
@@ -85,7 +88,8 @@ else
 {
     <PaymentTable Movements="_movements"
                   OnDetail="OpenDetail"
-                  OnRefund="OpenRefundAsync" />
+                  OnRefund="OpenRefundAsync"
+                  CanRefund="_canRefund" />
 }
 
 <RegisterPaymentModal IsOpen="_showRegister"
@@ -155,6 +159,8 @@ else
     }
     private CashShiftService _cashStore => CashStore;
     private bool _canEditCash;
+    private bool _canRegister;
+    private bool _canRefund;
     private Guid? _cashOperation, _outflowShiftId;
     private bool _cashOutflow;
     private decimal _cashOpeningFloat;
@@ -296,7 +302,10 @@ else
         _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId);
         var user = (await AuthState.GetAuthenticationStateAsync()).User;
         _cashStaff = CashStore.SessionStaff;
-        _canEditCash = (await Grants.ForAsync(user)).Allows(ModuleAccess.Payments, AccessLevel.Edit);
+        var mine = await Grants.ForAsync(user);
+        _canEditCash = mine.Allows(ModuleAccess.Payments, AccessLevel.Edit);
+        _canRegister = PaymentService.Denied(mine, refund: false) is null;
+        _canRefund = PaymentService.Denied(mine, refund: true) is null;
         _cashSnapshot = await _cashStore.GetSnapshotAsync();
         await ReloadAsync();
     }

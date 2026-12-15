@@ -675,6 +675,16 @@ Va contra SQL como Cupones, Extras, Propiedad y Unidades. La tabla existe desde 
 
 **Todas las escrituras recalculan `Bookings.PaidAmount`** sumando las filas de pago de la reserva. Esa columna es una caché de lo que dice `core.Payments`, y mantenerla sumando o restando el importe del movimiento acumularía desvíos en cuanto un reembolso fallara a medias. Recalcular cuesta una consulta y no puede divergir.
 
+#### `PaymentService.Denied(UserGrants, bool)`
+
+
+Desde el 14 de diciembre de 2026, **el servidor revisa el permiso antes de mover dinero**. Hasta entonces la página solo pedía «ver» Pagos, y con eso se podía registrar un cobro y reembolsar cualquier importe.
+
+- Registrar un cobro pide **editar** Pagos.
+- Reembolsar pide el permiso **crítico** de Pagos. Recepción, que cobra, ya no reembolsa sola: lo hace gerencia. La autorización con el PIN de un supervisor desde el mismo modal está en la maqueta de perfiles (apartado 96 de la bitácora).
+
+Es estática para que las pruebas la recorran sin sesión, y la página la usa para esconder «Registrar pago» y «Devolver» a quien no puede. El texto del rechazo vive en `NoRegisterMessage` y `NoRefundMessage`.
+
 #### `PaymentService.OwingStatuses`
 
 
@@ -950,6 +960,13 @@ La tarjeta enseña «—» en ese caso. Un «0% · 0%» se leería como un repar
 Es la única cifra de la tira que no sigue al filtro, y no puede seguirlo: sale de las reservas, y filtrar movimientos por «Stripe» no dice nada sobre lo que el hotel tiene pendiente de cobrar.
 
 #### `PaymentFilterTests.A_channel_block_sums_up_net_and_movement_count()`
+
+### [`tests/Payments/PaymentPermissionTests.cs`](../../../tests/AuraStay.Tests/Payments/PaymentPermissionTests.cs)
+
+#### `PaymentPermissionTests`
+
+
+Recorren `PaymentService.Denied` con las combinaciones de ver, editar y crítico, más el perfil de sistema y un usuario sin Pagos. La primera prueba es el hueco que había: con solo ver no se cobra ni se reembolsa.
 
 ### [`tests/Payments/PaymentMovementTests.cs`](../../../tests/AuraStay.Tests/Payments/PaymentMovementTests.cs)
 
