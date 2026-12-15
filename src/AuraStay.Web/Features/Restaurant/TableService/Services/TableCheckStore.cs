@@ -116,11 +116,11 @@ public sealed class TableCheckStore(IDbContextFactory<AppDbContext> factory, Tim
         var reference = InputSanitizer.Text(payment.Reference, 150);
         var currency = await db.Properties.AsNoTracking().Where(p => p.Id == propertyId).Select(p => p.DefaultCurrency).FirstOrDefaultAsync(ct) ?? "MXN";
 
-        var shift = await CashShiftStamp.ForAsync(db, propertyId, PaymentProvider.Cash, ct);
+        var shift = await CashShiftStamp.ForAsync(db, propertyId, staffUserId, PaymentProvider.Cash, ct);
         var needsDesk = payment.Billing != TableCheckBilling.Room || tipCash > 0;
 
         if (needsDesk && shift is null)
-            throw new InvalidOperationException("No hay caja abierta. Ábrela en Pagos para cobrar en la mesa.");
+            throw new InvalidOperationException("No tienes tu caja abierta. Ábrela en Pagos para cobrar en la mesa.");
 
         E.Payment Movement(PaymentType type, PaymentProvider provider, decimal amount) => new()
         {

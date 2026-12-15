@@ -30,6 +30,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<AccessRole> AccessRoles => Set<AccessRole>();
     public DbSet<AccessRoleGrant> AccessRoleGrants => Set<AccessRoleGrant>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    public DbSet<UserAccessException> UserAccessExceptions => Set<UserAccessException>();
 
     public DbSet<Property> Properties => Set<Property>();
     public DbSet<PropertyModule> PropertyModules => Set<PropertyModule>();
@@ -111,6 +112,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<CashShift> CashShifts => Set<CashShift>();
     public DbSet<CashOutflow> CashOutflows => Set<CashOutflow>();
     public DbSet<CashCut> CashCuts => Set<CashCut>();
+    public DbSet<PropertyCashSettings> PropertyCashSettings => Set<PropertyCashSettings>();
     public DbSet<CashCutDenomination> CashCutDenominations => Set<CashCutDenomination>();
     public DbSet<CashCutOutflow> CashCutOutflows => Set<CashCutOutflow>();
 
@@ -210,11 +212,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         b.Entity<CashShift>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<CashOutflow>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<CashCut>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<PropertyCashSettings>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<CashCutDenomination>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<CashCutOutflow>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
 
         b.Entity<AccessRole>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
         b.Entity<AuditEntry>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
+        b.Entity<UserAccessException>().HasQueryFilter(x => _tenant.IsSuperAdmin || x.PropertyId == _tenant.PropertyId);
 
         b.Entity<AccessRoleGrant>().HasQueryFilter(x =>
             _tenant.IsSuperAdmin || x.Role!.PropertyId == _tenant.PropertyId);

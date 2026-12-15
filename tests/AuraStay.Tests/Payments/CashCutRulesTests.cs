@@ -61,4 +61,31 @@ public sealed class CashCutRulesTests
         Assert.Equal(CashCutRules.SessionIdentity, CashCutRules.IdentitySource(me, me));
         Assert.Equal(CashCutRules.DeclaredIdentity, CashCutRules.IdentitySource(Guid.NewGuid().ToString(), me));
     }
+
+    /// <summary>
+    /// Bandera roja solo en el Z y solo si la diferencia, faltante o sobrante, pasa del tope.
+    /// </summary>
+    [Theory]
+    [InlineData(CashCutKind.Final, 1000, 880, 50, true)]
+    [InlineData(CashCutKind.Final, 1000, 1080, 50, true)]
+    [InlineData(CashCutKind.Final, 1000, 950, 50, false)]
+    [InlineData(CashCutKind.Final, 1000, 1020, 50, false)]
+    [InlineData(CashCutKind.Partial, 1000, 500, 50, false)]
+    [InlineData(CashCutKind.Final, 1000, 999, 0, true)]
+    public void A_final_cut_is_flagged_beyond_the_limit(CashCutKind kind, double expected, double counted, double limit, bool flagged)
+    {
+        Assert.Equal(flagged, CashCutRules.IsFlagged(kind, (decimal)expected, (decimal)counted, (decimal)limit));
+    }
+
+    /// <summary>
+    /// Efectivo sin cajita abierta no entraría en ningún corte; lo demás no necesita cajita.
+    /// </summary>
+    [Fact]
+    public void Only_cash_needs_an_open_box()
+    {
+        Assert.True(CashShiftStamp.MissingCashBox(AuraStay.Web.Common.Domain.PaymentProvider.Cash, null));
+        Assert.False(CashShiftStamp.MissingCashBox(AuraStay.Web.Common.Domain.PaymentProvider.Cash, Guid.NewGuid()));
+        Assert.False(CashShiftStamp.MissingCashBox(AuraStay.Web.Common.Domain.PaymentProvider.PosTerminal, null));
+        Assert.False(CashShiftStamp.MissingCashBox(AuraStay.Web.Common.Domain.PaymentProvider.Transfer, null));
+    }
 }

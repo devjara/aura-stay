@@ -642,6 +642,13 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
             .HasForeignKey(x => x.RecordedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        b.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.ApprovedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        b.HasIndex(x => x.ApprovedByUserId).HasFilter("[ApprovedByUserId] IS NOT NULL");
+
         b.HasIndex(x => x.CashShiftId).HasFilter("[CashShiftId] IS NOT NULL");
         b.HasIndex(x => x.TableCheckId).HasFilter("[TableCheckId] IS NOT NULL");
 

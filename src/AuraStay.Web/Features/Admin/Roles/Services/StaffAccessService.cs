@@ -399,6 +399,103 @@ public sealed class StaffAccessService(
         await AuditAsync($"Eliminó el rol {role.Name}", ct);
     }
 
+    /// <summary>Las excepciones de una persona, vigentes y vencidas, de la más reciente a la más antigua.</summary>
+    public async Task<IReadOnlyList<AccessExceptionRow>> GetExceptionsAsync(Guid userId, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.View);
+        var propertyId = PropertyId;
+
+        return await db.UserAccessExceptions
+            .AsNoTracking()
+            .Where(x => x.UserId == userId && x.PropertyId == propertyId)
+            .OrderByDescending(x => x.CreatedAtUtc)
+            .Select(x => new AccessExceptionRow(x.Module, x.CanView, x.CanEdit, x.CanCritical, x.Reason,
+                x.GrantedByName, x.CreatedAtUtc, x.ExpiresAtUtc))
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Da o quita un módulo a una sola persona, encima de su perfil. Si ya tenía excepción en ese módulo, la sustituye.
+    /// </summary>
+    public async Task SaveExceptionAsync(AccessExceptionRequest request, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Critical);
+
+        var clean = StaffAccessRules.NormalizeException(request, DateOnly.FromDateTime(DateTime.Now));
+        var member = await RequireMemberAsync(clean.UserId, ct);
+
+        if (member.Id == session.Id)
+            throw new InvalidOperationException("No puedes darte excepciones a ti mismo: pídeselo a otra persona con permiso.");
+        if (member.Role == UserRole.Admin)
+            throw new InvalidOperationException("El Administrador ya tiene acceso total; no lleva excepciones.");
+
+        if (principal.Current is { } current && StaffAccessRules.CannotGrant(await grants.ForAsync(current), clean) is { } refusal)
+            throw new InvalidOperationException(refusal);
+
+        var row = await db.UserAccessExceptions.FirstOrDefaultAsync(x => x.UserId == member.Id && x.Module == clean.Module, ct);
+
+        if (row is null)
+        {
+            row = new E.UserAccessException { UserId = member.Id, Module = clean.Module, PropertyId = PropertyId };
+            db.UserAccessExceptions.Add(row);
+        }
+
+        row.CanView = clean.View;
+        row.CanEdit = clean.Edit;
+        row.CanCritical = clean.Critical;
+        row.Reason = clean.Reason;
+        row.GrantedByUserId = session.Id;
+        row.GrantedByName = session.FullName ?? "Desconocido";
+        row.CreatedAtUtc = DateTime.UtcNow;
+        row.ExpiresAtUtc = StaffAccessRules.ExpiresAtUtc(clean.ExpiresOn);
+
+        await db.SaveChangesAsync(ct);
+        grants.Invalidate();
+
+        var module = AccessCatalog.Modules.First(m => m.Key == clean.Module).ShortName;
+        var until = clean.ExpiresOn is { } end ? $" hasta el {end:dd/MM/yyyy}" : "";
+        await AuditAsync($"Excepción para {member.FullName} en {module}: {StaffAccessRules.LevelLabel(clean.View, clean.Edit, clean.Critical)}{until} · {clean.Reason}", ct);
+    }
+
+    /// <summary>Quita la excepción: la persona vuelve a lo que dice su perfil en ese módulo.</summary>
+    public async Task RemoveExceptionAsync(Guid userId, string module, CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Critical);
+        var member = await RequireMemberAsync(userId, ct);
+
+        var row = await db.UserAccessExceptions.FirstOrDefaultAsync(x => x.UserId == member.Id && x.Module == module, ct)
+            ?? throw new InvalidOperationException("Esa excepción ya no existe.");
+
+        db.UserAccessExceptions.Remove(row);
+        await db.SaveChangesAsync(ct);
+        grants.Invalidate();
+
+        var name = AccessCatalog.Modules.FirstOrDefault(m => m.Key == module)?.ShortName ?? module;
+        await AuditAsync($"Quitó la excepción de {member.FullName} en {name}", ct);
+    }
+
+    /// <summary>
+    /// El fondo propio con el que abre su caja una persona; vacío, recibe el del hotel. Es regla de caja: pide el permiso crítico de Pagos.
+    /// </summary>
+    public async Task SaveCashFloatAsync(Guid userId, decimal? amount, CancellationToken ct = default)
+    {
+        if (principal.Current is not { } current || !(await grants.ForAsync(current)).Allows(ModuleAccess.Payments, AccessLevel.Critical))
+            throw new InvalidOperationException("El fondo de cada persona es de quien tiene el permiso crítico de Pagos.");
+
+        var clean = StaffCardRules.NormalizeFloat(amount);
+        var member = await RequireMemberAsync(userId, ct);
+
+        if (member.Id == session.Id)
+            throw new InvalidOperationException("Tu propio fondo lo fija otra persona con permiso.");
+
+        member.CashFloat = clean;
+        await db.SaveChangesAsync(ct);
+
+        await AuditAsync(clean is { } value
+            ? $"Fondo de caja propio para {member.FullName}: {value.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("es-MX"))}"
+            : $"{member.FullName} vuelve al fondo de caja del hotel", ct);
+    }
+
     private Guid PropertyId => tenant.PropertyId ?? throw new InvalidOperationException("Selecciona una propiedad antes de gestionar su equipo.");
 
     /// <summary>

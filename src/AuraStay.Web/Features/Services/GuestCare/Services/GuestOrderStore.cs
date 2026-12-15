@@ -202,8 +202,8 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
                     RecordedByUserId = staffUserId,
                     PaidAtUtc = now.UtcDateTime,
 
-                    CashShiftId = await Hospitality.Payments.Services.CashShiftStamp.ForAsync(
-                        db, propertyId, received.Method, ct)
+                    CashShiftId = await Hospitality.Payments.Services.CashShiftStamp.RequireAsync(
+                        db, propertyId, staffUserId, received.Method, ct)
                 };
 
                 db.Payments.Add(payment);
@@ -315,7 +315,7 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
                 PaidAtUtc = now,
                 RefundsPaymentId = original.Id,
                 RefundReason = Truncate($"Anulación de {order.Code}: {motive}", 300),
-                CashShiftId = await Hospitality.Payments.Services.CashShiftStamp.ForAsync(db, propertyId, original.Provider, ct)
+                CashShiftId = await Hospitality.Payments.Services.CashShiftStamp.RequireAsync(db, propertyId, staffUserId, original.Provider, ct)
             };
 
             db.Payments.Add(refund);

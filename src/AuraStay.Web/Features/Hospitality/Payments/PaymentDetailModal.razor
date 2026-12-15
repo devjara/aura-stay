@@ -79,6 +79,12 @@
                             @m.RecordedByLabel
                         </dd>
 
+                        @if (m.ApprovedByName is { } approvedBy)
+                        {
+                            <dt class="col-5 text-muted fw-normal">Autorizó</dt>
+                            <dd class="col-7"><i class="ti ti-shield-check me-1 text-success"></i>@approvedBy</dd>
+                        }
+
                         @if (m.IsRefund && !string.IsNullOrWhiteSpace(m.RefundReason))
                         {
                             <dt class="col-5 text-muted fw-normal">Motivo</dt>

@@ -142,12 +142,13 @@ public class StaffAccessRulesTests
     /// <summary>
     /// Cada pantalla del panel pide su módulo. Una página nueva sin política
     /// quedaría abierta a cualquiera con sesión, y esta prueba lo impide.
+    /// «Mi actividad» es la excepción a propósito: cada quien ve solo su propia ficha.
     /// </summary>
     [Fact]
     public void Every_panel_page_requires_a_module_policy()
     {
         string[] open = ["/", "/home", "/index", "/login", "/logout", "/account/set-password", "/Error", "/error/error401", "/access-denied",
-            "/guest/{UnitSlug}", "/guest/{PropertySlug}/{UnitSlug}", "/menu/{VenueId:guid}"];
+            "/guest/{UnitSlug}", "/guest/{PropertySlug}/{UnitSlug}", "/menu/{VenueId:guid}", "/my-activity"];
 
         var pages = typeof(AccessCatalog).Assembly.GetTypes()
             .Select(t => (Type: t, Routes: t.GetCustomAttributes<RouteAttribute>().Select(r => r.Template).ToList()))

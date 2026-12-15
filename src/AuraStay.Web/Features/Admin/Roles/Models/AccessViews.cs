@@ -71,6 +71,14 @@ public sealed record InviteMemberRequest(StaffMemberRow Member, bool SendInvitat
 public sealed record SaveRoleRequest(RoleProfileCard Role, Guid? BaseRoleId);
 public sealed record PermissionChange(string? Module, AccessCapability Capability, bool Enabled);
 
+/// <summary>Una excepción de una persona, como la enseña su ficha.</summary>
+public sealed record AccessExceptionRow(string Module, bool View, bool Edit, bool Critical, string Reason,
+    string GrantedByName, DateTime CreatedAtUtc, DateTime? ExpiresAtUtc);
+
+/// <summary>Lo que pide el formulario de excepción. Sin «ver» quita el módulo.</summary>
+public sealed record AccessExceptionRequest(Guid UserId, string Module, bool View, bool Edit, bool Critical,
+    string Reason, DateOnly? ExpiresOn);
+
 public static class AccessCatalog
 {
     public static readonly (string Key, string Name)[] Colors = [("primary", "Teal"), ("info", "Azul"), ("success", "Verde"), ("warning", "Ámbar"), ("purple", "Morado"), ("secondary", "Gris")];

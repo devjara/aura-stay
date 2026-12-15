@@ -2,6 +2,7 @@ using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Hospitality.Payments.Models;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
 
@@ -26,6 +27,14 @@ public sealed record RefundDraft
     public required Guid PaymentId { get; init; }
     public required decimal Amount { get; init; }
     public required string Reason { get; init; }
+
+    /// <summary>El PIN de mostrador de quien pide el reembolso.</summary>
+    public string RequesterPin { get; init; } = "";
+
+    /// <summary>Quien lo autoriza: otra persona con el permiso crítico de Pagos.</summary>
+    public Guid? ApproverId { get; init; }
+
+    public string ApproverPin { get; init; } = "";
 }
 
 /// <summary>Resultado de una escritura: o salió, o hay un motivo.</summary>
@@ -38,8 +47,25 @@ public sealed record PaymentResult(bool Ok, string? Error, PaymentMovement? Move
 /// <summary>
 /// El libro de cobros y reembolsos contra <c>core.Payments</c>.
 /// </summary>
-public sealed class PaymentService(AppDbContext db, ITenantContext tenant, SessionUser session)
+public sealed class PaymentService(AppDbContext db, ITenantContext tenant, SessionUser session,
+    PrincipalAccessor principal, AccessGrantCache grants, IPasswordHasher<E.User> pins, ILogger<PaymentService> log)
 {
+    public const string NoRegisterMessage = "Tu perfil permite ver los pagos, pero no registrar cobros.";
+    public const string NoRefundMessage = "Tu perfil permite ver los pagos, pero no pedir reembolsos.";
+
+    /// <summary>
+    /// Por qué estos permisos no dejan registrar un cobro (<c>refund</c> falso) o pedir un reembolso; <c>null</c> si sí. El reembolso lo autoriza además otra persona (<see cref="RefundApproval"/>).
+    /// </summary>
+    public static string? Denied(UserGrants grants, bool refund) =>
+        refund
+            ? grants.Allows(ModuleAccess.Payments, AccessLevel.Edit) ? null : NoRefundMessage
+            : grants.Allows(ModuleAccess.Payments, AccessLevel.Edit) ? null : NoRegisterMessage;
+
+    private async Task<string?> DeniedAsync(bool refund) =>
+        principal.Current is { } user
+            ? Denied(await grants.ForAsync(user), refund)
+            : refund ? NoRefundMessage : NoRegisterMessage;
+
     /// <summary>Los estados en los que una reserva todavía debe dinero.</summary>
     private static readonly BookingStatus[] OwingStatuses =
     [
@@ -61,6 +87,9 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             from g in guests.DefaultIfEmpty()
             join r in db.Users.AsNoTracking() on p.RecordedByUserId equals r.Id into staff
             from r in staff.DefaultIfEmpty()
+
+            join a in db.Users.AsNoTracking() on p.ApprovedByUserId equals a.Id into approvers
+            from a in approvers.DefaultIfEmpty()
 
             join s in db.ServiceOrders.AsNoTracking() on p.Id equals s.PaymentId into services
             from s in services.DefaultIfEmpty()
@@ -87,6 +116,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
                 p.RefundsPaymentId,
                 p.RefundReason,
                 RecordedBy = r != null ? r.FullName : null,
+                ApprovedBy = a != null ? a.FullName : null,
                 ServiceOrderCode = s != null ? s.Code : v != null ? v.Code : null,
                 p.PaidAtUtc
             }).ToListAsync(ct);
@@ -108,6 +138,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             RefundsPaymentId = r.RefundsPaymentId,
             RefundReason = r.RefundReason,
             RecordedByName = r.RecordedBy,
+            ApprovedByName = r.ApprovedBy,
             ServiceOrderCode = r.ServiceOrderCode,
             PaidAtUtc = r.PaidAtUtc,
 
@@ -190,6 +221,9 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
         if (tenant.PropertyId is not { } propertyId)
             return PaymentResult.Fail("No hay propiedad activa en la sesión.");
 
+        if (await DeniedAsync(refund: false) is { } denied)
+            return PaymentResult.Fail(denied);
+
         if (!PaymentText.DeskProviders.Contains(draft.Provider))
             return PaymentResult.Fail("Desde recepción solo se registran efectivo, transferencia y terminal.");
 
@@ -223,6 +257,11 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
 
         var reference = Trim(draft.Reference, 150);
 
+        var shift = await CashShiftStamp.ForAsync(db, propertyId, session.Id, draft.Provider, ct);
+
+        if (CashShiftStamp.MissingCashBox(draft.Provider, shift))
+            return PaymentResult.Fail(CashShiftStamp.NoOpenBoxMessage);
+
         var payment = new E.Payment
         {
             Id = Guid.CreateVersion7(),
@@ -240,7 +279,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             RecordedByUserId = session.Id,
             PaidAtUtc = LocalDayToUtc(draft.PaidOn),
 
-            CashShiftId = await CashShiftStamp.ForAsync(db, propertyId, draft.Provider, ct)
+            CashShiftId = shift
         };
 
         db.Payments.Add(payment);
@@ -259,6 +298,9 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
     {
         if (tenant.PropertyId is not { } propertyId)
             return PaymentResult.Fail("No hay propiedad activa en la sesión.");
+
+        if (await DeniedAsync(refund: true) is { } denied)
+            return PaymentResult.Fail(denied);
 
         var reason = draft.Reason?.Trim() ?? "";
 
@@ -292,6 +334,14 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
                 $"Solo quedan {Bookings.Models.Money.FormatExact(refundable)} por devolver de este cobro.");
         }
 
+        if (await ApprovalFailureAsync(propertyId, draft, ct) is { } refused)
+            return PaymentResult.Fail(refused);
+
+        var refundShift = await CashShiftStamp.ForAsync(db, propertyId, session.Id, original.Provider, ct);
+
+        if (CashShiftStamp.MissingCashBox(original.Provider, refundShift))
+            return PaymentResult.Fail(CashShiftStamp.NoOpenBoxMessage);
+
         var refund = new E.Payment
         {
             Id = Guid.CreateVersion7(),
@@ -314,8 +364,9 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
             PaidAtUtc = DateTime.UtcNow,
             RefundsPaymentId = original.Id,
             RefundReason = Trim(reason, 300),
+            ApprovedByUserId = draft.ApproverId,
 
-            CashShiftId = await CashShiftStamp.ForAsync(db, propertyId, original.Provider, ct)
+            CashShiftId = refundShift
         };
 
         db.Payments.Add(refund);
@@ -330,6 +381,73 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
 
         return await ProjectAsync(refund.Id, ct);
     }
+
+    /// <summary>
+    /// Quienes pueden autorizar un reembolso de quien está en sesión: activos de la propiedad, con PIN y con el permiso crítico de Pagos.
+    /// </summary>
+    public async Task<IReadOnlyList<RefundApprover>> RefundApproversAsync(CancellationToken ct = default)
+    {
+        if (tenant.PropertyId is not { } propertyId)
+            return [];
+
+        var people = await db.Users.AsNoTracking()
+            .Where(u => u.PropertyId == propertyId && u.IsActive && u.PinHash != null && u.Id != session.Id)
+            .OrderBy(u => u.FullName)
+            .Select(u => new RefundApprover(u.Id, u.FullName))
+            .ToListAsync(ct);
+
+        var able = new List<RefundApprover>();
+
+        foreach (var person in people)
+        {
+            if ((await grants.ForUserAsync(person.Id)).Allows(ModuleAccess.Payments, AccessLevel.Critical))
+                able.Add(person);
+        }
+
+        return able;
+    }
+
+    /// <summary>
+    /// Por qué no vale la autorización del reembolso; <c>null</c> si quien pide y quien autoriza son quienes dicen ser.
+    /// </summary>
+    private async Task<string?> ApprovalFailureAsync(Guid propertyId, RefundDraft draft, CancellationToken ct)
+    {
+        if (session.Id is not { } requesterId)
+            return NoRefundMessage;
+
+        var approverGrants = draft.ApproverId is { } approverId ? await grants.ForUserAsync(approverId) : null;
+
+        if (RefundApproval.Denied(requesterId, draft.ApproverId, approverGrants) is { } denied)
+            return denied;
+
+        var people = await db.Users.AsNoTracking()
+            .Where(u => u.PropertyId == propertyId && u.IsActive && (u.Id == requesterId || u.Id == draft.ApproverId))
+            .ToListAsync(ct);
+
+        var requester = people.FirstOrDefault(u => u.Id == requesterId);
+        var approver = people.FirstOrDefault(u => u.Id == draft.ApproverId);
+
+        if (approver is null)
+            return RefundApproval.ApproverCannotMessage;
+
+        var failure = RefundApproval.PinFailure(
+            requester?.PinHash is not null,
+            PinMatches(requester, draft.RequesterPin),
+            PinMatches(approver, draft.ApproverPin));
+
+        if (failure is not null)
+        {
+            log.LogWarning("Reembolso rechazado por PIN: lo pidió {RequesterId} y lo iba a autorizar {ApproverId}. {Failure}",
+                requesterId, approver.Id, failure);
+        }
+
+        return failure;
+    }
+
+    private bool PinMatches(E.User? user, string? pin) =>
+        user?.PinHash is { } hash
+        && !string.IsNullOrWhiteSpace(pin)
+        && pins.VerifyHashedPassword(user, hash, pin.Trim()) != PasswordVerificationResult.Failed;
 
     /// <summary>
     /// Recalcula <c>Bookings.PaidAmount</c> desde las filas de pago.

@@ -110,7 +110,7 @@ else
                                 <td class="text-end">
                                     <RowActions MenuLabel="@($"Acciones del cobro de {m.GuestName}")" Actions="@([
                                         new("Ver detalle", "ti ti-eye", ActionTone.View, () => OnDetail.InvokeAsync(m), Hint: "Ver el detalle y el recibo", AriaLabel: $"Ver el detalle del cobro de {m.GuestName}"),
-                                        m.CanRefund
+                                        m.CanRefund && CanRefund
                                             ? new("Devolver", "ti ti-arrow-back-up", ActionTone.Danger, () => OnRefund.InvokeAsync(m), Hint: "Devolver dinero de este cobro", AriaLabel: $"Devolver dinero del cobro de {m.GuestName}")
                                             : null,
                                     ])" />
@@ -131,6 +131,7 @@ else
     [Parameter, EditorRequired] public IReadOnlyList<PaymentMovement> Movements { get; set; } = [];
     [Parameter] public EventCallback<PaymentMovement> OnDetail { get; set; }
     [Parameter] public EventCallback<PaymentMovement> OnRefund { get; set; }
+    [Parameter] public bool CanRefund { get; set; }
     private int _currentPage = 1;
     private IReadOnlyList<PaymentMovement>? _lastMovements;
     private PageSlice<PaymentMovement> Slice => PageSlice<PaymentMovement>.Of(Movements, _currentPage, PageSize);

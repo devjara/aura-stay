@@ -24,7 +24,7 @@ public sealed class CashShiftConfiguration : IEntityTypeConfiguration<CashShift>
         b.HasIndex(x => new { x.PropertyId, x.Code }).IsUnique();
         b.HasIndex(x => new { x.PropertyId, x.CommandId }).IsUnique();
 
-        b.HasIndex(x => x.PropertyId).IsUnique().HasFilter("[Status] = 'open'")
+        b.HasIndex(x => new { x.PropertyId, x.OpenedByUserId }).IsUnique().HasFilter("[Status] = 'open'")
             .HasDatabaseName("UX_CashShifts_OneOpen");
 
         b.ToTable("CashShifts", "ops", t =>
@@ -91,6 +91,11 @@ public sealed class CashCutConfiguration : IEntityTypeConfiguration<CashCut>
         b.Property(x => x.RecordedByName).HasMaxLength(120).IsRequired();
         b.Property(x => x.IdentitySource).HasMaxLength(120).IsRequired();
         b.Property(x => x.Notes).HasMaxLength(1000).IsRequired();
+        b.Property(x => x.DiscrepancyLimit).HasPrecision(12, 2);
+        b.Property(x => x.ReviewedByName).HasMaxLength(120);
+        b.Property(x => x.ReviewedAtUtc).HasColumnType("datetime2(3)");
+        b.Property(x => x.ReviewNote).HasMaxLength(300);
+        b.HasIndex(x => new { x.PropertyId, x.IsFlagged }).HasFilter("[IsFlagged] = 1");
         b.Property(x => x.CreatedAtUtc).HasColumnType("datetime2(3)");
 
         b.HasIndex(x => new { x.PropertyId, x.Code }).IsUnique();
@@ -155,5 +160,23 @@ public sealed class CashCutOutflowConfiguration : IEntityTypeConfiguration<CashC
 
         b.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Cut).WithMany(x => x.Outflows).HasForeignKey(x => x.CashCutId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class PropertyCashSettingsConfiguration : IEntityTypeConfiguration<PropertyCashSettings>
+{
+    public void Configure(EntityTypeBuilder<PropertyCashSettings> b)
+    {
+        b.ToTable("PropertyCashSettings", "ops", t =>
+            t.HasCheckConstraint("CK_PropertyCashSettings_Amounts",
+                "[DiscrepancyLimit] >= 0 AND [OutflowLimit] >= 0 AND [DefaultFloat] >= 0"));
+
+        b.HasKey(x => x.PropertyId);
+        b.Property(x => x.DiscrepancyLimit).HasPrecision(12, 2);
+        b.Property(x => x.OutflowLimit).HasPrecision(12, 2);
+        b.Property(x => x.DefaultFloat).HasPrecision(12, 2);
+        b.Property(x => x.UpdatedAtUtc).HasColumnType("datetime2(3)");
+
+        b.HasOne<Property>().WithOne().HasForeignKey<PropertyCashSettings>(x => x.PropertyId).OnDelete(DeleteBehavior.Cascade);
     }
 }

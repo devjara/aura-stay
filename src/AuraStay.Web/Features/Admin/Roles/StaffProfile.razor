@@ -1,0 +1,103 @@
+@page "/configuration/users-and-roles/{UserId:guid}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewUsers)]
+@rendermode InteractiveServer
+
+<PageTitle>@(_card?.Person.Name ?? "Ficha de acceso") · AuraStay</PageTitle>
+<div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Ficha de acceso</h1><p class="fs-12 text-muted mb-0">Lo que esta persona puede hacer en AuraStay y el dinero que pasó por sus manos</p></div><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Configuración</li><li class="breadcrumb-item"><a href="/configuration/users-and-roles">Usuarios y roles</a></li><li class="breadcrumb-item active" aria-current="page">@(_card?.Person.Name ?? "Ficha")</li></ol></nav></div>
+@if (_banner is not null) { <div class="alert alert-@_bannerColor py-2 fs-12 d-flex justify-content-between align-items-center gap-2" role="status"><span>@_banner</span><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _banner = null"></button></div> }
+@if (_card is not null)
+{
+    <StaffCardView @ref="_view" Card="_card" Busy="_busy" FloatError="@_floatError" OnEditAccount="EditAccountAsync" OnAddException="() => { _exceptionError = null; _addingException = true; }" OnRemoveException="exception => _removing = exception" OnSaveFloat="SaveFloatAsync" />
+}
+else if (_error is not null)
+{
+    <div class="card custom-card"><div class="card-body text-center py-5"><i aria-hidden="true" class="ri-user-unfollow-line fs-28 text-primary"></i><p class="fs-13 mt-2 mb-3">@_error</p><a class="btn btn-sm btn-primary-light" href="/configuration/users-and-roles">Volver a Usuarios y roles</a></div></div>
+}
+@if (_addingException && _card is not null) { <ExceptionEditor UserId="_card.Person.Id" PersonName="@_card.Person.Name" Modules="_card.Modules" Busy="_busy" Error="@_exceptionError" OnSave="SaveExceptionAsync" OnClose="() => _addingException = false" /> }
+@if (_removing is not null && _card is not null) { <AccessDialog Title="Quitar excepción" OnClose="() => _removing = null"><ChildContent><p class="mb-0">¿Quitar la excepción de <strong>@_card.Person.Name</strong> en <strong>@(AccessCatalog.Modules.FirstOrDefault(m => m.Key == _removing.Module)?.ShortName ?? _removing.Module)</strong>? Vuelve a lo que dice su perfil en ese módulo.</p></ChildContent><Footer><button type="button" class="btn btn-sm btn-light" @onclick="() => _removing = null">Cancelar</button><button type="button" class="btn btn-sm btn-danger" disabled="@_busy" @onclick="RemoveExceptionAsync">Quitar excepción</button></Footer></AccessDialog> }
+@if (_memberDraft is not null) { <MemberEditor @key="_memberDraft.Id" Draft="_memberDraft" Roles="_roles" IsNew="false" OnSave="SaveMemberAsync" OnClose="() => _memberDraft = null" /> }
+
+@code {
+    [Parameter] public Guid UserId { get; set; }
+    [Inject] private StaffCardService Cards { get; set; } = default!;
+    [Inject] private StaffAccessService Store { get; set; } = default!;
+
+    private StaffCard? _card;
+    private StaffCardView? _view;
+    private IReadOnlyList<RoleProfileCard> _roles = [];
+    private StaffMemberRow? _memberDraft;
+    private AccessExceptionRow? _removing;
+    private bool _addingException, _busy;
+    private string? _error, _exceptionError, _floatError, _banner;
+    private string _bannerColor = "success";
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try { _card = await Cards.GetAsync(UserId); _error = null; }
+        catch (InvalidOperationException ex) { _card = null; _error = ex.Message; }
+    }
+
+    private void Banner(string message, string color = "success") { _banner = message; _bannerColor = color; }
+
+    private async Task EditAccountAsync()
+    {
+        _roles = await Store.GetRolesAsync();
+        var member = (await Store.GetMembersAsync()).FirstOrDefault(m => m.Id == UserId);
+        if (member is null) { Banner("Esa persona ya no está en el equipo.", "warning"); return; }
+        _memberDraft = member with { };
+    }
+
+    private async Task SaveMemberAsync(InviteMemberRequest request)
+    {
+        await Store.SaveMemberAsync(request);
+        _memberDraft = null;
+        await LoadAsync();
+        Banner("Cuenta actualizada. Si cambió su perfil o su acceso, sus sesiones abiertas se cierran en unos minutos.");
+    }
+
+    private async Task SaveExceptionAsync(AccessExceptionRequest request)
+    {
+        if (_busy) return;
+        _busy = true; _exceptionError = null;
+        try
+        {
+            await Store.SaveExceptionAsync(request);
+            _addingException = false;
+            await LoadAsync();
+            Banner("Excepción guardada. Se aplica en unos segundos y quedó en la bitácora.");
+        }
+        catch (InvalidOperationException ex) { _exceptionError = ex.Message; }
+        finally { _busy = false; }
+    }
+
+    private async Task RemoveExceptionAsync()
+    {
+        if (_busy || _removing is not { } exception) return;
+        _busy = true;
+        try
+        {
+            await Store.RemoveExceptionAsync(UserId, exception.Module);
+            await LoadAsync();
+            Banner("Excepción quitada. Vuelve a lo que dice su perfil.");
+        }
+        catch (InvalidOperationException ex) { Banner(ex.Message, "warning"); }
+        finally { _removing = null; _busy = false; }
+    }
+
+    private async Task SaveFloatAsync(decimal? amount)
+    {
+        if (_busy) return;
+        _busy = true; _floatError = null;
+        try
+        {
+            await Store.SaveCashFloatAsync(UserId, amount);
+            _view?.CloseFloat();
+            await LoadAsync();
+            Banner(amount is null ? "Vuelve al fondo del hotel la próxima vez que abra su caja." : "Fondo guardado. Lo recibe la próxima vez que abra su caja.");
+        }
+        catch (InvalidOperationException ex) { _floatError = ex.Message; }
+        finally { _busy = false; }
+    }
+}

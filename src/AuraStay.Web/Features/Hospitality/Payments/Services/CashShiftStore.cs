@@ -24,12 +24,13 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
         "Alguien más registró un corte o una salida en este turno hace un instante. Actualiza la vista y vuelve a contar.";
 
     /// <summary>El turno abierto con sus importes a esta hora, el historial y el personal.</summary>
-    public async Task<CashShiftSnapshot> GetSnapshotAsync(Guid propertyId, CancellationToken ct = default)
+    public async Task<CashShiftSnapshot> GetSnapshotAsync(Guid propertyId, Guid holderUserId, CancellationToken ct = default)
     {
-        var open = await OpenShiftAsync(propertyId, tracked: false, ct);
+        var open = await OpenShiftAsync(propertyId, holderUserId, tracked: false, ct);
         var active = open is null ? null : await LiveAsync(open, clock.GetUtcNow().UtcDateTime, ct);
 
         var cuts = await Cuts(propertyId)
+            .Where(c => c.Shift!.OpenedByUserId == holderUserId)
             .AsNoTracking()
             .Include(c => c.Shift)
             .Include(c => c.Denominations)
@@ -43,14 +44,23 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     }
 
     /// <summary>
-    /// El fondo que se propone al abrir: lo que dejó el último Z para el turno siguiente.
+    /// El fondo que se propone al abrir la cajita: el de la persona, o el del hotel si no tiene uno propio.
     /// </summary>
-    public async Task<decimal> SuggestedOpeningFloatAsync(Guid propertyId, CancellationToken ct = default) =>
-        await Cuts(propertyId)
-            .Where(c => c.Type == CashCutType.Final)
-            .OrderByDescending(c => c.CreatedAtUtc)
-            .Select(c => (decimal?)c.RetainedFloat)
-            .FirstOrDefaultAsync(ct) ?? 0m;
+    public async Task<decimal> SuggestedOpeningFloatAsync(Guid propertyId, Guid holderUserId, CancellationToken ct = default)
+    {
+        var own = await db.Users.IgnoreQueryFilters().AsNoTracking()
+            .Where(u => u.Id == holderUserId && u.PropertyId == propertyId)
+            .Select(u => u.CashFloat)
+            .FirstOrDefaultAsync(ct);
+
+        return own ?? (await SettingsAsync(propertyId, ct)).DefaultFloat;
+    }
+
+    /// <summary>Las reglas de caja del hotel; sin fila, las de por defecto.</summary>
+    public async Task<E.PropertyCashSettings> SettingsAsync(Guid propertyId, CancellationToken ct = default) =>
+        await db.PropertyCashSettings.IgnoreQueryFilters().AsNoTracking()
+            .FirstOrDefaultAsync(s => s.PropertyId == propertyId, ct)
+        ?? new E.PropertyCashSettings { PropertyId = propertyId };
 
     /// <summary>
     /// Un borrador de arqueo con las confirmaciones de banco ya puestas en lo esperado.
@@ -58,7 +68,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     public async Task<CashCutDraft> CreateDraftAsync(Guid propertyId, CashCutKind kind, Guid countedBy,
         CancellationToken ct = default)
     {
-        var open = await OpenShiftAsync(propertyId, tracked: false, ct)
+        var open = await OpenShiftAsync(propertyId, countedBy, tracked: false, ct)
             ?? throw new InvalidOperationException("No hay un turno abierto para arquear.");
 
         var live = await LiveAsync(open, clock.GetUtcNow().UtcDateTime, ct);
@@ -86,8 +96,8 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
         if (await Shifts(propertyId).AsNoTracking().FirstOrDefaultAsync(s => s.CommandId == command, ct) is { } repeated)
             return await LiveAsync(repeated, clock.GetUtcNow().UtcDateTime, ct);
 
-        if (await OpenShiftAsync(propertyId, tracked: false, ct) is not null)
-            throw new InvalidOperationException("Ya hay un turno abierto. Ciérralo con un corte Z antes de abrir otro.");
+        if (await OpenShiftAsync(propertyId, userId, tracked: false, ct) is not null)
+            throw new InvalidOperationException("Ya tienes tu caja abierta. Ciérrala con un corte Z antes de abrir otra.");
 
         for (var attempt = 1; ; attempt++)
         {
@@ -124,8 +134,8 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
                 if (await Shifts(propertyId).AsNoTracking().FirstOrDefaultAsync(s => s.CommandId == command, ct) is { } winner)
                     return await LiveAsync(winner, clock.GetUtcNow().UtcDateTime, ct);
 
-                if (await OpenShiftAsync(propertyId, tracked: false, ct) is not null)
-                    throw new InvalidOperationException("Otra recepción acaba de abrir el turno. Actualiza la vista.");
+                if (await OpenShiftAsync(propertyId, userId, tracked: false, ct) is not null)
+                    throw new InvalidOperationException("Tu caja se acaba de abrir en otra pantalla. Actualiza la vista.");
 
                 if (attempt >= CodeAttempts) throw new InvalidOperationException("No se pudo abrir el turno. Inténtalo de nuevo.");
             }
@@ -143,7 +153,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
         if (await Outflows(propertyId).AsNoTracking().FirstOrDefaultAsync(o => o.CommandId == command, ct) is { } repeated)
             return ToRow(repeated);
 
-        var shift = await OpenShiftAsync(propertyId, tracked: true, ct);
+        var shift = await OpenShiftAsync(propertyId, userId, tracked: true, ct);
 
         if (shift is null || shift.Id != shiftId)
             throw new InvalidOperationException("El turno ya no está abierto. Actualiza la vista.");
@@ -204,7 +214,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
 
         for (var attempt = 1; ; attempt++)
         {
-            var shift = await OpenShiftAsync(propertyId, tracked: true, ct);
+            var shift = await OpenShiftAsync(propertyId, recorderId, tracked: true, ct);
 
             if (shift is null || shift.Id != draft.ShiftId)
                 throw new InvalidOperationException("El turno ya no está abierto. Actualiza la vista.");
@@ -216,6 +226,10 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
             if (CashCutRules.Validate(live, draft, staff) is { } error)
                 throw new InvalidOperationException(error);
 
+            if (draft.CountedById != shift.OpenedByUserId.ToString())
+                throw new InvalidOperationException("La caja la cuenta quien la tiene: elige a su dueño en «Contó».");
+
+            var limit = (await SettingsAsync(propertyId, ct)).DiscrepancyLimit;
             var counter = staff.Single(s => s.Id == draft.CountedById);
             var receiver = staff.FirstOrDefault(s => s.Id == draft.ReceiverId);
             var banks = CashCutRules.Reconcile(live, draft);
@@ -250,7 +264,9 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
                 RecordedByName = recordedBy.Name,
                 IdentitySource = CashCutRules.IdentitySource(counter.Id, recordedBy.Id),
                 Notes = draft.Notes.Trim(),
-                CreatedAtUtc = now
+                CreatedAtUtc = now,
+                DiscrepancyLimit = limit,
+                IsFlagged = CashCutRules.IsFlagged(draft.Kind, live.ExpectedCash, draft.CountedCash, limit)
             };
 
             foreach (var d in draft.Denominations)
@@ -313,6 +329,103 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
         }
     }
 
+    /// <summary>
+    /// Las cajitas del día en la hora del hotel: las que se abrieron ese día y las que siguen abiertas.
+    /// </summary>
+    public async Task<CashBoxDay> DayAsync(Guid propertyId, DateOnly day, CancellationToken ct = default)
+    {
+        var zone = clock.LocalTimeZone;
+        var from = TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue), zone);
+        var to = TimeZoneInfo.ConvertTimeToUtc(day.AddDays(1).ToDateTime(TimeOnly.MinValue), zone);
+        var monthStart = TimeZoneInfo.ConvertTimeToUtc(new DateTime(day.Year, day.Month, 1), zone);
+
+        var shifts = await Shifts(propertyId).AsNoTracking()
+            .Where(s => (s.OpenedAtUtc >= from && s.OpenedAtUtc < to) || s.Status == CashShiftStatus.Open)
+            .OrderBy(s => s.OpenedAtUtc)
+            .Select(s => new
+            {
+                s.Id, s.Code, s.OpenedByUserId, s.OpenedByName, s.OpenedAtUtc, s.ClosedAtUtc, s.OpeningFloat,
+                Final = s.Cuts.Where(c => c.Type == CashCutType.Final)
+                    .Select(c => new { c.Id, c.Code, c.ExpectedCash, c.CountedCash, c.Notes, c.IsFlagged, c.ReviewedByName, c.ReviewNote })
+                    .FirstOrDefault()
+            })
+            .ToListAsync(ct);
+
+        var holders = shifts.Select(s => s.OpenedByUserId).Distinct().ToList();
+
+        var flags = await Cuts(propertyId).AsNoTracking()
+            .Where(c => c.IsFlagged && c.CreatedAtUtc >= monthStart && c.CreatedAtUtc < to && holders.Contains(c.Shift!.OpenedByUserId))
+            .GroupBy(c => c.Shift!.OpenedByUserId)
+            .Select(g => new { Holder = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Holder, g => g.Count, ct);
+
+        var rows = shifts.Select(s => new CashBoxDayRow(
+            s.Id, s.Code, new CashStaffCard(s.OpenedByUserId.ToString(), s.OpenedByName), Local(s.OpenedAtUtc),
+            s.ClosedAtUtc is { } closed ? Local(closed) : null, s.OpeningFloat,
+            s.Final?.ExpectedCash, s.Final?.CountedCash, s.Final?.Id, s.Final?.Code, s.Final?.Notes ?? "",
+            s.Final?.IsFlagged ?? false, flags.GetValueOrDefault(s.OpenedByUserId),
+            s.Final?.ReviewedByName, s.Final?.ReviewNote)).ToList();
+
+        return new CashBoxDay(day, (await SettingsAsync(propertyId, ct)).DiscrepancyLimit, rows);
+    }
+
+    /// <summary>
+    /// Gerencia revisa una bandera roja y deja su nota. La bandera se queda; solo se marca revisada.
+    /// </summary>
+    public async Task ReviewAsync(Guid propertyId, Guid cutId, string note, CashStaffCard reviewer, CancellationToken ct = default)
+    {
+        var reviewerId = ParseStaff(reviewer.Id);
+        var clean = note?.Trim() ?? "";
+
+        if (clean.Length == 0)
+            throw new InvalidOperationException("Escribe la nota de la revisión.");
+        if (clean.Length > 300)
+            throw new InvalidOperationException("La nota admite hasta 300 caracteres.");
+
+        var cut = await Cuts(propertyId).Include(c => c.Shift).FirstOrDefaultAsync(c => c.Id == cutId, ct)
+            ?? throw new InvalidOperationException("Ese corte ya no existe.");
+
+        if (!cut.IsFlagged)
+            throw new InvalidOperationException("Ese corte no tiene bandera roja.");
+        if (cut.ReviewedAtUtc is not null)
+            throw new InvalidOperationException($"Ya lo revisó {cut.ReviewedByName}.");
+        if (cut.Shift!.OpenedByUserId == reviewerId)
+            throw new InvalidOperationException("No puedes revisar el descuadre de tu propia caja.");
+
+        cut.ReviewedByUserId = reviewerId;
+        cut.ReviewedByName = reviewer.Name;
+        cut.ReviewedAtUtc = clock.GetUtcNow().UtcDateTime;
+        cut.ReviewNote = clean;
+
+        await db.SaveChangesAsync(ct);
+        log.LogInformation("Bandera roja del corte {Code} revisada.", cut.Code);
+    }
+
+    /// <summary>Guarda las reglas de caja del hotel.</summary>
+    public async Task<CashRules> SaveRulesAsync(Guid propertyId, CashRules rules, CancellationToken ct = default)
+    {
+        decimal[] amounts = [rules.DiscrepancyLimit, rules.OutflowLimit, rules.DefaultFloat];
+
+        if (amounts.Any(x => x < 0 || x > 1_000_000 || decimal.Round(x, 2) != x))
+            throw new InvalidOperationException("Los importes deben ser cero o más, hasta un millón y con hasta dos decimales.");
+
+        var row = await db.PropertyCashSettings.IgnoreQueryFilters().FirstOrDefaultAsync(s => s.PropertyId == propertyId, ct);
+
+        if (row is null)
+        {
+            row = new E.PropertyCashSettings { PropertyId = propertyId };
+            db.PropertyCashSettings.Add(row);
+        }
+
+        row.DiscrepancyLimit = rules.DiscrepancyLimit;
+        row.OutflowLimit = rules.OutflowLimit;
+        row.DefaultFloat = rules.DefaultFloat;
+        row.UpdatedAtUtc = clock.GetUtcNow().UtcDateTime;
+
+        await db.SaveChangesAsync(ct);
+        return rules;
+    }
+
     /// <summary>El turno con lo que debería haber en caja a <paramref name="untilUtc"/>.</summary>
     private async Task<CashShiftRow> LiveAsync(E.CashShift shift, DateTime untilUtc, CancellationToken ct)
     {
@@ -323,14 +436,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
             .Select(p => new Movement(p.Provider, p.PaymentType, p.Status, p.Amount))
             .ToListAsync(ct);
 
-        var gateways = await db.Payments.IgnoreQueryFilters().AsNoTracking()
-            .Where(p => p.PropertyId == propertyId && p.CashShiftId == null
-                && (p.Provider == PaymentProvider.Stripe || p.Provider == PaymentProvider.MercadoPago)
-                && p.PaidAtUtc >= shift.OpenedAtUtc && p.PaidAtUtc <= untilUtc)
-            .Select(p => new Movement(p.Provider, p.PaymentType, p.Status, p.Amount))
-            .ToListAsync(ct);
-
-        var all = desk.Concat(gateways).ToList();
+        var all = desk;
 
         CashBankRow BankOf(CashBankMethod method, PaymentProvider provider)
         {
@@ -369,6 +475,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
                 && m.Type == StockMovementType.Entry
                 && m.Payment == StockPayment.Cash
                 && m.PurchaseUnitCost != null
+                && m.StaffUserId == shift.OpenedByUserId
                 && m.AtUtc >= shift.OpenedAtUtc && m.AtUtc <= untilUtc)
             .Select(m => new { m.Id, m.AtUtc, m.ItemName, m.PurchaseUnitCost, m.Before, m.After, m.StaffUserId, m.StaffName })
             .ToListAsync(ct);
@@ -418,9 +525,9 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     private IQueryable<E.CashCut> Cuts(Guid propertyId) =>
         db.CashCuts.IgnoreQueryFilters().Where(c => c.PropertyId == propertyId);
 
-    private async Task<E.CashShift?> OpenShiftAsync(Guid propertyId, bool tracked, CancellationToken ct)
+    private async Task<E.CashShift?> OpenShiftAsync(Guid propertyId, Guid holderUserId, bool tracked, CancellationToken ct)
     {
-        var query = Shifts(propertyId).Where(s => s.Status == CashShiftStatus.Open);
+        var query = Shifts(propertyId).Where(s => s.Status == CashShiftStatus.Open && s.OpenedByUserId == holderUserId);
         return await (tracked ? query : query.AsNoTracking()).FirstOrDefaultAsync(ct);
     }
 

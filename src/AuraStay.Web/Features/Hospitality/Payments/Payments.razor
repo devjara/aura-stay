@@ -42,9 +42,12 @@
                 <i class="ti ti-file-download me-1"></i>Exportar corte
             </button>
 
+            @if (_canRegister)
+            {
             <button type="button" class="btn btn-primary btn-sm" @onclick="() => _showRegister = true">
                 <i class="ti ti-plus me-1"></i>Registrar pago
             </button>
+            }
             }
         </div>
     </div>
@@ -85,7 +88,8 @@ else
 {
     <PaymentTable Movements="_movements"
                   OnDetail="OpenDetail"
-                  OnRefund="OpenRefundAsync" />
+                  OnRefund="OpenRefundAsync"
+                  CanRefund="_canRefund" />
 }
 
 <RegisterPaymentModal IsOpen="_showRegister"
@@ -101,14 +105,21 @@ else
 <RefundModal IsOpen="_showRefund"
              Movement="_selected"
              Refundable="_refundable"
+             Approvers="_approvers"
              OnClose="() => _showRefund = false"
              OnSubmit="RefundAsync" />
 </section>
 }
-else
+else if (_paymentTab == 1)
 {
     <section id="payment-shifts-panel" role="tabpanel" aria-labelledby="payment-shifts-tab">
         <CashShiftPanel CanEdit="_canEditCash" Busy="_cashBusy" OnOpen="OpenShiftDialogAsync" OnOutflow="OpenOutflowDialog" Snapshot="_cashSnapshot" OnCount="OpenCashCountAsync" OnDetail="@(cut => _cashDetail = cut)" OnTicket="ShowCashTicket" />
+    </section>
+}
+else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
+{
+    <section id="payment-boxes-panel" role="tabpanel" aria-labelledby="payment-boxes-tab">
+        <CashBoxesToday @ref="_boxesView" Day="boxDay" Rules="cashRules" CurrentStaffId="@_cashStaff.Id" Busy="_cashBusy" ReviewError="@_reviewError" RulesError="@_rulesError" OnDayChanged="LoadBoxDayAsync" OnReview="ReviewBoxAsync" OnSaveRules="SaveCashRulesAsync" />
     </section>
 }
 @if (_cashDraft is { } cashDraft && _cashSnapshot.Active is { } activeShift)
@@ -132,8 +143,50 @@ else
     private BrandSnapshot _ticketBrand = BrandSnapshot.None;
     private IReadOnlyList<TabOption<int>> UnifiedTabs => [
         new(0, "Movimientos de pagos", "ri-exchange-dollar-line", Id: "payment-movements-tab", PanelId: "payment-movements-panel"),
-        new(1, "Cortes de turno y caja", "ri-safe-2-line", Id: "payment-shifts-tab", PanelId: "payment-shifts-panel"),
+        new(1, "Mi caja y cortes", "ri-safe-2-line", Id: "payment-shifts-tab", PanelId: "payment-shifts-panel"),
+        .. _canSeeBoxes ? [new TabOption<int>(2, "Cajas de hoy", "ri-team-line", Id: "payment-boxes-tab", PanelId: "payment-boxes-panel")] : Array.Empty<TabOption<int>>(),
     ];
+
+    private bool _canSeeBoxes;
+    private CashBoxDay? _boxDay;
+    private CashRules? _cashRules;
+    private CashBoxesToday? _boxesView;
+    private string? _reviewError, _rulesError;
+
+    private async Task LoadBoxDayAsync(DateOnly day)
+    {
+        try { _boxDay = await CashStore.DayAsync(day); _cashRules ??= await CashStore.GetRulesAsync(); }
+        catch (InvalidOperationException ex) { _banner = new(ex.Message, "warning", "ri-alert-line"); }
+    }
+
+    private async Task ReviewBoxAsync((Guid CutId, string Note) review)
+    {
+        if (_cashBusy) return;
+        _cashBusy = true; _reviewError = null;
+        try
+        {
+            await CashStore.ReviewAsync(review.CutId, review.Note);
+            _boxesView?.CloseReview();
+            _banner = new("Revisión guardada. La bandera queda en su ficha con tu nota.", "success", "ri-checkbox-circle-line");
+            if (_boxDay is { } day) _boxDay = await CashStore.DayAsync(day.Day);
+        }
+        catch (InvalidOperationException ex) { _reviewError = ex.Message; }
+        finally { _cashBusy = false; }
+    }
+
+    private async Task SaveCashRulesAsync(CashRules rules)
+    {
+        if (_cashBusy) return;
+        _cashBusy = true; _rulesError = null;
+        try
+        {
+            _cashRules = await CashStore.SaveRulesAsync(rules);
+            _banner = new("Reglas de caja guardadas. El tope nuevo cuenta desde el próximo cierre.", "success", "ri-checkbox-circle-line");
+            if (_boxDay is { } day) _boxDay = await CashStore.DayAsync(day.Day);
+        }
+        catch (InvalidOperationException ex) { _rulesError = ex.Message; }
+        finally { _cashBusy = false; }
+    }
 
     private int _paymentTab;
     private bool _switchingTab;
@@ -145,6 +198,7 @@ else
         {
             await ReloadAsync();
             if (tab == 1) _cashSnapshot = await _cashStore.GetSnapshotAsync();
+            if (tab == 2) await LoadBoxDayAsync(_boxDay?.Day ?? DateOnly.FromDateTime(DateTime.Now));
             _paymentTab = tab;
         }
         catch (Exception)
@@ -155,6 +209,8 @@ else
     }
     private CashShiftService _cashStore => CashStore;
     private bool _canEditCash;
+    private bool _canRegister;
+    private bool _canRefund;
     private Guid? _cashOperation, _outflowShiftId;
     private bool _cashOutflow;
     private decimal _cashOpeningFloat;
@@ -281,6 +337,7 @@ else
     private PaymentMovement? _selected;
     private PaymentMovement? _reversed;
     private decimal _refundable;
+    private IReadOnlyList<RefundApprover> _approvers = [];
 
     private Banner? _banner;
 
@@ -296,7 +353,11 @@ else
         _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId);
         var user = (await AuthState.GetAuthenticationStateAsync()).User;
         _cashStaff = CashStore.SessionStaff;
-        _canEditCash = (await Grants.ForAsync(user)).Allows(ModuleAccess.Payments, AccessLevel.Edit);
+        var mine = await Grants.ForAsync(user);
+        _canEditCash = mine.Allows(ModuleAccess.Payments, AccessLevel.Edit);
+        _canRegister = PaymentService.Denied(mine, refund: false) is null;
+        _canRefund = PaymentService.Denied(mine, refund: true) is null;
+        _canSeeBoxes = mine.Allows(ModuleAccess.Payments, AccessLevel.Critical);
         _cashSnapshot = await _cashStore.GetSnapshotAsync();
         await ReloadAsync();
     }
@@ -368,6 +429,7 @@ else
         _selected = movement;
 
         _refundable = await Store.RefundableAsync(movement.Id);
+        _approvers = await Store.RefundApproversAsync();
 
         if (_refundable <= 0m)
         {

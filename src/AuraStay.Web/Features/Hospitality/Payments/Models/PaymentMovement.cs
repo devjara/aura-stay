@@ -33,6 +33,9 @@ public sealed record PaymentMovement
     /// <summary>Nombre del recepcionista. <c>null</c> = lo registró un webhook.</summary>
     public string? RecordedByName { get; init; }
 
+    /// <summary>Quien autorizó el reembolso con su PIN. <c>null</c> en cobros y en reembolsos anteriores a la autorización.</summary>
+    public string? ApprovedByName { get; init; }
+
     /// <summary>El cobro que este movimiento revierte, si es un reembolso.</summary>
     public Guid? RefundsPaymentId { get; init; }
 

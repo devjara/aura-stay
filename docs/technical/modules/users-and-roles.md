@@ -104,6 +104,16 @@ En `Check(await users.ResetPasswordAsync(user, token, password));`:
 
 ResetPasswordAsync rota el sello: sus sesiones abiertas se cierran.
 
+### Excepciones por persona · 14 de diciembre de 2026
+
+Una excepción da o quita un módulo a **una sola persona**, encima de lo que dice su perfil, sin tocar a los demás del mismo perfil. Vive en `auth.UserAccessExceptions`, una fila por persona y módulo.
+
+- **Cómo se suma:** `AccessExceptions.Apply` (en `Common/Security/ModuleAccess.cs`) toma la matriz del perfil y pone encima cada excepción vigente. Con «ver» sustituye el nivel de ese módulo, también hacia abajo; sin «ver» lo quita. `AccessGrantCache` la aplica al leer, así que vale para las políticas de las páginas y para los servicios por igual.
+- **Vencimiento:** opcional. Vence al terminar ese día en la hora del hotel (`StaffAccessRules.ExpiresAtUtc`) y desde ahí no cuenta; no hace falta borrarla. La caché tarda hasta 30 s en notarlo.
+- **Quién la da:** permiso crítico de Usuarios. Nadie se da excepciones a sí mismo, el Administrador no las lleva (ya tiene todo) y nadie da en un módulo más de lo que su propio perfil tiene (`StaffAccessRules.CannotGrant`). Quitar un módulo no pide nada extra.
+- **Huella:** motivo obligatorio, quién la dio (nombre copiado, sin clave foránea, para que sobreviva a su cuenta) y una línea en la bitácora de actividad al darla y al quitarla.
+- **Servicio:** `StaffAccessService.GetExceptionsAsync`, `SaveExceptionAsync` (sustituye la que hubiera en ese módulo) y `RemoveExceptionAsync`. La pantalla va en la ficha de la persona (maqueta del apartado 96).
+
 ### [`Features/Admin/Roles/StaffAccess.razor`](../../../src/AuraStay.Web/Features/Admin/Roles/StaffAccess.razor)
 
 En `[Inject] private StaffAccessService Store { get; set; } = default!;`:
@@ -122,7 +132,73 @@ En `private static string ProtectedReason(StaffMemberRow member) => member.IsCur
 Una cuenta puede no tener perfil (creada antes de esta pantalla): se
 pinta como «Sin perfil» en vez de romper la tabla.
 
+El nombre de cada persona y la acción «Ver ficha» abren su ficha de acceso.
+
+### Ficha de acceso · 14 de diciembre de 2026
+
+La ficha no es un expediente: AuraStay guarda lo necesario para entrar al
+sistema y cuidar el dinero, y nada de RH. No lleva sueldo, contrato, domicilio,
+documentos, horarios, asistencia, vacaciones ni evaluaciones, y la pantalla lo
+dice en la propia ficha. Por la misma razón, Cajas de hoy no enseña horarios de
+turno ni quién «debía» abrir: solo las horas reales de apertura y cierre.
+
+### [`Features/Admin/Roles/Services/StaffCardService.cs`](../../../src/AuraStay.Web/Features/Admin/Roles/Services/StaffCardService.cs)
+
+En `GetAsync`:
+
+- La propia ficha se ve siempre («Mi actividad»). La de otra persona pide ver
+  Usuarios y roles; sin ese permiso, `NotAllowedMessage`.
+- Lee las excepciones directamente y no con `StaffAccessService.GetExceptionsAsync`,
+  porque ese pide ver Usuarios y la propia ficha no.
+- Cómo queda cada módulo se calcula con el perfil más las excepciones
+  (`StaffCardRules.Modules`), no con `AccessGrantCache.ForUserAsync`: la caché
+  devuelve «nada» para una cuenta suspendida, y la ficha de un suspendido debe
+  seguir enseñando qué tendría.
+- `CanGrant` exige el crítico de Usuarios y que no sea uno mismo ni un
+  administrador. `CanSetFloat` exige el crítico de Pagos y que no sea uno mismo.
+  El servidor vuelve a comprobar las dos cosas al guardar.
+- «Cobró hoy» cuenta los pagos con `RecordedByUserId` de la persona en el día
+  del hotel, sin reembolsos ni propinas. El descuadre del mes suma los cierres Z
+  de sus cajas. Los reembolsos que pidió son los que registró, con quién los
+  autorizó (`ApprovedByUserId`).
+- «Lo que registró hoy» junta pagos, apertura de caja, cortes y salidas. Solo
+  movimientos del sistema.
+
+### [`Features/Admin/Roles/Services/StaffAccessService.cs`](../../../src/AuraStay.Web/Features/Admin/Roles/Services/StaffAccessService.cs) · `SaveCashFloatAsync`
+
+El fondo propio es una regla de caja, así que pide el crítico de Pagos y no
+el de Usuarios. Vacío devuelve a la persona al fondo del hotel. Nadie fija el
+suyo. Queda en la bitácora de Usuarios.
+
+### [`Features/Admin/Roles/StaffProfile.razor`](../../../src/AuraStay.Web/Features/Admin/Roles/StaffProfile.razor), [`MyActivity.razor`](../../../src/AuraStay.Web/Features/Admin/Roles/MyActivity.razor) y [`StaffCardView.razor`](../../../src/AuraStay.Web/Features/Admin/Roles/StaffCardView.razor)
+
+`/configuration/users-and-roles/{id}` es la ficha que ve gerencia;
+`/my-activity` es la propia, abierta a cualquiera con sesión, y está en la
+lista de páginas abiertas de `Every_panel_page_requires_a_module_policy`. Las
+dos pintan `StaffCardView`. Un botón solo aparece si la ficha lo permite y la
+página le pasó su acción, así que en «Mi actividad» no hay ninguno. «Mi
+actividad» se abre desde el menú del usuario en la cabecera.
+
+### [`Features/Admin/Roles/ExceptionEditor.razor`](../../../src/AuraStay.Web/Features/Admin/Roles/ExceptionEditor.razor)
+
+Cuatro niveles: sin acceso, ver, ver y editar, y además acciones críticas (que
+lleva también editar). Enseña el nivel del perfil contra el nuevo y avisa si son
+iguales. Quitar una excepción pide confirmar en la ficha.
+
 ## Pruebas
+
+### [`tests/Admin/StaffCardRulesTests.cs`](../../../tests/AuraStay.Tests/Admin/StaffCardRulesTests.cs) y [`StaffCardSqlTests.cs`](../../../tests/AuraStay.Tests/Admin/StaffCardSqlTests.cs)
+
+Las reglas puras: el antes y el después de cada módulo, una excepción vencida
+que ya no cuenta, cómo se lee un cobro y los límites del fondo. Contra SQL:
+quién abre qué ficha, la excepción encima del perfil, la ficha del
+administrador, la caja abierta en la actividad de hoy y el fondo propio contra
+el del hotel. Limpian excepciones, cajas abiertas y el fondo de Recepción
+antes y después.
+
+### [`tests/Admin/AccessExceptionTests.cs`](../../../tests/AuraStay.Tests/Admin/AccessExceptionTests.cs)
+
+La suma sobre el perfil (dar, quitar, sustituir hacia abajo, vencidas y futuras, sin tocar el perfil original) y las reglas del formulario: motivo, módulo conocido, vencimiento futuro, «ver» implícito y que nadie dé más de lo que tiene.
 
 ### [`tests/Admin/StaffAccessRulesTests.cs`](../../../tests/AuraStay.Tests/Admin/StaffAccessRulesTests.cs)
 

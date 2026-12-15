@@ -41,6 +41,9 @@ public class User : IdentityUser<Guid>
     /// </summary>
     public string? PinHash { get; set; }
 
+    /// <summary>El fondo que recibe al abrir su cajita. <c>null</c> = el fondo por defecto del hotel.</summary>
+    public decimal? CashFloat { get; set; }
+
     /// <summary>Cuándo se dio de alta con contraseña temporal. <c>null</c> en las cuentas sembradas.</summary>
     public DateTime? InvitedAtUtc { get; set; }
 
@@ -80,6 +83,35 @@ public class AccessRoleGrant
     public bool CanCritical { get; set; }
 
     public AccessRole? Role { get; set; }
+}
+
+/// <summary>
+/// Una excepción a su perfil para una sola persona: lo que puede en un módulo, en lugar de lo que dice su perfil.
+/// </summary>
+public class UserAccessException
+{
+    public Guid UserId { get; set; }
+    public string Module { get; set; } = "";
+    public Guid PropertyId { get; set; }
+
+    /// <summary>Los tres en falso quitan el módulo.</summary>
+    public bool CanView { get; set; }
+
+    public bool CanEdit { get; set; }
+    public bool CanCritical { get; set; }
+
+    public string Reason { get; set; } = "";
+
+    /// <summary>Quién la dio, sin clave foránea: su nombre se copia y la excepción sobrevive a su cuenta.</summary>
+    public Guid? GrantedByUserId { get; set; }
+
+    public string GrantedByName { get; set; } = "";
+    public DateTime CreatedAtUtc { get; set; }
+
+    /// <summary><c>null</c> = no vence. Al vencer vuelve sola a lo del perfil.</summary>
+    public DateTime? ExpiresAtUtc { get; set; }
+
+    public User? User { get; set; }
 }
 
 /// <summary>Una entrada de la bitácora de actividad del equipo.</summary>

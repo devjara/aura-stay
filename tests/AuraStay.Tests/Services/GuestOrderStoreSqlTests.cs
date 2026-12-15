@@ -373,6 +373,7 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
         bool skipStart = false, IInterceptor[]? interceptors = null)
     {
         if (!skipStart) await StartAsync(stay, orderId);
+        await TestCashBoxes.EnsureOpenAsync(database, SeedIds.Reception);
 
         await using var db = database.CreateContext(interceptors ?? []);
 
@@ -382,6 +383,7 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
 
     private async Task<CareOrderRow> ReverseAsync(Guid orderId, string reason, IInterceptor[]? interceptors = null)
     {
+        await TestCashBoxes.EnsureOpenAsync(database, SeedIds.Management);
         await using var db = database.CreateContext(interceptors ?? []);
         return await Store(db).ReverseAsync(Property, orderId, reason, SeedIds.Management);
     }

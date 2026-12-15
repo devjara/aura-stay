@@ -1,0 +1,29 @@
+@page "/my-activity"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode InteractiveServer
+
+<PageTitle>Mi actividad · AuraStay</PageTitle>
+<div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Mi actividad</h1><p class="fs-12 text-muted mb-0">Lo que puedes hacer en AuraStay, tu caja y lo que registraste hoy</p></div></div>
+@if (_card is not null)
+{
+    <StaffCardView Card="_card" />
+}
+else if (_error is not null)
+{
+    <div class="alert alert-warning fs-12" role="status">@_error</div>
+}
+
+@code {
+    [Inject] private StaffCardService Cards { get; set; } = default!;
+    [Inject] private AuraStay.Web.Common.Security.SessionUser Session { get; set; } = default!;
+
+    private StaffCard? _card;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.Id is not { } me) { _error = "No hay una sesión abierta."; return; }
+        try { _card = await Cards.GetAsync(me); }
+        catch (InvalidOperationException ex) { _error = ex.Message; }
+    }
+}

@@ -45,6 +45,7 @@ Este documento define el esquema relacional **normalizado en 3FN** para **SQL Se
 | `PinHash` | `string(255)` | NULL | PIN de mostrador cifrado con el hasher de Identity. Nunca en claro |
 | `InvitedAtUtc` | `DateTime?` | NULL | Alta con contraseña temporal |
 | `TeamArea` | `string(20)` | NULL | Área del puesto para Metas del personal: `management`, `reception`, `operations`. Decide la plantilla y los indicadores que le tocan. `NULL` = Admin/SuperAdmin cuentan como Gerencia, los demás como Recepción. Añadida el 3 de diciembre de 2026 |
+| `CashFloat` | `decimal(12,2)?` | NULL | El fondo que recibe al abrir su cajita. `NULL` = el `DefaultFloat` del hotel (`ops.PropertyCashSettings`). Añadida el 14 de diciembre de 2026 |
 
 `AccessRoleId` va **junto** a `Role`: `Role` viaja en la cookie y decide el
 alcance; el perfil decide los módulos. Asignar el perfil de sistema pone
@@ -92,6 +93,20 @@ código. Es la **sexta excepción** a la regla de no navegar en un filtro global
 Un manejador lee la matriz del usuario de esta tabla (no de la cookie), con 30 s
 de caché que la pantalla de Usuarios invalida al guardar. Hoy se aplica Ver en
 todo el panel; Editar y Críticas, solo en Usuarios y roles.
+
+### `auth.UserAccessExceptions` *(Excepciones por persona)* — 14 de diciembre de 2026
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `UserId` | `Guid` | **PK**, **FK** → `auth.Users` (`Cascade`) | La persona |
+| `Module` | `string(40)` | **PK** | Clave de `ModuleAccess.Keys` |
+| `PropertyId` | `Guid` | **FK** → `core.Properties` (`Restrict`), índice | Filtro global |
+| `CanView` / `CanEdit` / `CanCritical` | `bool` | CHECK `CK_UserAccessExceptions_ViewFirst` | Lo que puede en ese módulo **en lugar** de lo del perfil. Los tres en falso quitan el módulo |
+| `Reason` | `string(200)` | NOT NULL | Motivo obligatorio |
+| `GrantedByUserId` / `GrantedByName` | `Guid?` / `string(150)` | sin FK | Quién la dio, con el nombre copiado |
+| `CreatedAtUtc` | `datetime2(3)` | DEFAULT `SYSUTCDATETIME()` | |
+| `ExpiresAtUtc` | `datetime2(3)?` | NULL | Fin del día de vencimiento; `NULL` = no vence. Vencida deja de contar sin borrarse |
+
+La lee `AccessGrantCache` junto con la matriz del perfil. Detalle en `docs/technical/modules/users-and-roles.md`.
 
 ### `auth.AuditEntries`
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
@@ -461,6 +476,7 @@ Con `EndDate` exclusivo, `EndDate = hoy` deja la unidad vendible **esa misma noc
 | `Currency` | `char(3)` | NOT NULL | Moneda |
 | `Status` | `string(20)` | NOT NULL | `pending`, `succeeded`, `failed`, `refunded` |
 | `RecordedByUserId` | `Guid?` | **FK** → `auth.Users` | `NULL` si fue webhook; staff si fue en recepción |
+| `ApprovedByUserId` | `Guid?` | **FK** → `auth.Users`, `Restrict` | Quien autorizó el reembolso con su PIN, distinto de quien lo pidió (`RecordedByUserId`). Solo en reembolsos hechos desde Pagos. Índice filtrado `IS NOT NULL`. Añadida el 14 de diciembre de 2026 (migración `RefundApproval`) |
 | `PaidAtUtc` | `DateTime` | NOT NULL | Fecha efectiva del pago |
 | `CashShiftId` | `Guid?` | **FK** → `ops.CashShifts`, `Restrict` | El turno de caja abierto cuando recepción lo registró (efectivo, transferencia, terminal). **Se sella al escribir, no se deduce de `PaidAtUtc`**, que quien cobra puede fechar en el pasado. `null` en pasarelas, semilla y lo cobrado sin caja abierta. Índice filtrado `IS NOT NULL`. Añadida el 3 de diciembre de 2026 |
 
@@ -1716,14 +1732,14 @@ guardó, **sin copiar el texto**.
 | `UpdatedAtUtc` | `datetime2(3)` | | Lo toca cada corte y cada salida, para mover el `RowVersion` |
 | `RowVersion` | `rowversion` | | Una salida registrada mientras se cuenta hace fallar el corte |
 
-**`UX_CashShifts_OneOpen`**: índice único filtrado por `Status = 'open'`. Una
-sola caja abierta por propiedad, y lo sostiene el índice, no el `if`.
+**`UX_CashShifts_OneOpen`**: índice único (`PropertyId`, `OpenedByUserId`) filtrado por
+`Status = 'open'`. Desde el 14 de diciembre de 2026 (migración `CashBoxesPerPerson`) cada turno es la **cajita** de quien lo abre: una abierta por persona, varias a la vez en el hotel. Lo sostiene el índice, no el `if`.
 
 El turno no guarda sumas. Su esperado sale de los cobros sellados con su id en
-`core.Payments.CashShiftId` (efectivo, transferencia, terminal), de las
-pasarelas por la ventana del turno, de `ops.CashOutflows` y de las compras de
-Insumos pagadas en efectivo (`ops.SupplyMovements`, leídas de su fila y nunca
-copiadas). Un cobro reembolsado entero sigue contando como cobro: el reembolso
+`core.Payments.CashShiftId` (efectivo, transferencia, terminal), de
+`ops.CashOutflows` y de las compras de Insumos pagadas en efectivo por esa
+persona (`ops.SupplyMovements.StaffUserId`, leídas de su fila y nunca
+copiadas). Las pasarelas ya no entran en ninguna cajita. Un cobro reembolsado entero sigue contando como cobro: el reembolso
 se resta aparte.
 
 ### `ops.CashOutflows` *(Salidas de efectivo que no son reembolsos)*
@@ -1745,6 +1761,12 @@ terminal; Stripe y Mercado Pago solo esperado. Identidades:
 `Code` `X-0004` / `Z-0005` con numeración compartida, único por propiedad;
 `CommandId` único por propiedad. **`UX_CashCuts_OneFinal`**: un solo Z por
 turno. El PIN de mostrador no se guarda.
+
+**Bandera roja** (migración `CashBoxesPerPerson`): `DiscrepancyLimit` `decimal(12,2)?` es el tope del hotel congelado al cortar (`NULL` en los cortes anteriores); `IsFlagged` `bit` marca el Z cuya diferencia lo pasó, con índice filtrado `IsFlagged = 1`. La revisión de gerencia: `ReviewedByUserId` (sin FK), `ReviewedByName` `nvarchar(120)`, `ReviewedAtUtc` y `ReviewNote` `nvarchar(300)`. La bandera no se borra al revisar.
+
+### `ops.PropertyCashSettings` *(Reglas de caja del hotel)* — 14 de diciembre de 2026
+
+`PropertyId` (**PK**, FK `Cascade`), `DiscrepancyLimit` (tope de descuadre, por defecto 50), `OutflowLimit` (salida de efectivo sin autorización, por defecto 500; todavía no se aplica) y `DefaultFloat` (fondo de quien no tiene uno propio, por defecto 0), los tres `decimal(12,2)` con CHECK `>= 0`, y `UpdatedAtUtc`. Sin fila valen los de por defecto. Filtro global por `PropertyId`.
 
 ### `ops.CashCutDenominations` y `ops.CashCutOutflows`
 

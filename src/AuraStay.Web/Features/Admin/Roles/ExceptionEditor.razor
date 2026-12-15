@@ -1,0 +1,37 @@
+<AccessDialog Title="@($"Excepción para {PersonName}")" OnClose="OnClose"><ChildContent><EditForm Model="this" OnSubmit="SaveAsync">
+    @if (Error is not null) { <div class="alert alert-danger py-2 fs-12" role="alert">@Error</div> }
+    <div class="mb-3"><label for="exception-module" class="form-label">Módulo</label><select id="exception-module" class="form-select" @bind="_module">@foreach (var group in AccessCatalog.Modules.GroupBy(m => m.Group)) { <optgroup label="@group.Key">@foreach (var module in group) { <option value="@module.Key">@module.Name</option> }</optgroup> }</select></div>
+    <fieldset class="mb-3"><legend class="form-label fs-14">Nivel para esta persona</legend><div class="btn-group flex-wrap w-100" role="radiogroup">
+        @for (var i = 0; i < Levels.Length; i++)
+        {
+            var level = i;
+            <input type="radio" class="btn-check" name="exception-level" id="@($"exception-level-{level}")" checked="@(_level == level)" @onchange="() => _level = level" /><label class="btn btn-sm btn-outline-primary" for="@($"exception-level-{level}")">@Levels[level]</label>
+        }
+    </div></fieldset>
+    <div class="access-role-summary mb-3 fs-12"><span class="d-block text-muted mb-1">Cómo queda @ModuleName</span><span>Con su perfil: <strong>@Before</strong></span> <i aria-hidden="true" class="ri-arrow-right-line mx-1"></i> <span>Con la excepción: <strong>@Levels[_level]</strong></span>@if (Levels[_level] == Before) { <span class="d-block text-warning mt-1">Es lo mismo que ya le da su perfil.</span> }</div>
+    <div class="mb-3"><label for="exception-reason" class="form-label">Motivo *</label><input id="exception-reason" class="form-control" maxlength="200" required placeholder="Ej. cubre la caja del restaurante esta semana" @bind="_reason" /><span class="fs-11 text-muted">Queda en su ficha y en la bitácora.</span></div>
+    <div class="mb-3"><label for="exception-expires" class="form-label">Vence (opcional)</label><input id="exception-expires" type="date" class="form-control" min="@DateTime.Today.ToString("yyyy-MM-dd")" @bind="_expires" /><span class="fs-11 text-muted">Vence al terminar ese día. Sin fecha, dura hasta que alguien la quite.</span></div>
+    <p class="fs-12 text-muted mb-0"><i aria-hidden="true" class="ri-scales-3-line me-1"></i>No puedes dar más de lo que tú tienes, ni darte excepciones a ti.</p>
+    <div class="d-flex justify-content-end gap-2 mt-4 border-top pt-3"><button type="button" class="btn btn-sm btn-light" @onclick="OnClose">Cancelar</button><button type="submit" class="btn btn-sm btn-primary" disabled="@Busy">Guardar excepción</button></div>
+</EditForm></ChildContent></AccessDialog>
+@code {
+    [Parameter, EditorRequired] public Guid UserId { get; set; }
+    [Parameter] public string PersonName { get; set; } = "";
+    [Parameter] public IReadOnlyList<StaffCardModule> Modules { get; set; } = [];
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback<AccessExceptionRequest> OnSave { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private static readonly string[] Levels = ["Sin acceso", "Ver", "Ver y editar", "Además, acciones críticas"];
+    private string _module = AccessCatalog.Modules[0].Key;
+    private int _level = 1;
+    private string _reason = "";
+    private DateOnly? _expires;
+
+    private string ModuleName => AccessCatalog.Modules.First(m => m.Key == _module).ShortName;
+    private string Before => Modules.FirstOrDefault(m => m.Key == _module)?.ProfileLevel ?? "Sin acceso";
+
+    private Task SaveAsync() =>
+        OnSave.InvokeAsync(new AccessExceptionRequest(UserId, _module, _level >= 1, _level >= 2, _level >= 3, _reason, _expires));
+}

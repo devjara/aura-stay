@@ -267,6 +267,7 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddScoped<HardwareService>();
 
             builder.Services.AddScoped<StaffAccessService>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Admin.Roles.Services.StaffCardService>();
             builder.Services.AddScoped<AuraStay.Web.Features.Admin.Modules.Services.ContractedModuleService>();
             builder.Services.AddScoped<AuraStay.Web.Features.Cms.Sections.Services.CmsSectionService>();
             builder.Services.AddScoped<AuraStay.Web.Features.Cms.Media.Services.CmsMediaService>();

@@ -557,7 +557,10 @@ Solo la sesión está comprobada. Si contó otra persona, el ticket lo dice: un 
 #### `CashShiftStamp`
 
 
-Lo llaman los cuatro sitios que escriben en `core.Payments` desde recepción: el alta de reserva con anticipo, Pagos (cobro y reembolso) y la entrega de un pedido cobrado. Las pasarelas no se sellan: llegan solas y el corte las cuenta por la ventana del turno.
+**Desde el 14 de diciembre de 2026 sella con la cajita de quien mueve el dinero**, no con «la caja del hotel»: `ForAsync` recibe el usuario y busca su turno abierto (`OpenedByUserId`). Lo llaman todos los sitios que escriben en `core.Payments` con una persona detrás: el cobro al registrar la llegada (`BookingService`), Pagos (cobro y reembolso), la entrega y la anulación de un pedido (`GuestOrderStore`) y el cobro de una cuenta de mesa (`TableCheckStore`).
+
+- **Efectivo sin cajita abierta se rechaza** (`MissingCashBox`, `RequireAsync`, mensaje `NoOpenBoxMessage`): ese dinero no entraría en ningún corte. Terminal y transferencia sí se registran sin cajita, porque el banco los guarda solos.
+- **Las pasarelas no se sellan y ya no entran en ninguna cajita:** con varias cajitas abiertas a la vez, contarlas por la ventana del turno las sumaría dos veces, y no son dinero de nadie. Los importes de Stripe y Mercado Pago de los cortes nuevos quedan en cero.
 
 ### [`Features/Hospitality/Payments/Services/CashShiftService.cs`](../../../src/AuraStay.Web/Features/Hospitality/Payments/Services/CashShiftService.cs)
 
@@ -585,6 +588,18 @@ Ver: `Pagos y cortes`. Abrir, registrar salidas y cortar: `Pagos y cortes · edi
 
 #### `CashShiftService.PropertyId`
 
+### [`Features/Hospitality/Payments/CashBoxesToday.razor`](../../../src/AuraStay.Web/Features/Hospitality/Payments/CashBoxesToday.razor) · pestaña «Cajas de hoy» · 14 de diciembre de 2026
+
+- **Quién la ve:** solo quien tiene el crítico de Pagos (`_canSeeBoxes` en `Payments.razor`). Para los demás la pestaña no existe.
+- **Qué lee:** `DayAsync`, `ReviewAsync` y `SaveRulesAsync`, que ya pedían ese permiso en el servidor.
+- **Día:** por defecto hoy; se puede elegir otro día pasado.
+- **Columna «Abrió · cerró»:** horas reales, no horarios de turno. No hay fila de «sin abrir», porque eso supondría saber quién debía trabajar, y eso es de RH.
+- **Revisar una bandera:** se abre desde su fila. Nadie ve «Revisar» en su propia caja, y el servidor también lo impide.
+- **Reglas:** el formulario guarda las tres juntas.
+- **Fondo por defecto:** es uno solo para el hotel. Quien necesite otro lo lleva en su ficha (`StaffAccessService.SaveCashFloatAsync`).
+
+La pestaña de antes se llama ahora «Mi caja y cortes». `CashShiftPanel` habla de «mi caja» en lugar de «turno» porque cada caja es de una persona.
+
 ### [`Features/Hospitality/Payments/Services/CashShiftStore.cs`](../../../src/AuraStay.Web/Features/Hospitality/Payments/Services/CashShiftStore.cs)
 
 #### `CashShiftStore`
@@ -592,7 +607,17 @@ Ver: `Pagos y cortes`. Abrir, registrar salidas y cortar: `Pagos y cortes · edi
 
 **Implementa el contrato de `CashShiftViews.cs`.** Abre turno, registra salidas y corta.
 
-**De dónde sale el esperado.** Efectivo, transferencia y terminal: los movimientos de `core.Payments` sellados con el turno. Stripe y Mercado Pago: los de la ventana del turno, porque nadie los teclea. Salidas: las de `ops.CashOutflows` y las compras de Insumos pagadas en efectivo de `ops.SupplyMovements`, leídas de su fila y nunca copiadas.
+**Cada turno es la cajita de una persona** (14 de diciembre de 2026): quien la abre es su dueño (`OpenedByUserId`), y solo él cobra en ella, saca efectivo de ella y la cuenta. Puede haber varias abiertas a la vez, una por persona (`UX_CashShifts_OneOpen` es único por propiedad **y** persona). Todos los métodos buscan la cajita del usuario que llama.
+
+**De dónde sale el esperado.** Efectivo, transferencia y terminal: los movimientos de `core.Payments` sellados con la cajita. Las pasarelas ya no cuentan (ver `CashShiftStamp`). Salidas: las de `ops.CashOutflows` y las compras de Insumos pagadas en efectivo **por esa persona** (`SupplyMovements.StaffUserId`), leídas de su fila y nunca copiadas.
+
+- **Cuenta su dueño:** `SaveCutAsync` rechaza un corte cuyo «Contó» no sea el dueño de la cajita. El Z sigue pidiendo que reciba otra persona: a quien se entrega el sobre.
+- **Fondo sugerido:** el `CashFloat` de la persona (`auth.Users`) o, si no tiene, el `DefaultFloat` del hotel. Ya no es lo que dejó el último Z: con sobre, cada quien entrega todo y recibe su fondo al abrir.
+- **Bandera roja:** al guardar un Z se congela el tope del hotel (`DiscrepancyLimit`) y se marca `IsFlagged` si la diferencia, faltante o sobrante, lo pasa (`CashCutRules.IsFlagged`). La diferencia ya exigía motivo en las notas.
+- **Vista de gerencia:** `DayAsync` da las cajitas del día (las abiertas ese día y las que siguen abiertas). De una abierta no da lo esperado: nadie puede avisar antes de que cuente. Cuenta también las banderas del mes de cada persona.
+- **Revisión:** `ReviewAsync` deja nota y revisor; la bandera se queda. Pide nota, no la hace el dueño de la cajita y no se revisa dos veces.
+- **Reglas del hotel:** `SettingsAsync` y `SaveRulesAsync` sobre `ops.PropertyCashSettings`; sin fila valen 50 de tope, 500 de salida sin autorización y 0 de fondo. El límite de salida todavía no se aplica: espera la autorización con PIN.
+- **Servicio:** `CashShiftService.DayAsync`, `ReviewAsync` y `SaveRulesAsync` piden el permiso crítico de Pagos; `GetRulesAsync`, ver.
 
 **Recibe la propiedad y el usuario de quien llama**, sin sesión propia, igual que `GuestOrderStore`: así se prueba contra la base sin montar un circuito. Los permisos los comprueba `CashShiftService`.
 
@@ -675,6 +700,27 @@ Va contra SQL como Cupones, Extras, Propiedad y Unidades. La tabla existe desde 
 
 **Todas las escrituras recalculan `Bookings.PaidAmount`** sumando las filas de pago de la reserva. Esa columna es una caché de lo que dice `core.Payments`, y mantenerla sumando o restando el importe del movimiento acumularía desvíos en cuanto un reembolso fallara a medias. Recalcular cuesta una consulta y no puede divergir.
 
+#### `PaymentService.Denied(UserGrants, bool)`
+
+
+Desde el 14 de diciembre de 2026, **el servidor revisa el permiso antes de mover dinero**. Hasta entonces la página solo pedía «ver» Pagos, y con eso se podía registrar un cobro y reembolsar cualquier importe.
+
+- Registrar un cobro pide **editar** Pagos.
+- Pedir un reembolso pide **editar** Pagos, y lo **autoriza otra persona** con el permiso crítico (ver `RefundApproval`). Unas horas antes, el mismo 14 de diciembre de 2026, reembolsar pedía el crítico a quien lo hacía; la autorización con dos PIN lo cambió.
+
+Es estática para que las pruebas la recorran sin sesión, y la página la usa para esconder «Registrar pago» y «Devolver» a quien no puede. El texto del rechazo vive en `NoRegisterMessage` y `NoRefundMessage`.
+
+#### `RefundApproval` y `PaymentService.RefundApproversAsync()` · reembolso con dos PIN
+
+
+Un reembolso lo **pide** quien atiende con su PIN de mostrador y lo **autoriza** otra persona con su PIN y el permiso crítico de Pagos. Así lo decidió el usuario sobre la maqueta: lo autoriza alguien de arriba y lo confirma quien está.
+
+- **Dos personas, siempre:** ni el administrador se autoriza a sí mismo (`SelfApprovalMessage`). En un hotel con una sola persona con permiso crítico, esa persona pide y otra con crítico autoriza; si no hay otra, no hay reembolso desde Pagos.
+- **Quién puede autorizar:** se mira con `AccessGrantCache.ForUserAsync(id)`, que lee los permisos de alguien que no es la sesión, con sus excepciones, y da todo al administrador. `RefundApproversAsync` llena la lista del modal: activos de la propiedad, con PIN, sin quien pide.
+- **Los PIN:** se comprueban con el `IPasswordHasher<User>` de Identity, el mismo que los cifra en Usuarios y roles. Primero el de quien pide (`PinFailure`). Un PIN que falla deja una advertencia en el log con los dos ids, nunca el PIN. Todavía no hay bloqueo tras varios intentos.
+- **Qué se guarda:** `Payments.ApprovedByUserId` en la fila del reembolso; el detalle del movimiento lo enseña como «Autorizó». Los PIN no se guardan y el modal los borra tras cada intento.
+- La anulación de un pedido de servicio (`GuestOrderStore.ReverseAsync`) también escribe un reembolso, pero no pasa por aquí: la hace quien tiene el permiso crítico de Servicio.
+
 #### `PaymentService.OwingStatuses`
 
 
@@ -726,7 +772,7 @@ En `ProviderEventId = null,`:
 Sin evento: no hubo webhook. El índice único está filtrado por
 `IS NOT NULL` justo para que estas filas no compitan entre sí.
 
-En `CashShiftId = await CashShiftStamp.ForAsync(db, propertyId, draft.Provider, ct)`:
+En `var shift = await CashShiftStamp.ForAsync(db, propertyId, session.Id, draft.Provider, ct);`:
 
 El turno se sella al registrar, no se deduce de `PaidOn`: un
 cobro de ayer tecleado hoy entra en la caja de hoy, que es
@@ -751,9 +797,9 @@ En `RecordedByUserId = session.Id,`:
 Siempre hay una persona detrás, también si el cobro fue de
 pasarela: el reembolso lo decide alguien desde esta pantalla.
 
-En `CashShiftId = await CashShiftStamp.ForAsync(db, propertyId, original.Provider, ct)`:
+En `var refundShift = await CashShiftStamp.ForAsync(db, propertyId, session.Id, original.Provider, ct);`:
 
-El reembolso sale de la caja abierta ahora, aunque el cobro
+El reembolso sale de la cajita de quien lo registra, aunque el cobro
 entrara en otro turno.
 
 En `if (amount == refundable)`:
@@ -804,21 +850,21 @@ base se nombra siempre `D.PaymentProvider` y no queda duda de cuál es.
 #### `CashShiftStoreSqlTests`
 
 
-Lo que se prueba aquí es lo que la vista previa no podía tener: que el esperado sale de los cobros de verdad sellados con el turno, que el corte congela lo que había, que solo hay una caja abierta aunque dos recepciones abran a la vez, y que un corte no se guarda sobre un turno que cambió mientras se contaba.
+Lo que se prueba aquí es lo que la vista previa no podía tener: que el esperado sale de los cobros de verdad sellados con la cajita, que el corte congela lo que había, que cada persona tiene una sola cajita abierta aunque abra en dos pantallas, y que un corte no se guarda sobre un turno que cambió mientras se contaba. Desde el 14 de diciembre de 2026 también las cajitas por persona: varias abiertas a la vez, el cobro en la de quien cobra, la bandera roja, la revisión, las reglas y el fondo sugerido.
 
-Solo cabe un turno abierto por propiedad y la base se comparte entre clases, así que cada prueba empieza cerrando el que hubiera.
+La base se comparte entre clases, así que cada prueba empieza cerrando las cajitas que hubiera. Las que tocan `ops.PropertyCashSettings` o `Users.CashFloat` los devuelven a su estado en un `finally`. Las clases de Restaurante y de pedidos abren la cajita de quien cobra con `TestCashBoxes.EnsureOpenAsync`.
 
 #### `CashShiftStoreSqlTests.Opening_twice_with_the_same_command_opens_one_shift()`
 
-#### `CashShiftStoreSqlTests.Two_receptions_opening_at_once_leave_one_open_shift()`
+#### `CashShiftStoreSqlTests.The_same_person_opening_in_two_screens_at_once_leaves_one_open_box()`
 
 
-Las dos pasan la comprobación con la tabla sin turno abierto. La que guarda segunda choca con `UX_CashShifts_OneOpen` y se entera con un mensaje, en vez de abrir una segunda caja que partiría los cobros.
+Las dos pasan la comprobación sin cajita abierta. La que guarda segunda choca con `UX_CashShifts_OneOpen` (único por persona) y se entera con un mensaje, en vez de abrir una segunda cajita que partiría sus cobros.
 
 #### `CashShiftStoreSqlTests.The_expected_figures_come_from_payments_stamped_with_the_shift()`
 
 
-Un cobro en efectivo sin sello —cobrado sin caja abierta— no cuenta: no se sabe en qué caja está. Stripe no se teclea y se cuenta por la ventana del turno.
+Un cobro en efectivo sin sello no cuenta: no se sabe en qué caja está. Stripe ya no entra en ninguna cajita: con varias abiertas se contaría dos veces.
 
 #### `CashShiftStoreSqlTests.A_service_order_collected_in_cash_lands_in_the_open_shift()`
 
@@ -842,10 +888,28 @@ Un cobro posterior no reescribe el corte firmado, y como ya no hay caja abierta,
 
 El corte habría congelado un esperado sin esa salida. El `RowVersion` del turno lo impide y quien contaba vuelve a contar con el dato bueno; no queda ningún corte a medias.
 
-#### `CashShiftStoreSqlTests.Someone_else_counting_is_recorded_as_declared_and_the_pin_is_dropped()`
+#### `CashShiftStoreSqlTests.Nobody_counts_someone_elses_box_and_the_pin_is_dropped()`
 
 
-No hay directorio de personal con PIN contra el que verificar. Un ticket que dijera «contó Gerencia» como hecho comprobado mentiría.
+Con cajitas por persona, el conteo de otro sobre tu cajita ya no se acepta, ni como «declarado». El PIN se borra del borrador aunque se rechace.
+
+#### `CashShiftStoreSqlTests.Two_people_hold_open_boxes_at_once()`
+
+#### `CashShiftStoreSqlTests.A_payment_lands_in_the_payers_own_box()`
+
+
+Es la razón de las cajitas: el cobro de Recepción no aparece en la de Gerencia, aunque las dos estén abiertas.
+
+#### `CashShiftStoreSqlTests.A_final_cut_beyond_the_limit_is_flagged_with_the_limit_frozen()`
+
+
+Comprueba también la vista de gerencia del día: diferencia, bandera y el conteo de banderas del mes.
+
+#### `CashShiftStoreSqlTests.An_open_box_shows_no_expected_figure_to_management()`
+
+#### `CashShiftStoreSqlTests.A_flag_is_reviewed_once_by_someone_else_with_a_note()`
+
+#### `CashShiftStoreSqlTests.The_suggested_float_is_the_persons_own_else_the_hotel_default()`
 
 #### `CashShiftStoreSqlTests.Store()`
 
@@ -950,6 +1014,13 @@ La tarjeta enseña «—» en ese caso. Un «0% · 0%» se leería como un repar
 Es la única cifra de la tira que no sigue al filtro, y no puede seguirlo: sale de las reservas, y filtrar movimientos por «Stripe» no dice nada sobre lo que el hotel tiene pendiente de cobrar.
 
 #### `PaymentFilterTests.A_channel_block_sums_up_net_and_movement_count()`
+
+### [`tests/Payments/PaymentPermissionTests.cs`](../../../tests/AuraStay.Tests/Payments/PaymentPermissionTests.cs)
+
+#### `PaymentPermissionTests`
+
+
+Recorren `PaymentService.Denied` con las combinaciones de ver, editar y crítico, más el perfil de sistema y un usuario sin Pagos. La primera prueba es el hueco que había: con solo ver no se cobra ni se reembolsa. Desde el reembolso con dos PIN también recorren `RefundApproval`: sin quien autorice, autorizarse a uno mismo, quien autoriza sin el crítico y el orden de los PIN.
 
 ### [`tests/Payments/PaymentMovementTests.cs`](../../../tests/AuraStay.Tests/Payments/PaymentMovementTests.cs)
 
