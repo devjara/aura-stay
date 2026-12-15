@@ -8,7 +8,7 @@ namespace AuraStay.Web.Features.Hospitality.Payments.Services;
 /// Turnos y cortes de caja para la pantalla de Pagos: sesión, propiedad y permisos.
 /// </summary>
 public sealed class CashShiftService(CashShiftStore store, ITenantContext tenant, SessionUser session,
-    PrincipalAccessor principal, AccessGrantCache grants)
+    PrincipalAccessor principal, AccessGrantCache grants, TwoPinVerifier approvals)
 {
     /// <summary>Quien está en la sesión, como lo enseña la pantalla de caja.</summary>
     public CashStaffCard SessionStaff =>
@@ -34,11 +34,43 @@ public sealed class CashShiftService(CashShiftStore store, ITenantContext tenant
         return await store.OpenAsync(PropertyId, command, openingFloat, SessionStaff, ct);
     }
 
+    /// <summary>
+    /// Una salida de efectivo de tu caja. Si pasa del tope del hotel, <paramref name="approval"/> trae a quien la autoriza y los dos PIN.
+    /// </summary>
     public async Task<CashOutflowRow> RegisterOutflowAsync(Guid shiftId, Guid command, string concept, decimal amount,
-        CancellationToken ct = default)
+        CashApproval? approval = null, CancellationToken ct = default)
     {
         await RequireEditAsync();
-        return await store.RegisterOutflowAsync(PropertyId, shiftId, command, concept, amount, SessionStaff, ct);
+
+        Guid? approvedBy = null;
+
+        if (CashCutRules.NeedsApproval(amount, (await store.SettingsAsync(PropertyId, ct)).OutflowLimit))
+        {
+            if (approval is null)
+                throw new InvalidOperationException(CashCutRules.OutflowApprovalMessage);
+
+            if (await approvals.FailureAsync(PropertyId, SessionId, approval.RequesterPin, approval.ApproverId,
+                    approval.ApproverPin, "autorizar una salida de efectivo", ct) is { } refused)
+                throw new InvalidOperationException(refused);
+
+            approvedBy = approval.ApproverId;
+        }
+
+        return await store.RegisterOutflowAsync(PropertyId, shiftId, command, concept, amount, SessionStaff, approvedBy, ct);
+    }
+
+    /// <summary>El tope de salida del hotel, para que la pantalla sepa cuándo pedir la autorización.</summary>
+    public async Task<decimal> OutflowLimitAsync(CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.View, "Tu perfil no permite ver los cortes de caja.");
+        return (await store.SettingsAsync(PropertyId, ct)).OutflowLimit;
+    }
+
+    /// <summary>Quienes pueden autorizarte una salida por encima del tope.</summary>
+    public async Task<IReadOnlyList<CashApprover>> ApproversAsync(CancellationToken ct = default)
+    {
+        await RequireEditAsync();
+        return await approvals.ApproversAsync(PropertyId, SessionId, ct);
     }
 
     public async Task<CashCutDraft> CreateDraftAsync(CashCutKind kind, CancellationToken ct = default)

@@ -64,6 +64,9 @@ public class CashOutflow
     public string RegisteredByName { get; set; } = "";
     public DateTime AtUtc { get; set; }
 
+    /// <summary>Quien autorizó con su PIN una salida por encima del tope del hotel. <c>null</c> si no hizo falta.</summary>
+    public Guid? ApprovedByUserId { get; set; }
+
     public CashShift? Shift { get; set; }
 }
 

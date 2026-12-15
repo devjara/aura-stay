@@ -778,6 +778,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
 
+                    b.Property<Guid?>("ApprovedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("AtUtc")
                         .HasColumnType("datetime2(3)");
 
@@ -804,6 +807,8 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ApprovedByUserId");
 
                     b.HasIndex("RegisteredByUserId");
 
@@ -4291,6 +4296,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("bit");
 
+                    b.Property<int>("FailedPinAttempts")
+                        .HasColumnType("int");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -4335,6 +4343,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<string>("PinHash")
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateTime?>("PinLockedAtUtc")
+                        .HasColumnType("datetime2(3)");
 
                     b.Property<Guid?>("PropertyId")
                         .HasColumnType("uniqueidentifier");
@@ -4896,6 +4907,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.CashOutflow", b =>
                 {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.CashShift", "Shift")
                         .WithMany("Outflows")
                         .HasForeignKey("CashShiftId")

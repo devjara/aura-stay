@@ -92,6 +92,12 @@ public static class CashCutRules
         return (clean, amount);
     }
 
+    public const string OutflowApprovalMessage =
+        "Esta salida pasa del tope del hotel: la tiene que autorizar otra persona con el permiso crítico de Pagos y su PIN.";
+
+    /// <summary>Si una salida pasa del tope del hotel y pide autorización con dos PIN.</summary>
+    public static bool NeedsApproval(decimal amount, decimal outflowLimit) => amount > outflowLimit;
+
     /// <summary>El folio siguiente del turno del día: <c>T-20261203-01</c>.</summary>
     public static string NextShiftCode(DateOnly localDay, IEnumerable<string> existing)
     {

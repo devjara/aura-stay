@@ -200,6 +200,7 @@ namespace AuraStay.Web
             builder.Services.AddScoped<UnitService>();
 
 builder.Services.AddScoped<PaymentService>();
+builder.Services.AddScoped<TwoPinVerifier>();
 
 builder.Services.AddScoped<CashShiftStore>();
 builder.Services.AddScoped<CashShiftService>();

@@ -142,7 +142,8 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     /// Registra efectivo que sale de la caja: un retiro a gerencia, un pago menor.
     /// </summary>
     public async Task<CashOutflowRow> RegisterOutflowAsync(Guid propertyId, Guid shiftId, Guid command, string concept,
-        decimal amount, CashStaffCard registeredBy, CancellationToken ct = default)
+        decimal amount, CashStaffCard registeredBy, Guid? approvedBy = null, CancellationToken ct = default,
+        bool computedByServer = false)
     {
         var userId = ParseStaff(registeredBy.Id);
 
@@ -158,6 +159,10 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
         var live = await LiveAsync(shift, now, ct);
         var (clean, value) = CashCutRules.Outflow(concept, amount, live.ExpectedCash);
 
+        if (!computedByServer && approvedBy is null
+            && CashCutRules.NeedsApproval(value, (await SettingsAsync(propertyId, ct)).OutflowLimit))
+            throw new InvalidOperationException(CashCutRules.OutflowApprovalMessage);
+
         var outflow = new E.CashOutflow
         {
             Id = Guid.CreateVersion7(),
@@ -168,7 +173,8 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
             Amount = value,
             RegisteredByUserId = userId,
             RegisteredByName = registeredBy.Name,
-            AtUtc = now
+            AtUtc = now,
+            ApprovedByUserId = approvedBy
         };
 
         db.CashOutflows.Add(outflow);

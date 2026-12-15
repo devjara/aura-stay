@@ -25,6 +25,9 @@ public sealed record StaffCard(
 public sealed record StaffCardPerson(Guid Id, string Name, string Email, Guid RoleId, bool AccessEnabled,
     bool InvitationPending, bool HasPin, DateTime? LastAccessAtUtc)
 {
+    /// <summary>El PIN se bloqueó por intentos fallidos y espera a que alguien lo desbloquee.</summary>
+    public bool PinLocked { get; init; }
+
     public string Initials => AccessCatalog.Initials(Name);
     public string LastAccessLabel => InvitationPending ? "Sin ingresar" : AccessCatalog.LastAccess(LastAccessAtUtc);
     public string StatusLabel => !AccessEnabled ? "Suspendido" : InvitationPending ? "Invitación pendiente" : "Activo";

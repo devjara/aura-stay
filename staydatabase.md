@@ -43,6 +43,8 @@ Este documento define el esquema relacional **normalizado en 3FN** para **SQL Se
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de alta |
 | `AccessRoleId` | `Guid?` | **FK** → `auth.AccessRoles` (`Restrict`) | Perfil de permisos por módulo. `NULL` en un Staff = ningún módulo |
 | `PinHash` | `string(255)` | NULL | PIN de mostrador cifrado con el hasher de Identity. Nunca en claro |
+| `FailedPinAttempts` | `int` | NOT NULL, 0 | Fallos seguidos del PIN al autorizar. Vuelve a 0 con un acierto, un desbloqueo o un PIN nuevo. Añadida el 15 de diciembre de 2026 (migración `PinLockoutAndOutflowApproval`) |
+| `PinLockedAtUtc` | `datetime2(3)` | NULL | Desde cuándo está bloqueado el PIN: al quinto fallo seguido. Solo lo desbloquea otra persona con el permiso crítico de Usuarios (`StaffAccessService.UnlockPinAsync`). Añadida el 15 de diciembre de 2026 |
 | `InvitedAtUtc` | `DateTime?` | NULL | Alta con contraseña temporal |
 | `TeamArea` | `string(20)` | NULL | Área del puesto para Metas del personal: `management`, `reception`, `operations`. Decide la plantilla y los indicadores que le tocan. `NULL` = Admin/SuperAdmin cuentan como Gerencia, los demás como Recepción. Añadida el 3 de diciembre de 2026 |
 | `CashFloat` | `decimal(12,2)?` | NULL | El fondo que recibe al abrir su cajita. `NULL` = el `DefaultFloat` del hotel (`ops.PropertyCashSettings`). Añadida el 14 de diciembre de 2026 |
@@ -476,7 +478,7 @@ Con `EndDate` exclusivo, `EndDate = hoy` deja la unidad vendible **esa misma noc
 | `Currency` | `char(3)` | NOT NULL | Moneda |
 | `Status` | `string(20)` | NOT NULL | `pending`, `succeeded`, `failed`, `refunded` |
 | `RecordedByUserId` | `Guid?` | **FK** → `auth.Users` | `NULL` si fue webhook; staff si fue en recepción |
-| `ApprovedByUserId` | `Guid?` | **FK** → `auth.Users`, `Restrict` | Quien autorizó el reembolso con su PIN, distinto de quien lo pidió (`RecordedByUserId`). Solo en reembolsos hechos desde Pagos. Índice filtrado `IS NOT NULL`. Añadida el 14 de diciembre de 2026 (migración `RefundApproval`) |
+| `ApprovedByUserId` | `Guid?` | **FK** → `auth.Users`, `Restrict` | Quien autorizó con su PIN, distinto de quien lo pidió (`RecordedByUserId`): un reembolso hecho desde Pagos o, desde el 15 de diciembre de 2026, un cobro fechado en otro día por alguien sin el permiso crítico de Pagos. Índice filtrado `IS NOT NULL`. Añadida el 14 de diciembre de 2026 (migración `RefundApproval`) |
 | `PaidAtUtc` | `DateTime` | NOT NULL | Fecha efectiva del pago |
 | `CashShiftId` | `Guid?` | **FK** → `ops.CashShifts`, `Restrict` | El turno de caja abierto cuando recepción lo registró (efectivo, transferencia, terminal). **Se sella al escribir, no se deduce de `PaidAtUtc`**, que quien cobra puede fechar en el pasado. `null` en pasarelas, semilla y lo cobrado sin caja abierta. Índice filtrado `IS NOT NULL`. Añadida el 3 de diciembre de 2026 |
 
@@ -1748,6 +1750,12 @@ se resta aparte.
 propiedad), `Concept` `nvarchar(200)`, `Amount` `decimal(12,2)` CHECK > 0,
 `RegisteredByUserId` (FK) y `RegisteredByName`, `AtUtc`. No se deja sacar más
 de lo que debería haber en caja.
+
+`ApprovedByUserId` `Guid?` (FK → `auth.Users`, `Restrict`): quien autorizó con
+su PIN una salida por encima del tope del hotel (`OutflowLimit` de
+`ops.PropertyCashSettings`). `NULL` si no hizo falta, y en el reparto de
+propinas, que no pasa por el tope porque el importe lo calcula el servidor.
+Añadida el 15 de diciembre de 2026 (migración `PinLockoutAndOutflowApproval`).
 
 ### `ops.CashCuts` *(Arqueos X y Z, congelados)*
 

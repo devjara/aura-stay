@@ -5270,28 +5270,52 @@ Qué cambiar en pantalla:
 
 Claude deja estas pantallas en su mínimo para que compilen y no enseñen el esperado. **El diseño es de Codex.**
 
-### 2. Salida de efectivo por encima del tope del hotel · espera a Claude
+### Lo común a 2, 3 y 4: autorización con dos PIN (servidor listo)
 
-Una salida que pase `OutflowLimit` (Cajas de hoy › Reglas) va a pedir la autorización de alguien con el permiso crítico de Pagos y su PIN, como el reembolso con dos PIN. En `CashOperationModal.razor` hará falta:
+Desde el 15 de diciembre de 2026, el reembolso, la salida por encima del tope y el cobro con fecha de otro día usan **la misma autorización**: otra persona con el permiso crítico de Pagos y su PIN, más el PIN de quien está frente a la pantalla. Renombres:
 
-- el selector de quién autoriza;
-- los PIN;
-- un aviso que diga cuál es el tope.
+- `RefundApprover` pasa a llamarse `CashApprover`;
+- `PaymentService.RefundApproversAsync()` pasa a `ApproversAsync()`.
 
-### 3. Cobro con fecha de otro día · espera a Claude
+El modal de reembolso ya está adaptado y funciona igual. Si conviene, se puede sacar de `RefundModal.razor` un componente común (selector de quién autoriza y los dos PIN) para usarlo en los tres modales.
 
-Registrar un cobro con una fecha que no es hoy va a pedir el permiso crítico de Pagos o una autorización con PIN. En `RegisterPaymentModal.razor` hará falta:
+### 2. Salida de efectivo por encima del tope del hotel
 
-- avisar que la fecha no es hoy;
-- pedir la autorización solo en ese caso.
+Contrato:
 
-### 4. PIN bloqueado · espera a Claude
+- **`CashShiftService.OutflowLimitAsync()`:** el tope del hotel.
+- **`CashShiftService.ApproversAsync()`:** quién puede autorizar.
+- **`CashShiftService.RegisterOutflowAsync(shiftId, command, concept, amount, approval)`:** el último parámetro es un `CashApproval(ApproverId, RequesterPin, ApproverPin)`. Solo hace falta si `amount` **pasa** del tope; alcanzarlo justo no cuenta.
+- **Sin autorización,** el servidor responde con `CashCutRules.OutflowApprovalMessage`.
 
-Después de varios intentos fallidos, el PIN se bloquea. Hará falta:
+**Hoy `Payments.razor` no manda la autorización.** Una salida por encima del tope se rechaza con ese mensaje. En `CashOperationModal.razor` hace falta:
 
-- un aviso claro en el reembolso, el corte y la salida;
-- en la ficha de acceso, el estado «PIN bloqueado» junto a «Sin PIN»;
-- el botón para desbloquearlo, solo para quien pueda.
+- comparar el importe con el tope mientras se teclea;
+- al pasarlo, avisar cuál es el tope y pedir quién autoriza y los dos PIN;
+- borrar los PIN después de cada intento.
+
+### 3. Cobro con fecha de otro día
+
+Contrato:
+
+- **`PaymentService.CanBackdateAloneAsync()`:** verdadero si quien está en sesión tiene el crítico de Pagos. Entonces otro día pasa sin pedir nada.
+- **Si no lo tiene,** `PaymentDraft` lleva `RequesterPin`, `ApproverId` y `ApproverPin`. La lista de quién autoriza sale de `PaymentService.ApproversAsync()`.
+- **Una fecha futura** siempre se rechaza (`PaymentService.FutureDateMessage`).
+
+**Hoy el modal no manda la autorización.** Recepción no puede registrar un cobro de otro día hasta que esté la pantalla; el servidor le contesta «Elige quién autoriza.». En `RegisterPaymentModal.razor` hace falta:
+
+- si la fecha no es hoy y no puede sola, avisar y pedir la autorización;
+- si la fecha es hoy, no enseñar nada de esto.
+
+### 4. PIN bloqueado
+
+Al **quinto fallo seguido** el PIN se bloquea, y solo lo desbloquea otra persona con el permiso crítico de Usuarios.
+
+- **Avisos del servidor:** dicen «Quedan N intentos antes de bloquearlo» y, al bloquearse, `TwoPinApproval.OwnLockedMessage` o `ApproverLockedMessage`. Basta con enseñarlos bien en los tres modales.
+- **Ficha de acceso:** `StaffCardPerson.PinLocked`. Hay que enseñar «PIN bloqueado» junto a «Asignado» y «Sin PIN».
+- **Desbloquear:** `StaffAccessService.UnlockPinAsync(id)`. El botón «Desbloquear PIN» solo aparece si la ficha permite editar la cuenta (`CanEditAccount`) y la persona no es uno mismo. El servidor pide el crítico de Usuarios.
+- **Asignar un PIN nuevo** también desbloquea, salvo que sea el propio.
+- **La lista de quién autoriza** ya no incluye a nadie con el PIN bloqueado.
 
 ### 5. Lo que ya estaba pendiente de frontend
 

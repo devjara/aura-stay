@@ -147,6 +147,42 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
     }
 
     /// <summary>
+    /// Una salida por encima del tope no entra sin quien la autorice; con autorización, queda su nombre. El reparto de propinas, que calcula el servidor, no pasa por el tope.
+    /// </summary>
+    [Fact]
+    public async Task An_outflow_beyond_the_limit_needs_an_approver()
+    {
+        try
+        {
+            await RulesAsync(new CashRules(50m, 100m, 0m));
+            await CloseOpenShiftsAsync();
+            var shift = await OpenAsync(1000m);
+
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                OutflowAsync(shift.Id, "Retiro a gerencia", 300m));
+            Assert.Equal(CashCutRules.OutflowApprovalMessage, error.Message);
+
+            await using (var db = database.CreateContext())
+            {
+                var approved = await Store(db).RegisterOutflowAsync(Property, shift.Id, Guid.NewGuid(), "Retiro a gerencia",
+                    300m, Reception, SeedIds.Management);
+                Assert.Equal(SeedIds.Management, (await db.CashOutflows.SingleAsync(o => o.Id == approved.Id)).ApprovedByUserId);
+            }
+
+            await using (var db = database.CreateContext())
+            {
+                var tips = await Store(db).RegisterOutflowAsync(Property, shift.Id, Guid.NewGuid(), "Reparto de propinas",
+                    200m, Reception, computedByServer: true);
+                Assert.Null((await db.CashOutflows.SingleAsync(o => o.Id == tips.Id)).ApprovedByUserId);
+            }
+        }
+        finally
+        {
+            await ResetRulesAsync();
+        }
+    }
+
+    /// <summary>
     /// Una compra de Insumos en efectivo resta de la caja sin copiarse.
     /// </summary>
     [Fact]

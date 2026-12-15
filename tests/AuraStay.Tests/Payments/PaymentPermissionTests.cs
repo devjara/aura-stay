@@ -25,7 +25,7 @@ public class PaymentPermissionTests
     }
 
     /// <summary>
-    /// Recepción cobra y pide reembolsos; la autorización la pone otra persona (ver <see cref="RefundApproval"/>).
+    /// Recepción cobra y pide reembolsos; la autorización la pone otra persona (ver <see cref="TwoPinApproval"/>).
     /// </summary>
     [Fact]
     public void Editing_charges_and_requests_refunds()
@@ -68,8 +68,8 @@ public class PaymentPermissionTests
     [Fact]
     public void A_refund_without_an_approver_is_refused()
     {
-        Assert.Equal(RefundApproval.NoApproverMessage, RefundApproval.Denied(Requester, null, null));
-        Assert.Equal(RefundApproval.NoApproverMessage, RefundApproval.Denied(Requester, Guid.Empty, UserGrants.Everything));
+        Assert.Equal(TwoPinApproval.NoApproverMessage, TwoPinApproval.Denied(Requester, null, null));
+        Assert.Equal(TwoPinApproval.NoApproverMessage, TwoPinApproval.Denied(Requester, Guid.Empty, UserGrants.Everything));
     }
 
     /// <summary>
@@ -78,30 +78,74 @@ public class PaymentPermissionTests
     [Fact]
     public void Nobody_approves_their_own_refund()
     {
-        Assert.Equal(RefundApproval.SelfApprovalMessage, RefundApproval.Denied(Requester, Requester, UserGrants.Everything));
+        Assert.Equal(TwoPinApproval.SelfApprovalMessage, TwoPinApproval.Denied(Requester, Requester, UserGrants.Everything));
     }
 
     [Fact]
     public void The_approver_needs_the_critical_payments_grant()
     {
-        Assert.Equal(RefundApproval.ApproverCannotMessage,
-            RefundApproval.Denied(Requester, Approver, Payments(view: true, edit: true, critical: false)));
-        Assert.Equal(RefundApproval.ApproverCannotMessage, RefundApproval.Denied(Requester, Approver, null));
-        Assert.Null(RefundApproval.Denied(Requester, Approver, Payments(view: true, edit: true, critical: true)));
-        Assert.Null(RefundApproval.Denied(Requester, Approver, UserGrants.Everything));
+        Assert.Equal(TwoPinApproval.ApproverCannotMessage,
+            TwoPinApproval.Denied(Requester, Approver, Payments(view: true, edit: true, critical: false)));
+        Assert.Equal(TwoPinApproval.ApproverCannotMessage, TwoPinApproval.Denied(Requester, Approver, null));
+        Assert.Null(TwoPinApproval.Denied(Requester, Approver, Payments(view: true, edit: true, critical: true)));
+        Assert.Null(TwoPinApproval.Denied(Requester, Approver, UserGrants.Everything));
     }
 
     /// <summary>
     /// Primero el PIN de quien está frente a la pantalla, luego el de quien autoriza.
     /// </summary>
     [Theory]
-    [InlineData(false, false, false, RefundApproval.NoOwnPinMessage)]
-    [InlineData(true, false, true, RefundApproval.WrongOwnPinMessage)]
-    [InlineData(true, false, false, RefundApproval.WrongOwnPinMessage)]
-    [InlineData(true, true, false, RefundApproval.WrongApproverPinMessage)]
+    [InlineData(false, false, false, TwoPinApproval.NoOwnPinMessage)]
+    [InlineData(true, false, true, TwoPinApproval.WrongOwnPinMessage)]
+    [InlineData(true, false, false, TwoPinApproval.WrongOwnPinMessage)]
+    [InlineData(true, true, false, TwoPinApproval.WrongApproverPinMessage)]
     [InlineData(true, true, true, null)]
     public void Both_pins_must_match(bool requesterHasPin, bool requesterOk, bool approverOk, string? expected)
     {
-        Assert.Equal(expected, RefundApproval.PinFailure(requesterHasPin, requesterOk, approverOk));
+        Assert.Equal(expected, TwoPinApproval.PinFailure(requesterHasPin, requesterOk, approverOk));
+    }
+
+    /// <summary>
+    /// Al quinto fallo seguido se bloquea; antes, el aviso dice cuántos intentos quedan.
+    /// </summary>
+    [Fact]
+    public void The_fifth_failure_locks_and_the_earlier_ones_count_down()
+    {
+        Assert.False(TwoPinApproval.Locks(4));
+        Assert.True(TwoPinApproval.Locks(5));
+
+        Assert.EndsWith("Quedan 4 intentos antes de bloquearlo.", TwoPinApproval.AfterFailure(TwoPinApproval.WrongOwnPinMessage, 1, own: true));
+        Assert.EndsWith("Queda un intento antes de bloquearlo.", TwoPinApproval.AfterFailure(TwoPinApproval.WrongOwnPinMessage, 4, own: true));
+        Assert.Equal(TwoPinApproval.OwnLockedMessage, TwoPinApproval.AfterFailure(TwoPinApproval.WrongOwnPinMessage, 5, own: true));
+        Assert.Equal(TwoPinApproval.ApproverLockedMessage, TwoPinApproval.AfterFailure(TwoPinApproval.WrongApproverPinMessage, 5, own: false));
+    }
+
+    /// <summary>
+    /// Hoy pasa sin más; otro día pasa con el crítico de Pagos o pide autorización; el futuro no pasa nunca.
+    /// </summary>
+    [Theory]
+    [InlineData(0, false, PaymentDating.Today)]
+    [InlineData(0, true, PaymentDating.Today)]
+    [InlineData(-3, true, PaymentDating.PastAllowed)]
+    [InlineData(-3, false, PaymentDating.PastNeedsApproval)]
+    [InlineData(1, true, PaymentDating.Future)]
+    [InlineData(1, false, PaymentDating.Future)]
+    public void A_payment_dated_another_day_needs_the_critical_permission_or_an_approval(int offset, bool critical, PaymentDating expected)
+    {
+        var today = new DateOnly(2026, 12, 15);
+
+        Assert.Equal(expected, PaymentService.Dating(today.AddDays(offset), today, critical));
+    }
+
+    /// <summary>
+    /// El tope se puede alcanzar sin autorización; pasarlo, no.
+    /// </summary>
+    [Theory]
+    [InlineData(500, 500, false)]
+    [InlineData(500.01, 500, true)]
+    [InlineData(1, 0, true)]
+    public void An_outflow_beyond_the_hotel_limit_needs_approval(double amount, double limit, bool expected)
+    {
+        Assert.Equal(expected, CashCutRules.NeedsApproval((decimal)amount, (decimal)limit));
     }
 }

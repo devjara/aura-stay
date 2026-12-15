@@ -37,7 +37,7 @@ public sealed class StaffCardService(
             .Where(u => u.Id == userId && u.PropertyId == propertyId && u.Id != SystemIds.SystemUser && u.Role != UserRole.SuperAdmin)
             .Select(u => new
             {
-                u.Id, u.FullName, u.Email, u.AccessRoleId, u.IsActive, u.LastLoginAtUtc, HasPin = u.PinHash != null, u.CashFloat, u.Role,
+                u.Id, u.FullName, u.Email, u.AccessRoleId, u.IsActive, u.LastLoginAtUtc, HasPin = u.PinHash != null, PinLocked = u.PinLockedAtUtc != null, u.CashFloat, u.Role,
                 RoleName = u.AccessRole != null ? u.AccessRole.Name : null,
                 RoleColor = u.AccessRole != null ? u.AccessRole.Color : null,
                 RoleIsSystem = u.AccessRole != null && u.AccessRole.IsSystem
@@ -50,7 +50,7 @@ public sealed class StaffCardService(
         var modules = allAccess ? [] : await ModulesAsync(user.AccessRoleId, exceptions, ct);
 
         var person = new StaffCardPerson(user.Id, user.FullName, user.Email ?? "", user.AccessRoleId ?? Guid.Empty,
-            user.IsActive, user.LastLoginAtUtc is null, user.HasPin, Utc(user.LastLoginAtUtc));
+            user.IsActive, user.LastLoginAtUtc is null, user.HasPin, Utc(user.LastLoginAtUtc)) { PinLocked = user.PinLocked };
 
         var cash = await CashAsync(propertyId, userId, user.CashFloat, ct);
 

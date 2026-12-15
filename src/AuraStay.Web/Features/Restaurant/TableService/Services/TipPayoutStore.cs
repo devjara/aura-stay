@@ -102,7 +102,8 @@ public sealed class TipPayoutStore(IDbContextFactory<AppDbContext> factory, Cash
             .FirstOrDefaultAsync(ct)
             ?? throw new InvalidOperationException("No tienes tu caja abierta. Ábrela en Pagos para entregar las propinas.");
 
-        var outflow = await cash.RegisterOutflowAsync(propertyId, shift, command, Concept, total, registeredBy, ct);
+        var outflow = await cash.RegisterOutflowAsync(propertyId, shift, command, Concept, total, registeredBy,
+            ct: ct, computedByServer: true);
 
         var payout = new E.TipPayout
         {

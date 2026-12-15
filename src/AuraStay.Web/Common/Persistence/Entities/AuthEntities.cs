@@ -41,6 +41,12 @@ public class User : IdentityUser<Guid>
     /// </summary>
     public string? PinHash { get; set; }
 
+    /// <summary>Intentos fallidos seguidos del PIN. Vuelve a cero con un acierto, un desbloqueo o un PIN nuevo.</summary>
+    public int FailedPinAttempts { get; set; }
+
+    /// <summary>Desde cuándo está bloqueado el PIN. <c>null</c> = no lo está.</summary>
+    public DateTime? PinLockedAtUtc { get; set; }
+
     /// <summary>El fondo que recibe al abrir su cajita. <c>null</c> = el fondo por defecto del hotel.</summary>
     public decimal? CashFloat { get; set; }
 
