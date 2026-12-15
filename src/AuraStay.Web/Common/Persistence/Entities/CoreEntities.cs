@@ -561,6 +561,9 @@ public class Payment
     public string Currency { get; set; } = "MXN";
     public PaymentStatus Status { get; set; }
 
+    /// <summary>Quien autorizó el reembolso con su PIN, distinto de quien lo pidió. Solo en reembolsos hechos desde Pagos.</summary>
+    public Guid? ApprovedByUserId { get; set; }
+
     /// <summary><c>null</c> si fue webhook; el staff si se cobró en recepción.</summary>
     public Guid? RecordedByUserId { get; set; }
 

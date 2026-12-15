@@ -5,7 +5,7 @@ using Xunit;
 namespace AuraStay.Tests.Payments;
 
 /// <summary>
-/// Quién puede mover dinero en Pagos: ver no basta para cobrar, y cobrar no basta para reembolsar.
+/// Quién puede mover dinero en Pagos: ver no basta para cobrar, y un reembolso lo pide quien cobra pero lo autoriza otra persona con el permiso crítico y su PIN.
 /// </summary>
 public class PaymentPermissionTests
 {
@@ -25,19 +25,19 @@ public class PaymentPermissionTests
     }
 
     /// <summary>
-    /// Recepción cobra, pero devolver dinero es de quien tiene el permiso crítico.
+    /// Recepción cobra y pide reembolsos; la autorización la pone otra persona (ver <see cref="RefundApproval"/>).
     /// </summary>
     [Fact]
-    public void Editing_charges_but_does_not_refund()
+    public void Editing_charges_and_requests_refunds()
     {
         var grants = Payments(view: true, edit: true, critical: false);
 
         Assert.Null(PaymentService.Denied(grants, refund: false));
-        Assert.Equal(PaymentService.NoRefundMessage, PaymentService.Denied(grants, refund: true));
+        Assert.Null(PaymentService.Denied(grants, refund: true));
     }
 
     [Fact]
-    public void Critical_refunds()
+    public void Critical_charges_and_requests_refunds()
     {
         var grants = Payments(view: true, edit: true, critical: true);
 
@@ -60,5 +60,48 @@ public class PaymentPermissionTests
     {
         Assert.Null(PaymentService.Denied(UserGrants.Everything, refund: false));
         Assert.Null(PaymentService.Denied(UserGrants.Everything, refund: true));
+    }
+
+    private static readonly Guid Requester = Guid.NewGuid();
+    private static readonly Guid Approver = Guid.NewGuid();
+
+    [Fact]
+    public void A_refund_without_an_approver_is_refused()
+    {
+        Assert.Equal(RefundApproval.NoApproverMessage, RefundApproval.Denied(Requester, null, null));
+        Assert.Equal(RefundApproval.NoApproverMessage, RefundApproval.Denied(Requester, Guid.Empty, UserGrants.Everything));
+    }
+
+    /// <summary>
+    /// Ni el administrador se autoriza a sí mismo: dos personas, siempre.
+    /// </summary>
+    [Fact]
+    public void Nobody_approves_their_own_refund()
+    {
+        Assert.Equal(RefundApproval.SelfApprovalMessage, RefundApproval.Denied(Requester, Requester, UserGrants.Everything));
+    }
+
+    [Fact]
+    public void The_approver_needs_the_critical_payments_grant()
+    {
+        Assert.Equal(RefundApproval.ApproverCannotMessage,
+            RefundApproval.Denied(Requester, Approver, Payments(view: true, edit: true, critical: false)));
+        Assert.Equal(RefundApproval.ApproverCannotMessage, RefundApproval.Denied(Requester, Approver, null));
+        Assert.Null(RefundApproval.Denied(Requester, Approver, Payments(view: true, edit: true, critical: true)));
+        Assert.Null(RefundApproval.Denied(Requester, Approver, UserGrants.Everything));
+    }
+
+    /// <summary>
+    /// Primero el PIN de quien está frente a la pantalla, luego el de quien autoriza.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false, false, RefundApproval.NoOwnPinMessage)]
+    [InlineData(true, false, true, RefundApproval.WrongOwnPinMessage)]
+    [InlineData(true, false, false, RefundApproval.WrongOwnPinMessage)]
+    [InlineData(true, true, false, RefundApproval.WrongApproverPinMessage)]
+    [InlineData(true, true, true, null)]
+    public void Both_pins_must_match(bool requesterHasPin, bool requesterOk, bool approverOk, string? expected)
+    {
+        Assert.Equal(expected, RefundApproval.PinFailure(requesterHasPin, requesterOk, approverOk));
     }
 }

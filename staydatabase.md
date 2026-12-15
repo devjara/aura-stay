@@ -476,6 +476,7 @@ Con `EndDate` exclusivo, `EndDate = hoy` deja la unidad vendible **esa misma noc
 | `Currency` | `char(3)` | NOT NULL | Moneda |
 | `Status` | `string(20)` | NOT NULL | `pending`, `succeeded`, `failed`, `refunded` |
 | `RecordedByUserId` | `Guid?` | **FK** → `auth.Users` | `NULL` si fue webhook; staff si fue en recepción |
+| `ApprovedByUserId` | `Guid?` | **FK** → `auth.Users`, `Restrict` | Quien autorizó el reembolso con su PIN, distinto de quien lo pidió (`RecordedByUserId`). Solo en reembolsos hechos desde Pagos. Índice filtrado `IS NOT NULL`. Añadida el 14 de diciembre de 2026 (migración `RefundApproval`) |
 | `PaidAtUtc` | `DateTime` | NOT NULL | Fecha efectiva del pago |
 | `CashShiftId` | `Guid?` | **FK** → `ops.CashShifts`, `Restrict` | El turno de caja abierto cuando recepción lo registró (efectivo, transferencia, terminal). **Se sella al escribir, no se deduce de `PaidAtUtc`**, que quien cobra puede fechar en el pasado. `null` en pasarelas, semilla y lo cobrado sin caja abierta. Índice filtrado `IS NOT NULL`. Añadida el 3 de diciembre de 2026 |
 

@@ -2153,6 +2153,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
 
+                    b.Property<Guid?>("ApprovedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("BookingId")
                         .HasColumnType("uniqueidentifier");
 
@@ -2208,6 +2211,9 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ApprovedByUserId")
+                        .HasFilter("[ApprovedByUserId] IS NOT NULL");
 
                     b.HasIndex("BookingId");
 
@@ -5275,6 +5281,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Payment", b =>
                 {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Booking", null)
                         .WithMany("Payments")
                         .HasForeignKey("BookingId")

@@ -105,6 +105,7 @@ else
 <RefundModal IsOpen="_showRefund"
              Movement="_selected"
              Refundable="_refundable"
+             Approvers="_approvers"
              OnClose="() => _showRefund = false"
              OnSubmit="RefundAsync" />
 </section>
@@ -287,6 +288,7 @@ else
     private PaymentMovement? _selected;
     private PaymentMovement? _reversed;
     private decimal _refundable;
+    private IReadOnlyList<RefundApprover> _approvers = [];
 
     private Banner? _banner;
 
@@ -377,6 +379,7 @@ else
         _selected = movement;
 
         _refundable = await Store.RefundableAsync(movement.Id);
+        _approvers = await Store.RefundApproversAsync();
 
         if (_refundable <= 0m)
         {

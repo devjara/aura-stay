@@ -694,9 +694,20 @@ Va contra SQL como Cupones, Extras, Propiedad y Unidades. La tabla existe desde 
 Desde el 14 de diciembre de 2026, **el servidor revisa el permiso antes de mover dinero**. Hasta entonces la página solo pedía «ver» Pagos, y con eso se podía registrar un cobro y reembolsar cualquier importe.
 
 - Registrar un cobro pide **editar** Pagos.
-- Reembolsar pide el permiso **crítico** de Pagos. Recepción, que cobra, ya no reembolsa sola: lo hace gerencia. La autorización con el PIN de un supervisor desde el mismo modal está en la maqueta de perfiles (apartado 96 de la bitácora).
+- Pedir un reembolso pide **editar** Pagos, y lo **autoriza otra persona** con el permiso crítico (ver `RefundApproval`). Unas horas antes, el mismo 14 de diciembre de 2026, reembolsar pedía el crítico a quien lo hacía; la autorización con dos PIN lo cambió.
 
 Es estática para que las pruebas la recorran sin sesión, y la página la usa para esconder «Registrar pago» y «Devolver» a quien no puede. El texto del rechazo vive en `NoRegisterMessage` y `NoRefundMessage`.
+
+#### `RefundApproval` y `PaymentService.RefundApproversAsync()` · reembolso con dos PIN
+
+
+Un reembolso lo **pide** quien atiende con su PIN de mostrador y lo **autoriza** otra persona con su PIN y el permiso crítico de Pagos. Así lo decidió el usuario sobre la maqueta: lo autoriza alguien de arriba y lo confirma quien está.
+
+- **Dos personas, siempre:** ni el administrador se autoriza a sí mismo (`SelfApprovalMessage`). En un hotel con una sola persona con permiso crítico, esa persona pide y otra con crítico autoriza; si no hay otra, no hay reembolso desde Pagos.
+- **Quién puede autorizar:** se mira con `AccessGrantCache.ForUserAsync(id)`, que lee los permisos de alguien que no es la sesión, con sus excepciones, y da todo al administrador. `RefundApproversAsync` llena la lista del modal: activos de la propiedad, con PIN, sin quien pide.
+- **Los PIN:** se comprueban con el `IPasswordHasher<User>` de Identity, el mismo que los cifra en Usuarios y roles. Primero el de quien pide (`PinFailure`). Un PIN que falla deja una advertencia en el log con los dos ids, nunca el PIN. Todavía no hay bloqueo tras varios intentos.
+- **Qué se guarda:** `Payments.ApprovedByUserId` en la fila del reembolso; el detalle del movimiento lo enseña como «Autorizó». Los PIN no se guardan y el modal los borra tras cada intento.
+- La anulación de un pedido de servicio (`GuestOrderStore.ReverseAsync`) también escribe un reembolso, pero no pasa por aquí: la hace quien tiene el permiso crítico de Servicio.
 
 #### `PaymentService.OwingStatuses`
 
@@ -997,7 +1008,7 @@ Es la única cifra de la tira que no sigue al filtro, y no puede seguirlo: sale 
 #### `PaymentPermissionTests`
 
 
-Recorren `PaymentService.Denied` con las combinaciones de ver, editar y crítico, más el perfil de sistema y un usuario sin Pagos. La primera prueba es el hueco que había: con solo ver no se cobra ni se reembolsa.
+Recorren `PaymentService.Denied` con las combinaciones de ver, editar y crítico, más el perfil de sistema y un usuario sin Pagos. La primera prueba es el hueco que había: con solo ver no se cobra ni se reembolsa. Desde el reembolso con dos PIN también recorren `RefundApproval`: sin quien autorice, autorizarse a uno mismo, quien autoriza sin el crítico y el orden de los PIN.
 
 ### [`tests/Payments/PaymentMovementTests.cs`](../../../tests/AuraStay.Tests/Payments/PaymentMovementTests.cs)
 

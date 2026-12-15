@@ -200,6 +200,17 @@ public sealed class AccessGrantCache(IServiceScopeFactory scopes, ILogger<Access
         return grants;
     }
 
+    /// <summary>Los permisos de otra persona por su id, como quien autoriza un reembolso. El administrador lo puede todo.</summary>
+    public async Task<UserGrants> ForUserAsync(Guid userId)
+    {
+        if (_entries.TryGetValue(userId, out var entry) && DateTime.UtcNow - entry.At < Lifetime)
+            return entry.Grants;
+
+        var grants = await LoadAsync(userId);
+        _entries[userId] = (DateTime.UtcNow, grants);
+        return grants;
+    }
+
     /// <summary>Olvida todo lo guardado. Se llama al cambiar perfiles, matrices o personas.</summary>
     public void Invalidate() => _entries.Clear();
 
@@ -215,6 +226,7 @@ public sealed class AccessGrantCache(IServiceScopeFactory scopes, ILogger<Access
             .Select(u => new
             {
                 u.IsActive,
+                u.Role,
                 IsSystem = u.AccessRole != null && u.AccessRole.IsSystem,
                 Grants = u.AccessRole == null
                     ? null
@@ -224,6 +236,9 @@ public sealed class AccessGrantCache(IServiceScopeFactory scopes, ILogger<Access
 
         if (row is null || !row.IsActive)
             return UserGrants.None;
+
+        if (row.Role is UserRole.SuperAdmin or UserRole.Admin)
+            return UserGrants.Everything;
 
         if (row.IsSystem)
             return UserGrants.Everything;

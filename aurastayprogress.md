@@ -1,8 +1,8 @@
 # AuraStay — Progreso
 
-**Última sesión:** 14 de diciembre de 2026, apartados 93 a 96 · integración del rediseño de Codex y PR #12 a `develop` (dev 0.2.0-dev.70), equipo de prueba en la base local para los perfiles, y correo por Resend (PR #13, dev 0.2.0-dev.73), y en `feature/staff-profiles` la maqueta de perfiles aprobada, el hueco de Pagos cerrado, las excepciones por persona y las cajitas por persona. Antes, 12 de diciembre, apartados 91–92 · cierre de semana con Codex sin commit. Antes, 11 de diciembre, apartados 85 a 90 · análisis de la bitácora del 10, Guardaequipaje reconoce la pulsera de la estancia, decisiones de cobro y propina, maqueta de la fase 4 aprobada, su migración, sus servicios y sus pantallas. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
+**Última sesión:** 14 de diciembre de 2026, apartados 93 a 96 · integración del rediseño de Codex y PR #12 a `develop` (dev 0.2.0-dev.70), equipo de prueba en la base local para los perfiles, y correo por Resend (PR #13, dev 0.2.0-dev.73), y en `feature/staff-profiles` la maqueta de perfiles aprobada, el hueco de Pagos cerrado, las excepciones por persona las cajitas por persona y el reembolso con dos PIN. Antes, 12 de diciembre, apartados 91–92 · cierre de semana con Codex sin commit. Antes, 11 de diciembre, apartados 85 a 90 · análisis de la bitácora del 10, Guardaequipaje reconoce la pulsera de la estancia, decisiones de cobro y propina, maqueta de la fase 4 aprobada, su migración, sus servicios y sus pantallas. Antes, apartados 81–84: panel de inicio en cero y fases 1 a 3 de las vistas por perfil.
 **Último commit en develop:** el squash de la PR #13, correo por Resend (`d980c7d`). Desplegado en dev como 0.2.0-dev.73. `main` es producción y no se toca.
-**Estado al cierre:** PR #7 a #13 fusionadas en `develop` y desplegadas en dev. Perfiles y seguridad de cobros en `feature/staff-profiles` (apartado 96). A `uat` no se pasa nada: solo `develop`. Suite completa: **1909/1909 pruebas**. Pendientes en el 96.6, el 95.4, el 94.3, el 93.3, el 90.2 y el 85.5.
+**Estado al cierre:** PR #7 a #13 fusionadas en `develop` y desplegadas en dev. Perfiles y seguridad de cobros en `feature/staff-profiles` (apartado 96). A `uat` no se pasa nada: solo `develop`. Suite completa: **1917/1917 pruebas**. Pendientes en el 96.7, el 95.4, el 94.3, el 93.3, el 90.2 y el 85.5.
 **Dónde empezar:** apartado 96 (perfiles y cajitas virtuales), luego el 95.4; lo que falta en Resend para que salga correo de verdad está pendiente del usuario en `docs/setup/email-resend-checklist.md`; para perfiles, el 94. Antes, el 91.2 y el 90.2, `docs/technical/modules/table-service.md` y la maqueta en `docs/design/dashboard-views/` (Servicio, Cuentas y Propinas); para dev, el 84.3 (qué probar). El apartado 74 conserva el flujo de CI/CD y despliegue; los apartados 72–73 conservan el contrato e integración anterior. Para conectar
 pantallas,
 [Backend listo para conectar](frontendhandoff.md#backend-listo-para-conectar--3-de-diciembre-de-2026-tarde).
@@ -9399,12 +9399,21 @@ Con solo «ver» Pagos se podía registrar un cobro y reembolsar cualquier impor
 - Suite: **1909/1909**. Detalle en `docs/technical/modules/payments.md` y `staydatabase.md`.
 - **Aviso para la base de dev:** el turno compartido abierto se queda como cajita de quien lo abrió. Los demás tienen que abrir la suya antes de cobrar en efectivo.
 
-### 96.6 Pendientes
+### 96.6 Reembolso con dos PIN
 
-1. Reembolso con dos PIN: el que lo pide y un superior distinto con el permiso crítico, y guardar quién autorizó.
-2. Salida de efectivo sobre el límite del hotel con autorización.
-3. Pantallas: «Mi caja» y «Cajas de hoy» en Pagos › Cortes con el formulario de reglas, la ficha de la persona en Usuarios y roles (excepciones, fondo, actividad, cortes) y los dos PIN en el reembolso.
-4. Conteo a ciegas: quien cuenta no ve lo esperado hasta cerrar.
-5. El tercer hueco de Pagos: fechar un cobro en otro día pide permiso crítico o autorización.
+- Pedir un reembolso ya no pide el permiso crítico: pide **editar** Pagos, el PIN de quien lo pide y que lo autorice **otra persona** con el permiso crítico y su PIN. Ni el administrador se autoriza a sí mismo.
+- Migración `RefundApproval`: `core.Payments.ApprovedByUserId`. El detalle del movimiento enseña «Autorizó».
+- El modal de reembolso trae el selector de quién autoriza (solo quien puede y tiene PIN) y los dos PIN, que no se guardan.
+- `AccessGrantCache.ForUserAsync(id)` lee los permisos de alguien que no es la sesión.
+- Suite: **1917/1917**. Detalle en `docs/technical/modules/payments.md`.
+- **Para probarlo en local** hacen falta dos cuentas con PIN; el PIN se asigna en Usuarios y roles.
+
+### 96.7 Pendientes
+
+1. Salida de efectivo sobre el límite del hotel con autorización.
+2. Pantallas: «Mi caja» y «Cajas de hoy» en Pagos › Cortes con el formulario de reglas, y la ficha de la persona en Usuarios y roles (excepciones, fondo, actividad, cortes).
+3. Conteo a ciegas: quien cuenta no ve lo esperado hasta cerrar.
+4. El tercer hueco de Pagos: fechar un cobro en otro día pide permiso crítico o autorización.
+5. Bloquear el PIN tras varios intentos fallidos.
 6. «Mi actividad» y los KPI por persona.
 7. Siguen los del 95.4 y el 94.3.
