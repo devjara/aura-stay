@@ -5321,7 +5321,11 @@ Al **quinto fallo seguido** el PIN se bloquea, y solo lo desbloquea otra persona
 
 1. **Menú del usuario de la cabecera** (`MainHeader.razor`): ya viene en el encargo anterior.
 2. **Cuentas** no tuvo rediseño visual (93.3).
-3. **`DoorStyle`** (90.2).
+3. **`DoorStyle`** (90.2). El servidor ya está:
+   - `UnitService.CategoriesAsync()` trae `UnitCategoryRef.DoorStyle` (vacío = se deduce del precio);
+   - `UnitService.SetDoorStyleAsync(categoryId, style)` la guarda y pide editar Unidades; `null` vuelve a la regla del precio.
+
+   Falta la pantalla, y hoy **no existe editor de categorías**. Hay que proponer al usuario dónde va: Estándar, Premium, Suite o «según precio», con la puerta dibujada (`DashboardArt.Door`).
 4. **Correo** (95.4). Primero va la maqueta y después la pantalla:
    - el remitente y el dominio propio, probablemente junto al Centro de Marca;
    - el diseño de los correos de reserva al huésped (confirmación y recordatorio);

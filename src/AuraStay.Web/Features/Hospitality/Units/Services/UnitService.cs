@@ -18,12 +18,37 @@ public sealed class UnitService
     private readonly AppDbContext _db;
     private readonly ITenantContext _tenant;
     private readonly ILogger<UnitService> _log;
+    private readonly PrincipalAccessor _principal;
+    private readonly AccessGrantCache _grants;
 
-    public UnitService(AppDbContext db, ITenantContext tenant, ILogger<UnitService> log)
+    public UnitService(AppDbContext db, ITenantContext tenant, ILogger<UnitService> log,
+        PrincipalAccessor principal, AccessGrantCache grants)
     {
         _db = db;
         _tenant = tenant;
         _log = log;
+        _principal = principal;
+        _grants = grants;
+    }
+
+    /// <summary>
+    /// Elige a mano la puerta de una categoría para el panel de inicio; <c>null</c> la devuelve a la regla del precio. Pide editar Unidades.
+    /// </summary>
+    public async Task SetDoorStyleAsync(Guid categoryId, Features.Dashboard.Models.DoorStyle? style, CancellationToken ct = default)
+    {
+        if (_principal.Current is not { } user || !(await _grants.ForAsync(user)).Allows(ModuleAccess.Units, AccessLevel.Edit))
+            throw new InvalidOperationException("Tu perfil no permite editar las categorías de unidades.");
+
+        if (style is { } chosen && !Enum.IsDefined(chosen))
+            throw new InvalidOperationException("Esa puerta no existe.");
+
+        var category = await _db.UnitCategories.FirstOrDefaultAsync(c => c.Id == categoryId, ct)
+            ?? throw new InvalidOperationException("La categoría no existe o no pertenece a esta propiedad.");
+
+        category.DoorStyle = style;
+        await _db.SaveChangesAsync(ct);
+
+        _log.LogInformation("Puerta de la categoría {CategoryId}: {Style}.", categoryId, style?.ToString() ?? "según precio");
     }
 
     /// <summary>
@@ -89,7 +114,7 @@ public sealed class UnitService
             .ThenBy(c => c.Name)
             .ToListAsync(ct);
 
-        return [.. rows.Select(c => new UnitCategoryRef(c.Id, c.Name))];
+        return [.. rows.Select(c => new UnitCategoryRef(c.Id, c.Name, c.DoorStyle))];
     }
 
     /// <summary>
@@ -574,7 +599,8 @@ public sealed class UnitService
 }
 
 /// <summary>Una categoría del catálogo, lo justo para un desplegable.</summary>
-public readonly record struct UnitCategoryRef(Guid Id, string Name);
+/// <summary>Una categoría del catálogo. <c>DoorStyle</c> vacío = la puerta se deduce del precio.</summary>
+public readonly record struct UnitCategoryRef(Guid Id, string Name, Features.Dashboard.Models.DoorStyle? DoorStyle = null);
 
 /// <summary>Una foto tal y como la edita el modal, antes de ser fila.</summary>
 public sealed record UnitPhotoDraft

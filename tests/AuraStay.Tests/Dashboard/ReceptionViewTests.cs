@@ -54,6 +54,17 @@ public sealed class ReceptionViewTests
     }
 
     /// <summary>
+    /// La puerta elegida a mano manda sobre el precio; las que no la tienen siguen la regla de siempre.
+    /// </summary>
+    [Fact]
+    public void A_door_chosen_by_hand_overrides_the_price_rule()
+    {
+        Guid cheap = Guid.NewGuid(), mid = Guid.NewGuid(), top = Guid.NewGuid();
+        var styles = DoorRules.Styles([new(cheap, 1500m, 0, DoorStyle.Suite), new(mid, 2400m, 1), new(top, 6000m, 2)]);
+        Assert.Equal((DoorStyle.Suite, DoorStyle.Premium, DoorStyle.Suite), (styles[cheap], styles[mid], styles[top]));
+    }
+
+    /// <summary>
     /// El mismo día que uno sale y otro llega la puerta dice las dos cosas, y
     /// enseña a quien llega.
     /// </summary>

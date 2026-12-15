@@ -251,7 +251,13 @@ Comprueba las mismas políticas que el resto del panel (`ViewReports`, `ViewBook
 
 #### `DoorRules.Styles()`
 
-`UnitCategory` no guarda precio ni nivel. Por eso el tipo de puerta se deduce del precio base promedio de las unidades de cada categoría: la más barata es Estándar, la más cara Suite (solo si hay tres categorías o más) y las de en medio Premium. Si hay empate de precio decide el orden de la categoría. Así se resuelve por ahora la pregunta abierta 1 de la propuesta; si un día se quiere elegir a mano, hará falta una columna.
+`UnitCategory` no guarda precio ni nivel. Por eso el tipo de puerta se deduce del precio base promedio de las unidades de cada categoría: la más barata es Estándar, la más cara Suite (solo si hay tres categorías o más) y las de en medio Premium. Si hay empate de precio decide el orden de la categoría. Así se resolvió primero la pregunta abierta 1 de la propuesta.
+
+**Desde el 15 de diciembre de 2026 se puede elegir a mano.** El usuario respondió «las dos» a esa pregunta (apartado 85.5 de la bitácora). `core.UnitCategories.DoorStyle` guarda la puerta elegida, y `CategoryPrice.Chosen` la trae a la regla.
+
+- **La elegida manda.** Las demás siguen ordenándose por precio contando a todas, así que elegir una no cambia la que toca a las otras.
+- **Se guarda** con `UnitService.SetDoorStyleAsync`, que pide editar Unidades. `null` devuelve la categoría a la regla del precio.
+- **Todavía no hay pantalla:** no existe editor de categorías. El selector es de Codex (`frontendhandoff.md`).
 
 #### `DoorRules.Resolve()`
 

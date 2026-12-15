@@ -226,6 +226,7 @@ monocromático pone `AutoMonochrome = 0`. Quitarlas los devuelve.
 | `PropertyId` | `Guid` | **FK** → `core.Properties` | Propiedad |
 | `Name` | `string(80)` | NOT NULL | Ej. `Suite`, `Cabaña`, `Villa`, `Loft` |
 | `SortOrder` | `int` | NOT NULL | Orden en filtros y web |
+| `DoorStyle` | `string(10)` | NULL | La puerta del panel de inicio elegida a mano: `standard`, `premium` o `suite`. `NULL` = se deduce del precio de sus unidades (`DoorRules.Styles`). Añadida el 15 de diciembre de 2026 (migración `CategoryDoorStyle`) |
 
 ### `core.Units` *(Habitaciones / Suites / Cabañas)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |

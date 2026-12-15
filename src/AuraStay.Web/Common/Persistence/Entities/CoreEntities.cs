@@ -142,6 +142,9 @@ public class UnitCategory
     public string Name { get; set; } = "";
     public int SortOrder { get; set; }
     public bool IsDeleted { get; set; }
+
+    /// <summary>La puerta elegida a mano para el panel de inicio. <c>null</c> = se deduce del precio de sus unidades.</summary>
+    public Features.Dashboard.Models.DoorStyle? DoorStyle { get; set; }
 }
 
 /// <summary>Unidad alojable.</summary>

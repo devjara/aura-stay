@@ -9,11 +9,11 @@ namespace AuraStay.Web.Features.Dashboard.Services;
 /// </summary>
 public static class DoorRules
 {
-    /// <summary>Una categoría con el precio base promedio de sus unidades activas.</summary>
-    public sealed record CategoryPrice(Guid Id, decimal AveragePrice, int SortOrder);
+    /// <summary>Una categoría con el precio base promedio de sus unidades activas y, si la hay, la puerta elegida a mano.</summary>
+    public sealed record CategoryPrice(Guid Id, decimal AveragePrice, int SortOrder, DoorStyle? Chosen = null);
 
     /// <summary>
-    /// La forma por el orden de precio: la más barata es Estándar, la más cara
+    /// La puerta elegida a mano manda. Las demás van por el orden de precio: la más barata es Estándar, la más cara
     /// Suite si hay tres o más, y las de en medio Premium.
     /// </summary>
     public static IReadOnlyDictionary<Guid, DoorStyle> Styles(IEnumerable<CategoryPrice> categories)
@@ -22,9 +22,9 @@ public static class DoorRules
         var styles = new Dictionary<Guid, DoorStyle>();
         for (var i = 0; i < ordered.Count; i++)
         {
-            styles[ordered[i].Id] = i == 0
+            styles[ordered[i].Id] = ordered[i].Chosen ?? (i == 0
                 ? DoorStyle.Standard
-                : ordered.Count >= 3 && i == ordered.Count - 1 ? DoorStyle.Suite : DoorStyle.Premium;
+                : ordered.Count >= 3 && i == ordered.Count - 1 ? DoorStyle.Suite : DoorStyle.Premium);
         }
         return styles;
     }
