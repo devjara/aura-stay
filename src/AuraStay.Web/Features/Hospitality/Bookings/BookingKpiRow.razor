@@ -1,26 +1,14 @@
-<div class="row g-3 mb-3">
+<section class="bk-kpis" aria-label="Resumen de reservas">
     @foreach (var card in _cards)
     {
-        <div class="col-xl-3 col-sm-6" @key="card.Title">
-            <div class="card custom-card h-100">
-                <div class="card-body">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="lh-1">
-                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
-                                <i class="@card.Icon fs-5"></i>
-                            </span>
-                        </div>
-                        <div class="flex-fill">
-                            <span class="text-muted fs-12 d-block">@card.Title</span>
-                            <h5 class="fw-semibold mb-0">@card.Value</h5>
-                        </div>
-                    </div>
-                    <span class="text-muted fs-11 d-block mt-2">@card.Caption</span>
-                </div>
-            </div>
-        </div>
+        <article class="bk-kpi tariff-kpi" data-tone="@card.AvatarClass" @key="card.Title">
+            <div class="bk-kpi-top"><span class="bk-kpi-context">@(card.Icon switch { "ti ti-login" => "Recepción", "ti ti-circle-check" => "Tu calendario", "ti ti-clock-dollar" => "Seguimiento", _ => "Cobranza" })</span><span class="bk-kpi-icon tariff-icon" aria-hidden="true"><i class="@card.Icon"></i></span></div>
+            <h2>@card.Title</h2>
+            <strong class="bk-kpi-value">@card.Value</strong>
+            <p class="bk-kpi-caption">@card.Caption</p>
+        </article>
     }
-</div>
+</section>
 
 @code {
     [Parameter, EditorRequired]
@@ -60,7 +48,7 @@
                 Kpis.OutstandingBalance.ToString("C0", Culture),
                 $"Total pendiente · {RangeLabel}",
                 "ti ti-coins",
-                "bg-danger")
+                "bg-info")
         ];
     }
 

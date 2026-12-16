@@ -6,6 +6,16 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### `ManualBlockKpiRow` y `QuickBlockModal`: presentación · 15 de diciembre de 2026
+
+El usuario pidió homologar las tarjetas y «Nuevo bloqueo». Las cuatro tarjetas de Bloqueos manuales adoptan los mismos tokens pastel sólidos, borde, superficie de icono y jerarquía de Reservas/Servicios premium. Títulos y captions de 14 px, cifras destacadas y rejilla de cuatro/dos/una columna. Solo la tinta del icono tiene color contenido: seguimiento cálido, planificación azul e inventario de marca; bloqueo no se presenta como error rojo. Se conservan cifras, captions y mes.
+
+`QuickBlockModal`, compartido por Bloqueos manuales y Disponibilidad, pasa de 500 a un máximo de 980 px. Distribuye unidades/periodo a la izquierda y motivo/notas más canales a la derecha; en móvil se apila con pie visible. Seis motivos como opciones de selección con foco de teclado y estado visual claro, alcance de una/varias unidades, lista de unidades con altura limitada, notas opcionales y texto de 14 px. Botones con altura compartida de 37.5 px. El texto de iCal aclara que los canales reflejan el bloqueo cuando sincronizan. Cabecera y Cancelar deshabilitados y cuerpo inerte al guardar. La edición mantiene unidad fija y oculta el alcance. No se cambió el bloque `@code`: se verificó igualdad exacta con la copia anterior; contratos, reglas, consultas y envío permanecen iguales.
+
+Compilación con 0 errores y 0 advertencias; **34/34 pruebas** de modelos, filtros, reglas y calendario de bloqueos aprobadas, incluidas disponibilidad fallida y conflicto de noches. Chromium compara KPI antes/después (0, 1, 13, 0); verifica fondo uniforme sin degradados, iconos, letra de 14 px y cuatro/dos/una columnas. Modal probado con seis motivos, notas, exportación activada/desactivada, alcance múltiple, ninguna unidad, recuperación, fechas ocupadas, rango incompleto/completo y edición. Doce combinaciones claro/oscuro a 320/390/768/1024/1280/1568 px para tarjetas y doce para modal: sin desbordamientos, acciones dentro de pantalla y sin errores de página. Capturas de escritorio claro y móvil oscuro inspeccionadas. No se guardaron, liberaron ni modificaron bloqueos; no se ejecutó la suite SQL ni la suite completa.
+
+Evidencia: `%TEMP%/aurastay-staff-cash-qa/blocks-before.json`, `blocks-results.json`, `blocks-cards-*.png`, `block-modal-*.png`, `block-edit.png`. Comando `node %TEMP%/aurastay-staff-cash-qa.cjs blocks-final`. Vista en `http://localhost:5183/hospitality/manual-blocks`; artefactos `%TEMP%/aurastay-rate-rule-design`. Sin commit, PR ni despliegue.
+
 ### Puntos y conflictos en el calendario de bloqueos
 
 `QuickBlockModal` recibe `LoadCalendar` desde ambas páginas que lo usan:

@@ -28,9 +28,10 @@
                     <DataAnnotationsValidator />
 
                     <div class="modal-body" inert="@(_submitting ? string.Empty : null)" aria-busy="@(_submitting ? "true" : "false")">
-                        <div class="row g-4">
+                        <div class="nb-layout">
 
-                            <div class="col-lg-7">
+                            <div class="nb-main-fields">
+                                <section class="nb-form-section nb-stay-section" aria-label="Estancia">
 
                                 <h6 class="fw-semibold fs-12 text-uppercase mb-3 nb-section-heading"><span class="badge bg-primary-transparent me-2" aria-hidden="true"><i class="ti ti-bed"></i>01</span>Estancia</h6>
                                 <div class="row g-3 mb-4">
@@ -59,7 +60,47 @@
                                         <ValidationMessage For="() => _draft.CheckOut" class="text-danger fs-11" />
                                     </div>
 
-                                    <div class="col-sm-3">
+                                    <div class="col-sm-6">
+                                        <label class="form-label" for="nb-unit">Unidad</label>
+                                        <InputSelect id="nb-unit" class="form-select"
+                                                     @bind-Value="_draft.UnitName" @bind-Value:after="Recalculate">
+                                            <option value="" disabled>Selecciona una unidad…</option>
+                                            @foreach (var unit in Units)
+                                            {
+                                                <option value="@unit.Name" @key="unit.Name">
+                                                    @unit.Name — @Money.Format(unit.BaseRate, _currency)/noche
+                                                </option>
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => _draft.UnitName" class="text-danger fs-11" />
+                                    </div>
+
+                                    <div class="col-6 col-sm-3">
+                                        <label class="form-label" for="nb-adults">Adultos</label>
+                                        <input type="number" id="nb-adults" class="form-control"
+                                               min="1" max="@MaxOccupancy" step="1" inputmode="numeric"
+                                               @key="@($"nb-adults-{_occupancyGeneration}")"
+                                               value="@_draft.Adults"
+                                               @oninput="e => TypeOccupancy(e, adults: true)"
+                                               @onchange="() => SettleOccupancy(adults: true)" />
+                                        <ValidationMessage For="() => _draft.Adults" class="text-danger fs-11" />
+                                    </div>
+                                    <div class="col-6 col-sm-3">
+                                        <label class="form-label" for="nb-children">Niños</label>
+                                        <input type="number" id="nb-children" class="form-control"
+                                               min="0" max="@MaxOccupancy" step="1" inputmode="numeric"
+                                               @key="@($"nb-children-{_occupancyGeneration}")"
+                                               value="@_draft.Children"
+                                               @oninput="e => TypeOccupancy(e, adults: false)"
+                                               @onchange="() => SettleOccupancy(adults: false)" />
+                                        <ValidationMessage For="() => _draft.Children" class="text-danger fs-11" />
+                                    </div>
+
+                                    <div class="col-12">
+                                        <details class="nb-optional nb-hours" open>
+                                            <summary>Horarios de la estancia <span class="nb-hours-copy text-muted"><span><strong>Entrada:</strong> @((_draft.CheckInTime ?? HouseTimes.CheckIn).ToString("h:mm tt", Money.Culture))</span><span><strong>Salida:</strong> @((_draft.CheckOutTime ?? HouseTimes.CheckOut).ToString("h:mm tt", Money.Culture))</span></span><i class="ti ti-chevron-down" aria-hidden="true"></i></summary>
+                                            <div class="row g-3 pt-2">
+                                    <div class="col-12 col-sm-6">
                                         <label class="form-label" for="nb-time-in">Hora de entrada</label>
                                         <input type="time" id="nb-time-in" class="form-control"
                                                value="@StayTimes.Format(_draft.CheckInTime ?? HouseTimes.CheckIn)"
@@ -77,7 +118,7 @@
                                         }
                                     </div>
 
-                                    <div class="col-sm-3">
+                                    <div class="col-12 col-sm-6">
                                         <label class="form-label" for="nb-time-out">Hora de salida</label>
                                         <input type="time" id="nb-time-out" class="form-control"
                                                value="@StayTimes.Format(_draft.CheckOutTime ?? HouseTimes.CheckOut)"
@@ -95,40 +136,8 @@
                                         }
                                     </div>
 
-                                    <div class="col-sm-6">
-                                        <label class="form-label" for="nb-unit">Unidad</label>
-                                        <InputSelect id="nb-unit" class="form-select"
-                                                     @bind-Value="_draft.UnitName" @bind-Value:after="Recalculate">
-                                            <option value="" disabled>Selecciona una unidad…</option>
-                                            @foreach (var unit in Units)
-                                            {
-                                                <option value="@unit.Name" @key="unit.Name">
-                                                    @unit.Name — @Money.Format(unit.BaseRate, _currency)/noche
-                                                </option>
-                                            }
-                                        </InputSelect>
-                                        <ValidationMessage For="() => _draft.UnitName" class="text-danger fs-11" />
-                                    </div>
-
-                                    <div class="col-sm-3">
-                                        <label class="form-label" for="nb-adults">Adultos</label>
-                                        <input type="number" id="nb-adults" class="form-control"
-                                               min="1" max="@MaxOccupancy" step="1" inputmode="numeric"
-                                               @key="@($"nb-adults-{_occupancyGeneration}")"
-                                               value="@_draft.Adults"
-                                               @oninput="e => TypeOccupancy(e, adults: true)"
-                                               @onchange="() => SettleOccupancy(adults: true)" />
-                                        <ValidationMessage For="() => _draft.Adults" class="text-danger fs-11" />
-                                    </div>
-                                    <div class="col-sm-3">
-                                        <label class="form-label" for="nb-children">Niños</label>
-                                        <input type="number" id="nb-children" class="form-control"
-                                               min="0" max="@MaxOccupancy" step="1" inputmode="numeric"
-                                               @key="@($"nb-children-{_occupancyGeneration}")"
-                                               value="@_draft.Children"
-                                               @oninput="e => TypeOccupancy(e, adults: false)"
-                                               @onchange="() => SettleOccupancy(adults: false)" />
-                                        <ValidationMessage For="() => _draft.Children" class="text-danger fs-11" />
+                                            </div>
+                                        </details>
                                     </div>
 
                                     @if (_occupancyNotice is { } notice)
@@ -141,19 +150,103 @@
                                     }
                                 </div>
 
+                                </section>
+                                <section class="nb-form-section nb-guest-section" aria-label="Datos del huésped">
+                                <h6 class="fw-semibold fs-12 text-uppercase mb-2 nb-section-heading"><span class="badge bg-primary-transparent me-2" aria-hidden="true"><i class="ti ti-user-circle"></i>02</span>Datos del huésped</h6>
+                                <div class="nb-guest-grid">
+                                <div class="nb-guest-field">
+                                    <label class="form-label" for="nb-guest-name">Nombre completo</label>
+                                    <TextField id="nb-guest-name" class="form-control" IsPersonName="true" MaxChars="80"
+                                               Placeholder="Nombre completo"
+                                               AriaLabel="Nombre del huésped" @bind-Value="_draft.GuestName" />
+                                    <ValidationMessage For="() => _draft.GuestName" class="text-danger fs-11" />
+                                </div>
+                                <div class="nb-guest-field">
+                                    <label class="form-label" for="nb-guest-email">Correo electrónico</label>
+                                    <EmailField id="nb-guest-email" class="form-control" Placeholder="Correo electrónico"
+                                                AriaLabel="Correo del huésped" @bind-Value="_draft.GuestEmail" />
+                                    <ValidationMessage For="() => _draft.GuestEmail" class="text-danger fs-11" />
+                                </div>
+                                <div class="nb-guest-field">
+                                    <span class="form-label d-block">Teléfono</span>
+                                    <PhoneInput @bind-Value="_draft.GuestPhone"
+                                                @bind-CountryIso="_draft.GuestPhoneCountry"
+                                                AriaLabel="Teléfono del huésped" />
+                                    <ValidationMessage For="() => _draft.GuestPhone" class="text-danger fs-11" />
+                                </div>
+                                    <div class="nb-guest-field">
+                                        <label class="form-label" for="nb-source">Origen de la reserva</label>
+                                        <InputSelect id="nb-source" class="form-select" aria-label="Origen de la reserva"
+                                                     @bind-Value="_draft.Source">
+                                            @foreach (var source in Sources)
+                                            {
+                                                <option value="@source" @key="source">@source.Label()</option>
+                                            }
+                                        </InputSelect>
+                                    </div>
+                                </div>
+                                <div class="nb-optional-grid">
+                                <details class="nb-optional nb-coupon" open>
+                                    <summary>Cupón <span class="@(HasInvalidCoupon ? "text-danger" : "text-muted")">@(HasInvalidCoupon ? "Revisa el código" : !string.IsNullOrWhiteSpace(_draft.CouponCode) ? _draft.CouponCode : "Opcional")</span><i class="ti ti-chevron-down" aria-hidden="true"></i></summary>
+                                    <div class="pt-2">
+                                    <div class="nb-guest-field">
+                                        <label class="form-label" for="nb-coupon">Código de cupón</label>
+                                        <CodeField id="nb-coupon" class="form-control" MaxChars="24" UpdateOnInput="true"
+                                                   Placeholder="Código de cupón"
+                                                   AriaLabel="Código de cupón"
+                                                   @bind-Value="_draft.CouponCode" @bind-Value:after="Recalculate" />
+                                        @if (!string.IsNullOrWhiteSpace(_draft.CouponCode))
+                                        {
+                                            @if (ResolvedCoupon is { } coupon)
+                                            {
+                                                <span class="text-success fs-11">
+                                                    <i class="ti ti-circle-check me-1"></i>Cupón válido
+                                                    (−@coupon.Percent.ToString("0.#", Money.Culture)%)
+                                                </span>
+                                            }
+                                            else if (MatchedCoupon is { } tooShort)
+                                            {
+                                                <span class="text-warning fs-11">
+                                                    <i class="ti ti-alert-triangle me-1"></i>
+                                                    @tooShort.Code pide @tooShort.MinNights noches y la estancia tiene @_draft.Nights.
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-danger fs-11">
+                                                    <i class="ti ti-alert-circle me-1"></i>Cupón no reconocido
+                                                </span>
+                                            }
+                                        }
+                                    </div>
+                                    </div>
+                                </details>
+                                <details class="nb-optional nb-notes" open>
+                                    <summary>Notas <span class="text-muted">@(string.IsNullOrWhiteSpace(_draft.Notes) ? "Opcional" : "Con notas")</span><i class="ti ti-chevron-down" aria-hidden="true"></i></summary>
+                                    <div class="pt-2">
+                                    <TextAreaField id="nb-notes" class="form-control" Rows="2" MaxChars="500"
+                                                   Placeholder="Notas especiales"
+                                                   AriaLabel="Notas" @bind-Value="_draft.Notes" />
+                                    <ValidationMessage For="() => _draft.Notes" class="text-danger fs-11" />
+                                </div>
+                                </details>
+                                </div>
+                                </section>
                                 @if (_draft.GuestCount > 1)
                                 {
-                                    <div class="d-flex align-items-center justify-content-between mb-2">
-                                        <h6 class="fw-semibold fs-12 text-uppercase mb-0 nb-section-heading">
-                                            <span class="badge bg-primary-transparent me-2" aria-hidden="true"><i class="ti ti-users"></i>02</span>
+                                    <details class="nb-form-section nb-optional nb-companions-section" open>
+                                    <summary>
+                                        <span class="fw-semibold fs-12 text-uppercase mb-0 nb-section-heading">
+                                            <span class="badge bg-primary-transparent me-2" aria-hidden="true"><i class="ti ti-users"></i>03</span>
                                             Acompañantes
-                                        </h6>
+                                        </span>
                                         <span class="badge bg-light text-default fs-10 fw-normal">
                                             @(_draft.Companions.Count + 1) de @_draft.GuestCount
                                         </span>
-                                    </div>
+                                        <i class="ti ti-chevron-down" aria-hidden="true"></i>
+                                    </summary>
 
-                                    <p class="text-muted fs-11">
+                                    <p class="text-muted fs-11 mt-3">
                                         @if (IsBulkGroup)
                                         {
                                             @:Son demasiados para teclearlos de uno en uno: sube la lista en Excel o CSV.
@@ -248,13 +341,18 @@
                                             }
                                         }
                                     </div>
+                                    </details>
                                 }
 
-                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-                                    <h6 class="fw-semibold fs-12 text-uppercase mb-0 nb-section-heading"><span class="badge bg-primary-transparent me-2" aria-hidden="true"><i class="ti ti-sparkles"></i>03</span>Extras</h6>
-                                    <span class="text-muted fs-11">Opcional @if (_addonOptions.Count > 0) { <span>· @_addonOptions.Count(o => o.Selected) seleccionados</span> }</span>
-                                </div>
-                                <div class="row g-2 mb-4">
+
+
+
+                            </div>
+
+                            <div class="nb-side-panel">
+                                <details class="nb-form-section nb-optional nb-extras-section" open>
+                                    <summary><span class="nb-section-heading"><span class="badge bg-primary-transparent me-2" aria-hidden="true"><i class="ti ti-sparkles"></i>04</span>Extras</span><span class="text-muted">@(_addonOptions.Any(o => o.Selected) ? $"{_addonOptions.Count(o => o.Selected)} seleccionados" : $"{_addonOptions.Count} disponibles · Opcional")</span><i class="ti ti-chevron-down" aria-hidden="true"></i></summary>
+                                <div class="row g-2 mt-2 mb-0">
                                     @if (_addonOptions.Count == 0 && !_loadingPricing && _pricingError is null)
                                     {
                                         <div class="col-12">
@@ -300,60 +398,84 @@
                                     }
                                 </div>
 
-                                <h6 class="fw-semibold fs-12 text-muted text-uppercase mb-3">Cupón</h6>
-                                <div class="row g-3">
-                                    <div class="col-sm-6">
-                                        <CodeField class="form-control" MaxChars="24" UpdateOnInput="true"
-                                                   Placeholder="Código de cupón"
-                                                   AriaLabel="Código de cupón"
-                                                   @bind-Value="_draft.CouponCode" @bind-Value:after="Recalculate" />
-                                        @if (!string.IsNullOrWhiteSpace(_draft.CouponCode))
-                                        {
-                                            @if (ResolvedCoupon is { } coupon)
-                                            {
-                                                <span class="text-success fs-11">
-                                                    <i class="ti ti-circle-check me-1"></i>Cupón válido
-                                                    (−@coupon.Percent.ToString("0.#", Money.Culture)%)
-                                                </span>
-                                            }
-                                            else if (MatchedCoupon is { } tooShort)
-                                            {
-                                                <span class="text-warning fs-11">
-                                                    <i class="ti ti-alert-triangle me-1"></i>
-                                                    @tooShort.Code pide @tooShort.MinNights noches y la estancia tiene @_draft.Nights.
-                                                </span>
-                                            }
-                                            else
-                                            {
-                                                <span class="text-danger fs-11">
-                                                    <i class="ti ti-alert-circle me-1"></i>Cupón no reconocido
-                                                </span>
-                                            }
-                                        }
-                                    </div>
-                                    <div class="col-sm-6">
-                                        <InputSelect class="form-select" aria-label="Origen de la reserva"
-                                                     @bind-Value="_draft.Source">
-                                            @foreach (var source in Sources)
-                                            {
-                                                <option value="@source" @key="source">@source.Label()</option>
-                                            }
-                                        </InputSelect>
-                                    </div>
+                                </details>
+                                <section class="nb-form-section nb-payment-section" aria-label="Pago">
+                                <h6 class="fw-semibold fs-12 text-uppercase mb-3 nb-section-heading"><span class="badge bg-primary-transparent me-2" aria-hidden="true"><i class="ti ti-wallet"></i>05</span>Pago</h6>
+                                <div class="nb-payment-modes mb-3" role="radiogroup" aria-label="Forma de registrar el pago">
+                                <label class="nb-payment-option p-3 border rounded mb-0 @(!_draft.RegisterDeposit ? "is-selected" : "")" for="pay-later">
+                                    <span class="nb-icon-chip" aria-hidden="true"><i class="ti ti-clock"></i></span>
+                                    <span class="nb-payment-copy fs-12"><span class="d-block fw-medium" id="pay-later-title">Dejar pendiente de pago</span><span class="d-block text-muted fs-11 mt-1" id="pay-later-help">Crea la reserva sin registrar un pago inicial.</span></span>
+                                    <input class="form-check-input" type="radio" id="pay-later"
+                                           name="paymode" checked="@(!_draft.RegisterDeposit)"
+                                           aria-labelledby="pay-later-title"
+                                           aria-describedby="pay-later-help"
+                                           @onchange="() => SetDepositMode(false)" />
+                                </label>
+                                <label class="nb-payment-option p-3 border rounded mb-0 @(_draft.RegisterDeposit ? "is-selected" : "")" for="pay-now">
+                                    <span class="nb-icon-chip" aria-hidden="true"><i class="ti ti-credit-card"></i></span>
+                                    <span class="nb-payment-copy fs-12"><span class="d-block fw-medium" id="pay-now-title">Registrar anticipo ahora</span><span class="d-block text-muted fs-11 mt-1" id="pay-now-help">Captura el importe y el método del anticipo.</span></span>
+                                    <input class="form-check-input" type="radio" id="pay-now"
+                                           name="paymode" checked="@_draft.RegisterDeposit"
+                                           aria-labelledby="pay-now-title"
+                                           aria-describedby="pay-now-help"
+                                           @onchange="() => SetDepositMode(true)" />
+                                </label>
                                 </div>
-                            </div>
 
-                            <div class="col-lg-5 nb-side-panel">
+                                @if (_draft.RegisterDeposit)
+                                {
+                                    <div class="nb-deposit-details border rounded p-3">
+                                    <div class="nb-deposit-fields">
+                                        <div>
+                                            <label class="form-label fs-11" for="nb-deposit-amount">Anticipo (@_currency)</label>
+                                            <CurrencyInput id="nb-deposit-amount" class="form-control" Currency="@_currency"
+                                                         aria-label="@($"Importe del anticipo en {_currency}")"
+                                                         @bind-Value="_draft.DepositAmount" />
+                                            <ValidationMessage For="() => _draft.DepositAmount" class="text-danger fs-11" />
+                                        </div>
+                                        <div>
+                                            <label class="form-label fs-11" for="nb-deposit-method">Método de pago</label>
+                                            <InputSelect id="nb-deposit-method" class="form-select"
+                                                         aria-label="Método de pago"
+                                                         @bind-Value="_draft.DepositMethod">
+                                                @foreach (var method in Methods)
+                                                {
+                                                    <option value="@method" @key="method">@method.Label()</option>
+                                                }
+                                            </InputSelect>
+                                        </div>
+                                    </div>
+                                    <p class="text-muted fs-11 mt-3 mb-0"><i class="ti ti-shield-check me-1" aria-hidden="true"></i>El anticipo se registrará al crear la reserva.</p>
+                                    </div>
+                                }
+
+                                @if (_outcome is { } outcome)
+                                {
+                                    <div class="alert @(outcome.Ok ? "alert-success" : "alert-danger") d-flex align-items-start gap-2 mt-3 mb-0 py-2 px-3"
+                                         role="status" aria-live="polite">
+                                        <i class="ti @(outcome.Ok ? "ti-circle-check" : "ti-alert-circle") mt-1"></i>
+                                        <div class="fs-12">
+                                            @outcome.Message
+                                            @if (outcome.Ok)
+                                            {
+                                                <span class="d-block text-muted fs-11 mt-1">
+                                                    El formulario quedó limpio para la siguiente.
+                                                </span>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                                </section>
                                 <div class="card custom-card shadow-none border mb-3 nb-summary-card">
                                     <div class="card-header">
                                         <div class="card-title fs-13">
                                             Resumen de la reserva
                                             <span class="badge @(_quote.IsValid && _pricingError is null ? "bg-primary-transparent" : "bg-light text-muted") ms-2 fs-10 fw-normal">
-                                                @(_loadingPricing ? "Calculando…" : _pricingError is not null ? "Por revisar" : _quote.IsValid ? "Calculado" : "Por calcular")
+                                                @(_loadingPricing ? "Calculando…" : _pricingError is not null ? "Por revisar" : _quote.IsValid ? "Calculado" : string.IsNullOrWhiteSpace(_draft.UnitName) ? "Elige unidad" : "Elige fechas")
                                             </span>
                                         </div>
                                     </div>
-                                    <div class="card-body" tabindex="-1" aria-label="Resumen de cotización" @ref="_summaryElement">
+                                    <div class="card-body" tabindex="-1" aria-live="polite" aria-atomic="true" aria-label="Resumen de cotización" @ref="_summaryElement">
                                         @if (_pricingError is not null)
                                         {
                                             <p class="text-danger fs-12 mb-2" role="alert">@_pricingError</p>
@@ -363,7 +485,7 @@
                                         {
                                             <div class="d-flex align-items-start gap-2">
                                                 <span class="nb-icon-chip" aria-hidden="true"><i class="ti ti-receipt"></i></span>
-                                                <div><p class="fs-12 mb-1">Elige unidad y fechas para ver la cotización.</p><p class="text-muted fs-11 mb-0">Cotizaremos tu estancia y los extras.</p></div>
+                                                <div><p class="fs-12 mb-1">@(string.IsNullOrWhiteSpace(_draft.UnitName) ? "Selecciona una unidad para calcular tu estancia." : "Completa las fechas de entrada y salida.")</p><p class="text-muted fs-11 mb-0">El importe se actualiza al cambiar la estancia o los extras.</p></div>
                                             </div>
                                         }
                                         else
@@ -422,96 +544,9 @@
                                     </div>
                                 </div>
 
-                                <h6 class="fw-semibold fs-12 text-uppercase mb-2 nb-section-heading"><span class="badge bg-primary-transparent me-2" aria-hidden="true"><i class="ti ti-user-circle"></i>04</span>Datos del huésped</h6>
-                                <div class="mb-2">
-                                    <TextField class="form-control" IsPersonName="true" MaxChars="80"
-                                               Placeholder="Nombre completo"
-                                               AriaLabel="Nombre del huésped" @bind-Value="_draft.GuestName" />
-                                    <ValidationMessage For="() => _draft.GuestName" class="text-danger fs-11" />
-                                </div>
-                                <div class="mb-2">
-                                    <EmailField class="form-control" Placeholder="Correo electrónico"
-                                                AriaLabel="Correo del huésped" @bind-Value="_draft.GuestEmail" />
-                                    <ValidationMessage For="() => _draft.GuestEmail" class="text-danger fs-11" />
-                                </div>
-                                <div class="mb-2">
-                                    <PhoneInput @bind-Value="_draft.GuestPhone"
-                                                @bind-CountryIso="_draft.GuestPhoneCountry"
-                                                AriaLabel="Teléfono del huésped" />
-                                    <ValidationMessage For="() => _draft.GuestPhone" class="text-danger fs-11" />
-                                </div>
-                                <div class="mb-3">
-                                    <TextAreaField class="form-control" Rows="2" MaxChars="500"
-                                                   Placeholder="Notas especiales"
-                                                   AriaLabel="Notas" @bind-Value="_draft.Notes" />
-                                    <ValidationMessage For="() => _draft.Notes" class="text-danger fs-11" />
-                                </div>
 
-                                <h6 class="fw-semibold fs-12 text-uppercase mb-3 nb-section-heading"><span class="badge bg-primary-transparent me-2" aria-hidden="true"><i class="ti ti-wallet"></i>05</span>Pago</h6>
-                                <div class="d-grid gap-2 mb-3" role="radiogroup" aria-label="Forma de registrar el pago">
-                                <label class="nb-payment-option d-flex align-items-start gap-2 p-3 border rounded mb-0 @(!_draft.RegisterDeposit ? "is-selected" : "")" for="pay-later">
-                                    <span class="nb-icon-chip" aria-hidden="true"><i class="ti ti-clock"></i></span>
-                                    <span class="nb-payment-copy fs-12"><span class="d-block fw-medium" id="pay-later-title">Dejar pendiente de pago</span><span class="d-block text-muted fs-11 mt-1" id="pay-later-help">Crea la reserva sin registrar un pago inicial.</span></span>
-                                    <input class="form-check-input" type="radio" id="pay-later"
-                                           name="paymode" checked="@(!_draft.RegisterDeposit)"
-                                           aria-labelledby="pay-later-title"
-                                           aria-describedby="pay-later-help"
-                                           @onchange="() => SetDepositMode(false)" />
-                                </label>
-                                <label class="nb-payment-option d-flex align-items-start gap-2 p-3 border rounded mb-0 @(_draft.RegisterDeposit ? "is-selected" : "")" for="pay-now">
-                                    <span class="nb-icon-chip" aria-hidden="true"><i class="ti ti-credit-card"></i></span>
-                                    <span class="nb-payment-copy fs-12"><span class="d-block fw-medium" id="pay-now-title">Registrar anticipo ahora</span><span class="d-block text-muted fs-11 mt-1" id="pay-now-help">Captura el importe y el método del anticipo.</span></span>
-                                    <input class="form-check-input" type="radio" id="pay-now"
-                                           name="paymode" checked="@_draft.RegisterDeposit"
-                                           aria-labelledby="pay-now-title"
-                                           aria-describedby="pay-now-help"
-                                           @onchange="() => SetDepositMode(true)" />
-                                </label>
-                                </div>
 
-                                @if (_draft.RegisterDeposit)
-                                {
-                                    <div class="nb-deposit-details border rounded p-3">
-                                    <div class="row g-2">
-                                        <div class="col-12 col-sm-7">
-                                            <label class="form-label fs-11" for="nb-deposit-amount">Importe del anticipo (@_currency)</label>
-                                            <CurrencyInput id="nb-deposit-amount" class="form-control form-control-sm" Currency="@_currency"
-                                                         aria-label="@($"Importe del anticipo en {_currency}")"
-                                                         @bind-Value="_draft.DepositAmount" />
-                                            <ValidationMessage For="() => _draft.DepositAmount" class="text-danger fs-11" />
-                                        </div>
-                                        <div class="col-12 col-sm-5">
-                                            <label class="form-label fs-11" for="nb-deposit-method">Método de pago</label>
-                                            <InputSelect id="nb-deposit-method" class="form-select form-select-sm"
-                                                         aria-label="Método de pago"
-                                                         @bind-Value="_draft.DepositMethod">
-                                                @foreach (var method in Methods)
-                                                {
-                                                    <option value="@method" @key="method">@method.Label()</option>
-                                                }
-                                            </InputSelect>
-                                        </div>
-                                    </div>
-                                    <p class="text-muted fs-11 mt-3 mb-0"><i class="ti ti-shield-check me-1" aria-hidden="true"></i>El anticipo se registrará al crear la reserva.</p>
-                                    </div>
-                                }
 
-                                @if (_outcome is { } outcome)
-                                {
-                                    <div class="alert @(outcome.Ok ? "alert-success" : "alert-danger") d-flex align-items-start gap-2 mt-3 mb-0 py-2 px-3"
-                                         role="status" aria-live="polite">
-                                        <i class="ti @(outcome.Ok ? "ti-circle-check" : "ti-alert-circle") mt-1"></i>
-                                        <div class="fs-12">
-                                            @outcome.Message
-                                            @if (outcome.Ok)
-                                            {
-                                                <span class="d-block text-muted fs-11 mt-1">
-                                                    El formulario quedó limpio para la siguiente.
-                                                </span>
-                                            }
-                                        </div>
-                                    </div>
-                                }
                             </div>
                         </div>
                     </div>
@@ -520,7 +555,7 @@
                         <button type="button" class="btn btn-light" disabled="@_submitting" @onclick="CloseAsync">
                             @(_outcome?.Ok == true ? "Cerrar" : "Cancelar")
                         </button>
-                        <button type="submit" class="btn btn-primary" disabled="@(!_quote.IsValid || _submitting || _loadingPricing || HasInvalidCoupon || HasInvalidStay)">
+                        <button type="submit" class="btn btn-primary" disabled="@(!_quote.IsValid || _submitting || _loadingPricing || _pricingError is not null || HasInvalidCoupon || HasInvalidStay)">
                             <i class="ti ti-calendar-plus me-1"></i>@(_submitting ? "Guardando…" : _quoteNotice is not null ? "Confirmar nuevo importe y crear" : "Crear reserva")
                         </button>
                     </div>
@@ -765,7 +800,7 @@
         {
             CheckIn = checkIn,
             CheckOut = checkOut,
-            UnitName = preset?.UnitName,
+            UnitName = preset?.UnitName ?? string.Empty,
             Adults = 2,
             Source = BookingSource.Manual
         };
