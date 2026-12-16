@@ -6,6 +6,38 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### `PricingKpiRow.razor` y CSS aislado · 15 de diciembre de 2026
+
+Los cuatro indicadores adoptan la estructura visual de Reglas de tarifa:
+fondos pastel sólidos, bordes suaves, icono discreto, título, valor y descripción
+separada por una línea. Todas usan el mismo fondo de marca, sin variaciones por
+indicador ni degradados. Solo la tinta del icono recibe un acento contenido mediante
+las clases compartidas `tariff-kpi` y `tariff-icon`. Comparten `--tariff-card-surface`, `--tariff-card-border`
+y `--tariff-card-icon` con Reglas de tarifa. Los colores de estado quedan
+reservados para avisos que tengan significado. Títulos y descripciones mantienen 14 px; las cifras
+destacan y «Mayor prioridad» usa un tamaño intermedio para conservar legibilidad.
+La rejilla pasa de cuatro a dos columnas y a una en móvil. No cambian parámetros,
+reglas aplicadas ni cálculos de la cotización.
+
+Los botones de aumentar y reducir huéspedes usan `btn-icon`: mantienen la altura
+compartida de acciones en una caja cuadrada, de modo que los dos botones y el
+contador caben en su grupo de entrada existente.
+
+### `PricingEngine.razor`: modal de parámetros · 15 de diciembre de 2026
+
+El diálogo pasa del tamaño pequeño a un máximo de 760 px. Presenta cabecera con
+icono, aviso de alcance temporal, impuesto y anticipo en dos bloques, y moneda
+con su propia explicación. Texto de lectura de 14 px, campos con sufijo de
+porcentaje y ayuda del saldo restante basada en `BalancePercent`. En móvil los
+bloques se apilan; cuerpo desplazable y pie visible dentro del viewport.
+
+El modal mantiene los mismos valores, límites, pasos, claves de repintado y
+manejadores. Los cambios recalculan al instante y solo afectan a la simulación;
+la moneda no realiza conversión. Restablecer recupera los parámetros de la casa
+y Listo cierra el diálogo. El nombre y la descripción accesibles se vinculan a
+la cabecera, y las ayudas a los campos; el foco de teclado conserva un contorno
+visible que vence el restablecimiento del tema.
+
 ### `PricingEngine.razor`: selector de unidad
 
 La opción vacía de `pe-unit` usa `disabled hidden` para que la indicación inicial

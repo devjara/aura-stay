@@ -1,11 +1,49 @@
-/*
-    Lista de unidades del alcance múltiple.
-
-    Con tope de alto y scroll propio: sin él, un hotel de treinta unidades
-    estira el modal hasta sacar el pie de página fuera de la pantalla, y el
-    botón de guardar deja de verse justo cuando hace falta.
-*/
-.unit-picker {
-    max-height: 11rem;
-    overflow-y: auto;
+.qb-appearance .modal-dialog { max-width: 980px; width: calc(100% - 2rem); }
+.qb-appearance .modal-content { border-radius: .85rem; box-shadow: 0 1rem 3rem rgba(0, 0, 0, .14); overflow: hidden; }
+.qb-appearance .modal-header { padding: 1.15rem 1.25rem; border-color: var(--default-border); box-shadow: inset 0 3px 0 rgb(var(--primary-rgb)); }
+.qb-heading { display: flex; gap: .85rem; align-items: center; min-width: 0; }
+.qb-heading-icon, .qb-section-icon { display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--tariff-card-icon); color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); border-radius: .65rem; }
+.qb-heading-icon { width: 2.6rem; height: 2.6rem; font-size: 1.3rem; }
+.qb-heading h2 { font-size: 18px; font-weight: 600; margin: 0 0 .3rem; }
+.qb-heading p, .qb-section-heading p { color: var(--text-muted); font-size: 14px; line-height: 1.5; margin: 0; }
+.qb-appearance .modal-body { padding: 1.25rem; }
+.qb-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.qb-side-fields { display: grid; gap: 1rem; min-width: 0; }
+.qb-section { padding: 1rem; border: 1px solid var(--default-border); border-radius: .75rem; background: var(--custom-white); min-width: 0; }
+.qb-section-heading { display: flex; align-items: flex-start; gap: .7rem; margin-bottom: 1rem; }
+.qb-section-icon { width: 2rem; height: 2rem; font-size: 1.1rem; }
+.qb-section-heading h3 { font-size: 15px; font-weight: 600; margin: 0 0 .3rem; }
+.qb-appearance .fs-11, .qb-appearance .fs-12, .qb-appearance .form-label, .qb-appearance .form-check-label { font-size: 14px !important; line-height: 1.5; }
+.qb-appearance ::deep .form-control, .qb-appearance ::deep .form-select { font-size: 14px; min-height: 40px; }
+.qb-appearance ::deep .validation-message { font-size: 14px; line-height: 1.5; }
+.qb-scope > label { flex: 1 1 0; display: flex; justify-content: center; align-items: center; padding-inline: .5rem !important; white-space: normal; }
+.qb-scope > label.is-selected { color: var(--default-text-color); background: var(--tariff-card-surface); border-color: var(--tariff-card-border); }
+.qb-scope .btn-check:focus-visible + label, .qb-kind-option .btn-check:focus-visible + label { outline: 2px solid rgb(var(--primary-rgb)); outline-offset: 2px; }
+.qb-field-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .25rem .75rem; margin-bottom: .4rem; }
+.qb-field-heading .form-label { margin: 0; }
+.qb-field-heading > .btn { min-width: 0; font-size: 14px !important; }
+.unit-picker { max-height: 12rem; overflow-y: auto; scrollbar-gutter: stable; }
+.qb-unit-option { padding-block: .35rem; padding-inline-start: 1.6rem; }
+.qb-unit-option .form-check-label { cursor: pointer; overflow-wrap: anywhere; }
+.qb-kind-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.qb-kind-option { min-width: 0; position: relative; }
+.qb-kind-label { display: flex; align-items: center; gap: .5rem; height: 100%; min-height: 48px; padding: .65rem .7rem; border: 1px solid var(--default-border); border-radius: .55rem; background: var(--custom-white); color: var(--default-text-color); cursor: pointer; font-size: 14px; line-height: 1.4; }
+.qb-kind-label > i { flex-shrink: 0; font-size: 1.1rem; color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); }
+.qb-kind-label:hover, .qb-kind-label.is-selected { border-color: color-mix(in srgb, var(--primary-color) 45%, var(--default-border)); background: var(--tariff-card-surface); }
+.qb-channel-section { background: var(--tariff-card-surface); border-color: var(--tariff-card-border); }
+.qb-channel-toggle .form-check-input { cursor: pointer; }
+.qb-channel-toggle .form-check-label { font-weight: 500; cursor: pointer; }
+.qb-appearance .modal-footer { padding: 1rem 1.25rem; border-color: var(--default-border); gap: .5rem; }
+.qb-appearance .modal-footer > .btn { margin: 0; }
+@media (max-width: 767.98px) {
+    .qb-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 575.98px) {
+    .qb-appearance .modal-dialog { width: calc(100% - 1rem); margin: .5rem auto; height: calc(100% - 1rem); min-height: 0; }
+    .qb-appearance .modal-header, .qb-appearance .modal-body, .qb-appearance .modal-footer { padding: 1rem; }
+    .qb-heading { gap: .6rem; }
+    .qb-heading-icon { width: 2.1rem; height: 2.1rem; }
+    .qb-heading p { display: none; }
+    .qb-section { padding: .85rem; }
+    .qb-kind-grid { grid-template-columns: minmax(0, 1fr); }
 }

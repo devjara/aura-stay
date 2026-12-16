@@ -6,7 +6,8 @@ Consultar métricas financieras y operativas por periodo, canales y categorías;
 
 | Ruta | Página |
 |---|---|
-| `/hospitality/reporting` | [src/AuraStay.Web/Features/Hospitality/Reporting/Reports.razor](../../src/AuraStay.Web/Features/Hospitality/Reporting/Reports.razor) |
+| `/operation/reporting` | [src/AuraStay.Web/Features/Hospitality/Reporting/Reports.razor](../../src/AuraStay.Web/Features/Hospitality/Reporting/Reports.razor) |
+| `/hospitality/reporting` (compatibilidad) | Misma página |
 | `/operacion/reportes` | [src/AuraStay.Web/Features/Hospitality/Reporting/Reports.razor](../../src/AuraStay.Web/Features/Hospitality/Reporting/Reports.razor) |
 
 `ViewReports`. Las operaciones concretas pueden exigir permisos adicionales; el servicio es la referencia.

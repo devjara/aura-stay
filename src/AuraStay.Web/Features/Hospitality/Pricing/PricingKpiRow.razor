@@ -1,26 +1,14 @@
-<div class="row g-3 mb-3">
+<section class="pe-kpis" aria-label="Resumen del motor de precios">
     @foreach (var card in _cards)
     {
-        <div class="col-xl-3 col-sm-6" @key="card.Title">
-            <div class="card custom-card h-100">
-                <div class="card-body">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="lh-1">
-                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
-                                <i class="@card.Icon fs-5"></i>
-                            </span>
-                        </div>
-                        <div class="flex-fill">
-                            <span class="text-muted fs-12 d-block">@card.Title</span>
-                            <h5 class="fw-semibold mb-0">@card.Value</h5>
-                        </div>
-                    </div>
-                    <span class="text-muted fs-11 d-block mt-2">@card.Caption</span>
-                </div>
-            </div>
-        </div>
+        <article class="pe-kpi tariff-kpi" data-tone="@card.AvatarClass" @key="card.Title">
+            <div class="pe-kpi-top"><span class="pe-kpi-context">@(card.Icon switch { "ti ti-receipt-tax" => "Sobre el total", "ti ti-cash" => "Al reservar", "ti ti-coin" => "Tu cotización", _ => "Reglas de tarifa" })</span><span class="pe-kpi-icon tariff-icon" aria-hidden="true"><i class="@card.Icon"></i></span></div>
+            <h2>@card.Title</h2>
+            <strong class="pe-kpi-value @(card.AvatarClass == "bg-warning" ? "pe-kpi-policy" : "")">@card.Value</strong>
+            <p class="pe-kpi-caption">@card.Caption</p>
+        </article>
     }
-</div>
+</section>
 
 @code {
     [Parameter, EditorRequired]

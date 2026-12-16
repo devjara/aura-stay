@@ -9,7 +9,7 @@
         {
             <span class="dash-tag ms-auto" data-tone="@TeamGoalRules.Tone(TeamGoalRules.Status(Team.Average))">@Team.Achieved de @Team.Goals metas cumplidas</span>
         }
-        <a class="dash-link @(Team.Goals > 0 ? "ms-2" : "")" href="/hospitality/reporting">Abrir KPI<i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+        <a class="dash-link @(Team.Goals > 0 ? "ms-2" : "")" href="/operation/reporting">Abrir KPI<i class="ti ti-arrow-right" aria-hidden="true"></i></a>
     </div>
 
     @if (Team.Goals == 0)

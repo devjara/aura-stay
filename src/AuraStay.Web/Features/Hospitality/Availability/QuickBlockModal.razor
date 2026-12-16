@@ -9,52 +9,36 @@
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
 
-    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+    <div class="modal fade qb-appearance @_overlay.ModalClass" style="display: block;" tabindex="-1"
          aria-modal="true" role="dialog" aria-label="@Title">
-        <div class="modal-dialog modal-dialog-centered modal-md">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
             <div class="modal-content">
 
                 <div class="modal-header">
-                    <h6 class="modal-title">
-                        <i class="@TitleIcon me-1 text-muted"></i>@Title
-                    </h6>
+                    <div class="qb-heading"><span class="qb-heading-icon" aria-hidden="true"><i class="@TitleIcon"></i></span><div><h2 class="modal-title">@Title</h2><p>Gestiona cuándo una unidad queda fuera de venta.</p></div></div>
                     <button type="button" class="btn-close" aria-label="Cerrar"
-                            @onclick="OnClose"></button>
+                            disabled="@_saving" @onclick="OnClose"></button>
                 </div>
 
-                <EditForm Model="_draft" OnValidSubmit="SubmitAsync">
+                <EditForm Model="_draft" OnValidSubmit="SubmitAsync" FormName="quick-block" class="frontend-modal-form">
                     <DataAnnotationsValidator />
 
-                    <div class="modal-body">
-                        @if (IsEditing)
-                        {
-                            <p class="text-muted fs-12 mb-3">
-                                Ajusta fechas, motivo o nota.
-                                La unidad no se cambia: mover un bloqueo de unidad es
-                                liberar una y bloquear otra, y conviene ver antes los
-                                conflictos de la unidad destino.
-                            </p>
-                        }
-                        else
-                        {
-                            <p class="text-muted fs-12 mb-3">
-                                Saca la unidad de venta por mantenimiento, limpieza o uso
-                                interno. No genera folio ni cobra nada.
-                            </p>
-                        }
-
+                    <div class="modal-body" inert="@(_saving ? string.Empty : null)" aria-busy="@(_saving ? "true" : "false")">
+                        <div class="qb-layout">
+                            <section class="qb-section qb-period-section" aria-label="Unidades y periodo">
+                                <div class="qb-section-heading"><span class="qb-section-icon" aria-hidden="true"><i class="ti ti-calendar-off"></i></span><div><h3>Unidades y periodo</h3><p>@(IsEditing ? "Ajusta el periodo. La unidad se conserva." : "Elige qué unidades retirar de venta y por cuánto tiempo.")</p></div></div>
                         <div class="row g-3">
 
                             @if (!IsEditing)
                             {
                                 <div class="col-12">
                                     <label class="form-label fs-12">Alcance</label>
-                                    <div class="btn-group w-100" role="group" aria-label="Alcance del bloqueo">
+                                    <div class="btn-group w-100 qb-scope" role="group" aria-label="Alcance del bloqueo">
                                         <input type="radio" class="btn-check" name="qb-scope"
                                                id="qb-scope-one" autocomplete="off"
                                                checked="@(!_draft.MultipleUnits)"
                                                @onchange="() => SetScope(false)" />
-                                        <label class="btn btn-sm btn-outline-light" for="qb-scope-one">
+                                        <label class="btn btn-sm btn-outline-light @(!_draft.MultipleUnits ? "is-selected" : "")" for="qb-scope-one">
                                             <i class="ti ti-door me-1"></i>Una unidad
                                         </label>
 
@@ -62,7 +46,7 @@
                                                id="qb-scope-many" autocomplete="off"
                                                checked="@_draft.MultipleUnits"
                                                @onchange="() => SetScope(true)" />
-                                        <label class="btn btn-sm btn-outline-light" for="qb-scope-many">
+                                        <label class="btn btn-sm btn-outline-light @(_draft.MultipleUnits ? "is-selected" : "")" for="qb-scope-many">
                                             <i class="ti ti-building-community me-1"></i>Varias unidades
                                         </label>
                                     </div>
@@ -92,7 +76,7 @@
                                             var unit = Units[i];
                                             var id = $"qb-unit-{i}";
 
-                                            <div class="form-check mb-1" @key="unit.Name">
+                                            <div class="form-check mb-1 qb-unit-option" @key="unit.Name">
                                                 <input class="form-check-input" type="checkbox"
                                                        id="@id"
                                                        checked="@_draft.UnitNames.Contains(unit.Name)"
@@ -123,9 +107,9 @@
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label fs-12" for="qb-range">Fechas</label>
-                                <button type="button" class="btn btn-link btn-sm fs-11 float-end p-0"
-                                        disabled="@(_loadingCalendar || _saving)" @onclick="RefreshCalendarAsync">Actualizar disponibilidad</button>
+                                <div class="qb-field-heading"><label class="form-label fs-12" for="qb-range">Fechas del bloqueo</label>
+                                <button type="button" class="btn btn-link btn-sm fs-11 p-0"
+                                        disabled="@(_loadingCalendar || _saving)" @onclick="RefreshCalendarAsync"><i class="ti ti-refresh me-1" aria-hidden="true"></i>Actualizar disponibilidad</button></div>
                                 <Flatpickr id="qb-range" class="form-control"
                                            placeholder="Elige inicio y fin"
                                            Options="_rangeOptions" OnChange="OnRangeChanged" />
@@ -149,19 +133,25 @@
                                 }
                             </div>
 
+                        </div>
+                            </section>
+                            <div class="qb-side-fields">
+                                <section class="qb-section qb-purpose-section" aria-label="Motivo y notas">
+                                    <div class="qb-section-heading"><span class="qb-section-icon" aria-hidden="true"><i class="ti ti-tool"></i></span><div><h3>Motivo y notas</h3><p>Deja el contexto para el equipo de operación.</p></div></div>
+                                    <div class="row g-3">
                             <div class="col-12">
                                 <label class="form-label fs-12">Motivo</label>
-                                <div class="d-flex flex-wrap gap-3">
+                                <div class="qb-kind-grid" role="radiogroup" aria-label="Motivo del bloqueo">
                                     @foreach (var kind in Kinds)
                                     {
-                                        <div class="form-check" @key="kind">
-                                            <input class="form-check-input" type="radio"
+                                        <div class="qb-kind-option" @key="kind">
+                                            <input class="btn-check" type="radio"
                                                    id="qb-kind-@kind"
                                                    name="qb-kind"
                                                    checked="@(_draft.Kind == kind)"
                                                    @onchange="() => _draft.Kind = kind" />
-                                            <label class="form-check-label fs-12" for="qb-kind-@kind">
-                                                <i class="@kind.Icon() me-1 text-muted"></i>@kind.Label()
+                                            <label class="qb-kind-label @(_draft.Kind == kind ? "is-selected" : "")" for="qb-kind-@kind">
+                                                <i class="@kind.Icon()" aria-hidden="true"></i><span>@kind.Label()</span>
                                             </label>
                                         </div>
                                     }
@@ -169,7 +159,7 @@
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label fs-12" for="qb-note">Notas internas</label>
+                                <label class="form-label fs-12" for="qb-note">Notas internas <span class="text-muted fw-normal">· Opcional</span></label>
                                 <TextAreaField id="qb-note" class="form-control" Rows="2" MaxChars="240"
                                                Placeholder="Qué se está haciendo y quién lo pidió"
                                                AriaLabel="Nota del bloqueo"
@@ -177,8 +167,12 @@
                                 <ValidationMessage For="() => _draft.Note" class="text-danger fs-11" />
                             </div>
 
+                                    </div>
+                                </section>
+                                <section class="qb-section qb-channel-section" aria-label="Canales de venta">
+                                    <div class="qb-section-heading"><span class="qb-section-icon" aria-hidden="true"><i class="ti ti-world"></i></span><div><h3>Canales de venta</h3><p>Define dónde debe reflejarse el bloqueo.</p></div></div>
                             <div class="col-12">
-                                <div class="form-check form-switch">
+                                <div class="form-check form-switch qb-channel-toggle">
                                     <input class="form-check-input" type="checkbox" role="switch"
                                            id="qb-ical"
                                            checked="@_draft.ExportToIcal"
@@ -191,7 +185,7 @@
                                 <span class="text-muted fs-11 d-block ms-4 ps-1">
                                     @if (_draft.ExportToIcal)
                                     {
-                                        <text>Booking y Airbnb dejarán de ofrecer estas fechas.</text>
+                                        <text>El bloqueo se incluirá en iCal. Booking y Airbnb lo reflejarán al sincronizar tu calendario.</text>
                                     }
                                     else
                                     {
@@ -200,6 +194,8 @@
                                         </text>
                                     }
                                 </span>
+                            </div>
+                                </section>
                             </div>
                         </div>
 
@@ -236,10 +232,10 @@
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-sm btn-light" @onclick="OnClose">
+                        <button type="button" class="btn btn-light" disabled="@_saving" @onclick="OnClose">
                             Cancelar
                         </button>
-                        <button type="submit" class="btn btn-sm btn-primary"
+                        <button type="submit" class="btn btn-primary"
                                 disabled="@(_saving || _loadingCalendar || !_calendarLoaded || _conflicts.Count > 0 || CalendarConflicts.Count > 0 || _draft.Nights <= 0 || _draft.EffectiveUnits.Count == 0)">
                             @if (_saving)
                             {

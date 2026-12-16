@@ -171,7 +171,7 @@ else
 
         if (s.Collections is { FailedToday: > 0 } failed)
             items.Add(new(0, "danger", "ti-credit-card-off", N(failed.FailedToday),
-                failed.FailedToday == 1 ? "Cobro fallido hoy" : "Cobros fallidos hoy", "Revisa la pasarela o contacta al huésped", "/hospitality/payments"));
+                failed.FailedToday == 1 ? "Cobro fallido hoy" : "Cobros fallidos hoy", "Revisa la pasarela o contacta al huésped", "/operation/payments"));
 
         if (s.Supplies is { } supplies && (supplies.LowItems > 0 || supplies.ExhaustedItems > 0))
             items.Add(new(supplies.ExhaustedItems > 0 ? 0 : 1, supplies.ExhaustedItems > 0 ? "danger" : "warning", "ti-box", N(supplies.LowItems),
@@ -181,7 +181,7 @@ else
 
         if (s.FrontDesk is { BalanceDue: > 0 } desk)
             items.Add(new(1, "warning", "ti-cash", Money.Format(desk.BalanceDue, s.Currency), "Por cobrar hoy",
-                "Saldo de quienes llegan o se van hoy", "/hospitality/payments"));
+                "Saldo de quienes llegan o se van hoy", "/operation/payments"));
 
         if (s.Sales is { UnconfirmedNextWeek: > 0 } sales)
             items.Add(new(1, "warning", "ti-calendar-question", N(sales.UnconfirmedNextWeek),
@@ -189,7 +189,7 @@ else
 
         if (s.Collections is { PendingCount: > 0 } pending)
             items.Add(new(1, "warning", "ti-clock-dollar", N(pending.PendingCount),
-                pending.PendingCount == 1 ? "Cobro por confirmar" : "Cobros por confirmar", "Pagos que aún no se acreditan", "/hospitality/payments"));
+                pending.PendingCount == 1 ? "Cobro por confirmar" : "Cobros por confirmar", "Pagos que aún no se acreditan", "/operation/payments"));
 
         if (s.Luggage is { OverdueTickets: > 0 } luggage)
             items.Add(new(1, "warning", "ti-luggage", N(luggage.OverdueTickets),

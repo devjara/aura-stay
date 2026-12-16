@@ -119,21 +119,21 @@ public class MenuDataService
         new MainMenuItems(
             type: "link",
             title: "Pagos",
-            path: "/hospitality/payments",
+            path: "/operation/payments",
             icon: "ti ti-credit-card"
         ),
 
         new MainMenuItems(
             type: "link",
             title: "Sincronización iCal",
-            path: "/hospitality/ical-sync",
+            path: "/operation/ical-sync",
             icon: "ti ti-refresh"
         ),
 
         new MainMenuItems(
             type: "link",
             title: "KPI y Reportes",
-            path: "/hospitality/reporting",
+            path: "/operation/reporting",
             icon: "ti ti-file-analytics"
         ),
 

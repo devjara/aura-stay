@@ -1,0 +1,30 @@
+.rp-appearance .modal-dialog { width: calc(100% - 3rem); max-width: 1040px; height: calc(100% - 3.5rem); min-height: 0; margin: 1.75rem auto; }
+.rp-appearance .modal-content { max-height: 100%; overflow: hidden; border: 1px solid var(--tariff-card-border); border-radius: .95rem; }
+.rp-appearance .modal-header { padding: 1.1rem 1.4rem; background: var(--tariff-card-surface); border-bottom-color: var(--tariff-card-border); }
+.rp-appearance .modal-title { font-size: 18px; font-weight: 600; }
+.rp-appearance .modal-title > i { color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); }
+.rp-appearance ::deep .rp-form { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.rp-appearance .modal-body { padding: 1.25rem; overflow-y: auto; scrollbar-gutter: stable; }
+.rp-appearance .modal-footer { padding: .9rem 1.25rem; gap: .6rem; border-top-color: var(--tariff-card-border); flex-shrink: 0; }
+.rp-appearance .modal-footer > .btn { margin: 0; }
+.rp-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 1rem; align-items: start; }
+.rp-section { min-width: 0; padding: 1rem; border: 1px solid var(--tariff-card-border); border-radius: .75rem; background: var(--custom-white); }
+.rp-reservation { background: color-mix(in srgb, #bfa777 7%, var(--custom-white)); }
+.rp-section > h2 { display: flex; align-items: center; gap: .6rem; font-size: 16px; font-weight: 600; margin: 0 0 1rem; }
+.rp-section-icon { display: grid; place-items: center; flex-shrink: 0; width: 2rem; height: 2rem; border-radius: .55rem; background: var(--tariff-card-icon); color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); font-size: 18px; }
+.rp-appearance ::deep :is(.form-label, .form-control, .form-select, .input-group-text, .fs-11, .fs-12, .fs-13) { font-size: 14px !important; }
+.rp-appearance ::deep .form-label { font-weight: 500; }
+.rp-appearance ::deep .form-control, .rp-appearance .form-select { min-width: 0; }
+.rp-balance { display: grid; gap: .75rem; }
+.rp-balance-item { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-bottom: .75rem; border-bottom: 1px solid var(--tariff-card-border); min-width: 0; }
+.rp-balance-item > span:last-child { font-size: 22px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rp-balance-item:last-child { padding: .85rem; background: var(--tariff-card-icon); border: 0; border-radius: .6rem; flex-wrap: wrap; }
+.rp-balance-pending { color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); }
+.rp-appearance ::deep .btn { min-width: 0; }
+.rp-appearance ::deep fieldset { min-width: 0; }
+@media (max-width: 767.98px) {
+    .rp-appearance .modal-dialog { width: calc(100% - 1rem); height: calc(100% - 1.5rem); margin: .75rem auto; }
+    .rp-appearance :is(.modal-header, .modal-body, .modal-footer) { padding: 1rem; }
+    .rp-grid { grid-template-columns: minmax(0, 1fr); }
+    .rp-appearance .modal-footer > .btn { flex: 1; padding-inline: .7rem !important; }
+}

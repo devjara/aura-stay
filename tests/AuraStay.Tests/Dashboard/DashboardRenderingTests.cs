@@ -125,7 +125,7 @@ public sealed class DashboardRenderingTests
             Cash = cashVisible ? new(true, "CA-001", "Recepción", DateTimeOffset.UtcNow, 500) : null
         });
         Assert.Equal(cashVisible, html.Contains("dashboard-cash-title"));
-        Assert.Equal(cashVisible, html.Contains("/hospitality/payments"));
+        Assert.Equal(cashVisible, html.Contains("/operation/payments"));
         Assert.Contains("dashboard-care-title", html);
         Assert.DoesNotContain("dashboard-hero-title", html);
         Assert.DoesNotContain("dashboard-reception-title", html);
@@ -221,7 +221,7 @@ public sealed class DashboardRenderingTests
         var html = await RenderAsync(Full());
         foreach (var block in new[] { "hero", "attention", "reception", "week", "money", "cash", "sales", "team", "people", "restaurant-area", "lost", "events", "alerts", "care", "luggage", "supplies" })
             Assert.Contains($"dashboard-{block}-title", html);
-        foreach (var route in new[] { "/hospitality/bookings", "/hospitality/availability", "/hospitality/reporting", "/hospitality/payments", "/notifications",
+        foreach (var route in new[] { "/hospitality/bookings", "/hospitality/availability", "/operation/reporting", "/operation/payments", "/notifications",
                      "/services/guest-care", "/luggage/storage", "/luggage/lost-property", "/hospitality/supplies", "/restaurant/table-bookings", "/events/leads" })
             Assert.Contains(route, html);
         Assert.Contains("1 agotado", html);

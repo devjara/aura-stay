@@ -1,12 +1,13 @@
 @using System.Globalization
-<div class="card custom-card mb-3"><div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between"><div class="d-flex align-items-center gap-3"><span class="avatar avatar-xl avatar-rounded bg-@Card.RoleColor-transparent fs-18 fw-semibold">@Card.Person.Initials</span><div><h2 class="fs-18 fw-semibold mb-1">@Card.Person.Name</h2><div class="d-flex flex-wrap gap-1 align-items-center mb-1"><span class="badge bg-@Card.RoleColor-transparent">@Card.RoleName</span>@if (Card.ActiveExceptions > 0) { <span class="badge bg-warning-transparent">@Card.ActiveExceptions @(Card.ActiveExceptions == 1 ? "excepción" : "excepciones")</span> }<span class="badge rounded-pill bg-@Card.Person.StatusColor-transparent">@Card.Person.StatusLabel</span></div><span class="fs-12 text-muted">Último acceso: @Card.Person.LastAccessLabel · entra con @Card.Person.Email</span></div></div>
-    <div class="d-flex gap-2 flex-wrap">@if (CanEditAccount) { <button type="button" class="btn btn-sm btn-light" @onclick="OnEditAccount"><i aria-hidden="true" class="ri-edit-line me-1"></i>Editar cuenta</button> }@if (Card.CanGrant) { <button type="button" class="btn btn-sm btn-primary" @onclick="OnAddException"><i aria-hidden="true" class="ri-shield-keyhole-line me-1"></i>Agregar excepción</button> }</div></div></div>
+<section class="staff-access-card" aria-label="Acceso y actividad de la persona">
+<div class="card custom-card mb-3 staff-card-identity"><div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between"><div class="d-flex align-items-center gap-3"><span class="avatar avatar-xl avatar-rounded bg-@Card.RoleColor-transparent fs-18 fw-semibold">@Card.Person.Initials</span><div><h2 class="fs-18 fw-semibold mb-1">@Card.Person.Name</h2><div class="d-flex flex-wrap gap-1 align-items-center mb-1"><span class="badge bg-@Card.RoleColor-transparent">@Card.RoleName</span>@if (Card.ActiveExceptions > 0) { <span class="badge bg-warning-transparent">@Card.ActiveExceptions @(Card.ActiveExceptions == 1 ? "excepción" : "excepciones")</span> }<span class="badge rounded-pill bg-@Card.Person.StatusColor-transparent">@Card.Person.StatusLabel</span></div><span class="fs-12 text-muted">Último acceso: @Card.Person.LastAccessLabel · entra con @Card.Person.Email</span></div></div>
+    <div class="d-flex gap-2 flex-wrap">@if (CanEditAccount) { <button type="button" class="btn btn-light" @onclick="OnEditAccount"><i aria-hidden="true" class="ri-edit-line me-1"></i>Editar cuenta</button> }@if (Card.CanGrant && OnAddException.HasDelegate) { <button type="button" class="btn btn-primary" @onclick="OnAddException"><i aria-hidden="true" class="ri-shield-keyhole-line me-1"></i>Agregar excepción</button> }</div></div></div>
 
-<div class="row g-3 mb-3">
-    <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><span class="fs-12 text-muted d-block">@(Card.IsSelf ? "Cobraste hoy" : "Cobró hoy")</span><h5 class="fw-semibold mb-0">@Money(Card.Money.CollectedToday)</h5><span class="fs-11 text-muted">@Card.Money.ChargesToday @(Card.Money.ChargesToday == 1 ? "cobro" : "cobros") · @Money(Card.Money.CashToday) en efectivo</span></div></div></div>
-    <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><span class="fs-12 text-muted d-block">@(Card.IsSelf ? "Tu caja" : "Su caja")</span>@if (Card.Money.BoxOpen) { <h5 class="fw-semibold mb-0 text-success">Abierta</h5><span class="fs-11 text-muted">desde las @Card.Money.BoxOpenedAt?.ToString("HH:mm")</span> } else { <h5 class="fw-semibold mb-0">Cerrada</h5><span class="fs-11 text-muted">abre con @Money(Card.Cash.Float) de fondo</span> }</div></div></div>
-    <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><span class="fs-12 text-muted d-block">Descuadre del mes</span><h5 class="fw-semibold mb-0 text-@Tone(Card.Money.MonthDifference)">@Signed(Card.Money.MonthDifference)</h5><span class="fs-11 text-muted">@(Card.Money.MonthFlags == 0 ? "sin banderas rojas" : Card.Money.MonthFlags == 1 ? "1 bandera roja" : $"{Card.Money.MonthFlags} banderas rojas")</span></div></div></div>
-    <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><span class="fs-12 text-muted d-block">@(Card.IsSelf ? "Reembolsos que pediste" : "Reembolsos que pidió")</span><h5 class="fw-semibold mb-0">@Card.Money.RefundsRequested</h5><span class="fs-11 text-muted">@(Card.Money.RefundApprovers.Count == 0 ? "este mes" : $"este mes · autorizó {string.Join(", ", Card.Money.RefundApprovers)}")</span></div></div></div>
+<div class="row g-3 mb-3 staff-card-metrics">
+    <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><span class="staff-metric-icon" aria-hidden="true"><i class="ti ti-cash-banknote"></i></span><span class="fs-12 text-muted d-block">@(Card.IsSelf ? "Cobraste hoy" : "Cobró hoy")</span><h5 class="fw-semibold mb-0">@Money(Card.Money.CollectedToday)</h5><span class="fs-11 text-muted">@Card.Money.ChargesToday @(Card.Money.ChargesToday == 1 ? "cobro" : "cobros") · @Money(Card.Money.CashToday) en efectivo</span></div></div></div>
+    <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><span class="staff-metric-icon" aria-hidden="true"><i class="ti ti-lock-dollar"></i></span><span class="fs-12 text-muted d-block">@(Card.IsSelf ? "Tu caja" : "Su caja")</span>@if (Card.Money.BoxOpen) { <h5 class="fw-semibold mb-0 text-success">Abierta</h5><span class="fs-11 text-muted">desde las @Card.Money.BoxOpenedAt?.ToString("HH:mm")</span> } else { <h5 class="fw-semibold mb-0">Cerrada</h5><span class="fs-11 text-muted">abre con @Money(Card.Cash.Float) de fondo</span> }</div></div></div>
+    <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><span class="staff-metric-icon" aria-hidden="true"><i class="ti ti-scale"></i></span><span class="fs-12 text-muted d-block">Descuadre del mes</span><h5 class="fw-semibold mb-0 text-@Tone(Card.Money.MonthDifference)">@Signed(Card.Money.MonthDifference)</h5><span class="fs-11 text-muted">@(Card.Money.MonthFlags == 0 ? "sin banderas rojas" : Card.Money.MonthFlags == 1 ? "1 bandera roja" : $"{Card.Money.MonthFlags} banderas rojas")</span></div></div></div>
+    <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><span class="staff-metric-icon" aria-hidden="true"><i class="ti ti-receipt-refund"></i></span><span class="fs-12 text-muted d-block">@(Card.IsSelf ? "Reembolsos que pediste" : "Reembolsos que pidió")</span><h5 class="fw-semibold mb-0">@Card.Money.RefundsRequested</h5><span class="fs-11 text-muted">@(Card.Money.RefundApprovers.Count == 0 ? "este mes" : $"este mes · autorizó {string.Join(", ", Card.Money.RefundApprovers)}")</span></div></div></div>
 </div>
 
 <div class="row g-3">
@@ -25,14 +26,14 @@
                     @foreach (var exception in Card.Exceptions)
                     {
                         var expired = exception.ExpiresAtUtc is { } end && end <= DateTime.UtcNow;
-                        <li @key="exception.Module" class="d-flex justify-content-between gap-2 py-2 border-bottom @(expired ? "opacity-50" : "")"><div><strong class="fs-13">@ModuleName(exception.Module)</strong> <span class="badge bg-@(exception.View ? "warning" : "danger")-transparent ms-1">@Level(exception)</span>@if (expired) { <span class="badge bg-light text-muted ms-1">Venció</span> }<span class="d-block fs-12">«@exception.Reason»</span><span class="d-block fs-11 text-muted">La dio @exception.GrantedByName el @exception.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy")@(exception.ExpiresAtUtc is { } until ? $" · vence el {until.ToLocalTime():dd/MM/yyyy}" : " · sin vencimiento")</span></div>@if (Card.CanGrant) { <button type="button" class="btn btn-sm btn-link text-danger p-0 align-self-start" aria-label="@($"Quitar la excepción de {ModuleName(exception.Module)}")" @onclick="() => OnRemoveException.InvokeAsync(exception)">Quitar</button> }</li>
+                        <li @key="exception.Module" class="d-flex justify-content-between gap-2 py-2 border-bottom @(expired ? "opacity-50" : "")"><div><strong class="fs-13">@ModuleName(exception.Module)</strong> <span class="badge bg-@(exception.View ? "warning" : "danger")-transparent ms-1">@Level(exception)</span>@if (expired) { <span class="badge bg-light text-muted ms-1">Venció</span> }<span class="d-block fs-12">«@exception.Reason»</span><span class="d-block fs-11 text-muted">La dio @exception.GrantedByName el @exception.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy")@(exception.ExpiresAtUtc is { } until ? $" · vence el {until.ToLocalTime():dd/MM/yyyy}" : " · sin vencimiento")</span></div>@if (Card.CanGrant && OnRemoveException.HasDelegate) { <button type="button" class="btn btn-danger-light align-self-start" aria-label="@($"Quitar la excepción de {ModuleName(exception.Module)}")" @onclick="() => OnRemoveException.InvokeAsync(exception)">Quitar</button> }</li>
                     }
                     </ul>
                 }
-                <div class="table-responsive"><table class="table table-sm align-middle mb-0 fs-12"><caption class="visually-hidden">Nivel de acceso de cada módulo con el perfil y con las excepciones</caption><thead><tr><th scope="col">Módulo</th><th scope="col">Su perfil</th><th scope="col">Cómo queda</th></tr></thead><tbody>
+                <div class="table-responsive"><table class="table table-sm align-middle mb-0 fs-12 staff-access-table"><caption class="visually-hidden">Nivel de acceso de cada módulo con el perfil y con las excepciones</caption><thead><tr><th scope="col">Módulo</th><th scope="col">Su perfil</th><th scope="col">Cómo queda</th></tr></thead><tbody>
                     @foreach (var module in Card.Modules.Where(m => m.EffectiveView || m.FromException))
                     {
-                        <tr @key="module.Key"><td><strong>@module.Name</strong></td><td class="text-muted">@module.ProfileLevel</td><td>@module.EffectiveLevel@if (module.FromException) { <span class="badge bg-warning-transparent ms-1">por excepción</span> }</td></tr>
+                        <tr @key="module.Key"><td data-label="Módulo"><strong>@module.Name</strong></td><td data-label="Su perfil"><span class="staff-level staff-level-profile">@module.ProfileLevel</span></td><td data-label="Cómo queda"><span class="staff-level @(module.EffectiveView ? "staff-level-effective" : "staff-level-denied")">@module.EffectiveLevel</span>@if (module.FromException) { <span class="badge bg-warning-transparent ms-1">por excepción</span> }</td></tr>
                     }
                 </tbody></table></div>
                 @if (Card.Modules.Where(m => !m.EffectiveView && !m.FromException).Select(m => m.Name).ToArray() is { Length: > 0 } hidden)
@@ -45,7 +46,7 @@
         <div class="card custom-card"><div class="card-header justify-content-between"><h3 class="card-title fs-14 mb-0">@(Card.IsSelf ? "Lo que registraste hoy" : "Lo que registró hoy")</h3><span class="fs-11 text-muted">Solo movimientos del sistema</span></div><div class="card-body">
             @if (Card.Today.Count == 0)
             {
-                <p class="fs-12 text-muted mb-0">Hoy no hay cobros, reembolsos ni movimientos de caja a su nombre.</p>
+                <div class="staff-activity-empty"><span class="staff-empty-icon" aria-hidden="true"><i class="ti ti-receipt"></i></span><div><strong class="d-block fs-13 mb-1">Todo listo para comenzar</strong><p class="fs-12 text-muted mb-0">Hoy no hay cobros, reembolsos ni movimientos de caja a su nombre.</p></div></div>
             }
             else
             {
@@ -61,7 +62,7 @@
 
     <div class="col-xl-5">
         <div class="card custom-card"><div class="card-header"><h3 class="card-title fs-14 mb-0">@(Card.IsSelf ? "Tu caja" : "Su caja")</h3></div><div class="card-body">
-            <div class="d-flex justify-content-between gap-2 align-items-start pb-2 border-bottom"><div><span class="fs-12 text-muted d-block">Fondo al abrir</span><strong class="fs-15">@Money(Card.Cash.Float)</strong> <span class="fs-11 text-muted">@(Card.Cash.OwnFloat is null ? "el del hotel" : "propio")</span></div>@if (Card.CanSetFloat && !_editingFloat) { <button type="button" class="btn btn-sm btn-link p-0" @onclick="StartFloat">Darle otro</button> }</div>
+            <div class="d-flex justify-content-between gap-2 align-items-start pb-2 border-bottom"><div><span class="fs-12 text-muted d-block">Fondo al abrir</span><strong class="fs-15">@Money(Card.Cash.Float)</strong> <span class="fs-11 text-muted">@(Card.Cash.OwnFloat is null ? "el del hotel" : "propio")</span></div>@if (Card.CanSetFloat && OnSaveFloat.HasDelegate && !_editingFloat) { <button type="button" class="btn btn-light" @onclick="StartFloat">Darle otro</button> }</div>
             @if (_editingFloat)
             {
                 <EditForm Model="this" OnSubmit="SaveFloatAsync" class="py-2 border-bottom">
@@ -69,10 +70,27 @@
                     <div class="input-group input-group-sm"><span class="input-group-text">$</span><input id="staff-card-float" type="number" min="0" step="0.01" class="form-control" @bind="_floatAmount" /></div>
                     <span class="fs-11 text-muted d-block mt-1">Vacío, recibe el del hotel (@Money(Card.Cash.DefaultFloat)).</span>
                     @if (FloatError is not null) { <div class="text-danger fs-12 mt-1" role="alert">@FloatError</div> }
-                    <div class="d-flex gap-2 mt-2"><button type="submit" class="btn btn-sm btn-primary" disabled="@Busy">Guardar</button>@if (Card.Cash.OwnFloat is not null) { <button type="button" class="btn btn-sm btn-light" disabled="@Busy" @onclick="UseHotelFloatAsync">Usar el del hotel</button> }<button type="button" class="btn btn-sm btn-light" disabled="@Busy" @onclick="() => _editingFloat = false">Cancelar</button></div>
+                    <div class="d-flex gap-2 mt-2"><button type="submit" class="btn btn-primary" disabled="@Busy">Guardar</button>@if (Card.Cash.OwnFloat is not null) { <button type="button" class="btn btn-light" disabled="@Busy" @onclick="UseHotelFloatAsync">Usar el del hotel</button> }<button type="button" class="btn btn-light" disabled="@Busy" @onclick="() => _editingFloat = false">Cancelar</button></div>
                 </EditForm>
             }
-            <div class="d-flex justify-content-between gap-2 align-items-start py-2 border-bottom"><div><span class="fs-12 text-muted d-block">PIN de autorización</span>@if (Card.Person.HasPin) { <strong class="fs-13 text-success">Asignado</strong> } else { <strong class="fs-13 text-warning">Sin PIN</strong><span class="d-block fs-11 text-muted">Sin PIN no puede pedir ni autorizar reembolsos.</span> }</div>@if (CanEditAccount) { <button type="button" class="btn btn-sm btn-link p-0" @onclick="OnEditAccount">@(Card.Person.HasPin ? "Cambiar" : "Asignar")</button> }</div>
+            <div class="d-flex justify-content-between gap-2 align-items-start py-2 border-bottom flex-wrap">
+                <div><span class="fs-12 text-muted d-block">PIN de autorización</span>
+                    @if (Card.Person.PinLocked)
+                    {
+                        <strong class="fs-13 text-danger">PIN bloqueado</strong>
+                        <span class="d-block fs-11 text-muted">Otra persona con el permiso crítico de Usuarios puede desbloquearlo.</span>
+                    }
+                    else if (Card.Person.HasPin) { <strong class="fs-13 text-success">Asignado</strong> }
+                    else { <strong class="fs-13 text-warning">Sin PIN</strong><span class="d-block fs-11 text-muted">Sin PIN no puede pedir ni autorizar operaciones.</span> }
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    @if (Card.Person.PinLocked && Card.CanEditAccount && !Card.IsSelf && OnUnlockPin.HasDelegate)
+                    {
+                        <button type="button" class="btn btn-warning-light" disabled="@Busy" @onclick="OnUnlockPin">Desbloquear PIN</button>
+                    }
+                    @if (CanEditAccount) { <button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnEditAccount">@(Card.Person.HasPin ? "Cambiar PIN" : "Asignar PIN")</button> }
+                </div>
+            </div>
             <h4 class="fs-12 text-muted fw-semibold mt-3 mb-2">Últimos cortes</h4>
             @if (Card.Cash.LastCuts.Count == 0)
             {
@@ -83,7 +101,7 @@
                 <ul class="list-unstyled mb-0">
                 @foreach (var cut in Card.Cash.LastCuts)
                 {
-                    <li @key="cut.Id" class="py-2 border-bottom fs-12"><div class="d-flex justify-content-between gap-2"><span><strong>@cut.Code</strong> <span class="text-muted">· @(cut.IsFinal ? "Cierre" : "Parcial") · @cut.At.ToString("dd/MM HH:mm")</span></span><span class="badge bg-@(cut.IsFlagged ? "danger" : Tone(cut.Difference))-transparent">@(cut.IsFlagged ? "Bandera roja · " : "")@Signed(cut.Difference)</span></div>@if (cut.IsFlagged) { <span class="d-block fs-11 text-muted mt-1">@(cut.ReviewedByName is null ? "Sin revisar todavía." : $"Revisó {cut.ReviewedByName}: «{cut.ReviewNote}»")</span> }</li>
+                    <li @key="cut.Id" class="py-2 border-bottom fs-12 staff-cut"><div class="d-flex justify-content-between gap-2"><span><strong>@cut.Code</strong> <span class="text-muted">· @(cut.IsFinal ? "Cierre" : "Parcial") · @cut.At.ToString("dd/MM HH:mm")</span></span><span class="badge bg-@(cut.IsFlagged ? "danger" : Tone(cut.Difference))-transparent">@(cut.IsFlagged ? "Bandera roja · " : "")@Signed(cut.Difference)</span></div>@if (cut.IsFlagged) { <span class="d-block fs-11 text-muted mt-1">@(cut.ReviewedByName is null ? "Sin revisar todavía." : $"Revisó {cut.ReviewedByName}: «{cut.ReviewNote}»")</span> }</li>
                 }
                 </ul>
             }
@@ -95,12 +113,15 @@
     </div>
 </div>
 
+</section>
+
 @code {
     [Parameter, EditorRequired] public StaffCard Card { get; set; } = default!;
     [Parameter] public EventCallback OnEditAccount { get; set; }
     [Parameter] public EventCallback OnAddException { get; set; }
     [Parameter] public EventCallback<AccessExceptionRow> OnRemoveException { get; set; }
     [Parameter] public EventCallback<decimal?> OnSaveFloat { get; set; }
+    [Parameter] public EventCallback OnUnlockPin { get; set; }
     [Parameter] public bool Busy { get; set; }
     [Parameter] public string? FloatError { get; set; }
 

@@ -6,6 +6,28 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### Paleta compartida de tarjetas de tarifas
+
+Las cuarenta tarjetas de Reglas de tarifa, Motor de precios, Cupones, Servicios premium, Reservas, Bloqueos manuales, Unidades, Insumos y almacén, Pagos y Cajas de hoy usan los mismos tokens
+en `.page`: `--tariff-card-surface` mezcla el 6 % de marca con la superficie;
+`--tariff-card-border` mantiene un borde discreto y `--tariff-card-icon` el fondo
+del icono. El fondo mantiene una misma línea visual entre estos módulos. No se
+asignan fondos por tipo de KPI; título, icono y contenido identifican el dato.
+Los colores de éxito, aviso o error se reservan para estados reales que necesiten
+comunicación. Las variables del tema conservan la adaptación a claro y oscuro.
+
+Por petición posterior del usuario, solo la tinta de cada icono admite acentos
+contenidos mediante `.tariff-kpi` y `.tariff-icon`: marca, verde, azul y cálido,
+mezclados con el color de lectura para mantener legibilidad. Las superficies del
+icono y la tarjeta siguen uniformes. En Cupones, el icono de seguimiento queda
+neutro cuando no hay riesgo y usa su acento cálido cuando el KPI lo indica.
+
+### Tamaño compartido de acciones · 15 de diciembre de 2026
+
+Por petición del usuario, los botones de Reglas de tarifa son la referencia para todas las vistas del panel. `aurastay.css` define en `.page` los tokens `--action-font-size`, `--action-padding-block`, `--action-padding-inline` y `--action-min-height`: 13 px, 8 px, 22 px y 37.5 px respectivamente con raíz de 16 px. `.btn-sm`, `.btn-lg` y los grupos heredan el mismo tamaño; los botones de icono y las flechas de menú dividido conservan una caja cuadrada de la misma altura. El radio sigue dependiendo de la marca.
+
+Las propiedades de tamaño usan `!important` porque las utilidades del tema y los estilos de CMS antes imponían tamaños distintos. No se alteran colores, estados, permisos ni manejadores. Los días de calendario, chips, pestañas y cierres mantienen su control específico. Las cabeceras con breadcrumb envuelven sus acciones en móvil; `RowActions` también permite varias líneas. El tamaño es mínimo para admitir etiquetas que requieran más de una línea.
+
 ### `Forms/AppDatePicker.razor` y `AppDatePicker.razor.js`
 
 - Calendario compartido de AuraStay con Flatpickr en español, entrada visible de solo lectura y formato de presentación local. `Min` y `Max` se aplican al selector y a `SelectAsync`; `MonthOnly` conserva el selector mensual de Disponibilidad.
@@ -33,8 +55,23 @@ exponencial, texto, vacío y más de dos decimales. Una entrada inválida conser
 lo escrito para corregir y no sustituye el último valor válido del modelo.
 Los límites de negocio corresponden a las validaciones del modelo consumidor.
 
+`InputValueChanged` es un callback opcional con el importe decimal provisional
+o `null` cuando el texto no se puede interpretar. Usa el mismo parser del campo
+y se notifica al escribir, sin aplicar formato ni actualizar `Value` hasta el
+cambio confirmado. Reglas de tarifa lo usa para deshabilitar crear/guardar de
+inmediato si el importe es inválido o está fuera de rango. Los consumidores que
+no lo suscriben conservan el comportamiento de confirmar al salir del campo.
+
 Se usa en el importe de «Registrar pago» de `BookingDetailPanel`. Las pruebas
 `CurrencyInputTests` verifican conversión, rechazo y edición repetida con centavos.
+
+También se usa en «Tarifa por noche» de `RateRuleModal`, conservando MXN y
+la validación de rango del borrador. El símbolo se muestra una sola vez dentro
+del campo; el resumen continúa usando el mismo importe decimal con centavos.
+
+`AddonModal` lo usa con rango 0–1,000,000: a diferencia de la tarifa por noche,
+el cero es válido porque representa un servicio de cortesía. Usa el callback
+provisional para bloquear entradas inválidas sin cambiar el formato al escribir.
 
 `CurrencyInput.razor.js` también impide el signo negativo al teclear, pegar o
 arrastrar texto. Rechaza el pegado completo de un importe negativo, sin quitar

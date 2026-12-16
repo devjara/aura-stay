@@ -351,9 +351,10 @@ propia, no hizo falta migración y no escribe una sola fila. Agrega lo que
 las once anteriores fueron dejando —reservas, noches tarifadas, extras,
 cupones, bloqueos y pagos— y lo cruza.
 
-La ruta principal /hospitality/reporting conserva el enlace del menú.
-/operacion/reportes es el alias solicitado para acceder al mismo reporte.
-La migaja dice «Operación», que es el grupo del menú donde vive.
+Desde el 15 de diciembre de 2026, la ruta principal `/operation/reporting`
+es el destino del menú y del acceso a KPI del dashboard. `/hospitality/reporting`
+y `/operacion/reportes` son alias del mismo reporte. La migaja y la ruta
+principal corresponden al grupo «Operación».
 
 Dos decisiones sostienen toda la pantalla:
 

@@ -6,7 +6,8 @@ Importar ocupación de calendarios externos como bloqueos y exportar un calendar
 
 | Ruta | Página |
 |---|---|
-| `/hospitality/ical-sync` | [src/AuraStay.Web/Features/Hospitality/IcalSync/IcalSync.razor](../../src/AuraStay.Web/Features/Hospitality/IcalSync/IcalSync.razor) |
+| `/operation/ical-sync` | [src/AuraStay.Web/Features/Hospitality/IcalSync/IcalSync.razor](../../src/AuraStay.Web/Features/Hospitality/IcalSync/IcalSync.razor) |
+| `/hospitality/ical-sync` (compatibilidad) | Misma página |
 
 `ViewIcal`. Las operaciones concretas pueden exigir permisos adicionales; el servicio es la referencia.
 

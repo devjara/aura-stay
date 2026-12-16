@@ -1,5 +1,13 @@
 # Services transversales · notas técnicas
 
+## Rutas del menú de Operación · 15 de diciembre de 2026
+
+`MenuDataService` enlaza Pagos, sincronización iCal y KPI y Reportes a
+`/operation/payments`, `/operation/ical-sync` y `/operation/reporting`.
+Los accesos del dashboard y los destinos de nuevos avisos usan esas mismas rutas.
+Las páginas conservan sus alias anteriores y sus políticas de autorización;
+las carpetas de código no determinan el prefijo público de las rutas.
+
 Notas técnicas del código.
 
 En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqués, las advertencias y los detalles de implementación están aquí, ordenados por archivo y por el miembro al que acompañan.

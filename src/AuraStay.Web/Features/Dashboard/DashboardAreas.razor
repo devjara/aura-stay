@@ -199,7 +199,7 @@
             list.Add(new("dashboard-cash-title", "Caja", "ti-cash", cash.ShiftOpen ? "success" : "neutral",
                 !cash.ShiftOpen ? "—" : cash.ExpectedCash is { } expected ? Money.Format(expected, s.Currency) : "Abierta", !cash.ShiftOpen ? "No hay un turno abierto" : cash.ExpectedCash is null ? "lo esperado se ve al cerrar" : "efectivo esperado", [],
                 cash.ShiftOpen ? [new Row("shift", "success", "ti-user", cash.OpenedBy ?? "Sin responsable", [("ti-receipt", cash.ShiftCode)], "Abierta")] : [],
-                cash.ShiftOpen ? 1 : 0, "ti-cash-off", "Caja cerrada", "Ábrelo desde Pagos antes de cobrar en efectivo.", "Consultar caja", "/hospitality/payments"));
+                cash.ShiftOpen ? 1 : 0, "ti-cash-off", "Caja cerrada", "Ábrelo desde Pagos antes de cobrar en efectivo.", "Consultar caja", "/operation/payments"));
 
         return list;
     }

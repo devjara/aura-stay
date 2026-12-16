@@ -1,0 +1,72 @@
+@media screen {
+    .cash-dialog ::deep .modal-dialog { width: calc(100% - 3rem); max-width: 1160px; height: calc(100% - 3.5rem); min-height: 0; margin: 1.75rem auto; }
+    .cash-dialog ::deep .hardware-modal:has(#cash-operation-form) .modal-dialog,
+    .cash-dialog ::deep .hardware-modal:has(#cash-cut-ticket) .modal-dialog { max-width: 760px; }
+    .cash-dialog ::deep .modal-content { max-height: 100%; overflow: hidden; border: 1px solid var(--tariff-card-border); border-radius: .95rem; }
+    .cash-dialog ::deep .modal-header { padding: 1.1rem 1.4rem; border-bottom-color: var(--tariff-card-border); background: var(--tariff-card-surface); }
+    .cash-dialog ::deep .modal-title { font-size: 18px; font-weight: 600; }
+    .cash-dialog ::deep .modal-body { padding: 1.25rem; scrollbar-gutter: stable; }
+    .cash-dialog ::deep .modal-footer { padding: .9rem 1.25rem; gap: .6rem; border-top-color: var(--tariff-card-border); }
+    .cash-dialog ::deep .modal-footer > .btn { margin: 0; }
+    .cash-dialog ::deep :is(.fs-10, .fs-11, .fs-12, .fs-13, .form-label, .form-control, .form-select, .input-group-text, .badge, .table, legend) { font-size: 14px !important; }
+    .cash-dialog ::deep .form-label { font-weight: 500; }
+    .cash-dialog ::deep fieldset { min-width: 0; }
+    .cash-dialog ::deep .table { margin-bottom: 0; }
+    .cash-dialog ::deep .table th, .cash-dialog ::deep .table td { padding: .65rem .75rem; font-size: 14px; }
+    .cash-dialog ::deep h6 { font-size: 16px; font-weight: 600; }
+    .cash-dialog ::deep .cash-operation-intro { display: flex; align-items: start; gap: .85rem; padding: 1rem; border: 1px solid var(--tariff-card-border); border-radius: .75rem; background: var(--tariff-card-surface); margin-bottom: 1rem; }
+    .cash-dialog ::deep .cash-operation-icon, .cash-dialog ::deep .cash-result-icon { display: grid; place-items: center; flex-shrink: 0; width: 2.2rem; height: 2.2rem; border-radius: .6rem; background: var(--tariff-card-icon); color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); font-size: 20px; }
+    .cash-dialog ::deep .cash-operation-section, .cash-dialog ::deep .cash-handover-section { padding: 1rem; border: 1px solid var(--tariff-card-border); border-radius: .75rem; min-width: 0; }
+    .cash-dialog ::deep .cash-operation-section h2, .cash-dialog ::deep .cash-handover-section h3 { font-size: 16px; font-weight: 600; margin: 0 0 1rem; }
+    .cash-dialog ::deep #cash-operation-amount { font-size: 22px !important; font-variant-numeric: tabular-nums; }
+    .cash-dialog ::deep .cash-tab-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; padding: 0; background: none; border: 0; }
+    .cash-dialog ::deep .cash-tab-summary > div { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); gap: .25rem .75rem; padding: 1rem; border: 1px solid var(--tariff-card-border); border-radius: .75rem; background: var(--tariff-card-surface); }
+    .cash-dialog ::deep .cash-tab-summary > div > i { grid-row: span 2; align-self: center; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: .6rem; background: var(--tariff-card-icon); color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); font-size: 20px; }
+    .cash-dialog ::deep .cash-tab-summary span { font-size: 14px; color: var(--text-muted); }
+    .cash-dialog ::deep .cash-tab-summary strong { font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+    .cash-dialog ::deep .cash-tab-summary > div:first-child strong { font-size: 26px; font-variant-numeric: tabular-nums; }
+    .cash-dialog ::deep .cash-count-section { padding: 1rem; border-color: var(--tariff-card-border); border-radius: .75rem; }
+    .cash-dialog ::deep .cash-denominations td:last-child { min-width: 110px; }
+    .cash-dialog ::deep .cash-count-input { width: 90px; min-height: 37.5px; }
+    .cash-dialog ::deep .cash-denomination-icon { background: var(--tariff-card-icon) !important; color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)) !important; }
+    .cash-dialog ::deep .cash-section-subtotal { padding-top: .85rem; margin-top: .5rem; border-color: var(--tariff-card-border); font-size: 14px; }
+    .cash-dialog ::deep .cash-section-subtotal strong { font-size: 20px; }
+    .cash-dialog ::deep .cash-bank-input { width: min(220px, 100%); min-height: 37.5px; }
+    .cash-dialog ::deep .cash-handover-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+    .cash-dialog ::deep .cash-responsibility-form { max-width: none; }
+    .cash-dialog ::deep .cash-result-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; }
+    .cash-dialog ::deep .cash-result-card { min-width: 0; position: relative; padding: 1rem; border: 1px solid var(--tariff-card-border); border-radius: .75rem; background: var(--tariff-card-surface); }
+    .cash-dialog ::deep .cash-result-icon { margin-bottom: .75rem; }
+    .cash-dialog ::deep .cash-result-card > span:not(.cash-result-icon) { display: block; font-size: 14px; color: var(--text-muted); margin-bottom: .4rem; }
+    .cash-dialog ::deep .cash-result-card > strong { display: block; font-size: 26px; line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .cash-dialog ::deep .cash-result-card[data-tone="success"] .cash-result-icon { color: color-mix(in srgb, rgb(var(--success-rgb)) 35%, var(--default-text-color)); }
+    .cash-dialog ::deep .cash-result-card[data-tone="danger"] .cash-result-icon { color: color-mix(in srgb, rgb(var(--danger-rgb)) 35%, var(--default-text-color)); }
+    .cash-dialog ::deep .cash-result-card[data-tone="warning"] .cash-result-icon { color: color-mix(in srgb, rgb(var(--warning-rgb)) 35%, var(--default-text-color)); }
+    .cash-dialog ::deep .cash-audit-header > div > div { border: 1px solid var(--tariff-card-border); border-radius: .75rem !important; background: color-mix(in srgb, #bfa777 7%, var(--custom-white)) !important; }
+    .cash-dialog ::deep .cash-audit-header strong { font-size: 18px; }
+    .cash-dialog ::deep .cash-audit-header small { font-size: 14px; color: var(--text-muted); }
+    .cash-dialog ::deep .cash-detail :is(.bg-light, .bg-primary-transparent) { background: var(--tariff-card-surface) !important; color: var(--default-text-color); }
+    .cash-dialog ::deep .cash-count-summary { background: var(--tariff-card-surface); border-color: var(--tariff-card-border); }
+    .cash-dialog ::deep .cash-count-summary > div { font-size: 14px; }
+    .cash-dialog ::deep .cash-count-summary .cash-count-total { font-size: 20px; }
+    .cash-dialog ::deep .cash-tab-panels { min-height: 0; }
+    .cash-dialog ::deep .cash-explanation { border-color: var(--tariff-card-border) !important; background: var(--tariff-card-surface); }
+    .cash-dialog ::deep .cash-ticket-preview { overflow-x: auto; }
+}
+@media screen and (max-width: 767.98px) {
+    .cash-dialog ::deep .modal-dialog { width: calc(100% - 1rem); height: calc(100% - 1.5rem); margin: .75rem auto; }
+    .cash-dialog ::deep :is(.modal-header, .modal-body, .modal-footer) { padding: 1rem; }
+    .cash-dialog ::deep .cash-handover-grid { grid-template-columns: minmax(0, 1fr); }
+    .cash-dialog ::deep .cash-result-grid { grid-template-columns: minmax(0, 1fr); }
+    .cash-dialog ::deep .cash-result-card { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); column-gap: .75rem; }
+    .cash-dialog ::deep .cash-result-icon { grid-row: span 2; margin-bottom: 0; align-self: center; }
+    .cash-dialog ::deep .cash-result-card > strong { font-size: 22px; }
+    .cash-dialog ::deep .cash-tab-summary { grid-template-columns: minmax(0, 1fr); }
+    .cash-dialog ::deep .modal-footer > .btn { flex: 1 1 auto; padding-inline: .7rem !important; }
+    .cash-dialog ::deep .modal-footer > .btn[type="submit"] { flex-basis: 100%; }
+    .cash-dialog ::deep .cash-denominations td:last-child { min-width: 100px; }
+    .cash-dialog ::deep #cash-count-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+    .cash-dialog ::deep #cash-audit-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+    .cash-dialog ::deep :is(#cash-count-tabs, #cash-audit-tabs) .app-tabs__tab { min-width: 0; white-space: normal; padding: .6rem .3rem; overflow-wrap: anywhere; }
+    .cash-dialog ::deep :is(#cash-count-tabs, #cash-audit-tabs) .app-tabs__icon { display: none; }
+}

@@ -7,7 +7,7 @@
 @inject IJSRuntime Js
 
 <input @attributes="AdditionalAttributes" type="text" inputmode="decimal" autocomplete="off" maxlength="48"
-       class="@CssClass" @bind="CurrentValueAsString" @ref="_element" />
+       class="@CssClass" @bind="CurrentValueAsString" @oninput="NotifyInputAsync" @ref="_element" />
 
 @code {
     private ElementReference _element;
@@ -42,7 +42,14 @@
     }
 
     [Parameter] public string Currency { get; set; } = "MXN";
+    [Parameter] public EventCallback<decimal?> InputValueChanged { get; set; }
     private CultureInfo CurrencyCulture => CurrencyFormatting.Culture(Currency);
+
+    private Task NotifyInputAsync(ChangeEventArgs args)
+    {
+        decimal? amount = TryParseValueFromString(args.Value?.ToString(), out var value, out _) ? value : null;
+        return InputValueChanged.InvokeAsync(amount);
+    }
 
     protected override string FormatValueAsString(decimal value) => value.ToString("C2", CurrencyCulture);
 

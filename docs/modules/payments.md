@@ -6,7 +6,8 @@ Registrar movimientos del folio, reembolsar con motivo y operar turnos, salidas 
 
 | Ruta | Página |
 |---|---|
-| `/hospitality/payments` | [src/AuraStay.Web/Features/Hospitality/Payments/Payments.razor](../../src/AuraStay.Web/Features/Hospitality/Payments/Payments.razor) |
+| `/operation/payments` | [src/AuraStay.Web/Features/Hospitality/Payments/Payments.razor](../../src/AuraStay.Web/Features/Hospitality/Payments/Payments.razor) |
+| `/hospitality/payments` (compatibilidad) | Misma página |
 | `/operacion/pagos` | [src/AuraStay.Web/Features/Hospitality/Payments/Payments.razor](../../src/AuraStay.Web/Features/Hospitality/Payments/Payments.razor) |
 
 `ViewPayments`. Las operaciones concretas pueden exigir permisos adicionales; el servicio es la referencia.

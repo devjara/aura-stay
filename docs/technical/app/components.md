@@ -1,5 +1,9 @@
 # Components y layout · notas técnicas
 
+## `UserSessionMenu.razor` · 15 de diciembre de 2026
+
+`MainHeader` sustituye el menú de cuenta de la plantilla por este componente. Lee nombre y correo de la sesión existente, presenta iniciales y ofrece «Mi actividad» y «Cerrar sesión». Este último abre la ruta existente `/logout`, con su confirmación y envío protegido; no se crea un endpoint nuevo. El menú conserva el desplegable Bootstrap y se adapta al ancho del móvil. No añade servicios ni modifica las claims.
+
 Notas técnicas del código.
 
 En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqués, las advertencias y los detalles de implementación están aquí, ordenados por archivo y por el miembro al que acompañan.

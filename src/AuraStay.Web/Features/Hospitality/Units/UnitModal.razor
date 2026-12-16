@@ -5,25 +5,23 @@
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
 
-    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+    <div class="modal fade un-appearance @_overlay.ModalClass" style="display: block;" tabindex="-1"
          aria-modal="true" role="dialog" aria-label="@Title">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
             <div class="modal-content">
 
                 <div class="modal-header">
-                    <h6 class="modal-title">
-                        <i class="@TitleIcon me-1 text-muted"></i>@Title
-                    </h6>
+                    <div class="un-heading"><span class="un-heading-icon" aria-hidden="true"><i class="@TitleIcon"></i></span><div><h2 class="modal-title">@Title</h2><p>Datos, imágenes y comodidades de tu alojamiento.</p></div></div>
                     <button type="button" class="btn-close" aria-label="Cerrar"
-                            @onclick="OnClose"></button>
+                            disabled="@(_saving || _addingAmenity)" @onclick="OnClose"></button>
                 </div>
 
-                <EditForm Model="_draft" OnValidSubmit="SubmitAsync">
+                <EditForm Model="_draft" OnValidSubmit="SubmitAsync" FormName="unit-editor" class="frontend-modal-form">
                     <DataAnnotationsValidator />
 
-                    <AppTabs TValue="UnitTab" Id="unit-tabs" Label="Datos de la unidad" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" Disabled="_saving" />
+                    <div class="un-tabs"><AppTabs TValue="UnitTab" Id="unit-tabs" Label="Datos de la unidad" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" Disabled="@(_saving || _addingAmenity)" /></div>
 
-                    <div id="unit-panel" class="modal-body" role="tabpanel" aria-labelledby="@($"unit-tabs-tab-{Array.IndexOf(Tabs, _tab)}")">
+                    <div id="unit-panel" class="modal-body" inert="@(_saving || _addingAmenity ? string.Empty : null)" aria-busy="@(_saving || _addingAmenity ? "true" : "false")" role="tabpanel" aria-labelledby="@($"unit-tabs-tab-{Array.IndexOf(Tabs, _tab)}")">
 
                         @if (_error is { } error)
                         {
@@ -34,9 +32,8 @@
 
                         @if (_tab == UnitTab.General)
                         {
-                            <div class="row g-3">
-
-                                <div class="col-md-7">
+                            <div class="un-general-layout">
+<section class="un-section un-identity"><div class="un-section-heading"><span class="un-section-icon" aria-hidden="true"><i class="ti ti-home-edit"></i></span><div><h3>Ficha de la unidad</h3><p>Identifica el alojamiento y describe lo que ofrece.</p></div></div><div class="un-field-grid"><div class="un-field">
                                     <label class="form-label fs-12" for="un-name">Nombre de la unidad</label>
                                     <TextField id="un-name" class="form-control" MaxChars="150"
                                                Placeholder="Cabaña Marea"
@@ -45,9 +42,7 @@
                                                ValueChanged="OnNameChanged"
                                                ValueExpression="() => _draft.Name" />
                                     <ValidationMessage For="() => _draft.Name" class="text-danger fs-11" />
-                                </div>
-
-                                <div class="col-md-5">
+                                </div><div class="un-field">
                                     <label class="form-label fs-12" for="un-slug">Identificador web</label>
                                     <div class="input-group">
                                         <span class="input-group-text fs-12 text-muted">/</span>
@@ -73,9 +68,7 @@
                                             Se genera del nombre. Es la dirección en la web pública.
                                         </span>
                                     }
-                                </div>
-
-                                <div class="col-md-4">
+                                </div></div><div class="un-field">
                                     <label class="form-label fs-12" for="un-category">Categoría</label>
                                     <select id="un-category" class="form-select"
                                             value="@_draft.CategoryId"
@@ -89,9 +82,30 @@
                                             <option value="@category.Id" @key="category.Id">@category.Name</option>
                                         }
                                     </select>
-                                </div>
-
-                                <div class="col-md-4">
+                                </div><div class="un-field">
+                                    <label class="form-label fs-12" for="un-description">Descripción corta</label>
+                                    <TextAreaField id="un-description" class="form-control" MaxChars="1500"
+                                                   Rows="3"
+                                                   Placeholder="Cabaña de madera a pie de playa, con terraza privada y hamaca."
+                                                   AriaLabel="Descripción corta de la unidad"
+                                                   Value="@_draft.Description"
+                                                   ValueChanged="OnDescriptionChanged"
+                                                   ValueExpression="() => _draft.Description" />
+                                    <span class="text-muted fs-11">
+                                        Dos o tres líneas. Es lo que se lee en la ficha pública.
+                                    </span>
+                                </div></section><section class="un-section un-sale"><div class="un-section-heading"><span class="un-section-icon" aria-hidden="true"><i class="ti ti-bed"></i></span><div><h3>Tarifa y capacidad</h3><p>Define su disponibilidad y el máximo de huéspedes.</p></div></div><div class="un-field">
+                                    <label class="form-label fs-12" for="un-status">Estado</label>
+                                    <select id="un-status" class="form-select"
+                                            value="@_draft.Status"
+                                            @onchange="OnStatusChanged">
+                                        @foreach (var status in Statuses)
+                                        {
+                                            <option value="@status" @key="status">@status.Label()</option>
+                                        }
+                                    </select>
+                                    <span class="text-muted fs-11">@_draft.Status.Caption()</span>
+                                </div><div class="un-field-grid"><div class="un-field">
                                     <label class="form-label fs-12" for="un-price">Tarifa base / noche</label>
                                     <div class="input-group">
                                         <span class="input-group-text">$</span>
@@ -103,11 +117,9 @@
                                                @onchange="OnPriceChanged" />
                                     </div>
                                     <span class="text-muted fs-11">
-                                        La pisa cualquier regla de tarifa que aplique.
+                                        Se usa cuando no aplica otra regla de tarifa.
                                     </span>
-                                </div>
-
-                                <div class="col-md-4">
+                                </div><div class="un-field">
                                     <label class="form-label fs-12" for="un-area">Área</label>
                                     <div class="input-group">
                                         <input type="number" id="un-area" class="form-control"
@@ -120,9 +132,7 @@
                                         <span class="input-group-text">m²</span>
                                     </div>
                                     <span class="text-muted fs-11">Opcional.</span>
-                                </div>
-
-                                <div class="col-md-4">
+                                </div><div class="un-field">
                                     <label class="form-label fs-12" for="un-adults">Máx. adultos</label>
                                     <input type="number" id="un-adults" class="form-control"
                                            min="1" max="30" step="1"
@@ -130,9 +140,7 @@
                                            @key="@($"un-adults-{_numberGeneration}")"
                                            value="@_draft.MaxAdults"
                                            @onchange="OnAdultsChanged" />
-                                </div>
-
-                                <div class="col-md-4">
+                                </div><div class="un-field">
                                     <label class="form-label fs-12" for="un-children">Máx. niños</label>
                                     <input type="number" id="un-children" class="form-control"
                                            min="0" max="20" step="1"
@@ -141,165 +149,69 @@
                                            value="@_draft.MaxChildren"
                                            @onchange="OnChildrenChanged" />
                                     <span class="text-muted fs-11">Sofá cama, cuna.</span>
-                                </div>
-
-                                <div class="col-md-4">
-                                    <label class="form-label fs-12" for="un-status">Estado</label>
-                                    <select id="un-status" class="form-select"
-                                            value="@_draft.Status"
-                                            @onchange="OnStatusChanged">
-                                        @foreach (var status in Statuses)
-                                        {
-                                            <option value="@status" @key="status">@status.Label()</option>
-                                        }
-                                    </select>
-                                    <span class="text-muted fs-11">@_draft.Status.Caption()</span>
-                                </div>
-
-                                <div class="col-12">
+                                </div></div><div class="un-capacity-note"><div class="un-field">
                                     <span class="text-muted fs-11">
-                                        <i class="ti ti-users-group me-1"></i>
+                                        <i class="ti ti-users me-1"></i>
                                         Caben <strong>@(_draft.MaxAdults + _draft.MaxChildren) huéspedes</strong>
                                         en total. Es el tope de venta, no la ocupación de una reserva.
                                     </span>
-                                </div>
-
-                                <div class="col-12">
-                                    <label class="form-label fs-12" for="un-description">Descripción corta</label>
-                                    <TextAreaField id="un-description" class="form-control" MaxChars="1500"
-                                                   Rows="3"
-                                                   Placeholder="Cabaña de madera a pie de playa, con terraza privada y hamaca."
-                                                   AriaLabel="Descripción corta de la unidad"
-                                                   Value="@_draft.Description"
-                                                   ValueChanged="OnDescriptionChanged"
-                                                   ValueExpression="() => _draft.Description" />
-                                    <span class="text-muted fs-11">
-                                        Dos o tres líneas. Es lo que se lee en la ficha pública.
-                                    </span>
-                                </div>
+                                </div></div></section>
                             </div>
                         }
 
                         @if (_tab == UnitTab.Gallery)
                         {
-                            <div class="border border-dashed rounded p-3 mb-3">
-                                <div class="d-flex align-items-center gap-2 mb-2">
-                                    <i class="ti ti-photo-plus fs-5 text-muted"></i>
-                                    <span class="fw-semibold fs-12">Añadir una foto</span>
+                            <section class="un-section un-photo-add">
+                                <div class="un-section-heading"><span class="un-section-icon" aria-hidden="true"><i class="ti ti-photo-plus"></i></span><div><h3>Galería de la unidad</h3><p>Añade imágenes y elige la portada de tu alojamiento.</p></div></div>
+                                <label class="form-label" for="un-photo-url">Dirección de la foto</label>
+                                <div class="un-input-action">
+                                    <TextField id="un-photo-url" class="form-control" MaxChars="500" Placeholder="https://… o /assets/img/unidades/marea-01.webp" AriaLabel="Dirección de la foto" Value="@_newPhotoUrl" ValueChanged="v => _newPhotoUrl = v" ValueExpression="() => _newPhotoUrl" />
+                                    <button type="button" class="btn btn-primary" disabled="@(string.IsNullOrWhiteSpace(_newPhotoUrl))" @onclick="AddPhoto"><i class="ti ti-plus me-1" aria-hidden="true"></i>Añadir</button>
                                 </div>
-
-                                <div class="input-group">
-                                    <TextField class="form-control" MaxChars="500"
-                                               Placeholder="https://… o /assets/img/unidades/marea-01.webp"
-                                               AriaLabel="Dirección de la foto"
-                                               Value="@_newPhotoUrl"
-                                               ValueChanged="v => _newPhotoUrl = v"
-                                               ValueExpression="() => _newPhotoUrl" />
-                                    <button type="button" class="btn btn-primary"
-                                            disabled="@(string.IsNullOrWhiteSpace(_newPhotoUrl))"
-                                            @onclick="AddPhoto">
-                                        <i class="ti ti-plus me-1"></i>Añadir
-                                    </button>
-                                </div>
-
-                                <span class="d-block text-muted fs-11 mt-2">
-                                    <i class="ti ti-info-circle me-1"></i>
-                                    La subida de archivos con compresión a WebP llega con el módulo
-                                    CMS. Por ahora se referencian imágenes ya publicadas.
-                                </span>
-                            </div>
-
+                                <p class="un-help mb-0">Usa la dirección de una imagen ya publicada. La primera foto se asigna como portada.</p>
+                            </section>
                             @if (_draft.Photos.Count == 0)
                             {
-                                <div class="text-center py-4">
-                                    <span class="avatar avatar-lg bg-light avatar-rounded mb-2">
-                                        <i class="ti ti-photo-off fs-4 text-muted"></i>
-                                    </span>
-                                    <p class="text-muted fs-12 mb-0">
-                                        Sin fotos. Una unidad activa sin portada no se publica bien en la web.
-                                    </p>
-                                </div>
+                                <div class="un-empty"><span class="un-empty-icon" aria-hidden="true"><i class="ti ti-photo-off"></i></span><h3>Tu galería empieza aquí</h3><p>Agrega una foto para presentar la unidad y elegir su portada.</p></div>
                             }
                             else
                             {
-                                <div class="row g-2">
+                                <div class="un-photo-grid">
                                     @for (var index = 0; index < _draft.Photos.Count; index++)
                                     {
                                         var position = index;
                                         var photo = _draft.Photos[position];
-
-                                        <div class="col-md-6" @key="photo.Key">
-                                            <div class="border rounded p-2 h-100 @(photo.IsCover ? "border-primary" : "")">
-                                                <div class="d-flex gap-2">
-                                                    <img src="@photo.Url" alt="@(photo.AltText ?? "")"
-                                                         class="rounded flex-shrink-0"
-                                                         style="width: 72px; height: 54px; object-fit: cover;" />
-
-                                                    <div class="flex-fill min-w-0">
-                                                        <div class="d-flex align-items-center justify-content-between gap-1 mb-1">
-                                                            @if (photo.IsCover)
-                                                            {
-                                                                <span class="badge bg-primary-transparent fs-10">
-                                                                    <i class="ti ti-star-filled me-1"></i>Portada
-                                                                </span>
-                                                            }
-                                                            else
-                                                            {
-                                                                <button type="button"
-                                                                        class="btn btn-sm btn-light fs-10 py-0 px-1"
-                                                                        title="Marcar como portada"
-                                                                        @onclick="() => SetCover(position)">
-                                                                    <i class="ti ti-star me-1"></i>Portada
-                                                                </button>
-                                                            }
-
-                                                            <div class="btn-list d-inline-flex">
-                                                                <button type="button"
-                                                                        class="btn btn-sm btn-icon btn-light py-0"
-                                                                        title="Mover antes"
-                                                                        disabled="@(position == 0)"
-                                                                        @onclick="() => Move(position, -1)">
-                                                                    <i class="ti ti-arrow-left fs-12"></i>
-                                                                </button>
-                                                                <button type="button"
-                                                                        class="btn btn-sm btn-icon btn-light py-0"
-                                                                        title="Mover después"
-                                                                        disabled="@(position == _draft.Photos.Count - 1)"
-                                                                        @onclick="() => Move(position, 1)">
-                                                                    <i class="ti ti-arrow-right fs-12"></i>
-                                                                </button>
-                                                                <button type="button"
-                                                                        class="btn btn-sm btn-icon btn-light py-0 text-danger"
-                                                                        title="Quitar la foto"
-                                                                        @onclick="() => RemovePhoto(position)">
-                                                                    <i class="ti ti-trash fs-12"></i>
-                                                                </button>
-                                                            </div>
-                                                        </div>
-
-                                                        <TextField class="form-control form-control-sm" MaxChars="150"
-                                                                   Placeholder="Texto alternativo"
-                                                                   AriaLabel="@($"Texto alternativo de la foto {position + 1}")"
-                                                                   Value="@photo.AltText"
-                                                                   ValueChanged="v => photo.AltText = v"
-                                                                   ValueExpression="() => photo.AltText" />
+                                        <article class="un-photo @(photo.IsCover ? "is-cover" : "")" @key="photo.Key">
+                                            <img src="@photo.Url" alt="@(photo.AltText ?? "")" class="un-photo-image" />
+                                            <div class="un-photo-body">
+                                                <div class="un-photo-actions">
+                                                    @if (photo.IsCover)
+                                                    {
+                                                        <span class="un-cover-badge"><i class="ti ti-star-filled" aria-hidden="true"></i>Portada</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <button type="button" class="btn btn-light" title="Marcar como portada" @onclick="() => SetCover(position)"><i class="ti ti-star me-1" aria-hidden="true"></i>Portada</button>
+                                                    }
+                                                    <div class="un-photo-tools">
+                                                        <button type="button" class="btn btn-icon btn-light" title="Mover antes" aria-label="@($"Mover antes la foto {position + 1}")" disabled="@(position == 0)" @onclick="() => Move(position, -1)"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+                                                        <button type="button" class="btn btn-icon btn-light" title="Mover después" aria-label="@($"Mover después la foto {position + 1}")" disabled="@(position == _draft.Photos.Count - 1)" @onclick="() => Move(position, 1)"><i class="ti ti-arrow-right" aria-hidden="true"></i></button>
+                                                        <button type="button" class="btn btn-icon btn-danger-light" title="Quitar la foto" aria-label="@($"Quitar la foto {position + 1}")" @onclick="() => RemovePhoto(position)"><i class="ti ti-trash" aria-hidden="true"></i></button>
                                                     </div>
                                                 </div>
+                                                <label class="form-label" for="@($"un-photo-alt-{photo.Key}")">Descripción de la imagen</label>
+                                                <TextField id="@($"un-photo-alt-{photo.Key}")" class="form-control" MaxChars="150" Placeholder="Texto alternativo" AriaLabel="@($"Texto alternativo de la foto {position + 1}")" Value="@photo.AltText" ValueChanged="v => photo.AltText = v" ValueExpression="() => photo.AltText" />
                                             </div>
-                                        </div>
+                                        </article>
                                     }
                                 </div>
-
-                                <span class="d-block text-muted fs-11 mt-2">
-                                    <i class="ti ti-info-circle me-1"></i>
-                                    El texto alternativo es lo que leen los buscadores y lo que se
-                                    enseña si la imagen no carga.
-                                </span>
+                                <p class="un-help"><i class="ti ti-info-circle me-1" aria-hidden="true"></i>Describe lo que se ve en cada foto. Este texto ayuda a quienes usan lectores de pantalla y se muestra si la imagen no carga.</p>
                             }
                         }
 
                         @if (_tab == UnitTab.Amenities)
                         {
+                            <section class="un-section"><div class="un-section-heading"><span class="un-section-icon" aria-hidden="true"><i class="ti ti-sparkles"></i></span><div><h3>Comodidades y servicios</h3><p>Marca las amenidades disponibles en esta unidad.</p></div></div>
                             @if (AmenityCatalog.Count == 0)
                             {
                                 <div class="text-center py-4">
@@ -313,14 +225,14 @@
                             }
                             else
                             {
-                                <div class="d-flex flex-wrap gap-2 mb-3">
+                                <div class="un-amenity-grid">
                                     @foreach (var amenity in AmenityCatalog)
                                     {
                                         var selected = _draft.AmenityIds.Contains(amenity.Id);
 
                                         <button type="button" @key="amenity.Id"
-                                                class="btn btn-sm @(selected ? "btn-primary" : "btn-light")"
-                                                aria-pressed="@selected"
+                                                class="un-amenity-option @(selected ? "is-selected" : "")"
+                                                aria-pressed="@(selected ? "true" : "false")"
                                                 @onclick="() => ToggleAmenity(amenity.Id)">
                                             <i class="@amenity.Icon me-1"></i>@amenity.Name
                                             @if (selected)
@@ -332,11 +244,12 @@
                                 </div>
                             }
 
-                            <div class="border-top pt-3">
+                            </section>
+                            <section class="un-section un-amenity-add">
                                 <label class="form-label fs-12" for="un-new-amenity">
                                     Añadir una amenidad al catálogo
                                 </label>
-                                <div class="input-group">
+                                <div class="un-input-action">
                                     <TextField id="un-new-amenity" class="form-control" MaxChars="80"
                                                Placeholder="Tina exterior"
                                                AriaLabel="Nombre de la nueva amenidad"
@@ -368,16 +281,16 @@
                                 {
                                     <span class="d-block text-danger fs-11 mt-1">@amenityError</span>
                                 }
-                            </div>
+                            </section>
                         }
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-light border" @onclick="OnClose">
+                        <button type="button" class="btn btn-light" disabled="@(_saving || _addingAmenity)" @onclick="OnClose">
                             Cancelar
                         </button>
                         <button type="submit" class="btn btn-primary d-inline-flex align-items-center"
-                                disabled="@_saving">
+                                disabled="@(_saving || _addingAmenity)">
                             @if (_saving)
                             {
                                 <span class="spinner-border spinner-border-sm me-1" role="status"></span>

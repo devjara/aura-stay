@@ -6,6 +6,42 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### `AddonModal.razor` y CSS aislado · revisión del 15 de diciembre de 2026
+
+Modal de hasta 1040 px con tres secciones: información del servicio, precio y
+cobro, y disponibilidad. La vista previa lateral muestra nombre, descripción,
+estado, precio exacto y el ejemplo existente de tres noches y dos huéspedes.
+En pantallas estrechas pasa debajo; el cuerpo se desplaza y las acciones siguen
+visibles. Fondos pastel compartidos con Tarifas y texto de lectura de 14 px,
+nombre de 18 px y precio de 28 px. El aviso de nombre parecido y el de duplicado
+se conservan, con nombres y descripciones accesibles en el diálogo.
+
+Precio mediante `CurrencyInput`, sin prefijo de moneda duplicado. `0` es válido
+y se explica como cortesía. Vacío, texto, más de dos decimales y exceso de
+1,000,000 bloquean crear/guardar de inmediato; las entradas inválidas se
+conservan para corregir en lugar de recortarse o redondearse silenciosamente.
+`CanSubmit` considera el valor provisional, los mensajes del `EditContext`,
+las anotaciones del modelo, el tipo de cobro válido y el guardado en curso.
+También protege `SubmitAsync`. Nombre hasta 150 y descripción hasta 500
+caracteres, de acuerdo con los límites de los campos.
+
+El resumen usa `Simulation` y `AddonPricingText.TotalFor` existentes. Se mantienen
+los tres multiplicadores, el estado de cortesía, el aviso de duplicado y el
+contrato de guardado. Cabecera, cancelar y campos quedan deshabilitados mientras
+se guarda. El foco visible usa el mismo contorno de los otros modales.
+
+### `AddonKpiRow.razor` y CSS aislado · 15 de diciembre de 2026
+
+Los cuatro indicadores comparten fondo pastel sólido, borde y superficie de icono
+con Reglas de tarifa, Motor y Cupones mediante los tokens `--tariff-card-*`.
+La tinta del icono recibe el mismo acento contenido de `.tariff-icon`; no se
+añaden colores al fondo por indicador. Títulos y descripciones de 14 px, cifras
+destacadas y pie separado por una línea. Rejilla de cuatro/dos/una columna.
+
+El nombre del servicio más vendido usa 18 px y permite varias líneas en lugar de
+truncarse. El caso sin ventas conserva el estado vacío original y su icono
+neutro. No cambian cálculos, textos de resultados, precios ni contratación.
+
 ### `Addons.razor`: duración de avisos
 
 La propiedad `_banner` programa el cierre con `Debouncer` a los 7 segundos,
@@ -146,22 +182,10 @@ En `private void OnNameChanged(string? name) => _draft.Name = name ?? "";`:
 
 Los campos ya entregan el texto saneado; aquí solo se guarda.
 
-En `if (decimal.TryParse(e.Value?.ToString(), out var price))`:
-
-Se recorta en vez de rechazarse: un precio negativo tecleado por
-error no debe dejar el campo en un estado que el servicio luego
-niegue sin que se vea por qué.
-
-En `_numberGeneration++;`:
-
-Fuera del `if` a propósito: vaciar el campo no cambia el modelo, y
-sin repintar la caja se queda en blanco enseñando un precio que el
-borrador no tiene. Es el mismo caso que un recorte que da el valor
-que ya había.
-
-En `private int _numberGeneration;`:
-
-`min="0"` no impide teclear un negativo —solo marca el campo como inválido, y aquí nadie consulta la validación nativa—. El recorte de arriba lo arregla en el modelo; esto es lo que lo hace visible cuando el valor recortado coincide con el que ya había.
+El antiguo `OnPriceChanged` y `_numberGeneration` se sustituyen por
+`CurrencyInput` y la validación preventiva descrita al principio. No se recortan
+importes negativos a cero ni se redondea una entrada con más de dos decimales:
+debe corregirse antes de poder crear una cortesía o guardar un precio.
 
 En `private string? SimilarName`:
 

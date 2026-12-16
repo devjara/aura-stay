@@ -1,0 +1,65 @@
+.un-appearance .modal-dialog { max-width: 1040px; width: calc(100% - 2rem); }
+.un-appearance .modal-content { border-radius: .85rem; overflow: hidden; box-shadow: 0 1rem 3rem rgba(0, 0, 0, .14); }
+.un-appearance .modal-header { padding: 1.1rem 1.25rem; border-color: var(--default-border); box-shadow: inset 0 3px 0 rgb(var(--primary-rgb)); }
+.un-heading { display: flex; align-items: center; gap: .85rem; min-width: 0; }
+.un-heading-icon, .un-section-icon { display: flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: .65rem; color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); background: var(--tariff-card-icon); }
+.un-heading-icon { width: 2.6rem; height: 2.6rem; font-size: 1.3rem; }
+.un-heading h2 { font-size: 18px; font-weight: 600; margin: 0 0 .3rem; }
+.un-heading p, .un-section-heading p { font-size: 14px; line-height: 1.5; color: var(--text-muted); margin: 0; }
+.un-tabs { flex-shrink: 0; padding: .6rem 1.25rem 0; min-width: 0; }
+.un-tabs ::deep .app-tabs { margin-bottom: 0; }
+.un-tabs ::deep .app-tabs__tab { font-size: 14px; }
+.un-appearance .modal-body { padding: 1.25rem; }
+.un-general-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.un-section { padding: 1rem; border: 1px solid var(--default-border); border-radius: .75rem; background: var(--custom-white); min-width: 0; }
+.un-section-heading { display: flex; align-items: flex-start; gap: .7rem; margin-bottom: 1rem; }
+.un-section-icon { width: 2rem; height: 2rem; font-size: 1.1rem; }
+.un-section-heading h3 { font-size: 15px; font-weight: 600; margin: 0 0 .3rem; }
+.un-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.un-field { min-width: 0; }
+.un-section > .un-field { margin-bottom: 1rem; }
+.un-section > .un-field:last-child { margin-bottom: 0; }
+.un-capacity-note { border: 1px solid var(--tariff-card-border); background: var(--tariff-card-surface); border-radius: .6rem; padding: .85rem; }
+.un-appearance .fs-10, .un-appearance .fs-11, .un-appearance .fs-12, .un-appearance .form-label { font-size: 14px !important; line-height: 1.5; }
+.un-appearance ::deep .form-control, .un-appearance .form-select { font-size: 14px; min-height: 40px; }
+.un-appearance ::deep .validation-message { font-size: 14px; line-height: 1.5; }
+.un-help { font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-top: .65rem; }
+.un-input-action { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; align-items: start; }
+.un-empty { padding: 2rem 1rem; text-align: center; }
+.un-empty-icon { display: inline-flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; border-radius: .85rem; background: var(--tariff-card-icon); color: var(--text-muted); font-size: 1.5rem; margin-bottom: 1rem; }
+.un-empty h3 { font-size: 18px; margin-bottom: .5rem; }
+.un-empty p { font-size: 14px; color: var(--text-muted); margin: 0; }
+.un-photo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.un-photo { border: 1px solid var(--default-border); border-radius: .75rem; background: var(--custom-white); min-width: 0; overflow: hidden; }
+.un-photo.is-cover { border-color: color-mix(in srgb, var(--primary-color) 55%, var(--default-border)); }
+.un-photo-image { width: 100%; height: 180px; object-fit: cover; background: var(--tariff-card-icon); }
+.un-photo-body { padding: 1rem; }
+.un-photo-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem; margin-bottom: 1rem; }
+.un-photo-tools { display: flex; gap: .4rem; }
+.un-cover-badge { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .7rem; border-radius: .5rem; background: var(--tariff-card-surface); color: var(--default-text-color); font-size: 14px; }
+.un-amenity-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.un-amenity-option { display: flex; align-items: center; gap: .5rem; min-height: 37.5px; padding: .6rem .75rem; border: 1px solid var(--default-border); border-radius: .55rem; background: var(--custom-white); color: var(--default-text-color); font-size: 14px; text-align: start; line-height: 1.5; overflow-wrap: anywhere; }
+.un-amenity-option > i { flex-shrink: 0; color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); }
+.un-amenity-option:hover, .un-amenity-option.is-selected { border-color: color-mix(in srgb, var(--primary-color) 45%, var(--default-border)); background: var(--tariff-card-surface); }
+.un-amenity-option:focus-visible { outline: 2px solid rgb(var(--primary-rgb)); outline-offset: 2px; }
+.un-amenity-add { margin-top: 1rem; background: var(--tariff-card-surface); border-color: var(--tariff-card-border); }
+.un-appearance .modal-footer { padding: 1rem 1.25rem; gap: .5rem; border-color: var(--default-border); }
+.un-appearance .modal-footer > .btn { margin: 0; }
+@media (max-width: 991.98px) { .un-general-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767.98px) { .un-photo-grid { grid-template-columns: minmax(0, 1fr); } .un-amenity-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 575.98px) {
+    .un-appearance .modal-dialog { width: calc(100% - 1rem); margin: .5rem auto; height: calc(100% - 1rem); min-height: 0; }
+    .un-appearance .modal-header, .un-appearance .modal-body, .un-appearance .modal-footer { padding: 1rem; }
+    .un-heading { gap: .6rem; }
+    .un-heading p { display: none; }
+    .un-heading-icon { width: 2.1rem; height: 2.1rem; }
+    .un-tabs { padding: .5rem 1rem 0; }
+    .un-tabs ::deep .app-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; }
+    .un-tabs ::deep .app-tabs__tab { min-width: 0; flex-direction: column; justify-content: center; white-space: normal; gap: .25rem; padding: .5rem .25rem; }
+    .un-tabs ::deep .app-tabs__icon { display: none; }
+    .un-field-grid { grid-template-columns: minmax(0, 1fr); }
+    .un-amenity-grid { grid-template-columns: minmax(0, 1fr); }
+    .un-input-action { grid-template-columns: minmax(0, 1fr); }
+    .un-input-action > .btn { justify-self: end; }
+    .un-section { padding: .85rem; }
+}

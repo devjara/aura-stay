@@ -1,26 +1,12 @@
-<div class="row g-3 mb-3">
+<section class="un-kpis" aria-label="Resumen de unidades">
     @foreach (var card in _cards)
     {
-        <div class="col-xl-3 col-sm-6" @key="card.Title">
-            <div class="card custom-card h-100">
-                <div class="card-body">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="lh-1">
-                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
-                                <i class="@card.Icon fs-5"></i>
-                            </span>
-                        </div>
-                        <div class="flex-fill">
-                            <span class="text-muted fs-12 d-block">@card.Title</span>
-                            <h5 class="fw-semibold mb-0 text-truncate">@card.Value</h5>
-                        </div>
-                    </div>
-                    <span class="text-muted fs-11 d-block mt-2">@card.Caption</span>
-                </div>
-            </div>
-        </div>
+        <article class="un-kpi tariff-kpi" data-tone="@card.AvatarClass" @key="card.Title">
+            <div class="un-kpi-top"><span class="un-kpi-context">@(card.Icon switch { "ti ti-bed" => "Tu inventario", "ti ti-tools" => "Operación", "ti ti-users" => "Alojamiento", _ => "Tarifa base" })</span><span class="un-kpi-icon tariff-icon" aria-hidden="true"><i class="@card.Icon"></i></span></div>
+            <h2>@card.Title</h2><strong class="un-kpi-value">@card.Value</strong><p class="un-kpi-caption">@card.Caption</p>
+        </article>
     }
-</div>
+</section>
 
 @code {
     [Parameter, EditorRequired]
@@ -51,7 +37,7 @@
             new("Capacidad máxima",
                 $"{Kpis.TotalCapacity:N0} huéspedes",
                 "Adultos y menores de las unidades activas",
-                "ti ti-users-group",
+                "ti ti-users",
                 "bg-info"),
 
             Kpis.ActiveCount > 0

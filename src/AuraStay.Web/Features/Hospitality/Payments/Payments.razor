@@ -2,6 +2,7 @@
 @using AuraStay.Web.Features.Configuration.Appearance.Services
 @inject BrandingCache BrandCache
 @inject AuraStay.Web.Common.Persistence.ITenantContext BrandTenant
+@page "/operation/payments"
 @page "/hospitality/payments"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPayments)]
 @page "/operacion/pagos"
@@ -44,7 +45,7 @@
 
             @if (_canRegister)
             {
-            <button type="button" class="btn btn-primary btn-sm" @onclick="() => _showRegister = true">
+            <button type="button" class="btn btn-primary btn-sm" @onclick="OpenRegisterAsync">
                 <i class="ti ti-plus me-1"></i>Registrar pago
             </button>
             }
@@ -94,6 +95,8 @@ else
 
 <RegisterPaymentModal IsOpen="_showRegister"
                       Bookings="_payable"
+                      CanBackdateAlone="_canBackdateAlone"
+                      Approvers="_paymentApprovers"
                       OnClose="() => _showRegister = false"
                       OnSubmit="RegisterAsync" />
 
@@ -113,7 +116,7 @@ else
 else if (_paymentTab == 1)
 {
     <section id="payment-shifts-panel" role="tabpanel" aria-labelledby="payment-shifts-tab">
-        <CashShiftPanel CanEdit="_canEditCash" Busy="_cashBusy" OnOpen="OpenShiftDialogAsync" OnOutflow="OpenOutflowDialog" Snapshot="_cashSnapshot" OnCount="OpenCashCountAsync" OnDetail="@(cut => _cashDetail = cut)" OnTicket="ShowCashTicket" />
+        <CashShiftPanel CanEdit="_canEditCash" Busy="_cashBusy" OnOpen="OpenShiftDialogAsync" OnOutflow="OpenOutflowDialogAsync" Snapshot="_cashSnapshot" OnCount="OpenCashCountAsync" OnDetail="@(cut => _cashDetail = cut)" OnTicket="ShowCashTicket" />
     </section>
 }
 else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
@@ -128,11 +131,11 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
 }
 @if (_cashOperation is { } operation)
 {
-    <CashOperationModal @key="operation" IsOutflow="_cashOutflow" SuggestedAmount="_cashOpeningFloat" Busy="_cashBusy" Error="@_cashError" OnClose="CloseCashOperation" OnSubmit="SaveCashOperationAsync" />
+    <CashOperationModal @key="operation" IsOutflow="_cashOutflow" SuggestedAmount="_cashOpeningFloat" OutflowLimit="_outflowLimit" Approvers="_outflowApprovers" Busy="_cashBusy" Error="@_cashError" OnClose="CloseCashOperation" OnSubmit="SaveCashOperationAsync" />
 }
 @if (_cashDetail is { } detailCut)
 {
-    <CashCutDetailModal Cut="detailCut" OnClose="() => _cashDetail = null" OnTicket="ShowCashTicket" />
+    <CashCutDetailModal Cut="detailCut" CanExplain="@(_canEditCash && detailCut.Shift.OpenedBy.StaffId == _cashStaff.Id)" Busy="_cashBusy" Error="@_explanationError" OnExplain="ExplainCashCutAsync" OnClose="() => { if (!_cashBusy) { _cashDetail = null; _explanationError = null; } }" OnTicket="ShowCashTicket" />
 }
 @if (_cashTicket is { } ticketCut)
 {
@@ -214,6 +217,23 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
     private Guid? _cashOperation, _outflowShiftId;
     private bool _cashOutflow;
     private decimal _cashOpeningFloat;
+    private decimal _outflowLimit;
+    private bool _canBackdateAlone;
+    private IReadOnlyList<CashApprover> _outflowApprovers = [], _paymentApprovers = [];
+    private async Task OpenRegisterAsync()
+    {
+        if (_openingRegister || !_canRegister) return;
+        _openingRegister = true;
+        try
+        {
+            _canBackdateAlone = await Store.CanBackdateAloneAsync();
+            _paymentApprovers = _canBackdateAlone ? [] : await Store.ApproversAsync();
+            _showRegister = true;
+        }
+        catch (InvalidOperationException ex) { _banner = new(ex.Message, "warning", "ri-alert-line"); }
+        finally { _openingRegister = false; }
+    }
+    private bool _openingRegister;
     private async Task OpenShiftDialogAsync()
     {
         if (_cashBusy || !_canEditCash) return;
@@ -226,21 +246,29 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
         catch (InvalidOperationException ex) { _banner = new(ex.Message, "warning", "ri-alert-line"); }
         finally { _cashBusy = false; }
     }
-    private void OpenOutflowDialog()
+    private async Task OpenOutflowDialogAsync()
     {
         if (_cashBusy || !_canEditCash || _cashSnapshot.Active is not { } shift) return;
-        _outflowShiftId = shift.Id;
-        _cashOpeningFloat = 0; _cashOutflow = true; _cashError = null; _cashOperation = Guid.NewGuid();
+        _cashBusy = true;
+        try
+        {
+            _outflowLimit = await CashStore.OutflowLimitAsync();
+            _outflowApprovers = await CashStore.ApproversAsync();
+            _outflowShiftId = shift.Id;
+            _cashOpeningFloat = 0; _cashOutflow = true; _cashError = null; _cashOperation = Guid.NewGuid();
+        }
+        catch (InvalidOperationException ex) { _banner = new(ex.Message, "warning", "ri-alert-line"); }
+        finally { _cashBusy = false; }
     }
     private void CloseCashOperation() { if (!_cashBusy) { _cashOperation = null; _cashError = null; } }
-    private async Task SaveCashOperationAsync((decimal Amount, string Concept) value)
+    private async Task SaveCashOperationAsync((decimal Amount, string Concept, CashApproval? Approval) value)
     {
         if (_cashBusy || _cashOperation is not { } command) return;
         _cashBusy = true; _cashError = null;
         try
         {
             if (_cashOutflow && _outflowShiftId is { } shift)
-                await CashStore.RegisterOutflowAsync(shift, command, value.Concept, value.Amount);
+                await CashStore.RegisterOutflowAsync(shift, command, value.Concept, value.Amount, value.Approval);
             else await CashStore.OpenAsync(command, value.Amount);
             _cashOperation = null;
             _banner = new(_cashOutflow ? "Salida de efectivo registrada." : "Turno de caja abierto.", "success", "ri-checkbox-circle-line");
@@ -256,6 +284,21 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
     private CashCutRow? _cashDetail, _cashTicket;
     private string? _cashError;
     private bool _cashBusy;
+    private string? _explanationError;
+    private async Task ExplainCashCutAsync(string note)
+    {
+        if (_cashBusy || _cashDetail is not { } cut) return;
+        _cashBusy = true; _explanationError = null;
+        try
+        {
+            await CashStore.ExplainAsync(cut.Id, note);
+            _cashSnapshot = await CashStore.GetSnapshotAsync();
+            _cashDetail = _cashSnapshot.History.FirstOrDefault(c => c.Id == cut.Id);
+            _banner = new("Explicación guardada en el corte.", "success", "ri-checkbox-circle-line");
+        }
+        catch (InvalidOperationException ex) { _explanationError = ex.Message; }
+        finally { _cashBusy = false; }
+    }
     private IJSObjectReference? _cashKeyboard;
 
     private async Task OpenCashCountAsync(CashCutKind kind)

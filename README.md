@@ -45,9 +45,9 @@ de cada uno están en el [índice funcional por módulo](docs/modules/README.md)
 | `/hospitality/addons` | Servicios premium | SQL |
 | `/hospitality/promo-codes` | Cupones | SQL |
 | `/hospitality/manual-blocks` | Bloqueos manuales | SQL |
-| `/hospitality/payments` | Pagos y reembolsos | SQL |
-| `/hospitality/ical-sync` | Sincronización iCal (descarga real de las OTAs; exporta en `/api/ical/{unidad}/{token}.ics`) | SQL + red |
-| `/hospitality/reporting` | Reportes | SQL |
+| `/operation/payments` | Pagos y reembolsos | SQL |
+| `/operation/ical-sync` | Sincronización iCal (descarga real de las OTAs; exporta en `/api/ical/{unidad}/{token}.ics`) | SQL + red |
+| `/operation/reporting` | Reportes | SQL |
 | `/events/leads` | Solicitudes de eventos privados | SQL |
 | `/events/agenda` | Agenda de actividades | SQL |
 | `/restaurant/menus` | Restaurantes y cartas | SQL |

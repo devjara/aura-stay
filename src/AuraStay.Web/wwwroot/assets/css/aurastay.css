@@ -1367,6 +1367,7 @@ html:has(.app-dialog[open]) { overflow: hidden; }
 .availability-calendar .app-date-picker input { min-width: 0; }
 .flatpickr-calendar.aurastay-date-popup { background: var(--custom-white); color: var(--default-text-color); border: 1px solid var(--default-border); max-width: calc(100vw - 16px); box-shadow: 0 8px 28px rgba(0,0,0,.12); }
 .flatpickr-calendar.aurastay-date-popup.open { animation: none; }
+body:has(.cash-boxes-today) .aurastay-date-popup .flatpickr-day.flatpickr-disabled { opacity: .35; cursor: not-allowed; }
 .aurastay-date-popup.aurastay-date-single-day .flatpickr-day.flatpickr-disabled { opacity: .35; cursor: default; pointer-events: none; }
 .aurastay-date-popup .numInputWrapper > .arrowUp, .aurastay-date-popup .numInputWrapper > .arrowDown { display: none; }
 .aurastay-date-popup .flatpickr-monthSelect-month { color: var(--default-text-color); }
@@ -2230,3 +2231,51 @@ html:has(.app-dialog[open]) { overflow: hidden; }
     .cms-toast { bottom: .75rem; right: .75rem; }
 }
 @media (prefers-reduced-motion: reduce) { .cms-block-preview { transition: none; } }
+
+.page {
+    --action-font-size: .8125rem;
+    --action-padding-block: .5rem;
+    --action-padding-inline: 1.375rem;
+    --action-min-height: 2.34375rem;
+    --tariff-card-surface: color-mix(in srgb, var(--primary-color) 6%, var(--custom-white));
+    --tariff-card-border: color-mix(in srgb, var(--primary-color) 12%, var(--default-border));
+    --tariff-card-icon: color-mix(in srgb, var(--primary-color) 10%, var(--custom-white));
+}
+
+.page .btn {
+    font-size: var(--action-font-size) !important;
+    line-height: 1.5 !important;
+    min-height: var(--action-min-height) !important;
+    height: auto !important;
+    padding: var(--action-padding-block) var(--action-padding-inline) !important;
+}
+
+.page .btn:is(.btn-icon, .dropdown-toggle-split) {
+    width: var(--action-min-height) !important;
+    height: var(--action-min-height) !important;
+    padding: 0 !important;
+    flex-shrink: 0;
+}
+
+.tariff-icon { color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); }
+.tariff-kpi[data-tone="bg-success"] .tariff-icon { color: color-mix(in srgb, rgb(var(--success-rgb)) 35%, var(--default-text-color)); }
+.tariff-kpi[data-tone="bg-info"] .tariff-icon { color: color-mix(in srgb, rgb(var(--info-rgb)) 35%, var(--default-text-color)); }
+.tariff-kpi[data-tone="bg-warning"] .tariff-icon, .tariff-kpi[data-tone="bg-secondary"] .tariff-icon { color: color-mix(in srgb, rgb(var(--warning-rgb)) 35%, var(--default-text-color)); }
+.tariff-kpi[data-tone~="bg-light"] .tariff-icon { color: var(--text-muted); }
+
+@media (max-width: 767.98px) {
+    .page .page-header-breadcrumb .d-flex:has(> .breadcrumb) {
+        flex-wrap: wrap;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .page .page-header-breadcrumb .d-flex > .breadcrumb {
+        flex-basis: 100%;
+    }
+
+    .page .page-header-breadcrumb .btn {
+        max-width: 100%;
+        white-space: normal;
+    }
+}

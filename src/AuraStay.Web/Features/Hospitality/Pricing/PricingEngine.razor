@@ -104,12 +104,12 @@
                     <div>
                         <span class="text-muted fs-11 d-block mb-1">Adultos</span>
                         <div class="input-group input-group-sm" style="width: 8.5rem;">
-                            <button type="button" class="btn btn-light" aria-label="Menos adultos"
+                            <button type="button" class="btn btn-light btn-icon" aria-label="Menos adultos"
                                     @onclick="() => StepAdults(-1)">
                                 <i class="ti ti-minus"></i>
                             </button>
                             <span class="form-control text-center fw-medium">@_adults</span>
-                            <button type="button" class="btn btn-light" aria-label="Más adultos"
+                            <button type="button" class="btn btn-light btn-icon" aria-label="Más adultos"
                                     @onclick="() => StepAdults(1)">
                                 <i class="ti ti-plus"></i>
                             </button>
@@ -118,12 +118,12 @@
                     <div>
                         <span class="text-muted fs-11 d-block mb-1">Niños</span>
                         <div class="input-group input-group-sm" style="width: 8.5rem;">
-                            <button type="button" class="btn btn-light" aria-label="Menos niños"
+                            <button type="button" class="btn btn-light btn-icon" aria-label="Menos niños"
                                     @onclick="() => StepChildren(-1)">
                                 <i class="ti ti-minus"></i>
                             </button>
                             <span class="form-control text-center fw-medium">@_children</span>
-                            <button type="button" class="btn btn-light" aria-label="Más niños"
+                            <button type="button" class="btn btn-light btn-icon" aria-label="Más niños"
                                     @onclick="() => StepChildren(1)">
                                 <i class="ti ti-plus"></i>
                             </button>
@@ -309,51 +309,55 @@
 @if (_showSettings)
 {
     <div class="modal-backdrop fade show" @onclick="() => _showSettings = false"></div>
-    <div class="modal fade show" style="display:block;" tabindex="-1"
-         aria-modal="true" role="dialog" aria-label="Parámetros del motor">
-        <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal fade show pricing-settings-modal" style="display:block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-labelledby="pe-settings-title" aria-describedby="pe-settings-description">
+        <div class="modal-dialog modal-dialog-centered pricing-settings-dialog">
             <div class="modal-content">
-                <div class="modal-header">
-                    <h6 class="modal-title fw-semibold">Parámetros del motor</h6>
+                <div class="modal-header pes-header">
+                    <span class="pes-header-icon tariff-icon" aria-hidden="true"><i class="ti ti-adjustments"></i></span>
+                    <div class="flex-fill"><span class="pes-context">Ajusta tu cotización</span><h2 id="pe-settings-title" class="modal-title">Parámetros del motor</h2><p id="pe-settings-description">Prueba impuestos, anticipo y moneda para esta simulación.</p></div>
                     <button type="button" class="btn-close" aria-label="Cerrar"
                             @onclick="() => _showSettings = false"></button>
                 </div>
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label" for="pe-tax">Impuesto (%)</label>
-                        <input type="number" id="pe-tax" class="form-control" min="0" max="50" step="0.5"
+                <div class="modal-body pes-body">
+                    <div class="pes-notice"><i class="ti ti-info-circle" aria-hidden="true"></i><div><strong>Solo para esta simulación</strong><p>Los cambios actualizan la cotización al instante. Las reservas usan los parámetros de la propiedad.</p></div></div>
+                    <div class="pes-fields">
+                    <section class="pes-field" aria-labelledby="pe-tax-label">
+                        <span class="pes-field-icon tariff-icon" aria-hidden="true"><i class="ti ti-receipt-tax"></i></span>
+                        <label id="pe-tax-label" class="form-label" for="pe-tax">Impuesto</label>
+                        <div class="input-group"><input type="number" id="pe-tax" class="form-control" min="0" max="50" step="0.5" aria-describedby="pe-tax-help"
                                @key="@($"pe-tax-{_numberGeneration}")"
                                value="@_settings.TaxPercent"
-                               @onchange="e => SetTax(e)" />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label" for="pe-deposit">Anticipo (%)</label>
-                        <input type="number" id="pe-deposit" class="form-control" min="0" max="100" step="5"
+                               @onchange="e => SetTax(e)" /><span class="input-group-text" aria-hidden="true">%</span></div>
+                        <p id="pe-tax-help" class="pes-help">Se aplica al hospedaje y los extras después de descontar el cupón.</p>
+                    </section>
+                    <section class="pes-field" aria-labelledby="pe-deposit-label">
+                        <span class="pes-field-icon tariff-icon" aria-hidden="true"><i class="ti ti-cash"></i></span>
+                        <label id="pe-deposit-label" class="form-label" for="pe-deposit">Anticipo al reservar</label>
+                        <div class="input-group"><input type="number" id="pe-deposit" class="form-control" min="0" max="100" step="5" aria-describedby="pe-deposit-help"
                                @key="@($"pe-deposit-{_numberGeneration}")"
                                value="@_settings.DepositPercent"
-                               @onchange="e => SetDeposit(e)" />
-                    </div>
-                    <div>
-                        <label class="form-label" for="pe-currency">Moneda base</label>
-                        <select id="pe-currency" class="form-select" value="@_settings.Currency"
+                               @onchange="e => SetDeposit(e)" /><span class="input-group-text" aria-hidden="true">%</span></div>
+                        <p id="pe-deposit-help" class="pes-help">El <strong>@_settings.BalancePercent.ToString("0.#", Money.Culture)% restante</strong> se cobra al llegar.</p>
+                    </section>
+                    <section class="pes-field pes-currency" aria-labelledby="pe-currency-label">
+                        <div><span class="pes-field-icon tariff-icon" aria-hidden="true"><i class="ti ti-coin"></i></span><label id="pe-currency-label" class="form-label" for="pe-currency">Moneda base</label><p id="pe-currency-help" class="pes-help">Cambia la moneda de la simulación sin convertir los importes.</p></div>
+                        <select id="pe-currency" class="form-select" value="@_settings.Currency" aria-describedby="pe-currency-help"
                                 @onchange="e => SetCurrency(e)">
-                            <option value="MXN">MXN</option>
-                            <option value="USD">USD</option>
-                            <option value="EUR">EUR</option>
+                            <option value="MXN">MXN · Peso mexicano</option>
+                            <option value="USD">USD · Dólar estadounidense</option>
+                            <option value="EUR">EUR · Euro</option>
                         </select>
+                    </section>
                     </div>
-
-                    <p class="text-muted fs-11 mb-0 mt-3">
-                        Cambiarlos afecta solo a esta simulación: el alta cobra
-                        los de la propiedad, que se editan en Propiedad.
-                    </p>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-light btn-sm" @onclick="ResetSettings">
-                        Volver a los de la casa
+                <div class="modal-footer pes-footer">
+                    <span class="pes-footer-note"><i class="ti ti-flask" aria-hidden="true"></i>Cambios temporales</span>
+                    <button type="button" class="btn btn-light" aria-label="Restablecer parámetros de la propiedad" @onclick="ResetSettings">
+                        <i class="ti ti-restore me-1" aria-hidden="true"></i>Restablecer
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" @onclick="() => _showSettings = false">
-                        Listo
+                    <button type="button" class="btn btn-primary" @onclick="() => _showSettings = false">
+                        <i class="ti ti-check me-1" aria-hidden="true"></i>Listo
                     </button>
                 </div>
             </div>

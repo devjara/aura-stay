@@ -1,41 +1,17 @@
-<div class="card custom-card mb-3">
-    <div class="card-body py-3">
-        <div class="d-flex align-items-center justify-content-between mb-2">
-            <span class="fw-semibold fs-12">
-                <i class="ti ti-report-money me-1 text-muted"></i>Corte por método de pago
-            </span>
-            <span class="text-muted fs-11">
-                Neto del periodo: cobrado menos devuelto por cada canal
-            </span>
-        </div>
-
-        <div class="row g-2">
-            @foreach (var cut in Cuts)
-            {
-                var isActive = Selected == cut.Provider;
-
-                <div class="col-xl col-md-4 col-6" @key="cut.Provider">
-                    <button type="button"
-                            class="btn w-100 text-start p-2 border @(isActive ? "border-primary bg-primary-transparent" : "border-light")"
-                            aria-pressed="@isActive"
-                            title="@(isActive ? $"Quitar el filtro de {cut.Label}" : $"Ver solo {cut.Label}")"
-                            @onclick="() => ToggleAsync(cut.Provider)">
-
-                        <span class="d-flex align-items-center gap-2 mb-1">
-                            <i class="@cut.Icon fs-14 text-muted"></i>
-                            <span class="fs-11 text-muted text-truncate">@cut.Label</span>
-                        </span>
-
-                        <span class="d-block fw-semibold @(cut.Count == 0 ? "text-muted" : "")">
-                            @cut.NetLabel
-                        </span>
-                        <span class="d-block text-muted fs-11">@cut.CountLabel</span>
-                    </button>
-                </div>
-            }
-        </div>
+<section class="pm-panel" aria-label="Corte por método de pago">
+    <div class="pm-heading"><div><h2><i class="ti ti-report-money" aria-hidden="true"></i>Corte por método de pago</h2><p>Neto del periodo: cobrado menos devuelto por cada canal.</p></div><span class="pm-hint"><i class="ti ti-filter" aria-hidden="true"></i>Selecciona un método para filtrar</span></div>
+    <div class="pm-grid">
+        @foreach (var cut in Cuts)
+        {
+            var isActive = Selected == cut.Provider;
+            <button type="button" class="pm-method @(isActive ? "is-active" : "")" aria-pressed="@(isActive ? "true" : "false")" title="@(isActive ? $"Quitar el filtro de {cut.Label}" : $"Ver solo {cut.Label}")" @onclick="() => ToggleAsync(cut.Provider)" @key="cut.Provider">
+                <span class="pm-method-top"><span class="pm-icon" aria-hidden="true"><i class="@cut.Icon"></i></span><span class="pm-label">@cut.Label</span><i class="ti @(isActive ? "ti-circle-check-filled" : "ti-circle") pm-selection" aria-hidden="true"></i></span>
+                <strong class="pm-value @(cut.Count == 0 ? "text-muted" : "")">@cut.NetLabel</strong>
+                <span class="pm-method-bottom"><span>@cut.CountLabel</span><span class="pm-state">@(isActive ? "Filtrado" : "Ver pagos")</span></span>
+            </button>
+        }
     </div>
-</div>
+</section>
 
 @code {
     [Parameter, EditorRequired]

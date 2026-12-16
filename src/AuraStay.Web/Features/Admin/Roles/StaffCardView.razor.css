@@ -1,0 +1,72 @@
+.staff-access-card {
+    color: var(--default-text-color);
+    min-width: 0;
+}
+
+.staff-card-identity {
+    background: linear-gradient(110deg, color-mix(in srgb, var(--primary-color) 9%, var(--custom-white)), var(--custom-white) 76%);
+    border-color: color-mix(in srgb, var(--primary-color) 20%, var(--default-border));
+}
+
+.staff-card-identity .card-body > div,
+.staff-card-identity .card-body > div > div {
+    min-width: 0;
+}
+
+.staff-card-identity h2,
+.staff-card-identity .text-muted {
+    overflow-wrap: anywhere;
+}
+
+.staff-card-metrics > div:nth-child(1) { --metric-color: var(--primary-color); }
+.staff-card-metrics > div:nth-child(2) { --metric-color: rgb(var(--info-rgb)); }
+.staff-card-metrics > div:nth-child(3) { --metric-color: rgb(var(--warning-rgb)); }
+.staff-card-metrics > div:nth-child(4) { --metric-color: rgb(var(--secondary-rgb)); }
+
+.staff-card-metrics .card {
+    background: color-mix(in srgb, var(--metric-color) 7%, var(--custom-white));
+    border-color: color-mix(in srgb, var(--metric-color) 19%, var(--default-border));
+}
+
+.staff-metric-icon,
+.staff-empty-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: .8rem;
+    background: color-mix(in srgb, var(--metric-color, var(--primary-color)) 13%, var(--custom-white));
+    color: var(--default-text-color);
+    font-size: 1.2rem;
+    flex-shrink: 0;
+}
+
+.staff-metric-icon { margin-bottom: .8rem; }
+.staff-card-metrics h5 { margin-top: .35rem; margin-bottom: .35rem !important; font-variant-numeric: tabular-nums; }
+.staff-level { display: inline-block; border-radius: .4rem; padding: .3rem .55rem; font-size: .75rem; }
+.staff-level-profile { background: var(--light); color: var(--text-muted); }
+.staff-level-effective { background: color-mix(in srgb, var(--primary-color) 12%, var(--custom-white)); }
+.staff-level-denied { background: rgba(var(--danger-rgb), .1); }
+.staff-access-table td { padding-block: .65rem; }
+.staff-access-card .card-header { flex-wrap: wrap; gap: .5rem; }
+.staff-activity-empty { display: flex; align-items: center; gap: 1rem; padding-block: .5rem; }
+.staff-card-note { border-color: color-mix(in srgb, var(--primary-color) 20%, var(--default-border)); background: color-mix(in srgb, var(--primary-color) 4%, var(--custom-white)); }
+.staff-cut { padding-inline: .4rem; overflow-wrap: anywhere; }
+.staff-access-card :is(a, button, summary, input):focus-visible { outline: 3px solid var(--primary-color); outline-offset: 3px; }
+
+@media (max-width: 575.98px) {
+    .staff-card-metrics { --bs-gutter-y: .75rem; }
+    .staff-card-metrics > div { width: 50%; }
+    .staff-card-metrics .card-body { padding: 1rem; }
+    .staff-card-metrics h5 { font-size: 1rem; overflow-wrap: anywhere; }
+    .staff-card-identity .avatar { width: 3rem; height: 3rem; flex-shrink: 0; }
+    .staff-card-identity .card-body > div:first-child { align-items: flex-start !important; }
+    .staff-access-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .staff-access-table tbody, .staff-access-table tr, .staff-access-table td { display: block; }
+    .staff-access-table tr { padding-block: .6rem; border-bottom: 1px solid var(--default-border); }
+    .staff-access-table td { display: flex; justify-content: space-between; align-items: center; gap: .6rem; border: 0; padding: .3rem 0; flex-wrap: wrap; }
+    .staff-access-table td::before { content: attr(data-label); font-size: .7rem; color: var(--text-muted); }
+    .staff-access-table td:first-child::before { display: none; }
+    .staff-activity-empty { align-items: flex-start; }
+}

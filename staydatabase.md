@@ -1775,7 +1775,7 @@ turno. El PIN de mostrador no se guarda.
 
 ### `ops.PropertyCashSettings` *(Reglas de caja del hotel)* — 14 de diciembre de 2026
 
-`PropertyId` (**PK**, FK `Cascade`), `DiscrepancyLimit` (tope de descuadre, por defecto 50), `OutflowLimit` (salida de efectivo sin autorización, por defecto 500; todavía no se aplica) y `DefaultFloat` (fondo de quien no tiene uno propio, por defecto 0), los tres `decimal(12,2)` con CHECK `>= 0`, y `UpdatedAtUtc`. Sin fila valen los de por defecto. Filtro global por `PropertyId`.
+`PropertyId` (**PK**, FK `Cascade`), `DiscrepancyLimit` (tope de descuadre, por defecto 50), `OutflowLimit` (salida de efectivo sin autorización, por defecto 500; desde el 15 de diciembre de 2026, superarlo exige autorización de otra persona con dos PIN; igualarlo no la exige) y `DefaultFloat` (fondo de quien no tiene uno propio, por defecto 0), los tres `decimal(12,2)` con CHECK `>= 0`, y `UpdatedAtUtc`. Sin fila valen los de por defecto. Filtro global por `PropertyId`.
 
 ### `ops.CashCutDenominations` y `ops.CashCutOutflows`
 

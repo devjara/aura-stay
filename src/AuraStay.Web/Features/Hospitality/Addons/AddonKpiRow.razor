@@ -1,26 +1,14 @@
-<div class="row g-3 mb-3">
+<section class="ap-kpis" aria-label="Resumen de servicios premium">
     @foreach (var card in _cards)
     {
-        <div class="col-xl-3 col-sm-6" @key="card.Title">
-            <div class="card custom-card h-100">
-                <div class="card-body">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="lh-1">
-                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
-                                <i class="@card.Icon fs-5"></i>
-                            </span>
-                        </div>
-                        <div class="flex-fill">
-                            <span class="text-muted fs-12 d-block">@card.Title</span>
-                            <h5 class="fw-semibold mb-0 text-truncate">@card.Value</h5>
-                        </div>
-                    </div>
-                    <span class="text-muted fs-11 d-block mt-2">@card.Caption</span>
-                </div>
-            </div>
-        </div>
+        <article class="ap-kpi tariff-kpi" data-tone="@card.AvatarClass" @key="card.Title">
+            <div class="ap-kpi-top"><span class="ap-kpi-context">@(card.Icon switch { "ti ti-armchair" => "Tu catálogo", "ti ti-shopping-cart-plus" => "Este mes", "ti ti-cash-banknote" => "Ventas de extras", _ => "El favorito del mes" })</span><span class="ap-kpi-icon tariff-icon" aria-hidden="true"><i class="@card.Icon"></i></span></div>
+            <h2>@card.Title</h2>
+            <strong class="ap-kpi-value @(card.Icon == "ti ti-star" ? "ap-kpi-service-name" : "")">@card.Value</strong>
+            <p class="ap-kpi-caption">@card.Caption</p>
+        </article>
     }
-</div>
+</section>
 
 @code {
     [Parameter, EditorRequired]
