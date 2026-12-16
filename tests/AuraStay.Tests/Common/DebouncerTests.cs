@@ -48,6 +48,22 @@ public class DebouncerTests
     }
 
     /// <summary>
+    /// Un error de la búsqueda no se pierde: llega a quien lo maneja.
+    /// </summary>
+    [Fact]
+    public async Task An_error_in_the_action_reaches_the_error_handler()
+    {
+        var caught = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var debouncer = new Debouncer(Delay, _time) { OnError = ex => { caught.TrySetResult(ex); return Task.CompletedTask; } };
+
+        debouncer.Debounce(() => throw new InvalidOperationException("La base no respondió."));
+        _time.Advance(Delay);
+
+        var error = await caught.Task.WaitAsync(Patience);
+        Assert.Equal("La base no respondió.", error.Message);
+    }
+
+    /// <summary>
     /// Antes de que pase el retardo no se busca nada.
     /// </summary>
     [Fact]

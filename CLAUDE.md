@@ -116,18 +116,19 @@ sección «Una operación, un contexto».
 Sin resultados es lo correcto:
 
 ```bash
-grep -rnE --exclude-dir=obj --exclude-dir=bin --include=*.cs --include=*.razor -e 'async void' -e '\.Wait\(\)' -e 'GetAwaiter\(\)\.GetResult\(\)' src tests | grep -vE '/(NavMenu|MainHeader|MainLayout|Switcher)\.razor:|/StateService\.cs:|/Program\.cs:'
+grep -rnE --exclude-dir=obj --exclude-dir=bin --include=*.cs --include=*.razor -e 'async void' -e '\.Wait\(\)' -e 'GetAwaiter\(\)\.GetResult\(\)' src tests | grep -v '/Program\.cs:'
 ```
 
-Las excepciones se filtran con el `grep -v` del final y no con `--exclude`: en el
+La excepción se filtra con el `grep -v` del final y no con `--exclude`: en el
 grep de Git para Windows, `--exclude=<archivo>` hace que la búsqueda pase de
 2 segundos a más de un minuto.
 
-Las excepciones están contadas, no son un hueco: los cuatro `.razor` y
-`StateService.cs` son de la plantilla del menú y se reescriben cuando se toque
-el menú. En `Program.cs`, los comandos de consola `--setup` y `--set-password`
-esperan con `GetResult()` antes de levantar el servidor, fuera de cualquier
-circuito.
+La única excepción es `Program.cs`: los comandos de consola `--setup` y
+`--set-password` esperan con `GetResult()` antes de levantar el servidor, fuera
+de cualquier circuito. Para el trabajo de la interfaz que nadie espera (un
+evento suscrito con `+=`), el patrón es un manejador `void` que hace
+`_ = InvokeAsync(() => SafeAsync(...))`, con un `SafeAsync` que registra el
+error. Así lo hace `NavMenu`.
 
 ---
 

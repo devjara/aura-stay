@@ -163,7 +163,7 @@
 
     protected override async Task OnInitializedAsync() => _brand = await BrandCache.ForAsync(Tenant.PropertyId);
 
-    private async void ToggleMenu() {
+    private async Task ToggleMenu() {
         var toggled = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-toggled");
         var verticalStyle = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-vertical-style");
         var navStyle = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-nav-style");
@@ -223,7 +223,7 @@
         }
     }
     private AppState currentState => stateService.GetAppState();
-    private async void colorthemeFn()
+    private async Task colorthemeFn()
     {
         var val = currentState.ColorTheme == "light" ? "dark" : "light";
         await JSRuntime.InvokeAsync<string>("interop.setLocalStorageItem", "Vyzorcolortheme", val);

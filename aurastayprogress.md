@@ -9962,3 +9962,43 @@ Los `_dbGate` de `GuestPortal` y `GuestCare` se quedan como defensa extra.
 ### 126.4 Pruebas
 
 Suite completa: **2016/2016**.
+
+## 127. Pendientes del 126: el resto de módulos, la plantilla, el Debouncer y la IP detrás del proxy · Claude · 15 de diciembre de 2026
+
+Misma rama (`feature/db-context-per-operation`, PR #18).
+
+### 127.1 Un contexto por operación en todos los módulos
+
+- **Con fábrica:** todos los servicios que usa una pantalla. Son Reservas, Pagos y caja, Unidades, Tarifas, Cupones, Extras, Reportes, Insumos y conteos, Equipaje y objetos perdidos, Eventos, Dispositivos, iCal, el padrón de reservas, el correo de la propiedad, la tarjeta del personal y el resto del centro de notificaciones.
+- **Se quedan con el contexto del circuito, a propósito:** `StaffAccessService` y `PasswordLinkService`. Usan `UserManager`, que va atado a ese contexto.
+- **Antes de cambiar cada servicio se comprobó:**
+  - que ninguno guarda entidades entre llamadas;
+  - que ninguno comparte cambios sin guardar con otro servicio;
+  - que los métodos públicos que se llaman entre sí devuelven modelos y no entidades.
+- **Reportes:** sobraba el semáforo de `ReportingService`. Lo que hacía de paso, que el último filtro fuera el último en pintarse, lo cuida ahora `Reports.razor` numerando sus cargas.
+
+### 127.2 Sin `async void`
+
+- **La plantilla:** `NavMenu`, `MainHeader`, `MainLayout`, `Switcher` y `StateService` ya no tienen ninguno.
+  - Los de clic pasan a `async Task`.
+  - Los suscritos a eventos delegan en `SafeAsync`, que registra el error en lugar de tumbar el circuito.
+  - `NavMenu` se desuscribe al cerrarse.
+- **`StateService`:** su carga inicial ya no va en `Task.Run`, así que corre en el circuito que lo creó.
+- **La comprobación de `CLAUDE.md`:** solo exceptúa `Program.cs`.
+
+### 127.3 `Debouncer.OnError`
+
+El error de la acción se perdía en una tarea descartada. Ahora va a `OnError`, y `TextField` lo entrega a Blazor con `DispatchExceptionAsync`.
+
+### 127.4 La IP detrás del proxy
+
+Dev y UAT escuchan solo en `localhost` (`DEV_URLS`), así que todas las peticiones llegaban desde `127.0.0.1`. Los límites de intentos del login y del PIN trataban a todos como una sola persona. Se añade `UseForwardedHeaders` (`XForwardedFor`, `XForwardedProto`), que solo se fía de loopback.
+
+**Falta comprobarlo en el servidor de dev:** que el proxy mande `X-Forwarded-For`.
+
+### 127.5 Pruebas
+
+- Suite completa: **2017/2017**.
+- Prueba nueva: `An_error_in_the_action_reaches_the_error_handler`.
+- Las tres comprobaciones de `CLAUDE.md` salen limpias.
+- El menú no se probó en el navegador.

@@ -589,7 +589,7 @@
         ActionService?.TriggerAction(actionValue);
     }
 
-    private async void colorthemeFn(string val)
+    private async Task colorthemeFn(string val)
     {
         await JSRuntime.InvokeAsync<string>("interop.setLocalStorageItem", "vyzorcolortheme", val);
         await JSRuntime.InvokeAsync<string>("interop.removeLocalStorageItem", "vyzorbgColor");
@@ -611,7 +611,7 @@
     }
     
     [Inject] private NavScrollService? scrollService { get; set; }
-    private async void navigationStylesFn(string val)
+    private async Task navigationStylesFn(string val)
     {   
         if(scrollService != null){
             if(val== "vertical"){
@@ -627,14 +627,14 @@
         TriggerAction(val);
         StateHasChanged();
     }
-    private async void layoutStylesFn(string val)
+    private async Task layoutStylesFn(string val)
     {
         await JSRuntime.InvokeAsync<string>("interop.setLocalStorageItem", "vyzorverticalstyles", val);
         await JSRuntime.InvokeAsync<string>("interop.removeLocalStorageItem", "vyzormenuStyles");
         await stateService.layoutStylesFn(val);
         StateHasChanged();
     }
-    private async void menuStylesFn(string val)
+    private async Task menuStylesFn(string val)
     {
 
          if(scrollService != null){
@@ -645,7 +645,7 @@
         await stateService.menuStylesFn(val);
         StateHasChanged();
     }
-    private async void pageStyleFn(string val)
+    private async Task pageStyleFn(string val)
     {
         await JSRuntime.InvokeAsync<string>("interop.setLocalStorageItem", "vyzorpageStyle", val);
         await stateService.pageStyleFn(val);
@@ -654,56 +654,56 @@
         
         StateHasChanged();
     }
-    private async void widthStylessFn(string val)
+    private async Task widthStylessFn(string val)
     {
         await JSRuntime.InvokeAsync<string>("interop.setLocalStorageItem", "vyzorwidthStyles", val);
         await stateService.widthStylessFn(val);
         StateHasChanged();
     }
-    private async void menuPositionFn(string val)
+    private async Task menuPositionFn(string val)
     {
         await JSRuntime.InvokeAsync<string>("interop.setLocalStorageItem", "vyzormenuposition", val);
         await stateService.menuPositionFn(val);
         StateHasChanged();
     }
-    private async void headerPositionFn(string val)
+    private async Task headerPositionFn(string val)
     {
         await JSRuntime.InvokeAsync<string>("interop.setLocalStorageItem", "vyzorheaderposition", val);
         await stateService.headerPositionFn(val);
         StateHasChanged();
     }
-    private async void menuColorFn(string val)
+    private async Task menuColorFn(string val)
     {
         await JSRuntime.InvokeAsync<string>("interop.setLocalStorageItem", "vyzorMenu", val);
         await stateService.menuColorFn(val);
         StateHasChanged();
     }
-    private async void headerColorFn(string val)
+    private async Task headerColorFn(string val)
     {
         await JSRuntime.InvokeAsync<string>("interop.setLocalStorageItem", "vyzorHeader", val);
         await stateService.headerColorFn(val);
         StateHasChanged();
     }
-    private async void themePrimaryFn(string val)
+    private async Task themePrimaryFn(string val)
     {
         await JSRuntime.InvokeAsync<string>("interop.setLocalStorageItem", "vyzorprimaryRGB", val);
         await stateService.themePrimaryFn(val);
         StateHasChanged();
     }
-    private async void themeBackgroundFn(string val, string val2)
+    private async Task themeBackgroundFn(string val, string val2)
     {
         await JSRuntime.InvokeAsync<string>("interop.setLocalStorageItem", "vyzorbgColor", val);
         await JSRuntime.InvokeAsync<string>("interop.setLocalStorageItem", "vyzorbgColor1", val2);
         await stateService.themeBackgroundFn(val, val2,true);
         StateHasChanged();
     }
-    private async void backgroundImageFn(string val)
+    private async Task backgroundImageFn(string val)
     {
         await JSRuntime.InvokeAsync<string>("interop.setLocalStorageItem", "vyzorbgimg", val);
         await stateService.backgroundImageFn(val);
         StateHasChanged();
     }
-    private async void reset(){
+    private async Task reset(){
         await stateService.reset();
         primarycolor = "132,90,223";
         Backgroundcolor = "132,90,223";
@@ -720,9 +720,6 @@
         await base.OnInitializedAsync();
     }
     
-    private async void RefreshState()
-    {
-        await InvokeAsync(StateHasChanged);
-    }
+    private void RefreshState() => _ = InvokeAsync(StateHasChanged);
     
 }

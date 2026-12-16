@@ -17,6 +17,9 @@ public sealed class Debouncer(TimeSpan delay, TimeProvider timeProvider) : IDisp
 
     public Debouncer(TimeSpan delay) : this(delay, TimeProvider.System) { }
 
+    /// <summary>A dónde va un error de la acción. Sin él, el error se perdería en una tarea que nadie espera.</summary>
+    public Func<Exception, Task>? OnError { get; init; }
+
     /// <summary>
     /// Programa <paramref name="action"/> y cancela lo que hubiera pendiente.
     /// </summary>
@@ -54,8 +57,12 @@ public sealed class Debouncer(TimeSpan delay, TimeProvider timeProvider) : IDisp
             await Task.Delay(_delay, _time, cts.Token);
             await action();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
+        }
+        catch (Exception ex) when (OnError is not null)
+        {
+            await OnError(ex);
         }
         finally
         {

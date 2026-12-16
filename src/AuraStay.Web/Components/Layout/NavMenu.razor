@@ -6,6 +6,7 @@
 @inject IJSRuntime JSRuntime
 @inject StateService stateService
 @inject IActionService ActionService
+@inject ILogger<NavMenu> Log
 @using Microsoft.JSInterop
 @using System.Text.Json
 @using System.Linq
@@ -214,7 +215,9 @@
         }
     }
 
-  private async void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(() => SafeAsync(SyncCurrentItemAsync));
+
+    private async Task SyncCurrentItemAsync()
         {
            var currentUri = new Uri(Navigation.Uri);
             var currentPath = currentUri.AbsolutePath;
@@ -224,7 +227,9 @@
                 await SetSubmenu((currentItem, null));
             }
         }
-    async void HandleActionTriggered(string actionValue)
+    void HandleActionTriggered(string actionValue) => _ = InvokeAsync(() => SafeAsync(() => ApplyActionAsync(actionValue)));
+
+    private async Task ApplyActionAsync(string actionValue)
     {
         int inner = await JSRuntime.InvokeAsync<int>("interop.inner", "innerWidth");
         if(actionValue == "vertical"){
@@ -242,7 +247,7 @@
     private List<int> WindowPreSize = new List<int>();
     
     [JSInvokable]
-    public async void OnWindowResize(int position)
+    public async Task OnWindowResize(int position)
     {
         var layout = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-nav-layout");
         screenSize = position;
@@ -281,7 +286,7 @@
             }
         }
         
-        checkHoriMenu();
+        await checkHoriMenu();
         StateHasChanged();
     }
     BlazorOverlayScrollbars? scrollbarsRef;
@@ -291,11 +296,13 @@
 
     protected override void OnInitialized()
     {
-        Navigation.LocationChanged += (sender, args) => HandleLocationChange(sender, args);;
+        Navigation.LocationChanged += HandleLocationChange;
     }
-    private async void HandleLocationChange(object? sender, LocationChangedEventArgs args)
+    private void HandleLocationChange(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(() => SafeAsync(() => OpenSubmenuForAsync(args.Location)));
+
+    private async Task OpenSubmenuForAsync(string location)
     {
-        var currentPath = args.Location;
+        var currentPath = location;
         var currentItem = FindMenuItemByPath(menuVal, currentPath != "/" ? currentPath : "/index");
         if (currentItem != null)
         {
@@ -310,14 +317,14 @@
     }
     private void HandleVerticalModeChanged(bool isVertical)
     {
-        checkHoriMenu();
+        _ = InvokeAsync(() => SafeAsync(checkHoriMenu));
         StateHasChanged();
     }
     public void CheckLayout()
     {
         var layout = currentState?.NavigationStyles;
         if(this.isMenuType != "") {
-            checkHoriMenu();
+            _ = InvokeAsync(() => SafeAsync(checkHoriMenu));
             StateHasChanged();
        }
     }
@@ -348,7 +355,7 @@
         public int marginInlineStart { get; set; }
     }
 
-    private async void rightArrowFn()
+    private async Task rightArrowFn()
     {
         var menuNav = await JSRuntime.InvokeAsync<MenuNavElement>("interop.MenuNavElement", ".main-menu");
         var mainContainer1 = await JSRuntime.InvokeAsync<int>("interop.mainSidebarOffset", ".main-sidebar");
@@ -371,7 +378,7 @@
         }
         closeMenuFn();
     }
-    private async void leftArrowFn()
+    private async Task leftArrowFn()
     {
         var menuNav = await JSRuntime.InvokeAsync<MenuNavElement>("interop.MenuNavElement", ".main-menu");
         var mainContainer1 = await JSRuntime.InvokeAsync<int>("interop.mainSidebarOffset", ".main-sidebar");
@@ -394,7 +401,7 @@
             }
         closeMenuFn();
     }
-    private async void checkHoriMenu(){
+    private async Task checkHoriMenu(){
          try
         {
             await Task.Delay(500); 
@@ -650,7 +657,7 @@
                     item.Active = true;
                 }
                 item.Selected = true;
-                SetMenuAncestorsActive(item);
+                await SetMenuAncestorsActive(item);
             }
             else if (!item.Active && !item.Selected)
             {
@@ -668,7 +675,7 @@
         StateHasChanged();
     }
 
-    private async void SetMenuAncestorsActive(MainMenuItems targetObject)
+    private async Task SetMenuAncestorsActive(MainMenuItems targetObject)
     {
         var parent = GetParentObject(menuVal, targetObject);
         if (parent != null)
@@ -693,7 +700,7 @@
             topParent= parent;
            if (parent != null)
             {
-                SetMenuAncestorsActive(parent);
+                await SetMenuAncestorsActive(parent);
             }
         }
         else{
@@ -791,7 +798,7 @@
         StateHasChanged();
     }
 
-    private async void HoverToggleInnerMenuFn(bool isMouseOver)
+    private async Task HoverToggleInnerMenuFn(bool isMouseOver)
     {
         var dataToggled = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-toggled");
         if (dataToggled == "icon-overlay-close" || dataToggled == "detached-close") {
@@ -805,7 +812,7 @@
             }
         }
     }
-    private async void icontextOpenFn()
+    private async Task icontextOpenFn()
     {
         var dataToggled = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-toggled");
         if (dataToggled == "icon-text-close") {
@@ -827,11 +834,35 @@
     }
 
     
+    /// <summary>Corre trabajo del menú que nadie espera: un fallo queda en el log y no tumba el circuito.</summary>
+    private async Task SafeAsync(Func<Task> work)
+    {
+        try
+        {
+            await work();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning(ex, "El menú lateral no pudo actualizarse.");
+        }
+    }
+
     public void Dispose(){
+        Navigation.LocationChanged -= HandleLocationChanged;
+        Navigation.LocationChanged -= HandleLocationChange;
+        ActionService.OnActionTriggered -= HandleActionTriggered;
+        if (scrollService != null)
+        {
+            scrollService.ScrollModeChanged -= HandleScrollModeChanged;
+            scrollService.VerticalModeChanged -= HandleVerticalModeChanged;
+        }
         JSRuntime.InvokeVoidAsync("resizeFunctions.detachScrollListener");
     }
 
-    private async void colorthemeFn()
+    private async Task colorthemeFn()
     {
         var val = currentState.ColorTheme == "light" ? "dark" : "light";
         await JSRuntime.InvokeAsync<string>("interop.setLocalStorageItem", "Vyzorcolortheme", val);

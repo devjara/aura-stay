@@ -158,6 +158,13 @@ Recibe un `TimeProvider` (por omisión `TimeProvider.System`) para que `Debounce
 
 350 ms. Por debajo de 250 una mecanógrafa rápida sigue disparando entre palabra y palabra; por encima de 500 se nota el retraso y da la sensación de que el buscador no responde.
 
+#### `Debouncer.OnError` · 15 de diciembre de 2026
+
+
+La acción corre en una tarea que nadie espera (`_ = RunAsync(...)`). Antes, un error de la acción, como una consulta que falla al filtrar, se quedaba en esa tarea y se perdía: el buscador no hacía nada y no quedaba rastro. Ahora va a `OnError`. `TextField` lo conecta a `DispatchExceptionAsync`, que lo entrega a Blazor como si se hubiera lanzado en un evento del componente: queda en el log y lo recoge el `ErrorBoundary` que haya.
+
+Solo se callan las cancelaciones propias (`when (cts.IsCancellationRequested)`), es decir, que llegó otra tecla. Una `OperationCanceledException` que lance la acción por su cuenta es un error más.
+
 #### `Debouncer.FlushAsync()`
 
 
