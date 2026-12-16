@@ -1,0 +1,56 @@
+.addon-dialog { width: calc(100% - 2rem); max-width: 1040px; margin-inline: auto; }
+.addon-modal .modal-content { max-height: calc(100dvh - 3rem); overflow: hidden; border-radius: 1rem; }
+.ad-header { padding: 1.4rem 1.5rem; gap: 1rem; align-items: flex-start; background: var(--tariff-card-surface); flex-shrink: 0; }
+.ad-header-icon { display: flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; flex-shrink: 0; border-radius: .8rem; background: var(--tariff-card-icon); font-size: 1.4rem; }
+.ad-context { display: block; color: var(--text-muted); font-size: .875rem; margin-bottom: .25rem; }
+.ad-header h2 { font-size: 1.125rem; font-weight: 600; }
+.ad-header p { font-size: .875rem; line-height: 1.6; color: var(--text-muted); margin: .4rem 0 0; }
+.ad-header .btn-close { flex-shrink: 0; margin-top: 0; }
+.modal-content ::deep .addon-form { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.ad-body { padding: 1.25rem; min-height: 0; overflow-y: auto; background: color-mix(in srgb, var(--primary-color) 2%, var(--custom-white)); }
+.ad-workspace { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1.25rem; align-items: start; }
+.ad-fields { display: grid; gap: 1.25rem; min-width: 0; border: 0; margin: 0; padding: 0; }
+.ad-section { min-width: 0; padding: 1.25rem; border: 1px solid var(--default-border); border-radius: .8rem; background: var(--custom-white); }
+.ad-section-heading { display: flex; gap: .75rem; align-items: flex-start; margin-bottom: 1.25rem; }
+.ad-section-heading h3 { font-size: .875rem; font-weight: 600; margin: 0 0 .3rem; }
+.ad-section-heading p { font-size: .875rem; line-height: 1.6; color: var(--text-muted); margin: 0; }
+.ad-section-icon { display: flex; align-items: center; justify-content: center; width: 2.2rem; height: 2.2rem; flex-shrink: 0; background: var(--tariff-card-icon); border-radius: .65rem; font-size: 1.1rem; }
+.ad-section .form-label, .ad-section .form-check-label { font-size: .875rem; font-weight: 500; }
+.ad-section ::deep :is(input, textarea), .ad-section select { font-size: .875rem; }
+.ad-help { color: var(--text-muted); font-size: .875rem; line-height: 1.6; margin: .6rem 0 0; }
+.ad-optional { color: var(--text-muted); font-weight: 400; }
+.ad-alert, .ad-section ::deep .ad-validation { font-size: .875rem; line-height: 1.6; }
+.ad-price-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+.ad-price-grid > div { min-width: 0; }
+.ad-active-setting { padding: 1rem; background: var(--tariff-card-surface); border: 1px solid var(--tariff-card-border); border-radius: .65rem; }
+.ad-preview { min-width: 0; padding: 1.25rem; background: var(--tariff-card-surface); border: 1px solid var(--tariff-card-border); border-radius: .8rem; font-size: .875rem; line-height: 1.6; }
+.ad-preview-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1.25rem; }
+.ad-preview-label { font-weight: 600; }
+.ad-state { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .6rem; background: var(--tariff-card-icon); border-radius: 2rem; font-weight: 500; }
+.ad-preview-name { font-size: 1.125rem; line-height: 1.6; font-weight: 600; overflow-wrap: anywhere; margin: 0 0 1rem; }
+.ad-preview-description { color: var(--text-muted); overflow-wrap: anywhere; max-height: 6rem; overflow-y: auto; margin: 0 0 1.25rem; }
+.ad-preview-price { display: flex; flex-direction: column; gap: .2rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--tariff-card-border); }
+.ad-preview-price strong { font-size: 1.75rem; line-height: 1.4; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ad-preview-price > span { color: var(--text-muted); }
+.ad-example { padding-top: 1.25rem; }
+.ad-example h4 { font-size: .875rem; font-weight: 600; margin: 0 0 .75rem; }
+.ad-example-facts { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.ad-example-facts > span { padding: .25rem .5rem; background: var(--tariff-card-icon); border-radius: .4rem; }
+.ad-example p { overflow-wrap: anywhere; margin: 0; }
+.ad-preview-note { display: flex; align-items: flex-start; gap: .5rem; margin: 1.25rem 0 0; padding-top: 1rem; border-top: 1px solid var(--tariff-card-border); color: var(--text-muted); }
+.ad-preview-note > i { flex-shrink: 0; font-size: 1rem; }
+.ad-footer { padding: 1rem 1.5rem; gap: .5rem; flex-shrink: 0; background: var(--custom-white); }
+.ad-footer-note { display: flex; align-items: center; gap: .4rem; margin-inline-end: auto; font-size: .875rem; color: var(--text-muted); }
+.addon-modal ::deep :is(button, input, textarea, select):focus-visible { outline: 3px solid var(--primary-color) !important; outline-offset: 2px; }
+@media (max-width: 899.98px) { .ad-workspace { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 575.98px) {
+    .addon-dialog { width: calc(100% - 1rem); margin-block: .5rem; min-height: calc(100% - 1rem); }
+    .addon-modal .modal-content { max-height: calc(100dvh - 1rem); }
+    .ad-header { padding: 1rem; gap: .7rem; }
+    .ad-header-icon { width: 2.4rem; height: 2.4rem; font-size: 1.15rem; }
+    .ad-body { padding: .75rem; }
+    .ad-section, .ad-preview { padding: 1rem; }
+    .ad-price-grid { grid-template-columns: minmax(0, 1fr); }
+    .ad-footer { padding: .8rem; }
+    .ad-footer-note { display: none; }
+}

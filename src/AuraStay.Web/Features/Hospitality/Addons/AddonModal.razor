@@ -5,160 +5,67 @@
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
-
-    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
-         aria-modal="true" role="dialog" aria-label="@Title">
-        <div class="modal-dialog modal-dialog-centered">
+    <div class="modal fade @_overlay.ModalClass addon-modal" style="display: block;" tabindex="-1" aria-modal="true" role="dialog" aria-labelledby="ad-dialog-title" aria-describedby="ad-dialog-description">
+        <div class="modal-dialog modal-dialog-centered addon-dialog">
             <div class="modal-content">
-
-                <div class="modal-header">
-                    <h6 class="modal-title">
-                        <i class="@TitleIcon me-1 text-muted"></i>@Title
-                    </h6>
-                    <button type="button" class="btn-close" aria-label="Cerrar"
-                            @onclick="OnClose"></button>
+                <div class="modal-header ad-header">
+                    <span class="ad-header-icon tariff-icon" aria-hidden="true"><i class="@TitleIcon"></i></span>
+                    <div class="flex-fill"><span class="ad-context">Servicios de tu propiedad</span><h2 id="ad-dialog-title" class="modal-title">@Title</h2><p id="ad-dialog-description">Define qué incluye, cómo se cobra y dónde se ofrece.</p></div>
+                    <button type="button" class="btn-close" aria-label="Cerrar" disabled="@_saving" @onclick="OnClose"></button>
                 </div>
-
-                <EditForm Model="_draft" OnValidSubmit="SubmitAsync">
+                <EditForm EditContext="_editContext" OnValidSubmit="SubmitAsync" class="addon-form">
                     <DataAnnotationsValidator />
-
-                    <div class="modal-body">
-
+                    <div class="modal-body ad-body">
                         @if (Duplicating is not null)
                         {
-                            <div class="alert alert-info py-2 fs-12 mb-3" role="alert">
-                                <i class="ti ti-copy me-1"></i>
-                                Copia de <strong>@Duplicating.Name</strong>. Las ventas no
-                                se copian: la ficha nueva empieza de cero.
-                            </div>
+                            <div class="alert alert-info ad-alert" role="status"><i class="ti ti-copy me-1" aria-hidden="true"></i>Copia de <strong>@Duplicating.Name</strong>. Las ventas no se copian: la ficha nueva empieza de cero.</div>
                         }
-
                         @if (_error is { } error)
                         {
-                            <div class="alert alert-danger py-2 fs-12 mb-3" role="alert">
-                                <i class="ti ti-alert-circle me-1"></i>@error
-                            </div>
+                            <div class="alert alert-danger ad-alert" role="alert"><i class="ti ti-alert-circle me-1" aria-hidden="true"></i>@error</div>
                         }
-
-                        <div class="row g-3">
-
-                            <div class="col-12">
-                                <label class="form-label fs-12" for="ad-name">
-                                    Nombre del servicio
-                                </label>
-                                <TextField id="ad-name" class="form-control" MaxChars="150"
-                                           Placeholder="Traslado aeropuerto"
-                                           AriaLabel="Nombre del servicio"
-                                           Value="@_draft.Name"
-                                           ValueChanged="OnNameChanged"
-                                           ValueExpression="() => _draft.Name" />
-                                <ValidationMessage For="() => _draft.Name" class="text-danger fs-11" />
-                                <span class="text-muted fs-11">
-                                    Es el nombre que verá el huésped en la web y en su confirmación.
-                                </span>
-
-                                @if (SimilarName is { } similar)
-                                {
-                                    <div class="alert alert-warning py-2 fs-11 mt-2 mb-0" role="alert">
-                                        <i class="ti ti-alert-triangle me-1"></i>
-                                        Ya existe <strong>@similar</strong>. Si no es el mismo
-                                        servicio, dale un nombre que los distinga.
+                        <div class="ad-workspace">
+                            <fieldset class="ad-fields" disabled="@_saving">
+                                <section class="ad-section" aria-labelledby="ad-details-heading">
+                                    <div class="ad-section-heading"><span class="ad-section-icon tariff-icon" aria-hidden="true"><i class="ti ti-armchair"></i></span><div><h3 id="ad-details-heading">Información del servicio</h3><p>Así lo verá el huésped al reservar.</p></div></div>
+                                    <div class="mb-3">
+                                        <label class="form-label" for="ad-name">Nombre del servicio</label>
+                                        <TextField id="ad-name" class="form-control" MaxChars="150" Placeholder="Ej. Traslado al aeropuerto" AriaLabel="Nombre del servicio" Value="@_draft.Name" ValueChanged="OnNameChanged" ValueExpression="() => _draft.Name" />
+                                        <ValidationMessage For="() => _draft.Name" class="text-danger ad-validation" />
+                                        <p class="ad-help">Aparecerá en la web y en la confirmación del huésped.</p>
+                                        @if (SimilarName is { } similar)
+                                        {
+                                            <div class="alert alert-warning ad-alert mt-2 mb-0" role="alert"><i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>Ya existe <strong>@similar</strong>. Si no es el mismo servicio, dale un nombre que los distinga.</div>
+                                        }
                                     </div>
-                                }
-                            </div>
-
-                            <div class="col-12">
-                                <label class="form-label fs-12" for="ad-description">
-                                    Descripción
-                                </label>
-                                <TextAreaField id="ad-description" class="form-control" MaxChars="500"
-                                               Rows="2"
-                                               Placeholder="Qué incluye: vehículo privado, hasta 4 personas, ida y vuelta."
-                                               AriaLabel="Descripción del servicio"
-                                               Value="@_draft.Description"
-                                               ValueChanged="OnDescriptionChanged"
-                                               ValueExpression="() => _draft.Description" />
-                                <span class="text-muted fs-11">
-                                    Dos o tres líneas. Opcional, pero es lo que decide la venta.
-                                </span>
-                            </div>
-
-                            <div class="col-6">
-                                <label class="form-label fs-12" for="ad-price">Precio</label>
-                                <div class="input-group">
-                                    <span class="input-group-text">$</span>
-                                    <input type="number" id="ad-price" class="form-control"
-                                           min="0" max="1000000" step="0.01"
-                                           aria-label="Precio del servicio"
-                                           @key="@($"ad-price-{_numberGeneration}")"
-                                           value="@_draft.Price"
-                                           @onchange="OnPriceChanged" />
-                                </div>
-                                <ValidationMessage For="() => _draft.Price" class="text-danger fs-11" />
-
-                                @if (_draft.Price <= 0m)
-                                {
-                                    <span class="text-success fs-11">
-                                        <i class="ti ti-gift me-1"></i>Cortesía: se ofrece sin cargo.
-                                    </span>
-                                }
-                            </div>
-
-                            <div class="col-6">
-                                <label class="form-label fs-12" for="ad-pricing">Tipo de cobro</label>
-                                <select id="ad-pricing" class="form-select" value="@_draft.PricingType"
-                                        @onchange="OnPricingChanged">
-                                    @foreach (var type in PricingTypes)
-                                    {
-                                        <option value="@type" @key="type">@type.Label()</option>
-                                    }
-                                </select>
-                                <span class="text-muted fs-11">@_draft.PricingType.Caption()</span>
-                            </div>
-
-                            <div class="col-12">
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input" type="checkbox" role="switch"
-                                           id="ad-active"
-                                           checked="@_draft.IsActive"
-                                           @onchange="e => _draft.IsActive = e.Value is true" />
-                                    <label class="form-check-label fs-12" for="ad-active">
-                                        Servicio activo
-                                    </label>
-                                </div>
-                                <span class="text-muted fs-11">
-                                    Apagado se guarda igual, pero no se ofrece en la web ni en recepción.
-                                </span>
-                            </div>
-
-                            <div class="col-12">
-                                <div class="p-3 rounded bg-light">
-                                    <span class="text-muted fs-11 d-block mb-1">
-                                        <i class="ti ti-flask-2 me-1"></i>Ejemplo:
-                                        @ExampleNights noches, @ExampleGuests adultos
-                                    </span>
-                                    <span class="fs-12">@Simulation</span>
-                                </div>
-                            </div>
+                                    <label class="form-label" for="ad-description">Descripción <span class="ad-optional">(opcional)</span></label>
+                                    <TextAreaField id="ad-description" class="form-control" MaxChars="500" Rows="3" Placeholder="Qué incluye: vehículo privado, hasta 4 personas, ida y vuelta." AriaLabel="Descripción del servicio" Value="@_draft.Description" ValueChanged="OnDescriptionChanged" ValueExpression="() => _draft.Description" />
+                                    <ValidationMessage For="() => _draft.Description" class="text-danger ad-validation" />
+                                    <p class="ad-help">Explica lo que incluye y cualquier condición importante.</p>
+                                </section>
+                                <section class="ad-section" aria-labelledby="ad-price-heading">
+                                    <div class="ad-section-heading"><span class="ad-section-icon tariff-icon" aria-hidden="true"><i class="ti ti-coin"></i></span><div><h3 id="ad-price-heading">Precio y cobro</h3><p>Elige el importe y cómo se aplica a la estancia.</p></div></div>
+                                    <div class="ad-price-grid">
+                                        <div><label class="form-label" for="ad-price">Precio</label><CurrencyInput id="ad-price" class="form-control" @bind-Value="_draft.Price" InputValueChanged="OnPriceInputChanged" /><ValidationMessage For="() => _draft.Price" class="text-danger ad-validation" /><p class="ad-help">Escribe 0 para ofrecerlo como cortesía, sin cargo.</p></div>
+                                        <div><label class="form-label" for="ad-pricing">Tipo de cobro</label><select id="ad-pricing" class="form-select" value="@_draft.PricingType" @onchange="OnPricingChanged">@foreach (var type in PricingTypes) { <option value="@type" @key="type">@type.Label()</option> }</select><p class="ad-help">@_draft.PricingType.Caption()</p></div>
+                                    </div>
+                                </section>
+                                <section class="ad-section" aria-labelledby="ad-availability-heading">
+                                    <div class="ad-section-heading"><span class="ad-section-icon tariff-icon" aria-hidden="true"><i class="ti ti-eye"></i></span><div><h3 id="ad-availability-heading">Disponibilidad</h3><p>Controla si se ofrece en nuevas reservas.</p></div></div>
+                                    <div class="ad-active-setting"><div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" role="switch" id="ad-active" checked="@_draft.IsActive" @onchange="e => _draft.IsActive = e.Value is true" /><label class="form-check-label" for="ad-active">Servicio activo</label></div><p class="ad-help">Apagado se guarda, pero no se ofrece en la web ni en recepción.</p></div>
+                                </section>
+                            </fieldset>
+                            <aside class="ad-preview" aria-label="Vista previa del servicio">
+                                <div class="ad-preview-top"><span class="ad-preview-label">Tu servicio, de un vistazo</span><span class="ad-state"><i class="ti @(_draft.IsActive ? "ti-circle-check" : "ti-player-pause")" aria-hidden="true"></i>@(_draft.IsActive ? "Activo" : "Inactivo")</span></div>
+                                <h3 class="ad-preview-name">@(string.IsNullOrWhiteSpace(_draft.Name) ? "Nuevo servicio premium" : _draft.Name)</h3>
+                                @if (!string.IsNullOrWhiteSpace(_draft.Description)) { <p class="ad-preview-description">@_draft.Description</p> }
+                                <div class="ad-preview-price"><strong>@(_draft.Price == 0m ? "Cortesía" : Money.FormatExact(_draft.Price))</strong><span>@(_draft.Price == 0m ? "Sin cargo para el huésped" : _draft.PricingType.Label())</span></div>
+                                <div class="ad-example"><h4><i class="ti ti-flask-2 me-1" aria-hidden="true"></i>Ejemplo de cobro</h4><div class="ad-example-facts"><span><i class="ti ti-moon me-1" aria-hidden="true"></i>@ExampleNights noches</span><span><i class="ti ti-users me-1" aria-hidden="true"></i>@ExampleGuests huéspedes</span></div><p>@Simulation</p></div>
+                                <p class="ad-preview-note"><i class="ti ti-info-circle" aria-hidden="true"></i>El importe final depende del tipo de cobro y de los datos de cada reserva.</p>
+                            </aside>
                         </div>
                     </div>
-
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">
-                            Cancelar
-                        </button>
-                        <button type="submit" class="btn btn-primary btn-sm" disabled="@_saving">
-                            @if (_saving)
-                            {
-                                <span class="spinner-border spinner-border-sm me-1" role="status"></span>
-                            }
-                            else
-                            {
-                                <i class="ti ti-device-floppy me-1"></i>
-                            }
-                            @(IsEditing ? "Guardar cambios" : "Crear servicio")
-                        </button>
-                    </div>
+                    <div class="modal-footer ad-footer"><span class="ad-footer-note"><i class="ti ti-shield-check" aria-hidden="true"></i>@(CanSubmit ? "Revisa el ejemplo antes de guardar" : "Completa los campos requeridos y corrige los errores")</span><button type="button" class="btn btn-light" disabled="@_saving" @onclick="OnClose">Cancelar</button><button type="submit" class="btn btn-primary" disabled="@(!CanSubmit)">@if (_saving) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> } else { <i class="ti ti-check me-1" aria-hidden="true"></i> }@(IsEditing ? "Guardar cambios" : "Crear servicio")</button></div>
                 </EditForm>
             </div>
         </div>
@@ -199,10 +106,21 @@
 
     private OverlayAnimator _overlay = null!;
     private AddonForm _draft = new();
+    private EditContext _editContext = null!;
+    private bool _priceInputValid = true;
     private string? _error;
     private bool _saving;
 
     private bool IsEditing => Editing is not null;
+
+    private bool CanSubmit => !_saving && _priceInputValid
+        && !_editContext.GetValidationMessages().Any()
+        && Enum.IsDefined(_draft.PricingType)
+        && Validator.TryValidateObject(_draft, new ValidationContext(_draft), null, validateAllProperties: true);
+
+    private void OnPriceInputChanged(decimal? amount) => _priceInputValid = amount is >= 0m and <= 1000000m;
+
+    private void OnValidationStateChanged(object? sender, ValidationStateChangedEventArgs args) => _ = InvokeAsync(StateHasChanged);
 
     private string Title => IsEditing ? "Editar servicio premium" : "Nuevo servicio premium";
 
@@ -247,34 +165,26 @@
                 IsActive = addon.IsActive
             };
 
-            return;
+        }
+        else
+        {
+            _draft = new AddonForm();
         }
 
-        _draft = new AddonForm();
+        _priceInputValid = true;
+        if (_editContext is not null)
+            _editContext.OnValidationStateChanged -= OnValidationStateChanged;
+        _editContext = new EditContext(_draft);
+        _editContext.OnValidationStateChanged += OnValidationStateChanged;
     }
 
     private void OnNameChanged(string? name) => _draft.Name = name ?? "";
 
     private void OnDescriptionChanged(string? description) => _draft.Description = description;
 
-    private void OnPriceChanged(ChangeEventArgs e)
-    {
-        if (decimal.TryParse(e.Value?.ToString(), out var price))
-        {
-            _draft.Price = Math.Clamp(Math.Round(price, 2), 0m, 1_000_000m);
-        }
-
-        _numberGeneration++;
-    }
-
-    /// <summary>
-    /// Sube en cada salida del campo de precio para que Blazor lo repinte.
-    /// </summary>
-    private int _numberGeneration;
-
     private void OnPricingChanged(ChangeEventArgs e)
     {
-        if (Enum.TryParse<D.AddonPricingType>(e.Value?.ToString(), out var type))
+        if (Enum.TryParse<D.AddonPricingType>(e.Value?.ToString(), out var type) && Enum.IsDefined(type))
             _draft.PricingType = type;
     }
 
@@ -335,7 +245,7 @@
 
     private async Task SubmitAsync()
     {
-        if (OnSubmit is null || _saving)
+        if (OnSubmit is null || !CanSubmit)
             return;
 
         _error = null;
@@ -366,8 +276,10 @@
     {
         [Required(ErrorMessage = "El nombre del servicio es obligatorio.")]
         [MinLength(3, ErrorMessage = "El nombre necesita al menos 3 caracteres.")]
+        [StringLength(150, ErrorMessage = "El nombre admite hasta 150 caracteres.")]
         public string Name { get; set; } = "";
 
+        [StringLength(500, ErrorMessage = "La descripción admite hasta 500 caracteres.")]
         public string? Description { get; set; }
 
         [Range(0, 1_000_000, ErrorMessage = "El precio va entre 0 y 1,000,000.")]
