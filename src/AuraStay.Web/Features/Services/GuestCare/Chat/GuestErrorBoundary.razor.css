@@ -1,0 +1,8 @@
+.guest-error { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; background: #f1f5f4; }
+.guest-error-card { width: 100%; max-width: 420px; background: #fffefa; border: 1px solid #e3ece9; border-radius: 18px; padding: 28px 22px; text-align: center; color: #203b37; box-shadow: 0 6px 24px rgba(32, 59, 55, .06); }
+.guest-error-icon { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #edf7f3; color: #117d75; font-size: 24px; }
+.guest-error-card h1 { font-size: 18px; font-weight: 600; margin: 14px 0 6px; }
+.guest-error-card p { font-size: 14px; line-height: 1.5; color: #58766c; margin: 0 0 18px; }
+.guest-error-card .guest-error-detail { font: 12px/1.4 ui-monospace, monospace; color: #80571c; background: #fff3d9; border-radius: 8px; padding: 8px; word-break: break-word; }
+.guest-error-retry { font: inherit; font-weight: 600; min-height: 44px; padding: 10px 22px; border: 0; border-radius: 12px; background: #117d75; color: #fff; cursor: pointer; touch-action: manipulation; }
+.guest-error-retry:focus-visible { outline: 3px solid #36a785; outline-offset: 2px; }

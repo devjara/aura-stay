@@ -1,4 +1,5 @@
 using AuraStay.Web.Components.Layout;
+using AuraStay.Web.Features.Services.GuestCare.Chat;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
@@ -53,7 +54,27 @@ public sealed class SectionErrorBoundaryTests
         Assert.DoesNotContain("Esta sección tuvo un problema", html);
     }
 
-    private static async Task<string> RenderAsync<TPage>(RecordingLoggerProvider log, string environment) where TPage : IComponent
+    /// <summary>
+    /// En el portal el huésped ve un aviso propio, sin hablar de secciones ni de administradores, y el error queda en el log.
+    /// </summary>
+    [Fact]
+    public async Task A_failing_guest_page_shows_the_guest_notice()
+    {
+        var log = new RecordingLoggerProvider();
+        var html = await RenderAsync<GuestErrorBoundary, FailingPage>(log, "Production");
+
+        Assert.Contains("Algo no cargó bien", html);
+        Assert.Contains("Volver a intentar", html);
+        Assert.DoesNotContain("administrador", html);
+        Assert.DoesNotContain("La base no respondió", html);
+        Assert.Contains(log.Errors, e => e is InvalidOperationException);
+    }
+
+    private static Task<string> RenderAsync<TPage>(RecordingLoggerProvider log, string environment) where TPage : IComponent =>
+        RenderAsync<SectionErrorBoundary, TPage>(log, environment);
+
+    private static async Task<string> RenderAsync<TBoundary, TPage>(RecordingLoggerProvider log, string environment)
+        where TBoundary : IComponent where TPage : IComponent
     {
         var services = new ServiceCollection()
             .AddLogging(b => b.AddProvider(log))
@@ -63,7 +84,7 @@ public sealed class SectionErrorBoundaryTests
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            var root = await renderer.RenderComponentAsync<SectionErrorBoundary>(ParameterView.FromDictionary(new Dictionary<string, object?>
+            var root = await renderer.RenderComponentAsync<TBoundary>(ParameterView.FromDictionary(new Dictionary<string, object?>
             {
                 ["ChildContent"] = (RenderFragment)(b => { b.OpenComponent<TPage>(0); b.CloseComponent(); })
             }));

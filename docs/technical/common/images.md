@@ -88,6 +88,8 @@ resultado cinco minutos.
 
 ## [`Common/Images/ImageBackfillService.cs`](../../../src/AuraStay.Web/Common/Images/ImageBackfillService.cs)
 
+**Lotes ordenados por la clave** (16 de diciembre de 2026): los logos por `PropertyId` y `Variant`, y las fotos por `LostItemId`. Sin orden, EF avisaba al arrancar (`10102`, `Take` sin `OrderBy`). El resultado no cambia, porque cada lote sale de la consulta en cuanto se sube; el orden solo hace el recorrido predecible.
+
 Al arrancar sube a Cloudinary los logos y las fotos que aún tienen bytes, de
 20 en 20, y pone a `null` la columna de bytes. Si se corta, sigue en el próximo
 arranque: solo toca filas con bytes y sin `PublicId`.

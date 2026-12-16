@@ -45,6 +45,7 @@ public sealed class ImageBackfillService(IServiceScopeFactory scopes, IImageStor
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var batch = await db.PropertyLogos.IgnoreQueryFilters()
                 .Where(l => l.Content != null && l.PublicId == null)
+                .OrderBy(l => l.PropertyId).ThenBy(l => l.Variant)
                 .Take(BatchSize)
                 .ToListAsync(ct);
             if (batch.Count == 0) return moved;
@@ -71,6 +72,7 @@ public sealed class ImageBackfillService(IServiceScopeFactory scopes, IImageStor
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var batch = await db.LostItemPhotos.IgnoreQueryFilters()
                 .Where(p => p.Data != null && p.PublicId == null)
+                .OrderBy(p => p.LostItemId)
                 .Select(p => new { Photo = p, p.Item!.PropertyId })
                 .Take(BatchSize)
                 .ToListAsync(ct);

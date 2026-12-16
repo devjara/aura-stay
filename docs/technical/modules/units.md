@@ -174,6 +174,8 @@ Vive aquí y no en el servicio porque **lo llaman dos**: la página, que ya tien
 
 #### `UnitService`
 
+**Fotos y amenidades en consultas separadas** (16 de diciembre de 2026): las tres consultas que cargan `Images` y `Amenities` juntas llevan `AsSplitQuery()`, como Reservas y Caja. En una sola consulta salía el producto de las dos listas: con 8 fotos y 10 amenidades, 80 filas por unidad. EF avisaba (`20504`).
+
 
 **El aislamiento no está aquí.** `core.Units`, `core.UnitCategories` y `core.Amenities` llevan filtro global por propiedad y por borrado lógico en `AppDbContext`, y `core.UnitAmenities` lo hereda navegando a su unidad. Por eso ninguna lectura de este archivo nombra `PropertyId` ni `IsDeleted`. Al escribir sí hace falta la propiedad, y sale de `ITenantContext`.
 

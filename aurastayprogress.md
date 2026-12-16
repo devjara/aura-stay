@@ -10053,17 +10053,35 @@ Se comprobó que atrapan una vuelta atrás: con un único contexto compartido, l
 
 ### 129.3 Menú
 
-Se quita la segunda suscripción a `LocationChanged`. Comparaba la URL absoluta con rutas relativas y nunca encontraba nada.
+- Se quita la segunda suscripción a `LocationChanged`. Comparaba la URL absoluta con rutas relativas y nunca encontraba nada.
+- `checkHoriMenu` ya no espera 500 ms fijos: espera dos cuadros de pintado (`interop.nextFrame`).
+- Abrir un submenú ya no hace seis llamadas al navegador: hace una (`interop.menuState`).
+- `Switcher` no está montado en ninguna página, así que no había nada que probar.
 
-Quedan para hacerlo con el navegador delante:
+### 129.4 Aviso de error del portal del huésped
 
-- las esperas fijas de 500 ms de `checkHoriMenu`;
-- las llamadas a JavaScript por clic.
+`GuestErrorBoundary` rodea `@Body` en `GuestLayout`, así que cubre el portal y la carta pública.
 
-### 129.4 Pendiente
+- Dice «Algo no cargó bien» y ofrece «Volver a intentar», con la paleta del portal.
+- Avisa al huésped de que su estancia y sus pedidos no se ven afectados.
+- Se hizo sin maqueta previa porque el usuario pidió cerrar todos los pendientes. Sigue el diseño del aviso del panel, ya aprobado, con los colores del portal.
 
-- El límite de errores del portal del huésped, con su maqueta de diseño.
+### 129.5 Avisos de EF al arrancar y al recorrer el panel
 
-### 129.5 Pruebas
+- **Orden antes de `Take`:** `ImageBackfillService` (logos y fotos) y `GuestPortalService.ResolveAsync`.
+- **`AsSplitQuery`** en las tres consultas de `UnitService` que cargan fotos y amenidades juntas.
+- Tras recorrer las 40 pantallas del panel y el portal, el log queda sin errores y sin avisos de EF.
 
-Suite completa: **2032/2032**, con ocho pruebas nuevas. Las comprobaciones de `CLAUDE.md` salen limpias. El menú no se probó en el navegador.
+### 129.6 El proxy de dev
+
+**No hay proxy.** `AuraStay-DEV` y `AuraStay-UAT` escuchan solo en `localhost`, y en la máquina no corre nada que los publique. La IP `127.0.0.1` es la real y no hay nada que comprobar. Se corrigió `program.md`, que daba por hecho un proxy.
+
+### 129.7 Datos locales
+
+Dos secretos de webhook de n8n en la base local se cifraron con otras claves y no se pueden leer. El código ya lo trata: avisa y no envía. Se arregla generando otro secreto desde Configuración › Notificaciones; no es un cambio de código.
+
+### 129.8 Pruebas
+
+- **Suite completa: 2033/2033.** Hay nueve pruebas nuevas, entre ellas la del aviso del portal.
+- Las comprobaciones de `CLAUDE.md` salen limpias.
+- **En el navegador:** el aviso del panel y el del portal, los filtros rápidos de Reservas, Reportes y Disponibilidad, el menú, el tema, la caja y las 40 pantallas del panel. Sin errores en la consola ni en el log.

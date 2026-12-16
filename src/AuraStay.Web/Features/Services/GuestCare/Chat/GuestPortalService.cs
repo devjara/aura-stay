@@ -44,6 +44,7 @@ public sealed class GuestPortalService(
             .Where(u => !u.IsDeleted && u.Slug == unitSlug)
             .Join(db.Properties, u => u.PropertyId, p => p.Id, (u, p) => new { u.Id, u.Name, u.PropertyId, PropertyName = p.Name, PropertySlug = p.Slug })
             .Where(x => propertySlug == null || x.PropertySlug == propertySlug)
+            .OrderBy(x => x.Id)
             .Take(2)
             .ToListAsync(ct);
 

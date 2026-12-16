@@ -395,7 +395,7 @@ Dev y UAT corren como servicio de Windows con Kestrel escuchando solo en `localh
 
 Con `XForwardedFor` y `XForwardedProto`, la IP y el esquema salen de las cabeceras del proxy. Por omisión `ForwardedHeadersOptions` solo se fía de loopback (`KnownProxies`), así que una conexión directa de fuera no puede falsear su IP con una cabecera. En IIS (producción) el módulo de ASP.NET Core ya da la IP real y la cabecera se ignora, porque la conexión no viene de loopback.
 
-Va primero en el pipeline, antes de HSTS y de la redirección a HTTPS, para que todo lo de después vea el esquema y la IP reales. Si el proxy de dev no manda `X-Forwarded-For`, la IP sigue siendo loopback: hay que comprobarlo en el servidor.
+Va primero en el pipeline, antes de HSTS y de la redirección a HTTPS, para que todo lo de después vea el esquema y la IP reales. **Comprobado el 16 de diciembre de 2026:** hoy no hay proxy ni túnel. Los servicios `AuraStay-DEV` y `AuraStay-UAT` escuchan solo en `localhost` (5152 y 5162), y en la máquina no corre nada que los publique fuera; solo está el runner de GitHub Actions que los despliega. Todas las visitas salen de la propia máquina, así que la IP `127.0.0.1` es la real. Si algún día se pone un túnel delante, la IP del visitante llega sin tocar nada, siempre que el túnel mande `X-Forwarded-For` y se conecte por loopback.
 
 En `if (!app.Environment.IsDevelopment())`:
 

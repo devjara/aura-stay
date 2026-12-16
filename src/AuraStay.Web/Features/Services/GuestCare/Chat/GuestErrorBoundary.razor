@@ -1,0 +1,34 @@
+@inherits ErrorBoundaryBase
+@inject ILogger<GuestErrorBoundary> Log
+@inject IHostEnvironment Environment
+
+@if (CurrentException is null)
+{
+    @ChildContent
+}
+else
+{
+    <section class="guest-error" role="alert">
+        <div class="guest-error-card">
+            <span class="guest-error-icon" aria-hidden="true"><i class="ri-refresh-line"></i></span>
+            <h1>Algo no cargó bien</h1>
+            <p>Tu estancia y tus pedidos no se ven afectados. Vuelve a intentarlo en un momento; si sigue igual, llama a recepción.</p>
+            @if (Environment.IsDevelopment())
+            {
+                <p class="guest-error-detail">@CurrentException.GetType().Name: @CurrentException.Message</p>
+            }
+            <button type="button" class="guest-error-retry" @onclick="Recover">Volver a intentar</button>
+        </div>
+    </section>
+}
+
+@code {
+    /// <summary>
+    /// Deja constancia del error del portal. El huésped ve un aviso tranquilo en lugar del error genérico de la aplicación.
+    /// </summary>
+    protected override Task OnErrorAsync(Exception exception)
+    {
+        Log.LogError(exception, "El portal del huésped falló; se muestra el aviso para reintentar.");
+        return Task.CompletedTask;
+    }
+}

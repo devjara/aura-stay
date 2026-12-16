@@ -338,6 +338,15 @@ El filtro global ya limita a la propiedad de la sesión.
 
 Los últimos `unread` mensajes del huésped salen como no leídos.
 
+### [`Features/Services/GuestCare/Chat/GuestErrorBoundary.razor`](../../../src/AuraStay.Web/Features/Services/GuestCare/Chat/GuestErrorBoundary.razor) · 16 de diciembre de 2026
+
+El límite de errores del portal, el equivalente de `SectionErrorBoundary` del panel. `GuestLayout` lo pone alrededor de `@Body`, así que cubre el portal del huésped y la carta pública. Si una página falla, el huésped ve «Algo no cargó bien» y un botón «Volver a intentar» en lugar del error genérico de la aplicación.
+
+- **El texto habla al huésped:** no menciona secciones ni administradores, le dice que su estancia y sus pedidos no se ven afectados, y que si sigue igual llame a recepción.
+- **El diseño sigue la paleta del portal:** fondo `#f1f5f4`, tarjeta `#fffefa` y botón `#117d75`, con 44 px de alto para el dedo. El detalle de la excepción solo se enseña en `Development`.
+- **`GuestLayout.OnParametersSet` llama a `Recover()`:** al cambiar de página, el aviso de la anterior se retira.
+- **El error queda en el log** con `LogError`.
+
 ### [`Features/Services/GuestCare/Chat/GuestPortal.razor.cs`](../../../src/AuraStay.Web/Features/Services/GuestCare/Chat/GuestPortal.razor.cs)
 
 #### `GuestPortal._dbGate` · 15 de diciembre de 2026
@@ -377,6 +386,8 @@ Directorio informativo inicial. No inicia llamadas ni reemplaza la configuració
 El selector nativo usa texto; el pedido conserva su indicador booleano.
 
 ### [`Features/Services/GuestCare/Chat/GuestPortalService.cs`](../../../src/AuraStay.Web/Features/Services/GuestCare/Chat/GuestPortalService.cs)
+
+**`ResolveAsync` ordena antes de `Take(2)`** (16 de diciembre de 2026). El `Take(2)` sirve para detectar un enlace ambiguo, dos unidades con la misma dirección, y el orden no cambia el resultado. Solo quita el aviso `10102` de EF.
 
 #### `PortalSession`
 
