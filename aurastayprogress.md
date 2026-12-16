@@ -10032,3 +10032,38 @@ Con un contexto por operación, dos cargas de la misma pantalla ya no chocan con
   - `LatestLoadTests`: la carga vieja no pisa, solo la última informa su error, y el ticket caduca;
   - `SectionErrorBoundaryTests`: aviso y log, el detalle solo en `Development`, y una página sana se pinta intacta.
 - No se probó en el navegador.
+
+## 129. La regla se vigila sola: pruebas de arquitectura y de concurrencia, y una suscripción muerta del menú · Claude · 16 de diciembre de 2026
+
+Rama `feature/db-context-guards`, que sale de `feature/ui-resilience` (PR #19). Antes se fusionan #17, #18 y #19.
+
+### 129.1 Regla automática
+
+`DbContextPerOperationTests` falla si un servicio recibe `AppDbContext` en el constructor o un componente lo inyecta.
+
+- Las excepciones están contadas, con su motivo: `StaffAccessService`, `PasswordLinkService`, `EmailDispatcher` y `EmailEventHandler`.
+- Otra prueba falla si una excepción ya no hace falta.
+- Corre en CI con la suite, sin depender del grep.
+
+### 129.2 Concurrencia por módulo
+
+`SameServiceConcurrencySqlTests` lanza lecturas a la vez sobre una misma instancia de Reservas, Caja, Cupones, Extras, Tarifas, Equipaje y Dispositivos.
+
+Se comprobó que atrapan una vuelta atrás: con un único contexto compartido, las cinco fallan con «A second operation was started on this context instance».
+
+### 129.3 Menú
+
+Se quita la segunda suscripción a `LocationChanged`. Comparaba la URL absoluta con rutas relativas y nunca encontraba nada.
+
+Quedan para hacerlo con el navegador delante:
+
+- las esperas fijas de 500 ms de `checkHoriMenu`;
+- las llamadas a JavaScript por clic.
+
+### 129.4 Pendiente
+
+- El límite de errores del portal del huésped, con su maqueta de diseño.
+
+### 129.5 Pruebas
+
+Suite completa: **2032/2032**, con ocho pruebas nuevas. Las comprobaciones de `CLAUDE.md` salen limpias. El menú no se probó en el navegador.

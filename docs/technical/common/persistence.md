@@ -20,6 +20,13 @@ En Blazor Server el contexto del circuito lo comparten todos los servicios de un
 
 Los `_dbGate` de `GuestPortal` y `GuestCare` se quedan como defensa extra: con la fábrica ya no hacen falta para la base, pero ordenan las recargas de la pantalla.
 
+**La regla se comprueba sola** (16 de diciembre de 2026):
+
+- **`tests/Architecture/DbContextPerOperationTests`** recorre por reflexión los tipos de la aplicación. Falla si alguno recibe `AppDbContext` en el constructor o lo inyecta en un componente, y dice quién.
+- **Las excepciones están en su lista `Allowed`, con el motivo:** `StaffAccessService`, `PasswordLinkService`, `EmailDispatcher` y `EmailEventHandler`. Otra prueba falla si una ya no recibe el contexto, para que la lista no crezca sola.
+- **`tests/Architecture/SameServiceConcurrencySqlTests`** lanza varias lecturas a la vez sobre una misma instancia de Reservas, Caja, Cupones, Extras, Tarifas, Equipaje y Dispositivos.
+- **Se comprobó que atrapan una vuelta atrás:** con un único contexto compartido, las cinco fallan con «A second operation was started on this context instance».
+
 **Pruebas:** `tests/Support/Database/SqlContextFactory.cs` es la fábrica de las pruebas de SQL. Da un contexto nuevo en cada llamada, con los interceptores que pida la prueba.
 
 ## Código

@@ -116,7 +116,10 @@ sección «Una operación, un contexto».
 
 ### Comprobación
 
-Sin resultados es lo correcto:
+La inyección del contexto la vigila la suite: `DbContextPerOperationTests` falla
+si un servicio recibe `AppDbContext` en el constructor o un componente lo
+inyecta, salvo las excepciones de su lista. Lo demás, con este grep. Sin
+resultados es lo correcto:
 
 ```bash
 grep -rnE --exclude-dir=obj --exclude-dir=bin --include=*.cs --include=*.razor -e 'async void' -e '\.Wait\(\)' -e 'GetAwaiter\(\)\.GetResult\(\)' src tests | grep -v '/Program\.cs:'

@@ -645,6 +645,15 @@ En `public void Dispose(){`:
 
 Responsive Close End
 
+#### `NavMenu` · una sola suscripción al cambio de ruta · 16 de diciembre de 2026
+
+Había dos suscripciones a `Navigation.LocationChanged`. `HandleLocationChange` buscaba el elemento del menú con `args.Location`, que es la URL absoluta (`https://…/hospitality/bookings`), mientras que las rutas del menú son relativas (`/hospitality/bookings`). Nunca encontraba nada: solo gastaba trabajo en cada navegación. Se quitó. Queda `HandleLocationChanged`, que usa `AbsolutePath`.
+
+Pendiente, para hacerlo con el navegador delante porque cambia cómo responde el menú:
+
+- `checkHoriMenu` espera 500 ms fijos antes de medir el menú horizontal;
+- cada clic hace varias llamadas a JavaScript seguidas (`getAttributeToHtml` y `innerWidth` una por una), que podrían ir en una sola.
+
 ### [`Components/Layout/Switcher.razor`](../../../src/AuraStay.Web/Components/Layout/Switcher.razor)
 
 En `hex = hex.TrimStart('#');`:

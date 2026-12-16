@@ -294,22 +294,6 @@
 
     [Inject] private NavScrollService? scrollService { get; set; }
 
-    protected override void OnInitialized()
-    {
-        Navigation.LocationChanged += HandleLocationChange;
-    }
-    private void HandleLocationChange(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(() => SafeAsync(() => OpenSubmenuForAsync(args.Location)));
-
-    private async Task OpenSubmenuForAsync(string location)
-    {
-        var currentPath = location;
-        var currentItem = FindMenuItemByPath(menuVal, currentPath != "/" ? currentPath : "/index");
-        if (currentItem != null)
-        {
-            await SetSubmenu((currentItem, null));
-        }
-    }
-
     private void HandleScrollModeChanged(string isMenuType)
     {
         this.isMenuType = isMenuType;
@@ -852,7 +836,6 @@
 
     public void Dispose(){
         Navigation.LocationChanged -= HandleLocationChanged;
-        Navigation.LocationChanged -= HandleLocationChange;
         ActionService.OnActionTriggered -= HandleActionTriggered;
         if (scrollService != null)
         {
