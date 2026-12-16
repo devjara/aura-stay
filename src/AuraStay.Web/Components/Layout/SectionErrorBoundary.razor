@@ -1,0 +1,34 @@
+@inherits ErrorBoundaryBase
+@inject ILogger<SectionErrorBoundary> Log
+@inject IHostEnvironment Environment
+
+@if (CurrentException is null)
+{
+    @ChildContent
+}
+else
+{
+    <div class="container-fluid py-5 text-center" role="alert">
+        <i class="ri-error-warning-line fs-32 text-muted" aria-hidden="true"></i>
+        <h1 class="fs-18 fw-semibold mt-2">Esta sección tuvo un problema</h1>
+        <p class="text-muted fs-13">
+            El resto del panel sigue funcionando. Reintenta o ve a otra sección; si vuelve a pasar, avisa al administrador.
+        </p>
+        @if (Environment.IsDevelopment())
+        {
+            <p class="text-muted fs-12 font-monospace">@CurrentException.GetType().Name: @CurrentException.Message</p>
+        }
+        <button type="button" class="btn btn-primary btn-sm" @onclick="Recover">Reintentar</button>
+    </div>
+}
+
+@code {
+    /// <summary>
+    /// Deja constancia del error que tumbó la sección. El menú y la cabecera, que están fuera, siguen funcionando.
+    /// </summary>
+    protected override Task OnErrorAsync(Exception exception)
+    {
+        Log.LogError(exception, "Una sección del panel falló; se muestra el aviso para reintentar.");
+        return Task.CompletedTask;
+    }
+}

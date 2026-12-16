@@ -225,19 +225,30 @@ else
         _showNewBooking = true;
     }
 
+    /// <summary>Solo pinta la carga del último filtro, aunque otra anterior termine después.</summary>
+    private readonly AuraStay.Web.Common.Ui.LatestLoad _load = new();
+
     private async Task ReloadAsync()
     {
         _loading = true;
+        var filter = _filter;
 
-        _bookings = await Store.QueryAsync(_filter);
-        _kpis = await Store.CalculateKpisAsync(_bookings);
+        await _load.RunAsync(async ticket =>
+        {
+            var bookings = await Store.QueryAsync(filter);
+            var kpis = await Store.CalculateKpisAsync(bookings);
+            if (!ticket.IsCurrent) return;
 
-        var (from, to) = _filter.ResolveRange(Store.Today);
-        _rangeCaption = from == to
-            ? from.ToString("dd MMM yyyy", Money.Culture)
-            : $"{from.ToString("dd MMM", Money.Culture)} – {to.ToString("dd MMM yyyy", Money.Culture)}";
+            _bookings = bookings;
+            _kpis = kpis;
 
-        _loading = false;
+            var (from, to) = filter.ResolveRange(Store.Today);
+            _rangeCaption = from == to
+                ? from.ToString("dd MMM yyyy", Money.Culture)
+                : $"{from.ToString("dd MMM", Money.Culture)} – {to.ToString("dd MMM yyyy", Money.Culture)}";
+
+            _loading = false;
+        });
     }
 
     private async Task OnFilterChangedAsync(BookingFilter filter)

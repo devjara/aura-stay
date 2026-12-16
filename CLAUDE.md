@@ -104,6 +104,9 @@ huésped con «Tu sesión expiró».
   `.GetAwaiter().GetResult()` ni `.Result` sobre una tarea sin terminar.
 - **La bandera `_busy` no protege la base:** solo se mira al empezar. Para la
   base vale la regla de arriba.
+- **Una pantalla que recarga al cambiar un filtro usa `LatestLoad`**
+  (`Common/Ui`): con un contexto por operación, dos cargas ya no chocan y la
+  vieja podría pintar encima de la nueva.
 
 La cumplen todos los servicios que usa una pantalla. Las únicas excepciones son
 `StaffAccessService` y `PasswordLinkService`, atados al contexto del circuito

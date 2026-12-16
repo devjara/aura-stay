@@ -413,6 +413,22 @@ En `}`:
 
 Icon Clickopen End
 
+#### El límite de errores de la página · 15 de diciembre de 2026
+
+`@Body` va dentro de `SectionErrorBoundary`. Un error sin atrapar en una página (al cargar, en un clic o en un temporizador del componente) antes tumbaba el circuito entero: la pestaña se quedaba en «reconectando» y había que recargar. Ahora se queda en la página, el menú y la cabecera siguen funcionando, y aparece el aviso con «Reintentar».
+
+`OnParametersSet` llama a `Recover()`: el layout recibe parámetros nuevos en cada navegación, así que la sección siguiente no hereda el aviso de la anterior.
+
+Lo que falla dentro del propio layout (el menú, la cabecera) queda fuera del límite. Por eso esos componentes atrapan sus errores con `SafeAsync`.
+
+### [`Components/Layout/SectionErrorBoundary.razor`](../../../src/AuraStay.Web/Components/Layout/SectionErrorBoundary.razor) · 15 de diciembre de 2026
+
+Hereda de `ErrorBoundaryBase` y no de `ErrorBoundary`, para poner el aviso con el mismo aspecto que «No tienes acceso a esta sección» de `Routes.razor` (icono, título, texto y un botón) y registrar el error con un mensaje propio.
+
+- **«Reintentar»** llama a `Recover()`. La página se vuelve a crear desde cero y su `OnInitializedAsync` corre otra vez.
+- **Solo con el entorno `Development`** (la máquina local) el aviso enseña el tipo y el mensaje de la excepción. En los servidores de dev, UAT y producción no se muestra, para no enseñar detalles internos: queda en el log.
+- **El portal del huésped** (`GuestLayout`) no lo usa todavía. Sus estilos son CSS acotado a `GuestPortal` y el aviso necesita un diseño propio para el huésped.
+
 ### [`Components/Layout/NavMenu.razor`](../../../src/AuraStay.Web/Components/Layout/NavMenu.razor)
 
 En `<li`:

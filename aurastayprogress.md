@@ -10002,3 +10002,33 @@ Dev y UAT escuchan solo en `localhost` (`DEV_URLS`), así que todas las peticion
 - Prueba nueva: `An_error_in_the_action_reaches_the_error_handler`.
 - Las tres comprobaciones de `CLAUDE.md` salen limpias.
 - El menú no se probó en el navegador.
+
+## 128. La carga vieja ya no pisa a la nueva, y un error se queda en su sección · Claude · 15 de diciembre de 2026
+
+Rama `feature/ui-resilience`, que sale de `feature/db-context-per-operation` (PR #18). La #17 y la #18 se fusionan antes.
+
+### 128.1 `LatestLoad`
+
+Con un contexto por operación, dos cargas de la misma pantalla ya no chocan con un error: corren las dos, y la vieja podía terminar después y pintar un filtro anterior.
+
+- `Common/Ui/LatestLoad` numera las cargas y solo deja asignar a la última. El error de una carga que ya nadie espera se descarta.
+- Lo usan Reservas, Disponibilidad, Cupones, Bloqueos, Tarifas, Reportes, Equipaje y Reservas de mesa.
+- Reportes deja su contador propio y usa la pieza común.
+- Unidades y Extras no lo necesitan: filtran en memoria.
+- Agenda, Leads, iCal, Pagos y Menús filtran en memoria sin volver a la base.
+- La regla queda en `CLAUDE.md`.
+
+### 128.2 `SectionErrorBoundary`
+
+- **Qué hace:** `@Body` del panel va dentro de un límite de errores. Un error sin atrapar en una página ya no tumba la pestaña. Se queda en la sección con «Esta sección tuvo un problema» y «Reintentar», y el menú y la cabecera siguen funcionando.
+- **Diseño:** el aviso copia el de «No tienes acceso a esta sección». El detalle de la excepción solo se ve con el entorno `Development`.
+- **Al navegar** el aviso se limpia.
+- **Pendiente:** el portal del huésped. Necesita un diseño propio, porque sus estilos son CSS acotado a `GuestPortal`.
+
+### 128.3 Pruebas
+
+- Suite completa: **2024/2024**.
+- Pruebas nuevas:
+  - `LatestLoadTests`: la carga vieja no pisa, solo la última informa su error, y el ticket caduca;
+  - `SectionErrorBoundaryTests`: aviso y log, el detalle solo en `Development`, y una página sana se pinta intacta.
+- No se probó en el navegador.
