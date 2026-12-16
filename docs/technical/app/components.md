@@ -645,6 +645,17 @@ En `public void Dispose(){`:
 
 Responsive Close End
 
+#### `NavMenu` · una sola suscripción al cambio de ruta · 16 de diciembre de 2026
+
+Había dos suscripciones a `Navigation.LocationChanged`. `HandleLocationChange` buscaba el elemento del menú con `args.Location`, que es la URL absoluta (`https://…/hospitality/bookings`), mientras que las rutas del menú son relativas (`/hospitality/bookings`). Nunca encontraba nada: solo gastaba trabajo en cada navegación. Se quitó. Queda `HandleLocationChanged`, que usa `AbsolutePath`.
+
+Lo demás se hizo el mismo día, con el navegador delante:
+
+- **`checkHoriMenu` ya no espera 500 ms fijos.** Espera a `interop.nextFrame`, que se resuelve tras dos cuadros de pintado (`requestAnimationFrame` dos veces). Es el momento que la espera fija intentaba adivinar: el navegador ya aplicó la disposición nueva y el ancho del menú es el real.
+- **`ToggleSubMenu` lee el estado en una sola llamada.** Antes hacía seis viajes al navegador por clic (cinco `getAttributeToHtml` y un `innerWidth`). Ahora `interop.menuState` devuelve los atributos y el ancho juntos, en la clase privada `MenuState`. El atributo `rtl` se leía y no se usaba, así que se dejó de leer.
+- **Probado:** abrir y cerrar submenús, plegar y desplegar el menú, cambiar el tema y navegar. La consola del navegador sale sin errores.
+- **`Switcher` no está montado en ninguna página**, así que el panel no tiene forma de abrirlo. El «Theme Settings» del pie del menú doble solo alterna el modo claro y oscuro.
+
 ### [`Components/Layout/Switcher.razor`](../../../src/AuraStay.Web/Components/Layout/Switcher.razor)
 
 En `hex = hex.TrimStart('#');`:

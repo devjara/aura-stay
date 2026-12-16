@@ -125,6 +125,17 @@ window.interop = {
   getAttributeToHtml: (attributeName) => {
     return document.documentElement.getAttribute(attributeName);
   },
+  menuState: () => {
+    const html = document.documentElement;
+    return {
+      verticalStyle: html.getAttribute("data-vertical-style"),
+      navStyle: html.getAttribute("data-nav-style"),
+      navLayout: html.getAttribute("data-nav-layout"),
+      toggled: html.getAttribute("data-toggled"),
+      innerWidth: window.innerWidth ?? 992,
+    };
+  },
+  nextFrame: () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))),
   addAttributeToHtml: (attributeName, attributeValue) => {
     document.documentElement.setAttribute(attributeName, attributeValue);
   },

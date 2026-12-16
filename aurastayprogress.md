@@ -10032,3 +10032,56 @@ Con un contexto por operación, dos cargas de la misma pantalla ya no chocan con
   - `LatestLoadTests`: la carga vieja no pisa, solo la última informa su error, y el ticket caduca;
   - `SectionErrorBoundaryTests`: aviso y log, el detalle solo en `Development`, y una página sana se pinta intacta.
 - No se probó en el navegador.
+
+## 129. La regla se vigila sola: pruebas de arquitectura y de concurrencia, y una suscripción muerta del menú · Claude · 16 de diciembre de 2026
+
+Rama `feature/db-context-guards`, que sale de `feature/ui-resilience` (PR #19). Antes se fusionan #17, #18 y #19.
+
+### 129.1 Regla automática
+
+`DbContextPerOperationTests` falla si un servicio recibe `AppDbContext` en el constructor o un componente lo inyecta.
+
+- Las excepciones están contadas, con su motivo: `StaffAccessService`, `PasswordLinkService`, `EmailDispatcher` y `EmailEventHandler`.
+- Otra prueba falla si una excepción ya no hace falta.
+- Corre en CI con la suite, sin depender del grep.
+
+### 129.2 Concurrencia por módulo
+
+`SameServiceConcurrencySqlTests` lanza lecturas a la vez sobre una misma instancia de Reservas, Caja, Cupones, Extras, Tarifas, Equipaje y Dispositivos.
+
+Se comprobó que atrapan una vuelta atrás: con un único contexto compartido, las cinco fallan con «A second operation was started on this context instance».
+
+### 129.3 Menú
+
+- Se quita la segunda suscripción a `LocationChanged`. Comparaba la URL absoluta con rutas relativas y nunca encontraba nada.
+- `checkHoriMenu` ya no espera 500 ms fijos: espera dos cuadros de pintado (`interop.nextFrame`).
+- Abrir un submenú ya no hace seis llamadas al navegador: hace una (`interop.menuState`).
+- `Switcher` no está montado en ninguna página, así que no había nada que probar.
+
+### 129.4 Aviso de error del portal del huésped
+
+`GuestErrorBoundary` rodea `@Body` en `GuestLayout`, así que cubre el portal y la carta pública.
+
+- Dice «Algo no cargó bien» y ofrece «Volver a intentar», con la paleta del portal.
+- Avisa al huésped de que su estancia y sus pedidos no se ven afectados.
+- Se hizo sin maqueta previa porque el usuario pidió cerrar todos los pendientes. Sigue el diseño del aviso del panel, ya aprobado, con los colores del portal.
+
+### 129.5 Avisos de EF al arrancar y al recorrer el panel
+
+- **Orden antes de `Take`:** `ImageBackfillService` (logos y fotos) y `GuestPortalService.ResolveAsync`.
+- **`AsSplitQuery`** en las tres consultas de `UnitService` que cargan fotos y amenidades juntas.
+- Tras recorrer las 40 pantallas del panel y el portal, el log queda sin errores y sin avisos de EF.
+
+### 129.6 El proxy de dev
+
+**No hay proxy.** `AuraStay-DEV` y `AuraStay-UAT` escuchan solo en `localhost`, y en la máquina no corre nada que los publique. La IP `127.0.0.1` es la real y no hay nada que comprobar. Se corrigió `program.md`, que daba por hecho un proxy.
+
+### 129.7 Datos locales
+
+Dos secretos de webhook de n8n en la base local se cifraron con otras claves y no se pueden leer. El código ya lo trata: avisa y no envía. Se arregla generando otro secreto desde Configuración › Notificaciones; no es un cambio de código.
+
+### 129.8 Pruebas
+
+- **Suite completa: 2033/2033.** Hay nueve pruebas nuevas, entre ellas la del aviso del portal.
+- Las comprobaciones de `CLAUDE.md` salen limpias.
+- **En el navegador:** el aviso del panel y el del portal, los filtros rápidos de Reservas, Reportes y Disponibilidad, el menú, el tema, la caja y las 40 pantallas del panel. Sin errores en la consola ni en el log.

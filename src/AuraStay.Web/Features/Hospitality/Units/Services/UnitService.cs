@@ -64,6 +64,7 @@ public sealed class UnitService
             .Include(u => u.Images)
             .Include(u => u.Amenities)
                 .ThenInclude(ua => ua.Amenity)
+            .AsSplitQuery()
             .ToListAsync(ct);
 
         var bookings = await BookingsByUnitAsync(db, ct);
@@ -149,6 +150,7 @@ public sealed class UnitService
             .Include(u => u.Images)
             .Include(u => u.Amenities)
                 .ThenInclude(ua => ua.Amenity)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(u => u.Id == id, ct);
 
         if (row is null)
@@ -226,6 +228,7 @@ public sealed class UnitService
         var row = await db.Units
             .Include(u => u.Images)
             .Include(u => u.Amenities)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(u => u.Id == id, ct);
 
         if (row is null)

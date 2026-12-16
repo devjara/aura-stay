@@ -294,22 +294,6 @@
 
     [Inject] private NavScrollService? scrollService { get; set; }
 
-    protected override void OnInitialized()
-    {
-        Navigation.LocationChanged += HandleLocationChange;
-    }
-    private void HandleLocationChange(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(() => SafeAsync(() => OpenSubmenuForAsync(args.Location)));
-
-    private async Task OpenSubmenuForAsync(string location)
-    {
-        var currentPath = location;
-        var currentItem = FindMenuItemByPath(menuVal, currentPath != "/" ? currentPath : "/index");
-        if (currentItem != null)
-        {
-            await SetSubmenu((currentItem, null));
-        }
-    }
-
     private void HandleScrollModeChanged(string isMenuType)
     {
         this.isMenuType = isMenuType;
@@ -353,6 +337,16 @@
     {
         public int scrollWidth { get; set; }
         public int marginInlineStart { get; set; }
+    }
+
+    /// <summary>Los atributos del menú y el ancho de la ventana, leídos del navegador en una sola llamada.</summary>
+    private sealed class MenuState
+    {
+        public string? VerticalStyle { get; set; }
+        public string? NavStyle { get; set; }
+        public string? NavLayout { get; set; }
+        public string? Toggled { get; set; }
+        public int InnerWidth { get; set; }
     }
 
     private async Task rightArrowFn()
@@ -404,7 +398,7 @@
     private async Task checkHoriMenu(){
          try
         {
-            await Task.Delay(500); 
+            await JSRuntime.InvokeAsync<bool>("interop.nextFrame");
             var menuNav = await JSRuntime.InvokeAsync<MenuNavElement>("interop.MenuNavElement", ".main-menu");
             var mainContainer1 = await JSRuntime.InvokeAsync<int>("interop.mainSidebarOffset", ".main-sidebar");
             var marginRightValue = menuNav.marginInlineStart;
@@ -524,12 +518,12 @@
     }
     private async Task ToggleSubMenu((MainMenuItems targetObject, MainMenuItems[] menuData) data)
     {
-        var verticalStyle = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-vertical-style");
-        var navStyle = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-nav-style");
-        var rtl = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "rtl");
-        var navLayout = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-nav-layout");
-        var toggled = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-toggled");
-        var inner = await JSRuntime.InvokeAsync<int>("interop.inner", "innerWidth");
+        var state = await JSRuntime.InvokeAsync<MenuState>("interop.menuState");
+        var verticalStyle = state.VerticalStyle;
+        var navStyle = state.NavStyle;
+        var navLayout = state.NavLayout;
+        var toggled = state.Toggled;
+        var inner = state.InnerWidth;
         MainMenuItems targetObject = data.targetObject;
         MainMenuItems[] menuData = data.menuData;
         MainMenuItems? parent = null;
@@ -852,7 +846,6 @@
 
     public void Dispose(){
         Navigation.LocationChanged -= HandleLocationChanged;
-        Navigation.LocationChanged -= HandleLocationChange;
         ActionService.OnActionTriggered -= HandleActionTriggered;
         if (scrollService != null)
         {
