@@ -1,0 +1,9 @@
+.exception-levels { border: 0; padding: 0; min-width: 0; }
+.exception-options { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; }
+.exception-options .btn { display: flex; align-items: center; justify-content: center; white-space: normal; }
+.exception-options .btn-check:focus-visible + .btn { outline: 3px solid var(--primary-color); outline-offset: 3px; }
+.exception-preview { background: color-mix(in srgb, var(--primary-color) 7%, var(--custom-white)); border: 1px solid var(--default-border); border-radius: .65rem; padding: 1rem; line-height: 1.9; }
+.exception-before, .exception-after { display: block; }
+.exception-preview > i { display: none; }
+.exception-after strong { background: color-mix(in srgb, var(--primary-color) 13%, var(--custom-white)); padding: .2rem .45rem; border-radius: .35rem; }
+@media (max-width: 359.98px) { .exception-options { grid-template-columns: 1fr; } }

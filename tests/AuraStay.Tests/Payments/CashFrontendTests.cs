@@ -1,0 +1,264 @@
+using System.Net;
+using System.Reflection;
+using AuraStay.Web.Features.Admin.Roles;
+using AuraStay.Web.Features.Admin.Roles.Models;
+using AuraStay.Web.Features.Hospitality.Payments;
+using AuraStay.Web.Features.Hospitality.Payments.Models;
+using AuraStay.Web.Features.Hospitality.Payments.Services;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
+using Xunit;
+
+namespace AuraStay.Tests.Payments;
+
+/// <summary>Los formularios conservan el conteo a ciegas y entregan la autorización al contrato existente.</summary>
+public sealed class CashFrontendTests
+{
+    private static readonly CashApprover Supervisor = new(Guid.NewGuid(), "Gerencia");
+    private static readonly CashAuditStamp Owner = new("owner", "Mariana", DateTimeOffset.Now);
+    private static CashShiftRow Shift => new(Guid.NewGuid(), "CAJA-1", Owner, 100, 1234, 56, [], [new(CashBankMethod.Transfer, 987, 987)]);
+
+    [Theory]
+    [InlineData(499.99, false)]
+    [InlineData(500, false)]
+    [InlineData(500.01, true)]
+    public async Task Only_outflows_above_the_limit_request_approval(double amount, bool expected)
+    {
+        await using var host = new RenderHost();
+        var root = await host.Render<CashOperationModal>(new()
+        {
+            ["IsOutflow"] = true, ["SuggestedAmount"] = (decimal)amount,
+            ["OutflowLimit"] = 500m, ["Approvers"] = new[] { Supervisor }
+        });
+        Assert.Equal(expected, root.Contains("outflow-own-pin"));
+    }
+
+    [Fact]
+    public async Task An_opening_float_above_the_outflow_limit_needs_no_approval()
+    {
+        await using var host = new RenderHost();
+        var html = await host.Render<CashOperationModal>(new() { ["SuggestedAmount"] = 1000m, ["OutflowLimit"] = 500m });
+        Assert.DoesNotContain("outflow-own-pin", html);
+    }
+
+    [Fact]
+    public async Task A_large_outflow_without_an_approver_cannot_be_submitted()
+    {
+        await using var host = new RenderHost();
+        var called = false;
+        var html = await host.Render<CashOperationModal>(new()
+        {
+            ["IsOutflow"] = true, ["SuggestedAmount"] = 501m, ["OutflowLimit"] = 500m,
+            ["OnSubmit"] = EventCallback.Factory.Create<(decimal, string, CashApproval?)>(this, _ => called = true)
+        });
+        await host.Invoke(host.Get<CashOperationModal>(), "SubmitAsync");
+        Assert.Contains("No hay otra persona", html);
+        Assert.False(called);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Outflow_attempts_send_both_pins_and_clear_them_even_on_failure(bool fail)
+    {
+        await using var host = new RenderHost();
+        CashApproval? received = null;
+        await host.Render<CashOperationModal>(new()
+        {
+            ["IsOutflow"] = true, ["SuggestedAmount"] = 501m, ["OutflowLimit"] = 500m,
+            ["Approvers"] = new[] { Supervisor },
+            ["OnSubmit"] = EventCallback.Factory.Create<(decimal Amount, string Concept, CashApproval? Approval)>(this, value =>
+            {
+                received = value.Approval;
+                if (fail) throw new InvalidOperationException("Intento rechazado");
+            })
+        });
+        var fields = host.Get<CashApprovalFields>();
+        Set(fields, "_approverId", (Guid?)Supervisor.Id);
+        Set(fields, "_requesterPin", "1234");
+        Set(fields, "_approverPin", "5678");
+        if (fail) await Assert.ThrowsAsync<InvalidOperationException>(() => host.Invoke(host.Get<CashOperationModal>(), "SubmitAsync"));
+        else await host.Invoke(host.Get<CashOperationModal>(), "SubmitAsync");
+        Assert.Equal(new CashApproval(Supervisor.Id, "1234", "5678"), received);
+        Assert.Equal("", fields.Capture().RequesterPin);
+        Assert.Equal("", fields.Capture().ApproverPin);
+    }
+
+    [Fact]
+    public async Task A_blind_box_never_renders_receipts_refunds_or_expected_cash()
+    {
+        await using var host = new RenderHost();
+        var html = await host.Render<CashShiftPanel>(new() { ["Snapshot"] = new CashShiftSnapshot(Shift with { IsBlind = true }, [], []) });
+        Assert.Contains("Lo esperado se ve al guardar tu corte", html);
+        Assert.DoesNotContain("Cobros en efectivo", html);
+        Assert.DoesNotContain("Reembolsos", html);
+        Assert.DoesNotContain("Efectivo esperado", html);
+        Assert.DoesNotContain(CashDisplay.Money(1234), html);
+    }
+
+    [Theory]
+    [InlineData(true, true, false, true)]
+    [InlineData(true, true, true, false)]
+    [InlineData(true, false, false, false)]
+    [InlineData(false, true, false, false)]
+    public async Task Unlock_requires_a_locked_pin_edit_access_and_another_person(bool locked, bool edit, bool self, bool visible)
+    {
+        await using var host = new RenderHost();
+        var card = Card(locked, edit, self);
+        var html = await host.Render<StaffCardView>(new()
+        {
+            ["Card"] = card, ["OnUnlockPin"] = EventCallback.Factory.Create(this, () => { })
+        });
+        Assert.Equal(visible, html.Contains(">Desbloquear PIN</button>"));
+        Assert.Equal(locked, html.Contains(">PIN bloqueado</strong>"));
+    }
+
+    [Fact]
+    public async Task A_card_without_actions_does_not_show_write_buttons()
+    {
+        await using var host = new RenderHost();
+        var html = await host.Render<StaffCardView>(new() { ["Card"] = Card(true, true, false) with { CanGrant = true, CanSetFloat = true } });
+        Assert.DoesNotContain(">Editar cuenta</button>", html);
+        Assert.DoesNotContain(">Agregar excepción</button>", html);
+        Assert.DoesNotContain(">Desbloquear PIN</button>", html);
+        Assert.DoesNotContain(">Darle otro</button>", html);
+    }
+
+    private static StaffCard Card(bool locked, bool edit, bool self) => new(
+        new StaffCardPerson(Guid.NewGuid(), "Mariana", "mariana@example.test", Guid.NewGuid(), true, false, true, null) { PinLocked = locked },
+        self, false, edit, false, false, "Recepción", "primary", [], [], new(0, 0, 0, false, null, 0, 0, 0, []), new(null, 0, []), []);
+
+    [Theory]
+    [InlineData(0, false, false)]
+    [InlineData(-1, false, true)]
+    [InlineData(-1, true, false)]
+    public async Task Payment_dates_request_approval_only_for_a_past_date_without_critical_access(int days, bool critical, bool required)
+    {
+        await using var host = new RenderHost();
+        PaymentDraft? received = null;
+        var booking = new PayableBooking { Id = Guid.NewGuid(), Code = "RES-1", GuestName = "Ana", UnitName = "Mar", Total = 100, Paid = 0 };
+        await host.Render<RegisterPaymentModal>(new()
+        {
+            ["IsOpen"] = true, ["Bookings"] = new[] { booking }, ["CanBackdateAlone"] = critical,
+            ["Approvers"] = new[] { Supervisor },
+            ["OnSubmit"] = new Func<PaymentDraft, Task<string?>>(draft => { received = draft; return Task.FromResult<string?>("Revisa el PIN"); })
+        });
+        var modal = host.Get<RegisterPaymentModal>();
+        var form = modal.GetType().GetField("_form", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(modal)!;
+        form.GetType().GetProperty("BookingId")!.SetValue(form, booking.Id);
+        form.GetType().GetProperty("Amount")!.SetValue(form, (decimal?)50m);
+        form.GetType().GetProperty("PaidOn")!.SetValue(form, DateOnly.FromDateTime(DateTime.Now).AddDays(days));
+        await host.Refresh(modal);
+        if (required)
+        {
+            var fields = host.Get<CashApprovalFields>();
+            Set(fields, "_approverId", (Guid?)Supervisor.Id);
+            Set(fields, "_requesterPin", "1234");
+            Set(fields, "_approverPin", "5678");
+        }
+        await host.Invoke(modal, "SubmitAsync");
+        Assert.NotNull(received);
+        Assert.Equal(required ? Supervisor.Id : (Guid?)null, received.ApproverId);
+        Assert.Equal(required ? "1234" : "", received.RequesterPin);
+        Assert.Equal(required ? "5678" : "", received.ApproverPin);
+        if (required)
+        {
+            Assert.Equal("", host.Get<CashApprovalFields>().Capture().RequesterPin);
+            Assert.Equal("", host.Get<CashApprovalFields>().Capture().ApproverPin);
+        }
+    }
+
+    private static void Set(object component, string name, object value) => component.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(component, value);
+
+    [Fact]
+    public async Task Refund_attempts_use_the_shared_authorization_and_clear_pins_after_rejection()
+    {
+        await using var host = new RenderHost();
+        RefundDraft? received = null;
+        var movement = new PaymentMovement
+        {
+            Id = Guid.NewGuid(), BookingId = Guid.NewGuid(), BookingCode = "RES-1", GuestName = "Ana", UnitName = "Mar",
+            Provider = AuraStay.Web.Common.Domain.PaymentProvider.Cash, Concept = AuraStay.Web.Common.Domain.PaymentType.Balance,
+            Status = AuraStay.Web.Common.Domain.PaymentStatus.Succeeded, Amount = 100, PaidAtUtc = DateTime.UtcNow, PaidAtLocal = DateTime.Now
+        };
+        await host.Render<RefundModal>(new()
+        {
+            ["IsOpen"] = true, ["Movement"] = movement, ["Refundable"] = 100m, ["Approvers"] = new[] { Supervisor },
+            ["OnSubmit"] = new Func<RefundDraft, Task<string?>>(draft => { received = draft; return Task.FromResult<string?>("Quedan 2 intentos antes de bloquearlo"); })
+        });
+        var fields = host.Get<CashApprovalFields>();
+        Set(fields, "_approverId", (Guid?)Supervisor.Id);
+        Set(fields, "_requesterPin", "1234");
+        Set(fields, "_approverPin", "5678");
+        await host.Invoke(host.Get<RefundModal>(), "SubmitAsync");
+        Assert.NotNull(received);
+        Assert.Equal(Supervisor.Id, received.ApproverId);
+        Assert.Equal("1234", received.RequesterPin);
+        Assert.Equal("5678", received.ApproverPin);
+        Assert.Equal("", fields.Capture().RequesterPin);
+        Assert.Equal("", fields.Capture().ApproverPin);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task A_saved_cut_shows_the_result_and_only_its_owner_can_explain(bool canExplain, bool expected)
+    {
+        await using var host = new RenderHost();
+        var cut = new CashCutRow(Guid.NewGuid(), Guid.NewGuid(), "CORTE-1", CashCutKind.Final, Shift,
+            [new(100, true, 1)], [], Owner, null, Owner, 0, "", "Sesión");
+        var html = await host.Render<CashCutDetailModal>(new()
+        {
+            ["Cut"] = cut, ["CanExplain"] = canExplain, ["OnExplain"] = EventCallback.Factory.Create<string>(this, _ => { })
+        });
+        Assert.Contains("Contaste", html);
+        Assert.Contains("Se esperaba", html);
+        Assert.Equal(expected, html.Contains("cash-explanation"));
+    }
+
+    private sealed class RenderHost : IAsyncDisposable, IComponentActivator
+    {
+        private readonly ServiceProvider _services;
+        private readonly HtmlRenderer _renderer;
+        private readonly List<IComponent> _components = [];
+
+        public RenderHost()
+        {
+            _services = new ServiceCollection().AddLogging().AddSingleton<IComponentActivator>(this)
+                .AddSingleton<IJSRuntime, NoBrowserJs>().BuildServiceProvider();
+            _renderer = new(_services, _services.GetRequiredService<ILoggerFactory>());
+        }
+
+        public IComponent CreateInstance(Type type)
+        {
+            var instance = (IComponent)Activator.CreateInstance(type)!;
+            _components.Add(instance);
+            return instance;
+        }
+
+        public T Get<T>() where T : IComponent => _components.OfType<T>().Last();
+
+        public Task Refresh(object component) => _renderer.Dispatcher.InvokeAsync(() =>
+            typeof(ComponentBase).GetMethod("StateHasChanged", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(component, null));
+
+        public Task Invoke(object component, string method) => _renderer.Dispatcher.InvokeAsync(() =>
+            (Task)component.GetType().GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(component, null)!);
+
+        public Task<string> Render<T>(Dictionary<string, object?> parameters) where T : IComponent => _renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await _renderer.RenderComponentAsync<T>(ParameterView.FromDictionary(parameters));
+            return WebUtility.HtmlDecode(root.ToHtmlString());
+        });
+
+        public async ValueTask DisposeAsync() { await _renderer.DisposeAsync(); await _services.DisposeAsync(); }
+    }
+
+    private sealed class NoBrowserJs : IJSRuntime
+    {
+        public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args) => ValueTask.FromResult(default(T)!);
+        public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken token, object?[]? args) => ValueTask.FromResult(default(T)!);
+    }
+}

@@ -1,0 +1,50 @@
+<fieldset disabled="@Busy" class="border rounded p-3 mt-3 mb-3">
+    <legend class="float-none w-auto fs-13 fw-semibold px-1 mb-1">Autorización con dos PIN</legend>
+    <p class="fs-12 text-muted mb-3">@Reason</p>
+    @if (Approvers.Count == 0)
+    {
+        <p class="alert alert-warning fs-12 mb-0" role="status">No hay otra persona con PIN disponible para autorizar. Gerencia puede revisar los permisos y el PIN en Usuarios y roles.</p>
+    }
+    else
+    {
+        <div class="mb-3">
+            <label class="form-label" for="@(Id + "-approver")">Quién autoriza</label>
+            <select id="@(Id + "-approver")" class="form-select" required @bind="_approverId" @bind:after="ClearPins">
+                <option value="">Elige a quien autoriza…</option>
+                @foreach (var person in Approvers)
+                {
+                    <option value="@person.Id" @key="person.Id">@person.Name</option>
+                }
+            </select>
+        </div>
+        <div class="row g-3">
+            <div class="col-sm-6">
+                <label class="form-label" for="@(Id + "-own-pin")">Tu PIN</label>
+                <input id="@(Id + "-own-pin")" class="form-control" type="password" inputmode="numeric" autocomplete="off" maxlength="8" required @bind="_requesterPin" @bind:event="oninput" />
+            </div>
+            <div class="col-sm-6">
+                <label class="form-label" for="@(Id + "-approver-pin")">PIN de quien autoriza</label>
+                <input id="@(Id + "-approver-pin")" class="form-control" type="password" inputmode="numeric" autocomplete="off" maxlength="8" required @bind="_approverPin" @bind:event="oninput" />
+            </div>
+        </div>
+        <p class="fs-11 text-muted mt-2 mb-0">Autoriza otra persona. Los PIN se borran después de cada intento.</p>
+    }
+</fieldset>
+
+@code {
+    [Parameter] public string Id { get; set; } = "cash-approval";
+    [Parameter] public string Reason { get; set; } = "La operación requiere autorización de otra persona con el permiso crítico de Pagos.";
+    [Parameter] public IReadOnlyList<CashApprover> Approvers { get; set; } = [];
+    [Parameter] public bool Busy { get; set; }
+    private Guid? _approverId;
+    private string _requesterPin = "", _approverPin = "";
+
+    public CashApproval Capture() => new(_approverId, _requesterPin, _approverPin);
+
+    public void ClearPins()
+    {
+        _requesterPin = "";
+        _approverPin = "";
+        StateHasChanged();
+    }
+}

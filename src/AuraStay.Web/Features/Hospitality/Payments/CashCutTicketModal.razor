@@ -1,6 +1,6 @@
 @using AuraStay.Web.Features.Configuration.Appearance
 @using AuraStay.Web.Features.Configuration.Appearance.Models
-<HardwareDialog Title="Ticket térmico de corte" Size="modal-lg" OnClose="OnClose">
+<CashDialog Title="Ticket térmico de corte" Size="modal-lg" OnClose="OnClose">
     <ChildContent>
         <div class="d-flex justify-content-center gap-2 mb-3" role="group" aria-label="Ancho de papel"><button type="button" class="btn btn-sm @(_width == 58 ? "btn-primary" : "btn-light")" aria-pressed="@(_width == 58 ? "true" : "false")" @onclick="() => _width = 58"><i class="ri-receipt-line me-1" aria-hidden="true"></i>58 mm</button><button type="button" class="btn btn-sm @(_width == 80 ? "btn-primary" : "btn-light")" aria-pressed="@(_width == 80 ? "true" : "false")" @onclick="() => _width = 80"><i class="ri-receipt-line me-1" aria-hidden="true"></i>80 mm</button></div>
         <p class="text-muted fs-11 text-center">Selecciona el mismo ancho de papel en el diálogo de tu impresora.</p>
@@ -19,7 +19,7 @@
         <BrandTicketFooter Text="@Brand.Settings.TicketFooter" /></article></div>
     </ChildContent>
     <Footer><button type="button" class="btn btn-light" @onclick="OnClose"><i class="ri-close-line me-1" aria-hidden="true"></i>Cerrar</button><button type="button" class="btn btn-primary" @onclick="OnPrint"><i class="ri-printer-line me-1" aria-hidden="true"></i>Imprimir ticket</button></Footer>
-</HardwareDialog>
+</CashDialog>
 @code {
     [Parameter] public BrandSnapshot Brand { get; set; } = BrandSnapshot.None;
     [Parameter, EditorRequired] public CashCutRow Cut { get; set; } = default!;

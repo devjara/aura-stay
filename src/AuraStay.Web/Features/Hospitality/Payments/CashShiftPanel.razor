@@ -2,22 +2,22 @@
 
     @if (Snapshot.Active is { } shift)
     {
-        <div class="card custom-card"><div class="card-header justify-content-between gap-3"><div><h2 class="card-title mb-1">Mi caja <span class="badge bg-success-transparent ms-2">Abierta</span></h2><span class="text-muted fs-12">@shift.Code · Abrió @shift.OpenedBy.Name · @shift.OpenedBy.At.ToString("dd/MM/yyyy HH:mm")</span></div><div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-sm btn-warning-light" disabled="@(!CanEdit || Busy)" @onclick="OnOutflow"><i class="ri-arrow-right-up-line me-1" aria-hidden="true"></i>Registrar salida</button><button type="button" class="btn btn-sm btn-info-light" disabled="@(!CanEdit || Busy)" @onclick="() => OnCount.InvokeAsync(CashCutKind.Partial)"><i class="ri-file-list-3-line me-1" aria-hidden="true"></i>Corte parcial X</button><button type="button" class="btn btn-sm btn-primary" disabled="@(!CanEdit || Busy)" @onclick="() => OnCount.InvokeAsync(CashCutKind.Final)"><i class="ri-safe-2-line me-1" aria-hidden="true"></i>Cerrar mi caja</button></div></div>
-            <div class="card-body"><div class="row g-3">
-                <div class="col-6 col-xl"><span class="text-muted fs-11 d-block">Fondo de apertura</span><strong class="fs-18">@CashDisplay.Money(shift.OpeningFloat)</strong></div>
+        <div class="card custom-card cash-active"><div class="card-header justify-content-between gap-3"><div><h2 class="card-title mb-1">Mi caja · @shift.OpenedBy.Name <span class="badge bg-success-transparent ms-2">Abierta</span></h2><span class="text-muted fs-12">@shift.Code · Abrió @shift.OpenedBy.Name · @shift.OpenedBy.At.ToString("dd/MM/yyyy HH:mm")</span></div><div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-warning-light" disabled="@(!CanEdit || Busy)" @onclick="OnOutflow"><i class="ri-arrow-right-up-line me-1" aria-hidden="true"></i>Registrar salida</button><button type="button" class="btn btn-info-light" disabled="@(!CanEdit || Busy)" @onclick="() => OnCount.InvokeAsync(CashCutKind.Partial)"><i class="ri-file-list-3-line me-1" aria-hidden="true"></i>Corte parcial X</button><button type="button" class="btn btn-primary" disabled="@(!CanEdit || Busy)" @onclick="() => OnCount.InvokeAsync(CashCutKind.Final)"><i class="ri-safe-2-line me-1" aria-hidden="true"></i>Cerrar mi caja</button></div></div>
+            <div class="card-body"><div class="cash-shift-metrics @(shift.IsBlind ? "is-blind" : "")">
+                <div class="cash-shift-stat"><i class="ri-safe-2-line cash-stat-icon" aria-hidden="true"></i><span class="text-muted fs-11 d-block">Fondo de apertura</span><strong class="fs-18">@CashDisplay.Money(shift.OpeningFloat)</strong></div>
                 @if (!shift.IsBlind)
                 {
-                    <div class="col-6 col-xl"><span class="text-muted fs-11 d-block">Cobros en efectivo</span><strong class="fs-18 text-success">@CashDisplay.Money(shift.CashReceipts)</strong></div>
-                    <div class="col-6 col-xl"><span class="text-muted fs-11 d-block">Reembolsos</span><strong class="fs-18">@CashDisplay.Money(shift.CashRefunds)</strong></div>
+                    <div class="cash-shift-stat"><i class="ri-cash-line cash-stat-icon" aria-hidden="true"></i><span class="text-muted fs-11 d-block">Cobros en efectivo</span><strong class="fs-18 text-success">@CashDisplay.Money(shift.CashReceipts)</strong></div>
+                    <div class="cash-shift-stat"><i class="ri-refund-2-line cash-stat-icon" aria-hidden="true"></i><span class="text-muted fs-11 d-block">Reembolsos</span><strong class="fs-18">@CashDisplay.Money(shift.CashRefunds)</strong></div>
                 }
-                <div class="col-6 col-xl"><span class="text-muted fs-11 d-block">Salidas y retiros</span><strong class="fs-18">@CashDisplay.Money(shift.Outflows.Sum(x => x.Amount))</strong></div>
+                <div class="cash-shift-stat"><i class="ri-arrow-right-up-line cash-stat-icon" aria-hidden="true"></i><span class="text-muted fs-11 d-block">Salidas y retiros</span><strong class="fs-18">@CashDisplay.Money(shift.Outflows.Sum(x => x.Amount))</strong></div>
                 @if (shift.IsBlind)
                 {
-                    <div class="col-12 col-xl"><div class="bg-primary-transparent rounded p-2"><span class="fs-11 d-block">Conteo a ciegas</span><strong class="fs-13">Lo esperado se ve al guardar tu corte</strong></div></div>
+                    <div class="cash-shift-stat cash-shift-summary"><div class="cash-shift-summary-content"><i class="ri-eye-off-line" aria-hidden="true"></i><span class="fs-11 d-block">Conteo a ciegas</span><strong class="fs-13">Lo esperado se ve al guardar tu corte</strong></div></div>
                 }
                 else
                 {
-                    <div class="col-12 col-xl"><div class="bg-primary-transparent rounded p-2"><span class="fs-11 d-block">Efectivo esperado en caja</span><strong class="fs-20">@CashDisplay.Money(shift.ExpectedCash)</strong></div></div>
+                    <div class="cash-shift-stat cash-shift-summary"><div class="bg-primary-transparent rounded p-2"><i class="ri-safe-2-line" aria-hidden="true"></i><span class="fs-11 d-block">Efectivo esperado en caja</span><strong class="fs-20">@CashDisplay.Money(shift.ExpectedCash)</strong></div></div>
                 }
             </div>
             @if (shift.Outflows.Count > 0)
@@ -28,13 +28,13 @@
                     {
                         <tr @key="outflow.Id"><td>@outflow.At.ToString("dd/MM HH:mm")<small class="text-muted d-block">@outflow.RegisteredBy.Name</small></td><td>@outflow.Concept</td><td>@(outflow.IsSupplyPurchase ? "Compra de Insumos · Automática" : "Salida manual")</td><td class="text-end text-nowrap">@CashDisplay.Money(outflow.Amount)</td></tr>
                     }
-                </tbody></table></div>
+    </tbody></table></div>
             }
             </div>
         </div>
     }
-    else { <div class="card custom-card"><div class="card-body text-center py-4"><i class="ri-checkbox-circle-line text-success fs-32" aria-hidden="true"></i><h2 class="fs-16 mt-2">Tu caja está cerrada</h2><p class="text-muted mb-0 fs-12">Ábrela con el fondo que recibes. Cada cobro en efectivo que registres entra en tu caja; solo ves la tuya.</p><button type="button" class="btn btn-primary btn-sm mt-3" disabled="@(!CanEdit || Busy)" @onclick="OnOpen"><i class="ri-safe-2-line me-1" aria-hidden="true"></i>Abrir mi caja</button></div></div> }
-    <div class="card custom-card"><div class="card-header"><h2 class="card-title">Mis cortes</h2><span class="badge bg-primary-transparent ms-auto">@Snapshot.History.Count registros</span></div><div class="table-responsive"><table class="table table-hover align-middle text-nowrap mb-0"><caption class="visually-hidden">Cortes de turno con responsables y diferencias</caption><thead><tr><th scope="col">Corte / Fecha</th><th scope="col">Responsables</th><th scope="col" class="text-end">Esperado</th><th scope="col" class="text-end">Contado</th><th scope="col">Diferencia</th><th scope="col">Acciones</th></tr></thead><tbody>
+    else { <div class="card custom-card cash-closed"><div class="card-body text-center py-4"><i class="ri-checkbox-circle-line text-success fs-32" aria-hidden="true"></i><h2 class="fs-16 mt-2">Tu caja está cerrada</h2><p class="text-muted mb-0 fs-12">Ábrela con el fondo que recibes. Cada cobro en efectivo que registres entra en tu caja; solo ves la tuya.</p><button type="button" class="btn btn-primary btn-sm mt-3" disabled="@(!CanEdit || Busy)" @onclick="OnOpen"><i class="ri-safe-2-line me-1" aria-hidden="true"></i>Abrir mi caja</button></div></div> }
+    <div class="card custom-card cash-history"><div class="card-header"><h2 class="card-title">Mis cortes</h2><span class="badge bg-primary-transparent ms-auto">@Snapshot.History.Count @(Snapshot.History.Count == 1 ? "registro" : "registros")</span></div><div class="table-responsive"><table class="table table-hover align-middle text-nowrap mb-0"><caption class="visually-hidden">Cortes de turno con responsables y diferencias</caption><thead><tr><th scope="col">Corte / Fecha</th><th scope="col">Responsables</th><th scope="col" class="text-end">Esperado</th><th scope="col" class="text-end">Contado</th><th scope="col">Diferencia</th><th scope="col">Acciones</th></tr></thead><tbody>
     @foreach (var row in Slice.Items)
     {
         <tr @key="row.Id"><td><strong>@row.Code</strong><span class="badge bg-@(row.Kind == CashCutKind.Final ? "primary" : "info")-transparent ms-2">@row.KindLabel</span><small class="text-muted d-block">@row.CountedBy.At.ToString("dd/MM/yyyy HH:mm") · @row.Shift.Code</small></td>
@@ -45,6 +45,7 @@
                 new("Ticket", "ri-printer-line", ActionTone.Utility, () => OnTicket.InvokeAsync(row))
             ])" /></td></tr>
     }
+    @if (Slice.Items.Count == 0) { <tr><td colspan="6" class="cash-history-empty"><i class="ri-file-list-3-line" aria-hidden="true"></i><strong>Aún no tienes cortes registrados</strong><span>Los cortes parciales y cierres de tu caja aparecerán aquí.</span></td></tr> }
     </tbody></table></div><TablePager TItem="CashCutRow" Slice="Slice" PageChanged="@(value => _page = value)" Label="Páginas del historial de cortes" /></div>
 </section>
 @code {

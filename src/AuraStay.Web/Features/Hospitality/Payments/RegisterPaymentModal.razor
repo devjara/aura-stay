@@ -7,20 +7,20 @@
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
 
-    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
-         aria-modal="true" role="dialog" aria-label="Registrar pago">
-        <div class="modal-dialog modal-dialog-centered">
+    <div class="modal fade @_overlay.ModalClass rp-appearance" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-label="Registrar pago en recepción">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
 
                 <div class="modal-header">
                     <h6 class="modal-title">
-                        <i class="ti ti-cash-register me-1 text-muted"></i>Registrar pago en recepción
+                        <i class="ti ti-cash-banknote me-1" aria-hidden="true"></i>Registrar pago en recepción
                     </h6>
                     <button type="button" class="btn-close" aria-label="Cerrar"
-                            @onclick="OnClose"></button>
+                            disabled="@_saving" @onclick="CloseAsync"></button>
                 </div>
 
-                <EditForm Model="_form" OnValidSubmit="SubmitAsync">
+                <EditForm class="rp-form" Model="_form" OnValidSubmit="SubmitAsync">
                     <DataAnnotationsValidator />
 
                     <div class="modal-body">
@@ -46,9 +46,10 @@
                         }
                         else
                         {
+                            <div class="rp-grid"><section class="rp-section rp-reservation"><h2><span class="rp-section-icon" aria-hidden="true"><i class="ti ti-calendar-event"></i></span>Reserva y saldo</h2>
                             <div class="mb-3">
                                 <label class="form-label" for="pg-booking">Reserva con saldo</label>
-                                <select id="pg-booking" class="form-select"
+                                <select id="pg-booking" class="form-select" disabled="@_saving"
                                         value="@(_form.BookingId?.ToString() ?? "")"
                                         @onchange="OnBookingChanged">
                                     <option value="">Elige una reserva…</option>
@@ -64,18 +65,18 @@
 
                             @if (_selected is { } selected)
                             {
-                                <div class="border rounded p-2 mb-3 d-flex justify-content-between text-center fs-12">
-                                    <div class="flex-fill">
+                                <div class="rp-balance mb-3">
+                                    <div class="rp-balance-item">
                                         <span class="d-block text-muted fs-11">Total</span>
                                         <span class="fw-semibold">@selected.TotalLabel</span>
                                     </div>
-                                    <div class="flex-fill border-start">
+                                    <div class="rp-balance-item">
                                         <span class="d-block text-muted fs-11">Pagado</span>
                                         <span class="fw-semibold">@selected.PaidLabel</span>
                                     </div>
-                                    <div class="flex-fill border-start">
+                                    <div class="rp-balance-item">
                                         <span class="d-block text-muted fs-11">Saldo pendiente</span>
-                                        <span class="fw-semibold text-warning">@selected.BalanceLabel</span>
+                                        <span class="fw-semibold rp-balance-pending">@selected.BalanceLabel</span>
                                     </div>
                                 </div>
 
@@ -83,8 +84,13 @@
                                     <i class="ti ti-bed me-1"></i>@selected.UnitName · @selected.GuestName
                                 </span>
                             }
+                            else
+                            {
+                                <p class="text-muted fs-12 mb-0">Selecciona una reserva para consultar su total, los pagos recibidos y el saldo pendiente.</p>
+                            }
 
-                            <div class="row g-3">
+                            </section><section class="rp-section"><h2><span class="rp-section-icon" aria-hidden="true"><i class="ti ti-cash-banknote"></i></span>Datos del pago</h2>
+                            <fieldset disabled="@_saving" class="border-0 p-0 m-0"><div class="row g-3">
 
                                 <div class="col-md-6">
                                     <label class="form-label" for="pg-method">Método</label>
@@ -129,9 +135,9 @@
                                     @if (_selected is { } forButton && forButton.Balance > 0m)
                                     {
                                         <button type="button" class="btn btn-sm btn-primary-light mt-2 w-100"
+                                                title="@($"Cobrar el saldo pendiente de {forButton.BalanceLabel}")"
                                                 @onclick="SettleBalance">
                                             <i class="ti ti-wand me-1"></i>Liquidar saldo
-                                            (@forButton.BalanceLabel)
                                         </button>
                                     }
                                 </div>
@@ -160,12 +166,17 @@
                                     </span>
                                 </div>
                             </div>
+                            @if (NeedsApproval)
+                            {
+                                <CashApprovalFields @ref="_approval" Id="payment" Approvers="Approvers" Busy="_saving" Reason="Este cobro tiene fecha de otro día y necesita autorización." />
+                            }
+                            </fieldset></section></div>
                         }
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button>
-                        <button type="submit" class="btn btn-primary" disabled="@(_saving || Bookings.Count == 0)">
+                        <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
+                        <button type="submit" class="btn btn-primary" disabled="@(_saving || Bookings.Count == 0 || NeedsApproval && Approvers.Count == 0)">
                             <i class="ti ti-device-floppy me-1"></i>
                             @(_saving ? "Guardando…" : "Registrar pago")
                         </button>
@@ -182,6 +193,18 @@
 
     [Parameter, EditorRequired]
     public IReadOnlyList<PayableBooking> Bookings { get; set; } = [];
+
+    [Parameter] public bool CanBackdateAlone { get; set; }
+    [Parameter] public IReadOnlyList<CashApprover> Approvers { get; set; } = [];
+    private CashApprovalFields? _approval;
+    private bool NeedsApproval => _form.PaidOn < _today && !CanBackdateAlone;
+
+    private async Task CloseAsync()
+    {
+        if (_saving) return;
+        _approval?.ClearPins();
+        await OnClose.InvokeAsync();
+    }
 
     [Parameter]
     public EventCallback OnClose { get; set; }
@@ -305,7 +328,7 @@
 
     private async Task SubmitAsync()
     {
-        if (OnSubmit is null || _saving)
+        if (OnSubmit is null || _saving || NeedsApproval && Approvers.Count == 0)
             return;
 
         if (_form.BookingId is not { } bookingId || _form.Amount is not { } amount)
@@ -314,6 +337,7 @@
         _saving = true;
         _error = null;
 
+        var approval = NeedsApproval ? _approval?.Capture() : null;
         var draft = new PaymentDraft
         {
             BookingId = bookingId,
@@ -321,11 +345,18 @@
             Concept = _form.Concept,
             Amount = amount,
             Reference = _form.Reference,
-            PaidOn = _form.PaidOn
+            PaidOn = _form.PaidOn,
+            RequesterPin = approval?.RequesterPin ?? "",
+            ApproverId = approval?.ApproverId,
+            ApproverPin = approval?.ApproverPin ?? ""
         };
 
-        _error = await OnSubmit(draft);
-        _saving = false;
+        try { _error = await OnSubmit(draft); }
+        finally
+        {
+            _approval?.ClearPins();
+            _saving = false;
+        }
     }
 
     /// <summary>

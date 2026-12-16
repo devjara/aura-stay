@@ -1,0 +1,61 @@
+.cash-boxes-today { min-width: 0; }
+.cash-boxes-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+.cash-boxes-toolbar > div:first-child { flex: 1 1 340px; }
+.cash-boxes-toolbar h2 { font-size: 18px; font-weight: 600; margin: 0 0 .35rem; }
+.cash-boxes-toolbar p { font-size: 14px; color: var(--text-muted); line-height: 1.6; margin: 0; }
+.cash-boxes-date { display: flex; align-items: end; gap: .6rem; max-width: 100%; }
+.cash-boxes-picker { width: 225px; min-width: 0; }
+.cash-boxes-picker > label { display: block; font-size: 14px; font-weight: 500; margin-bottom: .4rem; }
+.cash-boxes-picker ::deep .app-date-picker { min-width: 0; }
+.cash-boxes-picker ::deep .form-control, .cash-boxes-picker ::deep .input-group-text { font-size: 14px; min-height: 37.5px; }
+.cash-boxes-picker ::deep .input-group-text { color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); }
+.cash-boxes-context { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem 1rem; padding: .8rem 1rem; margin-bottom: 1rem; border: 1px solid var(--tariff-card-border); border-radius: .65rem; background: color-mix(in srgb, #bfa777 7%, var(--custom-white)); font-size: 14px; }
+.cash-boxes-context > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.cash-boxes-context i { color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); }
+.cash-boxes-context > span:first-child::first-letter { text-transform: uppercase; }
+.cash-boxes-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.cb-metric { display: flex; flex-direction: column; min-width: 0; padding: 1.1rem 1.2rem 0; border: 1px solid var(--tariff-card-border); border-radius: .8rem; background: var(--tariff-card-surface); }
+.cb-metric-top { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .85rem; }
+.cb-metric-top > span:first-child { font-size: 14px; color: var(--text-muted); }
+.cash-metric-icon { display: grid; place-items: center; flex-shrink: 0; width: 2rem; height: 2rem; border-radius: .6rem; background: var(--tariff-card-icon); font-size: 1.1rem; }
+.cb-metric[data-tone="bg-danger"] .cash-metric-icon { color: color-mix(in srgb, rgb(var(--danger-rgb)) 35%, var(--default-text-color)); }
+.cb-metric h3 { font-size: 14px; font-weight: 500; color: var(--text-muted); margin: 0 0 .35rem; }
+.cb-metric-value { display: block; font-size: 1.85rem; line-height: 1.3; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.035em; overflow-wrap: anywhere; margin-bottom: 1rem; }
+.cb-metric p { margin: 0; padding: .85rem 0; border-top: 1px solid var(--tariff-card-border); font-size: 14px; line-height: 1.6; color: var(--text-muted); overflow-wrap: anywhere; }
+.cash-boxes-today > .card { border-color: var(--tariff-card-border); border-radius: .85rem; overflow: hidden; }
+.cash-boxes-today .card-header { justify-content: space-between; gap: .75rem; flex-wrap: wrap; padding: 1.1rem 1.25rem; background: var(--tariff-card-surface); border-bottom-color: var(--tariff-card-border); font-size: 14px; }
+.cash-boxes-today .card-title { font-size: 16px; font-weight: 600; margin: 0; }
+.cash-boxes-today .card-body { padding: 1.25rem; }
+.cash-boxes-today ::deep :is(.fs-11, .fs-12, .fs-13, .form-label, .form-control, .form-select, .input-group-text, .badge, small) { font-size: 14px !important; }
+.cash-boxes-table { font-size: 14px !important; }
+.cash-boxes-table th, .cash-boxes-table td { padding: .9rem 1rem; vertical-align: middle; }
+.cash-boxes-table td:first-child { min-width: 9rem; }
+.cash-boxes-table .cash-boxes-empty { text-align: center; padding: 2rem 1rem; }
+.cash-boxes-empty > i, .cash-boxes-empty > strong, .cash-boxes-empty > span { display: block; }
+.cash-boxes-empty > i { font-size: 28px; color: var(--text-muted); margin-bottom: .6rem; }
+.cash-boxes-empty > strong { font-size: 16px; margin-bottom: .3rem; }
+.cash-boxes-empty > span { color: var(--text-muted); }
+.cash-boxes-today .card-footer { font-size: 14px; line-height: 1.6; padding: 1rem 1.25rem; border-top-color: var(--tariff-card-border); }
+.cash-review-card { border-color: color-mix(in srgb, rgb(var(--danger-rgb)) 25%, var(--default-border)) !important; }
+.cash-review-card h3 { font-size: 18px !important; }
+.cash-review-card p { font-size: 14px; line-height: 1.6; }
+.cash-rules-card .form-label { min-height: 2.8em; font-weight: 500; margin-bottom: .5rem; }
+.cash-rules-card ::deep .form-control { min-height: 37.5px; }
+.cash-rule-help { display: block; color: var(--text-muted); font-size: 14px; line-height: 1.5; margin-top: .5rem; }
+.cash-boxes-today fieldset { min-width: 0; }
+.cash-boxes-today :is(a, button, input, textarea):focus-visible { outline: 3px solid var(--primary-color); outline-offset: 3px; }
+@media (max-width: 1199.98px) { .cash-boxes-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767.98px) {
+    .cash-boxes-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .cash-boxes-table tbody { display: grid; gap: .75rem; padding: .75rem; }
+    .cash-boxes-table tr { display: block; border: 1px solid var(--tariff-card-border); border-radius: .65rem; padding: .85rem; background: color-mix(in srgb, #bfa777 7%, var(--custom-white)); }
+    .cash-boxes-table td { display: flex; justify-content: space-between; gap: .75rem; padding: .5rem 0; border: 0; white-space: normal !important; text-align: end; overflow-wrap: anywhere; }
+    .cash-boxes-table td::before { content: attr(data-label); color: var(--text-muted); font-size: 14px; text-align: start; flex-shrink: 0; }
+    .cash-boxes-table td:first-child { display: block; text-align: start; padding-bottom: .7rem; margin-bottom: .3rem; border-bottom: 1px solid var(--tariff-card-border); }
+    .cash-boxes-table td:first-child::before { display: none; }
+    .cash-boxes-table td:last-child { flex-wrap: wrap; }
+    .cash-boxes-table td[colspan] { display: block; }
+    .cash-boxes-table td[colspan]::before { display: none; }
+    .cash-rules-card .form-label { min-height: 0; }
+}
+@media (max-width: 575.98px) { .cash-boxes-metrics { grid-template-columns: minmax(0, 1fr); } .cash-boxes-date { width: 100%; } .cash-boxes-picker { flex: 1; } .cash-boxes-context { align-items: start; } }

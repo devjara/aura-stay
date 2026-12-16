@@ -1,0 +1,4 @@
+.session-menu { width: min(19rem, calc(100vw - 2rem)); min-width: 0; }
+.session-identity { padding: 1rem; overflow-wrap: anywhere; }
+.session-menu .dropdown-item { white-space: normal; }
+:is(button, a):focus-visible { outline: 3px solid var(--primary-color); outline-offset: 3px; }

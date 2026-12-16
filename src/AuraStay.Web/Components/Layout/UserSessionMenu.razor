@@ -1,0 +1,24 @@
+@inject AuraStay.Web.Common.Security.SessionUser Session
+@inject AuraStay.Web.Common.Security.PrincipalAccessor Principal
+
+<li class="header-element dropdown">
+    <button type="button" class="header-link dropdown-toggle border-0 bg-transparent" id="mainHeaderProfile" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menú de tu cuenta">
+        <span class="avatar avatar-sm avatar-rounded bg-primary-transparent fw-semibold" aria-hidden="true">@Initials</span>
+    </button>
+    <div class="main-header-dropdown dropdown-menu header-profile-dropdown dropdown-menu-end session-menu" aria-labelledby="mainHeaderProfile">
+        <div class="session-identity">
+            <span class="text-muted fs-11 d-block mb-1">Tu sesión</span>
+            <strong class="d-block fs-14">@Name</strong>
+            <span class="text-muted fs-12 d-block">@Email</span>
+        </div>
+        <div class="dropdown-divider"></div>
+        <a class="dropdown-item d-flex align-items-center" href="/my-activity"><i class="ti ti-bolt me-2 fs-18" aria-hidden="true"></i>Mi actividad</a>
+        <a class="dropdown-item d-flex align-items-center" href="/logout" data-enhance-nav="false"><i class="ti ti-logout me-2 fs-18" aria-hidden="true"></i>Cerrar sesión</a>
+    </div>
+</li>
+
+@code {
+    private string Name => Session.FullName ?? "Tu cuenta";
+    private string Email => Principal.Current?.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value ?? Principal.Current?.Identity?.Name ?? "";
+    private string Initials => AuraStay.Web.Features.Admin.Roles.Models.AccessCatalog.Initials(Name);
+}

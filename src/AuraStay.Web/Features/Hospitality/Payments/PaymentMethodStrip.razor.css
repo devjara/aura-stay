@@ -1,0 +1,21 @@
+.pm-panel { padding: 1.15rem; margin-bottom: 1rem; border: 1px solid var(--default-border); border-radius: .8rem; background: var(--custom-white); }
+.pm-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .6rem 1rem; margin-bottom: 1rem; }
+.pm-heading h2 { display: flex; align-items: center; gap: .5rem; font-size: 16px; font-weight: 600; margin: 0 0 .35rem; }
+.pm-heading h2 > i, .pm-hint > i { color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); }
+.pm-heading p, .pm-hint { font-size: 14px; color: var(--text-muted); margin: 0; }
+.pm-hint { display: inline-flex; align-items: center; gap: .4rem; }
+.pm-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .75rem; }
+.pm-method { display: flex; flex-direction: column; min-width: 0; gap: .7rem; padding: .9rem; text-align: left; border: 1px solid var(--default-border); border-radius: .7rem; background: color-mix(in srgb, #bfa777 7%, var(--custom-white)); color: var(--default-text-color); font: inherit; cursor: pointer; }
+.pm-method:hover, .pm-method.is-active { border-color: color-mix(in srgb, var(--primary-color) 55%, var(--default-border)); background: var(--tariff-card-surface); }
+.pm-method:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
+.pm-method-top { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.pm-icon { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; flex-shrink: 0; border-radius: .5rem; font-size: 18px; color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); background: var(--tariff-card-icon); }
+.pm-label { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.pm-selection { margin-left: auto; font-size: 17px; color: var(--text-muted); flex-shrink: 0; }
+.is-active .pm-selection { color: var(--primary-color); }
+.pm-value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.025em; overflow-wrap: anywhere; line-height: 1.35; }
+.pm-method-bottom { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .25rem .4rem; margin-top: auto; padding-top: .6rem; border-top: 1px solid var(--tariff-card-border); color: var(--text-muted); font-size: 14px; }
+.pm-state { color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); font-weight: 500; }
+@media (max-width: 1399.98px) { .pm-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 767.98px) { .pm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pm-panel { padding: 1rem; } }
+@media (max-width: 399.98px) { .pm-grid { grid-template-columns: minmax(0, 1fr); } }

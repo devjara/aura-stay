@@ -1,26 +1,12 @@
-<div class="row g-3 mb-3">
+<section class="pg-kpis" aria-label="Resumen de pagos">
     @foreach (var card in _cards)
     {
-        <div class="col-xl-3 col-sm-6" @key="card.Title">
-            <div class="card custom-card h-100">
-                <div class="card-body">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="lh-1">
-                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
-                                <i class="@card.Icon fs-5"></i>
-                            </span>
-                        </div>
-                        <div class="flex-fill">
-                            <span class="text-muted fs-12 d-block">@card.Title</span>
-                            <h5 class="fw-semibold mb-0 text-truncate">@card.Value</h5>
-                        </div>
-                    </div>
-                    <span class="text-muted fs-11 d-block mt-2">@card.Caption</span>
-                </div>
-            </div>
-        </div>
+        <article class="pg-kpi tariff-kpi" data-tone="@card.AvatarClass" @key="card.Title">
+            <div class="pg-kpi-top"><span class="pg-kpi-context">@(card.Icon switch { "ti ti-cash-banknote" => "Cobranza", "ti ti-clock-dollar" => "Pendientes", "ti ti-arrows-split-2" => "Canales", _ => "Seguimiento" })</span><span class="pg-kpi-icon tariff-icon" aria-hidden="true"><i class="@card.Icon"></i></span></div>
+            <h2>@card.Title</h2><strong class="pg-kpi-value @(card.Icon == "ti ti-arrows-split-2" ? "pg-kpi-mix" : "")">@card.Value</strong><p class="pg-kpi-caption">@card.Caption</p>
+        </article>
     }
-</div>
+</section>
 
 @code {
     [Parameter, EditorRequired]
@@ -99,7 +85,9 @@
         }
 
         return parts.Count == 0
-            ? "Sin reembolsos ni intentos fallidos en el periodo"
+            ? Kpis.Refunded > 0m
+                ? "Reembolsos registrados en el periodo, sin intentos fallidos ni pendientes"
+                : "Sin reembolsos ni intentos fallidos en el periodo"
             : string.Join(" · ", parts);
     }
 }

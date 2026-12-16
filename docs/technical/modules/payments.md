@@ -1,10 +1,72 @@
 # Pagos, reembolsos y caja · notas técnicas
 
+## Frontend de caja y autorización · 15 de diciembre de 2026
+
+### `CashApprovalFields.razor`
+
+Campos compartidos por reembolsos, salidas y cobros de otro día. Recibe la lista de `CashApprover` del servicio, permite elegir a otra persona y captura un `CashApproval`. Los PIN se limpian en `finally` después de cada intento, incluso si el callback falla. Cambiar quién autoriza también borra los PIN. No se persisten ni se guardan en el navegador.
+
+### `Payments.razor`, `CashOperationModal.razor` y `RegisterPaymentModal.razor`
+
+La página carga el tope y los autorizadores al abrir una salida. El modal pide autorización mientras se escribe un importe estrictamente superior al tope; igualarlo no la pide. La apertura de caja conserva su operación independiente. En cobros, el permiso para fechar sin autorización se consulta al abrir; una fecha pasada sin ese permiso muestra los campos compartidos. Hoy no los muestra. Los servicios siguen validando importe, fecha y permisos.
+
+### `CashCutDetailModal.razor`
+
+Después de guardar muestra contado, esperado y diferencia. Ofrece explicar un corte propio con diferencia y sin notas mediante `ExplainAsync`; el servidor comprueba que todavía no esté revisado y que no tenga una explicación anterior.
+
+`CashCutRow` no incluye `IsFlagged`, el tope congelado ni el estado de revisión. La vista no deduce la bandera con el tope actual ni puede ocultar preventivamente la explicación por revisión. Estos datos están solicitados en `frontendhandoff.md`. Tampoco `CashShiftRow` trae el origen histórico del fondo de apertura; se muestra su importe real.
+
+### Presentación de cajas
+
+`CashBoxesToday.razor.css` conserva la tabla en escritorio y presenta sus filas como fichas en móvil. Fecha y tope pueden saltar de línea a 320 px. Los indicadores usan superficies del tema y colores pastel; los estados proceden del modelo. `CashShiftPanel` conserva el conteo a ciegas y añade el nombre real a «Mi caja». Los botones no tienen alturas ni padding locales.
+
+### Pruebas
+
+### Calendario y presentación de Cajas de hoy · 15 de diciembre de 2026
+
+Compilación sin errores ni advertencias. 132/132 pruebas: 126 de Pagos sin SqlTests y seis AppDatePickerTests sobre límites, fecha inválida y estado deshabilitado. Chromium: 24 combinaciones de hoy/fecha anterior a 320/390/768/1024/1280/1568 px y claro/oscuro, sin desbordamientos ni errores de página. Se conserva el resumen 1/0/$0.00/0, los importes/reglas y la fila de caja abierta del 03/12/2026, cuyo esperado sigue como al cerrar. Selección del día 3 desde el calendario y regreso mediante Hoy comprobados; no quedan inputs type=date. Calendario con locale español, año de solo lectura, max 15/12/2026 y futuras deshabilitadas/atenuadas. Emulación móvil de iPhone con touch y viewport 390×844 confirma isMobile=false en Flatpickr, ausencia de input flatpickr-mobile y popup dentro del ancho. Capturas de escritorio/móvil inspeccionadas. No se guardaron reglas, revisiones ni operaciones de caja. Los estados de revisión y listado vacío no tenían registros representativos en esta sesión de navegador. Evidencia: %TEMP%/aurastay-staff-cash-qa/cash-boxes-before.json, cash-boxes-results.json y cash-boxes-*.png; script %TEMP%/aurastay-boxes-design-qa.cjs. Vista http://localhost:5183/operation/payments, pestaña Cajas de hoy; sin commit, PR ni despliegue.
+
+
+### Presentación de Mi caja y cortes · 15 de diciembre de 2026
+
+Compilación final con 0 errores y 0 advertencias; 126/126 pruebas de Pagos excluyendo SqlTests, incluidas apertura, salida, autorización con dos PIN y ocultación de importes en caja ciega. Chromium: doce combinaciones de panel y 144 de modales, a 320/390/768/1024/1280/1568 px y claro/oscuro. Sin desbordamientos del cuerpo, pestañas fuera del contenedor ni errores de página; acciones visibles. Se verifica salida superior al tope bloqueada en el estado actual sin otra persona con PIN, dos billetes de $1,000 que suman $2,000, Intro para pasar a la siguiente denominación, captura de banco/POS, fondo de $500 y retiro previsto de $1,500, conservación al cambiar pestañas, receptor opcional en X y requerido en Z, cuatro pestañas de detalle, apertura del ticket desde detalle y anchos reales de impresión de 58/80 mm mediante emulación. No se pulsó la confirmación de X/Z ni se abrieron cajas, registraron salidas o guardaron explicaciones. Se comprobó que el texto y las cifras del panel quedan iguales al cancelar. La apertura se cubrió por pruebas de renderizado; no se abrió una caja real para probarla en navegador. No se ejecutaron pruebas SQL ni la suite completa. Evidencia: %TEMP%/aurastay-staff-cash-qa/cash-design-results.json y cash-*.png; script %TEMP%/aurastay-cash-design-qa.cjs. Vista http://localhost:5183/operation/payments, pestaña Mi caja y cortes; sin commit, PR ni despliegue.
+
+
+### Presentación y caption de reembolsos · 15 de diciembre de 2026
+
+Compilación final sin errores ni advertencias. 126/126 pruebas de AuraStay.Tests.Payments, excluyendo SqlTests; incluyen dos casos nuevos de PaymentKpiRenderingTests para distinguir reembolsos de un periodo sin reembolsos, y las pruebas existentes de autorización por fecha. Chromium en doce combinaciones de tarjetas/corte y doce de modal: 320/390/768/1024/1280/1568 px y claro/oscuro. Sin desbordamientos ni errores de página; footer visible, iconos existentes y botones homologados. Se comprueban filtro de efectivo y retirada con teclado, conservación de totales del corte, validación de reserva vacía, total/pagado/saldo, Liquidar saldo, límite de importe al saldo, transferencia/anticipo/referencia, cambio de reserva y reinicio del borrador al reabrir. KPI originales conservados: $74,593; $1,034,060; 8% Pasarela · 92% Recepción; $390. Cortes originales: $3,389; $2,684; $22,039; $10,835; $35,646. Capturas de escritorio y móvil inspeccionadas. No se registraron pagos ni se ejecutaron pruebas SQL o la suite completa. Evidencia: %TEMP%/aurastay-staff-cash-qa/payments-design-before.json, payments-design-results.json, payments-cards-*.png y register-payment-*.png; script %TEMP%/aurastay-payments-design-qa.cjs. Vista http://localhost:5183/operation/payments, sin commit, PR ni despliegue.
+
+
+`CashFrontendTests` verifica el límite exacto de una salida, la apertura sin autorización, la ausencia de autorizadores, el envío y limpieza de ambos PIN incluso tras un fallo, la fecha del cobro con o sin permiso crítico, el reembolso, el resultado del corte y la ausencia de importes esperados durante el conteo a ciegas. Las pruebas usan componentes renderizados y callbacks en memoria, sin escribir en la base del hotel.
+
 Notas técnicas del código del módulo. Lo que hace la pantalla y sus reglas de negocio están en [la referencia funcional](../../modules/payments.md).
 
 En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqués, las advertencias y los detalles de implementación están aquí, ordenados por archivo y por el miembro al que acompañan.
 
 ## Código
+
+### `CashBoxesToday`: calendario y presentación · apartado 124
+
+Cajas de hoy integra AppDatePicker, el selector compartido usado en disponibilidad y propinas. Sustituye input type=date, muestra el calendario en español y mantiene disableMobile=true: también con agente de iPhone abre el calendario de AuraStay. Max conserva el límite hasta hoy y el campo de año permanece de solo lectura. Botón Hoy para volver a la fecha actual; fecha consultada y tope visibles en una franja contextual. Las fechas futuras se atenúan solo en este panel mediante un selector global limitado a body:has(.cash-boxes-today). No se modificó el componente compartido.
+
+Cuatro KPI con superficie pastel uniforme e iconos con color contenido, títulos/pies de 14 px y cifras de 1.85 rem. Rejilla de cuatro/dos/una columna. El estado sin banderas usa icono neutro. Las cajas abiertas incluyen fecha y hora de apertura en el caption. Tabla por persona con encabezado, cantidad de cajas, estado vacío y fichas apiladas en móvil; reglas con ayudas para cada importe y campos alineados. La nota del listado explica que el servicio incluye todas las cajas abiertas aunque se iniciaran en otra fecha, conservando el importe esperado oculto hasta cerrar. No se alteraron consultas, datos ni cálculos.
+
+ChangeDayAsync recibe DateOnly desde AppDatePicker, ignora el mismo día, futuras y solicitudes durante una consulta/operación pendiente. La carga temporal deshabilita el calendario, Hoy y los formularios y muestra Consultando cajas. Conserva la retirada de la revisión al cambiar de fecha. Reglas y revisión deshabilitan sus fieldsets y la selección de revisión mientras están ocupadas. El selector compartido sincroniza el día visible con Day después de cada render; el valor no depende de analizar una fecha con formato local. No se guardan reglas ni revisiones por cambiar de día.
+
+
+### `CashShiftPanel`, `CashDialog` y modales: presentación · apartado 123
+
+Mi caja y cortes presenta el fondo de apertura, las salidas y el resumen del turno como fichas con iconos contenidos, lectura de 14 px y cifras de 26 px. Superficies arena/pastel uniformes, encabezados e historial con bordes y espacios homologados. La caja cerrada conserva la acción de apertura y el historial vacío explica dónde aparecerán los cortes. Se corrige el singular de registro. El modo ciego mantiene ocultos cobros, reembolsos y efectivo esperado en la caja activa.
+
+CashDialog envuelve HardwareDialog para compartir exclusivamente entre apertura/salida, corte X/Z, detalle y ticket una superficie pastel, encabezado de 18 px, cuerpo desplazable, pie visible y dimensiones adaptables. Operación y ticket hasta 760 px; arqueo y detalle hasta 1160 px. El contenido de apertura/salida se separa en explicación y datos, con importe destacado y autorización existente. Arqueo con resumen de contado/conteo ciego, billetes y monedas de 14 px, iconos uniformes, subtotales destacados y responsables/fondo-entrega en dos grupos. En móvil las pestañas quedan completas, sin desplazamiento horizontal; las tablas conservan su desplazamiento cuando lo necesitan. Ver detalle destaca contado/esperado/diferencia y mantiene las cuatro pestañas de responsables, efectivo, bancos y salidas. Explicar diferencias abre expandido cuando está permitido; pestañas deshabilitadas mientras guarda. Ticket conserva el contenido, ambos anchos y CSS de impresión: los nuevos estilos se limitan a pantalla. Los cinco bloques @code de los componentes existentes se verificaron sin cambios; no se modificaron servicios ni reglas de autorización, corte o identidad.
+
+
+### `PaymentKpiRow`, `PaymentMethodStrip` y `RegisterPaymentModal`: presentación · apartado 122
+
+Pagos y cortes homologa sus cuatro KPI con la superficie pastel compartida, iconos con tinta contenida, títulos/pies de 14 px y cifras destacadas sin truncar el reparto pasarela/recepción. Se mantiene el color de seguimiento únicamente en los iconos y estados reales. Se corrige el caption del cuarto KPI: si hay reembolsos y no hay fallidos/pendientes, describe los reembolsos en lugar de decir que no existen. No cambian sus importes ni cálculos.
+
+Corte por método de pago usa cinco tarjetas seleccionables con fondo arena tenue, icono, importe neto de 24 px y cantidad de movimientos. Borde, indicador y texto Filtrado comunican la selección; se puede quitar con clic o teclado. Conserva aria-pressed, las cinco opciones, sus totales independientes del filtro de método y el callback original. Las fichas son botones nativos sin la clase de acción compacta btn para dejar espacio a su contenido. Rejilla de cinco/tres/dos/una columna. Registrar pago en recepción llega hasta 1040 px, con Reserva y saldo a la izquierda y Datos del pago a la derecha; total/pagado y saldo destacado, textos de 14 px, pie visible y botones de 37.5 px en los anchos comprobados. Liquidar saldo evita repetir el importe en su etiqueta y lo conserva en el título. Se corrigen dos nombres de icono que no existen en la fuente instalada. Reserva deshabilitada mientras se guarda. Los bloques @code de RegisterPaymentModal y PaymentMethodStrip se comprobaron intactos; selección, importe numérico, normalización, fechas, dos PIN y contrato no cambian. No se modificaron los otros paneles de caja en esta entrega.
+
 
 ### [`Features/Hospitality/Payments/Models/PaymentFilter.cs`](../../../src/AuraStay.Web/Features/Hospitality/Payments/Models/PaymentFilter.cs)
 
@@ -324,8 +386,10 @@ tiene cosas que un mock no podría imitar —el índice único de
 foráneas en Restrict que impiden que una fila de dinero se borre por
 arrastre—.
 
-El menú conserva /hospitality/payments; /operacion/pagos es un alias
-de esta misma vista. Los movimientos usan SQL y los cortes de turno
+Desde el 15 de diciembre de 2026, el menú, el dashboard y los avisos enlazan
+a `/operation/payments`, dentro de Operación. `/hospitality/payments` y
+`/operacion/pagos` siguen como alias de la misma vista para los enlaces anteriores.
+Los movimientos usan SQL y los cortes de turno
 se guardan en SQL con su instantánea de arqueo.
 
 Dos cosas la separan de las demás vistas del módulo:
@@ -639,7 +703,7 @@ La pestaña de antes se llama ahora «Mi caja y cortes». `CashShiftPanel` habla
 - **Bandera roja:** al guardar un Z se congela el tope del hotel (`DiscrepancyLimit`) y se marca `IsFlagged` si la diferencia, faltante o sobrante, lo pasa (`CashCutRules.IsFlagged`). Desde el conteo a ciegas, el motivo se deja después con `ExplainAsync`.
 - **Vista de gerencia:** `DayAsync` da las cajitas del día (las abiertas ese día y las que siguen abiertas). De una abierta no da lo esperado: nadie puede avisar antes de que cuente. Cuenta también las banderas del mes de cada persona.
 - **Revisión:** `ReviewAsync` deja nota y revisor; la bandera se queda. Pide nota, no la hace el dueño de la cajita y no se revisa dos veces.
-- **Reglas del hotel:** `SettingsAsync` y `SaveRulesAsync` sobre `ops.PropertyCashSettings`; sin fila valen 50 de tope, 500 de salida sin autorización y 0 de fondo. El límite de salida todavía no se aplica: espera la autorización con PIN.
+- **Reglas del hotel:** `SettingsAsync` y `SaveRulesAsync` sobre `ops.PropertyCashSettings`; sin fila valen 50 de tope, 500 de salida sin autorización y 0 de fondo. Desde el 15 de diciembre de 2026, `CashShiftService.RegisterOutflowAsync` aplica el límite: superarlo requiere autorización de otra persona con dos PIN; igualarlo no. La pantalla local ya envía esa autorización. Falta validar el flujo real en dev.
 - **Servicio:** `CashShiftService.DayAsync`, `ReviewAsync` y `SaveRulesAsync` piden el permiso crítico de Pagos; `GetRulesAsync`, ver.
 
 **Recibe la propiedad y el usuario de quien llama**, sin sesión propia, igual que `GuestOrderStore`: así se prueba contra la base sin montar un circuito. Los permisos los comprueba `CashShiftService`.

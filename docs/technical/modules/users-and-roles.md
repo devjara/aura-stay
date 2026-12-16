@@ -1,5 +1,17 @@
 # Usuarios, roles y bitácora · notas técnicas
 
+## Ficha de acceso · frontend del 15 de diciembre de 2026
+
+`StaffCardView.razor` conserva las columnas existentes, añade indicadores pastel con iconos del catálogo Tabler y distingue el nivel del perfil del acceso efectivo con chips. En móvil los permisos se leen como fichas; las excepciones vencidas conservan su atenuación. El estado vacío de actividad mantiene los datos reales. Sigue visible «Esta ficha no es un expediente».
+
+El PIN distingue asignado, ausente y bloqueado. `OnUnlockPin` se ofrece solo para otra persona con cuenta editable y un callback; `StaffProfile.UnlockPinAsync` llama al servicio existente, que exige el permiso crítico de Usuarios. «Mi actividad» no recibe callbacks y no muestra acciones, aunque la persona tenga permisos para administrar otras fichas. También se exige callback para agregar/quitar excepciones y cambiar fondos.
+
+`ExceptionEditor.razor.css` presenta los radios nativos como opciones segmentadas, con foco visible y adaptación móvil. Comparten nombre, conservan la navegación nativa con flechas y actualizan la comparación anunciada mediante `aria-live`. No se cambian las reglas del nivel ni de su vencimiento.
+
+### Pruebas del frontend
+
+`CashFrontendTests` cubre los estados de bloqueo, el permiso para editar, la prohibición de desbloquearse uno mismo y la ausencia de botones cuando la ficha no recibe callbacks.
+
 Notas técnicas del código del módulo. Lo que hace la pantalla y sus reglas de negocio están en [la referencia funcional](../../modules/users-and-roles.md).
 
 En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqués, las advertencias y los detalles de implementación están aquí, ordenados por archivo y por el miembro al que acompañan.

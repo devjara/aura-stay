@@ -15,7 +15,7 @@
                         <i class="ti ti-arrow-back-up me-1 text-danger"></i>Confirmar reembolso
                     </h6>
                     <button type="button" class="btn-close" aria-label="Cerrar"
-                            @onclick="OnClose"></button>
+                            disabled="@_saving" @onclick="CloseAsync"></button>
                 </div>
 
                 <EditForm Model="_form" OnValidSubmit="SubmitAsync">
@@ -88,55 +88,7 @@
                             </span>
                         </div>
 
-                        <div class="border rounded p-2 mb-3 mt-3">
-                            <div class="fs-12 fw-semibold mb-2">
-                                <i class="ti ti-shield-lock me-1 text-muted"></i>Autorización con dos PIN
-                            </div>
-
-                            @if (Approvers.Count == 0)
-                            {
-                                <div class="alert alert-warning py-2 fs-12 mb-0" role="alert">
-                                    <i class="ti ti-alert-triangle me-1"></i>
-                                    No hay nadie con PIN que pueda autorizar reembolsos. Gerencia lo asigna en Usuarios y roles.
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="row g-2">
-                                    <div class="col-12">
-                                        <label class="form-label fs-12" for="rf-approver">Autoriza</label>
-                                        <InputSelect id="rf-approver" class="form-select form-select-sm"
-                                                     @bind-Value="_form.ApproverId">
-                                            <option value="">Elige a quien autoriza…</option>
-                                            @foreach (var a in Approvers)
-                                            {
-                                                <option value="@a.Id">@a.Name</option>
-                                            }
-                                        </InputSelect>
-                                        <ValidationMessage For="() => _form.ApproverId" class="text-danger fs-11" />
-                                    </div>
-                                    <div class="col-6">
-                                        <label class="form-label fs-12" for="rf-approver-pin">PIN de quien autoriza</label>
-                                        <InputText id="rf-approver-pin" type="password" inputmode="numeric"
-                                                   autocomplete="off" maxlength="8"
-                                                   class="form-control form-control-sm"
-                                                   @bind-Value="_form.ApproverPin" />
-                                        <ValidationMessage For="() => _form.ApproverPin" class="text-danger fs-11" />
-                                    </div>
-                                    <div class="col-6">
-                                        <label class="form-label fs-12" for="rf-own-pin">Tu PIN</label>
-                                        <InputText id="rf-own-pin" type="password" inputmode="numeric"
-                                                   autocomplete="off" maxlength="8"
-                                                   class="form-control form-control-sm"
-                                                   @bind-Value="_form.RequesterPin" />
-                                        <ValidationMessage For="() => _form.RequesterPin" class="text-danger fs-11" />
-                                    </div>
-                                </div>
-                                <span class="d-block text-muted fs-11 mt-2">
-                                    Queda guardado quién lo pidió y quién lo autorizó. Los PIN no se guardan.
-                                </span>
-                            }
-                        </div>
+                        <CashApprovalFields @ref="_approval" Id="refund" Approvers="Approvers" Busy="_saving" Reason="El reembolso requiere autorización de otra persona con el permiso crítico de Pagos." />
 
                         <span class="d-block text-muted fs-11">
                             <i class="ti ti-info-circle me-1"></i>
@@ -156,7 +108,7 @@
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button>
+                        <button type="button" class="btn btn-light" disabled="@_saving" @onclick="CloseAsync">Cancelar</button>
                         <button type="submit" class="btn btn-danger" disabled="@(_saving || Approvers.Count == 0)">
                             <i class="ti ti-arrow-back-up me-1"></i>
                             @(_saving ? "Procesando…" : "Confirmar reembolso")
@@ -194,6 +146,14 @@
     private RefundForm _form = new();
     private string? _error;
     private bool _saving;
+    private CashApprovalFields? _approval;
+
+    private async Task CloseAsync()
+    {
+        if (_saving) return;
+        _approval?.ClearPins();
+        await OnClose.InvokeAsync();
+    }
 
     /// <summary>Repinta el campo numérico tras un recorte que no cambia el valor.</summary>
     private int _numberGeneration;
@@ -241,7 +201,7 @@
 
     private async Task SubmitAsync()
     {
-        if (OnSubmit is null || _saving || Movement is not { } movement)
+        if (OnSubmit is null || _saving || Approvers.Count == 0 || Movement is not { } movement)
             return;
 
         if (_form.Amount is not { } amount)
@@ -250,19 +210,24 @@
         _saving = true;
         _error = null;
 
-        _error = await OnSubmit(new RefundDraft
+        var approval = _approval?.Capture();
+        try
         {
-            PaymentId = movement.Id,
-            Amount = amount,
-            Reason = _form.Reason ?? "",
-            RequesterPin = _form.RequesterPin ?? "",
-            ApproverId = _form.ApproverId,
-            ApproverPin = _form.ApproverPin ?? ""
-        });
-
-        _form.RequesterPin = null;
-        _form.ApproverPin = null;
-        _saving = false;
+            _error = await OnSubmit(new RefundDraft
+            {
+                PaymentId = movement.Id,
+                Amount = amount,
+                Reason = _form.Reason ?? "",
+                RequesterPin = approval?.RequesterPin ?? "",
+                ApproverId = approval?.ApproverId,
+                ApproverPin = approval?.ApproverPin ?? ""
+            });
+        }
+        finally
+        {
+            _approval?.ClearPins();
+            _saving = false;
+        }
     }
 
     private sealed class RefundForm
@@ -276,13 +241,5 @@
             ErrorMessage = "El motivo tiene que decir algo: al menos 3 caracteres.")]
         public string? Reason { get; set; }
 
-        [Required(ErrorMessage = "Elige quién autoriza.")]
-        public Guid? ApproverId { get; set; }
-
-        [Required(ErrorMessage = "Falta el PIN de quien autoriza.")]
-        public string? ApproverPin { get; set; }
-
-        [Required(ErrorMessage = "Falta tu PIN.")]
-        public string? RequesterPin { get; set; }
     }
 }

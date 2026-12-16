@@ -1,7 +1,30 @@
-<HardwareDialog Title="@($"Detalle del corte {Cut.Code} · Auditoría completa")" Size="modal-xl" OnClose="OnClose">
+<CashDialog Title="@($"Detalle del corte {Cut.Code} · Auditoría completa")" Size="modal-xl" Busy="Busy" OnClose="OnClose">
     <ChildContent>
+        <div class="cash-detail">
         <div class="d-flex justify-content-between gap-2 mb-3 flex-wrap"><span class="badge bg-primary-transparent">@Cut.KindLabel · @Cut.Shift.Code</span><span class="badge bg-@CashDisplay.Tone(Cut.Difference)-transparent">@CashDisplay.Difference(Cut.Difference)</span></div>
-        <AppTabs TValue="int" Id="cash-audit-tabs" Label="Secciones del detalle del corte" Items="UnifiedTabs" Value="_section" ValueChanged="value => _section = value" />
+        <div class="cash-result-grid mb-3" aria-label="Resultado del conteo">
+            <div class="cash-result-card"><span class="cash-result-icon" aria-hidden="true"><i class="ri-money-dollar-box-line"></i></span><span>Contaste</span><strong>@CashDisplay.Money(Cut.CountedCash)</strong></div>
+            <div class="cash-result-card"><span class="cash-result-icon" aria-hidden="true"><i class="ri-safe-2-line"></i></span><span>Se esperaba</span><strong>@CashDisplay.Money(Cut.Shift.ExpectedCash)</strong></div>
+            <div class="cash-result-card" data-tone="@CashDisplay.Tone(Cut.Difference)"><span class="cash-result-icon" aria-hidden="true"><i class="ri-scales-3-line"></i></span><span>Diferencia de efectivo</span><strong>@CashDisplay.Difference(Cut.Difference)</strong></div>
+        </div>
+        @if (Cut.HasBankDifference)
+        {
+            <p class="alert alert-warning fs-12" role="status">Hay una diferencia en bancos o POS. Puedes consultar lo confirmado y lo esperado en «Bancos y POS».</p>
+        }
+        @if (CanExplain && OnExplain.HasDelegate && string.IsNullOrWhiteSpace(Cut.Notes) && (Cut.Difference != 0 || Cut.HasBankDifference))
+        {
+            <details class="cash-explanation border rounded p-3 mb-3" open>
+                <summary class="fw-semibold fs-13">Explicar la diferencia</summary>
+                <p class="text-muted fs-12 mt-2">El motivo se guarda una sola vez y antes de la revisión de gerencia.</p>
+                @if (Error is not null) { <p class="alert alert-danger fs-12" role="alert">@Error</p> }
+                <form @onsubmit="ExplainAsync" @onsubmit:preventDefault>
+                    <label class="form-label" for="cash-explanation">Motivo de la diferencia</label>
+                    <textarea id="cash-explanation" class="form-control mb-3" required maxlength="@CashCutRules.MaxNotes" disabled="@Busy" @bind="_explanation"></textarea>
+                    <button type="submit" class="btn btn-primary" disabled="@Busy">@(Busy ? "Guardando…" : "Guardar explicación")</button>
+                </form>
+            </details>
+        }
+        <AppTabs TValue="int" Id="cash-audit-tabs" Label="Secciones del detalle del corte" Items="UnifiedTabs" Value="_section" ValueChanged="value => _section = value" Disabled="Busy" />
         <section id="cash-audit-overview-panel" role="tabpanel" aria-labelledby="cash-audit-overview-tab" hidden="@(_section != 0)">
         <div class="row g-3 mb-4 cash-audit-header">
             <div class="col-md-4"><div class="bg-light rounded p-3 h-100"><i class="ri-door-open-line text-primary me-1" aria-hidden="true"></i><span class="text-muted fs-11">Abierto por</span><strong class="d-block mt-1">@Cut.Shift.OpenedBy.Name</strong><small class="text-muted">@Cut.Shift.OpenedBy.At.ToString("dd/MM/yyyy HH:mm")</small></div></div>
@@ -24,9 +47,10 @@
         @foreach (var expense in Cut.Shift.Outflows) { <tr><td class="fs-12 text-nowrap">@expense.At.ToString("dd/MM HH:mm")</td><td class="fs-12">@expense.Concept <span class="badge bg-@(expense.IsSupplyPurchase ? "info" : "warning")-transparent">@(expense.IsSupplyPurchase ? "Insumos" : "Retiro manual")</span></td><td class="text-end cash-numeric">@CashDisplay.Money(expense.Amount)</td><td class="fs-12">@expense.RegisteredBy.Name<small class="d-block text-muted">@expense.RegisteredBy.At.ToString("dd/MM HH:mm")</small></td></tr> }
         @if (Cut.Shift.Outflows.Count == 0) { <tr><td colspan="4" class="text-muted text-center">Sin salidas registradas en el turno.</td></tr> }
         </tbody></table></div></section>
+        </div>
     </ChildContent>
-    <Footer><button type="button" class="btn btn-light" @onclick="OnClose"><i class="ri-close-line me-1" aria-hidden="true"></i>Cerrar</button><button type="button" class="btn btn-primary" @onclick="() => OnTicket.InvokeAsync(Cut)"><i class="ri-printer-line me-1" aria-hidden="true"></i>Ticket térmico</button></Footer>
-</HardwareDialog>
+    <Footer><button type="button" class="btn btn-light" disabled="@Busy" @onclick="OnClose"><i class="ri-close-line me-1" aria-hidden="true"></i>Cerrar</button><button type="button" class="btn btn-primary" disabled="@Busy" @onclick="() => OnTicket.InvokeAsync(Cut)"><i class="ri-printer-line me-1" aria-hidden="true"></i>Ticket térmico</button></Footer>
+</CashDialog>
 @code {
     private IReadOnlyList<TabOption<int>> UnifiedTabs => [
         new(0, "Responsables", "ri-user-follow-line", Id: "cash-audit-overview-tab", PanelId: "cash-audit-overview-panel"),
@@ -38,5 +62,19 @@
     [Parameter, EditorRequired] public CashCutRow Cut { get; set; } = default!;
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback<CashCutRow> OnTicket { get; set; }
+    [Parameter] public bool CanExplain { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback<string> OnExplain { get; set; }
+    private string _explanation = "";
+    private Guid? _cutId;
+    protected override void OnParametersSet()
+    {
+        if (_cutId == Cut.Id) return;
+        _cutId = Cut.Id;
+        _explanation = "";
+        _section = 0;
+    }
+    private Task ExplainAsync() => Busy ? Task.CompletedTask : OnExplain.InvokeAsync(_explanation);
     private int _section;
 }
