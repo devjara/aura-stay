@@ -5402,6 +5402,11 @@ La ficha, Mi actividad, excepción y cajas reciben CSS aislado, indicadores past
 
 ### Datos que faltan para Claude
 
+> **Resuelto por Claude · 15 de diciembre de 2026** (rama `feature/cash-cut-review-data`). Los dos datos ya llegan; el detalle está en `docs/technical/modules/payments.md`, sección «Revisión del corte y origen del fondo».
+>
+> - **`CashCutRow`** trae `IsFlagged`, `DiscrepancyLimit` (el tope congelado del corte; usarlo en lugar del actual), `ReviewedBy` (`CashAuditStamp`), `ReviewNote`, `IsReviewed` y `CanExplain`. `CashCutDetailModal` ya usa `Cut.CanExplain`. Falta el diseño: la bandera, quién revisó y su nota en el detalle y el historial.
+> - **`CashShiftRow`** trae `FloatSource` (`Personal`/`Hotel`/`Manual`) y `FloatSourceLabel` para enseñar el origen junto al fondo. Las cajas de antes vienen en `null`: no enseñar nada.
+
 - `CashCutRow` no contiene `IsFlagged`, el tope congelado ni el estado/autor de revisión. Para mostrar la bandera exacta del corte y ocultar «Explicar la diferencia» cuando ya fue revisado, hace falta exponerlos. Hoy la vista ofrece explicar un corte propio con diferencia y sin notas; el servidor rechaza si ya está revisado. No se deduce la bandera con el tope actual.
 - `CashShiftRow` solo trae `OpeningFloat`; no indica si ese fondo provino de la configuración personal o del hotel al abrir. Se muestra el fondo real sin inventar ese origen histórico.
 

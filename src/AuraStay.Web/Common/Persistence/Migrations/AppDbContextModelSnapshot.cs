@@ -839,6 +839,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.Property<Guid>("CommandId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("FloatSource")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<DateTime>("OpenedAtUtc")
                         .HasColumnType("datetime2(3)");
 

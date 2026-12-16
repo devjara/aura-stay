@@ -51,6 +51,40 @@ public sealed class CashCutRulesTests
     }
 
     /// <summary>
+    /// Si la persona tiene fondo propio, el del hotel no cuenta: igualarlo por casualidad es escribirlo a mano.
+    /// </summary>
+    [Theory]
+    [InlineData(1000d, 1000d, 800d, AuraStay.Web.Common.Domain.CashFloatSource.Personal)]
+    [InlineData(800d, null, 800d, AuraStay.Web.Common.Domain.CashFloatSource.Hotel)]
+    [InlineData(800d, 1000d, 800d, AuraStay.Web.Common.Domain.CashFloatSource.Manual)]
+    [InlineData(650d, null, 800d, AuraStay.Web.Common.Domain.CashFloatSource.Manual)]
+    public void The_float_source_follows_who_proposed_the_amount(double amount, double? personal, double hotel,
+        AuraStay.Web.Common.Domain.CashFloatSource expected)
+    {
+        Assert.Equal(expected, CashCutRules.FloatSource((decimal)amount, (decimal?)personal, (decimal)hotel));
+    }
+
+    /// <summary>
+    /// Se explica solo lo que tiene diferencia, una vez y antes de que gerencia lo revise.
+    /// </summary>
+    [Fact]
+    public void A_cut_can_be_explained_only_once_and_before_review()
+    {
+        var shift = new CashShiftRow(Guid.NewGuid(), "C-1", new CashAuditStamp("a", "Ana", DateTimeOffset.Now), 100m,
+            0m, 0m, [], [new CashBankRow(CashBankMethod.Transfer, 0m, 0m)]);
+        var stamp = new CashAuditStamp("a", "Ana", DateTimeOffset.Now);
+        var square = new CashCutRow(Guid.NewGuid(), Guid.NewGuid(), "X-1", CashCutKind.Final, shift,
+            [new CashDenominationRow(100m, true, 1)], [new CashBankRow(CashBankMethod.Transfer, 0m, 0m)],
+            stamp, null, stamp, 0m, "", "PIN");
+        var short20 = square with { Denominations = [new CashDenominationRow(80m, true, 1)] };
+
+        Assert.False(square.CanExplain);
+        Assert.True(short20.CanExplain);
+        Assert.False((short20 with { Notes = "Di mal un cambio." }).CanExplain);
+        Assert.False((short20 with { ReviewedBy = stamp }).CanExplain);
+    }
+
+    /// <summary>
     /// A ciegas la caja conserva el fondo y las salidas, pero no lo que delataría el esperado.
     /// </summary>
     [Fact]

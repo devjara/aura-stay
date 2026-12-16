@@ -50,6 +50,16 @@ public static class CashCutRules
     }
 
     /// <summary>Si el corte guardado se aparta de lo esperado, en efectivo o en banco.</summary>
+    /// <summary>
+    /// De dónde salió el fondo: si coincide con el propio de la persona, es el suyo; si no tiene propio y coincide con el del hotel, es el del hotel; si no, se escribió a mano.
+    /// </summary>
+    public static CashFloatSource FloatSource(decimal amount, decimal? personal, decimal hotelDefault) => personal switch
+    {
+        { } own when own == amount => CashFloatSource.Personal,
+        null when hotelDefault == amount => CashFloatSource.Hotel,
+        _ => CashFloatSource.Manual
+    };
+
     public static bool HasDifference(Common.Persistence.Entities.CashCut cut) =>
         cut.CountedCash != cut.ExpectedCash
         || cut.TransferConfirmed != cut.TransferExpected

@@ -448,6 +448,14 @@ public enum CashShiftStatus
     Closed
 }
 
+/// <summary>De dónde salió el fondo con que se abrió la caja.</summary>
+public enum CashFloatSource
+{
+    Personal,
+    Hotel,
+    Manual
+}
+
 /// <summary>Qué clase de corte es.</summary>
 public enum CashCutType
 {

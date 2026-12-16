@@ -1,4 +1,5 @@
 using System.Globalization;
+using AuraStay.Web.Common.Domain;
 
 namespace AuraStay.Web.Features.Hospitality.Payments.Models;
 
@@ -35,6 +36,17 @@ public sealed record CashShiftRow(Guid Id, string Code, CashAuditStamp OpenedBy,
     decimal CashReceipts, decimal CashRefunds, IReadOnlyList<CashOutflowRow> Outflows, IReadOnlyList<CashBankRow> Banks)
 {
     public bool IsBlind { get; init; }
+
+    /// <summary>De dónde salió el fondo al abrir. <c>null</c> en las cajas de antes de guardarlo: no se adivina.</summary>
+    public CashFloatSource? FloatSource { get; init; }
+
+    public string? FloatSourceLabel => FloatSource switch
+    {
+        CashFloatSource.Personal => "Su fondo propio",
+        CashFloatSource.Hotel => "El fondo del hotel",
+        CashFloatSource.Manual => "Escrito al abrir",
+        _ => null
+    };
 
     public decimal ExpectedCash => OpeningFloat + CashReceipts - CashRefunds - Outflows.Sum(x => x.Amount);
 
@@ -81,6 +93,24 @@ public sealed record CashCutRow(Guid Id, Guid CommandId, string Code, CashCutKin
     public bool HasBankDifference => Banks.Any(x => x.Difference != 0);
     public decimal Withdrawal => CountedCash - RetainedFloat;
     public string KindLabel => Kind == CashCutKind.Final ? "Cierre Z" : "Parcial X";
+
+    /// <summary>Bandera roja: un Z cuya diferencia pasó del tope. Se queda aunque gerencia lo revise.</summary>
+    public bool IsFlagged { get; init; }
+
+    /// <summary>El tope del hotel al cortar, congelado. <c>null</c> en los cortes de antes de las cajitas.</summary>
+    public decimal? DiscrepancyLimit { get; init; }
+
+    /// <summary>La revisión de gerencia, si ya la hubo.</summary>
+    public CashAuditStamp? ReviewedBy { get; init; }
+
+    public string? ReviewNote { get; init; }
+
+    public bool IsReviewed => ReviewedBy is not null;
+
+    /// <summary>
+    /// Si quien contó todavía puede explicar la diferencia: la hay, no la ha explicado y gerencia no la ha revisado. Es la misma regla con que el servidor acepta la explicación.
+    /// </summary>
+    public bool CanExplain => !IsReviewed && Notes.Length == 0 && (Difference != 0 || HasBankDifference);
 }
 public sealed record CashShiftSnapshot(CashShiftRow? Active, IReadOnlyList<CashCutRow> History, IReadOnlyList<CashStaffCard> Staff);
 /// <summary>

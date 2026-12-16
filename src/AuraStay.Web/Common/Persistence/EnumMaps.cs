@@ -271,6 +271,11 @@ public static class EnumMaps
         (Domain.CashShiftStatus.Open, "open"),
         (Domain.CashShiftStatus.Closed, "closed"));
 
+    public static readonly ValueConverter<CashFloatSource, string> CashFloatSource = For(
+        (Domain.CashFloatSource.Personal, "personal"),
+        (Domain.CashFloatSource.Hotel, "hotel"),
+        (Domain.CashFloatSource.Manual, "manual"));
+
     public static readonly ValueConverter<CashCutType, string> CashCutType = For(
         (Domain.CashCutType.Partial, "partial"),
         (Domain.CashCutType.Final, "final"));

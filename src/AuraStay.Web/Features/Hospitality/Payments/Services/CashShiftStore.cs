@@ -95,6 +95,12 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
         if (await OpenShiftAsync(propertyId, userId, tracked: false, ct) is not null)
             throw new InvalidOperationException("Ya tienes tu caja abierta. Ciérrala con un corte Z antes de abrir otra.");
 
+        var personal = await db.Users.IgnoreQueryFilters().AsNoTracking()
+            .Where(u => u.Id == userId && u.PropertyId == propertyId)
+            .Select(u => u.CashFloat)
+            .FirstOrDefaultAsync(ct);
+        var source = CashCutRules.FloatSource(amount, personal, (await SettingsAsync(propertyId, ct)).DefaultFloat);
+
         for (var attempt = 1; ; attempt++)
         {
             var now = clock.GetUtcNow();
@@ -109,6 +115,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
                 CommandId = command,
                 Status = CashShiftStatus.Open,
                 OpeningFloat = amount,
+                FloatSource = source,
                 OpenedByUserId = userId,
                 OpenedByName = openedBy.Name,
                 OpenedAtUtc = now.UtcDateTime,
@@ -494,7 +501,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
                 BankOf(CashBankMethod.Pos, PaymentProvider.PosTerminal),
                 BankOf(CashBankMethod.Stripe, PaymentProvider.Stripe),
                 BankOf(CashBankMethod.MercadoPago, PaymentProvider.MercadoPago)
-            ]);
+            ]) { FloatSource = shift.FloatSource };
     }
 
     /// <summary>
@@ -609,7 +616,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
                 new(CashBankMethod.Pos, c.PosExpected, c.PosExpected),
                 new(CashBankMethod.Stripe, c.StripeExpected, c.StripeExpected),
                 new(CashBankMethod.MercadoPago, c.MercadoPagoExpected, c.MercadoPagoExpected)
-            ]);
+            ]) { FloatSource = shift.FloatSource };
 
         CashBankRow[] banks =
         [
@@ -628,7 +635,15 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
             new CashAuditStamp(c.CountedByUserId.ToString(), c.CountedByName, at),
             c.ReceivedByUserId is { } receiver ? new CashAuditStamp(receiver.ToString(), c.ReceivedByName ?? "", at) : null,
             new CashAuditStamp(c.RecordedByUserId.ToString(), c.RecordedByName, at),
-            c.RetainedFloat, c.Notes, c.IdentitySource);
+            c.RetainedFloat, c.Notes, c.IdentitySource)
+        {
+            IsFlagged = c.IsFlagged,
+            DiscrepancyLimit = c.DiscrepancyLimit,
+            ReviewedBy = c.ReviewedAtUtc is { } reviewedAt
+                ? new CashAuditStamp(c.ReviewedByUserId?.ToString() ?? "", c.ReviewedByName ?? "", Local(reviewedAt))
+                : null,
+            ReviewNote = c.ReviewNote
+        };
     }
 
     private CashOutflowRow ToRow(E.CashOutflow o) =>

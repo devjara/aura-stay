@@ -1,5 +1,30 @@
 # Pagos, reembolsos y caja · notas técnicas
 
+## Revisión del corte y origen del fondo · 15 de diciembre de 2026
+
+Son los dos datos que pidió Codex en su entrega del 15 de diciembre.
+
+### `CashCutRow`: bandera, tope y revisión
+
+El corte ya guardaba en la base la bandera, el tope congelado y la revisión. Ahora `CashShiftStore.ToRow` los pasa a la vista:
+
+- **`IsFlagged`:** un Z cuya diferencia pasó del tope. Se queda aunque se revise.
+- **`DiscrepancyLimit`:** el tope del hotel en el momento del corte. Es `null` en los cortes de antes de las cajitas. La pantalla debe usar este y **no el tope actual**: si gerencia cambia el tope, un corte viejo no cambia de bandera.
+- **`ReviewedBy`** (`CashAuditStamp`, con quién y cuándo), **`ReviewNote`** e **`IsReviewed`**.
+- **`CanExplain`:** hay diferencia (de efectivo o de bancos), no se ha explicado y gerencia no la ha revisado. Es la misma regla con la que `CashShiftStore.ExplainAsync` acepta la explicación. El historial de «Mi caja» solo trae cortes propios, así que la regla de «solo el dueño» ya viene cumplida; el servidor la vuelve a mirar igual.
+
+`CashCutDetailModal` ya ofrece «Explicar la diferencia» con `Cut.CanExplain`, en vez de deducirlo en la vista.
+
+### `CashShift.FloatSource`: de dónde salió el fondo
+
+Hasta ahora la vista no podía saberlo, porque solo se guardaba el importe. Al abrir, `CashShiftStore.OpenAsync` lee el fondo propio de la persona (`Users.CashFloat`) y el del hotel (`PropertyCashSettings.DefaultFloat`), y guarda el origen con `CashCutRules.FloatSource`:
+
+- `Personal`: el importe es igual a su fondo propio.
+- `Hotel`: no tiene fondo propio y el importe es igual al del hotel.
+- `Manual`: cualquier otro caso. También cuando tiene fondo propio y escribió por casualidad el del hotel: lo que se le propuso fue el suyo.
+
+`CashShiftRow.FloatSource` y `FloatSourceLabel` («Su fondo propio», «El fondo del hotel», «Escrito al abrir») llegan en la caja abierta, que sigue a ciegas, y en la caja congelada de cada corte. En las cajas anteriores llegan `null` y no se adivinan. Migración `CashShiftFloatSource`: una columna `nvarchar(10)` que admite vacío.
+
 ## Frontend de caja y autorización · 15 de diciembre de 2026
 
 ### `CashApprovalFields.razor`
@@ -992,6 +1017,13 @@ base se nombra siempre `D.PaymentProvider` y no queda duda de cuál es.
 
 
 Lo que se prueba aquí es lo que la vista previa no podía tener: que el esperado sale de los cobros de verdad sellados con la cajita, que el corte congela lo que había, que cada persona tiene una sola cajita abierta aunque abra en dos pantallas, y que un corte no se guarda sobre un turno que cambió mientras se contaba. Desde el 14 de diciembre de 2026 también las cajitas por persona: varias abiertas a la vez, el cobro en la de quien cobra, la bandera roja, la revisión, las reglas y el fondo sugerido.
+
+Desde el 15 de diciembre de 2026:
+
+- `The_shift_remembers_where_its_float_came_from` abre tres cajas: con el fondo del hotel, con el propio y con un importe escrito a mano. Comprueba el origen al abrir y en la caja viva.
+- `A_flag_is_reviewed_once_by_someone_else_with_a_note` también comprueba que el historial trae la bandera, el tope congelado, quién revisó y su nota, y que ya no se ofrece explicar.
+
+En `CashCutRulesTests`, `The_float_source_follows_who_proposed_the_amount` cubre el caso fino: quien tiene fondo propio y escribe el del hotel lo escribió a mano. `A_cut_can_be_explained_only_once_and_before_review` cubre `CanExplain`.
 
 La base se comparte entre clases, así que cada prueba empieza cerrando las cajitas que hubiera. Las que tocan `ops.PropertyCashSettings` o `Users.CashFloat` los devuelven a su estado en un `finally`. Las clases de Restaurante y de pedidos abren la cajita de quien cobra con `TestCashBoxes.EnsureOpenAsync`.
 

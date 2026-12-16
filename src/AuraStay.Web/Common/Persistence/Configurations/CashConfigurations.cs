@@ -15,6 +15,7 @@ public sealed class CashShiftConfiguration : IEntityTypeConfiguration<CashShift>
         b.Property(x => x.Code).HasMaxLength(20).IsRequired();
         b.Property(x => x.Status).HasConversion(EnumMaps.CashShiftStatus).HasMaxLength(10).IsRequired();
         b.Property(x => x.OpeningFloat).HasPrecision(12, 2);
+        b.Property(x => x.FloatSource).HasConversion(EnumMaps.CashFloatSource).HasMaxLength(10);
         b.Property(x => x.OpenedByName).HasMaxLength(120).IsRequired();
         b.Property(x => x.OpenedAtUtc).HasColumnType("datetime2(3)");
         b.Property(x => x.ClosedAtUtc).HasColumnType("datetime2(3)");
