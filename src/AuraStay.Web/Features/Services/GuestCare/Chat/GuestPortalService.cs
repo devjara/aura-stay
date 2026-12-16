@@ -16,10 +16,10 @@ public sealed record PortalUnit(Guid PropertyId, Guid UnitId, string UnitName, s
 public sealed record PortalSession(string Token, Guid PropertyId, Guid BookingId, Guid? UnitId, string GuestName, string UnitName);
 
 /// <summary>
-/// El lado del huésped del chat: el portal al que se entra con el PIN.
+/// El lado del huésped del chat: el portal al que se entra con el PIN. Cada operación abre su propio contexto.
 /// </summary>
 public sealed class GuestPortalService(
-    AppDbContext db,
+    IDbContextFactory<AppDbContext> dbFactory,
     IChatMessageStore store,
     IChatBroadcaster broadcaster,
     GuestCareAlertService alerts,
@@ -39,6 +39,7 @@ public sealed class GuestPortalService(
     /// </summary>
     public async Task<PortalUnit?> ResolveAsync(string? propertySlug, string unitSlug, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var units = await db.Units.IgnoreQueryFilters()
             .Where(u => !u.IsDeleted && u.Slug == unitSlug)
             .Join(db.Properties, u => u.PropertyId, p => p.Id, (u, p) => new { u.Id, u.Name, u.PropertyId, PropertyName = p.Name, PropertySlug = p.Slug })
@@ -55,7 +56,8 @@ public sealed class GuestPortalService(
             throw new InvalidOperationException("Demasiados intentos desde esta conexión. Espera unos minutos o pide ayuda en recepción.");
         if (!ChatRules.IsPinShaped(pin)) throw new InvalidOperationException(Rejected);
 
-        var stay = await InHouse(unit.PropertyId)
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var stay = await InHouse(db, unit.PropertyId)
             .Where(b => b.UnitId == unit.UnitId)
             .Select(b => new { b.Id, b.Status, b.CheckOut, b.CheckOutTime, PropertyTime = db.Properties.IgnoreQueryFilters().Where(p => p.Id == b.PropertyId).Select(p => p.CheckOutTime).First() })
             .FirstOrDefaultAsync(ct);
@@ -94,7 +96,8 @@ public sealed class GuestPortalService(
     /// <summary>Comprueba acceso vigente antes de ofrecer el formulario; no expone datos del huésped.</summary>
     public async Task<bool> HasActiveStayAsync(PortalUnit unit, CancellationToken ct = default)
     {
-        var stays = await InHouse(unit.PropertyId).AsNoTracking().Where(b => b.UnitId == unit.UnitId)
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var stays = await InHouse(db, unit.PropertyId).AsNoTracking().Where(b => b.UnitId == unit.UnitId)
             .Select(b => new { b.CheckOut, b.CheckOutTime, HouseTime = db.Properties.IgnoreQueryFilters().Where(p => p.Id == b.PropertyId).Select(p => p.CheckOutTime).First() })
             .ToListAsync(ct);
         return stays.Any(b => Now < ChatRules.CheckoutUtc(b.CheckOut, b.CheckOutTime, b.HouseTime));
@@ -104,7 +107,8 @@ public sealed class GuestPortalService(
     public async Task<InHouseStay> GetStayAsync(PortalSession session, CancellationToken ct = default)
     {
         var current = await RequireAsync(session, ct);
-        var row = await InHouse(current.PropertyId).AsNoTracking().Where(b => b.Id == current.BookingId)
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var row = await InHouse(db, current.PropertyId).AsNoTracking().Where(b => b.Id == current.BookingId)
             .Select(b => new { b.BookingCode, b.CheckIn, b.CheckOut, b.CheckOutTime, HouseTime = db.Properties.IgnoreQueryFilters().Where(p => p.Id == b.PropertyId).Select(p => p.CheckOutTime).First() })
             .SingleAsync(ct);
         return new(current.BookingId, current.UnitName, current.GuestName, row.BookingCode, row.CheckIn, row.CheckOut,
@@ -126,6 +130,7 @@ public sealed class GuestPortalService(
         if (parts.Length != 2 || !Guid.TryParseExact(parts[0], "N", out var bookingId) || !long.TryParse(parts[1], out var issued))
             return null;
 
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await db.Bookings.IgnoreQueryFilters()
             .Where(b => b.Id == bookingId && b.Status == BookingStatus.CheckedIn)
             .Join(db.GuestPortalAccess.IgnoreQueryFilters(), b => b.Id, a => a.BookingId, (b, a) => new
@@ -222,7 +227,7 @@ public sealed class GuestPortalService(
         if (locked > 0) log.LogWarning("Portal bloqueado por intentos fallidos: reserva {BookingId}.", bookingId);
     }
 
-    private IQueryable<Common.Persistence.Entities.Booking> InHouse(Guid propertyId) =>
+    private static IQueryable<Common.Persistence.Entities.Booking> InHouse(AppDbContext db, Guid propertyId) =>
         db.Bookings.IgnoreQueryFilters().Where(b => b.PropertyId == propertyId && b.Status == BookingStatus.CheckedIn);
 
     private async Task<PortalSession> RequireAsync(PortalSession session, CancellationToken ct) =>

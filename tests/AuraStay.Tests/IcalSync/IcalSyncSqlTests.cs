@@ -226,7 +226,7 @@ public sealed class IcalSyncSqlTests(SqlTestDatabase database)
             var center = new NotificationCenterService(db, new Factory(database), new FixedProperty(),
                 new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(),
                 new WebhookSender(new Clients(new HttpClient(new FakeOta())), NullLogger<WebhookSender>.Instance),
-                NullLogger<NotificationCenterService>.Instance, StaffMailFixture.Mailer(database, db), StaffMailFixture.Session());
+                NullLogger<NotificationCenterService>.Instance, StaffMailFixture.Mailer(database), StaffMailFixture.Session());
 
             var alerts = new IcalAlerts(center, NullLogger<IcalAlerts>.Instance);
             var sync = Sync(new FakeOta { Status = HttpStatusCode.NotFound }, alerts);

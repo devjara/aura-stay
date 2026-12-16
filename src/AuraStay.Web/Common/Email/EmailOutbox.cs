@@ -10,9 +10,9 @@ namespace AuraStay.Web.Common.Email;
 /// <summary>
 /// La puerta de entrada de los correos: los redacta con la marca de la
 /// propiedad, decide el remitente y los deja en la bandeja de salida. Quien
-/// los entrega es <see cref="EmailDispatcher"/>.
+/// los entrega es <see cref="EmailDispatcher"/>. Cada operación abre su propio contexto y guarda solo su correo.
 /// </summary>
-public sealed class EmailOutbox(AppDbContext db, IOptions<EmailOptions> options, TimeProvider time, ILogger<EmailOutbox> log)
+public sealed class EmailOutbox(IDbContextFactory<AppDbContext> dbFactory, IOptions<EmailOptions> options, TimeProvider time, ILogger<EmailOutbox> log)
 {
     /// <summary>
     /// Un enlace absoluto al panel. <c>null</c> si la instalación no tiene
@@ -30,7 +30,9 @@ public sealed class EmailOutbox(AppDbContext db, IOptions<EmailOptions> options,
     /// <summary>El nombre, el color y el logo de la propiedad, con el logo en URL absoluta.</summary>
     public async Task<EmailBrand> BrandAsync(Guid propertyId, CancellationToken ct = default)
     {
-        var snapshot = await BrandingCache.LoadAsync(db, propertyId, ct);
+        Features.Configuration.Appearance.Models.BrandSnapshot snapshot;
+        await using (var db = await dbFactory.CreateDbContextAsync(ct))
+            snapshot = await BrandingCache.LoadAsync(db, propertyId, ct);
         var logo = snapshot.WideLogoUrl ?? snapshot.SquareLogoUrl;
 
         return new EmailBrand(
@@ -47,6 +49,7 @@ public sealed class EmailOutbox(AppDbContext db, IOptions<EmailOptions> options,
         EmailContent content, Guid? relatedId, CancellationToken ct = default)
     {
         var address = EmailSenderRules.NormalizeAddress(to);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var property = await db.Properties.AsNoTracking()
             .Where(p => p.Id == propertyId)
             .Select(p => new { p.Name, p.Slug })

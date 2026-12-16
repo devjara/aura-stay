@@ -114,6 +114,10 @@ dependencia. Es a la vez `IEmailTransport` e `IEmailDomainRegistry`.
 
 ## [`Common/Email/EmailOutbox.cs`](../../../src/AuraStay.Web/Common/Email/EmailOutbox.cs)
 
+### `EmailOutbox` · un contexto por operación · 15 de diciembre de 2026
+
+Recibe `IDbContextFactory<AppDbContext>`. `BrandAsync` y `EnqueueAsync` abren cada uno su contexto, y `EnqueueAsync` guarda **solo su correo**. Antes guardaba con el contexto del circuito y se llevaba de paso cualquier cambio pendiente de quien lo llamaba. Nadie dependía de eso: `PasswordLinkService` y `StaffAccessService` guardan lo suyo antes de encolar.
+
 ### `EmailOutbox.EnqueueAsync()`
 
 Guarda el correo **ya redactado y con su remitente**. Si la propiedad cambia

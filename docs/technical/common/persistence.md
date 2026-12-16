@@ -4,6 +4,22 @@ Notas técnicas del código.
 
 En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqués, las advertencias y los detalles de implementación están aquí, ordenados por archivo y por el miembro al que acompañan.
 
+## Una operación, un contexto · 15 de diciembre de 2026
+
+`AppDbContext` se registra dos veces en `Program.cs`: con `AddDbContext` (vive lo que dura el circuito) y con `AddDbContextFactory(..., ServiceLifetime.Scoped)`. La fábrica es `Scoped` para que cada contexto que crea resuelva el `ITenantContext` del circuito y conserve los filtros por propiedad.
+
+En Blazor Server el contexto del circuito lo comparten todos los servicios de una pestaña, y EF no admite dos consultas a la vez sobre él: un temporizador, un evento del chat o dos clics seguidos lanzan `InvalidOperationException` («A second operation was started on this context»). La regla está en `CLAUDE.md`: cada método de un servicio abre su contexto con `IDbContextFactory<AppDbContext>`, y si la operación tiene varios pasos se lo pasa a sus ayudantes.
+
+**Estado de la migración**
+
+- **Ya con fábrica:** el panel de inicio, la campana, Restaurante, el CMS, la marca, los bloqueos manuales, iCal, las metas, las pulseras, los módulos contratados, el catálogo de servicios, el chat (`SqlChatMessageStore`, `GuestCareChatService`, `GuestPortalService`, `GuestCareAlertService`), los pedidos (`GuestOrderStore`, `GuestOrderService`), la emisión de avisos (`NotificationCenterService.PublishAsync` y `GetRulesAsync(propertyId)`), el correo por perfil (`StaffAlertMailer`) y la bandeja de salida (`EmailOutbox`).
+- **Pendiente, por módulos:** Reservas, Pagos y caja, Huéspedes, Inventario, Configuración y los demás servicios que aún reciben `AppDbContext` en el constructor. Se migran cuando se toquen.
+- **Mitad y mitad:** en `NotificationCenterService` las pantallas de configuración (reglas, webhooks, reintentos) siguen con el contexto del circuito; solo la emisión, que llaman otros módulos, abre el suyo.
+
+Los `_dbGate` de `GuestPortal` y `GuestCare` se quedan como defensa extra: con la fábrica ya no hacen falta para la base, pero ordenan las recargas de la pantalla.
+
+**Pruebas:** `tests/Support/Database/SqlContextFactory.cs` es la fábrica de las pruebas de SQL. Da un contexto nuevo en cada llamada, con los interceptores que pida la prueba.
+
 ## Código
 
 ### [`Common/Persistence/AppDbContext.cs`](../../../src/AuraStay.Web/Common/Persistence/AppDbContext.cs)

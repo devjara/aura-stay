@@ -9927,3 +9927,38 @@ A vigilar:
 ### 125.4 Pruebas
 
 Suite completa: **2016/2016**. Las comprobaciones de CLAUDE.md salen limpias.
+
+## 126. Una operación, un contexto: regla y migración del chat, los pedidos y los avisos · Claude · 15 de diciembre de 2026
+
+Rama `feature/db-context-per-operation`, que sale de `feature/cash-cut-review-data` (PR #17): la #17 se fusiona antes.
+
+### 126.1 Qué se decidió
+
+Lo pendiente del 125.2 punto 4 se resuelve de raíz y por módulos. La regla queda escrita en `CLAUDE.md` («Async y la base de datos: una operación, un contexto») con su comprobación por grep: cada método de un servicio abre su contexto con `IDbContextFactory<AppDbContext>`. Nada de `async void`, `.Wait()`, `.GetAwaiter().GetResult()` ni `.Result` sobre una tarea sin terminar. Los `BackgroundService` atrapan con `when (!stoppingToken.IsCancellationRequested)`.
+
+Las excepciones del grep están contadas:
+
+- la plantilla del menú (`NavMenu`, `MainHeader`, `MainLayout`, `Switcher` y `StateService`);
+- los comandos de consola de `Program.cs`, que corren antes de levantar el servidor.
+
+El `.Result` de `PrincipalAccessor` es seguro porque solo se lee con `IsCompletedSuccessfully`.
+
+### 126.2 Qué se migró
+
+- **Chat:** `SqlChatMessageStore`, `GuestCareChatService`, `GuestPortalService` y `GuestCareAlertService`.
+- **Pedidos:** `GuestOrderStore`. Cada operación abre su contexto y se lo pasa a sus ayudantes, así que el cargo al folio sigue siendo una sola unidad.
+- **Avisos:** en `NotificationCenterService`, la emisión (`PublishAsync`, `GetRulesAsync(propertyId)`) usa la fábrica y `DeliverAsync` recibe el contexto. Las pantallas de configuración del centro siguen con el del circuito.
+- **Correo:** `StaffAlertMailer` y `EmailOutbox`. La bandeja ya solo guarda su propio correo.
+- **Pruebas:** `SqlContextFactory` es la fábrica de las pruebas de SQL, con interceptores opcionales.
+
+Los `_dbGate` de `GuestPortal` y `GuestCare` se quedan como defensa extra.
+
+### 126.3 Pendiente
+
+- Migrar el resto de módulos cuando se toquen: Reservas, Pagos y caja, Huéspedes, Inventario, Configuración y las pantallas del centro de notificaciones. El estado está en `docs/technical/common/persistence.md`.
+- Reescribir los `async void` del menú de la plantilla cuando se toque el menú.
+- Comprobar `UseForwardedHeaders` en el hosting de dev (125.3).
+
+### 126.4 Pruebas
+
+Suite completa: **2016/2016**.

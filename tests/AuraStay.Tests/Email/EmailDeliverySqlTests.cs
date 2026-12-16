@@ -41,7 +41,7 @@ public sealed class EmailDeliverySqlTests(SqlTestDatabase database) : IAsyncLife
     {
         await using var db = database.CreateContext();
 
-        var message = await Outbox(db).EnqueueAsync(SeedIds.Property, "staff.invitation", $" Ana.{_run}@Example.com ", "Ana", Content(), null);
+        var message = await Outbox().EnqueueAsync(SeedIds.Property, "staff.invitation", $" Ana.{_run}@Example.com ", "Ana", Content(), null);
 
         Assert.Equal(EmailStatus.Queued, message.Status);
         Assert.Equal($"ana.{_run}@example.com", message.ToAddress);
@@ -53,7 +53,7 @@ public sealed class EmailDeliverySqlTests(SqlTestDatabase database) : IAsyncLife
     public async Task The_dispatcher_sends_what_is_due()
     {
         await using var db = database.CreateContext();
-        var message = await Outbox(db).EnqueueAsync(SeedIds.Property, "staff.invitation", Address("ok"), null, Content(), null);
+        var message = await Outbox().EnqueueAsync(SeedIds.Property, "staff.invitation", Address("ok"), null, Content(), null);
         var transport = new Transport(EmailSendResult.Sent("re_ok"));
 
         await Dispatcher(db, transport).DispatchDueAsync();
@@ -72,7 +72,7 @@ public sealed class EmailDeliverySqlTests(SqlTestDatabase database) : IAsyncLife
     public async Task Transient_failures_back_off_and_finally_fail()
     {
         await using var db = database.CreateContext();
-        var message = await Outbox(db).EnqueueAsync(SeedIds.Property, "staff.invitation", Address("retry"), null, Content(), null);
+        var message = await Outbox().EnqueueAsync(SeedIds.Property, "staff.invitation", Address("retry"), null, Content(), null);
         var dispatcher = Dispatcher(db, new Transport(EmailSendResult.Transient("HTTP 503")));
 
         await dispatcher.DispatchDueAsync();
@@ -97,7 +97,7 @@ public sealed class EmailDeliverySqlTests(SqlTestDatabase database) : IAsyncLife
     public async Task Permanent_failures_stop_at_once()
     {
         await using var db = database.CreateContext();
-        var message = await Outbox(db).EnqueueAsync(SeedIds.Property, "staff.invitation", Address("bad"), null, Content(), null);
+        var message = await Outbox().EnqueueAsync(SeedIds.Property, "staff.invitation", Address("bad"), null, Content(), null);
 
         await Dispatcher(db, new Transport(EmailSendResult.Permanent("Invalid `to` field"))).DispatchDueAsync();
 
@@ -113,9 +113,9 @@ public sealed class EmailDeliverySqlTests(SqlTestDatabase database) : IAsyncLife
     public async Task Provider_notices_update_status_and_suppress_bounces()
     {
         await using var db = database.CreateContext();
-        var delivered = await Outbox(db).EnqueueAsync(SeedIds.Property, "staff.invitation", Address("good"), null, Content(), null);
+        var delivered = await Outbox().EnqueueAsync(SeedIds.Property, "staff.invitation", Address("good"), null, Content(), null);
         _time.Advance(TimeSpan.FromSeconds(1));
-        var bounced = await Outbox(db).EnqueueAsync(SeedIds.Property, "staff.invitation", Address("gone"), null, Content(), null);
+        var bounced = await Outbox().EnqueueAsync(SeedIds.Property, "staff.invitation", Address("gone"), null, Content(), null);
         await Dispatcher(db, new Sequence($"re_d_{_run}", $"re_b_{_run}")).DispatchDueAsync();
 
         var handler = new EmailEventHandler(db, _time, NullLogger<EmailEventHandler>.Instance);
@@ -128,7 +128,7 @@ public sealed class EmailDeliverySqlTests(SqlTestDatabase database) : IAsyncLife
         Assert.Equal(EmailStatus.Bounced, (await check.EmailMessages.SingleAsync(m => m.Id == bounced.Id)).Status);
         Assert.True(await check.EmailSuppressions.AnyAsync(s => s.Address == Address("gone")));
 
-        var again = await Outbox(check).EnqueueAsync(SeedIds.Property, "staff.invitation", Address("gone"), null, Content(), null);
+        var again = await Outbox().EnqueueAsync(SeedIds.Property, "staff.invitation", Address("gone"), null, Content(), null);
         Assert.Equal(EmailStatus.Suppressed, again.Status);
     }
 
@@ -137,7 +137,7 @@ public sealed class EmailDeliverySqlTests(SqlTestDatabase database) : IAsyncLife
     public async Task Transient_bounces_do_not_suppress()
     {
         await using var db = database.CreateContext();
-        await Outbox(db).EnqueueAsync(SeedIds.Property, "staff.invitation", Address("full"), null, Content(), null);
+        await Outbox().EnqueueAsync(SeedIds.Property, "staff.invitation", Address("full"), null, Content(), null);
         await Dispatcher(db, new Sequence($"re_f_{_run}")).DispatchDueAsync();
 
         await new EmailEventHandler(db, _time, NullLogger<EmailEventHandler>.Instance).ApplyAsync(Notice("email.bounced", $"re_f_{_run}", "Transient"));
@@ -170,7 +170,7 @@ public sealed class EmailDeliverySqlTests(SqlTestDatabase database) : IAsyncLife
         Assert.Equal($"\"Aura Tulum\" <hola@hotel-{_run}.mx>", verified.From);
         Assert.Equal(1, registry.Verifications);
 
-        var message = await Outbox(db).EnqueueAsync(SeedIds.Property, "staff.invitation", Address("own"), null, Content(), null);
+        var message = await Outbox().EnqueueAsync(SeedIds.Property, "staff.invitation", Address("own"), null, Content(), null);
         Assert.Equal(verified.From, message.FromAddress);
         Assert.Equal("recepcion@hotel.mx", message.ReplyTo);
 
@@ -208,7 +208,7 @@ public sealed class EmailDeliverySqlTests(SqlTestDatabase database) : IAsyncLife
     private static IOptions<EmailOptions> Options() =>
         Microsoft.Extensions.Options.Options.Create(new EmailOptions { PlatformDomain = Platform, PublicBaseUrl = "https://panel.aura.mx" });
 
-    private EmailOutbox Outbox(AppDbContext db) => new(db, Options(), _time, NullLogger<EmailOutbox>.Instance);
+    private EmailOutbox Outbox() => new(new SqlContextFactory(database), Options(), _time, NullLogger<EmailOutbox>.Instance);
 
     private EmailDispatcher Dispatcher(AppDbContext db, IEmailTransport transport) =>
         new(db, transport, _time, NullLogger<EmailDispatcher>.Instance);

@@ -77,6 +77,61 @@ Sin resultados es lo correcto.
 
 ---
 
+## Async y la base de datos: una operación, un contexto
+
+Desde el 15 de diciembre de 2026. En Blazor Server cada pestaña abierta es un
+circuito, y el `AppDbContext` con ámbito (`Scoped`) vive lo que dura el
+circuito: lo comparten todos los servicios de esa pestaña. EF **no admite dos
+consultas a la vez en el mismo contexto**. Un temporizador, un aviso del chat o
+dos clics seguidos lo provocan, y salta `InvalidOperationException` («A second
+operation was started on this context»). En el portal del huésped eso sacaba al
+huésped con «Tu sesión expiró».
+
+### La regla
+
+- **Un servicio que usa una pantalla abre su contexto en cada método:**
+  `await using var db = await dbFactory.CreateDbContextAsync(ct);`, con
+  `IDbContextFactory<AppDbContext>` en el constructor. No se guarda un
+  `AppDbContext` en un campo ni se inyecta en el constructor.
+- **Si una operación necesita varios pasos sobre el mismo contexto** (cargar,
+  cambiar y guardar, o una transacción), el método abre el contexto y se lo
+  pasa a sus ayudantes como parámetro.
+- **El trabajo en segundo plano** (`BackgroundService`) crea un ámbito por
+  vuelta y atrapa con `when (!stoppingToken.IsCancellationRequested)`, nunca con
+  `when (ex is not OperationCanceledException)`. En .NET, una excepción que
+  escapa de un `BackgroundService` detiene toda la aplicación.
+- **Nada de** `async void` (un error ahí tumba el circuito), `.Wait()`,
+  `.GetAwaiter().GetResult()` ni `.Result` sobre una tarea sin terminar.
+- **La bandera `_busy` no protege la base:** solo se mira al empezar. Para la
+  base vale la regla de arriba.
+
+Ya la cumplen: el panel de inicio, la campana, Restaurante, el CMS, la marca,
+el chat y Atención al huésped, el portal, los avisos y la bandeja de correo.
+**El resto se migra por módulos**: a quien toque un servicio todavía con
+`AppDbContext` inyectado, le toca pasarlo. El estado está en
+[`docs/technical/common/persistence.md`](docs/technical/common/persistence.md),
+sección «Una operación, un contexto».
+
+### Comprobación
+
+Sin resultados es lo correcto:
+
+```bash
+grep -rnE --exclude-dir=obj --exclude-dir=bin --include=*.cs --include=*.razor -e 'async void' -e '\.Wait\(\)' -e 'GetAwaiter\(\)\.GetResult\(\)' src tests | grep -vE '/(NavMenu|MainHeader|MainLayout|Switcher)\.razor:|/StateService\.cs:|/Program\.cs:'
+```
+
+Las excepciones se filtran con el `grep -v` del final y no con `--exclude`: en el
+grep de Git para Windows, `--exclude=<archivo>` hace que la búsqueda pase de
+2 segundos a más de un minuto.
+
+Las excepciones están contadas, no son un hueco: los cuatro `.razor` y
+`StateService.cs` son de la plantilla del menú y se reescriben cuando se toque
+el menú. En `Program.cs`, los comandos de consola `--setup` y `--set-password`
+esperan con `GetResult()` antes de levantar el servidor, fuera de cualquier
+circuito.
+
+---
+
 ## Compilar con la aplicación levantada
 
 `AuraStay.Web` corriendo bloquea el `.exe` **y el `.dll`**, y la compilación

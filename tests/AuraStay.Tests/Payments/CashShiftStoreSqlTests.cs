@@ -116,7 +116,7 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
 
         await using (var db = database.CreateContext())
         {
-            var orders = new GuestOrderStore(db, new SilentBroadcaster(), TimeProvider.System, NullLogger<GuestOrderStore>.Instance);
+            var orders = new GuestOrderStore(new SqlContextFactory(database), new SilentBroadcaster(), TimeProvider.System, NullLogger<GuestOrderStore>.Instance);
             var order = await orders.CreateAsync(Property, stay, Guid.NewGuid(), catalog, draft, ServiceOrderChannel.Phone, SeedIds.Reception);
             await orders.AdvanceAsync(Property, stay, order.Id, CareState.Received, false, SeedIds.Reception);
             await orders.AdvanceAsync(Property, stay, order.Id, CareState.InProgress, true, SeedIds.Reception,

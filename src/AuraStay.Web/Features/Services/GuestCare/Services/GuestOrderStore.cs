@@ -9,9 +9,9 @@ using E = AuraStay.Web.Common.Persistence.Entities;
 namespace AuraStay.Web.Features.Services.GuestCare.Services;
 
 /// <summary>
-/// Los pedidos de servicio en <c>ops.ServiceOrders</c>, y lo que cargan al folio.
+/// Los pedidos de servicio en <c>ops.ServiceOrders</c>, y lo que cargan al folio. Cada operación abre su propio contexto.
 /// </summary>
-public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaster, TimeProvider clock,
+public sealed class GuestOrderStore(IDbContextFactory<AppDbContext> dbFactory, IChatBroadcaster broadcaster, TimeProvider clock,
     ILogger<GuestOrderStore> log)
 {
     /// <summary>Cuántas veces se reintenta un folio que otro acaba de tomar.</summary>
@@ -30,7 +30,8 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
     {
         if (bookings.Count == 0) return [];
 
-        var rows = await Query(propertyId)
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var rows = await Query(db, propertyId)
             .AsNoTracking()
             .Where(o => bookings.Contains(o.BookingId))
             .Include(o => o.Lines)
@@ -43,7 +44,8 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
     /// <summary>Un pedido suelto, para releerlo después de moverlo.</summary>
     public async Task<CareOrderRow?> FindAsync(Guid propertyId, Guid id, CancellationToken ct = default)
     {
-        var row = await Query(propertyId).AsNoTracking().Include(o => o.Lines)
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var row = await Query(db, propertyId).AsNoTracking().Include(o => o.Lines)
             .FirstOrDefaultAsync(o => o.Id == id, ct);
 
         return row is null ? null : ServiceOrderMapping.ToRow(row);
@@ -66,7 +68,8 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
         var total = Math.Round(lines.Sum(x => x.Total), 2);
         var billing = ServiceOrderRules.Billing(total, draft.Billing, channel);
 
-        if (await ByCommandAsync(propertyId, stay.Id, command, ct) is { } repeated) return repeated;
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        if (await ByCommandAsync(db, propertyId, stay.Id, command, ct) is { } repeated) return repeated;
 
         for (var attempt = 1; ; attempt++)
         {
@@ -75,7 +78,7 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
                 Id = Guid.CreateVersion7(),
                 PropertyId = propertyId,
                 BookingId = stay.Id,
-                Code = await NextCodeAsync(propertyId, ct),
+                Code = await NextCodeAsync(db, propertyId, ct),
                 CommandId = command,
                 Channel = channel,
                 Billing = billing,
@@ -121,7 +124,7 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
             {
                 db.ChangeTracker.Clear();
 
-                if (await ByCommandAsync(propertyId, stay.Id, command, ct) is { } winner) return winner;
+                if (await ByCommandAsync(db, propertyId, stay.Id, command, ct) is { } winner) return winner;
 
                 if (attempt >= CodeAttempts)
                 {
@@ -144,7 +147,8 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
     {
         var now = clock.GetUtcNow();
 
-        var order = await Query(propertyId).Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id, ct)
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var order = await Query(db, propertyId).Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id, ct)
             ?? throw new InvalidOperationException("El pedido ya no está disponible para esta estancia.");
 
         var (next, delivering) = ServiceOrderRules.Advance(ServiceOrderMapping.ToRow(order), stay, expected, confirmed, now);
@@ -153,7 +157,7 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
 
         if (!delivering)
         {
-            await SaveAsync(ct);
+            await SaveAsync(db, ct);
             var moved = ServiceOrderMapping.ToRow(order);
             await NotifyAsync(propertyId, moved, ChatEventKind.OrderUpdated);
             return new CareDelivery(moved, 0m, null, null);
@@ -215,7 +219,7 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
             }
         }
 
-        await SaveAsync(ct);
+        await SaveAsync(db, ct);
 
         var delivered = ServiceOrderMapping.ToRow(order);
 
@@ -235,7 +239,8 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
     {
         var motive = ServiceOrderRules.Reason(reason);
 
-        var order = await Query(propertyId).Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id, ct)
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var order = await Query(db, propertyId).Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id, ct)
             ?? throw new InvalidOperationException("El pedido ya no se puede cancelar.");
 
         if (order.State is not (ServiceOrderState.Received or ServiceOrderState.InProgress))
@@ -246,7 +251,7 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
         order.CancelledAtUtc = clock.GetUtcNow().UtcDateTime;
         order.ClosedByUserId = staffUserId;
 
-        await SaveAsync(ct);
+        await SaveAsync(db, ct);
 
         var cancelled = ServiceOrderMapping.ToRow(order);
         await NotifyAsync(propertyId, cancelled, ChatEventKind.OrderUpdated);
@@ -263,7 +268,8 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
         var motive = ServiceOrderRules.Reason(reason);
         var now = clock.GetUtcNow().UtcDateTime;
 
-        var order = await Query(propertyId).Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id, ct)
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var order = await Query(db, propertyId).Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id, ct)
             ?? throw new InvalidOperationException("El pedido ya no está disponible.");
 
         if (order.State != ServiceOrderState.Delivered)
@@ -329,7 +335,7 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
         order.ReversedAtUtc = now;
         order.ReversedByUserId = staffUserId;
 
-        await SaveAsync(ct);
+        await SaveAsync(db, ct);
 
         log.LogInformation("Entrega del pedido {Code} anulada en la reserva {BookingId}; se retiran {Charge}.",
             order.Code, booking.Id, charge);
@@ -339,21 +345,21 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
         return reversed;
     }
 
-    private IQueryable<E.ServiceOrder> Query(Guid propertyId) =>
+    private static IQueryable<E.ServiceOrder> Query(AppDbContext db, Guid propertyId) =>
         db.ServiceOrders.IgnoreQueryFilters().Where(o => o.PropertyId == propertyId);
 
-    private async Task<CareOrderRow?> ByCommandAsync(Guid propertyId, Guid bookingId, Guid command, CancellationToken ct)
+    private static async Task<CareOrderRow?> ByCommandAsync(AppDbContext db, Guid propertyId, Guid bookingId, Guid command, CancellationToken ct)
     {
-        var row = await Query(propertyId).AsNoTracking().Include(o => o.Lines)
+        var row = await Query(db, propertyId).AsNoTracking().Include(o => o.Lines)
             .FirstOrDefaultAsync(o => o.BookingId == bookingId && o.CommandId == command, ct);
 
         return row is null ? null : ServiceOrderMapping.ToRow(row);
     }
 
     /// <summary>El folio siguiente de la propiedad, leído de la base.</summary>
-    private async Task<string> NextCodeAsync(Guid propertyId, CancellationToken ct)
+    private static async Task<string> NextCodeAsync(AppDbContext db, Guid propertyId, CancellationToken ct)
     {
-        var codes = await Query(propertyId).AsNoTracking()
+        var codes = await Query(db, propertyId).AsNoTracking()
             .Where(o => o.Code.StartsWith(ServiceOrderRules.Prefix))
             .Select(o => o.Code)
             .ToListAsync(ct);
@@ -364,7 +370,7 @@ public sealed class GuestOrderStore(AppDbContext db, IChatBroadcaster broadcaste
     /// <summary>
     /// Guarda y traduce la carrera perdida a algo que se pueda leer en pantalla.
     /// </summary>
-    private async Task SaveAsync(CancellationToken ct)
+    private async Task SaveAsync(AppDbContext db, CancellationToken ct)
     {
         try
         {
