@@ -132,6 +132,10 @@ correo no lo podrá cargar.
 
 ## [`Common/Email/EmailDispatcher.cs`](../../../src/AuraStay.Web/Common/Email/EmailDispatcher.cs)
 
+### `EmailDispatchService.ExecuteAsync()` · 15 de diciembre de 2026
+
+Una pasada fallida solo deja pasar el apagado (`when (!stoppingToken.IsCancellationRequested)`). Cualquier otra cancelación, como un tiempo agotado de Resend que se escapara, se registra y se reintenta en la siguiente vuelta, en lugar de detener la aplicación. El porqué está en `docs/technical/modules/ical-sync.md`, en `IcalAutoSyncService`.
+
 ### `EmailDispatcher.Backoff()`
 
 1 min, 5 min, 30 min y 2 h. Al quinto intento fallido (`MaxAttempts`), el
@@ -144,6 +148,10 @@ Si algún día hay varios, la clave de idempotencia evita duplicados en Resend
 durante 24 h, pero convendría reclamar con `UPDATE … OUTPUT`.
 
 ## [`Common/Email/EmailWebhook.cs`](../../../src/AuraStay.Web/Common/Email/EmailWebhook.cs)
+
+### El endpoint `POST /api/webhooks/resend` (en `Program.cs`) · 15 de diciembre de 2026
+
+El cuerpo se acota a 256 KB **antes** de leerlo, con `IHttpMaxRequestBodySizeFeature`. Antes solo se miraba `Content-Length`; un envío por partes (chunked), que no trae esa cabecera, se leía entero en memoria antes de comprobar el tamaño, y el único límite real era el de Kestrel, de unos 30 MB. Como es anónimo y la firma se comprueba después de leer, cualquiera podía forzar esas lecturas. Si se pasa del tope, responde 413.
 
 ### `WebhookSignature`
 

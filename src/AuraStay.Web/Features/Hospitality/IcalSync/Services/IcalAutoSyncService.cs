@@ -28,7 +28,7 @@ public sealed class IcalAutoSyncService(IServiceScopeFactory scopes, IConfigurat
                 if (total > 0)
                     log.LogInformation("Sincronización iCal automática: {Total} calendarios, {Failed} con error.", total, failed);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
                 log.LogError(ex, "Falló la pasada de sincronización iCal; se reintenta en {Minutes} min.", Tick.TotalMinutes);
             }

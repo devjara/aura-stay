@@ -552,8 +552,16 @@ builder.Services.AddScoped<IcalSyncService>();
                     if (http.Request.ContentLength is > 262_144)
                         return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
 
+                    if (http.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+                        limit.MaxRequestBodySize = 262_144;
+
                     using var reader = new StreamReader(http.Request.Body);
-                    var body = await reader.ReadToEndAsync(ct);
+                    string body;
+                    try { body = await reader.ReadToEndAsync(ct); }
+                    catch (Microsoft.AspNetCore.Http.BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
+                    {
+                        return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+                    }
                     if (body.Length > 262_144)
                         return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
 

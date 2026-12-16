@@ -30,7 +30,10 @@ public partial class GuestPortal
     private readonly Dictionary<string, int> _cart = [];
     private readonly Dictionary<string, Guid> _quickIds = [];
     private readonly CancellationTokenSource _lifetime = new();
-    private readonly SemaphoreSlim _refreshGate = new(1, 1);
+    /// <summary>
+    /// Un solo trabajo con la base a la vez en este circuito: el temporizador, los avisos de recepción y lo que hace el huésped comparten el mismo contexto de EF.
+    /// </summary>
+    private readonly SemaphoreSlim _dbGate = new(1, 1);
     private CancellationTokenSource? _expiry;
     private IDisposable? _subscription;
     private IJSObjectReference? _module;
@@ -85,6 +88,7 @@ public partial class GuestPortal
                 await _module.InvokeVoidAsync("mount", _reference);
                 if (_unit is not null)
                 {
+                    await _dbGate.WaitAsync(_lifetime.Token);
                     try
                     {
                         var stored = await Storage.GetAsync<string>(StorageKey);
@@ -93,6 +97,7 @@ public partial class GuestPortal
                         else if (stored.Success) { await Storage.DeleteAsync(StorageKey); _notice = "Tu sesión expiró o el PIN fue actualizado por recepción."; }
                     }
                     catch (System.Security.Cryptography.CryptographicException) { await Storage.DeleteAsync(StorageKey); }
+                    finally { _dbGate.Release(); }
                 }
                 _ready = true;
                 _watchTask = WatchAsync();
@@ -113,6 +118,7 @@ public partial class GuestPortal
     {
         if (_busy || _unit is null || !_active) return;
         _busy = true; _error = null;
+        await _dbGate.WaitAsync(_lifetime.Token);
         try
         {
             var session = await Portal.SignInAsync(_unit, _pin.Trim(), ClientIp, _lifetime.Token);
@@ -121,8 +127,9 @@ public partial class GuestPortal
             await OpenAsync(session);
         }
         catch (InvalidOperationException ex) { _error = ex.Message; _active = await Portal.HasActiveStayAsync(_unit, _lifetime.Token); }
-        finally { _busy = false; }
+        finally { _dbGate.Release(); _busy = false; }
     }
+    /// <summary>Abre la conversación. Quien llama ya tiene el turno de <see cref="_dbGate"/>.</summary>
     private async Task OpenAsync(PortalSession session)
     {
         _session = session; _tab = 0; _unread = false;
@@ -135,11 +142,17 @@ public partial class GuestPortal
             await ReloadAsync(); StateHasChanged();
         }));
         _catalog = await Orders.GetCatalogAsync(session.PropertyId);
-        await ReloadAsync();
+        await ReloadCoreAsync();
     }
     private async Task ReloadAsync()
     {
-        await _refreshGate.WaitAsync(_lifetime.Token);
+        await _dbGate.WaitAsync(_lifetime.Token);
+        try { await ReloadCoreAsync(); }
+        finally { _dbGate.Release(); }
+    }
+    /// <summary>Recarga la conversación. Quien llama ya tiene el turno de <see cref="_dbGate"/>.</summary>
+    private async Task ReloadCoreAsync()
+    {
         try
         {
             if (_session is not { } current) return;
@@ -156,7 +169,6 @@ public partial class GuestPortal
             _ = ExpireAtAsync(stay.CheckoutAt, _expiry.Token);
         }
         catch (InvalidOperationException) { await CloseAsync("Tu sesión expiró o el PIN fue actualizado por recepción."); }
-        finally { _refreshGate.Release(); }
     }
     private async Task ExpireAtAsync(DateTimeOffset at, CancellationToken ct)
     {
@@ -170,9 +182,13 @@ public partial class GuestPortal
         {
             while (await timer.WaitForNextTickAsync(_lifetime.Token)) await InvokeAsync(async () =>
             {
-                if (_busy || _disposed) return;
-                if (_session is not null) await ReloadAsync();
-                else if (_unit is not null) _active = await Portal.HasActiveStayAsync(_unit, _lifetime.Token);
+                if (_busy || _disposed || !await _dbGate.WaitAsync(0)) return;
+                try
+                {
+                    if (_session is not null) await ReloadCoreAsync();
+                    else if (_unit is not null) _active = await Portal.HasActiveStayAsync(_unit, _lifetime.Token);
+                }
+                finally { _dbGate.Release(); }
                 StateHasChanged();
             });
         }
@@ -196,7 +212,8 @@ public partial class GuestPortal
     {
         if (_session is not { } current) return false;
         _busy = true; _error = null;
-        try { await Portal.SendAsync(current, id, text, _lifetime.Token); await ReloadAsync(); _scrollPending = true; return true; }
+        await _dbGate.WaitAsync(_lifetime.Token);
+        try { await Portal.SendAsync(current, id, text, _lifetime.Token); await ReloadCoreAsync(); _scrollPending = true; return true; }
         catch (InvalidOperationException ex)
         {
             if (await Portal.ResumeAsync(current.Token, _lifetime.Token) is null) await CloseAsync("Tu sesión expiró o el PIN fue actualizado por recepción.");
@@ -205,7 +222,7 @@ public partial class GuestPortal
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         { Log.LogWarning(ex, "El portal no pudo enviar un mensaje."); _error = "No se pudo enviar. Revisa tu conexión e inténtalo de nuevo."; return false; }
-        finally { _busy = false; }
+        finally { _dbGate.Release(); _busy = false; }
     }
     private void OpenChat() { _tab = 0; _unread = false; _scrollPending = true; }
     private void ChangeQuantity(string key, int delta)
@@ -223,6 +240,7 @@ public partial class GuestPortal
     {
         if (_busy || _session is not { } current || ItemCount == 0) return;
         _busy = true; _orderError = null; _orderCommand ??= Guid.CreateVersion7();
+        await _dbGate.WaitAsync(_lifetime.Token);
         try
         {
             DateTime? scheduled = null;
@@ -233,7 +251,7 @@ public partial class GuestPortal
             }
             await Orders.SubmitAsync(current, _orderCommand.Value, new() { StayId = current.BookingId, Quantities = new(_cart), Scheduled = _scheduled, ScheduledAt = scheduled, Notes = _notes });
             _cart.Clear(); _notes = ""; _orderCommand = null; _scheduled = false; CloseSheet(); OpenChat();
-            await ReloadAsync();
+            await ReloadCoreAsync();
         }
         catch (InvalidOperationException ex)
         {
@@ -245,9 +263,14 @@ public partial class GuestPortal
             Log.LogWarning(ex, "El portal no pudo confirmar un pedido.");
             _orderError = "No se pudo confirmar el pedido. Conservamos tu selección para que puedas reintentar.";
         }
-        finally { _busy = false; }
+        finally { _dbGate.Release(); _busy = false; }
     }
-    private Task SignOutAsync() => CloseAsync(null);
+    private async Task SignOutAsync()
+    {
+        await _dbGate.WaitAsync(_lifetime.Token);
+        try { await CloseAsync(null); }
+        finally { _dbGate.Release(); }
+    }
     private async Task CloseAsync(string? reason)
     {
         _subscription?.Dispose(); _subscription = null; _expiry?.Cancel();
