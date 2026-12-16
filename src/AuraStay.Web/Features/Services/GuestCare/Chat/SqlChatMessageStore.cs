@@ -7,11 +7,17 @@ namespace AuraStay.Web.Features.Services.GuestCare.Chat;
 
 /// <summary>
 /// El chat sobre SQL Server: <c>ops.GuestConversations</c>,
-/// <c>ops.GuestMessages</c> y <c>ops.GuestConversationArchives</c>.
+/// <c>ops.GuestMessages</c> y <c>ops.GuestConversationArchives</c>. Cada operación abre su propio contexto.
 /// </summary>
-public sealed class SqlChatMessageStore(AppDbContext db, ILogger<SqlChatMessageStore> log) : IChatMessageStore
+public sealed class SqlChatMessageStore(IDbContextFactory<AppDbContext> dbFactory, ILogger<SqlChatMessageStore> log) : IChatMessageStore
 {
     public async Task<bool> AppendAsync(StoredMessage message, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await AppendAsync(db, message, ct);
+    }
+
+    private async Task<bool> AppendAsync(AppDbContext db, StoredMessage message, CancellationToken ct)
     {
         if (await db.GuestMessages.IgnoreQueryFilters().AnyAsync(m => m.Id == message.Id, ct))
             return false;
@@ -62,37 +68,47 @@ public sealed class SqlChatMessageStore(AppDbContext db, ILogger<SqlChatMessageS
                 return false;
 
             if (await db.GuestConversations.IgnoreQueryFilters().AnyAsync(c => c.BookingId == message.BookingId, ct))
-                return await AppendAsync(message, ct);
+                return await AppendAsync(db, message, ct);
 
             log.LogWarning(ex, "No se pudo guardar el mensaje {MessageId} de la reserva {BookingId}.", message.Id, message.BookingId);
             throw new InvalidOperationException("No se pudo enviar el mensaje. Inténtalo de nuevo.");
         }
     }
 
-    public async Task<IReadOnlyList<StoredMessage>> GetMessagesAsync(Guid propertyId, Guid bookingId, bool includeInternal, CancellationToken ct = default) =>
-        await Messages(propertyId)
+    public async Task<IReadOnlyList<StoredMessage>> GetMessagesAsync(Guid propertyId, Guid bookingId, bool includeInternal, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await Messages(db, propertyId)
             .Where(m => m.Conversation!.BookingId == bookingId && (includeInternal || !m.IsInternal))
             .OrderBy(m => m.SentAtUtc)
             .Select(Project)
             .ToListAsync(ct);
+    }
 
-    public async Task<IReadOnlyList<StoredMessage>> GetMessagesSinceAsync(Guid propertyId, IReadOnlyCollection<Guid> bookingIds, DateTime sinceUtc, CancellationToken ct = default) =>
-        await Messages(propertyId)
+    public async Task<IReadOnlyList<StoredMessage>> GetMessagesSinceAsync(Guid propertyId, IReadOnlyCollection<Guid> bookingIds, DateTime sinceUtc, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await Messages(db, propertyId)
             .Where(m => bookingIds.Contains(m.Conversation!.BookingId) && m.SentAtUtc >= sinceUtc)
             .Select(Project)
             .ToListAsync(ct);
+    }
 
-    public async Task<IReadOnlyList<ConversationState>> GetStatesAsync(Guid propertyId, IReadOnlyCollection<Guid> bookingIds, CancellationToken ct = default) =>
-        await db.GuestConversations.IgnoreQueryFilters()
+    public async Task<IReadOnlyList<ConversationState>> GetStatesAsync(Guid propertyId, IReadOnlyCollection<Guid> bookingIds, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.GuestConversations.IgnoreQueryFilters()
             .Where(c => c.PropertyId == propertyId && bookingIds.Contains(c.BookingId))
             .Select(c => new ConversationState(
                 c.BookingId,
                 c.LastMessageAtUtc,
                 c.Messages.Count(m => m.Author == ChatAuthor.Guest && (c.StaffReadAtUtc == null || m.SentAtUtc > c.StaffReadAtUtc))))
             .ToListAsync(ct);
+    }
 
     public async Task MarkReadAsync(Guid propertyId, Guid bookingId, ChatAuthor reader, DateTime atUtc, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var conversation = await db.GuestConversations.IgnoreQueryFilters()
             .FirstOrDefaultAsync(c => c.PropertyId == propertyId && c.BookingId == bookingId, ct);
         if (conversation is null) return;
@@ -103,11 +119,15 @@ public sealed class SqlChatMessageStore(AppDbContext db, ILogger<SqlChatMessageS
         await db.SaveChangesAsync(ct);
     }
 
-    public Task<int> CountGuestMessagesSinceAsync(Guid propertyId, Guid bookingId, DateTime sinceUtc, CancellationToken ct = default) =>
-        Messages(propertyId).CountAsync(m => m.Conversation!.BookingId == bookingId && m.Author == ChatAuthor.Guest && m.SentAtUtc >= sinceUtc, ct);
+    public async Task<int> CountGuestMessagesSinceAsync(Guid propertyId, Guid bookingId, DateTime sinceUtc, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await Messages(db, propertyId).CountAsync(m => m.Conversation!.BookingId == bookingId && m.Author == ChatAuthor.Guest && m.SentAtUtc >= sinceUtc, ct);
+    }
 
     public async Task<bool> ArchiveAsync(Guid propertyId, Guid bookingId, DateTime closedAtUtc, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var conversation = await db.GuestConversations.IgnoreQueryFilters()
             .Include(c => c.Messages)
             .FirstOrDefaultAsync(c => c.PropertyId == propertyId && c.BookingId == bookingId, ct);
@@ -141,7 +161,7 @@ public sealed class SqlChatMessageStore(AppDbContext db, ILogger<SqlChatMessageS
         return true;
     }
 
-    private IQueryable<E.GuestMessage> Messages(Guid propertyId) =>
+    private static IQueryable<E.GuestMessage> Messages(AppDbContext db, Guid propertyId) =>
         db.GuestMessages.IgnoreQueryFilters().AsNoTracking().Where(m => m.PropertyId == propertyId);
 
     private static readonly System.Linq.Expressions.Expression<Func<E.GuestMessage, StoredMessage>> Project = m =>

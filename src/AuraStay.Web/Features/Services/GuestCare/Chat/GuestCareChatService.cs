@@ -17,10 +17,10 @@ public sealed record StaffChatSnapshot(
     int ResponseMinutes);
 
 /// <summary>
-/// El lado del personal del chat de Atención al huésped.
+/// El lado del personal del chat de Atención al huésped. Cada operación abre su propio contexto.
 /// </summary>
 public sealed class GuestCareChatService(
-    AppDbContext db,
+    IDbContextFactory<AppDbContext> dbFactory,
     IChatMessageStore store,
     IChatBroadcaster broadcaster,
     ITenantContext tenant,
@@ -40,6 +40,7 @@ public sealed class GuestCareChatService(
     public async Task<StaffChatSnapshot> GetSnapshotAsync(CancellationToken ct = default)
     {
         var propertyId = PropertyId;
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var checkoutTime = await db.Properties.Where(p => p.Id == propertyId).Select(p => p.CheckOutTime).FirstAsync(ct);
 
         var now = clock.GetUtcNow().UtcDateTime;
@@ -134,6 +135,7 @@ public sealed class GuestCareChatService(
         await RequireInHouseAsync(bookingId, ct);
 
         var pin = ChatRules.NewPin();
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var access = await db.GuestPortalAccess.FirstOrDefaultAsync(a => a.BookingId == bookingId, ct);
         if (access is null)
         {
@@ -160,6 +162,7 @@ public sealed class GuestCareChatService(
     {
         await RequireEditAsync();
 
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var removed = await db.GuestPortalAccess.Where(a => a.BookingId == bookingId).ExecuteDeleteAsync(ct);
         if (removed == 0) return false;
 
@@ -180,6 +183,7 @@ public sealed class GuestCareChatService(
     /// </summary>
     private async Task RequireInHouseAsync(Guid bookingId, CancellationToken ct)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var stay = await db.Bookings
             .Where(b => b.Id == bookingId)
             .Select(b => new

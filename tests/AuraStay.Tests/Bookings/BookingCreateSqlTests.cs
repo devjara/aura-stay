@@ -318,7 +318,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
         }
     }
 
-    private static BookingService Service(AppDbContext db)
+    private BookingService Service(AppDbContext db)
     {
         var identity = new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, SeedIds.Management.ToString())], "test");
@@ -326,7 +326,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
         var principal = new PrincipalAccessor(http, new ServiceCollection().BuildServiceProvider(),
             NullLogger<PrincipalAccessor>.Instance);
 
-        return new BookingService(db, new FixedProperty(), new SessionUser(principal),
+        return new BookingService(new SqlContextFactory(database), new FixedProperty(), new SessionUser(principal),
             NullLogger<BookingService>.Instance);
     }
 

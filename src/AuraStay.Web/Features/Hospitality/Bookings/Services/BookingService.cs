@@ -12,7 +12,7 @@ namespace AuraStay.Web.Features.Hospitality.Bookings.Services;
 /// </summary>
 public sealed class BookingService : IBookingStore
 {
-    private readonly AppDbContext _db;
+    private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
     private readonly SessionUser _user;
     private readonly ILogger<BookingService> _log;
@@ -25,13 +25,13 @@ public sealed class BookingService : IBookingStore
     private PropertyPolicy? _policy;
 
     public BookingService(
-        AppDbContext db,
+        IDbContextFactory<AppDbContext> dbFactory,
         ITenantContext tenant,
         SessionUser user,
         ILogger<BookingService> log,
         AuraStay.Web.Features.Services.GuestCare.Chat.IChatBroadcaster? chat = null)
     {
-        _db = db;
+        _dbFactory = dbFactory;
         _tenant = tenant;
         _user = user;
         _log = log;
@@ -42,7 +42,8 @@ public sealed class BookingService : IBookingStore
 
     public async Task<IReadOnlyList<Unit>> GetUnitsAsync(CancellationToken ct = default)
     {
-        var units = await _db.Units
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var units = await db.Units
             .AsNoTracking()
             .Include(u => u.Category)
             .Where(u => u.Status == D.UnitStatus.Active)
@@ -55,7 +56,8 @@ public sealed class BookingService : IBookingStore
 
     public async Task<IReadOnlyList<BookingAddon>> GetAddonsAsync(CancellationToken ct = default)
     {
-        var addons = await _db.Addons
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var addons = await db.Addons
             .AsNoTracking()
             .Where(a => a.IsActive)
             .OrderBy(a => a.Id)
@@ -66,9 +68,10 @@ public sealed class BookingService : IBookingStore
 
     public async Task<IReadOnlyList<Booking>> QueryAsync(BookingFilter filter, CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var (from, to) = filter.ResolveRange(Today);
 
-        var query = WithDetail(_db.Bookings.AsNoTracking())
+        var query = WithDetail(db.Bookings.AsNoTracking())
             .Where(b => b.CheckIn <= to && from <= b.CheckOut);
            
 
@@ -106,16 +109,17 @@ public sealed class BookingService : IBookingStore
             .ThenBy(b => b.BookingCode)
             .ToListAsync(ct);
 
-        return await MapAsync(rows, ct);
+        return await MapAsync(db, rows, ct);
     }
 
     public async Task<BookingKpis> CalculateKpisAsync(
         IReadOnlyList<Booking> scope,
         CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var today = Today;
 
-        var checkInsToday = await _db.Bookings
+        var checkInsToday = await db.Bookings
             .AsNoTracking()
             .CountAsync(
                 b => b.CheckIn == today
@@ -131,7 +135,8 @@ public sealed class BookingService : IBookingStore
 
     public async Task<Booking?> FindByIdAsync(Guid id, CancellationToken ct = default)
     {
-        var row = await WithDetail(_db.Bookings.AsNoTracking())
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var row = await WithDetail(db.Bookings.AsNoTracking())
             .FirstOrDefaultAsync(b => b.Id == id, ct);
 
         if (row is null)
@@ -139,7 +144,7 @@ public sealed class BookingService : IBookingStore
             return null;
         }
 
-        var mapped = await MapAsync([row], ct);
+        var mapped = await MapAsync(db, [row], ct);
 
         return mapped[0];
     }
@@ -151,7 +156,8 @@ public sealed class BookingService : IBookingStore
         Guid bookingId,
         CancellationToken ct = default)
     {
-        var rows = await _db.ServiceOrders
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var rows = await db.ServiceOrders
             .AsNoTracking()
             .Where(o => o.BookingId == bookingId
                 && o.State == D.ServiceOrderState.Delivered
@@ -184,20 +190,21 @@ public sealed class BookingService : IBookingStore
         string? reason = null,
         CancellationToken ct = default)
     {
-        var row = await WithDetail(_db.Bookings).FirstOrDefaultAsync(b => b.Id == id, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var row = await WithDetail(db.Bookings).FirstOrDefaultAsync(b => b.Id == id, ct);
 
         if (row is null)
         {
             return null;
         }
 
-        await _db.Entry(row).ReloadAsync(ct);
-        if (_db.Entry(row).State == EntityState.Detached) return null;
+        await db.Entry(row).ReloadAsync(ct);
+        if (db.Entry(row).State == EntityState.Detached) return null;
         var current = BookingMapping.ToModel(row.Status);
 
         if (!BookingLifecycle.CanTransition(current, target))
         {
-            return await SingleAsync(row, ct);
+            return await SingleAsync(db, row, ct);
         }
 
         BookingPaymentRules.RequirePayment(target, row.PaidAmount, row.TotalAmount);
@@ -209,7 +216,7 @@ public sealed class BookingService : IBookingStore
         row.Status = BookingMapping.ToEntity(target);
         row.UpdatedAtUtc = now;
 
-        _db.BookingStatusHistory.Add(new E.BookingStatusHistory
+        db.BookingStatusHistory.Add(new E.BookingStatusHistory
         {
             Id = Guid.CreateVersion7(),
             BookingId = row.Id,
@@ -222,7 +229,7 @@ public sealed class BookingService : IBookingStore
 
         try
         {
-            await _db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(ct);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -231,7 +238,7 @@ public sealed class BookingService : IBookingStore
                 row.BookingCode,
                 target);
 
-            _db.ChangeTracker.Clear();
+            db.ChangeTracker.Clear();
 
             return await FindByIdAsync(id, ct);
         }
@@ -245,24 +252,24 @@ public sealed class BookingService : IBookingStore
 
         if (target != BookingStatus.CheckedIn)
         {
-            await RevokePortalAccessAsync(row, ct);
+            await RevokePortalAccessAsync(db, row, ct);
 
             if (_chat is not null)
                 await _chat.PublishAsync(new(row.PropertyId, row.Id, Guid.Empty, D.ChatAuthor.System, false,
                     AuraStay.Web.Features.Services.GuestCare.Chat.ChatEventKind.Session));
         }
 
-        return await SingleAsync(row, ct);
+        return await SingleAsync(db, row, ct);
     }
 
     /// <summary>
     /// Borra el acceso al portal de una reserva que deja de estar en casa.
     /// </summary>
-    private async Task RevokePortalAccessAsync(E.Booking row, CancellationToken ct)
+    private async Task RevokePortalAccessAsync(AppDbContext db, E.Booking row, CancellationToken ct)
     {
         try
         {
-            var revoked = await _db.GuestPortalAccess
+            var revoked = await db.GuestPortalAccess
                 .Where(a => a.BookingId == row.Id && a.PropertyId == row.PropertyId)
                 .ExecuteDeleteAsync(ct);
 
@@ -282,7 +289,8 @@ public sealed class BookingService : IBookingStore
         string? reference,
         CancellationToken ct = default)
     {
-        var row = await WithDetail(_db.Bookings).FirstOrDefaultAsync(b => b.Id == id, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var row = await WithDetail(db.Bookings).FirstOrDefaultAsync(b => b.Id == id, ct);
 
         if (row is null)
         {
@@ -291,7 +299,7 @@ public sealed class BookingService : IBookingStore
 
         if (amount <= 0m)
         {
-            return await SingleAsync(row, ct);
+            return await SingleAsync(db, row, ct);
         }
 
         var now = DateTime.UtcNow;
@@ -301,7 +309,7 @@ public sealed class BookingService : IBookingStore
             ? amount >= row.TotalAmount ? D.PaymentType.Full : D.PaymentType.Deposit
             : D.PaymentType.Balance;
 
-        _db.Payments.Add(new E.Payment
+        db.Payments.Add(new E.Payment
         {
             Id = Guid.CreateVersion7(),
             PropertyId = row.PropertyId,
@@ -320,13 +328,13 @@ public sealed class BookingService : IBookingStore
 
             PaidAtUtc = now,
 
-            CashShiftId = await Payments.Services.CashShiftStamp.RequireAsync(_db, row.PropertyId, _user.Id, provider, ct)
+            CashShiftId = await Payments.Services.CashShiftStamp.RequireAsync(db, row.PropertyId, _user.Id, provider, ct)
         });
 
         row.PaidAmount += amount;
         row.UpdatedAtUtc = now;
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         _log.LogInformation(
             "Cobro de {Importe} ({Tipo}) en {Codigo}.",
@@ -334,13 +342,14 @@ public sealed class BookingService : IBookingStore
             type,
             row.BookingCode);
 
-        _db.ChangeTracker.Clear();
+        db.ChangeTracker.Clear();
 
         return await FindByIdAsync(id, ct);
     }
 
     public async Task<Booking> CreateAsync(Booking draft, CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         BookingDateRules.RequireNewStay(draft.CheckIn, draft.CheckOut, Today);
         if (_tenant.PropertyId is not { } propertyId)
         {
@@ -348,18 +357,18 @@ public sealed class BookingService : IBookingStore
                 "La sesion no tiene propiedad asignada: no se puede dar de alta una reserva.");
         }
 
-        var unit = await _db.Units
+        var unit = await db.Units
             .Include(u => u.Category)
             .FirstOrDefaultAsync(u => u.Name == draft.UnitName, ct)
             ?? throw new InvalidOperationException(
                 $"La unidad '{draft.UnitName}' no existe en esta propiedad.");
 
-        await GuardAvailabilityAsync(unit, draft.CheckIn, draft.CheckOut, ct);
+        await GuardAvailabilityAsync(db, unit, draft.CheckIn, draft.CheckOut, ct);
         var nightRates = await VerifyQuoteAsync(draft, unit, ct);
 
-        var guest = await ResolveGuestAsync(propertyId, draft, ct);
-        var promo = await ResolvePromoAsync(draft.CouponCode, ct);
-        var addonIds = await AddonIdsAsync(draft, ct);
+        var guest = await ResolveGuestAsync(db, propertyId, draft, ct);
+        var promo = await ResolvePromoAsync(db, draft.CouponCode, ct);
+        var addonIds = await AddonIdsAsync(db, draft, ct);
 
         var now = DateTime.UtcNow;
         var bookingId = Guid.CreateVersion7();
@@ -372,7 +381,7 @@ public sealed class BookingService : IBookingStore
             GuestId = guest.Id,
             PromoCodeId = promo?.Id,
 
-            BookingCode = await NextCodeAsync(ct),
+            BookingCode = await NextCodeAsync(db, ct),
             Source = BookingMapping.ToEntity(draft.Source),
 
             CheckIn = draft.CheckIn,
@@ -385,7 +394,7 @@ public sealed class BookingService : IBookingStore
             Children = draft.Children,
             Status = BookingMapping.ToEntity(draft.Status),
 
-            Currency = (await PolicyAsync(ct)).Currency,
+            Currency = (await PolicyAsync(db, ct)).Currency,
 
             SubtotalAmount = draft.RoomSubtotal,
             AddonsAmount = draft.AddonsTotal,
@@ -403,13 +412,13 @@ public sealed class BookingService : IBookingStore
             UpdatedAtUtc = now
         };
 
-        _db.Bookings.Add(row);
+        db.Bookings.Add(row);
 
         var order = 0;
 
         foreach (var companion in draft.Companions)
         {
-            _db.BookingGuests.Add(new E.BookingGuest
+            db.BookingGuests.Add(new E.BookingGuest
             {
                 Id = Guid.CreateVersion7(),
                 BookingId = bookingId,
@@ -421,7 +430,7 @@ public sealed class BookingService : IBookingStore
 
         foreach (var night in nightRates)
         {
-            _db.BookingNightlyRates.Add(new E.BookingNightlyRate
+            db.BookingNightlyRates.Add(new E.BookingNightlyRate
             {
                 Id = Guid.CreateVersion7(),
                 BookingId = bookingId,
@@ -441,7 +450,7 @@ public sealed class BookingService : IBookingStore
                 continue;
             }
 
-            _db.BookingAddons.Add(new E.BookingAddon
+            db.BookingAddons.Add(new E.BookingAddon
             {
                 Id = Guid.CreateVersion7(),
                 BookingId = bookingId,
@@ -454,7 +463,7 @@ public sealed class BookingService : IBookingStore
             });
         }
 
-        _db.BookingStatusHistory.Add(new E.BookingStatusHistory
+        db.BookingStatusHistory.Add(new E.BookingStatusHistory
         {
             Id = Guid.CreateVersion7(),
             BookingId = bookingId,
@@ -472,7 +481,7 @@ public sealed class BookingService : IBookingStore
 
         try
         {
-            await _db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(ct);
         }
         catch (DbUpdateException ex)
         {
@@ -490,7 +499,7 @@ public sealed class BookingService : IBookingStore
             draft.CheckIn.ToString("yyyy-MM-dd"),
             draft.CheckOut.ToString("yyyy-MM-dd"));
 
-        _db.ChangeTracker.Clear();
+        db.ChangeTracker.Clear();
 
         return await FindByIdAsync(bookingId, ct)
             ?? throw new InvalidOperationException(
@@ -508,9 +517,9 @@ public sealed class BookingService : IBookingStore
         .Include(b => b.Payments)
         .AsSplitQuery();
 
-    private async Task<Booking> SingleAsync(E.Booking row, CancellationToken ct)
+    private async Task<Booking> SingleAsync(AppDbContext db, E.Booking row, CancellationToken ct)
     {
-        var mapped = await MapAsync([row], ct);
+        var mapped = await MapAsync(db, [row], ct);
 
         return mapped[0];
     }
@@ -519,7 +528,7 @@ public sealed class BookingService : IBookingStore
     /// Traduce las filas y comprueba que la cuenta que va a pintar la vista es
     /// la que está escrita.
     /// </summary>
-    private async Task<IReadOnlyList<Booking>> MapAsync(
+    private async Task<IReadOnlyList<Booking>> MapAsync(AppDbContext db,
         IReadOnlyList<E.Booking> rows,
         CancellationToken ct)
     {
@@ -528,8 +537,8 @@ public sealed class BookingService : IBookingStore
             return [];
         }
 
-        var policy = await PolicyAsync(ct);
-        var promos = await PromosAsync(rows, ct);
+        var policy = await PolicyAsync(db, ct);
+        var promos = await PromosAsync(db, rows, ct);
         var result = new List<Booking>(rows.Count);
 
         foreach (var row in rows)
@@ -554,7 +563,7 @@ public sealed class BookingService : IBookingStore
         return result;
     }
 
-    private async Task<Dictionary<Guid, PromoSnapshot>> PromosAsync(
+    private async Task<Dictionary<Guid, PromoSnapshot>> PromosAsync(AppDbContext db,
         IReadOnlyList<E.Booking> rows,
         CancellationToken ct)
     {
@@ -569,7 +578,7 @@ public sealed class BookingService : IBookingStore
             return [];
         }
 
-        return await _db.PromoCodes
+        return await db.PromoCodes
             .AsNoTracking()
             .Where(p => ids.Contains(p.Id))
             .ToDictionaryAsync(
@@ -581,7 +590,7 @@ public sealed class BookingService : IBookingStore
     /// <summary>
     /// Impuesto, moneda y horario de la propiedad, en una sola lectura.
     /// </summary>
-    private async Task<PropertyPolicy> PolicyAsync(CancellationToken ct)
+    private async Task<PropertyPolicy> PolicyAsync(AppDbContext db, CancellationToken ct)
     {
         if (_policy is { } cached)
         {
@@ -596,7 +605,7 @@ public sealed class BookingService : IBookingStore
             return _policy = PropertyPolicy.Default;
         }
 
-        var row = await _db.Properties
+        var row = await db.Properties
             .AsNoTracking()
             .Where(p => p.Id == propertyId)
             .Select(p => new
@@ -632,26 +641,36 @@ public sealed class BookingService : IBookingStore
     /// </summary>
     public void InvalidatePolicy() => _policy = null;
 
-    public async Task<StayTimes> GetStayTimesAsync(CancellationToken ct = default) =>
-        (await PolicyAsync(ct)).Times;
+    public async Task<StayTimes> GetStayTimesAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return (await PolicyAsync(db, ct)).Times;
+    }
 
     /// <summary>El anticipo sugerido, en tanto por uno.</summary>
-    public async Task<decimal> GetDepositRateAsync(CancellationToken ct = default) =>
-        (await PolicyAsync(ct)).DepositRate;
+    public async Task<decimal> GetDepositRateAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return (await PolicyAsync(db, ct)).DepositRate;
+    }
 
     /// <summary>El impuesto de la propiedad, en fracción (0.16 = 16 %).</summary>
-    public async Task<decimal> GetTaxRateAsync(CancellationToken ct = default) =>
-        (await PolicyAsync(ct)).TaxRate;
+    public async Task<decimal> GetTaxRateAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return (await PolicyAsync(db, ct)).TaxRate;
+    }
 
     /// <summary>
     /// El descuento por estancia larga de la propiedad, leído de la base.
     /// </summary>
     public async Task<LongStayPolicy> GetLongStayPolicyAsync(CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (_tenant.PropertyId is not { } propertyId)
             return LongStayPolicy.None;
 
-        var row = await _db.Properties.AsNoTracking()
+        var row = await db.Properties.AsNoTracking()
             .Where(p => p.Id == propertyId)
             .Select(p => new { p.LongStayMinNights, p.LongStayPercent })
             .FirstOrDefaultAsync(ct);
@@ -664,9 +683,10 @@ public sealed class BookingService : IBookingStore
     /// </summary>
     public async Task<IReadOnlyList<RateRules.Models.RateRule>> GetRateRulesAsync(CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var rows = await (
-            from r in _db.RateRules.AsNoTracking()
-            join u in _db.Units.AsNoTracking() on r.UnitId equals u.Id
+            from r in db.RateRules.AsNoTracking()
+            join u in db.Units.AsNoTracking() on r.UnitId equals u.Id
             select new { Rule = r, UnitName = u.Name }).ToListAsync(ct);
 
         return [.. rows.Select(x => RateRules.Services.RateRuleService.ToModel(x.Rule, x.UnitName, null))];
@@ -678,6 +698,7 @@ public sealed class BookingService : IBookingStore
     /// </summary>
     public async Task<QuoteInputs> GetQuoteInputsAsync(CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         InvalidatePolicy();
 
         var rules = await GetRateRulesAsync(ct);
@@ -685,7 +706,7 @@ public sealed class BookingService : IBookingStore
         if (_tenant.PropertyId is not { } propertyId)
             return new QuoteInputs(rules, PropertyPolicy.Default.TaxRate, LongStayPolicy.None);
 
-        var row = await _db.Properties.AsNoTracking()
+        var row = await db.Properties.AsNoTracking()
             .Where(p => p.Id == propertyId)
             .Select(p => new { p.TaxRatePercent, p.LongStayMinNights, p.LongStayPercent, p.DefaultCurrency })
             .FirstOrDefaultAsync(ct);
@@ -732,14 +753,18 @@ public sealed class BookingService : IBookingStore
     }
 
     /// <summary>Si la propiedad ofrece concierge por WhatsApp.</summary>
-    public async Task<bool> GetWhatsAppEnabledAsync(CancellationToken ct = default) =>
-        (await PolicyAsync(ct)).WhatsAppEnabled;
+    public async Task<bool> GetWhatsAppEnabledAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return (await PolicyAsync(db, ct)).WhatsAppEnabled;
+    }
 
     public async Task<IReadOnlyList<Coupon>> GetCouponsAsync(CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var today = Today;
 
-        return await _db.PromoCodes
+        return await db.PromoCodes
             .AsNoTracking()
             .Where(p => p.IsActive
                      && !p.IsDeleted
@@ -767,13 +792,13 @@ public sealed class BookingService : IBookingStore
     /// <summary>
     /// Rechaza el alta si la unidad ya está ocupada o bloqueada en esas fechas.
     /// </summary>
-    private async Task GuardAvailabilityAsync(
+    private async Task GuardAvailabilityAsync(AppDbContext db,
         E.Unit unit,
         DateOnly checkIn,
         DateOnly checkOut,
         CancellationToken ct)
     {
-        var occupied = await _db.Bookings
+        var occupied = await db.Bookings
             .AsNoTracking()
             .AnyAsync(
                 b => b.UnitId == unit.Id
@@ -790,7 +815,7 @@ public sealed class BookingService : IBookingStore
                 $"{unit.Name} ya tiene una reserva viva entre el {checkIn:dd/MM} y el {checkOut:dd/MM}.");
         }
 
-        var blocked = await _db.ManualBlocks
+        var blocked = await db.ManualBlocks
             .AsNoTracking()
             .AnyAsync(
                 m => m.UnitId == unit.Id
@@ -809,14 +834,14 @@ public sealed class BookingService : IBookingStore
     /// <summary>
     /// El huésped de la reserva: el que ya existe con ese correo, o uno nuevo.
     /// </summary>
-    private async Task<E.Guest> ResolveGuestAsync(
+    private async Task<E.Guest> ResolveGuestAsync(AppDbContext db,
         Guid propertyId,
         Booking draft,
         CancellationToken ct)
     {
         var email = draft.GuestEmail;
 
-        var existing = await _db.Guests.FirstOrDefaultAsync(g => g.Email == email, ct);
+        var existing = await db.Guests.FirstOrDefaultAsync(g => g.Email == email, ct);
 
         if (existing is not null)
         {
@@ -847,13 +872,13 @@ public sealed class BookingService : IBookingStore
             CreatedAtUtc = DateTime.UtcNow
         };
 
-        _db.Guests.Add(guest);
+        db.Guests.Add(guest);
 
         return guest;
     }
 
     /// <summary>El cupón del borrador, rastreado para poder subirle el contador.</summary>
-    private async Task<E.PromoCode?> ResolvePromoAsync(string? code, CancellationToken ct)
+    private async Task<E.PromoCode?> ResolvePromoAsync(AppDbContext db, string? code, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(code))
         {
@@ -862,7 +887,7 @@ public sealed class BookingService : IBookingStore
 
         var today = Today;
 
-        var promo = await _db.PromoCodes.FirstOrDefaultAsync(
+        var promo = await db.PromoCodes.FirstOrDefaultAsync(
             p => p.Code == code
               && p.IsActive
               && !p.IsDeleted
@@ -880,7 +905,7 @@ public sealed class BookingService : IBookingStore
         return promo;
     }
 
-    private async Task<Dictionary<string, Guid>> AddonIdsAsync(Booking draft, CancellationToken ct)
+    private async Task<Dictionary<string, Guid>> AddonIdsAsync(AppDbContext db, Booking draft, CancellationToken ct)
     {
         if (draft.Addons.Count == 0)
         {
@@ -889,7 +914,7 @@ public sealed class BookingService : IBookingStore
 
         var names = draft.Addons.Select(a => a.Name).Distinct().ToArray();
 
-        return await _db.Addons
+        return await db.Addons
             .AsNoTracking()
             .Where(a => names.Contains(a.Name))
             .ToDictionaryAsync(a => a.Name, a => a.Id, ct);
@@ -898,11 +923,11 @@ public sealed class BookingService : IBookingStore
     /// <summary>
     /// El siguiente folio del año.
     /// </summary>
-    private async Task<string> NextCodeAsync(CancellationToken ct)
+    private async Task<string> NextCodeAsync(AppDbContext db, CancellationToken ct)
     {
         var prefix = BookingMapping.CodePrefix(Today.Year);
 
-        var codes = await _db.Bookings
+        var codes = await db.Bookings
             .AsNoTracking()
             .Where(b => b.BookingCode.StartsWith(prefix))
             .Select(b => b.BookingCode)

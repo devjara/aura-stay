@@ -345,8 +345,8 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
         Assert.Equal(2, await CountOrdersAsync(stay));
     }
 
-    private GuestOrderStore Store(AppDbContext db, IChatBroadcaster? broadcaster = null) =>
-        new(db, broadcaster ?? new RecordingBroadcaster(), TimeProvider.System, NullLogger<GuestOrderStore>.Instance);
+    private GuestOrderStore Store(IChatBroadcaster? broadcaster = null, IInterceptor[]? interceptors = null) =>
+        new(new SqlContextFactory(database, interceptors ?? []), broadcaster ?? new RecordingBroadcaster(), TimeProvider.System, NullLogger<GuestOrderStore>.Instance);
 
     private async Task<CareOrderRow> PlaceAsync(InHouseStay stay, int breakfasts = 0, int towels = 0,
         CareBilling billing = CareBilling.Room, Guid? command = null, Action? onPlaced = null,
@@ -356,17 +356,14 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
         if (breakfasts > 0) draft.Quantities["food:1"] = breakfasts;
         if (towels > 0) draft.Quantities["assist:1"] = towels;
 
-        await using var db = database.CreateContext(interceptors ?? []);
-
-        return await Store(db, broadcaster).CreateAsync(Property, stay, command ?? Guid.NewGuid(), Catalog, draft,
+        return await Store(broadcaster, interceptors).CreateAsync(Property, stay, command ?? Guid.NewGuid(), Catalog, draft,
             ServiceOrderChannel.Phone, SeedIds.Reception,
             onPlaced is null ? null : _ => { onPlaced(); return Task.CompletedTask; });
     }
 
     private async Task StartAsync(InHouseStay stay, Guid orderId)
     {
-        await using var db = database.CreateContext();
-        await Store(db).AdvanceAsync(Property, stay, orderId, CareState.Received, confirmed: false, SeedIds.Reception);
+        await Store().AdvanceAsync(Property, stay, orderId, CareState.Received, confirmed: false, SeedIds.Reception);
     }
 
     private async Task<CareDelivery> DeliverAsync(InHouseStay stay, Guid orderId, CareCollection? collection = null,
@@ -375,17 +372,14 @@ public sealed class GuestOrderStoreSqlTests(SqlTestDatabase database)
         if (!skipStart) await StartAsync(stay, orderId);
         await TestCashBoxes.EnsureOpenAsync(database, SeedIds.Reception);
 
-        await using var db = database.CreateContext(interceptors ?? []);
-
-        return await Store(db).AdvanceAsync(Property, stay, orderId, CareState.InProgress, confirmed: true,
+        return await Store(interceptors: interceptors).AdvanceAsync(Property, stay, orderId, CareState.InProgress, confirmed: true,
             SeedIds.Reception, collection);
     }
 
     private async Task<CareOrderRow> ReverseAsync(Guid orderId, string reason, IInterceptor[]? interceptors = null)
     {
         await TestCashBoxes.EnsureOpenAsync(database, SeedIds.Management);
-        await using var db = database.CreateContext(interceptors ?? []);
-        return await Store(db).ReverseAsync(Property, orderId, reason, SeedIds.Management);
+        return await Store(interceptors: interceptors).ReverseAsync(Property, orderId, reason, SeedIds.Management);
     }
 
     private async Task<int> CountOrdersAsync(InHouseStay stay)

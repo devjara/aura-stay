@@ -9,7 +9,7 @@ namespace AuraStay.Web.Features.Hospitality.Payments.Services;
 /// <summary>
 /// Comprueba la autorización con dos PIN contra la base y lleva la cuenta de los fallos: al quinto seguido, el PIN se bloquea hasta que alguien lo desbloquee.
 /// </summary>
-public sealed class TwoPinVerifier(AppDbContext db, AccessGrantCache grants, IPasswordHasher<E.User> pins,
+public sealed class TwoPinVerifier(IDbContextFactory<AppDbContext> dbFactory, AccessGrantCache grants, IPasswordHasher<E.User> pins,
     TimeProvider clock, ILogger<TwoPinVerifier> log)
 {
     /// <summary>
@@ -17,6 +17,7 @@ public sealed class TwoPinVerifier(AppDbContext db, AccessGrantCache grants, IPa
     /// </summary>
     public async Task<IReadOnlyList<CashApprover>> ApproversAsync(Guid propertyId, Guid requesterId, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var people = await db.Users.IgnoreQueryFilters().AsNoTracking()
             .Where(u => u.PropertyId == propertyId && u.IsActive && u.PinHash != null && u.PinLockedAtUtc == null
                 && u.Id != requesterId)
@@ -54,6 +55,7 @@ public sealed class TwoPinVerifier(AppDbContext db, AccessGrantCache grants, IPa
         if (TwoPinApproval.Denied(requesterId, approverId, approverGrants) is { } denied)
             return denied;
 
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var people = await db.Users.IgnoreQueryFilters().AsNoTracking()
             .Where(u => u.PropertyId == propertyId && u.IsActive && (u.Id == requesterId || u.Id == approverId))
             .ToListAsync(ct);
@@ -71,14 +73,14 @@ public sealed class TwoPinVerifier(AppDbContext db, AccessGrantCache grants, IPa
             return TwoPinApproval.ApproverLockedMessage;
 
         if (!Matches(requester, requesterPin))
-            return await FailAsync(requester, TwoPinApproval.WrongOwnPinMessage, own: true, action, ct);
+            return await FailAsync(db, requester, TwoPinApproval.WrongOwnPinMessage, own: true, action, ct);
 
-        await ResetAsync(requester, ct);
+        await ResetAsync(db, requester, ct);
 
         if (!Matches(approver, approverPin))
-            return await FailAsync(approver, TwoPinApproval.WrongApproverPinMessage, own: false, action, ct);
+            return await FailAsync(db, approver, TwoPinApproval.WrongApproverPinMessage, own: false, action, ct);
 
-        await ResetAsync(approver, ct);
+        await ResetAsync(db, approver, ct);
         return null;
     }
 
@@ -87,7 +89,7 @@ public sealed class TwoPinVerifier(AppDbContext db, AccessGrantCache grants, IPa
         && !string.IsNullOrWhiteSpace(pin)
         && pins.VerifyHashedPassword(user, hash, pin.Trim()) != PasswordVerificationResult.Failed;
 
-    private async Task<string> FailAsync(E.User user, string message, bool own, string action, CancellationToken ct)
+    private async Task<string> FailAsync(AppDbContext db, E.User user, string message, bool own, string action, CancellationToken ct)
     {
         var now = clock.GetUtcNow().UtcDateTime;
 
@@ -111,7 +113,7 @@ public sealed class TwoPinVerifier(AppDbContext db, AccessGrantCache grants, IPa
         return TwoPinApproval.AfterFailure(message, failures, own);
     }
 
-    private async Task ResetAsync(E.User user, CancellationToken ct)
+    private static async Task ResetAsync(AppDbContext db, E.User user, CancellationToken ct)
     {
         if (user.FailedPinAttempts == 0)
             return;

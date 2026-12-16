@@ -8,11 +8,12 @@ namespace AuraStay.Web.Features.Hospitality.Pricing.Services;
 /// <summary>
 /// Los extras y los cupones con los que simula Tarifas, leídos de la base.
 /// </summary>
-public sealed class PricingCatalog(AppDbContext db)
+public sealed class PricingCatalog(IDbContextFactory<AppDbContext> dbFactory)
 {
     /// <summary>Los extras activos, con su forma de cobro.</summary>
     public async Task<IReadOnlyList<PremiumAddon>> GetAddonsAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rows = await db.Addons
             .AsNoTracking()
             .Where(a => a.IsActive && !a.IsDeleted)
@@ -26,8 +27,10 @@ public sealed class PricingCatalog(AppDbContext db)
     /// <summary>
     /// Los cupones de porcentaje que no están apagados ni borrados, vigentes o no.
     /// </summary>
-    public async Task<IReadOnlyList<PromoCoupon>> GetCouponsAsync(CancellationToken ct = default) =>
-        await db.PromoCodes
+    public async Task<IReadOnlyList<PromoCoupon>> GetCouponsAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.PromoCodes
             .AsNoTracking()
             .Where(p => p.IsActive && !p.IsDeleted && p.DiscountType == D.DiscountType.Percentage)
             .OrderBy(p => p.Code)
@@ -39,6 +42,7 @@ public sealed class PricingCatalog(AppDbContext db)
                 p.ValidTo,
                 p.MaxUses != null && p.CurrentUses >= p.MaxUses))
             .ToListAsync(ct);
+    }
 
     public static AddonCharge ToCharge(D.AddonPricingType type) => type switch
     {

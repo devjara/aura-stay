@@ -167,12 +167,11 @@ public sealed class SupplyCountStoreSqlTests(SqlTestDatabase database)
         Assert.Equal("Recepción", count.RecordedBy.Name);
     }
 
-    private SupplyCountStore Store(AppDbContext db) => new(db, TimeProvider.System, NullLogger<SupplyCountStore>.Instance);
+    private SupplyCountStore Store(params IInterceptor[] interceptors) => new(new SqlContextFactory(database, interceptors), TimeProvider.System, NullLogger<SupplyCountStore>.Instance);
 
     private async Task<SupplyCountHistoryRow> ApplyAsync(SupplyCountDraft draft, IInterceptor[]? interceptors = null)
     {
-        await using var db = database.CreateContext(interceptors ?? []);
-        return await Store(db).ApplyAsync(Property, draft, Reception);
+        return await Store(interceptors ?? []).ApplyAsync(Property, draft, Reception);
     }
 
     private static SupplyCountDraft Draft(params (SupplyItemCard Item, decimal Counted, string Reason)[] lines) =>

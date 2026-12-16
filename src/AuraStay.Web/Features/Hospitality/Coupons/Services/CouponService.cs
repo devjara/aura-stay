@@ -12,13 +12,13 @@ namespace AuraStay.Web.Features.Hospitality.Coupons.Services;
 /// </summary>
 public sealed class CouponService
 {
-    private readonly AppDbContext _db;
+    private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
     private readonly ILogger<CouponService> _log;
 
-    public CouponService(AppDbContext db, ITenantContext tenant, ILogger<CouponService> log)
+    public CouponService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, ILogger<CouponService> log)
     {
-        _db = db;
+        _dbFactory = dbFactory;
         _tenant = tenant;
         _log = log;
     }
@@ -38,19 +38,23 @@ public sealed class CouponService
     }
 
     /// <summary>Todo el catálogo, sin filtro de estado.</summary>
-    public async Task<IReadOnlyList<PromoCode>> AllAsync(CancellationToken ct = default) =>
-        await _db.PromoCodes
+    public async Task<IReadOnlyList<PromoCode>> AllAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.PromoCodes
             .AsNoTracking()
             .OrderByDescending(p => p.ValidFrom)
             .ThenBy(p => p.Code)
             .Select(p => ToModel(p))
             .ToListAsync(ct);
+    }
 
     /// <summary>
     /// Los cuatro indicadores de la tira.
     /// </summary>
     public async Task<CouponKpis> CalculateKpisAsync(CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var all = await AllAsync(ct);
 
         return new CouponKpis(
@@ -60,18 +64,18 @@ public sealed class CouponService
 
             AtRisk: all.Count(c => c.IsRedeemable(Today) && (c.IsRunningOut || c.IsExpiringSoon(Today))),
 
-            SavingsThisMonth: await SavingsThisMonthAsync(ct));
+            SavingsThisMonth: await SavingsThisMonthAsync(db, ct));
     }
 
     /// <summary>
     /// Descuento concedido este mes con cupón.
     /// </summary>
-    private async Task<decimal> SavingsThisMonthAsync(CancellationToken ct)
+    private async Task<decimal> SavingsThisMonthAsync(AppDbContext db, CancellationToken ct)
     {
         var firstOfMonth = new DateTime(Today.Year, Today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
         var nextMonth = firstOfMonth.AddMonths(1);
 
-        return await _db.Bookings
+        return await db.Bookings
             .AsNoTracking()
             .Where(b => b.PromoCodeId != null
                      && b.CreatedAtUtc >= firstOfMonth
@@ -84,7 +88,8 @@ public sealed class CouponService
 
     public async Task<PromoCode?> FindAsync(Guid id, CancellationToken ct = default)
     {
-        var row = await _db.PromoCodes.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var row = await db.PromoCodes.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
         return row is null ? null : ToModel(row);
     }
 
@@ -93,10 +98,11 @@ public sealed class CouponService
     /// </summary>
     public async Task<CouponResult> CreateAsync(CouponDraft draft, CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(draft) is { } problem)
             return CouponResult.Failed(problem);
 
-        if (await _db.PromoCodes.AnyAsync(p => p.Code == draft.Code, ct))
+        if (await db.PromoCodes.AnyAsync(p => p.Code == draft.Code, ct))
             return CouponResult.Failed($"Ya existe un cupón con el código {draft.Code}.");
 
         var row = new E.PromoCode
@@ -116,11 +122,11 @@ public sealed class CouponService
             IsActive = draft.IsActive
         };
 
-        _db.PromoCodes.Add(row);
+        db.PromoCodes.Add(row);
 
         try
         {
-            await _db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(ct);
         }
         catch (DbUpdateException ex)
         {
@@ -146,10 +152,11 @@ public sealed class CouponService
         CouponDraft draft,
         CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(draft) is { } problem)
             return CouponResult.Failed(problem);
 
-        var row = await _db.PromoCodes.FirstOrDefaultAsync(p => p.Id == id, ct);
+        var row = await db.PromoCodes.FirstOrDefaultAsync(p => p.Id == id, ct);
 
         if (row is null)
             return CouponResult.Failed("El cupón ya no existe.");
@@ -169,7 +176,7 @@ public sealed class CouponService
         row.MaxUses = draft.MaxUses;
         row.IsActive = draft.IsActive;
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         _log.LogInformation("Cupón actualizado: {Code}.", row.Code);
 
@@ -179,13 +186,14 @@ public sealed class CouponService
     /// <summary>Prende o apaga desde la fila.</summary>
     public async Task<PromoCode?> SetActiveAsync(Guid id, bool isActive, CancellationToken ct = default)
     {
-        var row = await _db.PromoCodes.FirstOrDefaultAsync(p => p.Id == id, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var row = await db.PromoCodes.FirstOrDefaultAsync(p => p.Id == id, ct);
 
         if (row is null)
             return null;
 
         row.IsActive = isActive;
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         _log.LogInformation("Cupón {Code} {Estado}.", row.Code, isActive ? "encendido" : "apagado");
 
@@ -197,7 +205,8 @@ public sealed class CouponService
     /// </summary>
     public async Task<CouponResult> DeleteAsync(Guid id, CancellationToken ct = default)
     {
-        var row = await _db.PromoCodes.FirstOrDefaultAsync(p => p.Id == id, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var row = await db.PromoCodes.FirstOrDefaultAsync(p => p.Id == id, ct);
 
         if (row is null)
             return CouponResult.Failed("El cupón ya no existe.");
@@ -210,7 +219,7 @@ public sealed class CouponService
         }
 
         row.IsDeleted = true;
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         _log.LogInformation("Cupón eliminado: {Code}.", row.Code);
 

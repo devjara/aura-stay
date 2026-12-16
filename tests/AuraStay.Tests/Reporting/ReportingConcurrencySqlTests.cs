@@ -6,21 +6,21 @@ using Xunit;
 namespace AuraStay.Tests.Reporting;
 
 /// <summary>
-/// Reportes pedidos uno encima de otro sobre el mismo contexto, como pasa al
+/// Reportes pedidos uno encima de otro desde el mismo servicio, como pasa al
 /// cambiar dos filtros seguidos en Blazor Server.
 /// </summary>
 [Collection("SQL Server")]
 public class ReportingConcurrencySqlTests(SqlTestDatabase database)
 {
     /// <summary>
-    /// Sin turno, el segundo <c>BuildAsync</c> chocaba con el primero:
-    /// «A second operation was started on this context instance».
+    /// Cada <c>BuildAsync</c> abre su contexto: el segundo ya no choca con el
+    /// primero («A second operation was started on this context instance»).
     /// </summary>
     [Fact]
-    public async Task Overlapping_reports_on_one_context_do_not_collide()
+    public async Task Overlapping_reports_do_not_collide()
     {
         await using var db = database.CreateContext();
-        var service = new ReportingService(db);
+        var service = new ReportingService(new SqlContextFactory(database));
         var today = DateOnly.FromDateTime(DateTime.Today);
 
         var all = await Task.WhenAll(

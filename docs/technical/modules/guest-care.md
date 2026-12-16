@@ -480,6 +480,8 @@ Hoy hay una sola implementación, `SqlChatMessageStore`. La interfaz deja la pue
 
 Todas las consultas usan `IgnoreQueryFilters` y filtran por la propiedad que reciben: ver `IChatMessageStore`.
 
+**Un contexto por operación** (15 de diciembre de 2026): recibe `IDbContextFactory<AppDbContext>` y cada método público abre el suyo. `AppendAsync` pasa el contexto a su ayudante, que lo reutiliza en el reintento por choque de concurrencia. Ver «Una operación, un contexto» en [`common/persistence.md`](../common/persistence.md). Lo mismo vale para `GuestCareChatService`, `GuestPortalService` y `GuestCareAlertService`.
+
 #### `SqlChatMessageStore.AppendAsync()`
 
 En `if (message.Author == ChatAuthor.Staff) conversation.StaffReadAtUtc = message.SentAtUtc;`:
@@ -686,6 +688,8 @@ Acepta también las que ya salieron: un desayuno pedido a las 11:50 con salida a
 ### [`Features/Services/GuestCare/Services/GuestOrderStore.cs`](../../../src/AuraStay.Web/Features/Services/GuestCare/Services/GuestOrderStore.cs)
 
 #### `GuestOrderStore`
+
+**Un contexto por operación** (15 de diciembre de 2026): `CreateAsync`, `AdvanceAsync`, `CancelAsync`, `ReverseAsync`, `GetAsync` y `FindAsync` abren su contexto y se lo pasan a `Query`, `ByCommandAsync`, `NextCodeAsync` y `SaveAsync`. El cargo al folio y la transacción del cobro van sobre ese mismo contexto, así que siguen siendo una sola unidad.
 
 
 **Sustituye a `GuestOrderMemoryStore`.** Mientras los pedidos vivieron en memoria no podían cargarse a la estancia: un cargo que desaparece al reiniciar el proceso no es un cargo, y el panel tenía que decir «folio de prueba» en cada pantalla. Ahora la entrega escribe el importe en la reserva.

@@ -109,7 +109,7 @@ public sealed class StaffAlertMailerSqlTests(SqlTestDatabase database) : IAsyncL
     public async Task The_admin_gets_it_and_people_without_a_profile_do_not()
     {
         await using var db = database.CreateContext();
-        var recipients = await StaffMailFixture.Mailer(database, db).RecipientsAsync(SeedIds.Property, "ical.sync_error");
+        var recipients = await StaffMailFixture.Mailer(database).RecipientsAsync(SeedIds.Property, "ical.sync_error");
 
         Assert.Contains(recipients, r => r.Id == SeedIds.Management);
         Assert.DoesNotContain(recipients, r => r.Id == _noProfile);
@@ -123,7 +123,7 @@ public sealed class StaffAlertMailerSqlTests(SqlTestDatabase database) : IAsyncL
     public async Task A_test_goes_only_to_whoever_runs_it()
     {
         await using var db = database.CreateContext();
-        var mailer = StaffMailFixture.Mailer(database, db);
+        var mailer = StaffMailFixture.Mailer(database);
 
         Assert.Equal([SeedIds.Management], (await mailer.TesterAsync(SeedIds.Property, SeedIds.Management)).Select(r => r.Id));
         Assert.Empty(await mailer.TesterAsync(SeedIds.Property, Guid.NewGuid()));

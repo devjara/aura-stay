@@ -74,7 +74,7 @@
 
         var typed = _typed;
 
-        _debouncer ??= new Debouncer(TimeSpan.FromMilliseconds(DebounceMs));
+        _debouncer ??= new Debouncer(TimeSpan.FromMilliseconds(DebounceMs)) { OnError = DispatchExceptionAsync };
         _debouncer.Debounce(() => InvokeAsync(() => Commit(typed)));
     }
 

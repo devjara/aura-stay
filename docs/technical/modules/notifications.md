@@ -89,6 +89,8 @@ al hilo: lo que escribió el huésped no se copia aquí.
 
 #### `NotificationCenterService`
 
+**La emisión abre su propio contexto** (15 de diciembre de 2026). `PublishAsync` y `GetRulesAsync(propertyId)` los llaman el chat del huésped, iCal y otros módulos, a veces mientras la pantalla tiene otra consulta en curso: por eso piden un contexto a la fábrica. `DeliverAsync` recibe el contexto que trajo el endpoint, porque apunta la entrega y toca `LastTriggeredAtUtc` en esa misma entidad. Las pantallas de configuración siguen con el contexto del circuito hasta que se migre el módulo.
+
 
 **Misma superficie pública que `NotificationCenterMockService`**. Lo que cambia es que ya nada está simulado salvo lo que se dice:
 
@@ -170,6 +172,8 @@ Es la puerta por la que entran los demás módulos. La propiedad se dice a mano 
 ### [`Features/Notifications/Center/Services/StaffAlertMailer.cs`](../../../src/AuraStay.Web/Features/Notifications/Center/Services/StaffAlertMailer.cs) · correo según el tema y por perfil · 15 de diciembre de 2026
 
 El correo de un aviso le llega a **quien, por su perfil, ve el módulo del tema**. Así no hay una lista de direcciones que mantener a mano: quien entra al equipo con un perfil recibe lo que ese perfil ve, y quien lo pierde deja de recibirlo.
+
+**Un contexto por consulta** (15 de diciembre de 2026): lee los destinatarios con un contexto de la fábrica y lo cierra antes de redactar y encolar.
 
 - **Tema → módulo** (`StaffEmailRules.ModuleOf`):
   - reservas y Atención al huésped → Reservas (es el permiso que pide la pantalla de Atención);

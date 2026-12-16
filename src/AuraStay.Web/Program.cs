@@ -68,6 +68,9 @@ namespace AuraStay.Web
             if (OperatingSystem.IsWindows()) dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: true);
             builder.Services.AddColorPicker();
             builder.Services.AddSingleton<AppState>();
+            builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(options =>
+                options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+                    | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto);
             builder.Services.AddScoped<StateService>();
             builder.Services.AddScoped<IActionService, ActionService>();
             builder.Services.AddWMBOS();
@@ -415,6 +418,8 @@ builder.Services.AddScoped<IcalSyncService>();
 
                 return;
             }
+
+            app.UseForwardedHeaders();
 
             if (!app.Environment.IsDevelopment())
             {

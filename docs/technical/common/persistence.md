@@ -4,6 +4,24 @@ Notas técnicas del código.
 
 En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqués, las advertencias y los detalles de implementación están aquí, ordenados por archivo y por el miembro al que acompañan.
 
+## Una operación, un contexto · 15 de diciembre de 2026
+
+`AppDbContext` se registra dos veces en `Program.cs`: con `AddDbContext` (vive lo que dura el circuito) y con `AddDbContextFactory(..., ServiceLifetime.Scoped)`. La fábrica es `Scoped` para que cada contexto que crea resuelva el `ITenantContext` del circuito y conserve los filtros por propiedad.
+
+En Blazor Server el contexto del circuito lo comparten todos los servicios de una pestaña, y EF no admite dos consultas a la vez sobre él: un temporizador, un evento del chat o dos clics seguidos lanzan `InvalidOperationException` («A second operation was started on this context»). La regla está en `CLAUDE.md`: cada método de un servicio abre su contexto con `IDbContextFactory<AppDbContext>`, y si la operación tiene varios pasos se lo pasa a sus ayudantes.
+
+**Estado de la migración**
+
+- **Con fábrica: todos los servicios que usa una pantalla.** Reservas (con los huéspedes), Pagos y caja, Unidades, Tarifas, Cupones, Extras, Reportes, Insumos y conteos, Equipaje y objetos perdidos, Eventos, Dispositivos, iCal, el centro de notificaciones completo, el correo de la propiedad, la tarjeta del personal, y lo que ya estaba (panel, campana, Restaurante, CMS, marca, chat, pedidos y bandeja de correo).
+- **Con el contexto del circuito, a propósito:** `StaffAccessService` y `PasswordLinkService`. Los dos usan `UserManager<User>`, que va atado al `AppDbContext` del ámbito. Si el usuario se cargara con otro contexto, `UserManager.UpdateAsync` lo adjuntaría al suyo y fallaría con «already being tracked» cuando ese contexto ya lo tuviera. Son pantallas de administración, de poco tráfico simultáneo.
+- **Sin circuito, no aplica:** `EmailDispatcher` (un ámbito por vuelta del servicio en segundo plano), `EmailEventHandler` (un ámbito por petición del webhook) e `InstallationSetup` (comando de consola).
+
+**Lo que cambia en las pantallas.** Antes, dos cargas a la vez chocaban con una excepción. Ahora las dos corren, y la más vieja puede terminar después y pintar datos de un filtro anterior. Una pantalla que recarga por filtro numera sus peticiones y solo pinta la última: así lo hace `Reports.razor` (`_dataRequest`, `_sheetRequest`).
+
+Los `_dbGate` de `GuestPortal` y `GuestCare` se quedan como defensa extra: con la fábrica ya no hacen falta para la base, pero ordenan las recargas de la pantalla.
+
+**Pruebas:** `tests/Support/Database/SqlContextFactory.cs` es la fábrica de las pruebas de SQL. Da un contexto nuevo en cada llamada, con los interceptores que pida la prueba.
+
 ## Código
 
 ### [`Common/Persistence/AppDbContext.cs`](../../../src/AuraStay.Web/Common/Persistence/AppDbContext.cs)

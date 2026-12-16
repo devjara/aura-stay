@@ -81,7 +81,7 @@ public sealed class ActiveBookingsExportSqlTests(SqlTestDatabase database)
     }
 
     private ActiveBookingsExport Service(AppDbContext db) =>
-        new(db, new FixedProperty(), new FakeTimeProvider(new DateTimeOffset(Day.ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero)));
+        new(new SqlContextFactory(database), new FixedProperty(), new FakeTimeProvider(new DateTimeOffset(Day.ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero)));
 
     private async Task<Guid> UnitAsync()
     {

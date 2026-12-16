@@ -46,9 +46,9 @@ public static class StaffEmailRules
 }
 
 /// <summary>
-/// Manda por correo los avisos del panel a quien le tocan por su perfil, a través de la bandeja de salida.
+/// Manda por correo los avisos del panel a quien le tocan por su perfil, a través de la bandeja de salida. Cada consulta abre su propio contexto.
 /// </summary>
-public sealed class StaffAlertMailer(AppDbContext db, AccessGrantCache grants, EmailOutbox outbox)
+public sealed class StaffAlertMailer(IDbContextFactory<AppDbContext> dbFactory, AccessGrantCache grants, EmailOutbox outbox)
 {
     public const string Kind = "staff.alert";
 
@@ -57,12 +57,16 @@ public sealed class StaffAlertMailer(AppDbContext db, AccessGrantCache grants, E
     /// </summary>
     public async Task<IReadOnlyList<StaffRecipient>> RecipientsAsync(Guid propertyId, string eventKey, CancellationToken ct = default)
     {
-        var people = await db.Users.IgnoreQueryFilters().AsNoTracking()
+        List<StaffRecipient> people;
+        await using (var db = await dbFactory.CreateDbContextAsync(ct))
+        {
+            people = await db.Users.IgnoreQueryFilters().AsNoTracking()
             .Where(u => u.PropertyId == propertyId && u.IsActive && u.Email != null && u.Email != ""
                 && u.Id != SystemIds.SystemUser && u.Role != UserRole.SuperAdmin)
             .OrderBy(u => u.FullName)
             .Select(u => new StaffRecipient(u.Id, u.FullName, u.Email!))
             .ToListAsync(ct);
+        }
 
         var withGrants = new List<(StaffRecipient, UserGrants)>(people.Count);
 
@@ -73,13 +77,17 @@ public sealed class StaffAlertMailer(AppDbContext db, AccessGrantCache grants, E
     }
 
     /// <summary>Solo quien prueba el evento desde Notificaciones, si tiene correo: una prueba no se le manda a todo el equipo.</summary>
-    public async Task<IReadOnlyList<StaffRecipient>> TesterAsync(Guid propertyId, Guid? userId, CancellationToken ct = default) =>
-        userId is not { } id
-            ? []
-            : await db.Users.IgnoreQueryFilters().AsNoTracking()
-                .Where(u => u.Id == id && u.PropertyId == propertyId && u.IsActive && u.Email != null && u.Email != "")
-                .Select(u => new StaffRecipient(u.Id, u.FullName, u.Email!))
-                .ToListAsync(ct);
+    public async Task<IReadOnlyList<StaffRecipient>> TesterAsync(Guid propertyId, Guid? userId, CancellationToken ct = default)
+    {
+        if (userId is not { } id)
+            return [];
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.Users.IgnoreQueryFilters().AsNoTracking()
+            .Where(u => u.Id == id && u.PropertyId == propertyId && u.IsActive && u.Email != null && u.Email != "")
+            .Select(u => new StaffRecipient(u.Id, u.FullName, u.Email!))
+            .ToListAsync(ct);
+    }
 
     /// <summary>Deja en la bandeja un correo por persona.</summary>
     public async Task SendAsync(Guid propertyId, IReadOnlyList<StaffRecipient> recipients, string eventKey, string title,

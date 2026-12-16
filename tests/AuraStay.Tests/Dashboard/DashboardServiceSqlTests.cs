@@ -142,8 +142,7 @@ public sealed class DashboardServiceSqlTests(SqlTestDatabase database) : IAsyncL
         var today = DateOnly.FromDateTime(DateTime.Now);
         var snapshot = await Service(ModuleAccess.ViewReports).GetAsync(today);
 
-        await using var db = database.CreateContext();
-        var report = await new ReportingService(db).BuildAsync(new() { Period = AuraStay.Web.Features.Hospitality.Reporting.Models.ReportPeriod.ThisMonth }, today);
+        var report = await new ReportingService(new SqlContextFactory(database)).BuildAsync(new() { Period = AuraStay.Web.Features.Hospitality.Reporting.Models.ReportPeriod.ThisMonth }, today);
 
         Assert.NotNull(snapshot.Revenue);
         Assert.Equal(report.Kpis.Revenue, snapshot.Revenue.MonthToDate);
@@ -283,7 +282,7 @@ public sealed class DashboardServiceSqlTests(SqlTestDatabase database) : IAsyncL
         var principal = new PrincipalAccessor(http, new ServiceCollection().BuildServiceProvider(), NullLogger<PrincipalAccessor>.Instance);
 
         var services = new ServiceCollection()
-            .AddScoped(_ => database.CreateContext())
+            .AddScoped<IDbContextFactory<AppDbContext>>(_ => new Factory(database))
             .AddScoped<ReportingService>()
             .BuildServiceProvider();
 

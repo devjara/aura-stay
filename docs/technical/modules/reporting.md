@@ -487,12 +487,12 @@ El aislamiento por propiedad y el borrado lógico los pone el `AppDbContext` con
 
 Todos menos la cancelada. Una reserva pendiente de pago sigue teniendo la unidad retenida y nadie más puede venderla, así que para ocupación cuenta; dejarla fuera haría parecer libre algo que no se puede vender.
 
-#### `ReportingService._gate`
+#### `ReportingService` · un contexto por consulta · 15 de diciembre de 2026
 
 
-En Blazor Server un manejador que espera a SQL deja pasar el siguiente evento. Cambiar dos filtros seguidos lanzaba dos `BuildAsync` sobre el mismo `AppDbContext`, y EF rechaza el segundo con «A second operation was started on this context instance».
+Cada método público abre su contexto con la fábrica y se lo pasa a los `*CoreAsync`. Antes había un semáforo (`_gate`) porque cambiar dos filtros seguidos lanzaba dos `BuildAsync` sobre el mismo `AppDbContext` del circuito, y EF rechazaba el segundo. Con un contexto por llamada ya no hace falta y se quitó.
 
-Esperar el turno basta: la pantalla lee el filtro cuando le toca, así que el último cambio es el que acaba pintándose. Sin `Dispose`: un `SemaphoreSlim` que nunca pidió su `WaitHandle` no retiene nada del sistema.
+El semáforo hacía otra cosa de paso: al ir en fila, el último filtro era el último en pintarse. Eso lo cuida ahora `Reports.razor` con `_dataRequest` y `_sheetRequest`: cada carga se numera y solo se pinta la más reciente, aunque una anterior termine después.
 
 #### `ReportingService.BuildCoreAsync()`
 

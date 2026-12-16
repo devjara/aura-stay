@@ -13,7 +13,7 @@ namespace AuraStay.Web.Features.Hospitality.Supplies.Services;
 /// <c>ops.SupplyMovements</c>).
 /// </summary>
 public sealed class SupplyService(
-    AppDbContext db,
+    IDbContextFactory<AppDbContext> dbFactory,
     ITenantContext tenant,
     SessionUser session,
     PrincipalAccessor principal,
@@ -23,6 +23,7 @@ public sealed class SupplyService(
 {
     public async Task<SupplySnapshot> GetSnapshotAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var items = (await db.SupplyItems.AsNoTracking().OrderBy(x => x.Name).ToListAsync(ct)).Select(ToCard).ToArray();
 
         var rows = await db.SupplyMovements
@@ -43,22 +44,27 @@ public sealed class SupplyService(
     /// </summary>
     public async Task<string> GetNextSkuAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var skus = await db.SupplyItems.Where(x => x.Sku.StartsWith("INS-")).Select(x => x.Sku).ToListAsync(ct);
         var next = skus.Select(s => int.TryParse(s.AsSpan(4), out var n) ? n : 0).DefaultIfEmpty(0).Max() + 1;
         return $"INS-{next:000}";
     }
 
     /// <summary>Las unidades activas, para el destino de una salida.</summary>
-    public async Task<IReadOnlyList<string>> GetUnitsAsync(CancellationToken ct = default) =>
-        await db.Units
+    public async Task<IReadOnlyList<string>> GetUnitsAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.Units
             .AsNoTracking()
             .Where(u => u.Status == UnitStatus.Active)
             .OrderBy(u => u.Name)
             .Select(u => u.Name)
             .ToListAsync(ct);
+    }
 
     public async Task<SupplyItemCard> SaveAsync(SupplyDraft draft, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         await RequireEditAsync();
         if (SupplyRules.ValidateItem(draft) is { } error) throw new InvalidOperationException(error);
 
@@ -114,13 +120,14 @@ public sealed class SupplyService(
                 created ? "Existencia inicial" : "Corrección desde edición del insumo", null, "", actor, now));
         }
 
-        await SaveOrExplainAsync($"guardar el insumo {sku}", ct);
+        await SaveOrExplainAsync(db, $"guardar el insumo {sku}", ct);
         log.LogInformation("Insumo guardado: {Sku} · existencia {Before} → {After}.", sku, before, row.Stock);
         return ToCard(row);
     }
 
     public async Task<SupplyItemCard> RegisterMovementAsync(SupplyMovementDraft draft, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         await RequireEditAsync();
 
         var row = await db.SupplyItems.FirstOrDefaultAsync(x => x.Id == draft.ItemId, ct);
@@ -160,13 +167,14 @@ public sealed class SupplyService(
         row.Version++;
         db.SupplyMovements.Add(movement);
 
-        await SaveOrExplainAsync($"registrar el movimiento de {row.Sku}", ct);
+        await SaveOrExplainAsync(db, $"registrar el movimiento de {row.Sku}", ct);
         log.LogInformation("Movimiento de insumo: {Sku} · {Type} · {Before} → {After}.", row.Sku, movement.Type, before, after);
         return ToCard(row);
     }
 
     public async Task SetActiveAsync(Guid id, long expectedVersion, bool active, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         await RequireEditAsync();
 
         var row = await db.SupplyItems.FirstOrDefaultAsync(x => x.Id == id, ct)
@@ -177,7 +185,7 @@ public sealed class SupplyService(
         row.UpdatedAtUtc = clock.GetUtcNow().UtcDateTime;
         row.Version++;
 
-        await SaveOrExplainAsync($"{(active ? "reactivar" : "desactivar")} el insumo {row.Sku}", ct);
+        await SaveOrExplainAsync(db, $"{(active ? "reactivar" : "desactivar")} el insumo {row.Sku}", ct);
         log.LogInformation("Insumo {Sku} {State}.", row.Sku, active ? "reactivado" : "desactivado");
     }
 
@@ -212,7 +220,7 @@ public sealed class SupplyService(
             ItemMeasure = item.Measure
         };
 
-    private async Task SaveOrExplainAsync(string what, CancellationToken ct)
+    private async Task SaveOrExplainAsync(AppDbContext db, string what, CancellationToken ct)
     {
         try
         {

@@ -10,16 +10,16 @@ namespace AuraStay.Web.Features.Hospitality.Properties.Services;
 /// </summary>
 public sealed class PropertyService
 {
-    private readonly AppDbContext _db;
+    private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
     private readonly ILogger<PropertyService> _log;
     private readonly PrincipalAccessor _principal;
     private readonly AccessGrantCache _grants;
 
-    public PropertyService(AppDbContext db, ITenantContext tenant, ILogger<PropertyService> log,
+    public PropertyService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, ILogger<PropertyService> log,
         PrincipalAccessor principal, AccessGrantCache grants)
     {
-        _db = db;
+        _dbFactory = dbFactory;
         _tenant = tenant;
         _log = log;
         _principal = principal;
@@ -40,6 +40,7 @@ public sealed class PropertyService
     /// </summary>
     public async Task<PropertySettings?> GetAsync(CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (_tenant.PropertyId is not { } propertyId)
         {
             _log.LogWarning(
@@ -48,7 +49,7 @@ public sealed class PropertyService
             return null;
         }
 
-        var row = await _db.Properties
+        var row = await db.Properties
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == propertyId, ct);
 
@@ -87,18 +88,19 @@ public sealed class PropertyService
     /// </summary>
     public async Task<PropertyResult> SaveAsync(PropertyDraft draft, CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(draft) is { } problem)
             return PropertyResult.Failed(problem);
 
         if (_tenant.PropertyId is not { } propertyId)
             return PropertyResult.Failed("La sesión no tiene una propiedad asignada.");
 
-        var row = await _db.Properties.FirstOrDefaultAsync(p => p.Id == propertyId, ct);
+        var row = await db.Properties.FirstOrDefaultAsync(p => p.Id == propertyId, ct);
 
         if (row is null)
             return PropertyResult.Failed("La propiedad de la sesión ya no existe.");
 
-        var slugTaken = await _db.Properties
+        var slugTaken = await db.Properties
             .AnyAsync(p => p.Id != propertyId && p.Slug == draft.Slug, ct);
 
         if (slugTaken)
@@ -136,7 +138,7 @@ public sealed class PropertyService
 
         try
         {
-            await _db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(ct);
         }
         catch (DbUpdateException ex)
         {

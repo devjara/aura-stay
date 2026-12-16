@@ -14,7 +14,6 @@ namespace AuraStay.Web.Features.Notifications.Center.Services;
 /// El centro de notificaciones contra SQL Server y contra n8n de verdad.
 /// </summary>
 public sealed class NotificationCenterService(
-    AppDbContext db,
     IDbContextFactory<AppDbContext> dbFactory,
     ITenantContext tenant,
     IDataProtectionProvider protection,
@@ -33,6 +32,7 @@ public sealed class NotificationCenterService(
 
     public async Task<IReadOnlyList<AlertCard>> GetAlertsAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rows = await db.Notifications
             .AsNoTracking()
             .Where(n => n.Channel == NotifyChannel.InApp)
@@ -50,7 +50,8 @@ public sealed class NotificationCenterService(
     /// </summary>
     public async Task<IReadOnlyList<EventRuleRow>> GetRulesAsync(Guid propertyId, CancellationToken ct = default)
     {
-        var rows = await db.EventRules.AsNoTracking().IgnoreQueryFilters()
+        await using var work = await dbFactory.CreateDbContextAsync(ct);
+        var rows = await work.EventRules.AsNoTracking().IgnoreQueryFilters()
             .Where(r => r.PropertyId == propertyId)
             .ToDictionaryAsync(r => r.EventType, ct);
 
@@ -97,6 +98,7 @@ public sealed class NotificationCenterService(
 
     public async Task<IReadOnlyList<WebhookEndpointCard>> GetEndpointsAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rows = await db.WebhookEndpoints
             .AsNoTracking()
             .Include(x => x.Subscriptions)
@@ -108,6 +110,7 @@ public sealed class NotificationCenterService(
 
     public async Task<IReadOnlyList<WebhookDeliveryRow>> GetDeliveriesAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rows = await db.WebhookDeliveries
             .AsNoTracking()
             .OrderByDescending(x => x.RetriedAtUtc ?? x.CreatedAtUtc)
@@ -135,6 +138,7 @@ public sealed class NotificationCenterService(
 
     public async Task<NotificationKpis> GetKpisAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var since = DateTime.UtcNow.AddHours(-24);
 
         var unread = await db.Notifications.CountAsync(n => n.Channel == NotifyChannel.InApp && n.ReadAtUtc == null, ct);
@@ -189,6 +193,7 @@ public sealed class NotificationCenterService(
 
     public async Task SetRuleChannelAsync(RuleChannelChange change, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var definition = NotificationCatalog.Find(change.Event)
             ?? throw new InvalidOperationException("No se encontró el evento.");
 
@@ -251,10 +256,15 @@ public sealed class NotificationCenterService(
     private Task<int> PublishAsync(EventRuleRow rule, string title, string message, string? code, Guid? relatedId, string payload, bool isTest, CancellationToken ct) =>
         PublishAsync(PropertyId, rule, title, message, code, relatedId, payload, isTest, ct);
 
+    /// <summary>
+    /// Emite por los canales encendidos con su propio contexto: lo llaman el chat del huésped, iCal y cualquier módulo, a veces con otra consulta en curso en el mismo circuito.
+    /// </summary>
     private async Task<int> PublishAsync(Guid propertyId, EventRuleRow rule, string title, string message, string? code, Guid? relatedId, string payload, bool isTest, CancellationToken ct)
     {
+        await using var work = await dbFactory.CreateDbContextAsync(ct);
+
         if (rule.Panel)
-            db.Notifications.Add(NewNotification(propertyId, NotifyChannel.InApp, NotifyStatus.Sent, rule.Key, title, message, code, relatedId, PanelRecipient));
+            work.Notifications.Add(NewNotification(propertyId, NotifyChannel.InApp, NotifyStatus.Sent, rule.Key, title, message, code, relatedId, PanelRecipient));
 
         var recipients = !rule.Email ? []
             : isTest ? await mailer.TesterAsync(propertyId, session.Id, ct)
@@ -262,31 +272,31 @@ public sealed class NotificationCenterService(
 
         if (rule.Email && recipients.Count == 0)
         {
-            db.Notifications.Add(NewNotification(propertyId, NotifyChannel.Email, NotifyStatus.Failed, rule.Key, title, message, code, relatedId,
+            work.Notifications.Add(NewNotification(propertyId, NotifyChannel.Email, NotifyStatus.Failed, rule.Key, title, message, code, relatedId,
                 $"perfil: {StaffEmailRules.ModuleName(StaffEmailRules.ModuleOf(rule.Key))}",
                 isTest ? "Tu cuenta no tiene correo: la prueba no tiene a quién llegar." : StaffEmailRules.NoRecipientsMessage));
         }
 
         foreach (var person in recipients)
         {
-            db.Notifications.Add(NewNotification(propertyId, NotifyChannel.Email, NotifyStatus.Sent, rule.Key, title, message, code, relatedId,
+            work.Notifications.Add(NewNotification(propertyId, NotifyChannel.Email, NotifyStatus.Sent, rule.Key, title, message, code, relatedId,
                 person.Email.Length <= 200 ? person.Email : person.Email[..200]));
         }
 
-        await db.SaveChangesAsync(ct);
+        await work.SaveChangesAsync(ct);
 
         await mailer.SendAsync(propertyId, recipients, rule.Key, title, message, code, rule.Destination, relatedId, ct);
 
         if (!rule.Webhook)
             return 0;
 
-        var targets = await db.WebhookEndpoints.IgnoreQueryFilters()
+        var targets = await work.WebhookEndpoints.IgnoreQueryFilters()
             .Include(x => x.Subscriptions)
             .Where(x => x.PropertyId == propertyId && x.IsActive && x.Subscriptions.Any(s => s.EventType == rule.Key))
             .ToListAsync(ct);
 
         foreach (var endpoint in targets)
-            await DeliverAsync(endpoint, rule.Key, payload, ct);
+            await DeliverAsync(work, endpoint, rule.Key, payload, ct);
 
         log.LogInformation("Evento {Event}{Test} emitido: panel={Panel} correo={Email} webhooks={Hooks}.",
             rule.Key, isTest ? " (prueba)" : "", rule.Panel, rule.Email, targets.Count);
@@ -296,13 +306,15 @@ public sealed class NotificationCenterService(
 
     public async Task SetEndpointActiveAsync(Guid id, bool active, CancellationToken ct = default)
     {
-        var row = await RequireEndpointAsync(id, ct);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var row = await RequireEndpointAsync(db, id, ct);
         row.IsActive = active;
         await db.SaveChangesAsync(ct);
     }
 
     public async Task<WebhookEndpointCard> SaveEndpointAsync(WebhookEndpointCard draft, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var clean = NotificationRules.NormalizeEndpoint(draft);
 
         var row = await db.WebhookEndpoints.Include(x => x.Subscriptions).FirstOrDefaultAsync(x => x.Id == clean.Id, ct);
@@ -334,7 +346,8 @@ public sealed class NotificationCenterService(
 
     public async Task DeleteEndpointAsync(Guid id, CancellationToken ct = default)
     {
-        var row = await RequireEndpointAsync(id, ct);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var row = await RequireEndpointAsync(db, id, ct);
         db.WebhookEndpoints.Remove(row);
         await db.SaveChangesAsync(ct);
         log.LogInformation("Webhook eliminado: {Name}. Su historial se conserva.", row.Name);
@@ -357,6 +370,7 @@ public sealed class NotificationCenterService(
 
     public async Task<EndpointProbeResult> TestEndpointAsync(Guid id, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await db.WebhookEndpoints.Include(x => x.Subscriptions).FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new InvalidOperationException("El webhook ya no está disponible. El historial se conserva para consulta.");
 
@@ -364,7 +378,7 @@ public sealed class NotificationCenterService(
             throw new InvalidOperationException("Activa el webhook antes de enviar una prueba.");
 
         var key = NotificationRules.FirstEvent(ToCard(row));
-        var response = await DeliverAsync(row, key, NotificationDisplay.ForProperty(NotificationCatalog.Find(key)!.SampleJson, row.PropertyId), ct);
+        var response = await DeliverAsync(db, row, key, NotificationDisplay.ForProperty(NotificationCatalog.Find(key)!.SampleJson, row.PropertyId), ct);
 
         return new EndpointProbeResult(response.HttpStatus, response.LatencyMs);
     }
@@ -372,13 +386,14 @@ public sealed class NotificationCenterService(
     /// <summary>Prueba todos los endpoints activos.</summary>
     public async Task<int> TestConnectionsAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rows = await db.WebhookEndpoints.Include(x => x.Subscriptions).Where(x => x.IsActive).ToListAsync(ct);
         var ok = 0;
 
         foreach (var row in rows.Where(r => r.Subscriptions.Count > 0))
         {
             var key = NotificationRules.FirstEvent(ToCard(row));
-            if ((await DeliverAsync(row, key, NotificationDisplay.ForProperty(NotificationCatalog.Find(key)!.SampleJson, row.PropertyId), ct)).Successful)
+            if ((await DeliverAsync(db, row, key, NotificationDisplay.ForProperty(NotificationCatalog.Find(key)!.SampleJson, row.PropertyId), ct)).Successful)
                 ok++;
         }
 
@@ -390,6 +405,7 @@ public sealed class NotificationCenterService(
     /// </summary>
     public async Task RetryAsync(Guid id, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var delivery = await db.WebhookDeliveries.FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new InvalidOperationException("No se encontró el envío.");
 
@@ -425,16 +441,17 @@ public sealed class NotificationCenterService(
 
     private Guid PropertyId => tenant.PropertyId ?? throw new InvalidOperationException("Selecciona una propiedad antes de configurar notificaciones.");
 
-    private async Task<E.WebhookEndpoint> RequireEndpointAsync(Guid id, CancellationToken ct) =>
+    private async Task<E.WebhookEndpoint> RequireEndpointAsync(AppDbContext db, Guid id, CancellationToken ct) =>
         await db.WebhookEndpoints.FirstOrDefaultAsync(x => x.Id == id, ct)
         ?? throw new InvalidOperationException("El webhook ya no está disponible. El historial se conserva para consulta.");
 
-    private async Task<WebhookResponse> DeliverAsync(E.WebhookEndpoint endpoint, string key, string payload, CancellationToken ct)
+    /// <summary>Envía un webhook y lo apunta en <paramref name="context"/>, el mismo que trajo <paramref name="endpoint"/>.</summary>
+    private async Task<WebhookResponse> DeliverAsync(AppDbContext context, E.WebhookEndpoint endpoint, string key, string payload, CancellationToken ct)
     {
         var id = Guid.CreateVersion7();
         var response = await sender.SendAsync(endpoint.Url, ReadSecret(endpoint), key, id, payload, ct);
 
-        db.WebhookDeliveries.Add(new E.WebhookDelivery
+        context.WebhookDeliveries.Add(new E.WebhookDelivery
         {
             Id = id,
             PropertyId = endpoint.PropertyId,
@@ -451,7 +468,7 @@ public sealed class NotificationCenterService(
         endpoint.LastHttpStatus = response.HttpStatus;
         endpoint.LastTriggeredAtUtc = DateTime.UtcNow;
 
-        await db.SaveChangesAsync(ct);
+        await context.SaveChangesAsync(ct);
         return response;
     }
 

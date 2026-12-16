@@ -149,7 +149,7 @@ public sealed class IcalSyncSqlTests(SqlTestDatabase database)
 
         await using (var db = database.CreateContext())
         {
-            var service = new IcalSyncService(db, new FixedProperty(), sync, NullLogger<IcalSyncService>.Instance);
+            var service = new IcalSyncService(new Factory(database), new FixedProperty(), sync, NullLogger<IcalSyncService>.Instance);
             await service.DeleteAsync(feedId);
         }
 
@@ -223,10 +223,10 @@ public sealed class IcalSyncSqlTests(SqlTestDatabase database)
 
         await using (var db = database.CreateContext())
         {
-            var center = new NotificationCenterService(db, new Factory(database), new FixedProperty(),
+            var center = new NotificationCenterService(new Factory(database), new FixedProperty(),
                 new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(),
                 new WebhookSender(new Clients(new HttpClient(new FakeOta())), NullLogger<WebhookSender>.Instance),
-                NullLogger<NotificationCenterService>.Instance, StaffMailFixture.Mailer(database, db), StaffMailFixture.Session());
+                NullLogger<NotificationCenterService>.Instance, StaffMailFixture.Mailer(database), StaffMailFixture.Session());
 
             var alerts = new IcalAlerts(center, NullLogger<IcalAlerts>.Instance);
             var sync = Sync(new FakeOta { Status = HttpStatusCode.NotFound }, alerts);

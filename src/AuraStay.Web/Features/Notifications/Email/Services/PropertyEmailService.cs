@@ -27,7 +27,7 @@ public sealed record PropertyEmailView(
 /// propio firma con el de AuraStay; con él, en cuanto el proveedor lo verifica.
 /// </summary>
 public sealed class PropertyEmailService(
-    AppDbContext db,
+    IDbContextFactory<AppDbContext> dbFactory,
     ITenantContext tenant,
     IEmailDomainRegistry domains,
     IOptions<EmailOptions> options,
@@ -40,6 +40,7 @@ public sealed class PropertyEmailService(
 
     public async Task<PropertyEmailView> GetAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var propertyId = PropertyId;
         var property = await db.Properties.AsNoTracking().FirstAsync(p => p.Id == propertyId, ct);
         var settings = await db.PropertyEmailSettings.AsNoTracking().FirstOrDefaultAsync(s => s.PropertyId == propertyId, ct);
@@ -62,6 +63,7 @@ public sealed class PropertyEmailService(
     /// <summary>El nombre visible, la dirección de respuesta y lo que va antes de la arroba con el dominio propio.</summary>
     public async Task SaveSenderAsync(string? senderName, string? replyTo, string? localPart, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var name = string.IsNullOrWhiteSpace(senderName) ? null : senderName.Trim();
         if (name is { Length: > 100 })
             throw new InvalidOperationException("El nombre del remitente admite hasta 100 caracteres.");
@@ -74,7 +76,7 @@ public sealed class PropertyEmailService(
         if (!EmailSenderRules.IsValidLocalPart(local))
             throw new InvalidOperationException("Lo que va antes de la arroba solo admite letras, números, punto, guion y guion bajo.");
 
-        var settings = await RowAsync(ct);
+        var settings = await RowAsync(db, ct);
         settings.SenderName = name;
         settings.ReplyTo = reply;
         settings.CustomLocalPart = local;
@@ -87,10 +89,11 @@ public sealed class PropertyEmailService(
     /// <summary>Da de alta el dominio propio en el proveedor y guarda los registros DNS que pide.</summary>
     public async Task<PropertyEmailView> ConnectDomainAsync(string domain, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var clean = EmailSenderRules.NormalizeDomain(domain, options.Value.PlatformDomain)
             ?? throw new InvalidOperationException("Escribe un dominio válido, como tuhotel.com, sin http ni arroba.");
 
-        var settings = await RowAsync(ct);
+        var settings = await RowAsync(db, ct);
         if (settings.CustomDomain is not null)
             throw new InvalidOperationException("Ya hay un dominio conectado. Quítalo antes de conectar otro.");
 
@@ -113,7 +116,8 @@ public sealed class PropertyEmailService(
     /// <summary>Le pide al proveedor que vuelva a mirar el DNS y guarda lo que encontró.</summary>
     public async Task<PropertyEmailView> CheckDomainAsync(CancellationToken ct = default)
     {
-        var settings = await RowAsync(ct);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var settings = await RowAsync(db, ct);
         if (settings.ProviderDomainId is null)
             throw new InvalidOperationException("No hay ningún dominio propio conectado.");
 
@@ -132,7 +136,8 @@ public sealed class PropertyEmailService(
     /// <summary>Quita el dominio propio: la propiedad vuelve a firmar con el de AuraStay.</summary>
     public async Task RemoveDomainAsync(CancellationToken ct = default)
     {
-        var settings = await RowAsync(ct);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var settings = await RowAsync(db, ct);
         if (settings.CustomDomain is null)
             return;
 
@@ -182,7 +187,7 @@ public sealed class PropertyEmailService(
     private static IReadOnlyList<DnsRecord> Records(string? json) =>
         string.IsNullOrEmpty(json) ? [] : JsonSerializer.Deserialize<List<DnsRecord>>(json, Json) ?? [];
 
-    private async Task<E.PropertyEmailSettings> RowAsync(CancellationToken ct)
+    private async Task<E.PropertyEmailSettings> RowAsync(AppDbContext db, CancellationToken ct)
     {
         var propertyId = PropertyId;
         var row = await db.PropertyEmailSettings.FirstOrDefaultAsync(s => s.PropertyId == propertyId, ct);

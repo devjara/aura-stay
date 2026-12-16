@@ -14,14 +14,14 @@ namespace AuraStay.Web.Features.Hospitality.IcalSync.Services;
 /// </summary>
 public sealed class IcalSyncService
 {
-    private readonly AppDbContext _db;
+    private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
     private readonly IcalFeedSync _sync;
     private readonly ILogger<IcalSyncService> _log;
 
-    public IcalSyncService(AppDbContext db, ITenantContext tenant, IcalFeedSync sync, ILogger<IcalSyncService> log)
+    public IcalSyncService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, IcalFeedSync sync, ILogger<IcalSyncService> log)
     {
-        _db = db;
+        _dbFactory = dbFactory;
         _tenant = tenant;
         _sync = sync;
         _log = log;
@@ -31,10 +31,12 @@ public sealed class IcalSyncService
     public const int AutoSyncMinutes = 15;
 
     /// <summary>Los feeds con el nombre y la categoría de su unidad resueltos.</summary>
-    public async Task<IReadOnlyList<FeedRow>> FeedsAsync(CancellationToken ct = default) =>
-        await (from f in _db.IcalFeeds.AsNoTracking()
-               join u in _db.Units.AsNoTracking() on f.UnitId equals u.Id
-               join c in _db.UnitCategories.AsNoTracking() on u.UnitCategoryId equals c.Id
+    public async Task<IReadOnlyList<FeedRow>> FeedsAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await (from f in db.IcalFeeds.AsNoTracking()
+               join u in db.Units.AsNoTracking() on f.UnitId equals u.Id
+               join c in db.UnitCategories.AsNoTracking() on u.UnitCategoryId equals c.Id
                orderby u.Name, f.Platform
                select new FeedRow(
                    f.Id,
@@ -49,27 +51,32 @@ public sealed class IcalSyncService
                    f.LastSyncError,
                    f.LastEventCount))
             .ToListAsync(ct);
+    }
 
     /// <summary>
     /// Las unidades vendibles, para los desplegables y la pestaña de exportación.
     /// </summary>
-    public async Task<IReadOnlyList<ExportRow>> UnitsAsync(CancellationToken ct = default) =>
-        await (from u in _db.Units.AsNoTracking()
-               join c in _db.UnitCategories.AsNoTracking() on u.UnitCategoryId equals c.Id
+    public async Task<IReadOnlyList<ExportRow>> UnitsAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await (from u in db.Units.AsNoTracking()
+               join c in db.UnitCategories.AsNoTracking() on u.UnitCategoryId equals c.Id
                where u.Status != D.UnitStatus.Inactive
                orderby u.Name
                select new ExportRow(u.Id, u.Name, c.Name, u.IcalExportToken))
             .ToListAsync(ct);
+    }
 
     public async Task<IcalKpis> KpisAsync(CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var feeds = await FeedsAsync(ct);
         var units = await UnitsAsync(ct);
 
         var active = feeds.Where(f => f.IsActive).ToList();
         var today = DateOnly.FromDateTime(DateTime.Today);
 
-        var externalBlocks = await _db.ManualBlocks.AsNoTracking()
+        var externalBlocks = await db.ManualBlocks.AsNoTracking()
             .CountAsync(m => m.Reason == D.BlockKind.ExternalIcal && m.EndDate > today, ct);
 
         return new IcalKpis(
@@ -89,12 +96,13 @@ public sealed class IcalSyncService
     /// </summary>
     public async Task<string?> SaveAsync(FeedDraft draft, CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var url = (draft.Url ?? "").Trim();
 
         if (IcalUrlRules.Validate(url) is { } invalid)
             return invalid;
 
-        var clash = await _db.IcalFeeds
+        var clash = await db.IcalFeeds
             .AnyAsync(f => f.UnitId == draft.UnitId
                         && f.Platform == draft.Platform
                         && f.Id != (draft.Id ?? Guid.Empty), ct);
@@ -104,7 +112,7 @@ public sealed class IcalSyncService
 
         if (draft.Id is { } id)
         {
-            var feed = await _db.IcalFeeds.FirstOrDefaultAsync(f => f.Id == id, ct);
+            var feed = await db.IcalFeeds.FirstOrDefaultAsync(f => f.Id == id, ct);
 
             if (feed is null)
                 return "Ese calendario ya no existe.";
@@ -116,7 +124,7 @@ public sealed class IcalSyncService
                 feed.LastSyncError = null;
                 feed.LastEventCount = 0;
 
-                await DetachBlocksAsync(feed.Id, ct);
+                await DetachBlocksAsync(db, feed.Id, ct);
             }
 
             feed.UnitId = draft.UnitId;
@@ -126,10 +134,10 @@ public sealed class IcalSyncService
         }
         else
         {
-            _db.IcalFeeds.Add(new E.IcalFeed
+            db.IcalFeeds.Add(new E.IcalFeed
             {
                 Id = Guid.NewGuid(),
-                PropertyId = await PropertyIdAsync(ct),
+                PropertyId = await PropertyIdAsync(db, ct),
                 UnitId = draft.UnitId,
                 Platform = draft.Platform,
                 ImportUrl = url,
@@ -139,40 +147,43 @@ public sealed class IcalSyncService
             });
         }
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         return null;
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
-        var feed = await _db.IcalFeeds.FirstOrDefaultAsync(f => f.Id == id, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var feed = await db.IcalFeeds.FirstOrDefaultAsync(f => f.Id == id, ct);
 
         if (feed is null)
             return;
 
-        await DetachBlocksAsync(feed.Id, ct);
-        _db.IcalFeeds.Remove(feed);
+        await DetachBlocksAsync(db, feed.Id, ct);
+        db.IcalFeeds.Remove(feed);
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task SetActiveAsync(Guid id, bool active, CancellationToken ct = default)
     {
-        var feed = await _db.IcalFeeds.FirstOrDefaultAsync(f => f.Id == id, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var feed = await db.IcalFeeds.FirstOrDefaultAsync(f => f.Id == id, ct);
 
         if (feed is null)
             return;
 
         feed.IsActive = active;
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>Sincroniza un feed de la propiedad y devuelve cómo le fue.</summary>
     public async Task<IcalSyncOutcome> SyncAsync(Guid id, CancellationToken ct = default)
     {
-        if (!await _db.IcalFeeds.AnyAsync(f => f.Id == id, ct))
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        if (!await db.IcalFeeds.AnyAsync(f => f.Id == id, ct))
             return IcalSyncOutcome.Failed("Ese calendario ya no existe.");
 
         return await _sync.SyncAsync(id, ct);
@@ -181,31 +192,37 @@ public sealed class IcalSyncService
     /// <summary>
     /// Sincroniza todos los feeds encendidos. Devuelve cuántos fueron y cuántos fallaron.
     /// </summary>
-    public async Task<(int Total, int Failed)> SyncAllAsync(CancellationToken ct = default) =>
-        await _sync.SyncManyAsync(await _db.IcalFeeds.Where(f => f.IsActive).Select(f => f.Id).ToListAsync(ct), ct);
+    public async Task<(int Total, int Failed)> SyncAllAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await _sync.SyncManyAsync(await db.IcalFeeds.Where(f => f.IsActive).Select(f => f.Id).ToListAsync(ct), ct);
+    }
 
     /// <summary>Prueba un enlace antes de guardarlo.</summary>
     public Task<UrlProbe> ProbeAsync(string url, CancellationToken ct = default) => _sync.ProbeAsync(url, ct);
 
     /// <summary>Reintenta solo los que fallaron.</summary>
-    public async Task<(int Total, int Failed)> RetryFailedAsync(CancellationToken ct = default) =>
-        await _sync.SyncManyAsync(await _db.IcalFeeds
+    public async Task<(int Total, int Failed)> RetryFailedAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await _sync.SyncManyAsync(await db.IcalFeeds
             .Where(f => f.IsActive && f.LastSyncStatus == D.SyncStatus.Error)
             .Select(f => f.Id)
             .ToListAsync(ct), ct);
+    }
 
     /// <summary>
     /// Suelta los bloqueos de un feed que se borra o cambia de enlace.
     /// </summary>
-    private async Task DetachBlocksAsync(Guid feedId, CancellationToken ct)
+    private async Task DetachBlocksAsync(AppDbContext db, Guid feedId, CancellationToken ct)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
-        var blocks = await _db.ManualBlocks.Where(m => m.IcalFeedId == feedId).ToListAsync(ct);
+        var blocks = await db.ManualBlocks.Where(m => m.IcalFeedId == feedId).ToListAsync(ct);
 
         foreach (var block in blocks)
         {
             if (block.EndDate > today)
-                _db.ManualBlocks.Remove(block);
+                db.ManualBlocks.Remove(block);
             else
                 block.IcalFeedId = null;
         }
@@ -216,7 +233,8 @@ public sealed class IcalSyncService
     /// </summary>
     public async Task<string?> EnsureTokenAsync(Guid unitId, CancellationToken ct = default)
     {
-        var unit = await _db.Units.FirstOrDefaultAsync(u => u.Id == unitId, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var unit = await db.Units.FirstOrDefaultAsync(u => u.Id == unitId, ct);
 
         if (unit is null)
             return null;
@@ -226,7 +244,7 @@ public sealed class IcalSyncService
 
         unit.IcalExportToken = NewToken();
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         return unit.IcalExportToken;
     }
@@ -236,14 +254,15 @@ public sealed class IcalSyncService
     /// </summary>
     public async Task<string?> RegenerateTokenAsync(Guid unitId, CancellationToken ct = default)
     {
-        var unit = await _db.Units.FirstOrDefaultAsync(u => u.Id == unitId, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var unit = await db.Units.FirstOrDefaultAsync(u => u.Id == unitId, ct);
 
         if (unit is null)
             return null;
 
         unit.IcalExportToken = NewToken();
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         _log.LogInformation("Token iCal regenerado para la unidad {UnitId}.", unitId);
 
@@ -255,7 +274,8 @@ public sealed class IcalSyncService
     /// </summary>
     public async Task<string> PreviewAsync(Guid unitId, CancellationToken ct = default)
     {
-        var unit = await _db.Units.AsNoTracking()
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var unit = await db.Units.AsNoTracking()
             .Where(u => u.Id == unitId)
             .Select(u => new { u.Name })
             .FirstOrDefaultAsync(ct);
@@ -263,7 +283,7 @@ public sealed class IcalSyncService
         if (unit is null)
             return "";
 
-        var ranges = await IcalFeedSync.BusyRangesAsync(_db.Bookings, _db.ManualBlocks, unitId,
+        var ranges = await IcalFeedSync.BusyRangesAsync(db.Bookings, db.ManualBlocks, unitId,
             DateOnly.FromDateTime(DateTime.Today), ct);
 
         return IcalCalendar.Write(unit.Name, ranges, DateTime.UtcNow).Replace("\r\n", "\n");
@@ -278,12 +298,12 @@ public sealed class IcalSyncService
     /// <summary>
     /// La propiedad en la que se escribe.
     /// </summary>
-    private async Task<Guid> PropertyIdAsync(CancellationToken ct)
+    private async Task<Guid> PropertyIdAsync(AppDbContext db, CancellationToken ct)
     {
         if (_tenant.PropertyId is { } mine)
             return mine;
 
-        return await _db.Properties.AsNoTracking()
+        return await db.Properties.AsNoTracking()
             .OrderBy(p => p.Name)
             .Select(p => p.Id)
             .FirstAsync(ct);

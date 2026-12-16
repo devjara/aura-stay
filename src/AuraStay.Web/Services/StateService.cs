@@ -133,6 +133,9 @@ public class StateService
     public event Action OnChange;
     public event Action? OnStateChanged;
 
+    /// <summary>La carga inicial del estado desde la sesión. Corre en el circuito que creó el servicio, no en otro hilo.</summary>
+    public Task Initialization { get; }
+
     public StateService(IJSRuntime jsRuntime, SessionService sessionService, AppState appState, ILogger<AppState> logger)
     {
         _jsRuntime = jsRuntime;
@@ -141,7 +144,7 @@ public class StateService
         OnChange = () => { };
         _logger = logger;
 
-        Task.Run(async () => await InitializeAppStateAsync());
+        Initialization = InitializeAppStateAsync();
     }
 
     private async Task InitializeAppStateAsync()
@@ -157,7 +160,7 @@ public class StateService
             await _currentState.InitializeFromSession(sessionState, _sessionService);
 
             OnChange?.Invoke();
-            NotifyStateChanged();
+            await NotifyStateChanged();
 
         }
         catch (Exception ex)
@@ -172,9 +175,9 @@ public class StateService
         _currentState.MenuStyles = "menu-hover";
         await _currentState.InitializeFromSession(sessionState, _sessionService);
 
-        NotifyStateChanged();
+        await NotifyStateChanged();
     }
-    private async void NotifyStateChanged()
+    private async Task NotifyStateChanged()
     {
         await _sessionService.SetAppStateToSession(_currentState);
         OnStateChanged?.Invoke();
@@ -184,7 +187,7 @@ public class StateService
         _currentState.Direction = val;
 
         await _jsRuntime.InvokeVoidAsync("interop.addAttributeToHtml", "dir", val);
-        NotifyStateChanged();
+        await NotifyStateChanged();
     }
     public Task setCurrentItem(MainMenuItems val)
     {
@@ -221,7 +224,7 @@ public class StateService
         await _jsRuntime.InvokeVoidAsync("interop.removeCssVariable", "--form-control-bg");
         await _jsRuntime.InvokeVoidAsync("interop.removeCssVariable", "--input-border");
         await _jsRuntime.InvokeVoidAsync("interop.removeCssVariable", "--gray-3");
-        NotifyStateChanged();
+        await NotifyStateChanged();
         await PersistState();
     }
 
@@ -264,7 +267,7 @@ public class StateService
         {
             await _jsRuntime.InvokeAsync<string>("interop.addAttributeToHtml", "data-toggled", "close");
         }
-        NotifyStateChanged();
+        await NotifyStateChanged();
     }
     public async Task layoutStylesFn(string val)
     {
@@ -320,7 +323,7 @@ public class StateService
         {
             await _jsRuntime.InvokeAsync<string>("interop.addAttributeToHtml", "data-toggled", "close");
         }
-        NotifyStateChanged();
+        await NotifyStateChanged();
     }
     public async Task menuStylesFn(string val)
     {
@@ -339,49 +342,49 @@ public class StateService
             await _jsRuntime.InvokeVoidAsync("interop.addAttributeToHtml", "data-toggled", $"{val}-closed");
         }
 
-        NotifyStateChanged();
+        await NotifyStateChanged();
     }
     public async Task pageStyleFn(string val)
     {
         _currentState.PageStyles = val;
         await _jsRuntime.InvokeVoidAsync("interop.addAttributeToHtml", "data-page-style", val);
-        NotifyStateChanged();
+        await NotifyStateChanged();
     }
     public async Task widthStylessFn(string val)
     {
         _currentState.WidthStyles = val;
         await _jsRuntime.InvokeVoidAsync("interop.addAttributeToHtml", "data-width", val);
-        NotifyStateChanged();
+        await NotifyStateChanged();
     }
     public async Task menuPositionFn(string val)
     {
         _currentState.MenuPosition = val;
         await _jsRuntime.InvokeVoidAsync("interop.addAttributeToHtml", "data-menu-position", val);
-        NotifyStateChanged();
+        await NotifyStateChanged();
     }
     public async Task headerPositionFn(string val)
     {
         _currentState.HeaderPosition = val;
         await _jsRuntime.InvokeVoidAsync("interop.addAttributeToHtml", "data-header-position", val);
-        NotifyStateChanged();
+        await NotifyStateChanged();
     }
     public async Task menuColorFn(string val)
     {
         _currentState.MenuColor = val;
         await _jsRuntime.InvokeVoidAsync("interop.addAttributeToHtml", "data-menu-styles", val);
-        NotifyStateChanged();
+        await NotifyStateChanged();
     }
     public async Task headerColorFn(string val)
     {
         _currentState.HeaderColor = val;
         await _jsRuntime.InvokeVoidAsync("interop.addAttributeToHtml", "data-header-styles", val);
-        NotifyStateChanged();
+        await NotifyStateChanged();
     }
     public async Task themePrimaryFn(string val)
     {
         _currentState.ThemePrimary = val;
         await _jsRuntime.InvokeVoidAsync("interop.setCssVariable", "--primary-rgb", val);
-        NotifyStateChanged();
+        await NotifyStateChanged();
     }
     public async Task themeBackgroundFn(string val, string val2,bool stateClick)
     {
@@ -402,13 +405,13 @@ public class StateService
         await _jsRuntime.InvokeVoidAsync("interop.setCssVariable", "--form-control-bg", $"rgb({val2})");
         await _jsRuntime.InvokeVoidAsync("interop.setCssVariable", "--input-border", "rgba(255,255,255,0.1)");
         await _jsRuntime.InvokeVoidAsync("interop.setCssVariable", "--gray-3", $"rgb({val2})");
-        NotifyStateChanged();
+        await NotifyStateChanged();
     }
     public async Task backgroundImageFn(string val)
     {
         _currentState.BackgroundImage = val;
         await _jsRuntime.InvokeVoidAsync("interop.addAttributeToHtml", "data-bg-img", val);
-        NotifyStateChanged();
+        await NotifyStateChanged();
     }
     public async Task reset()
     {
@@ -468,7 +471,7 @@ public class StateService
 
         _sessionService.DeleteAppStateFromSession();
 
-        NotifyStateChanged();
+        await NotifyStateChanged();
     }
     public async Task Landingreset()
     {
@@ -482,7 +485,7 @@ public class StateService
         await menuColorFn("transparent");
         _currentState.ThemePrimary = "";
         _sessionService.DeleteAppStateFromSession();
-        NotifyStateChanged();
+        await NotifyStateChanged();
     }
     public async Task retrieveFromLocalStorage()
     {

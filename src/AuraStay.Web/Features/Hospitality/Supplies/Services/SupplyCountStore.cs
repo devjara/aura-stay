@@ -11,7 +11,7 @@ namespace AuraStay.Web.Features.Hospitality.Supplies.Services;
 /// <summary>
 /// Conteos físicos de bodega en <c>ops.SupplyCounts</c>, con sus ajustes.
 /// </summary>
-public sealed class SupplyCountStore(AppDbContext db, TimeProvider clock, ILogger<SupplyCountStore> log)
+public sealed class SupplyCountStore(IDbContextFactory<AppDbContext> dbFactory, TimeProvider clock, ILogger<SupplyCountStore> log)
 {
     public const string Prefix = "CNT-";
     public const int HistorySize = 50;
@@ -21,7 +21,8 @@ public sealed class SupplyCountStore(AppDbContext db, TimeProvider clock, ILogge
     /// <summary>Los conteos más recientes, con sus partidas.</summary>
     public async Task<IReadOnlyList<SupplyCountHistoryRow>> GetHistoryAsync(Guid propertyId, CancellationToken ct = default)
     {
-        var rows = await Counts(propertyId).AsNoTracking()
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var rows = await Counts(db, propertyId).AsNoTracking()
             .Include(c => c.Lines)
             .OrderByDescending(c => c.CreatedAtUtc)
             .Take(HistorySize)
@@ -34,6 +35,7 @@ public sealed class SupplyCountStore(AppDbContext db, TimeProvider clock, ILogge
     /// <summary>Quienes pueden declararse responsables de un conteo: el personal activo.</summary>
     public async Task<IReadOnlyList<SupplyCountStaff>> GetStaffAsync(Guid propertyId, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var users = await db.Users.IgnoreQueryFilters().AsNoTracking()
             .Where(u => u.PropertyId == propertyId && u.IsActive)
             .OrderBy(u => u.FullName)
@@ -51,7 +53,9 @@ public sealed class SupplyCountStore(AppDbContext db, TimeProvider clock, ILogge
     {
         draft.CounterPin = "";
 
-        if (await ByCommandAsync(propertyId, draft.CommandId, ct) is { } repeated) return repeated;
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+
+        if (await ByCommandAsync(db, propertyId, draft.CommandId, ct) is { } repeated) return repeated;
 
         var captured = draft.Captured;
 
@@ -77,7 +81,7 @@ public sealed class SupplyCountStore(AppDbContext db, TimeProvider clock, ILogge
                 .ToDictionaryAsync(i => i.Id, ct);
 
             var now = clock.GetUtcNow().UtcDateTime;
-            var codes = await Counts(propertyId).AsNoTracking().Select(c => c.Code).ToListAsync(ct);
+            var codes = await Counts(db, propertyId).AsNoTracking().Select(c => c.Code).ToListAsync(ct);
             var count = new E.SupplyCount
             {
                 Id = Guid.CreateVersion7(),
@@ -167,14 +171,14 @@ public sealed class SupplyCountStore(AppDbContext db, TimeProvider clock, ILogge
                 db.ChangeTracker.Clear();
                 log.LogWarning(ex, "Conteo cruzado con otro movimiento de insumos.");
 
-                return await ByCommandAsync(propertyId, draft.CommandId, ct)
+                return await ByCommandAsync(db, propertyId, draft.CommandId, ct)
                     ?? throw new InvalidOperationException(SupplyRules.VersionConflict);
             }
             catch (DbUpdateException ex) when (IsDuplicate(ex))
             {
                 db.ChangeTracker.Clear();
 
-                if (await ByCommandAsync(propertyId, draft.CommandId, ct) is { } winner) return winner;
+                if (await ByCommandAsync(db, propertyId, draft.CommandId, ct) is { } winner) return winner;
 
                 if (attempt >= CodeAttempts) throw new InvalidOperationException("No se pudo registrar el conteo. Inténtalo de nuevo.");
 
@@ -214,12 +218,12 @@ public sealed class SupplyCountStore(AppDbContext db, TimeProvider clock, ILogge
             .Select(c => int.TryParse(c.AsSpan(Prefix.Length), out var n) ? n : 0)
             .DefaultIfEmpty(0).Max() + 1:0000}";
 
-    private IQueryable<E.SupplyCount> Counts(Guid propertyId) =>
+    private static IQueryable<E.SupplyCount> Counts(AppDbContext db, Guid propertyId) =>
         db.SupplyCounts.IgnoreQueryFilters().Where(c => c.PropertyId == propertyId);
 
-    private async Task<SupplyCountHistoryRow?> ByCommandAsync(Guid propertyId, Guid command, CancellationToken ct)
+    private async Task<SupplyCountHistoryRow?> ByCommandAsync(AppDbContext db, Guid propertyId, Guid command, CancellationToken ct)
     {
-        var row = await Counts(propertyId).AsNoTracking().Include(c => c.Lines)
+        var row = await Counts(db, propertyId).AsNoTracking().Include(c => c.Lines)
             .FirstOrDefaultAsync(c => c.CommandId == command, ct);
 
         return row is null ? null : ToRow(row);

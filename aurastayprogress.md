@@ -9927,3 +9927,78 @@ A vigilar:
 ### 125.4 Pruebas
 
 Suite completa: **2016/2016**. Las comprobaciones de CLAUDE.md salen limpias.
+
+## 126. Una operación, un contexto: regla y migración del chat, los pedidos y los avisos · Claude · 15 de diciembre de 2026
+
+Rama `feature/db-context-per-operation`, que sale de `feature/cash-cut-review-data` (PR #17): la #17 se fusiona antes.
+
+### 126.1 Qué se decidió
+
+Lo pendiente del 125.2 punto 4 se resuelve de raíz y por módulos. La regla queda escrita en `CLAUDE.md` («Async y la base de datos: una operación, un contexto») con su comprobación por grep: cada método de un servicio abre su contexto con `IDbContextFactory<AppDbContext>`. Nada de `async void`, `.Wait()`, `.GetAwaiter().GetResult()` ni `.Result` sobre una tarea sin terminar. Los `BackgroundService` atrapan con `when (!stoppingToken.IsCancellationRequested)`.
+
+Las excepciones del grep están contadas:
+
+- la plantilla del menú (`NavMenu`, `MainHeader`, `MainLayout`, `Switcher` y `StateService`);
+- los comandos de consola de `Program.cs`, que corren antes de levantar el servidor.
+
+El `.Result` de `PrincipalAccessor` es seguro porque solo se lee con `IsCompletedSuccessfully`.
+
+### 126.2 Qué se migró
+
+- **Chat:** `SqlChatMessageStore`, `GuestCareChatService`, `GuestPortalService` y `GuestCareAlertService`.
+- **Pedidos:** `GuestOrderStore`. Cada operación abre su contexto y se lo pasa a sus ayudantes, así que el cargo al folio sigue siendo una sola unidad.
+- **Avisos:** en `NotificationCenterService`, la emisión (`PublishAsync`, `GetRulesAsync(propertyId)`) usa la fábrica y `DeliverAsync` recibe el contexto. Las pantallas de configuración del centro siguen con el del circuito.
+- **Correo:** `StaffAlertMailer` y `EmailOutbox`. La bandeja ya solo guarda su propio correo.
+- **Pruebas:** `SqlContextFactory` es la fábrica de las pruebas de SQL, con interceptores opcionales.
+
+Los `_dbGate` de `GuestPortal` y `GuestCare` se quedan como defensa extra.
+
+### 126.3 Pendiente
+
+- Migrar el resto de módulos cuando se toquen: Reservas, Pagos y caja, Huéspedes, Inventario, Configuración y las pantallas del centro de notificaciones. El estado está en `docs/technical/common/persistence.md`.
+- Reescribir los `async void` del menú de la plantilla cuando se toque el menú.
+- Comprobar `UseForwardedHeaders` en el hosting de dev (125.3).
+
+### 126.4 Pruebas
+
+Suite completa: **2016/2016**.
+
+## 127. Pendientes del 126: el resto de módulos, la plantilla, el Debouncer y la IP detrás del proxy · Claude · 15 de diciembre de 2026
+
+Misma rama (`feature/db-context-per-operation`, PR #18).
+
+### 127.1 Un contexto por operación en todos los módulos
+
+- **Con fábrica:** todos los servicios que usa una pantalla. Son Reservas, Pagos y caja, Unidades, Tarifas, Cupones, Extras, Reportes, Insumos y conteos, Equipaje y objetos perdidos, Eventos, Dispositivos, iCal, el padrón de reservas, el correo de la propiedad, la tarjeta del personal y el resto del centro de notificaciones.
+- **Se quedan con el contexto del circuito, a propósito:** `StaffAccessService` y `PasswordLinkService`. Usan `UserManager`, que va atado a ese contexto.
+- **Antes de cambiar cada servicio se comprobó:**
+  - que ninguno guarda entidades entre llamadas;
+  - que ninguno comparte cambios sin guardar con otro servicio;
+  - que los métodos públicos que se llaman entre sí devuelven modelos y no entidades.
+- **Reportes:** sobraba el semáforo de `ReportingService`. Lo que hacía de paso, que el último filtro fuera el último en pintarse, lo cuida ahora `Reports.razor` numerando sus cargas.
+
+### 127.2 Sin `async void`
+
+- **La plantilla:** `NavMenu`, `MainHeader`, `MainLayout`, `Switcher` y `StateService` ya no tienen ninguno.
+  - Los de clic pasan a `async Task`.
+  - Los suscritos a eventos delegan en `SafeAsync`, que registra el error en lugar de tumbar el circuito.
+  - `NavMenu` se desuscribe al cerrarse.
+- **`StateService`:** su carga inicial ya no va en `Task.Run`, así que corre en el circuito que lo creó.
+- **La comprobación de `CLAUDE.md`:** solo exceptúa `Program.cs`.
+
+### 127.3 `Debouncer.OnError`
+
+El error de la acción se perdía en una tarea descartada. Ahora va a `OnError`, y `TextField` lo entrega a Blazor con `DispatchExceptionAsync`.
+
+### 127.4 La IP detrás del proxy
+
+Dev y UAT escuchan solo en `localhost` (`DEV_URLS`), así que todas las peticiones llegaban desde `127.0.0.1`. Los límites de intentos del login y del PIN trataban a todos como una sola persona. Se añade `UseForwardedHeaders` (`XForwardedFor`, `XForwardedProto`), que solo se fía de loopback.
+
+**Falta comprobarlo en el servidor de dev:** que el proxy mande `X-Forwarded-For`.
+
+### 127.5 Pruebas
+
+- Suite completa: **2017/2017**.
+- Prueba nueva: `An_error_in_the_action_reaches_the_error_handler`.
+- Las tres comprobaciones de `CLAUDE.md` salen limpias.
+- El menú no se probó en el navegador.

@@ -11,7 +11,7 @@ namespace AuraStay.Web.Features.Hospitality.Bookings.Services;
 /// llegar, para atender con una hoja de cálculo si el sistema no está
 /// disponible.
 /// </summary>
-public sealed class ActiveBookingsExport(AppDbContext db, ITenantContext tenant, TimeProvider clock)
+public sealed class ActiveBookingsExport(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, TimeProvider clock)
 {
     private Guid PropertyId => tenant.PropertyId
         ?? throw new InvalidOperationException("Selecciona una propiedad para descargar su padrón de reservas.");
@@ -25,9 +25,10 @@ public sealed class ActiveBookingsExport(AppDbContext db, ITenantContext tenant,
     /// </summary>
     public async Task<IReadOnlyList<ActiveBookingRow>> ActiveBookingsAsync(DateOnly day, CancellationToken ct = default)
     {
-        var property = await PropertyAsync(ct);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var property = await PropertyAsync(db, ct);
 
-        var rows = await RowsAsync(b => b.Status != D.BookingStatus.Cancelled
+        var rows = await RowsAsync(db, b => b.Status != D.BookingStatus.Cancelled
                                         && b.Status != D.BookingStatus.CheckedOut
                                         && b.CheckOut >= day,
             property, day, ct);
@@ -38,7 +39,7 @@ public sealed class ActiveBookingsExport(AppDbContext db, ITenantContext tenant,
             .ToList();
     }
 
-    private async Task<(string Name, TimeOnly CheckIn, TimeOnly CheckOut)> PropertyAsync(CancellationToken ct)
+    private async Task<(string Name, TimeOnly CheckIn, TimeOnly CheckOut)> PropertyAsync(AppDbContext db, CancellationToken ct)
     {
         var id = PropertyId;
         var property = await db.Properties.AsNoTracking()
@@ -49,7 +50,7 @@ public sealed class ActiveBookingsExport(AppDbContext db, ITenantContext tenant,
         return (property.Name, property.CheckInTime, property.CheckOutTime);
     }
 
-    private async Task<List<ActiveBookingRow>> RowsAsync(
+    private static async Task<List<ActiveBookingRow>> RowsAsync(AppDbContext db,
         System.Linq.Expressions.Expression<Func<Common.Persistence.Entities.Booking, bool>> filter,
         (string Name, TimeOnly CheckIn, TimeOnly CheckOut) property, DateOnly day, CancellationToken ct)
     {

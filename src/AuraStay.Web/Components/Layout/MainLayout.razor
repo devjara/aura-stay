@@ -75,7 +75,7 @@
         await base.OnInitializedAsync();
     }
 
-    private async void icontextCloseFn()
+    private async Task icontextCloseFn()
     {
         var dataToggled = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-toggled");
         var dataNavLayout = await JSRuntime.InvokeAsync<string>("interop.getAttributeToHtml", "data-nav-layout");

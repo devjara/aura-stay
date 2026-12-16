@@ -107,7 +107,7 @@ public sealed class TwoPinVerifierSqlTests(SqlTestDatabase database) : IAsyncLif
     private async Task<string?> CheckAsync(string requesterPin, string approverPin)
     {
         await using var db = database.CreateContext();
-        var verifier = new TwoPinVerifier(db, null!, Hasher, TimeProvider.System, NullLogger<TwoPinVerifier>.Instance);
+        var verifier = new TwoPinVerifier(new SqlContextFactory(database), null!, Hasher, TimeProvider.System, NullLogger<TwoPinVerifier>.Instance);
 
         return await verifier.CheckAsync(SeedIds.Property, _requester, requesterPin, _approver, UserGrants.Everything,
             approverPin, "probar");

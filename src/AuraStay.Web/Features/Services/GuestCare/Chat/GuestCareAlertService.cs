@@ -7,10 +7,10 @@ namespace AuraStay.Web.Features.Services.GuestCare.Chat;
 
 /// <summary>
 /// Escribe en el centro de notificaciones lo que el huésped pide desde el
-/// portal, para que la campana del panel se entere.
+/// portal, para que la campana del panel se entere. Cada aviso abre su propio contexto.
 /// </summary>
 public sealed class GuestCareAlertService(
-    AppDbContext db,
+    IDbContextFactory<AppDbContext> dbFactory,
     NotificationCenterService notifications,
     ILogger<GuestCareAlertService> log)
 {
@@ -30,6 +30,8 @@ public sealed class GuestCareAlertService(
     {
         try
         {
+            await using var db = await dbFactory.CreateDbContextAsync(ct);
+
             if (skipIfUnread && await db.Notifications.IgnoreQueryFilters().AnyAsync(n =>
                     n.PropertyId == propertyId && n.RelatedEntityId == bookingId
                     && n.EventType == eventKey && n.Channel == NotifyChannel.InApp && n.ReadAtUtc == null, ct))

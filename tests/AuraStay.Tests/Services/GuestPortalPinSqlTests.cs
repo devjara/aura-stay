@@ -171,27 +171,27 @@ public sealed class GuestPortalPinSqlTests(SqlTestDatabase database)
 
     private GuestPortalService Portal(TimeProvider clock)
     {
-        var db = database.CreateContext();
-        return new GuestPortalService(db, new SqlChatMessageStore(db, NullLogger<SqlChatMessageStore>.Instance),
+        var factory = new SqlContextFactory(database);
+        return new GuestPortalService(factory, new SqlChatMessageStore(factory, NullLogger<SqlChatMessageStore>.Instance),
             new InMemoryChatBroadcaster(NullLogger<InMemoryChatBroadcaster>.Instance), null!, _protection,
             new ChatThrottle(clock), clock, NullLogger<GuestPortalService>.Instance);
     }
 
     private GuestCareChatService Chat(TimeProvider clock)
     {
-        var db = database.CreateContext();
+        var factory = new SqlContextFactory(database);
         var principal = Reception();
-        return new GuestCareChatService(db, new SqlChatMessageStore(db, NullLogger<SqlChatMessageStore>.Instance),
+        return new GuestCareChatService(factory, new SqlChatMessageStore(factory, NullLogger<SqlChatMessageStore>.Instance),
             new InMemoryChatBroadcaster(NullLogger<InMemoryChatBroadcaster>.Instance), new FixedProperty(),
             new SessionUser(principal), principal,
             new AccessGrantCache(new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), NullLogger<AccessGrantCache>.Instance),
             clock, NullLogger<GuestCareChatService>.Instance);
     }
 
-    private static BookingService Bookings(AppDbContext db)
+    private BookingService Bookings(AppDbContext db)
     {
         var principal = Reception();
-        return new BookingService(db, new FixedProperty(), new SessionUser(principal), NullLogger<BookingService>.Instance);
+        return new BookingService(new SqlContextFactory(database), new FixedProperty(), new SessionUser(principal), NullLogger<BookingService>.Instance);
     }
 
     private static PrincipalAccessor Reception()

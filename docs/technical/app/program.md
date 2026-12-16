@@ -389,6 +389,14 @@ de 2026 no hay semilla. Es lo que necesitan desarrollo local, dev,
 UAT y cualquier instalacion real. Si
 la base ya tiene una propiedad no toca nada.
 
+En `app.UseForwardedHeaders();` · 15 de diciembre de 2026:
+
+Dev y UAT corren como servicio de Windows con Kestrel escuchando solo en `localhost` (`DEV_URLS` es `http://localhost:5152`), con un proxy o túnel delante en la misma máquina. Sin esto, todas las peticiones llegaban desde `127.0.0.1`. Los límites de intentos del login (`AuthService`) y del PIN del portal (`GuestPortal`) van por IP, así que trataban a todos como una sola persona: cinco fallos de uno bloqueaban a los demás.
+
+Con `XForwardedFor` y `XForwardedProto`, la IP y el esquema salen de las cabeceras del proxy. Por omisión `ForwardedHeadersOptions` solo se fía de loopback (`KnownProxies`), así que una conexión directa de fuera no puede falsear su IP con una cabecera. En IIS (producción) el módulo de ASP.NET Core ya da la IP real y la cabecera se ignora, porque la conexión no viene de loopback.
+
+Va primero en el pipeline, antes de HSTS y de la redirección a HTTPS, para que todo lo de después vea el esquema y la IP reales. Si el proxy de dev no manda `X-Forwarded-For`, la IP sigue siendo loopback: hay que comprobarlo en el servidor.
+
 En `if (!app.Environment.IsDevelopment())`:
 
 Configure the HTTP request pipeline.

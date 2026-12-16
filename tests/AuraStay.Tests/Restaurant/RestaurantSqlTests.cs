@@ -392,7 +392,7 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
     private TableBookingService Tables(ClaimsPrincipal? user = null)
     {
         var principal = Principal(user ?? Admin);
-        var bookings = new BookingService(database.CreateContext(), new FixedProperty(), new SessionUser(principal),
+        var bookings = new BookingService(new SqlContextFactory(database), new FixedProperty(), new SessionUser(principal),
             NullLogger<BookingService>.Instance);
         return new TableBookingService(new Factory(database), bookings, new FixedProperty(), new SessionUser(principal), principal, Grants());
     }

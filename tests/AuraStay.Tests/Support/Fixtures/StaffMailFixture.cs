@@ -16,15 +16,16 @@ namespace AuraStay.Tests.Support.Fixtures;
 /// </summary>
 public static class StaffMailFixture
 {
-    public static StaffAlertMailer Mailer(SqlTestDatabase database, AppDbContext db)
+    public static StaffAlertMailer Mailer(SqlTestDatabase database)
     {
         var scopes = new ServiceCollection().AddScoped(_ => database.CreateContext()).BuildServiceProvider()
             .GetRequiredService<IServiceScopeFactory>();
 
-        var outbox = new EmailOutbox(db, Options.Create(new EmailOptions { PublicBaseUrl = "https://panel.test" }),
+        var factory = new SqlContextFactory(database);
+        var outbox = new EmailOutbox(factory, Options.Create(new EmailOptions { PublicBaseUrl = "https://panel.test" }),
             TimeProvider.System, NullLogger<EmailOutbox>.Instance);
 
-        return new StaffAlertMailer(db, new AccessGrantCache(scopes, NullLogger<AccessGrantCache>.Instance), outbox);
+        return new StaffAlertMailer(factory, new AccessGrantCache(scopes, NullLogger<AccessGrantCache>.Instance), outbox);
     }
 
     /// <summary>La sesión de <paramref name="userId"/>; sin id, nadie en sesión, como el worker de iCal.</summary>
