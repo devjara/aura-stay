@@ -15,7 +15,15 @@
 <div class="supply-page">
 <div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Insumos y almacén</h1><p class="fs-12 text-muted mb-0">Control de existencias de cocina, bebidas, amenidades, blancos y mantenimiento del alojamiento</p></div><div class="d-flex gap-2 flex-wrap align-items-center justify-content-md-end mt-3 mt-md-0"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Hospitality</li><li class="breadcrumb-item">Inventario</li><li class="breadcrumb-item active" aria-current="page">Insumos y almacén</li></ol></nav><button type="button" class="btn btn-sm btn-light" disabled="@_busy" @onclick="OpenCountAsync"><i class="ri-clipboard-check-line me-1" aria-hidden="true"></i>Conteo físico</button><button type="button" class="btn btn-sm btn-light" disabled="@(_busy || !_snapshot.Items.Any(x => x.Active))" @onclick="() => OpenMovement(null, SupplyMovementKind.Entry)"><i class="ri-arrow-left-right-line me-1" aria-hidden="true"></i>Registrar movimiento</button><button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="NewItemAsync"><i class="ri-add-line me-1" aria-hidden="true"></i>Nuevo insumo</button></div></div>
 @if (_feedback is not null) { <div class="supply-toast toast show border-0" role="status" aria-live="polite"><div class="toast-header"><i class="ri-information-line text-@_feedbackColor me-2" aria-hidden="true"></i><strong class="me-auto">AuraStay</strong><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _feedback = null"></button></div><div class="toast-body">@_feedback</div></div> }
-<div class="row g-3 mb-3">@foreach (var kpi in Kpis) { <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><div class="d-flex gap-3 align-items-center"><span class="avatar avatar-md avatar-rounded bg-@kpi.Color-transparent flex-shrink-0"><i class="@kpi.Icon fs-22" aria-hidden="true"></i></span><div><span class="fs-12 text-muted d-block">@kpi.Title</span><h5 class="fw-semibold mb-0">@kpi.Value</h5></div></div><span class="fs-11 text-muted d-block mt-2">@kpi.Caption</span></div></div></div> }</div>
+<section class="sp-kpis" aria-label="Resumen de insumos y almacén">
+@foreach (var kpi in Kpis)
+{
+    <article class="sp-kpi tariff-kpi" data-tone="@($"bg-{kpi.Color}")" @key="kpi.Title">
+        <div class="sp-kpi-top"><span class="sp-kpi-context">@(kpi.Icon switch { "ri-archive-line" => "Inventario", "ri-wallet-3-line" => "Compras", "ri-alert-line" => "Existencias", _ => "Seguimiento" })</span><span class="sp-kpi-icon tariff-icon" aria-hidden="true"><i class="@kpi.Icon"></i></span></div>
+        <h2>@kpi.Title</h2><strong class="sp-kpi-value">@kpi.Value</strong><p class="sp-kpi-caption">@kpi.Caption</p>
+    </article>
+}
+</section>
 <AppTabs TValue="int" Id="supply-tabs" Label="Almacén" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" />
 <div id="supply-panel-catalog" role="tabpanel" aria-labelledby="supply-tab-catalog" hidden="@(_tab != 0)">
 @if (_snapshot.Kpis.LowItems > 0)
@@ -24,11 +32,13 @@
 }
 <SupplyCatalog Items="@_snapshot.Items" Busy="@_busy" AlertRequest="@_alertRequest" OnEntry="item => OpenMovement(item, SupplyMovementKind.Entry)" OnExit="item => OpenMovement(item, SupplyMovementKind.Exit)" OnEdit="EditItem" OnToggle="ToggleAsync" />
 </div><div id="supply-panel-history" role="tabpanel" aria-labelledby="supply-tab-history" hidden="@(_tab != 1)"><SupplyHistory Items="@_snapshot.Movements" /></div><div id="supply-panel-purchases" role="tabpanel" aria-labelledby="supply-tab-purchases" hidden="@(_tab != 2)"><SupplyPurchases Items="@_snapshot.Purchases" /></div>
-</div>
+
 @if (_draft is not null) { <SupplyEditor @key="_draft" Draft="@_draft" HasMovements="@(_draft.Id is { } id && _snapshot.Movements.Any(x => x.ItemId == id))" Busy="@_busy" Error="@_editorError" OnSave="SaveItemAsync" OnClose="() => _draft = null" /> }
 @if (_movement is not null) { <SupplyMovementEditor @key="_movement" Draft="@_movement" Items="@_snapshot.Items" Units="@_units" Busy="@_busy" Error="@_movementError" OnSave="SaveMovementAsync" OnClose="() => _movement = null" /> }
 @if (_countDraft is { } countDraft && _countSheet is null) { <SupplyCountModal @key="countDraft" Draft="countDraft" CurrentStaff="CountSessionStaff" Staff="CountStaff" History="_countHistory" CanEdit="_canCount" Busy="_busy" Error="@_countError" OnClose="CloseCount" OnSave="ApplyCountAsync" OnPrint="ShowCountSheet" /> }
 @if (_countSheet is { } countSheet) { <SupplyCountSheetModal Sheet="countSheet" OnClose="() => _countSheet = null" OnPrint="PrintCountSheetAsync" /> }
+
+</div>
 
 @code {
     private IReadOnlyList<TabOption<int>> UnifiedTabs => [
