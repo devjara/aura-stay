@@ -122,10 +122,11 @@ reflowed dejaría de parecerse a lo que la OTA ve.
 
 ### [`Features/Hospitality/IcalSync/IcalSync.razor`](../../../src/AuraStay.Web/Features/Hospitality/IcalSync/IcalSync.razor)
 
-En `@page "/hospitality/ical-sync"`:
+En `@page "/operation/ical-sync"`:
 
-La ruta la reservaba el menú desde el principio; se respeta la escrita en
-vez de cambiarla por la del documento de diseño.
+Desde el 15 de diciembre de 2026, el menú y los avisos usan la ruta de
+Operación. `/hospitality/ical-sync` se conserva como alias para enlaces anteriores.
+Ambas rutas mantienen la política `ViewIcal` de esta misma página.
 
 En `<PageTitle>Sincronización iCal · AuraStay</PageTitle>`:
 

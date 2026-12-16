@@ -151,7 +151,7 @@ public sealed class GuestCareAlertsTests
 
         Assert.Equal(page, GuestCareAlerts.Destination(GuestCareAlerts.MessageEvent, page, null));
         Assert.Equal(page, GuestCareAlerts.Destination(GuestCareAlerts.MessageEvent, page, Guid.Empty));
-        Assert.Equal("/hospitality/payments", GuestCareAlerts.Destination("payment.received", "/hospitality/payments", Guid.NewGuid()));
+        Assert.Equal("/operation/payments", GuestCareAlerts.Destination("payment.received", "/operation/payments", Guid.NewGuid()));
     }
 
     /// <summary>

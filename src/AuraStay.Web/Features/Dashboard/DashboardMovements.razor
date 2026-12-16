@@ -281,7 +281,7 @@
             () => { Navigation.NavigateTo($"/hospitality/bookings?buscar={Uri.EscapeDataString(stay.BookingCode)}"); return Task.CompletedTask; },
             Hint: "Abrir la reserva", AriaLabel: $"Ver la reserva {stay.BookingCode}"),
         stay.IsSettled ? null : new RowAction("Cobrar", "ti ti-cash", ActionTone.Positive,
-            () => { Navigation.NavigateTo("/hospitality/payments"); return Task.CompletedTask; },
+            () => { Navigation.NavigateTo("/operation/payments"); return Task.CompletedTask; },
             Hint: "Registrar el cobro en Pagos", AriaLabel: $"Cobrar el saldo de {stay.BookingCode}")
     ];
 }
