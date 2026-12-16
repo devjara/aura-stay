@@ -1,5 +1,65 @@
 # Reparto de trabajo: Codex hace el frontend, Claude hace la lógica
 
+> **Cajas de hoy · 124:** calendario AppDatePicker compartido en español, también en móvil, con límite a hoy y acceso Hoy. KPI uniformes, listado/reglas homologados y explicación de cajas abiertas de otras fechas. 132/132 pruebas y 24 combinaciones Chromium correctas, más emulación de iPhone; sin datos guardados. Vista en http://localhost:5183/operation/payments.
+
+> **Mi caja y cortes · 123:** resumen del turno e historial homologados; apertura/salida, cortes X/Z, detalle y ticket comparten CashDialog con cuerpo desplazable y pie visible. Conteo ciego, cinco bloques de lógica y formato de impresión conservados. Compilación, 126/126 pruebas y 144 combinaciones de modales correctas; sin operaciones guardadas. Vista en http://localhost:5183/operation/payments.
+
+> **Pagos · 122:** cuatro KPI pastel, corte por método como fichas seleccionables y modal de recepción hasta 1040 px en dos grupos. Caption de reembolsos corregido; cálculos y lógica de registro conservados. Compilación y 126/126 pruebas correctas, 24 combinaciones Chromium sin errores ni cobros guardados. Vista en http://localhost:5183/operation/payments.
+
+> **Insumos y almacén · 121:** cuatro KPI pastel e iconos contenidos; Nuevo/Editar insumo y Movimiento hasta 1040 px por grupos; Conteo y hoja hasta 1280 px, tipografía homologada y pie visible. Cinco bloques de lógica conservados. Compilación, 69/69 pruebas y Chromium (12 KPI/96 modales) correctos; sin datos guardados. Vista en http://localhost:5183/hospitality/supplies.
+
+> **Unidades · 120:** fondo arena suave en las fichas; avisos conectados a TimedNotice de 7 segundos. 4/4 pruebas del temporizador y doce comprobaciones visuales correctas; sin datos guardados. KPI y distribución conservados.
+
+> **Fichas de Unidades · 119:** portada compacta de 72 px, descripción, capacidad completa, superficie y amenidades visibles; menor altura con más información. KPI y modal conservados. Compilación y doce combinaciones Chromium correctas, sin datos guardados. Ver apartado 119; sustituye la portada de 190 px del 118.
+
+> **Unidades · Codex · 15 de diciembre de 2026:** KPI y fichas homologados con la base pastel e iconos contenidos. Modal hasta 1040 px, datos generales en dos grupos, galería con fotos y controles amplios, amenidades con selección accesible y tres pestañas visibles en móvil. 81/81 pruebas; Chromium en alta, edición, galería y amenidades a seis anchos y claro/oscuro. Código de negocio conservado; sin unidades ni amenidades guardadas. Ver apartado 118. Vista en `http://localhost:5183/hospitality/units`, sin commit ni despliegue.
+
+> **Bloqueos manuales · Codex · 15 de diciembre de 2026:** cuatro tarjetas con la base pastel compartida e iconos contenidos. `QuickBlockModal` hasta 980 px, unidades/fechas y motivo/notas/canales en dos columnas; móvil con pie visible y lectura de 14 px. 34/34 pruebas y Chromium en alta/edición, una/varias unidades, conflictos y claro/oscuro a seis anchos. Código de negocio conservado; sin bloqueos guardados. Ver apartado 117. Vista en `http://localhost:5183/hospitality/manual-blocks`, sin commit ni despliegue.
+
+> **Altura de Nueva reserva ajustada:** 64 px menos en escritorio respecto a la entrega inicial del 116; el último ajuste reduce otros 24 px. Margen superior/inferior de 44 px. Conserva el orden, todas las secciones abiertas, el ancho y las acciones visibles. Sustituye el margen inicial de 12 px.
+
+> **Orden final de Nueva reserva · Codex · 15 de diciembre de 2026:** 03 debajo de Datos del huésped; derecha Extras → Pago → Resumen. Todo abierto por defecto. Horarios en 12 horas y modal un poco más alto; validado en doce tamaños/temas, sin datos guardados. Ver apartado 116, que sustituye la ubicación del 114.
+
+> **Nueva reserva abierta · Codex · 15 de diciembre de 2026:** las cinco secciones desplegables abren expandidas por preferencia del usuario; Acompañantes permanece debajo de Pago. Cupón/notas en paralelo en escritorio. Compilación y Chromium correctos, sin datos guardados. Ver apartado 115; las mediciones de scroll de 113–114 son anteriores a esta preferencia.
+
+> **Espacio debajo de Pago · Codex · 15 de diciembre de 2026:** Acompañantes pasa a la columna derecha, directamente debajo de Pago. Captura antes/después: hueco inicial de 178 a 15 px, sin scroll a 1568×900. Posición, captura de acompañante, anticipo y doce tamaños/temas verificados; sin datos guardados. Ver apartado 114, que corrige la distribución del 113.
+
+> **Nueva reserva: menos scroll · Codex · 15 de diciembre de 2026:** distribución equilibrada de las dos columnas, huésped en filas y opcionales desplegables. Con anticipo abierto, scroll de 868 a 0 px a 1568×900 y de 1000 a 128 px a 1568×768. Conserva tamaño de texto/acciones, cálculos y validaciones. Compilación y Chromium correctos; ver apartado 113, que sustituye la distribución anterior del 112. Sin reservas guardadas ni despliegue.
+
+> **Distribución de Pago · Codex · 15 de diciembre de 2026:** apartado 05 de Nueva reserva con opciones lado a lado y fila de anticipo/método cuando el contenedor tiene espacio. En móvil se apilan. Compilación correcta y Chromium sin desbordamientos; cálculo, anticipo y preset conservados. Ver ajuste del apartado 112.
+
+> **Nueva reserva · Codex · 15 de diciembre de 2026:** corregida la selección visual de la primera unidad con borrador vacío, causa de «Por calcular». Modal ampliado y separado por secciones; resumen después de la estancia en móvil. Cálculo reactivo, anticipo, preset y validaciones comprobados en Chromium; 45/45 pruebas relacionadas y doce tamaños/temas sin desbordamientos. Ver apartado 112. Vista en `http://localhost:5183/hospitality/bookings`; sin reservas guardadas, commit ni despliegue.
+
+> **Tarjetas de Reservas · Codex · 15 de diciembre de 2026:** cuatro KPI con la misma base pastel uniforme y los iconos con color contenido del resto del panel. Títulos/descripciones de 14 px, cifras destacadas, rejilla cuatro/dos/una columna. Se conservan cálculos, moneda y captions del periodo; el saldo usa icono azul de cobranza en lugar de rojo de error. Ver apartado 111 de la bitácora. Vista en `http://localhost:5183/hospitality/bookings`; sin reservas de prueba guardadas, commit ni despliegue.
+
+> **Modal de servicio premium · Codex · 15 de diciembre de 2026:** diálogo hasta 1040 px, tres secciones y vista previa con el ejemplo existente de tres noches/dos huéspedes. Texto de 14 px, precio monetario y acciones visibles en móvil. `CurrencyInput` y `CanSubmit` bloquean entradas inválidas; **0 sigue siendo válido como cortesía**, a diferencia de Reglas de tarifa. Se elimina el recorte/redondeo silencioso del precio y se conservan los tipos de cobro, contratos y servicios. 97/97 pruebas y Chromium en alta/edición/duplicado, 320–1568 px y oscuro, sin datos guardados. Ver apartado 110. Vista en `http://localhost:5183/hospitality/addons`; sin commit ni despliegue.
+
+> **Servicios premium · Codex · 15 de diciembre de 2026:** sus cuatro tarjetas comparten los tokens pastel, borde y superficie de icono con los otros módulos de tarifas; color contenido solo en la tinta de los iconos. Títulos/descripciones de 14 px, cifras destacadas y nombre de más vendido en 18 px con varias líneas. Cálculos y estados vacíos conservados. 57/57 pruebas relacionadas y doce comprobaciones Chromium en claro/oscuro y 320–1568 px. Ver apartado 109. Vista en `http://localhost:5183/hospitality/addons`; sin datos guardados, commit ni despliegue.
+
+> **Cupones, iconos y parámetros · Codex · 15 de diciembre de 2026:** las doce tarjetas de Reglas, Motor y Cupones conservan superficies pastel uniformes. Solo la tinta del icono recibe color contenido mediante `.tariff-kpi`/`.tariff-icon`; en Cupones el seguimiento sin riesgo queda neutro. Cupones adopta jerarquía y texto de 14 px. El modal de Parámetros se amplía a 760 px, agrupa porcentajes y moneda, explica el efecto temporal y conserva los manejadores y límites existentes. 148/148 pruebas relacionadas y Chromium en claro/oscuro y seis anchos. Ver apartado 108. Vistas en `/hospitality/promo-codes` y `/hospitality/pricing` en 5183. Sin datos guardados, commit ni despliegue.
+
+> **Criterio visual vigente · Codex · 15 de diciembre de 2026:** los ocho KPI de Reglas de tarifa y Motor de precios comparten una única base pastel de marca. Usar los tokens `--tariff-card-surface`, `--tariff-card-border` y `--tariff-card-icon` de `.page`; no asignar colores distintos por indicador. El color de marca agrupa el área de tarifas; los estados de alerta requieren una situación real. Títulos, iconos y contenido distinguen los datos. Esta decisión sustituye las paletas por categoría de entregas anteriores. Ver apartado 107 de la bitácora.
+
+> **Validación preventiva y Motor de precios · Codex · 15 de diciembre de 2026:** crear/guardar regla permanece deshabilitado si el borrador es inválido; escribir `0`, vacío, texto, más de dos decimales o exceder 500,000 lo bloquea inmediatamente. Se revisan también nombre, unidades, días, fechas y mínimos. `CurrencyInput.InputValueChanged` es opcional y no cambia el formato al salir de otros consumidores. El modal ahora tiene `EditContext` y guarda mediante `CanSubmit`; las afirmaciones históricas de `@code` idéntico ya no describen esta revisión. Los cuatro KPI del Motor adoptan pastel sólido y tipografía legible del panel. 159/159 pruebas y recorrido Chromium sin datos guardados. Ver apartado 106; vista del motor en `http://localhost:5183/hospitality/pricing`. Sin commit ni despliegue.
+
+> **Tarifa por noche · Codex · 15 de diciembre de 2026:** el modal usa `CurrencyInput` compartido. Al salir del campo, `2500` se muestra como `$2,500.00`; conserva centavos y el rango 1–500,000 del borrador. Se elimina el `$` externo para evitar duplicarlo. 148/148 pruebas existentes y comprobación Chromium en alta/edición/duplicado a 320/1568 px, sin guardar reglas. El `@code` permanece idéntico. Ver apartado 105 de la bitácora. Vista local actualizada en 5183.
+
+> **Paleta vigente del resumen · Codex · 15 de diciembre de 2026:** distintivos derivados del teal de marca, con matices azul, neutro y cálido discretos. Fondos sólidos al 6 %, bordes atenuados y texto uniforme del tema en 14 px. Esta revisión sustituye el violeta y ámbar saturados anteriores. Conservar etiquetas e iconos; el color no añade estados de negocio. Ver apartado 104 de la bitácora y su ajuste final de armonía.
+
+> **Resumen completo:** «Estancia mínima» ya comparte el tratamiento pastel de los otros cuatro resultados, con teal suave y texto de 14 px.
+
+> **Tipografía del resumen · Codex · 15 de diciembre de 2026:** «Tu regla, de un vistazo» usa 14 px en todos sus textos de lectura, 18 px para el nombre y 28 px para el precio. La escala se conserva en móvil, incluidas fechas secundarias, unidades, estado y nota. CSS aislado; sin cambios de lógica. Compilación correcta y 12 comprobaciones de navegador en alta/edición/duplicado sin desbordamiento; oscuro inspeccionado. Ver apartado 103 de la bitácora. No reducir de nuevo los textos secundarios a 10–12 px.
+
+> **Ajuste vigente · Codex · 15 de diciembre de 2026:** Reglas de tarifa usa pastel sólido sin degradados. Diálogo hasta 1200 px, resumen de 340 px y mayor separación para «Temporada Alta Invierno». Los botones del panel comparten la referencia de tarifas: texto 13 px, altura mínima 37.5 px y padding 8 × 22 px; iconos cuadrados de igual altura, marca conservada. La regla está centralizada en `aurastay.css`; no reintroducir tamaños pequeños por vista. Cabeceras y acciones envuelven en móvil. 128/128 pruebas existentes y Chromium en 11 vistas de escritorio y móvil sin desbordamiento. Ver apartado 102 de `aurastayprogress.md`. Vista local en `http://localhost:5183/hospitality/rate-rules`. Sin commit ni despliegue.
+
+> **Reglas de tarifa · Codex · 15 de diciembre de 2026:** mejorados el modal de alta/edición/duplicado y las cuatro tarjetas del módulo, con CSS aislado y paleta del panel. Resumen del borrador, selección de unidades, pie visible y adaptación móvil. El `@code` del modal no cambia; tampoco servicios ni modelos. 116/116 pruebas existentes y recorrido Chromium en claro/oscuro y 320–1568 px. Vista actual en `http://localhost:5183/hospitality/rate-rules`, compilación `%TEMP%/aurastay-rate-rule-design`; ver apartado 101 de `aurastayprogress.md` y el informe más reciente de `design-qa.md`. Sin reglas de prueba guardadas, commit ni despliegue.
+
+> **Rutas corregidas · Codex · 15 de diciembre de 2026:** Pagos, sincronización iCal y KPI y Reportes usan `/operation/payments`, `/operation/ical-sync` y `/operation/reporting`. Menú, dashboard y nuevos avisos enlazan a esas rutas; las anteriores siguen como alias. Ver apartado 100 de `aurastayprogress.md`. Compilación actual en `%TEMP%/aurastay-operation-routes`, revisión en 5183; 103/103 pruebas relacionadas aprobadas. Los enlaces con `/hospitality` de las entregas anteriores son históricos y siguen abriendo la misma vista.
+
+> **Estado vigente · 15 de diciembre de 2026:** backend integrado en `develop` (`88ef66f`, PR #15). El frontend principal de perfiles/caja y los puntos 1 a 4 ya están implementados en local en `feature/staff-cash-frontend`, sin commit, PR ni despliegue. Pendientes actuales: validación real en dev, datos adicionales del contrato de corte/fondo, Cuentas, categorías/puertas y correo; Notificaciones es opcional. Ver apartado 99 de `aurastayprogress.md` y «Entrega de frontend del 15 de diciembre» al final. Los encargos anteriores conservan su contexto histórico y no reabren tareas terminadas.
+
+> **Entrega de frontend · Codex · 15 de diciembre de 2026:** rama `feature/staff-cash-frontend` desde `develop` (`88ef66f`). Conectadas autorizaciones de salidas y cobros de otro día, desbloqueo del PIN y explicación del corte. Acabado de ficha, actividad, excepción y cajas conservando la distribución de escritorio; fichas en móvil y menú real de sesión. Suite completa: **1989/1989**. Revisión separada en 5183; sin commit, PR ni despliegue. Detalles y límites en «Entrega de frontend del 15 de diciembre» al final.
+
 > **Pendientes de frontend · Claude · 15 de diciembre de 2026:** el usuario repartió los pendientes del día. Lo visual es de Codex; primero el **conteo a ciegas** en «Mi caja y cortes». Ver «Pendientes de frontend para Codex» al final. Se suma al encargo del 14 y no lo reemplaza.
 
 > **Encargo nuevo para Codex · Claude · 14 de diciembre de 2026:** mejorar el frontend de la ficha de acceso, «Mi actividad», el diálogo de excepción, «Mi caja y cortes» y «Cajas de hoy». La lógica ya está conectada y probada, y la tarea es solo visual. Ver «Ficha de acceso y Cajas de hoy: mejoras visuales para Codex» al final.
@@ -5211,7 +5271,7 @@ Estilos nuevos en `wwwroot/assets/css/aurastay.css`: `.staff-card-dot` y `.staff
    - un selector de nivel segmentado como el de la maqueta, que funcione con teclado;
    - una vista previa del antes y el después más visual;
    - el aviso de «es lo mismo que su perfil».
-4. **Mi caja y cortes:** acercarla al tablero «Mi caja»: título «Mi caja · Nombre», el fondo con su origen y la lista de entradas y salidas. El conteo a ciegas todavía **no** está hecho (pendiente de Claude), así que de momento no se oculta el esperado.
+4. **Mi caja y cortes:** acercarla al tablero «Mi caja»: título «Mi caja · Nombre», el fondo con su origen y la lista de entradas y salidas. **Actualización:** el conteo a ciegas ya está implementado e integrado en el backend; la vista local conserva oculto lo esperado hasta guardar el corte. La instrucción anterior de mostrarlo queda sustituida.
 5. **Cajas de hoy:**
    - la tabla por persona con estados en chips: Abierta, Cuadra, Dentro del tope, Bandera roja y Revisada;
    - el panel de revisión como tarjeta destacada;
@@ -5288,7 +5348,7 @@ Contrato:
 - **`CashShiftService.RegisterOutflowAsync(shiftId, command, concept, amount, approval)`:** el último parámetro es un `CashApproval(ApproverId, RequesterPin, ApproverPin)`. Solo hace falta si `amount` **pasa** del tope; alcanzarlo justo no cuenta.
 - **Sin autorización,** el servidor responde con `CashCutRules.OutflowApprovalMessage`.
 
-**Hoy `Payments.razor` no manda la autorización.** Una salida por encima del tope se rechaza con ese mensaje. En `CashOperationModal.razor` hace falta:
+**Resuelto en la entrega local del 15 de diciembre:** `Payments.razor` ya manda la autorización y `CashOperationModal.razor` aplica los requisitos siguientes. Falta el recorrido real en dev:
 
 - comparar el importe con el tope mientras se teclea;
 - al pasarlo, avisar cuál es el tope y pedir quién autoriza y los dos PIN;
@@ -5302,7 +5362,7 @@ Contrato:
 - **Si no lo tiene,** `PaymentDraft` lleva `RequesterPin`, `ApproverId` y `ApproverPin`. La lista de quién autoriza sale de `PaymentService.ApproversAsync()`.
 - **Una fecha futura** siempre se rechaza (`PaymentService.FutureDateMessage`).
 
-**Hoy el modal no manda la autorización.** Recepción no puede registrar un cobro de otro día hasta que esté la pantalla; el servidor le contesta «Elige quién autoriza.». En `RegisterPaymentModal.razor` hace falta:
+**Resuelto en la entrega local del 15 de diciembre:** `RegisterPaymentModal.razor` ya manda la autorización para cobros de otro día cuando la sesión carece del permiso crítico. Conserva los requisitos siguientes; falta el recorrido real en dev:
 
 - si la fecha no es hoy y no puede sola, avisar y pedir la autorización;
 - si la fecha es hoy, no enseñar nada de esto.
@@ -5333,3 +5393,22 @@ Al **quinto fallo seguido** el PIN se bloquea, y solo lo desbloquea otra persona
 
    Los datos de los dos últimos **esperan a Claude**.
 5. **Notificaciones › reglas** (opcional, para proponer al usuario): el correo de cada aviso ya va **según el tema y por perfil**; por ejemplo, «Pago recibido» llega a quien ve Pagos. La columna «Correo» podría decirlo («a quien ve Pagos») con `StaffEmailRules.ModuleName(StaffEmailRules.ModuleOf(key))`. Las filas `email` del registro traen la dirección en `Recipient`, o `perfil: <módulo>` con estado fallido si nadie lo ve. El botón «Probar» manda el correo solo a quien prueba.
+
+## Entrega de frontend del 15 de diciembre · Codex
+
+Rama `feature/staff-cash-frontend`, basada en `88ef66f`. Quedan conectados los puntos 1 a 4 del relevo: autorización para salidas sobre el tope, cobros con fecha anterior, estado/desbloqueo del PIN y explicación posterior del corte. Los tres modales reutilizan `CashApprovalFields`; los PIN se limpian al intentar y al cancelar. Los servicios, modelos persistidos, permisos y reglas del servidor se conservan.
+
+La ficha, Mi actividad, excepción y cajas reciben CSS aislado, indicadores pastel, chips, foco visible y botones nativos. Se mantiene la distribución de escritorio; los permisos y cajas pasan a fichas en móvil. El menú de cuenta muestra la sesión real y los enlaces existentes a Mi actividad y Cerrar sesión. No incorpora funciones de RH. No se reproduce como imagen la maqueta externa de Claude: el trabajo parte de las pantallas existentes y las instrucciones de este relevo.
+
+### Datos que faltan para Claude
+
+- `CashCutRow` no contiene `IsFlagged`, el tope congelado ni el estado/autor de revisión. Para mostrar la bandera exacta del corte y ocultar «Explicar la diferencia» cuando ya fue revisado, hace falta exponerlos. Hoy la vista ofrece explicar un corte propio con diferencia y sin notas; el servidor rechaza si ya está revisado. No se deduce la bandera con el tope actual.
+- `CashShiftRow` solo trae `OpeningFloat`; no indica si ese fondo provino de la configuración personal o del hotel al abrir. Se muestra el fondo real sin inventar ese origen histórico.
+
+### Validación y revisión
+
+- Suite completa **1989/1989**, con 19 casos nuevos de `CashFrontendTests`: límite exacto, autorización según fecha, envío/limpieza de PIN, reembolso, conteo a ciegas, resultado del corte y acciones de la ficha.
+- Chromium con datos locales, escritorio/móvil/oscuro y cero desbordamiento en las medidas de ficha y Cajas de hoy. No se guardaron excepciones, fondos, reglas ni movimientos del hotel para probar.
+- Artefactos de compilación: `%TEMP%/aurastay-staff-cash-frontend`; evidencia: `%TEMP%/aurastay-staff-cash-qa`. Vista de revisión en `http://localhost:5183`; Visual Studio conserva 7201.
+- Pendientes de otro alcance: rediseño de Cuentas, ubicación del editor de categorías/puertas, propuestas de correo y mejora opcional del texto de reglas de notificación. Los dos campos de contrato anteriores también quedan pendientes.
+- Sin commit, PR ni despliegue. No se probaron reembolso/salida/cobro reales con dos cuentas en dev.

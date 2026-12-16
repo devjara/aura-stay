@@ -1,3 +1,291 @@
+# Cajas de hoy: diseño y calendario compartido · 15 de diciembre de 2026
+
+Cajas de hoy integra AppDatePicker, el selector compartido usado en disponibilidad y propinas. Sustituye input type=date, muestra el calendario en español y mantiene disableMobile=true: también con agente de iPhone abre el calendario de AuraStay. Max conserva el límite hasta hoy y el campo de año permanece de solo lectura. Botón Hoy para volver a la fecha actual; fecha consultada y tope visibles en una franja contextual. Las fechas futuras se atenúan solo en este panel mediante un selector global limitado a body:has(.cash-boxes-today). No se modificó el componente compartido.
+
+Cuatro KPI con superficie pastel uniforme e iconos con color contenido, títulos/pies de 14 px y cifras de 1.85 rem. Rejilla de cuatro/dos/una columna. El estado sin banderas usa icono neutro. Las cajas abiertas incluyen fecha y hora de apertura en el caption. Tabla por persona con encabezado, cantidad de cajas, estado vacío y fichas apiladas en móvil; reglas con ayudas para cada importe y campos alineados. La nota del listado explica que el servicio incluye todas las cajas abiertas aunque se iniciaran en otra fecha, conservando el importe esperado oculto hasta cerrar. No se alteraron consultas, datos ni cálculos.
+
+ChangeDayAsync recibe DateOnly desde AppDatePicker, ignora el mismo día, futuras y solicitudes durante una consulta/operación pendiente. La carga temporal deshabilita el calendario, Hoy y los formularios y muestra Consultando cajas. Conserva la retirada de la revisión al cambiar de fecha. Reglas y revisión deshabilitan sus fieldsets y la selección de revisión mientras están ocupadas. El selector compartido sincroniza el día visible con Day después de cada render; el valor no depende de analizar una fecha con formato local. No se guardan reglas ni revisiones por cambiar de día.
+
+Compilación sin errores ni advertencias. 132/132 pruebas: 126 de Pagos sin SqlTests y seis AppDatePickerTests sobre límites, fecha inválida y estado deshabilitado. Chromium: 24 combinaciones de hoy/fecha anterior a 320/390/768/1024/1280/1568 px y claro/oscuro, sin desbordamientos ni errores de página. Se conserva el resumen 1/0/$0.00/0, los importes/reglas y la fila de caja abierta del 03/12/2026, cuyo esperado sigue como al cerrar. Selección del día 3 desde el calendario y regreso mediante Hoy comprobados; no quedan inputs type=date. Calendario con locale español, año de solo lectura, max 15/12/2026 y futuras deshabilitadas/atenuadas. Emulación móvil de iPhone con touch y viewport 390×844 confirma isMobile=false en Flatpickr, ausencia de input flatpickr-mobile y popup dentro del ancho. Capturas de escritorio/móvil inspeccionadas. No se guardaron reglas, revisiones ni operaciones de caja. Los estados de revisión y listado vacío no tenían registros representativos en esta sesión de navegador. Evidencia: %TEMP%/aurastay-staff-cash-qa/cash-boxes-before.json, cash-boxes-results.json y cash-boxes-*.png; script %TEMP%/aurastay-boxes-design-qa.cjs. Vista http://localhost:5183/operation/payments, pestaña Cajas de hoy; sin commit, PR ni despliegue.
+
+final result: passed
+
+# Mi caja y cortes: panel y modales · 15 de diciembre de 2026
+
+Mi caja y cortes presenta el fondo de apertura, las salidas y el resumen del turno como fichas con iconos contenidos, lectura de 14 px y cifras de 26 px. Superficies arena/pastel uniformes, encabezados e historial con bordes y espacios homologados. La caja cerrada conserva la acción de apertura y el historial vacío explica dónde aparecerán los cortes. Se corrige el singular de registro. El modo ciego mantiene ocultos cobros, reembolsos y efectivo esperado en la caja activa.
+
+CashDialog envuelve HardwareDialog para compartir exclusivamente entre apertura/salida, corte X/Z, detalle y ticket una superficie pastel, encabezado de 18 px, cuerpo desplazable, pie visible y dimensiones adaptables. Operación y ticket hasta 760 px; arqueo y detalle hasta 1160 px. El contenido de apertura/salida se separa en explicación y datos, con importe destacado y autorización existente. Arqueo con resumen de contado/conteo ciego, billetes y monedas de 14 px, iconos uniformes, subtotales destacados y responsables/fondo-entrega en dos grupos. En móvil las pestañas quedan completas, sin desplazamiento horizontal; las tablas conservan su desplazamiento cuando lo necesitan. Ver detalle destaca contado/esperado/diferencia y mantiene las cuatro pestañas de responsables, efectivo, bancos y salidas. Explicar diferencias abre expandido cuando está permitido; pestañas deshabilitadas mientras guarda. Ticket conserva el contenido, ambos anchos y CSS de impresión: los nuevos estilos se limitan a pantalla. Los cinco bloques @code de los componentes existentes se verificaron sin cambios; no se modificaron servicios ni reglas de autorización, corte o identidad.
+
+Compilación final con 0 errores y 0 advertencias; 126/126 pruebas de Pagos excluyendo SqlTests, incluidas apertura, salida, autorización con dos PIN y ocultación de importes en caja ciega. Chromium: doce combinaciones de panel y 144 de modales, a 320/390/768/1024/1280/1568 px y claro/oscuro. Sin desbordamientos del cuerpo, pestañas fuera del contenedor ni errores de página; acciones visibles. Se verifica salida superior al tope bloqueada en el estado actual sin otra persona con PIN, dos billetes de $1,000 que suman $2,000, Intro para pasar a la siguiente denominación, captura de banco/POS, fondo de $500 y retiro previsto de $1,500, conservación al cambiar pestañas, receptor opcional en X y requerido en Z, cuatro pestañas de detalle, apertura del ticket desde detalle y anchos reales de impresión de 58/80 mm mediante emulación. No se pulsó la confirmación de X/Z ni se abrieron cajas, registraron salidas o guardaron explicaciones. Se comprobó que el texto y las cifras del panel quedan iguales al cancelar. La apertura se cubrió por pruebas de renderizado; no se abrió una caja real para probarla en navegador. No se ejecutaron pruebas SQL ni la suite completa. Evidencia: %TEMP%/aurastay-staff-cash-qa/cash-design-results.json y cash-*.png; script %TEMP%/aurastay-cash-design-qa.cjs. Vista http://localhost:5183/operation/payments, pestaña Mi caja y cortes; sin commit, PR ni despliegue.
+
+final result: passed
+
+# Pagos: tarjetas, corte y modal de recepción · 15 de diciembre de 2026
+
+Pagos y cortes homologa sus cuatro KPI con la superficie pastel compartida, iconos con tinta contenida, títulos/pies de 14 px y cifras destacadas sin truncar el reparto pasarela/recepción. Se mantiene el color de seguimiento únicamente en los iconos y estados reales. Se corrige el caption del cuarto KPI: si hay reembolsos y no hay fallidos/pendientes, describe los reembolsos en lugar de decir que no existen. No cambian sus importes ni cálculos.
+
+Corte por método de pago usa cinco tarjetas seleccionables con fondo arena tenue, icono, importe neto de 24 px y cantidad de movimientos. Borde, indicador y texto Filtrado comunican la selección; se puede quitar con clic o teclado. Conserva aria-pressed, las cinco opciones, sus totales independientes del filtro de método y el callback original. Las fichas son botones nativos sin la clase de acción compacta btn para dejar espacio a su contenido. Rejilla de cinco/tres/dos/una columna. Registrar pago en recepción llega hasta 1040 px, con Reserva y saldo a la izquierda y Datos del pago a la derecha; total/pagado y saldo destacado, textos de 14 px, pie visible y botones de 37.5 px en los anchos comprobados. Liquidar saldo evita repetir el importe en su etiqueta y lo conserva en el título. Se corrigen dos nombres de icono que no existen en la fuente instalada. Reserva deshabilitada mientras se guarda. Los bloques @code de RegisterPaymentModal y PaymentMethodStrip se comprobaron intactos; selección, importe numérico, normalización, fechas, dos PIN y contrato no cambian. No se modificaron los otros paneles de caja en esta entrega.
+
+Compilación final sin errores ni advertencias. 126/126 pruebas de AuraStay.Tests.Payments, excluyendo SqlTests; incluyen dos casos nuevos de PaymentKpiRenderingTests para distinguir reembolsos de un periodo sin reembolsos, y las pruebas existentes de autorización por fecha. Chromium en doce combinaciones de tarjetas/corte y doce de modal: 320/390/768/1024/1280/1568 px y claro/oscuro. Sin desbordamientos ni errores de página; footer visible, iconos existentes y botones homologados. Se comprueban filtro de efectivo y retirada con teclado, conservación de totales del corte, validación de reserva vacía, total/pagado/saldo, Liquidar saldo, límite de importe al saldo, transferencia/anticipo/referencia, cambio de reserva y reinicio del borrador al reabrir. KPI originales conservados: $74,593; $1,034,060; 8% Pasarela · 92% Recepción; $390. Cortes originales: $3,389; $2,684; $22,039; $10,835; $35,646. Capturas de escritorio y móvil inspeccionadas. No se registraron pagos ni se ejecutaron pruebas SQL o la suite completa. Evidencia: %TEMP%/aurastay-staff-cash-qa/payments-design-before.json, payments-design-results.json, payments-cards-*.png y register-payment-*.png; script %TEMP%/aurastay-payments-design-qa.cjs. Vista http://localhost:5183/operation/payments, sin commit, PR ni despliegue.
+
+final result: passed
+
+# Insumos y almacén: tarjetas y modales · 15 de diciembre de 2026
+
+Insumos y almacén adopta cuatro KPI con la superficie pastel compartida, iconos con tinta contenida, cifras de 1.85 rem y títulos/pies de 14 px. Los pies arrancan alineados y la rejilla pasa de cuatro a dos y una columna. Se conserva cada cálculo y caption. El resumen de compras también usa la base pastel; las barras de gasto comparten un tono de marca y las categorías del catálogo se presentan de manera uniforme. Los estados reales de stock y variación siguen comunicándose con su color.
+
+Nuevo/Editar insumo se organiza en Ficha, Almacén/existencias y Costo/proveedor. Registrar movimiento pasa de 500 a un máximo de 1040 px y separa Insumo/cantidad/resultado de Referencia/costos/notas; selector de tipo con selección pastel. Conteo y hoja de impresión llegan hasta 1280 px, filtros y resúmenes con lectura de 14 px y resumen de una columna en móvil. Pie visible, cuerpo desplazable y tabla de conteo sin un segundo scroll vertical interno. En móvil la tabla conserva desplazamiento horizontal; la acción larga de confirmar puede crecer para leerse completa. Hoja con tabla desplazable solo en pantalla y diseño de impresión conservado. Los modales quedan dentro de supply-page para limitar los estilos mediante Supplies.razor.css y ::deep, sin alterar HardwareDialog ni otras vistas. Alta/edición y movimiento reciben Busy, deshabilitan su fieldset y cancelación mientras se guardan. Los cinco bloques @code de la página y sus cuatro modales se verificaron sin cambios.
+
+Compilación final: 0 errores y 0 advertencias. 69/69 pruebas de SupplyTests, SupplyRulesTests, SupplyPurchaseTests y SupplyCountTests; filtro FullyQualifiedName~AuraStay.Tests.Hospitality.Supply&FullyQualifiedName!~SqlTests. No se ejecutaron pruebas SQL ni la suite completa. Chromium: doce combinaciones de KPI y 96 de modales a 320/390/768/1024/1280/1568 px, claro/oscuro; sin desbordamientos del cuerpo ni errores de página, con acciones dentro de pantalla. Se verifican edición del primer insumo, unidad de medida bloqueada por historial, fracciones, total de compra $20.00, cortesía a cero y readonly, bloqueo de salida negativa, ajuste a cero con motivo, modo ciego sin saldos y sin Igualar al sistema, pestaña de historial y hoja con doce filas. Emulación de impresión conserva la tabla visible sin overflow horizontal de pantalla. KPI sin cambios: $13,816.00, $832.00, 5 y 3. Capturas de escritorio y móvil inspeccionadas. No se guardaron insumos, compras, movimientos ni conteos. Evidencia: %TEMP%/aurastay-staff-cash-qa/supplies-results.json, supplies-*.png y supply-*.png; script %TEMP%/aurastay-supplies-qa.cjs. Vista http://localhost:5183/hospitality/supplies; sin commit, PR ni despliegue.
+
+final result: passed
+
+# Unidades: fondo y avisos · 15 de diciembre de 2026
+
+Las fichas de la vista Tarjetas de Unidades usan un fondo arena muy suave: mezcla de #bfa777 al 10 % con --custom-white, adaptable a claro/oscuro. Conserva distribución, tamaños e iconos; los cuatro KPI no cambian. Units conecta todos sus avisos Banner al TimedNotice compartido de 7 segundos. Un aviso nuevo reinicia el plazo, el cierre manual sigue funcionando y Dispose cancela el temporizador al salir. No cambian las operaciones de persistencia.
+
+Verificación: compilación de Web y pruebas correcta; 4/4 TimedNoticeTests (caducidad, reinicio, cierre manual y descarte al salir). Chromium en doce combinaciones de ancho/tema, sin desbordamientos ni errores de página, con capturas claras/oscuras inspeccionadas. No se guardaron unidades para provocar avisos en SQL: la temporización se comprobó mediante las pruebas del componente compartido y la conexión de la página se revisó en código. El catálogo cambió externamente a siete amenidades en la primera ficha; el verificador ahora compara el contador restante con el total actual. Evidencia: %TEMP%/aurastay-staff-cash-qa/unit-cards-rich-results.json y unit-cards-rich-*.png. Vista local en http://localhost:5183/hospitality/units; sin commit ni despliegue.
+
+final result: passed
+
+# Fichas de Unidades: vista Tarjetas · 15 de diciembre de 2026
+
+La vista Tarjetas de Unidades sustituye la portada de 190 px por una miniatura de 72 × 72 px junto a categoría, nombre e identificador. Las fichas muestran descripción (hasta dos líneas), estado, fotos, capacidad total y desglose de adultos/menores, superficie y tres amenidades con contador de las restantes. Conservan la tarifa monetaria, los estados, los iconos del catálogo y las acciones Editar/Galería. Fondo pastel uniforme, nombres de 18 px, lectura de 14 px y botones de 37.5 px. No se modificaron los cuatro KPI ni el modal en este ajuste. Sin cambios en servicios, datos o contratos; el bloque @code de UnitCards permanece igual.
+
+Compilación: 0 errores y 0 advertencias. Chromium: doce combinaciones de 320/390/768/1024/1280/1568 px en claro/oscuro, sin desbordamientos; ocho fichas y KPI originales conservados. Capacidad, amenidades y moneda comprobadas; Editar abre la unidad correcta y Galería conserva sus tres fotos. Altura de las fichas de escritorio: 500 px a 1568 × 1004, frente a unos 520 px anteriores, con más información visible. Capturas de escritorio y móvil inspeccionadas. Sin errores de página ni unidades guardadas. Las 81/81 pruebas del apartado 118 son la verificación anterior; no se repitieron por este cambio de presentación. Evidencia: %TEMP%/aurastay-staff-cash-qa/unit-cards-rich-results.json y unit-cards-rich-*.png; comando node %TEMP%/aurastay-staff-cash-qa.cjs unit-cards-rich. Vista local en http://localhost:5183/hospitality/units; sin commit ni despliegue.
+
+final result: passed
+
+# Unidades: tarjetas y modal · 15 de diciembre de 2026
+
+El usuario pidió mejorar Unidades en Inventario. Los cuatro KPI adoptan el fondo pastel sólido compartido, borde e iconos con tinta contenida. Lectura de 14 px, cifras destacadas y rejilla de cuatro/dos/una columna; los pies comienzan a la misma altura. El KPI sin unidades fuera de servicio conserva icono neutro. Se reemplaza el icono inexistente `ti-users-group` por `ti-users`. La vista Tarjetas también se renueva: portada de 190 px, estado, categoría, nombre de 18 px sin truncar, identificador, capacidad/área, precio de 26 px, fotos/amenidades y acciones homologadas. Rejilla de tres/dos/una columna, sin bajar la opacidad de toda una ficha por estado. Portada de respaldo, precio, contadores, estados y callbacks conservados.
+
+`UnitModal` hasta 1040 px, con cuerpo desplazable y pie visible. Datos generales se divide en Ficha de la unidad y Tarifa/capacidad, conservando todos los campos y sus manejadores. Galería con fotos de 180 px, portada, orden, eliminación y descripción alternativa; controles que se acomodan en móvil. Amenidades como opciones pastel con `aria-pressed` explícito, foco de teclado y estado seleccionado. Crear una amenidad sigue siendo una acción que se guarda al momento, y su aviso permanece visible. Las tres pestañas quedan completas en móvil; no hace falta desplazarlas horizontalmente. Campos y ayudas de 14 px, títulos de 15/18 px y acciones de 37.5 px. Cuerpo inerte, pestañas y cierre deshabilitados al guardar o crear una amenidad. No se cambiaron los bloques `@code` de `UnitModal` y `UnitCards`: comprobados contra copias previas. Contratos, servicios, normalizaciones de números e identificador y reglas de publicación permanecen iguales.
+
+Compilación con 0 errores y 0 advertencias; **81/81 pruebas** de Unidades aprobadas. Chromium conserva los KPI anteriores: 8/8, 0, 29 huéspedes y $3,144. Doce combinaciones claro/oscuro a 320/390/768/1024/1280/1568 px para tarjetas; 36 combinaciones para las tres pestañas. Comprueba tipografía, fondos uniformes sin degradados, iconos existentes, falta de desbordamiento, botones dentro de pantalla y pestañas completamente visibles. Verifica identificador automático/manual, precio y ocupación, estado de mantenimiento, alta de fotos en borrador, cambio de portada, orden, eliminación con respaldo de portada, texto alternativo, amenidades por clic/teclado y conservación al cambiar pestañas. Edición e inicio directo en Galería desde una ficha comprobados. Capturas de escritorio y móvil oscuro inspeccionadas. Sin errores de página; no se guardaron unidades ni se crearon amenidades. No se repitió la suite completa ni pruebas SQL.
+
+Evidencia: `%TEMP%/aurastay-staff-cash-qa/units-before.json`, `units-results.json`, `units-cards-*.png` y `unit-modal-*.png`. Comando `node %TEMP%/aurastay-staff-cash-qa.cjs units-final`. Vista en `http://localhost:5183/hospitality/units`; artefactos `%TEMP%/aurastay-rate-rule-design`. Sin commit, PR ni despliegue.
+
+final result: passed
+
+# Bloqueos manuales: tarjetas y modal · 15 de diciembre de 2026
+
+El usuario pidió homologar las tarjetas y «Nuevo bloqueo». Las cuatro tarjetas de Bloqueos manuales adoptan los mismos tokens pastel sólidos, borde, superficie de icono y jerarquía de Reservas/Servicios premium. Títulos y captions de 14 px, cifras destacadas y rejilla de cuatro/dos/una columna. Solo la tinta del icono tiene color contenido: seguimiento cálido, planificación azul e inventario de marca; bloqueo no se presenta como error rojo. Se conservan cifras, captions y mes.
+
+`QuickBlockModal`, compartido por Bloqueos manuales y Disponibilidad, pasa de 500 a un máximo de 980 px. Distribuye unidades/periodo a la izquierda y motivo/notas más canales a la derecha; en móvil se apila con pie visible. Seis motivos como opciones de selección con foco de teclado y estado visual claro, alcance de una/varias unidades, lista de unidades con altura limitada, notas opcionales y texto de 14 px. Botones con altura compartida de 37.5 px. El texto de iCal aclara que los canales reflejan el bloqueo cuando sincronizan. Cabecera y Cancelar deshabilitados y cuerpo inerte al guardar. La edición mantiene unidad fija y oculta el alcance. No se cambió el bloque `@code`: se verificó igualdad exacta con la copia anterior; contratos, reglas, consultas y envío permanecen iguales.
+
+Compilación con 0 errores y 0 advertencias; **34/34 pruebas** de modelos, filtros, reglas y calendario de bloqueos aprobadas, incluidas disponibilidad fallida y conflicto de noches. Chromium compara KPI antes/después (0, 1, 13, 0); verifica fondo uniforme sin degradados, iconos, letra de 14 px y cuatro/dos/una columnas. Modal probado con seis motivos, notas, exportación activada/desactivada, alcance múltiple, ninguna unidad, recuperación, fechas ocupadas, rango incompleto/completo y edición. Doce combinaciones claro/oscuro a 320/390/768/1024/1280/1568 px para tarjetas y doce para modal: sin desbordamientos, acciones dentro de pantalla y sin errores de página. Capturas de escritorio claro y móvil oscuro inspeccionadas. No se guardaron, liberaron ni modificaron bloqueos; no se ejecutó la suite SQL ni la suite completa.
+
+Evidencia: `%TEMP%/aurastay-staff-cash-qa/blocks-before.json`, `blocks-results.json`, `blocks-cards-*.png`, `block-modal-*.png`, `block-edit.png`. Comando `node %TEMP%/aurastay-staff-cash-qa.cjs blocks-final`. Vista en `http://localhost:5183/hospitality/manual-blocks`; artefactos `%TEMP%/aurastay-rate-rule-design`. Sin commit, PR ni despliegue.
+
+final result: passed
+
+# Nueva reserva: orden final y altura · 15 de diciembre de 2026
+
+Ajustes posteriores: altura de escritorio reducida 64 px respecto a la entrega inicial (el último paso reduce otros 24 px), margen de 44 px arriba/abajo y mínimo de Bootstrap anulado con `min-height: 0`. A 900 px de viewport el diálogo va de y=44 a y=856. Conserva el orden y las cinco secciones abiertas; móvil mantiene 8 px de margen. Este ajuste sustituye la altura de la descripción inicial de abajo.
+
+Por solicitud del usuario, Acompañantes (03) vuelve debajo de Datos del huésped en la columna izquierda. La derecha queda Extras → Pago → Resumen de la reserva, con el resumen al final. En tablet/móvil se respeta Estancia → Huésped → Acompañantes → Extras → Pago → Resumen. Las cinco secciones desplegables siguen abiertas por defecto. El encabezado «Horarios de la estancia» muestra Entrada/Salida con etiquetas y formato de 12 horas: 3:00 p. m. y 12:00 p. m.; refleja también horarios pactados. El modal conserva ancho y aumenta su altura útil, con margen de 12 px arriba/abajo en escritorio y 8 px en móvil; cuerpo desplazable y pie visible.
+
+Compilación con 0 errores y 0 advertencias. Chromium comprueba cinco secciones abiertas, orden de ambas columnas y secuencia móvil, formato inicial y cambio a 4:30 p. m., recálculo con extras, anticipo y acompañante. Doce combinaciones claro/oscuro a 320/390/768/1024/1280/1568 px sin desbordamientos ni errores de página; modal/pie dentro de pantalla. Capturas superior e inferior de escritorio inspeccionadas. Sin reservas guardadas ni repetición de pruebas de negocio para este ajuste visual. Evidencia: `%TEMP%/aurastay-staff-cash-qa/booking-order-results.json` y `booking-order-{top,bottom}-*.png`; comando `node %TEMP%/aurastay-staff-cash-qa.cjs booking-order`. Vista local en 5183; sin commit ni despliegue.
+
+final result: passed
+
+# Nueva reserva: secciones abiertas · 15 de diciembre de 2026
+
+A petición del usuario, Horarios, Cupón, Notas, Extras y Acompañantes abren desplegados al iniciar Nueva reserva. Conservan la posibilidad de cerrarlos manualmente sin perder el borrador. Acompañantes sigue debajo de Pago en escritorio, respetando la distribución aprobada. Cupón y notas comparten fila en escritorio aun abiertos; se apilan en móvil. Se conserva la tipografía, los controles y el cálculo. Esta preferencia sustituye los opcionales inicialmente cerrados del apartado 113; las mediciones anteriores de cero scroll no representan el formulario con todo abierto.
+
+Compilación con 0 errores y 0 advertencias. Chromium verifica los cinco desplegables abiertos, campos visibles, recálculo de extras, conservación de notas tras cerrar/abrir y activar anticipo, reapertura del modal con secciones abiertas y Acompañantes debajo de Pago. Doce tamaños/temas a 320/390/768/1024/1280/1568 px sin desbordamiento ni errores de página; sin reservas guardadas. No se repitieron pruebas de negocio para este ajuste de presentación. Capturas `%TEMP%/aurastay-staff-cash-qa/booking-open-*.png`; comando `node %TEMP%/aurastay-staff-cash-qa.cjs booking-open`. Vista en 5183; sin commit ni despliegue.
+
+final result: passed
+
+# Nueva reserva: espacio debajo de Pago · 15 de diciembre de 2026
+
+La captura con Pago pendiente confirmó el hueco señalado por el usuario: 178.25 px de diferencia entre los finales de las columnas al abrir y 118.25 px con unidad seleccionada. Se movió Acompañantes de la columna izquierda a la derecha, directamente debajo de Pago, conservando su contenido y estado desplegable. Las diferencias quedan en 15.31 y 44.69 px, respectivamente, sin scroll en ambos casos a 1568×900. El cambio ocupa el espacio señalado y acorta la columna izquierda; no se agregaron campos ni se alteraron cálculos. En móvil se conserva el orden visual anterior.
+
+Compilación con 0 errores y 0 advertencias. Chromium verifica la posición de Acompañantes debajo de Pago, captura sin unidad y con unidad, alta de un acompañante y conservación al activar anticipo. Doce combinaciones de claro/oscuro y 320/390/768/1024/1280/1568 px sin desbordamiento ni errores de página. Capturas inicial y de anticipo inspeccionadas; sin reservas guardadas. Al abrir secciones adicionales y el anticipo puede ser necesario desplazarse. No se repitieron pruebas de negocio para este cambio de ubicación.
+
+Evidencia: `%TEMP%/aurastay-staff-cash-qa/booking-gap-before.json`, `booking-gap-results.json`, `booking-gap-{before,after}-initial.png` y `booking-gap-final-*.png`. Comando: `node %TEMP%/aurastay-staff-cash-qa.cjs booking-gap`. Vista en `http://localhost:5183/hospitality/bookings`; sin commit ni despliegue.
+
+final result: passed
+
+# Nueva reserva: reducir scroll · 15 de diciembre de 2026
+
+El usuario aclaró que el problema era el exceso de scroll al crear una reserva. Se conservó el ancho máximo de 1280 px y se equilibraron las columnas: estancia/huésped/acompañantes a la izquierda; resumen/extras/pago a la derecha. Nombre/correo y teléfono/origen comparten filas. Horarios pactados, cupón, notas, acompañantes y extras usan desplegables nativos inicialmente cerrados. Los horarios de la casa siguen visibles en el encabezado; cupón y notas muestran su estado, los extras conservan el número seleccionado. Un cupón inválido muestra «Revisa el código» incluso cerrado. Texto de lectura de 14 px y tamaños de acciones conservados. No se agregó un asistente por pasos ni se alteró la lógica de cotización.
+
+Compilación con 0 errores y 0 advertencias. Chromium compara la misma reserva con unidad seleccionada y anticipo abierto: a 1568×1004, scroll de 764 a **0 px**; a 1568×900, de 868 a **0 px**; a 1568×768, de 1000 a **128 px** (87.2 % menos). Contenido del formulario de 1571 a 699 px. Medición con opcionales cerrados; desplegarlos o mostrar errores puede requerir desplazamiento. En móvil permanece el scroll necesario de una sola columna. Se comprueban extras y recálculo, acompañantes, horario pactado, cupón inválido y recuperación, aviso con cupón cerrado, notas mediante teclado y conservación del estado. Doce combinaciones claro/oscuro a 320/390/768/1024/1280/1568 px sin desbordamiento ni errores de página. Capturas de escritorio y móvil oscuro inspeccionadas; sin reservas guardadas. Cambio de presentación: no se repitió la suite de negocio; las 45/45 pruebas del apartado 112 son una verificación anterior.
+
+Evidencia: `%TEMP%/aurastay-staff-cash-qa/booking-scroll-before.json`, `booking-compact-results.json`, `booking-compact-*.png`; comando `node %TEMP%/aurastay-staff-cash-qa.cjs booking-compact`. Vista local en `http://localhost:5183/hospitality/bookings`. Sin commit, PR ni despliegue.
+
+final result: passed
+
+# Nueva reserva · 15 de diciembre de 2026
+
+Ajuste de Pago: dos columnas para las opciones y dos para anticipo/método desde 380 px de espacio interior; una columna debajo. Chromium comprueba ambas alineaciones a 320/390/768/1568 px y repite el flujo de cotización y doce tamaños/temas sin errores ni desbordamientos. Capturas `new-booking-payment-{width}.png` de escritorio y móvil inspeccionadas. Compilación con 0 errores y 0 advertencias; sin reservas guardadas. No se repitieron pruebas de negocio para este ajuste visual.
+
+Se corrigió el selector de unidad: al abrir sin preset, el navegador mostraba la primera opción aunque el borrador tenía `null`, dejando la cotización vacía. Ahora se inicializa con cadena vacía para mostrar «Selecciona una unidad» y la primera elección dispara el cálculo. Se conservan los presets de Disponibilidad y el motor de precios existente. El resumen indica qué falta y anuncia las actualizaciones; el botón también protege errores de lectura de tarifas.
+
+Modal hasta 1280 px, con secciones independientes de estancia, huésped, acompañantes, extras y pago. Unidad/ocupación separadas de los horarios; etiquetas visibles y lectura de 14 px, total de 20 px. En escritorio el resumen y pago quedan a la derecha; debajo de 1100 px el resumen aparece inmediatamente después de la estancia. Cuerpo desplazable y acciones visibles, superficies uniformes y sin degradados.
+
+Compilación con 0 errores y 0 advertencias; **45/45 pruebas** de cotización, cupones, pagos y horarios. Chromium verifica selección inicial vacía, primera unidad, rango incompleto/completo, tres noches con regla aplicable, cambio de unidad, extras, cupón inválido y recuperación, anticipo y apertura con preset. Doce combinaciones de claro/oscuro a 320/390/768/1024/1280/1568 px sin desbordamientos ni errores de página. Capturas de escritorio, móvil y final del formulario inspeccionadas. No se guardaron reservas.
+
+Evidencia: `%TEMP%/aurastay-staff-cash-qa/new-booking-*.png`. Vista local en 5183. Sin commit ni despliegue.
+
+final result: passed
+
+# Tarjetas de Reservas · 15 de diciembre de 2026
+
+Las cuatro tarjetas adoptan fondo pastel sólido compartido, borde suave e iconos con color contenido. Títulos/descripciones de 14 px, cifras destacadas, separación del pie y rejilla de cuatro/dos/una columna. El icono de saldo usa azul de cobranza; el importe pendiente no se presenta como error. Valores, moneda y captions del periodo se conservan.
+
+Compilación con 0 errores y 0 advertencias. Chromium compara los cuatro valores con la captura anterior y comprueba doce casos de claro/oscuro a 320/390/768/1024/1280/1568 px: fondos iguales, sin degradados, cuatro tintas de icono, texto de 14 px, sin desbordamiento ni errores de página. Se comprueban los captions al seleccionar «Este mes». Capturas de escritorio claro y móvil oscuro inspeccionadas. Cambio de presentación; no se repite la suite de negocio ni se guardan reservas.
+
+Evidencia: `%TEMP%/aurastay-staff-cash-qa/booking-cards-before.json`, `booking-cards-results.json` y `booking-cards-{light,dark}-{width}.png`. Vista en `http://localhost:5183/hospitality/bookings`. Sin commit ni despliegue.
+
+final result: passed
+
+# Modal de servicio premium · 15 de diciembre de 2026
+
+Diálogo ampliado a 1040 px, con información del servicio, precio/cobro y disponibilidad en bloques separados. Vista previa con nombre, descripción, estado, precio exacto y el ejemplo existente de tres noches y dos huéspedes. Base pastel uniforme, lectura de 14 px, nombre de 18 px y precio de 28 px. Cuerpo desplazable y pie visible; resumen debajo del formulario en móvil.
+
+Precio con `CurrencyInput`; 0 es cortesía válida. Crear/guardar se bloquea por nombre incompleto, errores de parseo, importe fuera de 0–1,000,000 o tipo inválido. No se recortan precios ni se redondean entradas inválidas. Se mantienen el aviso de nombre parecido, el duplicado sin ventas y los multiplicadores existentes.
+
+97/97 pruebas aprobadas, incluidas ocho nuevas del modal. Chromium recorre nombre/descripcion, precio con centavos, tres tipos de cobro y totales 2,500.50/7,501.50/5,001.00; activación, entradas inválidas y recuperación, cortesía, aviso de nombre parecido, edición y duplicado. Seis anchos 320/390/768/1024/1280/1568 px sin desbordamiento y nota final accesible por encima del pie. Inspeccionados escritorio, precio/resumen móvil y oscuro. Sin errores de página ni servicios guardados.
+
+Evidencia: `%TEMP%/aurastay-staff-cash-qa/addon-modal-results.json`, `addon-modal-*.png`, `addon-price-*.png`, `addon-preview-*.png` y `addon-edit.png`. Vista actual en `http://localhost:5183/hospitality/addons`. Sin commit ni despliegue.
+
+final result: passed
+
+# Tarjetas de Servicios premium · 15 de diciembre de 2026
+
+Los cuatro indicadores de Servicios premium adoptan los tokens pastel uniformes de Tarifas, Motor y Cupones; borde suave, iconos con tinta de color contenida, cifras destacadas y títulos/descripciones de 14 px. El nombre del servicio más vendido usa 18 px y varias líneas, sin truncado. Se conservan los cálculos y el estado sin ventas.
+
+57/57 pruebas de servicios premium y simulador aprobadas. Chromium comprueba doce casos de claro/oscuro y 320/390/768/1024/1280/1568 px: cuatro tarjetas, mismo fondo que Cupones, ausencia de degradados, color en iconos, escala de texto y resultados conservados; sin desbordamiento ni errores de página. Inspeccionadas capturas de escritorio claro y móvil oscuro. Sin cambios de precios ni servicios guardados.
+
+Evidencia: `%TEMP%/aurastay-staff-cash-qa/addons-cards-results.json` y `addons-{light,dark}-{width}.png`. Vista en `http://localhost:5183/hospitality/addons`. Sin commit ni despliegue.
+
+final result: passed
+
+# Iconos, Cupones y parámetros del motor · 15 de diciembre de 2026
+
+Las doce tarjetas de Reglas, Motor y Cupones comparten fondos, bordes y superficies de icono pastel. Solo la tinta del icono recibe acentos contenidos. Cupones adopta título/descripcion de 14 px, cifras destacadas y descripción separada; conserva los datos y el estado de riesgo real.
+
+Modal de Parámetros de hasta 760 px: cabecera con descripción, aviso de simulación temporal, impuesto/anticipo separados, porcentaje visible, saldo restante dinámico y moneda con explicación de que no convierte importes. Cuerpo desplazable y acciones visibles en móvil; nombres y ayudas vinculados a los campos.
+
+148/148 pruebas relacionadas aprobadas. Chromium verifica fondos uniformes y varios colores de icono en los tres módulos; Cupones y modal a 320/390/768/1024/1280/1568 px sin desbordamiento. Impuesto 10 %, anticipo 25 % y USD recalculan los KPI; impuesto 75 y anticipo 120 conservan el ajuste existente a 50 y 100. Restablecer recupera todos los parámetros iniciales y Listo cierra. Modal y Cupones inspeccionados en oscuro. Sin errores de página ni datos persistidos.
+
+Evidencia: `%TEMP%/aurastay-staff-cash-qa/coupons-settings-results.json`, `coupons-final-light.png`, `coupons-final-dark.png`, `coupons-final-dark-320.png`, `settings-{width}.png`, `settings-currency-{width}.png` y `settings-dark.png`. Las capturas finales de Cupones en escritorio usan el viewport normal; la captura de página completa alteraba temporalmente el encuadre del tema. Vistas actuales en puerto 5183. Sin commit ni despliegue.
+
+final result: passed
+
+# Paleta única de las tarjetas de tarifas · 15 de diciembre de 2026
+
+Las ocho tarjetas de Reglas de tarifa y Motor de precios usan una única base pastel de marca, sin colores distintos por indicador. Fondo al 6 %, borde e icono compartidos mediante tokens de `aurastay.css`; título, icono y contenido distinguen los datos. Los colores de estado quedan reservados para avisos con significado. Este criterio sustituye las paletas por indicador descritas en informes anteriores.
+
+Compilación con 0 errores y 0 advertencias. Chromium comprueba igualdad exacta de fondo, borde e icono entre tarjetas y entre módulos dentro de cada tema, sin degradados. Ocho capturas de claro/oscuro y 320/1568 px, sin desbordamiento ni errores de página. Inspeccionadas las capturas finales de escritorio de ambos módulos. No cambian cálculos ni validaciones y no se repiten pruebas de negocio por este ajuste de CSS.
+
+Evidencia: `%TEMP%/aurastay-staff-cash-qa/tariff-uniform-results.json` y `uniform-*.png`. Vistas actuales en puerto 5183. Sin datos guardados, commit ni despliegue.
+
+final result: passed
+
+# Validación preventiva y tarjetas del Motor · 15 de diciembre de 2026
+
+Crear/guardar regla queda deshabilitado cuando el formulario no cumple las reglas existentes. El importe provisional bloquea de inmediato al escribir `0`, vacío, texto, tres decimales o un valor superior a 500,000; conserva la edición sin máscara y formatea al salir. También se comprobaron nombre, selección de unidades, días y mínimo. El pie explica que se deben completar o corregir los campos; al corregir, se recupera la acción sin guardar datos.
+
+Los cuatro KPI del Motor de precios adoptan fondos pastel sólidos derivados del teal, bordes e iconos suaves, valores destacados y descripciones de 14 px separadas por una línea. Rejilla de cuatro/dos/una columna. Los controles de huéspedes usan botones de icono cuadrados para mantener el tamaño compartido dentro de su grupo.
+
+159/159 pruebas aprobadas, incluidas 11 nuevas sobre disponibilidad del botón. Chromium verifica los cinco importes inválidos durante la escritura y su recuperación, otros campos requeridos, cuatro tarjetas sin degradados y su texto de 14 px. Motor recorrido a 320/390/768/1024/1280/1568 px y oscuro sin desbordamiento ni errores de página. Cambio de unidad y número de adultos conserva los parámetros de los KPI; cálculos del simulador cubiertos por las pruebas existentes. Sin reglas ni movimientos guardados.
+
+Evidencia: `%TEMP%/aurastay-staff-cash-qa/rate-validation-pricing-results.json`, `rate-rules/zero-disabled.png`, `pricing-{width}.png` y `pricing-dark.png`. Vistas locales en puerto 5183. Sin commit ni despliegue.
+
+final result: passed
+
+# Formato monetario de tarifa por noche · 15 de diciembre de 2026
+
+Se sustituye la entrada numérica por `CurrencyInput`: al salir del campo, `2500` se presenta como `$2,500.00`, con separador de miles y dos decimales. Se conserva el importe decimal del borrador y se elimina el prefijo externo de moneda.
+
+148/148 pruebas existentes de moneda, reglas y simulador aprobadas. Chromium verifica alta, edición y duplicado: importe entero, centavos, edición repetida del mismo valor y texto ya formateado; límites 0 y 500001 rechazados, tres decimales conservados como entrada inválida y recuperación al corregir. Campo y resumen coinciden. Capturas a 320/1568 px sin desbordamiento ni símbolo duplicado; sin errores de página ni reglas guardadas.
+
+Evidencia: `%TEMP%/aurastay-staff-cash-qa/rate-rules/currency-results.json` y `currency-{new,edit,duplicate}-{width}.png`. Vista en `http://localhost:5183/hospitality/rate-rules`. Sin commit ni despliegue.
+
+final result: passed
+
+# Distintivos de resultados · 15 de diciembre de 2026
+
+**Complemento:** «Estancia mínima» ya usa el mismo distintivo pastel con teal suave, borde atenuado y texto de 14 px. Verificados los cinco resultados en 12 casos responsivos y uno oscuro, con contraste superior a 4.5:1, sin desbordamiento ni errores de página. Compilación correcta; evidencia actualizada en `summary-type-results.json` y `summary-note-*.png`.
+
+**Ajuste vigente tras revisión del usuario:** los acentos saturados descritos abajo se sustituyen por matices derivados del teal de marca. Fondos sólidos al 6 %, bordes atenuados y texto uniforme del tema; sin violeta ni ámbar vivos. Se conservan la escala 14/18/28 px, etiquetas e iconos. Compilación correcta y 12 recorridos responsivos más una comprobación oscura, sin desbordamiento ni errores de página. 52 mediciones de contraste de los resultados con sus fondos: mínimo 10.76:1 en los temas locales revisados. Capturas y `summary-type-results.json` actualizados; no se guardan datos.
+
+Vigencia, noches cubiertas, unidades y prioridad presentan sus valores sobre fondos pastel sólidos con borde azul, violeta, teal de marca y ámbar. Etiquetas neutras, iconos y tamaño de 14 px conservados. El resumen se desplaza junto al formulario para permitir leer su nota final completa; pie de acciones visible.
+
+Compilación sin errores ni advertencias. Repetidos 12 casos de navegador en alta/edición/duplicado y 320/390/1024/1568 px: cuatro colores distintos, sin degradados, escala tipográfica conservada y sin desbordamiento ni errores de página. Inspeccionadas capturas claras, oscuras y móviles. Evidencia actualizada en `%TEMP%/aurastay-staff-cash-qa/rate-rules/summary-type-results.json`, `summary-*.png` y `summary-note-*.png`. Sin guardar reglas de prueba ni repetir pruebas de negocio.
+
+final result: passed
+
+# Tipografía del resumen de tarifa · 15 de diciembre de 2026
+
+«Tu regla, de un vistazo» elimina los tamaños de 10–12 px y adopta tres niveles: 14 px para todos los textos de lectura, 18 px para el nombre y 28 px para el precio. Incluye estado, etiquetas, datos, fechas secundarias, unidades, ayuda vacía y nota explicativa. El encabezado pierde las mayúsculas espaciadas; se mantienen el pastel sólido y el espacio entre grupos.
+
+Compilación sin errores ni advertencias. Chromium comprueba la escala calculada en 12 casos: alta, edición y duplicado a 320/390/1024/1568 px. Ningún desbordamiento de tarjeta o documento; la nota completa se puede desplazar por encima del pie de acciones. Edición real de «Temporada Alta Invierno» inspeccionada en escritorio, móvil y oscuro. Sin errores de página ni datos guardados. Cambio exclusivo de CSS; no se repite la suite de negocio.
+
+Evidencia: `%TEMP%/aurastay-staff-cash-qa/rate-rules/summary-type-results.json`, `summary-{edit,new,duplicate}-{width}.png` y `summary-edit-dark.png`. Vista en `http://localhost:5183/hospitality/rate-rules`.
+
+final result: passed
+
+# Ajuste de pastel, espacio y botones · 15 de diciembre de 2026
+
+**Resultado vigente:** fondos pastel sólidos en Reglas de tarifa, sin degradados. Modal de hasta 1200 px y resumen de 340 px, con mayor separación entre nombre, precio y condiciones. Se inspeccionó la edición real de «Temporada Alta Invierno». Los botones del panel comparten texto de 13 px, padding 8 × 22 px y altura mínima de 37.5 px; iconos y flechas divididas son cuadrados de la misma altura. Se conserva la marca y los controles específicos.
+
+**Verificación:** 128/128 pruebas existentes y compilación final sin errores ni advertencias. Chromium comprueba tamaño calculado en 11 vistas: tarifas, pagos, iCal, reportes, reservas, unidades, perfiles, restaurante, servicios y dos vistas CMS. Las 22 comprobaciones de esas pantallas a 320/390 px terminan sin desbordamiento del documento ni acciones fuera de pantalla. Se corrigieron las cabeceras que necesitaban envolver sus acciones y el ancho mínimo de una cifra KPI de Pagos. El modal y la página de tarifas se recorrieron a seis anchos de 320 a 1568 px, también en oscuro; pie visible y sin errores de página. No se guardan datos de prueba.
+
+**Evidencia actual:** `%TEMP%/aurastay-staff-cash-qa/buttons-results.json`, `buttons-mobile-results.json`, `buttons-*.png` y `rate-rules/rates-edit-spacious.png`; el recorrido de tarifa conserva `rate-rules/rates-after-results.json` y sus capturas actualizadas. Vista en `http://localhost:5183/hospitality/rate-rules`. Apartado 102 de la bitácora. Sin commit ni despliegue.
+
+final result: passed
+
+# Reglas de tarifa · modal y tarjetas · 15 de diciembre de 2026
+
+**Fuente y alcance:** pantalla real de `/hospitality/rate-rules`, capturada antes de editar. Petición del usuario: mejorar Nueva regla y las tarjetas, manteniendo el estilo. Se conserva la tabla, el calendario, la paleta, la tipografía y los botones nativos. No hay imágenes nuevas ni datos inventados en la aplicación.
+
+**Resultado:** cuatro indicadores con superficies pastel y jerarquía propia; próxima temporada con unidad/fecha y cobertura con medidor real. Modal con tres secciones, unidades seleccionables y resumen del borrador. Cuerpo desplazable y acciones visibles; en móvil, resumen debajo y botones de cabecera adaptados. Precio del resumen con centavos, fechas inclusivas y prioridades 1–10.
+
+**Revisión y correcciones:** se inspeccionaron capturas antes/después de la página y el modal con los mismos datos locales y viewport 1568 × 1004. El primer resumen usaba el formato sin decimales y redondeaba $1,700.50; se sustituyó por `Money.FormatExact`. El tema anulaba el contorno de los botones: el foco local ahora conserva 3 px. Se corrigió el encaje de las acciones de la cabecera a 320 px y se recapturó. Las capturas oscuras finales se toman después de terminar la transición de color, para no evaluar colores intermedios.
+
+**Recorrido Chromium:** nombre, selección individual/todas/ninguna, días por botón y atajos, tarifa con centavos y paso correcto, mínimo de noches, diez prioridades, activación, calendario del 18 al 20 de diciembre y aviso real de traslape. Edición conserva unidad bloqueada; duplicado exige seleccionar otra vez. Un envío sin unidades comprueba el mensaje de validación y no guarda. Los botones de guardar válidos no se pulsaron.
+
+**Tamaños y temas:** 1568/1280/1024/768/390/320 px, sin desbordamiento del modal ni del documento. A 320 px el modal queda entre x=8 y x=312, con pie dentro de los 844 px de alto. Se inspeccionaron escritorio, precio y resumen en móvil y oscuro. La tabla existente conserva su desplazamiento horizontal dentro del contenedor.
+
+**Validación y límites:** 116/116 pruebas existentes de reglas de tarifa y simulación de precios aprobadas; compilación final sin errores ni advertencias. Comprobado que el `@code` del modal es idéntico al original. Sin cambios de servicios/modelos ni nuevas reglas guardadas en SQL. Recorrido final sin errores de página; no se repitió la suite SQL completa. `git diff --check` limpio.
+
+**Evidencia:** `%TEMP%/aurastay-staff-cash-qa/rate-rules/`: `rates-before-page.png`, `rates-before-modal.png`, `rates-after-page.png`, `rates-after-modal.png`, `rates-page-*`, `rates-modal-*`, `rates-price-*`, `rates-preview-*`, `rates-calendar.png`, `rates-overlap.png`, `rates-edit.png`, `rates-duplicate.png`, `rates-validation.png` y `rates-after-results.json`. Vista actual en `http://localhost:5183/hospitality/rate-rules`, artefactos `%TEMP%/aurastay-rate-rule-design`. Sin commit, PR ni despliegue.
+
+final result: passed
+
+# Rutas de Operación · verificación del 15 de diciembre de 2026
+
+Menú, dashboard y nuevos avisos ahora enlazan Pagos, sincronización iCal y KPI y Reportes a `/operation/payments`, `/operation/ical-sync` y `/operation/reporting`. Se conservan los alias anteriores y las políticas de acceso. No se modifica la distribución visual.
+
+Compilación correcta y 103/103 pruebas relacionadas aprobadas. Chromium autenticado recorrió los tres accesos del menú, comprobó sus URL y encabezados y abrió los tres alias anteriores, sin errores de página ni escrituras de prueba. Evidencia en `%TEMP%/aurastay-staff-cash-qa/operation-routes-results.json` y `operation-*.png`. Compilación y revisión actualizadas en `%TEMP%/aurastay-operation-routes`, puerto 5183. No se repitió la suite SQL completa.
+
+final result: passed
+
+# Perfiles y controles de caja · revisión del 15 de diciembre de 2026
+
+**Fuente:** pantallas existentes y encargo de Claude en `frontendhandoff.md`. Se conserva la distribución de escritorio y el criterio «no somos RH». No se afirma una reproducción exacta de la maqueta externa de claude.ai, que no se abrió.
+
+**Implementación:** ficha de acceso, Mi actividad, excepción, Mi caja y cortes, Cajas de hoy y menú de cuenta. CSS aislado, superficies pastel del tema, iconos Tabler existentes y botones nativos. Autorización compartida para reembolso, salida sobre el límite y cobro de otro día; estado/desbloqueo del PIN y explicación posterior del corte.
+
+**Comparación visual:** se abrieron juntas `before-staff.png` y `final-staff.png`, con la misma ficha real de Recepción y viewport 1568 × 1004. Se revisaron cabecera, indicadores, niveles de permiso, actividad vacía y caja. El acabado conserva nombres, importes y orden de los bloques. También se inspeccionaron oscuro y móvil. En la primera captura faltaba el glifo de caja porque `ti-safe` no existe en el catálogo instalado; se sustituyó por `ti-lock-dollar` y se recapturó.
+
+**Corrección móvil:** el grupo de fecha y tope de Cajas de hoy generaba 41 px de desbordamiento a 320 px. Ahora salta de línea; las filas se presentan como fichas y mantienen persona, horas reales, fondo, esperado, contado, diferencia y estado. Las mediciones finales de ficha a 1568/768/390/320 y cajas a 768/390/320 dan cero desbordamiento del documento.
+
+**Interacción:** Chromium autenticado revisa navegación, Mi actividad sin edición, menú con nombre/correo y dos enlaces reales, excepción con radios nativos y cambio por teclado, aviso de nivel idéntico al perfil y diálogo a 320 px. En la salida real se escribe $500 y $500.01: la autorización solo aparece al superarlo. La base local no tiene otra persona con PIN disponible para autorizar; se muestra el aviso y se desactiva el envío. No se registra la operación.
+
+**Validación:** compilación correcta; suite completa **1989/1989**, incluyendo 19 pruebas nuevas del frontend. Después del último ajuste de limpieza al cancelar, los 19 casos específicos vuelven a pasar. Los callbacks en memoria comprueban los dos PIN, su limpieza tras fallo, la fecha del cobro, el reembolso, el resultado del corte y los permisos de la ficha. La suite SQL usa sus propias bases temporales. `git diff --check` limpio y sin comentarios prohibidos ni `title` nativo nuevos.
+
+**Límites:** no se guardaron excepciones, fondos, reglas ni movimientos de prueba en la base del hotel. No se desbloqueó un PIN real ni se probó un reembolso con dos personas en dev. No se declara una revisión visual de estados con datos que no existen en la base actual. Para mostrar la bandera/revisión de un corte y el origen histórico del fondo faltan campos del contrato, anotados para Claude. Cuentas, categorías/puertas y propuestas de correo quedan fuera de esta entrega.
+
+**Evidencia:** `%TEMP%/aurastay-staff-cash-qa/`: `before-*`, `final-staff*`, `final-activity.png`, `final-exception*`, `final-cash.png`, `final-boxes*`, `final-menu.png`, `final-outflow.png` y `final-results.json`. Vista de revisión en `http://localhost:5183`, con artefactos en `%TEMP%/aurastay-staff-cash-frontend`; 7201 se conserva para Visual Studio. Sin commit, PR ni despliegue.
+
+final result: passed
+
 # Reservas · revisión del rediseño de cuartos · 11 de diciembre de 2026
 
 **Referencia visual:** primera propuesta elegida por el usuario, `C:/Users/devjara16/.codex/generated_images/01a26621-a13b-7301-9876-567bce14fd35/exec-b1c0e2d8-6987-4ff7-a6df-f91fc8ad3432.png`.
