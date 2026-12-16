@@ -309,7 +309,7 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
     private TableCheckStore Checks => new(new Factory(database), TimeProvider.System, NullLogger<TableCheckStore>.Instance);
 
     private TipPayoutStore Tips => new(new Factory(database),
-        new CashShiftStore(database.CreateContext(), TimeProvider.System, NullLogger<CashShiftStore>.Instance),
+        new CashShiftStore(new Factory(database), TimeProvider.System, NullLogger<CashShiftStore>.Instance),
         TimeProvider.System, NullLogger<TipPayoutStore>.Instance);
 
     private async Task<Guid> ServedTableAsync(Guid dish, int seats, Guid? booking = null)

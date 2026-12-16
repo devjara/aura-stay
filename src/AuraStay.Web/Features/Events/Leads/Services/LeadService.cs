@@ -16,13 +16,13 @@ public sealed class LeadService
     /// <summary>Lo que SQL Server devuelve al chocar contra un índice único.</summary>
     private const int UniqueIndexViolation = 2601;
 
-    private readonly AppDbContext _db;
+    private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
     private readonly ILogger<LeadService> _log;
 
-    public LeadService(AppDbContext db, ITenantContext tenant, ILogger<LeadService> log)
+    public LeadService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, ILogger<LeadService> log)
     {
-        _db = db;
+        _dbFactory = dbFactory;
         _tenant = tenant;
         _log = log;
     }
@@ -32,10 +32,12 @@ public sealed class LeadService
     /// <summary>
     /// Toda la bandeja, de la fecha más próxima a la más lejana.
     /// </summary>
-    public async Task<IReadOnlyList<InquiryRow>> AllAsync(CancellationToken ct = default) =>
-        await (
-            from i in _db.PrivateEventInquiries.AsNoTracking()
-            join u in _db.Users.AsNoTracking() on i.AssignedToUserId equals u.Id into assigned
+    public async Task<IReadOnlyList<InquiryRow>> AllAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await (
+            from i in db.PrivateEventInquiries.AsNoTracking()
+            join u in db.Users.AsNoTracking() on i.AssignedToUserId equals u.Id into assigned
             from u in assigned.DefaultIfEmpty()
             orderby i.DesiredDate, i.Title
             select new InquiryRow(
@@ -54,17 +56,21 @@ public sealed class LeadService
                 u == null ? null : u.FullName,
                 i.CreatedAtUtc))
             .ToListAsync(ct);
+    }
 
     /// <summary>
     /// Quién puede llevar una solicitud.
     /// </summary>
-    public async Task<IReadOnlyList<Coordinator>> CoordinatorsAsync(CancellationToken ct = default) =>
-        await _db.Users.AsNoTracking()
+    public async Task<IReadOnlyList<Coordinator>> CoordinatorsAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.Users.AsNoTracking()
             .Where(u => u.IsActive)
             .Where(u => _tenant.IsSuperAdmin || u.PropertyId == _tenant.PropertyId)
             .OrderBy(u => u.FullName)
             .Select(u => new Coordinator(u.Id, u.FullName))
             .ToListAsync(ct);
+    }
 
     /// <summary>
     /// La boda confirmada que ya ocupa esa fecha, si la hay.
@@ -72,20 +78,24 @@ public sealed class LeadService
     public async Task<WeddingClash?> WeddingClashAsync(
         DateOnly date,
         Guid? excludeId = null,
-        CancellationToken ct = default) =>
-        await _db.PrivateEventInquiries.AsNoTracking()
+        CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.PrivateEventInquiries.AsNoTracking()
             .Where(i => i.BlocksWeddingDate
                 && i.Status == InquiryStatus.Confirmed
                 && i.DesiredDate == date
                 && (excludeId == null || i.Id != excludeId))
             .Select(i => new WeddingClash(i.Id, i.Title, i.DesiredDate))
             .FirstOrDefaultAsync(ct);
+    }
 
     /// <summary>
     /// Guarda la solicitud. Devuelve el error, o <c>null</c> si fue bien.
     /// </summary>
     public async Task<string?> SaveAsync(InquiryDraft draft, CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(draft) is { } invalid)
             return invalid;
 
@@ -100,7 +110,7 @@ public sealed class LeadService
 
         if (draft.Id is { } id)
         {
-            var entity = await _db.PrivateEventInquiries.FirstOrDefaultAsync(i => i.Id == id, ct);
+            var entity = await db.PrivateEventInquiries.FirstOrDefaultAsync(i => i.Id == id, ct);
 
             if (entity is null)
                 return "Esa solicitud ya no existe.";
@@ -119,10 +129,10 @@ public sealed class LeadService
         }
         else
         {
-            _db.PrivateEventInquiries.Add(new E.PrivateEventInquiry
+            db.PrivateEventInquiries.Add(new E.PrivateEventInquiry
             {
                 Id = Guid.NewGuid(),
-                PropertyId = await PropertyIdAsync(ct),
+                PropertyId = await PropertyIdAsync(db, ct),
                 Title = title,
                 EventType = draft.EventType,
                 DesiredDate = draft.DesiredDate,
@@ -138,7 +148,7 @@ public sealed class LeadService
             });
         }
 
-        return await CommitAsync(draft.DesiredDate, ct);
+        return await CommitAsync(db, draft.DesiredDate, ct);
     }
 
     /// <summary>
@@ -149,7 +159,8 @@ public sealed class LeadService
         InquiryStatus status,
         CancellationToken ct = default)
     {
-        var entity = await _db.PrivateEventInquiries.FirstOrDefaultAsync(i => i.Id == id, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var entity = await db.PrivateEventInquiries.FirstOrDefaultAsync(i => i.Id == id, ct);
 
         if (entity is null)
             return "Esa solicitud ya no existe.";
@@ -162,7 +173,7 @@ public sealed class LeadService
 
         entity.Status = status;
 
-        return await CommitAsync(entity.DesiredDate, ct);
+        return await CommitAsync(db, entity.DesiredDate, ct);
     }
 
     public async Task<string?> AssignAsync(
@@ -170,14 +181,15 @@ public sealed class LeadService
         Guid? coordinatorId,
         CancellationToken ct = default)
     {
-        var entity = await _db.PrivateEventInquiries.FirstOrDefaultAsync(i => i.Id == id, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var entity = await db.PrivateEventInquiries.FirstOrDefaultAsync(i => i.Id == id, ct);
 
         if (entity is null)
             return "Esa solicitud ya no existe.";
 
         entity.AssignedToUserId = coordinatorId;
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         return null;
     }
@@ -187,7 +199,8 @@ public sealed class LeadService
     /// </summary>
     public async Task<GuestRoster> GuestsAsync(Guid inquiryId, CancellationToken ct = default)
     {
-        var inquiry = await _db.PrivateEventInquiries
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var inquiry = await db.PrivateEventInquiries
             .AsNoTracking()
             .Where(i => i.Id == inquiryId)
             .Select(i => new { i.EstimatedGuests })
@@ -196,7 +209,7 @@ public sealed class LeadService
         if (inquiry is null)
             return GuestRoster.Empty;
 
-        var rows = await _db.InquiryGuests
+        var rows = await db.InquiryGuests
             .AsNoTracking()
             .Where(g => g.InquiryId == inquiryId)
             .OrderBy(g => g.SortOrder)
@@ -216,20 +229,21 @@ public sealed class LeadService
         string? notes,
         CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(name, notes) is { } problem)
             return problem;
 
-        var exists = await _db.PrivateEventInquiries.AnyAsync(i => i.Id == inquiryId, ct);
+        var exists = await db.PrivateEventInquiries.AnyAsync(i => i.Id == inquiryId, ct);
 
         if (!exists)
             return "Esa solicitud ya no existe.";
 
-        var nextOrder = await _db.InquiryGuests
+        var nextOrder = await db.InquiryGuests
             .Where(g => g.InquiryId == inquiryId)
             .Select(g => (int?)g.SortOrder)
             .MaxAsync(ct) ?? 0;
 
-        _db.InquiryGuests.Add(new E.InquiryGuest
+        db.InquiryGuests.Add(new E.InquiryGuest
         {
             Id = Guid.NewGuid(),
             InquiryId = inquiryId,
@@ -239,7 +253,7 @@ public sealed class LeadService
             SortOrder = nextOrder + 1
         });
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         _log.LogInformation(
             "Invitado añadido a la solicitud {Solicitud}: {Clase}.", inquiryId, kind);
@@ -255,10 +269,11 @@ public sealed class LeadService
         string? notes,
         CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(name, notes) is { } problem)
             return problem;
 
-        var row = await _db.InquiryGuests.FirstOrDefaultAsync(g => g.Id == guestId, ct);
+        var row = await db.InquiryGuests.FirstOrDefaultAsync(g => g.Id == guestId, ct);
 
         if (row is null)
             return "Ese invitado ya no está en la lista.";
@@ -267,7 +282,7 @@ public sealed class LeadService
         row.Kind = kind;
         row.Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         return null;
     }
@@ -277,13 +292,14 @@ public sealed class LeadService
     /// </summary>
     public async Task<string?> RemoveGuestAsync(Guid guestId, CancellationToken ct = default)
     {
-        var row = await _db.InquiryGuests.FirstOrDefaultAsync(g => g.Id == guestId, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var row = await db.InquiryGuests.FirstOrDefaultAsync(g => g.Id == guestId, ct);
 
         if (row is null)
             return "Ese invitado ya no está en la lista.";
 
-        _db.InquiryGuests.Remove(row);
-        await _db.SaveChangesAsync(ct);
+        db.InquiryGuests.Remove(row);
+        await db.SaveChangesAsync(ct);
 
         return null;
     }
@@ -314,11 +330,11 @@ public sealed class LeadService
     /// <summary>
     /// Guarda y traduce el choque contra el índice único.
     /// </summary>
-    private async Task<string?> CommitAsync(DateOnly date, CancellationToken ct)
+    private async Task<string?> CommitAsync(AppDbContext db, DateOnly date, CancellationToken ct)
     {
         try
         {
-            await _db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(ct);
 
             return null;
         }
@@ -416,12 +432,12 @@ public sealed class LeadService
     /// <summary>
     /// La propiedad en la que se escribe.
     /// </summary>
-    private async Task<Guid> PropertyIdAsync(CancellationToken ct)
+    private async Task<Guid> PropertyIdAsync(AppDbContext db, CancellationToken ct)
     {
         if (_tenant.PropertyId is { } mine)
             return mine;
 
-        return await _db.Properties.AsNoTracking()
+        return await db.Properties.AsNoTracking()
             .OrderBy(p => p.Name)
             .Select(p => p.Id)
             .FirstAsync(ct);

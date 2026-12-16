@@ -164,14 +164,14 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
 
             await using (var db = database.CreateContext())
             {
-                var approved = await Store(db).RegisterOutflowAsync(Property, shift.Id, Guid.NewGuid(), "Retiro a gerencia",
+                var approved = await Store().RegisterOutflowAsync(Property, shift.Id, Guid.NewGuid(), "Retiro a gerencia",
                     300m, Reception, SeedIds.Management);
                 Assert.Equal(SeedIds.Management, (await db.CashOutflows.SingleAsync(o => o.Id == approved.Id)).ApprovedByUserId);
             }
 
             await using (var db = database.CreateContext())
             {
-                var tips = await Store(db).RegisterOutflowAsync(Property, shift.Id, Guid.NewGuid(), "Reparto de propinas",
+                var tips = await Store().RegisterOutflowAsync(Property, shift.Id, Guid.NewGuid(), "Reparto de propinas",
                     200m, Reception, computedByServer: true);
                 Assert.Null((await db.CashOutflows.SingleAsync(o => o.Id == tips.Id)).ApprovedByUserId);
             }
@@ -416,7 +416,7 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
         Assert.Equal(300m, (await ActiveAsync()).CashReceipts);
 
         await using var db = database.CreateContext();
-        var theirs = (await Store(db).GetSnapshotAsync(Property, SeedIds.Management)).Active!;
+        var theirs = (await Store().GetSnapshotAsync(Property, SeedIds.Management)).Active!;
         Assert.Equal(0m, theirs.CashReceipts);
     }
 
@@ -444,7 +444,7 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
             Assert.True(row.IsFlagged);
             Assert.Equal(50m, row.DiscrepancyLimit);
 
-            var day = await Store(db).DayAsync(Property, DateOnly.FromDateTime(DateTime.Now));
+            var day = await Store().DayAsync(Property, DateOnly.FromDateTime(DateTime.Now));
             var box = Assert.Single(day.Boxes, b => b.ShiftId == shift.Id);
             Assert.Equal(-120m, box.Difference);
             Assert.True(box.IsFlagged);
@@ -483,7 +483,7 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
         var shift = await OpenAsync(500m);
 
         await using var db = database.CreateContext();
-        var box = Assert.Single((await Store(db).DayAsync(Property, DateOnly.FromDateTime(DateTime.Now))).Boxes,
+        var box = Assert.Single((await Store().DayAsync(Property, DateOnly.FromDateTime(DateTime.Now))).Boxes,
             b => b.ShiftId == shift.Id);
 
         Assert.True(box.IsOpen);
@@ -532,19 +532,19 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
         await using (var db = database.CreateContext())
         {
             var other = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                Store(db).ExplainAsync(Property, cut.Id, "No fui yo", Management));
+                Store().ExplainAsync(Property, cut.Id, "No fui yo", Management));
             Assert.Contains("Solo quien tiene la caja", other.Message);
         }
 
         await using (var db = database.CreateContext())
-            await Store(db).ExplainAsync(Property, cut.Id, "  Di mal un cambio.  ", Reception);
+            await Store().ExplainAsync(Property, cut.Id, "  Di mal un cambio.  ", Reception);
 
         await using (var db = database.CreateContext())
         {
             Assert.Equal("Di mal un cambio.", (await db.CashCuts.SingleAsync(c => c.Id == cut.Id)).Notes);
 
             var again = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                Store(db).ExplainAsync(Property, cut.Id, "Otra versión", Reception));
+                Store().ExplainAsync(Property, cut.Id, "Otra versión", Reception));
             Assert.Contains("ya tiene su explicación", again.Message);
         }
     }
@@ -564,7 +564,7 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
 
         await using var db = database.CreateContext();
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            Store(db).ExplainAsync(Property, cut.Id, "Nada", Reception));
+            Store().ExplainAsync(Property, cut.Id, "Nada", Reception));
 
         Assert.Contains("cuadró", error.Message);
     }
@@ -590,21 +590,21 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
 
             await using (var db = database.CreateContext())
             {
-                var store = Store(db);
+                var store = Store();
                 await Assert.ThrowsAsync<InvalidOperationException>(() => store.ReviewAsync(Property, cut.Id, "", Management));
                 var own = await Assert.ThrowsAsync<InvalidOperationException>(() => store.ReviewAsync(Property, cut.Id, "Todo bien", Reception));
                 Assert.Contains("tu propia caja", own.Message);
             }
 
             await using (var db = database.CreateContext())
-                await Store(db).ReviewAsync(Property, cut.Id, "Se habló con ella; repone el viernes.", Management);
+                await Store().ReviewAsync(Property, cut.Id, "Se habló con ella; repone el viernes.", Management);
 
             await using (var db = database.CreateContext())
             {
                 var row = await db.CashCuts.SingleAsync(c => c.Id == cut.Id);
                 Assert.True(row.IsFlagged);
                 Assert.Equal("Gerencia", row.ReviewedByName);
-                await Assert.ThrowsAsync<InvalidOperationException>(() => Store(db).ReviewAsync(Property, cut.Id, "Otra vez", Management));
+                await Assert.ThrowsAsync<InvalidOperationException>(() => Store().ReviewAsync(Property, cut.Id, "Otra vez", Management));
             }
 
             var seen = (await SnapshotAsync()).History.Single(c => c.Id == cut.Id);
@@ -626,13 +626,13 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
     {
         await using var db = database.CreateContext();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Store(db).SaveRulesAsync(Property, new CashRules(-1m, 500m, 0m)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Store().SaveRulesAsync(Property, new CashRules(-1m, 500m, 0m)));
     }
 
     private async Task RulesAsync(CashRules rules)
     {
         await using var db = database.CreateContext();
-        await Store(db).SaveRulesAsync(Property, rules);
+        await Store().SaveRulesAsync(Property, rules);
     }
 
     private async Task ResetRulesAsync()
@@ -643,8 +643,7 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
 
     private async Task<decimal> SuggestedAsync(Guid holder)
     {
-        await using var db = database.CreateContext();
-        return await Store(db).SuggestedOpeningFloatAsync(Property, holder);
+        return await Store().SuggestedOpeningFloatAsync(Property, holder);
     }
 
     private async Task SetCashFloatAsync(Guid userId, decimal? value)
@@ -653,8 +652,8 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
         await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(u => u.SetProperty(x => x.CashFloat, value));
     }
 
-    private CashShiftStore Store(AppDbContext db) =>
-        new(db, TimeProvider.System, NullLogger<CashShiftStore>.Instance);
+    private CashShiftStore Store(params IInterceptor[] interceptors) =>
+        new(new SqlContextFactory(database, interceptors), TimeProvider.System, NullLogger<CashShiftStore>.Instance);
 
     /// <summary>Cierra a mano la caja que dejara otra prueba.</summary>
     private async Task CloseOpenShiftsAsync()
@@ -675,20 +674,17 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
     private async Task<CashShiftRow> OpenAsync(decimal openingFloat, Guid? command = null, IInterceptor[]? interceptors = null,
         CashStaffCard? holder = null)
     {
-        await using var db = database.CreateContext(interceptors ?? []);
-        return await Store(db).OpenAsync(Property, command ?? Guid.NewGuid(), openingFloat, holder ?? Reception);
+        return await Store(interceptors ?? []).OpenAsync(Property, command ?? Guid.NewGuid(), openingFloat, holder ?? Reception);
     }
 
     private async Task<CashOutflowRow> OutflowAsync(Guid shiftId, string concept, decimal amount)
     {
-        await using var db = database.CreateContext();
-        return await Store(db).RegisterOutflowAsync(Property, shiftId, Guid.NewGuid(), concept, amount, Reception);
+        return await Store().RegisterOutflowAsync(Property, shiftId, Guid.NewGuid(), concept, amount, Reception);
     }
 
     private async Task<CashShiftSnapshot> SnapshotAsync()
     {
-        await using var db = database.CreateContext();
-        return await Store(db).GetSnapshotAsync(Property, SeedIds.Reception);
+        return await Store().GetSnapshotAsync(Property, SeedIds.Reception);
     }
 
     private async Task<CashShiftRow> ActiveAsync() =>
@@ -696,14 +692,12 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
 
     private async Task<CashCutDraft> DraftAsync(CashCutKind kind)
     {
-        await using var db = database.CreateContext();
-        return await Store(db).CreateDraftAsync(Property, kind, SeedIds.Reception);
+        return await Store().CreateDraftAsync(Property, kind, SeedIds.Reception);
     }
 
     private async Task<CashCutRow> SaveAsync(CashCutDraft draft, IInterceptor[]? interceptors = null)
     {
-        await using var db = database.CreateContext(interceptors ?? []);
-        return await Store(db).SaveCutAsync(Property, draft, Reception);
+        return await Store(interceptors ?? []).SaveCutAsync(Property, draft, Reception);
     }
 
     /// <summary>Un cobro de recepción, sellado con la caja abierta como lo hacen los servicios.</summary>

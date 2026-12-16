@@ -12,9 +12,11 @@ En Blazor Server el contexto del circuito lo comparten todos los servicios de un
 
 **Estado de la migración**
 
-- **Ya con fábrica:** el panel de inicio, la campana, Restaurante, el CMS, la marca, los bloqueos manuales, iCal, las metas, las pulseras, los módulos contratados, el catálogo de servicios, el chat (`SqlChatMessageStore`, `GuestCareChatService`, `GuestPortalService`, `GuestCareAlertService`), los pedidos (`GuestOrderStore`, `GuestOrderService`), la emisión de avisos (`NotificationCenterService.PublishAsync` y `GetRulesAsync(propertyId)`), el correo por perfil (`StaffAlertMailer`) y la bandeja de salida (`EmailOutbox`).
-- **Pendiente, por módulos:** Reservas, Pagos y caja, Huéspedes, Inventario, Configuración y los demás servicios que aún reciben `AppDbContext` en el constructor. Se migran cuando se toquen.
-- **Mitad y mitad:** en `NotificationCenterService` las pantallas de configuración (reglas, webhooks, reintentos) siguen con el contexto del circuito; solo la emisión, que llaman otros módulos, abre el suyo.
+- **Con fábrica: todos los servicios que usa una pantalla.** Reservas (con los huéspedes), Pagos y caja, Unidades, Tarifas, Cupones, Extras, Reportes, Insumos y conteos, Equipaje y objetos perdidos, Eventos, Dispositivos, iCal, el centro de notificaciones completo, el correo de la propiedad, la tarjeta del personal, y lo que ya estaba (panel, campana, Restaurante, CMS, marca, chat, pedidos y bandeja de correo).
+- **Con el contexto del circuito, a propósito:** `StaffAccessService` y `PasswordLinkService`. Los dos usan `UserManager<User>`, que va atado al `AppDbContext` del ámbito. Si el usuario se cargara con otro contexto, `UserManager.UpdateAsync` lo adjuntaría al suyo y fallaría con «already being tracked» cuando ese contexto ya lo tuviera. Son pantallas de administración, de poco tráfico simultáneo.
+- **Sin circuito, no aplica:** `EmailDispatcher` (un ámbito por vuelta del servicio en segundo plano), `EmailEventHandler` (un ámbito por petición del webhook) e `InstallationSetup` (comando de consola).
+
+**Lo que cambia en las pantallas.** Antes, dos cargas a la vez chocaban con una excepción. Ahora las dos corren, y la más vieja puede terminar después y pintar datos de un filtro anterior. Una pantalla que recarga por filtro numera sus peticiones y solo pinta la última: así lo hace `Reports.razor` (`_dataRequest`, `_sheetRequest`).
 
 Los `_dbGate` de `GuestPortal` y `GuestCare` se quedan como defensa extra: con la fábrica ya no hacen falta para la base, pero ordenan las recargas de la pantalla.
 

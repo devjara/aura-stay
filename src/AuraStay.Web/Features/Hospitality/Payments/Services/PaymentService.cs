@@ -63,7 +63,7 @@ public sealed record PaymentResult(bool Ok, string? Error, PaymentMovement? Move
 /// <summary>
 /// El libro de cobros y reembolsos contra <c>core.Payments</c>.
 /// </summary>
-public sealed class PaymentService(AppDbContext db, ITenantContext tenant, SessionUser session,
+public sealed class PaymentService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, SessionUser session,
     PrincipalAccessor principal, AccessGrantCache grants, TwoPinVerifier approvals)
 {
     public const string NoRegisterMessage = "Tu perfil permite ver los pagos, pero no registrar cobros.";
@@ -105,6 +105,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
     /// </summary>
     public async Task<IReadOnlyList<PaymentMovement>> AllAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rows = await (
             from p in db.Payments.AsNoTracking()
             join b in db.Bookings.AsNoTracking() on p.BookingId equals b.Id
@@ -177,6 +178,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
     /// </summary>
     public async Task<decimal> OutstandingAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var owed = await db.Bookings.AsNoTracking()
             .Where(b => OwingStatuses.Contains(b.Status) && b.TotalAmount > b.PaidAmount)
             .SumAsync(b => b.TotalAmount - b.PaidAmount, ct);
@@ -188,6 +190,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
     public async Task<IReadOnlyList<PayableBooking>> PayableBookingsAsync(
         CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rows = await (
             from b in db.Bookings.AsNoTracking()
             join u in db.Units.AsNoTracking() on b.UnitId equals u.Id
@@ -222,6 +225,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
     /// </summary>
     public async Task<decimal> RefundableAsync(Guid paymentId, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var payment = await db.Payments.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == paymentId, ct);
 
@@ -244,6 +248,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
     public async Task<PaymentResult> RegisterAsync(
         PaymentDraft draft, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         if (tenant.PropertyId is not { } propertyId)
             return PaymentResult.Fail("No hay propiedad activa en la sesión.");
 
@@ -330,7 +335,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
         db.Payments.Add(payment);
         await db.SaveChangesAsync(ct);
 
-        await SyncPaidAmountAsync(booking.Id, ct);
+        await SyncPaidAmountAsync(db, booking.Id, ct);
 
         return await ProjectAsync(payment.Id, ct);
     }
@@ -341,6 +346,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
     public async Task<PaymentResult> RefundAsync(
         RefundDraft draft, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         if (tenant.PropertyId is not { } propertyId)
             return PaymentResult.Fail("No hay propiedad activa en la sesión.");
 
@@ -422,7 +428,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
         await db.SaveChangesAsync(ct);
 
         if (original.BookingId is { } bookingId)
-            await SyncPaidAmountAsync(bookingId, ct);
+            await SyncPaidAmountAsync(db, bookingId, ct);
 
         return await ProjectAsync(refund.Id, ct);
     }
@@ -450,7 +456,7 @@ public sealed class PaymentService(AppDbContext db, ITenantContext tenant, Sessi
     /// <summary>
     /// Recalcula <c>Bookings.PaidAmount</c> desde las filas de pago.
     /// </summary>
-    private async Task SyncPaidAmountAsync(Guid bookingId, CancellationToken ct)
+    private async Task SyncPaidAmountAsync(AppDbContext db, Guid bookingId, CancellationToken ct)
     {
         var booking = await db.Bookings.FirstOrDefaultAsync(b => b.Id == bookingId, ct);
 

@@ -10,13 +10,13 @@ namespace AuraStay.Web.Features.Events.Agenda.Services;
 /// </summary>
 public sealed class AgendaService
 {
-    private readonly AppDbContext _db;
+    private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
     private readonly ILogger<AgendaService> _log;
 
-    public AgendaService(AppDbContext db, ITenantContext tenant, ILogger<AgendaService> log)
+    public AgendaService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, ILogger<AgendaService> log)
     {
-        _db = db;
+        _dbFactory = dbFactory;
         _tenant = tenant;
         _log = log;
     }
@@ -27,8 +27,10 @@ public sealed class AgendaService
     /// <summary>
     /// Toda la agenda, en orden de calendario.
     /// </summary>
-    public async Task<IReadOnlyList<ActivityRow>> AllAsync(CancellationToken ct = default) =>
-        await _db.ResortActivities
+    public async Task<IReadOnlyList<ActivityRow>> AllAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.ResortActivities
             .AsNoTracking()
             .OrderBy(a => a.ActivityDate)
             .ThenBy(a => a.StartTime)
@@ -44,24 +46,29 @@ public sealed class AgendaService
                 a.Capacity,
                 a.IsPublished))
             .ToListAsync(ct);
+    }
 
     /// <summary>
     /// Las ubicaciones ya usadas, para el desplegable y las sugerencias.
     /// </summary>
-    public async Task<IReadOnlyList<string>> LocationsAsync(CancellationToken ct = default) =>
-        await _db.ResortActivities
+    public async Task<IReadOnlyList<string>> LocationsAsync(CancellationToken ct = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        return await db.ResortActivities
             .AsNoTracking()
             .Where(a => a.Location != null && a.Location != "")
             .Select(a => a.Location!)
             .Distinct()
             .OrderBy(x => x)
             .ToListAsync(ct);
+    }
 
     /// <summary>
     /// Guarda la actividad. Devuelve el error, o <c>null</c> si fue bien.
     /// </summary>
     public async Task<string?> SaveAsync(ActivityDraft draft, CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var title = (draft.Title ?? "").Trim();
 
         if (title.Length == 0)
@@ -78,7 +85,7 @@ public sealed class AgendaService
 
         if (draft.Id is { } id)
         {
-            var entity = await _db.ResortActivities.FirstOrDefaultAsync(a => a.Id == id, ct);
+            var entity = await db.ResortActivities.FirstOrDefaultAsync(a => a.Id == id, ct);
 
             if (entity is null)
                 return "Esa actividad ya no existe.";
@@ -92,16 +99,16 @@ public sealed class AgendaService
             entity.Capacity = draft.Capacity;
             entity.IsPublished = draft.IsPublished;
 
-            await _db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(ct);
 
             return null;
         }
 
-        var propertyId = await PropertyIdAsync(ct);
+        var propertyId = await PropertyIdAsync(db, ct);
 
         foreach (var date in DatesFor(draft))
         {
-            _db.ResortActivities.Add(new E.ResortActivity
+            db.ResortActivities.Add(new E.ResortActivity
             {
                 Id = Guid.NewGuid(),
                 PropertyId = propertyId,
@@ -116,7 +123,7 @@ public sealed class AgendaService
             });
         }
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         return null;
     }
@@ -148,13 +155,14 @@ public sealed class AgendaService
     /// </summary>
     public async Task<string?> DuplicateAsync(Guid id, CancellationToken ct = default)
     {
-        var source = await _db.ResortActivities.AsNoTracking()
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var source = await db.ResortActivities.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == id, ct);
 
         if (source is null)
             return "Esa actividad ya no existe.";
 
-        _db.ResortActivities.Add(new E.ResortActivity
+        db.ResortActivities.Add(new E.ResortActivity
         {
             Id = Guid.NewGuid(),
             PropertyId = source.PropertyId,
@@ -168,33 +176,35 @@ public sealed class AgendaService
             IsPublished = false
         });
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         return null;
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
-        var entity = await _db.ResortActivities.FirstOrDefaultAsync(a => a.Id == id, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var entity = await db.ResortActivities.FirstOrDefaultAsync(a => a.Id == id, ct);
 
         if (entity is null)
             return;
 
-        _db.ResortActivities.Remove(entity);
+        db.ResortActivities.Remove(entity);
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task SetPublishedAsync(Guid id, bool published, CancellationToken ct = default)
     {
-        var entity = await _db.ResortActivities.FirstOrDefaultAsync(a => a.Id == id, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var entity = await db.ResortActivities.FirstOrDefaultAsync(a => a.Id == id, ct);
 
         if (entity is null)
             return;
 
         entity.IsPublished = published;
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         _log.LogInformation(
             "Actividad {Id} {Estado} en la web.", id, published ? "publicada" : "oculta");
@@ -203,12 +213,12 @@ public sealed class AgendaService
     /// <summary>
     /// La propiedad en la que se escribe.
     /// </summary>
-    private async Task<Guid> PropertyIdAsync(CancellationToken ct)
+    private async Task<Guid> PropertyIdAsync(AppDbContext db, CancellationToken ct)
     {
         if (_tenant.PropertyId is { } mine)
             return mine;
 
-        return await _db.Properties.AsNoTracking()
+        return await db.Properties.AsNoTracking()
             .OrderBy(p => p.Name)
             .Select(p => p.Id)
             .FirstAsync(ct);

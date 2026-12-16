@@ -15,7 +15,7 @@ public sealed class LuggageService
     /// <summary>Cuántos tags físicos se grabaron para el mostrador.</summary>
     public const int DefaultTagPoolSize = 40;
 
-    private readonly AppDbContext _db;
+    private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
     private readonly ILogger<LuggageService> _log;
 
@@ -32,9 +32,9 @@ public sealed class LuggageService
 
     private int _tagPoolSize = DefaultTagPoolSize;
 
-    public LuggageService(AppDbContext db, ITenantContext tenant, ILogger<LuggageService> log)
+    public LuggageService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, ILogger<LuggageService> log)
     {
-        _db = db;
+        _dbFactory = dbFactory;
         _tenant = tenant;
         _log = log;
     }
@@ -59,10 +59,11 @@ public sealed class LuggageService
 
     public async Task<IReadOnlyList<RackOption>> RacksAsync(CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (_racks is not null)
             return _racks;
 
-        var rows = await _db.StorageRacks
+        var rows = await db.StorageRacks
             .Where(r => r.IsActive)
             .OrderBy(r => r.Area)
             .ThenBy(r => r.Name)
@@ -84,9 +85,10 @@ public sealed class LuggageService
         LuggageFilter filter,
         CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         await RacksAsync(ct);
 
-        var query = _db.LuggageTickets.AsNoTracking();
+        var query = db.LuggageTickets.AsNoTracking();
 
         if (filter.Scope is TicketScope.InStorage or TicketScope.Verifying)
             query = query.Where(t => t.DeliveredAtUtc == null);
@@ -210,9 +212,9 @@ public sealed class LuggageService
     /// <summary>
     /// Todos los folios que siguen en bodega, sin los filtros de la pantalla.
     /// </summary>
-    private Task<List<StorageTicket>> OpenAsync(CancellationToken ct) =>
+    private Task<List<StorageTicket>> OpenAsync(AppDbContext db, CancellationToken ct) =>
         LoadAsync(
-            _db.LuggageTickets.AsNoTracking().Where(t => t.DeliveredAtUtc == null),
+            db.LuggageTickets.AsNoTracking().Where(t => t.DeliveredAtUtc == null),
             ct);
 
     /// <summary>Los tags tomados por los folios que siguen abiertos.</summary>
@@ -226,32 +228,33 @@ public sealed class LuggageService
     /// <summary>
     /// Refresca el pool a partir de todos los folios abiertos.
     /// </summary>
-    private async Task RefreshPoolAsync(CancellationToken ct)
+    private async Task RefreshPoolAsync(AppDbContext db, CancellationToken ct)
     {
-        _takenTags = Taken(await OpenAsync(ct));
-        _tagPoolSize = await PoolSizeAsync(ct);
+        _takenTags = Taken(await OpenAsync(db, ct));
+        _tagPoolSize = await PoolSizeAsync(db, ct);
     }
 
     /// <summary>
     /// Cuántos tags hay grabados y en servicio.
     /// </summary>
-    private async Task<int> PoolSizeAsync(CancellationToken ct)
+    private async Task<int> PoolSizeAsync(AppDbContext db, CancellationToken ct)
     {
-        var count = await _db.LuggageTags.CountAsync(InPool, ct);
+        var count = await db.LuggageTags.CountAsync(InPool, ct);
 
         return count > 0 ? count : DefaultTagPoolSize;
     }
 
     public async Task<LuggageKpis> KpisAsync(CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var now = Now;
 
-        var active = await OpenAsync(ct);
+        var active = await OpenAsync(db, ct);
 
         var since = now.Date.ToUniversalTime();
         var until = since.AddDays(1);
 
-        var deliveredToday = await _db.LuggageTickets
+        var deliveredToday = await db.LuggageTickets
             .AsNoTracking()
             .CountAsync(
                 t => t.DeliveredAtUtc != null
@@ -261,7 +264,7 @@ public sealed class LuggageService
                 ct);
 
         _takenTags = Taken(active);
-        _tagPoolSize = await PoolSizeAsync(ct);
+        _tagPoolSize = await PoolSizeAsync(db, ct);
 
         return new LuggageKpis(
             PiecesInStorage: active.Sum(t => t.PieceCount - t.VerifiedCount),
@@ -275,8 +278,9 @@ public sealed class LuggageService
 
     public async Task<IReadOnlyList<RackOccupancy>> OccupancyAsync(CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var racks = await RacksAsync(ct);
-        var active = await OpenAsync(ct);
+        var active = await OpenAsync(db, ct);
 
         return
         [
@@ -295,9 +299,10 @@ public sealed class LuggageService
     /// <summary>El pool completo, libres y tomados, en orden de grabado.</summary>
     public async Task<IReadOnlyList<TagSlot>> TagPoolAsync(CancellationToken ct = default)
     {
-        await RefreshPoolAsync(ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        await RefreshPoolAsync(db, ct);
 
-        var codes = await _db.LuggageTags
+        var codes = await db.LuggageTags
             .AsNoTracking()
             .Where(InPool)
             .OrderBy(t => t.Code)
@@ -349,10 +354,11 @@ public sealed class LuggageService
     /// <summary>El folio que tiene tomado ese tag, si alguno lo tiene.</summary>
     public async Task<StorageTicket?> TicketByTagAsync(string tag, CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         await RacksAsync(ct);
 
         var rows = await LoadAsync(
-            _db.LuggageTickets
+            db.LuggageTickets
                 .AsNoTracking()
                 .Where(t => t.DeliveredAtUtc == null && t.Pieces.Any(p => p.Tag == tag)),
             ct);
@@ -362,9 +368,10 @@ public sealed class LuggageService
 
     public async Task<StorageTicket?> TicketAsync(Guid id, CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         await RacksAsync(ct);
 
-        var rows = await LoadAsync(_db.LuggageTickets.AsNoTracking().Where(t => t.Id == id), ct);
+        var rows = await LoadAsync(db.LuggageTickets.AsNoTracking().Where(t => t.Id == id), ct);
 
         return rows.FirstOrDefault();
     }
@@ -374,6 +381,7 @@ public sealed class LuggageService
     /// </summary>
     public async Task<string?> CreateAsync(StorageTicket draft, CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (draft.PieceCount == 0)
             return "Hay que escanear al menos una pieza.";
 
@@ -387,7 +395,7 @@ public sealed class LuggageService
         if (duplicated is not null)
             return $"El tag {duplicated.Key} está repetido en este folio.";
 
-        await RefreshPoolAsync(ct);
+        await RefreshPoolAsync(db, ct);
 
         var clash = draft.Pieces.FirstOrDefault(p => _takenTags.ContainsKey(p.Tag));
 
@@ -396,7 +404,7 @@ public sealed class LuggageService
 
         var bookingCode = Clean(draft.BookingCode);
 
-        if (Clean(draft.WristbandId) is { } band && await StayWearingAsync(band, ct) is { } worn)
+        if (Clean(draft.WristbandId) is { } band && await StayWearingAsync(db, band, ct) is { } worn)
         {
             if (bookingCode is not null && !string.Equals(bookingCode, worn.Booking, StringComparison.OrdinalIgnoreCase))
                 return $"La pulsera {worn.Code} la lleva la reserva {worn.Booking}, no la {bookingCode}. Vincula el folio a esa reserva o usa otra pulsera.";
@@ -408,7 +416,7 @@ public sealed class LuggageService
         {
             Id = draft.Id,
             PropertyId = _tenant.PropertyId ?? Guid.Empty,
-            Code = await NextCodeAsync(ct),
+            Code = await NextCodeAsync(db, ct),
             GuestName = draft.GuestName.Trim(),
             GuestPhone = Clean(draft.Phone),
             WristbandId = Clean(draft.WristbandId),
@@ -435,17 +443,17 @@ public sealed class LuggageService
 
         if (bookingCode is { } code)
         {
-            row.BookingId = await _db.Bookings
+            row.BookingId = await db.Bookings
                 .Where(b => b.BookingCode == code)
                 .Select(b => (Guid?)b.Id)
                 .FirstOrDefaultAsync(ct);
         }
 
-        _db.LuggageTickets.Add(row);
+        db.LuggageTickets.Add(row);
 
         try
         {
-            await _db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(ct);
         }
         catch (DbUpdateException ex)
         {
@@ -454,7 +462,7 @@ public sealed class LuggageService
             return "No se pudo guardar el resguardo. Comprueba que ningún tag se haya ocupado mientras tanto.";
         }
 
-        await RefreshPoolAsync(ct);
+        await RefreshPoolAsync(db, ct);
 
         return null;
     }
@@ -467,7 +475,8 @@ public sealed class LuggageService
         string tag,
         CancellationToken ct = default)
     {
-        var piece = await _db.LuggagePieces
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var piece = await db.LuggagePieces
             .FirstOrDefaultAsync(
                 p => p.LuggageTicketId == ticketId && p.Tag == tag && p.VerifiedAtUtc == null,
                 ct);
@@ -477,7 +486,7 @@ public sealed class LuggageService
 
         piece.VerifiedAtUtc = DateTime.UtcNow;
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         return new StoragePiece(piece.Id, piece.Tag, piece.Kind, piece.IsFragile, piece.Description)
         {
@@ -488,7 +497,8 @@ public sealed class LuggageService
     /// <summary>Deshace una verificación, para cuando se lee la pieza equivocada.</summary>
     public async Task UnverifyPieceAsync(Guid ticketId, Guid pieceId, CancellationToken ct = default)
     {
-        var piece = await _db.LuggagePieces
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var piece = await db.LuggagePieces
             .FirstOrDefaultAsync(p => p.LuggageTicketId == ticketId && p.Id == pieceId, ct);
 
         if (piece is null)
@@ -496,7 +506,7 @@ public sealed class LuggageService
 
         piece.VerifiedAtUtc = null;
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>
@@ -507,7 +517,8 @@ public sealed class LuggageService
         string? reason = null,
         CancellationToken ct = default)
     {
-        var row = await _db.LuggageTickets
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var row = await db.LuggageTickets
             .Include(t => t.Pieces)
             .FirstOrDefaultAsync(t => t.Id == ticketId, ct);
 
@@ -525,8 +536,8 @@ public sealed class LuggageService
         row.DeliveredAtUtc = DateTime.UtcNow;
         row.PartialReason = missing == 0 ? null : reason!.Trim();
 
-        await _db.SaveChangesAsync(ct);
-        await RefreshPoolAsync(ct);
+        await db.SaveChangesAsync(ct);
+        await RefreshPoolAsync(db, ct);
 
         return null;
     }
@@ -535,11 +546,11 @@ public sealed class LuggageService
     /// La pulsera del inventario que coincide con la lectura y la reserva que
     /// la lleva puesta, o nada si no está puesta en ninguna estancia.
     /// </summary>
-    private async Task<(string Code, string Booking)?> StayWearingAsync(string read, CancellationToken ct)
+    private async Task<(string Code, string Booking)?> StayWearingAsync(AppDbContext db, string read, CancellationToken ct)
     {
         var propertyId = _tenant.PropertyId ?? Guid.Empty;
 
-        var bands = await _db.LuggageTags
+        var bands = await db.LuggageTags
             .AsNoTracking()
             .Where(t => t.PropertyId == propertyId && t.Kind == D.TagKind.Wristband)
             .Select(t => new { t.Id, t.Code, t.Uid })
@@ -550,7 +561,7 @@ public sealed class LuggageService
         if (band is null)
             return null;
 
-        var booking = await _db.WristbandAssignments
+        var booking = await db.WristbandAssignments
             .AsNoTracking()
             .Where(a => a.LuggageTagId == band.Id && a.ReturnedAtUtc == null)
             .Select(a => a.Booking!.BookingCode)
@@ -562,9 +573,9 @@ public sealed class LuggageService
     /// <summary>
     /// El siguiente folio libre, mirando los que ya hay.
     /// </summary>
-    private async Task<string> NextCodeAsync(CancellationToken ct)
+    private async Task<string> NextCodeAsync(AppDbContext db, CancellationToken ct)
     {
-        var codes = await _db.LuggageTickets
+        var codes = await db.LuggageTickets
             .AsNoTracking()
             .Select(t => t.Code)
             .ToListAsync(ct);

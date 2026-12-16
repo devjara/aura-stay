@@ -148,7 +148,7 @@ public sealed class StaffCardSqlTests(SqlTestDatabase database) : IAsyncLifetime
         var scopes = new ServiceCollection().AddScoped(_ => database.CreateContext()).BuildServiceProvider()
             .GetRequiredService<IServiceScopeFactory>();
 
-        return new StaffCardService(database.CreateContext(), new Tenant(), new SessionUser(principal), principal,
+        return new StaffCardService(new SqlContextFactory(database), new Tenant(), new SessionUser(principal), principal,
             new AccessGrantCache(scopes, NullLogger<AccessGrantCache>.Instance), TimeProvider.System);
     }
 

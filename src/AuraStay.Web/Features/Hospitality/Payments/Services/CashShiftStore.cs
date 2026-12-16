@@ -10,7 +10,7 @@ namespace AuraStay.Web.Features.Hospitality.Payments.Services;
 /// <summary>
 /// Turnos y cortes de caja en <c>ops.CashShifts</c> y <c>ops.CashCuts</c>.
 /// </summary>
-public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<CashShiftStore> log)
+public sealed class CashShiftStore(IDbContextFactory<AppDbContext> dbFactory, TimeProvider clock, ILogger<CashShiftStore> log)
 {
     /// <summary>Cuántas veces se reintenta un folio que otro acaba de tomar.</summary>
     private const int CodeAttempts = 4;
@@ -26,10 +26,11 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     /// <summary>El turno abierto con sus importes a esta hora, el historial y el personal.</summary>
     public async Task<CashShiftSnapshot> GetSnapshotAsync(Guid propertyId, Guid holderUserId, CancellationToken ct = default)
     {
-        var open = await OpenShiftAsync(propertyId, holderUserId, tracked: false, ct);
-        var active = open is null ? null : await LiveAsync(open, clock.GetUtcNow().UtcDateTime, ct);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var open = await OpenShiftAsync(db, propertyId, holderUserId, tracked: false, ct);
+        var active = open is null ? null : await LiveAsync(db, open, clock.GetUtcNow().UtcDateTime, ct);
 
-        var cuts = await Cuts(propertyId)
+        var cuts = await Cuts(db, propertyId)
             .Where(c => c.Shift!.OpenedByUserId == holderUserId)
             .AsNoTracking()
             .Include(c => c.Shift)
@@ -40,7 +41,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
             .AsSplitQuery()
             .ToListAsync(ct);
 
-        return new CashShiftSnapshot(active, [.. cuts.Select(ToRow)], await StaffAsync(propertyId, ct));
+        return new CashShiftSnapshot(active, [.. cuts.Select(ToRow)], await StaffAsync(db, propertyId, ct));
     }
 
     /// <summary>
@@ -48,6 +49,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     /// </summary>
     public async Task<decimal> SuggestedOpeningFloatAsync(Guid propertyId, Guid holderUserId, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var own = await db.Users.IgnoreQueryFilters().AsNoTracking()
             .Where(u => u.Id == holderUserId && u.PropertyId == propertyId)
             .Select(u => u.CashFloat)
@@ -57,10 +59,13 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     }
 
     /// <summary>Las reglas de caja del hotel; sin fila, las de por defecto.</summary>
-    public async Task<E.PropertyCashSettings> SettingsAsync(Guid propertyId, CancellationToken ct = default) =>
-        await db.PropertyCashSettings.IgnoreQueryFilters().AsNoTracking()
+    public async Task<E.PropertyCashSettings> SettingsAsync(Guid propertyId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.PropertyCashSettings.IgnoreQueryFilters().AsNoTracking()
             .FirstOrDefaultAsync(s => s.PropertyId == propertyId, ct)
         ?? new E.PropertyCashSettings { PropertyId = propertyId };
+    }
 
     /// <summary>
     /// Un borrador de arqueo a ciegas: las confirmaciones de banco empiezan en cero y las pone quien cuenta.
@@ -68,7 +73,8 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     public async Task<CashCutDraft> CreateDraftAsync(Guid propertyId, CashCutKind kind, Guid countedBy,
         CancellationToken ct = default)
     {
-        var open = await OpenShiftAsync(propertyId, countedBy, tracked: false, ct)
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var open = await OpenShiftAsync(db, propertyId, countedBy, tracked: false, ct)
             ?? throw new InvalidOperationException("No hay un turno abierto para arquear.");
 
         return new CashCutDraft
@@ -86,13 +92,14 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     public async Task<CashShiftRow> OpenAsync(Guid propertyId, Guid command, decimal openingFloat,
         CashStaffCard openedBy, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var amount = CashCutRules.OpeningFloat(openingFloat);
         var userId = ParseStaff(openedBy.Id);
 
-        if (await Shifts(propertyId).AsNoTracking().FirstOrDefaultAsync(s => s.CommandId == command, ct) is { } repeated)
-            return await LiveAsync(repeated, clock.GetUtcNow().UtcDateTime, ct);
+        if (await Shifts(db, propertyId).AsNoTracking().FirstOrDefaultAsync(s => s.CommandId == command, ct) is { } repeated)
+            return await LiveAsync(db, repeated, clock.GetUtcNow().UtcDateTime, ct);
 
-        if (await OpenShiftAsync(propertyId, userId, tracked: false, ct) is not null)
+        if (await OpenShiftAsync(db, propertyId, userId, tracked: false, ct) is not null)
             throw new InvalidOperationException("Ya tienes tu caja abierta. Ciérrala con un corte Z antes de abrir otra.");
 
         var personal = await db.Users.IgnoreQueryFilters().AsNoTracking()
@@ -105,7 +112,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
         {
             var now = clock.GetUtcNow();
             var day = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
-            var codes = await Shifts(propertyId).AsNoTracking().Select(s => s.Code).ToListAsync(ct);
+            var codes = await Shifts(db, propertyId).AsNoTracking().Select(s => s.Code).ToListAsync(ct);
 
             var shift = new E.CashShift
             {
@@ -128,16 +135,16 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
             {
                 await db.SaveChangesAsync(ct);
                 log.LogInformation("Turno de caja {Code} abierto con fondo {Float}.", shift.Code, amount);
-                return await LiveAsync(shift, now.UtcDateTime, ct);
+                return await LiveAsync(db, shift, now.UtcDateTime, ct);
             }
             catch (DbUpdateException ex) when (IsDuplicate(ex))
             {
                 db.ChangeTracker.Clear();
 
-                if (await Shifts(propertyId).AsNoTracking().FirstOrDefaultAsync(s => s.CommandId == command, ct) is { } winner)
-                    return await LiveAsync(winner, clock.GetUtcNow().UtcDateTime, ct);
+                if (await Shifts(db, propertyId).AsNoTracking().FirstOrDefaultAsync(s => s.CommandId == command, ct) is { } winner)
+                    return await LiveAsync(db, winner, clock.GetUtcNow().UtcDateTime, ct);
 
-                if (await OpenShiftAsync(propertyId, userId, tracked: false, ct) is not null)
+                if (await OpenShiftAsync(db, propertyId, userId, tracked: false, ct) is not null)
                     throw new InvalidOperationException("Tu caja se acaba de abrir en otra pantalla. Actualiza la vista.");
 
                 if (attempt >= CodeAttempts) throw new InvalidOperationException("No se pudo abrir el turno. Inténtalo de nuevo.");
@@ -152,18 +159,19 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
         decimal amount, CashStaffCard registeredBy, Guid? approvedBy = null, CancellationToken ct = default,
         bool computedByServer = false)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var userId = ParseStaff(registeredBy.Id);
 
-        if (await Outflows(propertyId).AsNoTracking().FirstOrDefaultAsync(o => o.CommandId == command, ct) is { } repeated)
+        if (await Outflows(db, propertyId).AsNoTracking().FirstOrDefaultAsync(o => o.CommandId == command, ct) is { } repeated)
             return ToRow(repeated);
 
-        var shift = await OpenShiftAsync(propertyId, userId, tracked: true, ct);
+        var shift = await OpenShiftAsync(db, propertyId, userId, tracked: true, ct);
 
         if (shift is null || shift.Id != shiftId)
             throw new InvalidOperationException("El turno ya no está abierto. Actualiza la vista.");
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var live = await LiveAsync(shift, now, ct);
+        var live = await LiveAsync(db, shift, now, ct);
         var (clean, value) = CashCutRules.Outflow(concept, amount, live.ExpectedCash);
 
         if (!computedByServer && approvedBy is null
@@ -200,7 +208,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
         {
             db.ChangeTracker.Clear();
 
-            if (await Outflows(propertyId).AsNoTracking().FirstOrDefaultAsync(o => o.CommandId == command, ct) is { } winner)
+            if (await Outflows(db, propertyId).AsNoTracking().FirstOrDefaultAsync(o => o.CommandId == command, ct) is { } winner)
                 return ToRow(winner);
 
             throw;
@@ -215,22 +223,23 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     public async Task<CashCutRow> SaveCutAsync(Guid propertyId, CashCutDraft draft, CashStaffCard recordedBy,
         CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var recorderId = ParseStaff(recordedBy.Id);
 
         draft.CounterPin = "";
 
-        if (await CutByCommandAsync(propertyId, draft.CommandId, ct) is { } repeated) return repeated;
+        if (await CutByCommandAsync(db, propertyId, draft.CommandId, ct) is { } repeated) return repeated;
 
         for (var attempt = 1; ; attempt++)
         {
-            var shift = await OpenShiftAsync(propertyId, recorderId, tracked: true, ct);
+            var shift = await OpenShiftAsync(db, propertyId, recorderId, tracked: true, ct);
 
             if (shift is null || shift.Id != draft.ShiftId)
                 throw new InvalidOperationException("El turno ya no está abierto. Actualiza la vista.");
 
             var now = clock.GetUtcNow().UtcDateTime;
-            var live = await LiveAsync(shift, now, ct);
-            var staff = await StaffAsync(propertyId, ct);
+            var live = await LiveAsync(db, shift, now, ct);
+            var staff = await StaffAsync(db, propertyId, ct);
 
             if (CashCutRules.Validate(live, draft, staff) is { } error)
                 throw new InvalidOperationException(error);
@@ -242,7 +251,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
             var counter = staff.Single(s => s.Id == draft.CountedById);
             var receiver = staff.FirstOrDefault(s => s.Id == draft.ReceiverId);
             var banks = CashCutRules.Reconcile(live, draft);
-            var codes = await Cuts(propertyId).AsNoTracking().Select(c => c.Code).ToListAsync(ct);
+            var codes = await Cuts(db, propertyId).AsNoTracking().Select(c => c.Code).ToListAsync(ct);
 
             var cut = new E.CashCut
             {
@@ -315,21 +324,21 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
                 log.LogInformation("Corte {Code} del turno {Shift}: esperado {Expected}, contado {Counted}.",
                     cut.Code, shift.Code, cut.ExpectedCash, cut.CountedCash);
 
-                return (await CutByCommandAsync(propertyId, draft.CommandId, ct))!;
+                return (await CutByCommandAsync(db, propertyId, draft.CommandId, ct))!;
             }
             catch (DbUpdateConcurrencyException ex)
             {
                 db.ChangeTracker.Clear();
                 log.LogWarning(ex, "Corte del turno {Code} cruzado con otro movimiento.", shift.Code);
 
-                return await CutByCommandAsync(propertyId, draft.CommandId, ct)
+                return await CutByCommandAsync(db, propertyId, draft.CommandId, ct)
                     ?? throw new InvalidOperationException(RaceMessage);
             }
             catch (DbUpdateException ex) when (IsDuplicate(ex))
             {
                 db.ChangeTracker.Clear();
 
-                if (await CutByCommandAsync(propertyId, draft.CommandId, ct) is { } winner) return winner;
+                if (await CutByCommandAsync(db, propertyId, draft.CommandId, ct) is { } winner) return winner;
 
                 if (attempt >= CodeAttempts) throw new InvalidOperationException("No se pudo registrar el corte. Inténtalo de nuevo.");
 
@@ -343,12 +352,13 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     /// </summary>
     public async Task<CashBoxDay> DayAsync(Guid propertyId, DateOnly day, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var zone = clock.LocalTimeZone;
         var from = TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue), zone);
         var to = TimeZoneInfo.ConvertTimeToUtc(day.AddDays(1).ToDateTime(TimeOnly.MinValue), zone);
         var monthStart = TimeZoneInfo.ConvertTimeToUtc(new DateTime(day.Year, day.Month, 1), zone);
 
-        var shifts = await Shifts(propertyId).AsNoTracking()
+        var shifts = await Shifts(db, propertyId).AsNoTracking()
             .Where(s => (s.OpenedAtUtc >= from && s.OpenedAtUtc < to) || s.Status == CashShiftStatus.Open)
             .OrderBy(s => s.OpenedAtUtc)
             .Select(s => new
@@ -362,7 +372,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
 
         var holders = shifts.Select(s => s.OpenedByUserId).Distinct().ToList();
 
-        var flags = await Cuts(propertyId).AsNoTracking()
+        var flags = await Cuts(db, propertyId).AsNoTracking()
             .Where(c => c.IsFlagged && c.CreatedAtUtc >= monthStart && c.CreatedAtUtc < to && holders.Contains(c.Shift!.OpenedByUserId))
             .GroupBy(c => c.Shift!.OpenedByUserId)
             .Select(g => new { Holder = g.Key, Count = g.Count() })
@@ -383,6 +393,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     /// </summary>
     public async Task ReviewAsync(Guid propertyId, Guid cutId, string note, CashStaffCard reviewer, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var reviewerId = ParseStaff(reviewer.Id);
         var clean = note?.Trim() ?? "";
 
@@ -391,7 +402,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
         if (clean.Length > 300)
             throw new InvalidOperationException("La nota admite hasta 300 caracteres.");
 
-        var cut = await Cuts(propertyId).Include(c => c.Shift).FirstOrDefaultAsync(c => c.Id == cutId, ct)
+        var cut = await Cuts(db, propertyId).Include(c => c.Shift).FirstOrDefaultAsync(c => c.Id == cutId, ct)
             ?? throw new InvalidOperationException("Ese corte ya no existe.");
 
         if (!cut.IsFlagged)
@@ -415,6 +426,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     /// </summary>
     public async Task ExplainAsync(Guid propertyId, Guid cutId, string note, CashStaffCard author, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var authorId = ParseStaff(author.Id);
         var clean = note?.Trim() ?? "";
 
@@ -423,7 +435,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
         if (clean.Length > CashCutRules.MaxNotes)
             throw new InvalidOperationException($"El motivo admite hasta {CashCutRules.MaxNotes} caracteres.");
 
-        var cut = await Cuts(propertyId).AsNoTracking().Include(c => c.Shift).FirstOrDefaultAsync(c => c.Id == cutId, ct)
+        var cut = await Cuts(db, propertyId).AsNoTracking().Include(c => c.Shift).FirstOrDefaultAsync(c => c.Id == cutId, ct)
             ?? throw new InvalidOperationException("Ese corte ya no existe.");
 
         if (cut.Shift!.OpenedByUserId != authorId)
@@ -435,7 +447,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
         if (cut.Notes.Length > 0)
             throw new InvalidOperationException("Ese corte ya tiene su explicación.");
 
-        var written = await Cuts(propertyId)
+        var written = await Cuts(db, propertyId)
             .Where(c => c.Id == cutId && c.Notes == "" && c.ReviewedAtUtc == null)
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.Notes, clean), ct);
 
@@ -448,6 +460,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     /// <summary>Guarda las reglas de caja del hotel.</summary>
     public async Task<CashRules> SaveRulesAsync(Guid propertyId, CashRules rules, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         decimal[] amounts = [rules.DiscrepancyLimit, rules.OutflowLimit, rules.DefaultFloat];
 
         if (amounts.Any(x => x < 0 || x > 1_000_000 || decimal.Round(x, 2) != x))
@@ -471,7 +484,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     }
 
     /// <summary>El turno con lo que debería haber en caja a <paramref name="untilUtc"/>.</summary>
-    private async Task<CashShiftRow> LiveAsync(E.CashShift shift, DateTime untilUtc, CancellationToken ct)
+    private async Task<CashShiftRow> LiveAsync(AppDbContext db, E.CashShift shift, DateTime untilUtc, CancellationToken ct)
     {
         var propertyId = shift.PropertyId;
 
@@ -488,7 +501,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
             return new CashBankRow(method, net, net);
         }
 
-        var outflows = await OutflowsOfAsync(shift, untilUtc, ct);
+        var outflows = await OutflowsOfAsync(db, shift, untilUtc, ct);
 
         return new CashShiftRow(shift.Id, shift.Code,
             new CashAuditStamp(shift.OpenedByUserId.ToString(), shift.OpenedByName, Local(shift.OpenedAtUtc)),
@@ -507,10 +520,10 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     /// <summary>
     /// Las salidas del turno: retiros registrados aquí y compras de Insumos en efectivo.
     /// </summary>
-    private async Task<IReadOnlyList<CashOutflowRow>> OutflowsOfAsync(E.CashShift shift, DateTime untilUtc,
+    private async Task<IReadOnlyList<CashOutflowRow>> OutflowsOfAsync(AppDbContext db, E.CashShift shift, DateTime untilUtc,
         CancellationToken ct)
     {
-        var manual = await Outflows(shift.PropertyId).AsNoTracking()
+        var manual = await Outflows(db, shift.PropertyId).AsNoTracking()
             .Where(o => o.CashShiftId == shift.Id && o.AtUtc <= untilUtc)
             .ToListAsync(ct);
 
@@ -560,24 +573,24 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
 
     private static CashBankRow Bank(IEnumerable<CashBankRow> banks, CashBankMethod method) => banks.First(b => b.Method == method);
 
-    private IQueryable<E.CashShift> Shifts(Guid propertyId) =>
+    private IQueryable<E.CashShift> Shifts(AppDbContext db, Guid propertyId) =>
         db.CashShifts.IgnoreQueryFilters().Where(s => s.PropertyId == propertyId);
 
-    private IQueryable<E.CashOutflow> Outflows(Guid propertyId) =>
+    private IQueryable<E.CashOutflow> Outflows(AppDbContext db, Guid propertyId) =>
         db.CashOutflows.IgnoreQueryFilters().Where(o => o.PropertyId == propertyId);
 
-    private IQueryable<E.CashCut> Cuts(Guid propertyId) =>
+    private IQueryable<E.CashCut> Cuts(AppDbContext db, Guid propertyId) =>
         db.CashCuts.IgnoreQueryFilters().Where(c => c.PropertyId == propertyId);
 
-    private async Task<E.CashShift?> OpenShiftAsync(Guid propertyId, Guid holderUserId, bool tracked, CancellationToken ct)
+    private async Task<E.CashShift?> OpenShiftAsync(AppDbContext db, Guid propertyId, Guid holderUserId, bool tracked, CancellationToken ct)
     {
-        var query = Shifts(propertyId).Where(s => s.Status == CashShiftStatus.Open && s.OpenedByUserId == holderUserId);
+        var query = Shifts(db, propertyId).Where(s => s.Status == CashShiftStatus.Open && s.OpenedByUserId == holderUserId);
         return await (tracked ? query : query.AsNoTracking()).FirstOrDefaultAsync(ct);
     }
 
-    private async Task<CashCutRow?> CutByCommandAsync(Guid propertyId, Guid command, CancellationToken ct)
+    private async Task<CashCutRow?> CutByCommandAsync(AppDbContext db, Guid propertyId, Guid command, CancellationToken ct)
     {
-        var cut = await Cuts(propertyId).AsNoTracking()
+        var cut = await Cuts(db, propertyId).AsNoTracking()
             .Include(c => c.Shift).Include(c => c.Denominations).Include(c => c.Outflows)
             .AsSplitQuery()
             .FirstOrDefaultAsync(c => c.CommandId == command, ct);
@@ -588,7 +601,7 @@ public sealed class CashShiftStore(AppDbContext db, TimeProvider clock, ILogger<
     /// <summary>
     /// El personal activo de la propiedad: quienes pueden contar o recibir.
     /// </summary>
-    private async Task<IReadOnlyList<CashStaffCard>> StaffAsync(Guid propertyId, CancellationToken ct)
+    private async Task<IReadOnlyList<CashStaffCard>> StaffAsync(AppDbContext db, Guid propertyId, CancellationToken ct)
     {
         var users = await db.Users.IgnoreQueryFilters().AsNoTracking()
             .Where(u => u.PropertyId == propertyId && u.IsActive)

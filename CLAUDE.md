@@ -105,10 +105,9 @@ huésped con «Tu sesión expiró».
 - **La bandera `_busy` no protege la base:** solo se mira al empezar. Para la
   base vale la regla de arriba.
 
-Ya la cumplen: el panel de inicio, la campana, Restaurante, el CMS, la marca,
-el chat y Atención al huésped, el portal, los avisos y la bandeja de correo.
-**El resto se migra por módulos**: a quien toque un servicio todavía con
-`AppDbContext` inyectado, le toca pasarlo. El estado está en
+La cumplen todos los servicios que usa una pantalla. Las únicas excepciones son
+`StaffAccessService` y `PasswordLinkService`, atados al contexto del circuito
+por `UserManager`. Un servicio nuevo nace con la fábrica. El estado está en
 [`docs/technical/common/persistence.md`](docs/technical/common/persistence.md),
 sección «Una operación, un contexto».
 

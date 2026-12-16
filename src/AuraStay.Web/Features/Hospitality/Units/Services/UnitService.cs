@@ -15,16 +15,16 @@ namespace AuraStay.Web.Features.Hospitality.Units.Services;
 /// </summary>
 public sealed class UnitService
 {
-    private readonly AppDbContext _db;
+    private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
     private readonly ILogger<UnitService> _log;
     private readonly PrincipalAccessor _principal;
     private readonly AccessGrantCache _grants;
 
-    public UnitService(AppDbContext db, ITenantContext tenant, ILogger<UnitService> log,
+    public UnitService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, ILogger<UnitService> log,
         PrincipalAccessor principal, AccessGrantCache grants)
     {
-        _db = db;
+        _dbFactory = dbFactory;
         _tenant = tenant;
         _log = log;
         _principal = principal;
@@ -36,17 +36,18 @@ public sealed class UnitService
     /// </summary>
     public async Task SetDoorStyleAsync(Guid categoryId, Features.Dashboard.Models.DoorStyle? style, CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (_principal.Current is not { } user || !(await _grants.ForAsync(user)).Allows(ModuleAccess.Units, AccessLevel.Edit))
             throw new InvalidOperationException("Tu perfil no permite editar las categorías de unidades.");
 
         if (style is { } chosen && !Enum.IsDefined(chosen))
             throw new InvalidOperationException("Esa puerta no existe.");
 
-        var category = await _db.UnitCategories.FirstOrDefaultAsync(c => c.Id == categoryId, ct)
+        var category = await db.UnitCategories.FirstOrDefaultAsync(c => c.Id == categoryId, ct)
             ?? throw new InvalidOperationException("La categoría no existe o no pertenece a esta propiedad.");
 
         category.DoorStyle = style;
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         _log.LogInformation("Puerta de la categoría {CategoryId}: {Style}.", categoryId, style?.ToString() ?? "según precio");
     }
@@ -56,7 +57,8 @@ public sealed class UnitService
     /// </summary>
     public async Task<IReadOnlyList<M.StayUnit>> AllAsync(CancellationToken ct = default)
     {
-        var rows = await _db.Units
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var rows = await db.Units
             .AsNoTracking()
             .Include(u => u.Category)
             .Include(u => u.Images)
@@ -64,7 +66,7 @@ public sealed class UnitService
                 .ThenInclude(ua => ua.Amenity)
             .ToListAsync(ct);
 
-        var bookings = await BookingsByUnitAsync(ct);
+        var bookings = await BookingsByUnitAsync(db, ct);
 
         return
         [
@@ -88,9 +90,9 @@ public sealed class UnitService
     /// <summary>
     /// Reservas por unidad, de toda la historia.
     /// </summary>
-    private async Task<Dictionary<Guid, int>> BookingsByUnitAsync(CancellationToken ct)
+    private async Task<Dictionary<Guid, int>> BookingsByUnitAsync(AppDbContext db, CancellationToken ct)
     {
-        var grouped = await _db.Bookings
+        var grouped = await db.Bookings
             .AsNoTracking()
             .GroupBy(b => b.UnitId)
             .Select(g => new { UnitId = g.Key, Count = g.Count() })
@@ -108,7 +110,8 @@ public sealed class UnitService
     /// <summary>Las categorías del catálogo, en su orden de siempre.</summary>
     public async Task<IReadOnlyList<UnitCategoryRef>> CategoriesAsync(CancellationToken ct = default)
     {
-        var rows = await _db.UnitCategories
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var rows = await db.UnitCategories
             .AsNoTracking()
             .OrderBy(c => c.SortOrder)
             .ThenBy(c => c.Name)
@@ -123,7 +126,8 @@ public sealed class UnitService
     public async Task<IReadOnlyList<M.UnitAmenityRef>> AmenityCatalogAsync(
         CancellationToken ct = default)
     {
-        var rows = await _db.Amenities
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var rows = await db.Amenities
             .AsNoTracking()
             .OrderBy(a => a.Name)
             .ToListAsync(ct);
@@ -138,7 +142,8 @@ public sealed class UnitService
 
     public async Task<M.StayUnit?> FindAsync(Guid id, CancellationToken ct = default)
     {
-        var row = await _db.Units
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var row = await db.Units
             .AsNoTracking()
             .Include(u => u.Category)
             .Include(u => u.Images)
@@ -149,7 +154,7 @@ public sealed class UnitService
         if (row is null)
             return null;
 
-        var bookings = await BookingsByUnitAsync(ct);
+        var bookings = await BookingsByUnitAsync(db, ct);
 
         return ToModel(row, bookings.GetValueOrDefault(id));
     }
@@ -159,10 +164,11 @@ public sealed class UnitService
     /// </summary>
     public async Task<UnitResult> CreateAsync(UnitDraft draft, CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(draft) is { } problem)
             return UnitResult.Failed(problem);
 
-        if (await SlugTakenAsync(draft.Slug, excluding: null, ct))
+        if (await SlugTakenAsync(db, draft.Slug, excluding: null, ct))
             return UnitResult.Failed($"Ya hay una unidad con el identificador «{draft.Slug}».");
 
         var id = Guid.CreateVersion7();
@@ -182,13 +188,13 @@ public sealed class UnitService
             Status = draft.Status
         };
 
-        _db.Units.Add(row);
-        _db.UnitImages.AddRange(BuildImages(id, draft.Photos));
-        _db.UnitAmenities.AddRange(BuildAmenities(id, draft.AmenityIds));
+        db.Units.Add(row);
+        db.UnitImages.AddRange(BuildImages(id, draft.Photos));
+        db.UnitAmenities.AddRange(BuildAmenities(id, draft.AmenityIds));
 
         try
         {
-            await _db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(ct);
         }
         catch (DbUpdateException ex)
         {
@@ -213,10 +219,11 @@ public sealed class UnitService
         UnitDraft draft,
         CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(draft) is { } problem)
             return UnitResult.Failed(problem);
 
-        var row = await _db.Units
+        var row = await db.Units
             .Include(u => u.Images)
             .Include(u => u.Amenities)
             .FirstOrDefaultAsync(u => u.Id == id, ct);
@@ -224,7 +231,7 @@ public sealed class UnitService
         if (row is null)
             return UnitResult.Failed("La unidad ya no existe.");
 
-        if (await SlugTakenAsync(draft.Slug, excluding: id, ct))
+        if (await SlugTakenAsync(db, draft.Slug, excluding: id, ct))
             return UnitResult.Failed($"Ya hay otra unidad con el identificador «{draft.Slug}».");
 
         row.UnitCategoryId = draft.CategoryId;
@@ -237,14 +244,14 @@ public sealed class UnitService
         row.AreaSqm = draft.AreaSqm;
         row.Status = draft.Status;
 
-        _db.UnitImages.RemoveRange(row.Images);
-        _db.UnitAmenities.RemoveRange(row.Amenities);
-        _db.UnitImages.AddRange(BuildImages(id, draft.Photos));
-        _db.UnitAmenities.AddRange(BuildAmenities(id, draft.AmenityIds));
+        db.UnitImages.RemoveRange(row.Images);
+        db.UnitAmenities.RemoveRange(row.Amenities);
+        db.UnitImages.AddRange(BuildImages(id, draft.Photos));
+        db.UnitAmenities.AddRange(BuildAmenities(id, draft.AmenityIds));
 
         try
         {
-            await _db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(ct);
         }
         catch (DbUpdateException ex)
         {
@@ -265,13 +272,14 @@ public sealed class UnitService
         D.UnitStatus status,
         CancellationToken ct = default)
     {
-        var row = await _db.Units.FirstOrDefaultAsync(u => u.Id == id, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var row = await db.Units.FirstOrDefaultAsync(u => u.Id == id, ct);
 
         if (row is null)
             return null;
 
         row.Status = status;
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         _log.LogInformation("Unidad {Name} pasa a {Estado}.", row.Name, status);
 
@@ -283,12 +291,13 @@ public sealed class UnitService
     /// </summary>
     public async Task<UnitResult> DuplicateAsync(Guid id, CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var source = await FindAsync(id, ct);
 
         if (source is null)
             return UnitResult.Failed("La unidad ya no existe.");
 
-        var name = await UniqueNameAsync(source.Name, ct);
+        var name = await UniqueNameAsync(db, source.Name, ct);
 
         var draft = new UnitDraft
         {
@@ -324,12 +333,13 @@ public sealed class UnitService
     /// </summary>
     public async Task<UnitResult> DeleteAsync(Guid id, CancellationToken ct = default)
     {
-        var row = await _db.Units.FirstOrDefaultAsync(u => u.Id == id, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var row = await db.Units.FirstOrDefaultAsync(u => u.Id == id, ct);
 
         if (row is null)
             return UnitResult.Failed("La unidad ya no existe.");
 
-        var bookings = await _db.Bookings.CountAsync(b => b.UnitId == id, ct);
+        var bookings = await db.Bookings.CountAsync(b => b.UnitId == id, ct);
 
         if (bookings > 0)
         {
@@ -338,8 +348,8 @@ public sealed class UnitService
                 + "en su historial. Márcala como inactiva en su lugar.");
         }
 
-        var rules = await _db.RateRules.CountAsync(r => r.UnitId == id, ct);
-        var blocks = await _db.ManualBlocks.CountAsync(b => b.UnitId == id, ct);
+        var rules = await db.RateRules.CountAsync(r => r.UnitId == id, ct);
+        var blocks = await db.ManualBlocks.CountAsync(b => b.UnitId == id, ct);
 
         if (rules + blocks > 0)
         {
@@ -357,7 +367,7 @@ public sealed class UnitService
         }
 
         row.IsDeleted = true;
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         _log.LogInformation("Unidad eliminada: {Name} ({Slug}).", row.Name, row.Slug);
 
@@ -371,6 +381,7 @@ public sealed class UnitService
         string name,
         CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var clean = name?.Trim() ?? "";
 
         if (clean.Length < 2)
@@ -379,7 +390,7 @@ public sealed class UnitService
         if (clean.Length > 80)
             return AmenityResult.Failed("El nombre de la amenidad no puede pasar de 80 caracteres.");
 
-        var existing = await _db.Amenities
+        var existing = await db.Amenities
             .AsNoTracking()
             .FirstOrDefaultAsync(a => a.Name.ToLower() == clean.ToLower(), ct);
 
@@ -398,8 +409,8 @@ public sealed class UnitService
             IconKey = null
         };
 
-        _db.Amenities.Add(row);
-        await _db.SaveChangesAsync(ct);
+        db.Amenities.Add(row);
+        await db.SaveChangesAsync(ct);
 
         _log.LogInformation("Amenidad añadida al catálogo: {Name}.", row.Name);
 
@@ -464,11 +475,11 @@ public sealed class UnitService
         return null;
     }
 
-    private async Task<bool> SlugTakenAsync(string slug, Guid? excluding, CancellationToken ct)
+    private async Task<bool> SlugTakenAsync(AppDbContext db, string slug, Guid? excluding, CancellationToken ct)
     {
         var clean = slug.Trim();
 
-        return await _db.Units
+        return await db.Units
             .AsNoTracking()
             .AnyAsync(u => u.Slug == clean && (excluding == null || u.Id != excluding), ct);
     }
@@ -476,9 +487,9 @@ public sealed class UnitService
     /// <summary>
     /// «Cabaña Marea (copia)», y «(copia 2)» si aquella ya existe.
     /// </summary>
-    private async Task<string> UniqueNameAsync(string original, CancellationToken ct)
+    private async Task<string> UniqueNameAsync(AppDbContext db, string original, CancellationToken ct)
     {
-        var taken = await _db.Units.AsNoTracking().Select(u => u.Name).ToListAsync(ct);
+        var taken = await db.Units.AsNoTracking().Select(u => u.Name).ToListAsync(ct);
         var names = taken.ToHashSet(StringComparer.CurrentCultureIgnoreCase);
 
         var candidate = $"{original} (copia)";

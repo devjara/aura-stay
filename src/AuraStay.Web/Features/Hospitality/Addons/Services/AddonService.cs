@@ -13,13 +13,13 @@ namespace AuraStay.Web.Features.Hospitality.Addons.Services;
 /// </summary>
 public sealed class AddonService
 {
-    private readonly AppDbContext _db;
+    private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
     private readonly ILogger<AddonService> _log;
 
-    public AddonService(AppDbContext db, ITenantContext tenant, ILogger<AddonService> log)
+    public AddonService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, ILogger<AddonService> log)
     {
-        _db = db;
+        _dbFactory = dbFactory;
         _tenant = tenant;
         _log = log;
     }
@@ -43,11 +43,12 @@ public sealed class AddonService
     /// </summary>
     public async Task<IReadOnlyList<M.Addon>> AllAsync(CancellationToken ct = default)
     {
-        var rows = await _db.Addons
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var rows = await db.Addons
             .AsNoTracking()
             .ToListAsync(ct);
 
-        var sales = await SalesByAddonAsync(ct);
+        var sales = await SalesByAddonAsync(db, ct);
 
         return
         [
@@ -62,14 +63,14 @@ public sealed class AddonService
     /// <summary>
     /// Ventas por servicio: las del mes y las de siempre, en una consulta.
     /// </summary>
-    private async Task<Dictionary<Guid, AddonSales>> SalesByAddonAsync(CancellationToken ct)
+    private async Task<Dictionary<Guid, AddonSales>> SalesByAddonAsync(AppDbContext db, CancellationToken ct)
     {
         var firstOfMonth = new DateTime(Today.Year, Today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
         var nextMonth = firstOfMonth.AddMonths(1);
 
         var grouped = await (
-            from line in _db.BookingAddons.AsNoTracking()
-            join booking in _db.Bookings.AsNoTracking() on line.BookingId equals booking.Id
+            from line in db.BookingAddons.AsNoTracking()
+            join booking in db.Bookings.AsNoTracking() on line.BookingId equals booking.Id
             where booking.Status == D.BookingStatus.Confirmed
                || booking.Status == D.BookingStatus.CheckedIn
                || booking.Status == D.BookingStatus.CheckedOut
@@ -116,12 +117,13 @@ public sealed class AddonService
 
     public async Task<M.Addon?> FindAsync(Guid id, CancellationToken ct = default)
     {
-        var row = await _db.Addons.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var row = await db.Addons.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct);
 
         if (row is null)
             return null;
 
-        var sales = await SalesByAddonAsync(ct);
+        var sales = await SalesByAddonAsync(db, ct);
 
         return ToModel(row, sales.GetValueOrDefault(id));
     }
@@ -131,6 +133,7 @@ public sealed class AddonService
     /// </summary>
     public async Task<AddonResult> CreateAsync(AddonDraft draft, CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(draft) is { } problem)
             return AddonResult.Failed(problem);
 
@@ -145,11 +148,11 @@ public sealed class AddonService
             IsActive = draft.IsActive
         };
 
-        _db.Addons.Add(row);
+        db.Addons.Add(row);
 
         try
         {
-            await _db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(ct);
         }
         catch (DbUpdateException ex)
         {
@@ -172,10 +175,11 @@ public sealed class AddonService
         AddonDraft draft,
         CancellationToken ct = default)
     {
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(draft) is { } problem)
             return AddonResult.Failed(problem);
 
-        var row = await _db.Addons.FirstOrDefaultAsync(a => a.Id == id, ct);
+        var row = await db.Addons.FirstOrDefaultAsync(a => a.Id == id, ct);
 
         if (row is null)
             return AddonResult.Failed("El servicio ya no existe.");
@@ -186,11 +190,11 @@ public sealed class AddonService
         row.PricingType = draft.PricingType;
         row.IsActive = draft.IsActive;
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         _log.LogInformation("Servicio premium actualizado: {Name}.", row.Name);
 
-        var sales = await SalesByAddonAsync(ct);
+        var sales = await SalesByAddonAsync(db, ct);
 
         return AddonResult.Succeeded(ToModel(row, sales.GetValueOrDefault(id)));
     }
@@ -198,18 +202,19 @@ public sealed class AddonService
     /// <summary>Prende o apaga desde la fila.</summary>
     public async Task<M.Addon?> SetActiveAsync(Guid id, bool isActive, CancellationToken ct = default)
     {
-        var row = await _db.Addons.FirstOrDefaultAsync(a => a.Id == id, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var row = await db.Addons.FirstOrDefaultAsync(a => a.Id == id, ct);
 
         if (row is null)
             return null;
 
         row.IsActive = isActive;
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         _log.LogInformation(
             "Servicio premium {Name} {Estado}.", row.Name, isActive ? "encendido" : "apagado");
 
-        var sales = await SalesByAddonAsync(ct);
+        var sales = await SalesByAddonAsync(db, ct);
 
         return ToModel(row, sales.GetValueOrDefault(id));
     }
@@ -219,12 +224,13 @@ public sealed class AddonService
     /// </summary>
     public async Task<AddonResult> DeleteAsync(Guid id, CancellationToken ct = default)
     {
-        var row = await _db.Addons.FirstOrDefaultAsync(a => a.Id == id, ct);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct);
+        var row = await db.Addons.FirstOrDefaultAsync(a => a.Id == id, ct);
 
         if (row is null)
             return AddonResult.Failed("El servicio ya no existe.");
 
-        var soldEver = await _db.BookingAddons.CountAsync(l => l.AddonId == id, ct);
+        var soldEver = await db.BookingAddons.CountAsync(l => l.AddonId == id, ct);
 
         if (soldEver > 0)
         {
@@ -234,7 +240,7 @@ public sealed class AddonService
         }
 
         row.IsDeleted = true;
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
 
         _log.LogInformation("Servicio premium eliminado: {Name}.", row.Name);
 

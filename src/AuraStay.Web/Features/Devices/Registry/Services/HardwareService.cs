@@ -11,19 +11,21 @@ namespace AuraStay.Web.Features.Devices.Registry.Services;
 /// <summary>
 /// Dispositivos contra SQL Server: periféricos, placas y el inventario de tags.
 /// </summary>
-public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILogger<HardwareService> log)
+public sealed class HardwareService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, ILogger<HardwareService> log)
 {
     /// <summary>Cuánto se espera a que una impresora de red acepte la conexión.</summary>
     public static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(2);
 
     public async Task<IReadOnlyList<PeripheralCard>> GetPeripheralsAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rows = await db.Peripherals.AsNoTracking().OrderBy(x => x.Station).ThenBy(x => x.Name).ToListAsync(ct);
         return [.. rows.Select(ToCard)];
     }
 
     public async Task<IReadOnlyList<ReusableTagRow>> GetTagsAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var tags = await db.LuggageTags.AsNoTracking().ToListAsync(ct);
 
         var open = await db.LuggageTickets
@@ -105,12 +107,14 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
 
     public async Task<IReadOnlyList<FixedPlateRow>> GetPlatesAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rows = await db.FixedPlates.AsNoTracking().OrderBy(x => x.LocationKind).ThenBy(x => x.Code).ToListAsync(ct);
         return [.. rows.Select(ToRow)];
     }
 
     public async Task<HardwareKpis> GetKpisAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var peripherals = await GetPeripheralsAsync(ct);
         var tags = await GetTagsAsync(ct);
         var plates = await db.FixedPlates.CountAsync(x => x.IsActive, ct);
@@ -127,6 +131,7 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
 
     public async Task SavePeripheralAsync(PeripheralCard draft, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var clean = HardwareRules.NormalizePeripheral(draft);
         var row = await db.Peripherals.FirstOrDefaultAsync(x => x.Id == clean.Id, ct);
 
@@ -168,7 +173,8 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
 
     public async Task SetPeripheralActiveAsync(Guid id, bool active, CancellationToken ct = default)
     {
-        var row = await RequirePeripheralAsync(id, ct);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var row = await RequirePeripheralAsync(db, id, ct);
         row.IsActive = active;
         await db.SaveChangesAsync(ct);
     }
@@ -190,7 +196,8 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
 
     public async Task<HardwareProbeResult> TestPeripheralAsync(Guid id, bool reportedFailure = false, CancellationToken ct = default)
     {
-        var row = await RequirePeripheralAsync(id, ct);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var row = await RequirePeripheralAsync(db, id, ct);
         if (!row.IsActive)
             throw new InvalidOperationException("Activa el equipo antes de probarlo.");
 
@@ -218,6 +225,7 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
 
     public async Task SaveTagAsync(ReusableTagRow draft, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var clean = HardwareRules.NormalizeTag(draft);
 
         if (await db.LuggageTags.AnyAsync(x => x.Id != clean.Id && x.Code == clean.Code, ct))
@@ -235,7 +243,7 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
         }
         else
         {
-            var holder = await HolderAsync(row.Code, ct);
+            var holder = await HolderAsync(db, row.Code, ct);
             if (holder is not null && (row.Kind != kind || row.Code != clean.Code))
                 throw new InvalidOperationException($"Lo tiene {holder}. Libéralo antes de cambiar su código o su tipo.");
         }
@@ -254,6 +262,7 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
     /// </summary>
     public async Task<int> CreateTagBatchAsync(TagBatchRequest batch, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var (codes, material) = HardwareRules.BatchCodes(batch);
 
         var duplicate = await db.LuggageTags.Where(x => codes.Contains(x.Code)).Select(x => x.Code).FirstOrDefaultAsync(ct);
@@ -278,8 +287,9 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
 
     public async Task ReleaseTagAsync(Guid id, CancellationToken ct = default)
     {
-        var row = await RequireTagAsync(id, ct);
-        var holder = await HolderAsync(row.Code, ct);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var row = await RequireTagAsync(db, id, ct);
+        var holder = await HolderAsync(db, row.Code, ct);
 
         throw holder is null
             ? new InvalidOperationException("Este tag no está asignado.")
@@ -290,9 +300,10 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
 
     public async Task ChangeTagStatusAsync(Guid id, ReusableTagStatus status, CancellationToken ct = default)
     {
-        var row = await RequireTagAsync(id, ct);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var row = await RequireTagAsync(db, id, ct);
 
-        if (await HolderAsync(row.Code, ct) is { } holder)
+        if (await HolderAsync(db, row.Code, ct) is { } holder)
             throw new InvalidOperationException($"Lo tiene {holder} ahora. Libéralo antes de cambiar el estado del tag.");
 
         row.Condition = HardwareRules.ConditionFor(status);
@@ -302,6 +313,7 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
 
     public async Task SavePlateAsync(FixedPlateRow draft, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var clean = HardwareRules.NormalizePlate(draft);
 
         if (await db.FixedPlates.AnyAsync(x => x.Id != clean.Id && x.Code == clean.Code, ct))
@@ -326,14 +338,16 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
 
     public async Task SetPlateActiveAsync(Guid id, bool active, CancellationToken ct = default)
     {
-        var row = await RequirePlateAsync(id, ct);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var row = await RequirePlateAsync(db, id, ct);
         row.IsActive = active;
         await db.SaveChangesAsync(ct);
     }
 
     public async Task DeletePlateAsync(Guid id, CancellationToken ct = default)
     {
-        db.FixedPlates.Remove(await RequirePlateAsync(id, ct));
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        db.FixedPlates.Remove(await RequirePlateAsync(db, id, ct));
         await db.SaveChangesAsync(ct);
     }
 
@@ -341,7 +355,7 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
 
     /// <summary>El folio sin entregar que tiene este tag, o <c>null</c>.</summary>
     /// <summary>Quién tiene el tag ahora, ya escrito para un mensaje: «el folio X» o «la reserva X».</summary>
-    private async Task<string?> HolderAsync(string code, CancellationToken ct)
+    private async Task<string?> HolderAsync(AppDbContext db, string code, CancellationToken ct)
     {
         var ticket = await db.LuggageTickets
             .Where(t => t.DeliveredAtUtc == null && (t.WristbandId == code || t.Pieces.Any(p => p.Tag == code)))
@@ -384,13 +398,13 @@ public sealed class HardwareService(AppDbContext db, ITenantContext tenant, ILog
         }
     }
 
-    private async Task<E.Peripheral> RequirePeripheralAsync(Guid id, CancellationToken ct) =>
+    private async Task<E.Peripheral> RequirePeripheralAsync(AppDbContext db, Guid id, CancellationToken ct) =>
         await db.Peripherals.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new InvalidOperationException("No se encontró el periférico.");
 
-    private async Task<E.LuggageTag> RequireTagAsync(Guid id, CancellationToken ct) =>
+    private async Task<E.LuggageTag> RequireTagAsync(AppDbContext db, Guid id, CancellationToken ct) =>
         await db.LuggageTags.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new InvalidOperationException("No se encontró el tag.");
 
-    private async Task<E.FixedPlate> RequirePlateAsync(Guid id, CancellationToken ct) =>
+    private async Task<E.FixedPlate> RequirePlateAsync(AppDbContext db, Guid id, CancellationToken ct) =>
         await db.FixedPlates.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new InvalidOperationException("No se encontró la placa.");
 
     private static PeripheralCard ToCard(E.Peripheral row) => new()

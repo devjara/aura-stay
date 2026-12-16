@@ -188,10 +188,10 @@ public sealed class GuestPortalPinSqlTests(SqlTestDatabase database)
             clock, NullLogger<GuestCareChatService>.Instance);
     }
 
-    private static BookingService Bookings(AppDbContext db)
+    private BookingService Bookings(AppDbContext db)
     {
         var principal = Reception();
-        return new BookingService(db, new FixedProperty(), new SessionUser(principal), NullLogger<BookingService>.Instance);
+        return new BookingService(new SqlContextFactory(database), new FixedProperty(), new SessionUser(principal), NullLogger<BookingService>.Instance);
     }
 
     private static PrincipalAccessor Reception()

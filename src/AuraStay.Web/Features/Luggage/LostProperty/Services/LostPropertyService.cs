@@ -11,14 +11,15 @@ namespace AuraStay.Web.Features.Luggage.LostProperty.Services;
 /// <summary>
 /// Objetos perdidos contra SQL Server (<c>ops.LostItems</c>).
 /// </summary>
-public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, IImageStore images, ILogger<LostPropertyService> log)
+public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, IImageStore images, ILogger<LostPropertyService> log)
 {
     /// <summary>Cuántos días atrás cuenta una estancia como «reciente» para vincular un hallazgo.</summary>
     public const int RecentStayDays = 30;
 
     public async Task<IReadOnlyList<LostPropertyCard>> GetItemsAsync(CancellationToken ct = default)
     {
-        var rows = await Query(withPhoto: true)
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var rows = await Query(db, withPhoto: true)
             .OrderByDescending(x => x.FoundAtUtc)
             .ToListAsync(ct);
 
@@ -28,8 +29,9 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
     /// <summary>Búsqueda por folio, la del lector QR. Con foto: abre el detalle.</summary>
     public async Task<LostPropertyCard?> FindAsync(string code, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var clean = code.Trim();
-        var row = await Query(withPhoto: true).FirstOrDefaultAsync(x => x.Code == clean, ct);
+        var row = await Query(db, withPhoto: true).FirstOrDefaultAsync(x => x.Code == clean, ct);
         return row is null ? null : ToCard(row);
     }
 
@@ -38,6 +40,7 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
     /// </summary>
     public async Task<IReadOnlyList<RecentPropertyStay>> GetRecentStaysAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var today = DateOnly.FromDateTime(DateTime.Now);
         var since = today.AddDays(-RecentStayDays);
 
@@ -69,16 +72,20 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
     }
 
     /// <summary>Los nombres de las unidades activas, para el selector de lugar.</summary>
-    public async Task<IReadOnlyList<string>> GetUnitsAsync(CancellationToken ct = default) =>
-        await db.Units
+    public async Task<IReadOnlyList<string>> GetUnitsAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.Units
             .AsNoTracking()
             .Where(u => u.Status == UnitStatus.Active)
             .OrderBy(u => u.Name)
             .Select(u => u.Name)
             .ToListAsync(ct);
+    }
 
     public async Task<LostPropertyCard> SaveAsync(LostPropertyCard draft, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var units = await db.Units
             .Where(u => u.Status == UnitStatus.Active)
             .Select(u => new { u.Id, u.Name })
@@ -108,7 +115,7 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
             {
                 Id = Guid.CreateVersion7(),
                 PropertyId = tenant.PropertyId ?? Guid.Empty,
-                Code = await NextCodeAsync(ct)
+                Code = await NextCodeAsync(db, ct)
             };
             db.LostItems.Add(row);
         }
@@ -156,7 +163,7 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
 
         try
         {
-            await SaveOrExplainAsync($"guardar el objeto {row.Code}", ct);
+            await SaveOrExplainAsync(db, $"guardar el objeto {row.Code}", ct);
         }
         catch when (uploaded is not null)
         {
@@ -175,20 +182,22 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
 
     public async Task NotifyAsync(string code, string channel, string message, CancellationToken ct = default)
     {
-        var (row, card) = await RequireAsync(code, ct);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var (row, card) = await RequireAsync(db, code, ct);
         var clean = LostPropertyRules.NormalizeNotice(card, channel, message);
 
         row.NotifiedAtUtc = DateTime.UtcNow;
         row.NotifyChannel = LostPropertyRules.Channels[channel];
         row.NotificationMessage = clean;
 
-        await SaveOrExplainAsync($"registrar el aviso de {code}", ct);
+        await SaveOrExplainAsync(db, $"registrar el aviso de {code}", ct);
         log.LogInformation("Objeto perdido notificado: {Code} por {Channel}.", code, row.NotifyChannel);
     }
 
     public async Task ClaimAsync(string code, string method, string receiver, string identification, string notes, CancellationToken ct = default)
     {
-        var (row, card) = await RequireAsync(code, ct);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var (row, card) = await RequireAsync(db, code, ct);
         var (who, id, note) = LostPropertyRules.NormalizeClaim(card, method, receiver, identification, notes);
 
         row.ClaimedAtUtc = DateTime.UtcNow;
@@ -197,23 +206,24 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
         row.ReceiverIdentification = id;
         row.ClaimNotes = note.Length == 0 ? null : note;
 
-        await SaveOrExplainAsync($"registrar la entrega de {code}", ct);
+        await SaveOrExplainAsync(db, $"registrar la entrega de {code}", ct);
         log.LogInformation("Objeto perdido entregado: {Code} · {Method}.", code, row.DeliveryMethod);
     }
 
     public async Task DisposeAsync(string code, string reason, CancellationToken ct = default)
     {
-        var (row, card) = await RequireAsync(code, ct);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var (row, card) = await RequireAsync(db, code, ct);
         var clean = LostPropertyRules.NormalizeDisposal(card, reason, DateTime.Now);
 
         row.DisposedAtUtc = DateTime.UtcNow;
         row.DisposalReason = clean;
 
-        await SaveOrExplainAsync($"cerrar el resguardo de {code}", ct);
+        await SaveOrExplainAsync(db, $"cerrar el resguardo de {code}", ct);
         log.LogInformation("Objeto perdido descartado: {Code}.", code);
     }
 
-    private IQueryable<E.LostItem> Query(bool withPhoto)
+    private IQueryable<E.LostItem> Query(AppDbContext db, bool withPhoto)
     {
         var query = db.LostItems
             .AsNoTracking()
@@ -227,7 +237,7 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
     /// <summary>
     /// La fila para escribir y su tarjeta para validar.
     /// </summary>
-    private async Task<(E.LostItem Row, LostPropertyCard Card)> RequireAsync(string code, CancellationToken ct)
+    private async Task<(E.LostItem Row, LostPropertyCard Card)> RequireAsync(AppDbContext db, string code, CancellationToken ct)
     {
         var row = await db.LostItems
             .Include(x => x.Unit)
@@ -241,7 +251,7 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
     /// <summary>
     /// El siguiente folio de la propiedad.
     /// </summary>
-    private async Task<string> NextCodeAsync(CancellationToken ct)
+    private async Task<string> NextCodeAsync(AppDbContext db, CancellationToken ct)
     {
         var codes = await db.LostItems.Select(x => x.Code).ToListAsync(ct);
         var max = codes
@@ -252,7 +262,7 @@ public sealed class LostPropertyService(AppDbContext db, ITenantContext tenant, 
         return $"OP-{max + 1:0000}";
     }
 
-    private async Task SaveOrExplainAsync(string what, CancellationToken ct)
+    private async Task SaveOrExplainAsync(AppDbContext db, string what, CancellationToken ct)
     {
         try
         {

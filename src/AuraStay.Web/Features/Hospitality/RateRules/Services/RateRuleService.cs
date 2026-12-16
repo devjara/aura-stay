@@ -14,7 +14,7 @@ namespace AuraStay.Web.Features.Hospitality.RateRules.Services;
 /// Reglas de tarifa contra SQL Server.
 /// </summary>
 public sealed class RateRuleService(
-    AppDbContext db,
+    IDbContextFactory<AppDbContext> dbFactory,
     ITenantContext tenant,
     SessionUser session,
     ILogger<RateRuleService> log)
@@ -37,14 +37,15 @@ public sealed class RateRuleService(
     /// </summary>
     public async Task EnsureLoadedAsync(CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         if (_rules is not null && _units is not null)
             return;
 
-        await ReloadAsync(ct);
+        await ReloadAsync(db, ct);
     }
 
     /// <summary>Vuelve a leer las dos listas de la base.</summary>
-    private async Task ReloadAsync(CancellationToken ct)
+    private async Task ReloadAsync(AppDbContext db, CancellationToken ct)
     {
         var units = await db.Units
             .AsNoTracking()
@@ -124,6 +125,7 @@ public sealed class RateRuleService(
         bool isActive,
         CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         if (unitNames.Count == 0 || through < from || days == RuleDays.None || ratePerNight <= 0m || priority is < 1 or > 10)
             return [];
 
@@ -139,7 +141,7 @@ public sealed class RateRuleService(
             return [];
         }
 
-        var unitIds = await UnitIdsByNameAsync(unitNames, ct);
+        var unitIds = await UnitIdsByNameAsync(db, unitNames, ct);
 
         if (unitIds.Count != unitNames.Count)
         {
@@ -191,7 +193,7 @@ public sealed class RateRuleService(
             "Reglas de tarifa creadas: {Cuantas} × «{Name}» · P{Priority} · {Estado}.",
             rows.Count, name, priority, isActive ? "activa" : "inactiva");
 
-        await ReloadAsync(ct);
+        await ReloadAsync(db, ct);
 
         var createdIds = rows.Select(r => r.Id).ToHashSet();
 
@@ -213,6 +215,7 @@ public sealed class RateRuleService(
         bool isActive,
         CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         if (through < from || days == RuleDays.None || ratePerNight <= 0m || priority is < 1 or > 10)
             return null;
 
@@ -234,7 +237,7 @@ public sealed class RateRuleService(
 
         log.LogInformation("Regla de tarifa actualizada: «{Name}» · P{Priority}.", name, priority);
 
-        await ReloadAsync(ct);
+        await ReloadAsync(db, ct);
 
         return FindRule(id);
     }
@@ -245,6 +248,7 @@ public sealed class RateRuleService(
         bool isActive,
         CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await db.RateRules.FirstOrDefaultAsync(r => r.Id == id, ct);
 
         if (row is null)
@@ -256,7 +260,7 @@ public sealed class RateRuleService(
         log.LogInformation(
             "Regla de tarifa «{Name}» {Estado}.", row.Name, isActive ? "encendida" : "apagada");
 
-        await ReloadAsync(ct);
+        await ReloadAsync(db, ct);
 
         return FindRule(id);
     }
@@ -266,6 +270,7 @@ public sealed class RateRuleService(
     /// </summary>
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await db.RateRules.FirstOrDefaultAsync(r => r.Id == id, ct);
 
         if (row is null)
@@ -276,7 +281,7 @@ public sealed class RateRuleService(
 
         log.LogInformation("Regla de tarifa eliminada: «{Name}».", row.Name);
 
-        await ReloadAsync(ct);
+        await ReloadAsync(db, ct);
 
         return true;
     }
@@ -284,7 +289,7 @@ public sealed class RateRuleService(
     /// <summary>
     /// Ids de las unidades nombradas, para traducir el borrador a filas.
     /// </summary>
-    private async Task<Dictionary<string, Guid>> UnitIdsByNameAsync(
+    private async Task<Dictionary<string, Guid>> UnitIdsByNameAsync(AppDbContext db,
         IReadOnlyList<string> names,
         CancellationToken ct)
     {

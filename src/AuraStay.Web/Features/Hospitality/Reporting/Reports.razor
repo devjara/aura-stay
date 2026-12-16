@@ -197,9 +197,22 @@ else
         await ReloadSheetAsync();
     }
 
-    private async Task ReloadAsync() => _data = await Store.BuildAsync(_filter, _today);
+    /// <summary>Cuántas cargas se han pedido: solo pinta la última, aunque otra anterior termine después.</summary>
+    private int _dataRequest, _sheetRequest;
 
-    private async Task ReloadSheetAsync() => _sheet = await Store.DaySheetAsync(_day);
+    private async Task ReloadAsync()
+    {
+        var mine = ++_dataRequest;
+        var data = await Store.BuildAsync(_filter, _today);
+        if (mine == _dataRequest) _data = data;
+    }
+
+    private async Task ReloadSheetAsync()
+    {
+        var mine = ++_sheetRequest;
+        var sheet = await Store.DaySheetAsync(_day);
+        if (mine == _sheetRequest) _sheet = sheet;
+    }
 
     /// <summary>Mientras está puesto, las tablas de las pestañas se pintan enteras.</summary>
     private bool _printing;

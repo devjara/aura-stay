@@ -13,7 +13,7 @@ public sealed record CategoryOption(Guid Id, string Name);
 /// <summary>
 /// Las cifras del panel, agregadas desde las tablas que ya existen.
 /// </summary>
-public sealed class ReportingService(AppDbContext db)
+public sealed class ReportingService(IDbContextFactory<AppDbContext> dbFactory)
 {
     /// <summary>
     /// Estados que ocupan inventario.
@@ -34,37 +34,28 @@ public sealed class ReportingService(AppDbContext db)
         BookingStatus.CheckedIn
     ];
 
-    /// <summary>
-    /// Una consulta a la vez sobre el contexto del circuito.
-    /// </summary>
-    private readonly SemaphoreSlim _gate = new(1, 1);
-
-    private async Task<T> OneAtATimeAsync<T>(Func<Task<T>> work, CancellationToken ct)
+    /// <summary>Las categorías que existen, para el desplegable.</summary>
+    public async Task<IReadOnlyList<CategoryOption>> CategoriesAsync(CancellationToken ct = default)
     {
-        await _gate.WaitAsync(ct);
-        try
-        {
-            return await work();
-        }
-        finally
-        {
-            _gate.Release();
-        }
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await CategoriesCoreAsync(db, ct);
     }
 
-    /// <summary>Las categorías que existen, para el desplegable.</summary>
-    public Task<IReadOnlyList<CategoryOption>> CategoriesAsync(CancellationToken ct = default) =>
-        OneAtATimeAsync(() => CategoriesCoreAsync(ct), ct);
-
     /// <summary>Todo el reporte de un tirón. Ver <see cref="BuildCoreAsync"/>.</summary>
-    public Task<ReportData> BuildAsync(ReportFilter filter, DateOnly today, CancellationToken ct = default) =>
-        OneAtATimeAsync(() => BuildCoreAsync(filter, today, ct), ct);
+    public async Task<ReportData> BuildAsync(ReportFilter filter, DateOnly today, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await BuildCoreAsync(db, filter, today, ct);
+    }
 
     /// <summary>La hoja del día. Ver <see cref="DaySheetCoreAsync"/>.</summary>
-    public Task<DaySheet> DaySheetAsync(DateOnly day, CancellationToken ct = default) =>
-        OneAtATimeAsync(() => DaySheetCoreAsync(day, ct), ct);
+    public async Task<DaySheet> DaySheetAsync(DateOnly day, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await DaySheetCoreAsync(db, day, ct);
+    }
 
-    private async Task<IReadOnlyList<CategoryOption>> CategoriesCoreAsync(CancellationToken ct) =>
+    private async Task<IReadOnlyList<CategoryOption>> CategoriesCoreAsync(AppDbContext db, CancellationToken ct) =>
         await db.UnitCategories
             .OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
             .Select(c => new CategoryOption(c.Id, c.Name))
@@ -73,7 +64,7 @@ public sealed class ReportingService(AppDbContext db)
     /// <summary>
     /// Todo el reporte de un tirón.
     /// </summary>
-    private async Task<ReportData> BuildCoreAsync(
+    private async Task<ReportData> BuildCoreAsync(AppDbContext db,
         ReportFilter filter, DateOnly today, CancellationToken ct)
     {
         var range = filter.Resolve(today);
@@ -81,15 +72,15 @@ public sealed class ReportingService(AppDbContext db)
         if (range.Nights <= 0)
             return ReportData.Empty(range);
 
-        var nights = await NightsAsync(range, filter, ct);
-        var previous = await NightsAsync(range.Previous, filter, ct);
+        var nights = await NightsAsync(db, range, filter, ct);
+        var previous = await NightsAsync(db, range.Previous, filter, ct);
 
-        var unitsInScope = await UnitsAsync(filter.CategoryId, ct);
+        var unitsInScope = await UnitsAsync(db, filter.CategoryId, ct);
         var nightsAvailable = unitsInScope.Count * range.Nights;
 
-        var blocked = await BlockedNightsAsync(range, unitsInScope.Select(u => u.Id).ToList(), ct);
-        var payments = await PaymentRowsAsync(range, ct);
-        var outstanding = await OutstandingAsync(filter, ct);
+        var blocked = await BlockedNightsAsync(db, range, unitsInScope.Select(u => u.Id).ToList(), ct);
+        var payments = await PaymentRowsAsync(db, range, ct);
+        var outstanding = await OutstandingAsync(db, filter, ct);
 
         var bookingIds = nights.Select(n => n.BookingId).Distinct().ToList();
 
@@ -99,17 +90,17 @@ public sealed class ReportingService(AppDbContext db)
             PickBucket(range),
             BuildBuckets(nights, range),
             BuildMethods(payments),
-            BuildFinance(payments, nights, outstanding, await CouponBookingsAsync(bookingIds, ct)),
+            BuildFinance(payments, nights, outstanding, await CouponBookingsAsync(db, bookingIds, ct)),
             BuildUnits(nights, unitsInScope, blocked, range),
             BuildChannels(nights),
-            await TopAddonsAsync(bookingIds, ct),
-            await TopCouponsAsync(bookingIds, ct));
+            await TopAddonsAsync(db, bookingIds, ct),
+            await TopCouponsAsync(db, bookingIds, ct));
     }
 
     /// <summary>
     /// Las noches vendidas del tramo, con su dinero ya repartido.
     /// </summary>
-    private async Task<List<StayNight>> NightsAsync(
+    private async Task<List<StayNight>> NightsAsync(AppDbContext db,
         DateRange range, ReportFilter filter, CancellationToken ct)
     {
         var query =
@@ -170,7 +161,7 @@ public sealed class ReportingService(AppDbContext db)
     /// <summary>
     /// El inventario que cuenta como vendible.
     /// </summary>
-    private async Task<List<UnitRef>> UnitsAsync(Guid? categoryId, CancellationToken ct)
+    private async Task<List<UnitRef>> UnitsAsync(AppDbContext db, Guid? categoryId, CancellationToken ct)
     {
         var query =
             from unit in db.Units
@@ -190,7 +181,7 @@ public sealed class ReportingService(AppDbContext db)
     /// <summary>
     /// Noches fuera de venta por bloqueo, recortadas al periodo y por unidad.
     /// </summary>
-    private async Task<Dictionary<Guid, int>> BlockedNightsAsync(
+    private async Task<Dictionary<Guid, int>> BlockedNightsAsync(AppDbContext db,
         DateRange range, List<Guid> unitIds, CancellationToken ct)
     {
         var endExclusive = range.To.AddDays(1);
@@ -225,7 +216,7 @@ public sealed class ReportingService(AppDbContext db)
     /// <summary>
     /// Los cobros del periodo, en caja.
     /// </summary>
-    private async Task<List<PaymentRow>> PaymentRowsAsync(DateRange range, CancellationToken ct)
+    private async Task<List<PaymentRow>> PaymentRowsAsync(AppDbContext db, DateRange range, CancellationToken ct)
     {
         var fromUtc = LocalMidnightToUtc(range.From);
         var toUtc = LocalMidnightToUtc(range.To.AddDays(1));
@@ -242,7 +233,7 @@ public sealed class ReportingService(AppDbContext db)
     /// <summary>
     /// Lo que está pendiente de cobrar.
     /// </summary>
-    private async Task<decimal> OutstandingAsync(ReportFilter filter, CancellationToken ct)
+    private async Task<decimal> OutstandingAsync(AppDbContext db, ReportFilter filter, CancellationToken ct)
     {
         var query =
             from booking in db.Bookings
@@ -260,7 +251,7 @@ public sealed class ReportingService(AppDbContext db)
         return await query.SumAsync(b => (decimal?)(b.TotalAmount - b.PaidAmount), ct) ?? 0m;
     }
 
-    private async Task<int> CouponBookingsAsync(List<Guid> bookingIds, CancellationToken ct) =>
+    private async Task<int> CouponBookingsAsync(AppDbContext db, List<Guid> bookingIds, CancellationToken ct) =>
         bookingIds.Count == 0
             ? 0
             : await db.Bookings
@@ -270,7 +261,7 @@ public sealed class ReportingService(AppDbContext db)
     /// <summary>Los tres extras más vendidos entre las reservas del periodo.</summary>
     private const int TopListCap = 50;
 
-    private async Task<IReadOnlyList<TopItem>> TopAddonsAsync(
+    private async Task<IReadOnlyList<TopItem>> TopAddonsAsync(AppDbContext db,
         List<Guid> bookingIds, CancellationToken ct)
     {
         if (bookingIds.Count == 0)
@@ -300,7 +291,7 @@ public sealed class ReportingService(AppDbContext db)
     }
 
     /// <summary>Los tres cupones más redimidos entre las reservas del periodo.</summary>
-    private async Task<IReadOnlyList<TopItem>> TopCouponsAsync(
+    private async Task<IReadOnlyList<TopItem>> TopCouponsAsync(AppDbContext db,
         List<Guid> bookingIds, CancellationToken ct)
     {
         if (bookingIds.Count == 0)
@@ -526,7 +517,7 @@ public sealed class ReportingService(AppDbContext db)
     /// <summary>
     /// Llegadas, salidas y quién duerme en casa un día concreto.
     /// </summary>
-    private async Task<DaySheet> DaySheetCoreAsync(DateOnly day, CancellationToken ct)
+    private async Task<DaySheet> DaySheetCoreAsync(AppDbContext db, DateOnly day, CancellationToken ct)
     {
         var rows = await (
             from booking in db.Bookings

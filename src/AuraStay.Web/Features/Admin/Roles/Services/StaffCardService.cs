@@ -10,7 +10,7 @@ namespace AuraStay.Web.Features.Admin.Roles.Services;
 /// Lee la ficha de acceso de una persona: su acceso y su dinero, nada de recursos humanos.
 /// </summary>
 public sealed class StaffCardService(
-    AppDbContext db,
+    IDbContextFactory<AppDbContext> dbFactory,
     ITenantContext tenant,
     SessionUser session,
     PrincipalAccessor principal,
@@ -26,6 +26,7 @@ public sealed class StaffCardService(
     /// </summary>
     public async Task<StaffCard> GetAsync(Guid userId, CancellationToken ct = default)
     {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
         var propertyId = tenant.PropertyId ?? throw new InvalidOperationException("Selecciona una propiedad antes de abrir una ficha.");
         var mine = principal.Current is { } current ? await grants.ForAsync(current) : UserGrants.None;
         var self = session.Id == userId;
@@ -46,13 +47,13 @@ public sealed class StaffCardService(
             ?? throw new InvalidOperationException("Esa persona ya no está en el equipo de la propiedad.");
 
         var allAccess = user.Role == UserRole.Admin || user.RoleIsSystem;
-        var exceptions = await ExceptionsAsync(propertyId, userId, ct);
-        var modules = allAccess ? [] : await ModulesAsync(user.AccessRoleId, exceptions, ct);
+        var exceptions = await ExceptionsAsync(db, propertyId, userId, ct);
+        var modules = allAccess ? [] : await ModulesAsync(db, user.AccessRoleId, exceptions, ct);
 
         var person = new StaffCardPerson(user.Id, user.FullName, user.Email ?? "", user.AccessRoleId ?? Guid.Empty,
             user.IsActive, user.LastLoginAtUtc is null, user.HasPin, Utc(user.LastLoginAtUtc)) { PinLocked = user.PinLocked };
 
-        var cash = await CashAsync(propertyId, userId, user.CashFloat, ct);
+        var cash = await CashAsync(db, propertyId, userId, user.CashFloat, ct);
 
         return new StaffCard(
             person,
@@ -65,12 +66,12 @@ public sealed class StaffCardService(
             RoleColor: user.RoleColor ?? "secondary",
             Modules: modules,
             Exceptions: exceptions,
-            Money: await MoneyAsync(propertyId, userId, ct),
+            Money: await MoneyAsync(db, propertyId, userId, ct),
             Cash: cash,
-            Today: await TodayAsync(propertyId, userId, ct));
+            Today: await TodayAsync(db, propertyId, userId, ct));
     }
 
-    private async Task<IReadOnlyList<AccessExceptionRow>> ExceptionsAsync(Guid propertyId, Guid userId, CancellationToken ct) =>
+    private async Task<IReadOnlyList<AccessExceptionRow>> ExceptionsAsync(AppDbContext db, Guid propertyId, Guid userId, CancellationToken ct) =>
         await db.UserAccessExceptions.AsNoTracking()
             .Where(x => x.UserId == userId && x.PropertyId == propertyId)
             .OrderByDescending(x => x.CreatedAtUtc)
@@ -78,7 +79,7 @@ public sealed class StaffCardService(
                 x.GrantedByName, x.CreatedAtUtc, x.ExpiresAtUtc))
             .ToListAsync(ct);
 
-    private async Task<IReadOnlyList<StaffCardModule>> ModulesAsync(Guid? roleId, IReadOnlyList<AccessExceptionRow> exceptions,
+    private async Task<IReadOnlyList<StaffCardModule>> ModulesAsync(AppDbContext db, Guid? roleId, IReadOnlyList<AccessExceptionRow> exceptions,
         CancellationToken ct)
     {
         var profile = roleId is { } id
@@ -90,7 +91,7 @@ public sealed class StaffCardService(
         return StaffCardRules.Modules(profile, exceptions, clock.GetUtcNow().UtcDateTime);
     }
 
-    private async Task<StaffCardCash> CashAsync(Guid propertyId, Guid userId, decimal? ownFloat, CancellationToken ct)
+    private async Task<StaffCardCash> CashAsync(AppDbContext db, Guid propertyId, Guid userId, decimal? ownFloat, CancellationToken ct)
     {
         var settings = await db.PropertyCashSettings.IgnoreQueryFilters().AsNoTracking()
             .Where(s => s.PropertyId == propertyId)
@@ -111,7 +112,7 @@ public sealed class StaffCardService(
         ]);
     }
 
-    private async Task<StaffCardMoney> MoneyAsync(Guid propertyId, Guid userId, CancellationToken ct)
+    private async Task<StaffCardMoney> MoneyAsync(AppDbContext db, Guid propertyId, Guid userId, CancellationToken ct)
     {
         var (dayStart, dayEnd) = Today();
         var monthStart = MonthStart();
@@ -152,7 +153,7 @@ public sealed class StaffCardService(
             refunds.Count, approvers);
     }
 
-    private async Task<IReadOnlyList<StaffCardActivity>> TodayAsync(Guid propertyId, Guid userId, CancellationToken ct)
+    private async Task<IReadOnlyList<StaffCardActivity>> TodayAsync(AppDbContext db, Guid propertyId, Guid userId, CancellationToken ct)
     {
         var (dayStart, dayEnd) = Today();
 
