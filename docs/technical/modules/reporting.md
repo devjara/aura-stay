@@ -492,7 +492,7 @@ Todos menos la cancelada. Una reserva pendiente de pago sigue teniendo la unidad
 
 Cada método público abre su contexto con la fábrica y se lo pasa a los `*CoreAsync`. Antes había un semáforo (`_gate`) porque cambiar dos filtros seguidos lanzaba dos `BuildAsync` sobre el mismo `AppDbContext` del circuito, y EF rechazaba el segundo. Con un contexto por llamada ya no hace falta y se quitó.
 
-El semáforo hacía otra cosa de paso: al ir en fila, el último filtro era el último en pintarse. Eso lo cuida ahora `Reports.razor` con `_dataRequest` y `_sheetRequest`: cada carga se numera y solo se pinta la más reciente, aunque una anterior termine después.
+El semáforo hacía otra cosa de paso: al ir en fila, el último filtro era el último en pintarse. Eso lo cuida ahora `Reports.razor` con dos `LatestLoad`, uno para el reporte y otro para la hoja del día: solo se pinta la carga más reciente, aunque una anterior termine después.
 
 #### `ReportingService.BuildCoreAsync()`
 

@@ -262,14 +262,20 @@ else
         await ReloadAsync();
     }
 
+    /// <summary>Solo pinta la carga del último filtro, aunque otra anterior termine después.</summary>
+    private readonly AuraStay.Web.Common.Ui.LatestLoad _load = new();
+
     private async Task ReloadAsync()
     {
         _loading = true;
+        var filter = _filter;
 
-        _data = await Store.BuildChartAsync(_filter);
-        _chartKey = $"{_filter.Anchor:yyyyMMdd}|{(int)_filter.Size}|{_filter.Family}";
-
-        _loading = false;
+        await _load.RunAsync(() => Store.BuildChartAsync(filter), data =>
+        {
+            _data = data;
+            _chartKey = $"{filter.Anchor:yyyyMMdd}|{(int)filter.Size}|{filter.Family}";
+            _loading = false;
+        });
     }
 
     private async Task OnFilterChangedAsync(AvailabilityFilter filter)

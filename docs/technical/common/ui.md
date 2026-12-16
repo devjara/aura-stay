@@ -140,6 +140,20 @@ Microsoft.AspNetCore.Components.Web, Razor no reconoce @@onclick como
 directiva y lo escribe como un atributo HTML literal, sin avisar: los
 botones de RowActions se pintaban y no hacían nada.
 
+### [`Common/Ui/LatestLoad.cs`](../../../src/AuraStay.Web/Common/Ui/LatestLoad.cs) · 15 de diciembre de 2026
+
+#### `LatestLoad`
+
+
+Con un contexto de base por operación, dos cargas de la misma pantalla ya no chocan: corren las dos. La que se pidió primero puede terminar después y pintar datos de un filtro anterior encima de los buenos. `LatestLoad` numera las cargas y solo deja asignar a la última.
+
+- **`RunAsync(cargar, aplicar)`** para una sola carga. Devuelve si la aplicó.
+- **`RunAsync(ticket => ...)`** para varias cargas seguidas. Se mira `ticket.IsCurrent` antes de cada asignación, porque entre un `await` y otro puede haber llegado un filtro nuevo.
+- **El error de una carga que ya no es la última se descarta**: nadie espera ya su resultado. El de la última sí llega a la pantalla, y de ahí al límite de errores.
+- **El filtro se copia a una local al empezar** (`var filter = _filter;`), para que lo que se calcula después de cargar use el mismo filtro con que se cargó.
+
+Lo usan Reservas, Disponibilidad, Cupones, Bloqueos, Tarifas, Reportes, Equipaje y Reservas de mesa. Unidades y Extras no lo necesitan: traen todo y filtran en memoria con el filtro vigente.
+
 ### [`Common/Ui/Debouncer.cs`](../../../src/AuraStay.Web/Common/Ui/Debouncer.cs)
 
 #### `Debouncer`

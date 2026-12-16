@@ -16,7 +16,7 @@ En Blazor Server el contexto del circuito lo comparten todos los servicios de un
 - **Con el contexto del circuito, a propósito:** `StaffAccessService` y `PasswordLinkService`. Los dos usan `UserManager<User>`, que va atado al `AppDbContext` del ámbito. Si el usuario se cargara con otro contexto, `UserManager.UpdateAsync` lo adjuntaría al suyo y fallaría con «already being tracked» cuando ese contexto ya lo tuviera. Son pantallas de administración, de poco tráfico simultáneo.
 - **Sin circuito, no aplica:** `EmailDispatcher` (un ámbito por vuelta del servicio en segundo plano), `EmailEventHandler` (un ámbito por petición del webhook) e `InstallationSetup` (comando de consola).
 
-**Lo que cambia en las pantallas.** Antes, dos cargas a la vez chocaban con una excepción. Ahora las dos corren, y la más vieja puede terminar después y pintar datos de un filtro anterior. Una pantalla que recarga por filtro numera sus peticiones y solo pinta la última: así lo hace `Reports.razor` (`_dataRequest`, `_sheetRequest`).
+**Lo que cambia en las pantallas.** Antes, dos cargas a la vez chocaban con una excepción. Ahora las dos corren, y la más vieja puede terminar después y pintar datos de un filtro anterior. Una pantalla que recarga por filtro usa `LatestLoad` ([`common/ui.md`](ui.md)), que solo deja pintar la última carga.
 
 Los `_dbGate` de `GuestPortal` y `GuestCare` se quedan como defensa extra: con la fábrica ya no hacen falta para la base, pero ordenan las recargas de la pantalla.
 

@@ -197,21 +197,19 @@ else
         await ReloadSheetAsync();
     }
 
-    /// <summary>Cuántas cargas se han pedido: solo pinta la última, aunque otra anterior termine después.</summary>
-    private int _dataRequest, _sheetRequest;
+    /// <summary>Solo pintan la carga del último filtro y del último día, aunque otra anterior termine después.</summary>
+    private readonly AuraStay.Web.Common.Ui.LatestLoad _dataLoad = new(), _sheetLoad = new();
 
-    private async Task ReloadAsync()
+    private Task ReloadAsync()
     {
-        var mine = ++_dataRequest;
-        var data = await Store.BuildAsync(_filter, _today);
-        if (mine == _dataRequest) _data = data;
+        var filter = _filter;
+        return _dataLoad.RunAsync(() => Store.BuildAsync(filter, _today), data => _data = data);
     }
 
-    private async Task ReloadSheetAsync()
+    private Task ReloadSheetAsync()
     {
-        var mine = ++_sheetRequest;
-        var sheet = await Store.DaySheetAsync(_day);
-        if (mine == _sheetRequest) _sheet = sheet;
+        var day = _day;
+        return _sheetLoad.RunAsync(() => Store.DaySheetAsync(day), sheet => _sheet = sheet);
     }
 
     /// <summary>Mientras está puesto, las tablas de las pestañas se pintan enteras.</summary>

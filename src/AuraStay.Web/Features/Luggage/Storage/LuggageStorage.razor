@@ -178,22 +178,33 @@ else
     /// <summary>
     /// Vuelve a pedirlo todo: lista, indicadores, bodegas y pool.
     /// </summary>
-    private async Task ReloadAsync()
+    /// <summary>Solo pinta la carga del último filtro, aunque otra anterior termine después.</summary>
+    private readonly AuraStay.Web.Common.Ui.LatestLoad _load = new();
+
+    private Task ReloadAsync() => _load.RunAsync(async ticket =>
     {
-        _now = Store.Now;
+        var now = Store.Now;
+        var filter = _filter;
 
-        _tickets = await Store.QueryAsync(_filter);
-        _kpis = await Store.KpisAsync();
-        _occupancy = await Store.OccupancyAsync();
-        _tagPool = await Store.TagPoolAsync();
+        var tickets = await Store.QueryAsync(filter);
+        var kpis = await Store.KpisAsync();
+        var occupancy = await Store.OccupancyAsync();
+        var tagPool = await Store.TagPoolAsync();
+        if (!ticket.IsCurrent) return;
 
-        await BuildSamplesAsync();
-    }
+        _now = now;
+        _tickets = tickets;
+        _kpis = kpis;
+        _occupancy = occupancy;
+        _tagPool = tagPool;
+
+        await BuildSamplesAsync(ticket);
+    });
 
     /// <summary>
     /// Arma los tags que ofrece el desplegable de simulación.
     /// </summary>
-    private async Task BuildSamplesAsync()
+    private async Task BuildSamplesAsync(AuraStay.Web.Common.Ui.LatestLoad.Ticket ticket)
     {
         var samples = new List<HardwareBar.SampleTag>(3);
 
@@ -210,7 +221,7 @@ else
 
         samples.Add(new("TAG-99", "No existe en el pool · comprueba el aviso"));
 
-        _samples = samples;
+        if (ticket.IsCurrent) _samples = samples;
     }
 
     private async Task OnFilterChanged(LuggageFilter filter)

@@ -18,7 +18,9 @@
 
     <div class="main-content app-content" @onclick="() => icontextCloseFn()">
         <div id="MainLayoutContainer" class="container-fluid page-container">
-            @Body
+            <SectionErrorBoundary @ref="_section">
+                @Body
+            </SectionErrorBoundary>
         </div>
 
     </div>
@@ -40,6 +42,12 @@
 
 @code {
     NavMenu? navMenuRef;
+
+    /// <summary>El límite que aísla los errores de la página del menú y la cabecera.</summary>
+    private SectionErrorBoundary? _section;
+
+    /// <summary>Al navegar se limpia el aviso: la sección nueva empieza sin el error de la anterior.</summary>
+    protected override void OnParametersSet() => _section?.Recover();
     bool ShowButton { get; set; } = false;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

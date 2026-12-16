@@ -85,15 +85,24 @@ else
 
     protected override Task OnInitializedAsync() => ReloadAsync();
 
+    /// <summary>Solo pinta la carga del último filtro, aunque otra anterior termine después.</summary>
+    private readonly AuraStay.Web.Common.Ui.LatestLoad _load = new();
+
     private async Task ReloadAsync()
     {
         _loading = true;
+        var filter = _filter;
 
-        _coupons = await Store.QueryAsync(_filter);
+        await _load.RunAsync(async ticket =>
+        {
+            var coupons = await Store.QueryAsync(filter);
+            var kpis = await Store.CalculateKpisAsync();
+            if (!ticket.IsCurrent) return;
 
-        _kpis = await Store.CalculateKpisAsync();
-
-        _loading = false;
+            _coupons = coupons;
+            _kpis = kpis;
+            _loading = false;
+        });
     }
 
     private async Task OnFilterChangedAsync(CouponFilter filter)

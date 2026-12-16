@@ -158,22 +158,34 @@ else
     /// <summary>
     /// Vuelve a pedirlo todo: lista, agenda, aforo e indicadores.
     /// </summary>
-    private async Task ReloadAsync(bool includeDayTotals = true)
+    /// <summary>Solo pinta la carga del último filtro, aunque otra anterior termine después.</summary>
+    private readonly AuraStay.Web.Common.Ui.LatestLoad _load = new();
+
+    private Task ReloadAsync(bool includeDayTotals = true) => _load.RunAsync(async ticket =>
     {
-        _now = _filter.Date == Store.Today
+        var filter = _filter;
+
+        var bookings = await Store.QueryAsync(filter);
+        if (!ticket.IsCurrent) return;
+
+        _now = filter.Date == Store.Today
             ? TimeOnly.FromDateTime(DateTime.Now)
             : null;
-
-        _bookings = await Store.QueryAsync(_filter);
+        _bookings = bookings;
 
         if (includeDayTotals)
         {
-            _kpis = await Store.KpisAsync(_filter.Date);
-            _occupancy = await Store.OccupancyAsync(_filter.Date);
+            var kpis = await Store.KpisAsync(filter.Date);
+            var occupancy = await Store.OccupancyAsync(filter.Date);
+            if (!ticket.IsCurrent) return;
+
+            _kpis = kpis;
+            _occupancy = occupancy;
         }
 
-        _groups = await BuildGroupsAsync();
-    }
+        var groups = await BuildGroupsAsync();
+        if (ticket.IsCurrent) _groups = groups;
+    });
 
     /// <summary>
     /// Arma la agenda: restaurante → horario → mesas.
