@@ -1,0 +1,39 @@
+.uc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.uc-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--tariff-card-border); border-radius: .85rem; background: color-mix(in srgb, #bfa777 10%, var(--custom-white)); overflow: hidden; }
+.uc-heading { display: flex; align-items: center; gap: .85rem; padding: 1rem 1rem 0; }
+.uc-cover { flex: 0 0 72px; height: 72px; overflow: hidden; border-radius: .65rem; background: var(--tariff-card-icon); }
+.uc-cover > img { width: 100%; height: 100%; object-fit: cover; }
+.uc-empty-cover { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; color: var(--text-muted); font-size: 14px; text-align: center; }
+.uc-empty-cover > i { font-size: 1.5rem; }
+.uc-identity { min-width: 0; }
+.uc-category { display: block; font-size: 14px; color: var(--text-muted); overflow-wrap: anywhere; }
+.uc-identity h2 { font-size: 18px; line-height: 1.4; font-weight: 600; margin: .2rem 0; overflow-wrap: anywhere; }
+.uc-slug { font-size: 14px; color: var(--text-muted); overflow-wrap: anywhere; margin: 0; }
+.uc-body { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: .65rem 1rem .85rem; gap: .6rem; }
+.uc-state-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.uc-status { display: inline-flex; gap: .35rem; align-items: center; font-size: 14px; font-weight: 500; padding: .35rem .55rem; white-space: normal; }
+.uc-photo-count { display: inline-flex; align-items: center; gap: .4rem; color: var(--text-muted); font-size: 14px; }
+.uc-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 1.5; margin: 0; color: var(--text-muted); overflow-wrap: anywhere; }
+.uc-properties { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: .75rem; margin: 0; padding: .55rem 0; border-block: 1px solid var(--tariff-card-border); }
+.uc-properties > div { min-width: 0; }
+.uc-properties > div + div { border-left: 1px solid var(--tariff-card-border); padding-left: .75rem; }
+.uc-properties dt { display: flex; align-items: center; gap: .4rem; font-size: 14px; font-weight: 400; color: var(--text-muted); margin-bottom: .25rem; }
+.uc-properties dd { font-size: 16px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.uc-properties dd.uc-detail, .uc-detail { font-size: 14px; font-weight: 400; color: var(--text-muted); }
+.uc-properties i, .uc-photo-count i, .uc-amenity i { color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); }
+.uc-section-label { display: block; font-size: 14px; font-weight: 600; margin-bottom: .45rem; }
+.uc-section-label > span { color: var(--text-muted); font-weight: 400; }
+.uc-amenity-list { display: flex; flex-wrap: wrap; gap: .4rem; }
+.uc-amenity { display: inline-flex; align-items: center; gap: .35rem; min-width: 0; max-width: 100%; padding: .25rem .45rem; border: 1px solid var(--tariff-card-border); border-radius: .4rem; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.uc-more { color: var(--text-muted); }
+.uc-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem; margin-top: auto; padding-top: .5rem; border-top: 1px solid var(--tariff-card-border); }
+.uc-price strong { font-size: 26px; font-weight: 600; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.uc-price > span { color: var(--text-muted); font-size: 14px; }
+.uc-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.uc-actions > .btn { min-width: 0; padding-inline: .5rem !important; }
+.uc-empty { padding: 3rem 1rem; text-align: center; border: 1px solid var(--tariff-card-border); background: var(--tariff-card-surface); border-radius: .85rem; }
+.uc-empty-icon { display: inline-flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; border-radius: .85rem; background: var(--tariff-card-icon); color: var(--text-muted); font-size: 1.5rem; margin-bottom: 1rem; }
+.uc-empty h3 { font-size: 18px; }
+.uc-empty p { font-size: 14px; color: var(--text-muted); margin: 0; }
+@media (max-width: 1199.98px) { .uc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767.98px) { .uc-grid { grid-template-columns: minmax(0, 1fr); } }

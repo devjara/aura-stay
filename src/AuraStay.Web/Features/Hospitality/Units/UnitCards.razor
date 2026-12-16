@@ -1,97 +1,62 @@
 @if (Units.Count == 0)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
-                <i class="ti ti-bed-off fs-3 text-muted"></i>
-            </span>
-            <h6 class="fw-semibold mb-1">Sin unidades que mostrar</h6>
-            <p class="text-muted fs-12 mb-0">
-                Prueba con otro estado o categoría en el filtro, o crea una nueva.
-            </p>
-        </div>
-    </div>
+    <div class="uc-empty"><span class="uc-empty-icon" aria-hidden="true"><i class="ti ti-bed-off"></i></span><h3>Sin unidades que mostrar</h3><p>Prueba con otro estado o categoría en el filtro, o crea una nueva.</p></div>
 }
 else
 {
-    <div class="row g-3">
+    <section class="uc-grid" aria-label="Unidades de alojamiento">
         @foreach (var unit in Units)
         {
-            <div class="col-xl-4 col-md-6" @key="unit.Id">
-                <div class="card custom-card h-100 @(unit.Status == D.UnitStatus.Active ? "" : "opacity-75")">
-
-                    <div class="position-relative">
+            <article class="uc-card" @key="unit.Id">
+                <div class="uc-heading">
+                    <div class="uc-cover">
                         @if (unit.Cover is { } cover)
                         {
-                            <img src="@cover.Url"
-                                 alt="@(cover.AltText ?? unit.Name)"
-                                 class="card-img-top"
-                                 style="height: 170px; object-fit: cover;" />
+                            <img src="@cover.Url" alt="@(cover.AltText ?? unit.Name)" loading="lazy" />
                         }
                         else
                         {
-                            <div class="d-flex flex-column align-items-center justify-content-center bg-light"
-                                 style="height: 170px;">
-                                <i class="ti ti-photo-off fs-3 text-muted"></i>
-                                <span class="text-muted fs-11 mt-1">Sin portada</span>
-                            </div>
+                            <div class="uc-empty-cover"><i class="ti ti-photo-off" aria-hidden="true"></i><span>Sin portada</span></div>
                         }
-
-                        <span class="badge @unit.Status.BadgeClass() position-absolute fs-10"
-                              style="top: .5rem; left: .5rem;">
-                            <i class="@unit.Status.Icon() me-1"></i>@unit.Status.Label()
-                        </span>
-
-                        <span class="badge text-white position-absolute fs-10 fw-normal"
-                              style="top: .5rem; right: .5rem; background-color: rgba(0, 0, 0, .6);">
-                            @unit.CategoryName
-                        </span>
                     </div>
-
-                    <div class="card-body">
-                        <h6 class="fw-semibold mb-1 text-truncate" title="@unit.Name">@unit.Name</h6>
-                        <span class="d-block text-muted fs-11 mb-3">/@unit.Slug</span>
-
-                        <div class="d-flex align-items-center justify-content-between mb-2">
-                            <span class="fs-12 text-muted">
-                                <i class="ti ti-users me-1"></i>@unit.CapacityLabel
-                            </span>
-                            <span class="fs-12 text-muted">
-                                <i class="ti ti-ruler-measure me-1"></i>@unit.AreaLabel
-                            </span>
-                        </div>
-
-                        <div class="d-flex align-items-baseline gap-1 mb-3">
-                            <h5 class="fw-semibold mb-0">@unit.PriceLabel</h5>
-                            <span class="text-muted fs-11">base / noche</span>
-                        </div>
-
-                        <div class="d-flex align-items-center gap-3 fs-12 mb-3">
-                            <span class="@(unit.PhotoCount == 0 ? "text-warning" : "text-muted")">
-                                <i class="ti ti-photo me-1"></i>@unit.PhotoCount
-                                @(unit.PhotoCount == 1 ? "foto" : "fotos")
-                            </span>
-                            <span class="@(unit.AmenityCount == 0 ? "text-warning" : "text-muted")">
-                                <i class="ti ti-sparkles me-1"></i>@unit.AmenityCount
-                                @(unit.AmenityCount == 1 ? "amenidad" : "amenidades")
-                            </span>
-                        </div>
-
-                        <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-sm btn-primary-light flex-fill"
-                                    @onclick="() => OnEdit.InvokeAsync(unit)">
-                                <i class="ti ti-pencil me-1"></i>Editar
-                            </button>
-                            <button type="button" class="btn btn-sm btn-light flex-fill"
-                                    @onclick="() => OnGallery.InvokeAsync(unit)">
-                                <i class="ti ti-photo me-1"></i>Galería
-                            </button>
-                        </div>
+                    <div class="uc-identity">
+                        <span class="uc-category">@unit.CategoryName</span>
+                        <h2>@unit.Name</h2><p class="uc-slug">/@unit.Slug</p>
                     </div>
                 </div>
-            </div>
+                <div class="uc-body">
+                    <div class="uc-state-row"><span class="uc-status badge @unit.Status.BadgeClass()"><i class="@unit.Status.Icon()" aria-hidden="true"></i>@unit.Status.Label()</span><span class="uc-photo-count"><i class="ti ti-photo" aria-hidden="true"></i>@unit.PhotoCount @(unit.PhotoCount == 1 ? "foto" : "fotos")</span></div>
+                    @if (!string.IsNullOrWhiteSpace(unit.Description))
+                    {
+                        <p class="uc-description">@unit.Description</p>
+                    }
+                    <dl class="uc-properties">
+                        <div><dt><i class="ti ti-users" aria-hidden="true"></i>Capacidad</dt><dd>@unit.Capacity @(unit.Capacity == 1 ? "huésped" : "huéspedes")</dd><dd class="uc-detail">@unit.MaxAdults @(unit.MaxAdults == 1 ? "adulto" : "adultos") · @unit.MaxChildren @(unit.MaxChildren == 1 ? "menor" : "menores")</dd></div>
+                        <div><dt><i class="ti ti-ruler-measure" aria-hidden="true"></i>Superficie</dt><dd>@(unit.AreaSqm.HasValue ? unit.AreaLabel : "Sin registrar")</dd></div>
+                    </dl>
+                    <div class="uc-amenities">
+                        <span class="uc-section-label">Amenidades <span>(@unit.AmenityCount)</span></span>
+                        <div class="uc-amenity-list">
+                        @foreach (var amenity in unit.Amenities.Take(3))
+                        {
+                            <span class="uc-amenity"><i class="@amenity.Icon" aria-hidden="true"></i>@amenity.Name</span>
+                        }
+                        @if (unit.AmenityCount > 3)
+                        {
+                            <span class="uc-amenity uc-more" aria-label="@($"Y además: {string.Join(", ", unit.Amenities.Skip(3).Select(a => a.Name))}")">+@(unit.AmenityCount - 3) más</span>
+                        }
+                        @if (unit.AmenityCount == 0)
+                        {
+                            <span class="uc-detail">Sin amenidades asignadas</span>
+                        }
+                        </div>
+                    </div>
+                    <div class="uc-price"><strong>@unit.PriceLabel</strong><span>tarifa base / noche</span></div>
+                    <div class="uc-actions"><button type="button" class="btn btn-primary-light" @onclick="() => OnEdit.InvokeAsync(unit)"><i class="ti ti-pencil me-1" aria-hidden="true"></i>Editar</button><button type="button" class="btn btn-light" @onclick="() => OnGallery.InvokeAsync(unit)"><i class="ti ti-photo me-1" aria-hidden="true"></i>Galería</button></div>
+                </div>
+            </article>
         }
-    </div>
+    </section>
 }
 
 @code {
