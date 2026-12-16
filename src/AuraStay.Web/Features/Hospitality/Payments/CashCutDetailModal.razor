@@ -11,7 +11,7 @@
         {
             <p class="alert alert-warning fs-12" role="status">Hay una diferencia en bancos o POS. Puedes consultar lo confirmado y lo esperado en «Bancos y POS».</p>
         }
-        @if (CanExplain && OnExplain.HasDelegate && string.IsNullOrWhiteSpace(Cut.Notes) && (Cut.Difference != 0 || Cut.HasBankDifference))
+        @if (CanExplain && OnExplain.HasDelegate && Cut.CanExplain)
         {
             <details class="cash-explanation border rounded p-3 mb-3" open>
                 <summary class="fw-semibold fs-13">Explicar la diferencia</summary>

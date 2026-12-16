@@ -20,7 +20,7 @@ public sealed class ChatArchiveService(IServiceScopeFactory scopes, IConfigurati
             {
                 await RunOnceAsync(stoppingToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
                 log.LogError(ex, "Falló la pasada de archivado del chat; se reintenta en {Minutes} min.", Interval.TotalMinutes);
             }

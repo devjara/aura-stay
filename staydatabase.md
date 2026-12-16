@@ -1730,6 +1730,7 @@ guardó, **sin copiar el texto**.
 | `CommandId` | `uniqueidentifier` | | Único por propiedad: un doble clic no abre dos turnos |
 | `Status` | `CashShiftStatus` → `string(10)` | | `open` / `closed` |
 | `OpeningFloat` | `decimal(12,2)` | | Fondo de apertura. CHECK ≥ 0 |
+| `FloatSource` | `CashFloatSource` → `string(10)` | ✓ | De dónde salió el fondo al abrir: `personal` (igual al fondo propio de la persona), `hotel` (sin fondo propio e igual al del hotel) o `manual` (cualquier otro importe). `null` en las cajas de antes del 15 de diciembre de 2026: no se adivina. Migración `CashShiftFloatSource` |
 | `OpenedByUserId` / `OpenedByName` | `uniqueidentifier` / `nvarchar(120)` | | El usuario de la sesión, con su nombre copiado |
 | `OpenedAtUtc` / `ClosedAtUtc` | `datetime2(3)` | `ClosedAtUtc` ✓ | Cerrado lleva hora de cierre y solo cerrado (CHECK) |
 | `UpdatedAtUtc` | `datetime2(3)` | | Lo toca cada corte y cada salida, para mover el `RowVersion` |

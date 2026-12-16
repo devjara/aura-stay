@@ -22,6 +22,9 @@ public class CashShift
     /// <summary>El efectivo con el que arranca la caja.</summary>
     public decimal OpeningFloat { get; set; }
 
+    /// <summary>De dónde salió el fondo al abrir: el de la persona, el del hotel o escrito a mano. <c>null</c> en las cajas de antes del 15 de diciembre de 2026.</summary>
+    public CashFloatSource? FloatSource { get; set; }
+
     public Guid OpenedByUserId { get; set; }
 
     /// <summary>El nombre de quien abrió, copiado: el usuario puede renombrarse.</summary>

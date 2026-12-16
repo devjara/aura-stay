@@ -356,6 +356,36 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
     }
 
     /// <summary>
+    /// La caja recuerda de dónde salió su fondo: el del hotel, el propio o uno escrito a mano.
+    /// </summary>
+    [Fact]
+    public async Task The_shift_remembers_where_its_float_came_from()
+    {
+        try
+        {
+            await RulesAsync(new CashRules(50m, 500m, 800m));
+
+            await CloseOpenShiftsAsync();
+            Assert.Equal(CashFloatSource.Hotel, (await OpenAsync(800m)).FloatSource);
+
+            await CloseOpenShiftsAsync();
+            await SetCashFloatAsync(SeedIds.Reception, 1000m);
+            Assert.Equal(CashFloatSource.Personal, (await OpenAsync(1000m)).FloatSource);
+
+            await CloseOpenShiftsAsync();
+            var manual = await OpenAsync(650m);
+            Assert.Equal(CashFloatSource.Manual, manual.FloatSource);
+            Assert.Equal(CashFloatSource.Manual, (await ActiveAsync()).FloatSource);
+        }
+        finally
+        {
+            await CloseOpenShiftsAsync();
+            await SetCashFloatAsync(SeedIds.Reception, null);
+            await ResetRulesAsync();
+        }
+    }
+
+    /// <summary>
     /// Cada quien tiene su cajita: dos personas con caja abierta a la vez.
     /// </summary>
     [Fact]
@@ -576,6 +606,14 @@ public sealed class CashShiftStoreSqlTests(SqlTestDatabase database)
                 Assert.Equal("Gerencia", row.ReviewedByName);
                 await Assert.ThrowsAsync<InvalidOperationException>(() => Store(db).ReviewAsync(Property, cut.Id, "Otra vez", Management));
             }
+
+            var seen = (await SnapshotAsync()).History.Single(c => c.Id == cut.Id);
+            Assert.True(seen.IsFlagged);
+            Assert.Equal(10m, seen.DiscrepancyLimit);
+            Assert.True(seen.IsReviewed);
+            Assert.Equal("Gerencia", seen.ReviewedBy!.Name);
+            Assert.Equal("Se habló con ella; repone el viernes.", seen.ReviewNote);
+            Assert.False(seen.CanExplain);
         }
         finally
         {

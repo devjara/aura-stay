@@ -60,6 +60,8 @@ Revocar solo aparece si hay algo que cerrar, y es la única acción en rojo: dej
 
 Cada `Interval` busca conversaciones cuya reserva ya no está en casa y cuya salida, más `ChatStorage:ArchiveGraceHoursAfterCheckout` horas, ya pasó. Cada una se archiva en su propia transacción (`IChatMessageStore.ArchiveAsync`): si una falla, las demás siguen.
 
+Una vuelta fallida solo deja pasar el apagado (`when (!stoppingToken.IsCancellationRequested)`); cualquier otra cancelación se registra y se reintenta. El porqué está en `ical-sync.md`, en `IcalAutoSyncService`.
+
 Un ámbito por pasada y sin sesión, así que las consultas saltan los filtros globales y llevan la propiedad explícita.
 
 #### `ChatArchiveService.RunOnceAsync()`
@@ -338,6 +340,27 @@ Los últimos `unread` mensajes del huésped salen como no leídos.
 
 ### [`Features/Services/GuestCare/Chat/GuestPortal.razor.cs`](../../../src/AuraStay.Web/Features/Services/GuestCare/Chat/GuestPortal.razor.cs)
 
+#### `GuestPortal._dbGate` · 15 de diciembre de 2026
+
+**El bug.** El portal tiene tres fuentes que tocan la base en el mismo circuito:
+
+- el temporizador de 15 s;
+- los avisos del chat que manda recepción;
+- lo que hace el huésped: entrar, enviar, pedir o salir.
+
+Todas usan el mismo `AppDbContext` con ámbito del circuito. Si una recarga seguía en curso cuando el huésped pulsaba «Enviar», EF lanzaba `InvalidOperationException` («A second operation was started on this context»). El portal atrapa `InvalidOperationException` como sesión caducada, así que **sacaba al huésped** con «Tu sesión expiró», o le enseñaba el mensaje técnico de EF.
+
+**El arreglo.** Un `SemaphoreSlim(1, 1)` da un solo turno a la vez para todo trabajo con la base:
+
+- Las acciones del huésped esperan su turno y lo sueltan en el `finally`.
+- La recarga tiene dos formas:
+  - `ReloadAsync` pide el turno;
+  - `ReloadCoreAsync` no lo pide y es para quien ya lo tiene (enviar, pedir, `OpenAsync`).
+
+  Un semáforo no es reentrante: llamar a `ReloadAsync` desde dentro de una acción la dejaría esperándose a sí misma.
+- El temporizador **no espera**: si el turno está ocupado (`WaitAsync(0)`), se salta esa vuelta. La siguiente llega en 15 s y la acción en curso ya recarga al terminar.
+- Los avisos de recepción sí esperan, para no perder un mensaje.
+
 #### `GuestPortal._pendingId, _orderCommand`
 
 
@@ -481,6 +504,17 @@ La conversación se lleva sus mensajes por cascada. Histórico y
 borrado van en el mismo SaveChanges: o pasan los dos o ninguno.
 
 ### [`Features/Services/GuestCare/GuestCare.razor`](../../../src/AuraStay.Web/Features/Services/GuestCare/GuestCare.razor)
+
+#### `GuestCare._dbGate` · 15 de diciembre de 2026
+
+Es el mismo bug que en el portal, del lado de recepción. El temporizador de 30 s y los avisos del chat recargaban sin respetar una acción en curso: miraban `_busy` solo al empezar. Si una recarga ya estaba corriendo cuando alguien enviaba un mensaje o avanzaba un pedido, las dos operaciones chocaban en el mismo contexto de EF.
+
+Ahora va igual que en el portal:
+
+- `RunAsync` tiene el turno durante la acción y la recarga final.
+- `SelectAsync` pide el turno; `SelectCoreAsync` es para quien ya lo tiene, como `CreateOrderAsync`, que corre dentro de `RunAsync`.
+- El temporizador se salta la vuelta si el turno está ocupado.
+- Los avisos del chat esperan su turno.
 
 En `private IReadOnlyList<InHouseStay> Stays => _snapshot.Conversations.Select(x => x.Stay).ToArray();`:
 

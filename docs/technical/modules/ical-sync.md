@@ -230,6 +230,8 @@ La propiedad va explícita: el trabajo en segundo plano no tiene sesión, y `Not
 
 Cada `Tick` mira qué feeds llevan más de `IcalSyncService.AutoSyncMinutes` minutos sin sincronizar y los pasa por `IcalFeedSync`. Uno que se sincronizó a mano hace cinco minutos espera su turno, y la OTA no recibe dos peticiones seguidas.
 
+**Qué error deja pasar** (15 de diciembre de 2026): solo el apagado, con `when (!stoppingToken.IsCancellationRequested)`. Antes era `when (ex is not OperationCanceledException)`, que también dejaba pasar un tiempo agotado de `HttpClient` (`TaskCanceledException`). En .NET, una excepción que escapa de un `BackgroundService` detiene **toda la aplicación** (`BackgroundServiceExceptionBehavior.StopHost`). Hoy `IcalFeedSync` ya atrapa sus tiempos agotados, pero el guarda no debe depender de eso. Lo mismo en `EmailDispatcher` y `ChatArchiveService`.
+
 Se apaga con `Ical:AutoSync = false`. En desarrollo viene apagado: la base de ejemplo apunta a calendarios inventados, y cada vuelta llenaría el log de errores de conexión contra servidores reales.
 
 ### [`Features/Hospitality/IcalSync/Services/IcalCalendar.cs`](../../../src/AuraStay.Web/Features/Hospitality/IcalSync/Services/IcalCalendar.cs)

@@ -9881,3 +9881,49 @@ Para la revisión real de dev, conservar la coordinación del apartado 99: cuent
 Revisar `git status` completo, incluidos archivos nuevos. Hay componentes y estilos sin seguimiento que forman parte de la entrega, entre ellos `CashDialog.razor` y su CSS, los CSS de Pagos/Cajas, Insumos, Unidades, Tarifas y Premium, y `PaymentKpiRenderingTests.cs`. El apartado 98 también tiene componentes y pruebas nuevos que deben conservarse. Incluirlos al preparar la integración.
 
 `AppDbContext.cs` contiene cambios locales ajenos a estas mejoras visuales: no atribuirlos a esta entrega ni descartarlos. Conservar los demás cambios previos y de otros autores. Documentación de apoyo: `frontendhandoff.md`, `design-qa.md` y módulos técnicos correspondientes. No se creó commit, push, PR ni despliegue; sigue pendiente la revisión e integración con el usuario.
+
+> **Actualización:** integrado por Claude en la PR #16 (`2202703`, 15 de diciembre de 2026). El cambio de `AppDbContext.cs` eran espacios al final de una línea y se devolvió.
+
+## 125. Datos del corte para Codex y revisión de async y seguridad · Claude · 15 de diciembre de 2026
+
+Rama `feature/cash-cut-review-data`, desde `develop` (`2202703`).
+
+### 125.1 Los dos datos que pidió Codex
+
+- **El corte dice si quedó marcado y si ya lo revisaron.** `CashCutRow` gana `IsFlagged`, el tope congelado (`DiscrepancyLimit`), quién revisó (`ReviewedBy`), su nota y `CanExplain`. La base ya lo guardaba; faltaba sacarlo a la vista. «Explicar la diferencia» ya no aparece en un corte revisado.
+- **De dónde salió el fondo.** Columna nueva `ops.CashShifts.FloatSource`, con los valores `personal`, `hotel` o `manual`. Se decide al abrir, comparando el importe con el fondo propio y con el del hotel. Las cajas de antes quedan en `null`, sin adivinar. Migración `CashShiftFloatSource`.
+
+### 125.2 Revisión de async/await: qué se encontró y qué se arregló
+
+1. **Bug real, arreglado: el portal del huésped sacaba al huésped.** El temporizador de 15 s, los avisos del chat y «Enviar» usaban a la vez el mismo contexto de EF del circuito. Si chocaban, EF lanzaba `InvalidOperationException`, el portal la tomaba como sesión caducada y cerraba con «Tu sesión expiró» (o enseñaba el mensaje técnico de EF). Ahora hay un solo turno con la base (`_dbGate`).
+2. **El mismo bug en Atención al huésped (recepción), arreglado igual.** El temporizador de 30 s y los avisos del chat no respetaban una acción en curso.
+3. **Servicios en segundo plano, endurecidos.** La cola de correo, iCal y el archivado del chat dejaban escapar cualquier `OperationCanceledException`, también un tiempo agotado de HTTP. En .NET eso detiene toda la aplicación. Hoy el código de dentro ya atrapa esos casos, pero ahora el guarda solo deja pasar el apagado.
+4. **Pendiente, sin arreglar: el mismo choque en el resto de pantallas.** `AppDbContext` vive mientras dura el circuito, y casi todos los servicios lo comparten. Dos acciones muy seguidas pueden chocar, como cambiar un filtro de Reservas y abrir una reserva antes de que termine la carga. Las consultas tardan milisegundos, así que es raro. El arreglo de raíz es usar `IDbContextFactory` en cada operación, como ya hacen el panel, la campana y Restaurante, y toca casi todos los servicios. Queda para una rama propia.
+5. **Menores, anotados:**
+   - el menú de la plantilla (`NavMenu`, `MainHeader`, `MainLayout`) usa `async void`, y un error ahí tumba el circuito;
+   - `StateService` arranca con `Task.Run` en el constructor;
+   - `Debouncer` descarta en silencio un error de la acción.
+
+### 125.3 Revisión de seguridad
+
+Lo revisado, sin hallazgos graves:
+
+- **SQL:** no hay SQL armado a mano.
+- **HTML sin escapar** (`MarkupString`): solo en SVG propios (menú y QR), nunca con texto del usuario.
+- **Cookie de sesión:** `HttpOnly`, `Secure` y `SameSite=Lax`, más HSTS, HTTPS y antiforgery.
+- **Endpoints públicos:**
+  - el webhook de Resend verifica la firma en tiempo constante;
+  - el iCal exportado exige su token;
+  - las fotos de objetos perdidos piden permiso.
+- **PIN del portal:** límite por conexión y bloqueo por estancia.
+- **Login:** límite de intentos; las redirecciones solo van a rutas locales (`LocalUrl`).
+- **Separación entre hoteles:** las consultas con `IgnoreQueryFilters` que se muestrearon filtran por propiedad.
+
+A vigilar:
+
+- **Arreglado:** el webhook de Resend leía el cuerpo entero antes de comprobar el tamaño cuando no llegaba `Content-Length`. Ahora se acota a 256 KB antes de leer y responde 413 si se pasa.
+- El límite de intentos del PIN y del login va por IP. Detrás de un proxy sin `UseForwardedHeaders` todos los huéspedes compartirían una IP. Hay que comprobarlo en el hosting de dev.
+
+### 125.4 Pruebas
+
+Suite completa: **2016/2016**. Las comprobaciones de CLAUDE.md salen limpias.

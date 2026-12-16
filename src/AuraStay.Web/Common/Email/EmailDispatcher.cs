@@ -96,7 +96,7 @@ public sealed class EmailDispatchService(IServiceScopeFactory scopes, IOptions<E
                 {
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
                 log.LogError(ex, "Falló la pasada de la bandeja de correo; se reintenta en {Seconds} s.", interval.TotalSeconds);
             }
