@@ -10085,3 +10085,25 @@ Dos secretos de webhook de n8n en la base local se cifraron con otras claves y n
 - **Suite completa: 2033/2033.** Hay nueve pruebas nuevas, entre ellas la del aviso del portal.
 - Las comprobaciones de `CLAUDE.md` salen limpias.
 - **En el navegador:** el aviso del panel y el del portal, los filtros rápidos de Reservas, Reportes y Disponibilidad, el menú, el tema, la caja y las 40 pantallas del panel. Sin errores en la consola ni en el log.
+
+### 129.9 Cierre de la sesión
+
+**Fusionado a develop**, con squash y en orden, rebasando cada rama sobre develop después de la fusión anterior:
+
+| PR | Qué | Commit en develop |
+|---|---|---|
+| #17 | Datos del corte para Codex y revisión de async y seguridad | `d7f63a7` |
+| #18 | Una operación, un contexto en todos los módulos, sin `async void` y la IP detrás del proxy | `6dbf747` |
+| #19 | `LatestLoad` en las pantallas con filtros y `SectionErrorBoundary` | `2579a8d` |
+| #20 | Pruebas de arquitectura y de concurrencia, aviso del portal, menú y log de EF limpio | `9e45a4f` |
+
+- **Desplegado a dev** como `0.2.0-dev.104`, con el CI en verde. UAT no se tocó.
+- **Base local:** se aplicó la migración `CashShiftFloatSource`. No queda ninguna pendiente.
+
+**Una lección del rebase en cadena:** después de rebasar y forzar una rama, la siguiente se rebasa con `--onto origin/develop <commit viejo de la anterior>`, no con la rama remota ya reescrita. Con la rama reescrita, Git intenta volver a aplicar los commits viejos. Se abortó sin subir nada y se repitió con el commit original (`a44fdb5` para #19 y `683f106` para #20).
+
+**Para la próxima sesión:**
+
+- **Los dos secretos de webhook de n8n en la base local**, «Producción · WhatsApp Concierge & Limpieza» y «Respaldo · Alertas Críticas». El usuario decidió dejarlos de momento. Cuando se generen de nuevo, hay que poner el secreto nuevo en n8n.
+- **El aviso del portal del huésped** se hizo sin maqueta previa. Si el usuario quiere otro diseño, se ajusta en `GuestErrorBoundary.razor.css`.
+- **Fuera de eso, no quedan pendientes de esta línea de trabajo.**
