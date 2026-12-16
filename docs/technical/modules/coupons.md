@@ -6,6 +6,18 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### `CouponKpiRow.razor` y CSS aislado · 15 de diciembre de 2026
+
+Las cuatro tarjetas usan la misma base pastel sólida, borde y superficie de icono
+que Reglas de tarifa y Motor de precios mediante los tokens compartidos de `.page`.
+Títulos y descripciones de 14 px, cifras destacadas y descripción separada por
+una línea. La rejilla pasa de cuatro a dos columnas y a una en móvil.
+
+Solo la tinta de los iconos recibe color. El indicador de riesgo conserva el
+estado real de `Kpis.AtRisk`: acento cálido si hay campañas en riesgo y neutro
+si no las hay. Se mantienen los cuatro cálculos, captions y estados originales,
+sin modificar campañas ni lógica de canje.
+
 ### [`Features/Hospitality/Coupons/CouponFilterBar.razor`](../../../src/AuraStay.Web/Features/Hospitality/Coupons/CouponFilterBar.razor)
 
 En `<div class="card custom-card mb-3">`:

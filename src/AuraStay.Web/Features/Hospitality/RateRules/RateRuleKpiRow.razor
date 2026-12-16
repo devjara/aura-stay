@@ -1,26 +1,32 @@
-<div class="row g-3 mb-3">
+<section class="rr-kpis" aria-label="Resumen de reglas de tarifa">
     @foreach (var card in _cards)
     {
-        <div class="col-xl-3 col-sm-6" @key="card.Title">
-            <div class="card custom-card h-100">
-                <div class="card-body">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="lh-1">
-                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
-                                <i class="@card.Icon fs-5"></i>
-                            </span>
-                        </div>
-                        <div class="flex-fill">
-                            <span class="text-muted fs-12 d-block">@card.Title</span>
-                            <h5 class="fw-semibold mb-0">@card.Value</h5>
-                        </div>
-                    </div>
-                    <span class="@card.CaptionClass fs-11 d-block mt-2">@card.Caption</span>
-                </div>
+        <article class="rr-kpi tariff-kpi" data-tone="@card.AvatarClass" @key="card.Title">
+            <div class="rr-kpi-top"><span class="rr-kpi-context">@(card.IsSeason ? "En el calendario" : card.IsCoverage ? "Tu inventario" : card.Icon == "ti ti-bolt" ? "Esta noche" : "Tu catálogo")</span><span class="rr-kpi-icon tariff-icon" aria-hidden="true"><i class="@card.Icon"></i></span></div>
+            <h2>@card.Title</h2>
+            <strong class="rr-kpi-value @(card.IsSeason ? "rr-kpi-season-name" : "")">@card.Value</strong>
+            @if (card.IsCoverage)
+            {
+                <p class="rr-kpi-caption">Con al menos una regla activa</p>
+                <div class="rr-coverage-track" role="meter" aria-label="Unidades con reglas activas" aria-valuemin="0" aria-valuemax="@Math.Max(1, Kpis.TotalUnits)" aria-valuenow="@Kpis.CoveredUnits" aria-valuetext="@($"{Kpis.CoveredUnits} de {Kpis.TotalUnits} unidades")"><span style="@($"width: {CoveragePercent.ToString(System.Globalization.CultureInfo.InvariantCulture)}%")"></span></div>
+            }
+            else
+            {
+                <p class="rr-kpi-caption">@(card.IsSeason && Kpis.NextSeason is { } next ? next.UnitName : card.Caption)</p>
+            }
+            <div class="rr-kpi-foot">
+                @if (card.IsSeason && Kpis.NextSeason is { } season)
+                {
+                    <span class="rr-kpi-date"><i class="ti ti-calendar" aria-hidden="true"></i>@season.From.ToString("dd MMM", Money.Culture)</span><span>Primera noche</span>
+                }
+                else
+                {
+                    <i class="ti @(card.IsCoverage ? "ti-info-circle" : card.IsSeason ? "ti-calendar-plus" : "ti-calendar-check")" aria-hidden="true"></i><span>@(card.IsCoverage ? card.Caption : card.IsSeason ? "Prepara tu siguiente temporada" : card.Icon == "ti ti-bolt" ? "Según su vigencia y sus días" : "Configuradas en tu propiedad")</span>
+                }
             </div>
-        </div>
+        </article>
     }
-</div>
+</section>
 
 @code {
     [Parameter, EditorRequired]
@@ -28,9 +34,10 @@
 
     private sealed record KpiCard(
         string Title, string Value, string Caption,
-        string Icon, string AvatarClass, string CaptionClass);
+        string Icon, string AvatarClass, string CaptionClass, bool IsSeason = false, bool IsCoverage = false);
 
     private IReadOnlyList<KpiCard> _cards = [];
+    private decimal CoveragePercent => Kpis.TotalUnits > 0 ? Math.Clamp(100m * Kpis.CoveredUnits / Kpis.TotalUnits, 0, 100) : 0;
 
     protected override void OnParametersSet()
     {
@@ -55,14 +62,14 @@
                 NextSeasonCaption,
                 "ti ti-calendar-event",
                 "bg-info",
-                "text-muted"),
+                "text-muted", IsSeason: true),
 
             new("Unidades cubiertas",
                 $"{Kpis.CoveredUnits} / {Kpis.TotalUnits}",
                 CoverageCaption,
                 "ti ti-stack-2",
                 Kpis.FullyCovered ? "bg-secondary" : "bg-warning",
-                Kpis.FullyCovered ? "text-muted" : "text-warning")
+                Kpis.FullyCovered ? "text-muted" : "text-warning", IsCoverage: true)
         ];
     }
 
@@ -72,7 +79,7 @@
     /// </summary>
     private string NextSeasonValue => Kpis.NextSeason is { } next
         ? next.Name
-        : "—";
+        : "Sin programar";
 
     private string NextSeasonCaption => Kpis.NextSeason is { } next
         ? $"Empieza el {next.From.ToString("dd MMM", Money.Culture)} · {next.UnitName}"

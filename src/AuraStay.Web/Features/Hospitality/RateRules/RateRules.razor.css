@@ -1,0 +1,6 @@
+.rr-header-actions { flex-wrap: wrap; }
+@media (max-width: 767.98px) {
+    .rr-header-actions { width: 100%; }
+    .rr-header-actions .breadcrumb { width: 100%; }
+}
+@media (max-width: 389.98px) { .rr-header-actions > .btn { width: 100%; } }

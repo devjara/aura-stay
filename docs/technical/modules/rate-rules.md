@@ -6,14 +6,60 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### `RateRuleModal.razor` y CSS aislado · 15 de diciembre de 2026
+
+La revisión posterior amplía el diálogo a un máximo de 1200 px y el resumen a 340 px, con mayor separación entre nombre, precio y datos. «Temporada Alta Invierno» se revisa con su contenido real. Por debajo de 1100 px el resumen pasa debajo para conservar espacio en los campos. En móvil se mantiene el cuerpo desplazable y el pie visible.
+
+La tarjeta «Tu regla, de un vistazo» usa una escala de tres tamaños: 14 px para encabezado, estado, etiquetas, valores, fechas, unidades y ayudas; 18 px para el nombre y 28 px para el precio, con raíz de 16 px. `--rr-summary-text` centraliza el texto de lectura. La jerarquía se apoya en peso y color; se elimina la versal espaciada del encabezado. La escala se conserva en móvil, sin reducir las fechas secundarias ni la nota explicativa.
+
+Los resultados de vigencia, noches cubiertas, unidades y prioridad tienen superficies pastel sólidas de una familia centrada en el teal de marca. Vigencia incorpora un matiz azul; noches un matiz neutro; unidades conserva la marca y prioridad un matiz cálido suave. Se mezclan con la superficie al 6 % y los bordes también se atenúan. El texto usa el color de lectura del tema, sin tintes distintos por dato. Se conservan etiquetas, iconos y la escala de 14 px en ambos temas. El color identifica el dato sin implicar éxito, error ni urgencia.
+
+El resumen se desplaza junto con el formulario. Se elimina su posición fija al desplazar, porque con los resultados destacados puede superar la altura disponible y ocultar la nota final. El pie del modal mantiene las acciones visibles.
+
+«Estancia mínima» comparte el mismo tratamiento de resultado: `rr-result-minimum` usa un teal suavizado con el color de lectura del tema, fondo sólido al 6 %, borde atenuado y texto de 14 px. Los cinco resultados quedan homologados.
+
+El modal organiza los mismos campos en tres bloques: regla y unidades, vigencia y días, y precio y condiciones. La selección múltiple conserva los nombres y tarifas base reales, con desplazamiento acotado; en edición la unidad sigue bloqueada y duplicar vuelve a exigir una selección nueva.
+
+El resumen lateral presenta el borrador existente: nombre, importe con centavos, fechas inclusivas, noches cubiertas ya calculadas, unidades, prioridad y mínimo de noches. No recalcula precios ni decide qué regla gana. El aviso de traslapes conserva el callback y el resultado del servicio. Los contratos y cálculos se mantienen; el modal añade la validación preventiva del botón descrita abajo.
+
+La cabecera y el pie permanecen visibles; el cuerpo se desplaza dentro del viewport. En pantallas estrechas el resumen pasa debajo del formulario. Los botones usan `.btn` nativo; los días conservan el selector específico con `aria-pressed` y nombres completos mediante `aria-label`, sin tooltip nativo. La regla local de foco usa `!important` para vencer el restablecimiento de contorno del tema en los botones.
+
+### `RateRuleKpiRow.razor` y CSS aislado · 15 de diciembre de 2026
+
+Las cuatro tarjetas usan exactamente el mismo pastel sólido de marca que el Motor de precios. `--tariff-card-surface`, `--tariff-card-border` y `--tariff-card-icon`, definidos en `.page`, centralizan fondo al 6 %, borde suave e icono. Se eliminan los colores por tipo de indicador: el título, icono y contenido distinguen cada dato. Los colores de estado se reservan para avisos con significado, no para decorar KPI. Los textos conservan el color de lectura del tema, también en oscuro.
+
+Las cuatro tarjetas conservan los indicadores de `RateRuleKpis` y distinguen catálogo, esta noche, próxima temporada e inventario mediante superficies pastel, tipografía y pies propios. La próxima temporada destaca el nombre, la unidad y la primera noche. La cobertura incluye un medidor proporcional a las unidades con regla activa; no representa ocupación ni altera el cálculo del servicio. Los casos sin temporada o inventario siguen siendo estados reales, sin datos de ejemplo.
+
+### Pruebas de esta revisión visual
+
+Se reutilizan las pruebas existentes de `RateRuleModelTests`, `RateRuleServiceTests`, `RateRulePriorityModalTests`, filtros, máscaras y simulación de precios. Los recorridos de navegador del formulario se realizan sin guardar reglas de prueba en la base del hotel.
+
 ### `RateRuleModal.razor`: tarifa por noche
 
-`rr-rate` define `ParsingErrorMessage` en español para evitar el mensaje
-predeterminado de `InputNumber` con el identificador `RatePerNight` en inglés.
-La etiqueta omite «override» y la ayuda explica cuándo sustituye la tarifa base.
-El paso es `0.01` para aceptar pesos y centavos entre 1 y 500,000. El anterior
-paso de 10, combinado con el mínimo de 1, hacía que la validación del navegador
-solo aceptara 1, 11, 21… y rechazara importes habituales como 1,700.
+`CanSubmit` bloquea crear y guardar mientras hay errores de parseo en el
+`EditContext`, un borrador que incumple sus anotaciones o `IValidatableObject`,
+una tarifa escrita inválida o una operación en curso. El botón considera nombre,
+unidades, días, rango de fechas y límites de tarifa, mínimo y prioridad. El mismo
+control protege `SubmitAsync`, además de `OnValidSubmit` y el servicio existente.
+
+`CurrencyInput.InputValueChanged` avisa del valor que se está escribiendo sin
+formatearlo ni sustituir el modelo antes de confirmar el cambio. El modal bloquea
+de inmediato `0`, vacío, texto, más de dos decimales e importes superiores a
+500,000; al corregir, se habilita cuando el borrador completo vuelve a ser válido.
+Los errores de campo siguen apareciendo al confirmar el cambio. El pie explica
+que se deben completar los campos requeridos o corregir los errores.
+
+`rr-rate` usa el `CurrencyInput` compartido con `@bind-Value` sobre el mismo
+decimal del borrador. Al salir del campo, `2500` se presenta como `$2,500.00`
+y `2500.75` como `$2,500.75`, conservando MXN como el resumen existente.
+El símbolo se presenta dentro del valor; se elimina el prefijo `$` externo.
+No se aplica una máscara que cambie el cursor durante la escritura.
+
+El componente admite como máximo dos decimales y rechaza formatos ambiguos;
+los errores se muestran en español mediante `ValidationMessage`. El rango de
+1 a 500,000 sigue en las anotaciones del modelo y en la validación de `EditForm`.
+La etiqueta y la ayuda conservan su significado y no cambian los contratos,
+las consultas de traslapes ni el valor enviado a guardar.
 
 ### `RateRules.razor`: duración de avisos
 

@@ -9,14 +9,14 @@
             <button type="button"
                     class="day-chip @(on ? "day-chip-on" : "day-chip-off")"
                     aria-pressed="@(on ? "true" : "false")"
-                    title="@name"
+                    aria-label="@name"
                     @key="flag"
                     @onclick="() => OnToggle.InvokeAsync(flag)">@initial</button>
         }
         else
         {
             <span class="day-chip @(on ? "day-chip-on" : "day-chip-off")"
-                  title="@name" @key="flag">@initial</span>
+                  aria-label="@name" @key="flag">@initial</span>
         }
     }
 </div>

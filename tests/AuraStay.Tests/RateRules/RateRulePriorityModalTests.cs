@@ -69,6 +69,56 @@ public sealed class RateRulePriorityModalTests
         Assert.DoesNotContain("Esta regla tenía prioridad", html);
     }
 
+    /// <summary>El botón impide enviar tarifas fuera de rango y permite ambos límites.</summary>
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(500000, true)]
+    [InlineData(500001, false)]
+    public async Task Submit_availability_respects_the_rate_bounds(int amount, bool enabled)
+    {
+        var html = await RenderAsync("Editing", Rule(5) with { RatePerNight = amount });
+        var button = System.Text.RegularExpressions.Regex.Match(html, "<button[^>]*type=\"submit\"[^>]*>").Value;
+        Assert.NotEmpty(button);
+        Assert.Equal(!enabled, button.Contains("disabled", StringComparison.Ordinal));
+    }
+
+    /// <summary>Los otros campos obligatorios también bloquean el guardado.</summary>
+    [Theory]
+    [InlineData("name")]
+    [InlineData("days")]
+    [InlineData("minimumLow")]
+    [InlineData("minimumHigh")]
+    [InlineData("reversedDates")]
+    [InlineData("longDates")]
+    public async Task Invalid_rule_fields_disable_submit(string scenario)
+    {
+        var rule = Rule(5);
+        rule = scenario switch
+        {
+            "name" => rule with { Name = "" },
+            "days" => rule with { Days = RuleDays.None },
+            "minimumLow" => rule with { MinNights = 0 },
+            "minimumHigh" => rule with { MinNights = 31 },
+            "reversedDates" => rule with { Through = Day.AddDays(-1) },
+            _ => rule with { Through = Day.AddDays(731) }
+        };
+        var html = await RenderAsync("Editing", rule);
+        var button = System.Text.RegularExpressions.Regex.Match(html, "<button[^>]*type=\"submit\"[^>]*>").Value;
+        Assert.NotEmpty(button);
+        Assert.Contains("disabled", button);
+    }
+
+    /// <summary>Duplicar exige seleccionar las unidades de destino antes de crear.</summary>
+    [Fact]
+    public async Task Duplicating_without_destination_units_disables_submit()
+    {
+        var html = await RenderAsync("Duplicating", Rule(5));
+        var button = System.Text.RegularExpressions.Regex.Match(html, "<button[^>]*type=\"submit\"[^>]*>").Value;
+        Assert.NotEmpty(button);
+        Assert.Contains("disabled", button);
+    }
+
     private sealed class NoBrowserJs : IJSRuntime
     {
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)

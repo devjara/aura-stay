@@ -5,7 +5,7 @@
 
 <PageTitle>Reglas de tarifa · AuraStay</PageTitle>
 
-<div class="page-header-breadcrumb mb-3">
+<div class="page-header-breadcrumb mb-3 rr-page-header">
     <div class="d-flex align-center justify-content-between flex-wrap gap-2">
         <div>
             <h1 class="page-title fw-medium fs-18 mb-0">Reglas de tarifa</h1>
@@ -13,17 +13,17 @@
                 En traslapes de fechas, aplica la regla activa de mayor prioridad.
             </span>
         </div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 rr-header-actions">
             <ol class="breadcrumb mb-0">
                 <li class="breadcrumb-item"><a href="javascript:void(0);">Hospitality</a></li>
                 <li class="breadcrumb-item"><a href="javascript:void(0);">Tarifas</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Reglas de tarifa</li>
             </ol>
-            <a class="btn btn-light btn-sm" href="/hospitality/pricing"
-               title="Simula una estancia y comprueba qué regla gana cada noche">
+            <a class="btn btn-light" href="/hospitality/pricing"
+               aria-label="Probar en motor: simula una estancia y comprueba qué regla gana cada noche">
                 <i class="ti ti-flask me-1"></i>Probar en motor
             </a>
-            <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNewRule">
+            <button type="button" class="btn btn-primary" @onclick="OpenNewRule">
                 <i class="ti ti-plus me-1"></i>Nueva regla
             </button>
         </div>
