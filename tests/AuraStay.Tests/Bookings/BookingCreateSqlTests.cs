@@ -21,6 +21,28 @@ namespace AuraStay.Tests.Bookings;
 [Collection("SQL Server")]
 public class BookingCreateSqlTests(SqlTestDatabase database)
 {
+    /// <summary>
+    /// Las llegadas de hoy se cuentan por estado en una sola consulta, y cuadran con
+    /// el conteo directo de la base.
+    /// </summary>
+    [Fact]
+    public async Task Todays_arrivals_are_split_by_status_in_sql()
+    {
+        await using var db = database.CreateContext();
+        var service = Service(db);
+        var today = service.Today;
+        var expected = await db.Bookings.AsNoTracking().CountAsync(b => b.CheckIn == today
+            && (b.Status == Web.Common.Domain.BookingStatus.Confirmed || b.Status == Web.Common.Domain.BookingStatus.CheckedIn));
+        var arrived = await db.Bookings.AsNoTracking().CountAsync(b => b.CheckIn == today
+            && b.Status == Web.Common.Domain.BookingStatus.CheckedIn);
+
+        var kpis = await service.CalculateKpisAsync([]);
+
+        Assert.Equal(expected, kpis.CheckInsToday);
+        Assert.Equal(arrived, kpis.ArrivedToday);
+        Assert.Equal(expected - arrived, kpis.ExpectedToday);
+    }
+
     [Fact]
     public async Task Past_stays_are_rejected_before_any_booking_is_written()
     {

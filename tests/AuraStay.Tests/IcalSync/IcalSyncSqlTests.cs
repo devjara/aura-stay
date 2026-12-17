@@ -293,6 +293,36 @@ public sealed class IcalSyncSqlTests(SqlTestDatabase database)
     }
 
     /// <summary>Un feed «Otra» nuevo sobre la unidad número <paramref name="index"/>.</summary>
+    /// <summary>
+    /// La tarjeta de bloqueos externos suma las noches de los próximos treinta días,
+    /// recortando el bloqueo que se sale de la ventana.
+    /// </summary>
+    [Fact]
+    public async Task External_nights_ahead_count_only_the_next_thirty_days()
+    {
+        Guid unitId;
+        await using (var seed = database.CreateContext())
+            unitId = await seed.Units.Where(u => u.PropertyId == SeedIds.Property).OrderBy(u => u.Name).Select(u => u.Id).FirstAsync();
+        var service = new IcalSyncService(new Factory(database), new FixedProperty(), Sync(new FakeOta()), NullLogger<IcalSyncService>.Instance);
+        var before = await service.KpisAsync();
+
+        var near = await BlockAsync(unitId, Today.AddDays(2), Today.AddDays(5), exportToIcal: false, D.BlockKind.ExternalIcal);
+        var edge = await BlockAsync(unitId, Today.AddDays(28), Today.AddDays(33), exportToIcal: false, D.BlockKind.ExternalIcal);
+        try
+        {
+            var after = await service.KpisAsync();
+
+            Assert.Equal(before.ExternalBlocks + 2, after.ExternalBlocks);
+            Assert.Equal(before.ExternalNightsAhead + 5, after.ExternalNightsAhead);
+            Assert.True(after.ExternalUnitsAhead >= 1);
+        }
+        finally
+        {
+            await using var db = database.CreateContext();
+            await db.ManualBlocks.Where(m => m.Id == near || m.Id == edge).ExecuteDeleteAsync();
+        }
+    }
+
     private async Task<(Guid UnitId, Guid FeedId)> FeedAsync(int index)
     {
         await using var db = database.CreateContext();
@@ -371,7 +401,7 @@ public sealed class IcalSyncSqlTests(SqlTestDatabase database)
         return booking.Id;
     }
 
-    private async Task<Guid> BlockAsync(Guid unitId, DateOnly from, DateOnly to, bool exportToIcal)
+    private async Task<Guid> BlockAsync(Guid unitId, DateOnly from, DateOnly to, bool exportToIcal, D.BlockKind reason = D.BlockKind.Maintenance)
     {
         await using var db = database.CreateContext();
         var block = new E.ManualBlock
@@ -381,7 +411,7 @@ public sealed class IcalSyncSqlTests(SqlTestDatabase database)
             UnitId = unitId,
             StartDate = from,
             EndDate = to,
-            Reason = D.BlockKind.Maintenance,
+            Reason = reason,
             ExportToIcal = exportToIcal,
             CreatedByUserId = SeedIds.Management,
             CreatedAtUtc = DateTime.UtcNow
