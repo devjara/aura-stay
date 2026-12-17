@@ -1,0 +1,64 @@
+[data-tone="primary"] { --kpi-tone: 72, 166, 155; --kpi-ink: 15, 104, 96; }
+[data-tone="info"] { --kpi-tone: 116, 184, 228; --kpi-ink: 0, 98, 140; }
+[data-tone="success"] { --kpi-tone: 108, 194, 150; --kpi-ink: 28, 110, 72; }
+[data-tone="warning"] { --kpi-tone: 242, 190, 110; --kpi-ink: 130, 82, 0; }
+[data-tone="danger"] { --kpi-tone: 238, 138, 132; --kpi-ink: 170, 50, 45; }
+[data-tone="neutral"] { --kpi-tone: 160, 174, 192; --kpi-ink: 75, 88, 102; }
+[data-tone="purple"] { --kpi-tone: 172, 148, 226; --kpi-ink: 98, 64, 170; }
+[data-tone="orange"] { --kpi-tone: 244, 170, 122; --kpi-ink: 150, 72, 20; }
+[data-theme-mode="dark"] [data-tone="primary"] { --kpi-ink: 120, 210, 198; }
+[data-theme-mode="dark"] [data-tone="info"] { --kpi-ink: 150, 205, 240; }
+[data-theme-mode="dark"] [data-tone="success"] { --kpi-ink: 140, 220, 178; }
+[data-theme-mode="dark"] [data-tone="warning"] { --kpi-ink: 245, 200, 120; }
+[data-theme-mode="dark"] [data-tone="danger"] { --kpi-ink: 245, 160, 155; }
+[data-theme-mode="dark"] [data-tone="neutral"] { --kpi-ink: 180, 190, 204; }
+[data-theme-mode="dark"] [data-tone="purple"] { --kpi-ink: 200, 182, 244; }
+[data-theme-mode="dark"] [data-tone="orange"] { --kpi-ink: 248, 192, 152; }
+
+.kpi-card { display: flex; flex-direction: column; gap: .75rem; min-width: 0; min-height: 11.75rem; padding: 1.25rem 1.375rem; border: 1px solid var(--default-border); border-radius: .875rem; background: var(--custom-white); color: var(--default-text-color); }
+.kpi-card--attention { border-color: rgba(var(--kpi-tone), .55); background: color-mix(in srgb, rgb(var(--kpi-tone)) 8%, var(--custom-white)); }
+
+.kpi-card__head { display: flex; align-items: center; gap: .625rem; }
+.kpi-card__icon { display: grid; place-items: center; flex-shrink: 0; width: 2.125rem; height: 2.125rem; border-radius: .625rem; background: rgba(var(--kpi-tone), .24); color: rgb(var(--kpi-ink)); font-size: 1.1rem; }
+.kpi-card__label { flex: 1; min-width: 0; margin: 0; font-size: 14px; font-weight: 500; line-height: 1.3; color: var(--default-text-color); overflow-wrap: anywhere; }
+.kpi-card__period { flex-shrink: 0; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.kpi-card__flag { flex-shrink: 0; display: inline-flex; align-items: center; gap: .3rem; padding: .1rem .5rem; border-radius: 999px; background: rgba(var(--kpi-tone), .24); color: rgb(var(--kpi-ink)); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.kpi-card__flag-dot { width: .375rem; height: .375rem; border-radius: 50%; background: currentColor; }
+
+.kpi-card__value { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 .125rem; margin: .25rem 0 0; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--default-text-color); }
+.kpi-card__number { font-size: 1.875rem; font-weight: 700; overflow-wrap: anywhere; }
+.kpi-card__affix { font-size: 1.25rem; font-weight: 600; color: var(--text-muted); }
+.kpi-card__affix--after { margin-left: .2rem; font-size: 1.0625rem; letter-spacing: 0; }
+.kpi-card__value--compact .kpi-card__number { font-size: 1.375rem; }
+.kpi-card__value--compact .kpi-card__affix { font-size: 1rem; }
+.kpi-card--quiet .kpi-card__number { color: var(--text-muted); }
+
+.kpi-card__foot { display: flex; flex-direction: column; gap: .625rem; margin-top: auto; }
+.kpi-card__meter { position: relative; display: block; height: .375rem; border-radius: 999px; background: rgba(var(--kpi-tone), .22); }
+.kpi-card__meter-fill { display: block; height: 100%; border-radius: inherit; background: rgb(var(--kpi-tone)); }
+.kpi-card__meter-target { position: absolute; top: -.1875rem; width: 2px; height: .75rem; margin-left: -1px; border-radius: 1px; background: var(--default-text-color); }
+
+.kpi-card__segments { display: flex; gap: 2px; height: .375rem; border-radius: 999px; overflow: hidden; }
+.kpi-card__segment { flex-basis: 0; min-width: .375rem; background: rgb(var(--kpi-tone)); }
+.kpi-card__legend { display: flex; flex-wrap: wrap; gap: .25rem .875rem; font-size: 13px; color: var(--text-muted); }
+.kpi-card__legend-item { display: inline-flex; align-items: center; gap: .375rem; }
+.kpi-card__legend-item strong { font-weight: 600; color: var(--default-text-color); }
+.kpi-card__swatch { width: .5rem; height: .5rem; border-radius: 2px; background: rgb(var(--kpi-tone)); }
+
+.kpi-card__details { display: flex; flex-direction: column; margin: 0; }
+.kpi-card__detail { display: flex; align-items: center; justify-content: space-between; gap: .625rem; padding: .3rem 0; border-top: 1px dashed var(--default-border); font-size: 13px; }
+.kpi-card__detail dt { display: inline-flex; align-items: center; gap: .375rem; min-width: 0; font-weight: 400; color: var(--text-muted); }
+.kpi-card__detail dd { flex-shrink: 0; margin: 0; font-weight: 600; color: var(--default-text-color); font-variant-numeric: tabular-nums; }
+.kpi-card__detail-dot { flex-shrink: 0; width: .375rem; height: .375rem; border-radius: 50%; background: rgb(var(--kpi-tone)); }
+
+.kpi-card__note { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .375rem .625rem; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+.kpi-card__caption { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .375rem; min-width: 0; }
+.kpi-card__trend { display: inline-flex; align-items: center; gap: .2rem; padding: .05rem .45rem; border-radius: 999px; background: rgba(108, 194, 150, .2); color: rgb(28, 110, 72); font-size: 12px; font-weight: 600; }
+.kpi-card__trend--down { background: rgba(238, 138, 132, .2); color: rgb(170, 50, 45); }
+[data-theme-mode="dark"] .kpi-card__trend { color: rgb(140, 220, 178); }
+[data-theme-mode="dark"] .kpi-card__trend--down { color: rgb(245, 160, 155); }
+.kpi-card__action { display: inline-flex; align-items: center; gap: .25rem; font-size: 13px; font-weight: 600; color: rgb(var(--kpi-ink)); text-decoration: none; border-radius: .375rem; }
+.kpi-card__action:hover { text-decoration: underline; color: rgb(var(--kpi-ink)); }
+.kpi-card__action:focus-visible { outline: 2px solid rgb(var(--kpi-ink)); outline-offset: 2px; }
+
+@media (max-width: 575.98px) { .kpi-card { min-height: 0; padding: 1rem 1.125rem; } .kpi-card__number { font-size: 1.625rem; } }

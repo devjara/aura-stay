@@ -1,89 +1,44 @@
-<section class="rr-kpis" aria-label="Resumen de reglas de tarifa">
-    @foreach (var card in _cards)
-    {
-        <article class="rr-kpi tariff-kpi" data-tone="@card.AvatarClass" @key="card.Title">
-            <div class="rr-kpi-top"><span class="rr-kpi-context">@(card.IsSeason ? "En el calendario" : card.IsCoverage ? "Tu inventario" : card.Icon == "ti ti-bolt" ? "Esta noche" : "Tu catálogo")</span><span class="rr-kpi-icon tariff-icon" aria-hidden="true"><i class="@card.Icon"></i></span></div>
-            <h2>@card.Title</h2>
-            <strong class="rr-kpi-value @(card.IsSeason ? "rr-kpi-season-name" : "")">@card.Value</strong>
-            @if (card.IsCoverage)
-            {
-                <p class="rr-kpi-caption">Con al menos una regla activa</p>
-                <div class="rr-coverage-track" role="meter" aria-label="Unidades con reglas activas" aria-valuemin="0" aria-valuemax="@Math.Max(1, Kpis.TotalUnits)" aria-valuenow="@Kpis.CoveredUnits" aria-valuetext="@($"{Kpis.CoveredUnits} de {Kpis.TotalUnits} unidades")"><span style="@($"width: {CoveragePercent.ToString(System.Globalization.CultureInfo.InvariantCulture)}%")"></span></div>
-            }
-            else
-            {
-                <p class="rr-kpi-caption">@(card.IsSeason && Kpis.NextSeason is { } next ? next.UnitName : card.Caption)</p>
-            }
-            <div class="rr-kpi-foot">
-                @if (card.IsSeason && Kpis.NextSeason is { } season)
-                {
-                    <span class="rr-kpi-date"><i class="ti ti-calendar" aria-hidden="true"></i>@season.From.ToString("dd MMM", Money.Culture)</span><span>Primera noche</span>
-                }
-                else
-                {
-                    <i class="ti @(card.IsCoverage ? "ti-info-circle" : card.IsSeason ? "ti-calendar-plus" : "ti-calendar-check")" aria-hidden="true"></i><span>@(card.IsCoverage ? card.Caption : card.IsSeason ? "Prepara tu siguiente temporada" : card.Icon == "ti ti-bolt" ? "Según su vigencia y sus días" : "Configuradas en tu propiedad")</span>
-                }
-            </div>
-        </article>
-    }
-</section>
+@using AuraStay.Web.Common.Ui.Kpis
+
+<KpiGrid Label="Resumen de reglas de tarifa">
+    <KpiCard Label="Reglas activas" Icon="ti ti-tag"
+             Tone="@(Kpis.ActiveRules == 0 ? KpiTone.Neutral : KpiTone.Primary)"
+             Value="@Kpis.ActiveRules.ToString("N0")" Period="Tu catálogo"
+             Caption="Encendidas, vigentes o no" />
+
+    <KpiCard Label="Vigentes hoy" Icon="ti ti-bolt"
+             Tone="@(Kpis.CurrentToday == 0 ? KpiTone.Neutral : KpiTone.Success)"
+             Value="@Kpis.CurrentToday.ToString("N0")" Period="Esta noche"
+             Caption="Fijan el precio de esta noche" />
+
+    <KpiCard Label="Próxima temporada" Icon="ti ti-calendar-event"
+             Tone="@(Kpis.NextSeason is null ? KpiTone.Neutral : KpiTone.Info)" Compact="true"
+             Value="@(Kpis.NextSeason?.Name ?? "Sin programar")" Period="Calendario"
+             Details="@SeasonDetails"
+             Caption="@(Kpis.NextSeason is null ? "Ninguna regla futura programada" : "Prepara tu siguiente temporada")" />
+
+    <KpiCard Label="Unidades cubiertas" Icon="ti ti-stack-2"
+             Tone="@(Kpis.FullyCovered ? KpiTone.Success : KpiTone.Warning)"
+             Value="@Kpis.CoveredUnits.ToString("N0")" Suffix="@($"de {Kpis.TotalUnits:N0}")" Period="Tu inventario"
+             Meter="@(Kpis.TotalUnits == 0 ? null : Kpis.CoveredUnits * 100d / Kpis.TotalUnits)"
+             Caption="@CoverageCaption" />
+</KpiGrid>
 
 @code {
     [Parameter, EditorRequired]
     public RateRuleKpis Kpis { get; set; } = RateRuleKpis.Empty;
 
-    private sealed record KpiCard(
-        string Title, string Value, string Caption,
-        string Icon, string AvatarClass, string CaptionClass, bool IsSeason = false, bool IsCoverage = false);
-
-    private IReadOnlyList<KpiCard> _cards = [];
-    private decimal CoveragePercent => Kpis.TotalUnits > 0 ? Math.Clamp(100m * Kpis.CoveredUnits / Kpis.TotalUnits, 0, 100) : 0;
-
-    protected override void OnParametersSet()
-    {
-        _cards =
-        [
-            new("Reglas activas",
-                Kpis.ActiveRules.ToString(),
-                "Encendidas, vigentes o no",
-                "ti ti-tag",
-                "bg-primary",
-                "text-muted"),
-
-            new("Vigentes hoy",
-                Kpis.CurrentToday.ToString(),
-                "Fijan el precio de esta noche",
-                "ti ti-bolt",
-                "bg-success",
-                "text-muted"),
-
-            new("Próxima temporada",
-                NextSeasonValue,
-                NextSeasonCaption,
-                "ti ti-calendar-event",
-                "bg-info",
-                "text-muted", IsSeason: true),
-
-            new("Unidades cubiertas",
-                $"{Kpis.CoveredUnits} / {Kpis.TotalUnits}",
-                CoverageCaption,
-                "ti ti-stack-2",
-                Kpis.FullyCovered ? "bg-secondary" : "bg-warning",
-                Kpis.FullyCovered ? "text-muted" : "text-warning", IsCoverage: true)
-        ];
-    }
-
     /// <summary>
-    /// El nombre de la temporada es el valor, no la fecha: "Navidad" dice más
-    /// que "18 dic", y la fecha va justo debajo.
+    /// El nombre de la temporada es el valor, no la fecha: «Navidad» dice más que
+    /// «18 dic», y la fecha y la unidad van en el detalle.
     /// </summary>
-    private string NextSeasonValue => Kpis.NextSeason is { } next
-        ? next.Name
-        : "Sin programar";
-
-    private string NextSeasonCaption => Kpis.NextSeason is { } next
-        ? $"Empieza el {next.From.ToString("dd MMM", Money.Culture)} · {next.UnitName}"
-        : "Ninguna regla futura programada";
+    private IReadOnlyList<KpiDetail>? SeasonDetails => Kpis.NextSeason is { } next
+        ?
+        [
+            new("Primera noche", next.From.ToString("dd MMM", Money.Culture)),
+            new("Unidad", next.UnitName)
+        ]
+        : null;
 
     private string CoverageCaption => Kpis.UncoveredUnits.Count switch
     {

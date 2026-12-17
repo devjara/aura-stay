@@ -6,21 +6,75 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
-### Paleta compartida de tarjetas de tarifas
+### [`Common/Ui/Kpis/`](../../../src/AuraStay.Web/Common/Ui/Kpis/) · tarjetas de indicadores · 16 de diciembre de 2026
 
-Las cuarenta tarjetas de Reglas de tarifa, Motor de precios, Cupones, Servicios premium, Reservas, Bloqueos manuales, Unidades, Insumos y almacén, Pagos y Cajas de hoy usan los mismos tokens
-en `.page`: `--tariff-card-surface` mezcla el 6 % de marca con la superficie;
-`--tariff-card-border` mantiene un borde discreto y `--tariff-card-icon` el fondo
-del icono. El fondo mantiene una misma línea visual entre estos módulos. No se
-asignan fondos por tipo de KPI; título, icono y contenido identifican el dato.
-Los colores de éxito, aviso o error se reservan para estados reales que necesiten
-comunicación. Las variables del tema conservan la adaptación a claro y oscuro.
+Todas las tarjetas iniciales del panel salen de aquí: Reservas, Reglas de tarifa,
+Motor de precios, Unidades, Cupones, Servicios premium, Bloqueos manuales, Insumos,
+Pagos, Cajas de hoy, Sincronización iCal, KPI y Reportes, Atención al huésped,
+Catálogo de servicios, Agenda del resort, Solicitudes de eventos, Restaurantes y
+menús, Reservas de mesa, Guardaequipaje, Objetos perdidos, Notificaciones,
+Dispositivos y Usuarios y roles.
 
-Por petición posterior del usuario, solo la tinta de cada icono admite acentos
-contenidos mediante `.tariff-kpi` y `.tariff-icon`: marca, verde, azul y cálido,
-mezclados con el color de lectura para mantener legibilidad. Las superficies del
-icono y la tarjeta siguen uniformes. En Cupones, el icono de seguimiento queda
-neutro cuando no hay riesgo y usa su acento cálido cuando el KPI lo indica.
+**Iconos:** la fuente de Tabler que se carga (`assets/css/icons.css`) es un
+subconjunto, y un icono que no está se pinta vacío sin dar error. Antes de usar
+uno nuevo hay que buscar su clase en ese archivo (`grep -c "\.ti-nombre:"`).
+El 16 de diciembre de 2026 se cambiaron los que faltaban:
+
+| Faltaba | Se usa ahora |
+|---|---|
+| `ti-users-group` | `ti-users` |
+| `ti-tools-kitchen-3` | `ti-chef-hat` |
+| `ti-file-type-pdf` | `ti-file-text` |
+| `ti-calendar-week` | `ti-calendar-stats` |
+| `ti-restore` | `ti-arrow-back-up` |
+| `ti-building-off` | `ti-building` |
+| `ti-binoculars` | `ti-eye` |
+| `ti-desk` | `ti-table` |
+
+Los dos últimos viven en `StayUnit.AmenityIcons`, que es código C#: la búsqueda
+también tiene que mirar los `.cs`, no solo los `.razor`. El diseño es la v3 aprobada por el usuario
+(maqueta en claude.ai, «Tarjetas KPI»). Sustituye a la antigua paleta
+`.tariff-kpi` y a los `*-kpi` de cada pantalla, que se borraron.
+`.tariff-icon` sigue vivo porque lo usan los modales de Extras y del motor de precios.
+
+**La regla de color: cada color dice una sola cosa.**
+
+- **Por defecto, la tarjeta está tranquila**: es blanca, y el tono solo pinta la
+  ficha del icono, las barras y los puntos.
+- **`Attention`** tiñe la tarjeta con su tono y cambia el periodo por una pastilla
+  («Revisar», «Reponer»). Solo se usa cuando hay algo que resolver: fallidos,
+  faltante de caja, stock bajo o mensajes sin leer.
+- **`KpiTone.Neutral`** apaga la cifra a gris. Se usa cuando el valor es cero o no
+  hay datos. Así un cero no se lee como una buena noticia.
+- **Tonos**: los pastel del panel de inicio (`primary`, `info`, `success`,
+  `warning`, `danger`, `neutral`, `purple`, `orange`), con la tinta más clara en
+  el tema oscuro. Los define `KpiCard.razor.css`.
+
+**Estructura fija:**
+
+- arriba, icono, etiqueta y periodo (o la pastilla de atención);
+- la cifra, con el `$` o el `%` más chicos (`Split`) y un `Suffix` opcional
+  («de 8», «min»);
+- al pie, una o varias de estas piezas, en este orden:
+  - `Meter` (con `Target` opcional);
+  - `Segments` (barra repartida con leyenda);
+  - `Details` (dos o tres filas);
+  - `Caption` con `Trend`;
+  - `Action`.
+
+`KpiGrid` reparte las tarjetas con `auto-fit` y 16 px de separación: nunca van
+pegadas. Pasan a una columna por debajo de 576 px.
+
+**Detalles:**
+
+- El `Meter` se recorta a 0–100.
+- En el tiempo de respuesta no se pone meta, porque ahí menos es mejor y no hay
+  ninguna meta acordada. No se inventa una.
+- `Action` solo se usa si la página de destino ya filtra lo que la tarjeta
+  señala. Hoy ninguna lo usa.
+- La etiqueta de cada tarjeta es un `h2`. La rejilla es una `section` con
+  `aria-label`.
+- Las pruebas están en `tests/AuraStay.Tests/Common/KpiCardRenderingTests.cs`.
 
 ### Tamaño compartido de acciones · 15 de diciembre de 2026
 

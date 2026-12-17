@@ -1508,14 +1508,6 @@ body:has(.cash-boxes-today) .aurastay-date-popup .flatpickr-day.flatpickr-disabl
 }
 
 /* Catálogo de servicios: tarjetas e índices independientes por categoría. */
-.service-catalog-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.75rem; }
-.service-catalog-kpi { --catalog-accent: var(--primary-rgb); position: relative; padding: 1.25rem 1.5rem; border: 1px solid var(--default-border); border-radius: .875rem; background: linear-gradient(120deg, rgba(var(--catalog-accent), .06), transparent 75%), var(--custom-white); overflow: hidden; }
-.service-catalog-kpi--paid { --catalog-accent: 129, 97, 177; }
-.service-catalog-kpi--free { --catalog-accent: 46, 143, 117; }
-.service-catalog-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; font-size: 13px; font-weight: 500; }
-.service-catalog-kpi-icon { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: .75rem; background: rgba(var(--catalog-accent), .1); color: rgb(var(--catalog-accent)); font-size: 22px; }
-.service-catalog-kpi > strong { display: block; margin: .2rem 0 .4rem; font-size: 34px; font-weight: 600; line-height: 1.1; letter-spacing: -.04em; }
-.service-catalog-kpi p { margin: 0; color: var(--text-muted); font-size: 11px; line-height: 1.6; }
 .service-catalog-section-label { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .875rem; }
 .service-catalog-section-label > :first-child { font-size: 13px; font-weight: 600; }
 .service-catalog-section-label > :last-child { color: var(--text-muted); font-size: 12px; }
@@ -1567,9 +1559,6 @@ body:has(.cash-boxes-today) .aurastay-date-popup .flatpickr-day.flatpickr-disabl
     .service-category-header { align-items: start; flex-wrap: wrap; }
 }
 @media (max-width: 767.98px) {
-    .service-catalog-overview { gap: .75rem; grid-template-columns: 1fr; }
-    .service-catalog-kpi { padding: 1rem 1.25rem; }
-    .service-catalog-kpi > strong { font-size: 28px; }
     .service-category-header, .service-category-toolbar { padding: 1rem; }
     .service-category-header-actions { width: 100%; justify-content: space-between; }
     .service-catalog-grid { grid-template-columns: 1fr; padding: 1rem; }
@@ -2258,11 +2247,6 @@ body:has(.cash-boxes-today) .aurastay-date-popup .flatpickr-day.flatpickr-disabl
 }
 
 .tariff-icon { color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); }
-.tariff-kpi[data-tone="bg-success"] .tariff-icon { color: color-mix(in srgb, rgb(var(--success-rgb)) 35%, var(--default-text-color)); }
-.tariff-kpi[data-tone="bg-info"] .tariff-icon { color: color-mix(in srgb, rgb(var(--info-rgb)) 35%, var(--default-text-color)); }
-.tariff-kpi[data-tone="bg-warning"] .tariff-icon, .tariff-kpi[data-tone="bg-secondary"] .tariff-icon { color: color-mix(in srgb, rgb(var(--warning-rgb)) 35%, var(--default-text-color)); }
-.tariff-kpi[data-tone~="bg-light"] .tariff-icon { color: var(--text-muted); }
-
 @media (max-width: 767.98px) {
     .page .page-header-breadcrumb .d-flex:has(> .breadcrumb) {
         flex-wrap: wrap;

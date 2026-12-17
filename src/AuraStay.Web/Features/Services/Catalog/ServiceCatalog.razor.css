@@ -1,0 +1,38 @@
+.sc-page-intro { display: block; max-width: 740px; margin-top: .5rem; font-size: 14px; line-height: 1.6; }
+.service-catalog-section-label { flex-wrap: wrap; }
+.service-catalog-section-label > :is(:first-child, :last-child), .service-catalog-note p { font-size: 14px; }
+.service-catalog-section-label > :first-child { font-size: 16px; }
+.service-catalog-note { padding: 1rem; margin-bottom: 1rem; border: 1px solid var(--tariff-card-border); border-radius: .75rem; background: var(--tariff-card-surface); }
+.service-catalog-note p { margin: 0; }
+.sc-editor .modal-dialog { width: calc(100% - 3rem); max-width: 1040px; height: calc(100% - 3.5rem); min-height: 0; margin: 1.75rem auto; }
+.sc-editor .modal-content { max-height: 100%; overflow: hidden; border: 1px solid var(--tariff-card-border); border-radius: .85rem; }
+.sc-editor .modal-header { padding: 1.1rem 1.25rem; gap: 1rem; background: var(--tariff-card-surface); border-color: var(--tariff-card-border); }
+.sc-editor-heading { display: flex; align-items: center; gap: .85rem; min-width: 0; }
+.sc-editor-icon, .sc-section-heading > span { display: grid; place-items: center; flex-shrink: 0; background: var(--tariff-card-icon); color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); border-radius: .6rem; }
+.sc-editor-icon { width: 2.6rem; height: 2.6rem; font-size: 22px; }
+.sc-editor .modal-title { font-size: 18px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.sc-editor-heading p, .sc-section-heading p { margin: .25rem 0 0; color: var(--text-muted); font-size: 14px; line-height: 1.6; }
+.sc-editor .modal-body { padding: 1.25rem; scrollbar-gutter: stable; }
+.sc-editor-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.sc-editor-section { min-width: 0; padding: 1rem; border: 1px solid var(--tariff-card-border); border-radius: .75rem; }
+.sc-section-heading { display: flex; align-items: start; gap: .7rem; margin-bottom: 1.25rem; }
+.sc-section-heading > span { width: 2rem; height: 2rem; font-size: 18px; }
+.sc-section-heading h3 { font-size: 16px; font-weight: 600; line-height: 1.5; margin: 0; }
+.sc-editor-field + .sc-editor-field { margin-top: 1.25rem; }
+.sc-editor :is(.fs-11, .fs-12, .form-control, .form-select, .input-group-text, .form-label, .form-check-label) { font-size: 14px !important; line-height: 1.6; }
+.sc-editor .form-label { font-weight: 500; }
+.sc-editor-field > .text-muted { display: block; margin-top: .6rem; }
+.sc-editor-availability { padding: 1rem; border: 1px solid var(--tariff-card-border); border-radius: .65rem; background: var(--tariff-card-surface); }
+.sc-editor-availability p { margin: .65rem 0 0; font-size: 14px; line-height: 1.6; color: var(--text-muted); }
+.sc-editor .modal-footer { gap: .6rem; padding: 1rem 1.25rem; border-color: var(--tariff-card-border); }
+.sc-editor .modal-footer .btn { margin: 0; }
+.sc-editor button:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 3px; }
+@media (max-width: 767.98px) { .sc-editor-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 575.98px) {
+    .sc-editor .modal-dialog { width: calc(100% - 1rem); height: calc(100% - 1.5rem); margin: .75rem auto; }
+    .sc-editor :is(.modal-header, .modal-body, .modal-footer) { padding: 1rem; }
+    .sc-editor-icon { width: 2.1rem; height: 2.1rem; }
+    .sc-editor-heading p { display: none; }
+    .sc-editor-section { padding: .85rem; }
+    .sc-editor .modal-footer .btn { flex: 1 1 auto; }
+}

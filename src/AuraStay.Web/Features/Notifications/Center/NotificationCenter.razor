@@ -16,12 +16,29 @@
     </div>
 </div>
 @if (_banner is not null) { <div class="alert alert-@_bannerColor py-2 fs-12 d-flex align-items-center justify-content-between gap-2" role="status"><span>@_banner</span><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _banner = null"></button></div> }
-<div class="row g-3 mb-3">
-    @foreach (var kpi in KpiCards)
-    {
-        <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100"><div class="card-body"><div class="d-flex align-items-center gap-3"><span class="avatar avatar-md avatar-rounded bg-@kpi.Color-transparent"><i aria-hidden="true" class="@kpi.Icon fs-22"></i></span><div><span class="text-muted fs-12 d-block">@kpi.Title</span><h5 class="fw-semibold mb-0">@kpi.Value</h5></div></div><span class="d-block fs-11 mt-2 @kpi.CaptionClass">@kpi.Caption</span></div></div></div>
-    }
-</div>
+<KpiGrid Label="Resumen de notificaciones">
+    <KpiCard Label="Alertas sin leer" Icon="ri-notification-3-line"
+             Tone="@(_kpis.Unread > 0 ? KpiTone.Warning : KpiTone.Neutral)"
+             Attention="@(_kpis.Unread > 0 ? "Revisar" : null)"
+             Value="@_kpis.Unread.ToString("N0")" Period="Panel"
+             Caption="@(_kpis.Unread > 0 ? "Pendientes de revisar en el panel" : "Todo revisado")" />
+    <KpiCard Label="Reglas activas" Icon="ri-toggle-line"
+             Tone="@(_kpis.ActiveRules == 0 ? KpiTone.Neutral : KpiTone.Primary)"
+             Value="@_kpis.ActiveRules.ToString("N0")" Suffix="@($"de {_kpis.TotalRules:N0} eventos")" Period="Configuración"
+             Meter="@(_kpis.TotalRules == 0 ? null : _kpis.ActiveRules * 100d / _kpis.TotalRules)"
+             Caption="Con al menos un canal encendido" />
+    <KpiCard Label="Webhooks n8n activos" Icon="ri-webhook-line"
+             Tone="@(_kpis.TotalEndpoints == 0 ? KpiTone.Neutral : _kpis.HealthyEndpoints == _kpis.TotalEndpoints ? KpiTone.Success : KpiTone.Warning)"
+             Value="@_kpis.HealthyEndpoints.ToString("N0")" Suffix="@($"de {_kpis.TotalEndpoints:N0}")" Period="Ahora"
+             Meter="@(_kpis.TotalEndpoints == 0 ? null : _kpis.HealthyEndpoints * 100d / _kpis.TotalEndpoints)"
+             Caption="@(_kpis.TotalEndpoints == 0 ? "Sin endpoints conectados" : "Endpoints activos con estado OK")" />
+    <KpiCard Label="Entregas" Icon="ri-send-plane-line"
+             Tone="@(_kpis.FailedDeliveries > 0 ? KpiTone.Danger : _kpis.SuccessfulDeliveries > 0 ? KpiTone.Success : KpiTone.Neutral)"
+             Attention="@(_kpis.FailedDeliveries > 0 ? "Fallos" : null)"
+             Value="@_kpis.SuccessfulDeliveries.ToString("N0")" Period="Últimas 24 h"
+             Segments="@DeliverySegments"
+             Caption="@(_kpis.SuccessfulDeliveries + _kpis.FailedDeliveries == 0 ? "Sin envíos en las últimas 24 h" : $"{_kpis.SuccessRate:0}% de éxito")" />
+</KpiGrid>
 <div class="d-flex justify-content-between align-items-center gap-2 mb-3 flex-wrap"><AppTabs TValue="int" Id="notification-tabs" Label="Secciones de notificaciones" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" /><span class="fs-11 text-muted"><i aria-hidden="true" class="ri-database-2-line me-1"></i>Guardado en la base de datos</span></div>
 <div id="notification-panel" role="tabpanel" aria-labelledby="@($"notification-tab-{_tab}")">
     <div hidden="@(_tab != 0)"><AlertInbox Alerts="_alerts" OnRead="ToggleReadAsync" OnNavigate="ShowDestination" /></div>
@@ -57,13 +74,9 @@
     private bool _isNew;
     private int _tab;
     private readonly (string Label, string Icon)[] _tabs = [("Centro de alertas", "ri-notification-3-line"), ("Reglas por evento", "ri-toggle-line"), ("Webhooks y conexión n8n", "ri-webhook-line")];
-    private sealed record KpiCard(string Title, string Value, string Caption, string Icon, string Color, string CaptionClass = "text-muted");
-    private IReadOnlyList<KpiCard> KpiCards => [
-        new("Alertas sin leer", _kpis.Unread.ToString(), "Pendientes de revisar en el panel", "ri-notification-3-line", _kpis.Unread > 0 ? "warning" : "primary"),
-        new("Reglas activas", $"{_kpis.ActiveRules} / {_kpis.TotalRules} eventos", "Con al menos un canal encendido", "ri-toggle-line", "primary"),
-        new("Webhooks n8n activos", $"{_kpis.HealthyEndpoints} / {_kpis.TotalEndpoints}", "Endpoints activos con estado OK", "ri-webhook-line", "primary"),
-        new("Entregas (últimas 24h)", _kpis.SuccessfulDeliveries.ToString(), $"{_kpis.SuccessRate:0}% éxito · {_kpis.FailedDeliveries} fallo(s)", "ri-send-plane-line", _kpis.FailedDeliveries > 0 ? "warning" : "success", _kpis.FailedDeliveries > 0 ? "text-danger" : "text-muted")
-    ];
+    private IReadOnlyList<KpiSegment>? DeliverySegments => _kpis.SuccessfulDeliveries + _kpis.FailedDeliveries == 0 ? null : [
+        new("Entregadas", _kpis.SuccessfulDeliveries.ToString("N0"), _kpis.SuccessfulDeliveries, KpiTone.Success),
+        new("Fallidas", _kpis.FailedDeliveries.ToString("N0"), _kpis.FailedDeliveries, KpiTone.Danger)];
     protected override async Task OnInitializedAsync() => await RefreshAsync();
     private async Task RefreshAsync()
     {
@@ -77,7 +90,7 @@
     private Task ChangeChannelAsync(RuleChannelChange change) => RunAsync(() => Store.SetRuleChannelAsync(change), "Canal actualizado. La regla se aplica al instante.");
     private async Task TestRuleAsync(EventRuleRow rule)
     {
-        await RunAsync(async () => { var count = await Store.TestRuleAsync(rule.Key); _testSummary = $"{(rule.Panel ? "Alerta creada en el panel. " : "")}{(rule.Email ? "Correo encolado (aún sin emisor). " : "")}{count} entrega(s) a webhooks activos."; }, "Evento probado.");
+        await RunAsync(async () => { var count = await Store.TestRuleAsync(rule.Key); _testSummary = $"{(rule.Panel ? "Alerta creada en el panel. " : "")}{(rule.Email ? "Consulta el registro del correo de prueba dirigido a tu cuenta. " : "")}{count} entrega(s) a webhooks activos."; }, "Evento probado.");
         if (_bannerColor == "success") Banner($"Prueba de {rule.Name}: {_testSummary}");
     }
     private string _testSummary = "";

@@ -1,56 +1,37 @@
-<section class="un-kpis" aria-label="Resumen de unidades">
-    @foreach (var card in _cards)
-    {
-        <article class="un-kpi tariff-kpi" data-tone="@card.AvatarClass" @key="card.Title">
-            <div class="un-kpi-top"><span class="un-kpi-context">@(card.Icon switch { "ti ti-bed" => "Tu inventario", "ti ti-tools" => "Operación", "ti ti-users" => "Alojamiento", _ => "Tarifa base" })</span><span class="un-kpi-icon tariff-icon" aria-hidden="true"><i class="@card.Icon"></i></span></div>
-            <h2>@card.Title</h2><strong class="un-kpi-value">@card.Value</strong><p class="un-kpi-caption">@card.Caption</p>
-        </article>
-    }
-</section>
+@using AuraStay.Web.Common.Ui.Kpis
+
+<KpiGrid Label="Resumen de unidades">
+    <KpiCard Label="Unidades activas" Icon="ti ti-bed"
+             Tone="@(Kpis.ActiveCount == 0 ? KpiTone.Neutral : KpiTone.Primary)"
+             Value="@Kpis.ActiveCount.ToString("N0", Money.Culture)" Suffix="@($"de {Kpis.TotalCount:N0}")" Period="Tu inventario"
+             Meter="@(Kpis.TotalCount == 0 ? null : Kpis.ActiveCount * 100d / Kpis.TotalCount)"
+             Caption="En venta y publicables en web y calendario" />
+
+    <KpiCard Label="Fuera de servicio" Icon="ti ti-tools"
+             Tone="@(Kpis.OutOfServiceCount == 0 ? KpiTone.Neutral : KpiTone.Warning)"
+             Value="@Kpis.OutOfServiceCount.ToString("N0", Money.Culture)" Period="Operación"
+             Details="@(Kpis.OutOfServiceCount == 0 ? null : OutOfServiceDetails)"
+             Caption="@(Kpis.OutOfServiceCount == 0 ? "Todo el inventario está en venta" : null)" />
+
+    <KpiCard Label="Capacidad máxima" Icon="ti ti-users" Tone="KpiTone.Info"
+             Value="@Kpis.TotalCapacity.ToString("N0", Money.Culture)" Suffix="huéspedes" Period="Alojamiento"
+             Caption="Adultos y menores de las unidades activas" />
+
+    <KpiCard Label="Tarifa base promedio" Icon="ti ti-cash-banknote"
+             Tone="@(Kpis.ActiveCount > 0 ? KpiTone.Success : KpiTone.Neutral)"
+             Value="@(Kpis.ActiveCount > 0 ? Money.Format(Kpis.AverageBasePrice) : "—")" Period="Por noche"
+             Caption="@(Kpis.ActiveCount > 0
+                 ? "Media de las unidades activas, antes de reglas de tarifa"
+                 : "No hay ninguna unidad activa de la que sacar la media")" />
+</KpiGrid>
 
 @code {
     [Parameter, EditorRequired]
     public UnitKpis Kpis { get; set; } = UnitKpis.Empty;
 
-    private sealed record KpiCard(
-        string Title, string Value, string Caption, string Icon, string AvatarClass);
-
-    private IReadOnlyList<KpiCard> _cards = [];
-
-    protected override void OnParametersSet() =>
-        _cards =
-        [
-            new("Unidades activas",
-                Kpis.ActiveLabel,
-                "En venta y publicables en web y calendario",
-                "ti ti-bed",
-                "bg-primary"),
-
-            new("Fuera de servicio",
-                Kpis.OutOfServiceCount.ToString("N0", Money.Culture),
-                Kpis.OutOfServiceCount == 0
-                    ? "Todo el inventario está en venta"
-                    : $"{Kpis.MaintenanceCount} en mantenimiento · {Kpis.InactiveCount} inactivas",
-                "ti ti-tools",
-                Kpis.OutOfServiceCount == 0 ? "bg-light text-muted" : "bg-warning"),
-
-            new("Capacidad máxima",
-                $"{Kpis.TotalCapacity:N0} huéspedes",
-                "Adultos y menores de las unidades activas",
-                "ti ti-users",
-                "bg-info"),
-
-            Kpis.ActiveCount > 0
-                ? new KpiCard("Tarifa base promedio",
-                    Money.Format(Kpis.AverageBasePrice),
-                    "Media por noche de las unidades activas, antes de reglas de tarifa",
-                    "ti ti-cash-banknote",
-                    "bg-success")
-
-                : new KpiCard("Tarifa base promedio",
-                    "—",
-                    "No hay ninguna unidad activa de la que sacar la media",
-                    "ti ti-cash-banknote",
-                    "bg-light text-muted")
-        ];
+    private IReadOnlyList<KpiDetail> OutOfServiceDetails =>
+    [
+        new("En mantenimiento", Kpis.MaintenanceCount.ToString("N0"), Kpis.MaintenanceCount > 0 ? KpiTone.Warning : KpiTone.Neutral),
+        new("Inactivas", Kpis.InactiveCount.ToString("N0"), KpiTone.Neutral)
+    ];
 }

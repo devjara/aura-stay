@@ -1,12 +1,33 @@
-<section class="pg-kpis" aria-label="Resumen de pagos">
-    @foreach (var card in _cards)
+@using AuraStay.Web.Common.Ui.Kpis
+
+<KpiGrid Label="Resumen de pagos">
+    <KpiCard Label="Ingresos cobrados" Icon="ti ti-cash-banknote" Tone="KpiTone.Success"
+             Value="@Money.Format(Kpis.NetCollected)" Period="@PeriodLabel"
+             Details="@CollectedDetails" Caption="@CollectedCaption" />
+
+    <KpiCard Label="Saldo por cobrar" Icon="ti ti-clock-dollar"
+             Tone="@(Kpis.Outstanding > 0m ? KpiTone.Warning : KpiTone.Neutral)"
+             Value="@Money.Format(Kpis.Outstanding)" Period="Abierto"
+             Caption="Pendiente en reservas pendientes, confirmadas y en casa. No depende del filtro" />
+
+    @if (Kpis.HasMix)
     {
-        <article class="pg-kpi tariff-kpi" data-tone="@card.AvatarClass" @key="card.Title">
-            <div class="pg-kpi-top"><span class="pg-kpi-context">@(card.Icon switch { "ti ti-cash-banknote" => "Cobranza", "ti ti-clock-dollar" => "Pendientes", "ti ti-arrows-split-2" => "Canales", _ => "Seguimiento" })</span><span class="pg-kpi-icon tariff-icon" aria-hidden="true"><i class="@card.Icon"></i></span></div>
-            <h2>@card.Title</h2><strong class="pg-kpi-value @(card.Icon == "ti ti-arrows-split-2" ? "pg-kpi-mix" : "")">@card.Value</strong><p class="pg-kpi-caption">@card.Caption</p>
-        </article>
+        <KpiCard Label="En línea vs. recepción" Icon="ti ti-arrows-split-2" Tone="KpiTone.Info"
+                 Value="@Kpis.GatewayPct.ToString()" Suffix="% en línea" Period="@PeriodLabel"
+                 Segments="@MixSegments" />
     }
-</section>
+    else
+    {
+        <KpiCard Label="En línea vs. recepción" Icon="ti ti-arrows-split-2" Tone="KpiTone.Neutral"
+                 Value="—" Period="@PeriodLabel" Caption="@($"No hay cobros {Window} de los que sacar el reparto")" />
+    }
+
+    <KpiCard Label="Reembolsos y fallidos" Icon="ti ti-alert-triangle"
+             Tone="@(Kpis.HasTrouble ? KpiTone.Danger : KpiTone.Neutral)"
+             Attention="@(Kpis.FailedCount > 0 ? "Revisar" : null)"
+             Value="@Money.Format(Kpis.Refunded)" Period="@PeriodLabel"
+             Details="@TroubleDetails" Caption="@Describe()" />
+</KpiGrid>
 
 @code {
     [Parameter, EditorRequired]
@@ -16,53 +37,34 @@
     [Parameter, EditorRequired]
     public PaymentPeriod Period { get; set; } = PaymentPeriod.ThisMonth;
 
-    private sealed record KpiCard(
-        string Title, string Value, string Caption, string Icon, string AvatarClass);
+    private string PeriodLabel => Period.Label();
 
-    private IReadOnlyList<KpiCard> _cards = [];
+    private string Window => Period == PaymentPeriod.All
+        ? "de todo el histórico"
+        : $"del periodo «{Period.Label().ToLowerInvariant()}»";
 
-    protected override void OnParametersSet()
-    {
-        var window = Period == PaymentPeriod.All
-            ? "de todo el histórico"
-            : $"del periodo «{Period.Label().ToLowerInvariant()}»";
+    private string CollectedCaption => Kpis.Refunded > 0m
+        ? $"Cobrado menos devuelto, {Window}"
+        : $"Cobros exitosos {Window}, sin reembolsos";
 
-        _cards =
-        [
-            new("Ingresos cobrados",
-                Money.Format(Kpis.NetCollected),
-                Kpis.Refunded > 0m
-                    ? $"{Money.Format(Kpis.GrossCollected)} cobrados − {Money.Format(Kpis.Refunded)} devueltos, {window}"
-                    : $"Cobros exitosos {window}, sin reembolsos",
-                "ti ti-cash-banknote",
-                "bg-success"),
+    private IReadOnlyList<KpiDetail> CollectedDetails =>
+    [
+        new("Cobrado", Money.Format(Kpis.GrossCollected), KpiTone.Success),
+        new("Devuelto", Money.Format(Kpis.Refunded), Kpis.Refunded > 0m ? KpiTone.Danger : KpiTone.Neutral)
+    ];
 
-            new("Saldo por cobrar",
-                Money.Format(Kpis.Outstanding),
-                "Pendiente en reservas pendientes, confirmadas y en casa. No depende del filtro",
-                "ti ti-clock-dollar",
-                Kpis.Outstanding > 0m ? "bg-warning" : "bg-light text-muted"),
+    private IReadOnlyList<KpiSegment> MixSegments =>
+    [
+        new("En línea", Money.Format(Kpis.GatewayNet), Kpis.GatewayPct, KpiTone.Info),
+        new("Recepción", Money.Format(Kpis.DeskNet), Kpis.DeskPct, KpiTone.Primary)
+    ];
 
-            Kpis.HasMix
-                ? new KpiCard("En línea vs. recepción",
-                    Kpis.MixLabel,
-                    $"{Money.Format(Kpis.GatewayNet)} por pasarela · {Money.Format(Kpis.DeskNet)} en recepción",
-                    "ti ti-arrows-split-2",
-                    "bg-info")
-
-                : new KpiCard("En línea vs. recepción",
-                    "—",
-                    $"No hay cobros {window} de los que sacar el reparto",
-                    "ti ti-arrows-split-2",
-                    "bg-light text-muted"),
-
-            new("Reembolsos y fallidos",
-                Money.Format(Kpis.Refunded),
-                Describe(),
-                "ti ti-alert-triangle",
-                Kpis.HasTrouble ? "bg-danger" : "bg-light text-muted")
-        ];
-    }
+    private IReadOnlyList<KpiDetail> TroubleDetails =>
+    [
+        new("Intentos fallidos", Kpis.FailedCount.ToString("N0"), Kpis.FailedCount > 0 ? KpiTone.Danger : KpiTone.Neutral),
+        new("Pendientes", Kpis.PendingCount == 0 ? "0" : $"{Kpis.PendingCount:N0} · {Money.Format(Kpis.PendingAmount)}",
+            Kpis.PendingCount > 0 ? KpiTone.Warning : KpiTone.Neutral)
+    ];
 
     /// <summary>
     /// El subtexto del cuarto indicador.

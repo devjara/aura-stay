@@ -1,0 +1,31 @@
+.care-page > .page-header-breadcrumb p { font-size: 14px !important; line-height: 1.6; }
+.care-dialogs ::deep .hardware-modal .modal-dialog { width: calc(100% - 3rem); max-width: 680px; height: calc(100% - 3.5rem); min-height: 0; margin: 1.75rem auto; }
+.care-dialogs ::deep .hardware-modal .modal-dialog.modal-lg { max-width: 1040px; }
+.care-dialogs ::deep .hardware-modal .modal-content { max-height: 100%; overflow: hidden; border: 1px solid var(--tariff-card-border); border-radius: .85rem; }
+.care-dialogs ::deep .hardware-modal .modal-header { padding: 1.1rem 1.25rem; gap: 1rem; border-color: var(--tariff-card-border); background: var(--tariff-card-surface); }
+.care-dialogs ::deep .hardware-modal .modal-title { font-size: 18px; line-height: 1.5; font-weight: 600; }
+.care-dialogs ::deep .hardware-modal .modal-title::before { content: "\ec0c"; display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; margin-inline-end: .75rem; border-radius: .6rem; background: var(--tariff-card-icon); color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); font-family: remixicon; font-size: 20px; vertical-align: middle; }
+.care-dialogs ::deep .hardware-modal .modal-body { padding: 1.25rem; scrollbar-gutter: stable; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.care-dialogs ::deep .hardware-modal .modal-body :is(.fs-11, .fs-12, .fs-13, .form-label, .form-control, .form-select, .form-check-label, th, td) { font-size: 14px !important; }
+.care-dialogs ::deep .hardware-modal .modal-body .care-thermal-ticket :is(.fs-11, .fs-12, .fs-13) { font-size: inherit !important; }
+.care-dialogs ::deep .hardware-modal .modal-footer { padding: 1rem 1.25rem; gap: .6rem; border-color: var(--tariff-card-border); }
+.care-dialogs ::deep .hardware-modal .modal-footer .btn { margin: 0; }
+.care-dialogs ::deep .hardware-modal[aria-label="PINs de unidades en casa"] .modal-body > p:first-child { padding: 1rem; margin-bottom: 1.25rem; border: 1px solid var(--tariff-card-border); border-radius: .75rem; background: var(--tariff-card-surface); }
+.care-dialogs ::deep .hardware-modal[aria-label^="Detalle del pedido"] .modal-body > p:first-child { padding: 1rem; border: 1px solid var(--tariff-card-border); border-radius: .75rem; background: var(--tariff-card-surface); }
+.care-dialogs ::deep .hardware-modal[aria-label="Anular entrega y retirar el cargo"] .modal-body > p:first-child { padding: 1rem; border: 1px solid var(--tariff-card-border); border-radius: .75rem; background: var(--tariff-card-surface); }
+.care-dialogs ::deep .hardware-modal button:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 3px; }
+@media (max-width: 575.98px) {
+    .care-dialogs ::deep .hardware-modal .modal-dialog { width: calc(100% - 1rem); height: calc(100% - 1.5rem); margin: .75rem auto; }
+    .care-dialogs ::deep .hardware-modal :is(.modal-header, .modal-body, .modal-footer) { padding: 1rem; }
+    .care-dialogs ::deep .hardware-modal .modal-title { font-size: 16px; }
+    .care-dialogs ::deep .hardware-modal .modal-title::before { display: none; }
+    .care-dialogs ::deep .hardware-modal .modal-footer .btn { flex: 1 1 auto; }
+    .care-dialogs ::deep .hardware-modal[aria-label="PINs de unidades en casa"] table { white-space: normal !important; }
+    .care-dialogs ::deep .hardware-modal[aria-label="PINs de unidades en casa"] thead { display: none; }
+    .care-dialogs ::deep .hardware-modal[aria-label="PINs de unidades en casa"] tbody tr { display: grid; grid-template-columns: minmax(0, 1fr); padding: 1rem 0; border-bottom: 1px solid var(--tariff-card-border); }
+    .care-dialogs ::deep .hardware-modal[aria-label="PINs de unidades en casa"] td { padding: .5rem 0; border: 0; }
+    .care-dialogs ::deep .hardware-modal[aria-label="PINs de unidades en casa"] td:nth-child(2)::before { content: "PIN temporal"; }
+    .care-dialogs ::deep .hardware-modal[aria-label="PINs de unidades en casa"] td:nth-child(3)::before { content: "Vigencia"; }
+    .care-dialogs ::deep .hardware-modal[aria-label="PINs de unidades en casa"] td:nth-child(4)::before { content: "Acciones"; }
+    .care-dialogs ::deep .hardware-modal[aria-label="PINs de unidades en casa"] td::before { display: block; margin-bottom: .3rem; color: var(--text-muted); font-weight: 500; }
+}

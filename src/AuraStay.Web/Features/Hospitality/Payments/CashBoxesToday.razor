@@ -1,15 +1,24 @@
 <section aria-label="Cajas de hoy" class="cash-boxes-today">
     <div class="cash-boxes-toolbar">
         <div><h2>Supervisión de cajas</h2><p>Compara lo que debía entregar cada persona con el efectivo que contó al cerrar.</p></div>
-        <div class="cash-boxes-date"><div class="cash-boxes-picker"><label for="cash-boxes-day-display">Consultar día</label><AppDatePicker Id="cash-boxes-day" Label="Día de las cajas" Value="Day.Day" Max="DateOnly.FromDateTime(DateTime.Today)" Disabled="IsBusy" ValueChanged="ChangeDayAsync" /></div><button type="button" class="btn btn-light" disabled="@(IsBusy || Day.Day == DateOnly.FromDateTime(DateTime.Today))" @onclick="() => ChangeDayAsync(DateOnly.FromDateTime(DateTime.Today))">Hoy</button></div>
+        <div class="cash-boxes-date"><div class="cash-boxes-picker"><label for="cash-boxes-day-display">Consultar día · mes actual</label><AppDatePicker Id="cash-boxes-day" Label="Día de las cajas del mes actual" Value="Day.Day" Min="MonthStart" Max="Today" Disabled="IsBusy" ValueChanged="ChangeDayAsync" /></div><button type="button" class="btn btn-light" disabled="@(IsBusy || Day.Day == Today)" @onclick="() => ChangeDayAsync(Today)">Hoy</button></div>
     </div>
     <div class="cash-boxes-context"><span><i class="ri-calendar-line" aria-hidden="true"></i>@Day.Day.ToString("dddd d 'de' MMMM 'de' yyyy", System.Globalization.CultureInfo.GetCultureInfo("es-MX"))</span><span><i class="ri-shield-check-line" aria-hidden="true"></i>Tope de descuadre: <strong>@CashDisplay.Money(Day.DiscrepancyLimit)</strong></span>@if (_changingDay) { <span role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Consultando cajas…</span> }</div>
-    <section class="cash-boxes-metrics" aria-label="Resumen de cajas del día">
-        <article class="cb-metric tariff-kpi" data-tone="bg-primary"><div class="cb-metric-top"><span>Turnos</span><span class="cash-metric-icon tariff-icon" aria-hidden="true"><i class="ti ti-lock-dollar"></i></span></div><h3>Cajas abiertas</h3><strong class="cb-metric-value">@Open.Count</strong><p>@(Open.Count == 0 ? "Ninguna caja abierta" : string.Join(", ", Open.Select(b => $"{b.Holder.Name} · {b.OpenedAt:dd/MM HH:mm}")))</p></article>
-        <article class="cb-metric tariff-kpi" data-tone="bg-info"><div class="cb-metric-top"><span>Entrega</span><span class="cash-metric-icon tariff-icon" aria-hidden="true"><i class="ti ti-mail"></i></span></div><h3>Sobres entregados</h3><strong class="cb-metric-value">@Closed.Count</strong><p>@CashDisplay.Money(Day.Delivered) en total</p></article>
-        <article class="cb-metric tariff-kpi" data-tone="@($"bg-{CashDisplay.Tone(Day.Difference)}")"><div class="cb-metric-top"><span>Balance</span><span class="cash-metric-icon tariff-icon" aria-hidden="true"><i class="ti ti-scale"></i></span></div><h3>Diferencia del día</h3><strong class="cb-metric-value">@Signed(Day.Difference)</strong><p>Faltan @CashDisplay.Money(-Closed.Where(b => b.Difference < 0).Sum(b => b.Difference ?? 0)), sobran @CashDisplay.Money(Closed.Where(b => b.Difference > 0).Sum(b => b.Difference ?? 0))</p></article>
-        <article class="cb-metric tariff-kpi" data-tone="@(Day.Flags > 0 ? "bg-danger" : "bg-light")"><div class="cb-metric-top"><span>Supervisión</span><span class="cash-metric-icon tariff-icon" aria-hidden="true"><i class="ti ti-flag"></i></span></div><h3>Banderas rojas</h3><strong class="cb-metric-value">@Day.Flags</strong><p>@(Day.Flags == 0 ? "Sin revisiones pendientes" : "Pendientes de revisión")</p></article>
-    </section>
+    <KpiGrid Label="Resumen de cajas del día">
+        <KpiCard Label="Cajas abiertas" Icon="ti ti-lock-dollar" Tone="@(Open.Count == 0 ? KpiTone.Neutral : KpiTone.Primary)"
+                 Value="@Open.Count.ToString("N0")" Period="Turnos"
+                 Details="@(Open.Count == 0 ? null : OpenDetails)" Caption="@(Open.Count == 0 ? "Ninguna caja abierta" : null)" />
+        <KpiCard Label="Sobres entregados" Icon="ti ti-mail" Tone="@(Closed.Count == 0 ? KpiTone.Neutral : KpiTone.Info)"
+                 Value="@Closed.Count.ToString("N0")" Period="Entrega"
+                 Caption="@($"{CashDisplay.Money(Day.Delivered)} en total")" />
+        <KpiCard Label="Diferencia del día" Icon="ti ti-scale" Tone="@DifferenceTone"
+                 Attention="@(Day.Difference < 0 ? "Faltante" : null)"
+                 Value="@Signed(Day.Difference)" Period="Balance" Details="@DifferenceDetails" />
+        <KpiCard Label="Banderas rojas" Icon="ti ti-flag" Tone="@(Day.Flags > 0 ? KpiTone.Danger : KpiTone.Neutral)"
+                 Attention="@(Day.Flags > 0 ? "Revisar" : null)"
+                 Value="@Day.Flags.ToString("N0")" Period="Supervisión"
+                 Caption="@(Day.Flags == 0 ? "Sin revisiones pendientes" : "Pendientes de revisión")" />
+    </KpiGrid>
 
     <div class="card custom-card cash-boxes-list"><div class="card-header"><h3 class="card-title">Cajas por persona</h3><span class="text-muted">@Day.Boxes.Count @(Day.Boxes.Count == 1 ? "caja" : "cajas")</span></div><div class="table-responsive"><table class="table align-middle mb-0 fs-13 cash-boxes-table"><caption class="visually-hidden">Cajas del día por persona, con lo que debía entregar y lo que entregó</caption><thead><tr><th scope="col">Persona</th><th scope="col">Abrió · cerró</th><th scope="col" class="text-end">Fondo</th><th scope="col" class="text-end">Debía entregar</th><th scope="col" class="text-end">Entregó</th><th scope="col" class="text-end">Diferencia</th><th scope="col">Estado</th></tr></thead><tbody>
         @foreach (var box in Day.Boxes)
@@ -51,6 +60,8 @@
     [Parameter] public EventCallback<CashRules> OnSaveRules { get; set; }
 
     private bool _changingDay;
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+    private static DateOnly MonthStart => new(Today.Year, Today.Month, 1);
     private bool IsBusy => Busy || _changingDay;
     private CashBoxDayRow? _selected;
     private string _note = "";
@@ -71,7 +82,7 @@
 
     private async Task ChangeDayAsync(DateOnly day)
     {
-        if (IsBusy || day == Day.Day || day > DateOnly.FromDateTime(DateTime.Today)) return;
+        if (IsBusy || day == Day.Day || day < MonthStart || day > Today) return;
         _changingDay = true;
         _selected = null;
         try { await OnDayChanged.InvokeAsync(day); }
@@ -82,6 +93,13 @@
     private Task ReviewAsync() => _selected?.FinalCutId is { } cut ? OnReview.InvokeAsync((cut, _note)) : Task.CompletedTask;
     private Task SaveRulesAsync() => OnSaveRules.InvokeAsync(new CashRules(_limit, _outflow, _float));
 
+    private IReadOnlyList<KpiDetail> OpenDetails => [.. Open.Take(2).Select(b => new KpiDetail(b.Holder.Name, b.OpenedAt.ToString("dd/MM HH:mm"), KpiTone.Primary))];
+    private KpiTone DifferenceTone => Day.Difference == 0 ? KpiTone.Success : Day.Difference < 0 ? KpiTone.Danger : KpiTone.Warning;
+    private IReadOnlyList<KpiDetail> DifferenceDetails =>
+    [
+        new("Faltan", CashDisplay.Money(-Closed.Where(b => b.Difference < 0).Sum(b => b.Difference ?? 0)), KpiTone.Danger),
+        new("Sobran", CashDisplay.Money(Closed.Where(b => b.Difference > 0).Sum(b => b.Difference ?? 0)), KpiTone.Warning)
+    ];
     private static string Signed(decimal value) => value == 0 ? CashDisplay.Money(0) : value < 0 ? $"−{CashDisplay.Money(-value)}" : $"+{CashDisplay.Money(value)}";
 
     private RenderFragment Status(CashBoxDayRow box) => __builder =>

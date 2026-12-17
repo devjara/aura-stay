@@ -1,76 +1,30 @@
-<div class="row g-3 mb-3">
+@using AuraStay.Web.Common.Ui.Kpis
 
-    <div class="col-xl-3 col-sm-6">
-        <div class="card custom-card">
-            <div class="card-body d-flex align-items-center gap-3">
-                <span class="avatar avatar-md bg-primary-transparent avatar-rounded">
-                    <i class="ti ti-plug-connected fs-5"></i>
-                </span>
-                <div>
-                    <span class="text-muted fs-12 d-block">Conexiones activas</span>
-                    <h4 class="fw-semibold mb-0">@Kpis.ActiveFeeds</h4>
-                    <span class="text-muted fs-11">@Kpis.CoverageLabel con calendario</span>
-                </div>
-            </div>
-        </div>
-    </div>
+<KpiGrid Label="Resumen de sincronización iCal">
+    <KpiCard Label="Conexiones activas" Icon="ti ti-plug-connected" Tone="KpiTone.Primary"
+             Value="@Kpis.ActiveFeeds.ToString("N0")" Period="Ahora"
+             Meter="@(Kpis.TotalUnits == 0 ? null : Kpis.CoveredUnits * 100d / Kpis.TotalUnits)"
+             Caption="@($"{Kpis.CoverageLabel} con calendario")" />
 
-    <div class="col-xl-3 col-sm-6">
-        <div class="card custom-card">
-            <div class="card-body d-flex align-items-center gap-3">
+    <KpiCard Label="Estado de salud" Icon="@(Kpis.AllHealthy ? "ti ti-heartbeat" : "ti ti-alert-triangle")"
+             Tone="@(Kpis.AllHealthy ? KpiTone.Success : KpiTone.Danger)"
+             Attention="@(Kpis.AllHealthy ? null : "Revisar")"
+             Value="@(Kpis.AllHealthy ? Kpis.HealthyFeeds.ToString("N0") : Kpis.FailingFeeds.ToString("N0"))"
+             Suffix="@(Kpis.AllHealthy ? "OK" : "con error")" Period="Ahora"
+             Segments="@HealthSegments"
+             Caption="@(Kpis.AllHealthy ? "Todos los calendarios responden" : "Revisa los que fallaron")" />
 
-                <span class="avatar avatar-md avatar-rounded @(Kpis.AllHealthy ? "bg-success-transparent" : "bg-danger-transparent")">
-                    <i class="@(Kpis.AllHealthy ? "ti ti-heartbeat" : "ti ti-alert-triangle") fs-5"></i>
-                </span>
-                <div>
-                    <span class="text-muted fs-12 d-block">Estado de salud</span>
-                    <h4 class="fw-semibold mb-0">
-                        @Kpis.HealthyFeeds OK
-                        @if (Kpis.FailingFeeds > 0)
-                        {
-                            <span class="text-danger fs-14 fw-medium">· @Kpis.FailingFeeds con error</span>
-                        }
-                    </h4>
-                    <span class="text-muted fs-11">
-                        @(Kpis.AllHealthy ? "Todos los calendarios responden" : "Revisa los que fallaron")
-                    </span>
-                </div>
-            </div>
-        </div>
-    </div>
+    <KpiCard Label="Última sincronización" Icon="ti ti-refresh" Tone="KpiTone.Info" Compact="true"
+             Value="@Kpis.LastSyncLabel(NowUtc)" Period="Automática"
+             Details="@PlatformDetails"
+             Caption="@($"Cada {IcalSyncService.AutoSyncMinutes} min")" />
 
-    <div class="col-xl-3 col-sm-6">
-        <div class="card custom-card">
-            <div class="card-body d-flex align-items-center gap-3">
-                <span class="avatar avatar-md bg-info-transparent avatar-rounded">
-                    <i class="ti ti-refresh fs-5"></i>
-                </span>
-                <div>
-                    <span class="text-muted fs-12 d-block">Última sincronización</span>
-                    <h4 class="fw-semibold mb-0">@Kpis.LastSyncLabel(NowUtc)</h4>
-                    <span class="text-muted fs-11">
-                        Automática cada @IcalSyncService.AutoSyncMinutes min
-                    </span>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-xl-3 col-sm-6">
-        <div class="card custom-card">
-            <div class="card-body d-flex align-items-center gap-3">
-                <span class="avatar avatar-md bg-warning-transparent avatar-rounded">
-                    <i class="ti ti-calendar-off fs-5"></i>
-                </span>
-                <div>
-                    <span class="text-muted fs-12 d-block">Bloqueos externos activos</span>
-                    <h4 class="fw-semibold mb-0">@Kpis.ExternalBlocks.ToString("N0")</h4>
-                    <span class="text-muted fs-11">Fechas traídas de las OTAs conectadas</span>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+    <KpiCard Label="Bloqueos externos activos" Icon="ti ti-calendar-off"
+             Tone="@(Kpis.ExternalBlocks == 0 ? KpiTone.Neutral : KpiTone.Warning)"
+             Value="@Kpis.ExternalBlocks.ToString("N0")" Period="Ahora"
+             Details="@(Kpis.ExternalBlocks == 0 ? null : AheadDetails)"
+             Caption="Fechas traídas de las OTAs conectadas" />
+</KpiGrid>
 
 @code {
     [Parameter, EditorRequired]
@@ -81,4 +35,46 @@
     /// </summary>
     [Parameter, EditorRequired]
     public DateTime NowUtc { get; set; }
+
+    /// <summary>Los calendarios conectados, para el reparto por plataforma.</summary>
+    [Parameter]
+    public IReadOnlyList<FeedRow> Feeds { get; set; } = [];
+
+    private IReadOnlyList<KpiDetail> AheadDetails =>
+    [
+        new($"Noches en {IcalKpis.LookaheadDays} días", Kpis.ExternalNightsAhead.ToString("N0"), KpiTone.Warning),
+        new("Unidades afectadas", Kpis.ExternalUnitsAhead.ToString("N0"))
+    ];
+
+    private IReadOnlyList<KpiSegment>? HealthSegments =>
+        Kpis.HealthyFeeds + Kpis.FailingFeeds == 0
+            ? null
+            :
+            [
+                new("Bien", Kpis.HealthyFeeds.ToString("N0"), Kpis.HealthyFeeds, KpiTone.Success),
+                new("Con error", Kpis.FailingFeeds.ToString("N0"), Kpis.FailingFeeds, KpiTone.Danger)
+            ];
+
+    /// <summary>
+    /// Los calendarios activos por plataforma, las de más calendarios primero. Una
+    /// plataforma con algún calendario fallando se marca en rojo.
+    /// </summary>
+    private IReadOnlyList<KpiDetail>? PlatformDetails
+    {
+        get
+        {
+            var rows = Feeds
+                .Where(feed => feed.IsActive)
+                .GroupBy(feed => feed.Platform)
+                .OrderByDescending(group => group.Count())
+                .Take(3)
+                .Select(group => new KpiDetail(
+                    PlatformText.Label(group.Key),
+                    group.Count() == 1 ? "1 calendario" : $"{group.Count():N0} calendarios",
+                    group.Any(feed => feed.Health == FeedHealth.Failing) ? KpiTone.Danger : KpiTone.Success))
+                .ToList();
+
+            return rows.Count == 0 ? null : rows;
+        }
+    }
 }
