@@ -76,8 +76,16 @@ public sealed class IcalSyncService
         var active = feeds.Where(f => f.IsActive).ToList();
         var today = DateOnly.FromDateTime(DateTime.Today);
 
-        var externalBlocks = await db.ManualBlocks.AsNoTracking()
-            .CountAsync(m => m.Reason == D.BlockKind.ExternalIcal && m.EndDate > today, ct);
+        var until = today.AddDays(IcalKpis.LookaheadDays);
+        var blocks = await db.ManualBlocks.AsNoTracking()
+            .Where(m => m.Reason == D.BlockKind.ExternalIcal && m.EndDate > today)
+            .Select(m => new { m.UnitId, m.StartDate, m.EndDate })
+            .ToListAsync(ct);
+        var ahead = blocks
+            .Select(b => (b.UnitId, Nights: IcalKpis.NightsWithin(b.StartDate, b.EndDate, today, until)))
+            .Where(b => b.Nights > 0)
+            .ToList();
+        var externalBlocks = blocks.Count;
 
         return new IcalKpis(
             ActiveFeeds: active.Count,
@@ -88,7 +96,11 @@ public sealed class IcalSyncService
             FailingFeeds: feeds.Count(f => f.Health == FeedHealth.Failing),
 
             LastSyncUtc: feeds.Max(f => f.LastSyncedAtUtc),
-            ExternalBlocks: externalBlocks);
+            ExternalBlocks: externalBlocks)
+        {
+            ExternalNightsAhead = ahead.Sum(b => b.Nights),
+            ExternalUnitsAhead = ahead.Select(b => b.UnitId).Distinct().Count()
+        };
     }
 
     /// <summary>

@@ -1,0 +1,57 @@
+@using AuraStay.Web.Features.Dashboard
+@using AuraStay.Web.Features.Dashboard.Models
+@using AuraStay.Web.Features.Dashboard.Services
+
+<details class="category-doors card custom-card">
+    <summary><span><i class="ri-door-line me-2" aria-hidden="true"></i>Puertas por categoría</span><span class="text-muted">Apariencia en el panel de inicio <i class="ri-arrow-down-s-line" aria-hidden="true"></i></span></summary>
+    <div class="category-doors-body">
+        <p class="text-muted">Elige una puerta para todas las unidades de la categoría, o conserva «Según precio». Este ajuste cambia la ilustración, sin modificar precios ni disponibilidad.</p>
+        @if (!CanEdit) { <p class="text-muted">Tu perfil permite consultar. Para cambiar las puertas se requiere editar Unidades.</p> }
+        @if (Categories.Count == 0) { <p role="status">No hay categorías de unidades.</p> }
+        <div class="category-doors-grid">
+        @foreach (var category in Categories)
+        {
+            var chosen = Choice(category);
+            <section class="category-door" @key="category.Id" aria-label="@($"Puerta de {category.Name}")">
+                <div class="category-door-preview" aria-hidden="true">
+                @if (chosen is { } style)
+                {
+                    <svg viewBox="-62 -130 124 145" focusable="false"><DashboardShapes Shapes="DashboardArt.Door(DoorState.Free, style)" /></svg>
+                }
+                else { <i class="ri-price-tag-3-line"></i><span>Según precio</span> }
+                </div>
+                <div class="category-door-controls"><h3>@category.Name</h3><label for="@($"category-door-{category.Id}")">Estilo de puerta</label>
+                    <select id="@($"category-door-{category.Id}")" class="form-select" disabled="@(!CanEdit || Busy)" value="@(chosen?.ToString() ?? "")" @onchange="e => Choose(category.Id, e.Value?.ToString())">
+                        <option value="">Según precio</option>
+                        @foreach (var option in Enum.GetValues<DoorStyle>()) { <option value="@option">@DoorRules.Label(option)</option> }
+                    </select>
+                    @if (CanEdit) { <button type="button" class="btn btn-primary" disabled="@(Busy || chosen == category.DoorStyle)" @onclick="() => OnSave.InvokeAsync((category.Id, chosen))">Guardar puerta</button> }
+                </div>
+            </section>
+        }
+        </div>
+    </div>
+</details>
+@code {
+    [Parameter] public IReadOnlyList<UnitCategoryRef> Categories { get; set; } = [];
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<(Guid CategoryId, DoorStyle? Style)> OnSave { get; set; }
+    private readonly Dictionary<Guid, DoorStyle?> _choices = [];
+    private IReadOnlyList<UnitCategoryRef>? _loaded;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_loaded, Categories)) return;
+        _loaded = Categories;
+        _choices.Clear();
+    }
+
+    private DoorStyle? Choice(UnitCategoryRef category) => _choices.TryGetValue(category.Id, out var choice) ? choice : category.DoorStyle;
+    private void Choose(Guid id, string? value)
+    {
+        if (!CanEdit || Busy) return;
+        if (string.IsNullOrEmpty(value)) _choices[id] = null;
+        else if (Enum.TryParse<DoorStyle>(value, out var style) && Enum.IsDefined(style)) _choices[id] = style;
+    }
+}

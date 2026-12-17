@@ -14,7 +14,24 @@
 <PageTitle>Dispositivos y hardware IoT · AuraStay</PageTitle>
 <div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Dispositivos y hardware IoT</h1><p class="fs-12 text-muted mb-0">Inventario de lectores NFC, impresoras térmicas, tags reutilizables de equipaje y placas QR/NFC de la propiedad</p></div><div class="d-flex align-items-center gap-2 flex-wrap mt-md-0 mt-3 justify-content-md-end"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Configuración</li><li class="breadcrumb-item active" aria-current="page">Dispositivos</li></ol></nav><button type="button" class="btn btn-sm btn-light" @onclick="() => NewTag(true)"><i aria-hidden="true" class="ri-stack-line me-1"></i>Alta por lote (Tags)</button><button type="button" class="btn btn-sm btn-primary" @onclick="NewPeripheral"><i aria-hidden="true" class="ri-add-line me-1"></i>Nuevo dispositivo</button></div></div>
 @if (_banner is not null) { <div class="alert alert-@_bannerColor py-2 fs-12 d-flex justify-content-between align-items-center gap-2" role="status"><span>@_banner</span><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _banner = null"></button></div> }
-<div class="row g-3 mb-3">@foreach (var kpi in KpiCards) { <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100"><div class="card-body"><div class="d-flex align-items-center gap-3"><span class="avatar avatar-md avatar-rounded bg-@kpi.Color-transparent"><i aria-hidden="true" class="@kpi.Icon fs-22"></i></span><div><span class="d-block fs-12 text-muted">@kpi.Title</span><h5 class="fw-semibold mb-0">@kpi.Value</h5></div></div><span class="d-block fs-11 mt-2 text-muted">@kpi.Caption</span></div></div></div> }</div>
+<KpiGrid Label="Resumen de dispositivos">
+    <KpiCard Label="Periféricos en línea" Icon="ri-device-line"
+             Tone="@(_kpis.Peripherals == 0 ? KpiTone.Neutral : _kpis.Connected == _kpis.Peripherals ? KpiTone.Success : KpiTone.Warning)"
+             Value="@_kpis.Connected.ToString("N0")" Suffix="@($"de {_kpis.Peripherals:N0}")" Period="Ahora"
+             Meter="@(_kpis.Peripherals == 0 ? null : _kpis.Connected * 100d / _kpis.Peripherals)"
+             Caption="Lectores e impresoras de la propiedad" />
+    <KpiCard Label="Tags y pulseras" Icon="ri-rfid-line" Tone="@(_kpis.Tags == 0 ? KpiTone.Neutral : KpiTone.Primary)"
+             Value="@_kpis.Tags.ToString("N0")" Suffix="vigentes" Period="Pool"
+             Segments="@TagSegments" />
+    <KpiCard Label="Placas QR/NFC instaladas" Icon="ri-qr-code-line" Tone="@(_kpis.InstalledPlates == 0 ? KpiTone.Neutral : KpiTone.Info)"
+             Value="@_kpis.InstalledPlates.ToString("N0")" Period="Instaladas"
+             Caption="Activas en unidades, mesas y áreas comunes" />
+    <KpiCard Label="Incidencias y dañados" Icon="ri-error-warning-line"
+             Tone="@(_kpis.Incidents > 0 ? KpiTone.Danger : KpiTone.Neutral)"
+             Attention="@(_kpis.Incidents > 0 ? "Revisar" : null)"
+             Value="@_kpis.Incidents.ToString("N0")" Period="Ahora"
+             Caption="@(_kpis.Incidents > 0 ? "Tags dañados, extraviados y equipos sin conexión" : "Sin incidencias abiertas")" />
+</KpiGrid>
 <div class="d-flex justify-content-between gap-2 flex-wrap align-items-center mb-3"><AppTabs TValue="int" Id="hardware-tabs" Label="Inventario de hardware" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" /><span class="fs-11 text-muted"><i aria-hidden="true" class="ri-database-2-line me-1"></i>Tags compartidos con Guardaequipaje</span></div>
 <div id="hardware-panel" role="tabpanel" aria-labelledby="@($"hardware-tab-{_tab}")"><div hidden="@(_tab != 0)"><PeripheralGrid Items="_peripherals" OnTest="TestPeripheralAsync" OnConfigure="EditPeripheral" OnToggle="TogglePeripheralAsync" /></div><div hidden="@(_tab != 1)"><TagPool Items="_tags" OnCreate="() => NewTag(false)" OnQr="ShowTagQr" OnRelease="ConfirmRelease" OnStatus="ShowTagStatus" OnEdit="EditTag" OnAssignment="ShowAssignment" /></div><div hidden="@(_tab != 2)"><FixedPlateTable Items="_plates" OnCreate="NewPlate" OnQr="ShowPlateQr" OnEdit="EditPlate" OnDelete="ConfirmDeletePlate" OnCopy="CopyPlateAsync" OnToggle="TogglePlateAsync" /></div></div>
 
@@ -52,13 +69,9 @@
     private int _tab;
     private ReusableTagStatus _newStatus;
     private readonly (string Title, string Icon)[] _tabs = [("Periféricos de mostrador", "ri-device-line"), ("Tags y pulseras NFC/QR", "ri-rfid-line"), ("Placas QR/NFC fijas", "ri-qr-code-line")];
-    private sealed record KpiCard(string Title, string Value, string Caption, string Icon, string Color);
-    private IReadOnlyList<KpiCard> KpiCards => [
-        new("Periféricos en línea", $"{_kpis.Connected} / {_kpis.Peripherals} conectados", "Lectores e impresoras de la propiedad", "ri-device-line", _kpis.Connected == _kpis.Peripherals ? "success" : "warning"),
-        new("Pool de tags y pulseras", $"{_kpis.Tags} vigentes", $"{_kpis.InUse} en uso · {_kpis.Available} disponibles", "ri-rfid-line", "primary"),
-        new("Placas QR/NFC instaladas", _kpis.InstalledPlates.ToString(), "Activas en unidades, mesas y áreas comunes", "ri-qr-code-line", "primary"),
-        new("Incidencias / Dañados", _kpis.Incidents.ToString(), "Tags dañados, extraviados y equipos sin conexión", "ri-error-warning-line", _kpis.Incidents > 0 ? "warning" : "success")
-    ];
+    private IReadOnlyList<KpiSegment>? TagSegments => _kpis.InUse + _kpis.Available == 0 ? null : [
+        new("En uso", _kpis.InUse.ToString("N0"), _kpis.InUse, KpiTone.Primary),
+        new("Disponibles", _kpis.Available.ToString("N0"), _kpis.Available, KpiTone.Success)];
     private int NextTagNumber => Math.Max(41, _tags.Where(x => x.Code.StartsWith("TAG-")).Select(x => int.TryParse(x.Code[4..], out var value) ? value + 1 : 1).DefaultIfEmpty(41).Max());
     protected override async Task OnInitializedAsync() { _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId); await RefreshAsync(); }
     private async Task RefreshAsync() { _peripherals = await Store.GetPeripheralsAsync(); _tags = await Store.GetTagsAsync(); _plates = await Store.GetPlatesAsync(); _kpis = await Store.GetKpisAsync(); }

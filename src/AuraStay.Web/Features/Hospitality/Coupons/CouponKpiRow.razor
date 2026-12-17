@@ -1,51 +1,31 @@
-<section class="cp-kpis" aria-label="Resumen de cupones">
-    @foreach (var card in _cards)
-    {
-        <article class="cp-kpi tariff-kpi" data-tone="@card.AvatarClass" @key="card.Title">
-            <div class="cp-kpi-top"><span class="cp-kpi-context">@(card.Icon switch { "ti ti-ticket" => "Disponibles hoy", "ti ti-discount-check" => "Tus campañas", "ti ti-alert-triangle" => "Seguimiento", _ => "Este mes" })</span><span class="cp-kpi-icon tariff-icon" aria-hidden="true"><i class="@card.Icon"></i></span></div>
-            <h2>@card.Title</h2>
-            <strong class="cp-kpi-value">@card.Value</strong>
-            <p class="cp-kpi-caption">@card.Caption</p>
-        </article>
-    }
-</section>
+@using AuraStay.Web.Common.Ui.Kpis
+
+<KpiGrid Label="Resumen de cupones">
+    <KpiCard Label="Cupones activos" Icon="ti ti-ticket"
+             Tone="@(Kpis.ActiveCount == 0 ? KpiTone.Neutral : KpiTone.Primary)"
+             Value="@Kpis.ActiveCount.ToString("N0", Money.Culture)" Period="Hoy"
+             Caption="Encendidos, vigentes y con usos libres: canjeables hoy" />
+
+    <KpiCard Label="Canjes realizados" Icon="ti ti-discount-check"
+             Tone="@(Kpis.Redemptions == 0 ? KpiTone.Neutral : KpiTone.Success)"
+             Value="@Kpis.Redemptions.ToString("N0", Money.Culture)" Period="Acumulado"
+             Caption="De los cupones encendidos" />
+
+    <KpiCard Label="Por agotarse o vencer" Icon="ti ti-alert-triangle"
+             Tone="@(Kpis.AtRisk > 0 ? KpiTone.Warning : KpiTone.Neutral)"
+             Attention="@(Kpis.AtRisk > 0 ? "Atención" : null)"
+             Value="@Kpis.AtRisk.ToString("N0", Money.Culture)" Period="Ahora"
+             Caption="@(Kpis.AtRisk == 0
+                 ? "Ninguna campaña al límite ahora mismo"
+                 : "Más del 80% de usos, o menos de 7 días de vigencia")" />
+
+    <KpiCard Label="Ahorro otorgado" Icon="ti ti-cash-banknote"
+             Tone="@(Kpis.SavingsThisMonth == 0m ? KpiTone.Neutral : KpiTone.Info)"
+             Value="@Money.Format(Kpis.SavingsThisMonth)" Period="Este mes"
+             Caption="Descuento con cupón en reservas confirmadas de este mes" />
+</KpiGrid>
 
 @code {
     [Parameter, EditorRequired]
     public CouponKpis Kpis { get; set; } = CouponKpis.Empty;
-
-    private sealed record KpiCard(
-        string Title, string Value, string Caption, string Icon, string AvatarClass);
-
-    private IReadOnlyList<KpiCard> _cards = [];
-
-    protected override void OnParametersSet() =>
-        _cards =
-        [
-            new("Cupones activos",
-                Kpis.ActiveCount.ToString("N0", Money.Culture),
-                "Encendidos, vigentes y con usos libres: canjeables hoy",
-                "ti ti-ticket",
-                "bg-primary"),
-
-            new("Canjes realizados",
-                Kpis.Redemptions.ToString("N0", Money.Culture),
-                "Acumulado de los cupones encendidos",
-                "ti ti-discount-check",
-                "bg-success"),
-
-            new("Por agotarse o vencer",
-                Kpis.AtRisk.ToString("N0", Money.Culture),
-                Kpis.AtRisk == 0
-                    ? "Ninguna campaña al límite ahora mismo"
-                    : "Más del 80% de usos, o menos de 7 días de vigencia",
-                "ti ti-alert-triangle",
-                Kpis.AtRisk > 0 ? "bg-warning" : "bg-light text-muted"),
-
-            new("Ahorro otorgado (mes)",
-                Money.Format(Kpis.SavingsThisMonth),
-                "Descuento con cupón en reservas confirmadas de este mes",
-                "ti ti-cash-banknote",
-                "bg-info")
-        ];
 }

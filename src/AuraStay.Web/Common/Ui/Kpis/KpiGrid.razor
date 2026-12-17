@@ -1,0 +1,11 @@
+<section class="kpi-grid" aria-label="@Label">
+    @ChildContent
+</section>
+
+@code {
+    /// <summary>De qué es el resumen, para los lectores de pantalla.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>Las tarjetas.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

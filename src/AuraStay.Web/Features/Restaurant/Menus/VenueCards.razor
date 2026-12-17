@@ -55,7 +55,7 @@ else
                                 <i class="ti ti-shirt me-1"></i>@venue.DressCode
                             </span>
                             <span class="badge bg-light text-default fw-normal">
-                                <i class="ti ti-users-group me-1"></i>@venue.MaxCapacityPerSlot por turno
+                                <i class="ti ti-users me-1"></i>@venue.MaxCapacityPerSlot por turno
                             </span>
                             <span class="badge bg-light text-default fw-normal">
                                 <i class="ti ti-book me-1"></i>@dishes @(dishes == 1 ? "platillo" : "platillos")
@@ -84,7 +84,7 @@ else
                             @if (venue.MenuPdfUrl is { Length: > 0 } pdf)
                             {
                                 <a class="btn btn-sm btn-light" href="@pdf" target="_blank" rel="noopener">
-                                    <i class="ti ti-file-type-pdf me-1"></i>Ver PDF
+                                    <i class="ti ti-file-text me-1"></i>Ver PDF
                                 </a>
                             }
                             else

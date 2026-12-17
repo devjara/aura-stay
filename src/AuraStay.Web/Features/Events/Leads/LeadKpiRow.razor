@@ -1,80 +1,99 @@
-<div class="row g-3 mb-3">
+@using AuraStay.Web.Common.Ui.Kpis
+@using AuraStay.Web.Common.Domain
 
-    <div class="col-xl-3 col-sm-6">
-        <div class="card custom-card">
-            <div class="card-body d-flex align-items-center gap-3">
-                <span class="avatar avatar-md avatar-rounded @(Kpis.NeedsAttention ? "bg-warning-transparent" : "bg-light")">
-                    <i class="@(Kpis.NeedsAttention ? "ti ti-bell-ringing" : "ti ti-inbox") fs-5"></i>
-                </span>
-                <div>
-                    <span class="text-muted fs-12 d-block">Nuevas sin atender</span>
-                    <h4 class="fw-semibold mb-0">@Kpis.New</h4>
-                    <span class="fs-11 @(Kpis.NeedsAttention ? "text-warning" : "text-muted")">
-                        @NewLabel
-                    </span>
-                </div>
-            </div>
-        </div>
-    </div>
+<KpiGrid Label="Resumen de solicitudes de eventos">
+    <KpiCard Label="Nuevas sin atender" Icon="@(Kpis.NeedsAttention ? "ti ti-bell-ringing" : "ti ti-inbox")"
+             Tone="@(Kpis.NeedsAttention ? KpiTone.Warning : KpiTone.Neutral)"
+             Attention="@(Kpis.NeedsAttention ? "Responder" : null)"
+             Value="@Kpis.New.ToString("N0")" Period="Ahora"
+             Details="@OldestDetails"
+             Caption="@(Kpis.NeedsAttention ? "Responder en menos de 24 h" : "Todo contestado")" />
 
-    <div class="col-xl-3 col-sm-6">
-        <div class="card custom-card">
-            <div class="card-body d-flex align-items-center gap-3">
-                <span class="avatar avatar-md bg-info-transparent avatar-rounded">
-                    <i class="ti ti-search fs-5"></i>
-                </span>
-                <div>
-                    <span class="text-muted fs-12 d-block">En revisión</span>
-                    <h4 class="fw-semibold mb-0">@Kpis.InReview</h4>
-                    <span class="text-muted fs-11">En seguimiento ahora mismo</span>
-                </div>
-            </div>
-        </div>
-    </div>
+    <KpiCard Label="En revisión" Icon="ti ti-search"
+             Tone="@(Kpis.InReview == 0 ? KpiTone.Neutral : KpiTone.Info)"
+             Value="@Kpis.InReview.ToString("N0")" Period="Ahora"
+             Segments="@ReviewSegments"
+             Caption="@(Kpis.InReview == 0 ? "Nada en seguimiento" : null)" />
 
-    <div class="col-xl-3 col-sm-6">
-        <div class="card custom-card">
-            <div class="card-body d-flex align-items-center gap-3">
-                <span class="avatar avatar-md bg-success-transparent avatar-rounded">
-                    <i class="ti ti-circle-check fs-5"></i>
-                </span>
-                <div>
-                    <span class="text-muted fs-12 d-block">Confirmadas (próximas)</span>
-                    <h4 class="fw-semibold mb-0">@Kpis.UpcomingConfirmed</h4>
-                    <span class="text-muted fs-11">@GuestsLabel</span>
-                </div>
-            </div>
-        </div>
-    </div>
+    <KpiCard Label="Confirmadas próximas" Icon="ti ti-circle-check"
+             Tone="@(Kpis.UpcomingConfirmed == 0 ? KpiTone.Neutral : KpiTone.Success)"
+             Value="@Kpis.UpcomingConfirmed.ToString("N0")" Period="Por delante"
+             Details="@UpcomingDetails"
+             Caption="@(Kpis.UpcomingConfirmed == 0 ? "Nada confirmado por delante" : null)" />
 
-    <div class="col-xl-3 col-sm-6">
-        <div class="card custom-card">
-            <div class="card-body d-flex align-items-center gap-3">
-                <span class="avatar avatar-md bg-warning-transparent avatar-rounded">
-                    <i class="ti ti-heart fs-5"></i>
-                </span>
-                <div>
-                    <span class="text-muted fs-12 d-block">Fechas de boda bloqueadas</span>
-                    <h4 class="fw-semibold mb-0">@Kpis.WeddingDatesBlocked</h4>
-                    <span class="text-muted fs-11">Una boda confirmada por día</span>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+    <KpiCard Label="Fechas de boda bloqueadas" Icon="ti ti-heart"
+             Tone="@(Kpis.WeddingDatesBlocked == 0 ? KpiTone.Neutral : KpiTone.Purple)"
+             Value="@Kpis.WeddingDatesBlocked.ToString("N0")" Period="Calendario"
+             Details="@WeddingDetails" Caption="Una boda confirmada por día" />
+</KpiGrid>
 
 @code {
     [Parameter, EditorRequired]
     public LeadKpis Kpis { get; set; } = LeadKpis.Empty;
 
-    private string NewLabel => Kpis.New switch
-    {
-        0 => "Todo contestado",
-        1 => "Responder en menos de 24 h",
-        _ => "Responder en menos de 24 h"
-    };
+    /// <summary>Todas las solicitudes, para nombrar la más antigua y el próximo evento.</summary>
+    [Parameter]
+    public IReadOnlyList<InquiryRow> Inquiries { get; set; } = [];
 
-    private string GuestsLabel => Kpis.UpcomingConfirmed == 0
-        ? "Nada confirmado por delante"
-        : $"{Kpis.UpcomingGuests:N0} invitados estimados";
+    /// <summary>El día de la casa, el mismo con el que se calcularon los indicadores.</summary>
+    [Parameter]
+    public DateOnly Today { get; set; }
+
+    private IReadOnlyList<KpiDetail>? OldestDetails
+    {
+        get
+        {
+            var oldest = Inquiries.Where(i => i.Status == InquiryStatus.New).MinBy(i => i.CreatedAtUtc);
+            if (oldest is null)
+                return null;
+
+            var hours = Math.Max(0, (int)(DateTime.UtcNow - oldest.CreatedAtUtc).TotalHours);
+            return [new KpiDetail("La más antigua", hours < 24 ? $"hace {hours} h" : $"hace {hours / 24} d",
+                hours >= 24 ? KpiTone.Danger : KpiTone.Warning)];
+        }
+    }
+
+    private IReadOnlyList<KpiSegment>? ReviewSegments
+    {
+        get
+        {
+            var review = Inquiries.Where(i => i.Status == InquiryStatus.InReview).ToList();
+            var assigned = review.Count(i => i.AssignedToUserId is not null);
+            return review.Count == 0 ? null :
+            [
+                new("Con responsable", assigned.ToString("N0"), assigned, KpiTone.Info),
+                new("Sin asignar", (review.Count - assigned).ToString("N0"), review.Count - assigned, KpiTone.Warning)
+            ];
+        }
+    }
+
+    private IReadOnlyList<KpiDetail>? UpcomingDetails
+    {
+        get
+        {
+            var next = Inquiries
+                .Where(i => i.Status == InquiryStatus.Confirmed && i.DesiredDate >= Today)
+                .MinBy(i => i.DesiredDate);
+
+            return next is null ? null :
+            [
+                new KpiDetail("El próximo", $"{next.DesiredDate.ToString("d MMM", Culture)} · {EventTypeText.Label(next.EventType)}"),
+                new KpiDetail("Invitados estimados", Kpis.UpcomingGuests.ToString("N0"))
+            ];
+        }
+    }
+
+    private IReadOnlyList<KpiDetail>? WeddingDetails
+    {
+        get
+        {
+            var next = Inquiries
+                .Where(i => i.BlocksWeddingDate && i.Status == InquiryStatus.Confirmed && i.DesiredDate >= Today)
+                .MinBy(i => i.DesiredDate);
+
+            return next is null ? null : [new KpiDetail("La próxima", next.DesiredDate.ToString("d MMM yyyy", Culture), KpiTone.Purple)];
+        }
+    }
+
+    private static readonly System.Globalization.CultureInfo Culture = new("es-MX");
 }

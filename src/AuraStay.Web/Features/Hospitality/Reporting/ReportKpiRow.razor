@@ -1,34 +1,30 @@
-<div class="row g-3 mb-3">
-    @foreach (var card in _cards)
-    {
-        <div class="col-xl-3 col-sm-6" @key="card.Title">
-            <div class="card custom-card h-100">
-                <div class="card-body">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="lh-1">
-                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
-                                <i class="@card.Icon fs-5"></i>
-                            </span>
-                        </div>
-                        <div class="flex-fill">
-                            <span class="text-muted fs-12 d-block">@card.Title</span>
-                            <div class="d-flex align-items-baseline gap-2">
-                                <h5 class="fw-semibold mb-0 text-truncate">@card.Value</h5>
-                                @if (card.Delta is { } delta)
-                                {
-                                    <span class="badge @delta.Class fs-11 fw-normal">
-                                        <i class="@delta.Icon me-1"></i>@delta.Text
-                                    </span>
-                                }
-                            </div>
-                        </div>
-                    </div>
-                    <span class="text-muted fs-11 d-block mt-2">@card.Caption</span>
-                </div>
-            </div>
-        </div>
-    }
-</div>
+@using AuraStay.Web.Common.Ui.Kpis
+
+<KpiGrid Label="Resumen de KPI y Reportes">
+    <KpiCard Label="Ingresos del periodo" Icon="ti ti-coin" Tone="KpiTone.Success"
+             Value="@Money.Format(Kpis.Revenue)" Period="@PeriodLabel" Trend="@Trend"
+             Details="@RevenueDetails"
+             Caption="@(Trend is null ? "Devengado por noche, no por fecha de cobro" : "vs. periodo anterior")" />
+
+    <KpiCard Label="Ocupación promedio" Icon="ti ti-bed" Tone="@OccupancyTone()"
+             Value="@(Kpis.NightsAvailable == 0 ? "—" : $"{Kpis.OccupancyPct:0.#} %")" Period="@PeriodLabel"
+             Meter="@(Kpis.NightsAvailable == 0 ? null : Kpis.OccupancyPct)" Target="@(Kpis.NightsAvailable == 0 ? null : OccupancyGoal)"
+             Caption="@(Kpis.NightsAvailable == 0
+                 ? "No hay unidades vendibles en el alcance elegido"
+                 : $"{Kpis.NightsSold:N0} noches vendidas de {Kpis.NightsAvailable:N0} · meta {OccupancyGoal:0} %")" />
+
+    <KpiCard Label="Tarifa promedio (ADR)" Icon="ti ti-tag"
+             Tone="@(Kpis.HasNights ? KpiTone.Info : KpiTone.Neutral)"
+             Value="@(Kpis.HasNights ? Money.Format(Kpis.Adr) : "—")" Period="@PeriodLabel"
+             Details="@(Kpis.HasNights ? AdrDetails : null)"
+             Caption="@(Kpis.HasNights ? "Ingreso de hospedaje por noche vendida" : "Sin noches vendidas no hay media que calcular")" />
+
+    <KpiCard Label="Venta directa (web)" Icon="ti ti-world-www"
+             Tone="@(Kpis.TotalBookings == 0 ? KpiTone.Neutral : KpiTone.Primary)"
+             Value="@(Kpis.TotalBookings == 0 ? "—" : $"{Kpis.DirectPct:0.#} %")" Period="@PeriodLabel"
+             Segments="@(Kpis.TotalBookings == 0 ? null : ChannelSegments)"
+             Caption="@DescribeDirect()" />
+</KpiGrid>
 
 @code {
     [Parameter, EditorRequired]
@@ -37,75 +33,43 @@
     [Parameter, EditorRequired]
     public DateRange Range { get; set; }
 
-    private sealed record Delta(string Text, string Class, string Icon);
+    /// <summary>El corte de la industria a partir del cual la ocupación se considera buena.</summary>
+    private const double OccupancyGoal = 75;
 
-    private sealed record KpiCard(
-        string Title, string Value, string Caption, string Icon, string AvatarClass, Delta? Delta = null);
+    private string PeriodLabel => Range.Nights == 1 ? "1 día" : $"{Range.Nights:N0} días";
 
-    private IReadOnlyList<KpiCard> _cards = [];
+    private KpiTrend? Trend => Kpis.DeltaPct is { } pct && Kpis.Revenue != 0m
+        ? new KpiTrend(pct == 0 ? "igual" : $"{Math.Abs(pct):0.#} %", pct < 0)
+        : null;
 
-    protected override void OnParametersSet()
-    {
-        _cards =
-        [
-            new("Ingresos del periodo",
-                Money.Format(Kpis.Revenue),
-                $"Hospedaje {Money.Format(Kpis.Lodging)} + extras, menos cupones. "
-                    + "Devengado por noche, no por fecha de cobro",
-                "ti ti-coin",
-                "bg-success",
-                CompareWithPrevious()),
+    private IReadOnlyList<KpiDetail> RevenueDetails =>
+    [
+        new("Hospedaje", Money.Format(Kpis.Lodging), KpiTone.Primary),
+        new("Extras menos cupones", Money.Format(Kpis.Revenue - Kpis.Lodging), KpiTone.Purple)
+    ];
 
-            new("Ocupación promedio",
-                Kpis.NightsAvailable == 0 ? "—" : $"{Kpis.OccupancyPct:0.#} %",
-                Kpis.NightsAvailable == 0
-                    ? "No hay unidades vendibles en el alcance elegido"
-                    : $"{Kpis.NightsSold:N0} noches vendidas de {Kpis.NightsAvailable:N0} disponibles",
-                "ti ti-bed",
-                OccupancyTone()),
+    private IReadOnlyList<KpiDetail> AdrDetails =>
+    [
+        new("RevPAR · por noche disponible", Money.Format(Kpis.RevPar)),
+        new("Noches vendidas", Kpis.NightsSold.ToString("N0"))
+    ];
 
-            new("Tarifa promedio (ADR)",
-                Kpis.HasNights ? Money.Format(Kpis.Adr) : "—",
-                Kpis.HasNights
-                    ? $"RevPAR {Money.Format(Kpis.RevPar)} · ingreso por noche disponible"
-                    : "Sin noches vendidas no hay media que calcular",
-                "ti ti-tag",
-                Kpis.HasNights ? "bg-info" : "bg-light text-muted"),
-
-            new("Venta directa (web)",
-                Kpis.TotalBookings == 0 ? "—" : $"{Kpis.DirectPct:0.#} %",
-                DescribeDirect(),
-                "ti ti-world-www",
-                Kpis.TotalBookings == 0 ? "bg-light text-muted" : "bg-primary")
-        ];
-    }
+    private IReadOnlyList<KpiSegment> ChannelSegments =>
+    [
+        new("Web", Kpis.DirectBookings.ToString("N0"), Kpis.DirectPct, KpiTone.Primary),
+        new("Otros canales", (Kpis.TotalBookings - Kpis.DirectBookings).ToString("N0"), 100 - Kpis.DirectPct, KpiTone.Info)
+    ];
 
     /// <summary>
-    /// La micro-etiqueta de variación.
+    /// El tono de la ocupación, con los cortes de la industria.
     /// </summary>
-    private Delta? CompareWithPrevious()
-    {
-        if (Kpis.DeltaPct is not { } pct || Kpis.Revenue == 0m)
-            return null;
-
-        return pct switch
-        {
-            > 0 => new Delta($"{pct:0.#} %", "bg-success-transparent", "ti ti-trending-up"),
-            < 0 => new Delta($"{Math.Abs(pct):0.#} %", "bg-danger-transparent", "ti ti-trending-down"),
-            _ => new Delta("igual", "bg-light text-muted", "ti ti-equal")
-        };
-    }
-
-    /// <summary>
-    /// El color del avatar de ocupación, con los cortes de la industria.
-    /// </summary>
-    private string OccupancyTone() => Kpis.NightsAvailable == 0
-        ? "bg-light text-muted"
+    private KpiTone OccupancyTone() => Kpis.NightsAvailable == 0
+        ? KpiTone.Neutral
         : Kpis.OccupancyPct switch
         {
-            >= 75 => "bg-success",
-            >= 50 => "bg-warning",
-            _ => "bg-danger"
+            >= OccupancyGoal => KpiTone.Success,
+            >= 50 => KpiTone.Warning,
+            _ => KpiTone.Danger
         };
 
     private string DescribeDirect()
@@ -113,12 +77,9 @@
         if (Kpis.TotalBookings == 0)
             return "No hubo reservas en el periodo";
 
-        var saved = Money.Format(Kpis.CommissionSaved);
-
         return Kpis.DirectBookings == 0
             ? $"Ninguna de las {Kpis.TotalBookings:N0} reservas entró por la web"
-            : $"{Kpis.DirectBookings:N0} de {Kpis.TotalBookings:N0} reservas · "
-                + $"{saved} ahorrados en comisión OTA estimada al "
+            : $"{Money.Format(Kpis.CommissionSaved)} ahorrados en comisión OTA estimada al "
                 + $"{ReportKpis.OtaCommission * 100:0.#} %";
     }
 }

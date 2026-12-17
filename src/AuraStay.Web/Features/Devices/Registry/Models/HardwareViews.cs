@@ -2,6 +2,7 @@ namespace AuraStay.Web.Features.Devices.Registry.Models;
 
 public enum PeripheralKind { NfcReader, Printer58, Printer80, QrScanner }
 public enum PeripheralConnection { Usb, Network, Browser }
+
 public enum ReusableTagKind { Luggage, Wristband }
 public enum ReusableTagStatus { Available, InUse, Damaged, Lost, Retired }
 public enum PlateDestination { Accommodation, Restaurant, CommonArea }

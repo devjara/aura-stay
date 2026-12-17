@@ -144,6 +144,12 @@ Componente presentacional sin servicios inyectados. Recibe la mesa, carta, permi
 
 ## Pruebas
 
+### `Checks` · presentación del 16 de diciembre de 2026
+
+CSS aislado sobre la estructura aprobada de `Cuentas.dc.html`: superficies del tema, texto de lectura de 14 px, totales de 26 px, cuatro modos en escritorio/dos en tableta/uno en móvil estrecho y cuentas en dos/una columna. Los grupos A/B/C tienen color contenido, conservando siempre la letra escrita y el estado seleccionado. Navegación, elección de método/propina y cobro usan botones nativos del panel. El recibo usa la superficie de éxito y un icono; no se cambian cálculos, autorizaciones, porcentajes ni condiciones para cobrar. Los controles se bloquean durante la operación existente `_busy`.
+
+El bloque `@code` de `Checks` se conserva. La revisión de escenarios con cuentas y grupos se realiza con un host temporal en memoria; no se guardan consumos ni cobros en la propiedad local.
+
 ### [`tests/Restaurant/ServiceWorkspaceTests.cs`](../../../tests/AuraStay.Tests/Restaurant/ServiceWorkspaceTests.cs)
 
 Siete casos de render e interacción en memoria comprueban permisos de consulta/edición, mesa pendiente sin pedidos habilitados, canceladas excluidas, alergias de sillas plegadas visibles, confirmación individual, platillo agotado, búsqueda sin acentos y limpieza al cambiar de reserva. No llaman a SQL.

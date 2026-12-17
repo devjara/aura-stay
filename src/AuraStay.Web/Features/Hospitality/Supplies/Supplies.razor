@@ -15,15 +15,24 @@
 <div class="supply-page">
 <div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Insumos y almacén</h1><p class="fs-12 text-muted mb-0">Control de existencias de cocina, bebidas, amenidades, blancos y mantenimiento del alojamiento</p></div><div class="d-flex gap-2 flex-wrap align-items-center justify-content-md-end mt-3 mt-md-0"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Hospitality</li><li class="breadcrumb-item">Inventario</li><li class="breadcrumb-item active" aria-current="page">Insumos y almacén</li></ol></nav><button type="button" class="btn btn-sm btn-light" disabled="@_busy" @onclick="OpenCountAsync"><i class="ri-clipboard-check-line me-1" aria-hidden="true"></i>Conteo físico</button><button type="button" class="btn btn-sm btn-light" disabled="@(_busy || !_snapshot.Items.Any(x => x.Active))" @onclick="() => OpenMovement(null, SupplyMovementKind.Entry)"><i class="ri-arrow-left-right-line me-1" aria-hidden="true"></i>Registrar movimiento</button><button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="NewItemAsync"><i class="ri-add-line me-1" aria-hidden="true"></i>Nuevo insumo</button></div></div>
 @if (_feedback is not null) { <div class="supply-toast toast show border-0" role="status" aria-live="polite"><div class="toast-header"><i class="ri-information-line text-@_feedbackColor me-2" aria-hidden="true"></i><strong class="me-auto">AuraStay</strong><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _feedback = null"></button></div><div class="toast-body">@_feedback</div></div> }
-<section class="sp-kpis" aria-label="Resumen de insumos y almacén">
-@foreach (var kpi in Kpis)
-{
-    <article class="sp-kpi tariff-kpi" data-tone="@($"bg-{kpi.Color}")" @key="kpi.Title">
-        <div class="sp-kpi-top"><span class="sp-kpi-context">@(kpi.Icon switch { "ri-archive-line" => "Inventario", "ri-wallet-3-line" => "Compras", "ri-alert-line" => "Existencias", _ => "Seguimiento" })</span><span class="sp-kpi-icon tariff-icon" aria-hidden="true"><i class="@kpi.Icon"></i></span></div>
-        <h2>@kpi.Title</h2><strong class="sp-kpi-value">@kpi.Value</strong><p class="sp-kpi-caption">@kpi.Caption</p>
-    </article>
-}
-</section>
+<KpiGrid Label="Resumen de insumos y almacén">
+    <KpiCard Label="Valor en almacén" Icon="ri-archive-line" Tone="KpiTone.Primary"
+             Value="@SupplyPurchaseLabels.Money(_snapshot.Kpis.WarehouseValue)" Period="Ahora"
+             Details="@WarehouseDetails" Caption="Existencia × costo de referencia" />
+    <KpiCard Label="Gasto en compras" Icon="ri-wallet-3-line"
+             Tone="@(_snapshot.Kpis.MonthlySpend == 0m ? KpiTone.Neutral : KpiTone.Info)"
+             Value="@SupplyPurchaseLabels.Money(_snapshot.Kpis.MonthlySpend)" Period="Este mes"
+             Segments="@SpendSegments" Caption="@(_snapshot.Kpis.MonthlySpend == 0m ? "Sin compras este mes" : null)" />
+    <KpiCard Label="Alertas de stock" Icon="ri-alert-line"
+             Tone="@(_snapshot.Kpis.ExhaustedItems > 0 ? KpiTone.Danger : _snapshot.Kpis.LowItems > 0 ? KpiTone.Warning : KpiTone.Success)"
+             Attention="@(_snapshot.Kpis.LowItems > 0 ? "Reponer" : null)"
+             Value="@_snapshot.Kpis.LowItems.ToString("N0")" Period="Ahora"
+             Details="@StockDetails" Caption="@(_snapshot.Kpis.LowItems > 0 ? "Stock bajo o agotado" : "Todo con existencia suficiente")" />
+    <KpiCard Label="Subidas de costo" Icon="ri-line-chart-line"
+             Tone="@(_snapshot.Kpis.MonthlyIncreases > 0 ? KpiTone.Warning : KpiTone.Neutral)"
+             Value="@_snapshot.Kpis.MonthlyIncreases.ToString("N0")" Period="Este mes"
+             Details="@MovementDetails" Caption="Compras con aumento de costo" />
+</KpiGrid>
 <AppTabs TValue="int" Id="supply-tabs" Label="Almacén" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" />
 <div id="supply-panel-catalog" role="tabpanel" aria-labelledby="supply-tab-catalog" hidden="@(_tab != 0)">
 @if (_snapshot.Kpis.LowItems > 0)
@@ -104,12 +113,14 @@
         catch (JSDisconnectedException) { }
     }
     private string Actor => CurrentUser.FullName ?? "ti";
-    private sealed record Kpi(string Title, string Value, string Caption, string Icon, string Color);
-    private IReadOnlyList<Kpi> Kpis => [
-        new("Valor en almacén", SupplyPurchaseLabels.Money(_snapshot.Kpis.WarehouseValue), $"{_snapshot.Kpis.ActiveItems} insumos activos · Existencia × costo de referencia", "ri-archive-line", "primary"),
-        new("Gasto en compras (mes)", SupplyPurchaseLabels.Money(_snapshot.Kpis.MonthlySpend), $"Efectivo {SupplyPurchaseLabels.Money(_snapshot.Kpis.MonthlyCash)} · Banco {SupplyPurchaseLabels.Money(_snapshot.Kpis.MonthlyBank)}", "ri-wallet-3-line", "info"),
-        new("Alertas de stock", _snapshot.Kpis.LowItems.ToString(), $"Stock bajo o agotado · {_snapshot.Kpis.ExhaustedItems} agotados", "ri-alert-line", _snapshot.Kpis.LowItems > 0 ? "warning" : "success"),
-        new("Subidas de costo (mes)", _snapshot.Kpis.MonthlyIncreases.ToString(), $"Compras con aumento · {_snapshot.Kpis.MovementsToday} movimientos hoy", "ri-line-chart-line", _snapshot.Kpis.MonthlyIncreases > 0 ? "warning" : "success")];
+    private IReadOnlyList<KpiDetail> WarehouseDetails => [new("Insumos activos", _snapshot.Kpis.ActiveItems.ToString("N0"))];
+    private IReadOnlyList<KpiSegment>? SpendSegments => _snapshot.Kpis.MonthlySpend <= 0m ? null : [
+        new("Efectivo", SupplyPurchaseLabels.Money(_snapshot.Kpis.MonthlyCash), (double)(_snapshot.Kpis.MonthlyCash / _snapshot.Kpis.MonthlySpend * 100m), KpiTone.Success),
+        new("Banco", SupplyPurchaseLabels.Money(_snapshot.Kpis.MonthlyBank), (double)(_snapshot.Kpis.MonthlyBank / _snapshot.Kpis.MonthlySpend * 100m), KpiTone.Info)];
+    private IReadOnlyList<KpiDetail>? StockDetails => _snapshot.Kpis.LowItems == 0 ? null : [
+        new("Stock bajo", (_snapshot.Kpis.LowItems - _snapshot.Kpis.ExhaustedItems).ToString("N0"), KpiTone.Warning),
+        new("Agotados", _snapshot.Kpis.ExhaustedItems.ToString("N0"), _snapshot.Kpis.ExhaustedItems > 0 ? KpiTone.Danger : KpiTone.Neutral)];
+    private IReadOnlyList<KpiDetail> MovementDetails => [new("Movimientos hoy", _snapshot.Kpis.MovementsToday.ToString("N0"))];
     protected override async Task OnInitializedAsync()
     {
         _canCount = Principal.Current is { } user && (await Grants.ForAsync(user)).Allows(ModuleAccess.Units, AccessLevel.Edit);

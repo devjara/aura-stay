@@ -8,7 +8,7 @@
 <div class="brand-studio" data-interactive="@(RendererInfo.IsInteractive ? "true" : "false")">
     <div class="brand-page-heading">
         <div><div class="brand-breadcrumb">CONFIGURACIÓN <i class="ri-arrow-right-s-line" aria-hidden="true"></i> APARIENCIA</div><h1>Centro de Marca <span class="badge bg-primary-transparent">Tu identidad, en cada estancia</span></h1><p>Una marca reconocible. Una experiencia que se siente tuya.</p></div>
-        <span class="brand-heading-icon"><i class="ri-palette-line" aria-hidden="true"></i></span>
+        <div class="d-flex align-items-center gap-3 flex-wrap"><a href="#property-email" class="btn btn-light"><i class="ri-mail-settings-line me-1" aria-hidden="true"></i>Correo del alojamiento</a><span class="brand-heading-icon"><i class="ri-palette-line" aria-hidden="true"></i></span></div>
     </div>
     @if (_error is not null) { <div class="alert alert-danger d-flex align-items-center gap-2 flex-wrap" role="alert"><i class="ri-error-warning-line" aria-hidden="true"></i>@_error <button class="btn btn-sm btn-outline-danger" disabled="@_busy" @onclick="LoadAsync"><i class="ri-refresh-line" aria-hidden="true"></i> Reintentar lectura</button></div> }
     @if (_notice is not null)
@@ -91,6 +91,7 @@
             </fieldset></div><div class="col-md-5 text-center"><div class="brand-qr-frame"><div class="brand-qr-sample">@((MarkupString)QrPreview)</div>@if (!string.IsNullOrWhiteSpace(_draft.QrFrameText)) { <p class="brand-qr-caption">@_draft.QrFrameText</p> }</div><p class="brand-field-help">Muestra escaneable: AURASTAY-QR · Sin publicar</p></div></div></div>
         </section>
         <section class="card custom-card brand-local-card"><div class="card-body d-flex align-items-center justify-content-between gap-3 flex-wrap"><div class="d-flex gap-3 align-items-center"><span class="brand-local-icon"><i class="ri-computer-line" aria-hidden="true"></i></span><div><h2>En este equipo</h2><p>El modo claro u oscuro solo cambia este navegador.</p></div></div><div class="brand-local-modes" role="group" aria-label="Modo de este navegador"><button type="button" class="@(State.GetAppState().ColorTheme == "light" ? "active" : "")" aria-pressed="@(State.GetAppState().ColorTheme == "light")" @onclick='() => State.colorthemeFn("light", true)'><i class="ri-sun-line" aria-hidden="true"></i> Claro</button><button type="button" class="@(State.GetAppState().ColorTheme == "dark" ? "active" : "")" aria-pressed="@(State.GetAppState().ColorTheme == "dark")" @onclick='() => State.colorthemeFn("dark", true)'><i class="ri-moon-line" aria-hidden="true"></i> Oscuro</button></div></div></section>
+        <PropertyEmailPanel CanEdit="_brand.CanEdit" />
         <p class="brand-property-link"><i class="ri-building-4-line" aria-hidden="true"></i> La plantilla del sitio público (theme_key) y el vocabulario de tus unidades se eligen en <a href="/hospitality/properties">Propiedad <i class="ri-arrow-right-line" aria-hidden="true"></i></a>.</p>
     }
 </div>

@@ -6,6 +6,23 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### IcalFeedModal · foco de campos · 16 de diciembre de 2026
+
+La regla local de `:focus-visible` queda limitada a botones. Inputs, selects y switch heredan el foco nativo del panel, igual que Reservas. Se elimina el contorno verde adicional de 3 px, sin reemplazar el borde/sombra compartidos ni alterar la navegación por teclado. Referencia de diseño vigente en `aurastayprogress.md`, entrega 137.
+
+### `IcalKpiRow` e `IcalFeedModal`: presentación · 16 de diciembre de 2026
+
+**Actualización del 16 de diciembre (entregas 140 y 141).** Los cuatro indicadores usan ahora `KpiGrid` y `KpiCard` (`docs/technical/common/ui.md`), y ya no tienen CSS propio. Cada tarjeta lleva su desglose:
+
+- **Conexiones:** una barra de cobertura de unidades.
+- **Salud:** una barra con los calendarios bien y con error. La tarjeta pide atención si alguno falla.
+- **Última sincronización:** las plataformas con más calendarios. La fila recibe `Feeds` de la página para esto.
+- **Bloqueos externos:** las noches fuera de venta en los próximos 30 días, y cuántas unidades afectan.
+
+El modal de conectar/editar se amplía hasta 1040 px. Presenta dos grupos: unidad/plataforma y enlace/estado de sincronización. En móvil se apilan; el cuerpo puede desplazarse y el pie conserva las acciones visibles. Cabecera y secciones con iconos del panel, ayudas y controles de 14 px, foco visible y botones nativos sin medidas locales. La URL ocupa una línea propia y Probar enlace queda separado para evitar comprimir el campo.
+
+Se conservan íntegros los bloques `@code` de `IcalKpiRow`, `IcalFeedModal` e `IcalSync`. No cambian los contratos ni el proceso de probar/guardar; los bloqueos durante comprobación/guardado y sus mensajes permanecen. La barra de acciones de la página puede envolver sus botones en móvil. Las 13 pruebas existentes de iCal sin SQL cubren, entre otros casos, el bloqueo durante la comprobación y el guardado, reintentos y avisos de conflicto. La revisión visual no prueba enlaces reales ni guarda conexiones.
+
 ### [`Features/Hospitality/IcalSync/IcalExportTable.razor`](../../../src/AuraStay.Web/Features/Hospitality/IcalSync/IcalExportTable.razor)
 
 En `<div class="card custom-card">`:
@@ -92,17 +109,12 @@ dueño del filtro es la página, que es la única que habla con el servicio.
 
 ### [`Features/Hospitality/IcalSync/IcalKpiRow.razor`](../../../src/AuraStay.Web/Features/Hospitality/IcalSync/IcalKpiRow.razor)
 
-En `<div class="row g-3 mb-3">`:
+La tira de cuatro indicadores, con `KpiCard` como el resto del panel.
 
-La tira de cuatro indicadores, con el mismo formato horizontal que
-Reservaciones, Cupones, Pagos y Reportes.
+En la salud, el tono es el propio indicador: en verde no hay nada que mirar; en
+rojo, con la pastilla «Revisar», hay que bajar al banner.
 
-En `<span class="avatar avatar-md avatar-rounded @(Kpis.AllHealthy ? "bg-success-transparent" : "bg-danger-tran...`:
-
-El color del icono es el propio indicador: en verde no hay
-nada que mirar, en rojo hay que bajar al banner.
-
-En `[Parameter, EditorRequired]`:
+En `NowUtc`:
 
 Lo fija la página en cada recarga en vez de leerlo aquí: así el texto solo cambia cuando cambian los datos, y no un minuto después por un render que no tenía nada que ver.
 
@@ -382,10 +394,21 @@ Deja fuera las inactivas: conectar un calendario a una unidad que no se vende so
 
 #### `IcalSyncService.KpisAsync()`
 
-En `var externalBlocks = await _db.ManualBlocks.AsNoTracking()`:
+En `var blocks = await db.ManualBlocks.AsNoTracking()`:
 
-Los bloqueos que de verdad están en la base, y no lo que declararon
-los feeds: un feed pausado conserva los suyos, y siguen bloqueando.
+Cuenta los bloqueos que de verdad están en la base, y no lo que declararon los
+feeds: un feed pausado conserva los suyos, y siguen bloqueando.
+
+**Las noches de la ventana:**
+
+- Se traen las fechas de los bloqueos externos vigentes y se recortan a los
+  próximos `IcalKpis.LookaheadDays` (30) días con `IcalKpis.NightsWithin`.
+- El fin es exclusivo, como en toda la base. Un bloqueo que termina hoy ya no
+  cuenta.
+- Las noches se suman en memoria porque son pocos registros. Así se evita
+  traducir a SQL la resta de fechas.
+- `ExternalNightsAhead` y `ExternalUnitsAhead` son propiedades `init`, y el
+  constructor posicional sigue igual.
 
 En `CoveredUnits: active.Select(f => f.UnitId).Distinct().Count(),`:
 
@@ -469,6 +492,16 @@ En `@using D = AuraStay.Web.Common.Domain`:
 Los enums de iCal viven en el dominio, no en la slice.
 
 ## Pruebas
+
+### Noches bloqueadas en la ventana de 30 días · 16 de diciembre de 2026
+
+- **`IcalKpisTests`** recorta un bloqueo a la ventana en seis casos: dentro,
+  empezado antes, cortado al final, ya pasado, justo fuera y más largo que la
+  ventana.
+- **`IcalSyncSqlTests.External_nights_ahead_count_only_the_next_thirty_days`**
+  mide la diferencia antes y después de insertar dos bloqueos externos, porque
+  la base es compartida. Un bloqueo es de 3 noches; el otro suma 2 dentro de la
+  ventana. La prueba borra sus bloqueos en el `finally`.
 
 ### [`tests/IcalSync/IcalFrontendTests.cs`](../../../tests/AuraStay.Tests/IcalSync/IcalFrontendTests.cs)
 

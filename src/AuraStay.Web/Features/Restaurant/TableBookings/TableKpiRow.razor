@@ -1,26 +1,34 @@
-<div class="row g-3 mb-3">
-    @foreach (var card in _cards)
-    {
-        <div class="col-xl-3 col-sm-6" @key="card.Title">
-            <div class="card custom-card h-100">
-                <div class="card-body">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="lh-1">
-                            <span class="avatar avatar-md @card.AvatarClass avatar-rounded">
-                                <i class="@card.Icon fs-5"></i>
-                            </span>
-                        </div>
-                        <div class="flex-fill">
-                            <span class="text-muted fs-12 d-block">@card.Title</span>
-                            <h5 class="fw-semibold mb-0 text-truncate">@card.Value</h5>
-                        </div>
-                    </div>
-                    <span class="d-block fs-11 mt-2 @card.CaptionClass">@card.Caption</span>
-                </div>
-            </div>
-        </div>
-    }
-</div>
+@using AuraStay.Web.Common.Ui.Kpis
+
+<KpiGrid Label="Resumen de reservas de mesa">
+    <KpiCard Label="@(IsToday ? "Comensales hoy" : "Comensales ese día")" Icon="ti ti-users"
+             Tone="@(Kpis.GuestsToday == 0 ? KpiTone.Neutral : KpiTone.Primary)"
+             Value="@Kpis.GuestsToday.ToString("N0")" Period="@Day"
+             Caption="@(Kpis.GuestsToday == 0
+                 ? "Sin reservas activas en la fecha"
+                 : "Suma de las mesas pendientes, confirmadas y sentadas")" />
+
+    <KpiCard Label="Reservas activas" Icon="ti ti-calendar-check"
+             Tone="@(Kpis.ActiveBookings == 0 ? KpiTone.Neutral : KpiTone.Info)"
+             Value="@Kpis.ActiveBookings.ToString("N0")" Period="@Day"
+             Segments="@StatusSegments"
+             Caption="@(Kpis.ActiveBookings == 0 ? "Ninguna reserva en la fecha" : null)" />
+
+    <KpiCard Label="Sentados ahora" Icon="ti ti-armchair"
+             Tone="@(Kpis.SeatedTables == 0 ? KpiTone.Neutral : KpiTone.Success)"
+             Value="@Kpis.SeatedTables.ToString("N0")" Suffix="@(Kpis.SeatedTables == 1 ? "mesa" : "mesas")" Period="En sala"
+             Caption="@(Kpis.SeatedTables == 0
+                 ? "Todavía no ha entrado nadie"
+                 : $"{Kpis.SeatedGuests} {(Kpis.SeatedGuests == 1 ? "comensal" : "comensales")} en sala")" />
+
+    <KpiCard Label="Dietas y alergias" Icon="ti ti-alert-triangle"
+             Tone="@(Kpis.DietaryAlerts > 0 ? KpiTone.Warning : KpiTone.Neutral)"
+             Attention="@(Kpis.DietaryAlerts > 0 ? "Para cocina" : null)"
+             Value="@Kpis.DietaryAlerts.ToString("N0")" Period="@Day"
+             Caption="@(Kpis.DietaryAlerts > 0
+                 ? "Reservas con notas que cocina tiene que ver"
+                 : "Ninguna reserva con notas de dieta")" />
+</KpiGrid>
 
 @code {
     [Parameter, EditorRequired]
@@ -30,51 +38,11 @@
     [Parameter, EditorRequired]
     public bool IsToday { get; set; }
 
-    private sealed record KpiCard(
-        string Title,
-        string Value,
-        string Caption,
-        string Icon,
-        string AvatarClass,
-        string CaptionClass = "text-muted");
+    private string Day => IsToday ? "Hoy" : "Fecha elegida";
 
-    private IReadOnlyList<KpiCard> _cards = [];
-
-    protected override void OnParametersSet() =>
-        _cards =
-        [
-            new(IsToday ? "Comensales hoy" : "Comensales ese día",
-                Kpis.GuestsToday.ToString("N0"),
-                Kpis.GuestsToday == 0
-                    ? "Sin reservas activas en la fecha"
-                    : "Suma de las mesas pendientes, confirmadas y sentadas",
-                "ti ti-users-group",
-                "bg-primary"),
-
-            new("Reservas activas",
-                Kpis.ActiveBookings.ToString("N0"),
-                Kpis.PendingBookings > 0
-                    ? $"{Kpis.PendingBookings} {(Kpis.PendingBookings == 1 ? "pendiente" : "pendientes")} de confirmar"
-                    : "Ninguna pendiente de confirmar",
-                "ti ti-calendar-check",
-                "bg-info",
-                Kpis.PendingBookings > 0 ? "text-warning fw-medium" : "text-muted"),
-
-            new("Sentados ahora",
-                Kpis.SeatedTables == 1 ? "1 mesa" : $"{Kpis.SeatedTables} mesas",
-                Kpis.SeatedTables == 0
-                    ? "Todavía no ha entrado nadie"
-                    : $"{Kpis.SeatedGuests} {(Kpis.SeatedGuests == 1 ? "comensal" : "comensales")} en sala",
-                "ti ti-armchair",
-                "bg-success"),
-
-            new("Alertas de dietas / alergias",
-                Kpis.DietaryAlerts.ToString("N0"),
-                Kpis.DietaryAlerts > 0
-                    ? "Reservas con notas que cocina tiene que ver"
-                    : "Ninguna reserva con notas de dieta",
-                "ti ti-alert-triangle",
-                Kpis.DietaryAlerts > 0 ? "bg-warning" : "bg-teal",
-                Kpis.DietaryAlerts > 0 ? "text-warning fw-medium" : "text-muted")
-        ];
+    private IReadOnlyList<KpiSegment>? StatusSegments => Kpis.ActiveBookings == 0 ? null :
+    [
+        new("Confirmadas o sentadas", (Kpis.ActiveBookings - Kpis.PendingBookings).ToString("N0"), Kpis.ActiveBookings - Kpis.PendingBookings, KpiTone.Info),
+        new("Por confirmar", Kpis.PendingBookings.ToString("N0"), Kpis.PendingBookings, KpiTone.Warning)
+    ];
 }

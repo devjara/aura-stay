@@ -12,7 +12,7 @@
             <span class="service-category-active"><span aria-hidden="true"></span>@_categoryItems.Count(i => i.IsActive) @(_categoryItems.Count(i => i.IsActive) == 1 ? "activo" : "activos")</span>
             @if (CanEdit)
             {
-                <button type="button" class="btn btn-sm btn-primary-light" aria-label="@($"Agregar servicio en {Title}")" @onclick="() => OnAdd.InvokeAsync(Category)"><i class="ti ti-plus me-1" aria-hidden="true"></i>Agregar servicio</button>
+                <button type="button" class="btn btn-sm service-category-add" aria-label="@($"Agregar servicio en {Title}")" @onclick="() => OnAdd.InvokeAsync(Category)"><i class="ti ti-plus me-1" aria-hidden="true"></i>Agregar servicio</button>
             }
         </div>
     </header>
@@ -38,7 +38,7 @@
             }
             else if (CanEdit)
             {
-                <button type="button" class="btn btn-sm btn-primary-light" @onclick="() => OnAdd.InvokeAsync(Category)"><i class="ti ti-plus me-1" aria-hidden="true"></i>Agregar servicio</button>
+                <button type="button" class="btn btn-sm service-category-add" @onclick="() => OnAdd.InvokeAsync(Category)"><i class="ti ti-plus me-1" aria-hidden="true"></i>Agregar servicio</button>
             }
         </div>
     }
@@ -48,11 +48,10 @@
             @foreach (var item in _slice.Items)
             {
                 <article class="service-catalog-item @(item.IsActive ? "" : "service-catalog-item--paused")" @key="item.Id" aria-labelledby="@($"sc-service-{item.Id}")">
-                    <div class="service-catalog-item-top"><span class="service-catalog-item-symbol"><i class="@Icon" aria-hidden="true"></i></span><span class="service-catalog-status @(item.IsActive ? "" : "service-catalog-status--paused")"><i class="@(item.IsActive ? "ti ti-circle-check" : "ti ti-player-pause")" aria-hidden="true"></i>@(item.IsActive ? "Disponible" : "En pausa")</span></div>
-                    <h3 id="@($"sc-service-{item.Id}")">@item.Name</h3>
-                    <p class="service-catalog-description">@(string.IsNullOrWhiteSpace(item.Description) ? "Sin descripción para el huésped." : item.Description)</p>
-                    <div class="service-catalog-price"><strong>@(item.Price == 0 ? "Sin cargo" : Money.FormatExact(item.Price))</strong><span>@(item.Price == 0 ? "Cortesía para el huésped" : "Por servicio")</span></div>
-                    <div class="service-catalog-item-meta"><span><i class="ti ti-users-group" aria-hidden="true"></i>@item.Area</span><label class="service-catalog-switch form-switch"><input class="form-check-input" type="checkbox" role="switch" checked="@item.IsActive" disabled="@(!CanEdit)" aria-label="@($"Ofrecer {item.Name}")" @onchange="e => OnToggle.InvokeAsync((item, e.Value is true))" /><span>Se ofrece</span></label></div>
+                    <div class="service-catalog-item-top"><h3 id="@($"sc-service-{item.Id}")">@item.Name</h3><span class="service-catalog-status @(item.IsActive ? "" : "service-catalog-status--paused")"><span class="service-catalog-status-dot" aria-hidden="true"></span>@(item.IsActive ? "Disponible" : "En pausa")</span></div>
+                    <div class="service-catalog-content"><p class="service-catalog-description">@(string.IsNullOrWhiteSpace(item.Description) ? "Este servicio aún no tiene una descripción." : item.Description)</p></div>
+                    <div class="service-catalog-price @(item.Price == 0 ? "service-catalog-price--free" : "")"><strong>@(item.Price == 0 ? "Sin cargo" : Money.FormatExact(item.Price))</strong><span>@(item.Price == 0 ? "Cortesía para el huésped" : "Por servicio")</span></div>
+                    <div class="service-catalog-item-meta"><span class="service-catalog-area"><span class="service-catalog-area-dot" aria-hidden="true"></span><span><span>Atiende:</span> <strong>@item.Area</strong></span></span><label class="service-catalog-switch form-switch"><input class="form-check-input" type="checkbox" role="switch" checked="@item.IsActive" disabled="@(!CanEdit)" aria-label="@($"Ofrecer {item.Name}")" @onchange="e => OnToggle.InvokeAsync((item, e.Value is true))" /><span>Se ofrece</span></label></div>
                     @if (CanEdit)
                     {
                         <footer class="service-catalog-item-actions">

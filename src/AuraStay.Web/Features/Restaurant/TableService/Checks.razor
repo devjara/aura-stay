@@ -6,10 +6,10 @@
 <PageTitle>Cuenta · AuraStay</PageTitle>
 <HeadContent><link rel="stylesheet" href="@Assets["table-service.css"]" /></HeadContent>
 
-<div class="ts-page">
+<div class="ts-page checks-page">
     <nav class="ts-nav" aria-label="Navegación de la cuenta">
-        <a class="ts-pill" href="@($"/restaurant/service?mesa={ReservationId}")">← Volver a la mesa</a>
-        <a class="ts-pill" href="/restaurant/service">Servicio</a>
+        <a class="btn btn-light" href="@($"/restaurant/service?mesa={ReservationId}")"><i class="ri-arrow-left-line" aria-hidden="true"></i> Volver a la mesa</a>
+        <a class="btn btn-light" href="/restaurant/service">Servicio</a>
         @if (_view is { } head)
         {
             <span class="ts-kicker">@head.Restaurant · turno de las @T.Time(head.Time)</span>
@@ -26,7 +26,7 @@
 
     @if (_loading)
     {
-        <div class="ts-card ts-empty">Cargando la cuenta…</div>
+        <div class="ts-card ts-empty" role="status"><span class="spinner-border text-primary" aria-hidden="true"></span>Cargando la cuenta…</div>
     }
     else if (_view is not { } view)
     {
@@ -34,15 +34,15 @@
     }
     else
     {
-        <section class="ts-card" aria-labelledby="ts-check-title">
+        <section class="ts-card checks-overview" aria-labelledby="ts-check-title">
             <div class="ts-row-between ts-wrap">
                 <div class="ts-chips">
                     <h1 id="ts-check-title">Cuenta · @view.GuestName</h1>
-                    <span class="ts-chip" style="@(view.IsSettled ? "background:#d5f2ea;color:#0f5e57" : "background:#fdf0c4;color:#7a4d00")">@(view.IsSettled ? "Cerrada" : "Abierta")</span>
+                    <span class="badge bg-@(view.IsSettled ? "success" : "warning")-transparent">@(view.IsSettled ? "Cerrada" : "Abierta")</span>
                 </div>
                 <div class="ts-chips">
-                    <span class="ts-chip" style="background:#eef2f6;color:#334155">@T.Count(view.PartySize, "persona", "personas")</span>
-                    <span class="ts-chip" style="@(view.BookingId is null ? "background:#eef2f6;color:#334155" : "background:#d5f2ea;color:#0f5e57")">@(view.BookingId is null ? "Externo" : view.Unit is { } unit ? $"Hospedado · {unit}" : "Hospedado")</span>
+                    <span class="badge bg-light text-muted">@T.Count(view.PartySize, "persona", "personas")</span>
+                    <span class="badge bg-primary-transparent">@(view.BookingId is null ? "Externo" : view.Unit is { } unit ? $"Hospedado · {unit}" : "Hospedado")</span>
                 </div>
             </div>
             <div class="ts-totals">
@@ -83,7 +83,7 @@
                             <span class="ts-muted">Toca una silla para pasarla a</span>
                             @foreach (var g in GroupNames)
                             {
-                                <button type="button" class="ts-pill ts-pill-small" aria-pressed="@(_brush == g ? "true" : "false")" @onclick="() => _brush = g" @key="g">Grupo @g</button>
+                                <button type="button" class="btn btn-light checks-group" data-group="@g" aria-pressed="@(_brush == g ? "true" : "false")" disabled="@_busy" @onclick="() => _brush = g" @key="g">Grupo @g</button>
                             }
                         </div>
                     }
@@ -93,7 +93,7 @@
                             var n = seat;
                             var (bg, ink) = T.Avatar(n);
                             var on = _mode == SplitMode.Partial ? _payNow.Contains(n) : _groups.ContainsKey(n);
-                            <button type="button" class="ts-seat-pick" aria-pressed="@(on ? "true" : "false")" aria-label="@SeatAria(n)" @onclick="() => TapSeat(n)" @key="n">
+                            <button type="button" class="ts-seat-pick" data-group="@(_mode == SplitMode.Groups && _groups.TryGetValue(n, out var group) ? group : null)" disabled="@_busy" aria-pressed="@(on ? "true" : "false")" aria-label="@SeatAria(n)" @onclick="() => TapSeat(n)" @key="n">
                                 <span class="ts-avatar" style="background:@bg;color:@ink" aria-hidden="true">@n</span>
                                 <strong>Silla @n</strong>
                                 <span>@T.Money(SeatAmount(view, n))</span>
@@ -102,7 +102,7 @@
                         }
                     </div>
                     <div>
-                        <button type="button" class="ts-act ts-act-main" disabled="@(_busy || !ReadyToSplit)" @onclick="SplitAsync">Armar las cuentas</button>
+                        <button type="button" class="btn btn-primary" disabled="@(_busy || !ReadyToSplit)" @onclick="SplitAsync">Armar las cuentas</button>
                     </div>
                 </section>
             }
@@ -123,10 +123,10 @@
                     var lines = view.Lines.Where(l => l.CheckId == check.Id && l.State != TableLineState.Cancelled).ToList();
                     var unserved = lines.Count(l => l.State != TableLineState.Served);
                     var tip = TipOf(check, draft);
-                    <section class="ts-card" aria-label="@check.Label" @key="check.Id">
+                    <section class="ts-card checks-bill" aria-label="@check.Label" @key="check.Id">
                         <div class="ts-row-between">
                             <h3>@check.Label</h3>
-                            <span class="ts-chip" style="@(check.IsClosed ? "background:#d5f2ea;color:#0f5e57" : "background:#eef2f6;color:#334155")">@(check.IsClosed ? "Pagada" : "Por cobrar")</span>
+                            <span class="badge bg-@(check.IsClosed ? "success" : "primary")-transparent">@(check.IsClosed ? "Pagada" : "Por cobrar")</span>
                         </div>
                         <span class="ts-muted">@check.Code · @(check.Seats.Count == 1 ? $"Silla {check.Seats[0]}" : $"Sillas {string.Join(", ", check.Seats)}")</span>
                         @foreach (var line in lines)
@@ -142,29 +142,29 @@
                                 <div role="group" aria-label="Cómo paga" class="ts-chips">
                                     @foreach (var billing in Billings(view))
                                     {
-                                        <button type="button" class="ts-pill ts-pill-small" aria-pressed="@(draft.Billing == billing ? "true" : "false")" @onclick="() => SetBilling(check, billing)" @key="billing">@T.Billing(billing)</button>
+                                        <button type="button" class="btn btn-light checks-choice" disabled="@_busy" aria-pressed="@(draft.Billing == billing ? "true" : "false")" @onclick="() => SetBilling(check, billing)" @key="billing">@T.Billing(billing)</button>
                                     }
                                 </div>
                                 <span>Propina</span>
                                 <div role="group" aria-label="Propina" class="ts-chips">
                                     @foreach (var pct in TipRates)
                                     {
-                                        <button type="button" class="ts-pill ts-pill-small" aria-pressed="@(draft.Percent == pct ? "true" : "false")" @onclick="() => Update(check, draft with { Percent = pct })" @key="pct">@(pct == 0 ? "Sin propina" : $"{pct} %")</button>
+                                        <button type="button" class="btn btn-light checks-choice" disabled="@_busy" aria-pressed="@(draft.Percent == pct ? "true" : "false")" @onclick="() => Update(check, draft with { Percent = pct })" @key="pct">@(pct == 0 ? "Sin propina" : $"{pct} %")</button>
                                     }
                                 </div>
                                 @if (draft.Percent > 0)
                                 {
                                     <div role="group" aria-label="La propina llega" class="ts-chips">
                                         <span>La propina llega</span>
-                                        <button type="button" class="ts-pill ts-pill-small" aria-pressed="@(draft.TipByCard ? "true" : "false")" disabled="@(draft.Billing != TableCheckBilling.Pos)" @onclick="() => Update(check, draft with { TipByCard = true })">En la terminal</button>
-                                        <button type="button" class="ts-pill ts-pill-small" aria-pressed="@(!draft.TipByCard ? "true" : "false")" @onclick="() => Update(check, draft with { TipByCard = false })">En efectivo</button>
+                                        <button type="button" class="btn btn-light checks-choice" aria-pressed="@(draft.TipByCard ? "true" : "false")" disabled="@(_busy || draft.Billing != TableCheckBilling.Pos)" @onclick="() => Update(check, draft with { TipByCard = true })">En la terminal</button>
+                                        <button type="button" class="btn btn-light checks-choice" disabled="@_busy" aria-pressed="@(!draft.TipByCard ? "true" : "false")" @onclick="() => Update(check, draft with { TipByCard = false })">En efectivo</button>
                                     </div>
                                 }
                                 <span class="ts-muted">@TipHint(draft.Billing)</span>
                                 @if (draft.Billing == TableCheckBilling.Pos)
                                 {
                                     <label for="@($"ts-ref-{check.Id}")">Autorización de la terminal (opcional)</label>
-                                    <input id="@($"ts-ref-{check.Id}")" class="form-control" maxlength="150" value="@draft.Reference" @onchange="e => Update(check, draft with { Reference = e.Value?.ToString() })" />
+                                    <input id="@($"ts-ref-{check.Id}")" class="form-control" disabled="@_busy" maxlength="150" value="@draft.Reference" @onchange="e => Update(check, draft with { Reference = e.Value?.ToString() })" />
                                 }
                             </div>
                         }
@@ -178,6 +178,7 @@
                         @if (check.IsClosed)
                         {
                             <div class="ts-ok">
+                                <i class="ri-checkbox-circle-line" aria-hidden="true"></i>
                                 @(check.Billing == TableCheckBilling.Room ? $"Cargado al folio{(view.Unit is { } u2 ? $" de {u2}" : "")} · {check.Code}" : $"Cobrado · {check.Code} · {T.Billing(check.Billing)}")
                                 @if (check.ClosedAtUtc is { } closed)
                                 {
@@ -191,7 +192,7 @@
                             {
                                 <span class="ts-muted">Falta servir @T.Count(unserved, "platillo", "platillos"): se cobra cuando todo esté en la mesa.</span>
                             }
-                            <button type="button" class="ts-act ts-act-main" disabled="@(_busy || unserved > 0)" @onclick="() => PayAsync(check)">@PayLabel(check, draft, tip)</button>
+                            <button type="button" class="btn btn-primary" disabled="@(_busy || unserved > 0)" @onclick="() => PayAsync(check)">@PayLabel(check, draft, tip)</button>
                         }
                     </section>
                 }

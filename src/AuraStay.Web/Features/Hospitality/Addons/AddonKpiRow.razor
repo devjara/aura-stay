@@ -1,56 +1,36 @@
-<section class="ap-kpis" aria-label="Resumen de servicios premium">
-    @foreach (var card in _cards)
+@using AuraStay.Web.Common.Ui.Kpis
+
+<KpiGrid Label="Resumen de servicios premium">
+    <KpiCard Label="Servicios activos" Icon="ti ti-armchair"
+             Tone="@(Kpis.ActiveCount == 0 ? KpiTone.Neutral : KpiTone.Primary)"
+             Value="@Kpis.ActiveCount.ToString("N0", Money.Culture)" Period="Catálogo"
+             Caption="Encendidos y visibles en el checkout web y en recepción" />
+
+    <KpiCard Label="Contratados" Icon="ti ti-shopping-cart-plus"
+             Tone="@(Kpis.SalesThisMonth == 0 ? KpiTone.Neutral : KpiTone.Success)"
+             Value="@Kpis.SalesThisMonth.ToString("N0", Money.Culture)" Period="Este mes"
+             Caption="Veces que se añadió un extra a una reserva confirmada" />
+
+    <KpiCard Label="Ingresos por extras" Icon="ti ti-cash-banknote"
+             Tone="@(Kpis.RevenueThisMonth == 0m ? KpiTone.Neutral : KpiTone.Info)"
+             Value="@Money.Format(Kpis.RevenueThisMonth)" Period="Este mes"
+             Caption="Líneas vendidas en reservas confirmadas de este mes" />
+
+    @if (Kpis.TopSeller is { } top)
     {
-        <article class="ap-kpi tariff-kpi" data-tone="@card.AvatarClass" @key="card.Title">
-            <div class="ap-kpi-top"><span class="ap-kpi-context">@(card.Icon switch { "ti ti-armchair" => "Tu catálogo", "ti ti-shopping-cart-plus" => "Este mes", "ti ti-cash-banknote" => "Ventas de extras", _ => "El favorito del mes" })</span><span class="ap-kpi-icon tariff-icon" aria-hidden="true"><i class="@card.Icon"></i></span></div>
-            <h2>@card.Title</h2>
-            <strong class="ap-kpi-value @(card.Icon == "ti ti-star" ? "ap-kpi-service-name" : "")">@card.Value</strong>
-            <p class="ap-kpi-caption">@card.Caption</p>
-        </article>
+        <KpiCard Label="Más vendido" Icon="ti ti-star" Tone="KpiTone.Orange" Compact="true"
+                 Value="@top.Name" Period="Este mes"
+                 Details="@([new KpiDetail("Ventas", top.Sales.ToString("N0")), new KpiDetail("Ingreso", Money.Format(top.Revenue))])" />
     }
-</section>
+    else
+    {
+        <KpiCard Label="Más vendido" Icon="ti ti-star" Tone="KpiTone.Neutral"
+                 Value="—" Period="Este mes"
+                 Caption="Todavía no se ha contratado ningún extra este mes" />
+    }
+</KpiGrid>
 
 @code {
     [Parameter, EditorRequired]
     public AddonKpis Kpis { get; set; } = AddonKpis.Empty;
-
-    private sealed record KpiCard(
-        string Title, string Value, string Caption, string Icon, string AvatarClass);
-
-    private IReadOnlyList<KpiCard> _cards = [];
-
-    protected override void OnParametersSet() =>
-        _cards =
-        [
-            new("Servicios activos",
-                Kpis.ActiveCount.ToString("N0", Money.Culture),
-                "Encendidos y visibles en el checkout web y en recepción",
-                "ti ti-armchair",
-                "bg-primary"),
-
-            new("Contratados (mes)",
-                Kpis.SalesThisMonth.ToString("N0", Money.Culture),
-                "Veces que se añadió un extra a una reserva confirmada",
-                "ti ti-shopping-cart-plus",
-                "bg-success"),
-
-            new("Ingresos por extras (mes)",
-                Money.Format(Kpis.RevenueThisMonth),
-                "Suma de las líneas vendidas en reservas confirmadas de este mes",
-                "ti ti-cash-banknote",
-                "bg-info"),
-
-            Kpis.TopSeller is { } top
-                ? new KpiCard("Más vendido",
-                    top.Name,
-                    $"{top.Sales:N0} {(top.Sales == 1 ? "venta" : "ventas")} · {Money.Format(top.Revenue)} este mes",
-                    "ti ti-star",
-                    "bg-warning")
-
-                : new KpiCard("Más vendido",
-                    "—",
-                    "Todavía no se ha contratado ningún extra este mes",
-                    "ti ti-star",
-                    "bg-light text-muted")
-        ];
 }

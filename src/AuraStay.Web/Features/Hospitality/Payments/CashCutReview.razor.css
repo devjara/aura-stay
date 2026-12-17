@@ -1,0 +1,5 @@
+.cash-cut-review { display: grid; gap: .5rem; margin-top: .75rem; padding: .85rem; min-width: 0; max-width: 100%; border: 1px solid var(--tariff-card-border); border-radius: .75rem; background: var(--tariff-card-surface); font-size: 14px; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
+.cash-review-status { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.cash-review-status:empty { display: none; }
+.cash-review-status .badge { white-space: normal; font-size: 14px; }
+.cash-review-note { margin: 0; white-space: pre-wrap; }

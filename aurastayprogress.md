@@ -10107,3 +10107,269 @@ Dos secretos de webhook de n8n en la base local se cifraron con otras claves y n
 - **Los dos secretos de webhook de n8n en la base local**, «Producción · WhatsApp Concierge & Limpieza» y «Respaldo · Alertas Críticas». El usuario decidió dejarlos de momento. Cuando se generen de nuevo, hay que poner el secreto nuevo en n8n.
 - **El aviso del portal del huésped** se hizo sin maqueta previa. Si el usuario quiere otro diseño, se ajusta en `GuestErrorBoundary.razor.css`.
 - **Fuera de eso, no quedan pendientes de esta línea de trabajo.**
+
+## 130. Consulta de cajas del mes y datos de revisión del corte · Codex · 16 de diciembre de 2026
+
+Por indicación del usuario, primero se limita «Consultar día» de Cajas de hoy al mes actual: primer día del mes hasta hoy. `CashBoxesToday` pasa `Min` y `Max` al calendario compartido y rechaza fechas anteriores o futuras antes de invocar `OnDayChanged`. Al regresar a la pestaña tras cambiar de mes, `Payments.LoadBoxDayAsync` sustituye la fecha retenida fuera de rango por hoy. No cambia la consulta histórica del servidor.
+
+Después se completa el pendiente de presentación de los contratos de caja: `CashCutReview` muestra en detalle e historial la bandera persistente, el tope congelado del corte y la persona, fecha y nota de revisión. La bandera permanece al revisarse; no se deduce con el tope actual. La caja activa y el detalle muestran el origen del fondo cuando `FloatSourceLabel` existe. Los históricos nulos se conservan y no se altera `Cut.CanExplain`, la captura a ciegas, servicios ni permisos.
+
+**Validación:** 151/151 pruebas de Pagos sin SQL y `AppDatePickerTests`, incluidos siete casos nuevos de calendario, revisión e históricos. Compilación correcta; solo avisos preexistentes NU1902/NU1903 de Identity, sin nueva advertencia de código. Chromium verifica ocho combinaciones (320/390/768/1568 px, claro/oscuro): límites 2026-12-01–2026-12-16, bloqueo de navegación a meses anteriores, selección del primer día y vuelta a Hoy. Sin errores de página ni operaciones de negocio guardadas. Capturas móvil claro y escritorio oscuro inspeccionadas. La cuenta local no tiene cortes representativos para la revisión: esos estados se comprueban mediante renderizado, sin introducir datos en SQL. No se realizaron operaciones reales de dos PIN ni impresión física.
+
+Vista local: `http://localhost:5183/operation/payments`; artefactos en `%TEMP%/aurastay-cash-month-review`, evidencia en `%TEMP%/aurastay-cash-month-evidence`. Rama `develop`; cambios locales sin commit, PR ni despliegue. Permanecen en otro alcance Cuentas, categorías/puertas, propuestas de correo y mejora opcional de Notificaciones.
+
+## 131. Pendientes visuales: Cuentas, puertas, remitente y propuestas de correo · Codex · 16 de diciembre de 2026
+
+El usuario pidió continuar con los pendientes restantes después de la entrega 130.
+
+- **Cuentas:** se conserva la estructura aprobada de `Cuentas.dc.html` y todo el bloque `@code`. CSS aislado con superficies del tema, texto de 14 px, resumen de importes, grupos A/B/C con color y letra, recibo de cuenta pagada con icono y controles nativos. Adaptación a escritorio/tableta/móvil y bloqueo de controles durante la operación. No se agregan monto libre ni operaciones nuevas de cobro.
+- **Puertas por categoría:** sección plegable en Unidades, después de los filtros, con Según precio/Estándar/Premium/Suite. Vista previa con `DashboardArt.Door`, sin deducir un estilo cuando el contrato trae `null`. Guarda explícitamente con `UnitService.SetDoorStyleAsync`; el servicio conserva la validación del permiso. Consulta sin botones de guardar y edición bajo `module:units:edit`.
+- **Remitente y dominio:** panel en Centro de Marca, con acceso desde su cabecera. `PropertyEmailPanel` y `PropertyEmailEditor` conectan los métodos existentes de `PropertyEmailService`: guardar remitente, conectar/comprobar/quitar dominio. Nombre, respuesta y dirección local; remitente efectivo, estado de verificación, fecha y registros DNS completos. Guardas por permiso, entrada válida y operación en curso; retirada con confirmación. Sin proveedor configurado se prepara el remitente, pero no se conecta ni comprueba un dominio.
+- **Notificaciones:** la columna Correo explica el módulo que determina los destinatarios con `StaffEmailRules`. Se retiran los textos obsoletos «sin emisor» y se aclara que la prueba se dirige a la cuenta que la ejecuta. No cambia el reparto ni se disparan avisos para probar.
+- **Propuestas de correo:** `docs/design/email/email-preview.html` reúne confirmación, recordatorio e historial con navegación por teclado, claro/oscuro, búsqueda y filtro locales. Son datos de ejemplo fuera del producto; no se encolan correos. Los contratos de reserva e historial todavía faltan y se dejan concretados para Claude en `docs/design/email/README.md`. La activación real de Resend/DNS continúa en la lista del usuario.
+
+**Validación:** compilación correcta; 527/527 pruebas de Restaurante, Unidades, Correo, Notificaciones, permisos, Pagos y calendario, excluyendo `SqlTests`. Incluye 14 casos nuevos de `FrontendSettingsTests`: permisos, ocupación, entradas inválidas, proveedor sin configurar, confirmación de retirada y conservación de puertas automáticas. Solo avisos de dependencias NU1902/NU1903 preexistentes; sin nuevas advertencias de código. La revisión de Cuentas con grupos/cuentas cobradas y de DNS pendiente usa un host temporal en memoria; no hay mesas representativas en el turno local. No se guardan unidades, puertas, configuración de correo ni cobros para probar. Tampoco se conectan dominios, se envían correos o se prueban dispositivos físicos.
+
+Vista real: `http://localhost:5183/hospitality/units` y `/configuration/appearance#property-email`. Compilación en `%TEMP%/aurastay-pending-frontend`, host aislado en `%TEMP%/aurastay-pending-preview` y evidencias en `%TEMP%/aurastay-pending-frontend-qa`. El host no es una ruta del producto. Rama `develop`; cambios locales sin commit, PR ni despliegue. Documentación técnica, desvíos y relevo actualizados.
+
+**Cierre de navegador:** 58 comprobaciones aprobadas: 40 combinaciones de puertas/remitente/Cuentas/DNS y 18 de las propuestas de correo, más validaciones y controles de consulta. `verified.json` registra cero errores de página y `saved: false`. Capturas completas de los componentes complementan las de página. Durante la revisión se corrigieron el ancho del avatar de silla y el espacio de controles de puerta a 320 px; compilación de Web posterior correcta. En otras sesiones del recorrido se observaron errores de AppState al establecer sesión tras comenzar la respuesta y avisos de servicios descartados al navegar/reiniciar: quedan descritos en `design-qa.md` para backend, con causa sin investigar. No se declara limpio todo el log del servidor.
+
+## 132. Sincronización iCal: tarjetas y modal Conectar calendario · Codex · 16 de diciembre de 2026
+
+Por petición del usuario, los cuatro indicadores adoptan el mismo patrón de las vistas anteriores: base pastel uniforme con los tokens compartidos, iconos con color contenido, títulos/captions de 14 px y cifras destacadas. Rejilla de cuatro/dos/una columna. La salud conserva el número de errores y el tono de alerta cuando procede del contrato, sin colorear la superficie completa de la tarjeta. Se mantienen cobertura, bloqueos y tiempo relativo.
+
+`IcalFeedModal` se amplía hasta 1040 px y se organiza en dos grupos: unidad/plataforma y enlace/sincronización. El enlace tiene toda la línea y Probar enlace una acción independiente. Cabecera y secciones con iconos, texto de 14 px, foco visible y botones nativos. En móvil se apilan las secciones, el cuerpo se desplaza y el pie queda visible. El mismo diseño cubre Editar calendario. La barra superior de la página puede envolver sus acciones en móvil.
+
+Los bloques `@code` de `IcalKpiRow`, `IcalFeedModal` e `IcalSync` se compararon contra HEAD y son idénticos. No se cambian los servicios, contratos, reglas de URL, pruebas del enlace, guardado ni permisos. Las protecciones durante comprobación y guardado siguen cubiertas por los casos existentes.
+
+**Validación:** 13/13 pruebas existentes de iCal sin SQL. Compilación final de Web correcta; NU1902 preexistente de Identity y NU1902/NU1903 preexistentes en el proyecto de pruebas. Chromium comprueba 36 combinaciones: tarjetas, alta y edición a 320/390/768/1024/1280/1568 px en claro/oscuro. Sin desbordamientos en los componentes; pie del modal dentro de una altura de 844 px y lectura de 14 px. Selección de unidad/plataforma, captura de URL, habilitación del botón y cancelación comprobadas sin guardar. Se conservan los datos locales (5 conexiones activas, 5/8 unidades, 0 OK, 5 errores, 0 bloqueos). Los fallos previos de las conexiones no se reintentan. Sin errores de página; capturas de antes/después y resultados en `%TEMP%/aurastay-ical-design-qa`. No se pulsa Probar enlace ni se sincroniza o guarda un calendario.
+
+Vista local: `http://localhost:5183/operation/ical-sync`, compilación `%TEMP%/aurastay-ical-design`. CSS aislado nuevo para tarjetas y modal; documentación técnica y `design-qa.md` actualizados. Cambios locales en `develop`, sin commit, PR ni despliegue.
+
+## 133. KPI y Reportes: tarjetas e importes siempre visibles · Codex · 16 de diciembre de 2026
+
+Por petición del usuario se homologan los cuatro KPI y las cuatro tarjetas del resumen financiero con las vistas anteriores: superficie pastel compartida, iconos contenidos, textos de 14 px y cifras destacadas completas. Los KPI mantienen las variaciones y alertas originales, con distribución de cuatro/dos/una columna. La barra superior envuelve sus acciones en móvil.
+
+«Ver importes por semana» deja de ser plegable: ahora es una sección permanentemente visible con encabezado «Importes por semana». El periodo conserva la agrupación existente por día, semana o mes y su tratamiento sin datos. Los bloques `@code` de `Reports`, `ReportKpiRow` y `FinanceTab` son idénticos a HEAD; no se alteran cálculos, consultas, permisos, exportaciones ni contratos.
+
+**Validación:** compilación correcta y 64/64 pruebas de Reporting sin SQL. Avisos NU1902/NU1903 preexistentes de dependencias. Chromium comprueba 36 combinaciones de KPI, tarjetas financieras y desglose a 320/390/768/1024/1280/1568 px en claro/oscuro, sin desbordamientos en los componentes. Cambio a periodo de 90 días y regreso al mes actual, más vuelta desde Ocupación a Finanzas: importes visibles sin `details/summary`. Valores de KPI conservados respecto de la captura previa: $229,622, 55.5 %, $3,147 y 39.1 %. Sin errores de página ni operaciones guardadas. Capturas de escritorio claro, móvil oscuro, resumen e importes abiertas e inspeccionadas.
+
+Vista local: `http://localhost:5183/operation/reporting`; compilación `%TEMP%/aurastay-report-cards` y evidencia `%TEMP%/aurastay-report-cards-qa`. Notas técnicas, QA y relevo actualizados. Cambios locales en `develop`, sin commit, PR ni despliegue.
+
+## 134. Atención al huésped: tarjetas y modales · Codex · 16 de diciembre de 2026
+
+El usuario solicita continuar con Servicios / Atención al huésped. Los cuatro KPI adoptan la superficie pastel compartida, iconos contenidos, texto de 14 px y cifras completas, con distribución de cuatro/dos/una columna. Los mensajes pendientes conservan su señal de advertencia. El tablero de pedidos adopta la misma superficie en sus columnas y mejora la lectura de tarjetas e importes; mantiene las etiquetas de estado.
+
+Los modales de registro, PINs, entrega, detalle, anulación, PIN recién generado y ticket comparten cabecera pastel, cuerpo desplazable y acciones visibles. El registro se amplía hasta 1040 px, con estancia/canal y dos secciones de catálogo y detalle/cobro, apiladas en móvil. La entrega destaca el pedido y su total. La lista de PINs muestra vigencia y acciones bajo cada estancia en móvil. El ticket conserva su sección, tipografía y anchos térmicos; no se imprime para probar.
+
+Solo se modifica presentación. Los bloques `@code` de `GuestCare`, `CareOrderEditor` y `CareDeliveryConfirmation` son idénticos a HEAD. No cambia el componente compartido `HardwareDialog`, los servicios, permisos, emisión de PINs, cobros ni transiciones. Compilación final de Web correcta y 108/108 pruebas de Servicios sin SQL; avisos NU1902/NU1903 preexistentes de dependencias. El host temporal tiene un aviso NU1900 del origen de vulnerabilidades no disponible; compila correctamente.
+
+**Navegador:** 120 combinaciones correctas a 320/390/768/1024/1280/1568 px en claro/oscuro: 48 de KPI/registro/PINs/tablero reales y 72 de entrega/detalle/anulación/PIN emitido/ticket/tablero poblado en memoria. Sin desbordamientos en componentes; pie visible a 844 px. Selección/retirada de asistencia, autorización y método de entrega, motivos obligatorios y ancho térmico de 58 mm comprobados sin confirmar operaciones. Cero errores de página en las dos ejecuciones finales. Capturas de escritorio/móvil y ambos temas inspeccionadas; datos reales de KPI conservados.
+
+Vista local: `http://localhost:5183/services/guest-care`; compilación `%TEMP%/aurastay-guest-care-design`. Evidencia en `%TEMP%/aurastay-guest-care-design-qa`; host temporal `%TEMP%/aurastay-guest-care-preview`, fuera del producto y sin base de datos. Los estados financieros usan ejemplos en memoria porque no hay pedidos en la cuenta local. No se guardan pedidos, entregas, cobros, cancelaciones, anulaciones ni PINs. Notas técnicas y relevo actualizados. Cambios locales en `develop`, sin commit, PR ni despliegue.
+
+## 135. Catálogo de servicios: tarjetas, contenido y modal · Codex · 16 de diciembre de 2026
+
+El usuario pide mejorar las tarjetas, su contenido y el modal. Los tres indicadores y las cabeceras de categoría adoptan la superficie pastel compartida, iconos contenidos y lectura de 14 px, sin degradados. Las tarjetas de servicio muestran el nombre de 16 px, descripción completa con saltos de línea, precio de 26 px y área responsable con etiqueta e icono. Se conservan estado disponible/en pausa, borde discontinuo, switch, búsquedas, paginación y acciones de edición/eliminación.
+
+El modal de alta/edición se amplía hasta 1040 px con Información del servicio y Precio y atención. Ayudas para la descripción visible al huésped, precio cero y disponibilidad; los dos grupos se apilan en móvil y el pie queda visible con cuerpo desplazable. Se conservan todos los `@bind`, atributos de validación, `inert` y bloqueo durante guardado. Los bloques `@code` de `ServiceCatalog` y `ServiceCategoryCard` son idénticos a HEAD; no cambia ningún servicio, contrato, precio ni permiso.
+
+**Pruebas:** 108/108 casos existentes de Servicios sin SQL. Compilación de Web correcta; avisos NU1902/NU1903 preexistentes de dependencias. Chromium completa 72 combinaciones de indicadores, tres categorías, alta y edición a 320/390/768/1024/1280/1568 px en claro/oscuro, sin desbordamientos en componentes y pie dentro de 844 px. Borrador de alta con todos sus campos, cancelación, edición con datos originales, búsqueda vacía/limpieza y tamaño de página comprobados. Después de recargar se conservan nombres, precios e indicadores: 9 activos, 4 con cargo, 5 sin cargo. Cero errores de página en la ejecución final. Capturas de tarjetas y modales en escritorio/móvil y ambos temas inspeccionadas. Evidencia y límites en `design-qa.md`.
+
+Vista local: `http://localhost:5183/services/catalog`; compilación `%TEMP%/aurastay-catalog-design`, evidencia `%TEMP%/aurastay-catalog-design-qa`. No se guardan, activan/desactivan ni eliminan servicios para probar. Notas técnicas y relevo actualizados. Cambios locales en `develop`, sin commit, PR ni despliegue.
+
+## 136. Catálogo: compactar tarjetas por categoría · Codex · 16 de diciembre de 2026
+
+El usuario señala exceso de espacio en las tarjetas de la entrega 135. Se reducen márgenes y padding de cabecera, barra de búsqueda, rejilla y tarjetas. Se elimina la etiqueta repetida «Para el huésped»; el precio pasa a 24 px con su aclaración en línea y el área se presenta como «Atiende: área». Se conservan texto de 14 px, descripción completa, estados y controles. No se usan alturas fijas ni recortes. El bloque `@code` de categoría es idéntico a HEAD y los modales conservan la presentación anterior.
+
+**Validación:** compilación correcta, con NU1902 preexistente. Chromium completa 36 combinaciones de Spa/Asistencia/Mantenimiento a 320/390/768/1024/1280/1568 px en claro/oscuro, sin desbordamientos ni errores de página. Las siete tarjetas visibles miden 285 px de alto a 1568 px. Nombres, precios e indicadores coinciden con la captura previa; no se guardan operaciones. Capturas de escritorio claro y móvil oscuro inspeccionadas. No se repite la suite de negocio para este ajuste visual; la entrega anterior registra 108/108 pruebas.
+
+Vista `http://localhost:5183/services/catalog`; compilación `%TEMP%/aurastay-catalog-design`, evidencia `%TEMP%/aurastay-catalog-design-qa/compact-results.json` y `compact-*`. QA, notas técnicas y relevo actualizados. Cambios locales en `develop`, sin commit, PR ni despliegue.
+
+## 137. Estilo visual vigente del panel: referencia para frontend y backend · Codex · 16 de diciembre de 2026
+
+El usuario solicita corregir el foco verde grueso, igualar el color de las tarjetas a la vista Tarjetas de Unidades y registrar aquí el diseño que se está aplicando. Este apartado prevalece sobre los colores y focos de las iteraciones anteriores cuando difieran.
+
+- **Referencia de campos: Reservas / Nueva reserva.** Usar los estilos compartidos de `.form-control`, `.form-select` y `.form-check-input`. El input enfocado conserva su borde de 1 px y sombra suave del tema; no añadir otro `outline` verde a inputs, selects o textarea. El defecto era un contorno local sólido de 3 px con separación de 3 px superpuesto al foco normal. Se retira de los modales de Catálogo, Atención al huésped e iCal. Los botones conservan su foco visible por teclado.
+- **Referencia de tarjetas de contenido: Unidades / Tarjetas (`.uc-card`).** Fondo arena tenue `color-mix(in srgb, #bfa777 10%, var(--custom-white))`, que adapta el mismo tono a claro y oscuro. Se aplica a tarjetas de servicio y cabeceras de categoría del catálogo. Borde con `--tariff-card-border`, radios de .75–.85 rem y sin degradados o sombras decorativas. Los indicadores mantienen `--tariff-card-surface`, como los KPI de Unidades; el color de estado se expresa con etiqueta e icono.
+- **Lectura y densidad.** Texto y ayudas de 14 px, nombres de servicio de 16 px y precios de 24 px. Descripciones completas, márgenes breves y tarjetas compactas, sin alturas fijas para ocultar contenido. Iconos contenidos y con color moderado mediante `--tariff-card-icon`. Las cifras conservan su formato y precisión del contrato.
+- **Acciones y modales.** Botones nativos del panel, sin variar sus dimensiones por módulo. Modales de servicio hasta 1040 px cuando el formulario lo necesita, secciones claras, cuerpo desplazable y pie visible. Columnas apiladas en móvil; controles y mensajes legibles en claro/oscuro. Mantener validaciones, permisos, estados ocupados, confirmaciones y contratos existentes.
+
+El ajuste actual modifica únicamente CSS y documentación; conserva la densidad de la entrega 136. No cambia cálculos, servicios, datos, permisos ni callbacks. Las reglas de este apartado son la referencia concreta que debe seguir el relevo de backend al ampliar o conectar estas pantallas.
+
+**Validación:** compilación correcta con NU1902 preexistente. Chromium compara los estilos computados contra las referencias reales: 22 comprobaciones correctas, sin errores de página ni datos guardados. Nombre, precio, área y descripción del catálogo coinciden con el foco de Nueva reserva en 390/1568 px y claro/oscuro; también las notas de Atención al huésped y la URL de iCal en ambos temas. Outline de campos de 0 px, borde de 1 px y sombra compartida, sin contorno adicional. El fondo de las siete tarjetas visibles coincide exactamente con `.uc-card` de Unidades en ambos temas. Capturas de foco en escritorio claro/móvil oscuro y tarjetas arena inspeccionadas. No se repite la suite de negocio para este ajuste exclusivo de CSS.
+
+Vista `http://localhost:5183/services/catalog`; compilación `%TEMP%/aurastay-catalog-design`, evidencia `%TEMP%/aurastay-input-style-qa/before.json`, `results.json` y capturas `focus-*`/`cards-*`. Notas técnicas y relevo actualizados. Cambios locales en `develop`, sin commit, PR ni despliegue.
+
+**Aviso para Claude / backend · cierre de Codex:** actualicé [frontendhandoff.md](frontendhandoff.md#cierre-de-sesión-de-frontend--codex--16-de-diciembre-de-2026) con el cierre consolidado de las entregas 130–137: cambios terminados, validaciones, estado local y pendientes de contratos de correo. Leer ese cierre antes de retomar la integración. Para ampliar estas pantallas, conservar el criterio visual de este apartado 137: foco nativo de Reservas, tarjetas arena como Unidades y densidad compacta del catálogo. El trabajo sigue local en `develop`, sin commit, PR ni despliegue; preservar los cambios existentes. Este aviso solo actualiza documentación.
+
+## 138. Catálogo de servicios: color por categoría · Claude · 16 de diciembre de 2026
+
+Al usuario no le gustó la combinación de la entrega 137 en «Servicios por categoría»: todo en arena y los iconos en verde. Las tres categorías se veían iguales y el color no decía nada. Antes de tocar el código se hizo una maqueta con dos opciones ([Catálogo de servicios · color por categoría](https://claude.ai/artifact/RYC8WtQE2iqdc1onhsi8CM), solo la abre el usuario). Eligió la **A**.
+
+- **Cada color dice una sola cosa.** El tono de la categoría la identifica: lila en Spa, agua en Asistencia y durazno en Mantenimiento. Son los pastel aprobados del panel de inicio. Va en la cabecera, el icono, el contador, el botón «Agregar servicio» y el punto de «Atiende».
+- **Las tarjetas son blancas** para que se lea el contenido. El nombre y el estado van en la misma fila, y se quita el icono repetido de cada tarjeta.
+- **El verde solo dice «Disponible».** «En pausa» va en gris, con el borde punteado y el fondo apagado.
+- **Precio** en 22 px y en negro; «Sin cargo» va en gris para no competir.
+- **Tema oscuro:** tintas más claras con los mismos tonos.
+
+Para este componente, esto sustituye el arena del apartado 137; lo demás del 137 sigue vigente (el foco de los campos y la densidad). Cambian el CSS aislado y el marcado de presentación de `ServiceCategoryCard`; el bloque `@code` queda igual. El detalle está en `docs/technical/modules/service-catalog.md`.
+
+**Comprobación:** compila sin errores (`-t:Compile`, porque la instancia de Visual Studio tiene el `.exe` tomado). La copia de revisión en `http://localhost:5183` sirve el CSS nuevo, también el del tema oscuro. **No se vio en el navegador**, porque la extensión de Chrome no estaba conectada. Tampoco se corrieron las pruebas de Servicios, porque necesitan detener la app. Cambios locales en `develop`, sin commit.
+
+## 139. Tarjetas iniciales: el tono que ya traían ahora se ve · Claude · 16 de diciembre de 2026
+
+El usuario pidió revisar el estilo de las tarjetas iniciales de Reservas, Tarifas, Insumos, Pagos, Sincronización iCal y KPI y Reportes. El problema era el mismo que en el catálogo (138): cada tarjeta ya trae su tono con significado en `data-tone` (`bg-success`, `bg-warning`, `bg-danger`, `bg-info`, `bg-light`…), pero el CSS lo ignoraba. Todas se pintaban con el mismo fondo teal, y solo cambiaba un poco el icono.
+
+- **Solo estilo, en un solo sitio.** El bloque `.page .tariff-kpi[data-tone]` de `wwwroot/assets/css/aurastay.css` convierte el tono en `--kpi-tone` y `--kpi-ink`, con la paleta pastel aprobada del panel de inicio. Redefine en cada tarjeta las variables que el CSS aislado de cada pantalla ya usaba (`--tariff-card-surface`, `--tariff-card-border`, `--tariff-card-icon`, `--kpi-color`, `--pe-accent`), así que no se tocó ningún `.razor` ni `.razor.css`.
+- **Qué cambia:** el fondo, el borde y la línea del pie toman el pastel de su tono. El icono y la etiqueta de arriba («Recepción», «Cobranza»…) toman su tinta. La cifra sigue en el color del texto. `bg-light` es gris neutro y `bg-secondary`, lila. En oscuro, las tintas son más claras.
+- **Alcance:** lo hereda toda tarjeta con `tariff-kpi` y `data-tone`. Además de las pedidas, también Unidades, Motor de precios, Cupones, Extras, Bloqueos y Cajas de hoy. Atención al huésped manda el tono sin el prefijo `bg-` y queda en teal, como estaba; el Catálogo no usa `data-tone`.
+
+**Comprobación:** no se vio en el navegador. Es CSS estático: Visual Studio lo sirve al recargar, sin compilar. Cambios locales en `develop`, sin commit.
+
+## 140. Tarjetas de indicadores: un solo componente para todo el panel · Claude · 16 de diciembre de 2026
+
+El usuario pidió una propuesta de diseño general para las tarjetas iniciales: que fueran armoniosas, dieran buena impresión y se leyeran bien. Antes de escribir código se hizo una maqueta ([Tarjetas KPI](https://claude.ai/artifact/M6Mu9Qh942ts4e8yqGYyyF), solo la abre el usuario) y se revisó hasta la v3. Lo que pidió en cada vuelta:
+
+- más aire entre las piezas;
+- información útil donde sobraba espacio en blanco;
+- tarjetas separadas, nunca pegadas.
+
+Aprobó la v3.
+
+- **Un componente:** `Common/Ui/Kpis/` (`KpiGrid`, `KpiCard`, `KpiModels`). Lo usan las quince filas del panel:
+  - Reservas, Reglas de tarifa, Motor de precios, Unidades, Cupones, Extras y Bloqueos;
+  - Insumos, Pagos y Cajas de hoy;
+  - iCal y KPI y Reportes;
+  - Atención al huésped y Catálogo.
+- **Lo viejo, fuera:**
+  - las `.razor.css` de cada fila de indicadores;
+  - las reglas `*-kpi` dentro de Insumos, Atención al huésped, Catálogo y Cajas;
+  - el bloque de la entrega 139 en `aurastay.css` y las reglas globales `.service-catalog-kpi`.
+  - La 139 queda sustituida.
+- **La regla de color:** cada color dice una sola cosa.
+  - La tarjeta es blanca, y el tono va en la ficha del icono y en las barras.
+  - Solo se tiñe cuando hay algo que resolver (`Attention`).
+  - Un cero o un «sin datos» se pinta en gris.
+- **Detalle con datos que ya existían, sin backend nuevo:**
+  - **Pagos:** cobrado y devuelto, el reparto entre en línea y recepción, y los fallidos y pendientes.
+  - **Reportes:** la variación contra el periodo anterior, la ocupación con la meta del 75 %, el RevPAR, y la venta por la web frente a otros canales.
+  - **iCal:** la cobertura de unidades, el reparto OK/error y los calendarios por plataforma (la fila recibe ahora `Feeds`).
+  - **Insumos:** el gasto en efectivo frente a banco, y el stock bajo frente al agotado.
+  - **Atención al huésped:** las unidades con mensajes sin leer, los pedidos recibidos frente a los que están en proceso, y el ticket promedio.
+  - **Catálogo:** el precio promedio y el rango, y las cortesías por categoría.
+  - **Cajas:** quién tiene la caja abierta, y los faltantes frente a los sobrantes.
+  - **Reglas de tarifa, Unidades y Motor de precios:** barras de cobertura y reparto.
+- **Se conservan** los textos que comprueba `PaymentKpiRenderingTests`.
+- **Reservas sigue con sus cuatro cifras.** El detalle que le falta necesita backend: el desglose de reservas, el saldo por semana y las noches bloqueadas por iCal en los próximos 30 días.
+
+**Comprobación:**
+
+- Compila sin errores con `-t:Compile`.
+- Los greps de comentarios, de identificadores en castellano y de `async void` salen limpios.
+- **Pasa la suite completa: 2054 pruebas.** Se compiló en una carpeta aparte (`--artifacts-path`) para no chocar con la app levantada en Visual Studio. Sirve para no detenerla.
+- Hay una prueba nueva, `KpiCardRenderingTests`, para la separación de signos, la atención, el modo neutral y el recorte de la barra. Pasa.
+- **No se vio en el navegador.**
+- Cambios locales en `develop`, sin commit.
+
+## 141. Backend del detalle de las tarjetas: Reservas e iCal · Claude · 16 de diciembre de 2026
+
+Con el diseño (140) terminado, el usuario pidió seguir con el backend. Faltaba el dato para dos tarjetas que en la maqueta v3 tenían detalle.
+
+- **Reservas, `BookingKpis.From`.** Es el único cálculo de la tira, y lo comparten el servicio y el doble de pruebas. Agrega:
+  - las llegadas de hoy que ya entraron, frente a las que faltan;
+  - el reparto de las activas en por llegar, en casa y por confirmar;
+  - las pendientes sin anticipo, frente a las que tienen pago parcial;
+  - el saldo de los huéspedes en casa, el de los que llegan en 7 días y el de más adelante.
+- **Reservas, la base.** `CalculateKpisAsync` cuenta las llegadas de hoy por estado con un solo `GroupBy`, en vez del `CountAsync` de antes. Lo demás sale de la lista que la pantalla ya cargó.
+- **iCal, `IcalSyncService.KpisAsync`.** Agrega las noches que las OTAs bloquean en los próximos 30 días y las unidades afectadas. Los bloqueos se recortan a la ventana con el fin exclusivo de toda la base (`IcalKpis.NightsWithin`).
+- **Contratos.** Los campos nuevos son propiedades `init`. Los constructores posicionales no cambian, así que ningún uso existente se rompe.
+- **Lo que no se hizo y por qué:**
+  - la serie diaria de Pagos, para una minigráfica: la v3 no la usa;
+  - «el más pedido» del catálogo: el catálogo no guarda pedidos, y se mostró el precio promedio;
+  - una meta del tiempo de respuesta: no existe ninguna acordada, y no se inventa.
+- **Pruebas nuevas:**
+  - `BookingKpisTests`, que comprueba que el desglose cuadra con la cifra grande;
+  - `IcalKpisTests`, con la ventana de 30 días;
+  - una prueba de SQL en cada módulo, que mide contra la base compartida comparando, sin esperar cifras fijas.
+- **Documentación:** `docs/technical/modules/bookings.md` e `ical-sync.md`.
+
+**Comprobación:**
+
+- Pasa la suite completa: 2072 pruebas, en una carpeta aparte para no detener la app de Visual Studio.
+- Compila sin errores con `-t:Compile`.
+- Los greps de comentarios y de identificadores en castellano salen limpios.
+- **No se vio en el navegador.**
+- Cambios locales en `develop`, sin commit.
+
+## 142. Tarjetas v3 en Eventos, Restaurante, Equipaje y Configuración · Claude · 16 de diciembre de 2026
+
+El usuario revisó las tarjetas de la 140 y pidió seguir con Eventos, Restaurante, Equipaje y la sección Configuración.
+
+- **Con `KpiGrid` y `KpiCard` ahora están:**
+  - Agenda del resort y Solicitudes de eventos;
+  - Restaurantes y menús, y Reservas de mesa;
+  - Guardaequipaje y Objetos perdidos;
+  - Notificaciones, Dispositivos y Usuarios y roles.
+- **Fuera de alcance:** Servicio, Propinas, Apariencia y Módulos contratados no tienen fila de indicadores.
+- **Detalle con datos que la pantalla ya tenía, sin backend:**
+  - **Agenda:** la próxima actividad del día, el día más cargado de la semana, la barra de publicadas y el reparto entre cupo y acceso libre. Recibe `Activities` y `Today`.
+  - **Solicitudes:** lo que lleva esperando la más antigua (en rojo si pasa de 24 h), en revisión con o sin responsable, el próximo evento con sus invitados y la próxima boda. Recibe `Inquiries` y `Today`.
+  - **Menús:** platillos disponibles frente a agotados.
+  - **Mesas:** confirmadas frente a las que faltan por confirmar.
+  - **Guardaequipaje:** la barra de tags en uso, y las piezas frágiles frente a los folios con más de 24 h.
+  - **Objetos perdidos:** por vencer frente a vencidos, y la barra de recuperación.
+  - **Notificaciones:** reglas y webhooks con barra, y entregas frente a fallos.
+  - **Dispositivos:** periféricos en línea, y tags en uso frente a disponibles.
+  - **Usuarios:** activos con barra, roles protegidos frente a personalizados, y quién entró hoy.
+- **Revisado en el navegador.** La copia aparte en `localhost:5183` corrió con el usuario de gerencia de prueba. Salieron tres arreglos:
+  - **Iconos:** tres iconos no existen en la fuente que se carga. Se cambiaron por `ti-users`, `ti-chef-hat` y `ti-file-text`.
+  - **«Agotados»** se veía verde. La tarjeta pasa a ámbar cuando hay platillos agotados.
+  - **Entregas** decía «100% de éxito» sin ningún envío. Ahora dice que no hubo envíos.
+- **Queda pendiente.** `ti-users-group`, `ti-tools-kitchen-3`, `ti-file-type-pdf` y `ti-calendar-week` siguen rotos en otros 11 archivos (modales de Menús y Mesas, Motor de precios, panel). Ya estaba así antes de este cambio. Queda apuntado en `docs/technical/common/ui.md`.
+
+**Comprobación:**
+
+- Compila sin errores.
+- Los greps salen limpios.
+- Pasa la suite completa: 2072 pruebas.
+- Cambios locales en `develop`, sin commit.
+
+## 143. Iconos vacíos y propuesta para Servicio del restaurante · Claude · 16 de diciembre de 2026
+
+**Pedido:** «atiende esos iconos pendientes y hazme una propuesta de diseño de la página de servicio restaurante, no me gusta cómo está diseñada actualmente».
+
+- **Iconos.** Se buscó en `.razor` y `.cs` toda clase `ti-` que no exista en `assets/css/icons.css`. Salieron ocho, que ahora usan un icono que sí existe. La tabla de cambios está en `docs/technical/common/ui.md`, sección de iconos.
+  - Panel (Comensales, Semana de sala), Motor de precios, los modales de Menús y de Mesas, la carta pública y Propiedades.
+  - `StayUnit.AmenityIcons`: «Vista al mar» pasa a `ti-eye` y «Escritorio» a `ti-table`. `StayUnitTests` espera el icono nuevo.
+  - «ti-idioma» y «ti-propiedad» eran falsos positivos: texto de `Login.razor`, no clases.
+- **Propuesta de Servicio.** Es solo una maqueta: no se ha tocado el código hasta que el usuario elija. Está en claude.ai, «Servicio del restaurante · propuesta», con dos opciones y los datos del sembrado de pruebas:
+  - **A · Comanda al centro.** Tres columnas: mesas del turno, comanda y carta.
+    - Arriba, una franja con el pulso del turno: mesas sentadas, por mandar, en cocina y alertas de alergia.
+    - Cada mesa de la lista dice lo que tiene pendiente.
+    - La comanda agrupa los platillos por estado (por mandar, en cocina, servido) y las sillas van en pestañas.
+    - La carta dice para qué silla se pide y avisa de su alergia.
+  - **B · Mesas arriba, sillas en columnas.** Las mesas del turno son fichas en una fila, y cada silla tiene su propia columna con sus alergias y platillos. La carta va en fichas de dos columnas, con la opción de ocultar lo que choca.
+  - Ambas usan lo que ya existe: estados de línea, alergias por silla y de mesa, choques, mandar a cocina, servir lo de cocina e ir a la cuenta. Lo único que haría falta calcular aparte es el pulso del turno de la opción A, que sale de las mesas ya cargadas.
+
+**Comprobación:**
+
+- Compila sin errores.
+- Pasa la suite completa: 2072 pruebas.
+- Cambios locales en `develop`, sin commit.
+
+### 143.1 Recomendación: la opción A, con dos piezas de la B
+
+El usuario pidió una recomendación. Claude recomienda **A · Comanda al centro**:
+
+- **La lista de mesas no se esconde.** En pleno turno el mesero salta de mesa en mesa. En A la lista está siempre a la izquierda, con lo pendiente de cada una. En B las fichas de arriba caben bien hasta seis mesas; con un turno de quince o veinte se vuelven una segunda fila o un carrusel.
+- **Agrupar por estado sigue el trabajo real.** «Por mandar», «En cocina» y «Servido» responden a qué mando y qué sirvo. Es justo lo que hacen los dos botones del pie, «Mandar a cocina» y «Servir lo de cocina».
+- **Los grupos grandes caben.** Una columna por silla (B) funciona con dos o cuatro personas. Con una mesa de doce, o con las 40 sillas que ya se probaron (sección «Servicio · propuesta 2» de `design-qa.md`), no cabe. Las pestañas de A sí aguantan.
+- **El pulso del turno** sale de las mesas ya cargadas, sin consulta nueva. Es lo primero que mira el encargado.
+
+**De la B se toman dos piezas:**
+
+- la casilla «Ocultar lo que choca con sus alergias» en la carta;
+- el botón «+ Alergia» directo en cada silla, en lugar de esconderlo en un `details`.
+
+**Falta:** que el usuario lo apruebe. La URL de la maqueta está en `frontendhandoff.md`, en la entrega de Claude del 16 de diciembre.

@@ -1,11 +1,3 @@
-.sp-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
-.sp-kpi { display: flex; flex-direction: column; min-width: 0; padding: 1.1rem 1.2rem 0; border: 1px solid var(--tariff-card-border); border-radius: .8rem; background: var(--tariff-card-surface); }
-.sp-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .85rem; }
-.sp-kpi-context { font-size: 14px; color: var(--text-muted); }
-.sp-kpi-icon { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .6rem; background: var(--tariff-card-icon); font-size: 1.1rem; flex-shrink: 0; }
-.sp-kpi h2 { font-size: 14px; font-weight: 500; color: var(--text-muted); margin: 0 0 .35rem; }
-.sp-kpi-value { display: block; font-size: 1.85rem; line-height: 1.3; font-weight: 600; letter-spacing: -.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; margin-bottom: 1rem; }
-.sp-kpi-caption { margin: 0; padding: .85rem 0; border-top: 1px solid var(--tariff-card-border); font-size: 14px; line-height: 1.6; color: var(--text-muted); }
 .supply-page ::deep .supply-purchase-summary { border-color: var(--tariff-card-border); background: var(--tariff-card-surface); border-radius: .8rem; }
 .supply-page ::deep .supply-purchase-summary .row > div { border-color: var(--tariff-card-border); }
 .supply-page ::deep .supply-purchase-summary strong { font-size: 24px !important; font-variant-numeric: tabular-nums; }
@@ -14,8 +6,6 @@
 .supply-page ::deep .supply-spend-track > div { background: color-mix(in srgb, var(--primary-color) 60%, var(--default-border)) !important; }
 .supply-page ::deep .supply-catalog .badge[class*="bg-"] { font-weight: 500; }
 .supply-page ::deep .supply-catalog td:nth-child(2) .badge { background: var(--tariff-card-icon); color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); }
-@media (max-width: 1199.98px) { .sp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 575.98px) { .sp-kpis { grid-template-columns: minmax(0, 1fr); } }
 @media screen {
     .supply-page ::deep .hardware-modal .modal-dialog { width: calc(100% - 3rem); max-width: 1040px; margin: 1.75rem auto; height: calc(100% - 3.5rem); min-height: 0; }
     .supply-page ::deep .hardware-modal:has(#supply-count-form) .modal-dialog,

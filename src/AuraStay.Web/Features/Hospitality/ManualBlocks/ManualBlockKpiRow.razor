@@ -1,14 +1,26 @@
-<section class="mb-kpis" aria-label="Resumen de bloqueos manuales">
-    @foreach (var card in _cards)
-    {
-        <article class="mb-kpi tariff-kpi" data-tone="@card.AvatarClass" @key="card.Title">
-            <div class="mb-kpi-top"><span class="mb-kpi-context">@(card.Icon switch { "ti ti-bed-off" => "Disponibilidad", "ti ti-calendar-event" => "Planificación", "ti ti-moon-off" => "Inventario", _ => "Operación" })</span><span class="mb-kpi-icon tariff-icon" aria-hidden="true"><i class="@card.Icon"></i></span></div>
-            <h2>@card.Title</h2>
-            <strong class="mb-kpi-value">@card.Value</strong>
-            <p class="mb-kpi-caption">@card.Caption</p>
-        </article>
-    }
-</section>
+@using AuraStay.Web.Common.Ui.Kpis
+
+<KpiGrid Label="Resumen de bloqueos manuales">
+    <KpiCard Label="Unidades bloqueadas" Icon="ti ti-bed-off"
+             Tone="@(Kpis.BlockedUnitsToday == 0 ? KpiTone.Neutral : KpiTone.Warning)"
+             Value="@Kpis.BlockedUnitsToday.ToString("N0")" Period="Hoy"
+             Caption="@(Kpis.BlockedUnitsToday == 1 ? "1 unidad fuera de venta" : "Fuera de venta esta noche")" />
+
+    <KpiCard Label="Bloqueos programados" Icon="ti ti-calendar-event"
+             Tone="@(Kpis.ScheduledNext30 == 0 ? KpiTone.Neutral : KpiTone.Info)"
+             Value="@Kpis.ScheduledNext30.ToString("N0")" Period="30 días"
+             Caption="Empiezan en los próximos 30 días" />
+
+    <KpiCard Label="Noches fuera de venta" Icon="ti ti-moon-off"
+             Tone="@(Kpis.NightsOffSaleThisMonth == 0 ? KpiTone.Neutral : KpiTone.Primary)"
+             Value="@Kpis.NightsOffSaleThisMonth.ToString("N0")" Period="@MonthLabel"
+             Caption="Inventario perdido en el mes" />
+
+    <KpiCard Label="En mantenimiento" Icon="ti ti-tool"
+             Tone="@(Kpis.UnderMaintenanceToday == 0 ? KpiTone.Neutral : KpiTone.Purple)"
+             Value="@Kpis.UnderMaintenanceToday.ToString("N0")" Period="Hoy"
+             Caption="Bloqueos activos por obra o reparación" />
+</KpiGrid>
 
 @code {
     [Parameter, EditorRequired]
@@ -17,39 +29,4 @@
     /// <summary>Mes en curso, para que la cifra de noches diga de cuándo habla.</summary>
     [Parameter]
     public string MonthLabel { get; set; } = "";
-
-    private sealed record KpiCard(
-        string Title, string Value, string Caption, string Icon, string AvatarClass);
-
-    private IReadOnlyList<KpiCard> _cards = [];
-
-    protected override void OnParametersSet()
-    {
-        _cards =
-        [
-            new("Unidades bloqueadas hoy",
-                Kpis.BlockedUnitsToday.ToString(),
-                Kpis.BlockedUnitsToday == 1 ? "1 unidad fuera de venta" : "Fuera de venta esta noche",
-                "ti ti-bed-off",
-                "bg-warning"),
-
-            new("Bloqueos programados",
-                Kpis.ScheduledNext30.ToString(),
-                "Empiezan en los próximos 30 días",
-                "ti ti-calendar-event",
-                "bg-info"),
-
-            new("Noches fuera de venta",
-                Kpis.NightsOffSaleThisMonth.ToString(),
-                $"Inventario perdido · {MonthLabel}",
-                "ti ti-moon-off",
-                "bg-primary"),
-
-            new("En mantenimiento",
-                Kpis.UnderMaintenanceToday.ToString(),
-                "Bloqueos activos por obra o reparación",
-                "ti ti-tool",
-                "bg-secondary")
-        ];
-    }
 }

@@ -56,4 +56,61 @@ public sealed record BookingKpis(
     decimal OutstandingBalance)
 {
     public static readonly BookingKpis Empty = new(0, 0, 0, 0m);
+
+    /// <summary>Llegadas de hoy que ya hicieron check-in.</summary>
+    public int ArrivedToday { get; init; }
+
+    /// <summary>Reservas activas del rango que aún esperan confirmación.</summary>
+    public int AwaitingConfirmation { get; init; }
+
+    /// <summary>Reservas activas del rango con el huésped en casa.</summary>
+    public int InHouse { get; init; }
+
+    /// <summary>Con saldo abierto y sin ningún pago todavía.</summary>
+    public int WithoutDeposit { get; init; }
+
+    /// <summary>Saldo de las estancias en curso: se cobra antes de la salida.</summary>
+    public decimal BalanceInHouse { get; init; }
+
+    /// <summary>Saldo de las que llegan en los próximos siete días.</summary>
+    public decimal BalanceArrivingThisWeek { get; init; }
+
+    /// <summary>Llegadas de hoy que faltan por entrar.</summary>
+    public int ExpectedToday => Math.Max(0, CheckInsToday - ArrivedToday);
+
+    /// <summary>Confirmadas que todavía no llegan.</summary>
+    public int ConfirmedAhead => Math.Max(0, Confirmed - AwaitingConfirmation - InHouse);
+
+    /// <summary>Con saldo abierto y algún pago ya hecho.</summary>
+    public int PartiallyPaid => Math.Max(0, PendingPayment - WithoutDeposit);
+
+    /// <summary>El saldo de las llegadas más allá de la semana.</summary>
+    public decimal BalanceLater => OutstandingBalance - BalanceInHouse - BalanceArrivingThisWeek;
+
+    /// <summary>
+    /// La tira a partir de las reservas que el filtro deja ver y de las llegadas de
+    /// hoy, que no dependen del filtro.
+    /// </summary>
+    public static BookingKpis From(IReadOnlyList<Booking> scope, DateOnly today, int checkInsToday, int arrivedToday)
+    {
+        var active = scope.Where(b => b.IsActive).ToList();
+        var owing = active.Where(b => !b.IsFullyPaid).ToList();
+        var weekEnd = today.AddDays(7);
+
+        return new BookingKpis(
+            CheckInsToday: checkInsToday,
+            Confirmed: active.Count,
+            PendingPayment: owing.Count,
+            OutstandingBalance: active.Sum(b => b.Balance))
+        {
+            ArrivedToday = Math.Min(arrivedToday, checkInsToday),
+            AwaitingConfirmation = active.Count(b => b.Status == BookingStatus.Pending),
+            InHouse = active.Count(b => b.Status == BookingStatus.CheckedIn),
+            WithoutDeposit = owing.Count(b => b.Paid <= 0m),
+            BalanceInHouse = active.Where(b => b.Status == BookingStatus.CheckedIn).Sum(b => b.Balance),
+            BalanceArrivingThisWeek = active
+                .Where(b => b.Status != BookingStatus.CheckedIn && b.CheckIn <= weekEnd)
+                .Sum(b => b.Balance)
+        };
+    }
 }

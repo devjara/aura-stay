@@ -158,6 +158,8 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
 
     private async Task LoadBoxDayAsync(DateOnly day)
     {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (day < new DateOnly(today.Year, today.Month, 1) || day > today) day = today;
         try { _boxDay = await CashStore.DayAsync(day); _cashRules ??= await CashStore.GetRulesAsync(); }
         catch (InvalidOperationException ex) { _banner = new(ex.Message, "warning", "ri-alert-line"); }
     }

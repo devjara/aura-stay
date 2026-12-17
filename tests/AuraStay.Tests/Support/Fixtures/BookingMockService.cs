@@ -104,11 +104,11 @@ public sealed class BookingMockService : IBookingStore
     /// KPIs sobre el conjunto ya filtrado, salvo "Check-ins hoy", que siempre
     /// mira el día de hoy: recepción necesita ese número aunque esté filtrando otro rango.
     /// </summary>
-    public BookingKpis CalculateKpis(IReadOnlyList<Booking> scope) => new(
-        CheckInsToday: _bookings.Count(b => b.CheckIn == Today && b.Status is BookingStatus.Confirmed or BookingStatus.CheckedIn),
-        Confirmed: scope.Count(b => b.IsActive),
-        PendingPayment: scope.Count(b => b.IsActive && !b.IsFullyPaid),
-        OutstandingBalance: scope.Where(b => b.IsActive).Sum(b => b.Balance));
+    public BookingKpis CalculateKpis(IReadOnlyList<Booking> scope) => BookingKpis.From(
+        scope,
+        Today,
+        checkInsToday: _bookings.Count(b => b.CheckIn == Today && b.Status is BookingStatus.Confirmed or BookingStatus.CheckedIn),
+        arrivedToday: _bookings.Count(b => b.CheckIn == Today && b.Status == BookingStatus.CheckedIn));
 
     public Booking? FindById(Guid id) => _bookings.FirstOrDefault(b => b.Id == id);
 

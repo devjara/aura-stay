@@ -1,14 +1,24 @@
-<section class="pe-kpis" aria-label="Resumen del motor de precios">
-    @foreach (var card in _cards)
-    {
-        <article class="pe-kpi tariff-kpi" data-tone="@card.AvatarClass" @key="card.Title">
-            <div class="pe-kpi-top"><span class="pe-kpi-context">@(card.Icon switch { "ti ti-receipt-tax" => "Sobre el total", "ti ti-cash" => "Al reservar", "ti ti-coin" => "Tu cotización", _ => "Reglas de tarifa" })</span><span class="pe-kpi-icon tariff-icon" aria-hidden="true"><i class="@card.Icon"></i></span></div>
-            <h2>@card.Title</h2>
-            <strong class="pe-kpi-value @(card.AvatarClass == "bg-warning" ? "pe-kpi-policy" : "")">@card.Value</strong>
-            <p class="pe-kpi-caption">@card.Caption</p>
-        </article>
-    }
-</section>
+@using AuraStay.Web.Common.Ui.Kpis
+
+<KpiGrid Label="Resumen del motor de precios">
+    <KpiCard Label="Impuestos aplicados" Icon="ti ti-receipt-tax" Tone="KpiTone.Primary"
+             Value="@($"{Settings.TaxPercent.ToString("0.#", Money.Culture)}%")" Period="Sobre el total"
+             Caption="IVA sobre hospedaje y extras, ya con el descuento restado" />
+
+    <KpiCard Label="Anticipo al reservar" Icon="ti ti-cash" Tone="KpiTone.Success"
+             Value="@($"{Settings.DepositPercent.ToString("0.#", Money.Culture)}%")" Period="Al reservar"
+             Segments="@PaymentSplit" />
+
+    <KpiCard Label="Moneda base" Icon="ti ti-coin" Tone="KpiTone.Info"
+             Value="@Settings.Currency" Period="Tu cotización"
+             Caption="Todas las reglas y extras se cotizan en esta moneda" />
+
+    <KpiCard Label="Criterio de traslape" Icon="ti ti-stack-2" Tone="KpiTone.Warning" Compact="true"
+             Value="Mayor prioridad" Period="Reglas de tarifa"
+             Caption="@(RulesInPlay > 0
+                 ? $"{RulesInPlay} {(RulesInPlay == 1 ? "regla compite" : "reglas compiten")} por esta unidad"
+                 : "A igual prioridad gana la regla más reciente")" />
+</KpiGrid>
 
 @code {
     [Parameter, EditorRequired]
@@ -18,38 +28,9 @@
     [Parameter]
     public int RulesInPlay { get; set; }
 
-    private sealed record KpiCard(
-        string Title, string Value, string Caption, string Icon, string AvatarClass);
-
-    private IReadOnlyList<KpiCard> _cards = [];
-
-    protected override void OnParametersSet() =>
-        _cards =
-        [
-            new("Impuestos aplicados",
-                $"{Settings.TaxPercent.ToString("0.#", Money.Culture)}%",
-                "IVA sobre hospedaje y extras, ya con el descuento restado",
-                "ti ti-receipt-tax",
-                "bg-primary"),
-
-            new("Anticipo al reservar",
-                $"{Settings.DepositPercent.ToString("0.#", Money.Culture)}%",
-                $"El {Settings.BalancePercent.ToString("0.#", Money.Culture)}% restante se cobra en el check-in",
-                "ti ti-cash",
-                "bg-success"),
-
-            new("Moneda base",
-                Settings.Currency,
-                "Todas las reglas y extras se cotizan en esta moneda",
-                "ti ti-coin",
-                "bg-info"),
-
-            new("Criterio de traslape",
-                "Mayor prioridad",
-                RulesInPlay > 0
-                    ? $"{RulesInPlay} {(RulesInPlay == 1 ? "regla compite" : "reglas compiten")} por esta unidad"
-                    : "A igual prioridad gana la regla más reciente",
-                "ti ti-stack-2",
-                "bg-warning")
-        ];
+    private IReadOnlyList<KpiSegment> PaymentSplit =>
+    [
+        new("Al reservar", $"{Settings.DepositPercent.ToString("0.#", Money.Culture)}%", (double)Settings.DepositPercent, KpiTone.Success),
+        new("En el check-in", $"{Settings.BalancePercent.ToString("0.#", Money.Culture)}%", (double)Settings.BalancePercent, KpiTone.Info)
+    ];
 }

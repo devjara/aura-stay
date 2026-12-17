@@ -46,18 +46,37 @@ Modal hasta 1280 px, con secciones independientes de estancia, huésped, acompa�
 
 Compilación con 0 errores y 0 advertencias; **45/45 pruebas** de cotización, cupones, pagos y horarios. Chromium verifica selección inicial vacía, primera unidad, rango incompleto/completo, tres noches con regla aplicable, cambio de unidad, extras, cupón inválido y recuperación, anticipo y apertura con preset. Doce combinaciones de claro/oscuro a 320/390/768/1024/1280/1568 px sin desbordamientos ni errores de página. Capturas de escritorio, móvil y final del formulario inspeccionadas. No se guardaron reservas.
 
-### `BookingKpiRow.razor` y CSS aislado · 15 de diciembre de 2026
+### `BookingKpiRow.razor` y `BookingKpis.From` · 16 de diciembre de 2026
 
-Las cuatro tarjetas adoptan la base pastel sólida, borde y superficie de icono
-compartidos con los módulos de tarifas mediante `--tariff-card-*`. Solo la tinta
-del icono recibe color contenido: marca para recepción, verde para confirmadas,
-cálido para seguimiento y azul para cobranza. El saldo no se presenta como error.
-Títulos y descripciones de 14 px, cifras destacadas y descripción separada por
-una línea. La rejilla pasa de cuatro a dos columnas y a una en móvil.
+Las cuatro tarjetas usan `KpiGrid` y `KpiCard` (`docs/technical/common/ui.md`).
+Ya no tienen CSS propio. Cada una lleva el desglose de la maqueta v3:
 
-Se conservan los cuatro valores de `BookingKpis`, la distinción de check-ins de
-hoy frente al periodo seleccionado y los captions que contienen `RangeLabel`.
-No cambian consultas, estados, cálculos, moneda ni reservas.
+- **Check-ins hoy:** una barra con los que ya llegaron, y en el texto cuántos
+  faltan.
+- **Confirmadas:** una barra repartida en «por llegar», «en casa» y «por
+  confirmar». La cifra grande sigue contando todas las activas, también las
+  pendientes de confirmar, como antes. El reparto deja ver esa mezcla.
+- **Pendientes de pago:** «sin anticipo» frente a «con pago parcial». La tarjeta
+  pide atención solo si hay alguna sin anticipo.
+- **Saldo por cobrar:** lo que deben los huéspedes en casa, lo que deben los que
+  llegan en 7 días y lo de más adelante. Las tres filas suman la cifra grande.
+
+**`BookingKpis.From(scope, today, checkInsToday, arrivedToday)`** es el único
+cálculo de la tira. Lo comparten `BookingService` y el doble de pruebas
+`BookingMockService`, así que no se pueden desalinear.
+
+- Los campos nuevos son propiedades `init`. El constructor posicional de cuatro
+  cifras sigue igual, y no rompe a quien ya lo usaba.
+- Los derivados (`ExpectedToday`, `ConfirmedAhead`, `PartiallyPaid`) se recortan
+  a cero, y `ArrivedToday` nunca pasa de `CheckInsToday`. Así un dato raro no
+  pinta una cifra negativa.
+- `BalanceLater` es lo que resta del total. Por eso las tres filas siempre
+  cuadran.
+
+**`BookingService.CalculateKpisAsync`** cuenta las llegadas de hoy por estado
+(confirmada o en casa) en una sola consulta con `GroupBy`. Antes era un
+`CountAsync` y no distinguía entre llegados y pendientes. Lo demás se calcula
+sobre la lista que la pantalla ya cargó, sin ir a la base.
 
 ### Fechas permitidas para nuevas reservas
 
@@ -337,13 +356,8 @@ contexto del circuito a mano para emitir y redibujar.
 
 ### [`Features/Hospitality/Bookings/BookingKpiRow.razor`](../../../src/AuraStay.Web/Features/Hospitality/Bookings/BookingKpiRow.razor)
 
-En `<div class="row g-3 mb-3">`:
-
-Tira de 4 mini-KPIs. Puramente presentacional: recibe el record ya calculado.
-
-En `protected override void OnParametersSet()`:
-
-Se recalcula solo cuando cambian los parámetros, no en cada render.
+Tira de 4 indicadores con `KpiCard`. Es solo presentación: recibe el record ya
+calculado, y el desglose sale de sus propiedades derivadas.
 
 ### [`Features/Hospitality/Bookings/BookingSourceBadge.razor`](../../../src/AuraStay.Web/Features/Hospitality/Bookings/BookingSourceBadge.razor)
 
@@ -1554,6 +1568,17 @@ En `var verb = parts.Count > 1 || changes == QuoteChange.NightRates ? "cambiaron
 **Parámetro `LongStay`:** El descuento por estancia larga.
 
 ## Pruebas
+
+### Desglose de la tira · 16 de diciembre de 2026
+
+- **`BookingKpisTests`** comprueba que el desglose cuadra con las cifras grandes:
+  - el reparto por estado suma las activas, y las canceladas quedan fuera;
+  - las tres filas del saldo suman el total;
+  - «sin anticipo» más «con pago parcial» da las pendientes;
+  - las llegadas nunca salen negativas.
+- **`BookingCreateSqlTests.Todays_arrivals_are_split_by_status_in_sql`** ejecuta
+  la consulta agrupada contra SQL Server y la compara con el conteo directo. No
+  espera cifras fijas, porque la base es compartida.
 
 ### [`tests/Bookings/ActiveBookingsExportTests.cs`](../../../tests/AuraStay.Tests/Bookings/ActiveBookingsExportTests.cs)
 

@@ -119,18 +119,19 @@ public sealed class BookingService : IBookingStore
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var today = Today;
 
-        var checkInsToday = await db.Bookings
+        var arrivals = await db.Bookings
             .AsNoTracking()
-            .CountAsync(
-                b => b.CheckIn == today
-                     && (b.Status == D.BookingStatus.Confirmed || b.Status == D.BookingStatus.CheckedIn),
-                ct);
+            .Where(b => b.CheckIn == today
+                        && (b.Status == D.BookingStatus.Confirmed || b.Status == D.BookingStatus.CheckedIn))
+            .GroupBy(b => b.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
 
-        return new BookingKpis(
-            CheckInsToday: checkInsToday,
-            Confirmed: scope.Count(b => b.IsActive),
-            PendingPayment: scope.Count(b => b.IsActive && !b.IsFullyPaid),
-            OutstandingBalance: scope.Where(b => b.IsActive).Sum(b => b.Balance));
+        return BookingKpis.From(
+            scope,
+            today,
+            checkInsToday: arrivals.Sum(a => a.Count),
+            arrivedToday: arrivals.Where(a => a.Status == D.BookingStatus.CheckedIn).Sum(a => a.Count));
     }
 
     public async Task<Booking?> FindByIdAsync(Guid id, CancellationToken ct = default)

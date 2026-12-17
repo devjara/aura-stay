@@ -28,12 +28,24 @@
     @if (_scanError is not null && !_scanOpen) { <span class="text-danger fs-12 w-100" role="alert">@_scanError</span> }
 </div></div>
 
-<div class="row g-3 mb-3">
-    @foreach (var kpi in Kpis)
-    {
-        <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100"><div class="card-body"><div class="d-flex align-items-center gap-3"><span class="avatar avatar-md avatar-rounded bg-@kpi.Color-transparent"><i aria-hidden="true" class="@kpi.Icon fs-22"></i></span><div><span class="text-muted fs-12 d-block">@kpi.Title</span><h5 class="fw-semibold mb-0">@kpi.Value</h5></div></div><span class="d-block fs-11 mt-2 text-muted">@kpi.Caption</span></div></div></div>
-    }
-</div>
+<KpiGrid Label="Resumen de objetos perdidos">
+    <KpiCard Label="En resguardo" Icon="ri-archive-line" Tone="@(PendingCount == 0 ? KpiTone.Neutral : KpiTone.Primary)"
+             Value="@PendingCount.ToString("N0")" Period="Sin reclamar"
+             Caption="Encontrados y notificados en almacén" />
+    <KpiCard Label="Pendientes de notificar" Icon="ri-notification-3-line" Tone="@(UnnotifiedCount == 0 ? KpiTone.Neutral : KpiTone.Warning)"
+             Attention="@(UnnotifiedCount > 0 ? "Avisar" : null)"
+             Value="@UnnotifiedCount.ToString("N0")" Period="Ahora"
+             Caption="@(UnnotifiedCount == 0 ? "Todos los hallazgos tienen aviso" : "Hallazgos sin aviso registrado")" />
+    <KpiCard Label="Resguardo por vencer" Icon="ri-alarm-warning-line"
+             Tone="@(ExpiredCount > 0 ? KpiTone.Danger : ExpiringCount > 0 ? KpiTone.Warning : KpiTone.Neutral)"
+             Attention="@(ExpiredCount > 0 ? "Vencidos" : null)"
+             Value="@ExpiringCount.ToString("N0")" Period="7 días"
+             Details="@DeadlineDetails" />
+    <KpiCard Label="Devueltos" Icon="ri-hand-heart-line" Tone="@(ReturnedThisMonth == 0 ? KpiTone.Neutral : KpiTone.Success)"
+             Value="@ReturnedThisMonth.ToString("N0")" Period="Este mes"
+             Meter="@(_items.Count == 0 ? null : RecoveryPct)"
+             Caption="@($"{RecoveryPct:0}% de recuperación total")" />
+</KpiGrid>
 
 <div class="card custom-card mb-3"><div class="card-body py-3"><div class="d-flex gap-2 align-items-center flex-wrap lost-filter-bar">
     <div class="lost-search"><SearchField Small="true" Placeholder="Folio, descripción, lugar, huésped o personal…" AriaLabel="Buscar objetos perdidos" Value="@_search" ValueChanged="value => _search = value ?? string.Empty" /></div>
@@ -75,13 +87,15 @@
         (_status == "all" || (_status == "pending" ? x.Pending : x.Status.ToString() == _status)) &&
         (_category.Length == 0 || x.Category == _category) && (_place.Length == 0 || x.CommonArea == (_place == "common")) &&
         (string.IsNullOrWhiteSpace(_search) || $"{x.Code} {x.Description} {x.Location} {x.GuestName} {x.StayCode} {x.FoundBy}".Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))).ToArray();
-    private sealed record Kpi(string Title, int Value, string Caption, string Icon, string Color);
-    private IReadOnlyList<Kpi> Kpis => [
-        new("En resguardo (sin reclamar)", _items.Count(x => x.Pending), "Encontrados y notificados en almacén", "ri-archive-line", "primary"),
-        new("Pendientes de notificar", _items.Count(x => x.Status == PropertyStatus.Found), "Hallazgos sin aviso registrado", "ri-notification-3-line", "warning"),
-        new("Próximos a vencer resguardo", _items.Count(x => x.Pending && x.Deadline >= DateTime.Now && x.Deadline <= DateTime.Now.AddDays(7)), $"En los próximos 7 días · {_items.Count(x => x.Pending && x.Deadline < DateTime.Now)} vencido(s)", "ri-alarm-warning-line", "danger"),
-        new("Devueltos (este mes)", _items.Count(x => x.ClaimedAtUtc?.ToLocalTime().ToString("yyyyMM") == DateTime.Now.ToString("yyyyMM")), $"{(_items.Count == 0 ? 0 : 100m * _items.Count(x => x.Status == PropertyStatus.Claimed) / _items.Count):0}% de recuperación total", "ri-hand-heart-line", "success")
-    ];
+    private int PendingCount => _items.Count(x => x.Pending);
+    private int UnnotifiedCount => _items.Count(x => x.Status == PropertyStatus.Found);
+    private int ExpiringCount => _items.Count(x => x.Pending && x.Deadline >= DateTime.Now && x.Deadline <= DateTime.Now.AddDays(7));
+    private int ExpiredCount => _items.Count(x => x.Pending && x.Deadline < DateTime.Now);
+    private int ReturnedThisMonth => _items.Count(x => x.ClaimedAtUtc?.ToLocalTime().ToString("yyyyMM") == DateTime.Now.ToString("yyyyMM"));
+    private double RecoveryPct => _items.Count == 0 ? 0 : 100d * _items.Count(x => x.Status == PropertyStatus.Claimed) / _items.Count;
+    private IReadOnlyList<KpiDetail> DeadlineDetails => [
+        new("Vencen en 7 días", ExpiringCount.ToString("N0"), ExpiringCount > 0 ? KpiTone.Warning : KpiTone.Neutral),
+        new("Ya vencidos", ExpiredCount.ToString("N0"), ExpiredCount > 0 ? KpiTone.Danger : KpiTone.Neutral)];
     private void ClearFilters() { _search = ""; _status = "pending"; _category = ""; _place = ""; }
     private void OpenDetail(LostPropertyCard item) { _selected = item; _initialAction = ""; _justSaved = false; _actionError = null; }
     private void OpenAction(LostPropertyCard item) { OpenDetail(item); _initialAction = item.Status == PropertyStatus.Found ? "notify" : "claim"; }

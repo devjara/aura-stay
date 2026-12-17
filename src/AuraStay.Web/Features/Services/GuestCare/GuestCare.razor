@@ -16,11 +16,31 @@
 @inject PrincipalAccessor Principal
 
 <PageTitle>Atención al huésped · AuraStay</PageTitle>
+<div class="care-dialogs">
 <div class="care-page">
 <div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Atención al huésped</h1><p class="fs-12 text-muted mb-0">Mensajería interna en vivo por unidad, registro telefónico y servicios en estancia (alimentos, spa y asistencia)</p></div><div class="d-flex align-items-center gap-2 flex-wrap justify-content-md-end mt-3 mt-md-0"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Módulos</li><li class="breadcrumb-item active" aria-current="page">Atención al huésped</li></ol></nav><span class="badge bg-success-transparent" title="Mensajes en tiempo real entre el panel y el portal del huésped"><span class="care-live-led me-1" aria-hidden="true"></span>SignalR LAN/Web activo</span><button type="button" class="btn btn-sm btn-light" @onclick="() => _pinsOpen = true"><i class="ri-key-2-line me-1" aria-hidden="true"></i>Ver PINs activos</button><button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="() => NewOrder(null)"><i class="ri-add-line me-1" aria-hidden="true"></i>Registrar pedido / llamada</button></div></div>
 <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3"><span class="badge bg-success-transparent"><i class="ri-database-2-line me-1" aria-hidden="true"></i>Pedidos guardados</span><span class="fs-11 text-muted">Mensajes, PINs y pedidos reales · Al entregar, el importe se carga al folio de la reserva; puedes cobrar en el momento al confirmar la entrega</span></div>
 @if (_feedback is not null) { <div class="care-toast toast show border-0" role="status" aria-live="polite"><div class="toast-header"><i class="ri-information-line text-primary me-2" aria-hidden="true"></i><strong class="me-auto">AuraStay</strong><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _feedback = null"></button></div><div class="toast-body">@_feedback</div></div> }
-<div class="row g-3 mb-3">@foreach (var kpi in Kpis) { <div class="col-xl-3 col-sm-6"><div class="card custom-card h-100 mb-0"><div class="card-body"><div class="d-flex align-items-center gap-3"><span class="avatar avatar-md avatar-rounded bg-@kpi.Color-transparent flex-shrink-0"><i class="@kpi.Icon fs-22" aria-hidden="true"></i></span><div><span class="fs-12 text-muted d-block">@kpi.Title</span><h5 class="fw-semibold mb-0">@kpi.Value</h5></div></div><span class="fs-11 text-muted d-block mt-2">@kpi.Caption</span></div></div></div> }</div>
+<KpiGrid Label="Resumen de atención al huésped">
+    <KpiCard Label="Mensajes sin leer" Icon="ri-chat-3-line"
+             Tone="@(_snapshot.Kpis.UnreadConversations > 0 ? KpiTone.Warning : KpiTone.Neutral)"
+             Attention="@(_snapshot.Kpis.UnreadConversations > 0 ? "Responder" : null)"
+             Value="@_snapshot.Kpis.UnreadConversations.ToString("N0")" Period="Ahora"
+             Details="@ChatDetails"
+             Caption="@(_snapshot.Kpis.UnreadConversations > 0 ? "Conversaciones con mensajes nuevos" : "Todo respondido")" />
+    <KpiCard Label="Pedidos activos" Icon="ri-shopping-bag-3-line"
+             Tone="@(_snapshot.Kpis.ActiveOrders > 0 ? KpiTone.Info : KpiTone.Neutral)"
+             Value="@_snapshot.Kpis.ActiveOrders.ToString("N0")" Period="Ahora"
+             Segments="@OrderSegments"
+             Caption="@(_snapshot.Kpis.ActiveOrders > 0 ? null : "Sin pedidos por atender")" />
+    <KpiCard Label="Tiempo de respuesta" Icon="ri-time-line" Tone="KpiTone.Primary"
+             Value="@_snapshot.Kpis.ResponseMinutes.ToString("N0")" Suffix="min" Period="Hoy"
+             Details="@StayDetails" Caption="Promedio en la mensajería interna" />
+    <KpiCard Label="Cargos a estancia" Icon="ri-wallet-3-line"
+             Tone="@(_snapshot.Kpis.RoomCharges > 0m ? KpiTone.Success : KpiTone.Neutral)"
+             Value="@Money.Format(_snapshot.Kpis.RoomCharges)" Period="Hoy"
+             Details="@ChargeDetails" Caption="Consumos entregados y cargados al folio" />
+</KpiGrid>
 <AppTabs TValue="int" Id="care-tabs" Label="Atención al huésped" Items="UnifiedTabs" Value="_tab" ValueChanged="ChangeCareTabAsync" Disabled="_busy" />
 <div id="care-panel-chat" role="tabpanel" aria-labelledby="care-tab-chat" hidden="@(_tab != 0)"><div class="care-inbox-layout"><ConversationInbox Conversations="@_snapshot.Conversations" SelectedId="@_selectedId" OnSelect="SelectAsync" /><CareChatThread Conversation="@Selected" Orders="@_snapshot.Orders" Busy="@_busy" BusyOrderId="@_pendingOrderId" OnSend="SendAsync" OnAdvance="AdvanceAsync" OnCreate="id => NewOrder(id)" OnRegenerate="RegeneratePinAsync" OnPortal="ShowPortal" /></div></div>
 <div id="care-panel-orders" role="tabpanel" aria-labelledby="care-tab-orders" hidden="@(_tab != 1)"><CareOrders Stays="ServableStays" Snapshot="@_snapshot" Busy="@_busy" BusyOrderId="@_pendingOrderId" HighlightedOrderId="@_highlightedOrderId" OnAdvance="AdvanceAsync" OnChat="SelectAsync" OnTicket="ShowTicket" OnDetail="ShowDetail" /></div>
@@ -50,6 +70,8 @@
 {
     <HardwareDialog Title="@($"PIN del portal · {fresh.Stay.Unit}")" OnClose="() => _freshPin = null"><ChildContent><p class="fs-12 text-muted">Dáselo al huésped de esta estancia. Por seguridad solo se muestra ahora: en la base queda cifrado y no se puede volver a consultar. Si se pierde, se genera otro.</p><p class="font-monospace fs-1 fw-semibold text-center my-3" aria-label="PIN">@fresh.Pin</p>@if (_chat.PortalPaths.TryGetValue(fresh.Stay.Id, out var path)) { <p class="fs-12 mb-0">El huésped entra desde la placa de su unidad o en <span class="font-monospace">@path</span>.</p> }</ChildContent><Footer><button type="button" class="btn btn-sm btn-light" @onclick="() => CopyPinAsync(fresh.Stay)"><i class="ri-file-copy-line me-1" aria-hidden="true"></i>Copiar PIN</button><button type="button" class="btn btn-sm btn-primary" @onclick="() => _freshPin = null"><i class="ri-check-line me-1" aria-hidden="true"></i>Listo</button></Footer></HardwareDialog>
 }
+
+</div>
 
 @code {
     private BrandSnapshot _ticketBrand = BrandSnapshot.None;
@@ -109,12 +131,26 @@
 
     private IReadOnlyList<InHouseStay> ServableStays => [.. _chat.Conversations.Select(x => x.Stay), .. _chat.Departed];
     private InHouseStay? StayFor(Guid id) => Stays.FirstOrDefault(x => x.Id == id) ?? _chat.Departed.FirstOrDefault(x => x.Id == id);
-    private sealed record Kpi(string Title, string Value, string Caption, string Icon, string Color);
-    private IReadOnlyList<Kpi> Kpis => [
-        new("Mensajes sin leer", _snapshot.Kpis.UnreadConversations.ToString(), "Conversaciones con mensajes nuevos", "ri-chat-3-line", _snapshot.Kpis.UnreadConversations > 0 ? "warning" : "success"),
-        new("Pedidos activos", _snapshot.Kpis.ActiveOrders.ToString(), "Recibidos o en proceso · Todas las áreas", "ri-shopping-bag-3-line", "info"),
-        new("Tiempo promedio de respuesta", $"{_snapshot.Kpis.ResponseMinutes} min", "Hoy · Mensajería interna", "ri-time-line", "primary"),
-        new("Cargos a estancia (hoy)", Money.Format(_snapshot.Kpis.RoomCharges), "Consumos entregados · Cargados al folio", "ri-wallet-3-line", "success")];
+    private IReadOnlyList<KpiDetail>? ChatDetails => _snapshot.Kpis.UnreadConversations == 0 ? null : [
+        .. _snapshot.Conversations.Where(x => x.Unread > 0).OrderByDescending(x => x.LastMessage?.At).Take(2)
+            .Select(x => new KpiDetail(x.Stay.Unit, x.Unread == 1 ? "1 nuevo" : $"{x.Unread:N0} nuevos", KpiTone.Warning))];
+    private IReadOnlyList<KpiSegment>? OrderSegments
+    {
+        get
+        {
+            var received = _snapshot.Orders.Count(x => x.State == CareState.Received);
+            var working = _snapshot.Orders.Count(x => x.State == CareState.InProgress);
+            return received + working == 0 ? null : [
+                new("Recibidos", received.ToString("N0"), received, KpiTone.Warning),
+                new("En proceso", working.ToString("N0"), working, KpiTone.Info)];
+        }
+    }
+    private IReadOnlyList<KpiDetail> StayDetails => [
+        new("Huéspedes en casa", _snapshot.Conversations.Count.ToString("N0")),
+        new("Conversaciones abiertas", _snapshot.Conversations.Count(x => x.Messages.Count > 0).ToString("N0"))];
+    private IReadOnlyList<KpiDetail>? ChargeDetails => _snapshot.Charges.Count == 0 ? null : [
+        new("Pedidos cargados", _snapshot.Charges.Count.ToString("N0"), KpiTone.Success),
+        new("Ticket promedio", Money.Format(_snapshot.Kpis.RoomCharges / _snapshot.Charges.Count))];
 
     protected override async Task OnInitializedAsync()
     {

@@ -79,6 +79,22 @@ public sealed record IcalKpis(
 {
     public static IcalKpis Empty { get; } = new(0, 0, 0, 0, 0, null, 0);
 
+    /// <summary>Días hacia delante que mira el desglose de bloqueos externos.</summary>
+    public const int LookaheadDays = 30;
+
+    /// <summary>Noches que las OTAs dejan fuera de venta en los próximos treinta días.</summary>
+    public int ExternalNightsAhead { get; init; }
+
+    /// <summary>Unidades con alguna de esas noches.</summary>
+    public int ExternalUnitsAhead { get; init; }
+
+    /// <summary>
+    /// Las noches de un bloqueo que caen dentro de la ventana, con el fin exclusivo
+    /// como en toda la base.
+    /// </summary>
+    public static int NightsWithin(DateOnly start, DateOnly end, DateOnly from, DateOnly until) =>
+        Math.Max(0, Math.Min(end.DayNumber, until.DayNumber) - Math.Max(start.DayNumber, from.DayNumber));
+
     public bool AllHealthy => FailingFeeds == 0;
 
     public string CoverageLabel => $"{CoveredUnits} / {TotalUnits} unidades";

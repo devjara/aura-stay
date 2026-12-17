@@ -1,0 +1,16 @@
+.category-doors { border: 1px solid var(--tariff-card-border); border-radius: .85rem; overflow: hidden; font-size: 14px; }
+.category-doors > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding: 1.1rem 1.25rem; cursor: pointer; background: var(--tariff-card-surface); }
+.category-doors > summary > span:first-child { font-weight: 600; font-size: 16px; }
+.category-doors > summary:focus-visible { outline: 3px solid var(--primary-color); outline-offset: -3px; }
+.category-doors-body { padding: 1.25rem; }
+.category-doors-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.category-door { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 1rem; padding: 1rem; border: 1px solid var(--tariff-card-border); border-radius: .75rem; }
+.category-door-preview { display: flex; flex-direction: column; justify-content: center; align-items: center; background: var(--tariff-card-surface); border-radius: .6rem; font-size: 14px; text-align: center; }
+.category-door-preview svg { width: 100%; max-height: 150px; }
+.category-door-preview > i { font-size: 32px; color: var(--primary-color); }
+.category-door-controls { display: grid; align-content: start; gap: .6rem; min-width: 0; }
+.category-door-controls h3 { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; margin: 0 0 .2rem; }
+.category-door-controls label, .category-door-controls select { font-size: 14px; }
+.category-door-controls button { justify-self: start; }
+@media (max-width: 991.98px) { .category-doors-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 389.98px) { .category-door { grid-template-columns: 48px minmax(0, 1fr); gap: .5rem; padding: .5rem; } .category-doors-body { padding: .85rem; } }

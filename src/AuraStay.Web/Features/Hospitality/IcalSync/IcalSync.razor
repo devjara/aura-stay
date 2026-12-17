@@ -14,7 +14,7 @@
                 Importación y exportación de calendarios con Booking, Airbnb, Expedia y otras OTAs.
             </span>
         </div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center flex-wrap gap-2">
             <ol class="breadcrumb mb-0">
                 <li class="breadcrumb-item"><a href="javascript:void(0);">Hospitality</a></li>
                 <li class="breadcrumb-item"><a href="javascript:void(0);">Operación</a></li>
@@ -54,7 +54,7 @@
     </div>
 }
 
-<IcalKpiRow Kpis="_kpis" NowUtc="_nowUtc" />
+<IcalKpiRow Kpis="_kpis" NowUtc="_nowUtc" Feeds="_feeds" />
 
 @if (_feeds.Any(feed => feed.Health == FeedHealth.Healthy && !string.IsNullOrWhiteSpace(feed.LastError)))
 {

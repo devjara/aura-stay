@@ -1,79 +1,93 @@
-<div class="row g-3 mb-3">
+@using AuraStay.Web.Common.Ui.Kpis
 
-    <div class="col-xl-3 col-sm-6">
-        <div class="card custom-card">
-            <div class="card-body d-flex align-items-center gap-3">
-                <span class="avatar avatar-md bg-primary-transparent avatar-rounded">
-                    <i class="ti ti-calendar-event fs-5"></i>
-                </span>
-                <div>
-                    <span class="text-muted fs-12 d-block">Actividades hoy</span>
-                    <h4 class="fw-semibold mb-0">@Kpis.Today</h4>
-                    <span class="text-muted fs-11">@TodayLabel</span>
-                </div>
-            </div>
-        </div>
-    </div>
+<KpiGrid Label="Resumen de la agenda del resort">
+    <KpiCard Label="Actividades hoy" Icon="ti ti-calendar-event"
+             Tone="@(Kpis.Today == 0 ? KpiTone.Neutral : KpiTone.Primary)"
+             Value="@Kpis.Today.ToString("N0")" Period="Hoy"
+             Details="@NextDetails" Caption="@TodayCaption" />
 
-    <div class="col-xl-3 col-sm-6">
-        <div class="card custom-card">
-            <div class="card-body d-flex align-items-center gap-3">
-                <span class="avatar avatar-md bg-info-transparent avatar-rounded">
-                    <i class="ti ti-calendar-stats fs-5"></i>
-                </span>
-                <div>
-                    <span class="text-muted fs-12 d-block">Próximos 7 días</span>
-                    <h4 class="fw-semibold mb-0">@Kpis.NextSevenDays</h4>
-                    <span class="text-muted fs-11">Contando hoy</span>
-                </div>
-            </div>
-        </div>
-    </div>
+    <KpiCard Label="Próximos 7 días" Icon="ti ti-calendar-stats"
+             Tone="@(Kpis.NextSevenDays == 0 ? KpiTone.Neutral : KpiTone.Info)"
+             Value="@Kpis.NextSevenDays.ToString("N0")" Period="Contando hoy"
+             Details="@BusiestDetails"
+             Caption="@(Kpis.NextSevenDays == 0 ? "Nada programado esta semana" : null)" />
 
-    <div class="col-xl-3 col-sm-6">
-        <div class="card custom-card">
-            <div class="card-body d-flex align-items-center gap-3">
-                <span class="avatar avatar-md bg-success-transparent avatar-rounded">
-                    <i class="ti ti-world-share fs-5"></i>
-                </span>
-                <div>
-                    <span class="text-muted fs-12 d-block">Publicadas en web</span>
-                    <h4 class="fw-semibold mb-0">@Kpis.PublishedLabel</h4>
-                    <span class="text-muted fs-11">@DraftsLabel</span>
-                </div>
-            </div>
-        </div>
-    </div>
+    <KpiCard Label="Publicadas en web" Icon="ti ti-world-share"
+             Tone="@(Kpis.Total == 0 ? KpiTone.Neutral : KpiTone.Success)"
+             Value="@Kpis.Published.ToString("N0")" Suffix="@($"de {Kpis.Total:N0}")" Period="Catálogo"
+             Meter="@(Kpis.Total == 0 ? null : Kpis.Published * 100d / Kpis.Total)"
+             Caption="@DraftsLabel" />
 
-    <div class="col-xl-3 col-sm-6">
-        <div class="card custom-card">
-            <div class="card-body d-flex align-items-center gap-3">
-                <span class="avatar avatar-md bg-warning-transparent avatar-rounded">
-                    <i class="ti ti-users fs-5"></i>
-                </span>
-                <div>
-                    <span class="text-muted fs-12 d-block">Con cupo limitado</span>
-                    <h4 class="fw-semibold mb-0">@Kpis.WithCapacity</h4>
-                    <span class="text-muted fs-11">El resto es de acceso libre</span>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+    <KpiCard Label="Con cupo limitado" Icon="ti ti-users"
+             Tone="@(Kpis.WithCapacity == 0 ? KpiTone.Neutral : KpiTone.Warning)"
+             Value="@Kpis.WithCapacity.ToString("N0")" Period="Catálogo"
+             Segments="@CapacitySegments"
+             Caption="@(Kpis.Total == 0 ? "Aún no hay actividades" : null)" />
+</KpiGrid>
 
 @code {
     [Parameter, EditorRequired]
     public AgendaKpis Kpis { get; set; } = AgendaKpis.Empty;
 
-    private string TodayLabel => Kpis.Today switch
+    /// <summary>El catálogo entero, para nombrar la próxima actividad y el día más cargado.</summary>
+    [Parameter]
+    public IReadOnlyList<ActivityRow> Activities { get; set; } = [];
+
+    /// <summary>El día de la casa, el mismo con el que se calcularon los indicadores.</summary>
+    [Parameter]
+    public DateOnly Today { get; set; }
+
+    private ActivityRow? NextToday
+    {
+        get
+        {
+            var now = TimeOnly.FromDateTime(DateTime.Now);
+            return Activities
+                .Where(a => a.Date == Today && a.StartTime >= now)
+                .OrderBy(a => a.StartTime)
+                .FirstOrDefault();
+        }
+    }
+
+    private IReadOnlyList<KpiDetail>? NextDetails => NextToday is { } next
+        ? [new KpiDetail("La próxima", $"{next.StartTime.ToString("HH:mm", ActivityRow.Culture)} · {next.Title}")]
+        : null;
+
+    private string TodayCaption => Kpis.Today switch
     {
         0 => "Sin nada programado",
+        _ when NextToday is null => "Ya pasaron todas las de hoy",
         1 => "Una en el programa",
         _ => "En el programa del día"
     };
 
+    private IReadOnlyList<KpiDetail>? BusiestDetails
+    {
+        get
+        {
+            var busiest = Activities
+                .Where(a => a.Date >= Today && a.Date <= Today.AddDays(6))
+                .GroupBy(a => a.Date)
+                .OrderByDescending(g => g.Count())
+                .ThenBy(g => g.Key)
+                .FirstOrDefault();
+
+            return busiest is null
+                ? null
+                : [new KpiDetail("Día más cargado",
+                    $"{busiest.Key.ToString("ddd d", ActivityRow.Culture)} · {busiest.Count():N0}")];
+        }
+    }
+
+    private IReadOnlyList<KpiSegment>? CapacitySegments => Kpis.Total == 0 ? null :
+    [
+        new("Con cupo", Kpis.WithCapacity.ToString("N0"), Kpis.WithCapacity, KpiTone.Warning),
+        new("Acceso libre", (Kpis.Total - Kpis.WithCapacity).ToString("N0"), Kpis.Total - Kpis.WithCapacity, KpiTone.Info)
+    ];
+
     private string DraftsLabel => (Kpis.Total - Kpis.Published) switch
     {
+        _ when Kpis.Total == 0 => "Aún no hay actividades",
         0 => "Ninguna sin publicar",
         1 => "Una sigue en borrador",
         var n => $"{n} siguen en borrador"

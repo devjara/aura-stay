@@ -1,0 +1,25 @@
+@if (Cut.IsFlagged || Cut.DiscrepancyLimit is not null || Cut.IsReviewed)
+{
+    <div class="cash-cut-review" aria-label="Revisión del corte">
+        <div class="cash-review-status">
+            @if (Cut.IsFlagged)
+            {
+                <span class="badge bg-danger-transparent"><i class="ri-flag-line me-1" aria-hidden="true"></i>Bandera roja</span>
+                @if (!Cut.IsReviewed) { <span class="text-muted">Pendiente de revisión de gerencia</span> }
+            }
+            @if (Cut.IsReviewed) { <span class="badge bg-secondary-transparent">Revisada</span> }
+        </div>
+        @if (Cut.DiscrepancyLimit is { } limit)
+        {
+            <span class="text-muted">Tope al guardar el corte: <strong>@CashDisplay.Money(limit)</strong></span>
+        }
+        @if (Cut.ReviewedBy is { } reviewer)
+        {
+            <span>Revisó <strong>@reviewer.Name</strong> · @reviewer.At.ToString("dd/MM/yyyy HH:mm")</span>
+            @if (!string.IsNullOrWhiteSpace(Cut.ReviewNote)) { <p class="cash-review-note">@Cut.ReviewNote</p> }
+        }
+    </div>
+}
+@code {
+    [Parameter, EditorRequired] public CashCutRow Cut { get; set; } = default!;
+}

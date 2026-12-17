@@ -1,0 +1,168 @@
+<article class="kpi-card @(Attention is null ? null : "kpi-card--attention") @(Tone == KpiTone.Neutral ? "kpi-card--quiet" : null)" data-tone="@Tone.Css()">
+    <header class="kpi-card__head">
+        <span class="kpi-card__icon" aria-hidden="true"><i class="@Icon"></i></span>
+        <h2 class="kpi-card__label">@Label</h2>
+        @if (Attention is { } attention)
+        {
+            <span class="kpi-card__flag"><span class="kpi-card__flag-dot" aria-hidden="true"></span>@attention</span>
+        }
+        else if (!string.IsNullOrWhiteSpace(Period))
+        {
+            <span class="kpi-card__period">@Period</span>
+        }
+    </header>
+
+    <p class="kpi-card__value @(Compact ? "kpi-card__value--compact" : null)">
+        @if (_prefix.Length > 0) { <span class="kpi-card__affix">@_prefix</span> }<span class="kpi-card__number">@_number</span>@if (_suffix.Length > 0) { <span class="kpi-card__affix kpi-card__affix--after">@_suffix</span> }
+    </p>
+
+    <footer class="kpi-card__foot">
+        @if (Meter is { } meter)
+        {
+            <span class="kpi-card__meter" role="meter" aria-label="@Label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Clamp(meter).ToString("0.#", Inv)">
+                <span class="kpi-card__meter-fill" style="width: @Clamp(meter).ToString("0.##", Inv)%"></span>
+                @if (Target is { } target)
+                {
+                    <span class="kpi-card__meter-target" style="left: @Clamp(target).ToString("0.##", Inv)%"></span>
+                }
+            </span>
+        }
+
+        @if (Segments is { Count: > 0 } segments)
+        {
+            <span class="kpi-card__segments" aria-hidden="true">
+                @foreach (var segment in segments.Where(s => s.Share > 0))
+                {
+                    <span class="kpi-card__segment" data-tone="@segment.Tone.Css()" style="flex-grow: @Clamp(segment.Share).ToString("0.##", Inv)"></span>
+                }
+            </span>
+            <span class="kpi-card__legend">
+                @foreach (var segment in segments)
+                {
+                    <span class="kpi-card__legend-item" data-tone="@segment.Tone.Css()"><span class="kpi-card__swatch" aria-hidden="true"></span>@segment.Label <strong>@segment.Value</strong></span>
+                }
+            </span>
+        }
+
+        @if (Details is { Count: > 0 } details)
+        {
+            <dl class="kpi-card__details">
+                @foreach (var detail in details)
+                {
+                    <div class="kpi-card__detail" data-tone="@((detail.Tone ?? Tone).Css())">
+                        <dt><span class="kpi-card__detail-dot" aria-hidden="true"></span>@detail.Label</dt>
+                        <dd>@detail.Value</dd>
+                    </div>
+                }
+            </dl>
+        }
+
+        @if (Trend is not null || !string.IsNullOrWhiteSpace(Caption) || Action is not null)
+        {
+            <div class="kpi-card__note">
+                <span class="kpi-card__caption">
+                    @if (Trend is { } trend)
+                    {
+                        <span class="kpi-card__trend @(trend.IsDown ? "kpi-card__trend--down" : null)"><i class="@(trend.IsDown ? "ti ti-trending-down" : "ti ti-trending-up")" aria-hidden="true"></i>@trend.Text</span>
+                    }
+                    @Caption
+                </span>
+                @if (Action is { } action)
+                {
+                    <a class="kpi-card__action" href="@action.Href">@action.Text<i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+                }
+            </div>
+        }
+    </footer>
+</article>
+
+@code {
+    /// <summary>El nombre del indicador.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>
+    /// La cifra ya formateada. Un «$» al principio o un «%» al final se separan solos
+    /// para pintarlos más chicos.
+    /// </summary>
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+
+    /// <summary>La clase del icono (Tabler o Remix).</summary>
+    [Parameter, EditorRequired] public string Icon { get; set; } = "";
+
+    /// <summary>Qué significa la cifra. Neutral apaga la cifra: sin datos o todo en cero.</summary>
+    [Parameter] public KpiTone Tone { get; set; } = KpiTone.Primary;
+
+    /// <summary>Texto chico que va después de la cifra, como «de 8» o «min».</summary>
+    [Parameter] public string? Suffix { get; set; }
+
+    /// <summary>De cuándo es la cifra: «Hoy», «Diciembre», «Ahora».</summary>
+    [Parameter] public string? Period { get; set; }
+
+    /// <summary>
+    /// Si hay algo que resolver, su etiqueta («Atención», «Revisar»). Tiñe la tarjeta
+    /// con su tono y ocupa el lugar del periodo.
+    /// </summary>
+    [Parameter] public string? Attention { get; set; }
+
+    /// <summary>Una cifra que es texto, como «hace 4 min», va un poco más chica.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    /// <summary>La nota del pie.</summary>
+    [Parameter] public string? Caption { get; set; }
+
+    /// <summary>La variación contra el periodo anterior.</summary>
+    [Parameter] public KpiTrend? Trend { get; set; }
+
+    /// <summary>Una proporción de 0 a 100 que se pinta como barra.</summary>
+    [Parameter] public double? Meter { get; set; }
+
+    /// <summary>La meta sobre la barra, de 0 a 100.</summary>
+    [Parameter] public double? Target { get; set; }
+
+    /// <summary>Las partes de la cifra, en una barra repartida con su leyenda.</summary>
+    [Parameter] public IReadOnlyList<KpiSegment>? Segments { get; set; }
+
+    /// <summary>Hasta dos o tres filas de detalle.</summary>
+    [Parameter] public IReadOnlyList<KpiDetail>? Details { get; set; }
+
+    /// <summary>El enlace para resolver lo que la tarjeta señala.</summary>
+    [Parameter] public KpiAction? Action { get; set; }
+
+    private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+
+    private string _prefix = "", _number = "", _suffix = "";
+
+    protected override void OnParametersSet() => (_prefix, _number, _suffix) = Split(Value, Suffix);
+
+    /// <summary>
+    /// Separa el signo de moneda y el de porcentaje de la cifra.
+    /// </summary>
+    internal static (string Prefix, string Number, string Suffix) Split(string value, string? suffix)
+    {
+        var text = value.Trim();
+        var prefix = "";
+
+        if (text.StartsWith('$'))
+        {
+            prefix = "$";
+            text = text[1..];
+        }
+        else if (text.Length > 1 && text[1] == '$' && text[0] is '-' or '−' or '+')
+        {
+            prefix = text[0] == '+' ? "+$" : "−$";
+            text = text[2..];
+        }
+
+        var after = suffix?.Trim() ?? "";
+
+        if (after.Length == 0 && text.EndsWith('%'))
+        {
+            after = "%";
+            text = text[..^1].TrimEnd();
+        }
+
+        return (prefix, text, after);
+    }
+
+    private static double Clamp(double value) => Math.Clamp(value, 0, 100);
+}

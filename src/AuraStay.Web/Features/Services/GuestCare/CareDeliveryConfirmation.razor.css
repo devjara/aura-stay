@@ -1,0 +1,5 @@
+.care-delivery-summary { padding: 1rem; margin-bottom: 1rem; border: 1px solid var(--tariff-card-border); border-radius: .75rem; background: var(--tariff-card-surface); }
+.care-delivery-summary > span { display: block; font-size: 14px; }
+.care-delivery-summary p { margin: .6rem 0 1rem; }
+.care-delivery-summary > strong { display: block; margin-bottom: .25rem; font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#care-delivery-form .form-check { padding-top: .65rem; padding-bottom: .65rem; }
