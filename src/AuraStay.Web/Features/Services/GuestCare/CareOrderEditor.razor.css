@@ -1,0 +1,20 @@
+.care-order-context { padding: 1rem; margin-bottom: 1rem; border: 1px solid var(--tariff-card-border); border-radius: .75rem; background: var(--tariff-card-surface); }
+.care-order-context > .row { margin-bottom: 0 !important; }
+.care-order-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.care-order-catalog, .care-order-selection { min-width: 0; padding: 1rem; border: 1px solid var(--tariff-card-border); border-radius: .75rem; }
+.care-order-heading { display: flex; align-items: center; gap: .65rem; margin: 0 0 1rem; font-size: 16px; font-weight: 600; }
+.care-order-heading > i { display: grid; place-items: center; flex-shrink: 0; width: 2rem; height: 2rem; border-radius: .6rem; background: var(--tariff-card-icon); color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); font-size: 18px; }
+.care-order-catalog .care-catalog { max-height: 480px; }
+.care-order-selection > .border { border: 0 !important; padding: 0 !important; margin-top: 0 !important; }
+.care-order-selection h6 { font-size: 16px !important; margin-bottom: 1rem; }
+.care-order-selection > .row > .col-md-6 { width: 100%; }
+.care-order-selection .care-cart-line { flex-wrap: wrap; }
+.care-order-selection .care-cart-line > span:first-child { flex-basis: 100%; }
+.care-order-selection .care-cart-line > span:not(:first-child) { margin-inline-start: auto; }
+.care-order-selection .border-top > strong:last-child { font-size: 22px; font-variant-numeric: tabular-nums; }
+.care-catalog-option { flex-wrap: wrap; padding: 1rem 0; }
+.care-catalog-option > .avatar { background: var(--tariff-card-icon) !important; color: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)) !important; }
+.care-catalog-option-info { flex-basis: 150px; }
+.care-catalog-option > .btn { margin-inline-start: auto; }
+@media (max-width: 991.98px) { .care-order-layout { grid-template-columns: minmax(0, 1fr); } .care-order-catalog .care-catalog { max-height: 320px; } }
+@media (max-width: 575.98px) { .care-order-context, .care-order-catalog, .care-order-selection { padding: .85rem; } .care-catalog-option-info { flex-basis: 120px; } }

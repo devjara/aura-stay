@@ -7,6 +7,8 @@
             <div class="cash-result-card"><span class="cash-result-icon" aria-hidden="true"><i class="ri-safe-2-line"></i></span><span>Se esperaba</span><strong>@CashDisplay.Money(Cut.Shift.ExpectedCash)</strong></div>
             <div class="cash-result-card" data-tone="@CashDisplay.Tone(Cut.Difference)"><span class="cash-result-icon" aria-hidden="true"><i class="ri-scales-3-line"></i></span><span>Diferencia de efectivo</span><strong>@CashDisplay.Difference(Cut.Difference)</strong></div>
         </div>
+        <div class="mb-3"><CashCutReview Cut="Cut" /></div>
+        <p class="fs-12">Fondo de apertura: <strong>@CashDisplay.Money(Cut.Shift.OpeningFloat)</strong>@if (Cut.Shift.FloatSourceLabel is { } source) { <span class="text-muted"> · @source</span> }</p>
         @if (Cut.HasBankDifference)
         {
             <p class="alert alert-warning fs-12" role="status">Hay una diferencia en bancos o POS. Puedes consultar lo confirmado y lo esperado en «Bancos y POS».</p>

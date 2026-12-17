@@ -4,15 +4,13 @@
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
 
-    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+    <div class="modal fade ical-feed-modal @_overlay.ModalClass" style="display: block;" tabindex="-1"
          aria-modal="true" role="dialog" aria-label="@Title" aria-busy="@(IsBusy ? "true" : "false")">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
 
                 <div class="modal-header">
-                    <h6 class="modal-title">
-                        <i class="@(IsEditing ? "ti ti-pencil" : "ti ti-plug-connected") me-1 text-muted"></i>@Title
-                    </h6>
+                    <div class="ic-feed-heading"><span class="ic-feed-heading-icon" aria-hidden="true"><i class="@(IsEditing ? "ti ti-pencil" : "ti ti-plug-connected")"></i></span><div><h2 class="modal-title">@Title</h2><p>Importa las fechas ocupadas de una plataforma a tu unidad.</p></div></div>
                     <button type="button" class="btn-close" aria-label="Cerrar"
                             disabled="@IsBusy" @onclick="RequestCloseAsync"></button>
                 </div>
@@ -27,9 +25,12 @@
                     }
 
                     <fieldset disabled="@IsBusy" class="border-0 p-0 m-0">
-                    <div class="row g-3">
+                    <div class="ic-feed-layout">
 
-                        <div class="col-12">
+                        <section class="ic-feed-section" aria-labelledby="ic-feed-unit-heading">
+                        <div class="ic-feed-section-heading"><span aria-hidden="true"><i class="ti ti-home"></i></span><div><h3 id="ic-feed-unit-heading">01 · Unidad y plataforma</h3><p>Indica a qué alojamiento pertenece este calendario.</p></div></div>
+
+                        <div class="ic-feed-field">
                             <label class="form-label fs-12" for="ic-unit">Unidad</label>
                             <select id="ic-unit" class="form-select" value="@_unitId"
                                     @onchange="e => _unitId = Guid.TryParse(e.Value?.ToString(), out var g) ? g : Guid.Empty">
@@ -43,7 +44,7 @@
                             </select>
                         </div>
 
-                        <div class="col-12">
+                        <div class="ic-feed-field">
                             <label class="form-label fs-12" for="ic-platform">Plataforma</label>
                             <select id="ic-platform" class="form-select" value="@_platform"
                                     @onchange="e => _platform = Enum.TryParse<D.IcalPlatform>(e.Value?.ToString(), out var p) ? p : D.IcalPlatform.Booking">
@@ -57,9 +58,12 @@
                             </span>
                         </div>
 
-                        <div class="col-12">
+                        </section>
+                        <section class="ic-feed-section" aria-labelledby="ic-feed-link-heading">
+                        <div class="ic-feed-section-heading"><span aria-hidden="true"><i class="ti ti-link"></i></span><div><h3 id="ic-feed-link-heading">02 · Enlace y sincronización</h3><p>Pega el enlace de exportación que te da la plataforma.</p></div></div>
+                        <div class="ic-feed-field">
                             <label class="form-label fs-12" for="ic-url">Dirección del calendario (.ics)</label>
-                            <div class="input-group">
+                            <div class="ic-feed-url-tools">
                                 <input id="ic-url" type="url" class="form-control font-monospace fs-12"
                                        placeholder="https://admin.booking.com/…/calendar.ics"
                                        value="@_url" @oninput="OnUrlInput" />
@@ -88,7 +92,7 @@
                             }
                         </div>
 
-                        <div class="col-12">
+                        <div class="ic-feed-field ic-feed-active">
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" role="switch" id="ic-active"
                                        checked="@_isActive"
@@ -101,6 +105,7 @@
                                 Apagado se queda guardado pero deja de consultarse.
                             </span>
                         </div>
+                        </section>
                     </div>
                     </fieldset>
                     @if (_probing)
@@ -114,17 +119,17 @@
 
                 <div class="modal-footer justify-content-between">
 
-                    <span class="text-muted fs-11 text-start" style="max-width: 20rem;">
+                    <span class="ic-feed-date-note text-muted">
                         <i class="ti ti-clock-off me-1"></i>
                         Las fechas se procesan sin hora (YYYY-MM-DD) para evitar
                         desfases por zona horaria.
                     </span>
 
-                    <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-light btn-sm" disabled="@IsBusy" @onclick="RequestCloseAsync">
+                    <div class="ic-feed-actions">
+                        <button type="button" class="btn btn-light" disabled="@IsBusy" @onclick="RequestCloseAsync">
                             Cancelar
                         </button>
-                        <button type="button" class="btn btn-primary btn-sm"
+                        <button type="button" class="btn btn-primary"
                                 disabled="@(IsBusy || !CanSubmit)"
                                 @onclick="SubmitAsync">
                             @if (_saving)

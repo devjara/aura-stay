@@ -6,6 +6,10 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### `EventRuleMatrix` y `NotificationCenter.TestRuleAsync` · 16 de diciembre de 2026
+
+La columna Correo indica «A quien ve [módulo]» mediante `StaffEmailRules.ModuleName(StaffEmailRules.ModuleOf(rule.Key))`. El pie explica que Probar dirige el correo solo a quien realiza la prueba. Se retiran los textos obsoletos «sin emisor» del pie y del resultado de la prueba: el resultado invita a consultar el registro, porque una cuenta sin dirección puede producir una fila fallida. No se alteran el reparto, las suscripciones ni el envío.
+
 ### [`Features/Notifications/Center/Models/NotificationViews.cs`](../../../src/AuraStay.Web/Features/Notifications/Center/Models/NotificationViews.cs)
 
 #### `AlertCard.RelatedId`

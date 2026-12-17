@@ -6,6 +6,14 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### `ReportKpiRow` y `FinanceTab`: tarjetas e importes visibles · 16 de diciembre de 2026
+
+Los cuatro KPI de cabecera usan los tokens pastel compartidos del panel, iconos contenidos, texto de lectura de 14 px y cifras completas de 1.85 rem. La variación respecto al periodo anterior conserva sus valores y sentido; puede pasar a otra línea para no truncar el importe. Rejilla de cuatro/dos/una columna. Las cuatro fichas del resumen financiero adoptan la misma superficie y jerarquía, con cifras de 26 px y ayudas de 14 px.
+
+El desglose «Importes por semana» deja de ser `details`/`summary` y se presenta como una sección permanente con encabezado, siempre visible cuando existen ingresos para desglosar. No puede cerrarse; conserva los grupos y totales originales. El rótulo sigue cambiando a día o mes según el periodo. Los estados sin ingresos conservan su presentación, sin filas de ejemplo.
+
+Los bloques `@code` de `ReportKpiRow`, `FinanceTab` y `Reports` son idénticos a HEAD. No cambian filtros, cálculos, servicios, exportaciones ni permisos. La barra de acciones de la página permite envolver los botones en móvil.
+
 ### [`Features/Hospitality/Reporting/ChannelsTab.razor`](../../../src/AuraStay.Web/Features/Hospitality/Reporting/ChannelsTab.razor)
 
 En `<div class="row g-3">`:

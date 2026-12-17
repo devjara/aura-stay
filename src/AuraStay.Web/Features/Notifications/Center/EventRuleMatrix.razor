@@ -8,7 +8,7 @@
             <tr @key="rule.Key"><td><strong class="d-block fs-13">@rule.Name</strong><code class="fs-11 text-muted">@rule.Key</code></td>
                 @foreach (var channel in Enum.GetValues<NotificationChannel>())
                 {
-                    <td><div class="form-check form-switch mb-0"><input type="checkbox" role="switch" class="form-check-input" aria-label="@(ChannelLabel(channel) + ": " + rule.Name)" checked="@Enabled(rule, channel)" @onchange="e => OnChange.InvokeAsync(new(rule.Key, channel, e.Value is true))" /></div></td>
+                    <td><div class="form-check form-switch mb-0"><input type="checkbox" role="switch" class="form-check-input" aria-label="@(ChannelLabel(channel) + ": " + rule.Name)" checked="@Enabled(rule, channel)" @onchange="e => OnChange.InvokeAsync(new(rule.Key, channel, e.Value is true))" /></div>@if (channel == NotificationChannel.Email) { <small class="d-block text-muted mt-1">A quien ve @StaffEmailRules.ModuleName(StaffEmailRules.ModuleOf(rule.Key))</small> }</td>
                 }
                 <td><RowActions MenuLabel="@($"Acciones de {rule.Name}")" Actions="@([
                 new("Ver JSON", "ri-code-s-slash-line", ActionTone.View, () => OnPayload.InvokeAsync(rule), AriaLabel: $"Ver JSON de {rule.Name}"),
@@ -18,7 +18,7 @@
         }
     }
     </tbody></table></div>
-    <div class="card-footer fs-11 text-muted"><i aria-hidden="true" class="ri-information-line me-1"></i>Los cambios se guardan al instante. Las pruebas respetan los canales y las suscripciones activas; el correo se encola pero todavía no hay emisor que lo envíe.</div>
+    <div class="card-footer fs-11 text-muted"><i aria-hidden="true" class="ri-information-line me-1"></i>Los cambios se guardan al instante. Cada aviso por correo llega a quienes ven el módulo indicado. «Probar» envía el correo solo a quien realiza la prueba; el envío real requiere que el correo del alojamiento esté configurado.</div>
 </div>
 @code {
     [Parameter] public IReadOnlyList<EventRuleRow> Rules { get; set; } = [];

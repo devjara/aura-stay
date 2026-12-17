@@ -1,0 +1,40 @@
+.checks-page { color: var(--default-text-color); padding-top: 0; gap: 1.25rem; }
+.checks-page :is(h1, h2, h3) { color: var(--default-text-color); font-weight: 600; }
+.checks-page h1 { font-size: 18px; }
+.checks-page h2 { font-size: 17px; }
+.checks-page :is(.ts-muted, .ts-kicker, .ts-field, .ts-list, .ts-mode span:last-child, .ts-seat-pick span) { color: var(--text-muted); font-size: 14px; }
+.checks-page .ts-card { background: var(--custom-white); border: 1px solid var(--tariff-card-border); border-radius: .85rem; box-shadow: none; padding: 1.25rem; gap: 1rem; }
+.checks-overview { background: var(--tariff-card-surface) !important; }
+.checks-page .ts-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.checks-page .ts-total { background: var(--custom-white); border: 1px solid var(--tariff-card-border); color: var(--text-muted); font-size: 14px; }
+.checks-page .ts-total strong { color: var(--default-text-color); font-size: 26px; overflow-wrap: anywhere; }
+.checks-page .ts-modes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.checks-page :is(.ts-mode, .ts-seat-pick) { color: var(--default-text-color); background: var(--custom-white); border: 1px solid var(--tariff-card-border); min-width: 0; }
+.checks-page .ts-mode { gap: .4rem; padding: 1rem; }
+.checks-page .ts-mode[aria-pressed="true"], .checks-page .checks-choice[aria-pressed="true"] { background: var(--tariff-card-surface); border-color: var(--primary-color); color: var(--default-text-color); box-shadow: inset 0 0 0 1px var(--primary-color); }
+.checks-page .ts-mode span:first-child { font-size: 16px; }
+.checks-page .ts-seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.checks-page .ts-seat-pick { gap: .5rem; }
+.checks-page .ts-avatar { width: 40px; min-width: 40px; flex: 0 0 40px; }
+.checks-page [data-group="A"] { --group-color: #438d84; }
+.checks-page [data-group="B"] { --group-color: #6489b5; }
+.checks-page [data-group="C"] { --group-color: #ad8c58; }
+.checks-page [data-group] { border-color: var(--group-color); background: color-mix(in srgb, var(--group-color) 10%, var(--custom-white)); }
+.checks-page .checks-group[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--group-color); }
+.checks-page .ts-seat-pick[data-group] > span:last-child { font-weight: 600; color: var(--default-text-color); }
+.checks-page .ts-seat-pick[aria-pressed="true"] { border-width: 2px; }
+.checks-page .ts-checks { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.checks-page .checks-bill { gap: .85rem; }
+.checks-page .ts-field { padding: 1rem; border-radius: .75rem; background: var(--tariff-card-surface); gap: .75rem; }
+.checks-page .ts-check-line > span:first-child, .checks-page .ts-check-sum > span { min-width: 0; overflow-wrap: anywhere; }
+.checks-page .ts-check-line > span:last-child, .checks-page .ts-check-sum > strong { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.checks-page .ts-check-sum { border-color: var(--tariff-card-border); }
+.checks-page .ts-ok { color: var(--default-text-color); background: color-mix(in srgb, rgb(var(--success-rgb)) 10%, var(--custom-white)); border: 1px solid color-mix(in srgb, rgb(var(--success-rgb)) 25%, var(--custom-white)); line-height: 1.6; overflow-wrap: anywhere; }
+.checks-page .ts-ok > i { color: rgb(var(--success-rgb)); margin-right: .4rem; }
+.checks-page .ts-empty { color: var(--text-muted); min-height: 140px; }
+.checks-page .badge { font-size: 14px; white-space: normal; }
+.checks-page a:not(.btn) { color: var(--primary-color); }
+.checks-page :is(button, a, input):focus-visible { outline: 3px solid var(--primary-color); outline-offset: 3px; }
+@media (max-width: 1199.98px) { .checks-page .ts-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767.98px) { .checks-page .ts-checks { grid-template-columns: minmax(0, 1fr); } .checks-page .ts-card { padding: 1rem; } }
+@media (max-width: 389.98px) { .checks-page .ts-totals, .checks-page .ts-modes { grid-template-columns: minmax(0, 1fr); } }

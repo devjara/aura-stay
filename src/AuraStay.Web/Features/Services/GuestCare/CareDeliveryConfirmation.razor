@@ -3,8 +3,8 @@
     <ChildContent>
         <form id="care-delivery-form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
             <fieldset disabled="@Busy" class="border-0 p-0 m-0">
-                <p><strong>@Order.Code · @Unit</strong></p><p class="fs-12">@Order.Summary</p>
-                <div class="alert alert-primary fs-12"><strong>@Money.Format(Order.Total)</strong> · @CareLabels.Billing(Order.Billing)<br />El importe se carga una sola vez al folio. Si recibes el dinero ahora, registra el método en esta misma entrega.</div>
+                <section class="care-delivery-summary" aria-label="Pedido por entregar"><span class="text-muted">@Order.Code · @Unit</span><p>@Order.Summary</p><strong>@Money.Format(Order.Total)</strong><span>@CareLabels.Billing(Order.Billing)</span></section>
+                <div class="alert alert-primary fs-12">El importe se carga una sola vez al folio. Si recibes el dinero ahora, registra el método en esta misma entrega.</div>
                 <div class="form-check mb-3"><input id="care-collect-now" type="checkbox" class="form-check-input" disabled="@(!CanCollect || Busy)" @bind="_collect" /><label for="care-collect-now" class="form-check-label fs-12">Cobrar al entregar</label></div>
                 @if (!CanCollect) { <p class="text-muted fs-12">Tu perfil no permite registrar cobros. La entrega quedará cargada al folio.</p> }
                 @if (_collect)

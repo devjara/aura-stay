@@ -37,9 +37,13 @@ La página carga el tope y los autorizadores al abrir una salida. El modal pide 
 
 ### `CashCutDetailModal.razor`
 
-Después de guardar muestra contado, esperado y diferencia. Ofrece explicar un corte propio con diferencia y sin notas mediante `ExplainAsync`; el servidor comprueba que todavía no esté revisado y que no tenga una explicación anterior.
+Después de guardar muestra contado, esperado y diferencia. Ofrece explicar un corte propio mediante `Cut.CanExplain` y `ExplainAsync`; el servidor comprueba que todavía no esté revisado y que no tenga una explicación anterior.
 
-`CashCutRow` no incluye `IsFlagged`, el tope congelado ni el estado de revisión. La vista no deduce la bandera con el tope actual ni puede ocultar preventivamente la explicación por revisión. Estos datos están solicitados en `frontendhandoff.md`. Tampoco `CashShiftRow` trae el origen histórico del fondo de apertura; se muestra su importe real.
+El detalle y el historial presentan `IsFlagged`, `DiscrepancyLimit` y autor, fecha y nota de revisión mediante `CashCutReview`. La bandera permanece después de revisar; el tope mostrado es el congelado en el corte, sin recurrir a las reglas actuales. Los valores históricos nulos no se completan ni se deducen. El fondo de apertura muestra `FloatSourceLabel` cuando existe, tanto en la caja abierta como en el detalle guardado.
+
+### Consulta del día de Cajas de hoy · 16 de diciembre de 2026
+
+El calendario permite consultar desde el primer día del mes actual hasta hoy (`AppDatePicker.Min`/`Max`). `ChangeDayAsync` rechaza también las fechas fuera del rango antes de invocar la consulta. Al regresar a la pestaña después de un cambio de mes, `Payments.LoadBoxDayAsync` sustituye una fecha retenida fuera de rango por hoy. No se modifica el servicio ni el almacenamiento de cajas históricas.
 
 ### Presentación de cajas
 

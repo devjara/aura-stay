@@ -6,6 +6,12 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### `UnitCategoryDoors` · 16 de diciembre de 2026
+
+La sección plegable «Puertas por categoría» está en Unidades, después de los filtros. Cada categoría permite elegir Según precio (`null`), Estándar, Premium o Suite y guardar explícitamente con `UnitService.SetDoorStyleAsync`. Las vistas previas reutilizan `DashboardArt.Door` y `DashboardShapes`; el modo automático muestra una etiqueta de precio, sin inventar un estilo resuelto. No cambia tarifas ni disponibilidad y no añade un editor de nombres/categorías.
+
+`AuthorizeView` usa `module:units:edit` para habilitar la edición; en consulta no se ofrecen botones de guardar. El servicio conserva su comprobación de permisos. Durante el guardado se bloquean cambios, se recarga el catálogo y se informa mediante el aviso temporizado existente. Las selecciones son borradores locales hasta pulsar Guardar puerta.
+
 ### `UnitCards` y `Units`: fondo y avisos · apartado 120
 
 Las fichas de la vista Tarjetas de Unidades usan un fondo arena muy suave: mezcla de #bfa777 al 10 % con --custom-white, adaptable a claro/oscuro. Conserva distribución, tamaños e iconos; los cuatro KPI no cambian. Units conecta todos sus avisos Banner al TimedNotice compartido de 7 segundos. Un aviso nuevo reinicia el plazo, el cierre manual sigue funcionando y Dispose cancela el temporizador al salir. No cambian las operaciones de persistencia.

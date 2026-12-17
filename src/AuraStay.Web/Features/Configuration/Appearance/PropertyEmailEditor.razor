@@ -1,0 +1,83 @@
+@using AuraStay.Web.Common.Email
+@using AuraStay.Web.Features.Notifications.Email.Services
+
+<div class="property-email-editor">
+    <div class="email-current"><span class="email-current-icon"><i class="ri-mail-send-line" aria-hidden="true"></i></span><div><span class="text-muted">Remitente actual</span><strong>@View.From</strong><span class="text-muted">@(View.UsesCustomDomain ? "Con tu dominio verificado" : "Con el dominio de AuraStay")</span></div><span class="badge bg-@(View.SendsForReal ? "success" : "warning")-transparent">@(View.SendsForReal ? "Envío habilitado" : "Envío real pendiente")</span></div>
+    @if (!View.SendsForReal) { <p class="text-muted">El envío real aún no está habilitado. Puedes preparar tu remitente; conectar o comprobar un dominio requiere habilitar el proveedor de correo.</p> }
+    @if (!CanEdit) { <p class="text-muted">Tu perfil permite consultar. Para cambiar el correo se requiere editar Unidades, igual que el Centro de Marca.</p> }
+    <div class="email-settings-grid">
+        <section class="email-settings-section" aria-labelledby="email-sender-heading"><h3 id="email-sender-heading">01 · Quién escribe</h3>
+            <form @onsubmit="SaveSenderAsync" @onsubmit:preventDefault><fieldset disabled="@(!CanEdit || Busy)">
+                <label for="property-email-name">Nombre del remitente</label><input id="property-email-name" class="form-control" maxlength="100" @bind="_name" @bind:event="oninput" aria-describedby="property-email-name-help" /><p id="property-email-name-help" class="text-muted">Vacío usa el nombre del alojamiento.</p>
+                <label for="property-email-reply">Recibir respuestas en</label><input id="property-email-reply" class="form-control" type="email" maxlength="254" @bind="_reply" @bind:event="oninput" placeholder="reservas@tualojamiento.com" /><p class="text-muted">Los destinatarios responderán a esta dirección. Es opcional.</p>
+                <label for="property-email-local">Dirección con tu dominio · antes de la arroba</label><input id="property-email-local" class="form-control" maxlength="64" @bind="_local" @bind:event="oninput" aria-describedby="property-email-local-help" /><p id="property-email-local-help" class="text-muted">Por ejemplo, reservas. Se utiliza cuando tu dominio esté verificado.</p>
+                @if (!SenderValid) { <p class="text-danger" role="status">Revisa el correo de respuesta y la dirección antes de la arroba.</p> }
+                @if (CanEdit) { <button type="submit" class="btn btn-primary" disabled="@(!SenderValid || !SenderChanged)">Guardar remitente</button> }
+            </fieldset></form>
+        </section>
+        <section class="email-settings-section" aria-labelledby="email-domain-heading"><h3 id="email-domain-heading">02 · Tu dominio, si lo deseas</h3>
+            <p class="text-muted">Sin dominio propio, tus mensajes usan el de AuraStay. Mientras se verifica el tuyo, se conserva ese remitente.</p>
+            @if (View.CustomDomain is { } domain)
+            {
+                <div class="email-domain-state"><strong>@domain</strong><span class="badge bg-@(View.DomainStatus == EmailDomainStatus.Verified ? "success" : View.DomainStatus == EmailDomainStatus.Failed ? "danger" : "warning")-transparent">@DomainLabel</span></div>
+                @if (View.DomainCheckedAtUtc is { } checkedAt) { <p class="text-muted">Última comprobación: @checkedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</p> }
+                <p class="text-muted">Agrega estos registros donde administras el DNS de tu dominio. Conserva los valores completos.</p>
+                <div class="email-dns-records">
+                @foreach (var record in View.DnsRecords)
+                {
+                    <dl class="email-dns-record"><dt>@record.Type · @record.Purpose</dt><dd><span class="text-muted">Nombre</span><code>@record.Name</code></dd><dd><span class="text-muted">Valor</span><code>@record.Value</code></dd>@if (record.Priority is not null) { <dd>Prioridad: @record.Priority</dd> }<dd>Estado: @DnsStatus(record.Status)</dd></dl>
+                }
+                </div>
+                @if (CanEdit)
+                {
+                    <div class="d-flex gap-2 flex-wrap"><button type="button" class="btn btn-primary" disabled="@(Busy || !View.SendsForReal)" @onclick="CheckAsync">Comprobar dominio</button><button type="button" class="btn btn-danger-light" disabled="@Busy" @onclick="() => _confirmRemoval = true">Quitar dominio</button></div>
+                    @if (_confirmRemoval)
+                    {
+                        <div class="email-remove-confirm" role="group" aria-label="Confirmar quitar dominio"><p>Los correos volverán a salir con el dominio de AuraStay. Los registros DNS se conservan en tu proveedor.</p><div class="d-flex gap-2 flex-wrap"><button type="button" class="btn btn-danger" disabled="@Busy" @onclick="RemoveAsync">Sí, quitar dominio</button><button type="button" class="btn btn-light" disabled="@Busy" @onclick="() => _confirmRemoval = false">Cancelar</button></div></div>
+                    }
+                }
+            }
+            else
+            {
+                <form @onsubmit="ConnectAsync" @onsubmit:preventDefault><fieldset disabled="@(!CanEdit || Busy || !View.SendsForReal)"><label for="property-email-domain">Dominio propio</label><input id="property-email-domain" class="form-control" maxlength="253" @bind="_domain" @bind:event="oninput" placeholder="tualojamiento.com" /><p class="text-muted">Escribe solo el dominio, sin una dirección de correo.</p>@if (CanEdit) { <button type="submit" class="btn btn-primary" disabled="@(!DomainValid)">Conectar dominio</button> }</fieldset></form>
+            }
+        </section>
+    </div>
+</div>
+@code {
+    [Parameter, EditorRequired] public PropertyEmailView View { get; set; } = default!;
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<(string Name, string ReplyTo, string LocalPart)> OnSaveSender { get; set; }
+    [Parameter] public EventCallback<string> OnConnect { get; set; }
+    [Parameter] public EventCallback OnCheck { get; set; }
+    [Parameter] public EventCallback OnRemove { get; set; }
+    private PropertyEmailView? _loaded;
+    private string _name = "", _reply = "", _local = "reservas", _domain = "";
+    private bool _confirmRemoval;
+    private bool SenderValid => _name.Trim().Length <= 100 && (string.IsNullOrWhiteSpace(_reply) || new AuraStay.Web.Common.Validation.EmailAttribute().IsValid(_reply.Trim())) && EmailSenderRules.IsValidLocalPart(_local.Trim().ToLowerInvariant());
+    private bool SenderChanged => _name != (View.SenderName ?? "") || _reply != (View.ReplyTo ?? "") || _local != View.CustomLocalPart;
+    private bool DomainValid => EmailSenderRules.NormalizeDomain(_domain, "") is not null;
+    private string DomainLabel => View.DomainStatus switch { EmailDomainStatus.Verified => "Verificado", EmailDomainStatus.Failed => "Requiere atención", _ => "Pendiente de verificar" };
+    private static string DnsStatus(string status) => status switch { "verified" => "Verificado", "failed" => "Requiere atención", _ => "Pendiente de verificar" };
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_loaded, View)) return;
+        _loaded = View;
+        _name = View.SenderName ?? "";
+        _reply = View.ReplyTo ?? "";
+        _local = View.CustomLocalPart;
+        _confirmRemoval = false;
+    }
+
+    private Task SaveSenderAsync() => !CanEdit || Busy || !SenderValid || !SenderChanged ? Task.CompletedTask : OnSaveSender.InvokeAsync((_name, _reply, _local));
+    private Task ConnectAsync() => !CanEdit || Busy || !View.SendsForReal || !DomainValid ? Task.CompletedTask : OnConnect.InvokeAsync(_domain);
+    private Task CheckAsync() => !CanEdit || Busy || !View.SendsForReal || View.CustomDomain is null ? Task.CompletedTask : OnCheck.InvokeAsync();
+    private async Task RemoveAsync()
+    {
+        if (!CanEdit || Busy || !_confirmRemoval) return;
+        await OnRemove.InvokeAsync();
+        _confirmRemoval = false;
+    }
+}

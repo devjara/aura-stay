@@ -1,0 +1,7 @@
+.care-kanban-column { border: 1px solid var(--tariff-card-border); background: var(--tariff-card-surface) !important; border-radius: .75rem !important; }
+.care-kanban-column > h6 { align-items: center; gap: .5rem; font-size: 14px !important; }
+.care-kanban-column article { border: 1px solid var(--tariff-card-border); border-radius: .65rem; box-shadow: none; }
+.care-kanban-column article :is(.fs-12, .fs-13, small), .care-kanban-column > p { font-size: 14px !important; line-height: 1.6; }
+.care-kanban-column article .card-body > .d-flex { flex-wrap: wrap; }
+.care-kanban-column article :is(strong, p) { overflow-wrap: anywhere; }
+.care-kanban-column article .card-body > .d-flex.mb-3 > strong { font-size: 20px; font-variant-numeric: tabular-nums; }

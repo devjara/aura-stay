@@ -1,4 +1,5 @@
 @page "/hospitality/units"
+@using Microsoft.AspNetCore.Components.Authorization
 @implements IDisposable
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewUnits)]
 @inject UnitService Store
@@ -56,6 +57,11 @@
 
 <UnitFilterBar Filter="_filter" FilterChanged="OnFilterChangedAsync" Categories="_categories" />
 
+<AuthorizeView Policy="module:units:edit">
+    <Authorized><UnitCategoryDoors Categories="_categories" CanEdit="true" Busy="_savingDoor" OnSave="SaveDoorAsync" /></Authorized>
+    <NotAuthorized><UnitCategoryDoors Categories="_categories" /></NotAuthorized>
+</AuthorizeView>
+
 @if (_loading)
 {
     <div class="card custom-card">
@@ -103,6 +109,7 @@ else
     private bool _loading = true;
 
     private bool _showModal;
+    private bool _savingDoor;
     private StayUnit? _editing;
     private UnitModal.UnitTab _initialTab = UnitModal.UnitTab.General;
 
@@ -139,6 +146,20 @@ else
     {
         _filter = filter;
         await ReloadAsync();
+    }
+
+    private async Task SaveDoorAsync((Guid CategoryId, AuraStay.Web.Features.Dashboard.Models.DoorStyle? Style) choice)
+    {
+        if (_savingDoor) return;
+        _savingDoor = true;
+        try
+        {
+            await Store.SetDoorStyleAsync(choice.CategoryId, choice.Style);
+            _categories = await Store.CategoriesAsync();
+            _banner = new("Puerta actualizada. La verás al volver al panel de inicio.", "success", "ri-checkbox-circle-line");
+        }
+        catch (InvalidOperationException ex) { _banner = new(ex.Message, "warning", "ri-alert-line"); }
+        finally { _savingDoor = false; }
     }
 
     private void OpenNew()

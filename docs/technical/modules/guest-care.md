@@ -6,6 +6,18 @@ En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqu
 
 ## Código
 
+### GuestCare, CareOrderEditor, CareDeliveryConfirmation y CareOrders · presentación · 16 de diciembre de 2026
+
+**Foco homologado (entrega 137):** `GuestCare.razor.css` limita el contorno local de foco visible a botones. Inputs, selects, switches y textarea heredan el foco nativo del panel, como Reservas; se elimina el contorno verde adicional de 3 px que se superponía al borde y la sombra compartidos. Referencia de diseño vigente en `aurastayprogress.md`, entrega 137.
+
+Los cuatro KPI siguen la base pastel compartida de las vistas anteriores: superficie y borde `--tariff-card-*`, iconos contenidos, textos de 14 px y cifras completas. El indicador de mensajes pendientes conserva su señal de advertencia. Rejilla de cuatro/dos/una columna. Las columnas del tablero usan la misma superficie y conservan los estados mediante sus etiquetas.
+
+`GuestCare.razor.css` limita la presentación de `HardwareDialog` a los descendientes del contenedor `care-dialogs`; no modifica el componente compartido ni otros módulos. Abarca registro, PINs, entrega, detalle, anulación, PIN recién emitido y ticket: cabecera pastel, lectura de 14 px, cuerpo desplazable y acciones visibles. La tabla de PINs se apila por estancia en móvil, con etiquetas de vigencia y acciones. El ticket conserva su sección térmica, anchos y tipografía propios.
+
+`CareOrderEditor` organiza estancia/canal, catálogo y detalle/cobro en secciones; catálogo y selección se muestran en paralelo desde 992 px. Las cantidades, búsqueda, pestañas, programación y forma de cobro mantienen sus enlaces originales. `CareDeliveryConfirmation` destaca el importe y el pedido antes de la autorización. Los tres bloques `@code` modificados solo en su presentación son idénticos a HEAD; no se cambian servicios, permisos, cobros, PINs ni transiciones.
+
+La comprobación de entrega, detalle, anulación, PIN emitido, ticket y tablero con pedidos se realiza en un host temporal fuera del repositorio. Usa el renderizado real de `GuestCare` y sus componentes con estados de ejemplo en memoria; omite la inicialización y las consultas. No confirma entregas, cancelaciones ni anulaciones, no emite ni copia PINs y no imprime tickets.
+
 ### [`Features/Services/GuestCare/CareChatThread.razor`](../../../src/AuraStay.Web/Features/Services/GuestCare/CareChatThread.razor)
 
 En `<div class="care-messages" id="care-message-list" role="log" aria-label="Mensajes de la estancia" aria-live...`:

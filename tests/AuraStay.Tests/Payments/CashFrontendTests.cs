@@ -1,5 +1,6 @@
 using System.Net;
 using System.Reflection;
+using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Features.Admin.Roles;
 using AuraStay.Web.Features.Admin.Roles.Models;
 using AuraStay.Web.Features.Hospitality.Payments;
@@ -219,6 +220,97 @@ public sealed class CashFrontendTests
         Assert.Equal(expected, html.Contains("cash-explanation"));
     }
 
+    [Fact]
+    public async Task Box_calendar_accepts_only_current_month_through_today_even_when_callback_is_invoked_directly()
+    {
+        await using var host = new RenderHost();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var first = new DateOnly(today.Year, today.Month, 1);
+        var received = new List<DateOnly>();
+        await host.Render<CashBoxesToday>(new()
+        {
+            ["Day"] = new CashBoxDay(first.AddDays(-1), 100, []), ["Rules"] = new CashRules(100, 500, 0),
+            ["OnDayChanged"] = EventCallback.Factory.Create<DateOnly>(this, day => received.Add(day))
+        });
+        var picker = host.Get<AuraStay.Web.Common.Ui.Forms.AppDatePicker>();
+        Assert.Equal(first, picker.Min);
+        Assert.Equal(today, picker.Max);
+        var boxes = host.Get<CashBoxesToday>();
+        foreach (var invalid in new[] { first.AddDays(-1), first.AddMonths(-6), today.AddDays(1) })
+        {
+            await host.Invoke(boxes, "ChangeDayAsync", invalid);
+            await picker.SelectAsync(invalid.ToString("yyyy-MM-dd"));
+        }
+        Assert.Empty(received);
+        await host.Invoke(boxes, "ChangeDayAsync", first);
+        await host.Invoke(boxes, "ChangeDayAsync", today);
+        Assert.Equal(new[] { first, today }, received);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cut_history_and_detail_keep_flag_frozen_limit_and_review_without_allowing_another_explanation(bool reviewed)
+    {
+        var cut = new CashCutRow(Guid.NewGuid(), Guid.NewGuid(), "CORTE-1", CashCutKind.Final,
+            Shift with { FloatSource = CashFloatSource.Hotel }, [new(100, true, 1)], [], Owner, null, Owner, 0, "", "Sesión")
+        {
+            IsFlagged = true, DiscrepancyLimit = 25,
+            ReviewedBy = reviewed ? new("manager", "Gerente", Owner.At) : null,
+            ReviewNote = reviewed ? "Diferencia verificada <correctamente>" : null
+        };
+        foreach (var detail in new[] { false, true })
+        {
+            await using var host = new RenderHost();
+            var html = detail
+                ? await host.Render<CashCutDetailModal>(new() { ["Cut"] = cut, ["CanExplain"] = true, ["OnExplain"] = EventCallback.Factory.Create<string>(this, _ => { }) })
+                : await host.Render<CashShiftPanel>(new() { ["Snapshot"] = new CashShiftSnapshot(null, [cut], []) });
+            Assert.Contains("Bandera roja", html);
+            Assert.Contains(CashDisplay.Money(25), html);
+            Assert.Equal(!reviewed, html.Contains("Pendiente de revisión de gerencia"));
+            Assert.Equal(reviewed, html.Contains("Gerente"));
+            if (reviewed)
+            {
+                Assert.Contains(Owner.At.ToString("dd/MM/yyyy HH:mm"), html);
+                Assert.Contains("Diferencia verificada", html);
+            }
+            if (detail)
+            {
+                Assert.Contains("El fondo del hotel", html);
+                Assert.Equal(!reviewed, html.Contains("cash-explanation"));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Historical_nulls_do_not_invent_a_limit_review_or_float_source()
+    {
+        await using var host = new RenderHost();
+        var cut = new CashCutRow(Guid.NewGuid(), Guid.NewGuid(), "CORTE-ANTERIOR", CashCutKind.Final,
+            Shift, [], [], Owner, null, Owner, 0, "", "Sesión");
+        var html = await host.Render<CashCutDetailModal>(new() { ["Cut"] = cut });
+        Assert.DoesNotContain("Tope al guardar", html);
+        Assert.DoesNotContain("Bandera roja", html);
+        Assert.DoesNotContain("Revisó", html);
+        Assert.DoesNotContain("El fondo del hotel", html);
+        Assert.DoesNotContain("Su fondo propio", html);
+        Assert.DoesNotContain("Escrito al abrir", html);
+    }
+
+    [Theory]
+    [InlineData(CashFloatSource.Personal, "Su fondo propio")]
+    [InlineData(CashFloatSource.Hotel, "El fondo del hotel")]
+    [InlineData(CashFloatSource.Manual, "Escrito al abrir")]
+    public async Task Blind_shift_shows_the_saved_float_source_without_revealing_expected(CashFloatSource source, string label)
+    {
+        await using var host = new RenderHost();
+        var html = await host.Render<CashShiftPanel>(new() { ["Snapshot"] = new CashShiftSnapshot(Shift with { IsBlind = true, FloatSource = source }, [], []) });
+        Assert.Contains(label, html);
+        Assert.Contains("Lo esperado se ve al guardar tu corte", html);
+        Assert.DoesNotContain("Cobros en efectivo", html);
+        Assert.DoesNotContain(CashDisplay.Money(1234), html);
+    }
+
     private sealed class RenderHost : IAsyncDisposable, IComponentActivator
     {
         private readonly ServiceProvider _services;
@@ -244,8 +336,8 @@ public sealed class CashFrontendTests
         public Task Refresh(object component) => _renderer.Dispatcher.InvokeAsync(() =>
             typeof(ComponentBase).GetMethod("StateHasChanged", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(component, null));
 
-        public Task Invoke(object component, string method) => _renderer.Dispatcher.InvokeAsync(() =>
-            (Task)component.GetType().GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(component, null)!);
+        public Task Invoke(object component, string method, params object[] args) => _renderer.Dispatcher.InvokeAsync(() =>
+            (Task)component.GetType().GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(component, args)!);
 
         public Task<string> Render<T>(Dictionary<string, object?> parameters) where T : IComponent => _renderer.Dispatcher.InvokeAsync(async () =>
         {
