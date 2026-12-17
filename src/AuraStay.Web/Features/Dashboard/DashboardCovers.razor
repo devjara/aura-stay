@@ -1,6 +1,6 @@
 @using AuraStay.Web.Features.Dashboard.Services
 @using D = AuraStay.Web.Common.Domain
-<DashboardSection Title="Cubiertos de hoy" HeadingId="dashboard-covers-title" Icon="ti-users-group" Tone="teal"
+<DashboardSection Title="Cubiertos de hoy" HeadingId="dashboard-covers-title" Icon="ti-users" Tone="teal"
                   Subtitle="@Subtitle" Tag="@(Floor.DayCapacity > 0 ? DashboardText.Percent(DayPct) : null)" TagTone="teal">
     @if (Turns.Count > 0)
     {

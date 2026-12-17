@@ -205,7 +205,7 @@ public class StayUnitTests
     [Fact]
     public void The_first_matching_word_is_the_one_that_decides_the_icon()
     {
-        Assert.Equal("ti ti-binoculars", AmenityIcons.Resolve(null, "Vista al mar"));
+        Assert.Equal("ti ti-eye", AmenityIcons.Resolve(null, "Vista al mar"));
         Assert.Equal("ti ti-beach", AmenityIcons.Resolve(null, "Acceso al mar"));
     }
 

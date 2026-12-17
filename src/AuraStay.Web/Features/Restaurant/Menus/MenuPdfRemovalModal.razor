@@ -7,7 +7,7 @@
         <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
             <div class="modal-header"><h6 id="menu-pdf-removal-title" class="modal-title">Quitar PDF de la carta</h6><button type="button" class="btn-close" disabled="@Busy" aria-label="Cerrar" @onclick="CloseAsync"></button></div>
             <div class="modal-body">
-                <span class="avatar avatar-lg avatar-rounded bg-danger-transparent mb-3"><i class="ti ti-file-type-pdf fs-3" aria-hidden="true"></i></span>
+                <span class="avatar avatar-lg avatar-rounded bg-danger-transparent mb-3"><i class="ti ti-file-text fs-3" aria-hidden="true"></i></span>
                 <p>¿Quieres quitar el PDF de <strong>@Venue.Name</strong>?</p>
                 <p class="text-muted fs-12 mb-0">Dejará de estar disponible para los comensales. La carta digital y sus platillos se conservan. Puedes subir otro PDF después.</p>
                 @if (Error is not null) { <div class="alert alert-danger mt-3 mb-0" role="alert">@Error</div> }
