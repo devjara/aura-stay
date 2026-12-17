@@ -10373,3 +10373,26 @@ El usuario pidió una recomendación. Claude recomienda **A · Comanda al centro
 - el botón «+ Alergia» directo en cada silla, en lugar de esconderlo en un `details`.
 
 **Falta:** que el usuario lo apruebe. La URL de la maqueta está en `frontendhandoff.md`, en la entrega de Claude del 16 de diciembre.
+
+### 143.2 Cierre de la sesión
+
+**Fusionado a develop** con squash, en orden:
+
+| PR | Qué | Commit en develop |
+|---|---|---|
+| #21 | Cierre de la bitácora del 16 de diciembre (129.9) | `a9d70c3` |
+| #22 | Tarjetas de indicadores v3, backend del detalle, iconos vacíos, entrega visual de Codex (130 a 137) y bitácora 138 a 143 | `31c4b85` |
+
+- **El choque previsto en la bitácora** se resolvió al rebasar #22 sobre develop: primero la 129.9, después la 130. El CI pasó de nuevo antes de fusionar.
+- **Desplegado a dev** como `0.2.0-dev.111`, con el CI en verde. UAT no se tocó.
+- **`frontendhandoff.md`** sigue sin subir, a propósito. Su entrega de Claude del 16 de diciembre describe el patrón de tarjetas v3 y las maquetas pendientes.
+- **Rama nueva para la próxima sesión:** `feature/restaurant-service-redesign`, desde `31c4b85`.
+
+**Para la próxima sesión:**
+
+- **Servicio del restaurante.** El usuario revisa la maqueta (https://claude.ai/artifact/SBDAyYW7JQG7CqbvqXvbWS). Claude recomendó la A con dos piezas de la B (143.1). Hasta que la apruebe no se escribe código.
+- **Agenda del resort:** el tablero de la semana y el modal siguen esperando aprobación (https://claude.ai/artifact/5EpbguJGa1hobwCoQWUWCa).
+- **Backend en espera:**
+  - los datos de los correos al huésped: confirmación, recordatorio e historial de enviados y rebotados;
+  - los errores de AppState y de servicios ya cerrados;
+  - la nota de `staydatabase.md`.
