@@ -1,14 +1,70 @@
-<HardwareDialog Title="@(IsNew ? "Nuevo dispositivo · Periférico" : "Configurar periférico")" OnClose="OnClose">
-    <ChildContent><EditForm Model="Draft" OnSubmit="SaveAsync">
-        @if (_error is not null) { <div class="alert alert-danger py-2 fs-12" role="alert">@_error</div> }
-        <div class="row g-3"><div class="col-12"><label for="hardware-name" class="form-label">Nombre del equipo *</label><input id="hardware-name" class="form-control" required maxlength="120" @bind="Draft.Name" /></div><div class="col-12"><label for="hardware-model" class="form-label">Modelo</label><input id="hardware-model" class="form-control" maxlength="80" @bind="Draft.Model" /></div><div class="col-12"><label for="hardware-kind" class="form-label">Tipo</label><select id="hardware-kind" class="form-select" @bind="Draft.Kind" @bind:after="InvalidateProbe">@foreach (var kind in Enum.GetValues<PeripheralKind>()) { <option value="@kind">@HardwareLabels.Kind(kind)</option> }</select></div><div class="col-12"><label for="hardware-connection" class="form-label">Modo de conexión</label><select id="hardware-connection" class="form-select" @bind="Draft.Connection" @bind:after="InvalidateProbe">@foreach (var connection in Enum.GetValues<PeripheralConnection>()) { <option value="@connection">@HardwareLabels.Connection(connection)</option> }</select></div>
-            @if (Draft.Connection == PeripheralConnection.Network) { <div class="col-8"><label for="hardware-ip" class="form-label">Dirección IP *</label><input id="hardware-ip" class="form-control font-monospace" placeholder="192.168.1.81" required maxlength="15" @bind="Draft.IpAddress" @bind:after="InvalidateProbe" /></div><div class="col-4"><label for="hardware-port" class="form-label">Puerto *</label><InputNumber id="hardware-port" class="form-control" min="1" max="65535" @bind-Value="Draft.Port" @bind-Value:after="InvalidateProbe" /></div> }
-            <div class="col-12"><label for="hardware-station" class="form-label">Ubicación / Estación</label><select id="hardware-station" class="form-select" @bind="Draft.Station">@foreach (var station in HardwareLabels.Stations) { <option>@station</option> }</select></div><div class="col-12"><div class="form-check form-switch"><input id="hardware-active" type="checkbox" role="switch" class="form-check-input" @bind="Draft.Active" /><label for="hardware-active" class="form-check-label">Equipo activo</label></div></div></div>
-        <div class="hardware-simulator mt-3"><div class="form-check"><input id="hardware-failure" type="checkbox" class="form-check-input" @bind="_simulateFailure" @bind:after="InvalidateProbe" /><label for="hardware-failure" class="form-check-label fs-12">En el mostrador, el equipo no respondió</label></div><span class="fs-11 text-muted">Una impresora de red se prueba desde el servidor. USB y navegador los confirma quien está delante: el servidor no los ve.</span></div>
-        @if (Probe is not null && _showProbe) { <div class="alert alert-@(Probe.Connected ? "success" : "warning") py-2 fs-12 mt-3 mb-0" role="status">@Probe.Message</div> }
-        <div class="d-flex justify-content-between gap-2 mt-4"><button type="button" class="btn btn-sm btn-light" @onclick="ProbeAsync">Probar conexión</button><div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-light" @onclick="OnClose">Cancelar</button><button type="submit" class="btn btn-sm btn-primary">Guardar dispositivo</button></div></div>
-    </EditForm></ChildContent>
+<div class="peripheral-editor-root">
+<HardwareDialog Title="@(IsNew ? "Nuevo dispositivo" : "Configurar periférico")" CssClass="peripheral-editor" OnClose="OnClose">
+    <Header>
+        <div class="peripheral-editor-heading"><span class="peripheral-editor-icon"><i class="@Draft.Icon" aria-hidden="true"></i></span><div><h2 class="modal-title">@(IsNew ? "Nuevo dispositivo" : "Configurar periférico")</h2><p>Identifica el equipo, configura su conexión y asigna una estación.</p></div></div>
+    </Header>
+    <ChildContent>
+        <EditForm id="peripheral-editor-form" Model="Draft" OnSubmit="SaveAsync">
+            @if (_error is not null) { <div class="alert alert-danger" role="alert">@_error</div> }
+            <div class="peripheral-editor-layout">
+                <div class="peripheral-editor-main">
+                    <section class="peripheral-editor-section" aria-labelledby="hardware-identity-heading">
+                        <div class="peripheral-editor-section-heading"><i class="ri-settings-3-line" aria-hidden="true"></i><h3 id="hardware-identity-heading">Identificación del equipo</h3></div>
+                        <div class="peripheral-editor-fields">
+                            <div><label for="hardware-name" class="form-label">Nombre del equipo <span>Obligatorio</span></label><input id="hardware-name" class="form-control" required maxlength="120" placeholder="Ej. Impresora de recepción" @bind="Draft.Name" /><p class="peripheral-editor-help mt-2 mb-0">Usa un nombre que permita reconocerlo en la operación.</p></div>
+                            <div><label for="hardware-kind" class="form-label">Tipo de dispositivo</label><select id="hardware-kind" class="form-select" @bind="Draft.Kind" @bind:after="InvalidateProbe">@foreach (var kind in Enum.GetValues<PeripheralKind>()) { <option value="@kind">@HardwareLabels.Kind(kind)</option> }</select></div>
+                            <div><label for="hardware-model" class="form-label">Modelo <span>Opcional</span></label><input id="hardware-model" class="form-control" maxlength="80" placeholder="Marca o referencia del fabricante" @bind="Draft.Model" /></div>
+                        </div>
+                    </section>
+                    <section class="peripheral-editor-section" aria-labelledby="hardware-connection-heading">
+                        <div class="peripheral-editor-section-heading"><i class="ri-link" aria-hidden="true"></i><h3 id="hardware-connection-heading">Conexión</h3></div>
+                        <div class="peripheral-editor-fields">
+                            <div><label for="hardware-connection" class="form-label">Modo de conexión</label><select id="hardware-connection" class="form-select" @bind="Draft.Connection" @bind:after="InvalidateProbe">@foreach (var connection in Enum.GetValues<PeripheralConnection>()) { <option value="@connection">@HardwareLabels.Connection(connection)</option> }</select></div>
+                            @if (Draft.Connection == PeripheralConnection.Network)
+                            {
+                                <div class="peripheral-editor-network">
+                                    <div><label for="hardware-ip" class="form-label">Dirección IP <span>Obligatoria</span></label><input id="hardware-ip" class="form-control font-monospace" placeholder="192.168.1.81" required maxlength="15" @bind="Draft.IpAddress" @bind:after="InvalidateProbe" /></div>
+                                    <div><label for="hardware-port" class="form-label">Puerto</label><InputNumber id="hardware-port" class="form-control" min="1" max="65535" @bind-Value="Draft.Port" @bind-Value:after="InvalidateProbe" /></div>
+                                </div>
+                                <p class="peripheral-editor-help mb-0">La prueba admite una IP de red local y los puertos de impresión 9100, 515 o 631.</p>
+                            }
+                            else
+                            {
+                                <div class="peripheral-editor-connection-note"><i class="@(Draft.Connection == PeripheralConnection.Usb ? "ri-usb-line" : "ri-window-line")" aria-hidden="true"></i><p>@(Draft.Connection == PeripheralConnection.Usb ? (Draft.IsPrinter ? "Conecta la impresora por USB y realiza una impresión de prueba desde el mostrador." : "Conecta el equipo al mostrador y comprueba que las lecturas lleguen como entrada de teclado.") : "La impresión se realiza desde el navegador del mostrador. Revisa la impresora seleccionada y los permisos de impresión.")</p></div>
+                            }
+                        </div>
+                    </section>
+                    <section class="peripheral-editor-section" aria-labelledby="hardware-probe-heading">
+                        <div class="peripheral-editor-section-heading"><i class="ri-pulse-line" aria-hidden="true"></i><h3 id="hardware-probe-heading">Prueba de conexión</h3></div>
+                        <p class="peripheral-editor-help">@(Draft.Connection == PeripheralConnection.Network ? "Comprueba que la impresora acepte conexiones en la IP y el puerto configurados. La prueba se realiza desde el servidor." : "La respuesta de los equipos USB y del navegador se confirma desde el mostrador. Comprueba el equipo antes de registrar el resultado.")</p>
+                        @if (Draft.Connection != PeripheralConnection.Network)
+                        {
+                            <div class="peripheral-editor-confirmation"><div class="form-check mb-0"><input id="hardware-failure" type="checkbox" class="form-check-input" @bind="_simulateFailure" @bind:after="InvalidateProbe" /><label for="hardware-failure" class="form-check-label">El equipo no respondió en el mostrador</label></div></div>
+                        }
+                        <div class="peripheral-editor-probe-action"><button type="button" class="btn btn-light" @onclick="ProbeAsync"><i class="ri-pulse-line me-1" aria-hidden="true"></i>Probar conexión</button><span class="peripheral-editor-help">La prueba no guarda el dispositivo.</span></div>
+                        @if (Probe is not null && _showProbe) { <div class="alert alert-@(Probe.Connected ? "success" : "warning") mt-3 mb-0" role="status"><i class="@(Probe.Connected ? "ri-checkbox-circle-line" : "ri-error-warning-line") me-1" aria-hidden="true"></i>@Probe.Message</div> }
+                    </section>
+                </div>
+                <aside class="peripheral-editor-settings">
+                    <section class="peripheral-editor-section" aria-labelledby="hardware-operation-heading">
+                        <div class="peripheral-editor-section-heading"><i class="ri-map-pin-line" aria-hidden="true"></i><h3 id="hardware-operation-heading">Ubicación y estado</h3></div>
+                        <div class="peripheral-editor-fields">
+                            <div><label for="hardware-station" class="form-label">Estación de trabajo</label><select id="hardware-station" class="form-select" @bind="Draft.Station">@foreach (var station in HardwareLabels.Stations) { <option>@station</option> }</select><p class="peripheral-editor-help mt-2 mb-0">Punto donde se utilizará el equipo.</p></div>
+                            <div class="peripheral-editor-state"><div class="form-check form-switch mb-0"><input id="hardware-active" type="checkbox" role="switch" class="form-check-input" @bind="Draft.Active" /><label for="hardware-active" class="form-check-label">Equipo activo</label></div><p class="peripheral-editor-help mt-2 mb-0">@(Draft.Active ? "Se registra como activo en el inventario." : "Se registra en pausa para activarlo después.")</p></div>
+                        </div>
+                    </section>
+                    <div class="peripheral-editor-note"><i class="ri-information-line" aria-hidden="true"></i><div><strong>Configuración del periférico</strong><p>Si cambias el tipo, la conexión, la IP o el puerto, vuelve a probar el equipo para revisar su respuesta.</p></div></div>
+                </aside>
+            </div>
+        </EditForm>
+    </ChildContent>
+    <Footer>
+        <span class="peripheral-editor-footer-note">Revisa la estación antes de guardar.</span>
+        <div class="peripheral-editor-actions"><button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button><button type="submit" form="peripheral-editor-form" class="btn btn-primary">Guardar dispositivo</button></div>
+    </Footer>
 </HardwareDialog>
+</div>
+
 @code {
     public sealed record ProbeRequest(PeripheralCard Draft, bool Failure);
     [Parameter, EditorRequired] public PeripheralCard Draft { get; set; } = new();

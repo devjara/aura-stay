@@ -10396,3 +10396,174 @@ El usuario pidió una recomendación. Claude recomienda **A · Comanda al centro
   - los datos de los correos al huésped: confirmación, recordatorio e historial de enviados y rebotados;
   - los errores de AppState y de servicios ya cerrados;
   - la nota de `staydatabase.md`.
+
+## 144. Agenda del resort: modal de actividad · Codex · 17 de diciembre de 2026
+
+El usuario pide mejorar el modal «Nueva actividad». Se amplía a 960 px y se ordena en cuatro secciones: actividad, fecha y horario, participantes y publicación. En escritorio los ajustes quedan a la derecha; en móvil todo se apila. Cabecera y acciones permanecen visibles mientras se desplaza el cuerpo.
+
+- Campos y ayudas legibles con los estilos nativos del panel, bordes discretos y variables compartidas para claro y oscuro.
+- Nombre obligatorio y campos opcionales identificados; explicación del texto público, el cupo deshabilitado y la diferencia entre publicar y guardar un borrador.
+- Repetición con botones de 44 px, nombre completo para lectores de pantalla y estado seleccionado explícito mediante `aria-pressed="true"`/`"false"`. El día de origen sigue incluido y deshabilitado.
+- Se comparte la mejora con «Editar actividad», donde no aparece la repetición. El bloque `@code` es idéntico a HEAD: mismos parámetros, callbacks, valores iniciales y borrador enviado.
+- Alcance limitado al modal; la propuesta del tablero semanal no se implementa en esta entrega.
+
+Validación y evidencia: compilación aislada en `%TEMP%/aurastay-activity-modal-checks`; 29/29 pruebas de `AgendaTests`. Los avisos NU1902/NU1903 corresponden a dependencias existentes. Revisión local del componente real con datos en memoria en `http://localhost:5184`, sin consultar ni escribir actividades del hotel. Evidencia visual en `%TEMP%/aurastay-activity-modal-qa`. Cambios locales, sin commit, PR ni despliegue.
+
+**Revisión visual final:** diez combinaciones de 320/390/768/1024/1440 px y claro/oscuro, sin desbordamientos y con el pie visible. Chromium comprueba cupo, borrador/publicación, repetición y envío del formulario a un callback en memoria; además mensaje de error, cancelación, edición y reinicio al crear. Sin errores de página. Capturas de escritorio claro, móvil oscuro y estados del formulario inspeccionadas; resultados en %TEMP%/aurastay-activity-modal-qa/results.json. La prueba no escribe en SQL.
+
+## 145. Solicitudes privadas: modal de solicitud · Codex · 17 de diciembre de 2026
+
+El usuario pide mejorar el modal de Solicitudes privadas después del de Agenda. `InquiryModal.razor` adopta la misma línea visual, con ancho máximo de 1040 px y cuatro secciones: evento, contacto y requerimientos, seguimiento y reserva de fecha. El cuerpo se desplaza y mantiene cabecera y acciones visibles. En móvil se apilan campos y secciones.
+
+- Campos obligatorios identificados según el servidor: título, nombre del cliente y correo. Teléfono y notas siguen siendo opcionales. Controles y botones nativos, ayudas de 14 px y tema claro/oscuro.
+- Coordinador y estado agrupados, con el estado que se guardará en el pie de escritorio.
+- Ayuda del bloqueo: la fecha de boda se reserva al confirmar; las habitaciones se gestionan aparte. El aviso de coincidencia sigue visible al principio del cuerpo. El umbral de grupo sigue siendo estrictamente mayor que 20.
+- Se conserva idéntico el bloque `@code`: parámetros, callbacks, borrador, valores iniciales, búsqueda de coincidencias y guardado. Se aplica a Nueva solicitud y Editar solicitud.
+
+**Validación:** compilación aislada correcta, 47/47 pruebas de `LeadTests` y diez combinaciones de 320/390/768/1024/1440 px en claro/oscuro sin desbordamientos y con el pie visible. Chromium comprueba calendario, grupo 20/21, cambios de tipo y bloqueo, aviso de boda, coordinador, estado, envío del borrador a un callback en memoria, error, cancelación, precarga de edición y reinicio. Sin errores de página ni escrituras SQL. Dependencias con los avisos NU1902/NU1903 existentes.
+
+Vista local del componente real con datos en memoria: `http://localhost:5185`. Evidencia `%TEMP%/aurastay-inquiry-modal-qa/results.json` y capturas; compilación en `%TEMP%/aurastay-activity-modal-checks`. Documentación técnica y relevo actualizados. Se preservan los cambios previos de la sesión. Sin commit, PR ni despliegue.
+
+## 146. Restaurantes y menús: modal de restaurante · Codex · 17 de diciembre de 2026
+
+El usuario aprueba el modal de Solicitudes y pide mejorar «Nuevo restaurante». `VenueModal.razor` y su CSS aislado adoptan la misma línea: hasta 1040 px, cabecera, pestañas y acciones visibles con cuerpo desplazable. Datos generales se organiza en restaurante, servicio/capacidad, estado y carta PDF; las secciones se apilan en móvil.
+
+- Se conservan `TextField` y su saneamiento para nombre y cocina; el nombre se identifica como obligatorio y la cocina como opcional. Capacidad, vestimenta, estado y PDF mantienen sus contratos. El PDF sigue cargándose desde la carta, después de guardar.
+- Horarios recibe bloques claros por turno: servicio, días y horas. Botones de días de 44 px con nombres completos y `aria-pressed` explícito; sin `title` nativo. Se mantienen Todos los días, agregar/quitar y los avisos de cierre inválido o días vacíos.
+- Se preservan las dos pestañas con `AppTabs` y navegación por teclado, el contador de turnos y la apertura directa en Horarios. En móvil las etiquetas de pestaña pueden partirse.
+- El bloque `@code` es idéntico a HEAD: capacidad inicial de 30, activo y cena todos los días, persistencia de campos entre pestañas y salto al horario al recibir un error. El mismo modal sirve para crear y editar. Botón principal «Crear restaurante» o «Guardar cambios», con estado de guardado visible.
+
+**Validación:** compilación aislada correcta y 17/17 pruebas existentes entre `MenuRulesTests` y `RestaurantReadOnlyRenderingTests`. Chromium completa veinte combinaciones (dos pestañas, cinco anchos de 320 a 1440 px, claro/oscuro), sin desbordamientos y con el pie visible. Comprueba flechas en pestañas, estado, capacidad, vestimenta, saneamiento, días, horarios inválidos, salto automático a Horarios, turnos múltiples, estado vacío, edición con PDF, apertura directa en horarios y reinicio del alta. Sin errores de página. Los avisos NU1902/NU1903 corresponden a dependencias existentes.
+
+Vista local del componente real con validación y callback en memoria: `http://localhost:5186`. Evidencia `%TEMP%/aurastay-venue-modal-qa/results.json` y capturas inspeccionadas de escritorio claro y horarios en móvil oscuro; compilación `%TEMP%/aurastay-activity-modal-checks`. Sin consultas o escrituras de prueba SQL. Documentación y relevo actualizados; cambios previos preservados. Sin commit, PR ni despliegue.
+
+### 146.1 Días de atención: iniciales centradas
+
+El usuario pide centrar las iniciales. La regla global `.page .btn` imponía padding de 8 × 22 px y altura mínima con `!important`, desplazando las letras pese al grid local. Se configuran las variables compartidas del botón solo en `.venue-editor-days .btn`, sin padding, con 44 × 44 px y alineación flex en ambos ejes.
+
+Compilación correcta con NU1902 existente. Chromium mide 28 iniciales en 320/1440 px y claro/oscuro, con estados seleccionado y no seleccionado: desplazamiento horizontal máximo 0.008 px y vertical 0.25 px, sin desbordamientos ni errores. Captura móvil oscura inspeccionada. Evidencia `%TEMP%/aurastay-venue-modal-qa/centered-days-results.json` y `centered-days-*`. Ajuste exclusivo de CSS; no se repiten pruebas de negocio. Vista local 5186 actualizada.
+
+## 147. Reservas de mesa: modal de reserva · Codex · 17 de diciembre de 2026
+
+El usuario aprueba el modal de Restaurante y pide mejorar «Nueva reserva de mesa». `TableBookingModal.razor` y su CSS aislado adoptan la misma línea: hasta 1100 px, cuerpo desplazable y acciones visibles. Se organiza en restaurante/horario, contacto del comensal, mesa/estado/cupo y dietas/alergias; se apila en móvil.
+
+- Horarios con hora y lugares restantes, selección accesible explícita y cupo resumido junto a los comensales. Los horarios llenos conservan el bloqueo. Se corrige su contraste en oscuro con fondo neutro y borde punteado.
+- Contador con botones de 44 × 44 px e iconos centrados, usando las variables del sistema global de botones. Etiquetas y ayudas de 14 px; botones nativos y colores compartidos.
+- Se conserva vínculo con estancia, precarga de contacto, edición sin modificar el alojamiento y conservación del contacto al apagar el vínculo. Campos saneados y fecha nativa originales.
+- Dietas con chips accesibles y texto libre; siguen los avisos de falta de cupo y grupos de más de 12. El bloque `@code` es idéntico a HEAD: parámetros, callbacks, validación, horarios, estados y borrador conservados. Sirve para crear y editar.
+
+**Validación:** compilación aislada correcta y 79/79 pruebas entre `TableBookingTests` y `RestaurantReadOnlyRenderingTests`. Chromium recorre diez combinaciones de 320/390/768/1024/1440 px y claro/oscuro, sin desbordamientos y con el pie visible. Comprueba cupo, horarios llenos, cambio de estado para liberar cupo, contador, aviso de grupo, estancias vacías y precargadas, corrección/contacto conservado, restaurante/fecha, día cerrado, dietas/notas, envío del borrador, error, edición y reinicio. Sin errores de página ni SQL de prueba. Capturas de escritorio claro, móvil oscuro y edición inspeccionadas; el horario lleno se recaptura tras corregir el contraste.
+
+Vista local con componente real y callbacks en memoria `http://localhost:5187`; evidencia `%TEMP%/aurastay-table-booking-modal-qa/results.json` y capturas. Compilación `%TEMP%/aurastay-activity-modal-checks`, con avisos existentes NU1902/NU1903 de dependencias. Documentación técnica y relevo actualizados. Se preservan los cambios previos; sin commit, PR ni despliegue.
+
+## 148. Reservas de mesa: calendario del panel y horarios operativos · Codex · 17 de diciembre de 2026
+
+El usuario señala que la fecha todavía usaba el calendario nativo y que los horarios daban poca información. Pide ambos detalles con sus validaciones.
+
+- **Calendario del panel:** `AppDatePicker` sustituye al input date. Formato español, entrada y año protegidos, popup adaptable y días deshabilitados atenuados. Se aplica como criterio inicial hoy en adelante para altas; al editar una reserva histórica se mantiene como mínimo su fecha original. Se preguntó por la captura retroactiva y, sin respuesta durante el trabajo, se continuó con ese criterio comunicado al usuario. `Store.Today` se comparte con el modal. `TableBookingRules.ValidateDate` también se aplica en `SaveAsync`, tomando la fecha original de la fila persistida. Sin máximo arbitrario, columnas ni migración.
+- **Operación:** comensales junto a la fecha, antes de horarios, también en móvil. Horarios agrupados por desayuno/comida/cena, ordenados por hora, con contador de opciones que admiten al grupo. Cada opción indica hora, lugares restantes y si cabe la mesa o cuántos lugares faltan. Los insuficientes no seleccionados se deshabilitan; si crece el grupo, la hora elegida se conserva para corregirla y se bloquea el guardado.
+- **Consulta segura para operar:** estado de carga que bloquea controles/guardado y oculta el cupo anterior. Ante fallo, mensaje y Reintentar horarios. `LatestLoad` entrega cupo y estancias juntos solo para la última consulta y mientras el modal sigue abierto; cerrar invalida la carga. Una respuesta antigua no pinta sobre la nueva.
+- **Validaciones:** fecha, restaurante activo, horario existente, comensales, cupo, nombre y vínculo vigente con estancia antes del callback. Tras rechazo del servidor se vuelve a consultar el cupo conservando el mensaje. Los fallos liberan el estado ocupado. Cancelada y No-show siguen permitiendo liberar cupo; se conserva la comprobación serializable del servidor. No se añade una regla de prohibir correcciones de horarios ya pasados.
+
+**Validación:** compilación correcta y 112/112 entre `TableBookingModalTests`, `TableBookingTests`, `AppDatePickerTests`, `LatestLoadTests` y `RestaurantReadOnlyRenderingTests`; 23 casos nuevos de reglas/componentes. Cubren fechas de alta e históricas, cupo por grupo/estado, falta de horario, petición pendiente/fallida, reintento, rechazo con actualización y estancia no vigente. No se ejecuta la suite SQL; la llamada a validación del guardado se revisa en código.
+
+Chromium completa diez combinaciones de 320/390/768/1024/1440 px y claro/oscuro, sin desbordamientos ni errores de página, con pie visible. Comprueba calendario compartido sin input date nativo, popup opaco sobre el modal y dentro de 320 px, año de solo lectura, pasado deshabilitado, cambio de fecha, cupo/estados, estancias/contacto, notas, edición, reinicio y fallo/reintento. La primera captura inmediata del calendario temporal coincidía con su animación; se corrige el orden de CSS del host para igualar al producto y se recaptura, comprobando opacidad y elemento bajo el cursor. Capturas finales de escritorio y calendario móvil oscuro inspeccionadas.
+
+Vista local actualizada `http://localhost:5187`; evidencia `%TEMP%/aurastay-table-booking-modal-qa/validated-results.json` y `shared-calendar-320.png`. Compilación `%TEMP%/aurastay-activity-modal-checks`, con NU1902/NU1903 existentes. Host con datos en memoria; sin consultas/escrituras de prueba SQL. Documentación y relevo actualizados; cambios previos preservados. Sin commit, PR ni despliegue.
+
+## 149. Equipaje: modal de nuevo resguardo · Codex · 17 de diciembre de 2026
+
+El usuario pide mejorar Nuevo resguardo siguiendo la línea visual aprobada durante la sesión.
+
+- `LuggageModal.razor` y nuevo CSS aislado: modal de hasta 1100 px, cabecera con icono, subtítulo y secciones de huésped, captura y piezas. Ubicación, momento y pulsera en una columna lateral; disposición apilada en móvil. Cuerpo desplazable y acciones siempre visibles.
+- Captura con estado del lector, alternativa manual, simulación existente, tipo, descripción y marca de frágil. Contador de piezas, lista adaptable y estado vacío que también explica la entrada manual. Etiquetas y ayudas de 14 px, secciones rotuladas y errores de captura anunciados.
+- Se conserva idéntico el bloque `@code` respecto a HEAD: callbacks, borrador, tags, vinculación, valores iniciales y validaciones existentes. Sin cambios de servicio, contrato, permisos ni persistencia.
+
+**Validación:** compilación correcta y 46/46 `LuggageStorageTests`. Chromium revisa 320/390/768/1024/1440 px en claro y oscuro, sin desbordamiento y con pie visible. Recorrido de reserva y precarga, alta manual/Enter, frágil, tag duplicado, simulación, eliminación, guardado vinculado y externo, lector pausado y reinicio. Comprobación adicional en 320 px con cinco piezas, pool agotado y nombre obligatorio. Capturas de escritorio, móvil oscuro y lista móvil inspeccionadas. Callbacks en memoria, sin SQL ni lector físico.
+
+Vista local `http://localhost:5188`; evidencia `%TEMP%/aurastay-luggage-modal-qa/results.json` y capturas. Compilación aislada `%TEMP%/aurastay-activity-modal-checks`, con avisos NU1902/NU1903 existentes. Notas técnicas y relevo actualizados. Se preservan cambios anteriores; sin commit, PR ni despliegue.
+
+## 150. Objetos perdidos: Registrar objeto, calendario y hora · Codex · 17 de diciembre de 2026
+
+El usuario aprueba Nuevo resguardo y pide mejorar Registrar objeto, sustituyendo fecha/hora nativas por controles del panel con validaciones.
+
+- `PropertyEditor.razor` y nuevo CSS aislado: hasta 1100 px, cabecera con icono y explicación, secciones de identificación/fotografía, hallazgo y reserva/contacto; ubicación/plazo/fecha límite en lateral. Adaptación móvil, cuerpo desplazable y acciones visibles en pie externo al formulario, asociado mediante `form`.
+- `AppDatePicker` sustituye `datetime-local`, con máximo hoy, fecha localizada y popup del panel. Hora y minutos separados en selectores de 24 horas (00–23 / 00–59), sin selector nativo de hora. Acción Ahora a precisión de minuto. Cambiar una parte conserva las otras; editar conserva minutos como 15:37. El plazo y su fecha límite se actualizan con la fecha/hora del hallazgo.
+- `LostPropertyRules.ValidateFoundAt` comparte comprobación entre formulario y Normalize, que ya ejecutaba el servicio al guardar. Rechaza fecha vacía y futuro; conserva la tolerancia previa de un minuto entre relojes y admite días anteriores. No cambia conversión local/UTC, esquema ni contrato HTTP. Se atenúan días deshabilitados solo en el calendario de este editor.
+- Validación/saneamiento antes de callback mediante Normalize; no se permite enviar mientras se prepara la foto o se guarda. Bloqueo de doble envío y liberación al rechazar. Se conservan foto opcional (5 MB y formatos), alto valor/caja fuerte, contacto y estancias recientes.
+- La revisión Chromium descubre que el select booleano anterior de tipo de lugar no cambiaba a áreas comunes. Se sustituye por valores explícitos unit/common y manejador validado; cambiar lugar limpia el contacto/reserva como antes. Cubierto con prueba nueva y recorrido real.
+- `PropertyDialog` admite Header y CssClass opcionales para este diseño. Otros diálogos conservan sus valores predeterminados, cierre animado y Escape.
+
+**Validación:** compilación correcta y 30/30 pruebas entre `PropertyEditorTests`, `LostPropertyRulesTests`, `LostPropertyTests` y `AppDatePickerTests` (10 casos nuevos del editor/reglas). Comprueban calendario sin input nativo, fechas vacías/futuras, tolerancia, preservación de fecha/hora/minutos, valores inválidos, validación previa, doble envío/rechazo/reintento y cambio de lugar/contacto.
+
+Chromium recorre 320/390/768/1024/1440 px en claro y oscuro sin desbordamientos y con pie visible. Comprueba popup opaco dentro de 320 px, futuro deshabilitado y año protegido, Ahora, edición a minuto exacto, plazo/fecha límite, caja fuerte, vínculo/contacto, área común, fotografía inválida/válida/eliminación y reintento tras rechazo. Capturas de escritorio, calendario móvil oscuro y fecha/hora inspeccionadas. Callbacks en memoria; sin SQL ni escrituras de fotos reales. La primera ejecución detecta el fallo del selector de lugar; tras corregir se repite completa con éxito.
+
+Vista local `http://localhost:5190`; evidencia `%TEMP%/aurastay-property-modal-qa/results.json` y capturas. Compilación aislada `%TEMP%/aurastay-activity-modal-checks`; avisos NU1902/NU1903 existentes. Notas técnicas y relevo actualizados. Trabajo previo preservado; sin commit, PR ni despliegue.
+
+## 151. Dispositivos: modal de nuevo periférico · Codex · 17 de diciembre de 2026
+
+El usuario pide mejorar Nuevo dispositivo en el módulo de Dispositivos, siguiendo los modales aprobados.
+
+- `PeripheralEditor.razor` y nuevo CSS aislado: hasta 1040 px, cabecera con icono según tipo y subtítulo; secciones de identificación, conexión y prueba. Estación y equipo activo en lateral. Móvil apilado, cuerpo desplazable y pie visible; Guardar asociado al EditForm mediante `form`.
+- Etiquetas y ayudas de 14 px, obligatoriedad/opcionalidad, ejemplos de nombre/modelo y mensajes según USB, red o navegador. IP/puerto en rejilla que se apila en móvil; guía de puertos/red local que ya exige la prueba. Para impresora USB, la ayuda indica impresión local en lugar de lectura por teclado.
+- Prueba separada de la captura, con indicación de que no guarda y resultado anunciado. La confirmación manual de falta de respuesta aparece solo para USB/navegador: la prueba de red es automática y el servicio ya ignoraba ese indicador. No se modifican validaciones, combinaciones permitidas ni servicios.
+- Bloque `@code` idéntico a HEAD: mismo borrador, callbacks, invalidación de prueba, errores y guardado. `HardwareDialog` añade Header/CssClass opcionales; el resto conserva presentación predeterminada, Busy, animación y Escape.
+
+**Validación:** compilación correcta y 32/32 `HardwareRulesTests` / `HardwareMockTests`. Chromium recorre 30 combinaciones de 320/390/768/1024/1440 px, claro/oscuro y USB/red/navegador, sin desbordamientos y con pie visible. Comprueba campos condicionales, validación de prueba sin nombre, éxito/falta de respuesta local, invalidación por cambios, IP inválida/pública y puerto de prueba no admitido, guardado del borrador, estación/activo, edición, Escape, reinicio y rechazo conservando datos. Capturas de escritorio, móvil y red inspeccionadas. La primera aserción de estado contó también el output del host temporal; se limita al aviso de conexión y se repite con éxito, sin cambio del producto.
+
+Vista local `http://localhost:5191`; evidencia `%TEMP%/aurastay-peripheral-modal-qa/results.json` y capturas. Datos/callbacks de prueba en memoria, sin SQL ni conexión a hardware real. Compilación aislada `%TEMP%/aurastay-activity-modal-checks`, con NU1902/NU1903 existentes. Notas técnicas y relevo actualizados; trabajo anterior preservado. Sin commit, PR ni despliegue.
+
+## 152. Usuarios y roles: Nuevo rol e Invitar usuario · Codex · 17 de diciembre de 2026
+
+El usuario pide, como últimos modales de esta ronda, mejorar Nuevo rol e Invitar usuario.
+
+- `RoleEditor.razor`: cabecera con icono, sección de nombre/descripción, punto de partida de permisos y lateral de color/vista previa. Hasta 960 px. La base seleccionada muestra los módulos con lectura habilitada; empezar en blanco explica que no concede permisos. Se mantiene la copia de permisos guardados mediante BaseRoleId, sin introducir una matriz nueva dentro del modal. Conserva edición y duplicado.
+- `MemberEditor.razor`: hasta 1040 px, contacto, PIN opcional y entrega del acceso; lateral de rol/módulos y estado de la cuenta. Resumen dinámico de descripción, módulos y cantidad; caso de rol sin módulos. Invitación por correo con vencimiento de 24 h y aviso de contraseña temporal visible una vez; texto distinto si no se envía correo. Botón de mostrar PIN de 44 px centrado, generación y ocultación conservadas. Protección de cuenta propia/único administrador explicada en texto, manteniendo controles bloqueados.
+- `AccessDialog.razor` añade Header/CssClass opcionales. Nuevo CSS aislado compartido, limitado a access-editor: secciones, ayudas de 14 px, adaptación móvil, cuerpo desplazable y pie visible asociado al EditForm mediante form. Otros consumidores conservan título y estilos predeterminados, Escape y animación. Etiquetas de módulos con texto del tema para mejorar contraste en oscuro y fondo distintivo del rol.
+- Los bloques `@code` de ambos editores son idénticos a HEAD: mismos parámetros, callbacks, borradores, opciones, valores iniciales, errores y generación de PIN. No cambian servicio, permisos efectivos, invitaciones, credenciales ni validación.
+
+**Validación:** compilación correcta y 57/57 `StaffAccessTests`, `StaffAccessRulesTests` y `AccessExceptionTests`. Chromium revisa veinte combinaciones de 320/390/768/1024/1440 px, claro/oscuro y ambos modales, sin desbordamientos y con pie visible. Recorre base/color y resumen, duplicado, edición conservando permisos, reinicio y rechazo; nombre/correo/teléfono, módulos, rol vacío, PIN/generación/ocultación/tamaño del botón, invitación con/sin correo, activo, protección, edición y rechazo. Una espera inicial del host buscaba texto acentuado dentro de JSON escapado: se corrige la aserción temporal y se repite con éxito. Tras el ajuste CSS de contraste se recaptura y verifica texto de etiquetas y disposición en 320/1440 oscuro. Capturas finales inspeccionadas.
+
+Vista local `http://localhost:5192`, con ambos botones; evidencia `%TEMP%/aurastay-access-modals-qa/results.json` y capturas. Callbacks en memoria, sin SQL, cuentas reales ni envío de correos. Compilación aislada `%TEMP%/aurastay-activity-modal-checks`, con avisos NU1902/NU1903 existentes. Documentación técnica y relevo actualizados. Se preserva el resto de la sesión; sin commit, PR ni despliegue.
+
+## 153. Cierre de sesión: ronda de modales y relevo · Codex · 17 de diciembre de 2026
+
+A petición del usuario, se consolida la bitácora al finalizar las mejoras de esta sesión. Los detalles, decisiones y evidencias están en las entradas 144–152, incluida la corrección de centrado de días en 146.1.
+
+### Entregas terminadas
+
+| Módulo | Modal / ajuste | Referencia |
+| --- | --- | --- |
+| Agenda del resort | Nueva actividad | 144 |
+| Solicitudes privadas | Nueva solicitud | 145 |
+| Restaurantes y menús | Nuevo restaurante y centrado de iniciales de días | 146 / 146.1 |
+| Reservas de mesa | Nueva reserva, calendario del panel, horarios con cupo y validaciones | 147 / 148 |
+| Equipaje | Nuevo resguardo | 149 |
+| Objetos perdidos | Registrar objeto, calendario y hora del hallazgo | 150 |
+| Dispositivos | Nuevo dispositivo | 151 |
+| Usuarios y roles | Nuevo rol e Invitar usuario | 152 |
+
+Se unifica la presentación con cabeceras claras, secciones, ayudas legibles, adaptación móvil, temas claro/oscuro y acciones visibles durante el desplazamiento. Se conservan los botones del sistema; los controles que requieren tamaño propio usan sus variables, como días y mostrar PIN.
+
+Los cambios de comportamiento se concentran en reservas de mesa y hallazgos: calendario compartido, reglas de fecha/hora, control de cupo/cargas/reintentos, protección frente a consultas anteriores y corrección del selector de áreas comunes. Las altas de mesas parten de hoy y las reservas históricas conservan su edición; los hallazgos admiten fechas anteriores y rechazan futuro con la tolerancia previa de un minuto. Los demás rediseños conservan sus bloques de lógica y callbacks, según sus entradas.
+
+### Verificación y evidencia
+
+Compilaciones aisladas correctas y pruebas específicas por módulo. Últimas ejecuciones relevantes: reservas/calendario/cargas 112/112; equipaje 46/46; hallazgos/calendario 30/30; dispositivos 32/32; usuarios/roles/excepciones 57/57. Agenda, solicitudes y restaurantes tienen sus verificaciones en 144–146. Estos conteos corresponden a ejecuciones filtradas, con algunas suites compartidas; no representan una ejecución completa ni un total único de toda la aplicación.
+
+Chromium revisó anchos de 320 a 1440 px y ambos temas, con recorridos de captura, validación, edición, errores y reinicio según cada modal. Capturas inspeccionadas y sin desbordamientos en las combinaciones registradas. Evidencia temporal y vistas de componentes reales con callbacks en memoria documentadas por entrega; último host en http://localhost:5192 para los dos modales de acceso. Las vistas temporales requieren que sus procesos sigan activos.
+
+No se ejecutaron pruebas SQL ni se enviaron invitaciones, crearon cuentas reales o probaron dispositivos físicos. Se mantienen los avisos de dependencias NU1902/NU1903 registrados durante las compilaciones.
+
+### Estado para continuar
+
+Documentación de los ocho módulos y `frontendhandoff.md` actualizados. Los cambios y los archivos nuevos de CSS/pruebas permanecen locales en la rama `feature/restaurant-service-redesign`, sin commit, PR ni despliegue. Se preservó el trabajo anterior del repositorio. No queda trabajo solicitado de esta ronda de modales; la siguiente sesión debe consultar este cierre y las entradas específicas antes de modificar o publicar estos cambios. Publicación y pruebas contra servicios reales quedan fuera de lo solicitado.
+
+## 154. Maquetas aprobadas: Servicio del restaurante y Agenda del resort · Claude · 22 de diciembre de 2026
+
+El usuario revisa las dos maquetas que esperaban desde la 143 y elige:
+
+- **Servicio del restaurante** (`/restaurant/service`): la **opción A · Comanda al centro** de https://claude.ai/artifact/SBDAyYW7JQG7CqbvqXvbWS. Tres columnas (mesas del turno, comanda, carta), franja con el pulso del turno, comanda agrupada por estado y sillas en pestañas. Claude había recomendado sumar dos piezas de la B: «Ocultar lo que choca con sus alergias» y «+ Alergia» en cada silla (143.1).
+- **Agenda del resort** (`/events/agenda`): el tablero **«Semana: indicadores y tarjetas»** de https://claude.ai/artifact/5EpbguJGa1hobwCoQWUWCa. El modal de esa misma maqueta ya no aplica: Codex lo rediseñó en la 144.
+
+Con esto ambas pantallas pasan a poder escribirse. Antes de tocar código queda por decidir dónde van los modales de la 144 a 152, que siguen sin commit en `feature/restaurant-service-redesign`.

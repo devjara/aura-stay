@@ -173,6 +173,9 @@ public sealed class TableBookingService(
             .Join(db.Restaurants, r => r.RestaurantId, v => v.Id, (r, _) => r)
             .FirstOrDefaultAsync(r => r.Id == booking.Id);
 
+        if (TableBookingRules.ValidateDate(booking.Date, Today, row?.ReservationDate) is { } dateError)
+            return dateError;
+
         var created = row is null;
 
         if (row is null)

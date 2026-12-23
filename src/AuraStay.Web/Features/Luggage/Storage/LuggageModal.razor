@@ -3,35 +3,27 @@
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
-
-    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
-         aria-modal="true" role="dialog" aria-label="Nuevo resguardo de equipaje">
-        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal luggage-editor fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-labelledby="luggage-editor-title">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
-
                 <div class="modal-header">
-                    <div>
-                        <h6 class="modal-title mb-1">
-                            <i class="ti ti-luggage me-1" aria-hidden="true"></i>Nuevo resguardo
-                        </h6>
-                        <span class="text-muted fs-11">
-                            Se asigna un tag por bulto; los tags vuelven al pool al entregar
-                        </span>
+                    <div class="luggage-editor-heading">
+                        <span class="luggage-editor-icon"><i class="ti ti-luggage" aria-hidden="true"></i></span>
+                        <div><h2 class="modal-title" id="luggage-editor-title">Nuevo resguardo</h2>
+                            <p>Identifica al huésped y registra cada pieza con su tag.</p></div>
                     </div>
                     <button type="button" class="btn-close" aria-label="Cerrar" @onclick="OnClose"></button>
                 </div>
-
                 <div class="modal-body">
-
                     @if (_error is { Length: > 0 })
                     {
-                        <div class="alert alert-danger py-2 fs-12" role="alert">
-                            <i class="ti ti-alert-circle me-1" aria-hidden="true"></i>@_error
-                        </div>
+                        <div class="alert alert-danger" role="alert"><i class="ti ti-alert-circle me-1" aria-hidden="true"></i>@_error</div>
                     }
-
-                    <h6 class="fw-semibold fs-13 mb-2">Datos del huésped</h6>
-
+                    <div class="luggage-editor-layout">
+                        <div class="luggage-editor-main">
+                            <section class="luggage-editor-section" aria-labelledby="luggage-guest-heading">
+                                <div class="luggage-editor-section-heading"><i class="ti ti-user" aria-hidden="true"></i><h3 id="luggage-guest-heading">Datos del huésped</h3></div>
                     <div class="form-check form-switch mb-3">
                         <input class="form-check-input" type="checkbox" role="switch"
                                id="luggage-link-stay"
@@ -82,6 +74,133 @@
                                        ValueExpression="() => _phone" />
                         </div>
 
+                    </div>
+                            </section>
+                            <section class="luggage-editor-section" aria-labelledby="luggage-capture-heading">
+                                <div class="luggage-editor-section-heading"><i class="ti ti-nfc" aria-hidden="true"></i><h3 id="luggage-capture-heading">Agregar equipaje</h3></div>
+                    <div class="scan-zone @(NfcListening ? "scan-zone-live" : "")">
+
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                            <span class="fw-semibold luggage-editor-help @(NfcListening ? "text-primary" : "text-muted")">
+                                <i class="ti ti-nfc me-1 @(NfcListening ? "nfc-pulse" : "")" aria-hidden="true"></i>
+                                @(NfcListening
+                                    ? "Lector NFC activo — acerca cada tag para agregar una pieza"
+                                    : "Lector pausado — puedes teclear el código del tag a mano")
+                            </span>
+
+                            <button type="button" class="btn btn-light"
+                                    disabled="@(NextFreeTag() is null)"
+                                    aria-label="Simular lectura con el siguiente tag libre"
+                                    @onclick="SimulateTap">
+                                <i class="ti ti-wifi me-1" aria-hidden="true"></i>Simular tap NFC
+                            </button>
+                        </div>
+
+                        <div class="row g-2 align-items-end">
+                            <div class="col-sm-6">
+                                <label class="form-label luggage-editor-help mb-1" for="luggage-tag">Tag</label>
+                                <input class="form-control font-monospace" id="luggage-tag"
+                                       placeholder="TAG-07"
+                                       aria-label="Código del tag de la pieza"
+                                       value="@_tag"
+                                       @oninput="e => _tag = e.Value?.ToString() ?? string.Empty"
+                                       @onkeydown="OnTagKey" />
+                            </div>
+
+                            <div class="col-sm-6">
+                                <label class="form-label luggage-editor-help mb-1" for="luggage-kind">Tipo</label>
+                                <select class="form-select" id="luggage-kind"
+                                        value="@_kind" @onchange="e => _kind = Enum.TryParse<LuggagePieceKind>(e.Value?.ToString(), out var k) ? k : _kind">
+                                    @foreach (var kind in PieceKindText.All)
+                                    {
+                                        <option value="@kind" @key="kind">@PieceKindText.Label(kind)</option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label luggage-editor-help mb-1" for="luggage-desc">Descripción (opcional)</label>
+                                <TextField class="form-control" id="luggage-desc" MaxChars="60"
+                                           Placeholder="Maleta rígida azul"
+                                           AriaLabel="Descripción breve de la pieza"
+                                           Value="@_description"
+                                           ValueChanged="v => _description = v ?? string.Empty"
+                                           ValueExpression="() => _description" />
+                            </div>
+
+                            <div class="col-12 luggage-editor-add d-flex align-items-center justify-content-between gap-2">
+                                <div class="form-check mb-0">
+                                    <input class="form-check-input" type="checkbox" id="luggage-fragile"
+                                           checked="@_isFragile"
+                                           @onchange="e => _isFragile = e.Value is true" />
+                                    <label class="form-check-label luggage-editor-help" for="luggage-fragile">Frágil</label>
+                                </div>
+
+                                <button type="button" class="btn btn-primary"
+                                        @onclick="AddPiece">
+                                    <i class="ti ti-plus me-1" aria-hidden="true"></i>Agregar
+                                </button>
+                            </div>
+                        </div>
+
+                        @if (_pieceError is { Length: > 0 })
+                        {
+                            <span class="d-block luggage-editor-help text-danger mt-2" role="alert">
+                                <i class="ti ti-alert-circle me-1" aria-hidden="true"></i>@_pieceError
+                            </span>
+                        }
+                    </div>
+
+
+                            </section>
+                            <section class="luggage-editor-section" aria-labelledby="luggage-pieces-heading">
+                                <div class="luggage-editor-section-heading luggage-editor-count-heading"><h3 id="luggage-pieces-heading">Piezas del resguardo</h3><span class="luggage-editor-count" role="status">@(_pieces.Count == 1 ? "1 pieza" : $"{_pieces.Count} piezas")</span></div>
+                    @if (_pieces.Count == 0)
+                    {
+                        <div class="luggage-editor-empty">
+                            <i class="ti ti-nfc fs-2 text-muted d-block mb-1" aria-hidden="true"></i>
+                            <span class="luggage-editor-piece-title text-muted">
+                                Agrega la primera pieza con el lector o escribe el código de su tag.
+                            </span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="d-flex flex-column gap-2">
+                            @foreach (var piece in _pieces)
+                            {
+                                <div class="luggage-editor-piece piece-row @(piece.IsFragile ? "piece-row-fragile" : "") d-flex align-items-center gap-2 p-2"
+                                     @key="piece.Id">
+                                    <span class="tag-chip @(piece.IsFragile ? "tag-chip-fragile" : "")">@piece.Tag</span>
+
+                                    <i class="@PieceKindText.Icon(piece.Kind) text-muted" aria-hidden="true"></i>
+
+                                    <span class="flex-fill min-w-0">
+                                        <span class="d-block luggage-editor-piece-title fw-semibold text-truncate">@piece.Title</span>
+                                        <span class="d-block luggage-editor-help text-muted">@PieceKindText.Label(piece.Kind)</span>
+                                    </span>
+
+                                    @if (piece.IsFragile)
+                                    {
+                                        <span class="badge bg-warning-transparent text-warning luggage-editor-help">Frágil</span>
+                                    }
+
+                                    <button type="button" class="btn btn-danger-light text-nowrap"
+                                            aria-label="Quitar la pieza @piece.Tag"
+                                            @onclick="() => RemovePiece(piece.Id)">
+                                        <i class="ti ti-trash me-1" aria-hidden="true"></i>Quitar
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                            </section>
+                        </div>
+                        <aside class="luggage-editor-settings">
+                            <section class="luggage-editor-section" aria-labelledby="luggage-location-heading">
+                                <div class="luggage-editor-section-heading"><i class="ti ti-archive" aria-hidden="true"></i><h3 id="luggage-location-heading">Ubicación y recepción</h3></div>
+                                <div class="row g-3 luggage-editor-location">
                         <div class="col-md-4">
                             <label class="form-label fs-12" for="luggage-band">Pulsera NFC (opcional)</label>
                             <TextField class="form-control" id="luggage-band" MaxChars="16"
@@ -113,148 +232,28 @@
                                 }
                             </select>
                         </div>
-                    </div>
 
-                    <div class="scan-zone @(NfcListening ? "scan-zone-live" : "") p-3 mb-3">
-
-                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-                            <span class="fw-semibold fs-12 @(NfcListening ? "text-primary" : "text-muted")">
-                                <i class="ti ti-nfc me-1 @(NfcListening ? "nfc-pulse" : "")" aria-hidden="true"></i>
-                                @(NfcListening
-                                    ? "Lector NFC activo — acerca cada tag para agregar una pieza"
-                                    : "Lector pausado — puedes teclear el código del tag a mano")
-                            </span>
-
-                            <button type="button" class="btn btn-sm btn-light"
-                                    disabled="@(NextFreeTag() is null)"
-                                    title="Agrega una pieza con el siguiente tag libre, sin lector físico"
-                                    @onclick="SimulateTap">
-                                <i class="ti ti-wifi me-1" aria-hidden="true"></i>Simular tap NFC
-                            </button>
-                        </div>
-
-                        <div class="row g-2 align-items-end">
-                            <div class="col-lg-3 col-md-6">
-                                <label class="form-label fs-11 mb-1" for="luggage-tag">Tag</label>
-                                <input class="form-control font-monospace" id="luggage-tag"
-                                       placeholder="TAG-07"
-                                       aria-label="Código del tag de la pieza"
-                                       value="@_tag"
-                                       @oninput="e => _tag = e.Value?.ToString() ?? string.Empty"
-                                       @onkeydown="OnTagKey" />
-                            </div>
-
-                            <div class="col-lg-3 col-md-6">
-                                <label class="form-label fs-11 mb-1" for="luggage-kind">Tipo</label>
-                                <select class="form-select" id="luggage-kind"
-                                        value="@_kind" @onchange="e => _kind = Enum.TryParse<LuggagePieceKind>(e.Value?.ToString(), out var k) ? k : _kind">
-                                    @foreach (var kind in PieceKindText.All)
-                                    {
-                                        <option value="@kind" @key="kind">@PieceKindText.Label(kind)</option>
-                                    }
-                                </select>
-                            </div>
-
-                            <div class="col-lg-4 col-md-8">
-                                <label class="form-label fs-11 mb-1" for="luggage-desc">Descripción (opcional)</label>
-                                <TextField class="form-control" id="luggage-desc" MaxChars="60"
-                                           Placeholder="Maleta rígida azul"
-                                           AriaLabel="Descripción breve de la pieza"
-                                           Value="@_description"
-                                           ValueChanged="v => _description = v ?? string.Empty"
-                                           ValueExpression="() => _description" />
-                            </div>
-
-                            <div class="col-lg-2 col-md-4 d-flex align-items-center gap-2">
-                                <div class="form-check mb-0">
-                                    <input class="form-check-input" type="checkbox" id="luggage-fragile"
-                                           checked="@_isFragile"
-                                           @onchange="e => _isFragile = e.Value is true" />
-                                    <label class="form-check-label fs-11" for="luggage-fragile">Frágil</label>
                                 </div>
-
-                                <button type="button" class="btn btn-sm btn-primary flex-fill"
-                                        @onclick="AddPiece">
-                                    <i class="ti ti-plus me-1" aria-hidden="true"></i>Agregar
-                                </button>
-                            </div>
-                        </div>
-
-                        @if (_pieceError is { Length: > 0 })
-                        {
-                            <span class="d-block fs-11 text-danger mt-2">
-                                <i class="ti ti-alert-circle me-1" aria-hidden="true"></i>@_pieceError
-                            </span>
-                        }
+                                <p class="luggage-editor-help mt-3 mb-0">Todas las piezas de este resguardo se registran en la misma ubicación.</p>
+                            </section>
+                            <div class="luggage-editor-note"><i class="ti ti-tag" aria-hidden="true"></i><div><strong>Un tag por pieza</strong><p>Revisa el tipo, la descripción y la marca de frágil antes de agregarla. Los tags se liberan al entregar el equipaje.</p></div></div>
+                        </aside>
                     </div>
-
-                    <div class="d-flex align-items-baseline justify-content-between mb-2">
-                        <h6 class="fw-semibold fs-13 mb-0">Piezas escaneadas</h6>
-                        <span class="fw-semibold fs-18 @(_pieces.Count == 0 ? "text-muted" : "text-primary")">
-                            @(_pieces.Count == 1 ? "1 pieza vinculada" : $"{_pieces.Count} piezas vinculadas")
-                        </span>
-                    </div>
-
-                    @if (_pieces.Count == 0)
-                    {
-                        <div class="border rounded text-center py-4">
-                            <i class="ti ti-nfc fs-2 text-muted d-block mb-1" aria-hidden="true"></i>
-                            <span class="fs-12 text-muted">
-                                Todavía no hay ninguna pieza. Acerca el primer tag al lector.
-                            </span>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="d-flex flex-column gap-2">
-                            @foreach (var piece in _pieces)
-                            {
-                                <div class="piece-row @(piece.IsFragile ? "piece-row-fragile" : "") d-flex align-items-center gap-2 p-2"
-                                     @key="piece.Id">
-                                    <span class="tag-chip @(piece.IsFragile ? "tag-chip-fragile" : "")">@piece.Tag</span>
-
-                                    <i class="@PieceKindText.Icon(piece.Kind) text-muted" aria-hidden="true"></i>
-
-                                    <span class="flex-fill min-w-0">
-                                        <span class="d-block fs-12 fw-semibold text-truncate">@piece.Title</span>
-                                        <span class="d-block fs-10 text-muted">@PieceKindText.Label(piece.Kind)</span>
-                                    </span>
-
-                                    @if (piece.IsFragile)
-                                    {
-                                        <span class="badge bg-warning-transparent text-warning fs-10">Frágil</span>
-                                    }
-
-                                    <button type="button" class="btn btn-sm btn-danger-light text-nowrap"
-                                            aria-label="Quitar la pieza @piece.Tag"
-                                            @onclick="() => RemovePiece(piece.Id)">
-                                        <i class="ti ti-trash me-1" aria-hidden="true"></i>Quitar
-                                    </button>
-                                </div>
-                            }
-                        </div>
-                    }
                 </div>
-
-                <div class="modal-footer justify-content-between">
-                    <span class="fs-11 text-muted">
-                        @if (NextFreeTag() is null)
+                <div class="modal-footer">
+                    <span class="luggage-editor-pool">
+                        @if (NextFreeTag() is not { } nextTag)
                         {
-                            <span class="text-danger">
-                                <i class="ti ti-tag-off me-1" aria-hidden="true"></i>No quedan tags libres en el pool.
-                            </span>
+                            <span class="text-danger">No quedan tags libres en el pool.</span>
                         }
                         else
                         {
-                            <text>Siguiente tag libre: <span class="font-monospace">@NextFreeTag()</span></text>
+                            <text>Siguiente tag libre: <strong class="font-monospace">@nextTag</strong></text>
                         }
                     </span>
-
-                    <div class="btn-list">
-                        <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">Cancelar</button>
-                        <button type="button" class="btn btn-primary btn-sm"
-                                disabled="@(_saving || _pieces.Count == 0)"
-                                @onclick="SaveAsync">
+                    <div class="luggage-editor-actions">
+                        <button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button>
+                        <button type="button" class="btn btn-primary" disabled="@(_saving || _pieces.Count == 0)" @onclick="SaveAsync">
                             @if (_saving)
                             {
                                 <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>

@@ -254,3 +254,23 @@ En `string[] open = ["/", "/home", "/index", "/login", "/logout", "/Error", "/er
 El portal del huésped no es del panel: se entra con el PIN de la
 estancia, sin sesión de personal. La carta pública tampoco: es lo
 que abre el QR de la mesa, y solo lee.
+
+## Nuevo rol e Invitar usuario: actualización visual · 17 de diciembre de 2026
+
+### `RoleEditor.razor`
+
+Hasta 960 px, con datos del rol, base de permisos y lateral de identificación visual. La vista previa refleja nombre/color y la base muestra los módulos con lectura del origen; no pretende representar niveles de edición/críticos. El guardado conserva BaseRoleId y el servicio sigue copiando los permisos persistidos. Empezar en blanco no concede acceso; el texto dirige a la matriz de permisos. Editar no muestra selector de base; duplicar conserva origen y valores iniciales.
+
+### `MemberEditor.razor`
+
+Hasta 1040 px: contacto, PIN opcional y entrega del acceso; lateral de rol/permisos y estado. El resumen muestra descripción, cantidad y módulos del rol seleccionado, incluido el caso sin módulos. Las protecciones de perfil propio y único administrador activo permanecen en los mismos controles; la ayuda es visible y no depende de title. El PIN conserva patrón de cuatro dígitos, generación, ocultación y aviso de PIN existente sin devolverlo. Botón de mostrar de 44 × 44 px mediante variables del sistema global de botones. Invitación muestra información según el checkbox, vencimiento de 24 h y contraseña temporal visible una vez, sin alterar el envío ni la creación de cuenta.
+
+### `AccessDialog.razor` y `AccessDialog.razor.css`
+
+Header y CssClass opcionales permiten aplicar el diseño solo a access-editor. Los demás consumidores mantienen encabezado y estilos originales. CSS aislado compartido para ambos editores: ayudas de 14 px, secciones, móvil apilado, cuerpo desplazable y pie visible. Los botones externos se asocian a sus EditForm mediante form; se conserva validación nativa y envío por teclado. Etiquetas de módulos con fondo del rol y texto del tema para legibilidad en oscuro. Cierre animado y Escape conservados.
+
+Los bloques de lógica de RoleEditor y MemberEditor permanecen idénticos a la versión anterior. No cambian servicios, reglas, permisos efectivos ni credenciales.
+
+### Validación
+
+57/57 StaffAccessTests, StaffAccessRulesTests y AccessExceptionTests. Chromium en veinte combinaciones (cinco anchos, dos temas, dos modales), sin desbordamiento y con acciones visibles. Recorre base/resumen/color, duplicado, edición/permisos, reinicio/rechazo; contacto/validación de correo y teléfono, roles/módulos, PIN, invitación, estado y controles protegidos. Contraste final y disposición recapturados en 320 y 1440 oscuro. Capturas inspeccionadas; evidencia temporal aurastay-access-modals-qa y vista local en el puerto 5192. Sin SQL, cuentas reales ni correos: callbacks en memoria.

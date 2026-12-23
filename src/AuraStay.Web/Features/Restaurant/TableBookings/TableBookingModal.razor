@@ -1,286 +1,262 @@
 @using AuraStay.Web.Common.Ui
+@inject ILogger<TableBookingModal> Logger
 
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
-
-    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
-         aria-modal="true" role="dialog" aria-label="Reserva de mesa">
-        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+    <div class="modal fade tb-editor @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-labelledby="tb-dialog-title" aria-describedby="tb-dialog-description">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
-
                 <div class="modal-header">
-                    <h6 class="modal-title">
-                        <i class="ti ti-tools-kitchen-2 me-1"></i>
-                        @(_isNew ? "Nueva reserva de mesa" : _guestName)
-                    </h6>
-                    <button type="button" class="btn-close" aria-label="Cerrar"
-                            @onclick="OnClose"></button>
+                    <div class="tb-editor-heading">
+                        <span class="tb-editor-icon" aria-hidden="true"><i class="ti ti-armchair"></i></span>
+                        <div>
+                            <h6 id="tb-dialog-title" class="modal-title">@(_isNew ? "Nueva reserva de mesa" : _guestName)</h6>
+                            <p id="tb-dialog-description">Elige un horario y reúne los detalles para recibir a los comensales.</p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" aria-label="Cerrar" disabled="@_busy" @onclick="OnClose"></button>
                 </div>
 
                 <div class="modal-body">
-
                     @if (_error is { } error)
                     {
-                        <div class="alert alert-danger py-2 fs-12 mb-3" role="alert">
-                            <i class="ti ti-alert-circle me-1"></i>@error
-                        </div>
+                        <div class="alert alert-danger py-2 mb-3" role="alert"><i class="ti ti-alert-circle me-1" aria-hidden="true"></i>@error</div>
                     }
-
-                    <div class="row g-3">
-
-                        <div class="col-md-6">
-                            <label class="form-label fs-12" for="tb-venue">Restaurante</label>
-                            <select id="tb-venue" class="form-select form-select-sm"
-                                    value="@_venueId"
-                                    @onchange="OnVenueChanged">
-                                @foreach (var venue in Venues)
-                                {
-                                    <option value="@venue.Id" @key="venue.Id">
-                                        @venue.Name — @venue.CuisineType
-                                    </option>
-                                }
-                            </select>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label fs-12" for="tb-date">Fecha</label>
-                            <input id="tb-date" type="date" class="form-control form-control-sm"
-                                   value="@_date.ToString("yyyy-MM-dd")"
-                                   @onchange="OnDateChanged" />
-                        </div>
-
-                        <div class="col-12">
-                            <label class="form-label fs-12">Horario</label>
-
-                            @if (Slots.Count == 0)
-                            {
-                                <div class="alert alert-warning py-2 fs-12 mb-0" role="alert">
-                                    <i class="ti ti-calendar-off me-1"></i>
-                                    Este restaurante no abre el
-                                    @_date.ToString("dddd d 'de' MMMM"). Elige otra fecha u otro centro.
+                    @if (_contextLoading)
+                    {
+                        <p class="tb-editor-loading" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Consultando horarios, cupo y estancias…</p>
+                    }
+                    @if (_contextFailed)
+                    {
+                        <button type="button" class="btn btn-light mb-3" @onclick="RefreshContextAsync">Reintentar horarios</button>
+                    }
+                    <fieldset class="tb-editor-form" disabled="@(_busy || _contextLoading)" aria-busy="@(_contextLoading ? "true" : "false")">
+                    <div class="tb-editor-layout">
+                        <div class="tb-editor-main">
+                            <section class="tb-editor-section" aria-labelledby="tb-schedule-heading">
+                                <div class="tb-editor-section-heading">
+                                    <i class="ti ti-calendar" aria-hidden="true"></i>
+                                    <h3 id="tb-schedule-heading">Restaurante y horario</h3>
                                 </div>
-                            }
-                            else
-                            {
-                                <div class="d-flex flex-wrap gap-2">
-                                    @foreach (var slot in Slots)
-                                    {
-                                        <button type="button"
-                                                class="btn btn-sm @ChipClass(slot)"
-                                                disabled="@(slot.IsFull && slot.Slot != _slot)"
-                                                title="@(slot.IsFull ? "Este horario está lleno" : slot.Meter)"
-                                                @key="slot.Slot"
-                                                @onclick="() => _slot = slot.Slot">
-                                            @slot.ChipLabel
-                                        </button>
-                                    }
-                                </div>
-                            }
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label fs-12" for="tb-party">Comensales</label>
-                            <div class="input-group input-group-sm" style="max-width: 11rem;">
-                                <button type="button" class="btn btn-light"
-                                        aria-label="Quitar un comensal"
-                                        disabled="@(_partySize <= 1)"
-                                        @onclick="() => _partySize--">
-                                    <i class="ti ti-minus"></i>
-                                </button>
-                                <input id="tb-party" type="number" min="1"
-                                       class="form-control text-center"
-                                       aria-label="Número de comensales"
-                                       value="@_partySize"
-                                       @onchange="OnPartyChanged" />
-                                <button type="button" class="btn btn-light"
-                                        aria-label="Añadir un comensal"
-                                        @onclick="() => _partySize++">
-                                    <i class="ti ti-plus"></i>
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label fs-12" for="tb-status">Estado</label>
-                            <select id="tb-status" class="form-select form-select-sm"
-                                    value="@_status"
-                                    @onchange="OnStatusChanged">
-                                @foreach (var status in TableStatusText.All)
-                                {
-                                    <option value="@status" @key="status">@status.Label()</option>
-                                }
-                            </select>
-                        </div>
-
-                        @if (OverCapacity)
-                        {
-                            <div class="col-12">
-                                <div class="alert alert-danger py-2 fs-12 mb-0" role="alert">
-                                    <i class="ti ti-alert-circle me-1"></i>
-                                    @if (Selected!.Remaining == 0)
-                                    {
-                                        <text>Las @_slot.ToString("HH\\:mm") están llenas: no queda cupo en este turno.</text>
-                                    }
-                                    else
-                                    {
-                                        <text>
-                                            Solo quedan <b>@Selected.Remaining</b> lugares a las
-                                            @_slot.ToString("HH\\:mm") y estás pidiendo @_partySize.
-                                        </text>
-                                    }
-                                </div>
-                            </div>
-                        }
-
-                        @if (_partySize > LargePartyThreshold)
-                        {
-                            <div class="col-12">
-                                <div class="alert alert-warning py-2 fs-12 mb-0" role="alert">
-                                    <i class="ti ti-users me-1"></i>
-                                    Son @_partySize personas. Si lleva montaje, menú cerrado o
-                                    zona privada, se gestiona mejor desde
-                                    <b>Eventos → Solicitudes privadas</b>; aquí entra como mesa normal.
-                                </div>
-                            </div>
-                        }
-
-                        <div class="col-12">
-                            <div class="border rounded p-3">
-                                <div class="form-check form-switch mb-2">
-                                    <input class="form-check-input" type="checkbox" role="switch"
-                                           id="tb-inhouse"
-                                           checked="@_inHouse"
-                                           @onchange="OnInHouseChanged" />
-                                    <label class="form-check-label fs-12" for="tb-inhouse">
-                                        Huésped hospedado en la propiedad
-                                    </label>
-                                </div>
-
-                                @if (_inHouse)
-                                {
-                                    @if (Stays.Count == 0)
-                                    {
-                                        <div class="alert alert-info py-2 fs-12 mb-0" role="alert">
-                                            <i class="ti ti-info-circle me-1"></i>
-                                            No hay estancias en curso el @_date.ToString("dd/MM"):
-                                            captúralo como visitante externo.
-                                        </div>
-                                    }
-                                    else
-                                    {
-                                        <label class="form-label fs-12" for="tb-stay">Alojamiento</label>
-                                        <select id="tb-stay" class="form-select form-select-sm"
-                                                value="@(_bookingId?.ToString() ?? "")"
-                                                @onchange="OnStayChanged">
-                                            <option value="">Elige la estancia…</option>
-                                            @foreach (var stay in Stays)
+                                <div class="tb-editor-fields">
+                                    <div>
+                                        <label class="form-label" for="tb-venue">Restaurante</label>
+                                        <select id="tb-venue" class="form-select" value="@_venueId" @onchange="OnVenueChanged">
+                                            @foreach (var venue in Venues)
                                             {
-                                                <option value="@stay.BookingId" @key="stay.BookingId">
-                                                    @stay.Label
-                                                </option>
+                                                <option value="@venue.Id" @key="venue.Id">@venue.Name — @venue.CuisineType</option>
                                             }
                                         </select>
-
-                                        @if (_bookingId is not null)
+                                    </div>
+                                    <div class="tb-editor-reservation-context">
+                                    <div>
+                                        <label class="form-label" for="tb-date-display">Fecha</label>
+                                        <AppDatePicker Id="tb-date" Label="Fecha de la reserva de mesa" Value="_date" Min="MinimumDate" Disabled="@(_busy || _contextLoading)" ValueChanged="OnDateChanged" />
+                                        <p class="tb-editor-help">Fechas a partir del @MinimumDate.ToString("dd/MM/yyyy").</p>
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="tb-party">Comensales</label>
+                                        <div class="input-group tb-editor-party">
+                                            <button type="button" class="btn btn-light" aria-label="Quitar un comensal" disabled="@(_partySize <= 1)" @onclick="() => _partySize--"><i class="ti ti-minus" aria-hidden="true"></i></button>
+                                            <input id="tb-party" type="number" min="1" class="form-control text-center" aria-label="Número de comensales" value="@_partySize" @onchange="OnPartyChanged" />
+                                            <button type="button" class="btn btn-light" aria-label="Añadir un comensal" @onclick="() => _partySize++"><i class="ti ti-plus" aria-hidden="true"></i></button>
+                                        </div>
+                                    </div>
+                                    </div>
+                                    <div>
+                                        <div class="tb-editor-slot-heading"><span class="form-label" id="tb-slots-label">Elige la hora de llegada</span><span class="tb-editor-party-hint">Para @_partySize @(_partySize == 1 ? "comensal" : "comensales")</span></div>
+                                        @if (!_contextLoading && !_contextFailed && Slots.Count == 0)
                                         {
-                                            <span class="d-block text-muted fs-11 mt-2">
-                                                <i class="ti ti-user-check me-1"></i>
-                                                El contacto se tomó de la reserva de alojamiento; se puede
-                                                corregir abajo sin tocar la estancia.
-                                            </span>
+                                            <div class="alert alert-warning py-2 mb-0" role="alert">
+                                                <i class="ti ti-calendar-off me-1" aria-hidden="true"></i>
+                                                Este restaurante no abre el @_date.ToString("dddd d 'de' MMMM"). Elige otra fecha u otro centro.
+                                            </div>
+                                        }
+                                        else if (!_contextLoading && !_contextFailed)
+                                        {
+                                            @foreach (var period in Slots.GroupBy(s => s.Period).OrderBy(g => g.Min(s => s.Slot)))
+                                            {
+                                                <section class="tb-editor-period" aria-label="@period.Key.Label()">
+                                                    <div class="tb-editor-period-heading"><h4>@period.Key.Label()</h4><span>@period.Count(FitsParty) de @period.Count() @(period.Count() == 1 ? "horario" : "horarios") @((TableBookingRules.Occupies(_status)) ? "con cupo para tu mesa" : "disponibles para registrar la baja")</span></div>
+                                                    <div class="tb-editor-slots" role="group" aria-label="@($"Horarios de {period.Key.Label().ToLowerInvariant()} para {_partySize} comensales")">
+                                                @foreach (var slot in period.OrderBy(s => s.Slot))
+                                                {
+                                                    <button type="button" class="btn tb-editor-slot @ChipClass(slot)" @key="slot.Slot"
+                                                            disabled="@(!FitsParty(slot) && slot.Slot != _slot)"
+                                                            aria-label="@($"{slot.ChipLabel}, {SlotHint(slot)}, {slot.Meter}")" aria-pressed="@(slot.Slot == _slot ? "true" : "false")"
+                                                            @onclick="() => PickSlot(slot)">
+                                                        <span class="tb-editor-slot-time">@slot.Slot.ToString("HH\\:mm")</span>
+                                                        <span class="tb-editor-slot-capacity">@slot.RemainingLabel</span>
+                                                        <span class="tb-editor-slot-fit">@SlotHint(slot)</span>
+                                                    </button>
+                                                }
+                                                    </div>
+                                                </section>
+                                            }
+                                            @if (TableBookingRules.Occupies(_status) && !Slots.Any(FitsParty))
+                                            {
+                                                <p class="tb-editor-help" role="status">Ningún horario tiene cupo para @_partySize comensales. Reduce el grupo o cambia de fecha o restaurante.</p>
+                                            }
+                                        }
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section class="tb-editor-section" aria-labelledby="tb-contact-heading">
+                                <div class="tb-editor-section-heading">
+                                    <i class="ti ti-user" aria-hidden="true"></i>
+                                    <h3 id="tb-contact-heading">Contacto del comensal</h3>
+                                </div>
+                                <div class="tb-editor-stay">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="tb-inhouse" checked="@_inHouse" @onchange="OnInHouseChanged" />
+                                        <label class="form-check-label" for="tb-inhouse">Huésped hospedado en la propiedad</label>
+                                    </div>
+                                    @if (_inHouse)
+                                    {
+                                        @if (Stays.Count == 0)
+                                        {
+                                            <div class="alert alert-info py-2 mt-3 mb-0" role="alert">
+                                                <i class="ti ti-info-circle me-1" aria-hidden="true"></i>
+                                                No hay estancias en curso el @_date.ToString("dd/MM"): captúralo como visitante externo.
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="tb-editor-stay-field">
+                                                <label class="form-label" for="tb-stay">Alojamiento</label>
+                                                <select id="tb-stay" class="form-select" value="@(_bookingId?.ToString() ?? "")" @onchange="OnStayChanged">
+                                                    <option value="">Elige la estancia…</option>
+                                                    @foreach (var stay in Stays)
+                                                    {
+                                                        <option value="@stay.BookingId" @key="stay.BookingId">@stay.Label</option>
+                                                    }
+                                                </select>
+                                            </div>
+                                            @if (_bookingId is not null)
+                                            {
+                                                <p class="tb-editor-help"><i class="ti ti-user-check me-1" aria-hidden="true"></i>El contacto se tomó de la reserva de alojamiento; puedes corregirlo sin modificar la estancia.</p>
+                                            }
                                         }
                                     }
-                                }
-                            </div>
+                                    else
+                                    {
+                                        <p class="tb-editor-help">Captura los datos de la persona a quien se recibirá en el restaurante.</p>
+                                    }
+                                </div>
+                                <div class="tb-editor-fields">
+                                    <div>
+                                        <label class="form-label" for="tb-name">Nombre <span class="tb-editor-required">Obligatorio</span></label>
+                                        <TextField id="tb-name" class="form-control" MaxChars="120" IsPersonName="true" aria-required="true"
+                                                   Placeholder="A quién se busca en la puerta" AriaLabel="Nombre del huésped"
+                                                   Value="@_guestName" ValueChanged="OnNameChanged" ValueExpression="() => _guestName" />
+                                    </div>
+                                    <div class="tb-editor-pair">
+                                        <div>
+                                            <label class="form-label" for="tb-phone">Teléfono / WhatsApp <span class="tb-editor-optional">Opcional</span></label>
+                                            <TextField id="tb-phone" class="form-control" MaxChars="40" Type="tel"
+                                                       Placeholder="Para avisar si se retrasa" AriaLabel="Teléfono del huésped"
+                                                       Value="@_guestPhone" ValueChanged="OnPhoneChanged" ValueExpression="() => _guestPhone" />
+                                        </div>
+                                        <div>
+                                            <label class="form-label" for="tb-email">Correo <span class="tb-editor-optional">Opcional</span></label>
+                                            <TextField id="tb-email" class="form-control" MaxChars="200" Type="email"
+                                                       Placeholder="cliente@ejemplo.com" AriaLabel="Correo del huésped"
+                                                       Value="@_guestEmail" ValueChanged="OnEmailChanged" ValueExpression="() => _guestEmail" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
                         </div>
 
-                        <div class="col-md-4">
-                            <label class="form-label fs-12" for="tb-name">Nombre</label>
-                            <TextField id="tb-name" class="form-control form-control-sm" MaxChars="120"
-                                       IsPersonName="true"
-                                       Placeholder="A quién se busca en la puerta"
-                                       AriaLabel="Nombre del huésped"
-                                       Value="@_guestName"
-                                       ValueChanged="OnNameChanged"
-                                       ValueExpression="() => _guestName" />
-                        </div>
-
-                        <div class="col-md-4">
-                            <label class="form-label fs-12" for="tb-phone">Teléfono / WhatsApp</label>
-                            <TextField id="tb-phone" class="form-control form-control-sm" MaxChars="40"
-                                       Type="tel"
-                                       Placeholder="Para avisar si se retrasa"
-                                       AriaLabel="Teléfono del huésped"
-                                       Value="@_guestPhone"
-                                       ValueChanged="OnPhoneChanged"
-                                       ValueExpression="() => _guestPhone" />
-                        </div>
-
-                        <div class="col-md-4">
-                            <label class="form-label fs-12" for="tb-email">Correo</label>
-                            <TextField id="tb-email" class="form-control form-control-sm" MaxChars="200"
-                                       Type="email"
-                                       Placeholder="Opcional"
-                                       AriaLabel="Correo del huésped"
-                                       Value="@_guestEmail"
-                                       ValueChanged="OnEmailChanged"
-                                       ValueExpression="() => _guestEmail" />
-                        </div>
-
-                        <div class="col-12">
-                            <label class="form-label fs-12" for="tb-diet">
-                                Notas de dietas y alergias
-                            </label>
-
-                            <div class="d-flex flex-wrap gap-2 mb-2">
-                                @foreach (var chip in DietaryChips.All)
+                        <div class="tb-editor-settings">
+                            <section class="tb-editor-section" aria-labelledby="tb-party-heading">
+                                <div class="tb-editor-section-heading">
+                                    <i class="ti ti-users" aria-hidden="true"></i>
+                                    <h3 id="tb-party-heading">Estado y disponibilidad</h3>
+                                </div>
+                                <div class="tb-editor-fields">
+                                    <div>
+                                        <label class="form-label" for="tb-status">Estado</label>
+                                        <select id="tb-status" class="form-select" value="@_status" @onchange="OnStatusChanged">
+                                            @foreach (var status in TableStatusText.All)
+                                            {
+                                                <option value="@status" @key="status">@status.Label()</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                                @if (!_contextLoading && !_contextFailed && Selected is { } selected)
                                 {
-                                    var on = DietaryChips.Contains(_dietaryNotes, chip);
-
-                                    <button type="button"
-                                            class="btn btn-sm @(on ? "btn-warning" : "btn-light")"
-                                            aria-pressed="@on"
-                                            @key="chip"
-                                            @onclick="() => ToggleChip(chip)">
-                                        @chip
-                                    </button>
+                                    <div class="tb-editor-availability" role="status">
+                                        <span class="tb-editor-availability-label">@selected.Period.Label() · @_slot.ToString("HH\\:mm")</span>
+                                        <strong>@selected.RemainingLabel</strong>
+                                        <span class="tb-editor-help">@selected.Meter</span>
+                                        <span class="tb-editor-help">@SlotHint(selected)</span>
+                                    </div>
                                 }
-                            </div>
+                                @if (!_contextLoading && !_contextFailed && OverCapacity)
+                                {
+                                    <div class="alert alert-danger py-2 mt-3 mb-0" role="alert">
+                                        <i class="ti ti-alert-circle me-1" aria-hidden="true"></i>
+                                        @if (Selected!.Remaining == 0)
+                                        {
+                                            <text>Las @_slot.ToString("HH\\:mm") están llenas: no queda cupo en este turno.</text>
+                                        }
+                                        else
+                                        {
+                                            <text>Solo quedan <b>@Selected.Remaining</b> lugares a las @_slot.ToString("HH\\:mm") y estás pidiendo @_partySize.</text>
+                                        }
+                                    </div>
+                                }
+                                @if (_partySize > LargePartyThreshold)
+                                {
+                                    <div class="alert alert-warning py-2 mt-3 mb-0" role="alert">
+                                        <i class="ti ti-users me-1" aria-hidden="true"></i>Son @_partySize personas. Si lleva montaje, menú cerrado o zona privada, se gestiona mejor desde <b>Eventos → Solicitudes privadas</b>; aquí entra como mesa normal.
+                                    </div>
+                                }
+                            </section>
 
-                            <TextAreaField id="tb-diet" class="form-control form-control-sm" MaxChars="1000"
-                                           Rows="2"
-                                           Placeholder="Lo que cocina tiene que saber de esta mesa"
-                                           AriaLabel="Notas de dietas y alergias"
-                                           Value="@_dietaryNotes"
-                                           ValueChanged="OnNotesChanged"
-                                           ValueExpression="() => _dietaryNotes" />
-
-                            <span class="d-block text-muted fs-11 mt-1">
-                                Los botones solo pegan el texto; se puede escribir a mano lo que no esté.
-                            </span>
+                            <section class="tb-editor-section" aria-labelledby="tb-diet-heading">
+                                <div class="tb-editor-section-heading">
+                                    <i class="ti ti-alert-circle" aria-hidden="true"></i>
+                                    <h3 id="tb-diet-heading">Dietas y alergias</h3>
+                                </div>
+                                <div class="tb-editor-diet-chips" role="group" aria-label="Dietas y alergias frecuentes">
+                                    @foreach (var chip in DietaryChips.All)
+                                    {
+                                        var on = DietaryChips.Contains(_dietaryNotes, chip);
+                                        <button type="button" class="btn @(on ? "btn-warning" : "btn-light")" aria-pressed="@(on ? "true" : "false")" @key="chip" @onclick="() => ToggleChip(chip)">@chip</button>
+                                    }
+                                </div>
+                                <label class="form-label" for="tb-diet">Notas para cocina <span class="tb-editor-optional">Opcional</span></label>
+                                <TextAreaField id="tb-diet" class="form-control" MaxChars="1000" Rows="3"
+                                               Placeholder="Lo que cocina necesita saber de esta mesa" AriaLabel="Notas de dietas y alergias"
+                                               Value="@_dietaryNotes" ValueChanged="OnNotesChanged" ValueExpression="() => _dietaryNotes" />
+                                <p class="tb-editor-help">Los botones agregan o quitan texto. Puedes escribir cualquier otro requerimiento.</p>
+                            </section>
                         </div>
                     </div>
+                    </fieldset>
                 </div>
 
-                <div class="modal-footer justify-content-between">
-                    <span class="text-muted fs-11">
-                        @if (Selected is { } chosen)
+                <div class="modal-footer">
+                    <span class="tb-editor-footer-note">
+                        @if (!_contextLoading && !_contextFailed && Selected is { } chosen)
                         {
                             <text>@chosen.Meter a las @chosen.Slot.ToString("HH\\:mm")</text>
                         }
                     </span>
-
-                    <div class="btn-list">
-                        <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">
-                            Cancelar
-                        </button>
-                        <button type="button" class="btn btn-primary btn-sm"
-                                disabled="@(_busy || OverCapacity || Slots.Count == 0)"
-                                @onclick="SubmitAsync">
-                            <i class="ti ti-check me-1"></i>Guardar
-                        </button>
-                    </div>
+                    <button type="button" class="btn btn-light" disabled="@_busy" @onclick="OnClose">Cancelar</button>
+                    <button type="button" class="btn btn-primary" disabled="@(_busy || _contextLoading || _contextFailed || OverCapacity || Selected is null)" @onclick="SubmitAsync">
+                        @if (_busy)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" role="status"><span class="visually-hidden">Guardando…</span></span>
+                        }
+                        @(_isNew ? "Crear reserva" : "Guardar cambios")
+                    </button>
                 </div>
             </div>
         </div>
@@ -316,6 +292,10 @@
     [Parameter]
     public DateOnly DefaultDate { get; set; }
 
+    /// <summary>El día operativo del servicio, compartido con la validación del servidor.</summary>
+    [Parameter]
+    public DateOnly Today { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+
     /// <summary>El «+» de la agenda trae el horario puesto.</summary>
     [Parameter]
     public TimeOnly? DefaultSlot { get; set; }
@@ -334,6 +314,9 @@
     private OverlayAnimator _overlay = null!;
     private bool _busy;
     private string? _error;
+    private bool _contextLoading;
+    private bool _contextFailed;
+    private int _contextVersion;
 
     private Guid _id;
     private bool _isNew;
@@ -354,13 +337,28 @@
     /// <summary>El cupo del horario elegido, si sigue existiendo.</summary>
     private SlotCapacity? Selected => Slots.FirstOrDefault(s => s.Slot == _slot);
 
+    private DateOnly MinimumDate => TableBookingRules.FirstReservableDate(Today, Editing?.Date);
+
+    private bool FitsParty(SlotCapacity slot) => TableBookingRules.Fits(slot, _partySize, _status);
+
+    private string SlotHint(SlotCapacity slot) => !TableBookingRules.Occupies(_status)
+        ? "Este estado no ocupa cupo"
+        : slot.IsFull ? "Completo"
+        : FitsParty(slot) ? $"Cupo para {_partySize} {(_partySize == 1 ? "comensal" : "comensales")}"
+        : _partySize - slot.Remaining == 1 ? "Falta 1 lugar para tu mesa" : $"Faltan {_partySize - slot.Remaining} lugares para tu mesa";
+
+    private void PickSlot(SlotCapacity slot)
+    {
+        if (_busy || _contextLoading || _contextFailed || !FitsParty(slot)) return;
+        _slot = slot.Slot;
+        _error = null;
+    }
+
     /// <summary>
     /// Se piden más lugares de los que quedan.
     /// </summary>
     private bool OverCapacity =>
-        _status is TableStatus.Pending or TableStatus.Confirmed or TableStatus.Seated
-        && Selected is { } slot
-        && _partySize > slot.Remaining;
+        Selected is { } slot && !FitsParty(slot);
 
     private string ChipClass(SlotCapacity slot)
     {
@@ -381,15 +379,17 @@
             {
                 LoadDraft();
                 _overlay.RequestOpen();
-                await OnContextChanged.InvokeAsync((_venueId, _date));
+                await RefreshContextAsync();
             }
             else
             {
-                KeepSlotValid();
+                if (!_contextLoading && !_contextFailed) KeepSlotValid();
             }
         }
         else if (_overlay.IsMounted)
         {
+            _contextVersion++;
+            _contextLoading = false;
             await _overlay.LeaveAsync();
         }
     }
@@ -402,7 +402,7 @@
         if (Slots.Count == 0 || Slots.Any(s => s.Slot == _slot))
             return;
 
-        _slot = (Slots.FirstOrDefault(s => !s.IsFull) ?? Slots[0]).Slot;
+        _slot = (Slots.FirstOrDefault(FitsParty) ?? Slots[0]).Slot;
     }
 
     protected override Task OnAfterRenderAsync(bool firstRender) => _overlay.RunPendingAsync();
@@ -411,6 +411,7 @@
     {
         _error = null;
         _busy = false;
+        _contextFailed = false;
 
         if (Editing is { } booking)
         {
@@ -436,7 +437,7 @@
             _venueId = DefaultVenueId != Guid.Empty
                 ? DefaultVenueId
                 : Venues.FirstOrDefault()?.Id ?? Guid.Empty;
-            _date = DefaultDate;
+            _date = DefaultDate < MinimumDate ? MinimumDate : DefaultDate;
             _slot = DefaultSlot ?? default;
             _partySize = 2;
             _guestName = "";
@@ -452,19 +453,47 @@
 
     private async Task OnVenueChanged(ChangeEventArgs e)
     {
-        if (Guid.TryParse(e.Value?.ToString(), out var id))
+        if (!_busy && !_contextLoading && Guid.TryParse(e.Value?.ToString(), out var id) && Venues.Any(v => v.Id == id && v.IsActive))
         {
             _venueId = id;
-            await OnContextChanged.InvokeAsync((_venueId, _date));
+            await RefreshContextAsync();
         }
     }
 
-    private async Task OnDateChanged(ChangeEventArgs e)
+    private async Task OnDateChanged(DateOnly date)
     {
-        if (DateOnly.TryParse(e.Value?.ToString(), out var date))
+        if (_busy || _contextLoading) return;
+        if (TableBookingRules.ValidateDate(date, Today, Editing?.Date) is { } error)
         {
-            _date = date;
+            _error = error;
+            return;
+        }
+        _date = date;
+        await RefreshContextAsync();
+    }
+
+    private async Task RefreshContextAsync()
+    {
+        var version = ++_contextVersion;
+        _contextLoading = true;
+        _contextFailed = false;
+        _error = null;
+        try
+        {
             await OnContextChanged.InvokeAsync((_venueId, _date));
+            if (version != _contextVersion) return;
+            KeepSlotValid();
+        }
+        catch (Exception ex)
+        {
+            if (version != _contextVersion) return;
+            Logger.LogWarning(ex, "No se pudo consultar el cupo del restaurante {Restaurante} el {Fecha}.", _venueId, _date);
+            _contextFailed = true;
+            _error = "No se pudo consultar la disponibilidad. Reintenta antes de guardar.";
+        }
+        finally
+        {
+            if (version == _contextVersion) _contextLoading = false;
         }
     }
 
@@ -516,8 +545,17 @@
 
     private async Task SubmitAsync()
     {
-        if (OnSubmit is null || _busy)
+        if (OnSubmit is null || _busy || _contextLoading || _contextFailed)
             return;
+
+        _error = TableBookingRules.ValidateDate(_date, Today, Editing?.Date)
+            ?? (!Venues.Any(v => v.Id == _venueId && v.IsActive) ? "Elige un restaurante activo." : null)
+            ?? (Selected is null ? "Elige un horario del restaurante para esta fecha." : null)
+            ?? (_partySize < 1 ? "Una mesa es de al menos una persona." : null)
+            ?? (OverCapacity ? "El horario elegido no tiene cupo para todos los comensales. Elige otro horario o ajusta la mesa." : null)
+            ?? (string.IsNullOrWhiteSpace(_guestName) ? "La reserva necesita un nombre a quien buscar en la puerta." : null)
+            ?? (_inHouse && !Stays.Any(s => s.BookingId == _bookingId) ? "Elige una estancia vigente para esta fecha o captura un visitante externo." : null);
+        if (_error is not null) return;
 
         _busy = true;
         _error = null;
@@ -540,7 +578,20 @@
             _inHouse ? stay?.Code : null,
             _inHouse ? stay?.UnitName : null);
 
-        _error = await OnSubmit(draft);
-        _busy = false;
+        try
+        {
+            _error = await OnSubmit(draft);
+            if (_error is { } saveError)
+            {
+                await RefreshContextAsync();
+                _error = _contextFailed ? $"{saveError} No se pudo actualizar la disponibilidad; reintenta la consulta." : saveError;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "No se pudo guardar la reserva de mesa en {Restaurante} el {Fecha}.", _venueId, _date);
+            _error = "No se pudo guardar la reserva. Revisa la disponibilidad e inténtalo de nuevo.";
+        }
+        finally { _busy = false; }
     }
 }

@@ -165,3 +165,21 @@ En `Scans30Days = 0`:
 
 No hay página pública que registre los escaneos todavía: cero es la
 verdad, y una cifra sembrada sería inventada.
+
+## Nuevo dispositivo: actualización visual · 17 de diciembre de 2026
+
+### `PeripheralEditor.razor` y `PeripheralEditor.razor.css`
+
+El modal para crear/configurar periféricos usa cabecera con icono del tipo seleccionado, secciones de identificación, conexión y prueba, más lateral de estación y estado. Ancho máximo 1040 px; móvil apilado y pie visible con el cuerpo desplazable. El Guardar del Footer usa `form="peripheral-editor-form"` para enviar el EditForm y conservar validación nativa del formulario.
+
+Etiquetas y ayudas de 14 px, nombre obligatorio y modelo opcional. La ayuda distingue USB de lectura, impresora USB y navegador. En red muestra IPv4/puerto y explica las restricciones que ya aplica ValidatePrinterProbe; el guardado conserva su validación original. La confirmación manual de falta de respuesta se muestra solo en USB/navegador, ya que ProbeAsync la ignora en red y realiza su propia conexión. La prueba tiene bloque propio, aviso de que no guarda y resultado accesible con role status.
+
+El bloque `@code` permanece idéntico al anterior: no se cambian borradores, callbacks, invalidación de prueba, manejo de errores, servicios ni permisos. Cambiar tipo/conexión/IP/puerto sigue descartando el resultado previo. No se añaden restricciones a las combinaciones de tipo y conexión ni se exige probar para guardar.
+
+### `HardwareDialog.razor`
+
+Header y CssClass son opcionales y permiten aplicar este diseño solo al editor. Los diálogos de tags, placas, exportación y prueba de impresión mantienen el título y estilos predeterminados. Busy, cierre animado y Escape no cambian.
+
+### Validación
+
+32/32 HardwareRulesTests y HardwareMockTests, compilación aislada correcta. Chromium recorre 30 combinaciones de cinco anchos (320–1440 px), dos temas y tres conexiones; sin desbordamiento, pie visible y campos condicionales correctos. Verifica nombre, prueba local, errores de IP/puerto, invalidación del resultado, guardado, edición, estación/activo, Escape, reinicio y rechazo. Capturas inspeccionadas. Evidencia temporal `aurastay-peripheral-modal-qa`; vista local en el puerto 5191. Callbacks en memoria, sin SQL ni pruebas contra hardware real.

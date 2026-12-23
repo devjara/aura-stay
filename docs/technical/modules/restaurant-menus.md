@@ -561,6 +561,37 @@ En `@if (_overlay.IsMounted)`:
 
 Alta y edición de un centro de consumo, en dos pestañas.
 
+#### Presentación del 17 de diciembre de 2026
+
+El modal sigue la línea aprobada de Agenda y Solicitudes: hasta 1040 px,
+cabecera, pestañas y acciones visibles con cuerpo desplazable. Datos
+generales separa restaurante y servicio/capacidad de los ajustes de
+estado y la información del PDF. Usa controles nativos, texto y ayudas
+de 14 px y variables compartidas para claro y oscuro. En menos de 992 px
+se apila la composición; los ajustes pasan a una columna en móvil.
+
+Horarios mantiene un bloque por turno, con servicio, días y horas
+claramente separados. Los días tienen área mínima de 44 px, nombres
+accesibles y `aria-pressed` como texto explícito `true`/`false`. Los
+avisos de cierre inválido o ausencia de días permanecen junto al turno.
+Se elimina el `title` nativo de los días y de Quitar; se conservan sus
+nombres accesibles. Las pestañas siguen usando `AppTabs` y su navegación
+por teclado, con texto que puede partirse en móvil.
+
+El ajuste posterior de centrado configura las variables `--action-padding-*`
+a cero y `--action-min-height` a 44 px en los botones de días: la regla global
+`.page .btn` usa esas variables con `!important`, por lo que el padding local
+anterior no prevalecía y desplazaba las letras a la derecha. Flex centra el
+contenido en cuadros de 44 × 44 px. Chromium mide las siete iniciales en
+320/1440 px y ambos temas, con días seleccionados y sin seleccionar:
+desviación horizontal máxima de 0.008 px y vertical de 0.25 px. Evidencia
+`%TEMP%/aurastay-venue-modal-qa/centered-days-results.json` y capturas.
+
+El bloque `@code` es idéntico al previo: sigue iniciando con cena todos
+los días, capacidad de 30 y restaurante activo; conserva campos
+saneados, validaciones, apertura directa de horarios, salto a la pestaña
+del error y callback de guardado. El PDF se sigue gestionando en la carta.
+
 Dos y no una sola pantalla larga porque son dos trabajos distintos: dar de
 alta el restaurante se hace una vez, y tocar los horarios se hace cada
 temporada. La tabla tiene un botón que abre directamente en «Horarios» por
@@ -588,7 +619,7 @@ compilador la toma por el bloque de
 código, con cinco errores que no
 mencionan la palabra.
 
-En `<div class="menu-pdf-info">`:
+En `<section class="venue-editor-section" aria-labelledby="vn-pdf-heading">`:
 
 El PDF ya no se escribe aquí: se sube desde la pestaña de
 la carta y lo guarda MenuService. Esta ficha lo ignoraba
@@ -727,6 +758,23 @@ varios nombres ambiguos en cuanto alguien los escribiera. Es la misma
 precaución que tomaron Unidades, Cupones y Extras.
 
 ## Pruebas
+
+### Revisión del modal de restaurante · 17 de diciembre de 2026
+
+Compilación aislada correcta y 17/17 pruebas existentes entre
+`MenuRulesTests` y `RestaurantReadOnlyRenderingTests`. Chromium revisa las
+dos pestañas en 320/390/768/1024/1440 px y claro/oscuro: veinte combinaciones
+sin desbordamientos y con el pie visible. Se comprueban navegación de
+pestañas con flechas, estado, capacidad, vestimenta, conservación de los
+campos saneados, selección/restauración de días, turnos múltiples, estado
+vacío y validación de horas/días con salto a Horarios desde Datos generales.
+También edición con PDF e historial previos, apertura directa en horarios
+y reinicio de un alta nueva.
+
+La vista temporal usa el componente real, `MenuRules.ValidateVenue` y un
+callback en memoria; no consulta ni escribe datos del hotel. Vista local
+`http://localhost:5186`; evidencia `%TEMP%/aurastay-venue-modal-qa/results.json`
+y capturas de ambas pestañas, error, vacío y múltiples turnos.
 
 ### [`tests/Restaurant/RestaurantSqlTests.cs`](../../../tests/AuraStay.Tests/Restaurant/RestaurantSqlTests.cs)
 

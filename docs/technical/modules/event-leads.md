@@ -144,6 +144,26 @@ Alta y edición de una solicitud.
 Mismo patrón de overlay que el resto de la app, y la fecha con el
 Flatpickr del tema, como en Cupones, Pagos y Agenda.
 
+#### Presentación del 17 de diciembre de 2026
+
+El modal comparte la línea visual de Nueva actividad: ancho máximo de
+1040 px, cabecera y acciones visibles, y cuerpo desplazable. El evento y
+el contacto se agrupan a la izquierda; seguimiento y reserva de fecha a
+la derecha. Por debajo de 992 px se apila la composición, y en móvil
+también se apilan los pares de campos y las secciones de ajustes.
+
+`InquiryModal.razor.css` usa las variables del tema, campos y botones
+nativos del panel. Etiquetas, ayudas y alertas tienen 14 px; las marcas
+de obligatorio u opcional son secundarias. Título, nombre y correo se
+identifican como obligatorios de acuerdo con `LeadService.Validate`.
+
+La ayuda del bloqueo distingue la fecha de boda de las habitaciones y
+explica que solo se reserva al confirmar. El aviso de coincidencia
+permanece al principio del cuerpo. El indicador de grupo sigue usando
+`InquiryRow.GroupThreshold`, con el límite estricto de más de 20.
+El bloque `@code`, los callbacks, el borrador y los valores iniciales se
+conservan idénticos; el mismo formulario sirve para crear y editar.
+
 En `@if (_clash is { } clash && _blocksDate)`:
 
 Informativo, no bloqueante: avisa de que esa fecha ya
@@ -600,6 +620,19 @@ Las clases eran siete y ahora son dos, adulto y menor. Las pruebas que vigilaban
 
 
 Esto sale de un fallo que solo se vio mirando la pantalla: dos clases compartían `ti-user` y se separaban únicamente por el color, así que el resumen enseñaba dos círculos idénticos. Un color no es una categoría para quien no distingue ese par de tonos, y con solo dos cuentas en pantalla el parecido se nota más, no menos.
+
+### Revisión visual del modal · 17 de diciembre de 2026
+
+Compilación aislada y 47/47 pruebas existentes de `LeadTests`. Chromium
+comprueba diez combinaciones de 320/390/768/1024/1440 px y claro/oscuro,
+sin desbordamientos ni pie fuera del área visible. Host temporal con el
+componente real y callbacks en memoria: alta, precarga al editar,
+reinicio, cancelación, envío del borrador, aviso de error, calendario,
+coordinador, estados, umbral de grupo 20/21 y aviso de boda al cambiar
+tipo y bloqueo. No consulta ni escribe en la base del hotel.
+
+Vista local: `http://localhost:5185`. Evidencia:
+`%TEMP%/aurastay-inquiry-modal-qa/results.json` y capturas.
 
 ### [`tests/Events/LeadTests.cs`](../../../tests/AuraStay.Tests/Events/LeadTests.cs)
 

@@ -749,3 +749,13 @@ Un porcentaje de cero con la barra verde es lo correcto; el caso que se cuela es
 
 
 Mucha gente deja equipaje sin estar hospedada. La pantalla lo marca como externo en vez de enseñar una reserva en blanco.
+
+## Nuevo resguardo: actualización visual del 17 de diciembre de 2026
+
+`LuggageModal.razor` dispone huésped, captura de tags y lista de piezas en la columna principal; ubicación, momento y pulsera se agrupan en el lateral. `LuggageModal.razor.css` limita el ancho a 1100 px, adapta la disposición a móvil y mantiene cabecera y pie visibles mientras se desplaza el cuerpo. Utiliza las variables de color y botones compartidas, con etiquetas y ayudas de 14 px y secciones accesibles por su título.
+
+La captura conserva lector activo/pausado, entrada manual con Enter, simulación de tap y controles de tipo, descripción y frágil. La lista admite salto de línea en pantallas pequeñas y anuncia el total. El estado vacío explica ambas formas de agregar y los errores de captura usan `role="alert"`.
+
+El bloque `@code` permanece idéntico al anterior: no cambia el cálculo del siguiente tag, el vínculo con estancia, el borrador, las validaciones, callbacks ni los servicios. Las reservas y tags se validan igual que antes; esta entrega es visual.
+
+Validación: 46/46 `LuggageStorageTests`; revisión Chromium en cinco anchos (320 a 1440 px) y ambos temas, con pie visible y sin desbordamiento. Recorrido en memoria de altas vinculadas/externas, precarga, lector pausado, Enter, frágil, duplicados, eliminación, reinicio, nombre obligatorio y pool agotado. Lista de cinco piezas comprobada en 320 px. Sin escrituras SQL ni hardware real. Evidencia temporal `aurastay-luggage-modal-qa` y vista local en el puerto 5188.

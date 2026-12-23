@@ -1,0 +1,53 @@
+.access-editor { font-size: 14px; }
+.access-editor .modal-dialog { width: calc(100% - 3rem); max-width: 1040px; height: calc(100% - 3rem); margin: 1.5rem auto; }
+.access-editor.role-editor .modal-dialog { max-width: 960px; }
+.access-editor .modal-content { max-height: 100%; overflow: hidden; border: 1px solid var(--default-border); border-radius: 1rem; background: var(--custom-white); }
+.access-editor .modal-header, .access-editor .modal-footer { flex-shrink: 0; padding: 1.25rem 1.5rem; border-color: var(--default-border); }
+.access-editor .modal-body { padding: 1.25rem 1.5rem; overscroll-behavior: contain; }
+.access-editor .btn-close { flex-shrink: 0; margin-left: .75rem; }
+.access-editor ::deep .access-editor-heading { display: flex; align-items: center; gap: .875rem; min-width: 0; }
+.access-editor ::deep .access-editor-icon { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border-radius: .75rem; background: rgba(var(--primary-rgb), .1); color: var(--primary-color); font-size: 24px; }
+.access-editor ::deep .access-editor-heading .modal-title { margin: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.access-editor ::deep .access-editor-heading p { margin: .25rem 0 0; color: var(--text-muted); line-height: 1.5; }
+.access-editor ::deep .access-editor-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 1.25rem; }
+.access-editor ::deep .access-editor-main, .access-editor ::deep .access-editor-settings, .access-editor ::deep .access-editor-fields { display: grid; min-width: 0; gap: 1.125rem; }
+.access-editor ::deep .access-editor-section { min-width: 0; padding: 1.125rem; border: 1px solid var(--default-border); border-radius: .75rem; }
+.access-editor ::deep .access-editor-settings .access-editor-section { background: color-mix(in srgb, var(--default-text-color) 2%, var(--custom-white)); }
+.access-editor ::deep .access-editor-section-heading { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.access-editor ::deep .access-editor-section-heading > i { font-size: 19px; color: var(--text-muted); }
+.access-editor ::deep .access-editor-section-heading h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.access-editor ::deep .form-label { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .25rem; margin-bottom: .5rem; font-size: 14px; }
+.access-editor ::deep .form-label > span, .access-editor ::deep .access-editor-optional { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+.access-editor ::deep .form-check-label { font-size: 14px; }
+.access-editor ::deep .form-control, .access-editor ::deep .form-select { min-width: 0; font-size: 14px; }
+.access-editor ::deep .access-editor-help { font-size: 14px; color: var(--text-muted); line-height: 1.6; overflow-wrap: anywhere; }
+.access-editor ::deep .access-editor-role-preview { display: flex; align-items: center; gap: .75rem; padding: 1rem; border: 1px solid var(--default-border); border-radius: .625rem; }
+.access-editor ::deep .access-editor-role-preview > div { min-width: 0; }
+.access-editor ::deep .access-editor-role-preview strong { display: block; margin-top: .25rem; font-weight: 600; overflow-wrap: anywhere; }
+.access-editor ::deep .access-editor-preview-icon { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border-radius: .625rem; font-size: 22px; }
+.access-editor ::deep .access-editor-summary { padding: .875rem; border: 1px solid var(--default-border); border-radius: .625rem; }
+.access-editor ::deep .access-editor-summary > strong { overflow-wrap: anywhere; font-weight: 600; }
+.access-editor ::deep .access-editor-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.access-editor ::deep .access-editor-chips .badge { font-size: 12px; line-height: 1.4; padding: .375rem .625rem; white-space: normal; overflow-wrap: anywhere; max-width: 100%; color: var(--default-text-color) !important; }
+.access-editor ::deep .access-editor-note { display: flex; align-items: flex-start; gap: .75rem; padding: .875rem; border: 1px solid var(--default-border); border-radius: .625rem; color: var(--text-muted); line-height: 1.6; }
+.access-editor ::deep .access-editor-note > i { margin-top: .125rem; color: var(--primary-color); font-size: 20px; }
+.access-editor ::deep .access-editor-note > p { margin: 0; }
+.access-editor ::deep .access-editor-note strong { color: var(--default-text-color); }
+.access-editor ::deep .access-editor-pin-toggle { --action-padding-block: 0; --action-padding-inline: 0; --action-min-height: 44px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; }
+.access-editor ::deep .access-editor-pin-help { display: grid; gap: .75rem; margin-top: .75rem; justify-items: start; }
+.access-editor ::deep .alert { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.access-editor .modal-footer { justify-content: space-between; gap: 1rem; }
+.access-editor ::deep .access-editor-footer-note { color: var(--text-muted); font-size: 14px; }
+.access-editor ::deep .access-editor-actions { display: flex; gap: .625rem; margin: 0; }
+@media (max-width: 991.98px) {
+    .access-editor ::deep .access-editor-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 575.98px) {
+    .access-editor .modal-dialog { width: calc(100% - 1rem); height: calc(100% - 1rem); margin: .5rem auto; }
+    .access-editor .modal-header, .access-editor .modal-footer, .access-editor .modal-body { padding: 1rem; }
+    .access-editor ::deep .access-editor-section { padding: .875rem; }
+    .access-editor ::deep .access-editor-heading { align-items: flex-start; gap: .625rem; }
+    .access-editor ::deep .access-editor-footer-note { display: none; }
+    .access-editor ::deep .access-editor-actions { width: 100%; }
+    .access-editor ::deep .access-editor-actions .btn-primary { flex: 1; }
+}
