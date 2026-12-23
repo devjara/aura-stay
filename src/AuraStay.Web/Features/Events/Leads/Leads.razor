@@ -5,6 +5,7 @@
 @using AuraStay.Web.Common.Domain
 @using Microsoft.AspNetCore.Components.Routing
 
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject LeadService Store
 @inject NavigationManager Nav
 @inject IJSRuntime Js
@@ -47,17 +48,6 @@
         </button>
     </div>
 </div>
-
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible d-flex align-items-center py-2 fs-12"
-         role="status">
-        <i class="@banner.Icon me-2"></i>
-        <span>@banner.Text</span>
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
 
 <LeadKpiRow Kpis="_kpis" Inquiries="_all" Today="Store.Today" />
 
@@ -125,8 +115,6 @@ else
 @code {
     private enum ViewMode { Table, Board }
 
-    private sealed record Banner(string Kind, string Icon, string Text);
-
     private IReadOnlyList<InquiryRow> _all = [];
     private IReadOnlyList<InquiryRow> _visible = [];
     private IReadOnlyList<Coordinator> _coordinators = [];
@@ -136,7 +124,6 @@ else
     private ViewMode _mode = ViewMode.Table;
 
     private bool _loading = true;
-    private Banner? _banner;
 
     private bool _showDetail;
     private InquiryRow? _detail;
@@ -383,7 +370,7 @@ else
 
         await ReloadAsync();
 
-        _banner = new Banner("success", "ti ti-circle-check",
+        Toasts.Success(
             isNew ? "Solicitud registrada." : "Solicitud actualizada.");
 
         StateHasChanged();
@@ -397,14 +384,14 @@ else
 
         if (error is not null)
         {
-            _banner = new Banner("danger", "ti ti-alert-circle", error);
+            Toasts.Error(error);
 
             return;
         }
 
         await ReloadAsync();
 
-        _banner = new Banner("success", StatusText.Icon(move.To),
+        Toasts.Success(
             $"«{move.Row.Title}» pasó a {StatusText.Label(move.To)}.");
     }
 }

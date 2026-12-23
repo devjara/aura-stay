@@ -4,6 +4,7 @@
 @using System.Globalization
 @using System.Text
 @using AuraStay.Web.Features.Hospitality.Bookings.Services
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject PropertyService Store
 @inject BookingService Bookings
 @inject IJSRuntime Js
@@ -31,15 +32,6 @@
         </div>
     </div>
 </div>
-
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
 
 @if (_loading)
 {
@@ -368,9 +360,6 @@ else
     private bool _loading = true;
     private bool _saving;
 
-    private Banner? _banner;
-
-    private sealed record Banner(string Message, string Kind, string Icon);
 
     /// <summary>
     /// Hay algo sin guardar.
@@ -536,7 +525,6 @@ else
     private void Revert()
     {
         _form = PropertyForm.From(_saved!);
-        _banner = null;
         _copyUrlFeedback = null;
     }
 
@@ -553,7 +541,7 @@ else
 
         if (!result.Ok)
         {
-            _banner = new Banner(result.Error!, "danger", "ti ti-alert-circle");
+            Toasts.Error(result.Error!);
             return;
         }
 
@@ -562,8 +550,8 @@ else
 
         Bookings.InvalidatePolicy();
 
-        _banner = new Banner(
-            $"Ajustes guardados: {Describe(_saved)}.", "success", "ti ti-circle-check");
+        Toasts.Success(
+            $"Ajustes guardados: {Describe(_saved)}.");
     }
 
     /// <summary>

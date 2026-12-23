@@ -1,3 +1,4 @@
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 <section class="staff-goals" aria-label="Metas del personal y gerencia">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
         <div><h6 class="mb-1">Metas del Personal y Gerencia</h6><span class="text-muted fs-12">Objetivos asignados por gerencia · El avance lo registra gerencia@(State.Access.CanManage ? "" : " · Solo lectura").</span></div>
@@ -19,10 +20,6 @@
     @if (!State.Loaded || _busy)
     {
         <div class="text-muted fs-12 mb-2" role="status"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Cargando metas…</div>
-    }
-    @if (_toast is not null)
-    {
-        <div class="toast show staff-goal-toast" role="status" aria-live="polite" aria-atomic="true"><div class="toast-body d-flex align-items-center justify-content-between gap-3"><span><i aria-hidden="true" class="ri-checkbox-circle-line text-success me-1"></i>@_toast</span><button type="button" class="btn-close flex-shrink-0" aria-label="Cerrar confirmación" @onclick="() => _toast = null"></button></div></div>
     }
 
     <div class="row g-3 mb-3">
@@ -105,7 +102,6 @@ else if (_selected is not null)
     private TeamArea? _area;
     private GoalStatus? _status;
     private GoalOrigin? _origin;
-    private string? _toast;
     private TeamMember? _selected;
     private StaffGoal? _editing;
     private bool _isNew;
@@ -158,5 +154,5 @@ else if (_selected is not null)
     private void Saved(string message) { _editing = null; Notify(message); }
     private Task ShowMemberAsync(TeamMember member) { _selected = member; StateHasChanged(); return Task.CompletedTask; }
     private Task AssignMemberAsync(Guid id) { Assign(id); StateHasChanged(); return Task.CompletedTask; }
-    private void Notify(string message) => _toast = message;
+    private void Notify(string message) => Toasts.Success(message);
 }

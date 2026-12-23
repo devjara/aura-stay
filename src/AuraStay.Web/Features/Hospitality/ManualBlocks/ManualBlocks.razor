@@ -1,5 +1,6 @@
 @page "/hospitality/manual-blocks"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject ManualBlockService Store
 
 <PageTitle>Bloqueos manuales · AuraStay</PageTitle>
@@ -27,15 +28,6 @@
         </div>
     </div>
 </div>
-
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
 
 <ManualBlockKpiRow Kpis="_kpis" MonthLabel="@Store.MonthLabel" />
 
@@ -85,9 +77,6 @@ else
     private bool _showModal;
     private ManualBlock? _editing;
 
-    private Banner? _banner;
-
-    private sealed record Banner(string Message, string Kind, string Icon);
 
     protected override async Task OnInitializedAsync()
     {
@@ -98,7 +87,7 @@ else
         }
         catch (InvalidOperationException ex)
         {
-            _banner = new Banner(ex.Message, "danger", "ti ti-alert-triangle");
+            Toasts.Error(ex.Message);
             _loading = false;
             return;
         }
@@ -161,7 +150,7 @@ else
     {
         if (Unmanageable(block) is { } reason)
         {
-            _banner = new Banner(reason, "warning", "ti ti-lock");
+            Toasts.Error(reason);
             return;
         }
 
@@ -203,15 +192,14 @@ else
         var period = $"{first.From.ToString("dd MMM", Money.Culture)} – "
                    + $"{first.To.ToString("dd MMM", Money.Culture)}";
 
-        _banner = wasEditing
-            ? new Banner(
-                $"Bloqueo de {first.UnitName} actualizado · {period} · {first.Kind.Label()}.",
-                "success", "ti ti-circle-check")
-            : new Banner(
+        if (wasEditing)
+            Toasts.Success(
+                $"Bloqueo de {first.UnitName} actualizado · {period} · {first.Kind.Label()}.");
+        else
+            Toasts.Success(
                 result.Created.Count == 1
                     ? $"{first.UnitName} bloqueada · {period} · {first.Kind.Label()}."
-                    : $"{result.Created.Count} unidades bloqueadas · {period} · {first.Kind.Label()}.",
-                "success", "ti ti-circle-check");
+                    : $"{result.Created.Count} unidades bloqueadas · {period} · {first.Kind.Label()}.");
 
         await ReloadAsync();
         StateHasChanged();
@@ -230,30 +218,28 @@ else
 
         if (Unmanageable(block) is { } reason)
         {
-            _banner = new Banner(reason, "warning", "ti ti-lock");
+            Toasts.Error(reason);
             return;
         }
 
         if (!await Store.ReleaseAsync(block.Id))
         {
-            _banner = new Banner("No se pudo liberar el bloqueo. Recarga la lista.", "warning", "ti ti-alert-triangle");
+            Toasts.Error("No se pudo liberar el bloqueo. Recarga la lista.");
             await ReloadAsync();
             return;
         }
 
-        _banner = shortened
-            ? new Banner(
+        if (shortened)
+            Toasts.Success(
                 $"{block.UnitName} vuelve a la venta desde hoy. "
                 + $"Las {block.NightsWithin(block.From, Store.Today)} noches ya transcurridas "
-                + "siguen contando como inventario perdido.",
-                "success", "ti ti-lock-open")
-            : phase is BlockPhase.Finished
-                ? new Banner($"Bloqueo de {block.UnitName} quitado del historial.",
-                    "success", "ti ti-trash")
-                : new Banner(
+                + "siguen contando como inventario perdido.");
+        else if (phase is BlockPhase.Finished)
+            Toasts.Success($"Bloqueo de {block.UnitName} quitado del historial.");
+        else
+            Toasts.Success(
                     $"{block.UnitName} vuelve a estar disponible desde el "
-                    + $"{block.From.ToString("dd MMM", Money.Culture)}.",
-                    "success", "ti ti-lock-open");
+                    + $"{block.From.ToString("dd MMM", Money.Culture)}.");
 
         await ReloadAsync();
     }

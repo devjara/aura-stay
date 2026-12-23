@@ -1,6 +1,6 @@
 @page "/hospitality/addons"
-@implements IDisposable
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject AddonService Store
 
 <PageTitle>Servicios premium · AuraStay</PageTitle>
@@ -29,15 +29,6 @@
         </div>
     </div>
 </div>
-
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
 
 <AddonKpiRow Kpis="_kpis" />
 
@@ -84,14 +75,6 @@ else
     private bool _showModal;
     private Addon? _editing;
     private Addon? _duplicating;
-
-    private AuraStay.Web.Common.Ui.TimedNotice<Banner>? _notice;
-    private AuraStay.Web.Common.Ui.TimedNotice<Banner> Notice => _notice ??= new(InvokeAsync, StateHasChanged);
-    private Banner? _banner { get => _notice?.Current; set => Notice.Show(value); }
-
-    public void Dispose() => _notice?.Dispose();
-
-    private sealed record Banner(string Message, string Kind, string Icon);
 
     protected override Task OnInitializedAsync() => ReloadAsync();
 
@@ -159,9 +142,8 @@ else
 
         var leavesList = !_filter.Matches(saved);
 
-        _banner = new Banner(
-            leavesList ? $"{what} No entra en el filtro activo, así que no se ve en la lista." : what,
-            "success", "ti ti-circle-check");
+        Toasts.Success(
+            leavesList ? $"{what} No entra en el filtro activo, así que no se ve en la lista." : what);
 
         CloseModal();
 
@@ -187,10 +169,8 @@ else
             ? $"«{updated.Name}» encendido: ya se ofrece en la web y en recepción."
             : $"«{updated.Name}» apagado: deja de ofrecerse en nuevas reservas.";
 
-        _banner = new Banner(
-            leavesList ? $"{what} Ya no entra en el filtro activo." : what,
-            updated.IsActive ? "success" : "warning",
-            updated.IsActive ? "ti ti-bolt" : "ti ti-toggle-left");
+        Toasts.Success(
+            leavesList ? $"{what} Ya no entra en el filtro activo." : what);
 
         await ReloadAsync();
     }
@@ -199,9 +179,10 @@ else
     {
         var result = await Store.DeleteAsync(addon.Id);
 
-        _banner = result.Ok
-            ? new Banner($"Servicio «{addon.Name}» eliminado.", "success", "ti ti-trash")
-            : new Banner(result.Error!, "warning", "ti ti-alert-triangle");
+        if (result.Ok)
+            Toasts.Success($"Servicio «{addon.Name}» eliminado.");
+        else
+            Toasts.Error(result.Error!);
 
         await ReloadAsync();
     }

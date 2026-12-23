@@ -6,6 +6,7 @@
 @inject IAuthorizationService Authorization
 @inject IJSRuntime Js
 @inject CmsSectionService Store
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 
 <PageTitle>Secciones del sitio web · AuraStay</PageTitle>
 
@@ -110,11 +111,6 @@
     </div>
 </div>
 
-@if (_toast is not null)
-{
-    <div class="cms-toast alert @(_toastOk ? "alert-success" : "alert-warning") shadow" role="status"><i class="@(_toastOk ? "ri-checkbox-circle-line" : "ri-error-warning-line")" aria-hidden="true"></i><span>@_toast</span><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _toast = null"></button></div>
-}
-
 @if (_editing is not null)
 {
     <SectionEditor Draft="_editing" Media="_media" InitialLanguage="@_editorLanguage" CanEdit="_canEdit" Error="@_editorError" OnSave="SaveEditor" OnClose="CloseEditor" />
@@ -175,18 +171,13 @@
 }
 
 @code {
-    private readonly AuraStay.Web.Common.Ui.Debouncer _dismissal = new(TimeSpan.FromSeconds(7));
     private IReadOnlyList<SectionBlock> _all = [];
     private IReadOnlyList<MediaChoice> _media = [];
     private SectionKpis _kpis = new(0, 0, 100, 100, DateTime.Now, "Administración");
     private SectionFilter _filter = new();
     private bool _loading = true;
     private bool _canEdit;
-    private bool _disposed;
     private readonly Dictionary<Guid, int> _toggleRevisions = [];
-    private string? _toast;
-    private bool _toastOk;
-    private long _toastVersion;
     private SectionBlock? _editing;
     private string _editorLanguage = "es";
     private string? _editorError;
@@ -225,7 +216,6 @@
     private void ShowMissing() => _filter = new(Language: "missing");
     private void OpenEditor(SectionEditRequest request)
     {
-        _toast = null;
         _editing = _all.FirstOrDefault(b => b.Id == request.Id)?.Copy();
         _editorLanguage = request.Language;
         _editorError = null;
@@ -249,10 +239,10 @@
     }
     private async Task Move(Guid id, int direction) { if (!_canEdit) return; var result = await Store.MoveAsync(id, direction); await Reload(); ShowToast(result); }
     private async Task Duplicate(Guid id) { if (!_canEdit) return; var result = await Store.DuplicateAsync(id); await Reload(); ShowToast(result); }
-    private void OpenDelete(SectionBlock block) { if (_canEdit && !block.IsProtected) { _toast = null; _deleting = block; } }
+    private void OpenDelete(SectionBlock block) { if (_canEdit && !block.IsProtected) { _deleting = block; } }
     private void CloseDelete() => _deleting = null;
     private async Task ConfirmDelete() { if (!_canEdit || _deleting is null) return; var result = await Store.DeleteAsync(_deleting.Id); CloseDelete(); await Reload(); ShowToast(result); }
-    private void OpenCreate() { if (!_canEdit) return; _toast = null; _newPage = _filter.Page.Length > 0 ? _filter.Page : "home"; _newKind = _all.Count == 0 ? "hero" : "manifesto"; _newName = ""; _newLanguage = ActiveLanguage; _newPublish = false; _moreCreateKinds = false; _createError = null; _creating = true; }
+    private void OpenCreate() { if (!_canEdit) return; _newPage = _filter.Page.Length > 0 ? _filter.Page : "home"; _newKind = _all.Count == 0 ? "hero" : "manifesto"; _newName = ""; _newLanguage = ActiveLanguage; _newPublish = false; _moreCreateKinds = false; _createError = null; _creating = true; }
     private void OpenFirstSection() { OpenCreate(); _newPage = "home"; _newKind = "hero"; }
     private void SelectCreateKind(string kind) { _newKind = kind; _moreCreateKinds = false; }
     private string CreatePreviewHelp => _newKind switch
@@ -285,9 +275,8 @@
     private Task DeleteKey(KeyboardEventArgs args) { if (args.Key == "Escape") CloseDelete(); return Task.CompletedTask; }
     private void ShowToast(SectionResult result)
     {
-        _toast = result.Message; _toastOk = result.Ok;
-        var version = ++_toastVersion;
-        _dismissal.Debounce(() => InvokeAsync(() => { if (_disposed || _toastVersion != version) return; _toast = null; StateHasChanged(); }));
+        if (result.Ok) Toasts.Success(result.Message);
+        else Toasts.Error(result.Message);
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -298,7 +287,6 @@
     }
     public async ValueTask DisposeAsync()
     {
-        _disposed = true; _dismissal.Dispose();
         if (_module is null) return;
         try { await _module.InvokeVoidAsync("releaseDialog"); await _module.DisposeAsync(); } catch (JSDisconnectedException) { }
     }

@@ -1,6 +1,6 @@
 @page "/hospitality/rate-rules"
-@implements IDisposable
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject RateRuleService Store
 
 <PageTitle>Reglas de tarifa · AuraStay</PageTitle>
@@ -29,15 +29,6 @@
         </div>
     </div>
 </div>
-
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
 
 <RateRuleKpiRow Kpis="_kpis" />
 
@@ -84,14 +75,6 @@ else
     private bool _showModal;
     private RateRule? _editing;
     private RateRule? _duplicating;
-
-    private AuraStay.Web.Common.Ui.TimedNotice<Banner>? _notice;
-    private AuraStay.Web.Common.Ui.TimedNotice<Banner> Notice => _notice ??= new(InvokeAsync, StateHasChanged);
-    private Banner? _banner { get => _notice?.Current; set => Notice.Show(value); }
-
-    public void Dispose() => _notice?.Dispose();
-
-    private sealed record Banner(string Message, string Kind, string Icon);
 
     protected override Task OnInitializedAsync() => ReloadAsync();
 
@@ -201,9 +184,8 @@ else
             if (updated is null)
                 return ["No se pudo guardar la regla: revisa fechas, días y tarifa."];
 
-            _banner = new Banner(
-                $"Regla «{updated.Name}» actualizada en {updated.UnitName}.",
-                "success", "ti ti-circle-check");
+            Toasts.Success(
+                $"Regla «{updated.Name}» actualizada en {updated.UnitName}.");
         }
         else
         {
@@ -214,11 +196,10 @@ else
             if (created.Count == 0)
                 return ["No se pudo crear la regla: revisa fechas, días y tarifa."];
 
-            _banner = new Banner(
+            Toasts.Success(
                 created.Count == 1
                     ? $"Regla «{created[0].Name}» creada en {created[0].UnitName}."
-                    : $"Regla «{created[0].Name}» creada en {created.Count} unidades.",
-                "success", "ti ti-circle-check");
+                    : $"Regla «{created[0].Name}» creada en {created.Count} unidades.");
         }
 
         CloseModal();
@@ -246,10 +227,8 @@ else
             ? $"Regla «{updated.Name}» encendida en {updated.UnitName}."
             : $"Regla «{updated.Name}» apagada en {updated.UnitName}: deja de cobrar.";
 
-        _banner = new Banner(
-            leavesList ? $"{what} Ya no entra en el filtro activo." : what,
-            updated.IsActive ? "success" : "warning",
-            updated.IsActive ? "ti ti-bolt" : "ti ti-toggle-left");
+        Toasts.Success(
+            leavesList ? $"{what} Ya no entra en el filtro activo." : what);
 
         await ReloadAsync();
     }
@@ -265,9 +244,8 @@ else
             ? $"Esas noches pasan a «{next.Name}» (P{next.Priority})."
             : $"Esas noches vuelven a la tarifa base de {rule.UnitName}.";
 
-        _banner = new Banner(
-            $"Regla «{rule.Name}» eliminada. {now}",
-            "success", "ti ti-trash");
+        Toasts.Success(
+            $"Regla «{rule.Name}» eliminada. {now}");
 
         await ReloadAsync();
     }

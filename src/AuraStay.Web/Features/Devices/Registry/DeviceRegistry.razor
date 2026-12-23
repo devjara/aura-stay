@@ -1,5 +1,6 @@
 @using AuraStay.Web.Features.Configuration.Appearance.Models
 @using AuraStay.Web.Features.Configuration.Appearance.Services
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject BrandingCache BrandCache
 @inject AuraStay.Web.Common.Persistence.ITenantContext BrandTenant
 @page "/devices"
@@ -13,7 +14,6 @@
 
 <PageTitle>Dispositivos y hardware IoT · AuraStay</PageTitle>
 <div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Dispositivos y hardware IoT</h1><p class="fs-12 text-muted mb-0">Inventario de lectores NFC, impresoras térmicas, tags reutilizables de equipaje y placas QR/NFC de la propiedad</p></div><div class="d-flex align-items-center gap-2 flex-wrap mt-md-0 mt-3 justify-content-md-end"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Configuración</li><li class="breadcrumb-item active" aria-current="page">Dispositivos</li></ol></nav><button type="button" class="btn btn-sm btn-light" @onclick="() => NewTag(true)"><i aria-hidden="true" class="ri-stack-line me-1"></i>Alta por lote (Tags)</button><button type="button" class="btn btn-sm btn-primary" @onclick="NewPeripheral"><i aria-hidden="true" class="ri-add-line me-1"></i>Nuevo dispositivo</button></div></div>
-@if (_banner is not null) { <div class="alert alert-@_bannerColor py-2 fs-12 d-flex justify-content-between align-items-center gap-2" role="status"><span>@_banner</span><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _banner = null"></button></div> }
 <KpiGrid Label="Resumen de dispositivos">
     <KpiCard Label="Periféricos en línea" Icon="ri-device-line"
              Tone="@(_kpis.Peripherals == 0 ? KpiTone.Neutral : _kpis.Connected == _kpis.Peripherals ? KpiTone.Success : KpiTone.Warning)"
@@ -63,8 +63,7 @@
     private FixedPlateRow? _plateDraft, _deletePlate;
     private HardwareExport? _export;
     private HardwareProbeResult? _probe;
-    private string? _banner, _exportFeedback;
-    private string _bannerColor = "success";
+    private string? _exportFeedback;
     private bool _isNew, _batch;
     private int _tab;
     private ReusableTagStatus _newStatus;
@@ -75,21 +74,21 @@
     private int NextTagNumber => Math.Max(41, _tags.Where(x => x.Code.StartsWith("TAG-")).Select(x => int.TryParse(x.Code[4..], out var value) ? value + 1 : 1).DefaultIfEmpty(41).Max());
     protected override async Task OnInitializedAsync() { _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId); await RefreshAsync(); }
     private async Task RefreshAsync() { _peripherals = await Store.GetPeripheralsAsync(); _tags = await Store.GetTagsAsync(); _plates = await Store.GetPlatesAsync(); _kpis = await Store.GetKpisAsync(); }
-    private void Banner(string message, string color = "success") { _banner = message; _bannerColor = color; }
-    private async Task RunAsync(Func<Task> action, string success) { try { await action(); await RefreshAsync(); Banner(success); } catch (InvalidOperationException ex) { Banner(ex.Message, "warning"); } }
+    private void Notify(string message, bool ok = true) { if (ok) Toasts.Success(message); else Toasts.Error(message); }
+    private async Task<bool> RunAsync(Func<Task> action, string? success = null) { try { await action(); await RefreshAsync(); if (success is not null) Notify(success); return true; } catch (InvalidOperationException ex) { Notify(ex.Message, false); return false; } }
     private void NewPeripheral() { _isNew = true; _peripheralDraft = new(); _probe = null; }
     private void EditPeripheral(PeripheralCard item) { _isNew = false; _peripheralDraft = item with { }; _probe = null; }
-    private async Task SavePeripheralAsync(PeripheralCard draft) { await Store.SavePeripheralAsync(draft); _peripheralDraft = null; _tab = 0; await RefreshAsync(); Banner("Dispositivo guardado."); }
+    private async Task SavePeripheralAsync(PeripheralCard draft) { await Store.SavePeripheralAsync(draft); _peripheralDraft = null; _tab = 0; await RefreshAsync(); Notify("Dispositivo guardado."); }
     private async Task ProbePeripheralAsync(PeripheralEditor.ProbeRequest request) => _probe = await Store.ProbePeripheralDraftAsync(request.Draft, request.Failure);
-    private async Task TestPeripheralAsync(PeripheralCard item) { await RunAsync(async () => { var result = await Store.TestPeripheralAsync(item.Id); _lastTestMessage = result.Message; if (item.IsPrinter && result.Connected) _testPrint = item; _lastTestOk = result.Connected; }, "Prueba completada."); if (_bannerColor == "success") Banner(_lastTestMessage, _lastTestOk ? "success" : "warning"); }
+    private async Task TestPeripheralAsync(PeripheralCard item) { if (await RunAsync(async () => { var result = await Store.TestPeripheralAsync(item.Id); _lastTestMessage = result.Message; if (item.IsPrinter && result.Connected) _testPrint = item; _lastTestOk = result.Connected; })) Notify(_lastTestMessage, _lastTestOk); }
     private bool _lastTestOk;
     private string _lastTestMessage = "";
     private Task TogglePeripheralAsync(PeripheralCard item) => RunAsync(() => Store.SetPeripheralActiveAsync(item.Id, !item.Active), item.Active ? "Equipo en pausa." : "Equipo activo.");
     private void NewTag(bool batch) { _isNew = true; _batch = batch; _tagDraft = new() { Code = $"TAG-{NextTagNumber:00}" }; }
     private void EditTag(ReusableTagRow item) { _isNew = false; _batch = false; _tagDraft = item with { }; }
-    private async Task ReadUidAsync() { if (_tagDraft is null) return; try { _tagDraft.Uid = await Store.SimulateUidAsync(); } catch (InvalidOperationException ex) { Banner(ex.Message, "info"); } }
-    private async Task SaveTagAsync(ReusableTagRow draft) { await Store.SaveTagAsync(draft); _tagDraft = null; _tab = 1; await RefreshAsync(); Banner("Tag guardado. Pool e indicadores actualizados."); }
-    private async Task CreateBatchAsync(TagBatchRequest request) { var count = await Store.CreateTagBatchAsync(request); _tagDraft = null; _tab = 1; await RefreshAsync(); Banner($"Lote creado: {count} tags disponibles. UID pendientes de lectura física."); }
+    private async Task ReadUidAsync() { if (_tagDraft is null) return; try { _tagDraft.Uid = await Store.SimulateUidAsync(); } catch (InvalidOperationException ex) { Notify(ex.Message, false); } }
+    private async Task SaveTagAsync(ReusableTagRow draft) { await Store.SaveTagAsync(draft); _tagDraft = null; _tab = 1; await RefreshAsync(); Notify("Tag guardado. Pool e indicadores actualizados."); }
+    private async Task CreateBatchAsync(TagBatchRequest request) { var count = await Store.CreateTagBatchAsync(request); _tagDraft = null; _tab = 1; await RefreshAsync(); Notify($"Lote creado: {count} tags disponibles. UID pendientes de lectura física."); }
     private void ConfirmRelease(ReusableTagRow item) => _release = item;
 
     private void GoToHolder() { var item = _release!; _release = null; ShowAssignment(item); }
@@ -101,14 +100,14 @@
         : "/luggage/storage");
     private void NewPlate() { _isNew = true; _plateDraft = new(); }
     private void EditPlate(FixedPlateRow item) { _isNew = false; _plateDraft = item with { }; }
-    private async Task SavePlateAsync(FixedPlateRow draft) { if (HardwareRules.IsSafeTarget(draft.Target) && AuraStay.Web.Features.Configuration.Appearance.Services.BrandQrService.Check(Navigation.ToAbsoluteUri(draft.Target).ToString()) is { } qrError) throw new InvalidOperationException(qrError); await Store.SavePlateAsync(draft); _plateDraft = null; await RefreshAsync(); Banner("Placa guardada. Inventario actualizado."); }
+    private async Task SavePlateAsync(FixedPlateRow draft) { if (HardwareRules.IsSafeTarget(draft.Target) && AuraStay.Web.Features.Configuration.Appearance.Services.BrandQrService.Check(Navigation.ToAbsoluteUri(draft.Target).ToString()) is { } qrError) throw new InvalidOperationException(qrError); await Store.SavePlateAsync(draft); _plateDraft = null; await RefreshAsync(); Notify("Placa guardada. Inventario actualizado."); }
     private Task TogglePlateAsync(FixedPlateRow item) => RunAsync(() => Store.SetPlateActiveAsync(item.Id, !item.Active), item.Active ? "Placa desactivada." : "Placa activada.");
     private void ConfirmDeletePlate(FixedPlateRow item) => _deletePlate = item;
     private async Task DeletePlateAsync() { if (_deletePlate is null) return; var id = _deletePlate.Id; _deletePlate = null; await RunAsync(() => Store.DeletePlateAsync(id), "Placa eliminada."); }
-    private async Task CopyPlateAsync(FixedPlateRow item) { var copied = await Js.InvokeAsync<bool>("auraStayCopyText", Navigation.ToAbsoluteUri(item.Target).ToString()); Banner(copied ? "Enlace completo copiado." : $"No se pudo copiar automáticamente. Enlace: {item.Target}", copied ? "success" : "warning"); }
+    private async Task CopyPlateAsync(FixedPlateRow item) { var copied = await Js.InvokeAsync<bool>("auraStayCopyText", Navigation.ToAbsoluteUri(item.Target).ToString()); Notify(copied ? "Enlace completo copiado." : $"No se pudo copiar automáticamente. Enlace: {item.Target}", copied); }
     private void ShowTagQr(ReusableTagRow item) => OpenExport(new(item.Code, item.Code));
     private void ShowPlateQr(FixedPlateRow item) => OpenExport(new(item.Code, Navigation.ToAbsoluteUri(item.Target).ToString()));
-    private void OpenExport(HardwareExport item) { if (AuraStay.Web.Features.Configuration.Appearance.Services.BrandQrService.Check(item.Payload) is { } qrError) { Banner(qrError, "warning"); return; } _export = item; _exportFeedback = null; }
+    private void OpenExport(HardwareExport item) { if (AuraStay.Web.Features.Configuration.Appearance.Services.BrandQrService.Check(item.Payload) is { } qrError) { Notify(qrError, false); return; } _export = item; _exportFeedback = null; }
     private async Task DownloadAsync(HardwareExportModal.DownloadRequest request) { await Js.InvokeVoidAsync("auraStayDownloadBytes", $"{request.Code}.svg", Convert.ToBase64String(Encoding.UTF8.GetBytes(request.Svg)), "image/svg+xml"); _exportFeedback = "SVG descargado. Archivo vectorial monocromático listo para grabado."; }
     private async Task PrintExportAsync() => await Js.InvokeVoidAsync("window.print");
     private async Task PrintTicketAsync() => await Js.InvokeVoidAsync("window.print");

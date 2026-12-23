@@ -1,5 +1,6 @@
 @using AuraStay.Web.Features.Configuration.Appearance.Models
 @using AuraStay.Web.Features.Configuration.Appearance.Services
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject BrandingCache BrandCache
 @inject AuraStay.Web.Common.Persistence.ITenantContext BrandTenant
 @page "/operation/payments"
@@ -53,15 +54,6 @@
         </div>
     </div>
 </div>
-
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
 
 <AppTabs TValue="int" Id="payment-tabs" Label="Pagos y cortes" Items="UnifiedTabs" Value="_paymentTab" ValueChanged="ChangePaymentTabAsync" Disabled="_switchingTab" />
 @if (_paymentTab == 0)
@@ -161,7 +153,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
         var today = DateOnly.FromDateTime(DateTime.Today);
         if (day < new DateOnly(today.Year, today.Month, 1) || day > today) day = today;
         try { _boxDay = await CashStore.DayAsync(day); _cashRules ??= await CashStore.GetRulesAsync(); }
-        catch (InvalidOperationException ex) { _banner = new(ex.Message, "warning", "ri-alert-line"); }
+        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); }
     }
 
     private async Task ReviewBoxAsync((Guid CutId, string Note) review)
@@ -172,7 +164,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
         {
             await CashStore.ReviewAsync(review.CutId, review.Note);
             _boxesView?.CloseReview();
-            _banner = new("Revisión guardada. La bandera queda en su ficha con tu nota.", "success", "ri-checkbox-circle-line");
+            Toasts.Success("Revisión guardada. La bandera queda en su ficha con tu nota.");
             if (_boxDay is { } day) _boxDay = await CashStore.DayAsync(day.Day);
         }
         catch (InvalidOperationException ex) { _reviewError = ex.Message; }
@@ -186,7 +178,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
         try
         {
             _cashRules = await CashStore.SaveRulesAsync(rules);
-            _banner = new("Reglas de caja guardadas. El tope nuevo cuenta desde el próximo cierre.", "success", "ri-checkbox-circle-line");
+            Toasts.Success("Reglas de caja guardadas. El tope nuevo cuenta desde el próximo cierre.");
             if (_boxDay is { } day) _boxDay = await CashStore.DayAsync(day.Day);
         }
         catch (InvalidOperationException ex) { _rulesError = ex.Message; }
@@ -208,7 +200,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
         }
         catch (Exception)
         {
-            _banner = new("No se pudieron actualizar los pagos. Inténtalo de nuevo antes de revisar el corte.", "warning", "ri-alert-line");
+            Toasts.Error("No se pudieron actualizar los pagos. Inténtalo de nuevo antes de revisar el corte.");
         }
         finally { _switchingTab = false; _loading = false; }
     }
@@ -232,7 +224,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             _paymentApprovers = _canBackdateAlone ? [] : await Store.ApproversAsync();
             _showRegister = true;
         }
-        catch (InvalidOperationException ex) { _banner = new(ex.Message, "warning", "ri-alert-line"); }
+        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); }
         finally { _openingRegister = false; }
     }
     private bool _openingRegister;
@@ -245,7 +237,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             _cashOpeningFloat = await CashStore.SuggestedOpeningFloatAsync();
             _cashOutflow = false; _cashError = null; _cashOperation = Guid.NewGuid();
         }
-        catch (InvalidOperationException ex) { _banner = new(ex.Message, "warning", "ri-alert-line"); }
+        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); }
         finally { _cashBusy = false; }
     }
     private async Task OpenOutflowDialogAsync()
@@ -259,7 +251,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             _outflowShiftId = shift.Id;
             _cashOpeningFloat = 0; _cashOutflow = true; _cashError = null; _cashOperation = Guid.NewGuid();
         }
-        catch (InvalidOperationException ex) { _banner = new(ex.Message, "warning", "ri-alert-line"); }
+        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); }
         finally { _cashBusy = false; }
     }
     private void CloseCashOperation() { if (!_cashBusy) { _cashOperation = null; _cashError = null; } }
@@ -273,7 +265,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
                 await CashStore.RegisterOutflowAsync(shift, command, value.Concept, value.Amount, value.Approval);
             else await CashStore.OpenAsync(command, value.Amount);
             _cashOperation = null;
-            _banner = new(_cashOutflow ? "Salida de efectivo registrada." : "Turno de caja abierto.", "success", "ri-checkbox-circle-line");
+            Toasts.Success(_cashOutflow ? "Salida de efectivo registrada." : "Turno de caja abierto.");
             _cashSnapshot = await CashStore.GetSnapshotAsync();
         }
         catch (InvalidOperationException ex) { _cashError = ex.Message; _cashSnapshot = await CashStore.GetSnapshotAsync(); }
@@ -296,7 +288,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             await CashStore.ExplainAsync(cut.Id, note);
             _cashSnapshot = await CashStore.GetSnapshotAsync();
             _cashDetail = _cashSnapshot.History.FirstOrDefault(c => c.Id == cut.Id);
-            _banner = new("Explicación guardada en el corte.", "success", "ri-checkbox-circle-line");
+            Toasts.Success("Explicación guardada en el corte.");
         }
         catch (InvalidOperationException ex) { _explanationError = ex.Message; }
         finally { _cashBusy = false; }
@@ -313,7 +305,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             _cashSnapshot = await _cashStore.GetSnapshotAsync();
             _cashDraft = await _cashStore.CreateDraftAsync(kind);
         }
-        catch (InvalidOperationException ex) { _banner = new(ex.Message, "warning", "ri-alert-line"); }
+        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); }
         finally { _cashBusy = false; }
     }
     private void CloseCashCount()
@@ -340,7 +332,7 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
                 _cashSnapshot = await _cashStore.GetSnapshotAsync();
                 draft.CounterPin = "";
                 _cashDraft = null;
-                _banner = new(ex.Message + " Abre un nuevo arqueo para volver a contar con los importes actuales.", "warning", "ri-alert-line");
+                Toasts.Error(ex.Message + " Abre un nuevo arqueo para volver a contar con los importes actuales.");
             }
         }
         catch (Exception) { _cashError = "No se pudo confirmar el corte. Reintenta para comprobar su resultado sin duplicarlo."; }
@@ -384,9 +376,6 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
     private decimal _refundable;
     private IReadOnlyList<CashApprover> _approvers = [];
 
-    private Banner? _banner;
-
-    private sealed record Banner(string Message, string Kind, string Icon);
 
     /// <summary>
     /// El día de hoy, fijado al cargar.
@@ -478,9 +467,8 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
 
         if (_refundable <= 0m)
         {
-            _banner = new Banner(
-                $"El cobro de {movement.AmountLabel} de {movement.BookingCode} ya se devolvió entero.",
-                "warning", "ti ti-alert-triangle");
+            Toasts.Error(
+                $"El cobro de {movement.AmountLabel} de {movement.BookingCode} ya se devolvió entero.");
 
             await ReloadAsync();
             return;
@@ -516,9 +504,8 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
             ? " La reserva queda liquidada."
             : $" Queda un saldo de {left.BalanceLabel}.";
 
-        _banner = new Banner(
-            what + tail + (hidden ? " No entra en el filtro activo, así que no se ve en la lista." : ""),
-            "success", "ti ti-circle-check");
+        Toasts.Success(
+            what + tail + (hidden ? " No entra en el filtro activo, así que no se ve en la lista." : ""));
 
         StateHasChanged();
 
@@ -540,11 +527,10 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
 
         var hidden = !_filter.Matches(saved, _today);
 
-        _banner = new Banner(
+        Toasts.Success(
             $"Reembolso de {Money.FormatExact(saved.Amount)} registrado en {saved.BookingCode} "
             + $"por {saved.Provider.Label()}. El saldo de la reserva se ha actualizado."
-            + (hidden ? " No entra en el filtro activo, así que no se ve en la lista." : ""),
-            "success", "ti ti-arrow-back-up");
+            + (hidden ? " No entra en el filtro activo, así que no se ve en la lista." : ""));
 
         StateHasChanged();
 
@@ -565,10 +551,9 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
 
         await Js.InvokeVoidAsync("auraStayDownloadCsv", name, csv);
 
-        _banner = new Banner(
+        Toasts.Success(
             $"Corte exportado: {_movements.Count} movimiento{(_movements.Count == 1 ? "" : "s")} "
-            + $"en «{name}».",
-            "success", "ti ti-file-download");
+            + $"en «{name}».");
     }
 
     /// <summary>

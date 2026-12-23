@@ -1,7 +1,7 @@
 @page "/modulos/cms/medios"
 @page "/cms/media"
 @attribute [Authorize(Policy = "module:cms:view")]
-@implements IDisposable
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject CmsMediaService Library
 @inject AuthenticationStateProvider Authentication
 @inject IAuthorizationService Authorization
@@ -27,14 +27,6 @@
     @if (!Library.HasProperty)
     {
         <div class="cms-demo-note"><span><i class="ri-building-line" aria-hidden="true"></i>Sin propiedad</span><p>@CmsMediaService.NoPropertyMessage</p></div>
-    }
-
-    @if (_banner is { } banner)
-    {
-        <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-            <i class="@banner.Icon me-2" aria-hidden="true"></i>@banner.Message
-            <button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _banner = null"></button>
-        </div>
     }
 
     <section class="cms-media-panel" aria-labelledby="cms-media-title" aria-busy="@_busy.ToString().ToLowerInvariant()">
@@ -104,12 +96,6 @@
     private bool _canEdit;
     private bool _busy;
     private Guid? _confirming;
-    private AuraStay.Web.Common.Ui.TimedNotice<Banner>? _notice;
-    private AuraStay.Web.Common.Ui.TimedNotice<Banner> Notice => _notice ??= new(InvokeAsync, StateHasChanged);
-    private Banner? _banner { get => _notice?.Current; set => Notice.Show(value); }
-
-    private sealed record Banner(string Message, string Kind, string Icon);
-
     protected override async Task OnInitializedAsync()
     {
         var state = await Authentication.GetAuthenticationStateAsync();
@@ -158,10 +144,11 @@
         }
     }
 
-    private void Show(MediaResult result) =>
-        _banner = result.Ok
-            ? new Banner(result.Message, "success", "ri-checkbox-circle-line")
-            : new Banner(result.Message, "warning", "ri-error-warning-line");
-
-    public void Dispose() => _notice?.Dispose();
+    private void Show(MediaResult result)
+    {
+        if (result.Ok)
+            Toasts.Success(result.Message);
+        else
+            Toasts.Error(result.Message);
+    }
 }

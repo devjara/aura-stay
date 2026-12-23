@@ -1,5 +1,6 @@
 @using AuraStay.Web.Features.Configuration.Appearance.Models
 @using AuraStay.Web.Features.Configuration.Appearance.Services
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject BrandingCache BrandCache
 @inject AuraStay.Web.Common.Persistence.ITenantContext BrandTenant
 @page "/luggage/storage"
@@ -54,15 +55,6 @@
         que pueda contradecirlos.
         <button type="button" class="btn-close" aria-label="Cerrar"
                 @onclick="() => _showStorageNotice = false"></button>
-    </div>
-}
-
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show py-2 fs-12" role="alert">
-        <i class="@banner.Icon me-2" aria-hidden="true"></i>@banner.Text
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
     </div>
 }
 
@@ -135,8 +127,6 @@ else
 
 @code {
     private BrandSnapshot _ticketBrand = BrandSnapshot.None;
-    private sealed record Banner(string Text, string Kind, string Icon);
-
     private LuggageFilter _filter = new();
 
     private IReadOnlyList<RackOption> _racks = [];
@@ -152,7 +142,6 @@ else
 
     private bool _loading = true;
     private bool _showStorageNotice = true;
-    private Banner? _banner;
 
     private bool _showCreate;
     private bool _showTagPool;
@@ -238,17 +227,17 @@ else
     {
         Store.ToggleNfc();
 
-        _banner = Store.NfcListening
-            ? new Banner("El lector NFC vuelve a escuchar.", "success", "ti ti-nfc")
-            : new Banner("Lector NFC en pausa. Los tags no se leerán hasta reanudarlo.",
-                "warning", "ti ti-player-pause");
+        if (Store.NfcListening)
+            Toasts.Success("El lector NFC vuelve a escuchar.");
+        else
+            Toasts.Success("Lector NFC en pausa. Los tags no se leerán hasta reanudarlo.");
 
         await Task.CompletedTask;
     }
 
     private void TestCut() =>
-        _banner = new Banner(
-            "Corte de prueba enviado a la impresora de 80 mm.", "info", "ti ti-printer");
+        Toasts.Success(
+            "Corte de prueba enviado a la impresora de 80 mm.");
 
     /// <summary>
     /// Llegó una lectura por la consola del mostrador.
@@ -262,9 +251,8 @@ else
         if (await Store.TicketByTagAsync(code) is { } ticket)
         {
             _handover = ticket;
-            _banner = new Banner(
-                $"{code} pertenece al folio {ticket.Code}, de {ticket.GuestName}.",
-                "info", "ti ti-nfc");
+            Toasts.Success(
+                $"{code} pertenece al folio {ticket.Code}, de {ticket.GuestName}.");
 
             await ReloadAsync();
             return;
@@ -275,15 +263,13 @@ else
         if (known)
         {
             _showCreate = true;
-            _banner = new Banner(
-                $"{code} está libre. Se abre un resguardo nuevo para asignarlo.",
-                "success", "ti ti-tag");
+            Toasts.Success(
+                $"{code} está libre. Se abre un resguardo nuevo para asignarlo.");
         }
         else
         {
-            _banner = new Banner(
-                $"{code} no es un tag de este pool. Comprueba que sea una etiqueta de la casa.",
-                "warning", "ti ti-tag-off");
+            Toasts.Error(
+                $"{code} no es un tag de este pool. Comprueba que sea una etiqueta de la casa.");
         }
 
         await ReloadAsync();
@@ -315,17 +301,14 @@ else
 
         var saved = _tickets.FirstOrDefault(t => t.Id == draft.Id);
 
-        _banner = new Banner(
-            $"Resguardo {saved?.Code ?? ""} de {draft.GuestName}: {draft.PieceCount} piezas en {Store.RackName(draft.RackId)}.",
-            "success", "ti ti-circle-check");
+        var text = $"Resguardo {saved?.Code ?? ""} de {draft.GuestName}: {draft.PieceCount} piezas en {Store.RackName(draft.RackId)}.";
 
         if (saved is null)
-            _banner = _banner with
-            {
-                Text = $"{_banner.Text} No entra en los filtros activos, así que no se ve en la lista."
-            };
+            text += " No entra en los filtros activos, así que no se ve en la lista.";
         else
             _ticket = saved;
+
+        Toasts.Success(text);
 
         StateHasChanged();
         return null;
@@ -390,13 +373,12 @@ else
 
         _handover = null;
 
-        _banner = partial
-            ? new Banner(
-                $"Folio {ticket.Code} cerrado con entrega parcial. El motivo quedó escrito.",
-                "warning", "ti ti-alert-triangle")
-            : new Banner(
-                $"Folio {ticket.Code} entregado completo. Sus {ticket.PieceCount} tags volvieron al pool.",
-                "success", "ti ti-shield-check");
+        if (partial)
+            Toasts.Success(
+                $"Folio {ticket.Code} cerrado con entrega parcial. El motivo quedó escrito.");
+        else
+            Toasts.Success(
+                $"Folio {ticket.Code} entregado completo. Sus {ticket.PieceCount} tags volvieron al pool.");
 
         StateHasChanged();
         return null;
@@ -406,13 +388,12 @@ else
     {
         var copied = await Js.InvokeAsync<bool>("auraStayCopyText", Receipt(ticket));
 
-        _banner = copied
-            ? new Banner(
-                $"Comprobante de {ticket.Code} copiado. Pégalo en WhatsApp.",
-                "success", "ti ti-brand-whatsapp")
-            : new Banner(
-                "El navegador no dejó copiar. Abre el comprobante y cópialo desde ahí.",
-                "warning", "ti ti-clipboard-off");
+        if (copied)
+            Toasts.Success(
+                $"Comprobante de {ticket.Code} copiado. Pégalo en WhatsApp.");
+        else
+            Toasts.Error(
+                "El navegador no dejó copiar. Abre el comprobante y cópialo desde ahí.");
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 @using AuraStay.Web.Features.Configuration.Appearance.Models
 @using AuraStay.Web.Features.Configuration.Appearance.Services
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject BrandingCache BrandCache
 @inject AuraStay.Web.Common.Persistence.ITenantContext BrandTenant
 @page "/restaurant/menus"
@@ -36,15 +37,6 @@
         </div>
     </div>
 </div>
-
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
 
 <MenuKpiRow Kpis="_kpis" />
 @if (!_loading && !_canEdit)
@@ -257,9 +249,6 @@ else
 
     private bool _showQr;
 
-    private Banner? _banner;
-
-    private sealed record Banner(string Message, string Kind, string Icon);
 
     private Venue? SelectedVenue => _venues.FirstOrDefault(v => v.Id == _selectedVenueId);
 
@@ -305,12 +294,12 @@ else
     {
         if (error is not null)
         {
-            _banner = new Banner(error, "danger", "ti ti-alert-circle");
+            Toasts.Error(error);
             return error;
         }
 
         await ReloadAsync();
-        _banner = new Banner(okMessage, "success", "ti ti-circle-check");
+        Toasts.Success(okMessage);
         return null;
     }
 
@@ -326,7 +315,7 @@ else
         if (!_canEdit || _uploadingPdf) return;
         if (e.File.Size > MenuService.MaxPdfBytes)
         {
-            _banner = new Banner("El PDF pesa más de 10 MB. Redúcelo antes de subirlo.", "danger", "ti ti-alert-circle");
+            Toasts.Error("El PDF pesa más de 10 MB. Redúcelo antes de subirlo.");
             return;
         }
 
@@ -339,7 +328,7 @@ else
         }
         catch (IOException)
         {
-            _banner = new Banner("No se pudo subir el archivo. Vuelve a intentarlo.", "danger", "ti ti-alert-circle");
+            Toasts.Error("No se pudo subir el archivo. Vuelve a intentarlo.");
         }
         finally
         {
@@ -446,10 +435,8 @@ else
                 : $"«{venue.Name}» queda apagado y deja de admitir reservas.");
 
         if (_venueFilter.Scope == VenueScope.Active && !active)
-            _banner = new Banner(
-                $"«{venue.Name}» queda apagado y sale de la lista: el filtro está en «Activos».",
-                "info",
-                "ti ti-eye-off");
+            Toasts.Success(
+                $"«{venue.Name}» queda apagado y sale de la lista: el filtro está en «Activos».");
     }
 
     private async Task DeleteVenueAsync(Venue venue) =>
@@ -488,10 +475,8 @@ else
             {
                 _selectedVenueId = dish.VenueId;
                 _dishes = await Store.DishesAsync(dish.VenueId);
-                _banner = new Banner(
-                    $"«{dish.Name}» se movió de restaurante; esta es su carta nueva.",
-                    "info",
-                    "ti ti-arrow-move-right");
+                Toasts.Success(
+                    $"«{dish.Name}» se movió de restaurante; esta es su carta nueva.");
             }
         }
 

@@ -2,6 +2,7 @@
 @page "/configuration/notifications"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewNotifications)]
 @rendermode InteractiveServer
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject IJSRuntime Js
 @inject NotificationCenterService Store
 @inject NavigationManager Nav
@@ -15,7 +16,6 @@
         <button type="button" class="btn btn-sm btn-primary" @onclick="NewWebhook"><i aria-hidden="true" class="ri-add-line me-1"></i>Nuevo webhook</button>
     </div>
 </div>
-@if (_banner is not null) { <div class="alert alert-@_bannerColor py-2 fs-12 d-flex align-items-center justify-content-between gap-2" role="status"><span>@_banner</span><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _banner = null"></button></div> }
 <KpiGrid Label="Resumen de notificaciones">
     <KpiCard Label="Alertas sin leer" Icon="ri-notification-3-line"
              Tone="@(_kpis.Unread > 0 ? KpiTone.Warning : KpiTone.Neutral)"
@@ -69,8 +69,7 @@
     private WebhookEndpointCard? _draft, _deleting;
     private sealed record PayloadView(string Event, string Json);
     private PayloadView? _payload;
-    private string? _banner, _probeResult, _copyFeedback;
-    private string _bannerColor = "success";
+    private string? _probeResult, _copyFeedback;
     private bool _isNew;
     private int _tab;
     private readonly (string Label, string Icon)[] _tabs = [("Centro de alertas", "ri-notification-3-line"), ("Reglas por evento", "ri-toggle-line"), ("Webhooks y conexión n8n", "ri-webhook-line")];
@@ -82,16 +81,16 @@
     {
         _alerts = await Store.GetAlertsAsync(); _rules = await Store.GetRulesAsync(); _endpoints = await Store.GetEndpointsAsync(); _deliveries = await Store.GetDeliveriesAsync(); _kpis = await Store.GetKpisAsync();
     }
-    private void Banner(string message, string color = "success") { _banner = message; _bannerColor = color; }
-    private async Task RunAsync(Func<Task> action, string success) { try { await action(); await RefreshAsync(); Banner(success); } catch (InvalidOperationException ex) { await RefreshAsync(); Banner(ex.Message, "warning"); } }
+    private void Notify(string message, bool ok = true) { if (ok) Toasts.Success(message); else Toasts.Error(message); }
+    private async Task<bool> RunAsync(Func<Task> action, string? success = null) { try { await action(); await RefreshAsync(); if (success is not null) Notify(success); return true; } catch (InvalidOperationException ex) { await RefreshAsync(); Notify(ex.Message, false); return false; } }
     private Task MarkAllReadAsync() => RunAsync(() => Store.MarkAllReadAsync(),"Todas las alertas se marcaron como leídas.");
     private Task ToggleReadAsync(AlertCard alert) => RunAsync(() => Store.SetReadAsync(alert.Id, !alert.IsRead), alert.IsRead ? "Alerta marcada como no leída." : "Alerta marcada como leída.");
     private void ShowDestination(AlertCard alert) => Nav.NavigateTo(alert.Destination);
     private Task ChangeChannelAsync(RuleChannelChange change) => RunAsync(() => Store.SetRuleChannelAsync(change), "Canal actualizado. La regla se aplica al instante.");
     private async Task TestRuleAsync(EventRuleRow rule)
     {
-        await RunAsync(async () => { var count = await Store.TestRuleAsync(rule.Key); _testSummary = $"{(rule.Panel ? "Alerta creada en el panel. " : "")}{(rule.Email ? "Consulta el registro del correo de prueba dirigido a tu cuenta. " : "")}{count} entrega(s) a webhooks activos."; }, "Evento probado.");
-        if (_bannerColor == "success") Banner($"Prueba de {rule.Name}: {_testSummary}");
+        if (await RunAsync(async () => { var count = await Store.TestRuleAsync(rule.Key); _testSummary = $"{(rule.Panel ? "Alerta creada en el panel. " : "")}{(rule.Email ? "Consulta el registro del correo de prueba dirigido a tu cuenta. " : "")}{count} entrega(s) a webhooks activos."; }))
+            Notify($"Prueba de {rule.Name}: {_testSummary}");
     }
     private string _testSummary = "";
     private void NewWebhook() { _draft = new(); _isNew = true; _probeResult = null; _copyFeedback = null; }
@@ -99,20 +98,20 @@
     private void CloseEditor() { _draft = null; _copyFeedback = null; _probeResult = null; }
     private void GenerateSecret() { if (_draft is not null) _draft.Secret = NotificationRules.GenerateSecret(); _copyFeedback = "Secreto generado. Guárdalo también en n8n."; }
     private async Task ProbeDraftAsync(WebhookEndpointCard draft) { _probeResult = null; var result = await Store.ProbeDraftAsync(draft); _probeResult = result.Label; draft.LastHttpStatus = result.HttpStatus; }
-    private async Task SaveWebhookAsync(WebhookEndpointCard draft) { await Store.SaveEndpointAsync(draft); CloseEditor(); await RefreshAsync(); _tab = 2; Banner("Webhook guardado. El secreto queda cifrado en la base."); }
+    private async Task SaveWebhookAsync(WebhookEndpointCard draft) { await Store.SaveEndpointAsync(draft); CloseEditor(); await RefreshAsync(); _tab = 2; Notify("Webhook guardado. El secreto queda cifrado en la base."); }
     private Task ToggleEndpointAsync(WebhookEndpointCard endpoint) => RunAsync(() => Store.SetEndpointActiveAsync(endpoint.Id, !endpoint.Active), endpoint.Active ? "Webhook desactivado." : "Webhook activado.");
     private async Task TestEndpointAsync(WebhookEndpointCard endpoint)
     {
         EndpointProbeResult? result = null;
-        await RunAsync(async () => { result = await Store.TestEndpointAsync(endpoint.Id); }, "Prueba enviada.");
-        if (result is not null) Banner($"Prueba enviada: {(result.HttpStatus == 0 ? "sin respuesta" : result.Label)}. Queda en el historial.", result.HttpStatus is >= 200 and < 300 ? "success" : "warning");
+        await RunAsync(async () => { result = await Store.TestEndpointAsync(endpoint.Id); });
+        if (result is not null) Notify($"Prueba enviada: {(result.HttpStatus == 0 ? "sin respuesta" : result.Label)}. Queda en el historial.", result.HttpStatus is >= 200 and < 300);
     }
     private async Task TestConnectionsAsync()
     {
         var ok = 0;
-        await RunAsync(async () => { ok = await Store.TestConnectionsAsync(); }, "Conexión probada.");
+        if (!await RunAsync(async () => { ok = await Store.TestConnectionsAsync(); })) return;
         var total = _endpoints.Count(x => x.Active);
-        if (_bannerColor == "success") Banner($"Conexión probada: {ok} de {total} endpoint(s) activos respondieron bien. El detalle está en el historial.", ok == total ? "success" : "warning");
+        Notify($"Conexión probada: {ok} de {total} endpoint(s) activos respondieron bien. El detalle está en el historial.", ok == total);
     }
     private void ConfirmDelete(WebhookEndpointCard endpoint) => _deleting = endpoint;
     private async Task DeleteWebhookAsync() { if (_deleting is null) return; var id = _deleting.Id; _deleting = null; await RunAsync(() => Store.DeleteEndpointAsync(id), "Webhook eliminado. El historial de envíos se conserva."); }

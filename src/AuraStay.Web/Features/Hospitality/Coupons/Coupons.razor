@@ -1,5 +1,6 @@
 @page "/hospitality/promo-codes"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject CouponService Store
 
 <PageTitle>Cupones · AuraStay</PageTitle>
@@ -28,15 +29,6 @@
         </div>
     </div>
 </div>
-
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
 
 <CouponKpiRow Kpis="_kpis" />
 
@@ -79,9 +71,6 @@ else
     private PromoCode? _editing;
     private PromoCode? _duplicating;
 
-    private Banner? _banner;
-
-    private sealed record Banner(string Message, string Kind, string Icon);
 
     protected override Task OnInitializedAsync() => ReloadAsync();
 
@@ -151,11 +140,10 @@ else
 
         var saved = result.Coupon!;
 
-        _banner = new Banner(
+        Toasts.Success(
             _editing is null
                 ? $"Cupón {saved.Code} creado: {Describe(saved)}."
-                : $"Cupón {saved.Code} actualizado: {Describe(saved)}.",
-            "success", "ti ti-circle-check");
+                : $"Cupón {saved.Code} actualizado: {Describe(saved)}.");
 
         CloseModal();
 
@@ -181,10 +169,8 @@ else
             ? $"Cupón {updated.Code} encendido: ya se puede canjear."
             : $"Cupón {updated.Code} apagado: deja de poder canjearse.";
 
-        _banner = new Banner(
-            leavesList ? $"{what} Ya no entra en el filtro activo." : what,
-            updated.IsActive ? "success" : "warning",
-            updated.IsActive ? "ti ti-bolt" : "ti ti-toggle-left");
+        Toasts.Success(
+            leavesList ? $"{what} Ya no entra en el filtro activo." : what);
 
         await ReloadAsync();
     }
@@ -193,9 +179,10 @@ else
     {
         var result = await Store.DeleteAsync(coupon.Id);
 
-        _banner = result.Ok
-            ? new Banner($"Cupón {coupon.Code} eliminado.", "success", "ti ti-trash")
-            : new Banner(result.Error!, "warning", "ti ti-alert-triangle");
+        if (result.Ok)
+            Toasts.Success($"Cupón {coupon.Code} eliminado.");
+        else
+            Toasts.Error(result.Error!);
 
         await ReloadAsync();
     }

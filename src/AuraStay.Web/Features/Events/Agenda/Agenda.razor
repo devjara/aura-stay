@@ -4,6 +4,7 @@
 
 @using AuraStay.Web.Common.Ui
 
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject AgendaService Store
 
 <PageTitle>Agenda del resort · AuraStay</PageTitle>
@@ -45,17 +46,6 @@
         </button>
     </div>
 </div>
-
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible d-flex align-items-center py-2 fs-12"
-         role="status">
-        <i class="@banner.Icon me-2"></i>
-        <span>@banner.Text</span>
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
 
 <AgendaKpiRow Kpis="_kpis" Activities="_all" Today="Store.Today" />
 
@@ -111,8 +101,6 @@ else
 @code {
     private enum ViewMode { Table, Week }
 
-    private sealed record Banner(string Kind, string Icon, string Text);
-
     private IReadOnlyList<ActivityRow> _all = [];
     private IReadOnlyList<ActivityRow> _visible = [];
     private IReadOnlyList<string> _locations = [];
@@ -123,7 +111,6 @@ else
     private AgendaWeek _week;
 
     private bool _loading = true;
-    private Banner? _banner;
 
     private bool _showModal;
     private ActivityRow? _editing;
@@ -223,7 +210,7 @@ else
 
         await ReloadAsync();
 
-        _banner = new Banner("success", "ti ti-circle-check",
+        Toasts.Success(
             !isNew ? "Actividad actualizada."
             : created == 1 ? "Actividad programada."
             : $"Se programaron {created} actividades.");
@@ -238,7 +225,7 @@ else
         await Store.SetPublishedAsync(row.Id, !row.IsPublished);
         await ReloadAsync();
 
-        _banner = new Banner("success", "ti ti-world-share",
+        Toasts.Success(
             row.IsPublished
                 ? $"«{row.Title}» ya no se ve en la web."
                 : $"«{row.Title}» está publicada en la web.");
@@ -250,14 +237,14 @@ else
 
         if (error is not null)
         {
-            _banner = new Banner("danger", "ti ti-alert-circle", error);
+            Toasts.Error(error);
 
             return;
         }
 
         await ReloadAsync();
 
-        _banner = new Banner("success", "ti ti-copy",
+        Toasts.Success(
             $"Copia de «{row.Title}» creada el {row.Date.AddDays(1):dd/MM} como borrador.");
     }
 
@@ -273,6 +260,6 @@ else
         await Store.DeleteAsync(row.Id);
         await ReloadAsync();
 
-        _banner = new Banner("success", "ti ti-trash", $"Se eliminó «{row.Title}».");
+        Toasts.Success($"Se eliminó «{row.Title}».");
     }
 }

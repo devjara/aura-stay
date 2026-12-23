@@ -2,7 +2,7 @@
 {
     <li class="header-element notifications-dropdown dropdown">
         <a href="javascript:void(0);" class="header-link dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="true"
-           id="headerAlerts" aria-expanded="false" aria-label="@AriaLabel">
+           id="headerAlerts" aria-expanded="false" aria-label="@AriaLabel" @onclick="DismissArrivals">
             <svg xmlns="http://www.w3.org/2000/svg" class="header-link-icon" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" fill="none" /><path d="M56,104a72,72,0,0,1,144,0c0,35.82,8.3,64.6,14.9,76A8,8,0,0,1,208,192H48a8,8,0,0,1-6.88-12C47.71,168.6,56,139.81,56,104Z" opacity="0.2" /><path d="M96,192a32,32,0,0,0,64,0" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16" /><path d="M56,104a72,72,0,0,1,144,0c0,35.82,8.3,64.6,14.9,76A8,8,0,0,1,208,192H48a8,8,0,0,1-6.88-12C47.71,168.6,56,139.81,56,104Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16" /></svg>
             @if (_unread > 0)
             {
@@ -85,5 +85,35 @@
                 <a class="btn btn-sm btn-light" href="@(_events is null ? "/notifications" : "/services/guest-care")">Ver todos</a>
             </div>
         </div>
+
+        <section class="arrivals" aria-label="Avisos que acaban de llegar" aria-live="polite">
+            @if (_arrivals.Items.Count > 0)
+            {
+                <div class="arrivals__card">
+                    <div class="arrivals__head">
+                        <strong>@ArrivalsTitle</strong>
+                        <div class="arrivals__head-actions">
+                            <button type="button" class="arrivals__link" @onclick="ShowBellAsync">Ver en la campana</button>
+                            <button type="button" class="arrivals__close" aria-label="Cerrar los avisos que acaban de llegar" @onclick="DismissArrivals"><i class="ti ti-x" aria-hidden="true"></i></button>
+                        </div>
+                    </div>
+                    @foreach (var alert in _arrivals.Shown)
+                    {
+                        <div class="arrivals__item" data-tone="@ActionTone(alert)" role="@(alert.IsOverbooking ? "alert" : "status")" @key="alert.Id">
+                            <span class="arrivals__icon avatar avatar-sm bg-@(AlertColor(alert))-transparent text-@AlertColor(alert)" aria-hidden="true"><i class="@AlertIcon(alert)"></i></span>
+                            <div class="arrivals__body">
+                                <div class="arrivals__top"><strong>@alert.Title</strong><span>@alert.RelativeTime</span></div>
+                                <span class="arrivals__message">@alert.Message</span>
+                                <button type="button" class="arrivals__action" data-tone="@ActionTone(alert)" disabled="@_busy" @onclick="() => OpenArrivalAsync(alert)">@ActionLabel(alert)</button>
+                            </div>
+                        </div>
+                    }
+                    @if (_arrivals.Items.Count > ArrivalTracker.Visible)
+                    {
+                        <div class="arrivals__more">Y @(_arrivals.Items.Count - ArrivalTracker.Visible) más en la campana</div>
+                    }
+                </div>
+            }
+        </section>
     </li>
 }

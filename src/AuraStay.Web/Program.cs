@@ -79,6 +79,7 @@ namespace AuraStay.Web
             builder.Services.AddScoped<NavScrollService>();
             builder.Services.AddScoped<SessionService>();
             builder.Services.AddScoped<ScriptLoaderService>();
+            builder.Services.AddScoped<AuraStay.Web.Common.Ui.Toasts.ToastService>();
             var consoleTool =
                 args.Contains("--set-password") || args.Contains("--setup");
 

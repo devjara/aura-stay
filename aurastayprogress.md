@@ -10672,3 +10672,91 @@ Con datos, la pantalla coincide con la opción A: pulso con la alerta bordeada, 
 - Commit `5db9e96` y PR #24 a develop, encima del PR #23.
 
 **Para la próxima:** fusionar el PR #23 y después el #24.
+
+## 158. Errores de AppState y maqueta de los toasts · Claude · 22 de diciembre de 2026
+
+**Rama:** `feature/toast-notifications`, desde develop con los PR #23 (`e08245e`) y #24 (`9facc9c`) ya fusionados. Para fusionar el #24 hubo que traer develop a la rama: el squash del #23 dejó un conflicto en esta bitácora, y se conservaron las entradas de los dos lados.
+
+### 158.1 Revisión del back
+
+- Suite completa y CI en verde. Se recorrió la app con el log completo (Inicio, Servicio, Propinas, Agenda, Notificaciones y cambio de tema) sin errores.
+- **Los secretos de los dos webhooks de n8n** no se pueden descifrar en la máquina local: se cifraron con una clave de Data Protection que ya no está. Es un dato local; la pantalla lo avisa y basta con generar el secreto otra vez.
+- **Siguen esperando** los correos al huésped (confirmación, recordatorio, historial), que dependen de la cuenta de Resend.
+- El aviso de «servicios descartados» que anotó Codex no apareció; sin verlo no se diagnostica.
+
+### 158.2 Errores de AppState
+
+`SessionService` (de la plantilla) escribía en la sesión aunque la respuesta ya hubiera empezado: con el renderizado en streaming o desde el circuito, eso lanzaba «The session cannot be established after the response has started», y `StateService` lo registraba como «Error initializing AppState». Ahora solo escribe con `Response.HasStarted` en falso, toma la sesión de `ISessionFeature` y lee sin lanzar si falta o está dañada. Tres pruebas nuevas en `SessionServiceTests`; suite 2135/2135. Detalle en `docs/technical/app/services.md`.
+
+### 158.3 Maqueta de los toasts
+
+[Toasts y avisos en vivo](https://claude.ai/artifact/XtTE8wWfAEYEE9nBuWFmZ2), para que el usuario elija:
+
+- **A · Una pila abajo a la derecha:** llegadas, confirmaciones y errores juntos, lo más nuevo arriba; a partir del tercero, «+N más en la campana».
+- **B · Llegadas bajo la campana, confirmaciones abajo:** las llegadas se agrupan en un panel «Acaban de llegar» debajo de la campana, y «guardado» o «falló» salen abajo al centro.
+- **Móvil y estados:** las dos opciones en el teléfono y en modo oscuro.
+
+Hoy la campana (`HeaderAlerts`) ya suena con los mensajes y pedidos del huésped (`IChatBroadcaster`), pero no enseña nada en pantalla, y cada módulo tiene su propio aviso de guardado (CMS, por ejemplo). Los toasts juntan las dos cosas.
+
+- Sin commit.
+
+### 158.4 Toasts: la opción B, construida
+
+El usuario eligió la **B**.
+
+- **Avisos breves** (`Common/Ui/Toasts`): `ToastService` con ámbito y `ToastHost` en `MainLayout`, abajo al centro. Un éxito dura 4 s; un error se queda hasta cerrarlo. Caben 3, y los errores no los saca un éxito. El tiempo se detiene con el ratón o el foco encima. Quedan por debajo de los modales.
+- **Panel «Acaban de llegar»** bajo la campana (`HeaderAlerts` y el nuevo `ArrivalTracker`): lo que entra mientras la pestaña está abierta, venga del chat o del refresco de 60 s, que ahora también suena si trae algo nuevo. Botón según el aviso (Revisar, Ver pedido, Responder, Abrir), cierre con ✕, «Ver en la campana» y «Y N más en la campana». No se va solo.
+- **Ya los usan** la Agenda del resort y CMS · Secciones, que dejaron su franja o aviso propio. Se borró `.cms-toast` de `aurastay.css`. Los demás módulos siguen con su `alert` o `TimedNotice`.
+- **Pruebas:** `ToastServiceTests` y `ArrivalTrackerTests`, seis nuevas; suite 2141/2141. La prueba de las carpetas con `_Imports.razor` detectó que faltaba el de `Toasts`: sin él, los `@onclick` habrían salido como atributos sueltos.
+- **En Chrome:** el aviso de la Agenda al publicar (sale y se va a los 4 s; la actividad quedó como estaba), el panel con dos avisos de prueba insertados en la base local, «Ver en la campana» y el modo oscuro. La primera vez el panel no salió y no se encontró la causa; en las dos pruebas siguientes, ya con un circuito nuevo, salió bien. El ancho de móvil no se pudo ver porque Chrome no deja achicar la ventana. Los avisos de prueba (`DE000000…`) se borraron.
+
+- Sin commit.
+
+### 158.5 Cierre de la sesión: se sigue mañana
+
+**El usuario pidió no hacer commit todavía.** Todo queda sin commit en `feature/toast-notifications` (sale de develop con #23 y #24). Suite 2141/2141 al cerrar.
+
+**Lo que hay sin commit en la rama:**
+
+- Arreglo de AppState: `SessionService` y `SessionServiceTests` (158.2).
+- Toasts, opción B: `Common/Ui/Toasts/` (`ToastService`, `ToastHost` y su CSS, `_Imports.razor`), `ArrivalTracker`, `HeaderAlerts` (razor, cs y su `.razor.css` nuevo), `openBell` en `alert-chime.js`, registro en `Program.cs` y `ToastHost` en `MainLayout` (158.4).
+- Agenda y CMS · Secciones pasados a `ToastService`; `.cms-toast` borrado de `aurastay.css`.
+- Pruebas nuevas: `ToastServiceTests`, `ArrivalTrackerTests`.
+- Documentación: `docs/technical/app/services.md`, `app/components.md`, `common/ui.md`, `modules/cms.md`, `modules/event-agenda.md`, y esta bitácora.
+- `frontendhandoff.md` sigue modificado y fuera de los commits, como siempre.
+
+**Para mañana, en este orden:**
+
+1. **Revisar el panel «Acaban de llegar» en móvil.** Hoy no se pudo: Chrome no dejó achicar la ventana. Para provocar un aviso sin el portal, insertar una fila en `notify.Notifications` con canal `in_app`, evento `guestcare.message_received` e id `DE000000-…`, esperar el refresco de 60 s y borrarla al terminar. Con `sqlcmd` hay que pasar `-I`.
+2. **Averiguar por qué la primera vez el panel no salió** (la campana marcó 2 y el panel quedó vacío). Después, con un circuito nuevo, salió bien dos veces. Sospecha sin confirmar: el circuito de esa pestaña ya había leído los avisos antes de que se insertaran.
+3. **Pasar los demás módulos a `ToastService`**: los que tienen su propio `alert` o `TimedNotice` (Login, Reservas, Equipaje, Propinas, Atención al huésped, Contratados, Medios, Complementos, entre otros). Login no tiene `MainLayout`: revisar antes si le toca.
+4. **Commit y PR a develop** cuando el usuario lo diga.
+
+**Siguen esperando:** los correos al huésped (cuenta de Resend) y generar de nuevo los secretos de los dos webhooks de n8n en la máquina local.
+
+## 159. Panel de llegadas, campana en el teléfono y toasts en todos los módulos · Claude · 23 de diciembre de 2026
+
+**Rama:** `feature/toast-notifications`. Se siguió la lista de 158.5 en orden.
+
+### 159.1 El panel que salía vacío
+
+La sospecha de 158.5 no cuadraba: según la sesión de ayer, la página se abrió casi un minuto antes de insertar los avisos. Al repetir esas mismas condiciones, el panel salió bien. El síntoma exacto (campana en 2, panel vacío) sí se reproduce **recargando la página justo después de que llegue un aviso**: cada circuito nuevo hacía su primera lectura y daba todo por visto. No se pudo probar que ayer hubiera una reconexión, pero es la única vía encontrada.
+
+`ArrivalTracker` ahora deja pasar en la primera lectura lo que está sin leer y tiene menos de 2 minutos. Comprobado en Chrome y con una prueba nueva.
+
+### 159.2 Móvil: la campana no existía
+
+Por debajo de 576 px el tema ocultaba la campana entera, y con ella el panel: en un teléfono solo se oía el sonido. `HeaderAlerts.razor.css` la vuelve a enseñar y ajusta su menú al ancho. Se revisó a 390 y 320 px, claro y oscuro, con una copia de la página ya pintada dentro de un marco (la app no deja incrustarse, y así debe seguir). Falta verlo en un teléfono de verdad, sobre todo el toque.
+
+### 159.3 Todos los módulos usan `ToastService`
+
+- Se fueron las franjas y avisos propios de 29 pantallas, `TimedNotice` con sus cuatro pruebas y cuatro clases `*-toast` de `aurastay.css`.
+- **Verde o rojo:** verde si la acción se hizo, aunque apague o cancele; rojo si falló o pide atención. Los avisos ámbar y azules ya no existen.
+- **Siguen en su sitio:** los errores de formulario, los mensajes dentro de una ventana y Login, que no tiene `MainLayout`.
+- **`ToastHost` pasa por encima de los modales** (`z-index` 1090): si no, «PIN copiado» no se leería. En el teléfono puede tapar un botón unos segundos.
+- Un éxito largo dura más, hasta 10 s. Al cerrar el último aviso la pausa se quita sola; antes podía dejar los siguientes en pantalla para siempre.
+- Las pantallas cargan sin errores en el log. En vivo solo se probó el aviso de Guardaequipaje (pausar y reanudar el lector). No se abrieron Módulos contratados (el usuario de la prueba no tiene acceso) ni la ficha de una persona. Suite 2140/2140.
+
+Los avisos de prueba `DE000000…` se borraron de la base local.
+
+**Siguen esperando:** los correos al huésped (cuenta de Resend), los secretos de los dos webhooks de n8n en la máquina local y ver la campana en un teléfono real.

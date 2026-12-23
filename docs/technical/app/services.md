@@ -126,46 +126,14 @@ Prevent duplicate loads
 
 ### [`Services/SessionServiceService.cs`](../../../src/AuraStay.Web/Services/SessionServiceService.cs)
 
-#### `SessionService.SessionService()`
+Guarda el aspecto del panel (tema, menú, dirección) en la sesión de ASP.NET. Reescrito el 22 de diciembre de 2026.
 
+- **Solo escribe con la respuesta sin empezar.** En Blazor Server, `StateService` nace a veces cuando la página ya se está enviando (renderizado en streaming) o dentro del circuito, donde el `HttpContext` del acceso es el de la petición original, ya respondida. Escribir ahí lanzaba «The session cannot be established after the response has started», y `StateService` lo registraba como «Error initializing AppState» (lo anotó Codex en `design-qa.md`). Ahora `SetAppStateToSession`, `SetInitalAppStateToSession` y `DeleteAppStateFromSession` miran `Response.HasStarted` y, si ya empezó, no hacen nada: el tema sigue viviendo en el `localStorage` del navegador y en el `AppState` del circuito.
+- **La sesión se toma de `ISessionFeature`** y no de `HttpContext.Session`, que lanza si la petición no pasó por el middleware de sesión.
+- **Lectura tolerante:** sin petición, sin sesión o con un JSON dañado, devuelve el aspecto por defecto (o `null` en el estado inicial) en vez de lanzar.
+- La clave `InitalAppState` conserva la errata de la plantilla para no perder lo que ya hay guardado en sesiones abiertas.
 
-Constructor should have the same name as the class
-
-#### `SessionService.GetAppStateFromSession()`
-
-En `if (httpContext == null || httpContext.Session == null)`:
-
-Check if HttpContext or Session is null
-
-En `return Task.FromResult(new AppState()); // Or throw an exception, depending on your application's logic`:
-
-Handle the situation where HttpContext or Session is null
-
-En `return Task.FromResult(new AppState());`:
-
-Or throw an exception, depending on your application's logic
-
-En `return Task.FromResult(new AppState());`:
-
-Return default state if session data is not available
-
-En `var appState = JsonSerializer.Deserialize<AppState>(jsonState);`:
-
-Deserialize the state
-
-En `if (appState == null)`:
-
-Check if deserialization succeeded and appState is not null
-
-En `return Task.FromResult(new AppState());`:
-
-Return default state if deserialization failed
-
-#### `SessionService.GetInitalAppStateFromSession()`
-
-En `await Task.Yield();`:
-
-This satisfies the async method requirement
+Pruebas en `tests/Infrastructure/SessionServiceTests.cs`: ida y vuelta antes de responder, nada escrito con la respuesta empezada, y los casos sin sesión o con valor dañado.
 
 ### [`Services/StateService.cs`](../../../src/AuraStay.Web/Services/StateService.cs)
 

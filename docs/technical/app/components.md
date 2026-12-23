@@ -181,6 +181,21 @@ El refresco de 60 s es el respaldo, por si se pierde un aviso o lo emite otro m�
 
 **Quién la oye.** Con `módulo notificaciones: ver` se ve la campana entera. Con solo `módulo bookings: ver` —el caso de recepción— se ve acotada a los dos avisos del chat del huésped: oye lo que le toca atender sin que se le enseñen los pagos ni los errores de iCal. Quien no tenga ninguno de los dos no ve la campana ni la oye.
 
+#### Panel «Acaban de llegar» · 22 de diciembre de 2026
+
+Lo que llega mientras la pestaña está abierta se enseña en un panel debajo de la campana, además de sonar. Es la opción B de la maqueta [Toasts y avisos en vivo](https://claude.ai/artifact/XtTE8wWfAEYEE9nBuWFmZ2); los «guardado» y «falló» van aparte, abajo al centro (`docs/technical/common/ui.md`, `Common/Ui/Toasts`).
+
+- **Qué cuenta como llegada:** `ArrivalTracker` (`Components/Layout/ArrivalTracker.cs`) recibe cada lectura de la campana. De la primera solo entra lo que está sin leer y llegó hace menos de 2 minutos (`JustArrived`); lo demás ya estaba. Después, cada aviso que no conocía y está sin leer entra arriba, lo más nuevo primero. Así sale lo mismo venga del chat (`IChatBroadcaster`) o del refresco de 60 s, que ahora también suena cuando trae algo nuevo.
+- **Cuándo sale del panel:** al abrirlo con su botón, al cerrarlo con la ✕, al abrir la campana o con «Ver en la campana» (que cierra el panel y abre el menú con `openBell` de `alert-chime.js`). También sale si se lee desde otro sitio o si deja de estar entre los avisos que trae la campana. Nunca se va solo.
+- **El botón dice lo que hará:** «Revisar» para la sobreventa (en rojo y con `role="alert"`), «Ver pedido» para un servicio, «Responder» para un mensaje (en el color primario), «Abrir» para lo demás. Abre lo mismo que la fila de la campana y la deja leída.
+- **A la vista caben 3**; el resto se cuenta: «Y N más en la campana».
+- **Accesible:** la región existe siempre con `aria-live="polite"`, para que el lector de pantalla anuncie lo que entra. Sin `title` nativo.
+- **Posición:** `position: fixed` bajo la barra (4.75 rem), a la derecha, de 22.5 rem; en pantallas angostas ocupa el ancho con medio rem de margen. `z-index` 1040, por debajo de los modales. Estilos en `HeaderAlerts.razor.css`, con las variables del tema.
+- **La campana en el teléfono** (23 de diciembre de 2026): el tema (`styles.css`) oculta `.notifications-dropdown` por debajo de 576 px, y con ella se iban la campana y el panel; solo quedaba el sonido. `HeaderAlerts.razor.css` la vuelve a enseñar y ajusta el menú al ancho de la pantalla, porque sus 21 rem fijos se salían.
+- **Por qué la primera lectura mira la hora** (23 de diciembre de 2026): cada recarga o reconexión abre un circuito nuevo, con su propia primera lectura. Cuando esa lectura daba todo por visto, un aviso recién llegado subía el contador de la campana y el panel salía vacío. El precio es que un aviso cerrado con la ✕ vuelve a salir si se recarga la página antes de los 2 minutos y sigue sin leer. Por la primera lectura no suena.
+
+Pruebas en `tests/Notifications/ArrivalTrackerTests.cs`.
+
 #### `HeaderAlerts.IsService()`
 
 

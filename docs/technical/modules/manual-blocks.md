@@ -147,10 +147,6 @@ En `<div class="page-header-breadcrumb mb-3">`:
 
 Start::page-header
 
-En `@if (_banner is { } banner)`:
-
-End::page-header
-
 En `private bool _canEdit;`:
 
 Solo para no ofrecer lo que va a fallar: el servidor lo vuelve a comprobar.

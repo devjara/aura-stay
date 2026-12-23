@@ -1,12 +1,12 @@
 @page "/hospitality/bookings"
 @page "/hospitality/reservas"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject IBookingStore Store
 @inject BookingService ServiceCharges
 @inject ActiveBookingsExport Register
 @inject IJSRuntime Js
 @inject AuraStay.Web.Features.Hospitality.Wristbands.Services.WristbandService Wristbands
-@implements IDisposable
 
 <PageTitle>Reservaciones · AuraStay</PageTitle>
 
@@ -32,14 +32,6 @@
         </div>
     </div>
 </div>
-
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="ti ti-circle-check me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => _banner = null"></button>
-    </div>
-}
 
 <BookingKpiRow Kpis="_kpis" RangeLabel="@_filter.Preset.Label()" />
 
@@ -145,14 +137,6 @@ else
     private bool _loading = true;
     private string _rangeCaption = "";
 
-    private AuraStay.Web.Common.Ui.TimedNotice<Banner>? _notice;
-    private AuraStay.Web.Common.Ui.TimedNotice<Banner> Notice => _notice ??= new(InvokeAsync, StateHasChanged);
-    private Banner? _banner { get => _notice?.Current; set => Notice.Show(value); }
-
-    public void Dispose() => _notice?.Dispose();
-
-    private sealed record Banner(string Message, string Kind);
-
     private bool _exporting;
 
     /// <summary>
@@ -170,12 +154,13 @@ else
             var rows = await Register.ActiveBookingsAsync(today);
             await Js.InvokeVoidAsync("auraStayDownloadCsv", $"reservas-activas-{today:yyyy-MM-dd}.csv", ActiveBookingsExport.BuildCsv(rows));
 
-            _banner = rows.Count == 0
-                ? new Banner("No hay reservas activas: el padrón salió vacío.", "warning")
-                : new Banner($"Padrón descargado: {rows.Count} reservas activas.", "success");
+            if (rows.Count == 0)
+                Toasts.Error("No hay reservas activas: el padrón salió vacío.");
+            else
+                Toasts.Success($"Padrón descargado: {rows.Count} reservas activas.");
         }
-        catch (InvalidOperationException ex) { _banner = new Banner(ex.Message, "danger"); }
-        catch (JSException) { _banner = new Banner("El navegador no pudo descargar el padrón. Vuelve a intentarlo.", "danger"); }
+        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); }
+        catch (JSException) { Toasts.Error("El navegador no pudo descargar el padrón. Vuelve a intentarlo."); }
         finally { _exporting = false; }
     }
 
@@ -345,13 +330,13 @@ else
         }
         catch (InvalidOperationException ex)
         {
-            _banner = new Banner(ex.Message, "danger");
+            Toasts.Error(ex.Message);
             return;
         }
 
         if (updated is null)
         {
-            _banner = new Banner("Esa reserva ya no existe.", "warning");
+            Toasts.Error("Esa reserva ya no existe.");
             _selected = null;
 
             await ReloadAsync();
@@ -361,13 +346,12 @@ else
         if (_selected?.Id == updated.Id)
             _selected = updated;
 
-        _banner = updated.Status == args.Target
-            ? new Banner(
-                $"{updated.Code} · {args.Target.Label()}.",
-                args.Target == BookingStatus.Cancelled ? "danger" : "success")
-            : new Banner(
-                $"{updated.Code} sigue en {updated.Status.Label()}: ese cambio ya no era posible.",
-                "warning");
+        if (updated.Status == args.Target)
+            Toasts.Success(
+                $"{updated.Code} · {args.Target.Label()}.");
+        else
+            Toasts.Error(
+                $"{updated.Code} sigue en {updated.Status.Label()}: ese cambio ya no era posible.");
 
         await ReloadAsync();
     }
@@ -383,7 +367,7 @@ else
         await ReloadAsync();
         if (updated.Status != BookingStatus.Cancelled)
             return $"La reserva está en {updated.Status.Label()} y ya no se puede cancelar.";
-        _banner = new Banner($"Reserva {updated.Code} cancelada. Se registró el motivo.", "success");
+        Toasts.Success($"Reserva {updated.Code} cancelada. Se registró el motivo.");
         return null;
     }
 
@@ -398,7 +382,7 @@ else
             if (current?.Status == BookingStatus.Cancelled)
             {
                 if (_selected?.Id == current.Id) _selected = current;
-                _banner = new Banner("No se pueden registrar pagos en una reserva cancelada.", "warning");
+                Toasts.Error("No se pueden registrar pagos en una reserva cancelada.");
                 return;
             }
 
@@ -407,13 +391,13 @@ else
         }
         catch (InvalidOperationException ex)
         {
-            _banner = new Banner(ex.Message, "danger");
+            Toasts.Error(ex.Message);
             return;
         }
 
         if (updated is null)
         {
-            _banner = new Banner("Esa reserva ya no existe.", "warning");
+            Toasts.Error("Esa reserva ya no existe.");
             _selected = null;
 
             await ReloadAsync();
@@ -423,9 +407,8 @@ else
         if (_selected?.Id == updated.Id)
             _selected = updated;
 
-        _banner = new Banner(
-            $"Pago de {Money.FormatExact(args.Amount)} registrado en {updated.Code}.",
-            "success");
+        Toasts.Success(
+            $"Pago de {Money.FormatExact(args.Amount)} registrado en {updated.Code}.");
 
         await ReloadAsync();
     }

@@ -1,6 +1,7 @@
 @page "/restaurant/table-bookings"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewRestaurant)]
 @using AuraStay.Web.Common.Ui
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject TableBookingService Store
 @inject NavigationManager Nav
 @using AuraStay.Web.Common.Security
@@ -54,15 +55,6 @@
         </button>
     </div>
 </div>
-
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show py-2 fs-12" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Text
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
 
 <TableKpiRow Kpis="_kpis" IsToday="_filter.Date == Store.Today" />
 @if (!_loading && !_canEdit)
@@ -119,8 +111,6 @@ else
                    OnSubmit="SubmitAsync" />
 
 @code {
-    private sealed record Banner(string Text, string Kind, string Icon);
-
     private TableBookingFilter _filter = new();
     private TableViewMode _mode = TableViewMode.Table;
 
@@ -138,7 +128,6 @@ else
     private bool _loading = true;
     private bool _canEdit;
     private string? ReadOnlyHint => _canEdit ? null : "Solo lectura: los cambios requieren Restaurante · editar";
-    private Banner? _banner;
 
     private bool _showModal;
     private TableBooking? _editing;
@@ -293,21 +282,17 @@ else
         {
             await ReloadAsync();
 
-            _banner = new Banner(
-                isNew
+            var text = isNew
                     ? $"Mesa de {draft.GuestName} para {draft.PartyLabel} a las {draft.SlotLabel}."
-                    : $"Se actualizó la mesa de {draft.GuestName}.",
-                "success",
-                "ti ti-circle-check");
+                    : $"Se actualizó la mesa de {draft.GuestName}.";
 
             _showModal = false;
             _editing = null;
 
             if (!_filter.Matches(draft.Status) || draft.Date != _filter.Date)
-                _banner = _banner with
-                {
-                    Text = $"{_banner.Text} No entra en los filtros activos, así que no se ve en la lista."
-                };
+                text += " No entra en los filtros activos, así que no se ve en la lista.";
+
+            Toasts.Success(text);
         }
 
         StateHasChanged();
@@ -321,7 +306,7 @@ else
 
         if (error is not null)
         {
-            _banner = new Banner(error, "danger", "ti ti-alert-circle");
+            Toasts.Error(error);
             return;
         }
 
@@ -329,12 +314,12 @@ else
 
         var who = before?.GuestName ?? "La mesa";
 
-        _banner = move.Target switch
+        Toasts.Success(move.Target switch
         {
-            TableStatus.Confirmed => new Banner($"Confirmada la mesa de {who}.", "success", "ti ti-circle-check"),
-            TableStatus.Seated => new Banner($"{who} está en sala.", "success", "ti ti-armchair"),
-            TableStatus.NoShow => new Banner($"{who} quedó como no-show; su cupo se liberó.", "warning", "ti ti-user-x"),
-            _ => new Banner($"Cancelada la mesa de {who}; su cupo se liberó.", "info", "ti ti-ban")
-        };
+            TableStatus.Confirmed => $"Confirmada la mesa de {who}.",
+            TableStatus.Seated => $"{who} está en sala.",
+            TableStatus.NoShow => $"{who} quedó como no-show; su cupo se liberó.",
+            _ => $"Cancelada la mesa de {who}; su cupo se liberó."
+        });
     }
 }

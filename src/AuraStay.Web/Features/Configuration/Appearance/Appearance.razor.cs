@@ -36,7 +36,7 @@ public partial class Appearance
     private void SetPreviewChannel(string channel) => _previewChannel = channel;
     private void SetTicketWidth(int width) { if (!_busy && _brand?.CanEdit == true) _draft.TicketWidth = width; }
     private void SetContactTab(string tab) { _contactTab = tab; _previewChannel = tab; }
-    private void SampleAction() => _notice = "Esta muestra permite revisar tu marca. Los botones operativos se usan en la pantalla correspondiente.";
+    private void SampleAction() => Toasts.Success("Esta muestra permite revisar tu marca. Los botones operativos se usan en la pantalla correspondiente.");
     private async Task SaveTouchpoints()
     {
         if (_busy || _brand?.CanEdit != true) return;
@@ -117,7 +117,7 @@ public partial class Appearance
     }
     private Branding? _brand;
     private string _color = BrandRules.AuraStayColor;
-    private string? _error, _notice;
+    private string? _error;
     private bool _busy;
     private readonly Dictionary<LogoVariant, (byte[] Bytes, string Preview)> _pendingLogos = [];
     private string? PreviewUrl(LogoVariant variant) => _pendingLogos.TryGetValue(variant, out var logo) ? logo.Preview : null;
@@ -157,7 +157,7 @@ public partial class Appearance
     private async Task UploadAsync((LogoVariant Variant, IBrowserFile File) upload)
     {
         if (_busy || _brand?.CanEdit != true) return;
-        _busy = true; _error = null; _notice = null;
+        _busy = true; _error = null;
         _pendingLogos.Remove(upload.Variant);
         try
         {
@@ -196,7 +196,7 @@ public partial class Appearance
     }
     private async Task ChangeAsync(Func<Task<string?>> action, string notice)
     {
-        _busy = true; _error = null; _notice = null;
+        _busy = true; _error = null;
         try
         {
             _error = await action();
@@ -204,7 +204,7 @@ public partial class Appearance
             {
                 _brand = await Store.GetAsync();
                 if (BrandTenant.PropertyId is { } id) _squareImage = await BrandCache.ImageAsync(id, LogoVariant.Square);
-                _notice = notice;
+                Toasts.Success(notice);
             }
         }
         catch (Exception) { _error = "No se pudo completar el cambio. Vuelve a intentarlo."; }

@@ -1,5 +1,6 @@
 @page "/restaurant/tips"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewRestaurant)]
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject TableServiceDesk Desk
 @inject TimeProvider Clock
 @using AuraStay.Web.Common.Ui.Forms
@@ -14,10 +15,6 @@
     @if (_error is { } error)
     {
         <div class="alert alert-danger d-flex justify-content-between gap-3" role="alert"><span>@error</span><button type="button" class="btn-close" aria-label="Cerrar el aviso" @onclick="() => _error = null"></button></div>
-    }
-    @if (_done is { } done)
-    {
-        <div class="alert alert-success" role="status">@done</div>
     }
     @if (_tips is { } tips)
     {
@@ -46,7 +43,6 @@
     private Guid _command = Guid.NewGuid();
     private bool _busy;
     private string? _error;
-    private string? _done;
 
     private decimal ShareTotal => _chosen.Sum(AmountOf);
 
@@ -86,7 +82,6 @@
     {
         if (_busy || day != Desk.Today || day == _day) return;
         _day = day;
-        _done = null;
         _error = null;
         try
         {
@@ -142,13 +137,12 @@
         }
         _busy = true;
         _error = null;
-        _done = null;
         try
         {
             var shares = _staff.Where(s => _chosen.Contains(s.Id)).Select(s => new TipShare(s.Id, s.Name, AmountOf(s.Id))).Where(s => s.Amount > 0).ToList();
             var payout = await Desk.PayoutAsync(_day, _method, shares, _command);
             _command = Guid.NewGuid();
-            _done = $"Reparto de {T.Money(payout.Total)} registrado: salió de la caja.";
+            Toasts.Success($"Reparto de {T.Money(payout.Total)} registrado: salió de la caja.");
             await LoadAsync();
         }
         catch (InvalidOperationException ex)

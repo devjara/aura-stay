@@ -3,6 +3,7 @@
 @page "/hospitality/inventario/insumos"
 @rendermode InteractiveServer
 @implements IAsyncDisposable
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject SupplyService Store
 @inject SupplyCountService Counts
 @using AuraStay.Web.Common.Security
@@ -14,7 +15,6 @@
 <PageTitle>Insumos y almacén · AuraStay</PageTitle>
 <div class="supply-page">
 <div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Insumos y almacén</h1><p class="fs-12 text-muted mb-0">Control de existencias de cocina, bebidas, amenidades, blancos y mantenimiento del alojamiento</p></div><div class="d-flex gap-2 flex-wrap align-items-center justify-content-md-end mt-3 mt-md-0"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Hospitality</li><li class="breadcrumb-item">Inventario</li><li class="breadcrumb-item active" aria-current="page">Insumos y almacén</li></ol></nav><button type="button" class="btn btn-sm btn-light" disabled="@_busy" @onclick="OpenCountAsync"><i class="ri-clipboard-check-line me-1" aria-hidden="true"></i>Conteo físico</button><button type="button" class="btn btn-sm btn-light" disabled="@(_busy || !_snapshot.Items.Any(x => x.Active))" @onclick="() => OpenMovement(null, SupplyMovementKind.Entry)"><i class="ri-arrow-left-right-line me-1" aria-hidden="true"></i>Registrar movimiento</button><button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="NewItemAsync"><i class="ri-add-line me-1" aria-hidden="true"></i>Nuevo insumo</button></div></div>
-@if (_feedback is not null) { <div class="supply-toast toast show border-0" role="status" aria-live="polite"><div class="toast-header"><i class="ri-information-line text-@_feedbackColor me-2" aria-hidden="true"></i><strong class="me-auto">AuraStay</strong><button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _feedback = null"></button></div><div class="toast-body">@_feedback</div></div> }
 <KpiGrid Label="Resumen de insumos y almacén">
     <KpiCard Label="Valor en almacén" Icon="ri-archive-line" Tone="KpiTone.Primary"
              Value="@SupplyPurchaseLabels.Money(_snapshot.Kpis.WarehouseValue)" Period="Ahora"
@@ -63,8 +63,7 @@
     private bool _busy;
     private bool _canCount;
     private int _tab, _alertRequest;
-    private string? _feedback, _editorError, _movementError;
-    private string _feedbackColor = "success";
+    private string? _editorError, _movementError;
     private SupplyCountDraft? _countDraft;
     private SupplyCountSheet? _countSheet;
     private IReadOnlyList<SupplyCountHistoryRow> _countHistory = [];
@@ -92,8 +91,7 @@
         _countDraft = null;
         _countHistory = await Counts.GetCountHistoryAsync();
         _countError = null;
-        _feedbackColor = "success";
-        _feedback = $"{saved.Code} cerrado por {saved.Counter.Name}: {saved.Reviewed} insumos revisados, {saved.AdjustmentCount} ajustes. Conteo guardado. Existencias y movimientos actualizados.";
+        Toasts.Success($"{saved.Code} cerrado por {saved.Counter.Name}: {saved.Reviewed} insumos revisados, {saved.AdjustmentCount} ajustes. Conteo guardado. Existencias y movimientos actualizados.");
     });
     private void ShowCountSheet(SupplyCountPrintRequest request) => _countSheet = new(request.Draft.Visible.Select(x => x.Item).ToArray(), request.Counter, request.Draft.Blind, request.Draft.OpenedAt);
     private Task PrintCountSheetAsync() => Js.InvokeVoidAsync("auraStayPrint", "supply-count-sheet").AsTask();
@@ -132,12 +130,12 @@
         if (_busy) return;
         _busy = true; _editorError = _movementError = null;
         try { await action(); }
-        catch (InvalidOperationException ex) { _feedback = ex.Message; _feedbackColor = "warning"; if (_draft is not null) _editorError = ex.Message; if (_movement is not null) _movementError = ex.Message; if (_countDraft is not null) _countError = ex.Message; }
-        catch (Exception) { _feedback = "No se pudo confirmar la operación. Reintenta para comprobar su resultado."; _feedbackColor = "warning"; if (_countDraft is not null) _countError = _feedback; }
+        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); if (_draft is not null) _editorError = ex.Message; if (_movement is not null) _movementError = ex.Message; if (_countDraft is not null) _countError = ex.Message; }
+        catch (Exception) { const string failed = "No se pudo confirmar la operación. Reintenta para comprobar su resultado."; Toasts.Error(failed); if (_countDraft is not null) _countError = failed; }
         finally
         {
             try { await RefreshAsync(); }
-            catch (Exception) { _feedback = "No se pudieron actualizar las existencias. Cierra y vuelve a abrir la vista antes de registrar otro cambio."; _feedbackColor = "warning"; }
+            catch (Exception) { Toasts.Error("No se pudieron actualizar las existencias. Cierra y vuelve a abrir la vista antes de registrar otro cambio."); }
             finally { _busy = false; }
         }
     }
@@ -150,12 +148,9 @@
         _movementError = null;
         _movement = new() { ItemId = item.Id, ExpectedVersion = item.Version, PurchaseUnitCost = item.UnitCost, Kind = kind, Quantity = kind == SupplyMovementKind.Count ? null : 1, Area = kind == SupplyMovementKind.Exit ? SupplyArea.Kitchen : SupplyArea.Purchase };
     }
-    private void NotifyStock(SupplyItemCard item, string success)
-    {
-        _feedbackColor = item.Active && item.Low ? item.Exhausted ? "danger" : "warning" : "success";
-        _feedback = item.Active && item.Low ? $"{success} {item.Name}: {(item.Exhausted ? "agotado" : "stock bajo")} · {SupplyLabels.Quantity(item.Stock)} {SupplyLabels.Unit(item.Unit)}, mínimo {SupplyLabels.Quantity(item.Minimum)}." : success;
-    }
+    private void NotifyStock(SupplyItemCard item, string success) =>
+        Toasts.Success(item.Active && item.Low ? $"{success} {item.Name}: {(item.Exhausted ? "agotado" : "stock bajo")} · {SupplyLabels.Quantity(item.Stock)} {SupplyLabels.Unit(item.Unit)}, mínimo {SupplyLabels.Quantity(item.Minimum)}." : success);
     private Task SaveItemAsync(SupplyDraft draft) => RunAsync(async () => { var item = await Store.SaveAsync(draft); _draft = null; NotifyStock(item, "Insumo guardado. Existencias e historial actualizados."); });
     private Task SaveMovementAsync(SupplyMovementDraft draft) => RunAsync(async () => { var item = await Store.RegisterMovementAsync(draft); _movement = null; NotifyStock(item, $"{SupplyLabels.Kind(draft.Kind)} registrada por {Actor}."); });
-    private Task ToggleAsync(SupplyItemCard item) => RunAsync(async () => { await Store.SetActiveAsync(item.Id, item.Version, !item.Active); _feedbackColor = "success"; _feedback = item.Active ? "Insumo desactivado; su historial se conserva. Activa «Incluir inactivos» para reactivarlo." : "Insumo reactivado. Existencia e historial conservados."; });
+    private Task ToggleAsync(SupplyItemCard item) => RunAsync(async () => { await Store.SetActiveAsync(item.Id, item.Version, !item.Active); Toasts.Success(item.Active ? "Insumo desactivado; su historial se conserva. Activa «Incluir inactivos» para reactivarlo." : "Insumo reactivado. Existencia e historial conservados."); });
 }

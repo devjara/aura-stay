@@ -305,10 +305,6 @@ En `<div class="page-header-breadcrumb mb-3">`:
 
 Start::page-header
 
-En `@if (_banner is { } banner)`:
-
-End::page-header
-
 En `_kpis = await Store.CalculateKpisAsync();`:
 
 Los KPIs se piden al servicio y no se calculan sobre _coupons:

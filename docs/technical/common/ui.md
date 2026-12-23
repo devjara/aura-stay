@@ -418,33 +418,22 @@ directiva y lo escribe como un atributo HTML literal, sin avisar.
 
 Bootstrap distingue `show` de `hiding`: la regla `.offcanvas.show:not(.hiding)` es la que quita el `translate`, y `.hiding` mantiene la visibilidad mientras el panel sale.
 
-### [`Common/Ui/TimedNotice.cs`](../../../src/AuraStay.Web/Common/Ui/TimedNotice.cs)
+### [`Common/Ui/Toasts/`](../../../src/AuraStay.Web/Common/Ui/Toasts/) · avisos breves · 22 de diciembre de 2026
 
-#### `TimedNotice<T>`
+Los «Actividad guardada» y «No se pudo guardar» de toda la app, abajo al centro. Es la opción B de la maqueta [Toasts y avisos en vivo](https://claude.ai/artifact/XtTE8wWfAEYEE9nBuWFmZ2), aprobada el 22 de diciembre de 2026. Lo que *llega* (mensajes, pedidos, alertas) no pasa por aquí: va al panel «Acaban de llegar» de la campana (`docs/technical/app/components.md`, `HeaderAlerts`).
 
-Sustituye al bloque que Codex copió igual en Reservaciones, Reglas de tarifa
-y Servicios premium (8 de diciembre de 2026): un `Debouncer`, un `_disposed`
-y un setter con efectos.
+- **`ToastService`**, con ámbito: uno por circuito, registrado en `Program.cs`. `Success(texto)` y `Error(texto)`; una pantalla lo inyecta y llama, sin pintar nada propio.
+  - Un éxito corto se va solo a los 4 s (`SuccessLifetime`); pasados los 60 caracteres suma 50 ms por cada uno, con tope de 10 s (`LifetimeOf`, `LongestLifetime`), para que dé tiempo a leerlo. Un error se queda hasta que la persona lo cierra.
+  - Caben 3 a la vista (`Visible`). El cuarto saca primero al éxito más viejo, nunca a un error sin leer.
+  - El mismo texto repetido reemplaza al anterior en vez de apilarse; un texto vacío no se enseña.
+  - `Pause()` / `Resume()`: con el ratón o el foco encima, el tiempo se detiene; al salir, cada éxito vuelve a contar su plazo entero. Al irse el último aviso la pausa se quita sola: si se cierra con la ✕, el navegador puede no avisar de que el foco salió, y sin esto los éxitos siguientes no se irían nunca.
+  - Los temporizadores salen de `TimeProvider`, así que `Changed` puede llegar fuera del circuito: la lista va con candado y quien escucha repinta con `InvokeAsync`.
+- **`ToastHost.razor`**, montado una vez en `MainLayout`. Región `aria-live="polite"`; cada error lleva `role="alert"` y cada éxito `role="status"`. `z-index` 1090, por encima de los modales: hay acciones que avisan sin cerrar su ventana («PIN copiado», «Mensaje copiado») y por debajo del fondo (1050) no se leerían. En pantallas angostas se separa 1 rem del borde de abajo. Colores pastel con las variables del tema y su versión para modo oscuro; la entrada se anima solo si el sistema no pide reducir el movimiento.
+- **Quién lo usa:** todos los módulos del panel, desde el 23 de diciembre de 2026. Se fueron las franjas `alert` de resultado, los `Banner` de cada página, `TimedNotice` y las clases `.care-toast`, `.supply-toast`, `.staff-goal-toast` y `.brand-toast`.
+- **Qué va en rojo:** lo que no se hizo o pide atención (falló, ya no existe, un conflicto de calendario). Una acción que salió bien va en verde aunque su efecto sea apagar o cancelar: desactivar un cupón, pausar el lector NFC, una entrega parcial.
+- **Qué sigue dentro de su pantalla:** los errores de validación de un formulario, los avisos permanentes de una página, y los mensajes de una ventana que se quedan junto a lo que describen (metas del equipo, pulseras, correo del alojamiento). Login no tiene `MainLayout`, así que conserva los suyos.
 
-**Parámetro `dispatch`:** el `InvokeAsync` del componente. La retirada llega
-desde un temporizador, fuera del circuito, y tiene que volver a él antes de
-tocar el estado: por eso se le pasa la acción y no un simple `refresh` como en
-`OverlayAnimator`.
-
-**Parámetro `time`:** se lo pasa al `Debouncer`; las páginas usan la sobrecarga sin él, que toma `TimeProvider.System`. Existe para que `TimedNoticeTests` use `FakeTimeProvider`: con el reloj real, `A_new_notice_restarts_the_countdown` falló al azar en el pipeline de `develop` el 14 de diciembre de 2026, con el mismo código que había pasado en la PR #12.
-
-**Uso en una página:** el componente no puede pasar `InvokeAsync` en un
-inicializador de campo, así que se crea al primer uso:
-
-```csharp
-private TimedNotice<Banner>? _notice;
-private TimedNotice<Banner> Notice => _notice ??= new(InvokeAsync, StateHasChanged);
-private Banner? _banner { get => _notice?.Current; set => Notice.Show(value); }
-public void Dispose() => _notice?.Dispose();
-```
-
-La retirada comprueba por referencia que el aviso sigue siendo el mismo, así
-que uno antiguo nunca se lleva por delante a uno nuevo.
+Pruebas en `tests/Common/ToastServiceTests.cs`: el éxito se va y el error se queda, la pausa detiene el plazo, el tope de tres con los errores por delante, el final de la pausa al cerrar el último y el plazo según el largo del texto.
 
 ### [`Common/Ui/Paging/PageSlice.cs`](../../../src/AuraStay.Web/Common/Ui/Paging/PageSlice.cs)
 
@@ -597,8 +586,3 @@ El evento `change` mantiene el saneado completo y elimina el espacio final.
 Es optativo; los usos existentes conservan su comportamiento y su debounce.
 Propiedad lo usa para actualizar el simulador sin esperar a perder el foco.
 
-### [`tests/Common/TimedNoticeTests.cs`](../../../tests/AuraStay.Tests/Common/TimedNoticeTests.cs)
-
-Plazo de 200 ms y comprobaciones a 800 ms: con 40 ms, como `DebouncerTests`,
-el runner de CI cargado puede llegar tarde y dar falsos rojos. `dispatch`
-ejecuta la acción en el acto, en lugar de pasar por un circuito.

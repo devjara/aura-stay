@@ -42,12 +42,9 @@ El nombre del servicio más vendido usa 18 px y permite varias líneas en lugar 
 truncarse. El caso sin ventas conserva el estado vacío original y su icono
 neutro. No cambian cálculos, textos de resultados, precios ni contratación.
 
-### `Addons.razor`: duración de avisos
+### `Addons.razor`: avisos
 
-La propiedad `_banner` programa el cierre con `Debouncer` a los 7 segundos,
-igual que Reservaciones y Reglas de tarifa. Cada aviso reinicia la espera;
-el callback comprueba la identidad del mensaje y actualiza la vista mediante
-`InvokeAsync`. `Dispose` cancela el temporizador al abandonar la página.
+Los avisos de resultado van por `ToastService` (`Common/Ui/Toasts`), abajo al centro.
 
 ### [`Features/Hospitality/Addons/AddonFilterBar.razor`](../../../src/AuraStay.Web/Features/Hospitality/Addons/AddonFilterBar.razor)
 
@@ -310,10 +307,6 @@ el servicio y los hijos son presentacionales.
 En `<div class="page-header-breadcrumb mb-3">`:
 
 Start::page-header
-
-En `@if (_banner is { } banner)`:
-
-End::page-header
 
 En `private IReadOnlyList<Addon> _catalog = [];`:
 
