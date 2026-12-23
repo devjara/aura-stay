@@ -1,12 +1,14 @@
 @inherits ErrorBoundaryBase
 @inject ILogger<SectionErrorBoundary> Log
 @inject IHostEnvironment Environment
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@using AuraStay.Web.Common.Security
 
 @if (CurrentException is null)
 {
     @ChildContent
 }
-else
+else if (CurrentException is not EditDeniedException)
 {
     <div class="container-fluid py-5 text-center" role="alert">
         <i class="ri-error-warning-line fs-32 text-muted" aria-hidden="true"></i>
@@ -28,7 +30,20 @@ else
     /// </summary>
     protected override Task OnErrorAsync(Exception exception)
     {
+        if (exception is EditDeniedException)
+        {
+            Toasts.Error(exception.Message);
+            return Task.CompletedTask;
+        }
+
         Log.LogError(exception, "Una sección del panel falló; se muestra el aviso para reintentar.");
         return Task.CompletedTask;
+    }
+
+    /// <summary>Un cambio sin permiso no es una avería: se avisa y la sección vuelve a cargarse sola.</summary>
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (CurrentException is EditDeniedException)
+            Recover();
     }
 }

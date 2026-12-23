@@ -2,6 +2,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
 @using AuraStay.Web.Features.Hospitality.Properties.Services
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject AvailabilityService Store
 @inject PropertyService Property
 @inject IBookingStore BookingStore
@@ -438,6 +439,8 @@ else
 
     private async Task ApplyTransitionAsync((Booking Booking, BookingStatus Target) args)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Bookings)) return;
+
         if (args.Target == BookingStatus.Cancelled)
         {
             _cancellationBooking = args.Booking;

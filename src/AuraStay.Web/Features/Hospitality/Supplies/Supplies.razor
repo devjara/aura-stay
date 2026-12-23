@@ -1,5 +1,5 @@
 @page "/hospitality/supplies"
-@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewUnits)]
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewSupplies)]
 @page "/hospitality/inventario/insumos"
 @rendermode InteractiveServer
 @implements IAsyncDisposable
@@ -129,7 +129,7 @@ else
     private IReadOnlyList<KpiDetail> MovementDetails => [new("Movimientos hoy", _snapshot.Kpis.MovementsToday.ToString("N0"))];
     protected override async Task OnInitializedAsync()
     {
-        _canCount = Principal.Current is { } user && (await Grants.ForAsync(user)).Allows(ModuleAccess.Units, AccessLevel.Edit);
+        _canCount = Principal.Current is { } user && (await Grants.ForAsync(user)).Allows(ModuleAccess.Supplies, AccessLevel.Edit);
         _units = await Store.GetUnitsAsync(); await RefreshAsync();
         _loaded = true;
     }

@@ -21,9 +21,22 @@
                     </div>
                 </div>
 
+                @if (Plan is { HasTabs: true })
+                {
+                    <div class="header-element header-tabs" role="group" aria-label="Secciones del menú">
+                        @foreach (var tab in Plan.Tabs)
+                        {
+                            <button type="button" class="header-tabs__tab" aria-pressed="@(tab == Tab ? "true" : "false")" @onclick="() => OnTab.InvokeAsync(tab)">@tab.Name</button>
+                        }
+                    </div>
+                }
+
+                @if (Plan is null)
+                {
                 <div class="header-element mx-lg-0 mx-2">
                     <a aria-label="Hide Sidebar" @onclick="ToggleMenu" class="sidemenu-toggle header-link animated-arrow hor-toggle horizontal-navtoggle" data-bs-toggle="sidebar" href="javascript:void(0);"><span></span></a>
                 </div>
+                }
 
                 <div class="header-element  header-search header-search-content d-md-block d-none">
                     <input type="text" class="header-search-bar form-control bg-white" id="header-search" placeholder="Buscar" spellcheck=false autocomplete="off" autocapitalize="off">
@@ -160,6 +173,14 @@
 
 @code {
     private AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot _brand = AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot.None;
+
+    /// <summary>El menú en cinta, si esta persona lo usa; con el menú lateral es <c>null</c>.</summary>
+    [Parameter] public AuraStay.Web.Common.Modules.MenuPlan? Plan { get; set; }
+
+    /// <summary>La pestaña de la cinta que se está viendo.</summary>
+    [Parameter] public AuraStay.Web.Common.Modules.MenuTab? Tab { get; set; }
+
+    [Parameter] public EventCallback<AuraStay.Web.Common.Modules.MenuTab> OnTab { get; set; }
 
     protected override async Task OnInitializedAsync() => _brand = await BrandCache.ForAsync(Tenant.PropertyId);
 

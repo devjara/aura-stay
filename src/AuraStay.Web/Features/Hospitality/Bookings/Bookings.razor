@@ -2,6 +2,7 @@
 @page "/hospitality/reservas"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject IBookingStore Store
 @inject BookingService ServiceCharges
 @inject ActiveBookingsExport Register
@@ -188,6 +189,7 @@ else
 
         ApplyQueryPreset();
 
+        if (_showNewBooking) _showNewBooking = await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Bookings);
         if (_showNewBooking) await LoadCalendarBookingsAsync();
 
         await ReloadAsync();
@@ -288,6 +290,7 @@ else
     private async Task OpenNewBooking()
     {
         if (_openingNewBooking) return;
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Bookings)) return;
         _openingNewBooking = true;
         try
         {
@@ -312,6 +315,8 @@ else
 
     private async Task ApplyTransitionAsync((Booking Booking, BookingStatus Target) args)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Bookings)) return;
+
         if (args.Target == BookingStatus.Cancelled)
         {
             _cancellationBooking = args.Booking;

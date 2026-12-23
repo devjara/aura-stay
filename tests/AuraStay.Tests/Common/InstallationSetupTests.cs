@@ -43,7 +43,7 @@ public sealed class InstallationSetupSqlTests : IAsyncLifetime
 
     /// <summary>
     /// Una base vacía sale con lo justo para entrar: la propiedad, el rol
-    /// protegido, el administrador con ese rol y el usuario de sistema con su
+    /// protegido, los perfiles de partida, el administrador con ese rol y el usuario de sistema con su
     /// id fijo, que la importación iCal necesita. Ni una reserva ni una
     /// unidad: es la base de un cliente nuevo, no la de pruebas.
     /// </summary>
@@ -58,10 +58,13 @@ public sealed class InstallationSetupSqlTests : IAsyncLifetime
 
         await using var read = CreateContext();
         var property = await read.Properties.SingleAsync();
-        var role = await read.AccessRoles.SingleAsync();
+        var role = await read.AccessRoles.SingleAsync(r => r.IsSystem);
+        var profiles = await read.AccessRoles.Include(r => r.Grants).Where(r => !r.IsSystem).ToListAsync();
         var admin = await read.Users.SingleAsync(u => u.Role == UserRole.Admin);
         var system = await read.Users.SingleAsync(u => u.Id == SeedIds.SystemUser);
 
+        Assert.Equal(AuraStay.Web.Common.Security.RoleTemplates.All.Select(t => t.Name).Order(), profiles.Select(p => p.Name).Order());
+        Assert.All(profiles, p => Assert.NotEmpty(p.Grants));
         Assert.Equal("Cabañas El Mirador", property.Name);
         Assert.Equal("cabanas-el-mirador", property.Slug);
         Assert.True(role.IsSystem);

@@ -10809,3 +10809,28 @@ Los avisos de prueba `DE000000…` se borraron de la base local.
 - **Comprobado en Chrome:** menú abierto y plegado, en claro y oscuro, y Centro de Marca con su versión en blanco y negro, y el inicio de sesión.
 - **Sin comprobar:** el icono en una pestaña con el navegador en oscuro.
 - Los negocios con logo propio siguen viendo el suyo.
+
+## 164. Menú según los permisos: la cinta · Claude · 23 de diciembre de 2026
+
+**Rama:** `feature/role-based-menu`, creada sobre `feature/new-logo` (PR #28). Maqueta aprobada por el usuario: https://claude.ai/artifact/SXDDWtx6BEz61CedG4cBwm
+
+- **Cada quien ve solo lo que su perfil permite consultar.** Antes el menú lo enseñaba todo y solo la página negaba el paso. Qué ve cada perfil lo decide el dueño en Usuarios y roles; el cambio se ve al recargar.
+- **Pocas opciones en un menú lateral dejaban una tira en blanco,** y por eso el usuario rechazó la primera propuesta. Hasta 20 pantallas, el menú es una cinta estilo Office que llena el ancho; con más de 12 lleva pestañas. Dueño y gerencia siguen con el menú lateral.
+- **Más aire en la cinta.** El usuario la probó con Recepción y la vio muy pegada. Se probó con cada grupo en su tarjeta y no gustó: no parecía Office y la sección activa quedaba separada de sus opciones. Quedó la opción A de la página «Estilo Office» de la maqueta: una sola cinta con la pestaña activa unida a ella y los nombres de grupo abajo.
+- **La cinta contraída llena el ancho** con icono y nombre corto. Antes dejaba los iconos a la izquierda y el resto en blanco.
+- **Servicio (Restaurante) usa toda la pantalla.** Tenía un tope de 1600 px centrado. La lista de mesas y la carta crecen con el monitor, y la carta pasa a dos columnas cuando caben.
+- **«Requiere atención» llena el ancho.** Cada nivel reservaba tres casillas aunque tuviera un asunto; en Housekeeping quedaban vacíos dos tercios de la tarjeta.
+- **En el teléfono y la tableta vertical,** una barra abajo con las pantallas de uso diario y «Más».
+- **Apariencia tiene permiso propio.** Colgaba del de Inventario. La migración `SplitAppearancePermission` copia el nivel que cada perfil y cada excepción tenían, así que nadie pierde acceso.
+- **El perfil Limpieza se llama Housekeeping.** El nombre anterior se prestaba a malentendidos. Ve Unidades, lleva Insumos y Objetos perdidos; ya no ve Propiedad, Guardaequipaje ni Apariencia.
+- **Un permiso por pantalla en Inventario y Equipaje.** El de Unidades abría también Propiedad e Insumos. Claves nuevas: `properties`, `supplies` y `lost-property`. La migración `SplitInventoryAndLuggagePermissions` conserva lo que tenían los demás perfiles; se probó de ida, vuelta e ida en una copia de la base.
+- **La campana sale para todos los perfiles,** cada quien con lo de sus pantallas, y leer un aviso ya no lo marca leído para los demás.
+- **Housekeeping recibe tres avisos:** lo que le toca de un pedido (del huésped o de recepción), un insumo que se agota o cae al mínimo, y un objeto perdido registrado.
+- **Una mesa reservada ya avisa al equipo del restaurante.** El evento existía y nadie lo disparaba. Siguen sin disparar su aviso las reservas de alojamiento, los pagos, los eventos privados, la unidad lista y el equipaje; y no hay aviso de comanda nueva para Cocina.
+- **Ocho perfiles de partida** (`RoleTemplates`). UAT solo tenía Administrador; los recibe con la migración `NotificationReadsAndBaseRoles`, que no toca una propiedad con perfiles propios.
+- **«Solo ver» ya impide guardar** en Reservas, Tarifas, Cupones, Servicios premium, iCal, Eventos, Dispositivos, Equipaje, Objetos perdidos, Notificaciones y correo de la propiedad (`EditGuard`). Antes, quien veía también podía guardar. Los botones siguen a la vista y responden con un aviso.
+- **Pendiente de decidir:** no existe el estado «por limpiar» de una unidad (solo Activa, Mantenimiento e Inactiva), así que Housekeeping no puede marcarla como lista.
+- **Orden al desplegar:** la versión anterior falla en Usuarios y roles si encuentra un permiso que no conoce. No aplicar la migración a una base que siga usando una versión vieja. Desde esta versión un permiso desconocido se ignora.
+- **Comprobado:** 2267 pruebas. En Chrome, Meseros no puede crear una reserva ni Recepción apagar una tarifa. La campana de Housekeeping, con un pedido y un insumo agotado reales en una copia de la base. En Chrome, con perfiles de Housekeeping, Cocina, Recepción y Gerencia en una base aparte ya borrada; Cocina también en oscuro. Teléfono y tableta, con copias estáticas a 390, 800 y 1024 px.
+- **Sin comprobar:** un teléfono o tableta reales, y la entrega de avisos por correo o n8n. Las tres migraciones de esta sección ya están en la base local, con respaldo previo.
+- **Segunda etapa:** datos en vivo y contadores de pendientes en la cinta. Por ahora cada tarjeta lleva una descripción fija.

@@ -720,7 +720,7 @@ cambia de color según el modo del navegador. Un negocio con logo propio ve el s
 - Los PNG originales del logo (`desktop-logo.png`, `toggle-logo.png` y variantes) siguen en la
   carpeta pero **ya no se usan**: venían vacíos (177B/143B), Spruko distribuye el template así.
   Se pueden borrar.
-- El sidebar todavía **no filtra por `enabled_modules`**; hoy muestra todos los módulos.
+- El menú enseña solo lo que el perfil permite consultar. Hasta 20 pantallas es una cinta (barra inferior en el teléfono); con más, el sidebar. Ver [`docs/technical/common/modules.md`](docs/technical/common/modules.md#menú).
   Ese guard va en `Common/Modules/`.
 - El `Switcher` (panel de personalización del tema) se monta desde `MainLayout.razor`
   y `CustomLayout.razor`; si no se quiere en producción, se quita de ahí y de `MainHeader.razor`.

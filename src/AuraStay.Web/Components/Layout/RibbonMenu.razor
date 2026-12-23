@@ -1,0 +1,66 @@
+@using AuraStay.Web.Common.Modules
+@inject IJSRuntime Js
+
+<nav class="menu-ribbon @(_folded ? (_few ? "is-folded is-few" : "is-folded") : _wide ? "is-wide" : "is-tall")" aria-label="Menú principal">
+    <div class="ribbon__sheet">
+    <div class="ribbon__band">
+        @foreach (var group in Tab.Groups)
+        {
+            <div class="ribbon__group" style="--screens:@group.Screens.Count">
+                <div class="ribbon__screens">
+                    @foreach (var screen in group.Screens)
+                    {
+                        var active = screen == Current;
+                        <a class="ribbon__screen menu-tone" href="@screen.Path" data-tone="@screen.Tone" aria-label="@screen.Title" aria-current="@(active ? "page" : null)">
+                            <span class="ribbon__icon"><i class="@screen.Icon" aria-hidden="true"></i></span>
+                            <span class="ribbon__text @(_few || active ? "" : "is-tip")">
+                                <span class="ribbon__title">@(_folded ? screen.ShortTitle : screen.Title)</span>
+                                <span class="ribbon__hint">@screen.Hint</span>
+                            </span>
+                        </a>
+                    }
+                </div>
+                <div class="ribbon__name">@group.Name</div>
+            </div>
+        }
+    </div>
+    <button type="button" class="ribbon__fold" aria-label="@(_folded ? "Abrir la cinta" : "Contraer la cinta")" aria-expanded="@(_folded ? "false" : "true")" @onclick="ToggleAsync">
+        <i class="@(_folded ? "ti ti-chevron-down" : "ti ti-chevron-up")" aria-hidden="true"></i>
+    </button>
+    </div>
+</nav>
+
+@code {
+    private const string StorageKey = "aurastay-ribbon-folded";
+
+    private bool _folded;
+    private bool _wide;
+    private bool _few;
+
+    /// <summary>La pestaña cuyas pantallas se enseñan.</summary>
+    [Parameter, EditorRequired] public MenuTab Tab { get; set; } = default!;
+
+    /// <summary>La pantalla abierta, si está en el menú.</summary>
+    [Parameter] public MenuScreen? Current { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _wide = Tab.Count <= MenuPlan.WideTileLimit;
+        _few = Tab.Count <= MenuPlan.LabelsWhenFoldedLimit;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || await Js.InvokeAsync<string?>("interop.getLocalStorageItem", StorageKey) != "true")
+            return;
+
+        _folded = true;
+        StateHasChanged();
+    }
+
+    private async Task ToggleAsync()
+    {
+        _folded = !_folded;
+        await Js.InvokeVoidAsync("interop.setLocalStorageItem", StorageKey, _folded ? "true" : "false");
+    }
+}

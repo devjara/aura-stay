@@ -4,7 +4,7 @@
 <div class="property-email-editor">
     <div class="email-current"><span class="email-current-icon"><i class="ri-mail-send-line" aria-hidden="true"></i></span><div><span class="text-muted">Remitente actual</span><strong>@View.From</strong><span class="text-muted">@(View.UsesCustomDomain ? "Con tu dominio verificado" : "Con el dominio de AuraStay")</span></div><span class="badge bg-@(View.SendsForReal ? "success" : "warning")-transparent">@(View.SendsForReal ? "Envío habilitado" : "Envío real pendiente")</span></div>
     @if (!View.SendsForReal) { <p class="text-muted">El envío real aún no está habilitado. Puedes preparar tu remitente; conectar o comprobar un dominio requiere habilitar el proveedor de correo.</p> }
-    @if (!CanEdit) { <p class="text-muted">Tu perfil permite consultar. Para cambiar el correo se requiere editar Unidades, igual que el Centro de Marca.</p> }
+    @if (!CanEdit) { <p class="text-muted">Tu perfil permite consultar. Para cambiar el correo se requiere editar Apariencia, igual que el Centro de Marca.</p> }
     <div class="email-settings-grid">
         <section class="email-settings-section" aria-labelledby="email-sender-heading"><h3 id="email-sender-heading">01 · Quién escribe</h3>
             <form @onsubmit="SaveSenderAsync" @onsubmit:preventDefault><fieldset disabled="@(!CanEdit || Busy)">

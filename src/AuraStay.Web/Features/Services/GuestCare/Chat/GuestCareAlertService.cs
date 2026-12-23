@@ -1,6 +1,8 @@
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Notifications.Center.Services;
+using AuraStay.Web.Features.Services.GuestCare.Models;
+using AuraStay.Web.Features.Services.GuestCare.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace AuraStay.Web.Features.Services.GuestCare.Chat;
@@ -12,6 +14,7 @@ namespace AuraStay.Web.Features.Services.GuestCare.Chat;
 public sealed class GuestCareAlertService(
     IDbContextFactory<AppDbContext> dbFactory,
     NotificationCenterService notifications,
+    IStaffAlerts staff,
     ILogger<GuestCareAlertService> log)
 {
     /// <summary>
@@ -25,6 +28,12 @@ public sealed class GuestCareAlertService(
     /// </summary>
     public Task<bool> ServiceRequestedAsync(Guid propertyId, Guid bookingId, string orderCode, CancellationToken ct = default) =>
         PublishAsync(propertyId, bookingId, GuestCareAlerts.ServiceEvent, orderCode, skipIfUnread: false, ct);
+
+    /// <summary>
+    /// Avisa a Housekeeping de lo que le toca de un pedido, lo haya hecho el huésped o recepción.
+    /// </summary>
+    public Task HousekeepingRequestedAsync(Guid propertyId, string unit, CareOrderRow order, CancellationToken ct = default) =>
+        HousekeepingOrders.AlertFor(order, unit) is { } alert ? staff.RaiseAsync(propertyId, alert, ct) : Task.CompletedTask;
 
     private async Task<bool> PublishAsync(Guid propertyId, Guid bookingId, string eventKey, string? orderCode, bool skipIfUnread, CancellationToken ct)
     {

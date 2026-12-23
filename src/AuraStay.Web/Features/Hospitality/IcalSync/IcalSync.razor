@@ -2,6 +2,7 @@
 @page "/hospitality/ical-sync"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewIcal)]
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject IcalSyncService Store
 @inject IJSRuntime Js
 
@@ -283,14 +284,16 @@ else
                     $"{name} sincronizado · {outcome.Events} " + (outcome.Events == 1 ? "evento." : "eventos."));
     }
 
-    private void OpenNew()
+    private async Task OpenNew()
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Ical)) return;
         _editing = null;
         _showModal = true;
     }
 
-    private void OpenEdit(FeedRow feed)
+    private async Task OpenEdit(FeedRow feed)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Ical)) return;
         _editing = feed;
         _showModal = true;
     }
@@ -368,8 +371,9 @@ else
         _showPreview = true;
     }
 
-    private void OpenRegenerate(ExportRow unit)
+    private async Task OpenRegenerate(ExportRow unit)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Ical)) return;
         _target = unit;
         _previewMode = IcalPreviewModal.PreviewMode.Regenerate;
         _showPreview = true;

@@ -60,6 +60,15 @@ Los canales de aquí son los **valores por defecto**: los que ve una propiedad q
 
 La prioridad sale del evento y no se guarda por alerta: un error de iCal siempre pide acción y una unidad lista nunca la pide.
 
+### `AlertScope`, `StaffAlerts` y los avisos de Housekeeping · 23 de diciembre de 2026
+
+- **La campana sale para quien tenga al menos un evento que ver.** Antes hacía falta permiso de Notificaciones o de Reservas. El evento se asigna a un permiso con `StaffEmailRules.ModuleOf`, el mismo reparto que el correo.
+- **`ops.housekeeping_requested`** (permiso de Unidades) sale cuando un pedido lleva algo cuya área es Limpieza o Housekeeping, lo haga el huésped o recepción. Lleva unidad, cantidades y hora; ni la reserva, ni el nombre, ni las notas del huésped. Quien ve Reservas no lo recibe: ya tiene el de Atención al huésped.
+- **`ops.supply_low`** (permiso de Insumos) sale solo cuando la existencia cruza el mínimo o llega a cero, en movimientos, edición y conteos.
+- **`ops.lost_item_found`** ya estaba en el catálogo y nada lo disparaba. Ahora sale al registrar un objeto. Sus canales por defecto incluyen correo y webhook: se apagan en Notificaciones.
+- **`StaffAlerts`** no repite un aviso igual mientras nadie lo haya leído, y un fallo se registra sin tumbar la operación.
+- Llegan en la siguiente lectura de la campana, cada 60 s; el pedido, al momento.
+
 #### `NotificationCatalog.Events`
 
 En `Define("guestcare.message_received", "Mensaje nuevo del huésped", "Atención al huésped", "Atención al huésp...`:
@@ -120,14 +129,14 @@ Sin fila, los canales por defecto del catálogo.
 
 Es lo que pide la campana de la barra superior, que se relee a menudo: trae solo las filas que caben en el menú y cuenta las demás en la base, en vez de traerlas todas para contarlas aquí.
 
-`events` acota la campana a unos eventos. Lo usa quien puede ver Atención al huésped pero no el centro de notificaciones: oye lo que el huésped pide sin que se le enseñen los avisos de los módulos que no le toca ver. `null` es la campana completa.
+`events` acota la campana a los eventos de las pantallas que la persona puede abrir (`AlertScope.EventsFor`). `null` es la campana completa, la de quien ve el centro de notificaciones.
 
 **Contexto propio y no el del circuito.** La campana vive en el layout y relee cuando le toca a ella, no cuando la pantalla termina: con el contexto compartido las dos consultas se cruzaban y EF cortaba la segunda. Ver `BellContextAsync`.
 
-En `var scoped = bell.Notifications.Where(n => n.Channel == NotifyChannel.InApp);`:
-
-El filtro se añade en C# y no dentro de la expresión: así la consulta
+En `InApp`: el filtro se añade en C# y no dentro de la expresión: así la consulta
 sin acotar no arrastra una comparación con null que traducir.
+
+**Leído por persona** (23 de diciembre de 2026). Cada lectura es una fila de `notify.NotificationReads`. `Notifications.ReadAtUtc` queda como la primera vez que alguien lo leyó: con ella se decide si repetir un aviso. Lo anterior a la cuenta de la persona cuenta como leído, para que nadie estrene la campana con cientos de avisos viejos.
 
 #### `NotificationCenterService.SetReadAsync()`
 
@@ -139,10 +148,7 @@ Con contexto propio, porque también lo llama la campana del layout mientras la 
 
 `events` acota igual que en `GetBellAsync`: quien solo ve los avisos del chat no puede marcar leído lo que no ve.
 
-En `var scoped = bell.Notifications.Where(n => n.Channel == NotifyChannel.InApp && n.ReadAtUtc == null);`:
-
-ExecuteUpdate y no cargar las filas: puede haber cientos, y aquí no
-hay interceptor ni regla que necesite verlas una a una.
+Carga los pendientes y añade una fila de lectura por cada uno. Si otra pestaña de la misma persona se adelantó, el choque de clave se da por hecho.
 
 #### `NotificationCenterService.BellContextAsync()`
 
@@ -186,7 +192,8 @@ El correo de un aviso le llega a **quien, por su perfil, ve el módulo del tema*
   - eventos → Eventos;
   - mesas → Restaurante;
   - unidad lista → Unidades;
-  - equipaje, objetos perdidos y resguardos → Equipaje.
+  - equipaje → Equipaje;
+  - objetos perdidos y sus resguardos → Objetos perdidos.
 
   Una prueba vigila que ningún evento del catálogo caiga en el módulo de reserva.
 - **Quién:** las personas activas de la propiedad con correo, cuyo perfil (con sus excepciones) **ve** ese módulo (`AccessGrantCache.ForUserAsync`). El administrador lo ve todo y lo recibe todo. No entran el usuario del sistema ni el superadministrador. Una dirección repetida recibe un solo correo.

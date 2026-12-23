@@ -17,7 +17,7 @@ public sealed class RateRuleService(
     IDbContextFactory<AppDbContext> dbFactory,
     ITenantContext tenant,
     SessionUser session,
-    ILogger<RateRuleService> log)
+    IEditGuard guard, ILogger<RateRuleService> log)
 {
     private List<M.RateRule>? _rules;
     private List<Unit>? _units;
@@ -125,6 +125,7 @@ public sealed class RateRuleService(
         bool isActive,
         CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Pricing);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         if (unitNames.Count == 0 || through < from || days == RuleDays.None || ratePerNight <= 0m || priority is < 1 or > 10)
             return [];
@@ -215,6 +216,7 @@ public sealed class RateRuleService(
         bool isActive,
         CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Pricing);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         if (through < from || days == RuleDays.None || ratePerNight <= 0m || priority is < 1 or > 10)
             return null;
@@ -248,6 +250,7 @@ public sealed class RateRuleService(
         bool isActive,
         CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Pricing);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await db.RateRules.FirstOrDefaultAsync(r => r.Id == id, ct);
 
@@ -270,6 +273,7 @@ public sealed class RateRuleService(
     /// </summary>
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Pricing);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await db.RateRules.FirstOrDefaultAsync(r => r.Id == id, ct);
 

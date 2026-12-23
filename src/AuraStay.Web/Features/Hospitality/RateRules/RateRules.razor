@@ -1,6 +1,7 @@
 @page "/hospitality/rate-rules"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject RateRuleService Store
 
 <PageTitle>Reglas de tarifa · AuraStay</PageTitle>
@@ -112,22 +113,25 @@ else
         await ReloadAsync();
     }
 
-    private void OpenNewRule()
+    private async Task OpenNewRule()
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Pricing)) return;
         _editing = null;
         _duplicating = null;
         _showModal = true;
     }
 
-    private void OpenEdit(RateRule rule)
+    private async Task OpenEdit(RateRule rule)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Pricing)) return;
         _editing = rule;
         _duplicating = null;
         _showModal = true;
     }
 
-    private void OpenDuplicate(RateRule rule)
+    private async Task OpenDuplicate(RateRule rule)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Pricing)) return;
         _editing = null;
         _duplicating = rule;
         _showModal = true;

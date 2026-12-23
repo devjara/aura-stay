@@ -31,7 +31,7 @@ public sealed class PropertyService
     {
         if (_principal.Current is not { } user) return (false, false);
         var grants = await _grants.ForAsync(user);
-        var canEdit = grants.Allows(ModuleAccess.Units, AccessLevel.Edit);
+        var canEdit = grants.Allows(ModuleAccess.Properties, AccessLevel.Edit);
         return (canEdit, canEdit && grants.Allows(ModuleAccess.Pricing, AccessLevel.Edit));
     }
 

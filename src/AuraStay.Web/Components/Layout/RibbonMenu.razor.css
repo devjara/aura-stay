@@ -1,0 +1,61 @@
+.menu-ribbon { position: sticky; inset-block-start: 4.25rem; z-index: 99; margin-block-start: 4.25rem; padding: 0 1rem .5rem; background: var(--menu-strip); }
+.ribbon__sheet { display: flex; align-items: flex-end; padding: .75rem .5rem .5rem; border-radius: .875rem; background: var(--custom-white); }
+.ribbon__band { display: flex; flex: 1; min-width: 0; }
+.ribbon__group { display: flex; flex: var(--screens) 1 0; flex-direction: column; min-width: 0; padding-inline: .625rem; border-inline-start: 1px solid var(--default-border); }
+.ribbon__group:first-child { border-inline-start-color: transparent; }
+.ribbon__name { padding-block: .4375rem .125rem; color: var(--text-muted); font-size: .78125rem; font-weight: 500; line-height: 1.25; text-align: center; white-space: nowrap; }
+.ribbon__screens { display: flex; flex: 1; gap: .25rem; }
+.ribbon__screen { position: relative; display: flex; flex: 1 1 0; align-items: center; min-width: 0; border-radius: .75rem; color: var(--default-text-color); }
+.ribbon__screen:hover { background: var(--default-background); }
+.ribbon__screen[aria-current="page"] { background: var(--menu-active-tint); color: var(--menu-active-ink); }
+.ribbon__screen:focus-visible, .ribbon__fold:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 2px; }
+.ribbon__icon { display: grid; flex: none; place-items: center; border-radius: .75rem; background: var(--tone-tint); color: var(--tone-ink); }
+.ribbon__title { display: block; font-weight: 600; line-height: 1.2; }
+.ribbon__hint { display: block; padding-block-start: .1875rem; color: var(--text-muted); font-size: .8125rem; line-height: 1.25; }
+.ribbon__fold { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; margin-block-end: -.25rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); font-size: 1.125rem; }
+.ribbon__fold:hover { background: var(--default-background); }
+
+.is-wide .ribbon__screen { gap: .875rem; min-height: 4.75rem; padding: .5rem .875rem; }
+.is-wide .ribbon__icon { width: 2.875rem; height: 2.875rem; font-size: 1.5625rem; }
+.is-wide .ribbon__text { min-width: 0; }
+.is-wide .ribbon__title { font-size: .9375rem; }
+
+.is-tall .ribbon__screen { flex-direction: column; justify-content: flex-start; gap: .5rem; min-height: 5.5rem; padding: .5625rem .25rem .375rem; text-align: center; }
+.is-tall .ribbon__icon { width: 2.75rem; height: 2.75rem; font-size: 1.5rem; }
+.is-tall .ribbon__title { font-size: .84375rem; font-weight: 500; }
+.is-tall .ribbon__hint { display: none; }
+
+.is-folded .ribbon__sheet { align-items: center; padding-block: .375rem; }
+.is-folded .ribbon__fold { margin-block-end: 0; }
+.is-folded .ribbon__name, .is-folded .ribbon__hint { display: none; }
+.is-folded .ribbon__group { flex: 1 1 auto; justify-content: center; }
+.is-few .ribbon__group { flex: var(--screens) 1 0; }
+.is-folded .ribbon__screens { gap: .25rem; }
+.is-folded .ribbon__screen { flex: 1 1 auto; justify-content: center; gap: .5rem; min-height: 2.75rem; padding-inline: .375rem; }
+.is-folded .ribbon__icon { width: 2rem; height: 2rem; border-radius: .5rem; font-size: 1.125rem; }
+.is-folded .ribbon__title { font-size: .875rem; white-space: nowrap; }
+
+@media (min-width: 992px) and (max-width: 1439.98px) {
+    .ribbon__group { padding-inline: .375rem; }
+    .ribbon__screens { gap: 0; }
+    .is-tall .ribbon__screen { padding-inline: 0; }
+    .is-tall .ribbon__title { font-size: .8125rem; }
+}
+@media (min-width: 992px) and (max-width: 1439.98px) {
+    .is-folded .ribbon__screen { gap: .375rem; padding-inline: .25rem; }
+    .is-folded .ribbon__icon { width: 1.75rem; height: 1.75rem; font-size: 1rem; }
+    .is-folded .ribbon__title { font-size: .8125rem; }
+}
+@media (min-width: 992px) and (max-width: 1199.98px) {
+    .is-folded .ribbon__group { flex: var(--screens) 1 0; }
+    .is-folded .is-tip { position: absolute; inset-block-start: calc(100% + .375rem); inset-inline-start: 50%; z-index: 1; display: none; padding: .375rem .625rem; border: 1px solid var(--default-border); border-radius: .5rem; background: var(--custom-white); box-shadow: 0 .5rem 1.5rem rgba(15, 23, 42, .12); color: var(--default-text-color); transform: translateX(-50%); pointer-events: none; }
+    .is-folded .ribbon__screen:hover .is-tip, .is-folded .ribbon__screen:focus-visible .is-tip { display: block; }
+    .is-wide .ribbon__screen { gap: .5rem; padding-inline: .375rem; }
+    .is-wide .ribbon__hint { display: none; }
+    .ribbon__sheet { padding-inline: .25rem; }
+    .ribbon__group { padding-inline: .1875rem; }
+    .is-tall .ribbon__title { font-size: .75rem; }
+    .ribbon__fold { width: 2.25rem; }
+}
+@media (max-width: 991.98px) { .menu-ribbon { display: none; } }
+@media print { .menu-ribbon { display: none; } }

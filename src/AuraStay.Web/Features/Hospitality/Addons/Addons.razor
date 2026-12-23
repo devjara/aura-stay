@@ -1,6 +1,7 @@
 @page "/hospitality/addons"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject AddonService Store
 
 <PageTitle>Servicios premium · AuraStay</PageTitle>
@@ -106,22 +107,25 @@ else
         await ReloadAsync();
     }
 
-    private void OpenNew()
+    private async Task OpenNew()
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Pricing)) return;
         _editing = null;
         _duplicating = null;
         _showModal = true;
     }
 
-    private void OpenEdit(Addon addon)
+    private async Task OpenEdit(Addon addon)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Pricing)) return;
         _editing = addon;
         _duplicating = null;
         _showModal = true;
     }
 
-    private void OpenDuplicate(Addon addon)
+    private async Task OpenDuplicate(Addon addon)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Pricing)) return;
         _editing = null;
         _duplicating = addon;
         _showModal = true;

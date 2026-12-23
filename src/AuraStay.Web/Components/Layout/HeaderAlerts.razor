@@ -1,3 +1,4 @@
+@using AuraStay.Web.Features.Notifications.Center.Services
 @if (_allowed)
 {
     <li class="header-element notifications-dropdown dropdown">
@@ -32,7 +33,7 @@
             @if (_alerts.Count == 0)
             {
                 <EmptyState Art="EmptyArt.Alerts" Kind="EmptyKind.AllDone" Icon="ti ti-bell-check" Title="Sin avisos"
-                            Text="@(_events is null ? "Aquí entran los mensajes y pedidos del huésped, y lo que avisen los demás módulos." : "Aquí entran los mensajes y los servicios que piden los huéspedes.")" />
+                            Text="@AlertScope.EmptyText(_events)" />
             }
             else
             {
@@ -75,7 +76,10 @@
                            checked="@_muted" @onchange="ToggleMuteAsync" />
                     <label class="form-check-label fs-12" for="chime-muted">Silenciar el aviso</label>
                 </div>
-                <a class="btn btn-sm btn-light" href="@(_events is null ? "/notifications" : "/services/guest-care")">Ver todos</a>
+                @if (AlertScope.AllLink(_events) is { } all)
+                {
+                    <a class="btn btn-sm btn-light" href="@all">Ver todos</a>
+                }
             </div>
         </div>
 

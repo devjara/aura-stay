@@ -19,6 +19,7 @@ public sealed class SupplyService(
     PrincipalAccessor principal,
     AccessGrantCache grants,
     TimeProvider clock,
+    SupplyAlertService alerts,
     ILogger<SupplyService> log)
 {
     public async Task<SupplySnapshot> GetSnapshotAsync(CancellationToken ct = default)
@@ -122,6 +123,7 @@ public sealed class SupplyService(
 
         await SaveOrExplainAsync(db, $"guardar el insumo {sku}", ct);
         log.LogInformation("Insumo guardado: {Sku} · existencia {Before} → {After}.", sku, before, row.Stock);
+        await alerts.CheckAsync([(row.Id, before)], ct);
         return ToCard(row);
     }
 
@@ -169,6 +171,7 @@ public sealed class SupplyService(
 
         await SaveOrExplainAsync(db, $"registrar el movimiento de {row.Sku}", ct);
         log.LogInformation("Movimiento de insumo: {Sku} · {Type} · {Before} → {After}.", row.Sku, movement.Type, before, after);
+        await alerts.CheckAsync([(row.Id, before)], ct);
         return ToCard(row);
     }
 
@@ -192,7 +195,7 @@ public sealed class SupplyService(
     private async Task RequireEditAsync()
     {
         var current = principal.Current;
-        if (current is null || !(await grants.ForAsync(current)).Allows(ModuleAccess.Units, AccessLevel.Edit))
+        if (current is null || !(await grants.ForAsync(current)).Allows(ModuleAccess.Supplies, AccessLevel.Edit))
             throw new InvalidOperationException("Tu perfil permite ver el almacén, pero no registrar cambios.");
     }
 

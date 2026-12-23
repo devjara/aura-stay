@@ -5,6 +5,7 @@
 @using AuraStay.Web.Common.Ui
 
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject AgendaService Store
 
 <PageTitle>Agenda del resort · AuraStay</PageTitle>
@@ -189,15 +190,17 @@ else
         _week = AgendaWeek.Of(_visible[0].Date);
     }
 
-    private void OpenNew(DateOnly date)
+    private async Task OpenNew(DateOnly date)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Events)) return;
         _editing = null;
         _defaultDate = date;
         _showModal = true;
     }
 
-    private void OpenEdit(ActivityRow row)
+    private async Task OpenEdit(ActivityRow row)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Events)) return;
         _editing = row;
         _defaultDate = row.Date;
         _showModal = true;
@@ -261,7 +264,7 @@ else
             $"Copia de «{row.Title}» creada el {row.Date.AddDays(1):dd/MM} como borrador.");
     }
 
-    private void AskDelete(ActivityRow row) => _pendingDelete = row;
+    private async Task AskDelete(ActivityRow row) { if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Events)) return; _pendingDelete = row; }
 
     private async Task DeleteAsync()
     {

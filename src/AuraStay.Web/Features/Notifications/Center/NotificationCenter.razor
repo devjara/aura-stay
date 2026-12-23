@@ -3,6 +3,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewNotifications)]
 @rendermode InteractiveServer
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject IJSRuntime Js
 @inject NotificationCenterService Store
 @inject NavigationManager Nav
@@ -101,8 +102,8 @@ else
             Notify($"Prueba de {rule.Name}: {_testSummary}");
     }
     private string _testSummary = "";
-    private void NewWebhook() { _draft = new(); _isNew = true; _probeResult = null; _copyFeedback = null; }
-    private void EditWebhook(WebhookEndpointCard endpoint) { _draft = endpoint.Copy(); _isNew = false; _probeResult = null; _copyFeedback = null; }
+    private async Task NewWebhook() { if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Notifications)) return; _draft = new(); _isNew = true; _probeResult = null; _copyFeedback = null; }
+    private async Task EditWebhook(WebhookEndpointCard endpoint) { if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Notifications)) return; _draft = endpoint.Copy(); _isNew = false; _probeResult = null; _copyFeedback = null; }
     private void CloseEditor() { _draft = null; _copyFeedback = null; _probeResult = null; }
     private void GenerateSecret() { if (_draft is not null) _draft.Secret = NotificationRules.GenerateSecret(); _copyFeedback = "Secreto generado. Guárdalo también en n8n."; }
     private async Task ProbeDraftAsync(WebhookEndpointCard draft) { _probeResult = null; var result = await Store.ProbeDraftAsync(draft); _probeResult = result.Label; draft.LastHttpStatus = result.HttpStatus; }

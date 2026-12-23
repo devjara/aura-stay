@@ -17,7 +17,7 @@ public sealed record EventDefinition(
     string SampleJson);
 
 /// <summary>
-/// Los dieciséis eventos que puede emitir AuraStay.
+/// Los dieciocho eventos que puede emitir AuraStay.
 /// </summary>
 public static class NotificationCatalog
 {
@@ -39,7 +39,9 @@ public static class NotificationCatalog
         Define("ops.storage_expiring", "Resguardo próximo a vencer", "Equipaje & Resguardo", "Equipaje", "/luggage/lost-property", "OP-0113", false, false, false, new { itemCode = "OP-0113", daysRemaining = 3, location = "Beach Club" }),
 
         Define("guestcare.message_received", "Mensaje nuevo del huésped", "Atención al huésped", "Atención al huésped", "/services/guest-care", "AUR-2026-0010", true, false, false, new { bookingCode = "AUR-2026-0010", unit = "Cabaña Marea" }),
-        Define("guestcare.service_requested", "Servicio pedido desde el portal", "Atención al huésped", "Atención al huésped", "/services/guest-care", "SRV-8001", true, false, false, new { orderCode = "SRV-8001", bookingCode = "AUR-2026-0010", unit = "Cabaña Marea" })
+        Define("guestcare.service_requested", "Servicio pedido desde el portal", "Atención al huésped", "Atención al huésped", "/services/guest-care", "SRV-8001", true, false, false, new { orderCode = "SRV-8001", bookingCode = "AUR-2026-0010", unit = "Cabaña Marea" }),
+        Define("ops.housekeeping_requested", "Pedido del huésped para Housekeeping", "Atención al huésped", "Housekeeping", "/hospitality/units", "SRV-8001", true, false, false, new { orderCode = "SRV-8001", unit = "Cabaña Marea", items = "2× Toallas" }),
+        Define("ops.supply_low", "Insumo agotado o en mínimo", "Operación & iCal", "Insumos", "/hospitality/supplies", "INS-004", true, false, false, new { sku = "INS-004", name = "Shampoo amenidad", stock = 0, minimum = 12, unit = "pzas" })
     ];
 
     public static EventDefinition? Find(string key) => Events.FirstOrDefault(x => x.Key == key);

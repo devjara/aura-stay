@@ -150,6 +150,37 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
     }
 
     /// <summary>
+    /// El equipo se entera de cada mesa nueva: una vez, no al editarla ni cuando se rechaza por cupo.
+    /// </summary>
+    [Fact]
+    public async Task A_new_table_tells_the_restaurant_team_once()
+    {
+        var venue = NewVenue() with { MaxCapacityPerSlot = 6 };
+        Assert.Null(await Menu().SaveVenueAsync(venue));
+
+        var alerts = new AuraStay.Tests.Support.RecordedStaffAlerts();
+        var tables = Tables(alerts: alerts);
+        var slot = (await tables.SlotsAsync(venue.Id, Tomorrow))[0].Slot;
+        var table = Table(venue.Id, slot, 4) with { DietaryNotes = "Alergia al cacahuate" };
+
+        Assert.Null(await tables.SaveAsync(table));
+
+        var alert = Assert.Single(alerts.Raised);
+        var id = await IdOfAsync(venue.Id);
+        Assert.Equal(TableBookingService.CreatedEvent, alert.EventKey);
+        Assert.Equal(id, alert.RelatedId);
+        Assert.Contains("4 personas", alert.Message);
+        Assert.Contains(venue.Name, alert.Message);
+        Assert.Contains($"{slot:HH\\:mm}", alert.Message);
+        Assert.Contains("notas de dieta", alert.Message);
+        Assert.DoesNotContain("cacahuate", alert.Message);
+
+        Assert.NotNull(await tables.SaveAsync(Table(venue.Id, slot, 3)));
+        Assert.Null(await tables.SaveAsync(table with { Id = id, PartySize = 5 }));
+        Assert.Single(alerts.Raised);
+    }
+
+    /// <summary>
     /// Sin permiso de edición, cada escritura devuelve el motivo y la base no
     /// cambia: el permiso se comprueba en el servidor, no en el botón.
     /// </summary>
@@ -389,12 +420,13 @@ public sealed class RestaurantSqlTests(SqlTestDatabase database)
         return new MenuService(new Factory(database), new FixedProperty(), new SessionUser(principal), principal, Grants());
     }
 
-    private TableBookingService Tables(ClaimsPrincipal? user = null)
+    private TableBookingService Tables(ClaimsPrincipal? user = null, AuraStay.Tests.Support.RecordedStaffAlerts? alerts = null)
     {
         var principal = Principal(user ?? Admin);
         var bookings = new BookingService(new SqlContextFactory(database), new FixedProperty(), new SessionUser(principal),
-            NullLogger<BookingService>.Instance);
-        return new TableBookingService(new Factory(database), bookings, new FixedProperty(), new SessionUser(principal), principal, Grants());
+            AuraStay.Tests.Support.TestGuard.Allow, NullLogger<BookingService>.Instance);
+        return new TableBookingService(new Factory(database), bookings, new FixedProperty(), new SessionUser(principal), principal, Grants(),
+            alerts ?? new AuraStay.Tests.Support.RecordedStaffAlerts());
     }
 
     private static PrincipalAccessor Principal(ClaimsPrincipal user) =>

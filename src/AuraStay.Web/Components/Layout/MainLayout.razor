@@ -4,17 +4,33 @@
 @inject SessionService _sessionService
 @using BlazorColorPicker
 @inject IColorPickerService ColorPickerService
+@inject AuraStay.Web.Common.Persistence.ITenantContext Tenant
+@inject AuraStay.Web.Common.Modules.PropertyModuleCache ModuleCache
+@inject AuraStay.Web.Common.Security.PrincipalAccessor Principal
+@inject AuraStay.Web.Common.Security.AccessGrantCache Grants
+@inject MenuDataService Menu
+@inject NavigationManager Navigation
+@using AuraStay.Web.Common.Modules
+@using AuraStay.Web.Common.Security
 
 
 
 
-<div class="page">
+<div class="page @(_plan?.UsesRibbon == true ? "page--ribbon" : "")">
     
     <div class="progress-top-bar"></div>
 
-    <MainHeader />
+    <MainHeader Plan="@(_plan?.UsesRibbon == true ? _plan : null)" Tab="_tab" OnTab="tab => _tab = tab" />
 
-    <NavMenu @ref="navMenuRef" />
+    @if (_plan is { UsesRibbon: true } && _tab is not null)
+    {
+        <RibbonMenu Tab="_tab" Current="_screen" />
+        <BottomMenu Plan="_plan" Current="_screen" />
+    }
+    else if (_plan is not null)
+    {
+        <NavMenu @ref="navMenuRef" />
+    }
 
     <div class="main-content app-content" @onclick="() => icontextCloseFn()">
         <div id="MainLayoutContainer" class="container-fluid page-container">
@@ -49,7 +65,26 @@
     private SectionErrorBoundary? _section;
 
     /// <summary>Al navegar se limpia el aviso: la sección nueva empieza sin el error de la anterior.</summary>
-    protected override void OnParametersSet() => _section?.Recover();
+    protected override void OnParametersSet()
+    {
+        _section?.Recover();
+        SyncScreen();
+    }
+
+    private MenuPlan? _plan;
+    private MenuTab? _tab;
+    private MenuScreen? _screen;
+
+    /// <summary>Marca la pantalla abierta y pasa a su pestaña, salvo que ya esté en la que se ve.</summary>
+    private void SyncScreen()
+    {
+        if (_plan is null)
+            return;
+
+        _screen = _plan.Find(new Uri(Navigation.Uri).AbsolutePath);
+        if (_tab is null || _screen is not null && !_tab.Groups.Any(g => g.Screens.Contains(_screen)))
+            _tab = _plan.TabOf(_screen);
+    }
     bool ShowButton { get; set; } = false;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -83,6 +118,15 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+
+        var enabled = Tenant.PropertyId is { } propertyId
+            ? await ModuleCache.EnabledAsync(propertyId)
+            : new HashSet<string>();
+        var grants = Principal.Current is { } user ? await Grants.ForAsync(user) : UserGrants.None;
+
+        Menu.Restrict(Tenant.IsSuperAdmin, enabled, grants);
+        _plan = MenuPlan.Build(Menu.GetMenuData());
+        SyncScreen();
     }
 
     private async Task icontextCloseFn()

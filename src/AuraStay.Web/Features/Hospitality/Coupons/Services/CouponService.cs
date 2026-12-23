@@ -14,12 +14,14 @@ public sealed class CouponService
 {
     private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
+    private readonly IEditGuard _guard;
     private readonly ILogger<CouponService> _log;
 
-    public CouponService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, ILogger<CouponService> log)
+    public CouponService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, IEditGuard guard, ILogger<CouponService> log)
     {
         _dbFactory = dbFactory;
         _tenant = tenant;
+        _guard = guard;
         _log = log;
     }
 
@@ -98,6 +100,7 @@ public sealed class CouponService
     /// </summary>
     public async Task<CouponResult> CreateAsync(CouponDraft draft, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Pricing);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(draft) is { } problem)
             return CouponResult.Failed(problem);
@@ -152,6 +155,7 @@ public sealed class CouponService
         CouponDraft draft,
         CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Pricing);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(draft) is { } problem)
             return CouponResult.Failed(problem);
@@ -186,6 +190,7 @@ public sealed class CouponService
     /// <summary>Prende o apaga desde la fila.</summary>
     public async Task<PromoCode?> SetActiveAsync(Guid id, bool isActive, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Pricing);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var row = await db.PromoCodes.FirstOrDefaultAsync(p => p.Id == id, ct);
 
@@ -205,6 +210,7 @@ public sealed class CouponService
     /// </summary>
     public async Task<CouponResult> DeleteAsync(Guid id, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Pricing);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var row = await db.PromoCodes.FirstOrDefaultAsync(p => p.Id == id, ct);
 

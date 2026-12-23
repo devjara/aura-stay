@@ -24,7 +24,7 @@ Nuevo/Editar insumo se organiza en Ficha, Almacén/existencias y Costo/proveedor
 - El personal es el de la propiedad, con ids `Guid`; ya no hay «sample-ana».
 - El historial empieza vacío: los dos ejemplos del mock no se siembran.
 
-Mismo permiso que el resto del almacén: `Unidades · editar` para aplicar.
+Mismo permiso que el resto del almacén: `Insumos · editar` para aplicar.
 
 ### [`Features/Hospitality/Supplies/Services/SupplyCountStore.cs`](../../../src/AuraStay.Web/Features/Hospitality/Supplies/Services/SupplyCountStore.cs)
 

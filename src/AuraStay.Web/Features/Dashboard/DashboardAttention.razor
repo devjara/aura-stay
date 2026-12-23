@@ -44,10 +44,10 @@ else
                 }
             </div>
         </div>
-        <div class="dash-attention-groups">
+        <div class="dash-attention-groups @(Paired ? "" : "dash-attention-row")">
             @foreach (var group in Groups)
             {
-                <div class="dash-attention-group" role="group" aria-labelledby="dashboard-attention-level-@group.Level.Rank" @key="group.Level.Rank">
+                <div class="dash-attention-group" style="--slots:@Math.Min(group.Items.Count, RowSize)" role="group" aria-labelledby="dashboard-attention-level-@group.Level.Rank" @key="group.Level.Rank">
                     <div class="dash-attention-label" data-tone="@group.Level.Tone" id="dashboard-attention-level-@group.Level.Rank">
                         <span class="dash-attention-dot" aria-hidden="true"></span>
                         <strong>@group.Level.Title</strong>
@@ -215,9 +215,9 @@ else
             items.Add(new(2, "info", "ti-bell", N(unread.Unread),
                 unread.Unread == 1 ? "Aviso por revisar" : "Avisos por revisar", unread.Latest.FirstOrDefault()?.Title ?? "Centro de avisos", "/notifications"));
 
-        if (s.Luggage is { LostItemsOpen: > 0 } lost)
-            items.Add(new(2, "info", "ti-search", N(lost.LostItemsOpen),
-                lost.LostItemsOpen == 1 ? "Objeto sin entregar" : "Objetos sin entregar", "Objetos perdidos por reclamar", "/luggage/lost-property"));
+        if (s.LostProperty is { OpenItems: > 0 } lost)
+            items.Add(new(2, "info", "ti-search", N(lost.OpenItems),
+                lost.OpenItems == 1 ? "Objeto sin entregar" : "Objetos sin entregar", "Objetos perdidos por reclamar", "/luggage/lost-property"));
 
         return [.. items.OrderBy(i => i.Rank)];
     }

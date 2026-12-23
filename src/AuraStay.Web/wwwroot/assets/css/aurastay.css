@@ -2246,3 +2246,69 @@ body:has(.property-editor) .aurastay-date-popup .flatpickr-day.flatpickr-disable
         white-space: normal;
     }
 }
+
+:root { --menu-active-tint: #dff0ee; --menu-active-ink: #0b5a54; --menu-strip: #e9eff4; }
+[data-theme-mode="dark"] { --menu-active-tint: #1d4249; --menu-active-ink: #8be3d8; --menu-strip: var(--default-background); }
+.menu-tone[data-tone="home"] { --tone-ink: #0b5a54; --tone-tint: #d9eeeb; }
+[data-theme-mode="dark"] .menu-tone[data-tone="home"] { --tone-ink: #5fd3c5; --tone-tint: #5fd3c52b; }
+.menu-tone[data-tone="bookings"] { --tone-ink: #1f4f8f; --tone-tint: #dce8f8; }
+[data-theme-mode="dark"] .menu-tone[data-tone="bookings"] { --tone-ink: #8fbcf5; --tone-tint: #8fbcf52b; }
+.menu-tone[data-tone="pricing"] { --tone-ink: #7a4a00; --tone-tint: #fbebcb; }
+[data-theme-mode="dark"] .menu-tone[data-tone="pricing"] { --tone-ink: #f3c56b; --tone-tint: #f3c56b2b; }
+.menu-tone:is([data-tone="units"], [data-tone="properties"], [data-tone="supplies"]) { --tone-ink: #2f6133; --tone-tint: #dff0dc; }
+[data-theme-mode="dark"] .menu-tone:is([data-tone="units"], [data-tone="properties"], [data-tone="supplies"]) { --tone-ink: #93d196; --tone-tint: #93d1962b; }
+.menu-tone[data-tone="payments"] { --tone-ink: #0f5c6b; --tone-tint: #d5edf2; }
+[data-theme-mode="dark"] .menu-tone[data-tone="payments"] { --tone-ink: #74cbdc; --tone-tint: #74cbdc2b; }
+.menu-tone[data-tone="ical"] { --tone-ink: #4a4f8a; --tone-tint: #e3e4f7; }
+[data-theme-mode="dark"] .menu-tone[data-tone="ical"] { --tone-ink: #aeb3f2; --tone-tint: #aeb3f22b; }
+.menu-tone[data-tone="reports"] { --tone-ink: #5b3f8c; --tone-tint: #eae1f8; }
+[data-theme-mode="dark"] .menu-tone[data-tone="reports"] { --tone-ink: #c3a6f2; --tone-tint: #c3a6f22b; }
+.menu-tone[data-tone="cms"] { --tone-ink: #8a3a63; --tone-tint: #f8e0ec; }
+[data-theme-mode="dark"] .menu-tone[data-tone="cms"] { --tone-ink: #f0a3c7; --tone-tint: #f0a3c72b; }
+.menu-tone[data-tone="events"] { --tone-ink: #94412a; --tone-tint: #fbe3da; }
+[data-theme-mode="dark"] .menu-tone[data-tone="events"] { --tone-ink: #f5ac93; --tone-tint: #f5ac932b; }
+.menu-tone[data-tone="restaurant"] { --tone-ink: #8f3f1d; --tone-tint: #fce5d6; }
+[data-theme-mode="dark"] .menu-tone[data-tone="restaurant"] { --tone-ink: #f7b38b; --tone-tint: #f7b38b2b; }
+.menu-tone:is([data-tone="luggage"], [data-tone="lost-property"]) { --tone-ink: #56510f; --tone-tint: #eeedcd; }
+[data-theme-mode="dark"] .menu-tone:is([data-tone="luggage"], [data-tone="lost-property"]) { --tone-ink: #d3cd74; --tone-tint: #d3cd742b; }
+.menu-tone[data-tone="notifications"] { --tone-ink: #8a3a3a; --tone-tint: #f9e1e1; }
+[data-theme-mode="dark"] .menu-tone[data-tone="notifications"] { --tone-ink: #f2a5a5; --tone-tint: #f2a5a52b; }
+.menu-tone[data-tone="devices"] { --tone-ink: #3d5266; --tone-tint: #e0e8f0; }
+[data-theme-mode="dark"] .menu-tone[data-tone="devices"] { --tone-ink: #a9c0d6; --tone-tint: #a9c0d62b; }
+.menu-tone[data-tone="users"] { --tone-ink: #0b5a54; --tone-tint: #d9eeeb; }
+[data-theme-mode="dark"] .menu-tone[data-tone="users"] { --tone-ink: #5fd3c5; --tone-tint: #5fd3c52b; }
+.menu-tone[data-tone="appearance"] { --tone-ink: #7b3a80; --tone-tint: #f3e1f5; }
+[data-theme-mode="dark"] .menu-tone[data-tone="appearance"] { --tone-ink: #dea2e4; --tone-tint: #dea2e42b; }
+
+.main-header-container .header-element.header-tabs { align-items: flex-end; height: 4.25rem; gap: .25rem; margin-inline-start: 1.5rem; }
+.main-header-container .header-tabs__tab { position: relative; height: 2.875rem; padding: 0 1.125rem; border: 0; border-radius: .75rem .75rem 0 0; background: transparent; color: var(--text-muted); font-size: .9375rem; font-weight: 500; white-space: nowrap; }
+.header-tabs__tab:hover { color: var(--default-text-color); }
+.main-header-container .header-tabs__tab[aria-pressed="true"] { background: var(--custom-white); color: var(--menu-active-ink); font-weight: 600; }
+.header-tabs__tab[aria-pressed="true"]::before, .header-tabs__tab[aria-pressed="true"]::after { content: ""; position: absolute; inset-block-end: 0; width: .75rem; height: .75rem; pointer-events: none; }
+.header-tabs__tab[aria-pressed="true"]::before { left: -.75rem; background: radial-gradient(circle at 0 0, transparent .71875rem, var(--custom-white) .75rem); }
+.header-tabs__tab[aria-pressed="true"]::after { right: -.75rem; background: radial-gradient(circle at 100% 0, transparent .71875rem, var(--custom-white) .75rem); }
+.header-tabs__tab:focus-visible { outline: 3px solid var(--primary-color); outline-offset: -2px; border-radius: .5rem; }
+@media (min-width: 992px) {
+    .page.page--ribbon { background: var(--menu-strip); }
+    .page.page--ribbon .app-header { padding-inline-start: 0; border-block-end: 0; background: var(--menu-strip); }
+    .page.page--ribbon .app-header .main-header-container { padding-inline: 1.5rem; }
+    .page.page--ribbon .app-header .horizontal-logo { display: block; }
+    .page.page--ribbon .app-header .horizontal-logo .header-logo img { display: none; }
+    :root:not([data-theme-mode="dark"]) .page.page--ribbon .app-header .horizontal-logo .header-logo .desktop-logo, [data-theme-mode="dark"] .page.page--ribbon .app-header .horizontal-logo .header-logo .desktop-dark { display: block; }
+    .page.page--ribbon .main-content.app-content { margin-block-start: 0; margin-inline-start: 0; padding-block-start: .25rem; }
+    .page.page--ribbon .footer { padding-inline-start: 0; }
+}
+@media (max-width: 991.98px) {
+    .main-header-container .header-element.header-tabs { display: none; }
+    .page--ribbon { padding-block-end: calc(4.5rem + env(safe-area-inset-bottom)); }
+    .page--ribbon .scrollToTop { bottom: calc(5.25rem + env(safe-area-inset-bottom)); }
+    :root:has(.page--ribbon):not(:has(.modal.show .modal-footer)) .toast-host { bottom: calc(5.25rem + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 992px) and (max-width: 1199.98px) {
+    .page--ribbon .main-header-container .header-element.header-tabs { gap: 0; margin-inline-start: .75rem; }
+    .page--ribbon .main-header-container .header-tabs__tab { padding-inline: .625rem; font-size: .875rem; }
+}
+@media (min-width: 992px) and (max-width: 1299.98px) {
+    .page--ribbon .main-header-container .header-tabs ~ .header-search { width: 9rem; }
+    .page--ribbon .main-header-container .header-tabs ~ .header-search :is(.autoComplete_wrapper, .header-search-bar) { width: 100% !important; min-width: 0 !important; }
+}

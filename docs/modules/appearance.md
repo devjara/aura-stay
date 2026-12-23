@@ -8,7 +8,7 @@ Personalizar por negocio color, logos, portada, tipografía, radio, login, porta
 |---|---|
 | `/configuration/appearance` | [src/AuraStay.Web/Features/Configuration/Appearance/Appearance.razor](../../src/AuraStay.Web/Features/Configuration/Appearance/Appearance.razor) |
 
-`ViewUnits`. Las operaciones concretas pueden exigir permisos adicionales; el servicio es la referencia.
+`ViewAppearance`. Las operaciones concretas pueden exigir permisos adicionales; el servicio es la referencia.
 
 Los archivos de marca se sirven sin sesión en `/branding/{propertyId:guid}/logo/{variant}` mediante [Program.cs](../../src/AuraStay.Web/Program.cs); los ajustes y las subidas se autorizan por negocio en el servicio.
 
@@ -27,7 +27,7 @@ Los siguientes casos describen el comportamiento y sirven como lista de aceptaci
 | 1 | Guardar estilo, puntos de contacto y QR | Los ajustes persisten; un rechazo conserva el borrador y no anuncia éxito. |
 | 2 | Subir o retirar portada y PNG monocromático | La imagen se guarda en esa operación; se relee el estudio sin perder los demás cambios del borrador. |
 | 3 | Abrir login, portal, carta y comprobantes | Cada canal usa la marca de su propiedad y los respaldos definidos. |
-| 4 | Consultar con permiso de Unidades sin edición | La vista previa sigue disponible y las acciones de modificación quedan bloqueadas. |
+| 4 | Consultar con permiso de Apariencia sin edición | La vista previa sigue disponible y las acciones de modificación quedan bloqueadas. |
 
 ## Preparación y validación por ambiente
 

@@ -36,7 +36,7 @@ public sealed class ContractedModulesTests
     {
         var menu = new MenuDataService();
 
-        menu.Restrict(isSuperAdmin: false, NoModules);
+        menu.Restrict(isSuperAdmin: false, NoModules, UserGrants.Everything);
 
         Assert.DoesNotContain(menu.GetMenuData(), i => i.Title == "CMS");
         Assert.DoesNotContain(menu.GetMenuData(), i => i.SuperAdminOnly);
@@ -51,7 +51,7 @@ public sealed class ContractedModulesTests
     {
         var menu = new MenuDataService();
 
-        menu.Restrict(isSuperAdmin: false, WithCms);
+        menu.Restrict(isSuperAdmin: false, WithCms, UserGrants.Everything);
 
         Assert.Contains(menu.GetMenuData(), i => i.Title == "CMS");
         Assert.DoesNotContain(menu.GetMenuData(), i => i.SuperAdminOnly);
@@ -66,7 +66,7 @@ public sealed class ContractedModulesTests
         var menu = new MenuDataService();
         var before = menu.GetMenuData().Count;
 
-        menu.Restrict(isSuperAdmin: true, NoModules);
+        menu.Restrict(isSuperAdmin: true, NoModules, UserGrants.None);
 
         Assert.Equal(before, menu.GetMenuData().Count);
         Assert.Contains(menu.GetMenuData(), i => i.Title == "Módulos contratados");

@@ -6,6 +6,7 @@
 @using Microsoft.AspNetCore.Components.Routing
 
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject LeadService Store
 @inject NavigationManager Nav
 @inject IJSRuntime Js
@@ -174,7 +175,8 @@ else
 
         _loading = false;
 
-        ApplyQueryPreload();
+        if (NewInquiry && await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Events))
+            ApplyQueryPreload();
     }
 
     private void ApplyQueryPreload()
@@ -350,16 +352,18 @@ else
         Nav.NavigateTo(url);
     }
 
-    private void OpenNew()
+    private async Task OpenNew()
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Events)) return;
         _editing = null;
         _defaultDate = Store.Today.AddDays(30);
         _defaultGuests = 2;
         _showForm = true;
     }
 
-    private void OpenEdit(InquiryRow row)
+    private async Task OpenEdit(InquiryRow row)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Events)) return;
         _editing = row;
         _showDetail = false;
         _showForm = true;

@@ -8,7 +8,7 @@ Registrar objetos encontrados, fotos y ubicación; localizar posibles estancias 
 |---|---|
 | `/luggage/lost-property` | [src/AuraStay.Web/Features/Luggage/LostProperty/LostProperty.razor](../../src/AuraStay.Web/Features/Luggage/LostProperty/LostProperty.razor) |
 
-`ViewLuggage`. Las operaciones concretas pueden exigir permisos adicionales; el servicio es la referencia.
+`ViewLostProperty`. Las operaciones concretas pueden exigir permisos adicionales; el servicio es la referencia.
 
 ## Datos y reglas funcionales
 

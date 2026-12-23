@@ -5,6 +5,7 @@ using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Hospitality.Bookings.Models;
 using AuraStay.Web.Features.Hospitality.Bookings.Services;
+using AuraStay.Web.Features.Notifications.Center.Services;
 using AuraStay.Web.Features.Restaurant.Menus.Models;
 using AuraStay.Web.Features.Restaurant.Menus.Services;
 using AuraStay.Web.Features.Restaurant.TableBookings.Models;
@@ -23,8 +24,12 @@ public sealed class TableBookingService(
     ITenantContext tenant,
     SessionUser session,
     PrincipalAccessor principal,
-    AccessGrantCache grants)
+    AccessGrantCache grants,
+    IStaffAlerts alerts)
 {
+    /// <summary>El aviso que recibe el equipo del restaurante con cada reserva nueva.</summary>
+    public const string CreatedEvent = "restaurant.reservation_created";
+
     public const string NoEditMessage = "Tu perfil permite ver la agenda de mesas, pero no cambiarla.";
 
     private const string AuditModule = "restaurant";
@@ -201,12 +206,30 @@ public sealed class TableBookingService(
         {
             await db.SaveChangesAsync();
             await tx.CommitAsync();
-            return null;
         }
         catch (DbUpdateException)
         {
             return "Otra persona estaba reservando ese mismo turno. Vuelve a intentarlo.";
         }
+
+        if (created && TableBookingRules.Occupies(row.Status))
+            await alerts.RaiseAsync(actor.PropertyId, AlertFor(row, venue.Name));
+
+        return null;
+    }
+
+    /// <summary>
+    /// Lo que lee el equipo: quién, cuántos, cuándo y dónde. De la dieta solo avisa que hay notas.
+    /// </summary>
+    public static StaffAlert AlertFor(E.RestaurantReservation row, string venue)
+    {
+        var people = row.PartySize == 1 ? "1 persona" : $"{row.PartySize} personas";
+        var diet = row.DietaryNotes is null ? "" : " Trae notas de dieta o alergias.";
+
+        return new(CreatedEvent, "Nueva reserva de mesa",
+            $"{row.GuestName}, {people}, el {row.ReservationDate:dd/MM} a las {row.TimeSlot:HH\\:mm} en {venue}.{diet}",
+            null, row.Id,
+            new { guestName = row.GuestName, partySize = row.PartySize, date = row.ReservationDate.ToString("yyyy-MM-dd"), time = row.TimeSlot.ToString("HH\\:mm"), restaurant = venue });
     }
 
     /// <summary>

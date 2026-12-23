@@ -150,14 +150,14 @@ escribe Usuarios y roles.
 | `BrandColor` | `char(7)?` | NULL, `#RRGGBB` en mayúsculas | Color del negocio que sustituye al primario de la plantilla; `NULL` = el de AuraStay (`#0F766E`) |
 
 `CK_Properties_LongStay` acota las dos columnas. Las escribe la pantalla
-Propiedad: los ajustes piden *Unidades · editar* y el descuento además
+Propiedad: los ajustes piden *Propiedad · editar* y el descuento además
 *Tarifas · editar*. El alta de reservas lo vuelve a leer al guardar y rechaza
 una cotización hecha con otro porcentaje.
 
 `CK_Properties_BrandColor` solo deja pasar `#` y seis dígitos hexadecimales en
 mayúsculas (con intercalación binaria, porque la de la base no distingue
 mayúsculas). Lo escribe Configuración › Apariencia con el mismo permiso que la
-ficha de Propiedad (*Unidades · editar*); `BrandRules` lo normaliza antes.
+ficha de Propiedad (*Propiedad · editar*); `BrandRules` lo normaliza antes.
 
 ### `core.PropertyModules` *(Feature flags normalizados por cliente)*
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
@@ -851,6 +851,15 @@ Que las partes sumen `Total`, y que `Total` no pase de lo que queda por repartir
 | `BodyTemplate` | `string(max)` | NOT NULL | Texto con variables `{{GuestName}}`, `{{BookingCode}}` |
 | `IsActive` | `bool` | NOT NULL | Activo/inactivo |
 
+### `notify.NotificationReads` *(Quién leyó cada aviso)* — 23 de diciembre de 2026
+| Columna | Tipo (C# / SQL) | Restricción | Descripción |
+|---|---|---|---|
+| `NotificationId` | `Guid` | **PK**, **FK** → `notify.Notifications` (`Cascade`) | |
+| `UserId` | `Guid` | **PK**, **FK** → `auth.Users` (`Cascade`) | |
+| `ReadAtUtc` | `DateTime` → `datetime2(3)` | NOT NULL | Cuándo lo leyó esa persona |
+
+Sin fila, esa persona no lo ha leído.
+
 ### `notify.Notifications`
 | Columna | Tipo (C# / SQL) | Restricción | Descripción |
 |---|---|---|---|
@@ -865,7 +874,7 @@ Que las partes sumen `Total`, y que `Total` no pase de lo que queda por repartir
 | `RelatedEntityId` | `Guid?` | NULL | ID de Booking / Event / Reservation para navegar al clic |
 | `Status` | `string(20)` | NOT NULL | `pending`, `sent`, `failed` |
 | `ErrorMessage` | `string(500)?` | NULL | Detalle si falló el envío |
-| `ReadAtUtc` | `DateTime?` | NULL | Cuándo se leyó en la campana de Vyzor |
+| `ReadAtUtc` | `DateTime?` | NULL | La primera vez que alguien del equipo lo leyó. Por persona, en `notify.NotificationReads` |
 | `CreatedAtUtc` | `DateTime` | NOT NULL | Fecha de creación |
 | `ReferenceCode` | `string(40)` | NULL | Folio legible (`AUR-2026-0087`, `OP-0112`). Añadida el 1 dic 2026 |
 

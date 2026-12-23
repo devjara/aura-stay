@@ -15,7 +15,7 @@ Consultar avisos, configurar reglas por evento y canales, administrar destinos w
 
 notify.Notifications, notify.EventRules, notify.WebhookEndpoints, notify.WebhookSubscriptions y notify.WebhookDeliveries; WebhookSender realiza envíos firmados.
 
-El canal correo guarda una fila pendiente: no hay emisor configurado. No todos los eventos del catálogo están conectados automáticamente: existen integraciones de Atención al huésped e iCal y el botón Probar. La campana usa un contexto propio para evitar operaciones simultáneas sobre el contexto de la página.
+El canal correo guarda una fila pendiente: no hay emisor configurado. No todos los eventos del catálogo están conectados automáticamente: lo están los de Atención al huésped, Housekeeping, insumos, objetos perdidos, reservas de mesa e iCal, y el botón Probar. Faltan los de reservas de alojamiento, pagos, eventos privados, unidad lista y equipaje. La campana usa un contexto propio para evitar operaciones simultáneas sobre el contexto de la página.
 
 ## Casos de uso
 

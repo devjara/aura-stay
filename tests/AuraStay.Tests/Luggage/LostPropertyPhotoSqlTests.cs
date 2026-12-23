@@ -75,7 +75,7 @@ public sealed class LostPropertyPhotoSqlTests(SqlTestDatabase database) : IAsync
     }
 
     private LostPropertyService Service(AppDbContext db) =>
-        new(new SqlContextFactory(database), new Tenant(), _images, NullLogger<LostPropertyService>.Instance);
+        new(new SqlContextFactory(database), new Tenant(), _images, new RecordedStaffAlerts(), AuraStay.Tests.Support.TestGuard.Allow, NullLogger<LostPropertyService>.Instance);
 
     private static LostPropertyCard Draft(string? photo) => new()
     {

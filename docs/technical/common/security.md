@@ -83,6 +83,22 @@ Una política por módulo y nivel, con nombre `module:{clave}:{nivel}`. No se re
 
 Las claves son las de la matriz de Usuarios y roles y las que se guardan en `auth.AccessRoleGrants.Module`. Cambiar una deja huérfanas sus filas.
 
+**Un permiso por pantalla en Inventario y Equipaje** (23 de diciembre de 2026). `units` abría Propiedad, Unidades e Insumos, y `luggage` abría Guardaequipaje y Objetos perdidos: no se podía dar una sin las otras. Ahora `properties`, `supplies` y `lost-property` son claves propias. La migración `SplitInventoryAndLuggagePermissions` copia el nivel que cada perfil y cada excepción tenían.
+
+### [`Common/Security/EditGuard.cs`](../../../src/AuraStay.Web/Common/Security/EditGuard.cs)
+
+Desde el 23 de diciembre de 2026, cada método que escribe empieza con `await guard.RequireAsync(ModuleAccess.X)`. Lanza `EditDeniedException`, que hereda de `InvalidOperationException`: las pantallas que ya atrapaban esa la enseñan sin cambios. En las demás la recoge `SectionErrorBoundary`, que saca el aviso y recarga la sección, sin registrarlo como avería.
+
+`EditGate` (`Common/Ui`) hace la misma pregunta antes de abrir un formulario, para no rechazarlo después de llenarlo. Es comodidad: quien protege es el servicio.
+
+**No lo llevan** marcar avisos leídos, que es de cada persona, ni `PublishAsync`, que también corre sin sesión.
+
+**Pruebas.** `EditGuardTests` recorre los métodos de escritura de los doce servicios y exige que un perfil de solo ver sea rechazado. Un servicio nuevo se añade a su lista.
+
+### [`Common/Security/RoleTemplates.cs`](../../../src/AuraStay.Web/Common/Security/RoleTemplates.cs)
+
+Los ocho perfiles con los que nace una propiedad. `--setup` los crea, y la migración `NotificationReadsAndBaseRoles` los añade solo a las propiedades que no tienen ningún perfil propio. **No se vuelven a aplicar:** desde ahí los decide el dueño.
+
 #### `ModulePolicyProvider`
 
 

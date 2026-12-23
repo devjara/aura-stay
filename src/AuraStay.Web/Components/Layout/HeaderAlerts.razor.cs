@@ -73,9 +73,8 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
         if (Tenant.PropertyId is null) return;
 
         var grants = await Grants.ForAsync(user);
-        if (grants.Allows(ModuleAccess.Notifications, AccessLevel.View)) _events = null;
-        else if (grants.Allows(ModuleAccess.Bookings, AccessLevel.View)) _events = GuestCareAlerts.Events;
-        else return;
+        _events = AlertScope.EventsFor(grants);
+        if (_events is { Length: 0 }) return;
 
         _allowed = true;
         await LoadAsync();
@@ -109,9 +108,9 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
     private Task OnGuestRequestAsync(ChatEvent chatEvent) => InvokeAsync(async () =>
     {
         if (_lifetime.IsCancellationRequested) return;
-        await LoadAsync();
+        var fresh = await LoadAsync();
         StateHasChanged();
-        await ChimeAsync();
+        if (fresh > 0 || AlertScope.HearsGuests(_events)) await ChimeAsync();
     });
 
     /// <summary>

@@ -224,7 +224,7 @@ No hay alta ni borrado a propósito. Crear una propiedad es montar un hotel ente
 #### `PropertyService.AccessAsync()`
 
 
-**Devuelve:** `CanEdit`: guardar ajustes (Inventario · editar). `CanEditDiscount`: además, el descuento por estancia larga (Tarifas · editar), que es precio.
+**Devuelve:** `CanEdit`: guardar ajustes (Propiedad · editar). `CanEditDiscount`: además, el descuento por estancia larga (Tarifas · editar), que es precio.
 
 #### `PropertyService.GetAsync()`
 

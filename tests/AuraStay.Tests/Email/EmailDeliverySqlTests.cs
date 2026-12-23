@@ -214,7 +214,7 @@ public sealed class EmailDeliverySqlTests(SqlTestDatabase database) : IAsyncLife
         new(db, transport, _time, NullLogger<EmailDispatcher>.Instance);
 
     private PropertyEmailService Settings(AppDbContext db, IEmailDomainRegistry registry) =>
-        new(new SqlContextFactory(database), new Tenant(), registry, Options(), _time, NullLogger<PropertyEmailService>.Instance);
+        new(new SqlContextFactory(database), new Tenant(), registry, Options(), _time, AuraStay.Tests.Support.TestGuard.Allow, NullLogger<PropertyEmailService>.Instance);
 
     private sealed class Tenant : ITenantContext
     {

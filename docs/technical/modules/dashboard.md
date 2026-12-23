@@ -185,6 +185,10 @@ Un tramo en cero se atenúa y no desaparece. Sin saldo, muestra un estado vacío
 
 **«Requiere atención» por gravedad.** `DashboardAttention.Group()` reparte lo que deja `Build()` en tres niveles (`Levels`), que coinciden con el `Rank` de cada asunto:
 
+**Estado de las áreas** tiene tantas columnas como áreas (`--areas`, hasta tres), para que un perfil con dos no deje un hueco.
+
+**Los asuntos llenan el ancho.** Cada nivel tiene tantas casillas como asuntos (`--slots`, hasta `RowSize`), no siempre tres. Sin la cartera al lado, los niveles van en la misma fila (`dash-attention-row`) y ocupan según cuántos asuntos tienen; con ella, uno debajo de otro.
+
 | Nivel | Tono | Qué agrupa |
 |---|---|---|
 | Urgente | `danger` | Lo que cuesta dinero o frena la operación: aviso crítico, cobros fallidos, insumos agotados. |

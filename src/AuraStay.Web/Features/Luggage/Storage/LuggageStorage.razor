@@ -1,6 +1,7 @@
 @using AuraStay.Web.Features.Configuration.Appearance.Models
 @using AuraStay.Web.Features.Configuration.Appearance.Services
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject BrandingCache BrandCache
 @inject AuraStay.Web.Common.Persistence.ITenantContext BrandTenant
 @page "/luggage/storage"
@@ -36,7 +37,7 @@
         <button type="button" class="btn btn-sm btn-primary"
                 disabled="@(Store.NextFreeTag() is null)"
                 title="@(Store.NextFreeTag() is null ? "No quedan tags libres en el pool" : null)"
-                @onclick="() => _showCreate = true">
+                @onclick="OpenCreate">
             <i class="ti ti-plus me-1" aria-hidden="true"></i>Nuevo resguardo
         </button>
     </div>
@@ -268,6 +269,7 @@ else
 
         if (known)
         {
+            if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Luggage)) return;
             _showCreate = true;
             Toasts.Success(
                 $"{code} está libre. Se abre un resguardo nuevo para asignarlo.");
@@ -287,7 +289,12 @@ else
         _showTagPool = true;
     }
 
-    private void OpenHandover(StorageTicket ticket) => _handover = ticket;
+    private async Task OpenCreate() => _showCreate = await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Luggage);
+
+    private async Task OpenHandover(StorageTicket ticket)
+    {
+        if (await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Luggage)) _handover = ticket;
+    }
 
     private void OpenTicket(StorageTicket ticket) => _ticket = ticket;
 

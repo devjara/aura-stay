@@ -14,7 +14,7 @@ public static class GuestCareAlerts
     public const string ServiceEvent = "guestcare.service_requested";
 
     /// <summary>
-    /// Los dos eventos del chat, para acotar la campana de quien solo atiende huéspedes.
+    /// Los dos eventos que nacen en el portal del huésped.
     /// </summary>
     public static readonly string[] Events = [MessageEvent, ServiceEvent];
 

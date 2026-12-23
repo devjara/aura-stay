@@ -444,6 +444,19 @@ Hereda de `ErrorBoundaryBase` y no de `ErrorBoundary`, para poner el aviso con e
 - **Solo con el entorno `Development`** (la máquina local) el aviso enseña el tipo y el mensaje de la excepción. En los servidores de dev, UAT y producción no se muestra, para no enseñar detalles internos: queda en el log.
 - **El portal del huésped** (`GuestLayout`) no lo usa todavía. Sus estilos son CSS acotado a `GuestPortal` y el aviso necesita un diseño propio para el huésped.
 
+### [`Components/Layout/RibbonMenu.razor`](../../../src/AuraStay.Web/Components/Layout/RibbonMenu.razor) y [`BottomMenu.razor`](../../../src/AuraStay.Web/Components/Layout/BottomMenu.razor)
+
+El menú de quien puede abrir hasta 20 pantallas; ver
+[`MenuPlan`](../common/modules.md#menú). `MainLayout` pone uno u otro: con la
+cinta no se monta `NavMenu`.
+
+- **Desde 992 px, la cinta;** por debajo, la barra inferior con «Más».
+- **Es una sola pieza** (`.ribbon__sheet`), con el ancho y el blanco del contenido, sobre el fondo `--menu-strip` que comparten la cabecera y la página. La pestaña activa se une a ella; sus dos curvas son el `::before` y el `::after` del botón. Los nombres no se parten: de 992 a 1439 px la cinta reduce letra y márgenes para que quepa «Disponibilidad».
+- **La clase es `menu-ribbon`** y no `ribbon`: el template ya usa `.ribbon` para sus lazos de tarjeta.
+- **Las pestañas viven en `MainHeader`** (`Plan`, `Tab`, `OnTab`). Al navegar se pasa a la pestaña de la pantalla abierta, salvo que ya esté en la que se ve.
+- **`page--ribbon`**, en `aurastay.css`, quita el hueco del menú lateral y sube los avisos y el botón «arriba» por encima de la barra.
+- **Contraer** se recuerda en el navegador (`aurastay-ribbon-folded`). Contraída usa el nombre corto (`ShortTitle`) y reparte las opciones en todo el ancho. De 992 a 1199 px, con más de 7 opciones, solo la activa lleva nombre; las demás lo enseñan al pasar el puntero.
+
 ### [`Components/Layout/NavMenu.razor`](../../../src/AuraStay.Web/Components/Layout/NavMenu.razor)
 
 En `<li`:

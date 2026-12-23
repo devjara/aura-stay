@@ -240,7 +240,9 @@ Reglas puras, sin base y sin pantalla, para que se puedan probar solas.
 #### `GuestCareAlerts.Events`
 
 
-Recepción tiene `bookings` y puede no tener `notifications`. Sin esto, o no oía lo que el huésped pide —lo que vacía de sentido el aviso— o había que darle la campana entera, con los pagos y los errores de iCal de los demás módulos. Con esto oye lo suyo y solo lo suyo.
+Desde el 23 de diciembre de 2026 la campana se acota con `AlertScope`, por los permisos de cada persona. Estos dos eventos van con `bookings`.
+
+Recepción tiene `bookings` y puede no tener `notifications`. Sin acotar, o no oía lo que el huésped pide —lo que vacía de sentido el aviso— o había que darle la campana entera, con los pagos y los errores de iCal de los demás módulos. Con esto oye lo suyo y solo lo suyo.
 
 #### `GuestCareAlerts.Destination()`
 

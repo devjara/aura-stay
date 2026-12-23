@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Security;
 using System.Text.Json;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Email;
@@ -32,7 +33,7 @@ public sealed class PropertyEmailService(
     IEmailDomainRegistry domains,
     IOptions<EmailOptions> options,
     TimeProvider time,
-    ILogger<PropertyEmailService> log)
+    IEditGuard guard, ILogger<PropertyEmailService> log)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -63,6 +64,7 @@ public sealed class PropertyEmailService(
     /// <summary>El nombre visible, la dirección de respuesta y lo que va antes de la arroba con el dominio propio.</summary>
     public async Task SaveSenderAsync(string? senderName, string? replyTo, string? localPart, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Appearance);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var name = string.IsNullOrWhiteSpace(senderName) ? null : senderName.Trim();
         if (name is { Length: > 100 })
@@ -89,6 +91,7 @@ public sealed class PropertyEmailService(
     /// <summary>Da de alta el dominio propio en el proveedor y guarda los registros DNS que pide.</summary>
     public async Task<PropertyEmailView> ConnectDomainAsync(string domain, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Appearance);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var clean = EmailSenderRules.NormalizeDomain(domain, options.Value.PlatformDomain)
             ?? throw new InvalidOperationException("Escribe un dominio válido, como tuhotel.com, sin http ni arroba.");
@@ -116,6 +119,7 @@ public sealed class PropertyEmailService(
     /// <summary>Le pide al proveedor que vuelva a mirar el DNS y guarda lo que encontró.</summary>
     public async Task<PropertyEmailView> CheckDomainAsync(CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Appearance);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var settings = await RowAsync(db, ct);
         if (settings.ProviderDomainId is null)
@@ -136,6 +140,7 @@ public sealed class PropertyEmailService(
     /// <summary>Quita el dominio propio: la propiedad vuelve a firmar con el de AuraStay.</summary>
     public async Task RemoveDomainAsync(CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Appearance);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var settings = await RowAsync(db, ct);
         if (settings.CustomDomain is null)

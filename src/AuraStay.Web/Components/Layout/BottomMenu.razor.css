@@ -1,0 +1,18 @@
+.bottom-menu, .bottom-menu__sheet, .bottom-menu__backdrop { display: none; }
+
+@media (max-width: 991.98px) {
+    .bottom-menu { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 103; display: grid; grid-template-columns: repeat(var(--slots), minmax(0, 1fr)); gap: .125rem; padding: .375rem .375rem calc(.375rem + env(safe-area-inset-bottom)); background: var(--custom-white); border-block-start: 1px solid var(--default-border); }
+    .bottom-menu__item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1875rem; min-width: 0; min-height: 3.5rem; padding: 0 .125rem; border: 0; border-radius: .75rem; background: transparent; color: var(--text-muted); font-size: .75rem; font-weight: 500; }
+    .bottom-menu__item i { font-size: 1.5rem; line-height: 1; }
+    .bottom-menu__item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bottom-menu__item[aria-current="page"], .bottom-menu__item.is-active { background: var(--menu-active-tint); color: var(--menu-active-ink); font-weight: 600; }
+    .bottom-menu__backdrop { position: fixed; inset: 0; z-index: 101; display: block; background: rgba(15, 23, 42, .4); }
+    .bottom-menu__sheet { position: fixed; inset-inline: 0; inset-block-end: calc(4.25rem + env(safe-area-inset-bottom)); z-index: 102; display: grid; gap: 1.125rem; max-height: calc(100dvh - 9rem); overflow-y: auto; padding: 1.125rem .875rem; border-radius: 1rem 1rem 0 0; background: var(--custom-white); }
+    .bottom-menu__group { margin: 0; padding: 0 .375rem .5rem; font-size: .875rem; font-weight: 600; }
+    .bottom-menu__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr)); gap: .375rem; }
+    .bottom-menu__tile { display: flex; flex-direction: column; align-items: center; gap: .5rem; min-height: 5.875rem; padding: .5rem .25rem; border-radius: .75rem; color: var(--default-text-color); font-size: .8125rem; font-weight: 500; line-height: 1.2; text-align: center; }
+    .bottom-menu__tile[aria-current="page"] { background: var(--menu-active-tint); color: var(--menu-active-ink); }
+    .bottom-menu__icon { display: grid; place-items: center; width: 2.875rem; height: 2.875rem; border-radius: .8125rem; background: var(--tone-tint); color: var(--tone-ink); font-size: 1.5rem; }
+    .bottom-menu__item:focus-visible, .bottom-menu__tile:focus-visible { outline: 3px solid var(--primary-color); outline-offset: -2px; }
+}
+@media print { .bottom-menu, .bottom-menu__sheet, .bottom-menu__backdrop { display: none; } }

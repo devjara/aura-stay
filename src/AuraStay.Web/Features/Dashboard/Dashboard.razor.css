@@ -301,9 +301,15 @@
     box-shadow: 0 0 0 3px rgba(var(--tone), .2);
 }
 
+.dash ::deep .dash-attention-row {
+    flex-flow: row wrap;
+}
+
+.dash ::deep .dash-attention-row > .dash-attention-group { flex: var(--slots) 1 calc(var(--slots) * 17rem); min-width: 0; }
+
 .dash ::deep .dash-attention {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--slots, 3), minmax(0, 1fr));
     gap: .875rem;
     margin-bottom: var(--dash-gap);
 }
@@ -1606,10 +1612,12 @@
 
 .dash ::deep .dash-health-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--areas, 3), minmax(0, 1fr));
     gap: var(--dash-gap);
     margin-bottom: var(--dash-gap);
 }
+
+.dash ::deep .dash-health-grid > :only-child { grid-column: 1 / -1; }
 
 .dash ::deep .dash-health {
     display: flex;

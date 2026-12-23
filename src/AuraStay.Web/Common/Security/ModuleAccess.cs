@@ -24,7 +24,9 @@ public static class ModuleAccess
 {
     public const string Bookings = "bookings";
     public const string Pricing = "pricing";
+    public const string Properties = "properties";
     public const string Units = "units";
+    public const string Supplies = "supplies";
     public const string Payments = "payments";
     public const string Ical = "ical";
     public const string Reports = "reports";
@@ -32,27 +34,33 @@ public static class ModuleAccess
     public const string Events = "events";
     public const string Restaurant = "restaurant";
     public const string Luggage = "luggage";
+    public const string LostProperty = "lost-property";
     public const string Notifications = "notifications";
     public const string Devices = "devices";
     public const string Users = "users";
+    public const string Appearance = "appearance";
 
     public static readonly IReadOnlyList<string> Keys =
-        [Bookings, Pricing, Units, Payments, Ical, Reports, Cms, Events, Restaurant, Luggage, Notifications, Devices, Users];
+        [Bookings, Pricing, Properties, Units, Supplies, Payments, Ical, Reports, Cms, Events, Restaurant, Luggage, LostProperty, Notifications, Devices, Users, Appearance];
 
     public const string Prefix = "module:";
 
     public const string ViewBookings = Prefix + Bookings + ":view";
     public const string ViewPricing = Prefix + Pricing + ":view";
+    public const string ViewProperties = Prefix + Properties + ":view";
     public const string ViewUnits = Prefix + Units + ":view";
+    public const string ViewSupplies = Prefix + Supplies + ":view";
     public const string ViewPayments = Prefix + Payments + ":view";
     public const string ViewIcal = Prefix + Ical + ":view";
     public const string ViewReports = Prefix + Reports + ":view";
     public const string ViewEvents = Prefix + Events + ":view";
     public const string ViewRestaurant = Prefix + Restaurant + ":view";
     public const string ViewLuggage = Prefix + Luggage + ":view";
+    public const string ViewLostProperty = Prefix + LostProperty + ":view";
     public const string ViewNotifications = Prefix + Notifications + ":view";
     public const string ViewDevices = Prefix + Devices + ":view";
     public const string ViewUsers = Prefix + Users + ":view";
+    public const string ViewAppearance = Prefix + Appearance + ":view";
 
     public static string Policy(string module, AccessLevel level) =>
         $"{Prefix}{module}:{level.ToString().ToLowerInvariant()}";

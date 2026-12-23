@@ -155,10 +155,10 @@ public sealed class GuestCareAlertsTests
     }
 
     /// <summary>
-    /// La campana acotada de recepción enseña los dos avisos del chat y nada más.
+    /// Del portal del huésped nacen dos avisos y ninguno más es de Atención al huésped.
     /// </summary>
     [Fact]
-    public void The_reception_bell_is_scoped_to_the_two_chat_events()
+    public void The_guest_portal_raises_only_two_events()
     {
         Assert.Equal([GuestCareAlerts.MessageEvent, GuestCareAlerts.ServiceEvent], GuestCareAlerts.Events);
 

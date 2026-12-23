@@ -24,7 +24,8 @@ public sealed record DashboardSnapshot(
     DashboardSales? Sales = null,
     DashboardRestaurant? Restaurant = null,
     DashboardEvents? Events = null,
-    DashboardTeam? Team = null)
+    DashboardTeam? Team = null,
+    DashboardLostProperty? LostProperty = null)
 {
     /// <summary>Sin propiedad en la sesión no hay nada que enseñar.</summary>
     public static DashboardSnapshot NoProperty(DateOnly day) =>
@@ -35,7 +36,7 @@ public sealed record DashboardSnapshot(
     /// <summary>El usuario no ve ningún bloque: la pantalla explica por qué en vez de quedarse en blanco.</summary>
     public bool IsEmpty => FrontDesk is null && Week is null && Revenue is null && Alerts is null && GuestCare is null
         && Luggage is null && Supplies is null && Cash is null && Collections is null && Sales is null
-        && Restaurant is null && Events is null && Team is null;
+        && Restaurant is null && Events is null && Team is null && LostProperty is null;
 }
 
 /// <summary>Recepción hoy: ocupación de esta noche, llegadas y salidas.</summary>
@@ -110,14 +111,15 @@ public sealed record DashboardAlerts(int Unread, IReadOnlyList<AlertCard> Latest
 /// <summary>Atención al huésped: conversaciones por contestar y pedidos en curso.</summary>
 public sealed record DashboardGuestCare(int UnreadConversations, int ActiveOrders);
 
-/// <summary>Guardaequipaje y objetos perdidos.</summary>
+/// <summary>Equipaje en resguardo.</summary>
 public sealed record DashboardLuggage(
     int ActiveTickets,
     int PiecesInStorage,
     int OverdueTickets,
-    int LostItemsOpen,
-    IReadOnlyList<DashboardLuggageTicket>? Tickets = null,
-    IReadOnlyList<DashboardLostItem>? Lost = null);
+    IReadOnlyList<DashboardLuggageTicket>? Tickets = null);
+
+/// <summary>Objetos perdidos sin entregar, con los primeros para la tarjeta.</summary>
+public sealed record DashboardLostProperty(int OpenItems, IReadOnlyList<DashboardLostItem>? Items = null);
 
 /// <summary>Insumos bajo mínimo, con los primeros nombres para la tarjeta.</summary>
 public sealed record DashboardSupplies(int LowItems, int ExhaustedItems, IReadOnlyList<DashboardSupplyAlert> Items);

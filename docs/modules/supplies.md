@@ -9,7 +9,7 @@ Administrar artículos de almacén, entradas, salidas y compras; capturar conteo
 | `/hospitality/supplies` | [src/AuraStay.Web/Features/Hospitality/Supplies/Supplies.razor](../../src/AuraStay.Web/Features/Hospitality/Supplies/Supplies.razor) |
 | `/hospitality/inventario/insumos` | [src/AuraStay.Web/Features/Hospitality/Supplies/Supplies.razor](../../src/AuraStay.Web/Features/Hospitality/Supplies/Supplies.razor) |
 
-`ViewUnits`. Las operaciones concretas pueden exigir permisos adicionales; el servicio es la referencia.
+`ViewSupplies`. Las operaciones concretas pueden exigir permisos adicionales; el servicio es la referencia.
 
 ## Datos y reglas funcionales
 

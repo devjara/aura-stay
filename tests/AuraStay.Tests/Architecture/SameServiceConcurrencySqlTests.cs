@@ -51,8 +51,8 @@ public sealed class SameServiceConcurrencySqlTests(SqlTestDatabase database)
     [Fact]
     public async Task Coupons_addons_and_pricing_answer_overlapping_reads()
     {
-        var coupons = new CouponService(Factory, new FixedProperty(), NullLogger<CouponService>.Instance);
-        var addons = new AddonService(Factory, new FixedProperty(), NullLogger<AddonService>.Instance);
+        var coupons = new CouponService(Factory, new FixedProperty(), AuraStay.Tests.Support.TestGuard.Allow, NullLogger<CouponService>.Instance);
+        var addons = new AddonService(Factory, new FixedProperty(), AuraStay.Tests.Support.TestGuard.Allow, NullLogger<AddonService>.Instance);
         var pricing = new PricingCatalog(Factory);
 
         await OverlapAsync(
@@ -68,7 +68,7 @@ public sealed class SameServiceConcurrencySqlTests(SqlTestDatabase database)
     [Fact]
     public async Task Luggage_answers_overlapping_reads()
     {
-        var service = new LuggageService(Factory, new FixedProperty(), NullLogger<LuggageService>.Instance);
+        var service = new LuggageService(Factory, new FixedProperty(), AuraStay.Tests.Support.TestGuard.Allow, NullLogger<LuggageService>.Instance);
 
         await OverlapAsync(() => service.KpisAsync(), () => service.OccupancyAsync());
     }
@@ -77,7 +77,7 @@ public sealed class SameServiceConcurrencySqlTests(SqlTestDatabase database)
     [Fact]
     public async Task Hardware_answers_overlapping_reads()
     {
-        var service = new HardwareService(Factory, new FixedProperty(), NullLogger<HardwareService>.Instance);
+        var service = new HardwareService(Factory, new FixedProperty(), AuraStay.Tests.Support.TestGuard.Allow, NullLogger<HardwareService>.Instance);
 
         await OverlapAsync(() => service.GetPeripheralsAsync(), () => service.GetKpisAsync());
     }
@@ -99,7 +99,7 @@ public sealed class SameServiceConcurrencySqlTests(SqlTestDatabase database)
         var http = new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity) } };
         var principal = new PrincipalAccessor(http, new ServiceCollection().BuildServiceProvider(), NullLogger<PrincipalAccessor>.Instance);
 
-        return new BookingService(Factory, new FixedProperty(), new SessionUser(principal), NullLogger<BookingService>.Instance);
+        return new BookingService(Factory, new FixedProperty(), new SessionUser(principal), AuraStay.Tests.Support.TestGuard.Allow, NullLogger<BookingService>.Instance);
     }
 
     private sealed class FixedProperty : ITenantContext

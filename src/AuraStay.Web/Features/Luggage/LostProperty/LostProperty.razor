@@ -1,10 +1,11 @@
 @using AuraStay.Web.Features.Configuration.Appearance.Models
 @using AuraStay.Web.Features.Configuration.Appearance.Services
 @inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject BrandingCache BrandCache
 @inject AuraStay.Web.Common.Persistence.ITenantContext BrandTenant
 @page "/luggage/lost-property"
-@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewLuggage)]
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewLostProperty)]
 @rendermode InteractiveServer
 @inject IJSRuntime Js
 @inject LostPropertyService Store
@@ -88,7 +89,7 @@ else
     private RenderFragment EmptyView => @<text>
         @if (!HasFilters)
         {
-            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.LostProperty" Title="Ningún objeto en resguardo" Text="Registra lo que encuentre tu equipo para poder devolverlo." Action="Registrar hallazgo" OnAction="NewDraft" Policy="module:luggage:edit" />
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.LostProperty" Title="Ningún objeto en resguardo" Text="Registra lo que encuentre tu equipo para poder devolverlo." Action="Registrar hallazgo" OnAction="NewDraft" Policy="module:lost-property:edit" />
         }
         else if (true)
         {
@@ -107,7 +108,7 @@ else
     protected override async Task OnInitializedAsync() {
         _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId); _stays = await Store.GetRecentStaysAsync(); _units = await Store.GetUnitsAsync(); await RefreshAsync(); _loaded = true; }
 
-    private void NewDraft() => _draft = new() { Location = _units.FirstOrDefault() ?? "" };
+    private async Task NewDraft() { if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.LostProperty)) return; _draft = new() { Location = _units.FirstOrDefault() ?? "" }; }
     private async Task RefreshAsync() => _items = await Store.GetItemsAsync();
     private IReadOnlyList<LostPropertyCard> Filtered => _items.Where(x =>
         (_status == "all" || (_status == "pending" ? x.Pending : x.Status.ToString() == _status)) &&
@@ -125,11 +126,11 @@ else
     private bool HasFilters => !string.IsNullOrWhiteSpace(_search) || _status != "pending" || _category.Length > 0 || _place.Length > 0;
     private void ClearFilters() { _search = ""; _status = "pending"; _category = ""; _place = ""; }
     private void OpenDetail(LostPropertyCard item) { _selected = item; _initialAction = ""; _justSaved = false; _actionError = null; }
-    private void OpenAction(LostPropertyCard item) { OpenDetail(item); _initialAction = item.Status == PropertyStatus.Found ? "notify" : "claim"; }
+    private async Task OpenAction(LostPropertyCard item) { if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.LostProperty)) return; OpenDetail(item); _initialAction = item.Status == PropertyStatus.Found ? "notify" : "claim"; }
     private void CloseDetail() { _selected = null; _actionError = null; _justSaved = false; }
     private void OpenLabel(LostPropertyCard item) => _label = item;
     private void OpenPhoto(LostPropertyCard item) => _photo = item;
-    private void Edit(LostPropertyCard item) => _draft = item with { };
+    private async Task Edit(LostPropertyCard item) { if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.LostProperty)) return; _draft = item with { }; }
     private void OpenScan() { CloseDetail(); _scanError = null; _scanCode = ""; _scanOpen = true; }
     private async Task SaveAsync(LostPropertyCard draft) { var item = await Store.SaveAsync(draft); _draft = null; OpenDetail(item); _justSaved = true; await RefreshAsync(); }
     private async Task FindAsync()

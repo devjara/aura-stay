@@ -191,7 +191,7 @@ public sealed class GuestPortalPinSqlTests(SqlTestDatabase database)
     private BookingService Bookings(AppDbContext db)
     {
         var principal = Reception();
-        return new BookingService(new SqlContextFactory(database), new FixedProperty(), new SessionUser(principal), NullLogger<BookingService>.Instance);
+        return new BookingService(new SqlContextFactory(database), new FixedProperty(), new SessionUser(principal), AuraStay.Tests.Support.TestGuard.Allow, NullLogger<BookingService>.Instance);
     }
 
     private static PrincipalAccessor Reception()

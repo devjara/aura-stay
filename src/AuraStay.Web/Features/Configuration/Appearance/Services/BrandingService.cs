@@ -365,7 +365,7 @@ public sealed class BrandingService(
             ActorUserId = actor.UserId,
             ActorName = actor.Name,
             ActorRole = actor.Role,
-            Module = ModuleAccess.Units,
+            Module = ModuleAccess.Appearance,
             Action = action,
             AtUtc = DateTime.UtcNow
         });
@@ -373,7 +373,7 @@ public sealed class BrandingService(
     /// <summary>Quien escribe, si puede editar y hay propiedad activa; si no, <c>null</c>.</summary>
     private async Task<Actor?> ActorAsync()
     {
-        if (principal.Current is not { } user || !(await grants.ForAsync(user)).Allows(ModuleAccess.Units, AccessLevel.Edit))
+        if (principal.Current is not { } user || !(await grants.ForAsync(user)).Allows(ModuleAccess.Appearance, AccessLevel.Edit))
             return null;
 
         if (session.Id is not { } id || tenant.PropertyId is not { } propertyId)

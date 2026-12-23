@@ -326,8 +326,21 @@ public class Notification
 
     public NotifyStatus Status { get; set; }
     public string? ErrorMessage { get; set; }
+    /// <summary>La primera vez que alguien del equipo lo leyó. Quién lo ha leído está en <see cref="Reads"/>.</summary>
     public DateTime? ReadAtUtc { get; set; }
     public DateTime CreatedAtUtc { get; set; }
+
+    public ICollection<NotificationRead> Reads { get; set; } = [];
+}
+
+/// <summary>Una persona que leyó un aviso del panel. Sin fila, para ella sigue sin leer.</summary>
+public class NotificationRead
+{
+    public Guid NotificationId { get; set; }
+    public Guid UserId { get; set; }
+    public DateTime ReadAtUtc { get; set; }
+
+    public Notification? Notification { get; set; }
 }
 
 /// <summary>Un correo de la bandeja de salida: se encola en la misma transacción que lo origina y un worker lo entrega.</summary>

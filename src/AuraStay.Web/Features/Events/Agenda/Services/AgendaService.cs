@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Security;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Events.Agenda.Models;
 using Microsoft.EntityFrameworkCore;
@@ -12,12 +13,14 @@ public sealed class AgendaService
 {
     private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
+    private readonly IEditGuard _guard;
     private readonly ILogger<AgendaService> _log;
 
-    public AgendaService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, ILogger<AgendaService> log)
+    public AgendaService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, IEditGuard guard, ILogger<AgendaService> log)
     {
         _dbFactory = dbFactory;
         _tenant = tenant;
+        _guard = guard;
         _log = log;
     }
 
@@ -68,6 +71,7 @@ public sealed class AgendaService
     /// </summary>
     public async Task<string?> SaveAsync(ActivityDraft draft, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Events);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var title = (draft.Title ?? "").Trim();
 
@@ -155,6 +159,7 @@ public sealed class AgendaService
     /// </summary>
     public async Task<string?> DuplicateAsync(Guid id, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Events);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var source = await db.ResortActivities.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == id, ct);
@@ -183,6 +188,7 @@ public sealed class AgendaService
 
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Events);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var entity = await db.ResortActivities.FirstOrDefaultAsync(a => a.Id == id, ct);
 
@@ -196,6 +202,7 @@ public sealed class AgendaService
 
     public async Task SetPublishedAsync(Guid id, bool published, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Events);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var entity = await db.ResortActivities.FirstOrDefaultAsync(a => a.Id == id, ct);
 
