@@ -59,9 +59,9 @@
 @if (_paymentTab == 0)
 {
 <section id="payment-movements-panel" role="tabpanel" aria-labelledby="payment-movements-tab">
-<PaymentKpiRow Kpis="_kpis" Period="_filter.Period" />
+<PaymentKpiRow Kpis="_kpis" Period="_filter.Period" Loading="_loading" />
 
-<PaymentMethodStrip Cuts="_cuts"
+<PaymentMethodStrip Loading="_loading" Cuts="_cuts"
                     Selected="_filter.Provider"
                     SelectedChanged="OnProviderPickedAsync" />
 
@@ -69,13 +69,7 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando movimientos…</span>
-            </div>
-        </div>
-    </div>
+    <Skeleton Shape="SkeletonShape.Table" Label="Cargando movimientos…" Title="Movimientos" Columns="@(["Fecha / Referencia", "Reserva / Huésped", "Método", "Concepto", "Monto", "Estado", "Registro", "Acciones"])" />
 }
 else
 {

@@ -18,6 +18,7 @@
             </div>
         </div>
 
+        @if (Loading && Occupancy.Count == 0) { <Skeleton Shape="SkeletonShape.Tiles" Label="Cargando las bodegas…" Rows="3" Framed="false" /> }
         <div class="row g-3">
             @foreach (var rack in Occupancy)
             {
@@ -74,6 +75,9 @@
 </div>
 
 @code {
+    /// <summary>Mientras llega la primera carga, se dibujan huecos en gris.</summary>
+    [Parameter] public bool Loading { get; set; }
+
     [Parameter, EditorRequired]
     public IReadOnlyList<RackOccupancy> Occupancy { get; set; } = [];
 

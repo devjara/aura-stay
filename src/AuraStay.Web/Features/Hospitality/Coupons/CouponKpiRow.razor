@@ -1,6 +1,6 @@
 @using AuraStay.Web.Common.Ui.Kpis
 
-<KpiGrid Label="Resumen de cupones">
+<KpiGrid Label="Resumen de cupones" Loading="Loading">
     <KpiCard Label="Cupones activos" Icon="ti ti-ticket"
              Tone="@(Kpis.ActiveCount == 0 ? KpiTone.Neutral : KpiTone.Primary)"
              Value="@Kpis.ActiveCount.ToString("N0", Money.Culture)" Period="Hoy"
@@ -26,6 +26,9 @@
 </KpiGrid>
 
 @code {
+    /// <summary>Mientras llega la primera carga, las cifras se dibujan en gris.</summary>
+    [Parameter] public bool Loading { get; set; }
+
     [Parameter, EditorRequired]
     public CouponKpis Kpis { get; set; } = CouponKpis.Empty;
 }

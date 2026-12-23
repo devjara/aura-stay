@@ -1,5 +1,5 @@
-<section class="kpi-grid" aria-label="@Label">
-    @ChildContent
+<section class="kpi-grid" aria-label="@Label" aria-busy="@(_waiting ? "true" : null)">
+    <CascadingValue Name="KpisLoading" Value="_waiting">@ChildContent</CascadingValue>
 </section>
 
 @code {
@@ -8,4 +8,15 @@
 
     /// <summary>Las tarjetas.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Si la pantalla todavía está consultando. Solo cuenta hasta la primera carga.</summary>
+    [Parameter] public bool Loading { get; set; }
+
+    private bool _waiting, _ready;
+
+    protected override void OnParametersSet()
+    {
+        _ready |= !Loading;
+        _waiting = !_ready;
+    }
 }

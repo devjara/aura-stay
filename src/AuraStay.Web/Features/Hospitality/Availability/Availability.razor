@@ -13,7 +13,7 @@
     <div class="d-flex align-center justify-content-between flex-wrap gap-2">
         <div>
             <h1 class="page-title fw-medium fs-18 mb-0">Disponibilidad</h1>
-            <span class="text-muted fs-12">@_filter.MonthCaption(Money.Culture)</span>
+            <span class="text-muted fs-12">@(_loading && _data.Days.Count == 0 ? "Consultando fechas…" : _filter.MonthCaption(Money.Culture))</span>
         </div>
         <ol class="breadcrumb mb-0">
             <li class="breadcrumb-item"><a href="javascript:void(0);">Hospitality</a></li>
@@ -45,7 +45,7 @@
                      OnQuickBlock="OpenQuickBlock" />
 }
 
-<AvailabilityLegend Summary="_data.Summary" Channel="@_channel" ChannelChanged="SetChannel" />
+<AvailabilityLegend Loading="@(_loading && _data.Days.Count == 0)" Summary="_data.Summary" Channel="@_channel" ChannelChanged="SetChannel" />
 @if (_channel is not null)
 {
     <div class="alert alert-light border py-2 fs-12 mb-3" role="status">
@@ -56,13 +56,7 @@
 
 @if (_loading && _data.Days.Count == 0)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando disponibilidad…</span>
-            </div>
-        </div>
-    </div>
+    <Skeleton Shape="@(_monthlyView ? SkeletonShape.Month : SkeletonShape.Calendar)" Label="Cargando disponibilidad…" Rows="8" />
 }
 else if (_monthlyView)
 {

@@ -47,7 +47,7 @@
     </div>
 </div>
 
-<AgendaKpiRow Kpis="_kpis" Activities="_all" Today="Store.Today" />
+<AgendaKpiRow Kpis="_kpis" Activities="_all" Today="Store.Today" Loading="_loading" />
 
 <AgendaFilterBar Filter="_filter"
                  FilterChanged="OnFilterChanged"
@@ -55,13 +55,14 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <span class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando la agenda…</span>
-            </span>
-        </div>
-    </div>
+    @if (_mode == ViewMode.Table)
+    {
+        <Skeleton Shape="SkeletonShape.Table" Label="Cargando la agenda…" Title="Programa de actividades" Columns="@(["Actividad", "Fecha y horario", "Ubicación", "Cupo", "Publicada", "Acciones"])" />
+    }
+    else
+    {
+        <Skeleton Shape="SkeletonShape.Board" Label="Cargando la agenda…" />
+    }
 }
 else if (_mode == ViewMode.Table)
 {

@@ -49,7 +49,7 @@
     </div>
 </div>
 
-<LeadKpiRow Kpis="_kpis" Inquiries="_all" Today="Store.Today" />
+<LeadKpiRow Kpis="_kpis" Inquiries="_all" Today="Store.Today" Loading="_loading" />
 
 <LeadFilterBar Filter="_filter"
                FilterChanged="OnFilterChanged"
@@ -57,13 +57,14 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <span class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando las solicitudes…</span>
-            </span>
-        </div>
-    </div>
+    @if (_mode == ViewMode.Table)
+    {
+        <Skeleton Shape="SkeletonShape.Table" Label="Cargando las solicitudes…" Title="Solicitudes" Columns="@(["Evento / Tipo", "Cliente", "Fecha deseada", "Invitados", "Coordinador", "Estado", "Acciones"])" />
+    }
+    else
+    {
+        <Skeleton Shape="SkeletonShape.Board" Label="Cargando las solicitudes…" />
+    }
 }
 else if (_mode == ViewMode.Table)
 {

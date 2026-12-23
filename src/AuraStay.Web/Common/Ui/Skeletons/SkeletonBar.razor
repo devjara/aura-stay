@@ -1,0 +1,12 @@
+<span class="placeholder skeleton-bar @(Round ? "skeleton-bar--round" : null)" style="width: @Width; height: @Height" aria-hidden="true"></span>
+
+@code {
+    /// <summary>El ancho en CSS.</summary>
+    [Parameter] public string Width { get; set; } = "100%";
+
+    /// <summary>El alto en CSS.</summary>
+    [Parameter] public string Height { get; set; } = ".75rem";
+
+    /// <summary>Con los extremos redondos, para fotos y etiquetas.</summary>
+    [Parameter] public bool Round { get; set; }
+}

@@ -25,7 +25,7 @@
     <div class="card-body p-0">
         @if (_loading)
         {
-            <p class="text-muted fs-12 p-3 mb-0" role="status">Cargando propiedades…</p>
+            <Skeleton Shape="SkeletonShape.Table" Label="Cargando propiedades…" Rows="4" Framed="false" Columns="@(["Propiedad", "Estado", "Sitio web (CMS)"])" />
         }
         else if (_rows.Count == 0)
         {

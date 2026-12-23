@@ -30,19 +30,13 @@
     </div>
 </div>
 
-<AddonKpiRow Kpis="_kpis" />
+<AddonKpiRow Kpis="_kpis" Loading="_loading" />
 
 <AddonFilterBar Filter="_filter" FilterChanged="OnFilterChangedAsync" />
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando servicios premium…</span>
-            </div>
-        </div>
-    </div>
+    <Skeleton Shape="SkeletonShape.Table" Label="Cargando servicios premium…" Title="Servicios premium" Columns="@(["Servicio", "Tipo de cobro", "Precio", "Ventas (mes)", "Activo", "Acciones"])" />
 }
 else
 {

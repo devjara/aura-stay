@@ -13,6 +13,10 @@ else if (_error is not null)
 {
     <div class="card custom-card"><EmptyState Kind="EmptyKind.Notice" Title="@_error" Icon="ti ti-user-off" Action="Volver a Usuarios y roles" ActionIcon="ti ti-arrow-left" Href="/configuration/users-and-roles" /></div>
 }
+else
+{
+    <Skeleton Shape="SkeletonShape.Detail" Label="Cargando la ficha…" />
+}
 @if (_addingException && _card is not null) { <ExceptionEditor UserId="_card.Person.Id" PersonName="@_card.Person.Name" Modules="_card.Modules" Busy="_busy" Error="@_exceptionError" OnSave="SaveExceptionAsync" OnClose="() => _addingException = false" /> }
 @if (_removing is not null && _card is not null) { <AccessDialog Title="Quitar excepción" OnClose="() => _removing = null"><ChildContent><p class="mb-0">¿Quitar la excepción de <strong>@_card.Person.Name</strong> en <strong>@(AccessCatalog.Modules.FirstOrDefault(m => m.Key == _removing.Module)?.ShortName ?? _removing.Module)</strong>? Vuelve a lo que dice su perfil en ese módulo.</p></ChildContent><Footer><button type="button" class="btn btn-sm btn-light" @onclick="() => _removing = null">Cancelar</button><button type="button" class="btn btn-sm btn-danger" disabled="@_busy" @onclick="RemoveExceptionAsync">Quitar excepción</button></Footer></AccessDialog> }
 @if (_memberDraft is not null) { <MemberEditor @key="_memberDraft.Id" Draft="_memberDraft" Roles="_roles" IsNew="false" OnSave="SaveMemberAsync" OnClose="() => _memberDraft = null" /> }

@@ -33,7 +33,7 @@
     </div>
 </div>
 
-<BookingKpiRow Kpis="_kpis" RangeLabel="@_filter.Preset.Label()" />
+<BookingKpiRow Kpis="_kpis" RangeLabel="@_filter.Preset.Label()" Loading="_loading" />
 
 <BookingFilterBar Filter="_filter"
                   FilterChanged="OnFilterChangedAsync"
@@ -41,13 +41,7 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando reservaciones…</span>
-            </div>
-        </div>
-    </div>
+    <Skeleton Shape="SkeletonShape.Table" Label="Cargando reservaciones…" Title="Reservaciones" Columns="@(["Código / Origen", "Huésped", "Unidad", "Estancia", "Estado", "Pago", "Acciones"])" />
 }
 else
 {

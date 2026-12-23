@@ -109,11 +109,14 @@
         }
         @if (_snapshot is null && _unit is null && _table is null && _loading)
         {
-            <div class="dash-card align-items-center py-5">
-                <div class="spinner-border text-primary" role="status">
-                    <span class="visually-hidden">Cargando el panel de inicio…</span>
-                </div>
-            </div>
+            @if (UnitId is not null || TableId is not null)
+            {
+                <Skeleton Shape="SkeletonShape.Detail" Label="Cargando el detalle…" />
+            }
+            else
+            {
+                <DashboardSkeleton />
+            }
         }
     </div>
 </div>

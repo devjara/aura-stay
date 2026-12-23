@@ -38,7 +38,7 @@
     </div>
 </div>
 
-<MenuKpiRow Kpis="_kpis" />
+<MenuKpiRow Kpis="_kpis" Loading="_loading" />
 @if (!_loading && !_canEdit)
 {
     <div class="alert alert-info py-2 fs-12" role="status"><i class="ti ti-lock me-1" aria-hidden="true"></i>Acceso de solo lectura. Puedes consultar restaurantes, cartas y códigos QR. Los cambios requieren «Restaurante · editar».</div>
@@ -49,13 +49,15 @@
 <div id="menu-panel" role="tabpanel" aria-labelledby="@($"menu-tabs-tab-{(_tab == MenuTab.Venues ? 0 : 1)}")">
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando restaurantes…</span>
-            </div>
-        </div>
-    </div>
+    @if (_tab == MenuTab.Venues && _venueFilter.Layout == VenueLayout.Table)
+    {
+        <VenueFilterBar Filter="_venueFilter" FilterChanged="OnVenueFilterChanged" />
+        <Skeleton Shape="SkeletonShape.Table" Label="Cargando restaurantes…" Title="Centros de consumo" Columns="@(["Restaurante", "Dress code", "Turnos y horarios", "Capacidad / turno", "Menú", "Activo", "Acciones"])" />
+    }
+    else
+    {
+        <Skeleton Shape="SkeletonShape.Cards" Label="Cargando restaurantes…" />
+    }
 }
 
 else if (_tab == MenuTab.Venues)

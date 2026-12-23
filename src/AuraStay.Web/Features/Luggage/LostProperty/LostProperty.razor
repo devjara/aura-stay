@@ -28,7 +28,7 @@
     @if (_scanError is not null && !_scanOpen) { <span class="text-danger fs-12 w-100" role="alert">@_scanError</span> }
 </div></div>
 
-<KpiGrid Label="Resumen de objetos perdidos">
+<KpiGrid Label="Resumen de objetos perdidos" Loading="!_loaded">
     <KpiCard Label="En resguardo" Icon="ri-archive-line" Tone="@(PendingCount == 0 ? KpiTone.Neutral : KpiTone.Primary)"
              Value="@PendingCount.ToString("N0")" Period="Sin reclamar"
              Caption="Encontrados y notificados en almacén" />
@@ -54,8 +54,22 @@
     <select class="form-select form-select-sm" aria-label="Lugar del hallazgo" @bind="_place"><option value="">Todos los lugares</option><option value="units">Unidades de alojamiento</option><option value="common">Áreas comunes</option></select>
     <button type="button" class="btn btn-sm btn-light" title="Limpiar filtros" aria-label="Limpiar filtros" @onclick="ClearFilters"><i aria-hidden="true" class="ri-filter-off-line me-1"></i>Limpiar</button>
 </div></div></div>
+@if (!_loaded)
+{
+    @if (_gallery)
+    {
+        <Skeleton Shape="SkeletonShape.Cards" Label="Cargando los hallazgos…" />
+    }
+    else
+    {
+        <Skeleton Shape="SkeletonShape.Table" Label="Cargando los hallazgos…" Columns="@(["Objeto", "Hallazgo", "Fecha / Límite", "Huésped / Estancia", "Ubicación almacén", "Estado", "Acciones"])" />
+    }
+}
+else
+{
 <div class="d-flex justify-content-between mb-2 fs-12 text-muted"><span>@Filtered.Count objeto(s) · @(_gallery ? "Galería de hallazgos" : "Registro de hallazgos")</span><span>Guardado en la base de datos</span></div>
 <PropertyResults Empty="EmptyView" Items="Filtered" Total="_items.Count" Gallery="_gallery" OnAction="OpenAction" OnDetail="OpenDetail" OnLabel="OpenLabel" OnPhoto="OpenPhoto" />
+}
 
 @if (_draft is not null) { <PropertyEditor @key="_draft" Draft="_draft" Stays="_stays" Units="_units"OnSave="SaveAsync" OnClose="() => _draft = null" /> }
 @if (_selected is not null && _draft is null && _label is null && _photo is null)
@@ -89,9 +103,9 @@
     private LostPropertyCard? _selected, _draft, _label, _photo;
     private string _search = "", _status = "pending", _category = "", _place = "", _scanCode = "", _initialAction = "";
     private string? _scanError, _actionError;
-    private bool _gallery, _scanOpen, _justSaved;
+    private bool _loaded, _gallery, _scanOpen, _justSaved;
     protected override async Task OnInitializedAsync() {
-        _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId); _stays = await Store.GetRecentStaysAsync(); _units = await Store.GetUnitsAsync(); await RefreshAsync(); }
+        _ticketBrand = await BrandCache.ForAsync(BrandTenant.PropertyId); _stays = await Store.GetRecentStaysAsync(); _units = await Store.GetUnitsAsync(); await RefreshAsync(); _loaded = true; }
 
     private void NewDraft() => _draft = new() { Location = _units.FirstOrDefault() ?? "" };
     private async Task RefreshAsync() => _items = await Store.GetItemsAsync();

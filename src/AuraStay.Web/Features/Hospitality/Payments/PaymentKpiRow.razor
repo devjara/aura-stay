@@ -1,6 +1,6 @@
 @using AuraStay.Web.Common.Ui.Kpis
 
-<KpiGrid Label="Resumen de pagos">
+<KpiGrid Label="Resumen de pagos" Loading="Loading">
     <KpiCard Label="Ingresos cobrados" Icon="ti ti-cash-banknote" Tone="KpiTone.Success"
              Value="@Money.Format(Kpis.NetCollected)" Period="@PeriodLabel"
              Details="@CollectedDetails" Caption="@CollectedCaption" />
@@ -30,6 +30,9 @@
 </KpiGrid>
 
 @code {
+    /// <summary>Mientras llega la primera carga, las cifras se dibujan en gris.</summary>
+    [Parameter] public bool Loading { get; set; }
+
     [Parameter, EditorRequired]
     public PaymentKpis Kpis { get; set; } = PaymentKpis.Empty;
 

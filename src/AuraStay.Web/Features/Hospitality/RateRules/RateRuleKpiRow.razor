@@ -1,6 +1,6 @@
 @using AuraStay.Web.Common.Ui.Kpis
 
-<KpiGrid Label="Resumen de reglas de tarifa">
+<KpiGrid Label="Resumen de reglas de tarifa" Loading="Loading">
     <KpiCard Label="Reglas activas" Icon="ti ti-tag"
              Tone="@(Kpis.ActiveRules == 0 ? KpiTone.Neutral : KpiTone.Primary)"
              Value="@Kpis.ActiveRules.ToString("N0")" Period="Tu catálogo"
@@ -25,6 +25,9 @@
 </KpiGrid>
 
 @code {
+    /// <summary>Mientras llega la primera carga, las cifras se dibujan en gris.</summary>
+    [Parameter] public bool Loading { get; set; }
+
     [Parameter, EditorRequired]
     public RateRuleKpis Kpis { get; set; } = RateRuleKpis.Empty;
 

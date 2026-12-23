@@ -15,7 +15,7 @@
         <a class="btn btn-outline-primary" href="/restaurant/tips"><i class="ti ti-coins me-2" aria-hidden="true"></i>Propinas</a>
     </div></header>
     @if (_error is { } error) { <div class="alert alert-danger d-flex align-items-center justify-content-between gap-3" role="alert"><span>@error</span><button type="button" class="btn-close" aria-label="Cerrar el aviso" @onclick="() => _error = null"></button></div> }
-    @if (_loading) { <div class="service-empty" role="status">Cargando el servicio…</div> }
+    @if (_loading) { <Skeleton Shape="SkeletonShape.List" Label="Cargando el servicio…" Kpis="4" /> }
     else if (_venues.Count == 0) { <EmptyState Kind="EmptyKind.FirstUse" Title="Aún no hay restaurantes abiertos" Text="Da de alta uno para comenzar el servicio." Size="EmptySize.Page" Art="EmptyArt.Venues" Action="Restaurantes y menús" ActionIcon="ti ti-arrow-right" Href="/restaurant/menus" /> }
     else
     {

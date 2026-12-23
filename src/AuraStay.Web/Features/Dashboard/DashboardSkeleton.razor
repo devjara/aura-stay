@@ -1,0 +1,29 @@
+<span class="visually-hidden" role="status">Cargando el panel de inicio…</span>
+<div class="dash-skeleton" aria-hidden="true">
+    <div class="dash-card dash-skeleton-hero">
+        <SkeletonWave><div class="dash-skeleton-stack">
+            <SkeletonBar Width="9rem" />
+            <SkeletonBar Width="13rem" Height="2.5rem" />
+            <SkeletonBar Width="15rem" Height="1.375rem" Round="true" />
+            <div class="dash-skeleton-chart dash-skeleton-chart-short">@foreach (var height in Weeks) { <SkeletonBar Height="@height" /> }</div>
+        </div></SkeletonWave>
+        <div class="dash-skeleton-tiles">
+            @for (var i = 0; i < 6; i++)
+            {
+                <div class="dash-skeleton-tile"><SkeletonWave><div class="dash-skeleton-stack"><SkeletonBar Width="58%" /><SkeletonBar Width="42%" Height="1.375rem" /><SkeletonBar Width="76%" Height=".625rem" /></div></SkeletonWave></div>
+            }
+        </div>
+    </div>
+    <div class="dash-skeleton-main">
+        <div class="dash-card dash-skeleton-block"><Skeleton Shape="SkeletonShape.List" Label="" Rows="5" Framed="false" /></div>
+        <div class="dash-card dash-skeleton-block"><SkeletonWave><div class="dash-skeleton-stack">
+            <SkeletonBar Width="52%" Height="1rem" />
+            <div class="dash-skeleton-chart">@foreach (var height in Days) { <SkeletonBar Height="@height" /> }</div>
+        </div></SkeletonWave></div>
+    </div>
+</div>
+
+@code {
+    private static readonly string[] Weeks = ["68%", "84%", "92%", "52%"];
+    private static readonly string[] Days = ["52%", "78%", "40%", "92%", "66%", "84%", "58%"];
+}

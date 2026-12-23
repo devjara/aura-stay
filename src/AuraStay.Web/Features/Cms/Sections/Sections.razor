@@ -38,9 +38,13 @@
                     <div class="card-body">
                         <div class="d-flex align-items-center gap-3">
                             <div class="lh-1"><span class="avatar avatar-md @card.Tone avatar-rounded"><i class="@card.Icon fs-5" aria-hidden="true"></i></span></div>
-                            <div class="flex-fill"><span class="text-muted fs-12 d-block">@card.Label</span><h5 class="fw-semibold mb-0">@card.Value</h5></div>
+                            <div class="flex-fill"><span class="text-muted fs-12 d-block">@card.Label</span>@if (_loading) { <SkeletonWave><div class="py-1"><SkeletonBar Width="6rem" Height="1.125rem" /></div></SkeletonWave> } else { <h5 class="fw-semibold mb-0">@card.Value</h5> }</div>
                         </div>
-                        @if (!IsEmptySite && card.Label == "Cobertura de idiomas")
+                        @if (_loading)
+                        {
+                            <SkeletonWave><div class="mt-2 py-1"><SkeletonBar Width="70%" Height=".625rem" /></div></SkeletonWave>
+                        }
+                        else if (!IsEmptySite && card.Label == "Cobertura de idiomas")
                         {
                             <button type="button" class="cms-kpi-link fs-11 d-block mt-2" @onclick="ShowMissing">@card.Caption</button>
                         }
@@ -61,10 +65,10 @@
             <div><label for="cms-filter-state" class="visually-hidden">Estado</label><select id="cms-filter-state" class="form-select" value="@_filter.State" @onchange="StateChanged"><option value="">Todos los estados</option><option value="published">Publicadas</option><option value="draft">Borradores / Ocultas</option></select></div>
             @if (!IsEmptySite || _filter != new SectionFilter()) { <button type="button" class="btn btn-light border cms-clear-filters" title="Limpiar filtros" aria-label="Limpiar filtros" @onclick="ClearFilters"><i class="ri-filter-off-line" aria-hidden="true"></i></button> }
         </div>
-        <div class="cms-section-caption d-flex justify-content-between flex-wrap gap-2 text-muted fs-11"><span><i class="ri-layout-row-line" aria-hidden="true"></i>@Visible.Count @(Visible.Count == 1 ? "sección" : "secciones")</span><span>El orden se comparte entre ES y EN dentro de cada página.</span></div>
+        <div class="cms-section-caption d-flex justify-content-between flex-wrap gap-2 text-muted fs-11"><span><i class="ri-layout-row-line" aria-hidden="true"></i>@(_loading ? "…" : Visible.Count) @(!_loading && Visible.Count == 1 ? "sección" : "secciones")</span><span>El orden se comparte entre ES y EN dentro de cada página.</span></div>
         @if (_loading)
         {
-            <div class="cms-empty" role="status"><span class="spinner-border text-primary"></span><p>Preparando el contenido…</p></div>
+            <Skeleton Shape="SkeletonShape.Table" Label="Preparando el contenido…" Framed="false" Columns="@(["Orden", "Sección / Bloque", "Página", "Resumen del contenido", "Idiomas", "Visible", "Acciones"])" />
         }
         else if (_all.Count == 0)
         {

@@ -1,6 +1,6 @@
 @using AuraStay.Web.Common.Ui.Kpis
 
-<KpiGrid Label="Resumen del motor de precios">
+<KpiGrid Label="Resumen del motor de precios" Loading="Loading">
     <KpiCard Label="Impuestos aplicados" Icon="ti ti-receipt-tax" Tone="KpiTone.Primary"
              Value="@($"{Settings.TaxPercent.ToString("0.#", Money.Culture)}%")" Period="Sobre el total"
              Caption="IVA sobre hospedaje y extras, ya con el descuento restado" />
@@ -21,6 +21,9 @@
 </KpiGrid>
 
 @code {
+    /// <summary>Mientras llega la primera carga, las cifras se dibujan en gris.</summary>
+    [Parameter] public bool Loading { get; set; }
+
     [Parameter, EditorRequired]
     public EngineSettings Settings { get; set; } = EngineSettings.Current;
 

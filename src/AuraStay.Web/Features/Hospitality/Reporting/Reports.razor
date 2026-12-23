@@ -66,12 +66,12 @@
 
 @if (_tab != ReportTab.Goals)
 {
-<ReportFilterBar Filter="_filter"
+<ReportFilterBar Loading="_loading" Filter="_filter"
                  Categories="_categories"
                  Range="_data.Range"
                  FilterChanged="OnFilterChangedAsync" />
 
-<ReportKpiRow Kpis="_data.Kpis" Range="_data.Range" />
+<ReportKpiRow Kpis="_data.Kpis" Range="_data.Range" Loading="_loading" />
 }
 
 <AppTabs TValue="ReportTab" Id="report-tabs" Label="Secciones de reportes" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" />
@@ -79,13 +79,7 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando el reporte…</span>
-            </div>
-        </div>
-    </div>
+    <Skeleton Shape="SkeletonShape.Report" Label="Cargando el reporte…" />
 }
 else
 {
@@ -119,7 +113,7 @@ else
 
             case ReportTab.Goals:
                 <KpiGoalsTab Data="_data" State="_teamGoals" @bind-Personnel="_personnelGoals">
-                    <PropertyFilters><ReportFilterBar Filter="_filter" Categories="_categories" Range="_data.Range" FilterChanged="OnFilterChangedAsync" /></PropertyFilters>
+                    <PropertyFilters><ReportFilterBar Loading="_loading" Filter="_filter" Categories="_categories" Range="_data.Range" FilterChanged="OnFilterChangedAsync" /></PropertyFilters>
                 </KpiGoalsTab>
                 break;
         }

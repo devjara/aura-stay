@@ -15,7 +15,7 @@
 <PageTitle>Insumos y almacén · AuraStay</PageTitle>
 <div class="supply-page">
 <div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Insumos y almacén</h1><p class="fs-12 text-muted mb-0">Control de existencias de cocina, bebidas, amenidades, blancos y mantenimiento del alojamiento</p></div><div class="d-flex gap-2 flex-wrap align-items-center justify-content-md-end mt-3 mt-md-0"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Hospitality</li><li class="breadcrumb-item">Inventario</li><li class="breadcrumb-item active" aria-current="page">Insumos y almacén</li></ol></nav><button type="button" class="btn btn-sm btn-light" disabled="@_busy" @onclick="OpenCountAsync"><i class="ri-clipboard-check-line me-1" aria-hidden="true"></i>Conteo físico</button><button type="button" class="btn btn-sm btn-light" disabled="@(_busy || !_snapshot.Items.Any(x => x.Active))" @onclick="() => OpenMovement(null, SupplyMovementKind.Entry)"><i class="ri-arrow-left-right-line me-1" aria-hidden="true"></i>Registrar movimiento</button><button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="NewItemAsync"><i class="ri-add-line me-1" aria-hidden="true"></i>Nuevo insumo</button></div></div>
-<KpiGrid Label="Resumen de insumos y almacén">
+<KpiGrid Label="Resumen de insumos y almacén" Loading="!_loaded">
     <KpiCard Label="Valor en almacén" Icon="ri-archive-line" Tone="KpiTone.Primary"
              Value="@SupplyPurchaseLabels.Money(_snapshot.Kpis.WarehouseValue)" Period="Ahora"
              Details="@WarehouseDetails" Caption="Existencia × costo de referencia" />
@@ -34,6 +34,12 @@
              Details="@MovementDetails" Caption="Compras con aumento de costo" />
 </KpiGrid>
 <AppTabs TValue="int" Id="supply-tabs" Label="Almacén" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" />
+@if (!_loaded)
+{
+    <Skeleton Shape="SkeletonShape.Table" Label="Cargando el almacén…" Title="Catálogo y existencias" Columns="@(["Insumo / SKU", "Categoría", "Ubicación", "Existencia vs. Mínimo", "Costo ref.", "Estado", "Acciones"])" />
+}
+else
+{
 <div id="supply-panel-catalog" role="tabpanel" aria-labelledby="supply-tab-catalog" hidden="@(_tab != 0)">
 @if (_snapshot.Kpis.LowItems > 0)
 {
@@ -41,6 +47,7 @@
 }
 <SupplyCatalog Items="@_snapshot.Items" OnCreate="NewItemAsync" Busy="@_busy" AlertRequest="@_alertRequest" OnEntry="item => OpenMovement(item, SupplyMovementKind.Entry)" OnExit="item => OpenMovement(item, SupplyMovementKind.Exit)" OnEdit="EditItem" OnToggle="ToggleAsync" />
 </div><div id="supply-panel-history" role="tabpanel" aria-labelledby="supply-tab-history" hidden="@(_tab != 1)"><SupplyHistory Items="@_snapshot.Movements" /></div><div id="supply-panel-purchases" role="tabpanel" aria-labelledby="supply-tab-purchases" hidden="@(_tab != 2)"><SupplyPurchases Items="@_snapshot.Purchases" /></div>
+}
 
 @if (_draft is not null) { <SupplyEditor @key="_draft" Draft="@_draft" HasMovements="@(_draft.Id is { } id && _snapshot.Movements.Any(x => x.ItemId == id))" Busy="@_busy" Error="@_editorError" OnSave="SaveItemAsync" OnClose="() => _draft = null" /> }
 @if (_movement is not null) { <SupplyMovementEditor @key="_movement" Draft="@_movement" Items="@_snapshot.Items" Units="@_units" Busy="@_busy" Error="@_movementError" OnSave="SaveMovementAsync" OnClose="() => _movement = null" /> }
@@ -56,6 +63,7 @@
         new(2, "Compras y costos", "ri-shopping-bag-line", Id: "supply-tab-purchases", PanelId: "supply-panel-purchases"),
     ];
 
+    private bool _loaded;
     private SupplySnapshot _snapshot = new([], [], new(0, 0, 0, 0, 0, 0));
     private IReadOnlyList<string> _units = [];
     private SupplyDraft? _draft;
@@ -123,6 +131,7 @@
     {
         _canCount = Principal.Current is { } user && (await Grants.ForAsync(user)).Allows(ModuleAccess.Units, AccessLevel.Edit);
         _units = await Store.GetUnitsAsync(); await RefreshAsync();
+        _loaded = true;
     }
     private async Task RefreshAsync() => _snapshot = await Store.GetSnapshotAsync();
     private async Task RunAsync(Func<Task> action)

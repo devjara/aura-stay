@@ -56,13 +56,13 @@
     </div>
 </div>
 
-<TableKpiRow Kpis="_kpis" IsToday="_filter.Date == Store.Today" />
+<TableKpiRow Kpis="_kpis" IsToday="_filter.Date == Store.Today" Loading="_loading" />
 @if (!_loading && !_canEdit)
 {
     <div class="alert alert-info py-2 fs-12" role="status"><i class="ti ti-lock me-1" aria-hidden="true"></i>Acceso de solo lectura. Puedes consultar la tabla y la agenda. Crear reservas o cambiar su estado requiere «Restaurante · editar».</div>
 }
 
-<OccupancyStrip Occupancy="_occupancy"
+<OccupancyStrip Loading="_loading" Occupancy="_occupancy"
                 SelectedVenueId="_filter.VenueId"
                 OnVenueSelected="OnVenueSelected" />
 
@@ -73,13 +73,14 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando la agenda…</span>
-            </div>
-        </div>
-    </div>
+    @if (_mode == TableViewMode.Table)
+    {
+        <Skeleton Shape="SkeletonShape.Table" Label="Cargando la agenda…" Title="Reservas de mesa" Columns="@(["Horario / Turno", "Restaurante", "Huésped / Estancia", "Comensales", "Dietas / Alergias", "Estado", "Acciones"])" />
+    }
+    else
+    {
+        <Skeleton Shape="SkeletonShape.List" Label="Cargando la agenda…" />
+    }
 }
 else if (_mode == TableViewMode.Table)
 {

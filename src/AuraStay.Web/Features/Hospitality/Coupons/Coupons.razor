@@ -30,19 +30,13 @@
     </div>
 </div>
 
-<CouponKpiRow Kpis="_kpis" />
+<CouponKpiRow Kpis="_kpis" Loading="_loading" />
 
 <CouponFilterBar Filter="_filter" FilterChanged="OnFilterChangedAsync" />
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando cupones…</span>
-            </div>
-        </div>
-    </div>
+    <Skeleton Shape="SkeletonShape.Table" Label="Cargando cupones…" Title="Cupones" Columns="@(["Código", "Descuento", "Mín. noches", "Vigencia", "Usos", "Activo", "Acciones"])" />
 }
 else
 {

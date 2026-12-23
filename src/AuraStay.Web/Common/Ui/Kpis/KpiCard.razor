@@ -1,8 +1,8 @@
-<article class="kpi-card @(Attention is null ? null : "kpi-card--attention") @(Tone == KpiTone.Neutral ? "kpi-card--quiet" : null)" data-tone="@Tone.Css()">
+<article class="kpi-card @(Attention is null || Loading ? null : "kpi-card--attention") @(Tone == KpiTone.Neutral ? "kpi-card--quiet" : null)" data-tone="@Tone.Css()">
     <header class="kpi-card__head">
         <span class="kpi-card__icon" aria-hidden="true"><i class="@Icon"></i></span>
         <h2 class="kpi-card__label">@Label</h2>
-        @if (Attention is { } attention)
+        @if (!Loading && Attention is { } attention)
         {
             <span class="kpi-card__flag"><span class="kpi-card__flag-dot" aria-hidden="true"></span>@attention</span>
         }
@@ -12,6 +12,13 @@
         }
     </header>
 
+    @if (Loading)
+    {
+        <div class="kpi-card__value"><SkeletonWave><SkeletonBar Width="5.5rem" Height="1.875rem" /></SkeletonWave></div>
+        <footer class="kpi-card__foot"><SkeletonWave><SkeletonBar Width="11rem" /></SkeletonWave></footer>
+    }
+    else
+    {
     <p class="kpi-card__value @(Compact ? "kpi-card__value--compact" : null)">
         @if (_prefix.Length > 0) { <span class="kpi-card__affix">@_prefix</span> }<span class="kpi-card__number">@_number</span>@if (_suffix.Length > 0) { <span class="kpi-card__affix kpi-card__affix--after">@_suffix</span> }
     </p>
@@ -74,6 +81,7 @@
             </div>
         }
     </footer>
+    }
 </article>
 
 @code {
@@ -127,6 +135,9 @@
 
     /// <summary>El enlace para resolver lo que la tarjeta señala.</summary>
     [Parameter] public KpiAction? Action { get; set; }
+
+    /// <summary>Lo pone <see cref="KpiGrid"/>: la cifra todavía no llega y se dibuja en gris.</summary>
+    [CascadingParameter(Name = "KpisLoading")] public bool Loading { get; set; }
 
     private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
 

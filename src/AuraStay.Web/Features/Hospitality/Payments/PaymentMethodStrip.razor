@@ -1,5 +1,6 @@
 <section class="pm-panel" aria-label="Corte por método de pago">
     <div class="pm-heading"><div><h2><i class="ti ti-report-money" aria-hidden="true"></i>Corte por método de pago</h2><p>Neto del periodo: cobrado menos devuelto por cada canal.</p></div><span class="pm-hint"><i class="ti ti-filter" aria-hidden="true"></i>Selecciona un método para filtrar</span></div>
+        @if (Loading && Cuts.Count == 0) { <Skeleton Shape="SkeletonShape.Tiles" Label="Cargando el corte…" Rows="4" Framed="false" /> }
     <div class="pm-grid">
         @foreach (var cut in Cuts)
         {
@@ -14,6 +15,9 @@
 </section>
 
 @code {
+    /// <summary>Mientras llega la primera carga, se dibujan huecos en gris.</summary>
+    [Parameter] public bool Loading { get; set; }
+
     [Parameter, EditorRequired]
     public IReadOnlyList<MethodCut> Cuts { get; set; } = [];
 

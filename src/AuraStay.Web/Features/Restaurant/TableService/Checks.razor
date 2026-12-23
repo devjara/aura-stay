@@ -26,7 +26,7 @@
 
     @if (_loading)
     {
-        <div class="ts-card ts-empty" role="status"><span class="spinner-border text-primary" aria-hidden="true"></span>Cargando la cuenta…</div>
+        <Skeleton Shape="SkeletonShape.Detail" Label="Cargando la cuenta…" Rows="8" />
     }
     else if (_view is not { } view)
     {

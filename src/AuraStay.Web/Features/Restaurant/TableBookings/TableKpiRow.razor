@@ -1,6 +1,6 @@
 @using AuraStay.Web.Common.Ui.Kpis
 
-<KpiGrid Label="Resumen de reservas de mesa">
+<KpiGrid Label="Resumen de reservas de mesa" Loading="Loading">
     <KpiCard Label="@(IsToday ? "Comensales hoy" : "Comensales ese día")" Icon="ti ti-users"
              Tone="@(Kpis.GuestsToday == 0 ? KpiTone.Neutral : KpiTone.Primary)"
              Value="@Kpis.GuestsToday.ToString("N0")" Period="@Day"
@@ -31,6 +31,9 @@
 </KpiGrid>
 
 @code {
+    /// <summary>Mientras llega la primera carga, las cifras se dibujan en gris.</summary>
+    [Parameter] public bool Loading { get; set; }
+
     [Parameter, EditorRequired]
     public TableKpis Kpis { get; set; } = TableKpis.Empty;
 

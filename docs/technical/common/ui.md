@@ -232,7 +232,7 @@ qué** está vacía (`EmptyKind`) y el componente pone color, icono y botón:
 
 Un SVG por módulo en `wwwroot/assets/images/aurastay/empty/`. Se pinta con
 `<use href="…#art">` y no con `<img>`: así hereda las variables `--empty-*` y
-cambia de color en modo oscuro. 
+cambia de color en modo oscuro.
 
 **Cuándo va:** siempre que de verdad no hay nada (`FirstUse`, `NoneInPeriod`,
 `AllDone`) en tamaño `Page` o `Block`; lo vigila `EmptyStateTests`. El icono
@@ -241,6 +241,37 @@ el botón crea algo (`data-create`, variable `--empty-badge`).
 
 Un dibujo nuevo necesita `id="art"`, sus colores
 en variables y su valor en el enumerado; lo vigila `EmptyStateTests`.
+
+### [`Common/Ui/Skeletons/`](../../../src/AuraStay.Web/Common/Ui/Skeletons/) · cargas · 23 de diciembre de 2026
+
+#### `Skeleton`
+
+La única forma de decir «esto se está cargando» en una pantalla del panel. Usa
+`placeholder` y `placeholder-wave` del template. La pantalla elige la forma
+(`SkeletonShape`) que se parezca a lo que va a llegar y escribe en `Label` lo que
+anuncia el lector de pantalla.
+
+- **Lo que ya se sabe no se tapa.** Título, encabezados, filtros y pestañas se
+  ven desde el principio. Por eso `SkeletonWave` envuelve solo lo gris: la onda es
+  una máscara y apagaría también los textos.
+- **Aparece a los 150 ms.** Una carga más rápida no llega a enseñar gris.
+- **`Columns` lleva los mismos encabezados que la tabla real.** Al cambiar una
+  columna hay que cambiar las dos; lo vigila `SkeletonTests`.
+- **`Framed="false"`** cuando ya está dentro de una tarjeta.
+- **`Kpis`** solo si las tarjetas de indicador llegan en la misma carga y todavía
+  no se sabe cuáles son. Si la fila ya está pintada, se usa `KpiGrid.Loading`.
+- **Los botones conservan `spinner-border-sm`** al guardar o subir. Un giro de
+  página completa hace fallar `SkeletonTests`. El portal del huésped queda fuera.
+- Con «reducir movimiento» no hay onda.
+
+#### `KpiGrid.Loading`
+
+Pasa en cascada a cada `KpiCard`: se ven el icono y el nombre, y la cifra y el
+pie salen en gris, sin tono de atención. Antes se leía un cero falso. Solo cuenta
+hasta la primera carga; al cambiar un filtro se quedan las cifras anteriores.
+
+Una pantalla que consulta al abrir necesita su bandera (`_loading` o `_loaded`).
+Sin ella enseña «Aún no hay…» antes de saberlo.
 
 ### [`Common/Ui/LatestLoad.cs`](../../../src/AuraStay.Web/Common/Ui/LatestLoad.cs) · 15 de diciembre de 2026
 

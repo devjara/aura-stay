@@ -5,7 +5,8 @@
 <div class="wristband-panel" aria-busy="@(_busy ? "true" : "false")">
     @if (_state is null)
     {
-        <p class="text-muted fs-12 mb-0">@(_loaded ? "No se encontró la reserva." : "Cargando pulseras…")</p>
+        @if (_loaded) { <p class="text-muted fs-12 mb-0">No se encontró la reserva.</p> }
+        else { <Skeleton Shape="SkeletonShape.Lines" Label="Cargando pulseras…" Rows="2" /> }
     }
     else if (!_state.Used)
     {

@@ -20,9 +20,13 @@
     {
         <TipsWorkspace Day="tips" Staff="_staff" Chosen="_chosen" Method="_method" CanPayout="_access.Payout" Busy="_busy" AmountOf="AmountOf" ShareTotal="ShareTotal" AmountErrors="_errors" CashOnHand="_cashOnHand" CashChecked="_cashChecked" Clock="Clock" MethodChanged="PickMethod" PersonToggled="Toggle" AmountChanged="@(change => SetAmount(change.UserId, change.Raw))" Register="RegisterAsync" />
     }
+    else if (_error is null)
+    {
+        <Skeleton Shape="SkeletonShape.List" Label="Cargando las propinas…" Kpis="4" />
+    }
     else
     {
-        <div class="tips-loading" role="status" aria-live="polite"><i class="ti ti-coins" aria-hidden="true"></i><h2>@(_error is null ? "Cargando las propinas…" : "No se pudieron cargar las propinas.")</h2><p>@(_error is null ? "Preparando el saldo y los repartos del día." : "Intenta consultar el día de nuevo.")</p></div>
+        <EmptyState Kind="EmptyKind.LoadFailed" Title="No se pudieron cargar las propinas" Text="Intenta consultar el día de nuevo." />
     }
 </div>
 

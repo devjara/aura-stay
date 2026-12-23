@@ -46,7 +46,7 @@
     </div>
 </div>
 
-<IcalKpiRow Kpis="_kpis" NowUtc="_nowUtc" Feeds="_feeds" />
+<IcalKpiRow Kpis="_kpis" NowUtc="_nowUtc" Feeds="_feeds" Loading="_loading" />
 
 @if (_feeds.Any(feed => feed.Health == FeedHealth.Healthy && !string.IsNullOrWhiteSpace(feed.LastError)))
 {
@@ -92,13 +92,15 @@
 <div id="ical-panel" role="tabpanel" aria-labelledby="@($"ical-tabs-tab-{(_tab == Tab.Import ? 0 : 1)}")">
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando calendarios…</span>
-            </div>
-        </div>
-    </div>
+    @if (_tab == Tab.Import)
+    {
+        <IcalFilterBar Filter="_filter" FilterChanged="OnFilterChanged" Units="_units" />
+        <Skeleton Shape="SkeletonShape.Table" Label="Cargando calendarios…" Title="Calendarios importados" Columns="@(["Unidad", "Plataforma", "Dirección importada", "Última sincronización", "Estado", "Activo", "Acciones"])" />
+    }
+    else
+    {
+        <Skeleton Shape="SkeletonShape.Table" Label="Cargando calendarios…" Title="Enlaces de exportación" Columns="@(["Unidad", "Enlace de exportación (.ics)", "Contenido exportado", "Acciones"])" />
+    }
 }
 else if (_tab == Tab.Import)
 {

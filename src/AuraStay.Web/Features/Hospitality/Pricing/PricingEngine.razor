@@ -36,7 +36,7 @@
     </div>
 </div>
 
-<PricingKpiRow Settings="_settings" RulesInPlay="RulesInPlay" />
+<PricingKpiRow Settings="_settings" RulesInPlay="RulesInPlay" Loading="_loading" />
 
 <div class="row g-3">
 
@@ -148,7 +148,11 @@
 
                 <label class="form-label">Servicios premium</label>
                 <div class="mb-3">
-                    @if (_addons.Count == 0)
+                    @if (_loading)
+                    {
+                        <Skeleton Shape="SkeletonShape.Lines" Label="Cargando servicios premium…" Rows="3" />
+                    }
+                    else if (_addons.Count == 0)
                     {
                         <EmptyState Kind="EmptyKind.Notice" Title="La propiedad no tiene servicios premium activos." Size="EmptySize.Line" Icon="ti ti-bell" />
                     }
@@ -231,7 +235,11 @@
 
     <div class="col-xl-7">
 
-        @if (!_quote.IsValid)
+        @if (_loading)
+        {
+            <Skeleton Shape="SkeletonShape.List" Label="Cargando el motor de precios…" Title="Noche por noche" />
+        }
+        else if (!_quote.IsValid)
         {
             <div class="card custom-card">
                 <EmptyState Art="EmptyArt.Coupons" Kind="EmptyKind.Notice" Title="Aún no hay cotización" Text="Elige una unidad y un rango de fechas válido para ver el desglose." Icon="ti ti-report-money" />
@@ -395,6 +403,8 @@
         ? 0
         : Rates.Rules.Count(r => r.UnitName == _unitName && r.IsActive);
 
+    private bool _loading = true;
+
     protected override async Task OnInitializedAsync()
     {
         await Rates.EnsureLoadedAsync();
@@ -435,6 +445,7 @@
         _unitName = Rates.Units.FirstOrDefault()?.Name;
 
         await RecalculateAsync();
+        _loading = false;
     }
 
     private async Task OnUnitChanged(ChangeEventArgs e)

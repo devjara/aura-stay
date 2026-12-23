@@ -7,7 +7,7 @@
 
 <PageTitle>Usuarios y roles · AuraStay</PageTitle>
 <div class="d-md-flex d-block align-items-center justify-content-between my-4 page-header-breadcrumb gap-3"><div><h1 class="page-title fw-medium fs-18 mb-1">Usuarios y roles</h1><p class="fs-12 text-muted mb-0">Control de accesos del equipo, permisos por módulo y registro de actividad de la propiedad</p></div><div class="d-flex align-items-center gap-2 flex-wrap mt-md-0 mt-3 justify-content-md-end"><nav aria-label="Ruta de navegación"><ol class="breadcrumb mb-0"><li class="breadcrumb-item">Configuración</li><li class="breadcrumb-item active" aria-current="page">Usuarios y roles</li></ol></nav><button type="button" class="btn btn-sm btn-light" @onclick="NewRole"><i aria-hidden="true" class="ri-add-line me-1"></i>Nuevo rol</button><button type="button" class="btn btn-sm btn-primary" @onclick="InviteMember"><i aria-hidden="true" class="ri-user-add-line me-1"></i>Invitar usuario</button></div></div>
-<KpiGrid Label="Resumen de usuarios y roles">
+<KpiGrid Label="Resumen de usuarios y roles" Loading="!_loaded">
     <KpiCard Label="Usuarios activos" Icon="ri-user-follow-line" Tone="@(_kpis.ActiveMembers == 0 ? KpiTone.Neutral : KpiTone.Primary)"
              Value="@_kpis.ActiveMembers.ToString("N0")" Suffix="@($"de {_kpis.TotalMembers:N0}")" Period="Equipo"
              Meter="@(_kpis.TotalMembers == 0 ? null : _kpis.ActiveMembers * 100d / _kpis.TotalMembers)"
@@ -25,7 +25,16 @@
              Caption="Cuentas activas con inicio de sesión hoy" />
 </KpiGrid>
 <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3"><AppTabs TValue="int" Id="access-tabs" Label="Gestión de equipo y permisos" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" /><span class="fs-11 text-muted"><i aria-hidden="true" class="ri-database-2-line me-1"></i>Cuentas reales de acceso al panel</span></div>
-<div id="access-panel" role="tabpanel" aria-labelledby="@($"access-tab-{_tab}")"><div hidden="@(_tab != 0)"><StaffTable Members="_members" Roles="_roles" OnToggle="ToggleAccessAsync" OnEdit="EditMember" OnResend="ResendAsync" OnReset="ResetAsync" OnDelete="member => _deleteMember = member" /></div><div hidden="@(_tab != 1)"><RolePermissions Roles="_roles" Members="_members" Draft="_permissionDraft" Dirty="PermissionsDirty" OnSelect="SelectRole" OnChange="ChangePermission" OnSave="SavePermissionsAsync" OnDuplicate="DuplicateRole" OnEdit="EditRole" OnDelete="role => _deleteRole = role" /></div><div hidden="@(_tab != 2)"><ActivityAudit Entries="_audit" /></div></div>
+<div id="access-panel" role="tabpanel" aria-labelledby="@($"access-tab-{_tab}")">
+@if (!_loaded)
+{
+    <Skeleton Shape="SkeletonShape.Table" Label="Cargando el equipo…" Title="Equipo de la propiedad" Columns="@(["Usuario", "Rol", "Acceso a módulos", "Último acceso", "Estado", "Activo", "Acciones"])" />
+}
+else
+{
+<div hidden="@(_tab != 0)"><StaffTable Members="_members" Roles="_roles" OnToggle="ToggleAccessAsync" OnEdit="EditMember" OnResend="ResendAsync" OnReset="ResetAsync" OnDelete="member => _deleteMember = member" /></div><div hidden="@(_tab != 1)"><RolePermissions Roles="_roles" Members="_members" Draft="_permissionDraft" Dirty="PermissionsDirty" OnSelect="SelectRole" OnChange="ChangePermission" OnSave="SavePermissionsAsync" OnDuplicate="DuplicateRole" OnEdit="EditRole" OnDelete="role => _deleteRole = role" /></div><div hidden="@(_tab != 2)"><ActivityAudit Entries="_audit" /></div>
+}
+</div>
 @if (_memberDraft is not null) { <MemberEditor @key="_memberDraft.Id" Draft="_memberDraft" Roles="_roles" IsNew="_newMember" OnSave="SaveMemberAsync" OnClose="() => _memberDraft = null" /> }
 @if (_roleDraft is not null) { <RoleEditor @key="_roleDraft.Id" Draft="_roleDraft" Roles="_roles" Editing="_editingRole" Duplicating="_duplicating" BaseRoleId="_baseRoleId" OnSave="SaveRoleAsync" OnClose="() => _roleDraft = null" /> }
 @if (_deleteMember is not null) { <AccessDialog Title="Eliminar usuario del equipo" OnClose="() => _deleteMember = null"><ChildContent><p>¿Eliminar a <strong>@_deleteMember.Name</strong> del equipo?</p><p class="fs-12 text-muted mb-0">Solo se borran cuentas que nunca han entrado. Si ya entró, su nombre firma parte del historial: suspende su acceso en su lugar.</p></ChildContent><Footer><button type="button" class="btn btn-sm btn-light" @onclick="() => _deleteMember = null">Cancelar</button><button type="button" class="btn btn-sm btn-danger" @onclick="DeleteMemberAsync">Eliminar usuario</button></Footer></AccessDialog> }
@@ -53,7 +62,8 @@
         new("Protegidos", _roles.Count(r => r.Protected).ToString("N0")),
         new("Personalizados", _roles.Count(r => !r.Protected).ToString("N0"), KpiTone.Purple)];
     private bool PermissionsDirty => _permissionDraft is not null && _roles.FirstOrDefault(x => x.Id == _permissionDraft.Id) is { } original && !_permissionDraft.Permissions.SequenceEqual(original.Permissions);
-    protected override async Task OnInitializedAsync() { await RefreshAsync(); _permissionDraft = _roles.FirstOrDefault()?.Copy(); }
+    protected override async Task OnInitializedAsync() { await RefreshAsync(); _permissionDraft = _roles.FirstOrDefault()?.Copy(); _loaded = true; }
+    private bool _loaded;
     private async Task RefreshAsync() { _members = await Store.GetMembersAsync(); _roles = await Store.GetRolesAsync(); _audit = await Store.GetAuditAsync(); _kpis = await Store.GetKpisAsync(); }
     private void Notify(string message, bool ok = true) { if (ok) Toasts.Success(message); else Toasts.Error(message); }
     private async Task<bool> RunAsync(Func<Task> action, string? success = null) { try { await action(); await RefreshAsync(); if (success is not null) Notify(success); return true; } catch (InvalidOperationException ex) { Notify(ex.Message, false); return false; } }

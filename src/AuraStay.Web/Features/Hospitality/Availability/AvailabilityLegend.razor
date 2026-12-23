@@ -11,6 +11,9 @@
     </div>
 
     <div class="tape-legend__stats">
+        @if (Loading) { <SkeletonWave><SkeletonBar Width="16rem" /></SkeletonWave> }
+        else
+        {
         <span>
             <span class="text-muted">Ocupación:</span>
             <strong class="@OccupancyClass">@Summary.OccupancyPercent%</strong>
@@ -25,10 +28,14 @@
             <span class="text-muted">Bloqueos:</span>
             <strong>@Summary.ActiveBlocks</strong>
         </span>
+        }
     </div>
 </div>
 
 @code {
+    /// <summary>Mientras llega la primera carga, se dibujan huecos en gris.</summary>
+    [Parameter] public bool Loading { get; set; }
+
     [Parameter] public string? Channel { get; set; }
     [Parameter] public EventCallback<string?> ChannelChanged { get; set; }
 

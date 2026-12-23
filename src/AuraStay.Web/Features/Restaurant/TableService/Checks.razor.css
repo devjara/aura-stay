@@ -31,7 +31,6 @@
 .checks-page .ts-check-sum { border-color: var(--tariff-card-border); }
 .checks-page .ts-ok { color: var(--default-text-color); background: color-mix(in srgb, rgb(var(--success-rgb)) 10%, var(--custom-white)); border: 1px solid color-mix(in srgb, rgb(var(--success-rgb)) 25%, var(--custom-white)); line-height: 1.6; overflow-wrap: anywhere; }
 .checks-page .ts-ok > i { color: rgb(var(--success-rgb)); margin-right: .4rem; }
-.checks-page .ts-empty { color: var(--text-muted); min-height: 140px; }
 .checks-page .badge { font-size: 14px; white-space: normal; }
 .checks-page a:not(.btn) { color: var(--primary-color); }
 .checks-page :is(button, a, input):focus-visible { outline: 3px solid var(--primary-color); outline-offset: 3px; }

@@ -10785,3 +10785,17 @@ Los avisos de prueba `DE000000…` se borraron de la base local.
 - **El «+» de la ilustración** solo sale junto a un botón que crea algo.
 - **Comprobado:** 2160 pruebas. En Chrome, las 18 ilustraciones en claro y oscuro, y sin desbordes a 328 px. Los de «primera vez» no se vieron en su pantalla porque la base local tiene datos.
 - **Siguiente:** skeletons para las cargas.
+
+## 162. Skeletons en las cargas · Claude · 23 de diciembre de 2026
+
+**Rama:** `feature/skeleton-loading`, creada sobre `feature/empty-states` (PR #26). Maqueta aprobada por el usuario con el movimiento A, la onda: https://claude.ai/artifact/88Wi9Yhm2Meov4wghw2xTR
+
+- **Un componente, `Skeleton`,** con los `placeholder` del template, sustituye los spinners de página y los «Cargando…» sueltos. Tiene formas de tabla, tarjetas, lista, ficha, formulario, gráficas, calendario, mes, tablero, recuadros y líneas; el dashboard tiene la suya.
+- **Los indicadores ya no enseñan un cero falso** mientras cargan: se ven icono y nombre, y la cifra en gris.
+- **Ocho pantallas no tenían estado de carga** y podían enseñar un vacío o un cero antes de saberlo: Insumos, Objetos perdidos, Notificaciones, Usuarios y roles, Dispositivos, Atención al huésped, Motor de precios y la ficha de una persona.
+- **También mentían al cargar:** Disponibilidad y Reportes ponían «enero 0001». Ahora dicen «Consultando fechas…».
+- **Propinas** separa «cargando» de «no se pudo cargar», y es la primera pantalla que usa `EmptyKind.LoadFailed`.
+- **Se quedan con su giro** los botones al guardar o subir, y el portal del huésped, que tiene diseño propio.
+- **Comprobado:** 2176 pruebas. En Chrome se capturó la carga de 30 pantallas en escritorio, y 18 a ancho de teléfono con copias estáticas, sin desbordes. En local casi todas cargan en menos de 150 ms, así que el gris apenas se ve; el dashboard tarda cerca de 1 s.
+- **Sin ver en vivo:** Módulos contratados, la ficha de una persona, la cuenta de una mesa, las pulseras, los cargos de una reserva y un teléfono real.
+- **Altura:** donde el contenido es largo (dashboard, Reportes, Notificaciones) la página sigue creciendo al llegar los datos.

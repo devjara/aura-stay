@@ -44,7 +44,7 @@
     </div>
 </div>
 
-<UnitKpiRow Kpis="_kpis" />
+<UnitKpiRow Kpis="_kpis" Loading="_loading" />
 
 <UnitFilterBar Filter="_filter" FilterChanged="OnFilterChangedAsync" Categories="_categories" />
 
@@ -55,13 +55,14 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando unidades…</span>
-            </div>
-        </div>
-    </div>
+    @if (_layout == UnitLayout.Table)
+    {
+        <Skeleton Shape="SkeletonShape.Table" Label="Cargando unidades…" Title="Unidades" Columns="@(["Unidad", "Categoría", "Capacidad y m²", "Tarifa base", "Media y extras", "Estado", "Acciones"])" />
+    }
+    else
+    {
+        <Skeleton Shape="SkeletonShape.Cards" Label="Cargando unidades…" />
+    }
 }
 else if (_layout == UnitLayout.Table)
 {

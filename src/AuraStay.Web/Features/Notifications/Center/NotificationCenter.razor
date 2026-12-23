@@ -16,7 +16,7 @@
         <button type="button" class="btn btn-sm btn-primary" @onclick="NewWebhook"><i aria-hidden="true" class="ri-add-line me-1"></i>Nuevo webhook</button>
     </div>
 </div>
-<KpiGrid Label="Resumen de notificaciones">
+<KpiGrid Label="Resumen de notificaciones" Loading="!_loaded">
     <KpiCard Label="Alertas sin leer" Icon="ri-notification-3-line"
              Tone="@(_kpis.Unread > 0 ? KpiTone.Warning : KpiTone.Neutral)"
              Attention="@(_kpis.Unread > 0 ? "Revisar" : null)"
@@ -41,9 +41,16 @@
 </KpiGrid>
 <div class="d-flex justify-content-between align-items-center gap-2 mb-3 flex-wrap"><AppTabs TValue="int" Id="notification-tabs" Label="Secciones de notificaciones" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" /><span class="fs-11 text-muted"><i aria-hidden="true" class="ri-database-2-line me-1"></i>Guardado en la base de datos</span></div>
 <div id="notification-panel" role="tabpanel" aria-labelledby="@($"notification-tab-{_tab}")">
+@if (!_loaded)
+{
+    <Skeleton Shape="SkeletonShape.List" Label="Cargando las notificaciones…" />
+}
+else
+{
     <div hidden="@(_tab != 0)"><AlertInbox Alerts="_alerts" OnRead="ToggleReadAsync" OnNavigate="ShowDestination" /></div>
     <div hidden="@(_tab != 1)"><EventRuleMatrix Rules="_rules" OnChange="ChangeChannelAsync" OnPayload="ShowRulePayload" OnTest="TestRuleAsync" /></div>
     <div hidden="@(_tab != 2)"><WebhookConnections Endpoints="_endpoints" Deliveries="_deliveries" OnToggle="ToggleEndpointAsync" OnTest="TestEndpointAsync" OnEdit="EditWebhook" OnDelete="ConfirmDelete" OnPayload="ShowDeliveryPayload" OnRetry="RetryAsync" /></div>
+}
 </div>
 @if (_draft is not null)
 {
@@ -76,7 +83,8 @@
     private IReadOnlyList<KpiSegment>? DeliverySegments => _kpis.SuccessfulDeliveries + _kpis.FailedDeliveries == 0 ? null : [
         new("Entregadas", _kpis.SuccessfulDeliveries.ToString("N0"), _kpis.SuccessfulDeliveries, KpiTone.Success),
         new("Fallidas", _kpis.FailedDeliveries.ToString("N0"), _kpis.FailedDeliveries, KpiTone.Danger)];
-    protected override async Task OnInitializedAsync() => await RefreshAsync();
+    protected override async Task OnInitializedAsync() { await RefreshAsync(); _loaded = true; }
+    private bool _loaded;
     private async Task RefreshAsync()
     {
         _alerts = await Store.GetAlertsAsync(); _rules = await Store.GetRulesAsync(); _endpoints = await Store.GetEndpointsAsync(); _deliveries = await Store.GetDeliveriesAsync(); _kpis = await Store.GetKpisAsync();

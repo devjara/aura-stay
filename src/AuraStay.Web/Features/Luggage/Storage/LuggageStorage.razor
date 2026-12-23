@@ -67,9 +67,9 @@
              OnTestCut="TestCut"
              OnRead="OnConsoleRead" />
 
-<LuggageKpiRow Kpis="_kpis" />
+<LuggageKpiRow Kpis="_kpis" Loading="_loading" />
 
-<RackStrip Occupancy="_occupancy"
+<RackStrip Loading="_loading" Occupancy="_occupancy"
            SelectedRackId="_filter.RackId"
            OnRackSelected="OnRackSelected" />
 
@@ -79,13 +79,7 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando el guardaequipaje…</span>
-            </div>
-        </div>
-    </div>
+    <Skeleton Shape="SkeletonShape.Table" Label="Cargando el guardaequipaje…" Title="Folios de guardaequipaje" Columns="@(["Folio / Recepción", "Huésped / Estancia", "Piezas y tags", "Ubicación", "Estado", "Acciones"])" />
 }
 else
 {

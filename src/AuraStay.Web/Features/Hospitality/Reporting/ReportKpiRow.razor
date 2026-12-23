@@ -1,6 +1,6 @@
 @using AuraStay.Web.Common.Ui.Kpis
 
-<KpiGrid Label="Resumen de KPI y Reportes">
+<KpiGrid Label="Resumen de KPI y Reportes" Loading="Loading">
     <KpiCard Label="Ingresos del periodo" Icon="ti ti-coin" Tone="KpiTone.Success"
              Value="@Money.Format(Kpis.Revenue)" Period="@PeriodLabel" Trend="@Trend"
              Details="@RevenueDetails"
@@ -27,6 +27,9 @@
 </KpiGrid>
 
 @code {
+    /// <summary>Mientras llega la primera carga, las cifras se dibujan en gris.</summary>
+    [Parameter] public bool Loading { get; set; }
+
     [Parameter, EditorRequired]
     public ReportKpis Kpis { get; set; } = ReportKpis.Empty;
 
@@ -36,7 +39,7 @@
     /// <summary>El corte de la industria a partir del cual la ocupación se considera buena.</summary>
     private const double OccupancyGoal = 75;
 
-    private string PeriodLabel => Range.Nights == 1 ? "1 día" : $"{Range.Nights:N0} días";
+    private string PeriodLabel => Loading ? "" : Range.Nights == 1 ? "1 día" : $"{Range.Nights:N0} días";
 
     private KpiTrend? Trend => Kpis.DeltaPct is { } pct && Kpis.Revenue != 0m
         ? new KpiTrend(pct == 0 ? "igual" : $"{Math.Abs(pct):0.#} %", pct < 0)

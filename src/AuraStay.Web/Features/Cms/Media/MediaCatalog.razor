@@ -34,7 +34,7 @@
         <div class="cms-media-panel-body">
         @if (_items is null)
         {
-            <div class="cms-empty" role="status"><span class="spinner-border text-primary"></span><p>Cargando imágenes…</p></div>
+            <Skeleton Shape="SkeletonShape.Cards" Label="Cargando imágenes…" Rows="8" />
         }
         else if (_items.Count == 0)
         {

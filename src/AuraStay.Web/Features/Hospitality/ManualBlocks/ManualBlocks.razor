@@ -29,7 +29,7 @@
     </div>
 </div>
 
-<ManualBlockKpiRow Kpis="_kpis" MonthLabel="@Store.MonthLabel" />
+<ManualBlockKpiRow Kpis="_kpis" MonthLabel="@Store.MonthLabel" Loading="_loading" />
 
 <ManualBlockFilterBar Filter="_filter"
                       FilterChanged="OnFilterChangedAsync"
@@ -37,13 +37,7 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando bloqueos…</span>
-            </div>
-        </div>
-    </div>
+    <Skeleton Shape="SkeletonShape.Table" Label="Cargando bloqueos…" Title="Bloqueos" Columns="@(["Unidad", "Motivo", "Periodo", "Notas", "OTAs", "Creado por", "Acciones"])" />
 }
 else
 {

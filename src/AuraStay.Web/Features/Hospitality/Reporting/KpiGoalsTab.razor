@@ -8,7 +8,11 @@
         <button type="button" class="btn btn-primary" @onclick="() => _team!.Assign()"><i aria-hidden="true" class="ri-add-line me-1"></i>Asignar meta</button>
     }
 </div>
-@if (Personnel)
+@if (Personnel && !State.Loaded)
+{
+    <Skeleton Shape="SkeletonShape.List" Label="Cargando metas…" Kpis="4" />
+}
+else if (Personnel)
 {
     <TeamGoalsBoard @ref="_team" State="State" />
 }
