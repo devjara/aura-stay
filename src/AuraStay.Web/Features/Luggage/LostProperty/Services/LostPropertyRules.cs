@@ -69,14 +69,20 @@ public static class LostPropertyRules
         if (!Categories.ContainsKey(clean.Category) || !RetentionOptions.Contains(clean.RetentionDays) || !places.Contains(clean.Location))
             throw new InvalidOperationException("Selecciona una categoría, lugar y plazo de resguardo válidos.");
 
-        if (clean.FoundAt > now.AddMinutes(1))
-            throw new InvalidOperationException("La fecha del hallazgo no puede estar en el futuro.");
+        if (ValidateFoundAt(clean.FoundAt, now) is { } dateError)
+            throw new InvalidOperationException(dateError);
 
         if (clean.HighValue)
             clean.Storage = SafeStorage;
 
         return clean;
     }
+
+    /// <summary>Valida el instante del hallazgo y conserva un minuto de tolerancia entre relojes.</summary>
+    public static string? ValidateFoundAt(DateTime foundAt, DateTime now) =>
+        foundAt == default ? "Selecciona la fecha y hora del hallazgo."
+        : foundAt > now.AddMinutes(1) ? "La fecha y hora del hallazgo no pueden estar en el futuro."
+        : null;
 
     /// <summary>Valida un aviso y devuelve el mensaje saneado.</summary>
     public static string NormalizeNotice(LostPropertyCard item, string channel, string message)

@@ -9,6 +9,20 @@ namespace AuraStay.Web.Features.Restaurant.TableBookings.Services;
 /// </summary>
 public static class TableBookingRules
 {
+    /// <summary>Las altas parten de hoy; una reserva histórica puede corregirse desde su fecha original.</summary>
+    public static DateOnly FirstReservableDate(DateOnly today, DateOnly? originalDate = null) =>
+        originalDate is { } original && original < today ? original : today;
+
+    /// <summary>Comprueba el mismo límite que utiliza el calendario del formulario.</summary>
+    public static string? ValidateDate(DateOnly date, DateOnly today, DateOnly? originalDate = null) =>
+        date < FirstReservableDate(today, originalDate)
+            ? $"La fecha debe ser el {FirstReservableDate(today, originalDate):dd/MM/yyyy} o posterior."
+            : null;
+
+    /// <summary>Las bajas no ocupan cupo; una mesa activa necesita sitio para todos sus comensales.</summary>
+    public static bool Fits(SlotCapacity slot, int partySize, TableStatus status) =>
+        partySize >= 1 && (!Occupies(status) || partySize <= slot.Remaining);
+
     /// <summary>
     /// Ocupa cupo: una cancelación o un no-show liberan la mesa. Si contaran,
     /// el aforo diría «lleno» con medio comedor vacío.

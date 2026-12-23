@@ -1,8 +1,50 @@
-<AccessDialog Title="@(Editing ? "Editar rol" : Duplicating ? "Duplicar rol" : "Nuevo rol")" OnClose="OnClose"><ChildContent><EditForm Model="Draft" OnSubmit="SaveAsync">
-    @if (_error is not null) { <div class="alert alert-danger py-2 fs-12" role="alert">@_error</div> }
-    <div class="row g-3"><div class="col-12"><label for="role-name" class="form-label">Nombre del rol *</label><input id="role-name" class="form-control" required maxlength="70" @bind="Draft.Name" /></div><div class="col-12"><label for="role-description" class="form-label">Descripción corta *</label><textarea id="role-description" class="form-control" rows="2" required maxlength="180" @bind="Draft.Description"></textarea></div><div class="col-12"><label for="role-color" class="form-label">Color distintivo</label><div class="d-flex gap-2 align-items-center"><span class="avatar avatar-sm avatar-rounded bg-@Draft.Color-transparent"><i aria-hidden="true" class="ri-shield-user-line"></i></span><select id="role-color" class="form-select" @bind="Draft.Color">@foreach (var color in AccessCatalog.Colors) { <option value="@color.Key">@color.Name</option> }</select></div></div>@if (!Editing) { <div class="col-12"><label for="role-base" class="form-label">Base de permisos</label><select id="role-base" class="form-select" @bind="_baseRole"><option value="">Empezar en blanco</option>@foreach (var role in Roles) { <option value="@role.Id">Copiar permisos desde @role.Name</option> }</select><span class="fs-11 text-muted">Se copiarán los permisos guardados del rol de origen.</span></div> }</div>
-    <div class="d-flex justify-content-end gap-2 border-top mt-4 pt-3"><button type="button" class="btn btn-sm btn-light" @onclick="OnClose">Cancelar</button><button type="submit" class="btn btn-sm btn-primary">Guardar rol</button></div>
-</EditForm></ChildContent></AccessDialog>
+<AccessDialog Title="@(Editing ? "Editar rol" : Duplicating ? "Duplicar rol" : "Nuevo rol")" CssClass="access-editor role-editor" OnClose="OnClose">
+    <Header>
+        <div class="access-editor-heading"><span class="access-editor-icon"><i class="ri-shield-user-line" aria-hidden="true"></i></span><div><h2 class="modal-title">@(Editing ? "Editar rol" : Duplicating ? "Duplicar rol" : "Nuevo rol")</h2><p>Define el perfil que agrupará los accesos de tu equipo.</p></div></div>
+    </Header>
+    <ChildContent>
+        <EditForm id="role-editor-form" Model="Draft" OnSubmit="SaveAsync">
+            @if (_error is not null) { <div class="alert alert-danger" role="alert">@_error</div> }
+            <div class="access-editor-layout">
+                <div class="access-editor-main">
+                    <section class="access-editor-section" aria-labelledby="role-identity-heading">
+                        <div class="access-editor-section-heading"><i class="ri-shield-user-line" aria-hidden="true"></i><h3 id="role-identity-heading">Datos del rol</h3></div>
+                        <div class="access-editor-fields">
+                            <div><label for="role-name" class="form-label">Nombre del rol <span>Obligatorio</span></label><input id="role-name" class="form-control" required maxlength="70" placeholder="Ej. Coordinación de recepción" @bind="Draft.Name" /></div>
+                            <div><label for="role-description" class="form-label">Descripción corta <span>Obligatoria</span></label><textarea id="role-description" class="form-control" rows="3" required maxlength="180" placeholder="Describe las responsabilidades de este perfil" @bind="Draft.Description"></textarea><p class="access-editor-help mt-2 mb-0">Ayuda a elegir el perfil correcto al invitar a una persona.</p></div>
+                        </div>
+                    </section>
+                    @if (!Editing)
+                    {
+                        <section class="access-editor-section" aria-labelledby="role-base-heading">
+                            <div class="access-editor-section-heading"><i class="ri-file-copy-line" aria-hidden="true"></i><h3 id="role-base-heading">Punto de partida</h3></div>
+                            <label for="role-base" class="form-label">Base de permisos</label><select id="role-base" class="form-select" @bind="_baseRole"><option value="">Empezar en blanco</option>@foreach (var role in Roles) { <option value="@role.Id">Copiar permisos desde @role.Name</option> }</select>
+                            <p class="access-editor-help mt-2 mb-0">Se copiarán los permisos guardados del rol de origen. Después puedes ajustarlos en la matriz de permisos.</p>
+                            @if (Roles.FirstOrDefault(x => x.Id == _baseRole) is { } sourceRole)
+                            {
+                                <div class="access-editor-summary mt-3"><strong>Base seleccionada: @sourceRole.Name</strong><p class="access-editor-help mt-2 mb-2">Módulos con acceso de lectura</p><div class="access-editor-chips">@foreach (var module in sourceRole.VisibleModules) { <span class="badge bg-@sourceRole.Color-transparent">@module</span> }@if (sourceRole.VisibleModules.Count == 0) { <span class="access-editor-help">Este rol no tiene módulos habilitados.</span> }</div></div>
+                            }
+                            else
+                            {
+                                <div class="access-editor-note mt-3"><i class="ri-information-line" aria-hidden="true"></i><p>El rol empezará sin permisos. Habilita los módulos que necesite desde la matriz de permisos.</p></div>
+                            }
+                        </section>
+                    }
+                </div>
+                <aside class="access-editor-settings">
+                    <section class="access-editor-section" aria-labelledby="role-appearance-heading">
+                        <div class="access-editor-section-heading"><i class="ri-palette-line" aria-hidden="true"></i><h3 id="role-appearance-heading">Identificación visual</h3></div>
+                        <label for="role-color" class="form-label">Color distintivo</label><select id="role-color" class="form-select" @bind="Draft.Color">@foreach (var color in AccessCatalog.Colors) { <option value="@color.Key">@color.Name</option> }</select>
+                        <div class="access-editor-role-preview mt-3" role="status"><span class="access-editor-preview-icon bg-@Draft.Color-transparent"><i class="ri-shield-user-line" aria-hidden="true"></i></span><div><span class="access-editor-help">Vista previa</span><strong>@(string.IsNullOrWhiteSpace(Draft.Name) ? "Nombre del rol" : Draft.Name)</strong></div></div>
+                        <p class="access-editor-help mt-3 mb-0">El color facilita reconocer el perfil en la lista de usuarios.</p>
+                    </section>
+                </aside>
+            </div>
+        </EditForm>
+    </ChildContent>
+    <Footer><span class="access-editor-footer-note">Revisa el perfil y su base de permisos.</span><div class="access-editor-actions"><button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button><button type="submit" form="role-editor-form" class="btn btn-primary">Guardar rol</button></div></Footer>
+</AccessDialog>
+
 @code {
     [Parameter, EditorRequired] public RoleProfileCard Draft { get; set; } = new();
     [Parameter] public IReadOnlyList<RoleProfileCard> Roles { get; set; } = [];

@@ -7,147 +7,188 @@
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
 
-    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
-         aria-modal="true" role="dialog" aria-label="@Title">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal fade inquiry-editor @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-labelledby="iq-dialog-title" aria-describedby="iq-dialog-description">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
-
                 <div class="modal-header">
-                    <h6 class="modal-title">
-                        <i class="@(IsEditing ? "ti ti-pencil" : "ti ti-mail-plus") me-1 text-muted"></i>@Title
-                    </h6>
+                    <div class="inquiry-editor-heading">
+                        <span class="inquiry-editor-icon" aria-hidden="true">
+                            <i class="@(IsEditing ? "ti ti-pencil" : "ti ti-mail-plus")"></i>
+                        </span>
+                        <div>
+                            <h6 id="iq-dialog-title" class="modal-title">@Title</h6>
+                            <p id="iq-dialog-description">Reúne los detalles del evento y coordina el seguimiento con el cliente.</p>
+                        </div>
+                    </div>
                     <button type="button" class="btn-close" aria-label="Cerrar" @onclick="OnClose"></button>
                 </div>
 
                 <div class="modal-body">
-
                     @if (_error is { } error)
                     {
-                        <div class="alert alert-danger py-2 fs-12 mb-3" role="alert">
-                            <i class="ti ti-alert-circle me-1"></i>@error
+                        <div class="alert alert-danger py-2 mb-3" role="alert">
+                            <i class="ti ti-alert-circle me-1" aria-hidden="true"></i>@error
                         </div>
                     }
-
                     @if (_clash is { } clash && _blocksDate)
                     {
-                        <div class="alert alert-warning py-2 fs-12 mb-3" role="status">
-                            <i class="ti ti-alert-triangle me-1"></i>@clash.Message
+                        <div class="alert alert-warning py-2 mb-3" role="status">
+                            <i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>@clash.Message
                         </div>
                     }
 
-                    <div class="row g-3">
-
-                        <div class="col-md-7">
-                            <label class="form-label fs-12" for="iq-title">Título del evento</label>
-                            <input id="iq-title" type="text" class="form-control"
-                                   placeholder="Boda Familia Rivera" maxlength="180"
-                                   value="@_title" @oninput="OnTitleInput" />
-                        </div>
-
-                        <div class="col-md-5">
-                            <label class="form-label fs-12" for="iq-type">Tipo de evento</label>
-                            <select id="iq-type" class="form-select"
-                                    value="@_type" @onchange="OnTypeChanged">
-                                @foreach (var type in EventTypeText.All)
-                                {
-                                    <option value="@type" @key="type">@EventTypeText.Label(type)</option>
-                                }
-                            </select>
-                        </div>
-
-                        <div class="col-md-7">
-                            <label class="form-label fs-12" for="iq-date">Fecha deseada</label>
-                            <Flatpickr id="iq-date" class="form-control"
-                                       placeholder="Elige el día"
-                                       Options="_dateOptions" OnChange="OnDateChanged" />
-                        </div>
-
-                        <div class="col-md-5">
-                            <label class="form-label fs-12" for="iq-guests">Invitados estimados</label>
-                            <input id="iq-guests" type="number" class="form-control"
-                                   min="1" max="5000"
-                                   value="@_guests" @onchange="OnGuestsChanged" />
-                            @if (_guests > InquiryRow.GroupThreshold)
-                            {
-                                <span class="text-muted fs-11">
-                                    Por encima de @InquiryRow.GroupThreshold: cuenta como grupo.
-                                </span>
-                            }
-                        </div>
-
-                        <div class="col-12 border-top pt-3">
-                            <div class="row g-3">
-                                <div class="col-md-4">
-                                    <label class="form-label fs-12" for="iq-client">Nombre del cliente</label>
-                                    <input id="iq-client" type="text" class="form-control"
-                                           placeholder="Sofía Rivera" maxlength="150"
-                                           value="@_clientName" @oninput="OnClientNameInput" />
+                    <div class="inquiry-editor-layout">
+                        <div class="inquiry-editor-main">
+                            <section class="inquiry-editor-section" aria-labelledby="iq-event-heading">
+                                <div class="inquiry-editor-section-heading">
+                                    <i class="ti ti-calendar-event" aria-hidden="true"></i>
+                                    <h3 id="iq-event-heading">El evento</h3>
                                 </div>
-
-                                <div class="col-md-4">
-                                    <label class="form-label fs-12" for="iq-email">Correo electrónico</label>
-                                    <input id="iq-email" type="email" class="form-control"
-                                           placeholder="sofia@ejemplo.com" maxlength="150"
-                                           value="@_email" @oninput="OnEmailInput" />
+                                <div class="inquiry-editor-fields">
+                                    <div>
+                                        <label class="form-label" for="iq-title">Título del evento <span class="inquiry-editor-required">Obligatorio</span></label>
+                                        <input id="iq-title" type="text" class="form-control"
+                                               placeholder="Ej. Boda Familia Rivera" maxlength="180" aria-required="true"
+                                               value="@_title" @oninput="OnTitleInput" />
+                                    </div>
+                                    <div class="inquiry-editor-pair">
+                                        <div>
+                                            <label class="form-label" for="iq-type">Tipo de evento</label>
+                                            <select id="iq-type" class="form-select" value="@_type" @onchange="OnTypeChanged">
+                                                @foreach (var type in EventTypeText.All)
+                                                {
+                                                    <option value="@type" @key="type">@EventTypeText.Label(type)</option>
+                                                }
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="form-label" for="iq-date">Fecha deseada</label>
+                                            <Flatpickr id="iq-date" class="form-control" placeholder="Elige el día"
+                                                       Options="_dateOptions" OnChange="OnDateChanged" />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="iq-guests">Invitados estimados</label>
+                                        <input id="iq-guests" type="number" class="form-control" min="1" max="5000"
+                                               aria-describedby="iq-guests-help" value="@_guests" @onchange="OnGuestsChanged" />
+                                        <p id="iq-guests-help" class="inquiry-editor-help" role="status">
+                                            @if (_guests > InquiryRow.GroupThreshold)
+                                            {
+                                                <span class="inquiry-editor-group"><i class="ti ti-users" aria-hidden="true"></i>Solicitud de grupo</span>
+                                                <span>Más de @InquiryRow.GroupThreshold invitados.</span>
+                                            }
+                                            else
+                                            {
+                                                <span>Una estimación para planear el evento. Más de @InquiryRow.GroupThreshold invitados cuenta como grupo.</span>
+                                            }
+                                        </p>
+                                    </div>
                                 </div>
+                            </section>
 
-                                <div class="col-md-4">
-                                    <label class="form-label fs-12" for="iq-phone">Teléfono / WhatsApp</label>
-                                    <input id="iq-phone" type="tel" class="form-control"
-                                           placeholder="+52 998 000 0000" maxlength="40"
-                                           value="@_phone" @oninput="OnPhoneInput" />
+                            <section class="inquiry-editor-section" aria-labelledby="iq-client-heading">
+                                <div class="inquiry-editor-section-heading">
+                                    <i class="ti ti-user" aria-hidden="true"></i>
+                                    <h3 id="iq-client-heading">Contacto y requerimientos</h3>
                                 </div>
-                            </div>
+                                <div class="inquiry-editor-fields">
+                                    <div>
+                                        <label class="form-label" for="iq-client">Nombre del cliente <span class="inquiry-editor-required">Obligatorio</span></label>
+                                        <input id="iq-client" type="text" class="form-control" autocomplete="name"
+                                               placeholder="Ej. Sofía Rivera" maxlength="150" aria-required="true"
+                                               value="@_clientName" @oninput="OnClientNameInput" />
+                                    </div>
+                                    <div class="inquiry-editor-pair">
+                                        <div>
+                                            <label class="form-label" for="iq-email">Correo electrónico <span class="inquiry-editor-required">Obligatorio</span></label>
+                                            <input id="iq-email" type="email" class="form-control" autocomplete="email"
+                                                   placeholder="cliente@ejemplo.com" maxlength="150" aria-required="true"
+                                                   value="@_email" @oninput="OnEmailInput" />
+                                        </div>
+                                        <div>
+                                            <label class="form-label" for="iq-phone">Teléfono / WhatsApp <span class="inquiry-editor-optional">Opcional</span></label>
+                                            <input id="iq-phone" type="tel" class="form-control" autocomplete="tel"
+                                                   placeholder="+52 998 000 0000" maxlength="40"
+                                                   value="@_phone" @oninput="OnPhoneInput" />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="iq-notes">Notas y requerimientos <span class="inquiry-editor-optional">Opcional</span></label>
+                                        <textarea id="iq-notes" class="form-control" rows="3" maxlength="1500"
+                                                  placeholder="Montaje, menú, horarios y detalles que solicita el cliente."
+                                                  @oninput="OnNotesInput">@_notes</textarea>
+                                    </div>
+                                </div>
+                            </section>
                         </div>
 
-                        <div class="col-md-6">
-                            <label class="form-label fs-12" for="iq-coordinator">Coordinador asignado</label>
-                            <select id="iq-coordinator" class="form-select"
-                                    value="@(_coordinatorId?.ToString() ?? "")"
-                                    @onchange="OnCoordinatorChanged">
-                                <option value="">Sin asignar</option>
-                                @foreach (var person in Coordinators)
-                                {
-                                    <option value="@person.Id" @key="person.Id">@person.Name</option>
-                                }
-                            </select>
-                        </div>
+                        <div class="inquiry-editor-settings">
+                            <section class="inquiry-editor-section" aria-labelledby="iq-tracking-heading">
+                                <div class="inquiry-editor-section-heading">
+                                    <i class="ti ti-clipboard-list" aria-hidden="true"></i>
+                                    <h3 id="iq-tracking-heading">Seguimiento</h3>
+                                </div>
+                                <div class="inquiry-editor-fields">
+                                    <div>
+                                        <label class="form-label" for="iq-coordinator">Coordinador asignado</label>
+                                        <select id="iq-coordinator" class="form-select" aria-describedby="iq-coordinator-help"
+                                                value="@(_coordinatorId?.ToString() ?? "")" @onchange="OnCoordinatorChanged">
+                                            <option value="">Sin asignar</option>
+                                            @foreach (var person in Coordinators)
+                                            {
+                                                <option value="@person.Id" @key="person.Id">@person.Name</option>
+                                            }
+                                        </select>
+                                        <p id="iq-coordinator-help" class="inquiry-editor-help">La persona que dará seguimiento al cliente.</p>
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="iq-status">Estado de la solicitud</label>
+                                        <select id="iq-status" class="form-select" value="@_status" @onchange="OnStatusChanged">
+                                            @foreach (var status in StatusText.All)
+                                            {
+                                                <option value="@status" @key="status">@StatusText.Label(status)</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            </section>
 
-                        <div class="col-md-6">
-                            <label class="form-label fs-12" for="iq-status">Estado</label>
-                            <select id="iq-status" class="form-select"
-                                    value="@_status" @onchange="OnStatusChanged">
-                                @foreach (var status in StatusText.All)
-                                {
-                                    <option value="@status" @key="status">@StatusText.Label(status)</option>
-                                }
-                            </select>
-                        </div>
-
-                        <div class="col-12">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" role="switch" id="iq-blocks"
-                                       checked="@_blocksDate" @onchange="OnBlocksChanged" />
-                                <label class="form-check-label fs-12" for="iq-blocks">
-                                    Bloquea fecha de boda (máximo 1 boda confirmada por día)
-                                </label>
-                            </div>
-                        </div>
-
-                        <div class="col-12">
-                            <label class="form-label fs-12" for="iq-notes">Notas y requerimientos</label>
-                            <textarea id="iq-notes" class="form-control" rows="3" maxlength="1500"
-                                      placeholder="Lo que el cliente pide: montaje, menú, horarios, visión del día."
-                                      @oninput="OnNotesInput">@_notes</textarea>
+                            <section class="inquiry-editor-section" aria-labelledby="iq-block-heading">
+                                <div class="inquiry-editor-section-heading">
+                                    <i class="ti ti-lock" aria-hidden="true"></i>
+                                    <h3 id="iq-block-heading">Reserva de fecha</h3>
+                                </div>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="iq-blocks"
+                                           checked="@_blocksDate" @onchange="OnBlocksChanged" aria-describedby="iq-blocks-help iq-blocks-status" />
+                                    <label class="form-check-label" for="iq-blocks">Bloquea fecha de boda</label>
+                                </div>
+                                <p id="iq-blocks-help" class="inquiry-editor-help">Al confirmar, reserva la fecha para una sola boda. El bloqueo no incluye habitaciones.</p>
+                                <p id="iq-blocks-status" class="inquiry-editor-date-status" role="status">
+                                    @if (!_blocksDate)
+                                    {
+                                        <span>Esta solicitud no reserva la fecha de boda.</span>
+                                    }
+                                    else if (_status == InquiryStatus.Confirmed)
+                                    {
+                                        <span>La fecha se reservará al guardar, si está disponible.</span>
+                                    }
+                                    else
+                                    {
+                                        <span>La fecha solo se reserva cuando el estado es Confirmada.</span>
+                                    }
+                                </p>
+                            </section>
                         </div>
                     </div>
                 </div>
 
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">Cancelar</button>
-                    <button type="button" class="btn btn-primary btn-sm"
-                            disabled="@(_saving || _title.Trim().Length == 0)"
-                            @onclick="SubmitAsync">
+                    <span class="inquiry-editor-footer-note">Estado al guardar: <strong>@StatusText.Label(_status)</strong></span>
+                    <button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button>
+                    <button type="button" class="btn btn-primary"
+                            disabled="@(_saving || _title.Trim().Length == 0)" @onclick="SubmitAsync">
                         @if (_saving)
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status">

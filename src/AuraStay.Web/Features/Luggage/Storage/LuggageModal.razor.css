@@ -1,0 +1,55 @@
+.luggage-editor { font-size: 14px; }
+.luggage-editor .modal-dialog { width: calc(100% - 3rem); max-width: 1100px; height: calc(100% - 3rem); margin: 1.5rem auto; }
+.luggage-editor .modal-content { max-height: 100%; overflow: hidden; border: 1px solid var(--default-border); border-radius: 1rem; background: var(--custom-white); }
+.luggage-editor .modal-header, .luggage-editor .modal-footer { flex-shrink: 0; padding: 1.25rem 1.5rem; border-color: var(--default-border); }
+.luggage-editor-heading { display: flex; align-items: center; gap: .875rem; min-width: 0; }
+.luggage-editor-icon { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border-radius: .75rem; background: rgba(var(--primary-rgb), .1); color: var(--primary-color); font-size: 24px; }
+.luggage-editor .modal-title { font-size: 18px; font-weight: 600; }
+.luggage-editor-heading p { margin: .25rem 0 0; color: var(--text-muted); line-height: 1.5; }
+.luggage-editor .btn-close { flex-shrink: 0; margin-left: .75rem; }
+.luggage-editor .modal-body { padding: 1.25rem 1.5rem; overscroll-behavior: contain; }
+.luggage-editor-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 1.25rem; }
+.luggage-editor-main, .luggage-editor-settings { display: grid; min-width: 0; gap: 1.125rem; }
+.luggage-editor-section { min-width: 0; padding: 1.125rem; border: 1px solid var(--default-border); border-radius: .75rem; }
+.luggage-editor-settings .luggage-editor-section { background: color-mix(in srgb, var(--default-text-color) 2%, var(--custom-white)); }
+.luggage-editor-section-heading { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; }
+.luggage-editor-section-heading > i { font-size: 19px; color: var(--text-muted); }
+.luggage-editor-section-heading h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.luggage-editor .form-label, .luggage-editor .form-check-label, .luggage-editor .fs-12, .luggage-editor .fs-11 { font-size: 14px !important; }
+.luggage-editor .form-label { margin-bottom: .5rem; }
+.luggage-editor ::deep .form-control, .luggage-editor .form-control, .luggage-editor .form-select { font-size: 14px; min-width: 0; }
+.luggage-editor .luggage-editor-location > div { width: 100%; }
+.luggage-editor .scan-zone { padding: 0; border: 0; background: transparent; }
+.luggage-editor-help { font-size: 14px; line-height: 1.5; }
+.luggage-editor-note { display: flex; align-items: flex-start; gap: .75rem; padding: .25rem; color: var(--text-muted); line-height: 1.6; }
+.luggage-editor-note > i { margin-top: .2rem; font-size: 20px; color: var(--primary-color); }
+.luggage-editor-note strong { color: var(--default-text-color); font-weight: 600; }
+.luggage-editor-note p { margin: .375rem 0 0; }
+.luggage-editor-count-heading { justify-content: space-between; flex-wrap: wrap; }
+.luggage-editor-count { padding: .25rem .625rem; border-radius: .5rem; background: rgba(var(--primary-rgb), .1); color: var(--primary-color); font-size: 14px; font-weight: 600; }
+.luggage-editor-empty { padding: 1.5rem 1rem; text-align: center; border: 1px dashed var(--default-border); border-radius: .625rem; line-height: 1.6; }
+.luggage-editor-piece-title { font-size: 14px; }
+.luggage-editor-piece { flex-wrap: wrap; border-radius: .625rem; }
+.luggage-editor-piece > .min-w-0 { min-width: 100px; }
+.luggage-editor-piece .tag-chip { overflow-wrap: anywhere; white-space: normal; max-width: 100%; }
+.luggage-editor-piece .badge { font-size: 12px; }
+.luggage-editor .modal-footer { justify-content: space-between; gap: 1rem; }
+.luggage-editor-pool { color: var(--text-muted); font-size: 14px; }
+.luggage-editor-actions { display: flex; gap: .625rem; margin: 0; }
+.luggage-editor .alert { font-size: 14px; line-height: 1.5; }
+@media (max-width: 991.98px) {
+    .luggage-editor-layout { grid-template-columns: minmax(0, 1fr); }
+    .luggage-editor-settings { grid-row: 2; }
+    .luggage-editor-note { display: none; }
+}
+@media (max-width: 575.98px) {
+    .luggage-editor .modal-dialog { width: calc(100% - 1rem); height: calc(100% - 1rem); margin: .5rem auto; }
+    .luggage-editor .modal-header, .luggage-editor .modal-footer, .luggage-editor .modal-body { padding: 1rem; }
+    .luggage-editor-section { padding: .875rem; }
+    .luggage-editor-heading { align-items: flex-start; gap: .625rem; }
+    .luggage-editor-pool { display: none; }
+    .luggage-editor-actions { width: 100%; }
+    .luggage-editor-actions > .btn-primary { flex: 1; }
+    .luggage-editor-piece > .min-w-0 { flex-basis: calc(100% - 120px); }
+    .luggage-editor-piece > .btn { margin-left: auto; }
+}

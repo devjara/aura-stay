@@ -6,152 +6,179 @@
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
 
-    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
-         aria-modal="true" role="dialog" aria-label="@Title">
-        <div class="modal-dialog modal-dialog-centered">
+    <div class="modal fade activity-editor @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-labelledby="ac-dialog-title" aria-describedby="ac-dialog-description">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
-
                 <div class="modal-header">
-                    <h6 class="modal-title">
-                        <i class="@(IsEditing ? "ti ti-pencil" : "ti ti-calendar-plus") me-1 text-muted"></i>@Title
-                    </h6>
+                    <div class="activity-editor-heading">
+                        <span class="activity-editor-icon" aria-hidden="true">
+                            <i class="@(IsEditing ? "ti ti-pencil" : "ti ti-calendar-plus")"></i>
+                        </span>
+                        <div>
+                            <h6 id="ac-dialog-title" class="modal-title">@Title</h6>
+                            <p id="ac-dialog-description">Organiza una experiencia para los huéspedes del resort.</p>
+                        </div>
+                    </div>
                     <button type="button" class="btn-close" aria-label="Cerrar" @onclick="OnClose"></button>
                 </div>
 
                 <div class="modal-body">
-
                     @if (_error is { } error)
                     {
-                        <div class="alert alert-danger py-2 fs-12 mb-3" role="alert">
-                            <i class="ti ti-alert-circle me-1"></i>@error
+                        <div class="alert alert-danger py-2 mb-3" role="alert">
+                            <i class="ti ti-alert-circle me-1" aria-hidden="true"></i>@error
                         </div>
                     }
 
-                    <div class="row g-3">
+                    <div class="activity-editor-layout">
+                        <div class="activity-editor-main">
+                            <section class="activity-editor-section" aria-labelledby="ac-details-heading">
+                                <div class="activity-editor-section-heading">
+                                    <i class="ti ti-file-text" aria-hidden="true"></i>
+                                    <h3 id="ac-details-heading">La actividad</h3>
+                                </div>
+                                <div class="activity-editor-fields">
+                                    <div>
+                                        <label class="form-label" for="ac-title">Nombre de la actividad <span class="activity-editor-required">Obligatorio</span></label>
+                                        <input id="ac-title" type="text" class="form-control"
+                                               placeholder="Ej. Yoga frente al mar" maxlength="150" aria-required="true"
+                                               value="@_title" @oninput="OnTitleInput" />
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="ac-location">Ubicación <span class="activity-editor-optional">Opcional</span></label>
+                                        <input id="ac-location" type="text" class="form-control"
+                                               list="ac-locations" placeholder="Ej. Terraza Océano" maxlength="120"
+                                               value="@_location" @oninput="OnLocationInput" />
+                                        <datalist id="ac-locations">
+                                            @foreach (var place in Locations)
+                                            {
+                                                <option value="@place" @key="place"></option>
+                                            }
+                                        </datalist>
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="ac-description">Descripción <span class="activity-editor-optional">Opcional</span></label>
+                                        <textarea id="ac-description" class="form-control" rows="3" maxlength="1000"
+                                                  placeholder="Cuenta en qué consiste y qué necesita llevar el huésped."
+                                                  aria-describedby="ac-description-help"
+                                                  @oninput="OnDescriptionInput">@_description</textarea>
+                                        <p id="ac-description-help" class="activity-editor-help">Este texto se muestra a los huéspedes en la web.</p>
+                                    </div>
+                                </div>
+                            </section>
 
-                        <div class="col-12">
-                            <label class="form-label fs-12" for="ac-title">Título</label>
-                            <input id="ac-title" type="text" class="form-control"
-                                   placeholder="Yoga frente al mar" maxlength="150"
-                                   value="@_title" @oninput="OnTitleInput" />
-                        </div>
-
-                        <div class="col-md-4">
-                            <label class="form-label fs-12" for="ac-date">Fecha</label>
-                            <Flatpickr id="ac-date" class="form-control"
-                                       placeholder="Elige el día"
-                                       Options="_dateOptions" OnChange="OnDateChanged" />
-                        </div>
-
-                        <div class="col-md-4">
-                            <label class="form-label fs-12" for="ac-start">Hora inicio</label>
-                            <input id="ac-start" type="time" class="form-control"
-                                   value="@_start.ToString("HH\\:mm")"
-                                   @onchange="OnStartChanged" />
-                        </div>
-
-                        <div class="col-md-4">
-                            <label class="form-label fs-12" for="ac-end">Hora fin</label>
-                            <input id="ac-end" type="time" class="form-control"
-                                   value="@(_end?.ToString("HH\\:mm") ?? "")"
-                                   @onchange="OnEndChanged" />
-                            <span class="text-muted fs-11">Opcional</span>
-                        </div>
-
-                        <div class="col-12">
-                            <label class="form-label fs-12" for="ac-location">Ubicación</label>
-
-                            <input id="ac-location" type="text" class="form-control"
-                                   list="ac-locations" placeholder="Terraza Océano" maxlength="120"
-                                   value="@_location" @oninput="OnLocationInput" />
-                            <datalist id="ac-locations">
-                                @foreach (var place in Locations)
-                                {
-                                    <option value="@place" @key="place"></option>
-                                }
-                            </datalist>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label fs-12" for="ac-capacity">Cupo máximo</label>
-                            <input id="ac-capacity" type="number" class="form-control"
-                                   min="1" max="9999" placeholder="20"
-                                   disabled="@_freeAccess"
-                                   value="@(_capacity?.ToString() ?? "")"
-                                   @onchange="OnCapacityChanged" />
-                        </div>
-
-                        <div class="col-md-6 d-flex align-items-end">
-                            <div class="form-check mb-2">
-                                <input class="form-check-input" type="checkbox" id="ac-free"
-                                       checked="@_freeAccess" @onchange="OnFreeAccessChanged" />
-                                <label class="form-check-label fs-12" for="ac-free">
-                                    Acceso libre (sin límite de cupo)
-                                </label>
-                            </div>
-                        </div>
-
-                        <div class="col-12">
-                            <label class="form-label fs-12" for="ac-description">Descripción</label>
-                            <textarea id="ac-description" class="form-control" rows="2" maxlength="1000"
-                                      placeholder="Lo que el huésped lee en la web."
-                                      @oninput="OnDescriptionInput">@_description</textarea>
-                        </div>
-
-                        <div class="col-12">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" role="switch" id="ac-published"
-                                       checked="@_isPublished"
-                                       @onchange="e => _isPublished = e.Value is true" />
-                                <label class="form-check-label fs-12" for="ac-published">
-                                    Publicada en web
-                                </label>
-                            </div>
-                        </div>
-
-                        @if (!IsEditing)
-                        {
-                            <div class="col-12 border-top pt-3">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" id="ac-repeat"
-                                           checked="@_repeat" @onchange="OnRepeatChanged" />
-                                    <label class="form-check-label fs-12" for="ac-repeat">
-                                        Repetir en otros días de esta semana
-                                    </label>
+                            <section class="activity-editor-section" aria-labelledby="ac-schedule-heading">
+                                <div class="activity-editor-section-heading">
+                                    <i class="ti ti-clock" aria-hidden="true"></i>
+                                    <h3 id="ac-schedule-heading">Fecha y horario</h3>
+                                </div>
+                                <div class="activity-editor-schedule">
+                                    <div class="activity-editor-date">
+                                        <label class="form-label" for="ac-date">Fecha</label>
+                                        <Flatpickr id="ac-date" class="form-control"
+                                                   placeholder="Elige el día"
+                                                   Options="_dateOptions" OnChange="OnDateChanged" />
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="ac-start">Hora de inicio</label>
+                                        <input id="ac-start" type="time" class="form-control"
+                                               value="@_start.ToString("HH\\:mm")"
+                                               @onchange="OnStartChanged" />
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="ac-end">Hora de fin <span class="activity-editor-optional">Opcional</span></label>
+                                        <input id="ac-end" type="time" class="form-control"
+                                               value="@(_end?.ToString("HH\\:mm") ?? "")"
+                                               @onchange="OnEndChanged" />
+                                    </div>
                                 </div>
 
-                                @if (_repeat)
+                                @if (!IsEditing)
                                 {
-                                    <div class="d-flex gap-1 mt-2 flex-wrap">
-                                        @foreach (var (day, letter) in Week)
+                                    <div class="activity-editor-repeat">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="ac-repeat"
+                                                   checked="@_repeat" @onchange="OnRepeatChanged" />
+                                            <label class="form-check-label" for="ac-repeat">Repetir en esta semana</label>
+                                        </div>
+                                        @if (_repeat)
                                         {
-                                            var on = _days.Contains(day);
-                                            var own = day == _date.DayOfWeek;
-
-                                            <button type="button"
-                                                    class="btn btn-sm @(on || own ? "btn-primary" : "btn-light")"
-                                                    style="width: 2.4rem;"
-                                                    disabled="@own"
-                                                    title="@(own ? "Es el día de la actividad" : DayTitle(day))"
-                                                    @key="day"
-                                                    @onclick="() => ToggleDay(day)">
-                                                @letter
-                                            </button>
+                                            <div class="activity-editor-days" role="group" aria-label="Días de repetición" aria-describedby="ac-repeat-help">
+                                                @foreach (var (day, letter) in Week)
+                                                {
+                                                    var on = _days.Contains(day);
+                                                    var own = day == _date.DayOfWeek;
+                                                    <button type="button"
+                                                            class="btn @(on || own ? "btn-primary" : "btn-light")"
+                                                            disabled="@own" aria-pressed="@(on || own ? "true" : "false")"
+                                                            aria-label="@(own ? $"{DayTitle(day)}, día de la actividad" : DayTitle(day))"
+                                                            @key="day" @onclick="() => ToggleDay(day)">
+                                                        @letter
+                                                    </button>
+                                                }
+                                            </div>
+                                            <p id="ac-repeat-help" class="activity-editor-help" role="status">@RepeatHint</p>
+                                        }
+                                        else
+                                        {
+                                            <p class="activity-editor-help">Crea una actividad por cada día que elijas, de lunes a domingo.</p>
                                         }
                                     </div>
-
-                                    <span class="d-block text-muted fs-11 mt-2">@RepeatHint</span>
                                 }
-                            </div>
-                        }
+                            </section>
+                        </div>
+
+                        <div class="activity-editor-settings">
+                            <section class="activity-editor-section" aria-labelledby="ac-capacity-heading">
+                                <div class="activity-editor-section-heading">
+                                    <i class="ti ti-users" aria-hidden="true"></i>
+                                    <h3 id="ac-capacity-heading">Participantes</h3>
+                                </div>
+                                <div class="activity-editor-option">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="ac-free"
+                                               checked="@_freeAccess" @onchange="OnFreeAccessChanged" aria-describedby="ac-free-help" />
+                                        <label class="form-check-label" for="ac-free">Acceso libre</label>
+                                    </div>
+                                    <p id="ac-free-help" class="activity-editor-help">Permite asistir sin límite de participantes.</p>
+                                </div>
+                                <label class="form-label" for="ac-capacity">Cupo máximo</label>
+                                <input id="ac-capacity" type="number" class="form-control"
+                                       min="1" max="9999" placeholder="Ej. 20" aria-describedby="ac-capacity-help"
+                                       disabled="@_freeAccess" value="@(_capacity?.ToString() ?? "")"
+                                       @onchange="OnCapacityChanged" />
+                                <p id="ac-capacity-help" class="activity-editor-help">@(_freeAccess ? "Desactiva el acceso libre para definir un cupo." : "Número máximo de personas que pueden asistir.")</p>
+                            </section>
+
+                            <section class="activity-editor-section" aria-labelledby="ac-visibility-heading">
+                                <div class="activity-editor-section-heading">
+                                    <i class="ti ti-eye" aria-hidden="true"></i>
+                                    <h3 id="ac-visibility-heading">Publicación</h3>
+                                </div>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="ac-published"
+                                           checked="@_isPublished" aria-describedby="ac-published-help"
+                                           @onchange="e => _isPublished = e.Value is true" />
+                                    <label class="form-check-label" for="ac-published">Publicada en web</label>
+                                </div>
+                                <p id="ac-published-help" class="activity-editor-help" role="status">
+                                    @(_isPublished ? "Los huéspedes podrán verla en la web al guardar." : "Se guardará como borrador, sin mostrarse en la web.")
+                                </p>
+                                <span class="activity-editor-visibility @(_isPublished ? "text-success" : "text-muted")">
+                                    <i class="@(_isPublished ? "ti ti-circle-check" : "ti ti-file-text")" aria-hidden="true"></i>
+                                    @(_isPublished ? "Visible para huéspedes" : "Solo uso interno")
+                                </span>
+                            </section>
+                        </div>
                     </div>
                 </div>
 
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">Cancelar</button>
-                    <button type="button" class="btn btn-primary btn-sm"
-                            disabled="@(_saving || _title.Trim().Length == 0)"
-                            @onclick="SubmitAsync">
+                    <span class="activity-editor-footer-note">@(_isPublished ? "Se publicará al guardar." : "Se guardará como borrador.")</span>
+                    <button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button>
+                    <button type="button" class="btn btn-primary"
+                            disabled="@(_saving || _title.Trim().Length == 0)" @onclick="SubmitAsync">
                         @if (_saving)
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status">

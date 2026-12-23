@@ -112,6 +112,7 @@ else
                    Stays="_stays"
                    DefaultVenueId="_defaultVenueId"
                    DefaultDate="_filter.Date"
+                   Today="Store.Today"
                    DefaultSlot="_defaultSlot"
                    OnClose="CloseModal"
                    OnContextChanged="OnModalContextChanged"
@@ -145,6 +146,7 @@ else
     private TimeOnly? _defaultSlot;
     private IReadOnlyList<SlotCapacity> _modalSlots = [];
     private IReadOnlyList<StayOption> _stays = [];
+    private readonly AuraStay.Web.Common.Ui.LatestLoad _modalLoad = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -258,6 +260,7 @@ else
 
     private void CloseModal()
     {
+        _modalLoad.Begin();
         _showModal = false;
         _editing = null;
     }
@@ -265,12 +268,18 @@ else
     /// <summary>
     /// El modal cambió de restaurante o de fecha: se recalcula su cupo.
     /// </summary>
-    private async Task OnModalContextChanged((Guid VenueId, DateOnly Date) context)
-    {
-        _modalSlots = await Store.SlotsAsync(context.VenueId, context.Date, _editing?.Id);
-        _stays = await Store.StaysAsync(context.Date);
-        StateHasChanged();
-    }
+    private Task OnModalContextChanged((Guid VenueId, DateOnly Date) context) =>
+        _modalLoad.RunAsync(async ticket =>
+        {
+            var editingId = _editing?.Id;
+            var slots = await Store.SlotsAsync(context.VenueId, context.Date, editingId);
+            if (!ticket.IsCurrent || !_showModal) return;
+            var stays = await Store.StaysAsync(context.Date);
+            if (!ticket.IsCurrent || !_showModal) return;
+            _modalSlots = slots;
+            _stays = stays;
+            StateHasChanged();
+        });
 
     /// <summary>
     /// Guarda y, si entró, cierra el modal.

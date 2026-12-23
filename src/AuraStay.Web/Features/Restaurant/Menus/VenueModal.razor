@@ -3,230 +3,212 @@
 @if (_overlay.IsMounted)
 {
     <div class="modal-backdrop fade @_overlay.BackdropClass"></div>
-
-    <div class="modal fade @_overlay.ModalClass" style="display: block;" tabindex="-1"
-         aria-modal="true" role="dialog" aria-label="Restaurante">
-        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+    <div class="modal fade venue-editor @_overlay.ModalClass" style="display: block;" tabindex="-1"
+         aria-modal="true" role="dialog" aria-labelledby="vn-dialog-title" aria-describedby="vn-dialog-description">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
-
                 <div class="modal-header">
-                    <h6 class="modal-title">
-                        <i class="ti ti-tools-kitchen-2 me-1"></i>
-                        @(_isNew ? "Nuevo restaurante" : _name)
-                    </h6>
-                    <button type="button" class="btn-close" aria-label="Cerrar"
-                            @onclick="OnClose"></button>
+                    <div class="venue-editor-heading">
+                        <span class="venue-editor-icon" aria-hidden="true"><i class="ti ti-tools-kitchen-2"></i></span>
+                        <div>
+                            <h6 id="vn-dialog-title" class="modal-title">@(_isNew ? "Nuevo restaurante" : _name)</h6>
+                            <p id="vn-dialog-description">Define el servicio, el cupo y los horarios de atención.</p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" aria-label="Cerrar" @onclick="OnClose"></button>
+                </div>
+
+                <div class="venue-editor-nav">
+                    <AppTabs TValue="VenueTab" Id="venue-tabs" Label="Datos del centro de consumo" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" />
                 </div>
 
                 <div class="modal-body">
-
                     @if (_error is { } error)
                     {
-                        <div class="alert alert-danger py-2 fs-12 mb-3" role="alert">
-                            <i class="ti ti-alert-circle me-1"></i>@error
+                        <div class="alert alert-danger py-2 mb-3" role="alert">
+                            <i class="ti ti-alert-circle me-1" aria-hidden="true"></i>@error
                         </div>
                     }
-
-                    <AppTabs TValue="VenueTab" Id="venue-tabs" Label="Datos del centro de consumo" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" />
-
                     <div id="venue-panel" role="tabpanel" aria-labelledby="@($"venue-tabs-tab-{(_tab == VenueTab.General ? 0 : 1)}")">
-                    @if (_tab == VenueTab.General)
-                    {
-                        <div class="row g-3">
-                            <div class="col-md-7">
-                                <label class="form-label fs-12" for="vn-name">Nombre</label>
-                                <TextField id="vn-name" class="form-control" MaxChars="120"
-                                           Placeholder="Brasa & Mar"
-                                           AriaLabel="Nombre del restaurante"
-                                           Value="@_name"
-                                           ValueChanged="OnNameChanged"
-                                           ValueExpression="() => _name" />
-                            </div>
-
-                            <div class="col-md-5">
-                                <label class="form-label fs-12" for="vn-cuisine">Tipo de cocina</label>
-                                <TextField id="vn-cuisine" class="form-control" MaxChars="80"
-                                           Placeholder="Parrilla y Mar"
-                                           AriaLabel="Tipo de cocina"
-                                           Value="@_cuisine"
-                                           ValueChanged="OnCuisineChanged"
-                                           ValueExpression="() => _cuisine" />
-                            </div>
-
-                            <div class="col-md-6">
-                                <label class="form-label fs-12" for="vn-dress">Código de vestimenta</label>
-                                <select id="vn-dress" class="form-select"
-                                        value="@_dressCode"
-                                        @onchange="e => _dressCode = e.Value?.ToString() ?? DressCodes[0]">
-                                    @foreach (var dress in DressCodes)
-                                    {
-                                        <option value="@dress" @key="dress">@dress</option>
-                                    }
-                                </select>
-                            </div>
-
-                            <div class="col-md-6">
-                                <label class="form-label fs-12" for="vn-capacity">
-                                    Capacidad máxima por turno
-                                </label>
-                                <div class="input-group">
-                                    <input id="vn-capacity" class="form-control" type="number"
-                                           min="1" max="500" step="1"
-                                           aria-label="Comensales máximos por turno"
-                                           value="@_capacity"
-                                           @onchange="OnCapacityChanged" />
-                                    <span class="input-group-text">comensales</span>
-                                </div>
-                            </div>
-
-                            <div class="col-12">
-                                <div class="menu-pdf-info">
-                                    <span class="avatar avatar-md avatar-rounded bg-primary-transparent"><i class="ti ti-file-text fs-4" aria-hidden="true"></i></span>
-                                    <div><strong class="fs-12 d-block">@(string.IsNullOrWhiteSpace(_pdf) ? "Carta en PDF pendiente" : "Carta en PDF publicada")</strong>
-                                        <p class="text-muted fs-12 mb-0">Después de guardar, abre «Carta digital y platillos» para subir o actualizar el archivo. Admite PDF de hasta 10 MB.</p></div>
-                                </div>
-                            </div>
-
-                            <div class="col-12">
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input" type="checkbox" role="switch"
-                                           id="vn-active"
-                                           checked="@_isActive"
-                                           @onchange="e => _isActive = e.Value is true" />
-                                    <label class="form-check-label fs-12" for="vn-active">
-                                        Restaurante activo
-                                    </label>
-                                </div>
-                                <span class="text-muted fs-11 d-block">
-                                    Apagado deja de admitir reservas de mesa, pero conserva su
-                                    carta y su historial.
-                                </span>
-                            </div>
-                        </div>
-                    }
-
-                    else
-                    {
-                        @if (_shifts.Count == 0)
+                        @if (_tab == VenueTab.General)
                         {
-                            <div class="text-center py-4">
-                                <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
-                                    <i class="ti ti-clock-off fs-3 text-muted"></i>
-                                </span>
-                                <h6 class="fw-semibold mb-1">Todavía no hay turnos</h6>
-                                <p class="text-muted fs-12 mb-0">
-                                    Un restaurante sin horario no aparece en la reserva de mesa.
-                                </p>
+                            <div class="venue-editor-layout">
+                                <div class="venue-editor-main">
+                                    <section class="venue-editor-section" aria-labelledby="vn-details-heading">
+                                        <div class="venue-editor-section-heading">
+                                            <i class="ti ti-info-circle" aria-hidden="true"></i>
+                                            <h3 id="vn-details-heading">El restaurante</h3>
+                                        </div>
+                                        <div class="venue-editor-fields">
+                                            <div>
+                                                <label class="form-label" for="vn-name">Nombre del restaurante <span class="venue-editor-required">Obligatorio</span></label>
+                                                <TextField id="vn-name" class="form-control" MaxChars="120"
+                                                           Placeholder="Ej. Brasa & Mar" AriaLabel="Nombre del restaurante" aria-required="true"
+                                                           Value="@_name" ValueChanged="OnNameChanged" ValueExpression="() => _name" />
+                                            </div>
+                                            <div>
+                                                <label class="form-label" for="vn-cuisine">Tipo de cocina <span class="venue-editor-optional">Opcional</span></label>
+                                                <TextField id="vn-cuisine" class="form-control" MaxChars="80"
+                                                           Placeholder="Ej. Parrilla y mar" AriaLabel="Tipo de cocina"
+                                                           Value="@_cuisine" ValueChanged="OnCuisineChanged" ValueExpression="() => _cuisine" />
+                                            </div>
+                                        </div>
+                                    </section>
+
+                                    <section class="venue-editor-section" aria-labelledby="vn-service-heading">
+                                        <div class="venue-editor-section-heading">
+                                            <i class="ti ti-users" aria-hidden="true"></i>
+                                            <h3 id="vn-service-heading">Servicio y capacidad</h3>
+                                        </div>
+                                        <div class="venue-editor-fields">
+                                            <div>
+                                                <label class="form-label" for="vn-dress">Código de vestimenta</label>
+                                                <select id="vn-dress" class="form-select" value="@_dressCode"
+                                                        @onchange="e => _dressCode = e.Value?.ToString() ?? DressCodes[0]">
+                                                    @foreach (var dress in DressCodes)
+                                                    {
+                                                        <option value="@dress" @key="dress">@dress</option>
+                                                    }
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="form-label" for="vn-capacity">Capacidad máxima por turno</label>
+                                                <div class="input-group">
+                                                    <input id="vn-capacity" class="form-control" type="number" min="1" max="500" step="1"
+                                                           aria-label="Comensales máximos por turno" aria-describedby="vn-capacity-help"
+                                                           value="@_capacity" @onchange="OnCapacityChanged" />
+                                                    <span class="input-group-text">comensales</span>
+                                                </div>
+                                                <p id="vn-capacity-help" class="venue-editor-help">Límite de comensales para cada turno de atención.</p>
+                                            </div>
+                                        </div>
+                                    </section>
+                                </div>
+
+                                <div class="venue-editor-settings">
+                                    <section class="venue-editor-section" aria-labelledby="vn-status-heading">
+                                        <div class="venue-editor-section-heading">
+                                            <i class="ti ti-circle-check" aria-hidden="true"></i>
+                                            <h3 id="vn-status-heading">Estado del restaurante</h3>
+                                        </div>
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" role="switch" id="vn-active"
+                                                   checked="@_isActive" aria-describedby="vn-active-help"
+                                                   @onchange="e => _isActive = e.Value is true" />
+                                            <label class="form-check-label" for="vn-active">Restaurante activo</label>
+                                        </div>
+                                        <p id="vn-active-help" class="venue-editor-help">Al desactivarlo deja de admitir reservas de mesa. Conserva su carta y su historial.</p>
+                                        <p class="venue-editor-status" role="status">@(_isActive ? "Para recibir reservas, configura también sus horarios." : "No admitirá nuevas reservas de mesa.")</p>
+                                    </section>
+
+                                    <section class="venue-editor-section" aria-labelledby="vn-pdf-heading">
+                                        <div class="venue-editor-section-heading">
+                                            <i class="ti ti-file-text" aria-hidden="true"></i>
+                                            <h3 id="vn-pdf-heading">Carta en PDF</h3>
+                                        </div>
+                                        <p class="venue-editor-pdf-state">@(string.IsNullOrWhiteSpace(_pdf) ? "Pendiente de cargar" : "Carta publicada")</p>
+                                        <p class="venue-editor-help">Después de guardar, abre «Carta digital y platillos» para subir o actualizar el archivo.</p>
+                                        <span class="venue-editor-pdf-limit">Archivo PDF · Hasta 10 MB</span>
+                                    </section>
+                                </div>
                             </div>
                         }
-
-                        @foreach (var shift in _shifts)
+                        else
                         {
-                            <div class="border rounded p-3 mb-3" @key="shift.Key">
-
-                                <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
-                                    <select class="form-select form-select-sm w-auto"
-                                            aria-label="Turno"
-                                            value="@shift.Period"
-                                            @onchange="e => OnPeriodChanged(shift, e)">
-                                        @foreach (var period in MealPeriodText.All)
-                                        {
-                                            <option value="@period" @key="period">@period.Label()</option>
-                                        }
-                                    </select>
-
-                                    <button type="button" class="btn btn-sm btn-danger-light text-nowrap"
-                                            title="Quitar este turno"
-                                            aria-label="Quitar turno"
-                                            @onclick="() => _shifts.Remove(shift)">
-                                        <i class="ti ti-trash me-1"></i>Quitar
-                                    </button>
+                            <div class="venue-editor-schedule-heading">
+                                <div>
+                                    <h3>Horarios de atención</h3>
+                                    <p class="venue-editor-help">Un turno por servicio. Elige los días y las horas de apertura y cierre.</p>
                                 </div>
+                                <button type="button" class="btn btn-light" @onclick="AddShift">
+                                    <i class="ti ti-plus me-1" aria-hidden="true"></i>Agregar turno
+                                </button>
+                            </div>
 
-                                <div class="row g-3 align-items-end">
-                                    <div class="col-md-7">
-                                        <label class="form-label fs-12">Días</label>
-                                        <div class="d-flex flex-wrap gap-1">
-                                            @foreach (var day in WeekDays.MondayFirst)
-                                            {
-                                                var on = shift.Days.Contains(day);
+                            @if (_shifts.Count == 0)
+                            {
+                                <div class="venue-editor-empty">
+                                    <i class="ti ti-clock-off" aria-hidden="true"></i>
+                                    <h3>Todavía no hay turnos</h3>
+                                    <p class="venue-editor-help">Agrega al menos un turno. Un restaurante sin horario no aparece en la reserva de mesa.</p>
+                                </div>
+                            }
 
-                                                <button type="button" @key="day"
-                                                        class="btn btn-sm btn-icon @(on ? "btn-primary" : "btn-light")"
-                                                        title="@WeekDays.Name(day)"
-                                                        aria-pressed="@on"
-                                                        aria-label="@WeekDays.Name(day)"
-                                                        @onclick="() => ToggleDay(shift, day)">
-                                                    @WeekDays.Initial(day)
-                                                </button>
-                                            }
-
-                                            <button type="button" class="btn btn-sm btn-light ms-1"
-                                                    @onclick="() => SetEveryDay(shift)">
-                                                Todos los días
+                            <div class="venue-editor-shifts">
+                                @foreach (var shift in _shifts)
+                                {
+                                    <section class="venue-editor-section" @key="shift.Key" aria-label="@($"Turno de {shift.Period.Label().ToLowerInvariant()}")">
+                                        <div class="venue-editor-shift-heading">
+                                            <div class="venue-editor-shift-period">
+                                                <label class="form-label" for="@($"vn-period-{shift.Key}")">Servicio</label>
+                                                <select id="@($"vn-period-{shift.Key}")" class="form-select" aria-label="Turno"
+                                                        value="@shift.Period" @onchange="e => OnPeriodChanged(shift, e)">
+                                                    @foreach (var period in MealPeriodText.All)
+                                                    {
+                                                        <option value="@period" @key="period">@period.Label()</option>
+                                                    }
+                                                </select>
+                                            </div>
+                                            <button type="button" class="btn btn-danger-light" aria-label="Quitar turno" @onclick="() => _shifts.Remove(shift)">
+                                                <i class="ti ti-trash me-1" aria-hidden="true"></i>Quitar
                                             </button>
                                         </div>
-                                    </div>
 
-                                    <div class="col-md-5">
-                                        <div class="row g-2">
-                                            <div class="col-6">
-                                                <label class="form-label fs-12">Apertura</label>
-                                                <input class="form-control" type="time"
-                                                       aria-label="Hora de apertura"
-                                                       value="@shift.Open.ToString("HH\\:mm")"
-                                                       @onchange="e => OnOpenChanged(shift, e)" />
+                                        <div class="venue-editor-shift-layout">
+                                            <div>
+                                                <span class="form-label" id="@($"vn-days-{shift.Key}")">Días de atención</span>
+                                                <div class="venue-editor-days" role="group" aria-labelledby="@($"vn-days-{shift.Key}")">
+                                                    @foreach (var day in WeekDays.MondayFirst)
+                                                    {
+                                                        var on = shift.Days.Contains(day);
+                                                        <button type="button" @key="day" class="btn @(on ? "btn-primary" : "btn-light")"
+                                                                aria-pressed="@(on ? "true" : "false")" aria-label="@WeekDays.Name(day)"
+                                                                @onclick="() => ToggleDay(shift, day)">
+                                                            @WeekDays.Initial(day)
+                                                        </button>
+                                                    }
+                                                </div>
+                                                <button type="button" class="btn btn-light venue-editor-everyday" @onclick="() => SetEveryDay(shift)">Todos los días</button>
                                             </div>
-                                            <div class="col-6">
-                                                <label class="form-label fs-12">Cierre</label>
-                                                <input class="form-control" type="time"
-                                                       aria-label="Hora de cierre"
-                                                       value="@shift.Close.ToString("HH\\:mm")"
-                                                       @onchange="e => OnCloseChanged(shift, e)" />
+                                            <div class="venue-editor-time-pair">
+                                                <div>
+                                                    <label class="form-label" for="@($"vn-open-{shift.Key}")">Apertura</label>
+                                                    <input id="@($"vn-open-{shift.Key}")" class="form-control" type="time" aria-label="Hora de apertura"
+                                                           value="@shift.Open.ToString("HH\\:mm")" @onchange="e => OnOpenChanged(shift, e)" />
+                                                </div>
+                                                <div>
+                                                    <label class="form-label" for="@($"vn-close-{shift.Key}")">Cierre</label>
+                                                    <input id="@($"vn-close-{shift.Key}")" class="form-control" type="time" aria-label="Hora de cierre"
+                                                           value="@shift.Close.ToString("HH\\:mm")" @onchange="e => OnCloseChanged(shift, e)" />
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
-                                </div>
 
-                                @if (shift.Close <= shift.Open)
-                                {
-                                    <span class="d-block text-danger fs-11 mt-2">
-                                        <i class="ti ti-alert-triangle me-1"></i>
-                                        La hora de cierre tiene que ser posterior a la de apertura.
-                                    </span>
-                                }
-
-                                @if (shift.Days.Count == 0)
-                                {
-                                    <span class="d-block text-danger fs-11 mt-2">
-                                        <i class="ti ti-alert-triangle me-1"></i>
-                                        Marca al menos un día.
-                                    </span>
+                                        @if (shift.Close <= shift.Open)
+                                        {
+                                            <p class="venue-editor-validation text-danger" role="status"><i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>La hora de cierre tiene que ser posterior a la de apertura.</p>
+                                        }
+                                        @if (shift.Days.Count == 0)
+                                        {
+                                            <p class="venue-editor-validation text-danger" role="status"><i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>Marca al menos un día.</p>
+                                        }
+                                    </section>
                                 }
                             </div>
                         }
-
-                        <button type="button" class="btn btn-light btn-sm" @onclick="AddShift">
-                            <i class="ti ti-plus me-1"></i>Agregar turno
-                        </button>
-                    }
-                </div>
-
-                </div>
-                <div class="modal-footer justify-content-between">
-                    <span class="text-muted fs-11">
-                        Los cambios se guardan en los dos apartados a la vez.
-                    </span>
-                    <div class="btn-list">
-                        <button type="button" class="btn btn-light btn-sm" @onclick="OnClose">
-                            Cancelar
-                        </button>
-                        <button type="button" class="btn btn-primary btn-sm"
-                                disabled="@_busy"
-                                @onclick="SubmitAsync">
-                            <i class="ti ti-check me-1"></i>Guardar
-                        </button>
                     </div>
+                </div>
+
+                <div class="modal-footer">
+                    <span class="venue-editor-footer-note">Los datos y horarios se guardan juntos.</span>
+                    <button type="button" class="btn btn-light" @onclick="OnClose">Cancelar</button>
+                    <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="SubmitAsync">
+                        @if (_busy)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" role="status"><span class="visually-hidden">Guardando…</span></span>
+                        }
+                        @(_isNew ? "Crear restaurante" : "Guardar cambios")
+                    </button>
                 </div>
             </div>
         </div>

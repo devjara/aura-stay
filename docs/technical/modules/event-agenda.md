@@ -56,6 +56,24 @@ En `if (_freeAccess)`:
 Marcar «acceso libre» limpia el cupo: dejarlo escrito debajo de un
 campo deshabilitado haría dudar de cuál de los dos manda.
 
+#### Presentación del 17 de diciembre de 2026
+
+`ActivityModal.razor` conserva su bloque `@code`, parámetros, callbacks y
+validaciones. La presentación se organiza en actividad y horario a la
+izquierda, con participantes y publicación a la derecha. En menos de 768 px
+se apila el contenido; en móvil los ajustes también pasan a una columna.
+
+`ActivityModal.razor.css` limita el ancho a 960 px y desplaza únicamente el
+cuerpo para mantener disponibles la cabecera y las acciones. Usa las
+variables compartidas del tema para fondos, bordes y texto, y conserva el
+foco de los campos y los botones nativos del panel.
+
+Los días de repetición tienen nombre accesible completo y `aria-pressed`;
+el día de origen sigue seleccionado y deshabilitado. Las ayudas explican
+el cupo deshabilitado y la publicación o el borrador, sin cambiar el valor
+inicial de acceso libre ni el de publicación. El formulario se comparte
+con Editar actividad, donde sigue sin ofrecer repetición.
+
 ### [`Features/Events/Agenda/Agenda.razor`](../../../src/AuraStay.Web/Features/Events/Agenda/Agenda.razor)
 
 En `<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">`:
@@ -232,6 +250,16 @@ que preservar.
 Un SuperAdmin no tiene propiedad activa, así que se toma la primera en vez de inventar una.
 
 ## Pruebas
+
+### Revisión del modal · 17 de diciembre de 2026
+
+Validación: 29/29 pruebas existentes de `AgendaTests`, compilación aislada y
+revisión de Chromium con el componente real en un host temporal sin base de
+datos. Diez combinaciones de 320/390/768/1024/1440 px y claro/oscuro, sin
+desbordamiento ni acciones fuera del área visible. Se comprueban cupo,
+publicación, repetición, envío del borrador a un callback en memoria,
+mensaje de error, cancelación, edición y reinicio de un alta nueva.
+Evidencia: `%TEMP%/aurastay-activity-modal-qa/results.json` y capturas.
 
 ### [`tests/Events/AgendaTests.cs`](../../../tests/AuraStay.Tests/Events/AgendaTests.cs)
 

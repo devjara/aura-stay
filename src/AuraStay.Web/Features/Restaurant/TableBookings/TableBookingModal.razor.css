@@ -1,0 +1,87 @@
+.tb-editor { font-size: 14px; }
+.tb-editor .modal-dialog { width: calc(100% - 3rem); max-width: 1100px; height: calc(100% - 3rem); margin: 1.5rem auto; }
+.tb-editor .modal-content { max-height: 100%; overflow: hidden; border: 1px solid var(--default-border); border-radius: 1rem; background: var(--custom-white); }
+.tb-editor .modal-header,
+.tb-editor .modal-footer { flex-shrink: 0; padding: 1.25rem 1.5rem; border-color: var(--default-border); }
+.tb-editor-heading { display: flex; align-items: center; gap: .875rem; min-width: 0; }
+.tb-editor-icon { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border-radius: .75rem; background: rgba(var(--primary-rgb), .1); color: var(--primary-color); font-size: 24px; }
+.tb-editor .modal-title { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.tb-editor-heading p { margin: .25rem 0 0; color: var(--text-muted); line-height: 1.5; }
+.tb-editor .btn-close { flex-shrink: 0; margin-left: .75rem; }
+.tb-editor .modal-body { padding: 1.5rem; overscroll-behavior: contain; }
+.tb-editor-form { min-width: 0; margin: 0; padding: 0; border: 0; }
+.tb-editor-loading { display: flex; align-items: center; gap: .625rem; padding: .75rem; margin: 0 0 1rem; color: var(--text-muted); border: 1px solid var(--default-border); border-radius: .625rem; }
+.tb-editor .alert { font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.tb-editor-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 1.25rem; }
+.tb-editor-main,
+.tb-editor-settings,
+.tb-editor-fields { display: grid; min-width: 0; gap: 1.125rem; }
+.tb-editor-section { min-width: 0; padding: 1.125rem; border: 1px solid var(--default-border); border-radius: .75rem; }
+.tb-editor-settings .tb-editor-section { background: color-mix(in srgb, var(--default-text-color) 2%, var(--custom-white)); }
+.tb-editor-section-heading { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; }
+.tb-editor-section-heading > i { color: var(--text-muted); font-size: 19px; }
+.tb-editor-section-heading h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.tb-editor .form-label,
+.tb-editor .form-check-label { font-size: 14px; }
+.tb-editor .form-label { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .5rem; margin-bottom: .5rem; }
+.tb-editor-required,
+.tb-editor-optional { color: var(--text-muted); font-size: 12px; font-weight: 400; }
+.tb-editor ::deep .form-control,
+.tb-editor .form-select { min-width: 0; font-size: 14px; }
+.tb-editor ::deep textarea.form-control { min-height: 100px; resize: vertical; }
+.tb-editor-help { display: block; margin: .5rem 0 0; color: var(--text-muted); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.tb-editor-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: end; }
+.tb-editor-pair > div { min-width: 0; }
+.tb-editor .form-check { margin-bottom: 0; }
+.tb-editor-stay { padding-bottom: 1rem; margin-bottom: 1.125rem; border-bottom: 1px solid var(--default-border); }
+.tb-editor-stay-field { margin-top: 1rem; }
+.tb-editor-reservation-context { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 190px); gap: 1rem; }
+.tb-editor-reservation-context > div { min-width: 0; }
+.tb-editor-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .625rem; }
+.tb-editor-slot-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
+.tb-editor-slot-heading .form-label { margin: 0; }
+.tb-editor-party-hint { font-size: 14px; color: var(--text-muted); }
+.tb-editor-period + .tb-editor-period { margin-top: 1.25rem; }
+.tb-editor-period-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .375rem .75rem; margin-bottom: .625rem; }
+.tb-editor-period-heading h4 { margin: 0; font-size: 14px; font-weight: 600; }
+.tb-editor-period-heading > span { font-size: 13px; color: var(--text-muted); }
+.tb-editor .tb-editor-slot { --action-padding-block: .75rem; --action-padding-inline: .75rem; --action-min-height: 90px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; min-width: 0; white-space: normal; }
+.tb-editor .tb-editor-slot:disabled { opacity: 1; background-color: color-mix(in srgb, var(--default-text-color) 4%, var(--custom-white)); border-color: var(--default-border); border-style: dashed; }
+.tb-editor-slot-time { font-size: 16px; font-weight: 600; }
+.tb-editor-slot-capacity { font-size: 13px; line-height: 1.4; }
+.tb-editor-slot-fit { font-size: 12px; line-height: 1.4; }
+.tb-editor ::deep .app-date-picker { min-width: 0; }
+.tb-editor ::deep .app-date-picker .form-control { font-size: 14px; }
+.tb-editor ::deep .app-date-picker :is(.form-control, .input-group-text) { min-height: 44px; }
+.tb-editor-party { flex-wrap: nowrap; }
+.tb-editor-party > .btn { --action-padding-block: 0; --action-padding-inline: 0; --action-min-height: 44px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; }
+.tb-editor-party > .form-control { min-width: 0; font-size: 16px; }
+.tb-editor-availability { display: grid; gap: .375rem; padding-top: 1rem; margin-top: 1.125rem; border-top: 1px solid var(--default-border); }
+.tb-editor-availability-label { font-size: 14px; color: var(--text-muted); }
+.tb-editor-availability strong { font-size: 16px; font-weight: 600; }
+.tb-editor-availability .tb-editor-help { margin-top: 0; }
+.tb-editor-diet-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.tb-editor-diet-chips .btn { --action-padding-block: .375rem; --action-padding-inline: .625rem; --action-min-height: 36px; max-width: 100%; white-space: normal; }
+.tb-editor-footer-note { margin-right: auto; color: var(--text-muted); font-size: 14px; }
+
+@media (max-width: 991.98px) {
+    .tb-editor-layout { grid-template-columns: minmax(0, 1fr); }
+    .tb-editor-settings { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+}
+
+@media (max-width: 575.98px) {
+    .tb-editor .modal-dialog { width: calc(100% - 1rem); height: calc(100% - 1rem); margin: .5rem auto; }
+    .tb-editor .modal-header,
+    .tb-editor .modal-footer,
+    .tb-editor .modal-body { padding: 1rem; }
+    .tb-editor-heading { align-items: flex-start; gap: .625rem; }
+    .tb-editor-icon { flex-basis: 36px; width: 36px; height: 36px; font-size: 20px; }
+    .tb-editor-section { padding: 1rem; }
+    .tb-editor-pair,
+    .tb-editor-reservation-context,
+    .tb-editor-settings { grid-template-columns: minmax(0, 1fr); }
+    .tb-editor-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+    .tb-editor-footer-note { display: none; }
+    .tb-editor .modal-footer { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem; }
+    .tb-editor .modal-footer > .btn { margin: 0; }
+}

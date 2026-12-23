@@ -1,0 +1,278 @@
+.activity-editor {
+    --activity-border: var(--default-border);
+    --activity-muted: var(--text-muted);
+    --activity-surface: var(--custom-white);
+    font-size: 14px;
+}
+
+.activity-editor .modal-dialog {
+    max-width: 960px;
+    margin: 1.5rem auto;
+    height: calc(100% - 3rem);
+}
+
+.activity-editor .modal-content {
+    max-height: 100%;
+    border: 1px solid var(--activity-border);
+    border-radius: 1rem;
+    overflow: hidden;
+    background: var(--activity-surface);
+}
+
+.activity-editor .modal-header,
+.activity-editor .modal-footer {
+    flex-shrink: 0;
+    padding: 1.25rem 1.5rem;
+    border-color: var(--activity-border);
+}
+
+.activity-editor-heading {
+    display: flex;
+    align-items: center;
+    gap: .875rem;
+    min-width: 0;
+}
+
+.activity-editor-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border-radius: .75rem;
+    background: rgba(var(--primary-rgb), .1);
+    color: var(--primary-color);
+    font-size: 24px;
+}
+
+.activity-editor .modal-title {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.activity-editor-heading p {
+    margin: .25rem 0 0;
+    color: var(--activity-muted);
+    line-height: 1.5;
+}
+
+.activity-editor .btn-close {
+    flex-shrink: 0;
+    margin-left: .75rem;
+}
+
+.activity-editor .modal-body {
+    padding: 1.5rem;
+    overscroll-behavior: contain;
+}
+
+.activity-editor-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 270px;
+    align-items: start;
+    gap: 1.25rem;
+}
+
+.activity-editor-main,
+.activity-editor-settings,
+.activity-editor-fields {
+    display: grid;
+    min-width: 0;
+    gap: 1.25rem;
+}
+
+.activity-editor-section {
+    min-width: 0;
+    padding: 1.125rem;
+    border: 1px solid var(--activity-border);
+    border-radius: .75rem;
+}
+
+.activity-editor-settings .activity-editor-section {
+    background: color-mix(in srgb, var(--default-text-color) 2%, var(--activity-surface));
+}
+
+.activity-editor-section-heading {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: 1rem;
+}
+
+.activity-editor-section-heading > i {
+    color: var(--activity-muted);
+    font-size: 19px;
+}
+
+.activity-editor-section-heading h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.activity-editor .form-label,
+.activity-editor .form-check-label {
+    font-size: 14px;
+}
+
+.activity-editor .form-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .25rem .5rem;
+    margin-bottom: .5rem;
+}
+
+.activity-editor-required,
+.activity-editor-optional {
+    color: var(--activity-muted);
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.activity-editor ::deep .form-control {
+    min-width: 0;
+    font-size: 14px;
+}
+
+.activity-editor textarea.form-control {
+    min-height: 94px;
+    resize: vertical;
+}
+
+.activity-editor-help {
+    margin: .5rem 0 0;
+    color: var(--activity-muted);
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+.activity-editor-schedule {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1rem;
+}
+
+.activity-editor-schedule > div {
+    min-width: 0;
+}
+
+.activity-editor-date {
+    grid-column: 1 / -1;
+}
+
+.activity-editor-repeat {
+    margin-top: 1.125rem;
+    padding-top: 1.125rem;
+    border-top: 1px solid var(--activity-border);
+}
+
+.activity-editor-days {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: 1rem;
+}
+
+.activity-editor-days .btn {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    min-height: 44px;
+    padding: .5rem;
+}
+
+.activity-editor-option {
+    margin-bottom: 1.125rem;
+}
+
+.activity-editor .form-check {
+    margin-bottom: 0;
+}
+
+.activity-editor-visibility {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    margin-top: 1rem;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.activity-editor-footer-note {
+    margin-right: auto;
+    color: var(--activity-muted);
+    font-size: 14px;
+}
+
+@media (max-width: 991.98px) {
+    .activity-editor .modal-dialog {
+        max-width: calc(100% - 2rem);
+    }
+
+    .activity-editor-layout {
+        grid-template-columns: minmax(0, 1fr) 240px;
+        gap: 1rem;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .activity-editor-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .activity-editor-settings {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 1rem;
+    }
+
+    .activity-editor-footer-note {
+        display: none;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .activity-editor .modal-dialog {
+        max-width: calc(100% - 1rem);
+        height: calc(100% - 1rem);
+        margin: .5rem auto;
+    }
+
+    .activity-editor .modal-header,
+    .activity-editor .modal-footer,
+    .activity-editor .modal-body {
+        padding: 1rem;
+    }
+
+    .activity-editor-heading {
+        align-items: flex-start;
+        gap: .625rem;
+    }
+
+    .activity-editor-icon {
+        flex-basis: 36px;
+        width: 36px;
+        height: 36px;
+        font-size: 20px;
+    }
+
+    .activity-editor-section {
+        padding: 1rem;
+    }
+
+    .activity-editor-settings {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .activity-editor .modal-footer {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: .5rem;
+    }
+
+    .activity-editor .modal-footer > .btn {
+        margin: 0;
+    }
+}

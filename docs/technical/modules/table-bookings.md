@@ -304,6 +304,19 @@ El filo de color dice el aforo y el borde completo dice si está seleccionada: d
 
 Son las de `TableBookingMockService`, sacadas a funciones puras: el servicio SQL las aplica sobre las filas del día y las pruebas las usan sin base.
 
+#### `FirstReservableDate`, `ValidateDate` y `Fits`
+
+Las nuevas reservas parten del día operativo `TableBookingService.Today`.
+Una corrección histórica conserva como mínimo su fecha original, para no
+impedir editar o cancelar registros anteriores. El calendario y el guardado
+del servidor comparten `FirstReservableDate`/`ValidateDate`; el servidor usa
+la fecha original de la fila persistida, no una fecha que aporte el cliente.
+No se añade un límite máximo arbitrario ni una prohibición de corregir
+horarios ya pasados del día.
+
+`Fits` compara todos los comensales con el cupo restante, excepto en estados
+que liberan cupo. Se usa al elegir y validar horarios en el formulario.
+
 #### `TableBookingRules.Kpis()`
 
 En `DietaryAlerts: active.Count(r => r.HasDietaryNotes));`:
@@ -338,6 +351,11 @@ Leer pide `Restaurante · ver`; escribir, `Restaurante · editar`.
 **Parámetro `excluding`:** La reserva que se está editando: subir un grupo de 4 a 5 no se compara contra un cupo que ya incluye a esos 4.
 
 #### `TableBookingService.SaveAsync()`
+
+El límite inferior de fecha se valida con la fecha original de la fila,
+dentro de la transacción existente y antes de escribir. Continúan las
+comprobaciones de restaurante activo, horario real de ese día y cupo bajo
+transacción serializable. El cambio no añade columnas ni migraciones.
 
 En `if (booking.BookingId is { } stayId && !await db.Bookings.AnyAsync(b => b.Id == stayId))`:
 
@@ -480,13 +498,61 @@ En `@if (_overlay.IsMounted)`:
 
 Alta y edición de una reserva de mesa.
 
+#### Presentación del 17 de diciembre de 2026
+
+El modal adopta el estilo aprobado de los formularios de Agenda,
+Solicitudes y Restaurantes: hasta 1100 px, cabecera y acciones visibles,
+cuerpo desplazable y cuatro secciones. Restaurante/horario y contacto
+quedan a la izquierda; mesa/estado/cupo y dietas/alergias a la derecha.
+Se apila por debajo de 992 px y pasa a una columna en móvil. Etiquetas,
+ayudas y alertas tienen 14 px con colores de las variables del tema.
+
+Los horarios muestran hora y lugares restantes en dos líneas, con estado
+seleccionado accesible explícito. Los llenos no seleccionados conservan
+la desactivación y usan fondo neutro con borde punteado para mantener
+legible «Sin lugares» en claro y oscuro. Los controles de sumar y restar
+tienen 44 × 44 px y sus iconos centrados mediante las variables compartidas
+de acciones. Las notas conservan los chips y la captura libre; los chips
+también entregan `aria-pressed` como texto `true`/`false`.
+
+La primera entrega conservaba el bloque `@code`. El ajuste posterior de
+calendario y operación amplía sus validaciones; la referencia vigente es
+el apartado siguiente. `TextField`, `TextAreaField`, los datos del borrador
+y los umbrales de grupo se conservan.
+
+#### Calendario y horarios operativos · ajuste posterior del 17 de diciembre
+
+`AppDatePicker` sustituye la fecha nativa. Fecha y comensales aparecen
+antes de elegir la hora, también en móvil. Se pasan valor, mínimo, estado
+deshabilitado y callback tipado `DateOnly`. El mínimo de altas es hoy; una
+alta desde un filtro pasado se ajusta a hoy. El año y la entrada manual
+siguen protegidos por el calendario compartido. Los días deshabilitados
+se atenúan con una regla global acotada a la presencia de `.tb-editor`,
+porque Flatpickr monta el popup fuera del componente.
+
+Los horarios se agrupan por `MealPeriod`, ordenados por hora. Cada grupo
+indica cuántos horarios tienen cupo para el tamaño de la mesa; cada opción
+muestra hora, lugares restantes y si cabe el grupo o cuántos lugares faltan.
+Los horarios insuficientes no seleccionados se deshabilitan. Si una mesa
+crece y su hora elegida ya no alcanza, se conserva la selección y el aviso
+para que el operador la corrija; guardar queda bloqueado. Cancelada y
+No-show conservan su capacidad de liberar cupo.
+
+`RefreshContextAsync` bloquea el formulario y el guardado durante la
+consulta, oculta horarios anteriores y ofrece reintentar ante un fallo.
+La versión de consulta evita aplicar estado de una petición ya cerrada.
+Se comprueban fecha, restaurante activo, horario existente, comensales,
+cupo, nombre y estancia vigente antes de enviar el borrador. Tras un
+rechazo del servidor se consulta de nuevo el cupo y se conserva el mensaje;
+un fallo de guardado libera el estado ocupado mediante `finally`.
+
 Presentacional: no habla con el servicio. El cupo de cada horario se lo
 pasa la página en `Slots`, y cuando cambian el restaurante o la fecha avisa
 con `OnContextChanged` para que se lo vuelva a pasar. Es lo que permite que
 los chips digan «19:30 · 16 disp.» con el número de verdad sin que el
 modal sepa de dónde sale.
 
-En `<div class="d-flex flex-wrap gap-2">`:
+En `<div class="tb-editor-slots" role="group" aria-labelledby="tb-slots-label">`:
 
 Chips y no un desplegable: los lugares que
 quedan se tienen que ver todos a la vez para
@@ -500,36 +566,12 @@ Avisos en vivo. El rojo bloquea el guardado; el
 raro pero legítimo y no le toca a esta pantalla
 prohibirlo.
 
-En `<span class="text-muted fs-11">`:
+En `<span class="tb-editor-footer-note">`:
 
 La variable NO se puede llamar `slot`: Razor compila todo
 el marcado en un solo método, así que choca con la del
 `foreach` de los chips de arriba aunque estén en bloques
 distintos.
-
-En `<div class="col-md-6">`:
-
-Restaurante y fecha
-
-En `<div class="col-12">`:
-
-Horario
-
-En `<div class="col-md-6">`:
-
-Comensales
-
-En `<div class="col-12">`:
-
-Vínculo con la estancia
-
-En `<div class="col-md-4">`:
-
-Contacto
-
-En `<div class="col-12">`:
-
-Dietas y alergias
 
 En `private const int LargePartyThreshold = 12;`:
 
@@ -543,9 +585,9 @@ En `private void KeepSlotValid()`:
 
 Corre cuando la página devuelve los `Slots` nuevos. Sin esto, pasar de un restaurante que abre a las 13:00 a otro que solo cena dejaría elegida una hora que ya no se ofrece, y el error solo saldría al guardar.
 
-En `_slot = (Slots.FirstOrDefault(s => !s.IsFull) ?? Slots[0]).Slot;`:
+En `_slot = (Slots.FirstOrDefault(FitsParty) ?? Slots[0]).Slot;`:
 
-El primero con sitio; si están todos llenos, el primero a secas, para
+El primero con sitio para toda la mesa; si no alcanza ninguno, el primero, para
 que el aviso rojo explique por qué no se puede guardar.
 
 En `private void OnInHouseChanged(ChangeEventArgs e)`:
@@ -658,9 +700,13 @@ En `private Task OnVenueSelected(Guid? venueId) =>`:
 
 Pasa por el mismo `_filter` que el desplegable de la barra, no por un estado aparte. Dos sitios para decir «solo el Brasa» acabarían discrepando, y la tabla enseñaría lo que dice uno mientras la tarjeta se queda resaltada por el otro.
 
-En `private async Task OnModalContextChanged((Guid VenueId, DateOnly Date) context)`:
+En `private Task OnModalContextChanged((Guid VenueId, DateOnly Date) context)`:
 
 La reserva que se está editando se excluye del recuento. Sin eso, subir un grupo de 4 a 5 se compararía contra un cupo que ya incluye a esos 4 y se rechazaría sola.
+
+`LatestLoad` entrega cupo y estancias juntos solo si pertenecen a la última
+consulta y el modal sigue abierto. Cerrar el formulario invalida la carga.
+La pantalla pasa `Store.Today` al modal para compartir el día operativo.
 
 En `private async Task<string?> SubmitAsync(TableBooking draft)`:
 
@@ -743,6 +789,40 @@ nombres que también existen en Bookings.Models, y las dos importaciones
 juntas dejarían varios nombres ambiguos. Misma precaución que en la carta.
 
 ## Pruebas
+
+### Calendario y disponibilidad validados · 17 de diciembre de 2026
+
+112/112 entre `TableBookingModalTests`, `TableBookingTests`,
+`AppDatePickerTests`, `LatestLoadTests` y `RestaurantReadOnlyRenderingTests`.
+Las nuevas pruebas cubren altas y correcciones históricas, límite de cupo,
+estados que liberan cupo, fecha inválida, falta de horario, consulta
+pendiente/fallida, reintento, rechazo del servidor con nueva consulta y
+vínculo de estancia no vigente. Son pruebas puras y de componentes;
+no se ejecuta la suite SQL en este ajuste.
+
+Chromium recorre diez combinaciones de tamaño/tema y verifica además el
+calendario compartido: sin input de fecha nativo, popup dentro de 320 px,
+visible sobre el modal, año de solo lectura, pasado deshabilitado y cambio
+real de día. Comprueba cupo según comensales, agrupación por servicio,
+consulta fallida y recuperación, junto al flujo de contacto, estancias,
+notas y edición. Evidencia
+`%TEMP%/aurastay-table-booking-modal-qa/validated-results.json` y capturas.
+
+### Revisión del modal de mesa · 17 de diciembre de 2026
+
+Compilación aislada correcta y 79/79 pruebas existentes entre
+`TableBookingTests` y `RestaurantReadOnlyRenderingTests`. Chromium verifica
+320/390/768/1024/1440 px en claro y oscuro sin desbordamientos y con las
+acciones visibles. Host temporal con el componente real y callbacks en
+memoria: horarios disponibles y llenos, selección y falta de cupo, estado
+cancelado que permite liberar cupo, grupo de más de 12, límites del
+contador, tamaño de sus botones, estancias con y sin resultados,
+precarga/corrección/conservación del contacto, cambios de restaurante y
+fecha, día cerrado, chips y notas libres, borrador, error, edición y
+reinicio al crear. Sin consultas ni escrituras de prueba en SQL.
+
+Vista local `http://localhost:5187`; evidencia
+`%TEMP%/aurastay-table-booking-modal-qa/results.json` y capturas.
 
 ### [`tests/Restaurant/TableBookingTests.cs`](../../../tests/AuraStay.Tests/Restaurant/TableBookingTests.cs)
 

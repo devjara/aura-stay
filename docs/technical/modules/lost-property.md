@@ -116,3 +116,27 @@ navegación llega nula: se dice en vez de pintar un hueco.
 
 
 Probarlas aquí es probar las dos implementaciones a la vez, que es justo para lo que se sacaron a `LostPropertyRules`.
+
+## Registrar objeto: diseño, fecha y hora · 17 de diciembre de 2026
+
+### `PropertyEditor.razor` y `PropertyEditor.razor.css`
+
+El editor para altas y cambios agrupa identificación/foto, hallazgo y reserva/contacto en la columna principal, con almacén, plazo y fecha límite en el lateral. Hasta 1100 px, móvil apilado, cuerpo desplazable y pie visible. El botón Guardar está en el Footer del diálogo y usa `form="lost-editor-form"` para enviar el EditForm conservando validación HTML y envío con teclado.
+
+`AppDatePicker` reemplaza datetime-local: máximo hoy y popup compartido, sin calendario nativo móvil. La hora usa selectores separados de 00–23 y 00–59, con etiquetas accesibles; no depende de input time. Ahora toma la hora local del panel a precisión de minuto. Cambiar fecha, hora o minuto preserva las otras partes; no se redondean minutos históricos. La fecha límite deriva de FoundAt y RetentionDays como antes. Se atenúan días futuros deshabilitados mediante una regla global limitada a `body:has(.property-editor)` porque el popup se monta fuera del componente.
+
+Antes de guardar se ejecuta Normalize con las unidades cargadas. Las banderas de carga de fotografía y guardado bloquean controles/envío; el guardado también tiene guardia contra doble llamada. Un rechazo libera el estado y conserva el borrador. Foto opcional con los mismos formatos/límite; alto valor mantiene caja fuerte.
+
+El selector de lugar usa valores explícitos unit/common en lugar de enlazar un bool a opciones de texto; la revisión en navegador detectó que el enlace anterior dejaba vacía la selección y no cambiaba las opciones. El manejador valida el valor, actualiza el lugar inicial y limpia reserva/contacto. Se conserva el filtrado de estancias según lugar.
+
+### `PropertyDialog.razor`
+
+Header y CssClass son parámetros opcionales para el editor. Los otros consumidores mantienen título y estilos originales por defecto; no cambia el cierre animado ni Escape.
+
+### `LostPropertyRules.ValidateFoundAt`
+
+Comparte entre editor y Normalize el rechazo de fecha vacía y futura. Conserva el minuto de tolerancia previo entre relojes; acepta hallazgos pasados sin imponer un plazo retroactivo nuevo. El servicio ya llama a Normalize con su reloj antes de persistir, por lo que también protege el guardado. No se cambia la conversión local/UTC ni la base de datos.
+
+### Validación
+
+30/30 pruebas entre PropertyEditorTests (10 casos nuevos), LostPropertyRulesTests, LostPropertyTests y AppDatePickerTests. Cubren fecha vacía/futura, tolerancia, controles compartidos, preservación/validación de partes de fecha/hora, campos inválidos, doble envío, rechazo/reintento y cambio de lugar que limpia el vínculo. Chromium: diez combinaciones de ancho/tema (320–1440 px), popup de 320 px, edición, Ahora, plazo, alto valor, contacto, foto válida/inválida/eliminada y reintento. Capturas inspeccionadas; callbacks en memoria, sin SQL ni fotos persistidas. Evidencia temporal `aurastay-property-modal-qa`; vista local en el puerto 5190.
