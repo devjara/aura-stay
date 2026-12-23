@@ -10668,4 +10668,7 @@ Con datos, la pantalla coincide con la opción A: pulso con la alerta bordeada, 
 
 - Sin commit.
 
-**Para la próxima:** borrar las cuentas de prueba de Propinas cuando el usuario lo diga, y el commit y PR de Servicio, Propinas y Agenda.
+- **Datos de prueba de Propinas borrados** el 22 de diciembre: 9 cuentas y 7 reservas `DE000000…`; no hubo repartos. Para borrar en `restaurant.TableChecks` con `sqlcmd` hay que pasar `-I`: sin `QUOTED_IDENTIFIER`, SQL Server no puede usar los índices filtrados de las llaves foráneas y falla con el error 8624 («could not produce a query plan»).
+- Commit `5db9e96` y PR #24 a develop, encima del PR #23.
+
+**Para la próxima:** fusionar el PR #23 y después el #24.
