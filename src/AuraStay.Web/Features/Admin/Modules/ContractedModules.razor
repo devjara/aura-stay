@@ -3,8 +3,8 @@
 @rendermode InteractiveServer
 @using AuraStay.Web.Common.Ui
 @using AuraStay.Web.Features.Admin.Modules.Services
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject ContractedModuleService Store
-@implements IDisposable
 
 <PageTitle>Módulos contratados · AuraStay</PageTitle>
 
@@ -21,23 +21,15 @@
     </nav>
 </div>
 
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind py-2 fs-12 d-flex justify-content-between align-items-center gap-2" role="status">
-        <span>@banner.Message</span>
-        <button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _banner = null"></button>
-    </div>
-}
-
 <div class="card custom-card">
     <div class="card-body p-0">
         @if (_loading)
         {
-            <p class="text-muted fs-12 p-3 mb-0" role="status">Cargando propiedades…</p>
+            <Skeleton Shape="SkeletonShape.Table" Label="Cargando propiedades…" Rows="4" Framed="false" Columns="@(["Propiedad", "Estado", "Sitio web (CMS)"])" />
         }
         else if (_rows.Count == 0)
         {
-            <p class="text-muted fs-12 p-3 mb-0">No hay propiedades en esta instalación.</p>
+            <EmptyState Kind="EmptyKind.Notice" Title="No hay propiedades en esta instalación" Icon="ti ti-building" />
         }
         else
         {
@@ -92,14 +84,6 @@
     private bool _loading = true;
     private Guid? _saving;
 
-    private sealed record Banner(string Message, string Kind);
-
-    private TimedNotice<Banner>? _notice;
-    private TimedNotice<Banner> Notice => _notice ??= new(InvokeAsync, StateHasChanged);
-    private Banner? _banner { get => _notice?.Current; set => Notice.Show(value); }
-
-    public void Dispose() => _notice?.Dispose();
-
     protected override async Task OnInitializedAsync()
     {
         await ReloadAsync();
@@ -115,13 +99,13 @@
         try
         {
             await Store.SetCmsAsync(row.PropertyId, enabled);
-            _banner = new Banner(enabled
+            Toasts.Success(enabled
                 ? $"{row.Name} ya tiene el sitio web: su equipo verá el CMS."
-                : $"{row.Name} ya no tiene el sitio web: su equipo deja de ver el CMS. El contenido se conserva.", "success");
+                : $"{row.Name} ya no tiene el sitio web: su equipo deja de ver el CMS. El contenido se conserva.");
         }
         catch (InvalidOperationException ex)
         {
-            _banner = new Banner(ex.Message, "warning");
+            Toasts.Error(ex.Message);
         }
         finally
         {

@@ -1,4 +1,5 @@
 using AuraStay.Tests.Support.Fixtures;
+using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Admin.Roles.Models;
 using AuraStay.Web.Features.Admin.Roles.Services;
 using Xunit;
@@ -19,7 +20,7 @@ public sealed class StaffAccessTests
         var members = await store.GetMembersAsync();
         Assert.Single(members, x => x.Status == "suspended");
         Assert.Single(members, x => x.IsCurrent && x.IsOwner);
-        Assert.All(await store.GetRolesAsync(), role => Assert.Equal(13, role.Permissions.Count));
+        Assert.All(await store.GetRolesAsync(), role => Assert.Equal(ModuleAccess.Keys.Count, role.Permissions.Count));
     }
 
     [Fact]
@@ -130,7 +131,7 @@ public sealed class StaffAccessTests
     public async Task Assigned_roles_require_reassignment_and_member_deletion_keeps_audit()
     {
         var store = new StaffAccessMockService();
-        var role = (await store.GetRolesAsync()).Single(x => x.Name == "Limpieza");
+        var role = (await store.GetRolesAsync()).Single(x => x.Name == "Housekeeping");
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.DeleteRoleAsync(role.Id));
         var member = (await store.GetMembersAsync()).First(x => x.RoleId == role.Id);
         var count = (await store.GetAuditAsync()).Count;

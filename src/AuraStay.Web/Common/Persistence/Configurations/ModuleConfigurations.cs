@@ -427,6 +427,27 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
     }
 }
 
+public sealed class NotificationReadConfiguration : IEntityTypeConfiguration<NotificationRead>
+{
+    public void Configure(EntityTypeBuilder<NotificationRead> b)
+    {
+        b.ToTable("NotificationReads", "notify");
+
+        b.HasKey(x => new { x.NotificationId, x.UserId });
+        b.Property(x => x.ReadAtUtc).HasColumnType("datetime2(3)");
+
+        b.HasOne(x => x.Notification)
+            .WithMany(x => x.Reads)
+            .HasForeignKey(x => x.NotificationId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        b.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 public sealed class EventRuleConfiguration : IEntityTypeConfiguration<EventRule>
 {
     public void Configure(EntityTypeBuilder<EventRule> b)

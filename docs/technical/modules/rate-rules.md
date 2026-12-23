@@ -61,13 +61,9 @@ los errores se muestran en español mediante `ValidationMessage`. El rango de
 La etiqueta y la ayuda conservan su significado y no cambian los contratos,
 las consultas de traslapes ni el valor enviado a guardar.
 
-### `RateRules.razor`: duración de avisos
+### `RateRules.razor`: avisos
 
-La asignación de `_banner` programa el cierre con `Debouncer` a los 7 segundos,
-igual que en Reservaciones. Un mensaje nuevo reinicia la espera y el callback
-comprueba la identidad del aviso antes de retirarlo. La actualización se ejecuta
-en el contexto de Blazor mediante `InvokeAsync`; `Dispose` cancela el temporizador
-al abandonar la página. El cierre manual sigue disponible.
+Los avisos de resultado van por `ToastService` (`Common/Ui/Toasts`), abajo al centro.
 
 ### Límite y validación de prioridad
 
@@ -380,10 +376,6 @@ el servicio y los hijos son presentacionales.
 En `<div class="page-header-breadcrumb mb-3">`:
 
 Start::page-header
-
-En `@if (_banner is { } banner)`:
-
-End::page-header
 
 En `private RateRuleFilter _filter = new();`:
 

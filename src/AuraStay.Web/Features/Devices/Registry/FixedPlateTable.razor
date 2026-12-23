@@ -9,8 +9,15 @@
                 new("Eliminar", "ri-delete-bin-line", ActionTone.Danger, () => OnDelete.InvokeAsync(plate), AriaLabel: $"Eliminar {plate.Code}"),
             ])" /></td></tr>
     }
-    @if (Filtered.Count == 0) { <tr><td colspan="6" class="text-center py-5"><i aria-hidden="true" class="ri-qr-code-line fs-24 text-primary"></i><p class="fs-12 text-muted mt-2">No hay placas con estos filtros.</p><button type="button" class="btn btn-sm btn-primary-light" @onclick="Clear">Limpiar filtros</button></td></tr> }
-</tbody></table></div><TablePager TItem="FixedPlateRow" Slice="Slice" Label="Páginas de placas QR/NFC" PageChanged="page => _page = page" /></div>
+</tbody></table></div>
+    @if (Items.Count == 0)
+    {
+        <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Devices" Title="Aún no hay placas" Text="Registra la primera para abrir la carta, el wifi o el concierge desde una mesa o una habitación." Action="Registrar placa" OnAction="OnCreate" Policy="module:devices:edit" />
+    }
+    else if (Filtered.Count == 0)
+    {
+        <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna placa coincide" Text="Prueba con otro destino o estado." OnAction="Clear" />
+    }<TablePager TItem="FixedPlateRow" Slice="Slice" Label="Páginas de placas QR/NFC" PageChanged="page => _page = page" /></div>
 @code {
     [Parameter] public IReadOnlyList<FixedPlateRow> Items { get; set; } = [];
     [Parameter] public EventCallback OnCreate { get; set; }

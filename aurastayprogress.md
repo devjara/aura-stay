@@ -10672,3 +10672,165 @@ Con datos, la pantalla coincide con la opción A: pulso con la alerta bordeada, 
 - Commit `5db9e96` y PR #24 a develop, encima del PR #23.
 
 **Para la próxima:** fusionar el PR #23 y después el #24.
+
+## 158. Errores de AppState y maqueta de los toasts · Claude · 22 de diciembre de 2026
+
+**Rama:** `feature/toast-notifications`, desde develop con los PR #23 (`e08245e`) y #24 (`9facc9c`) ya fusionados. Para fusionar el #24 hubo que traer develop a la rama: el squash del #23 dejó un conflicto en esta bitácora, y se conservaron las entradas de los dos lados.
+
+### 158.1 Revisión del back
+
+- Suite completa y CI en verde. Se recorrió la app con el log completo (Inicio, Servicio, Propinas, Agenda, Notificaciones y cambio de tema) sin errores.
+- **Los secretos de los dos webhooks de n8n** no se pueden descifrar en la máquina local: se cifraron con una clave de Data Protection que ya no está. Es un dato local; la pantalla lo avisa y basta con generar el secreto otra vez.
+- **Siguen esperando** los correos al huésped (confirmación, recordatorio, historial), que dependen de la cuenta de Resend.
+- El aviso de «servicios descartados» que anotó Codex no apareció; sin verlo no se diagnostica.
+
+### 158.2 Errores de AppState
+
+`SessionService` (de la plantilla) escribía en la sesión aunque la respuesta ya hubiera empezado: con el renderizado en streaming o desde el circuito, eso lanzaba «The session cannot be established after the response has started», y `StateService` lo registraba como «Error initializing AppState». Ahora solo escribe con `Response.HasStarted` en falso, toma la sesión de `ISessionFeature` y lee sin lanzar si falta o está dañada. Tres pruebas nuevas en `SessionServiceTests`; suite 2135/2135. Detalle en `docs/technical/app/services.md`.
+
+### 158.3 Maqueta de los toasts
+
+[Toasts y avisos en vivo](https://claude.ai/artifact/XtTE8wWfAEYEE9nBuWFmZ2), para que el usuario elija:
+
+- **A · Una pila abajo a la derecha:** llegadas, confirmaciones y errores juntos, lo más nuevo arriba; a partir del tercero, «+N más en la campana».
+- **B · Llegadas bajo la campana, confirmaciones abajo:** las llegadas se agrupan en un panel «Acaban de llegar» debajo de la campana, y «guardado» o «falló» salen abajo al centro.
+- **Móvil y estados:** las dos opciones en el teléfono y en modo oscuro.
+
+Hoy la campana (`HeaderAlerts`) ya suena con los mensajes y pedidos del huésped (`IChatBroadcaster`), pero no enseña nada en pantalla, y cada módulo tiene su propio aviso de guardado (CMS, por ejemplo). Los toasts juntan las dos cosas.
+
+- Sin commit.
+
+### 158.4 Toasts: la opción B, construida
+
+El usuario eligió la **B**.
+
+- **Avisos breves** (`Common/Ui/Toasts`): `ToastService` con ámbito y `ToastHost` en `MainLayout`, abajo al centro. Un éxito dura 4 s; un error se queda hasta cerrarlo. Caben 3, y los errores no los saca un éxito. El tiempo se detiene con el ratón o el foco encima. Quedan por debajo de los modales.
+- **Panel «Acaban de llegar»** bajo la campana (`HeaderAlerts` y el nuevo `ArrivalTracker`): lo que entra mientras la pestaña está abierta, venga del chat o del refresco de 60 s, que ahora también suena si trae algo nuevo. Botón según el aviso (Revisar, Ver pedido, Responder, Abrir), cierre con ✕, «Ver en la campana» y «Y N más en la campana». No se va solo.
+- **Ya los usan** la Agenda del resort y CMS · Secciones, que dejaron su franja o aviso propio. Se borró `.cms-toast` de `aurastay.css`. Los demás módulos siguen con su `alert` o `TimedNotice`.
+- **Pruebas:** `ToastServiceTests` y `ArrivalTrackerTests`, seis nuevas; suite 2141/2141. La prueba de las carpetas con `_Imports.razor` detectó que faltaba el de `Toasts`: sin él, los `@onclick` habrían salido como atributos sueltos.
+- **En Chrome:** el aviso de la Agenda al publicar (sale y se va a los 4 s; la actividad quedó como estaba), el panel con dos avisos de prueba insertados en la base local, «Ver en la campana» y el modo oscuro. La primera vez el panel no salió y no se encontró la causa; en las dos pruebas siguientes, ya con un circuito nuevo, salió bien. El ancho de móvil no se pudo ver porque Chrome no deja achicar la ventana. Los avisos de prueba (`DE000000…`) se borraron.
+
+- Sin commit.
+
+### 158.5 Cierre de la sesión: se sigue mañana
+
+**El usuario pidió no hacer commit todavía.** Todo queda sin commit en `feature/toast-notifications` (sale de develop con #23 y #24). Suite 2141/2141 al cerrar.
+
+**Lo que hay sin commit en la rama:**
+
+- Arreglo de AppState: `SessionService` y `SessionServiceTests` (158.2).
+- Toasts, opción B: `Common/Ui/Toasts/` (`ToastService`, `ToastHost` y su CSS, `_Imports.razor`), `ArrivalTracker`, `HeaderAlerts` (razor, cs y su `.razor.css` nuevo), `openBell` en `alert-chime.js`, registro en `Program.cs` y `ToastHost` en `MainLayout` (158.4).
+- Agenda y CMS · Secciones pasados a `ToastService`; `.cms-toast` borrado de `aurastay.css`.
+- Pruebas nuevas: `ToastServiceTests`, `ArrivalTrackerTests`.
+- Documentación: `docs/technical/app/services.md`, `app/components.md`, `common/ui.md`, `modules/cms.md`, `modules/event-agenda.md`, y esta bitácora.
+- `frontendhandoff.md` sigue modificado y fuera de los commits, como siempre.
+
+**Para mañana, en este orden:**
+
+1. **Revisar el panel «Acaban de llegar» en móvil.** Hoy no se pudo: Chrome no dejó achicar la ventana. Para provocar un aviso sin el portal, insertar una fila en `notify.Notifications` con canal `in_app`, evento `guestcare.message_received` e id `DE000000-…`, esperar el refresco de 60 s y borrarla al terminar. Con `sqlcmd` hay que pasar `-I`.
+2. **Averiguar por qué la primera vez el panel no salió** (la campana marcó 2 y el panel quedó vacío). Después, con un circuito nuevo, salió bien dos veces. Sospecha sin confirmar: el circuito de esa pestaña ya había leído los avisos antes de que se insertaran.
+3. **Pasar los demás módulos a `ToastService`**: los que tienen su propio `alert` o `TimedNotice` (Login, Reservas, Equipaje, Propinas, Atención al huésped, Contratados, Medios, Complementos, entre otros). Login no tiene `MainLayout`: revisar antes si le toca.
+4. **Commit y PR a develop** cuando el usuario lo diga.
+
+**Siguen esperando:** los correos al huésped (cuenta de Resend) y generar de nuevo los secretos de los dos webhooks de n8n en la máquina local.
+
+## 159. Panel de llegadas, campana en el teléfono y toasts en todos los módulos · Claude · 23 de diciembre de 2026
+
+**Rama:** `feature/toast-notifications`. Se siguió la lista de 158.5 en orden.
+
+### 159.1 El panel que salía vacío
+
+La sospecha de 158.5 no cuadraba: según la sesión de ayer, la página se abrió casi un minuto antes de insertar los avisos. Al repetir esas mismas condiciones, el panel salió bien. El síntoma exacto (campana en 2, panel vacío) sí se reproduce **recargando la página justo después de que llegue un aviso**: cada circuito nuevo hacía su primera lectura y daba todo por visto. No se pudo probar que ayer hubiera una reconexión, pero es la única vía encontrada.
+
+`ArrivalTracker` ahora deja pasar en la primera lectura lo que está sin leer y tiene menos de 2 minutos. Comprobado en Chrome y con una prueba nueva.
+
+### 159.2 Móvil: la campana no existía
+
+Por debajo de 576 px el tema ocultaba la campana entera, y con ella el panel: en un teléfono solo se oía el sonido. `HeaderAlerts.razor.css` la vuelve a enseñar y ajusta su menú al ancho. Se revisó a 390 y 320 px, claro y oscuro, con una copia de la página ya pintada dentro de un marco (la app no deja incrustarse, y así debe seguir). Después se comprobó en vivo con la extensión Responsive Viewer, que el usuario activa con su icono y deja ver la app real en varios anchos (393, 430, 480 y 526 px): el panel sale solo, «Ver en la campana» abre el menú y ahí se vio que un toast tapaba «Cancelar» y «Guardar» de un modal. Falta el toque en un teléfono de verdad.
+
+### 159.3 Todos los módulos usan `ToastService`
+
+- Se fueron las franjas y avisos propios de 29 pantallas, `TimedNotice` con sus cuatro pruebas y cuatro clases `*-toast` de `aurastay.css`.
+- **Verde o rojo:** verde si la acción se hizo, aunque apague o cancele; rojo si falló o pide atención. Los avisos ámbar y azules ya no existen.
+- **Siguen en su sitio:** los errores de formulario, los mensajes dentro de una ventana y Login, que no tiene `MainLayout`.
+- **`ToastHost` pasa por encima de los modales** (`z-index` 1090): si no, «PIN copiado» no se leería. En el teléfono sube a 6 rem del borde si hay un modal abierto, para no tapar su pie.
+- Un éxito largo dura más, hasta 10 s. Al cerrar el último aviso la pausa se quita sola; antes podía dejar los siguientes en pantalla para siempre.
+- Las pantallas cargan sin errores en el log. En vivo solo se probó el aviso de Guardaequipaje (pausar y reanudar el lector). No se abrieron Módulos contratados (el usuario de la prueba no tiene acceso) ni la ficha de una persona. Suite 2140/2140.
+
+Los avisos de prueba `DE000000…` se borraron de la base local.
+
+**Siguen esperando:** los correos al huésped (cuenta de Resend), los secretos de los dos webhooks de n8n en la máquina local y ver la campana en un teléfono real.
+
+## 160. Acciones en tres puntos en tableta y teléfono, y dashboard en modo oscuro · Claude · 23 de diciembre de 2026
+
+**Rama:** `feature/toast-notifications`. Petición del usuario antes de subir el arreglo del toast sobre los modales.
+
+- **Acciones de fila:** `RowActions` las reúne en los tres puntos por debajo de 1200 px, y hasta 1400 px en pantallas táctiles, aunque sea una sola. En escritorio siguen como botones hasta tres.
+- **Pasaron al componente** las que estaban escritas a mano: Secciones y Medios del CMS, tablero de solicitudes, tarjetas de restaurantes y de unidades, agenda de mesas, Cajas de hoy, día de Disponibilidad y bandeja de avisos.
+- **Se quedan a la vista** los botones de cabecera («Nueva reserva»), los de formularios y ventanas, el «Sí / No» de confirmar y los de la comanda en Servicio, que son el trabajo del mesero.
+- **Dashboard oscuro:** los textos tenían colores fijos pensados para fondo claro; en la vista Dirección 526 de 674 no llegaban al contraste mínimo. Ahora son variables con valor oscuro y la banda de ingresos tiene fondo oscuro. El modo claro no cambia.
+- Suite 2144/2144. Los anchos se midieron con una copia estática de cada pantalla; falta tocar los menús en una tableta real.
+
+## 161. Vistas sin contenido homologadas · Claude · 23 de diciembre de 2026
+
+**Rama:** `feature/empty-states`, creada sobre `feature/toast-notifications` (PR #25). Maqueta aprobada por el usuario: https://claude.ai/artifact/9zSPMv12YZE4rQpREGdvPQ
+
+- **Un componente, `EmptyState`,** sustituye los vacíos que cada pantalla tenía a su manera. Dice por qué está vacío y qué hacer: crear el primero, limpiar filtros, ver otras fechas, o nada si es buena noticia.
+- **18 ilustraciones SVG:** las 16 de la maqueta y dos del CMS (medios y secciones), pedidas después, con versión oscura. Salen siempre que de verdad no hay nada: primera vez, día o periodo vacío y todo al día. El icono queda para filtros, «elige algo» y sin acceso.
+- **Ya no se confunden los casos:** antes «no hay nada con estos filtros» salía también en un catálogo nuevo. Unidades, servicios premium, cupones, tarifas, reservas, pagos y restaurantes distinguen además «los que tienes están inactivos» o «hay en otras fechas», con un botón para verlos.
+- **Sexta situación, «Aviso»** (gris), que no estaba en la maqueta: para «elige una mesa», «tu caja está cerrada» o «sin acceso».
+- **Se quedaron como estaban:** el portal del huésped y la carta pública (diseño propio), «Sin actividades» en cada día de la agenda semanal y las notas de una línea dentro de fichas y horarios.
+- **«No se pudo cargar»** existe en el componente, pero ninguna pantalla lo usa todavía: las que fallan muestran el aviso general.
+- **Segundo barrido:** se pasaron también la campana de avisos, el tablero de pedidos, Propinas, las pulseras de la estancia, las puertas por categoría y las salidas del corte de caja. También las fichas de cuarto y de mesa del dashboard y los extras de una reserva nueva; `booking-extras-empty.svg`, `cms-media-empty.svg` y `cms-sections-empty.svg` quedan sin uso.
+- **El «+» de la ilustración** solo sale junto a un botón que crea algo.
+- **Comprobado:** 2160 pruebas. En Chrome, las 18 ilustraciones en claro y oscuro, y sin desbordes a 328 px. Los de «primera vez» no se vieron en su pantalla porque la base local tiene datos.
+- **Siguiente:** skeletons para las cargas.
+
+## 162. Skeletons en las cargas · Claude · 23 de diciembre de 2026
+
+**Rama:** `feature/skeleton-loading`, creada sobre `feature/empty-states` (PR #26). Maqueta aprobada por el usuario con el movimiento A, la onda: https://claude.ai/artifact/88Wi9Yhm2Meov4wghw2xTR
+
+- **Un componente, `Skeleton`,** con los `placeholder` del template, sustituye los spinners de página y los «Cargando…» sueltos. Tiene formas de tabla, tarjetas, lista, ficha, formulario, gráficas, calendario, mes, tablero, recuadros y líneas; el dashboard tiene la suya.
+- **Los indicadores ya no enseñan un cero falso** mientras cargan: se ven icono y nombre, y la cifra en gris.
+- **Ocho pantallas no tenían estado de carga** y podían enseñar un vacío o un cero antes de saberlo: Insumos, Objetos perdidos, Notificaciones, Usuarios y roles, Dispositivos, Atención al huésped, Motor de precios y la ficha de una persona.
+- **También mentían al cargar:** Disponibilidad y Reportes ponían «enero 0001». Ahora dicen «Consultando fechas…».
+- **Propinas** separa «cargando» de «no se pudo cargar», y es la primera pantalla que usa `EmptyKind.LoadFailed`.
+- **Se quedan con su giro** los botones al guardar o subir, y el portal del huésped, que tiene diseño propio.
+- **Comprobado:** 2176 pruebas. En Chrome se capturó la carga de 30 pantallas en escritorio, y 18 a ancho de teléfono con copias estáticas, sin desbordes. En local casi todas cargan en menos de 150 ms, así que el gris apenas se ve; el dashboard tarda cerca de 1 s.
+- **Sin ver en vivo:** Módulos contratados, la ficha de una persona, la cuenta de una mesa, las pulseras, los cargos de una reserva y un teléfono real.
+- **Altura:** donde el contenido es largo (dashboard, Reportes, Notificaciones) la página sigue creciendo al llegar los datos.
+
+## 163. Logotipo nuevo: Techo · Claude · 23 de diciembre de 2026
+
+**Rama:** `feature/new-logo`, creada sobre `feature/skeleton-loading` (PR #27). Al usuario no le gustaba el anterior y eligió B entre tres direcciones: https://claude.ai/artifact/9SLrU38aV8He5GdQPCYEh8
+
+- **La «A» es un techo y el sol va en el lugar de su barra.** Cambian los cinco SVG de `brand-logos`; las rutas son las mismas. Las pantallas de inicio, cierre de sesión y contraseña llevan el símbolo en vez de una luna genérica.
+- **Letras en trazos:** Space Grotesk 600, la del panel. La fuente se descargó con permiso del usuario y no está en el repositorio.
+- **Comprobado en Chrome:** menú abierto y plegado, en claro y oscuro, y Centro de Marca con su versión en blanco y negro, y el inicio de sesión.
+- **Sin comprobar:** el icono en una pestaña con el navegador en oscuro.
+- Los negocios con logo propio siguen viendo el suyo.
+
+## 164. Menú según los permisos: la cinta · Claude · 23 de diciembre de 2026
+
+**Rama:** `feature/role-based-menu`, creada sobre `feature/new-logo` (PR #28). Maqueta aprobada por el usuario: https://claude.ai/artifact/SXDDWtx6BEz61CedG4cBwm
+
+- **Cada quien ve solo lo que su perfil permite consultar.** Antes el menú lo enseñaba todo y solo la página negaba el paso. Qué ve cada perfil lo decide el dueño en Usuarios y roles; el cambio se ve al recargar.
+- **Pocas opciones en un menú lateral dejaban una tira en blanco,** y por eso el usuario rechazó la primera propuesta. Hasta 20 pantallas, el menú es una cinta estilo Office que llena el ancho; con más de 12 lleva pestañas. Dueño y gerencia siguen con el menú lateral.
+- **Más aire en la cinta.** El usuario la probó con Recepción y la vio muy pegada. Se probó con cada grupo en su tarjeta y no gustó: no parecía Office y la sección activa quedaba separada de sus opciones. Quedó la opción A de la página «Estilo Office» de la maqueta: una sola cinta con la pestaña activa unida a ella y los nombres de grupo abajo.
+- **La cinta contraída llena el ancho** con icono y nombre corto. Antes dejaba los iconos a la izquierda y el resto en blanco.
+- **Servicio (Restaurante) usa toda la pantalla.** Tenía un tope de 1600 px centrado. La lista de mesas y la carta crecen con el monitor, y la carta pasa a dos columnas cuando caben.
+- **«Requiere atención» llena el ancho.** Cada nivel reservaba tres casillas aunque tuviera un asunto; en Housekeeping quedaban vacíos dos tercios de la tarjeta.
+- **En el teléfono y la tableta vertical,** una barra abajo con las pantallas de uso diario y «Más».
+- **Apariencia tiene permiso propio.** Colgaba del de Inventario. La migración `SplitAppearancePermission` copia el nivel que cada perfil y cada excepción tenían, así que nadie pierde acceso.
+- **El perfil Limpieza se llama Housekeeping.** El nombre anterior se prestaba a malentendidos. Ve Unidades, lleva Insumos y Objetos perdidos; ya no ve Propiedad, Guardaequipaje ni Apariencia.
+- **Un permiso por pantalla en Inventario y Equipaje.** El de Unidades abría también Propiedad e Insumos. Claves nuevas: `properties`, `supplies` y `lost-property`. La migración `SplitInventoryAndLuggagePermissions` conserva lo que tenían los demás perfiles; se probó de ida, vuelta e ida en una copia de la base.
+- **La campana sale para todos los perfiles,** cada quien con lo de sus pantallas, y leer un aviso ya no lo marca leído para los demás.
+- **Housekeeping recibe tres avisos:** lo que le toca de un pedido (del huésped o de recepción), un insumo que se agota o cae al mínimo, y un objeto perdido registrado.
+- **Una mesa reservada ya avisa al equipo del restaurante.** El evento existía y nadie lo disparaba. Siguen sin disparar su aviso las reservas de alojamiento, los pagos, los eventos privados, la unidad lista y el equipaje; y no hay aviso de comanda nueva para Cocina.
+- **Ocho perfiles de partida** (`RoleTemplates`). UAT solo tenía Administrador; los recibe con la migración `NotificationReadsAndBaseRoles`, que no toca una propiedad con perfiles propios.
+- **«Solo ver» ya impide guardar** en Reservas, Tarifas, Cupones, Servicios premium, iCal, Eventos, Dispositivos, Equipaje, Objetos perdidos, Notificaciones y correo de la propiedad (`EditGuard`). Antes, quien veía también podía guardar. Los botones siguen a la vista y responden con un aviso.
+- **Pendiente de decidir:** no existe el estado «por limpiar» de una unidad (solo Activa, Mantenimiento e Inactiva), así que Housekeeping no puede marcarla como lista.
+- **Orden al desplegar:** la versión anterior falla en Usuarios y roles si encuentra un permiso que no conoce. No aplicar la migración a una base que siga usando una versión vieja. Desde esta versión un permiso desconocido se ignora.
+- **Comprobado:** 2267 pruebas. En Chrome, Meseros no puede crear una reserva ni Recepción apagar una tarifa. La campana de Housekeeping, con un pedido y un insumo agotado reales en una copia de la base. En Chrome, con perfiles de Housekeeping, Cocina, Recepción y Gerencia en una base aparte ya borrada; Cocina también en oscuro. Teléfono y tableta, con copias estáticas a 390, 800 y 1024 px.
+- **Sin comprobar:** un teléfono o tableta reales, y la entrega de avisos por correo o n8n. Las tres migraciones de esta sección ya están en la base local, con respaldo previo.
+- **Segunda etapa:** datos en vivo y contadores de pendientes en la cinta. Por ahora cada tarjeta lleva una descripción fija.

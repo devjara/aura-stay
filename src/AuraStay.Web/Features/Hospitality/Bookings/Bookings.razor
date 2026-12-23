@@ -1,12 +1,13 @@
 @page "/hospitality/bookings"
 @page "/hospitality/reservas"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject IBookingStore Store
 @inject BookingService ServiceCharges
 @inject ActiveBookingsExport Register
 @inject IJSRuntime Js
 @inject AuraStay.Web.Features.Hospitality.Wristbands.Services.WristbandService Wristbands
-@implements IDisposable
 
 <PageTitle>Reservaciones · AuraStay</PageTitle>
 
@@ -33,15 +34,7 @@
     </div>
 </div>
 
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="ti ti-circle-check me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => _banner = null"></button>
-    </div>
-}
-
-<BookingKpiRow Kpis="_kpis" RangeLabel="@_filter.Preset.Label()" />
+<BookingKpiRow Kpis="_kpis" RangeLabel="@_filter.Preset.Label()" Loading="_loading" />
 
 <BookingFilterBar Filter="_filter"
                   FilterChanged="OnFilterChangedAsync"
@@ -49,17 +42,11 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando reservaciones…</span>
-            </div>
-        </div>
-    </div>
+    <Skeleton Shape="SkeletonShape.Table" Label="Cargando reservaciones…" Title="Reservaciones" Columns="@(["Código / Origen", "Huésped", "Unidad", "Estancia", "Estado", "Pago", "Acciones"])" />
 }
 else
 {
-    <BookingTable Bookings="_bookings"
+    <BookingTable Empty="EmptyView" Bookings="_bookings"
                   OnSelect="OpenDetail"
                   OnTransition="ApplyTransitionAsync" />
 }
@@ -95,12 +82,29 @@ else
 }
 
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (!_hasAny)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Bookings" Title="Aún no hay reservas" Text="Registra la primera o conecta tus canales para recibirlas aquí." Action="Nueva reserva" OnAction="OpenNewBooking" Disabled="_openingNewBooking" Policy="module:bookings:edit" />
+        }
+        else if (_filter.HasAnyFilter)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna reserva coincide" Text="Prueba con otras fechas, otro estado u otra unidad." OnAction="() => OnFilterChangedAsync(new BookingFilter())" />
+        }
+        else
+        {
+            <EmptyState Art="EmptyArt.Bookings" Kind="EmptyKind.NoneInPeriod" Title="Sin reservas este mes" Text="Hay reservas en otras fechas." Action="Ver todas las fechas" OnAction="() => OnFilterChangedAsync(new BookingFilter { Preset = DateRangePreset.Custom })" />
+        }
+    </text>;
+
     /// <summary>
     /// Switch <c>whatsapp_enabled</c> de la propiedad.
     /// </summary>
     private bool WhatsAppEnabled { get; set; } = true;
 
     private BookingFilter _filter = new();
+    private bool _hasAny;
     private IReadOnlyList<Booking> _bookings = [];
     private IReadOnlyList<Booking> _calendarBookings = [];
 
@@ -145,14 +149,6 @@ else
     private bool _loading = true;
     private string _rangeCaption = "";
 
-    private AuraStay.Web.Common.Ui.TimedNotice<Banner>? _notice;
-    private AuraStay.Web.Common.Ui.TimedNotice<Banner> Notice => _notice ??= new(InvokeAsync, StateHasChanged);
-    private Banner? _banner { get => _notice?.Current; set => Notice.Show(value); }
-
-    public void Dispose() => _notice?.Dispose();
-
-    private sealed record Banner(string Message, string Kind);
-
     private bool _exporting;
 
     /// <summary>
@@ -170,12 +166,13 @@ else
             var rows = await Register.ActiveBookingsAsync(today);
             await Js.InvokeVoidAsync("auraStayDownloadCsv", $"reservas-activas-{today:yyyy-MM-dd}.csv", ActiveBookingsExport.BuildCsv(rows));
 
-            _banner = rows.Count == 0
-                ? new Banner("No hay reservas activas: el padrón salió vacío.", "warning")
-                : new Banner($"Padrón descargado: {rows.Count} reservas activas.", "success");
+            if (rows.Count == 0)
+                Toasts.Error("No hay reservas activas: el padrón salió vacío.");
+            else
+                Toasts.Success($"Padrón descargado: {rows.Count} reservas activas.");
         }
-        catch (InvalidOperationException ex) { _banner = new Banner(ex.Message, "danger"); }
-        catch (JSException) { _banner = new Banner("El navegador no pudo descargar el padrón. Vuelve a intentarlo.", "danger"); }
+        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); }
+        catch (JSException) { Toasts.Error("El navegador no pudo descargar el padrón. Vuelve a intentarlo."); }
         finally { _exporting = false; }
     }
 
@@ -192,6 +189,7 @@ else
 
         ApplyQueryPreset();
 
+        if (_showNewBooking) _showNewBooking = await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Bookings);
         if (_showNewBooking) await LoadCalendarBookingsAsync();
 
         await ReloadAsync();
@@ -237,9 +235,11 @@ else
         {
             var bookings = await Store.QueryAsync(filter);
             var kpis = await Store.CalculateKpisAsync(bookings);
+            var hasAny = bookings.Count > 0 || (await Store.QueryAsync(new BookingFilter { Preset = DateRangePreset.Custom })).Count > 0;
             if (!ticket.IsCurrent) return;
 
             _bookings = bookings;
+            _hasAny = hasAny;
             _kpis = kpis;
 
             var (from, to) = filter.ResolveRange(Store.Today);
@@ -290,6 +290,7 @@ else
     private async Task OpenNewBooking()
     {
         if (_openingNewBooking) return;
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Bookings)) return;
         _openingNewBooking = true;
         try
         {
@@ -314,6 +315,8 @@ else
 
     private async Task ApplyTransitionAsync((Booking Booking, BookingStatus Target) args)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Bookings)) return;
+
         if (args.Target == BookingStatus.Cancelled)
         {
             _cancellationBooking = args.Booking;
@@ -345,13 +348,13 @@ else
         }
         catch (InvalidOperationException ex)
         {
-            _banner = new Banner(ex.Message, "danger");
+            Toasts.Error(ex.Message);
             return;
         }
 
         if (updated is null)
         {
-            _banner = new Banner("Esa reserva ya no existe.", "warning");
+            Toasts.Error("Esa reserva ya no existe.");
             _selected = null;
 
             await ReloadAsync();
@@ -361,13 +364,12 @@ else
         if (_selected?.Id == updated.Id)
             _selected = updated;
 
-        _banner = updated.Status == args.Target
-            ? new Banner(
-                $"{updated.Code} · {args.Target.Label()}.",
-                args.Target == BookingStatus.Cancelled ? "danger" : "success")
-            : new Banner(
-                $"{updated.Code} sigue en {updated.Status.Label()}: ese cambio ya no era posible.",
-                "warning");
+        if (updated.Status == args.Target)
+            Toasts.Success(
+                $"{updated.Code} · {args.Target.Label()}.");
+        else
+            Toasts.Error(
+                $"{updated.Code} sigue en {updated.Status.Label()}: ese cambio ya no era posible.");
 
         await ReloadAsync();
     }
@@ -383,7 +385,7 @@ else
         await ReloadAsync();
         if (updated.Status != BookingStatus.Cancelled)
             return $"La reserva está en {updated.Status.Label()} y ya no se puede cancelar.";
-        _banner = new Banner($"Reserva {updated.Code} cancelada. Se registró el motivo.", "success");
+        Toasts.Success($"Reserva {updated.Code} cancelada. Se registró el motivo.");
         return null;
     }
 
@@ -398,7 +400,7 @@ else
             if (current?.Status == BookingStatus.Cancelled)
             {
                 if (_selected?.Id == current.Id) _selected = current;
-                _banner = new Banner("No se pueden registrar pagos en una reserva cancelada.", "warning");
+                Toasts.Error("No se pueden registrar pagos en una reserva cancelada.");
                 return;
             }
 
@@ -407,13 +409,13 @@ else
         }
         catch (InvalidOperationException ex)
         {
-            _banner = new Banner(ex.Message, "danger");
+            Toasts.Error(ex.Message);
             return;
         }
 
         if (updated is null)
         {
-            _banner = new Banner("Esa reserva ya no existe.", "warning");
+            Toasts.Error("Esa reserva ya no existe.");
             _selected = null;
 
             await ReloadAsync();
@@ -423,9 +425,8 @@ else
         if (_selected?.Id == updated.Id)
             _selected = updated;
 
-        _banner = new Banner(
-            $"Pago de {Money.FormatExact(args.Amount)} registrado en {updated.Code}.",
-            "success");
+        Toasts.Success(
+            $"Pago de {Money.FormatExact(args.Amount)} registrado en {updated.Code}.");
 
         await ReloadAsync();
     }

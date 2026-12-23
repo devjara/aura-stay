@@ -397,10 +397,6 @@ En `<div class="page-header-breadcrumb mb-3">`:
 
 Start::page-header
 
-En `@if (_banner is { } banner)`:
-
-End::page-header
-
 En `<AppTabs TValue="ReportTab" Id="report-tabs" Label="Secciones de reportes" Items="UnifiedTabs" Value="_tab"...`:
 
 Start::tabs

@@ -28,8 +28,11 @@
                             @if (!Draft.Blind) { <td><span class="badge bg-@SupplyCountLabels.Tone(row.Difference)-transparent @(row.Difference is null ? "text-muted" : "")">@SupplyCountLabels.Difference(row.Difference)</span></td><td class="text-end fs-12 cash-numeric @(row.Impact < 0 ? "text-danger" : row.Impact > 0 ? "text-success" : "text-muted")">@(row.Counted is null ? "—" : SupplyCountLabels.Impact(row.Impact ?? 0))@if (row.Item.UnitCost is null && row.Counted.HasValue) { <small class="d-block text-muted">Sin costo de referencia</small> }</td> }
                             <td><input class="form-control form-control-sm supply-count-reason @(!Draft.Blind && row.HasDifference && string.IsNullOrWhiteSpace(row.Reason) ? "border-warning" : "")" aria-label="@($"Motivo de la diferencia de {row.Item.Name}")" placeholder="@(Draft.Blind ? "Observación de bodega" : row.HasDifference ? "Motivo obligatorio" : "Opcional")" required="@(!Draft.Blind && row.HasDifference)" maxlength="500" @bind="row.Reason" @bind:event="oninput" /></td></tr>
                     }
-                    @if (Draft.Visible.Count == 0) { <tr><td colspan="7" class="text-muted text-center py-4">No hay insumos activos con estos filtros.</td></tr> }
                     </tbody></table></div>
+    @if (Draft.Visible.Count == 0)
+    {
+        <EmptyState Kind="EmptyKind.NoMatches" Size="EmptySize.Line" Title="Ningún insumo activo coincide con los filtros." />
+    }
                     @if (Draft.Blind) { <p class="text-muted fs-11 mt-2 mb-0">El conteo ciego oculta saldos, diferencias e importes. Puedes anotar el motivo de cualquier incidencia antes de conciliar.</p> }
                 </fieldset>
             </form>

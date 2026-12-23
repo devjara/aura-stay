@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Security;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Hospitality.Wristbands.Services;
 using AuraStay.Web.Features.Luggage.Storage.Models;
@@ -17,6 +18,7 @@ public sealed class LuggageService
 
     private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
+    private readonly IEditGuard _guard;
     private readonly ILogger<LuggageService> _log;
 
     /// <summary>
@@ -32,10 +34,11 @@ public sealed class LuggageService
 
     private int _tagPoolSize = DefaultTagPoolSize;
 
-    public LuggageService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, ILogger<LuggageService> log)
+    public LuggageService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, IEditGuard guard, ILogger<LuggageService> log)
     {
         _dbFactory = dbFactory;
         _tenant = tenant;
+        _guard = guard;
         _log = log;
     }
 
@@ -381,6 +384,7 @@ public sealed class LuggageService
     /// </summary>
     public async Task<string?> CreateAsync(StorageTicket draft, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Luggage);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (draft.PieceCount == 0)
             return "Hay que escanear al menos una pieza.";
@@ -475,6 +479,7 @@ public sealed class LuggageService
         string tag,
         CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Luggage);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var piece = await db.LuggagePieces
             .FirstOrDefaultAsync(
@@ -497,6 +502,7 @@ public sealed class LuggageService
     /// <summary>Deshace una verificación, para cuando se lee la pieza equivocada.</summary>
     public async Task UnverifyPieceAsync(Guid ticketId, Guid pieceId, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Luggage);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var piece = await db.LuggagePieces
             .FirstOrDefaultAsync(p => p.LuggageTicketId == ticketId && p.Id == pieceId, ct);
@@ -517,6 +523,7 @@ public sealed class LuggageService
         string? reason = null,
         CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Luggage);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var row = await db.LuggageTickets
             .Include(t => t.Pieces)

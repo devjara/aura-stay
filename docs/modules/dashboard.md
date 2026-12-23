@@ -28,8 +28,9 @@ Cada bloque sale solo si el usuario tiene permiso de **ver** su módulo y la pro
 | Eventos y agenda | Eventos · ver | Actividades de hoy, solicitudes nuevas y en revisión, y eventos privados confirmados de los próximos 30 días |
 | Avisos | Notificaciones · ver | Los 5 avisos más recientes de la campana y cuántos quedan sin leer |
 | Atención al huésped | Reservaciones · ver | Conversaciones con mensajes del huésped sin leer y pedidos en curso |
-| Equipaje | Equipaje · ver | Folios abiertos, piezas en bodega, folios vencidos y objetos perdidos sin entregar |
-| Insumos | Unidades · ver | Cuántos insumos están en mínimo o agotados, y los 5 más urgentes |
+| Equipaje | Equipaje · ver | Folios abiertos, piezas en bodega, folios vencidos |
+| Objetos perdidos | Objetos perdidos · ver | Cuántos siguen sin entregar, primero los de alto valor |
+| Insumos | Insumos · ver | Cuántos insumos están en mínimo o agotados, y los 5 más urgentes |
 
 ## Cómo se ve
 

@@ -1,7 +1,7 @@
 @page "/hospitality/units"
 @using Microsoft.AspNetCore.Components.Authorization
-@implements IDisposable
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewUnits)]
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject UnitService Store
 
 <PageTitle>Unidades · AuraStay</PageTitle>
@@ -44,16 +44,7 @@
     </div>
 </div>
 
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
-
-<UnitKpiRow Kpis="_kpis" />
+<UnitKpiRow Kpis="_kpis" Loading="_loading" />
 
 <UnitFilterBar Filter="_filter" FilterChanged="OnFilterChangedAsync" Categories="_categories" />
 
@@ -64,17 +55,18 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando unidades…</span>
-            </div>
-        </div>
-    </div>
+    @if (_layout == UnitLayout.Table)
+    {
+        <Skeleton Shape="SkeletonShape.Table" Label="Cargando unidades…" Title="Unidades" Columns="@(["Unidad", "Categoría", "Capacidad y m²", "Tarifa base", "Media y extras", "Estado", "Acciones"])" />
+    }
+    else
+    {
+        <Skeleton Shape="SkeletonShape.Cards" Label="Cargando unidades…" />
+    }
 }
 else if (_layout == UnitLayout.Table)
 {
-    <UnitTable Units="_units"
+    <UnitTable Empty="EmptyView" Units="_units"
                OnEdit="OpenEdit"
                OnGallery="OpenGallery"
                OnDuplicate="DuplicateAsync"
@@ -83,7 +75,7 @@ else if (_layout == UnitLayout.Table)
 }
 else
 {
-    <UnitCards Units="_units"
+    <UnitCards Empty="EmptyView" Units="_units"
                OnEdit="OpenEdit"
                OnGallery="OpenGallery" />
 }
@@ -98,7 +90,24 @@ else
            OnCreateAmenity="CreateAmenityAsync" />
 
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (!_hasAny)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Units" Title="Aún no hay unidades" Text="Registra tu primera cabaña o habitación para empezar a recibir reservas." Action="Nueva unidad" OnAction="OpenNew" Policy="module:units:edit" />
+        }
+        else if (_filter.HasAnyFilter)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna unidad coincide" Text="Prueba con otro estado, categoría o capacidad." OnAction="() => OnFilterChangedAsync(new UnitFilter())" />
+        }
+        else
+        {
+            <EmptyState Art="EmptyArt.Units" Kind="EmptyKind.Notice" Icon="ti ti-bed-off" Title="No hay unidades activas" Text="Las que tienes están en mantenimiento o inactivas." Action="Ver todas" ActionIcon="ti ti-eye" OnAction="() => OnFilterChangedAsync(new UnitFilter { Scope = UnitScope.All })" />
+        }
+    </text>;
+
     private UnitFilter _filter = new();
+    private bool _hasAny;
     private UnitLayout _layout = UnitLayout.Table;
 
     private IReadOnlyList<StayUnit> _units = [];
@@ -112,14 +121,6 @@ else
     private bool _savingDoor;
     private StayUnit? _editing;
     private UnitModal.UnitTab _initialTab = UnitModal.UnitTab.General;
-
-    private AuraStay.Web.Common.Ui.TimedNotice<Banner>? _notice;
-    private AuraStay.Web.Common.Ui.TimedNotice<Banner> Notice => _notice ??= new(InvokeAsync, StateHasChanged);
-    private Banner? _banner { get => _notice?.Current; set => Notice.Show(value); }
-
-    public void Dispose() => _notice?.Dispose();
-
-    private sealed record Banner(string Message, string Kind, string Icon);
 
     protected override async Task OnInitializedAsync()
     {
@@ -136,6 +137,8 @@ else
         var all = await Store.AllAsync();
 
         _units = [.. all.Where(_filter.Matches)];
+
+        _hasAny = all.Count > 0;
 
         _kpis = UnitKpis.From(all);
 
@@ -156,9 +159,9 @@ else
         {
             await Store.SetDoorStyleAsync(choice.CategoryId, choice.Style);
             _categories = await Store.CategoriesAsync();
-            _banner = new("Puerta actualizada. La verás al volver al panel de inicio.", "success", "ri-checkbox-circle-line");
+            Toasts.Success("Puerta actualizada. La verás al volver al panel de inicio.");
         }
-        catch (InvalidOperationException ex) { _banner = new(ex.Message, "warning", "ri-alert-line"); }
+        catch (InvalidOperationException ex) { Toasts.Error(ex.Message); }
         finally { _savingDoor = false; }
     }
 
@@ -209,9 +212,8 @@ else
 
         var leavesList = !_filter.Matches(saved);
 
-        _banner = new Banner(
-            leavesList ? $"{what} No entra en el filtro activo, así que no se ve en la lista." : what,
-            "success", "ti ti-circle-check");
+        Toasts.Success(
+            leavesList ? $"{what} No entra en el filtro activo, así que no se ve en la lista." : what);
 
         CloseModal();
 
@@ -241,10 +243,8 @@ else
             _ => $"«{updated.Name}» inactiva: retirada del inventario."
         };
 
-        _banner = new Banner(
-            leavesList ? $"{what} Ya no entra en el filtro activo." : what,
-            updated.Status == D.UnitStatus.Active ? "success" : "warning",
-            updated.Status.Icon());
+        Toasts.Success(
+            leavesList ? $"{what} Ya no entra en el filtro activo." : what);
 
         await ReloadAsync();
     }
@@ -258,17 +258,16 @@ else
 
         if (!result.Ok)
         {
-            _banner = new Banner(result.Error!, "warning", "ti ti-alert-triangle");
+            Toasts.Error(result.Error!);
             return;
         }
 
         var copy = result.Unit!;
 
-        _banner = new Banner(
+        Toasts.Success(
             $"«{copy.Name}» creada a partir de «{unit.Name}», con sus "
             + $"{copy.PhotoCount} fotos y {copy.AmenityCount} amenidades. "
-            + "Nace inactiva: revísala antes de ponerla a la venta.",
-            "success", "ti ti-copy");
+            + "Nace inactiva: revísala antes de ponerla a la venta.");
 
         await ReloadAsync();
 
@@ -279,9 +278,10 @@ else
     {
         var result = await Store.DeleteAsync(unit.Id);
 
-        _banner = result.Ok
-            ? new Banner($"Unidad «{unit.Name}» eliminada.", "success", "ti ti-trash")
-            : new Banner(result.Error!, "warning", "ti ti-alert-triangle");
+        if (result.Ok)
+            Toasts.Success($"Unidad «{unit.Name}» eliminada.");
+        else
+            Toasts.Error(result.Error!);
 
         await ReloadAsync();
     }

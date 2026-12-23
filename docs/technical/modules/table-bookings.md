@@ -367,6 +367,8 @@ En `if (TableBookingRules.Occupies(booking.Status))`:
 El cupo solo se comprueba si la reserva va a ocupar mesa: cancelar
 una de un turno lleno tiene que poder guardarse.
 
+**Avisa al equipo** (23 de diciembre de 2026). Una reserva nueva emite `restaurant.reservation_created` después de confirmar la transacción. Hasta entonces el evento estaba en el catálogo y nadie lo disparaba. Editarla no avisa, ni sentar a alguien sin reserva. El aviso dice si hay notas de dieta, pero no su contenido. Lo ve en la campana quien tiene permiso de Restaurante.
+
 #### `TableBookingService.TransitionAsync()`
 
 

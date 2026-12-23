@@ -12,7 +12,7 @@
             <span class="d-flex justify-content-between gap-2 flex-wrap"><span class="fs-11 text-muted">@stay.BookingCode</span>@if (stay.Pin.Length > 0) { <span class="badge bg-primary-transparent">PIN: @stay.Pin</span> }</span>
         </button>
     }
-    @if (!Filtered.Any()) { <p class="text-center text-muted fs-12 p-4">No hay conversaciones con estos filtros.</p> }
+    @if (!Filtered.Any()) { <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna conversación coincide" /> }
 </div></div>
 @code {
     [Parameter] public IReadOnlyList<CareConversation> Conversations { get; set; } = [];

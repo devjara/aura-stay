@@ -5,6 +5,8 @@
 @using AuraStay.Web.Common.Domain
 @using Microsoft.AspNetCore.Components.Routing
 
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject LeadService Store
 @inject NavigationManager Nav
 @inject IJSRuntime Js
@@ -48,18 +50,7 @@
     </div>
 </div>
 
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible d-flex align-items-center py-2 fs-12"
-         role="status">
-        <i class="@banner.Icon me-2"></i>
-        <span>@banner.Text</span>
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
-
-<LeadKpiRow Kpis="_kpis" Inquiries="_all" Today="Store.Today" />
+<LeadKpiRow Kpis="_kpis" Inquiries="_all" Today="Store.Today" Loading="_loading" />
 
 <LeadFilterBar Filter="_filter"
                FilterChanged="OnFilterChanged"
@@ -67,17 +58,18 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <span class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando las solicitudes…</span>
-            </span>
-        </div>
-    </div>
+    @if (_mode == ViewMode.Table)
+    {
+        <Skeleton Shape="SkeletonShape.Table" Label="Cargando las solicitudes…" Title="Solicitudes" Columns="@(["Evento / Tipo", "Cliente", "Fecha deseada", "Invitados", "Coordinador", "Estado", "Acciones"])" />
+    }
+    else
+    {
+        <Skeleton Shape="SkeletonShape.Board" Label="Cargando las solicitudes…" />
+    }
 }
 else if (_mode == ViewMode.Table)
 {
-    <LeadTable Rows="_visible"
+    <LeadTable Empty="EmptyView" Rows="_visible"
                TotalRows="_all.Count"
                Today="Store.Today"
                OnOpen="OpenDetail"
@@ -123,9 +115,23 @@ else
               LookupClash="LookupClashAsync" />
 
 @code {
-    private enum ViewMode { Table, Board }
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (_all.Count == 0)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Events" Title="Aún no hay solicitudes" Text="Las peticiones de bodas, cenas privadas y grupos aparecerán aquí." Action="Nueva solicitud" OnAction="OpenNew" Policy="module:events:edit" />
+        }
+        else if (_filter.HasAny)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna solicitud coincide" Text="Prueba con otro estado, tipo o coordinador." OnAction="() => OnFilterChanged(new LeadFilter())" />
+        }
+        else
+        {
+            <EmptyState Art="EmptyArt.Events" Kind="EmptyKind.AllDone" Title="Sin solicitudes abiertas" Text="Todas están cerradas. Las nuevas aparecerán aquí." Action="Ver todas" ActionIcon="ti ti-eye" OnAction="() => OnFilterChanged(new LeadFilter { Status = StatusFilter.All })" />
+        }
+    </text>;
 
-    private sealed record Banner(string Kind, string Icon, string Text);
+    private enum ViewMode { Table, Board }
 
     private IReadOnlyList<InquiryRow> _all = [];
     private IReadOnlyList<InquiryRow> _visible = [];
@@ -136,7 +142,6 @@ else
     private ViewMode _mode = ViewMode.Table;
 
     private bool _loading = true;
-    private Banner? _banner;
 
     private bool _showDetail;
     private InquiryRow? _detail;
@@ -170,7 +175,8 @@ else
 
         _loading = false;
 
-        ApplyQueryPreload();
+        if (NewInquiry && await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Events))
+            ApplyQueryPreload();
     }
 
     private void ApplyQueryPreload()
@@ -346,16 +352,18 @@ else
         Nav.NavigateTo(url);
     }
 
-    private void OpenNew()
+    private async Task OpenNew()
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Events)) return;
         _editing = null;
         _defaultDate = Store.Today.AddDays(30);
         _defaultGuests = 2;
         _showForm = true;
     }
 
-    private void OpenEdit(InquiryRow row)
+    private async Task OpenEdit(InquiryRow row)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Events)) return;
         _editing = row;
         _showDetail = false;
         _showForm = true;
@@ -383,7 +391,7 @@ else
 
         await ReloadAsync();
 
-        _banner = new Banner("success", "ti ti-circle-check",
+        Toasts.Success(
             isNew ? "Solicitud registrada." : "Solicitud actualizada.");
 
         StateHasChanged();
@@ -397,14 +405,14 @@ else
 
         if (error is not null)
         {
-            _banner = new Banner("danger", "ti ti-alert-circle", error);
+            Toasts.Error(error);
 
             return;
         }
 
         await ReloadAsync();
 
-        _banner = new Banner("success", StatusText.Icon(move.To),
+        Toasts.Success(
             $"«{move.Row.Title}» pasó a {StatusText.Label(move.To)}.");
     }
 }

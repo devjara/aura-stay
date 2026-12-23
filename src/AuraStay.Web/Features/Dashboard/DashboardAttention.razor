@@ -9,13 +9,13 @@
         </div>
         @if (NoUnits)
         {
-            <DashboardEmpty Tall="true" Icon="ti-home-plus" Tone="info" Title="Empieza por tus unidades"
+            <DashboardEmpty Tall="true" Kind="EmptyKind.FirstUse" Art="EmptyArt.Units" Icon="ti-home-plus" Title="Empieza por tus unidades"
                             Text="Da de alta tus cabañas o habitaciones para recibir reservas. Aquí verás lo que necesite tu atención."
                             Action="Configurar unidades" Href="/hospitality/units" />
         }
         else
         {
-            <DashboardEmpty Tall="true" Icon="ti-circle-check" Tone="success" Title="Todo en orden"
+            <DashboardEmpty Art="EmptyArt.Bookings" Tall="true" Icon="ti-circle-check" Tone="success" Title="Todo en orden"
                             Text="No hay saldos, avisos ni pendientes que requieran tu atención." />
         }
     </section>
@@ -44,10 +44,10 @@ else
                 }
             </div>
         </div>
-        <div class="dash-attention-groups">
+        <div class="dash-attention-groups @(Paired ? "" : "dash-attention-row")">
             @foreach (var group in Groups)
             {
-                <div class="dash-attention-group" role="group" aria-labelledby="dashboard-attention-level-@group.Level.Rank" @key="group.Level.Rank">
+                <div class="dash-attention-group" style="--slots:@Math.Min(group.Items.Count, RowSize)" role="group" aria-labelledby="dashboard-attention-level-@group.Level.Rank" @key="group.Level.Rank">
                     <div class="dash-attention-label" data-tone="@group.Level.Tone" id="dashboard-attention-level-@group.Level.Rank">
                         <span class="dash-attention-dot" aria-hidden="true"></span>
                         <strong>@group.Level.Title</strong>
@@ -215,9 +215,9 @@ else
             items.Add(new(2, "info", "ti-bell", N(unread.Unread),
                 unread.Unread == 1 ? "Aviso por revisar" : "Avisos por revisar", unread.Latest.FirstOrDefault()?.Title ?? "Centro de avisos", "/notifications"));
 
-        if (s.Luggage is { LostItemsOpen: > 0 } lost)
-            items.Add(new(2, "info", "ti-search", N(lost.LostItemsOpen),
-                lost.LostItemsOpen == 1 ? "Objeto sin entregar" : "Objetos sin entregar", "Objetos perdidos por reclamar", "/luggage/lost-property"));
+        if (s.LostProperty is { OpenItems: > 0 } lost)
+            items.Add(new(2, "info", "ti-search", N(lost.OpenItems),
+                lost.OpenItems == 1 ? "Objeto sin entregar" : "Objetos sin entregar", "Objetos perdidos por reclamar", "/luggage/lost-property"));
 
         return [.. items.OrderBy(i => i.Rank)];
     }

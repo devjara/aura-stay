@@ -4,6 +4,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewReports)]
 @using System.Globalization
 @using System.Text
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject ReportingService Store
 @inject TeamGoalsState TeamGoals
 @inject IJSRuntime Js
@@ -63,23 +64,14 @@
     </div>
 </div>
 
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
-
 @if (_tab != ReportTab.Goals)
 {
-<ReportFilterBar Filter="_filter"
+<ReportFilterBar Loading="_loading" Filter="_filter"
                  Categories="_categories"
                  Range="_data.Range"
                  FilterChanged="OnFilterChangedAsync" />
 
-<ReportKpiRow Kpis="_data.Kpis" Range="_data.Range" />
+<ReportKpiRow Kpis="_data.Kpis" Range="_data.Range" Loading="_loading" />
 }
 
 <AppTabs TValue="ReportTab" Id="report-tabs" Label="Secciones de reportes" Items="UnifiedTabs" Value="_tab" ValueChanged="value => _tab = value" />
@@ -87,13 +79,7 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando el reporte…</span>
-            </div>
-        </div>
-    </div>
+    <Skeleton Shape="SkeletonShape.Report" Label="Cargando el reporte…" />
 }
 else
 {
@@ -127,7 +113,7 @@ else
 
             case ReportTab.Goals:
                 <KpiGoalsTab Data="_data" State="_teamGoals" @bind-Personnel="_personnelGoals">
-                    <PropertyFilters><ReportFilterBar Filter="_filter" Categories="_categories" Range="_data.Range" FilterChanged="OnFilterChangedAsync" /></PropertyFilters>
+                    <PropertyFilters><ReportFilterBar Loading="_loading" Filter="_filter" Categories="_categories" Range="_data.Range" FilterChanged="OnFilterChangedAsync" /></PropertyFilters>
                 </KpiGoalsTab>
                 break;
         }
@@ -156,14 +142,11 @@ else
         new(ReportTab.Goals, "KPIs y Metas", "ri-focus-3-line")
     ];
 
-    private sealed record Banner(string Kind, string Icon, string Message);
-
     private ReportTab _tab = ReportTab.Finance;
     private ReportFilter _filter = new();
     private IReadOnlyList<CategoryOption> _categories = [];
     private ReportData _data = ReportData.Empty(default);
     private DaySheet _sheet = DaySheet.Empty(default);
-    private Banner? _banner;
     private bool _loading = true;
 
     /// <summary>
@@ -257,7 +240,7 @@ else
             Convert.ToBase64String(bytes),
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
-        _banner = new Banner("success", "ti ti-file-spreadsheet",
+        Toasts.Success(
             $"Reporte descargado como {name}.");
     }
 
@@ -267,7 +250,7 @@ else
 
         await Js.InvokeVoidAsync("auraStayDownloadCsv", name, BuildCsv());
 
-        _banner = new Banner("success", "ti ti-file-text",
+        Toasts.Success(
             $"Reporte descargado como {name}.");
     }
 

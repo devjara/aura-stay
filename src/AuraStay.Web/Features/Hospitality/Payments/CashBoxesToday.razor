@@ -31,8 +31,11 @@
                 <td data-label="Diferencia" class="text-end text-nowrap">@(box.Difference is { } difference ? Signed(difference) : "—")</td>
                 <td data-label="Estado">@Status(box)</td></tr>
         }
-        @if (Day.Boxes.Count == 0) { <tr><td colspan="7" class="cash-boxes-empty"><i class="ri-safe-2-line" aria-hidden="true"></i><strong>No hay cajas para este día</strong><span>Puedes consultar otra fecha con el calendario.</span></td></tr> }
-    </tbody></table></div><div class="card-footer fs-11 text-muted">La consulta incluye las cajas abiertas, aunque se iniciaran en otra fecha. Su importe esperado permanece oculto hasta cerrar.</div></div>
+    </tbody></table></div>
+    @if (Day.Boxes.Count == 0)
+    {
+        <EmptyState Art="EmptyArt.Payments" Kind="EmptyKind.NoneInPeriod" Title="No hay cajas para este día" Text="Puedes consultar otra fecha con el calendario." />
+    }<div class="card-footer fs-11 text-muted">La consulta incluye las cajas abiertas, aunque se iniciaran en otra fecha. Su importe esperado permanece oculto hasta cerrar.</div></div>
 
     @if (_selected is { } review)
     {
@@ -111,7 +114,7 @@
         else if (box.IsFlagged && box.ReviewedByName is null)
         {
             <span class="badge bg-danger-transparent me-1">Bandera roja</span>
-            @if (box.Holder.Id != CurrentStaffId) { <button type="button" class="btn btn-danger-light" disabled="@IsBusy" @onclick="() => Select(box)">Revisar</button> }
+            @if (box.Holder.Id != CurrentStaffId) { <RowActions MenuLabel="@($"Acciones de la caja de {box.Holder.Name}")" Actions="@([new("Revisar", "ri-flag-line", ActionTone.Danger, () => { Select(box); return Task.CompletedTask; }, IsBusy)])" /> }
             else { <small class="d-block text-muted">La revisa otra persona</small> }
         }
         else if (box.IsFlagged)

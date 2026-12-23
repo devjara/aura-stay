@@ -29,7 +29,7 @@
     </ul>
     @if (Slice.TotalItems == 0)
     {
-        <div class="service-directory-empty"><p>No encontramos una mesa con estos filtros.</p><button type="button" class="btn btn-light btn-sm" @onclick="Clear">Limpiar filtros</button></div>
+        <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna mesa coincide" Size="EmptySize.Line" OnAction="Clear" />
     }
     @if (Slice.HasPages) { <TablePager TItem="TableSummary" Slice="Slice" Label="Páginas de las mesas del servicio" PageChanged="@(page => _page = page)" /> }
     }

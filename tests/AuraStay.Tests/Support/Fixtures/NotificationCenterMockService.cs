@@ -36,6 +36,8 @@ public sealed class NotificationCenterMockService
 
         AddAlert("Mensaje del huésped · Cabaña Marea", "Cabaña Marea escribió en el chat. El mensaje está en Atención al huésped, reserva AUR-2026-0010.", "guestcare.message_received", 31, true);
         AddAlert("Servicio pedido · Cabaña Marea", "Cabaña Marea pidió un servicio desde el portal. El detalle está en Atención al huésped, reserva AUR-2026-0010.", "guestcare.service_requested", 54, true);
+        AddAlert("Pedido · Cabaña Marea", "2× Toallas.", "ops.housekeeping_requested", 54, true);
+        AddAlert("Insumo agotado · Shampoo amenidad", "Ya no queda Shampoo amenidad. El mínimo es 12 pzas.", "ops.supply_low", 70, true);
 
         for (var i = 0; i < 12; i++)
         {

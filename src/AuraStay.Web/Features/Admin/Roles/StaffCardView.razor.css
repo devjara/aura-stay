@@ -28,8 +28,7 @@
     border-color: color-mix(in srgb, var(--metric-color) 19%, var(--default-border));
 }
 
-.staff-metric-icon,
-.staff-empty-icon {
+.staff-metric-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -50,7 +49,6 @@
 .staff-level-denied { background: rgba(var(--danger-rgb), .1); }
 .staff-access-table td { padding-block: .65rem; }
 .staff-access-card .card-header { flex-wrap: wrap; gap: .5rem; }
-.staff-activity-empty { display: flex; align-items: center; gap: 1rem; padding-block: .5rem; }
 .staff-card-note { border-color: color-mix(in srgb, var(--primary-color) 20%, var(--default-border)); background: color-mix(in srgb, var(--primary-color) 4%, var(--custom-white)); }
 .staff-cut { padding-inline: .4rem; overflow-wrap: anywhere; }
 .staff-access-card :is(a, button, summary, input):focus-visible { outline: 3px solid var(--primary-color); outline-offset: 3px; }
@@ -68,5 +66,4 @@
     .staff-access-table td { display: flex; justify-content: space-between; align-items: center; gap: .6rem; border: 0; padding: .3rem 0; flex-wrap: wrap; }
     .staff-access-table td::before { content: attr(data-label); font-size: .7rem; color: var(--text-muted); }
     .staff-access-table td:first-child::before { display: none; }
-    .staff-activity-empty { align-items: flex-start; }
 }

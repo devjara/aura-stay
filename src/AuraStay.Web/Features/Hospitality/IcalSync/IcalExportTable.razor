@@ -13,16 +13,7 @@
 
         @if (Units.Count == 0)
         {
-            <div class="text-center py-5">
-                <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
-                    <i class="ti ti-home-off fs-3 text-muted"></i>
-                </span>
-                <h6 class="fw-semibold mb-1">No hay unidades que exportar</h6>
-                <p class="text-muted fs-12 mb-0">
-                    Las unidades inactivas no se publican: una OTA no debe anunciar
-                    algo que no se vende.
-                </p>
-            </div>
+            <EmptyState Kind="EmptyKind.FirstUse" Title="No hay unidades que exportar" Text="Las inactivas no se publican: un canal no debe anunciar lo que no se vende." Art="EmptyArt.Units" Action="Ir a Unidades" ActionIcon="ti ti-arrow-right" Href="/hospitality/units" />
         }
         else
         {

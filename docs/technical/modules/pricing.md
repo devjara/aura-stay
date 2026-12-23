@@ -165,10 +165,6 @@ En `<div class="page-header-breadcrumb mb-3">`:
 
 Start::page-header
 
-En `@if (_banner is { } banner)`:
-
-End::page-header
-
 En `await Rates.EnsureLoadedAsync();`:
 
 Esta pantalla lee `Rates.Rules` y `Rates.Units` directamente, sin

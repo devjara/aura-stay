@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Security;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -17,13 +18,15 @@ public sealed class IcalSyncService
     private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
     private readonly IcalFeedSync _sync;
+    private readonly IEditGuard _guard;
     private readonly ILogger<IcalSyncService> _log;
 
-    public IcalSyncService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, IcalFeedSync sync, ILogger<IcalSyncService> log)
+    public IcalSyncService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, IcalFeedSync sync, IEditGuard guard, ILogger<IcalSyncService> log)
     {
         _dbFactory = dbFactory;
         _tenant = tenant;
         _sync = sync;
+        _guard = guard;
         _log = log;
     }
 
@@ -108,6 +111,7 @@ public sealed class IcalSyncService
     /// </summary>
     public async Task<string?> SaveAsync(FeedDraft draft, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Ical);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var url = (draft.Url ?? "").Trim();
 
@@ -166,6 +170,7 @@ public sealed class IcalSyncService
 
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Ical);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var feed = await db.IcalFeeds.FirstOrDefaultAsync(f => f.Id == id, ct);
 
@@ -180,6 +185,7 @@ public sealed class IcalSyncService
 
     public async Task SetActiveAsync(Guid id, bool active, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Ical);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var feed = await db.IcalFeeds.FirstOrDefaultAsync(f => f.Id == id, ct);
 
@@ -194,6 +200,7 @@ public sealed class IcalSyncService
     /// <summary>Sincroniza un feed de la propiedad y devuelve cómo le fue.</summary>
     public async Task<IcalSyncOutcome> SyncAsync(Guid id, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Ical);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (!await db.IcalFeeds.AnyAsync(f => f.Id == id, ct))
             return IcalSyncOutcome.Failed("Ese calendario ya no existe.");
@@ -206,6 +213,7 @@ public sealed class IcalSyncService
     /// </summary>
     public async Task<(int Total, int Failed)> SyncAllAsync(CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Ical);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         return await _sync.SyncManyAsync(await db.IcalFeeds.Where(f => f.IsActive).Select(f => f.Id).ToListAsync(ct), ct);
     }
@@ -216,6 +224,7 @@ public sealed class IcalSyncService
     /// <summary>Reintenta solo los que fallaron.</summary>
     public async Task<(int Total, int Failed)> RetryFailedAsync(CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Ical);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         return await _sync.SyncManyAsync(await db.IcalFeeds
             .Where(f => f.IsActive && f.LastSyncStatus == D.SyncStatus.Error)
@@ -254,6 +263,7 @@ public sealed class IcalSyncService
         if (unit.IcalExportToken is { Length: > 0 })
             return unit.IcalExportToken;
 
+        await _guard.RequireAsync(ModuleAccess.Ical);
         unit.IcalExportToken = NewToken();
 
         await db.SaveChangesAsync(ct);
@@ -266,6 +276,7 @@ public sealed class IcalSyncService
     /// </summary>
     public async Task<string?> RegenerateTokenAsync(Guid unitId, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Ical);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var unit = await db.Units.FirstOrDefaultAsync(u => u.Id == unitId, ct);
 

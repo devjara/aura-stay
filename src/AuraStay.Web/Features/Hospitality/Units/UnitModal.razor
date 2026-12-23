@@ -172,7 +172,7 @@
                             </section>
                             @if (_draft.Photos.Count == 0)
                             {
-                                <div class="un-empty"><span class="un-empty-icon" aria-hidden="true"><i class="ti ti-photo-off"></i></span><h3>Tu galería empieza aquí</h3><p>Agrega una foto para presentar la unidad y elegir su portada.</p></div>
+                                <EmptyState Art="EmptyArt.Units" Kind="EmptyKind.FirstUse" Title="Tu galería empieza aquí" Text="Agrega una foto para presentar la unidad y elegir su portada." Icon="ti ti-photo" />
                             }
                             else
                             {
@@ -214,14 +214,7 @@
                             <section class="un-section"><div class="un-section-heading"><span class="un-section-icon" aria-hidden="true"><i class="ti ti-sparkles"></i></span><div><h3>Comodidades y servicios</h3><p>Marca las amenidades disponibles en esta unidad.</p></div></div>
                             @if (AmenityCatalog.Count == 0)
                             {
-                                <div class="text-center py-4">
-                                    <span class="avatar avatar-lg bg-light avatar-rounded mb-2">
-                                        <i class="ti ti-sparkles fs-4 text-muted"></i>
-                                    </span>
-                                    <p class="text-muted fs-12 mb-0">
-                                        El catálogo de amenidades está vacío. Añade la primera abajo.
-                                    </p>
-                                </div>
+                                <EmptyState Art="EmptyArt.Services" Kind="EmptyKind.FirstUse" Title="Aún no hay amenidades" Text="Añade la primera abajo." Icon="ti ti-sparkles" />
                             }
                             else
                             {

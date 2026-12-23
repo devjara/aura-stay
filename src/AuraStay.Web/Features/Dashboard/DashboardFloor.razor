@@ -15,7 +15,7 @@
     </header>
     @if (Restaurant is not { } place)
     {
-        <DashboardEmpty Icon="ti-tools-kitchen-2" Tone="neutral" Title="Aún no hay restaurantes" Text="Da de alta tu restaurante y su carta para ver el salón." Action="Configurar el restaurante" Href="/restaurant/menus" Tall="true" />
+        <DashboardEmpty Kind="EmptyKind.FirstUse" Art="EmptyArt.Venues" Icon="ti-tools-kitchen-2" Title="Aún no hay restaurantes" Text="Da de alta tu restaurante y su carta para ver el salón." Action="Configurar el restaurante" Href="/restaurant/menus" Tall="true" />
     }
     else
     {
@@ -39,7 +39,7 @@
         </div>
         @if (place.Turns.Count == 0)
         {
-            <DashboardEmpty Icon="ti-calendar-off" Tone="neutral" Title="@($"Hoy no hay mesas reservadas en {place.Name}")" Text="Las reservas aparecerán aquí, organizadas por turno." Action="Reservar una mesa" Href="/restaurant/table-bookings" Tall="true" />
+            <DashboardEmpty Art="EmptyArt.TableBookings" Icon="ti-calendar-off" Tone="info" Title="@($"Hoy no hay mesas reservadas en {place.Name}")" Text="Las reservas aparecerán aquí, organizadas por turno." Action="Reservar una mesa" Href="/restaurant/table-bookings" Tall="true" />
         }
         else
         {
@@ -63,10 +63,7 @@
                     <div class="dining-results" role="status" aria-live="polite">@(_slice.TotalItems == 0 ? "Sin reservas para estos filtros" : $"{_slice.RangeLabel} {(_slice.TotalItems == 1 ? "reserva" : "reservas")}")</div>
                     @if (_slice.TotalItems == 0)
                     {
-                        <div class="dining-empty">
-                            <DashboardEmpty Icon="ti-search" Tone="neutral" Title="No encontramos reservas" Text="Prueba otro comensal, unidad o estado." />
-                            <button type="button" class="btn btn-light" @onclick="ClearFilters">Limpiar filtros</button>
-                        </div>
+                        <EmptyState Kind="EmptyKind.NoMatches" Title="No encontramos reservas" Text="Prueba otro comensal, unidad o estado." OnAction="ClearFilters" />
                     }
                     else
                     {

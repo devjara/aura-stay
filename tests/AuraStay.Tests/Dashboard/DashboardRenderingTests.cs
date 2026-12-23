@@ -244,8 +244,9 @@ public sealed class DashboardRenderingTests
             Supplies = new(1, 1, [new("Shampoo amenidad", 0, 12, true, "Limpieza y amenidades", "Cuarto de Limpieza", "pzas", "Gerencia")]),
             Alerts = alertsVisible ? new(1, []) : null,
             Cash = new(false, null, null, null, 0),
-            Luggage = new(2, 3, 1, 1,
-                [new(Guid.NewGuid(), "EQ-0042", "Sofía Castro", "Bodega Principal · Rack A", 2, DateTimeOffset.UtcNow.AddDays(-3), true)],
+            Luggage = new(2, 3, 1,
+                [new(Guid.NewGuid(), "EQ-0042", "Sofía Castro", "Bodega Principal · Rack A", 2, DateTimeOffset.UtcNow.AddDays(-3), true)]),
+            LostProperty = new(1,
                 [new(Guid.NewGuid(), "OP-0118", "Reloj deportivo", "Alberca", "Pedro Ruiz", DateTimeOffset.UtcNow.AddDays(-17), true)])
         });
         Assert.Contains("Estado de las áreas", html);
@@ -315,7 +316,7 @@ public sealed class DashboardRenderingTests
         {
             FrontDesk = new(8, 1, 0, 2, [Stay() with { Status = BookingStatus.Pending, Balance = 250 }], []),
             GuestCare = new(2, 3),
-            Luggage = new(2, 4, 1, 2),
+            Luggage = new(2, 4, 1), LostProperty = new(2),
             Supplies = new(1, 1, [new("Toallas", 0, 5, true)]),
             Collections = new(0, 0, [], 0, 1, 2),
             Sales = new(0, 0, 0, [], 3, 0),
@@ -365,14 +366,14 @@ public sealed class DashboardRenderingTests
         {
             Events = new([], 4, 0, []),
             GuestCare = new(2, 3),
-            Luggage = new(2, 4, 0, 2),
+            Luggage = new(2, 4, 0), LostProperty = new(2),
             Alerts = new(1, [new AlertCard { Title = "Cambio de tarifa", Priority = AlertPriority.Informational, IsRead = false }])
         });
         var groups = DashboardAttention.Group(DashboardAttention.Build(Empty() with
         {
             Events = new([], 4, 0, []),
             GuestCare = new(2, 3),
-            Luggage = new(2, 4, 0, 2),
+            Luggage = new(2, 4, 0), LostProperty = new(2),
             Alerts = new(1, [new AlertCard { Title = "Cambio de tarifa", Priority = AlertPriority.Informational, IsRead = false }])
         }));
 
@@ -582,7 +583,7 @@ public sealed class DashboardRenderingTests
         Revenue = new(1200, 1000, 20, 40, 600, 240),
         Alerts = new(1, [new AlertCard { Title = "Saldo pendiente", Message = "Revisar reserva", Destination = "/hospitality/bookings", IsRead = false }]),
         GuestCare = new(1, 2),
-        Luggage = new(3, 4, 1, 2),
+        Luggage = new(3, 4, 1), LostProperty = new(2),
         Supplies = new(1, 1, [new("Toallas", 0, 5, true)]),
         Cash = new(true, "CA-001", "Recepción", DateTimeOffset.UtcNow, 500),
         Collections = new(1500, 1000, [new(PaymentProvider.Cash, 1500, 2)], 3000, 1, 0),
@@ -600,7 +601,7 @@ public sealed class DashboardRenderingTests
         Revenue = new(0, 0, null, 0, 0, 0, 0, 0, 0, 0, 0, [.. Enumerable.Range(1, Day.Day).Select(d => new DashboardPoint($"{d} dic", 0, d == Day.Day))]),
         Alerts = new(0, []),
         GuestCare = new(0, 0),
-        Luggage = new(0, 0, 0, 0, [], []),
+        Luggage = new(0, 0, 0, []), LostProperty = new(0, []),
         Supplies = new(0, 0, []),
         Cash = new(false, null, null, null, 0),
         Collections = new(0, 0, [], 0, 0, 0, ZeroDays(), [.. Enum.GetValues<DashboardAgingSpan>().Select(s => new DashboardAgingBucket(s, 0, 0))]),

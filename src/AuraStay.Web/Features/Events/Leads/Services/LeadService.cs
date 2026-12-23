@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Security;
 using System.Text;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Input;
@@ -18,12 +19,14 @@ public sealed class LeadService
 
     private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
+    private readonly IEditGuard _guard;
     private readonly ILogger<LeadService> _log;
 
-    public LeadService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, ILogger<LeadService> log)
+    public LeadService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, IEditGuard guard, ILogger<LeadService> log)
     {
         _dbFactory = dbFactory;
         _tenant = tenant;
+        _guard = guard;
         _log = log;
     }
 
@@ -95,6 +98,7 @@ public sealed class LeadService
     /// </summary>
     public async Task<string?> SaveAsync(InquiryDraft draft, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Events);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(draft) is { } invalid)
             return invalid;
@@ -159,6 +163,7 @@ public sealed class LeadService
         InquiryStatus status,
         CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Events);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var entity = await db.PrivateEventInquiries.FirstOrDefaultAsync(i => i.Id == id, ct);
 
@@ -181,6 +186,7 @@ public sealed class LeadService
         Guid? coordinatorId,
         CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Events);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var entity = await db.PrivateEventInquiries.FirstOrDefaultAsync(i => i.Id == id, ct);
 
@@ -229,6 +235,7 @@ public sealed class LeadService
         string? notes,
         CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Events);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(name, notes) is { } problem)
             return problem;
@@ -269,6 +276,7 @@ public sealed class LeadService
         string? notes,
         CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Events);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(name, notes) is { } problem)
             return problem;
@@ -292,6 +300,7 @@ public sealed class LeadService
     /// </summary>
     public async Task<string?> RemoveGuestAsync(Guid guestId, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Events);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var row = await db.InquiryGuests.FirstOrDefaultAsync(g => g.Id == guestId, ct);
 

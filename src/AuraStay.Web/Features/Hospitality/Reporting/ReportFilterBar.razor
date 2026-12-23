@@ -73,14 +73,16 @@
 
         <div class="mt-2">
             <span class="text-muted fs-11">
-                <i class="ti ti-arrow-narrow-right me-1"></i>@Range.Nights
-                noche@(Range.Nights == 1 ? "" : "s"): @Range.Label()
+                <i class="ti ti-arrow-narrow-right me-1"></i>@(Loading ? "Consultando fechas…" : $"{Range.Nights} noche{(Range.Nights == 1 ? "" : "s")}: {Range.Label()}")
             </span>
         </div>
     </div>
 </div>
 
 @code {
+    /// <summary>Mientras llega el reporte todavía no hay un periodo que enseñar.</summary>
+    [Parameter] public bool Loading { get; set; }
+
     private static readonly ReportPeriod[] Periods = Enum.GetValues<ReportPeriod>();
 
     [Parameter, EditorRequired]

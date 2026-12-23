@@ -24,6 +24,7 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
     [Inject] private PrincipalAccessor Principal { get; set; } = default!;
     [Inject] private AccessGrantCache Grants { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
+    [Inject] private TimeProvider Clock { get; set; } = default!;
     [Inject] private IJSRuntime Js { get; set; } = default!;
     [Inject] private ILogger<HeaderAlerts> Log { get; set; } = default!;
 
@@ -33,6 +34,7 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
     private string[]? _events;
 
     private IReadOnlyList<AlertCard> _alerts = [];
+    private readonly ArrivalTracker _arrivals = new();
     private IDisposable? _subscription;
     private IJSObjectReference? _module;
     private Task? _clockTask;
@@ -48,6 +50,16 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
     private static string AlertColor(AlertCard alert) => IsService(alert) ? "warning"
         : alert.EventKey == GuestCareAlerts.MessageEvent ? "primary" : alert.Color;
 
+    /// <summary>El botón de una llegada dice lo que hará.</summary>
+    private static string ActionLabel(AlertCard alert) => alert.IsOverbooking ? "Revisar"
+        : IsService(alert) ? "Ver pedido"
+        : alert.EventKey == GuestCareAlerts.MessageEvent ? "Responder" : "Abrir";
+
+    private static string ActionTone(AlertCard alert) => alert.IsOverbooking ? "danger"
+        : alert.EventKey == GuestCareAlerts.MessageEvent ? "primary" : "plain";
+
+    private string ArrivalsTitle => $"Acaban de llegar · {_arrivals.Items.Count}";
+
     private string AriaLabel => _unread switch
     {
         0 => "Avisos, ninguno sin leer",
@@ -61,9 +73,8 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
         if (Tenant.PropertyId is null) return;
 
         var grants = await Grants.ForAsync(user);
-        if (grants.Allows(ModuleAccess.Notifications, AccessLevel.View)) _events = null;
-        else if (grants.Allows(ModuleAccess.Bookings, AccessLevel.View)) _events = GuestCareAlerts.Events;
-        else return;
+        _events = AlertScope.EventsFor(grants);
+        if (_events is { Length: 0 }) return;
 
         _allowed = true;
         await LoadAsync();
@@ -97,9 +108,9 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
     private Task OnGuestRequestAsync(ChatEvent chatEvent) => InvokeAsync(async () =>
     {
         if (_lifetime.IsCancellationRequested) return;
-        await LoadAsync();
+        var fresh = await LoadAsync();
         StateHasChanged();
-        await ChimeAsync();
+        if (fresh > 0 || AlertScope.HearsGuests(_events)) await ChimeAsync();
     });
 
     /// <summary>
@@ -119,16 +130,47 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
         }
     }
 
-    private async Task LoadAsync()
+    /// <summary>
+    /// Relee la campana y devuelve cuántos avisos llegaron desde la lectura anterior.
+    /// </summary>
+    private async Task<int> LoadAsync()
     {
         try
         {
             (_alerts, _unread) = await Notifications.GetBellAsync(Take, _events, _lifetime.Token);
+            return _arrivals.Observe(_alerts, Clock.GetUtcNow().UtcDateTime);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception ex)
         {
             Log.LogWarning(ex, "No se pudieron leer los avisos de la campana.");
+        }
+
+        return 0;
+    }
+
+    /// <summary>Abre una llegada desde el panel y la quita de ahí.</summary>
+    private async Task OpenArrivalAsync(AlertCard alert)
+    {
+        _arrivals.Remove(alert.Id);
+        await OpenAsync(alert);
+    }
+
+    private void DismissArrivals() => _arrivals.Clear();
+
+    /// <summary>«Ver en la campana»: cierra el panel y abre el menú de la campana.</summary>
+    private async Task ShowBellAsync()
+    {
+        _arrivals.Clear();
+        if (_module is null) return;
+        try
+        {
+            await _module.InvokeVoidAsync("openBell");
+        }
+        catch (JSDisconnectedException) { }
+        catch (Exception ex)
+        {
+            Log.LogWarning(ex, "No se pudo abrir el menú de la campana.");
         }
     }
 
@@ -141,8 +183,9 @@ public sealed partial class HeaderAlerts : ComponentBase, IAsyncDisposable
                 await InvokeAsync(async () =>
                 {
                     if (_busy) return;
-                    await LoadAsync();
+                    var fresh = await LoadAsync();
                     StateHasChanged();
+                    if (fresh > 0) await ChimeAsync();
                 });
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }

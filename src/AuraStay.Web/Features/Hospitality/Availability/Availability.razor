@@ -1,6 +1,8 @@
 @page "/hospitality/availability"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
 @using AuraStay.Web.Features.Hospitality.Properties.Services
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject AvailabilityService Store
 @inject PropertyService Property
 @inject IBookingStore BookingStore
@@ -12,7 +14,7 @@
     <div class="d-flex align-center justify-content-between flex-wrap gap-2">
         <div>
             <h1 class="page-title fw-medium fs-18 mb-0">Disponibilidad</h1>
-            <span class="text-muted fs-12">@_filter.MonthCaption(Money.Culture)</span>
+            <span class="text-muted fs-12">@(_loading && _data.Days.Count == 0 ? "Consultando fechas…" : _filter.MonthCaption(Money.Culture))</span>
         </div>
         <ol class="breadcrumb mb-0">
             <li class="breadcrumb-item"><a href="javascript:void(0);">Hospitality</a></li>
@@ -20,14 +22,6 @@
         </ol>
     </div>
 </div>
-
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show py-2" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => _banner = null"></button>
-    </div>
-}
 
 <div class="availability-view-controls d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <AppTabs TValue="bool" Id="availability-view" Label="Vista de disponibilidad" Items="ViewOptions" Value="_monthlyView" ValueChanged="SetViewAsync" Disabled="_loading" />
@@ -52,7 +46,7 @@
                      OnQuickBlock="OpenQuickBlock" />
 }
 
-<AvailabilityLegend Summary="_data.Summary" Channel="@_channel" ChannelChanged="SetChannel" />
+<AvailabilityLegend Loading="@(_loading && _data.Days.Count == 0)" Summary="_data.Summary" Channel="@_channel" ChannelChanged="SetChannel" />
 @if (_channel is not null)
 {
     <div class="alert alert-light border py-2 fs-12 mb-3" role="status">
@@ -63,13 +57,7 @@
 
 @if (_loading && _data.Days.Count == 0)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando disponibilidad…</span>
-            </div>
-        </div>
-    </div>
+    <Skeleton Shape="@(_monthlyView ? SkeletonShape.Month : SkeletonShape.Calendar)" Label="Cargando disponibilidad…" Rows="8" />
 }
 else if (_monthlyView)
 {
@@ -224,15 +212,12 @@ else
     private NewBookingModal.BookingPreset? _bookingPreset;
     private QuickBlockModal.BlockPreset? _blockPreset;
 
-    private Banner? _banner;
 
     /// <summary>
     /// Cambia cuando cambia la forma de la rejilla, para remontar TapeChart.
     /// La familia entra en la clave porque filtrar quita filas.
     /// </summary>
     private string _chartKey = "";
-
-    private sealed record Banner(string Message, string Kind, string Icon);
 
     protected override async Task OnInitializedAsync()
     {
@@ -250,7 +235,7 @@ else
         }
         catch (InvalidOperationException ex)
         {
-            _banner = new Banner(ex.Message, "danger", "ti ti-alert-triangle");
+            Toasts.Error(ex.Message);
             _loading = false;
             return;
         }
@@ -304,8 +289,7 @@ else
 
         if (_selected is null)
         {
-            _banner = new Banner("Esa reserva ya no existe. Se recargó el calendario.",
-                "warning", "ti ti-alert-triangle");
+            Toasts.Error("Esa reserva ya no existe. Se recargó el calendario.");
             await ReloadAsync();
         }
     }
@@ -405,10 +389,9 @@ else
             ? $"{first.UnitName} bloqueada"
             : $"{result.Created.Count} unidades bloqueadas";
 
-        _banner = new Banner(
+        Toasts.Success(
             $"{what} del {first.From.ToString("dd MMM", Money.Culture)} "
-            + $"al {first.To.ToString("dd MMM", Money.Culture)} · {first.Kind.Label()}.",
-            "success", "ti ti-circle-check");
+            + $"al {first.To.ToString("dd MMM", Money.Culture)} · {first.Kind.Label()}.");
 
         await ReloadAsync();
         StateHasChanged();
@@ -422,17 +405,15 @@ else
 
         if (!await Store.ReleaseBlockAsync(block.Id))
         {
-            _banner = new Banner(
-                _canEdit ? "No se pudo liberar el bloqueo. Se recargó el calendario." : AvailabilityService.NoEditMessage,
-                "warning", "ti ti-alert-triangle");
+            Toasts.Error(
+                _canEdit ? "No se pudo liberar el bloqueo. Se recargó el calendario." : AvailabilityService.NoEditMessage);
             await ReloadAsync();
             return;
         }
 
-        _banner = new Banner(
+        Toasts.Success(
             $"{block.UnitName} vuelve a estar disponible desde el "
-            + $"{block.From.ToString("dd MMM", Money.Culture)}.",
-            "success", "ti ti-lock-open");
+            + $"{block.From.ToString("dd MMM", Money.Culture)}.");
 
         await ReloadAsync();
     }
@@ -452,12 +433,14 @@ else
         await ReloadAsync();
         if (updated.Status != BookingStatus.Cancelled)
             return $"La reserva está en {updated.Status.Label()} y ya no se puede cancelar.";
-        _banner = new Banner($"Reserva {updated.Code} cancelada. Se registró el motivo.", "success", "ti ti-circle-check");
+        Toasts.Success($"Reserva {updated.Code} cancelada. Se registró el motivo.");
         return null;
     }
 
     private async Task ApplyTransitionAsync((Booking Booking, BookingStatus Target) args)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Bookings)) return;
+
         if (args.Target == BookingStatus.Cancelled)
         {
             _cancellationBooking = args.Booking;
@@ -485,7 +468,7 @@ else
         try { updated = await BookingStore.TransitionAsync(args.Booking.Id, args.Target); }
         catch (InvalidOperationException ex)
         {
-            _banner = new Banner(ex.Message, "warning", "ti ti-alert-triangle");
+            Toasts.Error(ex.Message);
             return;
         }
         if (updated is null)
@@ -494,9 +477,7 @@ else
         if (_selected?.Id == updated.Id)
             _selected = updated;
 
-        _banner = new Banner($"{updated.Code} · {args.Target.Label()}.",
-            args.Target == BookingStatus.Cancelled ? "danger" : "success",
-            args.Target.Icon());
+        Toasts.Success($"{updated.Code} · {args.Target.Label()}.");
 
         await ReloadAsync();
     }
@@ -512,7 +493,7 @@ else
         }
         catch (InvalidOperationException ex)
         {
-            _banner = new Banner(ex.Message, "warning", "ti ti-alert-triangle");
+            Toasts.Error(ex.Message);
             return;
         }
 
@@ -522,9 +503,8 @@ else
         if (_selected?.Id == updated.Id)
             _selected = updated;
 
-        _banner = new Banner(
-            $"Pago de {Money.FormatExact(args.Amount)} registrado en {updated.Code}.",
-            "success", "ti ti-cash");
+        Toasts.Success(
+            $"Pago de {Money.FormatExact(args.Amount)} registrado en {updated.Code}.");
 
         await ReloadAsync();
     }
@@ -557,9 +537,8 @@ else
 
         CloseNewBooking();
 
-        _banner = new Banner(
-            $"Reserva {created.Code} creada en {created.UnitName} para {created.GuestName}.",
-            "success", "ti ti-circle-check");
+        Toasts.Success(
+            $"Reserva {created.Code} creada en {created.UnitName} para {created.GuestName}.");
 
         await ReloadAsync();
 

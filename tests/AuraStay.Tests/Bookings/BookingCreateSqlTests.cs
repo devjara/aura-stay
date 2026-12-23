@@ -349,7 +349,7 @@ public class BookingCreateSqlTests(SqlTestDatabase database)
             NullLogger<PrincipalAccessor>.Instance);
 
         return new BookingService(new SqlContextFactory(database), new FixedProperty(), new SessionUser(principal),
-            NullLogger<BookingService>.Instance);
+            AuraStay.Tests.Support.TestGuard.Allow, NullLogger<BookingService>.Instance);
     }
 
     /// <summary>Una regla de una sola prueba sobre la primera unidad sembrada.</summary>

@@ -1,0 +1,225 @@
+<div class="skeleton" data-shape="@Shape.ToString().ToLowerInvariant()">
+    @if (Label.Length > 0) { <span class="visually-hidden" role="status">@Label</span> }
+
+    @if (Kpis > 0)
+    {
+        <div class="skeleton__kpis" aria-hidden="true">
+            @for (var i = 0; i < Kpis; i++)
+            {
+                var index = i;
+                <div class="skeleton__kpi"><SkeletonWave><div class="skeleton__stack skeleton__stack--wide">
+                    <div class="skeleton__line"><SkeletonBar Width="2.125rem" Height="2.125rem" /><SkeletonBar Width="@Pick(index, "48%", "56%", "42%", "52%")" /></div>
+                    <SkeletonBar Width="@Pick(index, "5.5rem", "4rem", "7rem", "4.75rem")" Height="1.75rem" />
+                    <SkeletonBar Width="@Pick(index, "72%", "60%", "66%", "54%")" />
+                </div></SkeletonWave></div>
+            }
+        </div>
+    }
+
+    @switch (Shape)
+    {
+        case SkeletonShape.Table:
+            <div class="@Frame" aria-hidden="true">
+                @Heading
+                <div class="skeleton__table" style="--skeleton-columns: @Columns.Count">
+                    <div class="skeleton__head">
+                        @foreach (var column in Columns) { <span>@column</span> }
+                    </div>
+                    <SkeletonWave>
+                        @for (var i = 0; i < Rows; i++)
+                        {
+                            var row = i;
+                            <div class="skeleton__row">
+                                @for (var j = 0; j < Columns.Count; j++)
+                                {
+                                    var cell = j;
+                                    <div class="skeleton__cell">
+                                        @if (Columns[cell] == "Acciones") { <SkeletonBar Width="1.75rem" Height="1.75rem" /> }
+                                        else if (States.Contains(Columns[cell])) { <SkeletonBar Width="5rem" Height="1.375rem" Round="true" /> }
+                                        else if (cell == 0) { <SkeletonBar Width="@Pick(row, "78%", "64%", "84%", "70%")" /><SkeletonBar Width="@Pick(row, "44%", "52%", "38%", "48%")" Height=".625rem" /> }
+                                        else { <SkeletonBar Width="@Pick(row + cell, "74%", "58%", "82%", "66%", "50%")" /> }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </SkeletonWave>
+                </div>
+            </div>
+            break;
+
+        case SkeletonShape.Cards:
+            <div class="skeleton__cards" aria-hidden="true">
+                @for (var i = 0; i < Rows; i++)
+                {
+                    var index = i;
+                    <div class="skeleton__card"><SkeletonWave>
+                        <SkeletonBar Height="8.5rem" />
+                        <div class="skeleton__stack skeleton__pad">
+                            <SkeletonBar Width="@Pick(index, "70%", "58%", "64%")" Height=".875rem" />
+                            <SkeletonBar Width="46%" />
+                            <div class="skeleton__line"><SkeletonBar Width="3.75rem" Height="1.375rem" Round="true" /><SkeletonBar Width="4.5rem" Height="1.375rem" Round="true" /></div>
+                        </div>
+                    </SkeletonWave></div>
+                }
+            </div>
+            break;
+
+        case SkeletonShape.List:
+            <div class="@Frame" aria-hidden="true">
+                @Heading
+                <SkeletonWave><div class="skeleton__stack skeleton__stack--wide @Pad">
+                    @for (var i = 0; i < Rows; i++)
+                    {
+                        var index = i;
+                        <div class="skeleton__line">
+                            <SkeletonBar Width="2.25rem" Height="2.25rem" />
+                            <div class="skeleton__stack skeleton__grow"><SkeletonBar Width="@Pick(index, "58%", "70%", "50%", "64%")" /><SkeletonBar Width="@Pick(index, "36%", "30%", "42%")" Height=".625rem" /></div>
+                            <SkeletonBar Width="4.5rem" Height="1.375rem" Round="true" />
+                        </div>
+                    }
+                </div></SkeletonWave>
+            </div>
+            break;
+
+        case SkeletonShape.Detail:
+            <div class="@Frame" aria-hidden="true">
+                <SkeletonWave><div class="skeleton__stack skeleton__stack--wide @Pad">
+                    <div class="skeleton__line">
+                        <SkeletonBar Width="3.5rem" Height="3.5rem" Round="true" />
+                        <div class="skeleton__stack skeleton__grow"><SkeletonBar Width="44%" Height="1rem" /><SkeletonBar Width="28%" /></div>
+                        <SkeletonBar Width="5.5rem" Height="1.625rem" Round="true" />
+                    </div>
+                    <div class="skeleton__pairs">
+                        @for (var i = 0; i < Rows; i++)
+                        {
+                            var index = i;
+                            <div class="skeleton__stack"><SkeletonBar Width="34%" Height=".625rem" /><SkeletonBar Width="@Pick(index, "72%", "58%", "66%", "50%")" Height=".875rem" /></div>
+                        }
+                    </div>
+                </div></SkeletonWave>
+            </div>
+            break;
+
+        case SkeletonShape.Form:
+            <div class="@Frame" aria-hidden="true">
+                @Heading
+                <SkeletonWave><div class="skeleton__pairs @Pad">
+                    @for (var i = 0; i < Rows; i++)
+                    {
+                        var index = i;
+                        <div class="skeleton__stack"><SkeletonBar Width="@Pick(index, "30%", "38%", "26%")" /><SkeletonBar Height="2.5rem" /></div>
+                    }
+                </div></SkeletonWave>
+            </div>
+            break;
+
+        case SkeletonShape.Report:
+            <div class="skeleton__report" aria-hidden="true">
+                @for (var i = 0; i < 2; i++)
+                {
+                    <div class="@Frame"><SkeletonWave><div class="skeleton__stack skeleton__stack--wide skeleton__pad">
+                        <SkeletonBar Width="38%" Height="1rem" />
+                        <div class="skeleton__chart">
+                            @foreach (var height in Bars) { <SkeletonBar Height="@height" /> }
+                        </div>
+                        <SkeletonBar Width="62%" />
+                        <SkeletonBar Width="48%" />
+                    </div></SkeletonWave></div>
+                }
+            </div>
+            break;
+
+        case SkeletonShape.Calendar:
+            <div class="@Frame" aria-hidden="true">
+                <SkeletonWave><div class="skeleton__stack skeleton__stack--wide @Pad">
+                    <div class="skeleton__days">@for (var i = 0; i < 8; i++) { <SkeletonBar Width="60%" /> }</div>
+                    @for (var i = 0; i < Rows; i++)
+                    {
+                        var index = i;
+                        <div class="skeleton__days">
+                            <SkeletonBar Width="80%" />
+                            <div class="skeleton__stay" style="grid-column: @(2 + index * 2 % 5) / span @(2 + index % 2)"><SkeletonBar Height="2rem" /></div>
+                        </div>
+                    }
+                </div></SkeletonWave>
+            </div>
+            break;
+
+        case SkeletonShape.Month:
+            <div class="@Frame" aria-hidden="true">
+                <SkeletonWave><div class="skeleton__month @Pad">
+                    @for (var i = 0; i < 7; i++) { <SkeletonBar Width="50%" /> }
+                    @for (var i = 0; i < 35; i++) { <SkeletonBar Height="5.5rem" /> }
+                </div></SkeletonWave>
+            </div>
+            break;
+
+        case SkeletonShape.Board:
+            <div class="skeleton__board" aria-hidden="true">
+                @for (var i = 0; i < 3; i++)
+                {
+                    var column = i;
+                    <div class="@Frame"><SkeletonWave><div class="skeleton__stack skeleton__stack--wide skeleton__pad">
+                        <SkeletonBar Width="@Pick(column, "42%", "52%", "36%")" Height="1rem" />
+                        @for (var j = 0; j < 3 - column % 2; j++)
+                        {
+                            <SkeletonBar Height="5.5rem" />
+                        }
+                    </div></SkeletonWave></div>
+                }
+            </div>
+            break;
+
+        case SkeletonShape.Tiles:
+            <div class="skeleton__tiles" aria-hidden="true">
+                @for (var i = 0; i < Rows; i++)
+                {
+                    <div class="skeleton__tile"><SkeletonWave><div class="skeleton__stack"><SkeletonBar Width="58%" /><SkeletonBar Width="40%" Height="1.375rem" /><SkeletonBar Width="74%" Height=".625rem" /></div></SkeletonWave></div>
+                }
+            </div>
+            break;
+
+        default:
+            <SkeletonWave><div class="skeleton__stack">
+                @for (var i = 0; i < Rows; i++)
+                {
+                    var index = i;
+                    <SkeletonBar Width="@Pick(index, "72%", "54%", "64%")" />
+                }
+            </div></SkeletonWave>
+            break;
+    }
+</div>
+
+@code {
+    private static readonly string[] States = ["Estado", "Activo", "Activa", "Publicada", "Visible", "Disponible hoy"];
+    private static readonly string[] Bars = ["55%", "78%", "42%", "92%", "66%", "84%", "58%"];
+
+    [Parameter, EditorRequired] public SkeletonShape Shape { get; set; }
+
+    /// <summary>Lo que anuncia el lector de pantalla: «Cargando reservaciones…».</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>El título de la tarjeta, si ya se conoce.</summary>
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>Los encabezados de la tabla.</summary>
+    [Parameter] public IReadOnlyList<string> Columns { get; set; } = [];
+
+    /// <summary>Cuántos renglones, tarjetas o campos se dibujan.</summary>
+    [Parameter] public int Rows { get; set; } = 6;
+
+    /// <summary>Tarjetas de indicador encima, cuando la pantalla las trae en la misma carga.</summary>
+    [Parameter] public int Kpis { get; set; }
+
+    /// <summary>Con marco de tarjeta. Sin él, para ir dentro de una que ya existe.</summary>
+    [Parameter] public bool Framed { get; set; } = true;
+
+    private string? Frame => Framed ? "card custom-card" : null;
+
+    private string? Pad => Framed ? "skeleton__pad" : null;
+
+    private RenderFragment Heading => @<text>@if (!string.IsNullOrWhiteSpace(Title)) { <div class="card-header"><div class="card-title">@Title</div></div> }</text>;
+
+    private static string Pick(int index, params string[] options) => options[index % options.Length];
+}

@@ -25,6 +25,7 @@
     </div>
 
     <div class="card-body">
+        @if (Loading && Occupancy.Count == 0) { <Skeleton Shape="SkeletonShape.Tiles" Label="Cargando el aforo…" Rows="4" Framed="false" /> }
         <div class="row g-3">
             @foreach (var venue in Occupancy)
             {
@@ -141,6 +142,9 @@
 </div>
 
 @code {
+    /// <summary>Mientras llega la primera carga, se dibujan huecos en gris.</summary>
+    [Parameter] public bool Loading { get; set; }
+
     /// <summary>El radio del anillo. Deja sitio al trazo de 5 px en un 56×56.</summary>
     private const int Radius = 24;
 

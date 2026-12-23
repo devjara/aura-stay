@@ -2,7 +2,7 @@
                   Subtitle="¿Cuándo entra lo que falta cobrar?" Href="/operation/payments" Action="Pagos" Class="dash-receivables">
     @if (Collections.Outstanding <= 0m)
     {
-        <DashboardEmpty Icon="ti-circle-check" Tone="success" Title="Nada por cobrar"
+        <DashboardEmpty Art="EmptyArt.Payments" Icon="ti-circle-check" Tone="success" Title="Nada por cobrar"
                         Text="Ninguna reserva vigente tiene saldo pendiente." />
     }
     else

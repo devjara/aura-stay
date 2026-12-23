@@ -21,12 +21,25 @@
                     </div>
                 </div>
 
+                @if (Plan is { HasTabs: true })
+                {
+                    <div class="header-element header-tabs" role="group" aria-label="Secciones del menú">
+                        @foreach (var tab in Plan.Tabs)
+                        {
+                            <button type="button" class="header-tabs__tab" aria-pressed="@(tab == Tab ? "true" : "false")" @onclick="() => OnTab.InvokeAsync(tab)">@tab.Name</button>
+                        }
+                    </div>
+                }
+
+                @if (Plan is null)
+                {
                 <div class="header-element mx-lg-0 mx-2">
                     <a aria-label="Hide Sidebar" @onclick="ToggleMenu" class="sidemenu-toggle header-link animated-arrow hor-toggle horizontal-navtoggle" data-bs-toggle="sidebar" href="javascript:void(0);"><span></span></a>
                 </div>
+                }
 
                 <div class="header-element  header-search header-search-content d-md-block d-none">
-                    <input type="text" class="header-search-bar form-control bg-white" id="header-search" placeholder="Search" spellcheck=false autocomplete="off" autocapitalize="off">
+                    <input type="text" class="header-search-bar form-control bg-white" id="header-search" placeholder="Buscar" spellcheck=false autocomplete="off" autocapitalize="off">
                     <a href="javascript:void(0);" class="header-search-icon border-0">
                         <i class="bi bi-search fs-12 mb-1"></i>
                     </a>
@@ -148,8 +161,8 @@
             <div class="modal-content">
                 <div class="modal-body">
                     <div class="input-group">
-                        <input type="text" class="form-control border-end-0" placeholder="Search Anything ..."
-                            aria-label="Search Anything ..." aria-describedby="button-addon2">
+                        <input type="text" class="form-control border-end-0" placeholder="Buscar…"
+                            aria-label="Buscar" aria-describedby="button-addon2">
                         <button class="btn btn-primary" type="button"
                             id="button-addon2"><i class="bi bi-search"></i></button>
                     </div>
@@ -160,6 +173,14 @@
 
 @code {
     private AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot _brand = AuraStay.Web.Features.Configuration.Appearance.Models.BrandSnapshot.None;
+
+    /// <summary>El menú en cinta, si esta persona lo usa; con el menú lateral es <c>null</c>.</summary>
+    [Parameter] public AuraStay.Web.Common.Modules.MenuPlan? Plan { get; set; }
+
+    /// <summary>La pestaña de la cinta que se está viendo.</summary>
+    [Parameter] public AuraStay.Web.Common.Modules.MenuTab? Tab { get; set; }
+
+    [Parameter] public EventCallback<AuraStay.Web.Common.Modules.MenuTab> OnTab { get; set; }
 
     protected override async Task OnInitializedAsync() => _brand = await BrandCache.ForAsync(Tenant.PropertyId);
 

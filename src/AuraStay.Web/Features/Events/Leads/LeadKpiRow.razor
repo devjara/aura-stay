@@ -1,7 +1,7 @@
 @using AuraStay.Web.Common.Ui.Kpis
 @using AuraStay.Web.Common.Domain
 
-<KpiGrid Label="Resumen de solicitudes de eventos">
+<KpiGrid Label="Resumen de solicitudes de eventos" Loading="Loading">
     <KpiCard Label="Nuevas sin atender" Icon="@(Kpis.NeedsAttention ? "ti ti-bell-ringing" : "ti ti-inbox")"
              Tone="@(Kpis.NeedsAttention ? KpiTone.Warning : KpiTone.Neutral)"
              Attention="@(Kpis.NeedsAttention ? "Responder" : null)"
@@ -28,6 +28,9 @@
 </KpiGrid>
 
 @code {
+    /// <summary>Mientras llega la primera carga, las cifras se dibujan en gris.</summary>
+    [Parameter] public bool Loading { get; set; }
+
     [Parameter, EditorRequired]
     public LeadKpis Kpis { get; set; } = LeadKpis.Empty;
 

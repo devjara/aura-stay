@@ -174,11 +174,11 @@ public sealed class ServiceWorkspaceTests
             Assert.Contains("Ensalada de maíz", html());
             Assert.DoesNotContain("Agregar Pulpo", html());
             await renderer.Dispatcher.InvokeAsync(() => harness.SearchFor("sin coincidencia"));
-            Assert.Contains("No encontramos ese platillo.", html());
+            Assert.Contains("Ningún platillo coincide", html());
             await renderer.Dispatcher.InvokeAsync(() => harness.PickSeatTab(1));
             await renderer.Dispatcher.InvokeAsync(() => harness.ReplaceView(Table() with { ReservationId = Guid.NewGuid(), PartySize = 1, Flags = new Dictionary<int, IReadOnlyList<DietFlag>>() }));
             Assert.Contains("Agregar Pulpo a Silla 1", html());
-            Assert.DoesNotContain("No encontramos ese platillo.", html());
+            Assert.DoesNotContain("Ningún platillo coincide", html());
             Assert.Matches("<button[^>]*aria-pressed=\"true\"[^>]*><strong[^>]*>Toda la mesa</strong>", html());
         });
     }

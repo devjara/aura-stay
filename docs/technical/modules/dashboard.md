@@ -185,6 +185,10 @@ Un tramo en cero se atenúa y no desaparece. Sin saldo, muestra un estado vacío
 
 **«Requiere atención» por gravedad.** `DashboardAttention.Group()` reparte lo que deja `Build()` en tres niveles (`Levels`), que coinciden con el `Rank` de cada asunto:
 
+**Estado de las áreas** tiene tantas columnas como áreas (`--areas`, hasta tres), para que un perfil con dos no deje un hueco.
+
+**Los asuntos llenan el ancho.** Cada nivel tiene tantas casillas como asuntos (`--slots`, hasta `RowSize`), no siempre tres. Sin la cartera al lado, los niveles van en la misma fila (`dash-attention-row`) y ocupan según cuántos asuntos tienen; con ella, uno debajo de otro.
+
 | Nivel | Tono | Qué agrupa |
 |---|---|---|
 | Urgente | `danger` | Lo que cuesta dinero o frena la operación: aviso crítico, cobros fallidos, insumos agotados. |
@@ -228,6 +232,10 @@ Sustituye al título nativo del navegador.
 `DashboardRestaurantCard` se retiró el 9 de diciembre de 2026, junto con los anteriores.
 
 `DashboardKpiRow`, `DashboardToday` y `DashboardControlCard` se retiraron el 9 de diciembre de 2026.
+
+### Modo oscuro (desde el 23 de diciembre de 2026)
+
+Los colores de texto de `Dashboard.razor.css` son variables (`--dash-heading`, `--dash-muted`, `--dash-teal`, `--tone-ink`…) y el bloque `[data-theme-mode="dark"]` del final les da su valor oscuro. Un color de texto nuevo se escribe como variable con los dos valores, nunca como literal. Los textos cumplen un contraste de 4,5:1 (3:1 los grandes) sobre su fondo.
 
 ### Vistas por perfil (desde el 10 de diciembre de 2026)
 
@@ -477,3 +485,9 @@ Sin base: los indicadores, la forma y el acomodo de las mesas, la elección de v
 ### [`tests/Dashboard/RestaurantBoardServiceSqlTests.cs`](../../../tests/AuraStay.Tests/Dashboard/RestaurantBoardServiceSqlTests.cs)
 
 Cada prueba crea su restaurante en un día a 320 días de hoy y al terminar borra sus reservas de mesa, el restaurante, los acompañantes y las reservas de hotel. La semana se compara con «al menos», porque otro restaurante de la semilla podría tener mesas ese día.
+
+### `DashboardEmpty.razor` · 23 de diciembre de 2026
+
+Es un envoltorio de `EmptyState` que añade lo propio del panel: los indicadores
+en cero (`Facts`) y ocupar todo el alto del área (`Tall`). La situación sale del
+tono del área; `Kind` la fija cuando el tono no basta («Aún no hay unidades»).

@@ -2,6 +2,7 @@
 @using FlatpickrBlazor.Components
 @page "/hospitality/pricing"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject RateRuleService Rates
 @inject AvailabilityService Availability
 @inject PricingCatalog Catalog
@@ -35,15 +36,7 @@
     </div>
 </div>
 
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => _banner = null"></button>
-    </div>
-}
-
-<PricingKpiRow Settings="_settings" RulesInPlay="RulesInPlay" />
+<PricingKpiRow Settings="_settings" RulesInPlay="RulesInPlay" Loading="_loading" />
 
 <div class="row g-3">
 
@@ -155,11 +148,13 @@
 
                 <label class="form-label">Servicios premium</label>
                 <div class="mb-3">
-                    @if (_addons.Count == 0)
+                    @if (_loading)
                     {
-                        <span class="text-muted fs-11 d-block">
-                            La propiedad no tiene servicios premium activos.
-                        </span>
+                        <Skeleton Shape="SkeletonShape.Lines" Label="Cargando servicios premium…" Rows="3" />
+                    }
+                    else if (_addons.Count == 0)
+                    {
+                        <EmptyState Kind="EmptyKind.Notice" Title="La propiedad no tiene servicios premium activos." Size="EmptySize.Line" Icon="ti ti-bell" />
                     }
                     @foreach (var addon in _addons)
                     {
@@ -240,18 +235,14 @@
 
     <div class="col-xl-7">
 
-        @if (!_quote.IsValid)
+        @if (_loading)
+        {
+            <Skeleton Shape="SkeletonShape.List" Label="Cargando el motor de precios…" Title="Noche por noche" />
+        }
+        else if (!_quote.IsValid)
         {
             <div class="card custom-card">
-                <div class="card-body text-center py-5">
-                    <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
-                        <i class="ti ti-report-money fs-3 text-muted"></i>
-                    </span>
-                    <h6 class="fw-semibold mb-1">Sin cotización todavía</h6>
-                    <p class="text-muted fs-12 mb-0">
-                        Elige una unidad y un rango de fechas válido para ver el desglose.
-                    </p>
-                </div>
+                <EmptyState Art="EmptyArt.Coupons" Kind="EmptyKind.Notice" Title="Aún no hay cotización" Text="Elige una unidad y un rango de fechas válido para ver el desglose." Icon="ti ti-report-money" />
             </div>
         }
         else
@@ -369,8 +360,6 @@
     /// <summary>A partir de aquí deja de ser una estancia y es un evento.</summary>
     private const int EventThreshold = 20;
 
-    private sealed record Banner(string Message, string Kind, string Icon);
-
     private EngineSettings _settings = EngineSettings.Current;
 
     /// <summary>Los de la propiedad, a los que vuelve «Volver a los de la casa».</summary>
@@ -398,7 +387,6 @@
 
     private QuoteBreakdown _quote = QuoteBreakdown.Empty;
     private IReadOnlyList<string> _conflicts = [];
-    private Banner? _banner;
     private bool _showSettings;
 
     private Unit? SelectedUnit => Rates.Units.FirstOrDefault(u => u.Name == _unitName);
@@ -414,6 +402,8 @@
     private int RulesInPlay => _unitName is null
         ? 0
         : Rates.Rules.Count(r => r.UnitName == _unitName && r.IsActive);
+
+    private bool _loading = true;
 
     protected override async Task OnInitializedAsync()
     {
@@ -435,10 +425,8 @@
         }
         catch (InvalidOperationException)
         {
-            _banner = new Banner(
-                "No se pudieron leer los ajustes de la propiedad: la simulación usa 16 % de impuesto, 30 % de anticipo y ningún descuento.",
-                "warning",
-                "ti ti-alert-triangle");
+            Toasts.Error(
+                "No se pudieron leer los ajustes de la propiedad: la simulación usa 16 % de impuesto, 30 % de anticipo y ningún descuento.");
         }
 
         _checkIn = Rates.Today.AddDays(1);
@@ -457,6 +445,7 @@
         _unitName = Rates.Units.FirstOrDefault()?.Name;
 
         await RecalculateAsync();
+        _loading = false;
     }
 
     private async Task OnUnitChanged(ChangeEventArgs e)
@@ -607,17 +596,13 @@
         {
             await Js.InvokeVoidAsync("navigator.clipboard.writeText", QuoteAsText());
 
-            _banner = new Banner(
-                "Cotización copiada: ya se puede pegar en el chat.",
-                "success",
-                "ti ti-circle-check");
+            Toasts.Success(
+                "Cotización copiada: ya se puede pegar en el chat.");
         }
         catch (JSException)
         {
-            _banner = new Banner(
-                "El navegador no dejó usar el portapapeles. Copia el resumen a mano.",
-                "warning",
-                "ti ti-alert-triangle");
+            Toasts.Error(
+                "El navegador no dejó usar el portapapeles. Copia el resumen a mano.");
         }
     }
 

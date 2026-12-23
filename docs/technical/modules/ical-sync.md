@@ -167,10 +167,6 @@ En `<div class="page-header-breadcrumb mb-3">`:
 
 Start::page-header
 
-En `@if (_banner is { } banner)`:
-
-End::page-header
-
 En `private DateTime _nowUtc = DateTime.UtcNow;`:
 
 Se fija en cada recarga y se pasa hacia abajo en vez de que cada componente lea el reloj: así la tira de indicadores y la tabla no pueden decir dos cosas distintas sobre la misma sincronización.

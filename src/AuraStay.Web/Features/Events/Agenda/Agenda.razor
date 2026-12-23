@@ -4,6 +4,8 @@
 
 @using AuraStay.Web.Common.Ui
 
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject AgendaService Store
 
 <PageTitle>Agenda del resort · AuraStay</PageTitle>
@@ -46,18 +48,7 @@
     </div>
 </div>
 
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible d-flex align-items-center py-2 fs-12"
-         role="status">
-        <i class="@banner.Icon me-2"></i>
-        <span>@banner.Text</span>
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
-
-<AgendaKpiRow Kpis="_kpis" Activities="_all" Today="Store.Today" />
+<AgendaKpiRow Kpis="_kpis" Activities="_all" Today="Store.Today" Loading="_loading" />
 
 <AgendaFilterBar Filter="_filter"
                  FilterChanged="OnFilterChanged"
@@ -65,17 +56,18 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <span class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando la agenda…</span>
-            </span>
-        </div>
-    </div>
+    @if (_mode == ViewMode.Table)
+    {
+        <Skeleton Shape="SkeletonShape.Table" Label="Cargando la agenda…" Title="Programa de actividades" Columns="@(["Actividad", "Fecha y horario", "Ubicación", "Cupo", "Publicada", "Acciones"])" />
+    }
+    else
+    {
+        <Skeleton Shape="SkeletonShape.Board" Label="Cargando la agenda…" />
+    }
 }
 else if (_mode == ViewMode.Table)
 {
-    <AgendaTable Rows="_visible"
+    <AgendaTable Empty="EmptyView" Rows="_visible"
                  TotalRows="_all.Count"
                  Today="Store.Today"
                  OnEdit="OpenEdit"
@@ -109,9 +101,19 @@ else
               OnConfirm="DeleteAsync" />
 
 @code {
-    private enum ViewMode { Table, Week }
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (_all.Count == 0)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Events" Title="La agenda está vacía" Text="Programa la primera actividad para que aparezca en la web del resort." Action="Nueva actividad" OnAction="() => OpenNew(Store.Today)" Policy="module:events:edit" />
+        }
+        else if (true)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna actividad coincide" Text="Prueba con otro periodo o lugar." OnAction="() => OnFilterChanged(new AgendaFilter())" />
+        }
+    </text>;
 
-    private sealed record Banner(string Kind, string Icon, string Text);
+    private enum ViewMode { Table, Week }
 
     private IReadOnlyList<ActivityRow> _all = [];
     private IReadOnlyList<ActivityRow> _visible = [];
@@ -123,7 +125,6 @@ else
     private AgendaWeek _week;
 
     private bool _loading = true;
-    private Banner? _banner;
 
     private bool _showModal;
     private ActivityRow? _editing;
@@ -189,15 +190,17 @@ else
         _week = AgendaWeek.Of(_visible[0].Date);
     }
 
-    private void OpenNew(DateOnly date)
+    private async Task OpenNew(DateOnly date)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Events)) return;
         _editing = null;
         _defaultDate = date;
         _showModal = true;
     }
 
-    private void OpenEdit(ActivityRow row)
+    private async Task OpenEdit(ActivityRow row)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Events)) return;
         _editing = row;
         _defaultDate = row.Date;
         _showModal = true;
@@ -223,7 +226,7 @@ else
 
         await ReloadAsync();
 
-        _banner = new Banner("success", "ti ti-circle-check",
+        Toasts.Success(
             !isNew ? "Actividad actualizada."
             : created == 1 ? "Actividad programada."
             : $"Se programaron {created} actividades.");
@@ -238,7 +241,7 @@ else
         await Store.SetPublishedAsync(row.Id, !row.IsPublished);
         await ReloadAsync();
 
-        _banner = new Banner("success", "ti ti-world-share",
+        Toasts.Success(
             row.IsPublished
                 ? $"«{row.Title}» ya no se ve en la web."
                 : $"«{row.Title}» está publicada en la web.");
@@ -250,18 +253,18 @@ else
 
         if (error is not null)
         {
-            _banner = new Banner("danger", "ti ti-alert-circle", error);
+            Toasts.Error(error);
 
             return;
         }
 
         await ReloadAsync();
 
-        _banner = new Banner("success", "ti ti-copy",
+        Toasts.Success(
             $"Copia de «{row.Title}» creada el {row.Date.AddDays(1):dd/MM} como borrador.");
     }
 
-    private void AskDelete(ActivityRow row) => _pendingDelete = row;
+    private async Task AskDelete(ActivityRow row) { if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Events)) return; _pendingDelete = row; }
 
     private async Task DeleteAsync()
     {
@@ -273,6 +276,6 @@ else
         await Store.DeleteAsync(row.Id);
         await ReloadAsync();
 
-        _banner = new Banner("success", "ti ti-trash", $"Se eliminó «{row.Title}».");
+        Toasts.Success($"Se eliminó «{row.Title}».");
     }
 }

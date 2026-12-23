@@ -437,10 +437,6 @@ En `<div class="page-header-breadcrumb mb-3">`:
 
 Start::page-header
 
-En `@if (_banner is { } banner)`:
-
-End::page-header
-
 En `if (tab == 1) _cashSnapshot = await _cashStore.GetSnapshotAsync();`:
 
 Relee el turno y sus movimientos al entrar en caja.

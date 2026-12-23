@@ -1,6 +1,8 @@
 @page "/operation/ical-sync"
 @page "/hospitality/ical-sync"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewIcal)]
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject IcalSyncService Store
 @inject IJSRuntime Js
 
@@ -45,16 +47,7 @@
     </div>
 </div>
 
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
-
-<IcalKpiRow Kpis="_kpis" NowUtc="_nowUtc" Feeds="_feeds" />
+<IcalKpiRow Kpis="_kpis" NowUtc="_nowUtc" Feeds="_feeds" Loading="_loading" />
 
 @if (_feeds.Any(feed => feed.Health == FeedHealth.Healthy && !string.IsNullOrWhiteSpace(feed.LastError)))
 {
@@ -100,19 +93,21 @@
 <div id="ical-panel" role="tabpanel" aria-labelledby="@($"ical-tabs-tab-{(_tab == Tab.Import ? 0 : 1)}")">
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando calendarios…</span>
-            </div>
-        </div>
-    </div>
+    @if (_tab == Tab.Import)
+    {
+        <IcalFilterBar Filter="_filter" FilterChanged="OnFilterChanged" Units="_units" />
+        <Skeleton Shape="SkeletonShape.Table" Label="Cargando calendarios…" Title="Calendarios importados" Columns="@(["Unidad", "Plataforma", "Dirección importada", "Última sincronización", "Estado", "Activo", "Acciones"])" />
+    }
+    else
+    {
+        <Skeleton Shape="SkeletonShape.Table" Label="Cargando calendarios…" Title="Enlaces de exportación" Columns="@(["Unidad", "Enlace de exportación (.ics)", "Contenido exportado", "Acciones"])" />
+    }
 }
 else if (_tab == Tab.Import)
 {
     <IcalFilterBar Filter="_filter" FilterChanged="OnFilterChanged" Units="_units" />
 
-    <IcalFeedTable Feeds="_visible"
+    <IcalFeedTable Empty="EmptyView" Feeds="_visible"
                    TotalFeeds="_feeds.Count"
                    NowUtc="_nowUtc"
                    Syncing="_syncingFeed"
@@ -146,6 +141,18 @@ else
 
 </div>
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (_feeds.Count == 0)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Bookings" Title="Aún no hay calendarios conectados" Text="Conecta el de Airbnb, Booking u otro canal para que sus reservas bloqueen tus fechas." Action="Conectar calendario" OnAction="OpenNew" Policy="module:ical:edit" />
+        }
+        else if (true)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún calendario coincide" Text="Prueba con otra unidad, plataforma o estado." OnAction="() => OnFilterChanged(new IcalFilter())" />
+        }
+    </text>;
+
     private IReadOnlyList<TabOption<Tab>> UnifiedTabs => [
         new(Tab.Import, "Calendarios importados", "ti ti-download", PanelId: "ical-panel"),
         new(Tab.Export, "Enlaces de exportación", "ti ti-upload", PanelId: "ical-panel")
@@ -180,9 +187,6 @@ else
     /// </summary>
     private DateTime _nowUtc = DateTime.UtcNow;
 
-    private Banner? _banner;
-
-    private sealed record Banner(string Kind, string Icon, string Message);
 
     private string FailureMessage => _kpis.FailingFeeds == 1
         ? "Un calendario no se pudo sincronizar. Las fechas que vendió esa OTA no están bloqueadas aquí."
@@ -223,17 +227,18 @@ else
         await ReloadAsync();
 
         _syncingAll = false;
-        _banner = failed == 0
-            ? new Banner("success", "ti ti-circle-check",
+        if (failed == 0)
+            Toasts.Success(
                 total == 1
                     ? "El calendario se sincronizó sin incidencias."
-                    : $"Los {total} calendarios se sincronizaron sin incidencias.")
-            : new Banner("warning", "ti ti-alert-triangle",
+                    : $"Los {total} calendarios se sincronizaron sin incidencias.");
+        else
+            Toasts.Error(
                 $"{total - failed} de {total} se sincronizaron; "
                 + (failed == 1 ? "uno sigue fallando." : $"{failed} siguen fallando."));
 
         if (failed == 0 && _feeds.Any(feed => feed.Health == FeedHealth.Healthy && !string.IsNullOrWhiteSpace(feed.LastError)))
-            _banner = new Banner("warning", "ti ti-alert-triangle",
+            Toasts.Error(
                 "Los calendarios respondieron, pero hay posibles sobreventas. Revisa los avisos y las reservas indicadas.");
     }
 
@@ -246,12 +251,13 @@ else
         await ReloadAsync();
 
         _retrying = false;
-        _banner = failed == 0
-            ? new Banner("success", "ti ti-circle-check",
+        if (failed == 0)
+            Toasts.Success(
                 total == 1
                     ? "El calendario que fallaba ya responde."
-                    : $"Los {total} calendarios que fallaban ya responden.")
-            : new Banner("danger", "ti ti-alert-circle",
+                    : $"Los {total} calendarios que fallaban ya responden.");
+        else
+            Toasts.Error(
                 (failed == 1 ? "Uno" : $"{failed}") + $" de {total} siguen sin responder. "
                 + "Revisa la dirección en «Editar».");
     }
@@ -268,23 +274,26 @@ else
 
         var name = $"{feed.UnitName} · {PlatformText.Label(feed.Platform)}";
 
-        _banner = !outcome.Ok
-            ? new Banner("danger", "ti ti-alert-circle", $"{name}: {outcome.Error}")
-            : outcome.Conflicts.Count > 0
-                ? new Banner("warning", "ti ti-alert-triangle",
-                    $"{name} sincronizado, pero choca con {string.Join(", ", outcome.Conflicts)}: revisa una posible sobreventa.")
-                : new Banner("success", "ti ti-circle-check",
+        if (!outcome.Ok)
+            Toasts.Error($"{name}: {outcome.Error}");
+        else if (outcome.Conflicts.Count > 0)
+            Toasts.Error(
+                    $"{name} sincronizado, pero choca con {string.Join(", ", outcome.Conflicts)}: revisa una posible sobreventa.");
+        else
+            Toasts.Success(
                     $"{name} sincronizado · {outcome.Events} " + (outcome.Events == 1 ? "evento." : "eventos."));
     }
 
-    private void OpenNew()
+    private async Task OpenNew()
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Ical)) return;
         _editing = null;
         _showModal = true;
     }
 
-    private void OpenEdit(FeedRow feed)
+    private async Task OpenEdit(FeedRow feed)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Ical)) return;
         _editing = feed;
         _showModal = true;
     }
@@ -304,7 +313,7 @@ else
 
         await ReloadAsync();
 
-        _banner = new Banner("success", "ti ti-circle-check",
+        Toasts.Success(
             isNew ? "Calendario conectado." : "Calendario actualizado.");
 
         StateHasChanged();
@@ -317,7 +326,7 @@ else
         await Store.DeleteAsync(feed.Id);
         await ReloadAsync();
 
-        _banner = new Banner("success", "ti ti-trash",
+        Toasts.Success(
             $"Se quitó el calendario de {PlatformText.Label(feed.Platform)} en {feed.UnitName}.");
     }
 
@@ -328,7 +337,7 @@ else
         await Store.SetActiveAsync(feed.Id, next);
         await ReloadAsync();
 
-        _banner = new Banner("success", next ? "ti ti-player-play" : "ti ti-player-pause",
+        Toasts.Success(
             next
                 ? $"{feed.UnitName} vuelve a sincronizarse con {PlatformText.Label(feed.Platform)}."
                 : $"{feed.UnitName} dejó de sincronizarse con {PlatformText.Label(feed.Platform)}.");
@@ -350,10 +359,8 @@ else
         var copied = await Js.InvokeAsync<bool>("auraStayCopyText", path);
 
         _copied = copied ? unit.UnitId : null;
-        _banner = copied
-            ? null
-            : new Banner("warning", "ti ti-clipboard-off",
-                "El navegador no dejó copiar. Selecciona el enlace y cópialo a mano.");
+        if (!copied)
+            Toasts.Error("El navegador no dejó copiar. Selecciona el enlace y cópialo a mano.");
     }
 
     private async Task OpenPreviewAsync(ExportRow unit)
@@ -364,8 +371,9 @@ else
         _showPreview = true;
     }
 
-    private void OpenRegenerate(ExportRow unit)
+    private async Task OpenRegenerate(ExportRow unit)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Ical)) return;
         _target = unit;
         _previewMode = IcalPreviewModal.PreviewMode.Regenerate;
         _showPreview = true;
@@ -385,7 +393,7 @@ else
 
         await ReloadAsync();
 
-        _banner = new Banner("warning", "ti ti-refresh-dot",
+        Toasts.Error(
             $"Token nuevo para {unit.UnitName}. Pega el enlace actualizado en las OTAs donde estuviera el anterior.");
     }
 }

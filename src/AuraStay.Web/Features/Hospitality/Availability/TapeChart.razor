@@ -38,10 +38,7 @@
 
         @if (Data.Rows.Count == 0)
         {
-            <div class="p-5 text-center text-muted">
-                <i class="ti ti-mood-empty fs-24 d-block mb-2"></i>
-                No hay unidades en esta categoría.
-            </div>
+            <EmptyState Kind="EmptyKind.NoMatches" Title="No hay unidades en esta categoría" Text="Prueba con otra categoría." />
         }
         else
         {

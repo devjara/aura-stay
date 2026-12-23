@@ -28,19 +28,18 @@
 
     @if (_slice.TotalItems == 0)
     {
-        <div class="service-category-empty">
-            <span><i class="@(string.IsNullOrWhiteSpace(_search) ? Icon : "ti ti-search")" aria-hidden="true"></i></span>
-            <h3>@(string.IsNullOrWhiteSpace(_search) ? "El primer servicio empieza aquí" : "Sin servicios con esa búsqueda")</h3>
-            <p>@(string.IsNullOrWhiteSpace(_search) ? $"Agrega los servicios de {Title.ToLowerInvariant()} que podrá solicitar el huésped." : "Prueba con otro nombre, descripción o área de atención.")</p>
-            @if (!string.IsNullOrWhiteSpace(_search))
-            {
-                <button type="button" class="btn btn-sm btn-light" @onclick="() => SearchChanged(null)"><i class="ti ti-filter-off me-1" aria-hidden="true"></i>Limpiar búsqueda</button>
-            }
-            else if (CanEdit)
-            {
-                <button type="button" class="btn btn-sm service-category-add" @onclick="() => OnAdd.InvokeAsync(Category)"><i class="ti ti-plus me-1" aria-hidden="true"></i>Agregar servicio</button>
-            }
-        </div>
+        @if (!string.IsNullOrWhiteSpace(_search))
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún servicio coincide" Text="Prueba con otro nombre, descripción o área de atención." Action="Limpiar búsqueda" OnAction="() => SearchChanged(null)" />
+        }
+        else if (CanEdit)
+        {
+            <EmptyState Art="EmptyArt.Services" Kind="EmptyKind.FirstUse" Icon="@Icon" Title="El primer servicio empieza aquí" Text="@($"Agrega los servicios de {Title.ToLowerInvariant()} que podrá solicitar el huésped.")" Action="Agregar servicio" OnAction="() => OnAdd.InvokeAsync(Category)" />
+        }
+        else
+        {
+            <EmptyState Art="EmptyArt.Services" Kind="EmptyKind.FirstUse" Icon="@Icon" Title="Aún no hay servicios" Text="Aparecerán aquí cuando alguien con permiso los agregue." />
+        }
     }
     else
     {

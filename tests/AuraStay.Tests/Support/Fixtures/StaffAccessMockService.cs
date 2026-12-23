@@ -13,11 +13,11 @@ public sealed class StaffAccessMockService
     public StaffAccessMockService()
     {
         AddRole("Administrador", "Acceso completo y administración de la propiedad", "primary", true, AccessCatalog.Modules.Select(x => x.Key).ToArray());
-        AddRole("Recepción", "Reservas, cobros y operación de recepción", "info", false, ["bookings", "pricing", "units", "payments", "reports", "luggage", "notifications"]);
+        AddRole("Recepción", "Reservas, cobros y operación de recepción", "info", false, ["bookings", "pricing", "properties", "units", "supplies", "payments", "reports", "luggage", "lost-property", "notifications"]);
         AddRole("Coordinador de Eventos", "Seguimiento de solicitudes, agenda y eventos", "purple", false, ["bookings", "events", "restaurant", "reports"]);
         AddRole("Hostess / Restaurante", "Reservas de mesa, servicio y consulta de estancias", "warning", false, ["bookings", "restaurant"]);
-        AddRole("Bell Desk / Equipaje", "Resguardo, entregas y objetos perdidos", "success", false, ["bookings", "luggage", "devices"]);
-        AddRole("Limpieza", "Consulta de unidades y registro de hallazgos", "secondary", false, ["units", "luggage"]);
+        AddRole("Bell Desk / Equipaje", "Resguardo, entregas y objetos perdidos", "success", false, ["bookings", "luggage", "lost-property", "devices"]);
+        AddRole("Housekeeping", "Consulta de unidades, control de insumos y objetos perdidos", "secondary", false, ["units", "supplies", "lost-property"]);
         AddMember("Andrea Morales", "andrea@aurastay.example", 0, 3, owner: true);
         AddMember("Camila Ruiz", "camila.ruiz@aurastay.example", 1, 12);
         AddMember("Javier Torres", "javier.torres@aurastay.example", 2, 26);
@@ -33,11 +33,11 @@ public sealed class StaffAccessMockService
         AddSeedAudit(3, "Restaurante", "Registró una reserva para 4 personas en Brasa & Mar", 80);
         AddSeedAudit(0, "Tarifas", "Modificó regla Temporada Alta Invierno", 125);
         AddSeedAudit(5, "Unidades", "Marcó Cabaña Brisa como lista para recibir huéspedes", 180);
-        AddSeedAudit(0, "Usuarios", "Invitó a Elena Cruz con rol Limpieza (simulado)", 250);
+        AddSeedAudit(0, "Usuarios", "Invitó a Elena Cruz con rol Housekeeping (simulado)", 250);
         AddSeedAudit(0, "Usuarios", "Suspendió el acceso de Diego Herrera (simulado)", 1600);
         AddSeedAudit(1, "Reservas", "Revisó disponibilidad de Villa Palma", 4500);
     }
-    private void AddRole(string name, string description, string color, bool system, string[] visible) => _roles.Add(new() { Name = name, Description = description, Color = color, Protected = system, Permissions = AccessCatalog.Modules.Select(module => new ModuleGrantRow(module.Key) { View = visible.Contains(module.Key), Edit = system || visible.Contains(module.Key) && module.Key is not ("reports" or "pricing" or "devices") && !(name == "Limpieza" && module.Key == "units"), Critical = system }).ToList() });
+    private void AddRole(string name, string description, string color, bool system, string[] visible) => _roles.Add(new() { Name = name, Description = description, Color = color, Protected = system, Permissions = AccessCatalog.Modules.Select(module => new ModuleGrantRow(module.Key) { View = visible.Contains(module.Key), Edit = system || visible.Contains(module.Key) && module.Key is not ("reports" or "pricing" or "devices") && !(name == "Housekeeping" && module.Key == "units"), Critical = system }).ToList() });
     private void AddMember(string name, string email, int role, int minutes, bool owner = false, bool suspended = false, bool pending = false) => _members.Add(new() { Name = name, Email = email, Phone = $"+52 998 555 {1000 + _members.Count:0000}", RoleId = _roles[role].Id, IsCurrent = owner, IsOwner = owner, AccessEnabled = !suspended, InvitationPending = pending, LastAccessAtUtc = pending ? null : DateTime.UtcNow.AddMinutes(-minutes), HasActiveSession = !pending && !suspended && minutes < 720, InvitationSentAtUtc = pending ? DateTime.UtcNow.AddHours(-4) : null });
     private void AddSeedAudit(int actor, string module, string action, int minutes) => _audit.Add(new() { ActorName = _members[actor].Name, ActorRole = Role(_members[actor].RoleId).Name, Module = module, Action = action, AtUtc = DateTime.UtcNow.AddMinutes(-minutes) });
     public Task<IReadOnlyList<StaffMemberRow>> GetMembersAsync() => Task.FromResult<IReadOnlyList<StaffMemberRow>>(_members.ToArray());

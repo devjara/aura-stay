@@ -222,7 +222,7 @@ public sealed class RestaurantViewTests
         Assert.Contains($"{party} personas", html);
         Assert.Contains("La mesa aún no llega.", html);
         Assert.Contains($"/restaurant/service?mesa={table.Id}", html);
-        Assert.DoesNotContain("<svg", html);
+        Assert.DoesNotContain("<svg", html.Replace("<svg class=\"empty-state__scene\"", ""));
         Assert.DoesNotContain("Ver la cuenta", html);
     }
 

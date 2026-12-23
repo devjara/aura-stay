@@ -1,5 +1,7 @@
 @page "/hospitality/promo-codes"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewPricing)]
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject CouponService Store
 
 <PageTitle>Cupones · AuraStay</PageTitle>
@@ -29,32 +31,17 @@
     </div>
 </div>
 
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
-
-<CouponKpiRow Kpis="_kpis" />
+<CouponKpiRow Kpis="_kpis" Loading="_loading" />
 
 <CouponFilterBar Filter="_filter" FilterChanged="OnFilterChangedAsync" />
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando cupones…</span>
-            </div>
-        </div>
-    </div>
+    <Skeleton Shape="SkeletonShape.Table" Label="Cargando cupones…" Title="Cupones" Columns="@(["Código", "Descuento", "Mín. noches", "Vigencia", "Usos", "Activo", "Acciones"])" />
 }
 else
 {
-    <CouponTable Coupons="_coupons"
+    <CouponTable Empty="EmptyView" Coupons="_coupons"
                  Today="Store.Today"
                  OnEdit="OpenEdit"
                  OnDuplicate="OpenDuplicate"
@@ -70,7 +57,24 @@ else
              OnSubmit="SubmitAsync" />
 
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (!_hasAny)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Coupons" Title="Aún no hay cupones" Text="Crea el primero para tu web, una campaña o una invitación privada." Action="Nuevo cupón" OnAction="OpenNew" Policy="module:pricing:edit" />
+        }
+        else if (_filter.HasAnyFilter)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún cupón coincide" Text="Prueba con otro estado o tipo de descuento." OnAction="() => OnFilterChangedAsync(new CouponFilter())" />
+        }
+        else
+        {
+            <EmptyState Art="EmptyArt.Coupons" Kind="EmptyKind.Notice" Icon="ti ti-ticket-off" Title="Hoy no hay cupones activos" Text="Los que tienes están vencidos, agotados, programados o apagados." Action="Ver todos" ActionIcon="ti ti-eye" OnAction="() => OnFilterChangedAsync(new CouponFilter { Scope = CouponScope.All })" />
+        }
+    </text>;
+
     private CouponFilter _filter = new();
+    private bool _hasAny;
     private IReadOnlyList<PromoCode> _coupons = [];
     private CouponKpis _kpis = CouponKpis.Empty;
     private bool _loading = true;
@@ -79,9 +83,6 @@ else
     private PromoCode? _editing;
     private PromoCode? _duplicating;
 
-    private Banner? _banner;
-
-    private sealed record Banner(string Message, string Kind, string Icon);
 
     protected override Task OnInitializedAsync() => ReloadAsync();
 
@@ -97,9 +98,11 @@ else
         {
             var coupons = await Store.QueryAsync(filter);
             var kpis = await Store.CalculateKpisAsync();
+            var hasAny = coupons.Count > 0 || (await Store.QueryAsync(new CouponFilter { Scope = CouponScope.All })).Count > 0;
             if (!ticket.IsCurrent) return;
 
             _coupons = coupons;
+            _hasAny = hasAny;
             _kpis = kpis;
             _loading = false;
         });
@@ -111,22 +114,25 @@ else
         await ReloadAsync();
     }
 
-    private void OpenNew()
+    private async Task OpenNew()
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Pricing)) return;
         _editing = null;
         _duplicating = null;
         _showModal = true;
     }
 
-    private void OpenEdit(PromoCode coupon)
+    private async Task OpenEdit(PromoCode coupon)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Pricing)) return;
         _editing = coupon;
         _duplicating = null;
         _showModal = true;
     }
 
-    private void OpenDuplicate(PromoCode coupon)
+    private async Task OpenDuplicate(PromoCode coupon)
     {
+        if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Pricing)) return;
         _editing = null;
         _duplicating = coupon;
         _showModal = true;
@@ -151,11 +157,10 @@ else
 
         var saved = result.Coupon!;
 
-        _banner = new Banner(
+        Toasts.Success(
             _editing is null
                 ? $"Cupón {saved.Code} creado: {Describe(saved)}."
-                : $"Cupón {saved.Code} actualizado: {Describe(saved)}.",
-            "success", "ti ti-circle-check");
+                : $"Cupón {saved.Code} actualizado: {Describe(saved)}.");
 
         CloseModal();
 
@@ -181,10 +186,8 @@ else
             ? $"Cupón {updated.Code} encendido: ya se puede canjear."
             : $"Cupón {updated.Code} apagado: deja de poder canjearse.";
 
-        _banner = new Banner(
-            leavesList ? $"{what} Ya no entra en el filtro activo." : what,
-            updated.IsActive ? "success" : "warning",
-            updated.IsActive ? "ti ti-bolt" : "ti ti-toggle-left");
+        Toasts.Success(
+            leavesList ? $"{what} Ya no entra en el filtro activo." : what);
 
         await ReloadAsync();
     }
@@ -193,9 +196,10 @@ else
     {
         var result = await Store.DeleteAsync(coupon.Id);
 
-        _banner = result.Ok
-            ? new Banner($"Cupón {coupon.Code} eliminado.", "success", "ti ti-trash")
-            : new Banner(result.Error!, "warning", "ti ti-alert-triangle");
+        if (result.Ok)
+            Toasts.Success($"Cupón {coupon.Code} eliminado.");
+        else
+            Toasts.Error(result.Error!);
 
         await ReloadAsync();
     }

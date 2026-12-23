@@ -35,8 +35,10 @@ public sealed class StaffEmailRulesTests
     [InlineData("ical.sync_error", ModuleAccess.Ical)]
     [InlineData("events.private_inquiry_created", ModuleAccess.Events)]
     [InlineData("restaurant.reservation_created", ModuleAccess.Restaurant)]
-    [InlineData("ops.lost_item_found", ModuleAccess.Luggage)]
+    [InlineData("ops.lost_item_found", ModuleAccess.LostProperty)]
     [InlineData("ops.unit_ready", ModuleAccess.Units)]
+    [InlineData("ops.housekeeping_requested", ModuleAccess.Units)]
+    [InlineData("ops.supply_low", ModuleAccess.Supplies)]
     [InlineData("guestcare.message_received", ModuleAccess.Bookings)]
     public void An_event_goes_to_its_topic(string eventKey, string module)
     {

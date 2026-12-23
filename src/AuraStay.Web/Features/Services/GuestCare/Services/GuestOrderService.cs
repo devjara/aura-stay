@@ -46,7 +46,11 @@ public sealed class GuestOrderService(GuestPortalService portal, GuestOrderStore
 
         return await store.CreateAsync(current.PropertyId, stay, command, await GetCatalogAsync(current.PropertyId), draft,
             ServiceOrderChannel.Portal, staffUserId: null,
-            order => alerts.ServiceRequestedAsync(current.PropertyId, stay.Id, order.Code));
+            async order =>
+            {
+                await alerts.ServiceRequestedAsync(current.PropertyId, stay.Id, order.Code);
+                await alerts.HousekeepingRequestedAsync(current.PropertyId, stay.Unit, order);
+            });
     }
 
     public Task<IReadOnlyList<CareOrderRow>> GetStaffAsync(IReadOnlyList<InHouseStay> stays) =>
@@ -60,7 +64,8 @@ public sealed class GuestOrderService(GuestPortalService portal, GuestOrderStore
         var stay = await RequireStaffAsync(draft.StayId);
 
         return await store.CreateAsync(PropertyId, stay, command, await GetCatalogAsync(), draft,
-            ServiceOrderChannel.Phone, session.Id);
+            ServiceOrderChannel.Phone, session.Id,
+            order => alerts.HousekeepingRequestedAsync(PropertyId, stay.Unit, order));
     }
 
     /// <summary>

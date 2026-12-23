@@ -1,6 +1,6 @@
 @using AuraStay.Web.Common.Ui.Kpis
 
-<KpiGrid Label="Resumen de resguardo de equipaje">
+<KpiGrid Label="Resumen de resguardo de equipaje" Loading="Loading">
     <KpiCard Label="Bultos en resguardo" Icon="ti ti-luggage"
              Tone="@(Kpis.PiecesInStorage == 0 ? KpiTone.Neutral : KpiTone.Primary)"
              Value="@Kpis.PiecesInStorage.ToString("N0")" Suffix="@(Kpis.PiecesInStorage == 1 ? "pieza" : "piezas")" Period="En bodega"
@@ -33,6 +33,9 @@
 </KpiGrid>
 
 @code {
+    /// <summary>Mientras llega la primera carga, las cifras se dibujan en gris.</summary>
+    [Parameter] public bool Loading { get; set; }
+
     [Parameter, EditorRequired]
     public LuggageKpis Kpis { get; set; } = LuggageKpis.Empty;
 

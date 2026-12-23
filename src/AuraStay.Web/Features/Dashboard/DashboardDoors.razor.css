@@ -129,3 +129,5 @@
 @media (prefers-reduced-motion: reduce) {
     .room-card { transition: none; }
 }
+
+[data-theme-mode="dark"] .rooms-panel { --rooms-accent-ink: rgb(120, 210, 198); }

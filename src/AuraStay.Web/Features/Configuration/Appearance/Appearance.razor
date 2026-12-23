@@ -1,5 +1,6 @@
 @page "/configuration/appearance"
-@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewUnits)]
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewAppearance)]
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject BrandingService Store
 @inject IJSRuntime Js
 @inject StateService State
@@ -11,14 +12,10 @@
         <div class="d-flex align-items-center gap-3 flex-wrap"><a href="#property-email" class="btn btn-light"><i class="ri-mail-settings-line me-1" aria-hidden="true"></i>Correo del alojamiento</a><span class="brand-heading-icon"><i class="ri-palette-line" aria-hidden="true"></i></span></div>
     </div>
     @if (_error is not null) { <div class="alert alert-danger d-flex align-items-center gap-2 flex-wrap" role="alert"><i class="ri-error-warning-line" aria-hidden="true"></i>@_error <button class="btn btn-sm btn-outline-danger" disabled="@_busy" @onclick="LoadAsync"><i class="ri-refresh-line" aria-hidden="true"></i> Reintentar lectura</button></div> }
-    @if (_notice is not null)
-    {
-        <div class="brand-toast toast show" role="status" aria-live="polite"><div class="toast-body"><i class="ri-checkbox-circle-fill" aria-hidden="true"></i><span>@_notice</span><button type="button" class="btn-close" aria-label="Cerrar confirmación" @onclick="() => _notice = null"></button></div></div>
-    }
-    @if (_brand is null) { @if (_error is null) { <p role="status">Cargando la marca del negocio…</p> } }
+    @if (_brand is null) { @if (_error is null) { <Skeleton Shape="SkeletonShape.Form" Label="Cargando la marca del negocio…" /> } }
     else
     {
-        @if (!_brand.CanEdit) { <div class="alert alert-info" role="status">Tu perfil permite consultar la apariencia. Los cambios requieren permiso de editar Unidades.</div> }
+        @if (!_brand.CanEdit) { <div class="alert alert-info" role="status">Tu perfil permite consultar la apariencia. Los cambios requieren permiso de editar Apariencia.</div> }
         <section class="card custom-card brand-identity-card">
             <div class="card-header"><div><h2 class="card-title"><span class="brand-section-number">01</span> Color y estilo</h2><p class="brand-section-description">El punto de partida de una identidad consistente.</p></div><span class="badge bg-success-transparent"><i class="ri-shield-check-line" aria-hidden="true"></i> Contraste WCAG</span></div>
             <div class="card-body"><div class="row g-4">

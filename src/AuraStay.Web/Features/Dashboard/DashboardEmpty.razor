@@ -1,28 +1,30 @@
-<div class="dash-empty-state @(Tall ? "dash-empty-tall" : "")" data-tone="@Tone">
-    <span class="dash-empty-art" aria-hidden="true"><i class="ti @Icon"></i></span>
-    <strong>@Title</strong>
-    <span class="dash-empty-text">@Text</span>
-    @if (Facts.Count > 0)
-    {
-        <dl class="dash-empty-facts">
-            @foreach (var (icon, label, value) in Facts)
-            {
-                <div>
-                    <dt><i class="ti @icon" aria-hidden="true"></i>@label</dt>
-                    <dd>@value</dd>
-                </div>
-            }
-        </dl>
-    }
-    @if (Href is not null && Action is not null)
-    {
-        <a class="btn btn-sm dash-empty-action" href="@Href">@Action<i class="ti ti-arrow-right ms-1" aria-hidden="true"></i></a>
-    }
+<div class="dash-empty-state @(Tall ? "dash-empty-tall" : "")">
+    <EmptyState Kind="@(Kind ?? FromTone)" Art="Art" Icon="@($"ti {Icon}")" Title="@Title" Text="@Text" Action="@Action" ActionIcon="ti ti-arrow-right" Href="@(Action is null ? null : Href)">
+        @if (Facts.Count > 0)
+        {
+            <dl class="dash-empty-facts">
+                @foreach (var (icon, label, value) in Facts)
+                {
+                    <div>
+                        <dt><i class="ti @icon" aria-hidden="true"></i>@label</dt>
+                        <dd>@value</dd>
+                    </div>
+                }
+            </dl>
+        }
+    </EmptyState>
 </div>
 
 @code {
     [Parameter, EditorRequired] public string Icon { get; set; } = "ti-circle-check";
+
+    /// <summary>El tono del área. Decide la situación si no se dice otra.</summary>
     [Parameter] public string Tone { get; set; } = "success";
+
+    /// <summary>La situación, cuando el tono no basta para saberla.</summary>
+    [Parameter] public EmptyKind? Kind { get; set; }
+
+    [Parameter] public EmptyArt? Art { get; set; }
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter, EditorRequired] public string Text { get; set; } = "";
     [Parameter] public string? Action { get; set; }
@@ -33,4 +35,11 @@
 
     /// <summary>Ocupa todo el alto del contenedor de un área, para que todos midan lo mismo.</summary>
     [Parameter] public bool Tall { get; set; }
+
+    private EmptyKind FromTone => Tone switch
+    {
+        "success" => EmptyKind.AllDone,
+        "neutral" => EmptyKind.Notice,
+        _ => EmptyKind.NoneInPeriod
+    };
 }

@@ -4,6 +4,7 @@
 @using AuraStay.Web.Features.Services.Catalog.Services
 @using AuraStay.Web.Features.Services.GuestCare.Models
 @using AuraStay.Web.Features.Hospitality.Bookings.Models
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject ServiceCatalogService Store
 
 <PageTitle>Catálogo de servicios · AuraStay</PageTitle>
@@ -32,14 +33,6 @@
         </div>
     </div>
 </div>
-
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => _banner = null"></button>
-    </div>
-}
 
 @if (!_canEdit && !_loading)
 {
@@ -126,13 +119,7 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando el catálogo…</span>
-            </div>
-        </div>
-    </div>
+    <Skeleton Shape="SkeletonShape.Cards" Label="Cargando el catálogo…" Kpis="3" />
 }
 else
 {
@@ -162,7 +149,6 @@ else
     private bool _loading = true;
     private bool _canEdit;
     private bool _saving;
-    private Banner? _banner;
 
     private Draft? _draft;
     private bool _isNew;
@@ -185,8 +171,6 @@ else
                 CareCategory.Assistance => KpiTone.Info,
                 _ => KpiTone.Warning
             }))];
-
-    private sealed record Banner(string Message, string Kind, string Icon);
 
     /// <summary>El formulario: mutable para el <c>@bind</c>, se vuelve <see cref="ServiceItem"/> al guardar.</summary>
     private sealed class Draft
@@ -218,7 +202,7 @@ else
         }
         catch (InvalidOperationException ex)
         {
-            _banner = new Banner(ex.Message, "danger", "ti ti-alert-circle");
+            Toasts.Error(ex.Message);
         }
 
         _loading = false;
@@ -270,7 +254,7 @@ else
             return;
         }
 
-        _banner = new Banner($"«{draft.Name.Trim()}» quedó guardado.", "success", "ti ti-circle-check");
+        Toasts.Success($"«{draft.Name.Trim()}» quedó guardado.");
         await CloseEditorAsync();
         await ReloadAsync();
     }
@@ -287,9 +271,10 @@ else
     private async Task ToggleAsync(ServiceItem item, bool active)
     {
         var error = await Store.ToggleAsync(item.Id, active);
-        _banner = error is null
-            ? new Banner(active ? $"«{item.Name}» se ofrece otra vez." : $"«{item.Name}» dejó de ofrecerse.", "success", "ti ti-circle-check")
-            : new Banner(error, "danger", "ti ti-alert-circle");
+        if (error is null)
+            Toasts.Success(active ? $"«{item.Name}» se ofrece otra vez." : $"«{item.Name}» dejó de ofrecerse.");
+        else
+            Toasts.Error(error);
         await ReloadAsync();
     }
 
@@ -298,9 +283,10 @@ else
     private async Task DeleteAsync(ServiceItem item)
     {
         var error = await Store.DeleteAsync(item.Id);
-        _banner = error is null
-            ? new Banner($"«{item.Name}» salió del catálogo.", "success", "ti ti-circle-check")
-            : new Banner(error, "danger", "ti ti-alert-circle");
+        if (error is null)
+            Toasts.Success($"«{item.Name}» salió del catálogo.");
+        else
+            Toasts.Error(error);
         await ReloadAsync();
     }
 }

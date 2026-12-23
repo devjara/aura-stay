@@ -8,10 +8,6 @@
 .tips-tools .btn-outline-primary { color: color-mix(in srgb, var(--primary-color) 35%, var(--default-text-color)) !important; }
 .tips-tools .btn-outline-primary:focus:not(:hover):not(:active) { background: transparent !important; box-shadow: none; }
 .tips-tools .btn-outline-primary:is(:hover, :active) { color: #fff !important; background: var(--primary-color) !important; }
-.tips-loading { padding: 3rem 1.25rem; text-align: center; border: 1px solid var(--default-border); border-radius: 1rem; background: var(--custom-white); }
-.tips-loading > .ti { color: var(--primary-color); font-size: 2.5rem; }
-.tips-loading h2 { margin: 1rem 0 .5rem; font-size: 1.15rem; }
-.tips-loading p { color: var(--text-muted); }
 .tips-page a:focus-visible { outline: 3px solid var(--primary-color) !important; outline-offset: 3px; }
 @media (max-width: 575px) {
     .tips-heading h1 { font-size: 1.35rem; }

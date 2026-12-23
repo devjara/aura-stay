@@ -84,6 +84,8 @@ La página es la única que habla con el servicio; los hijos solo pintan y
 avisan. Así el estado vive en un sitio, y recalcular los indicadores, la
 tabla y el cuadrante tras cualquier cambio es una sola llamada.
 
+**Avisos de resultado** (22 de diciembre de 2026): crear, editar, publicar, duplicar y borrar avisan con `ToastService` (`Common/Ui/Toasts`), abajo al centro. La franja `alert` propia de la página y su registro `Banner` se fueron.
+
 En `private async Task ReloadAsync()`:
 
 Un solo sitio tras crear, editar, duplicar, publicar o borrar: así los indicadores, la tabla y el cuadrante no pueden quedar contándose cosas distintas.

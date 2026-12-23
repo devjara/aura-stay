@@ -33,7 +33,7 @@
             </div>
         </div>
     }
-    else { <div class="card custom-card cash-closed"><div class="card-body text-center py-4"><i class="ri-checkbox-circle-line text-success fs-32" aria-hidden="true"></i><h2 class="fs-16 mt-2">Tu caja está cerrada</h2><p class="text-muted mb-0 fs-12">Ábrela con el fondo que recibes. Cada cobro en efectivo que registres entra en tu caja; solo ves la tuya.</p><button type="button" class="btn btn-primary btn-sm mt-3" disabled="@(!CanEdit || Busy)" @onclick="OnOpen"><i class="ri-safe-2-line me-1" aria-hidden="true"></i>Abrir mi caja</button></div></div> }
+    else { <div class="card custom-card cash-closed"><EmptyState Art="EmptyArt.Payments" Kind="EmptyKind.Notice" Icon="ti ti-lock" Title="Tu caja está cerrada" Text="Ábrela con el fondo que recibes. Cada cobro en efectivo que registres entra en tu caja; solo ves la tuya." Action="Abrir mi caja" ActionIcon="ti ti-lock-open" Disabled="@(!CanEdit || Busy)" OnAction="OnOpen" /></div> }
     <div class="card custom-card cash-history"><div class="card-header"><h2 class="card-title">Mis cortes</h2><span class="badge bg-primary-transparent ms-auto">@Snapshot.History.Count @(Snapshot.History.Count == 1 ? "registro" : "registros")</span></div><div class="table-responsive"><table class="table table-hover align-middle text-nowrap mb-0"><caption class="visually-hidden">Cortes de turno con responsables y diferencias</caption><thead><tr><th scope="col">Corte / Fecha</th><th scope="col">Responsables</th><th scope="col" class="text-end">Esperado</th><th scope="col" class="text-end">Contado</th><th scope="col">Diferencia</th><th scope="col">Acciones</th></tr></thead><tbody>
     @foreach (var row in Slice.Items)
     {
@@ -45,8 +45,11 @@
                 new("Ticket", "ri-printer-line", ActionTone.Utility, () => OnTicket.InvokeAsync(row))
             ])" /></td></tr>
     }
-    @if (Slice.Items.Count == 0) { <tr><td colspan="6" class="cash-history-empty"><i class="ri-file-list-3-line" aria-hidden="true"></i><strong>Aún no tienes cortes registrados</strong><span>Los cortes parciales y cierres de tu caja aparecerán aquí.</span></td></tr> }
-    </tbody></table></div><TablePager TItem="CashCutRow" Slice="Slice" PageChanged="@(value => _page = value)" Label="Páginas del historial de cortes" /></div>
+    </tbody></table></div>
+    @if (Slice.Items.Count == 0)
+    {
+        <EmptyState Kind="EmptyKind.FirstUse" Art="EmptyArt.Payments" Title="Aún no tienes cortes" Text="Los cortes parciales y los cierres de tu caja aparecerán aquí." />
+    }<TablePager TItem="CashCutRow" Slice="Slice" PageChanged="@(value => _page = value)" Label="Páginas del historial de cortes" /></div>
 </section>
 @code {
     [Parameter, EditorRequired] public CashShiftSnapshot Snapshot { get; set; } = default!;

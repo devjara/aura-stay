@@ -1,7 +1,7 @@
 @page "/modulos/cms/medios"
 @page "/cms/media"
 @attribute [Authorize(Policy = "module:cms:view")]
-@implements IDisposable
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject CmsMediaService Library
 @inject AuthenticationStateProvider Authentication
 @inject IAuthorizationService Authorization
@@ -29,38 +29,29 @@
         <div class="cms-demo-note"><span><i class="ri-building-line" aria-hidden="true"></i>Sin propiedad</span><p>@CmsMediaService.NoPropertyMessage</p></div>
     }
 
-    @if (_banner is { } banner)
-    {
-        <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-            <i class="@banner.Icon me-2" aria-hidden="true"></i>@banner.Message
-            <button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => _banner = null"></button>
-        </div>
-    }
-
     <section class="cms-media-panel" aria-labelledby="cms-media-title" aria-busy="@_busy.ToString().ToLowerInvariant()">
         <header class="cms-media-panel-heading"><h2 id="cms-media-title">Tus imágenes</h2><span class="cms-media-count" aria-live="polite">@(_items is null ? "…" : _items.Count)</span></header>
         <div class="cms-media-panel-body">
         @if (_items is null)
         {
-            <div class="cms-empty" role="status"><span class="spinner-border text-primary"></span><p>Cargando imágenes…</p></div>
+            <Skeleton Shape="SkeletonShape.Cards" Label="Cargando imágenes…" Rows="8" />
         }
         else if (_items.Count == 0)
         {
             <div class="cms-media-drop @(_canEdit ? "can-upload" : "") @(_busy ? "is-busy" : "")">
-                <img class="cms-media-empty-art" src="assets/images/aurastay/cms-media-empty.svg" width="280" height="150" alt="" />
-                <h3>Tu biblioteca empieza con una imagen</h3>
-                <p>Agrega fotos de tus habitaciones, espacios y experiencias.<br class="cms-media-desktop-break" /> Después podrás usarlas en cualquier sección de tu sitio.</p>
+                <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Media" Title="Tu biblioteca empieza con una imagen"
+                            Text="@(_canEdit ? "Agrega fotos de tus habitaciones, espacios y experiencias. Después podrás usarlas en cualquier sección de tu sitio." : "Cuando alguien suba imágenes, aparecerán aquí.")">
+                    @if (_canEdit)
+                    {
+                        <div class="cms-media-empty-actions d-flex flex-column align-items-center gap-3">
+                            <label class="btn btn-primary mb-0" for="cms-media-first-upload"><span class="d-inline-flex align-items-center gap-2"><i class="@(_busy ? "spinner-border spinner-border-sm" : "ti ti-upload")" aria-hidden="true"></i><span>@(_busy ? "Subiendo imagen…" : "Subir mi primera imagen")</span></span></label>
+                            <span class="cms-media-drop-hint">o arrastra y suelta un archivo aquí</span>
+                        </div>
+                    }
+                </EmptyState>
                 @if (_canEdit)
                 {
-                    <div class="cms-media-empty-actions d-flex flex-column align-items-center gap-3 mt-4">
-                        <label class="btn btn-primary btn-sm mb-0" for="cms-media-first-upload"><span class="d-inline-flex align-items-center gap-2"><i class="@(_busy ? "spinner-border spinner-border-sm" : "ri-upload-2-line")" aria-hidden="true"></i><span>@(_busy ? "Subiendo imagen…" : "Subir mi primera imagen")</span></span></label>
-                        <span class="cms-media-drop-hint">o arrastra y suelta un archivo aquí</span>
-                    </div>
                     <InputFile id="cms-media-first-upload" class="cms-media-drop-input" aria-label="Subir mi primera imagen" aria-describedby="cms-media-formats" accept="image/png,image/jpeg,image/webp" OnChange="UploadAsync" disabled="@_busy" />
-                }
-                else
-                {
-                    <span class="cms-media-readonly">Cuando alguien suba imágenes, aparecerán aquí.</span>
                 }
             </div>
         }
@@ -82,7 +73,7 @@
                                 }
                                 else
                                 {
-                                    <button type="button" class="btn btn-sm btn-link text-danger p-0 mt-1 align-self-start" disabled="@(_busy || item.UsedIn.Count > 0)" title="@(item.UsedIn.Count > 0 ? "Quítala de sus secciones antes de borrarla" : "Borrar imagen")" aria-label="@($"Borrar {item.Media.Name}")" @onclick="() => _confirming = item.Media.Id"><i class="ri-delete-bin-line" aria-hidden="true"></i> Borrar</button>
+                                    <span class="mt-1 align-self-start"><RowActions MenuLabel="@($"Acciones de {item.Media.Name}")" Actions="@([new("Borrar", "ri-delete-bin-line", ActionTone.Danger, () => { _confirming = item.Media.Id; return Task.CompletedTask; }, _busy || item.UsedIn.Count > 0, item.UsedIn.Count > 0 ? "Quítala de sus secciones antes de borrarla" : "Borrar imagen", $"Borrar {item.Media.Name}")])" /></span>
                                 }
                             }
                         </figcaption>
@@ -104,12 +95,6 @@
     private bool _canEdit;
     private bool _busy;
     private Guid? _confirming;
-    private AuraStay.Web.Common.Ui.TimedNotice<Banner>? _notice;
-    private AuraStay.Web.Common.Ui.TimedNotice<Banner> Notice => _notice ??= new(InvokeAsync, StateHasChanged);
-    private Banner? _banner { get => _notice?.Current; set => Notice.Show(value); }
-
-    private sealed record Banner(string Message, string Kind, string Icon);
-
     protected override async Task OnInitializedAsync()
     {
         var state = await Authentication.GetAuthenticationStateAsync();
@@ -158,10 +143,11 @@
         }
     }
 
-    private void Show(MediaResult result) =>
-        _banner = result.Ok
-            ? new Banner(result.Message, "success", "ri-checkbox-circle-line")
-            : new Banner(result.Message, "warning", "ri-error-warning-line");
-
-    public void Dispose() => _notice?.Dispose();
+    private void Show(MediaResult result)
+    {
+        if (result.Ok)
+            Toasts.Success(result.Message);
+        else
+            Toasts.Error(result.Message);
+    }
 }

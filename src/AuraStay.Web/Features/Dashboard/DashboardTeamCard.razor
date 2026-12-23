@@ -3,7 +3,7 @@
                   Tag="@DashboardText.Count(Team.Members.Count, "persona", "personas")" TagTone="purple">
     @if (Team.Members.Count == 0)
     {
-        <p class="text-muted fs-13 mb-0">Nadie tiene metas asignadas este mes.</p>
+        <EmptyState Kind="EmptyKind.NoneInPeriod" Title="Nadie tiene metas asignadas este mes." Size="EmptySize.Line" Icon="ti ti-target" />
     }
     else
     {

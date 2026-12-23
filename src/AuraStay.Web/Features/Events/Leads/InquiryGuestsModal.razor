@@ -161,16 +161,7 @@
 
                     @if (Roster.Captured == 0)
                     {
-                        <div class="text-center py-4">
-                            <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
-                                <i class="ti ti-users fs-3 text-muted"></i>
-                            </span>
-                            <h6 class="fw-semibold mb-1">Todavía no hay nombres</h6>
-                            <p class="text-muted fs-12 mb-0">
-                                El cliente estimó @row.GuestsLabel. Los nombres se capturan
-                                según van confirmando.
-                            </p>
-                        </div>
+                        <EmptyState Art="EmptyArt.Events" Kind="EmptyKind.FirstUse" Title="Aún no hay nombres" Text="@($"El cliente estimó {row.GuestsLabel}. Los nombres se capturan según van confirmando.")" Icon="ti ti-users" />
                     }
                     else
                     {

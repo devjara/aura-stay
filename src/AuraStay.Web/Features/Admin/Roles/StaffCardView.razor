@@ -46,7 +46,7 @@
         <div class="card custom-card"><div class="card-header justify-content-between"><h3 class="card-title fs-14 mb-0">@(Card.IsSelf ? "Lo que registraste hoy" : "Lo que registró hoy")</h3><span class="fs-11 text-muted">Solo movimientos del sistema</span></div><div class="card-body">
             @if (Card.Today.Count == 0)
             {
-                <div class="staff-activity-empty"><span class="staff-empty-icon" aria-hidden="true"><i class="ti ti-receipt"></i></span><div><strong class="d-block fs-13 mb-1">Todo listo para comenzar</strong><p class="fs-12 text-muted mb-0">Hoy no hay cobros, reembolsos ni movimientos de caja a su nombre.</p></div></div>
+                <EmptyState Kind="EmptyKind.NoneInPeriod" Title="@(Card.IsSelf ? "Hoy todavía no registras nada" : "Hoy no ha registrado nada")" Text="Aquí aparecen los cobros, reembolsos y movimientos de caja del día." Size="EmptySize.Line" Icon="ti ti-receipt" />
             }
             else
             {
@@ -94,7 +94,7 @@
             <h4 class="fs-12 text-muted fw-semibold mt-3 mb-2">Últimos cortes</h4>
             @if (Card.Cash.LastCuts.Count == 0)
             {
-                <p class="fs-12 text-muted mb-0">Todavía no ha cerrado ninguna caja.</p>
+                <EmptyState Kind="EmptyKind.Notice" Title="Todavía no ha cerrado ninguna caja." Size="EmptySize.Line" Icon="ti ti-lock" />
             }
             else
             {

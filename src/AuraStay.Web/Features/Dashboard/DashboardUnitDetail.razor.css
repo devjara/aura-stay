@@ -70,8 +70,6 @@
 .unit-wristbands ::deep .wristband-read > label { margin: 0 !important; }
 .unit-wristbands ::deep .wristband-read > .form-text { grid-column: 1 / -1; margin-top: 0; }
 .unit-orders { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-top: 1.25rem; margin-bottom: 2rem; }
-.unit-order-empty { display: flex; align-items: center; gap: 1rem; min-width: 0; }
-.unit-order-empty p { margin: .25rem 0 0; color: var(--text-muted); font-size: .8125rem; line-height: 1.6; }
 .unit-care-link { color: var(--unit-accent); font-size: .875rem; font-weight: 500; overflow-wrap: anywhere; }
 .unit-orders-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; width: 100%; }
 .unit-order-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; width: 100%; list-style: none; padding: 0; margin: 0; max-height: 30rem; overflow-y: auto; }
@@ -113,8 +111,9 @@
     .unit-access-facts > div { align-items: start; flex-direction: column; }
     .unit-access-facts > div + div { padding-left: .75rem; }
     .unit-orders { gap: .875rem; }
-    .unit-order-empty { align-items: start; gap: .75rem; }
     .unit-wristbands ::deep .wristband-read { display: block; }
     .unit-wristbands ::deep .wristband-read > label { display: block; margin: .625rem 0 .25rem !important; }
     .unit-wristbands ::deep .wristband-read > .form-text { margin-top: .5rem; }
 }
+
+[data-theme-mode="dark"] .unit-detail { --unit-accent: rgb(120, 210, 198); --unit-warning: rgb(245, 200, 120); }

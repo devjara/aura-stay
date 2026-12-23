@@ -1,8 +1,10 @@
+using AuraStay.Web.Common.Security;
 using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Images;
 using AuraStay.Web.Common.Input;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Features.Luggage.LostProperty.Models;
+using AuraStay.Web.Features.Notifications.Center.Services;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
 
@@ -11,10 +13,12 @@ namespace AuraStay.Web.Features.Luggage.LostProperty.Services;
 /// <summary>
 /// Objetos perdidos contra SQL Server (<c>ops.LostItems</c>).
 /// </summary>
-public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, IImageStore images, ILogger<LostPropertyService> log)
+public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, IImageStore images, IStaffAlerts alerts, IEditGuard guard, ILogger<LostPropertyService> log)
 {
     /// <summary>Cuántos días atrás cuenta una estancia como «reciente» para vincular un hallazgo.</summary>
     public const int RecentStayDays = 30;
+
+    public const string FoundEvent = "ops.lost_item_found";
 
     public async Task<IReadOnlyList<LostPropertyCard>> GetItemsAsync(CancellationToken ct = default)
     {
@@ -85,6 +89,7 @@ public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactor
 
     public async Task<LostPropertyCard> SaveAsync(LostPropertyCard draft, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.LostProperty);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var units = await db.Units
             .Where(u => u.Status == UnitStatus.Active)
@@ -109,7 +114,8 @@ public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactor
         var keepPhoto = photo is null && clean.Photo is { Length: > 0 };
 
         E.LostItem row;
-        if (clean.Code.Length == 0)
+        var found = clean.Code.Length == 0;
+        if (found)
         {
             row = new E.LostItem
             {
@@ -177,11 +183,18 @@ public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactor
         log.LogInformation("Objeto perdido guardado: {Code} · {Category} · {Place}.",
             row.Code, row.Category, clean.Location);
 
+        if (found)
+            await alerts.RaiseAsync(row.PropertyId, new StaffAlert(FoundEvent,
+                clean.HighValue ? "Objeto de alto valor hallado" : "Objeto perdido hallado",
+                $"{clean.Description} · {clean.Location}. Lo encontró {clean.FoundBy}.", row.Code, row.Id,
+                new { itemCode = row.Code, description = clean.Description, location = clean.Location, storage = clean.Storage }), ct);
+
         return (await FindAsync(row.Code, ct))!;
     }
 
     public async Task NotifyAsync(string code, string channel, string message, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.LostProperty);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var (row, card) = await RequireAsync(db, code, ct);
         var clean = LostPropertyRules.NormalizeNotice(card, channel, message);
@@ -196,6 +209,7 @@ public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactor
 
     public async Task ClaimAsync(string code, string method, string receiver, string identification, string notes, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.LostProperty);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var (row, card) = await RequireAsync(db, code, ct);
         var (who, id, note) = LostPropertyRules.NormalizeClaim(card, method, receiver, identification, notes);
@@ -212,6 +226,7 @@ public sealed class LostPropertyService(IDbContextFactory<AppDbContext> dbFactor
 
     public async Task DisposeAsync(string code, string reason, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.LostProperty);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var (row, card) = await RequireAsync(db, code, ct);
         var clean = LostPropertyRules.NormalizeDisposal(card, reason, DateTime.Now);

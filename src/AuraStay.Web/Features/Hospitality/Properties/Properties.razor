@@ -1,9 +1,10 @@
 @page "/hospitality/properties"
-@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewUnits)]
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewProperties)]
 @using System.ComponentModel.DataAnnotations
 @using System.Globalization
 @using System.Text
 @using AuraStay.Web.Features.Hospitality.Bookings.Services
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject PropertyService Store
 @inject BookingService Bookings
 @inject IJSRuntime Js
@@ -32,39 +33,13 @@
     </div>
 </div>
 
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
-
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando los ajustes de la propiedad…</span>
-            </div>
-        </div>
-    </div>
+    <Skeleton Shape="SkeletonShape.Form" Label="Cargando los ajustes de la propiedad…" Rows="8" />
 }
 else if (_form is null)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
-                <i class="ti ti-building fs-3 text-muted"></i>
-            </span>
-            <h6 class="fw-semibold mb-1">No hay una propiedad en esta sesión</h6>
-            <p class="text-muted fs-12 mb-0">
-                La cuenta con la que entraste no tiene propiedad asignada, así que
-                no hay ajustes que mostrar.
-            </p>
-        </div>
-    </div>
+    <div class="card custom-card"><EmptyState Kind="EmptyKind.Notice" Title="No hay una propiedad en esta sesión" Text="La cuenta con la que entraste no tiene propiedad asignada, así que no hay ajustes que mostrar." Icon="ti ti-building" /></div>
 }
 else
 {
@@ -368,9 +343,6 @@ else
     private bool _loading = true;
     private bool _saving;
 
-    private Banner? _banner;
-
-    private sealed record Banner(string Message, string Kind, string Icon);
 
     /// <summary>
     /// Hay algo sin guardar.
@@ -536,7 +508,6 @@ else
     private void Revert()
     {
         _form = PropertyForm.From(_saved!);
-        _banner = null;
         _copyUrlFeedback = null;
     }
 
@@ -553,7 +524,7 @@ else
 
         if (!result.Ok)
         {
-            _banner = new Banner(result.Error!, "danger", "ti ti-alert-circle");
+            Toasts.Error(result.Error!);
             return;
         }
 
@@ -562,8 +533,8 @@ else
 
         Bookings.InvalidatePolicy();
 
-        _banner = new Banner(
-            $"Ajustes guardados: {Describe(_saved)}.", "success", "ti ti-circle-check");
+        Toasts.Success(
+            $"Ajustes guardados: {Describe(_saved)}.");
     }
 
     /// <summary>

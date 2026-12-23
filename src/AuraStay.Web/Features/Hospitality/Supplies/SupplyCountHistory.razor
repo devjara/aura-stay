@@ -5,8 +5,11 @@
     <p class="text-muted fs-12">@count.Reviewed insumos revisados · @count.AdjustmentCount ajustes. El detalle muestra únicamente las partidas con diferencia.</p>
     <div class="table-responsive"><table class="table table-sm align-middle"><caption class="visually-hidden">Partidas ajustadas del conteo</caption><thead><tr><th scope="col">Insumo / SKU</th><th scope="col" class="text-end">Sistema</th><th scope="col" class="text-end">Contado</th><th scope="col">Diferencia</th><th scope="col" class="text-end">Impacto</th><th scope="col">Motivo</th></tr></thead><tbody>
     @foreach (var row in count.Adjusted) { <tr><th scope="row" class="fw-normal fs-12"><strong>@row.Name</strong><code class="d-block">@row.Sku · @SupplyLabels.Unit(row.Unit)</code></th><td class="text-end">@SupplyLabels.Quantity(row.SystemStock)</td><td class="text-end">@SupplyLabels.Quantity(row.Counted)</td><td><span class="badge bg-@SupplyCountLabels.Tone(row.Difference)-transparent">@SupplyCountLabels.Difference(row.Difference)</span></td><td class="text-end">@SupplyCountLabels.Impact(row.Impact)</td><td class="fs-12 supply-count-detail-reason">@row.Reason</td></tr> }
-    @if (count.AdjustmentCount == 0) { <tr><td colspan="6" class="text-center py-4 text-success"><i class="ri-checkbox-circle-line me-1" aria-hidden="true"></i>Conteo cuadrado. No se generaron movimientos de ajuste.</td></tr> }
     </tbody></table></div>
+    @if (count.AdjustmentCount == 0)
+    {
+        <EmptyState Kind="EmptyKind.AllDone" Size="EmptySize.Line" Title="Conteo cuadrado. No se generaron movimientos de ajuste." />
+    }
 }
 else
 {

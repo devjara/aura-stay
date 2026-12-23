@@ -35,7 +35,7 @@
     <h3 class="dash-subhead">Agenda</h3>
     @if (Events.Upcoming.Count == 0 && Events.Today.Count == 0)
     {
-        <DashboardEmpty Icon="ti-calendar-off" Tone="purple" Title="Agenda libre" Text="No hay actividades hoy ni eventos confirmados en los próximos 30 días." />
+        <DashboardEmpty Art="EmptyArt.Events" Icon="ti-calendar-off" Tone="purple" Title="Agenda libre" Text="No hay actividades hoy ni eventos confirmados en los próximos 30 días." />
     }
     else
     {

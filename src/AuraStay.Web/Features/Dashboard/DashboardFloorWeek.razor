@@ -2,7 +2,7 @@
                   Subtitle="Cubiertos reservados por día, en todos los restaurantes." Href="/restaurant/table-bookings" Action="Reservas de mesa">
     @if (Week.All(d => d.Covers == 0))
     {
-        <DashboardEmpty Icon="ti-calendar-off" Tone="neutral" Title="Sin reservas de mesa" Text="Ningún día de la semana tiene mesas reservadas todavía." />
+        <DashboardEmpty Art="EmptyArt.TableBookings" Icon="ti-calendar-off" Tone="info" Title="Sin reservas de mesa" Text="Ningún día de la semana tiene mesas reservadas todavía." />
     }
     else
     {

@@ -1,5 +1,7 @@
 @using AuraStay.Web.Features.Configuration.Appearance.Models
 @using AuraStay.Web.Features.Configuration.Appearance.Services
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject AuraStay.Web.Common.Ui.EditGate Gate
 @inject BrandingCache BrandCache
 @inject AuraStay.Web.Common.Persistence.ITenantContext BrandTenant
 @page "/luggage/storage"
@@ -35,7 +37,7 @@
         <button type="button" class="btn btn-sm btn-primary"
                 disabled="@(Store.NextFreeTag() is null)"
                 title="@(Store.NextFreeTag() is null ? "No quedan tags libres en el pool" : null)"
-                @onclick="() => _showCreate = true">
+                @onclick="OpenCreate">
             <i class="ti ti-plus me-1" aria-hidden="true"></i>Nuevo resguardo
         </button>
     </div>
@@ -57,15 +59,6 @@
     </div>
 }
 
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show py-2 fs-12" role="alert">
-        <i class="@banner.Icon me-2" aria-hidden="true"></i>@banner.Text
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
-
 <HardwareBar Listening="Store.NfcListening"
              InUse="_kpis.TagsInUse"
              Total="_kpis.TagsTotal"
@@ -75,9 +68,9 @@
              OnTestCut="TestCut"
              OnRead="OnConsoleRead" />
 
-<LuggageKpiRow Kpis="_kpis" />
+<LuggageKpiRow Kpis="_kpis" Loading="_loading" />
 
-<RackStrip Occupancy="_occupancy"
+<RackStrip Loading="_loading" Occupancy="_occupancy"
            SelectedRackId="_filter.RackId"
            OnRackSelected="OnRackSelected" />
 
@@ -87,17 +80,11 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando el guardaequipaje…</span>
-            </div>
-        </div>
-    </div>
+    <Skeleton Shape="SkeletonShape.Table" Label="Cargando el guardaequipaje…" Title="Folios de guardaequipaje" Columns="@(["Folio / Recepción", "Huésped / Estancia", "Piezas y tags", "Ubicación", "Estado", "Acciones"])" />
 }
 else
 {
-    <LuggageTable Tickets="_tickets"
+    <LuggageTable Empty="EmptyView" Tickets="_tickets"
                   Now="_now"
                   RackName="Store.RackName"
                   IsFiltered="_filter.HasAny"
@@ -134,9 +121,19 @@ else
               OnClose="() => _showTagPool = false" />
 
 @code {
-    private BrandSnapshot _ticketBrand = BrandSnapshot.None;
-    private sealed record Banner(string Text, string Kind, string Icon);
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (!_filter.HasAny)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Luggage" Title="No hay equipaje en resguardo" Text="Cuando un huésped deje equipaje, su folio aparecerá aquí." Action="Nuevo resguardo" OnAction="() => _showCreate = true" Policy="module:luggage:edit" />
+        }
+        else if (true)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún folio coincide" Text="Prueba a quitar algún filtro o a buscar por el código del tag." OnAction="() => OnFilterChanged(new LuggageFilter())" />
+        }
+    </text>;
 
+    private BrandSnapshot _ticketBrand = BrandSnapshot.None;
     private LuggageFilter _filter = new();
 
     private IReadOnlyList<RackOption> _racks = [];
@@ -152,7 +149,6 @@ else
 
     private bool _loading = true;
     private bool _showStorageNotice = true;
-    private Banner? _banner;
 
     private bool _showCreate;
     private bool _showTagPool;
@@ -238,17 +234,17 @@ else
     {
         Store.ToggleNfc();
 
-        _banner = Store.NfcListening
-            ? new Banner("El lector NFC vuelve a escuchar.", "success", "ti ti-nfc")
-            : new Banner("Lector NFC en pausa. Los tags no se leerán hasta reanudarlo.",
-                "warning", "ti ti-player-pause");
+        if (Store.NfcListening)
+            Toasts.Success("El lector NFC vuelve a escuchar.");
+        else
+            Toasts.Success("Lector NFC en pausa. Los tags no se leerán hasta reanudarlo.");
 
         await Task.CompletedTask;
     }
 
     private void TestCut() =>
-        _banner = new Banner(
-            "Corte de prueba enviado a la impresora de 80 mm.", "info", "ti ti-printer");
+        Toasts.Success(
+            "Corte de prueba enviado a la impresora de 80 mm.");
 
     /// <summary>
     /// Llegó una lectura por la consola del mostrador.
@@ -262,9 +258,8 @@ else
         if (await Store.TicketByTagAsync(code) is { } ticket)
         {
             _handover = ticket;
-            _banner = new Banner(
-                $"{code} pertenece al folio {ticket.Code}, de {ticket.GuestName}.",
-                "info", "ti ti-nfc");
+            Toasts.Success(
+                $"{code} pertenece al folio {ticket.Code}, de {ticket.GuestName}.");
 
             await ReloadAsync();
             return;
@@ -274,16 +269,15 @@ else
 
         if (known)
         {
+            if (!await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Luggage)) return;
             _showCreate = true;
-            _banner = new Banner(
-                $"{code} está libre. Se abre un resguardo nuevo para asignarlo.",
-                "success", "ti ti-tag");
+            Toasts.Success(
+                $"{code} está libre. Se abre un resguardo nuevo para asignarlo.");
         }
         else
         {
-            _banner = new Banner(
-                $"{code} no es un tag de este pool. Comprueba que sea una etiqueta de la casa.",
-                "warning", "ti ti-tag-off");
+            Toasts.Error(
+                $"{code} no es un tag de este pool. Comprueba que sea una etiqueta de la casa.");
         }
 
         await ReloadAsync();
@@ -295,7 +289,12 @@ else
         _showTagPool = true;
     }
 
-    private void OpenHandover(StorageTicket ticket) => _handover = ticket;
+    private async Task OpenCreate() => _showCreate = await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Luggage);
+
+    private async Task OpenHandover(StorageTicket ticket)
+    {
+        if (await Gate.CheckAsync(AuraStay.Web.Common.Security.ModuleAccess.Luggage)) _handover = ticket;
+    }
 
     private void OpenTicket(StorageTicket ticket) => _ticket = ticket;
 
@@ -315,17 +314,14 @@ else
 
         var saved = _tickets.FirstOrDefault(t => t.Id == draft.Id);
 
-        _banner = new Banner(
-            $"Resguardo {saved?.Code ?? ""} de {draft.GuestName}: {draft.PieceCount} piezas en {Store.RackName(draft.RackId)}.",
-            "success", "ti ti-circle-check");
+        var text = $"Resguardo {saved?.Code ?? ""} de {draft.GuestName}: {draft.PieceCount} piezas en {Store.RackName(draft.RackId)}.";
 
         if (saved is null)
-            _banner = _banner with
-            {
-                Text = $"{_banner.Text} No entra en los filtros activos, así que no se ve en la lista."
-            };
+            text += " No entra en los filtros activos, así que no se ve en la lista.";
         else
             _ticket = saved;
+
+        Toasts.Success(text);
 
         StateHasChanged();
         return null;
@@ -390,13 +386,12 @@ else
 
         _handover = null;
 
-        _banner = partial
-            ? new Banner(
-                $"Folio {ticket.Code} cerrado con entrega parcial. El motivo quedó escrito.",
-                "warning", "ti ti-alert-triangle")
-            : new Banner(
-                $"Folio {ticket.Code} entregado completo. Sus {ticket.PieceCount} tags volvieron al pool.",
-                "success", "ti ti-shield-check");
+        if (partial)
+            Toasts.Success(
+                $"Folio {ticket.Code} cerrado con entrega parcial. El motivo quedó escrito.");
+        else
+            Toasts.Success(
+                $"Folio {ticket.Code} entregado completo. Sus {ticket.PieceCount} tags volvieron al pool.");
 
         StateHasChanged();
         return null;
@@ -406,13 +401,12 @@ else
     {
         var copied = await Js.InvokeAsync<bool>("auraStayCopyText", Receipt(ticket));
 
-        _banner = copied
-            ? new Banner(
-                $"Comprobante de {ticket.Code} copiado. Pégalo en WhatsApp.",
-                "success", "ti ti-brand-whatsapp")
-            : new Banner(
-                "El navegador no dejó copiar. Abre el comprobante y cópialo desde ahí.",
-                "warning", "ti ti-clipboard-off");
+        if (copied)
+            Toasts.Success(
+                $"Comprobante de {ticket.Code} copiado. Pégalo en WhatsApp.");
+        else
+            Toasts.Error(
+                "El navegador no dejó copiar. Abre el comprobante y cópialo desde ahí.");
     }
 
     /// <summary>

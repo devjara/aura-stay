@@ -2,24 +2,34 @@
 {
     <span class="text-muted fs-12">—</span>
 }
-else if (Visible.Count <= InlineLimit)
-{
-    <div class="d-inline-flex flex-wrap gap-1 align-items-center">
-        @foreach (var action in Visible)
-        {
-            <button type="button" class="btn btn-sm @RowAction.ButtonClass(action.Tone) text-nowrap"
-                    title="@action.Hint"
-                    aria-label="@(action.AriaLabel ?? action.Label)"
-                    disabled="@action.Disabled"
-                    @onclick="action.OnClick">
-                <i aria-hidden="true" class="@action.Icon me-1"></i>@action.Label
-            </button>
-        }
-    </div>
-}
 else
 {
-    <div class="dropdown d-inline-block">
+    @if (FitsInline)
+    {
+        <div class="row-actions-inline">
+            @foreach (var action in Visible)
+            {
+                @if (action.Href is { Length: > 0 } href)
+                {
+                    <a class="btn btn-sm @RowAction.ButtonClass(action.Tone) text-nowrap" href="@href" target="_blank" rel="noopener"
+                       title="@action.Hint" aria-label="@(action.AriaLabel ?? action.Label)">
+                        <i aria-hidden="true" class="@action.Icon me-1"></i>@action.Label
+                    </a>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-sm @RowAction.ButtonClass(action.Tone) text-nowrap"
+                            title="@action.Hint"
+                            aria-label="@(action.AriaLabel ?? action.Label)"
+                            disabled="@action.Disabled"
+                            @onclick="action.OnClick">
+                        <i aria-hidden="true" class="@action.Icon me-1"></i>@action.Label
+                    </button>
+                }
+            }
+        </div>
+    }
+    <div class="dropdown row-actions-more @(FitsInline ? "row-actions-more--compact" : "")">
         <button type="button" class="btn btn-sm btn-icon btn-light" data-bs-toggle="dropdown"
                 data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false"
                 aria-label="@MenuLabel" title="Acciones">
@@ -30,15 +40,28 @@ else
             {
                 var color = RowAction.Color(action.Tone);
                 <li>
-                    <button type="button"
-                            class="dropdown-item d-flex align-items-center gap-2 @(action.Tone == ActionTone.Danger ? "text-danger" : "")"
-                            title="@action.Hint" aria-label="@(action.AriaLabel ?? action.Label)"
-                            disabled="@action.Disabled" @onclick="action.OnClick">
-                        <span class="avatar avatar-xs avatar-rounded bg-@color-transparent">
-                            <i aria-hidden="true" class="@action.Icon"></i>
-                        </span>
-                        <span>@action.Label</span>
-                    </button>
+                    @if (action.Href is { Length: > 0 } href)
+                    {
+                        <a class="dropdown-item d-flex align-items-center gap-2" href="@href" target="_blank" rel="noopener"
+                           title="@action.Hint" aria-label="@(action.AriaLabel ?? action.Label)">
+                            <span class="avatar avatar-xs avatar-rounded bg-@color-transparent">
+                                <i aria-hidden="true" class="@action.Icon"></i>
+                            </span>
+                            <span>@action.Label</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <button type="button"
+                                class="dropdown-item d-flex align-items-center gap-2 @(action.Tone == ActionTone.Danger ? "text-danger" : "")"
+                                title="@action.Hint" aria-label="@(action.AriaLabel ?? action.Label)"
+                                disabled="@action.Disabled" @onclick="action.OnClick">
+                            <span class="avatar avatar-xs avatar-rounded bg-@color-transparent">
+                                <i aria-hidden="true" class="@action.Icon"></i>
+                            </span>
+                            <span>@action.Label</span>
+                        </button>
+                    }
                 </li>
             }
         </ul>
@@ -46,7 +69,7 @@ else
 }
 
 @code {
-    /// <summary>A partir de aquí, al menú.</summary>
+    /// <summary>En escritorio, por encima de este número todas van al menú.</summary>
     public const int InlineLimit = 3;
 
     [Parameter, EditorRequired]
@@ -55,6 +78,8 @@ else
     /// <summary>Etiqueta del botón de tres puntos, con el nombre de la fila.</summary>
     [Parameter]
     public string MenuLabel { get; set; } = "Más acciones";
+
+    private bool FitsInline => Visible.Count <= InlineLimit;
 
     private IReadOnlyList<RowAction> Visible => Actions.OfType<RowAction>().ToArray();
 }

@@ -15,12 +15,14 @@ public sealed class AddonService
 {
     private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
+    private readonly IEditGuard _guard;
     private readonly ILogger<AddonService> _log;
 
-    public AddonService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, ILogger<AddonService> log)
+    public AddonService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, IEditGuard guard, ILogger<AddonService> log)
     {
         _dbFactory = dbFactory;
         _tenant = tenant;
+        _guard = guard;
         _log = log;
     }
 
@@ -133,6 +135,7 @@ public sealed class AddonService
     /// </summary>
     public async Task<AddonResult> CreateAsync(AddonDraft draft, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Pricing);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(draft) is { } problem)
             return AddonResult.Failed(problem);
@@ -175,6 +178,7 @@ public sealed class AddonService
         AddonDraft draft,
         CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Pricing);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         if (Validate(draft) is { } problem)
             return AddonResult.Failed(problem);
@@ -202,6 +206,7 @@ public sealed class AddonService
     /// <summary>Prende o apaga desde la fila.</summary>
     public async Task<M.Addon?> SetActiveAsync(Guid id, bool isActive, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Pricing);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var row = await db.Addons.FirstOrDefaultAsync(a => a.Id == id, ct);
 
@@ -224,6 +229,7 @@ public sealed class AddonService
     /// </summary>
     public async Task<AddonResult> DeleteAsync(Guid id, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Pricing);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var row = await db.Addons.FirstOrDefaultAsync(a => a.Id == id, ct);
 

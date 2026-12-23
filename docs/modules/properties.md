@@ -8,13 +8,13 @@ Mantener los datos del alojamiento y sus políticas de moneda, impuesto, anticip
 |---|---|
 | `/hospitality/properties` | [src/AuraStay.Web/Features/Hospitality/Properties/Properties.razor](../../src/AuraStay.Web/Features/Hospitality/Properties/Properties.razor) |
 
-`ViewUnits`. Las operaciones concretas pueden exigir permisos adicionales; el servicio es la referencia.
+`ViewProperties`. Las operaciones concretas pueden exigir permisos adicionales; el servicio es la referencia.
 
 ## Datos y reglas funcionales
 
 core.Properties; PropertyService expone los ajustes de la propiedad de la sesión.
 
-Edición general requiere Unidades · editar; el descuento requiere también Tarifas · editar. No sustituye un alta de múltiples propiedades desde esta pantalla.
+Edición general requiere Propiedad · editar; el descuento requiere también Tarifas · editar. No sustituye un alta de múltiples propiedades desde esta pantalla.
 
 La tarjeta «Vista previa en vivo» reacciona mientras se escribe y distingue
 ajustes guardados de cambios pendientes. Incluye una miniatura web con cuatro

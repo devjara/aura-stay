@@ -1,0 +1,10 @@
+.row-actions-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+.row-actions-more { display: inline-block; }
+.row-actions-more--compact { display: none; }
+
+@media (max-width: 1199.98px), (pointer: coarse) and (max-width: 1399.98px) {
+    .row-actions-inline { display: none !important; }
+    .row-actions-more--compact { display: inline-block; }
+    .row-actions-more > .btn { min-width: 2.5rem; min-height: 2.5rem; }
+    .row-actions-menu .dropdown-item { min-height: 2.75rem; }
+}

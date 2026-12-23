@@ -12,7 +12,7 @@
                 <span><i data-tone="success"></i>Saludable</span>
             </div>
         </div>
-        <div class="dash-health-grid">
+        <div class="dash-health-grid" style="--areas:@Math.Min(Areas.Count, 3)">
             @foreach (var area in Areas.OrderBy(a => Rank(a.Tone)))
             {
                 <article class="dash-health" data-tone="@area.Tone" aria-labelledby="@area.Id" @key="area.Id">
@@ -39,7 +39,7 @@
 
                     @if (area.Rows.Count == 0)
                     {
-                        <DashboardEmpty Tall="true" Icon="@area.EmptyIcon" Tone="@(area.Tone == "neutral" ? "neutral" : "success")" Title="@area.EmptyTitle" Text="@area.EmptyText" Facts="area.Facts" />
+                        <DashboardEmpty Tall="true" Art="ArtOf(area.Id)" Icon="@area.EmptyIcon" Tone="@(area.Tone == "neutral" ? "neutral" : "success")" Title="@area.EmptyTitle" Text="@area.EmptyText" Facts="area.Facts" />
                     }
                     else
                     {
@@ -146,15 +146,19 @@
                     Ago(t.ReceivedAt), DashboardText.Count(t.Pieces, "pieza", "piezas")))],
                 luggage.ActiveTickets, "ti-luggage", "Bodega vacía", "No hay equipaje en bodega.", "Gestionar equipaje", "/luggage/storage") { Facts = [("ti-ticket", "Folios activos", N(luggage.ActiveTickets)), ("ti-briefcase", "Piezas", N(luggage.PiecesInStorage))] });
 
-            var lost = luggage.Lost ?? [];
+        }
+
+        if (s.LostProperty is { } property)
+        {
+            var lost = property.Items ?? [];
             var highValue = lost.Count(i => i.HighValue);
-            list.Add(new("dashboard-lost-title", "Objetos perdidos", "ti-search", highValue > 0 ? "danger" : luggage.LostItemsOpen > 0 ? "info" : "success",
-                N(luggage.LostItemsOpen), luggage.LostItemsOpen == 1 ? "objeto sin entregar" : "objetos sin entregar",
+            list.Add(new("dashboard-lost-title", "Objetos perdidos", "ti-search", highValue > 0 ? "danger" : property.OpenItems > 0 ? "info" : "success",
+                N(property.OpenItems), property.OpenItems == 1 ? "objeto sin entregar" : "objetos sin entregar",
                 Chips(("danger", highValue, "de alto valor", "de alto valor")),
                 [.. lost.Select(i => new Row(i.Code, i.HighValue ? "danger" : "info", i.HighValue ? "ti-diamond" : "ti-package", i.Description,
                     [("ti-map-pin", i.Area), ("ti-user", $"Lo encontró {i.FoundBy}")],
                     Ago(i.FoundAt), i.HighValue ? "Alto valor" : i.Code))],
-                luggage.LostItemsOpen, "ti-mood-happy", "Nada por entregar", "No hay objetos pendientes de entregar.", "Ver objetos perdidos", "/luggage/lost-property"));
+                property.OpenItems, "ti-mood-happy", "Nada por entregar", "No hay objetos pendientes de entregar.", "Ver objetos perdidos", "/luggage/lost-property"));
         }
 
         if (s.Restaurant is { } restaurant)
@@ -216,6 +220,19 @@
         "info" => "Pendiente",
         "neutral" => "Sin actividad",
         _ => "Saludable"
+    };
+
+    /// <summary>La ilustración del módulo al que pertenece el área.</summary>
+    private static EmptyArt? ArtOf(string id) => id switch
+    {
+        "dashboard-supplies-title" => EmptyArt.Supplies,
+        "dashboard-luggage-title" => EmptyArt.Luggage,
+        "dashboard-lost-title" => EmptyArt.LostProperty,
+        "dashboard-restaurant-area-title" => EmptyArt.TableBookings,
+        "dashboard-alerts-title" => EmptyArt.Alerts,
+        "dashboard-care-title" => EmptyArt.Services,
+        "dashboard-cash-title" => EmptyArt.Payments,
+        _ => null
     };
 
     private static string Qty(decimal value) => value.ToString("0.##", DashboardText.Spanish);

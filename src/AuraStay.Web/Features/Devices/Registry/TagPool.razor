@@ -10,8 +10,15 @@
                 new("Editar", "ri-edit-line", ActionTone.Edit, () => OnEdit.InvokeAsync(item), AriaLabel: $"Editar {item.Code}"),
             ])" /></td></tr>
     }
-    @if (Filtered.Count == 0) { <tr><td colspan="6" class="text-center py-5"><i aria-hidden="true" class="ri-search-line fs-24 text-primary"></i><p class="text-muted fs-12 mt-2">No hay tags con estos filtros.</p><button type="button" class="btn btn-sm btn-primary-light" @onclick="Clear">Limpiar filtros</button></td></tr> }
-</tbody></table></div><TablePager TItem="ReusableTagRow" Slice="Slice" PageChanged="value => _page = value" Label="Páginas de tags y pulseras NFC/QR" /></div>
+</tbody></table></div>
+    @if (Items.Count == 0)
+    {
+        <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Devices" Title="Aún no hay tags ni pulseras" Text="Registra el primero para asignarlo a un equipaje o a un huésped." Action="Registro individual" OnAction="OnCreate" Policy="module:devices:edit" />
+    }
+    else if (Filtered.Count == 0)
+    {
+        <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún tag coincide" Text="Prueba con otro tipo o estado." OnAction="Clear" />
+    }<TablePager TItem="ReusableTagRow" Slice="Slice" PageChanged="value => _page = value" Label="Páginas de tags y pulseras NFC/QR" /></div>
 @code {
     [Parameter] public IReadOnlyList<ReusableTagRow> Items { get; set; } = [];
     [Parameter] public EventCallback OnCreate { get; set; }

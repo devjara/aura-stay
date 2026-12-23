@@ -1,3 +1,4 @@
+using AuraStay.Web.Common.Security;
 using System.Diagnostics;
 using System.Net.Sockets;
 using AuraStay.Web.Common.Domain;
@@ -11,7 +12,7 @@ namespace AuraStay.Web.Features.Devices.Registry.Services;
 /// <summary>
 /// Dispositivos contra SQL Server: periféricos, placas y el inventario de tags.
 /// </summary>
-public sealed class HardwareService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, ILogger<HardwareService> log)
+public sealed class HardwareService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, IEditGuard guard, ILogger<HardwareService> log)
 {
     /// <summary>Cuánto se espera a que una impresora de red acepte la conexión.</summary>
     public static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(2);
@@ -131,6 +132,7 @@ public sealed class HardwareService(IDbContextFactory<AppDbContext> dbFactory, I
 
     public async Task SavePeripheralAsync(PeripheralCard draft, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Devices);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var clean = HardwareRules.NormalizePeripheral(draft);
         var row = await db.Peripherals.FirstOrDefaultAsync(x => x.Id == clean.Id, ct);
@@ -173,6 +175,7 @@ public sealed class HardwareService(IDbContextFactory<AppDbContext> dbFactory, I
 
     public async Task SetPeripheralActiveAsync(Guid id, bool active, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Devices);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await RequirePeripheralAsync(db, id, ct);
         row.IsActive = active;
@@ -196,6 +199,7 @@ public sealed class HardwareService(IDbContextFactory<AppDbContext> dbFactory, I
 
     public async Task<HardwareProbeResult> TestPeripheralAsync(Guid id, bool reportedFailure = false, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Devices);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await RequirePeripheralAsync(db, id, ct);
         if (!row.IsActive)
@@ -225,6 +229,7 @@ public sealed class HardwareService(IDbContextFactory<AppDbContext> dbFactory, I
 
     public async Task SaveTagAsync(ReusableTagRow draft, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Devices);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var clean = HardwareRules.NormalizeTag(draft);
 
@@ -262,6 +267,7 @@ public sealed class HardwareService(IDbContextFactory<AppDbContext> dbFactory, I
     /// </summary>
     public async Task<int> CreateTagBatchAsync(TagBatchRequest batch, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Devices);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var (codes, material) = HardwareRules.BatchCodes(batch);
 
@@ -287,6 +293,7 @@ public sealed class HardwareService(IDbContextFactory<AppDbContext> dbFactory, I
 
     public async Task ReleaseTagAsync(Guid id, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Devices);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await RequireTagAsync(db, id, ct);
         var holder = await HolderAsync(db, row.Code, ct);
@@ -300,6 +307,7 @@ public sealed class HardwareService(IDbContextFactory<AppDbContext> dbFactory, I
 
     public async Task ChangeTagStatusAsync(Guid id, ReusableTagStatus status, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Devices);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await RequireTagAsync(db, id, ct);
 
@@ -313,6 +321,7 @@ public sealed class HardwareService(IDbContextFactory<AppDbContext> dbFactory, I
 
     public async Task SavePlateAsync(FixedPlateRow draft, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Devices);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var clean = HardwareRules.NormalizePlate(draft);
 
@@ -338,6 +347,7 @@ public sealed class HardwareService(IDbContextFactory<AppDbContext> dbFactory, I
 
     public async Task SetPlateActiveAsync(Guid id, bool active, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Devices);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await RequirePlateAsync(db, id, ct);
         row.IsActive = active;
@@ -346,6 +356,7 @@ public sealed class HardwareService(IDbContextFactory<AppDbContext> dbFactory, I
 
     public async Task DeletePlateAsync(Guid id, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Devices);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         db.FixedPlates.Remove(await RequirePlateAsync(db, id, ct));
         await db.SaveChangesAsync(ct);

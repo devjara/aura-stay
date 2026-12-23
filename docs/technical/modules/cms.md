@@ -237,8 +237,9 @@ Las imágenes deben pertenecer a la biblioteca de la propiedad; lo comprueba el 
 `Sections.razor.js` solo controla foco, ciclo de Tab, retorno al disparador y
 restauración de desplazamiento del documento. La página abre/cierra los diálogos;
 el JS de Bootstrap no mueve nodos. Escape cierra y descarta el borrador.
-Los avisos usan `Debouncer` de siete segundos y se retiran al abrir otro diálogo
-para no tapar el pie del editor.
+Los avisos de resultado van por `ToastService` (`Common/Ui/Toasts`), abajo al centro,
+desde el 22 de diciembre de 2026: el éxito dura 4 s y el error se queda hasta cerrarlo.
+Quedan por debajo del fondo de los diálogos, así que ya no hace falta retirarlos al abrir uno.
 
 `MediaCatalog` sube, lista y borra con `CmsMediaService`. La plantilla del encabezado
 aún dice Aurea; no se consulta `core.Properties.ThemeKey`.

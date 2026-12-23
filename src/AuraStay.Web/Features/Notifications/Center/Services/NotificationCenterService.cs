@@ -4,6 +4,7 @@ using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Notifications.Center.Models;
 using AuraStay.Web.Features.Services.GuestCare.Chat;
+using AuraStay.Web.Features.Services.GuestCare.Services;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using E = AuraStay.Web.Common.Persistence.Entities;
@@ -18,7 +19,7 @@ public sealed class NotificationCenterService(
     ITenantContext tenant,
     IDataProtectionProvider protection,
     WebhookSender sender,
-    ILogger<NotificationCenterService> log,
+    IEditGuard guard, ILogger<NotificationCenterService> log,
     StaffAlertMailer mailer,
     SessionUser session)
 {
@@ -33,14 +34,8 @@ public sealed class NotificationCenterService(
     public async Task<IReadOnlyList<AlertCard>> GetAlertsAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var rows = await db.Notifications
-            .AsNoTracking()
-            .Where(n => n.Channel == NotifyChannel.InApp)
-            .OrderByDescending(n => n.CreatedAtUtc)
-            .ToListAsync(ct);
-
-        var orders = await OrderLinksAsync(db, rows, ct);
-        return [.. rows.Select(r => ToAlert(r, orders))];
+        var reader = await ReaderAsync(db, ct);
+        return await CardsAsync(db, InApp(db, null).OrderByDescending(n => n.CreatedAtUtc), reader, ct);
     }
 
     public Task<IReadOnlyList<EventRuleRow>> GetRulesAsync(CancellationToken ct = default) => GetRulesAsync(PropertyId, ct);
@@ -81,19 +76,12 @@ public sealed class NotificationCenterService(
     {
         await using var bell = await BellContextAsync(ct);
 
-        var scoped = bell.Notifications.Where(n => n.Channel == NotifyChannel.InApp);
-        if (events is not null) scoped = scoped.Where(n => events.Contains(n.EventType));
+        var reader = await ReaderAsync(bell, ct);
+        var scoped = InApp(bell, events);
+        var alerts = await CardsAsync(bell, scoped.OrderByDescending(n => n.CreatedAtUtc).Take(take), reader, ct);
+        var unread = await Unread(scoped, reader).CountAsync(ct);
 
-        var rows = await scoped
-            .AsNoTracking()
-            .OrderByDescending(n => n.CreatedAtUtc)
-            .Take(take)
-            .ToListAsync(ct);
-
-        var unread = await scoped.CountAsync(n => n.ReadAtUtc == null, ct);
-        var orders = await OrderLinksAsync(bell, rows, ct);
-
-        return ([.. rows.Select(r => ToAlert(r, orders))], unread);
+        return (alerts, unread);
     }
 
     public async Task<IReadOnlyList<WebhookEndpointCard>> GetEndpointsAsync(CancellationToken ct = default)
@@ -141,7 +129,7 @@ public sealed class NotificationCenterService(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var since = DateTime.UtcNow.AddHours(-24);
 
-        var unread = await db.Notifications.CountAsync(n => n.Channel == NotifyChannel.InApp && n.ReadAtUtc == null, ct);
+        var unread = await Unread(InApp(db, null), await ReaderAsync(db, ct)).CountAsync(ct);
         var rules = await GetRulesAsync(ct);
         var endpoints = await db.WebhookEndpoints.Select(x => new { x.IsActive, x.LastHttpStatus }).ToListAsync(ct);
         var recent = await db.WebhookDeliveries
@@ -160,7 +148,7 @@ public sealed class NotificationCenterService(
     }
 
     /// <summary>
-    /// Marca un aviso leído, o lo devuelve a sin leer.
+    /// Marca un aviso leído para la persona de la sesión, o se lo devuelve a sin leer. Los demás lo siguen viendo como estaba.
     /// </summary>
     public async Task SetReadAsync(Guid id, bool read, CancellationToken ct = default)
     {
@@ -169,21 +157,86 @@ public sealed class NotificationCenterService(
         var row = await bell.Notifications.FirstOrDefaultAsync(n => n.Id == id, ct)
             ?? throw new InvalidOperationException("No se encontró la alerta.");
 
-        row.ReadAtUtc = read ? DateTime.UtcNow : null;
-        await bell.SaveChangesAsync(ct);
+        var userId = ReaderId;
+        var mine = await bell.NotificationReads.FirstOrDefaultAsync(r => r.NotificationId == id && r.UserId == userId, ct);
+
+        if (!read)
+        {
+            if (mine is not null) bell.NotificationReads.Remove(mine);
+        }
+        else if (mine is null)
+        {
+            var now = DateTime.UtcNow;
+            row.ReadAtUtc ??= now;
+            bell.NotificationReads.Add(new E.NotificationRead { NotificationId = id, UserId = userId, ReadAtUtc = now });
+        }
+
+        await SaveReadsAsync(bell, ct);
     }
 
     /// <summary>
-    /// Deja leídos los avisos del panel.
+    /// Deja leídos para la persona de la sesión los avisos que ve.
     /// </summary>
     public async Task MarkAllReadAsync(IReadOnlyCollection<string>? events = null, CancellationToken ct = default)
     {
         await using var bell = await BellContextAsync(ct);
 
-        var scoped = bell.Notifications.Where(n => n.Channel == NotifyChannel.InApp && n.ReadAtUtc == null);
-        if (events is not null) scoped = scoped.Where(n => events.Contains(n.EventType));
+        var reader = await ReaderAsync(bell, ct);
+        var pending = await Unread(InApp(bell, events), reader).ToListAsync(ct);
+        var now = DateTime.UtcNow;
 
-        await scoped.ExecuteUpdateAsync(s => s.SetProperty(n => n.ReadAtUtc, DateTime.UtcNow), ct);
+        foreach (var row in pending)
+        {
+            row.ReadAtUtc ??= now;
+            bell.NotificationReads.Add(new E.NotificationRead { NotificationId = row.Id, UserId = reader.Id, ReadAtUtc = now });
+        }
+
+        await SaveReadsAsync(bell, ct);
+    }
+
+    /// <summary>Quién lee, y desde cuándo le cuentan los avisos: lo anterior a su cuenta no le sale sin leer.</summary>
+    private sealed record Reader(Guid Id, DateTime Since);
+
+    private Guid ReaderId => session.Id ?? throw new InvalidOperationException("No hay un usuario de sesión válido.");
+
+    private async Task<Reader> ReaderAsync(AppDbContext db, CancellationToken ct)
+    {
+        var id = session.Id ?? Guid.Empty;
+        var since = await db.Users.IgnoreQueryFilters().Where(u => u.Id == id).Select(u => (DateTime?)u.CreatedAtUtc).FirstOrDefaultAsync(ct);
+        return new Reader(id, since ?? DateTime.MinValue);
+    }
+
+    /// <summary>Los avisos del panel. Sin acotar, el pedido de Housekeeping no sale: es el mismo que ya cuenta Atención al huésped.</summary>
+    private static IQueryable<E.Notification> InApp(AppDbContext db, IReadOnlyCollection<string>? events)
+    {
+        var rows = db.Notifications.Where(n => n.Channel == NotifyChannel.InApp);
+        return events is null ? rows.Where(n => n.EventType != HousekeepingOrders.Event) : rows.Where(n => events.Contains(n.EventType));
+    }
+
+    private static IQueryable<E.Notification> Unread(IQueryable<E.Notification> rows, Reader reader) =>
+        rows.Where(n => n.CreatedAtUtc >= reader.Since && !n.Reads.Any(r => r.UserId == reader.Id));
+
+    private static async Task<IReadOnlyList<AlertCard>> CardsAsync(AppDbContext db, IQueryable<E.Notification> query, Reader reader, CancellationToken ct)
+    {
+        var rows = await query.AsNoTracking()
+            .Select(n => new { Row = n, Read = n.CreatedAtUtc < reader.Since || n.Reads.Any(r => r.UserId == reader.Id) })
+            .ToListAsync(ct);
+
+        var orders = await OrderLinksAsync(db, [.. rows.Select(r => r.Row)], ct);
+        return [.. rows.Select(r => ToAlert(r.Row, r.Read, orders))];
+    }
+
+    /// <summary>Guarda las lecturas. Si otra pestaña de la misma persona ya la guardó, está hecho.</summary>
+    private static async Task SaveReadsAsync(AppDbContext db, CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
+        {
+            db.ChangeTracker.Clear();
+        }
     }
 
     /// <summary>
@@ -193,6 +246,7 @@ public sealed class NotificationCenterService(
 
     public async Task SetRuleChannelAsync(RuleChannelChange change, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Notifications);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var definition = NotificationCatalog.Find(change.Event)
             ?? throw new InvalidOperationException("No se encontró el evento.");
@@ -228,6 +282,7 @@ public sealed class NotificationCenterService(
     /// </summary>
     public async Task<int> TestRuleAsync(string key, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Notifications);
         var rule = (await GetRulesAsync(ct)).FirstOrDefault(r => r.Key == key)
             ?? throw new InvalidOperationException("No se encontró el evento.");
 
@@ -306,6 +361,7 @@ public sealed class NotificationCenterService(
 
     public async Task SetEndpointActiveAsync(Guid id, bool active, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Notifications);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await RequireEndpointAsync(db, id, ct);
         row.IsActive = active;
@@ -314,6 +370,7 @@ public sealed class NotificationCenterService(
 
     public async Task<WebhookEndpointCard> SaveEndpointAsync(WebhookEndpointCard draft, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Notifications);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var clean = NotificationRules.NormalizeEndpoint(draft);
 
@@ -346,6 +403,7 @@ public sealed class NotificationCenterService(
 
     public async Task DeleteEndpointAsync(Guid id, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Notifications);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await RequireEndpointAsync(db, id, ct);
         db.WebhookEndpoints.Remove(row);
@@ -358,6 +416,7 @@ public sealed class NotificationCenterService(
     /// </summary>
     public async Task<EndpointProbeResult> ProbeDraftAsync(WebhookEndpointCard draft, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Notifications);
         NotificationRules.ValidateEndpoint(draft);
 
         var body = NotificationDisplay.Payload("ping", new { message = "Prueba de conexión desde AuraStay" }, PropertyId);
@@ -370,6 +429,7 @@ public sealed class NotificationCenterService(
 
     public async Task<EndpointProbeResult> TestEndpointAsync(Guid id, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Notifications);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await db.WebhookEndpoints.Include(x => x.Subscriptions).FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new InvalidOperationException("El webhook ya no está disponible. El historial se conserva para consulta.");
@@ -386,6 +446,7 @@ public sealed class NotificationCenterService(
     /// <summary>Prueba todos los endpoints activos.</summary>
     public async Task<int> TestConnectionsAsync(CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Notifications);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var rows = await db.WebhookEndpoints.Include(x => x.Subscriptions).Where(x => x.IsActive).ToListAsync(ct);
         var ok = 0;
@@ -405,6 +466,7 @@ public sealed class NotificationCenterService(
     /// </summary>
     public async Task RetryAsync(Guid id, CancellationToken ct = default)
     {
+        await guard.RequireAsync(ModuleAccess.Notifications);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var delivery = await db.WebhookDeliveries.FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new InvalidOperationException("No se encontró el envío.");
@@ -536,7 +598,7 @@ public sealed class NotificationCenterService(
             .ToDictionaryAsync(o => o.Code, o => o.Id, ct);
     }
 
-    private static AlertCard ToAlert(E.Notification row, IReadOnlyDictionary<string, Guid> orders)
+    private static AlertCard ToAlert(E.Notification row, bool read, IReadOnlyDictionary<string, Guid> orders)
     {
         var e = NotificationCatalog.Find(row.EventType);
         var isTest = row.Title.StartsWith("Prueba · ", StringComparison.Ordinal);
@@ -557,7 +619,7 @@ public sealed class NotificationCenterService(
             Priority = isTest ? AlertPriority.Informational : e?.Priority ?? AlertPriority.Operational,
 
             CreatedAtUtc = Utc(row.CreatedAtUtc),
-            IsRead = row.ReadAtUtc.HasValue
+            IsRead = read
         };
     }
 

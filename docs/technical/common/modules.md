@@ -46,17 +46,40 @@ en `Lifetime` como mucho.
 
 ## Menú
 
-`MenuDataService` es *scoped*, una lista por circuito, y `NavMenu` llama a
-`Restrict` al iniciar. Quita las entradas con `PropertyModule` sin contratar y
-las `SuperAdminOnly`. El menú se calcula una vez por circuito: quien tenga
+`MenuDataService` es *scoped*, una lista por circuito, y `MainLayout` llama a
+`Restrict` al iniciar. Quita las entradas con `PropertyModule` sin contratar,
+las `SuperAdminOnly` y, desde el 23 de diciembre de 2026, las que el perfil no
+permite consultar (`Module`). El permiso puede ir en el grupo o en cada pantalla: Inventario y Equipaje lo llevan en cada una. Un grupo o un título sin entradas también se va. El menú se calcula una vez por circuito: quien tenga
 sesión abierta ve el cambio al recargar. La ruta, en cambio, se protege en
 cada navegación.
 
-Hasta esta fecha el menú no filtraba nada: enseñaba todos los módulos y solo
-las páginas protegían. Sigue sin filtrar por permisos; solo poda lo contratado
-y lo de SuperAdmin.
+Una entrada nueva declara su `Module`: sin él la ve todo el mundo.
+`Every_entry_declares_a_known_permission` falla si se olvida.
+
+### [`Common/Modules/MenuPlan.cs`](../../../src/AuraStay.Web/Common/Modules/MenuPlan.cs)
+
+Decide la forma del menú por **cuántas pantallas** puede abrir la persona, no
+por el nombre de su perfil: los perfiles los inventa el dueño.
+
+| Pantallas | Menú |
+|---|---|
+| Hasta 12 | Una cinta. Con 6 o menos, tarjetas anchas con descripción |
+| De 13 a 20 | Cinta con una pestaña por sección; el Dashboard sale en todas |
+| Más de 20 | El menú lateral de siempre |
+
+- **SuperAdmin y Admin** pueden abrirlo todo, así que conservan el menú lateral.
+- **`Find`** marca también las rutas hijas, como la ficha de una persona.
+- **`BarScreens`** es la barra del teléfono: si caben cinco van todas; si no,
+  cuatro (primero las `IsDaily`) y «Más».
+- **`Tone`** es la clave del permiso y elige el color en `aurastay.css`
+  (`.menu-tone`). Un módulo nuevo necesita su par de colores ahí.
 
 ## Pruebas
+
+### [`tests/Modules/MenuPlanTests.cs`](../../../tests/AuraStay.Tests/Modules/MenuPlanTests.cs)
+
+Sin base: qué ve cada combinación de permisos, los límites de 12 y 20
+pantallas, las pestañas, la pantalla marcada y la barra del teléfono.
 
 ### [`tests/Modules/ContractedModulesTests.cs`](../../../tests/AuraStay.Tests/Modules/ContractedModulesTests.cs)
 

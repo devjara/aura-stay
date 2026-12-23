@@ -79,6 +79,7 @@ namespace AuraStay.Web
             builder.Services.AddScoped<NavScrollService>();
             builder.Services.AddScoped<SessionService>();
             builder.Services.AddScoped<ScriptLoaderService>();
+            builder.Services.AddScoped<AuraStay.Web.Common.Ui.Toasts.ToastService>();
             var consoleTool =
                 args.Contains("--set-password") || args.Contains("--setup");
 
@@ -188,6 +189,8 @@ namespace AuraStay.Web
             builder.Services.AddScoped<AuthService>();
 
             builder.Services.AddScoped<PrincipalAccessor>();
+            builder.Services.AddScoped<AuraStay.Web.Common.Security.IEditGuard, AuraStay.Web.Common.Security.EditGuard>();
+            builder.Services.AddScoped<AuraStay.Web.Common.Ui.EditGate>();
             builder.Services.AddScoped<SessionUser>();
 
 
@@ -268,6 +271,7 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddScoped<WebhookSender>();
             builder.Services.AddScoped<NotificationCenterService>();
             builder.Services.AddScoped<StaffAlertMailer>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Notifications.Center.Services.IStaffAlerts, AuraStay.Web.Features.Notifications.Center.Services.StaffAlerts>();
 
             builder.Services.AddScoped<HardwareService>();
 
@@ -308,6 +312,7 @@ builder.Services.AddScoped<IcalSyncService>();
             builder.Services.AddHostedService<AuraStay.Web.Common.Email.EmailDispatchService>();
 
             builder.Services.AddScoped<SupplyService>();
+            builder.Services.AddScoped<AuraStay.Web.Features.Hospitality.Supplies.Services.SupplyAlertService>();
 
             builder.Services.AddScoped<SupplyCountStore>();
             builder.Services.AddScoped<SupplyCountService>();
@@ -532,7 +537,7 @@ builder.Services.AddScoped<IcalSyncService>();
 
                     return found.Url is { } url ? Results.Redirect(url) : Results.Bytes(found.Content!, found.ContentType);
                 })
-                .RequireAuthorization(AuraStay.Web.Common.Security.ModuleAccess.ViewLuggage);
+                .RequireAuthorization(AuraStay.Web.Common.Security.ModuleAccess.ViewLostProperty);
 
             app.MapGet("/api/ical/{unitId:guid}/{token}.ics", async (Guid unitId, string token, HttpContext http,
                     Microsoft.EntityFrameworkCore.IDbContextFactory<AuraStay.Web.Common.Persistence.AppDbContext> factory,

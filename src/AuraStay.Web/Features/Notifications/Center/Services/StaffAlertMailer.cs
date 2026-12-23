@@ -26,8 +26,10 @@ public static class StaffEmailRules
         _ when eventKey.StartsWith("ical.", StringComparison.Ordinal) => ModuleAccess.Ical,
         _ when eventKey.StartsWith("events.", StringComparison.Ordinal) => ModuleAccess.Events,
         _ when eventKey.StartsWith("restaurant.", StringComparison.Ordinal) => ModuleAccess.Restaurant,
-        "ops.unit_ready" => ModuleAccess.Units,
-        "ops.luggage_updated" or "ops.lost_item_found" or "ops.storage_expiring" => ModuleAccess.Luggage,
+        "ops.unit_ready" or "ops.housekeeping_requested" => ModuleAccess.Units,
+        "ops.supply_low" => ModuleAccess.Supplies,
+        "ops.luggage_updated" => ModuleAccess.Luggage,
+        "ops.lost_item_found" or "ops.storage_expiring" => ModuleAccess.LostProperty,
         _ => ModuleAccess.Notifications
     };
 

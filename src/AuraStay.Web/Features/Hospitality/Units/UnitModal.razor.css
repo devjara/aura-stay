@@ -25,10 +25,6 @@
 .un-appearance ::deep .validation-message { font-size: 14px; line-height: 1.5; }
 .un-help { font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-top: .65rem; }
 .un-input-action { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; align-items: start; }
-.un-empty { padding: 2rem 1rem; text-align: center; }
-.un-empty-icon { display: inline-flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; border-radius: .85rem; background: var(--tariff-card-icon); color: var(--text-muted); font-size: 1.5rem; margin-bottom: 1rem; }
-.un-empty h3 { font-size: 18px; margin-bottom: .5rem; }
-.un-empty p { font-size: 14px; color: var(--text-muted); margin: 0; }
 .un-photo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
 .un-photo { border: 1px solid var(--default-border); border-radius: .75rem; background: var(--custom-white); min-width: 0; overflow: hidden; }
 .un-photo.is-cover { border-color: color-mix(in srgb, var(--primary-color) 55%, var(--default-border)); }

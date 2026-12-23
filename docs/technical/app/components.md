@@ -181,6 +181,21 @@ El refresco de 60 s es el respaldo, por si se pierde un aviso o lo emite otro m�
 
 **Quién la oye.** Con `módulo notificaciones: ver` se ve la campana entera. Con solo `módulo bookings: ver` —el caso de recepción— se ve acotada a los dos avisos del chat del huésped: oye lo que le toca atender sin que se le enseñen los pagos ni los errores de iCal. Quien no tenga ninguno de los dos no ve la campana ni la oye.
 
+#### Panel «Acaban de llegar» · 22 de diciembre de 2026
+
+Lo que llega mientras la pestaña está abierta se enseña en un panel debajo de la campana, además de sonar. Es la opción B de la maqueta [Toasts y avisos en vivo](https://claude.ai/artifact/XtTE8wWfAEYEE9nBuWFmZ2); los «guardado» y «falló» van aparte, abajo al centro (`docs/technical/common/ui.md`, `Common/Ui/Toasts`).
+
+- **Qué cuenta como llegada:** `ArrivalTracker` (`Components/Layout/ArrivalTracker.cs`) recibe cada lectura de la campana. De la primera solo entra lo que está sin leer y llegó hace menos de 2 minutos (`JustArrived`); lo demás ya estaba. Después, cada aviso que no conocía y está sin leer entra arriba, lo más nuevo primero. Así sale lo mismo venga del chat (`IChatBroadcaster`) o del refresco de 60 s, que ahora también suena cuando trae algo nuevo.
+- **Cuándo sale del panel:** al abrirlo con su botón, al cerrarlo con la ✕, al abrir la campana o con «Ver en la campana» (que cierra el panel y abre el menú con `openBell` de `alert-chime.js`). También sale si se lee desde otro sitio o si deja de estar entre los avisos que trae la campana. Nunca se va solo.
+- **El botón dice lo que hará:** «Revisar» para la sobreventa (en rojo y con `role="alert"`), «Ver pedido» para un servicio, «Responder» para un mensaje (en el color primario), «Abrir» para lo demás. Abre lo mismo que la fila de la campana y la deja leída.
+- **A la vista caben 3**; el resto se cuenta: «Y N más en la campana».
+- **Accesible:** la región existe siempre con `aria-live="polite"`, para que el lector de pantalla anuncie lo que entra. Sin `title` nativo.
+- **Posición:** `position: fixed` bajo la barra (4.75 rem), a la derecha, de 22.5 rem; en pantallas angostas ocupa el ancho con medio rem de margen. `z-index` 1040, por debajo de los modales. Estilos en `HeaderAlerts.razor.css`, con las variables del tema.
+- **La campana en el teléfono** (23 de diciembre de 2026): el tema (`styles.css`) oculta `.notifications-dropdown` por debajo de 576 px, y con ella se iban la campana y el panel; solo quedaba el sonido. `HeaderAlerts.razor.css` la vuelve a enseñar y ajusta el menú al ancho de la pantalla, porque sus 21 rem fijos se salían.
+- **Por qué la primera lectura mira la hora** (23 de diciembre de 2026): cada recarga o reconexión abre un circuito nuevo, con su propia primera lectura. Cuando esa lectura daba todo por visto, un aviso recién llegado subía el contador de la campana y el panel salía vacío. El precio es que un aviso cerrado con la ✕ vuelve a salir si se recarga la página antes de los 2 minutos y sigue sin leer. Por la primera lectura no suena.
+
+Pruebas en `tests/Notifications/ArrivalTrackerTests.cs`.
+
 #### `HeaderAlerts.IsService()`
 
 
@@ -428,6 +443,19 @@ Hereda de `ErrorBoundaryBase` y no de `ErrorBoundary`, para poner el aviso con e
 - **«Reintentar»** llama a `Recover()`. La página se vuelve a crear desde cero y su `OnInitializedAsync` corre otra vez.
 - **Solo con el entorno `Development`** (la máquina local) el aviso enseña el tipo y el mensaje de la excepción. En los servidores de dev, UAT y producción no se muestra, para no enseñar detalles internos: queda en el log.
 - **El portal del huésped** (`GuestLayout`) no lo usa todavía. Sus estilos son CSS acotado a `GuestPortal` y el aviso necesita un diseño propio para el huésped.
+
+### [`Components/Layout/RibbonMenu.razor`](../../../src/AuraStay.Web/Components/Layout/RibbonMenu.razor) y [`BottomMenu.razor`](../../../src/AuraStay.Web/Components/Layout/BottomMenu.razor)
+
+El menú de quien puede abrir hasta 20 pantallas; ver
+[`MenuPlan`](../common/modules.md#menú). `MainLayout` pone uno u otro: con la
+cinta no se monta `NavMenu`.
+
+- **Desde 992 px, la cinta;** por debajo, la barra inferior con «Más».
+- **Es una sola pieza** (`.ribbon__sheet`), con el ancho y el blanco del contenido, sobre el fondo `--menu-strip` que comparten la cabecera y la página. La pestaña activa se une a ella; sus dos curvas son el `::before` y el `::after` del botón. Los nombres no se parten: de 992 a 1439 px la cinta reduce letra y márgenes para que quepa «Disponibilidad».
+- **La clase es `menu-ribbon`** y no `ribbon`: el template ya usa `.ribbon` para sus lazos de tarjeta.
+- **Las pestañas viven en `MainHeader`** (`Plan`, `Tab`, `OnTab`). Al navegar se pasa a la pestaña de la pantalla abierta, salvo que ya esté en la que se ve.
+- **`page--ribbon`**, en `aurastay.css`, quita el hueco del menú lateral y sube los avisos y el botón «arriba» por encima de la barra.
+- **Contraer** se recuerda en el navegador (`aurastay-ribbon-folded`). Contraída usa el nombre corto (`ShortTitle`) y reparte las opciones en todo el ancho. De 992 a 1199 px, con más de 7 opciones, solo la activa lleva nombre; las demás lo enseñan al pasar el puntero.
 
 ### [`Components/Layout/NavMenu.razor`](../../../src/AuraStay.Web/Components/Layout/NavMenu.razor)
 

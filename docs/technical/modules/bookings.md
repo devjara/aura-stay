@@ -411,10 +411,6 @@ En `<div class="page-header-breadcrumb mb-3">`:
 
 Start::page-header
 
-En `@if (_banner is { } banner)`:
-
-End::page-header
-
 En `private bool WhatsAppEnabled { get; set; } = true;`:
 
 Era un `const true` a la espera del módulo CMS. Ya no espera a nada: la columna está en `core.Properties` desde la migración inicial y la pantalla de Propiedad la escribe.
@@ -452,7 +448,7 @@ En `private IReadOnlyList<BookingServiceCharge> _serviceCharges = [];`:
 El panel y el modal son excluyentes: dos overlays a la vez dejan dos
 backdrops apilados y recepción no sabe cuál está respondiendo.
 
-En `_banner = new Banner("Esa reserva ya no existe.", "warning");`:
+En `Toasts.Error("Esa reserva ya no existe.");`:
 
 Desapareció entre que se pintó la tabla y se pulsó el botón.
 
@@ -460,7 +456,7 @@ En `if (_selected?.Id == updated.Id)`:
 
 El panel abierto debe reflejar el nuevo estado, no el que tenía al abrirse.
 
-En `_banner = updated.Status == args.Target`:
+En `if (updated.Status == args.Target)`:
 
 El store devuelve la reserva SIN CAMBIOS cuando la máquina de estados
 no permite la transición, o cuando otra sesión se adelantó. Anunciar
@@ -468,7 +464,7 @@ el estado nuevo en ese caso sería mentir sobre lo que está guardado.
 
 En `private async Task<NewBookingModal.CreateOutcome> CreateBookingAsync(`:
 
-El modal se queda abierto a propósito, bien o mal: en recepción se dan de alta varias reservas seguidas, y si falla hay que corregir lo escrito, no volver a escribirlo. Por eso el mensaje se devuelve en vez de ponerse en la cinta de la página: la cinta queda detrás del backdrop y no la lee nadie.
+El modal se queda abierto a propósito, bien o mal: en recepción se dan de alta varias reservas seguidas, y si falla hay que corregir lo escrito, no volver a escribirlo. Por eso el mensaje se devuelve en vez de salir como aviso breve: se lee junto a lo que hay que corregir.
 
 En `return NewBookingModal.CreateOutcome.QuoteOutdated(ex);`:
 

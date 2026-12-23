@@ -84,3 +84,10 @@ export function chime() {
 
     return true;
 }
+
+// «Ver en la campana» del panel de llegadas: abre el menú de la campana.
+export function openBell() {
+    const toggle = document.getElementById('headerAlerts');
+    if (!toggle || !window.bootstrap) return;
+    window.bootstrap.Dropdown.getOrCreateInstance(toggle).show();
+}

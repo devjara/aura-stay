@@ -148,10 +148,6 @@ En `<div class="page-header-breadcrumb mb-3">`:
 
 Start::page-header
 
-En `@if (_banner is { } banner)`:
-
-End::page-header
-
 En `<div class="card custom-card">`:
 
 Identidad
@@ -228,7 +224,7 @@ No hay alta ni borrado a propósito. Crear una propiedad es montar un hotel ente
 #### `PropertyService.AccessAsync()`
 
 
-**Devuelve:** `CanEdit`: guardar ajustes (Inventario · editar). `CanEditDiscount`: además, el descuento por estancia larga (Tarifas · editar), que es precio.
+**Devuelve:** `CanEdit`: guardar ajustes (Propiedad · editar). `CanEditDiscount`: además, el descuento por estancia larga (Tarifas · editar), que es precio.
 
 #### `PropertyService.GetAsync()`
 

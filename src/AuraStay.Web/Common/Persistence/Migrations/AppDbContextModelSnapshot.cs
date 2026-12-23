@@ -2110,6 +2110,24 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                     b.ToTable("Notifications", "notify");
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.NotificationRead", b =>
+                {
+                    b.Property<Guid>("NotificationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ReadAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.HasKey("NotificationId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("NotificationReads", "notify");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.NotificationTemplate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5294,6 +5312,23 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.NotificationRead", b =>
+                {
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.Notification", "Notification")
+                        .WithMany("Reads")
+                        .HasForeignKey("NotificationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AuraStay.Web.Common.Persistence.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Notification");
+                });
+
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.NotificationTemplate", b =>
                 {
                     b.HasOne("AuraStay.Web.Common.Persistence.Entities.Property", null)
@@ -6112,6 +6147,11 @@ namespace AuraStay.Web.Common.Persistence.Migrations
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.LuggageTicket", b =>
                 {
                     b.Navigation("Pieces");
+                });
+
+            modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.Notification", b =>
+                {
+                    b.Navigation("Reads");
                 });
 
             modelBuilder.Entity("AuraStay.Web.Common.Persistence.Entities.PrivateEventInquiry", b =>

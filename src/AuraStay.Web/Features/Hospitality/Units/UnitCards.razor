@@ -1,6 +1,6 @@
 @if (Units.Count == 0)
 {
-    <div class="uc-empty"><span class="uc-empty-icon" aria-hidden="true"><i class="ti ti-bed-off"></i></span><h3>Sin unidades que mostrar</h3><p>Prueba con otro estado o categoría en el filtro, o crea una nueva.</p></div>
+    <div class="card custom-card">@Empty</div>
 }
 else
 {
@@ -52,7 +52,10 @@ else
                         </div>
                     </div>
                     <div class="uc-price"><strong>@unit.PriceLabel</strong><span>tarifa base / noche</span></div>
-                    <div class="uc-actions"><button type="button" class="btn btn-primary-light" @onclick="() => OnEdit.InvokeAsync(unit)"><i class="ti ti-pencil me-1" aria-hidden="true"></i>Editar</button><button type="button" class="btn btn-light" @onclick="() => OnGallery.InvokeAsync(unit)"><i class="ti ti-photo me-1" aria-hidden="true"></i>Galería</button></div>
+                    <div class="uc-actions"><RowActions MenuLabel="@($"Acciones de {unit.Name}")" Actions="@([
+                        new("Editar", "ti ti-pencil", ActionTone.View, () => OnEdit.InvokeAsync(unit), AriaLabel: $"Editar {unit.Name}"),
+                        new("Galería", "ti ti-photo", ActionTone.Utility, () => OnGallery.InvokeAsync(unit), AriaLabel: $"Galería de {unit.Name}"),
+                    ])" /></div>
                 </div>
             </article>
         }
@@ -60,6 +63,9 @@ else
 }
 
 @code {
+    /// <summary>Lo que se pinta cuando no hay filas. Lo decide la pantalla, que sabe por qué.</summary>
+    [Parameter] public RenderFragment? Empty { get; set; }
+
     [Parameter, EditorRequired]
     public IReadOnlyList<StayUnit> Units { get; set; } = [];
 

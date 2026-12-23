@@ -39,7 +39,7 @@ public sealed record RoleProfileCard
     public bool Protected { get; init; }
     public List<ModuleGrantRow> Permissions { get; set; } = [];
     public RoleProfileCard Copy() => this with { Permissions = Permissions.Select(x => x with { }).ToList() };
-    public IReadOnlyList<string> VisibleModules => Permissions.Where(x => x.View).Select(x => AccessCatalog.Modules.First(m => m.Key == x.Module).ShortName).ToArray();
+    public IReadOnlyList<string> VisibleModules => Permissions.Where(x => x.View).Select(x => AccessCatalog.Modules.FirstOrDefault(m => m.Key == x.Module)?.ShortName).OfType<string>().ToArray();
 }
 
 public sealed record ModuleGrantRow(string Module)
@@ -85,17 +85,21 @@ public static class AccessCatalog
     public static readonly AccessModule[] Modules = [
         new("bookings", "Hospitality", "Reservas y disponibilidad", "Reservas"),
         new("pricing", "Hospitality", "Reglas de tarifa y cupones", "Tarifas"),
-        new("units", "Hospitality", "Unidades e inventario", "Unidades"),
+        new("properties", "Hospitality", "Datos y horarios de la propiedad", "Propiedad"),
+        new("units", "Hospitality", "Unidades", "Unidades"),
+        new("supplies", "Hospitality", "Insumos y almacén", "Insumos"),
         new("payments", "Operación", "Pagos y reembolsos", "Pagos"),
         new("ical", "Operación", "Sincronización iCal", "iCal"),
         new("reports", "Operación", "Reportes y cortes", "Reportes"),
         new("cms", "Módulos", "CMS web", "CMS web"),
         new("events", "Módulos", "Eventos y bodas", "Eventos"),
         new("restaurant", "Módulos", "Restaurante y mesas", "Restaurante"),
-        new("luggage", "Módulos", "Equipaje NFC/QR y objetos perdidos", "Equipaje"),
+        new("luggage", "Módulos", "Guardaequipaje NFC/QR", "Equipaje"),
+        new("lost-property", "Módulos", "Objetos perdidos", "Objetos perdidos"),
         new("notifications", "Configuración", "Notificaciones y webhooks", "Notificaciones"),
         new("devices", "Configuración", "Dispositivos IoT", "Dispositivos"),
-        new("users", "Configuración", "Usuarios y roles", "Usuarios")
+        new("users", "Configuración", "Usuarios y roles", "Usuarios"),
+        new("appearance", "Configuración", "Apariencia y marca", "Apariencia")
     ];
     public static string Initials(string name) => string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => x[0])).ToUpperInvariant();
     public static string LastAccess(DateTime? timestamp)

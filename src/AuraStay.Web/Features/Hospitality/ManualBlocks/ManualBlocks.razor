@@ -1,5 +1,6 @@
 @page "/hospitality/manual-blocks"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewBookings)]
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
 @inject ManualBlockService Store
 
 <PageTitle>Bloqueos manuales · AuraStay</PageTitle>
@@ -28,16 +29,7 @@
     </div>
 </div>
 
-@if (_banner is { } banner)
-{
-    <div class="alert alert-@banner.Kind alert-dismissible fade show" role="alert">
-        <i class="@banner.Icon me-2"></i>@banner.Message
-        <button type="button" class="btn-close" aria-label="Cerrar"
-                @onclick="() => _banner = null"></button>
-    </div>
-}
-
-<ManualBlockKpiRow Kpis="_kpis" MonthLabel="@Store.MonthLabel" />
+<ManualBlockKpiRow Kpis="_kpis" MonthLabel="@Store.MonthLabel" Loading="_loading" />
 
 <ManualBlockFilterBar Filter="_filter"
                       FilterChanged="OnFilterChangedAsync"
@@ -45,17 +37,11 @@
 
 @if (_loading)
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando bloqueos…</span>
-            </div>
-        </div>
-    </div>
+    <Skeleton Shape="SkeletonShape.Table" Label="Cargando bloqueos…" Title="Bloqueos" Columns="@(["Unidad", "Motivo", "Periodo", "Notas", "OTAs", "Creado por", "Acciones"])" />
 }
 else
 {
-    <ManualBlockTable Blocks="_blocks"
+    <ManualBlockTable Empty="EmptyView" Blocks="_blocks"
                       Units="Store.Units"
                       Today="Store.Today"
                       OnEdit="OpenEdit"
@@ -71,12 +57,29 @@ else
                  OnSubmit="SubmitBlockAsync" />
 
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (_filter.HasAnyFilter && _hasAny)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún bloqueo coincide" Text="Prueba con otro estado, tipo o unidad." OnAction="() => OnFilterChangedAsync(new ManualBlockFilter())" />
+        }
+        else if (_canEdit)
+        {
+            <EmptyState Art="EmptyArt.Units" Kind="EmptyKind.AllDone" Icon="ti ti-lock-open" Title="Todo está a la venta" Text="No hay bloqueos en curso ni programados." Action="Nuevo bloqueo" ActionIcon="ti ti-plus" OnAction="OpenNewBlock" />
+        }
+        else
+        {
+            <EmptyState Art="EmptyArt.Units" Kind="EmptyKind.AllDone" Icon="ti ti-lock-open" Title="Todo está a la venta" Text="No hay bloqueos en curso ni programados." />
+        }
+    </text>;
+
     /// <summary>Se ignora: el servidor firma con el usuario de la sesión.</summary>
     private const string CurrentStaff = "";
 
     private bool _canEdit;
 
     private ManualBlockFilter _filter = new();
+    private bool _hasAny;
     private IReadOnlyList<ManualBlock> _blocks = [];
     private ManualBlockKpis _kpis = ManualBlockKpis.Empty;
     private bool _loading = true;
@@ -85,9 +88,6 @@ else
     private bool _showModal;
     private ManualBlock? _editing;
 
-    private Banner? _banner;
-
-    private sealed record Banner(string Message, string Kind, string Icon);
 
     protected override async Task OnInitializedAsync()
     {
@@ -98,7 +98,7 @@ else
         }
         catch (InvalidOperationException ex)
         {
-            _banner = new Banner(ex.Message, "danger", "ti ti-alert-triangle");
+            Toasts.Error(ex.Message);
             _loading = false;
             return;
         }
@@ -114,13 +114,20 @@ else
         _loading = true;
         var filter = _filter;
 
-        await _load.RunAsync(() => Store.QueryAsync(filter), blocks =>
+        await _load.RunAsync(() => LoadAsync(filter), loaded =>
         {
-            _blocks = blocks;
+            (_blocks, _hasAny) = loaded;
             _kpis = Store.CalculateKpis();
             _countCaption = BuildCaption();
             _loading = false;
         });
+    }
+
+    /// <summary>Los bloqueos del filtro y si existe alguno fuera de él.</summary>
+    private async Task<(IReadOnlyList<ManualBlock> Blocks, bool HasAny)> LoadAsync(ManualBlockFilter filter)
+    {
+        var blocks = await Store.QueryAsync(filter);
+        return (blocks, blocks.Count > 0 || (await Store.QueryAsync(new ManualBlockFilter { Scope = BlockListScope.All })).Count > 0);
     }
 
     private string BuildCaption()
@@ -161,7 +168,7 @@ else
     {
         if (Unmanageable(block) is { } reason)
         {
-            _banner = new Banner(reason, "warning", "ti ti-lock");
+            Toasts.Error(reason);
             return;
         }
 
@@ -203,15 +210,14 @@ else
         var period = $"{first.From.ToString("dd MMM", Money.Culture)} – "
                    + $"{first.To.ToString("dd MMM", Money.Culture)}";
 
-        _banner = wasEditing
-            ? new Banner(
-                $"Bloqueo de {first.UnitName} actualizado · {period} · {first.Kind.Label()}.",
-                "success", "ti ti-circle-check")
-            : new Banner(
+        if (wasEditing)
+            Toasts.Success(
+                $"Bloqueo de {first.UnitName} actualizado · {period} · {first.Kind.Label()}.");
+        else
+            Toasts.Success(
                 result.Created.Count == 1
                     ? $"{first.UnitName} bloqueada · {period} · {first.Kind.Label()}."
-                    : $"{result.Created.Count} unidades bloqueadas · {period} · {first.Kind.Label()}.",
-                "success", "ti ti-circle-check");
+                    : $"{result.Created.Count} unidades bloqueadas · {period} · {first.Kind.Label()}.");
 
         await ReloadAsync();
         StateHasChanged();
@@ -230,30 +236,28 @@ else
 
         if (Unmanageable(block) is { } reason)
         {
-            _banner = new Banner(reason, "warning", "ti ti-lock");
+            Toasts.Error(reason);
             return;
         }
 
         if (!await Store.ReleaseAsync(block.Id))
         {
-            _banner = new Banner("No se pudo liberar el bloqueo. Recarga la lista.", "warning", "ti ti-alert-triangle");
+            Toasts.Error("No se pudo liberar el bloqueo. Recarga la lista.");
             await ReloadAsync();
             return;
         }
 
-        _banner = shortened
-            ? new Banner(
+        if (shortened)
+            Toasts.Success(
                 $"{block.UnitName} vuelve a la venta desde hoy. "
                 + $"Las {block.NightsWithin(block.From, Store.Today)} noches ya transcurridas "
-                + "siguen contando como inventario perdido.",
-                "success", "ti ti-lock-open")
-            : phase is BlockPhase.Finished
-                ? new Banner($"Bloqueo de {block.UnitName} quitado del historial.",
-                    "success", "ti ti-trash")
-                : new Banner(
+                + "siguen contando como inventario perdido.");
+        else if (phase is BlockPhase.Finished)
+            Toasts.Success($"Bloqueo de {block.UnitName} quitado del historial.");
+        else
+            Toasts.Success(
                     $"{block.UnitName} vuelve a estar disponible desde el "
-                    + $"{block.From.ToString("dd MMM", Money.Culture)}.",
-                    "success", "ti ti-lock-open");
+                    + $"{block.From.ToString("dd MMM", Money.Culture)}.");
 
         await ReloadAsync();
     }

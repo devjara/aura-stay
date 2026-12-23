@@ -135,6 +135,17 @@ public sealed class DashboardServiceSqlTests(SqlTestDatabase database) : IAsyncL
         Assert.Null(snapshot.Luggage);
     }
 
+    /// <summary>Objetos perdidos tiene su permiso: con él sale su bloque, y el de equipaje no.</summary>
+    [Fact]
+    public async Task Lost_property_does_not_need_the_luggage_permission()
+    {
+        var snapshot = await Service(ModuleAccess.ViewLostProperty).GetAsync(Day);
+
+        Assert.NotNull(snapshot.LostProperty);
+        Assert.Null(snapshot.Luggage);
+        Assert.False(snapshot.IsEmpty);
+    }
+
     /// <summary>Con permiso de Reportes, el mes en curso sale de los mismos números que Reportes.</summary>
     [Fact]
     public async Task Revenue_comes_from_the_reporting_service()

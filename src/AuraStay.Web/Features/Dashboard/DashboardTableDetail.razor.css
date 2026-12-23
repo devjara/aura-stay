@@ -67,15 +67,7 @@
 .table-diet-content p { margin: .25rem 0 0; color: var(--text-muted); font-size: .8125rem; }
 .table-diet-reminder { display: flex; align-items: baseline; gap: .5rem; margin: .75rem .5rem 0; color: var(--text-muted); font-size: .8125rem; line-height: 1.6; }
 .table-diet-reminder > .ti { color: color-mix(in srgb, #ac6415 35%, var(--default-text-color)); font-size: 1rem; }
-.table-order-empty { padding: 1.25rem 1.75rem; margin-top: 1.25rem; border: 1px solid color-mix(in srgb, var(--primary-color) 25%, var(--default-border)); border-radius: .875rem; background: color-mix(in srgb, var(--primary-color) 7%, var(--custom-white)); }
-.table-order-empty { mask: radial-gradient(circle 4px at 0 7px, transparent 98%, #000) left / 51% 14px repeat-y, radial-gradient(circle 4px at 100% 7px, transparent 98%, #000) right / 51% 14px repeat-y; }
-.table-ticket-heading { padding-bottom: 1rem; border-bottom: 1px dashed color-mix(in srgb, var(--primary-color) 55%, var(--default-border)); color: var(--table-accent); font-size: .75rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
-.table-ticket-body { display: flex; align-items: center; gap: 1.25rem; padding: 1.5rem 0 .5rem; }
-.table-empty-mark { display: grid; place-items: center; flex: 0 0 3.5rem; color: var(--table-accent); font-size: 3.5rem; }
-.table-ticket-body > div { min-width: 0; padding-left: 1.25rem; border-left: 1px solid color-mix(in srgb, var(--primary-color) 25%, var(--default-border)); }
-.table-order-empty strong { display: block; font-size: 1.0625rem; font-weight: 700; }
-.table-order-empty p { margin: .4rem 0 0; color: var(--text-muted); font-size: .8125rem; line-height: 1.6; }
-.table-ticket-note { margin: .875rem 0 0; text-align: center; color: var(--text-muted); font-size: .75rem; line-height: 1.6; }
+.table-order-empty { margin-top: 1.25rem; }
 .table-order-warning { display: flex; align-items: baseline; gap: .5rem; padding: .875rem; margin: 1rem 0; background: color-mix(in srgb, #e5b564 15%, var(--custom-white)); border-radius: .75rem; color: var(--default-text-color); font-size: .8125rem; line-height: 1.6; }
 .table-order-seats { margin-top: 1rem; max-height: 25rem; overflow-y: auto; }
 .table-order-seats h3 { margin: 0; font-size: .875rem; font-weight: 700; }
@@ -132,8 +124,5 @@
     .table-diet-content { padding: .875rem; gap: .625rem; }
     .table-diet-content > .ti { display: none; }
     .table-diet-content > div { padding-left: 0; border-left: 0; }
-    .table-order-empty { padding: 1rem; }
-    .table-ticket-body { flex-direction: column; text-align: center; gap: .875rem; padding-top: 1.25rem; }
-    .table-ticket-body > div { padding-left: 0; border-left: 0; }
     .table-booking-link .btn { width: 100%; white-space: normal; }
 }

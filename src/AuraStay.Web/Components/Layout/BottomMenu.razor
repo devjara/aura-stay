@@ -1,0 +1,66 @@
+@using AuraStay.Web.Common.Modules
+
+@if (_open)
+{
+    <div class="bottom-menu__backdrop" @onclick="Close"></div>
+    <div id="bottom-menu-more" class="bottom-menu__sheet" role="dialog" aria-label="Todas las pantallas" @onkeydown="OnKey">
+        @foreach (var group in Plan.Groups)
+        {
+            <section>
+                <h2 class="bottom-menu__group">@group.Name</h2>
+                <div class="bottom-menu__grid">
+                    @foreach (var screen in group.Screens)
+                    {
+                        <a class="bottom-menu__tile menu-tone" href="@screen.Path" data-tone="@screen.Tone" aria-current="@(screen == Current ? "page" : null)" @onclick="Close">
+                            <span class="bottom-menu__icon"><i class="@screen.Icon" aria-hidden="true"></i></span>
+                            <span>@screen.Title</span>
+                        </a>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+}
+
+<nav class="bottom-menu" aria-label="Menú principal" style="--slots:@(_bar.Count + (_hasMore ? 1 : 0))" @onkeydown="OnKey">
+    @foreach (var screen in _bar)
+    {
+        <a class="bottom-menu__item" href="@screen.Path" aria-current="@(screen == Current ? "page" : null)" @onclick="Close">
+            <i class="@screen.Icon" aria-hidden="true"></i>
+            <span>@screen.ShortTitle</span>
+        </a>
+    }
+    @if (_hasMore)
+    {
+        <button type="button" class="bottom-menu__item @(_open || Current is not null && !_bar.Contains(Current) ? "is-active" : "")" aria-expanded="@(_open ? "true" : "false")" aria-controls="bottom-menu-more" @onclick="() => _open = !_open">
+            <i class="@(_open ? "ti ti-x" : "ti ti-layout-grid")" aria-hidden="true"></i>
+            <span>@(_open ? "Cerrar" : "Más")</span>
+        </button>
+    }
+</nav>
+
+@code {
+    private IReadOnlyList<MenuScreen> _bar = [];
+    private bool _hasMore;
+    private bool _open;
+
+    /// <summary>El menú ya recortado a lo que la persona puede abrir.</summary>
+    [Parameter, EditorRequired] public MenuPlan Plan { get; set; } = default!;
+
+    /// <summary>La pantalla abierta, si está en el menú.</summary>
+    [Parameter] public MenuScreen? Current { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _bar = Plan.BarScreens();
+        _hasMore = _bar.Count < Plan.Screens.Count;
+    }
+
+    private void Close() => _open = false;
+
+    private void OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+            Close();
+    }
+}

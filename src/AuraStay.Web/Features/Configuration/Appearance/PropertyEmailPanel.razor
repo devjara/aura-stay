@@ -11,7 +11,7 @@
         {
             <PropertyEmailEditor View="view" CanEdit="CanEdit" Busy="_busy" OnSaveSender="SaveSenderAsync" OnConnect="ConnectAsync" OnCheck="CheckAsync" OnRemove="RemoveAsync" />
         }
-        else if (_error is null) { <p role="status">Consultando el correo del alojamiento…</p> }
+        else if (_error is null) { <Skeleton Shape="SkeletonShape.Form" Label="Consultando el correo del alojamiento…" Rows="4" Framed="false" /> }
     </div>
 </section>
 @code {

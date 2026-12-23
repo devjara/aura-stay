@@ -32,7 +32,7 @@ public sealed class ServiceTableDirectoryTests
             harness.FilterBy("arriving");
             Assert.Contains("1–8 de 18 mesas", html());
             harness.SearchFor("LOPEZ");
-            Assert.Contains("No encontramos una mesa", html());
+            Assert.Contains("Ninguna mesa coincide", html());
             harness.ClearFilters();
             Assert.Contains("1–8 de 19 mesas", html());
             harness.SearchFor("LOPEZ");

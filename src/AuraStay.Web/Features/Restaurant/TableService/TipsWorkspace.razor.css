@@ -1,11 +1,6 @@
 .tips-workspace { --tips-ink: color-mix(in srgb, var(--primary-color) 45%, var(--default-text-color)); container: tips / inline-size; display: flex; flex-direction: column; gap: 1rem; padding-bottom: 1.5rem; color: var(--default-text-color); }
 .tips-workspace ::deep .kpi-grid { margin-bottom: .5rem; }
 .tips-workspace h2 { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.4; }
-.tips-day-empty { display: flex; flex-direction: column; align-items: center; gap: .625rem; padding: 3.5rem 1.5rem; text-align: center; border: 1px solid var(--default-border); border-radius: .75rem; background: var(--custom-white); }
-.tips-day-empty-icon { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: .875rem; background: rgba(var(--primary-rgb), .12); color: var(--tips-ink); font-size: 1.6rem; }
-.tips-workspace .tips-day-empty h2 { font-size: 1.0625rem; }
-.tips-day-empty p { max-width: 28rem; margin: 0; color: var(--text-muted); font-size: .875rem; line-height: 1.5; }
-.tips-day-empty .btn { margin-top: .375rem; }
 .tips-main { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem; }
 .tips-team { flex: 999 1 35rem; min-width: 0; border: 1px solid var(--default-border); border-radius: .75rem; background: var(--custom-white); overflow: hidden; }
 .tips-team-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--default-border); }
@@ -20,7 +15,7 @@
 .tips-note strong { font-size: .875rem; }
 .tips-note p { margin: .125rem 0 0; color: var(--text-muted); font-size: .8125rem; line-height: 1.5; }
 .tips-note[data-tone="done"] { border-style: solid; border-color: color-mix(in srgb, var(--primary-color) 30%, var(--default-border)); background: rgba(var(--primary-rgb), .06); }
-.tips-no-staff { margin: 0; padding: 1.25rem; color: var(--text-muted); font-size: .8125rem; }
+.tips-no-staff { padding: 1.25rem; }
 .tips-staff { list-style: none; margin: 0; padding: .25rem 1.25rem; max-height: 26rem; overflow-y: auto; }
 .tips-staff > li { display: grid; grid-template-columns: 1.25rem 2.5rem minmax(0, 1fr) minmax(0, 10rem) 7rem; align-items: center; gap: .75rem; padding: .75rem 0; border-bottom: 1px solid var(--default-border); }
 .tips-staff > li:last-child { border-bottom: 0; }
@@ -55,7 +50,6 @@
 .tips-confirm-actions .btn { min-height: 2.75rem; }
 .tips-cash-note { display: flex; align-items: baseline; gap: .5rem; margin: 0; padding: .75rem 1.25rem 1rem; color: var(--text-muted); font-size: .75rem; line-height: 1.5; }
 .tips-history { flex: 1 1 18rem; min-width: 0; display: flex; flex-direction: column; gap: .75rem; padding: 1rem 1.25rem; border: 1px solid var(--default-border); border-radius: .75rem; background: var(--custom-white); }
-.tips-hint { margin: 0; padding: .75rem; border: 1px dashed var(--default-border); border-radius: .625rem; color: var(--text-muted); font-size: .8125rem; line-height: 1.5; }
 .tips-history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .75rem; max-height: 28rem; overflow-y: auto; }
 .tips-history-list > li { display: flex; flex-direction: column; gap: .5rem; padding: .75rem; border: 1px solid var(--default-border); border-radius: .625rem; }
 .tips-history-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
@@ -71,7 +65,7 @@
 .tips-ledger > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; padding: 1rem 1.25rem; }
 .tips-ledger > header p { margin: .125rem 0 0; color: var(--text-muted); font-size: .75rem; }
 .tips-ledger > header > span { color: var(--text-muted); font-size: .75rem; }
-.tips-ledger > .tips-hint { margin: 0 1.25rem 1.25rem; }
+.tips-ledger-empty { margin: 0 1.25rem 1.25rem; }
 .tips-table-wrap { max-height: 28rem; overflow: auto; }
 .tips-table { margin: 0; font-size: .8125rem; }
 .tips-table th, .tips-table td { padding: .625rem 1.25rem; border-color: var(--default-border); vertical-align: middle; overflow-wrap: anywhere; }

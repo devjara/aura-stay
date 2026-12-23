@@ -1,7 +1,7 @@
 <div class="card-body pb-0" style="height: 10.5rem; overflow-y: auto;">
     @if (Items.Count == 0)
     {
-        <p class="text-muted fs-12 mb-0">@Empty</p>
+        <EmptyState Kind="EmptyKind.NoneInPeriod" Title="@Empty" Size="EmptySize.Line" />
     }
     else
     {

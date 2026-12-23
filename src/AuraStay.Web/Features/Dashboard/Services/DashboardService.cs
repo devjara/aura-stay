@@ -77,13 +77,14 @@ public sealed class DashboardService(
             await CanAsync(ModuleAccess.ViewNotifications) ? await SafeAsync("avisos", () => AlertsAsync(ct)) : null,
             bookings ? await GuestCareAsync(db, propertyId, ct) : null,
             await CanAsync(ModuleAccess.ViewLuggage) ? await SafeAsync("equipaje", () => LuggageAsync(db, propertyId, ct)) : null,
-            await CanAsync(ModuleAccess.ViewUnits) ? await SafeAsync("insumos", () => SuppliesAsync(db, propertyId, ct)) : null,
+            await CanAsync(ModuleAccess.ViewSupplies) ? await SafeAsync("insumos", () => SuppliesAsync(db, propertyId, ct)) : null,
             await CanAsync(ModuleAccess.ViewPayments) ? await SafeAsync("caja", () => CashAsync(ct)) : null,
             await CanAsync(ModuleAccess.ViewPayments) ? await SafeAsync("cobros", () => CollectionsAsync(db, propertyId, date, ct)) : null,
             bookings ? await SafeAsync("ventas", () => SalesAsync(db, propertyId, date, ct)) : null,
             await CanAsync(ModuleAccess.ViewRestaurant) ? await SafeAsync("restaurante", () => RestaurantAsync(db, propertyId, date, ct)) : null,
             await CanAsync(ModuleAccess.ViewEvents) ? await SafeAsync("eventos", () => EventsAsync(db, propertyId, date, ct)) : null,
-            await CanAsync(ModuleAccess.ViewReports) ? await SafeAsync("metas", () => TeamAsync(date, ct)) : null);
+            await CanAsync(ModuleAccess.ViewReports) ? await SafeAsync("metas", () => TeamAsync(date, ct)) : null,
+            await CanAsync(ModuleAccess.ViewLostProperty) ? await SafeAsync("objetos perdidos", () => LostPropertyAsync(db, propertyId, ct)) : null);
     }
 
     /// <summary>Las vistas del panel que el usuario de la sesión puede abrir, en orden.</summary>
@@ -264,9 +265,6 @@ public sealed class DashboardService(
     {
         var kpis = await services.GetRequiredService<LuggageService>().KpisAsync(ct);
 
-        var lostOpen = await db.LostItems.AsNoTracking().Where(i => i.PropertyId == propertyId)
-            .CountAsync(i => i.ClaimedAtUtc == null && i.DisposedAtUtc == null, ct);
-
         var now = clock.GetUtcNow().UtcDateTime;
         var overdueSince = now.AddHours(-24);
         var tickets = await (
@@ -278,6 +276,16 @@ public sealed class DashboardService(
             .Take(AreaDetails)
             .ToListAsync(ct);
 
+        return new DashboardLuggage(kpis.ActiveTickets, kpis.PiecesInStorage, kpis.OverdueTickets,
+            [.. tickets.Select(t => new DashboardLuggageTicket(t.Id, t.Code, t.GuestName, t.Rack, t.Pieces,
+                new DateTimeOffset(DateTime.SpecifyKind(t.ReceivedAtUtc, DateTimeKind.Utc)), now - t.ReceivedAtUtc > TimeSpan.FromHours(24)))]);
+    }
+
+    private static async Task<DashboardLostProperty> LostPropertyAsync(AppDbContext db, Guid propertyId, CancellationToken ct)
+    {
+        var open = await db.LostItems.AsNoTracking().Where(i => i.PropertyId == propertyId)
+            .CountAsync(i => i.ClaimedAtUtc == null && i.DisposedAtUtc == null, ct);
+
         var lost = await db.LostItems.AsNoTracking().Where(i => i.PropertyId == propertyId)
             .Where(i => i.ClaimedAtUtc == null && i.DisposedAtUtc == null)
             .OrderByDescending(i => i.IsHighValue)
@@ -286,9 +294,7 @@ public sealed class DashboardService(
             .Select(i => new { i.Id, i.Code, i.Description, i.Area, i.FoundBy, i.FoundAtUtc, i.IsHighValue })
             .ToListAsync(ct);
 
-        return new DashboardLuggage(kpis.ActiveTickets, kpis.PiecesInStorage, kpis.OverdueTickets, lostOpen,
-            [.. tickets.Select(t => new DashboardLuggageTicket(t.Id, t.Code, t.GuestName, t.Rack, t.Pieces,
-                new DateTimeOffset(DateTime.SpecifyKind(t.ReceivedAtUtc, DateTimeKind.Utc)), now - t.ReceivedAtUtc > TimeSpan.FromHours(24)))],
+        return new DashboardLostProperty(open,
             [.. lost.Select(i => new DashboardLostItem(i.Id, i.Code, i.Description, i.Area, i.FoundBy,
                 new DateTimeOffset(DateTime.SpecifyKind(i.FoundAtUtc, DateTimeKind.Utc)), i.IsHighValue))]);
     }

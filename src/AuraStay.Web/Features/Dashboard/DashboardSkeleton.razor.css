@@ -1,0 +1,18 @@
+.dash-skeleton { display: flex; flex-direction: column; gap: 1.25rem; cursor: progress; }
+.dash-skeleton .dash-card.dash-skeleton-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr); gap: 1.75rem; padding: 1.5rem; }
+.dash-skeleton-block { padding: 1.5rem; }
+.dash-skeleton-stack { display: flex; flex-direction: column; gap: .875rem; min-width: 0; }
+.dash-skeleton-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.dash-skeleton-tile { padding: 1rem; border: 1px solid var(--default-border); border-radius: .75rem; }
+.dash-skeleton-main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1.25rem; }
+.dash-skeleton-chart { display: flex; align-items: flex-end; gap: .625rem; height: 14rem; }
+.dash-skeleton-chart-short { height: 5rem; }
+.dash-skeleton-chart ::deep .skeleton-bar { flex: 1 1 0; }
+
+@media (max-width: 991.98px) {
+    .dash-skeleton .dash-card.dash-skeleton-hero, .dash-skeleton-main { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 575.98px) {
+    .dash-skeleton-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

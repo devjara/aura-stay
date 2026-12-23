@@ -18,17 +18,7 @@
     <div class="card-body p-0">
         @if (Tickets.Count == 0)
         {
-            <div class="text-center py-5">
-                <i class="ti ti-luggage fs-1 text-muted d-block mb-2" aria-hidden="true"></i>
-                <h6 class="fw-semibold mb-1">
-                    @(IsFiltered ? "Ningún folio encaja con los filtros" : "No hay nada en resguardo")
-                </h6>
-                <p class="fs-12 text-muted mb-0">
-                    @(IsFiltered
-                        ? "Prueba a quitar algún filtro o a buscar por el código del tag."
-                        : "Cuando un huésped deje equipaje, su folio aparecerá aquí.")
-                </p>
-            </div>
+            @Empty
         }
         else
         {
@@ -152,6 +142,9 @@
 </div>
 
 @code {
+    /// <summary>Lo que se pinta cuando no hay filas. Lo decide la pantalla, que sabe por qué.</summary>
+    [Parameter] public RenderFragment? Empty { get; set; }
+
     /// <summary>Cuántos chips de tag caben antes de resumir en «+4».</summary>
     private const int ChipLimit = 4;
 

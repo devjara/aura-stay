@@ -27,7 +27,7 @@ public class StaffCardRulesTests
     {
         var modules = StaffCardRules.Modules(Reception(), [], Now);
 
-        Assert.Equal(13, modules.Count);
+        Assert.Equal(ModuleAccess.Keys.Count, modules.Count);
         Assert.Equal("Ver y editar", modules.Single(m => m.Key == ModuleAccess.Payments).ProfileLevel);
         Assert.Equal("Sin acceso", modules.Single(m => m.Key == ModuleAccess.Restaurant).EffectiveLevel);
         Assert.DoesNotContain(modules, m => m.FromException);

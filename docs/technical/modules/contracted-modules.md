@@ -12,7 +12,7 @@ con sesión; SuperAdmin la cumple siempre.
 
 El interruptor se deshabilita mientras guarda y la lista se relee al terminar,
 haya ido bien o mal, para no dejar el switch en un estado que no es el guardado.
-Los avisos usan `TimedNotice`.
+Los avisos de resultado van por `ToastService` (`Common/Ui/Toasts`), abajo al centro.
 
 ### [`Features/Admin/Modules/Services/ContractedModuleService.cs`](../../../src/AuraStay.Web/Features/Admin/Modules/Services/ContractedModuleService.cs)
 

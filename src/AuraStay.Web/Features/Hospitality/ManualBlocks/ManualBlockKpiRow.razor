@@ -1,6 +1,6 @@
 @using AuraStay.Web.Common.Ui.Kpis
 
-<KpiGrid Label="Resumen de bloqueos manuales">
+<KpiGrid Label="Resumen de bloqueos manuales" Loading="Loading">
     <KpiCard Label="Unidades bloqueadas" Icon="ti ti-bed-off"
              Tone="@(Kpis.BlockedUnitsToday == 0 ? KpiTone.Neutral : KpiTone.Warning)"
              Value="@Kpis.BlockedUnitsToday.ToString("N0")" Period="Hoy"
@@ -23,6 +23,9 @@
 </KpiGrid>
 
 @code {
+    /// <summary>Mientras llega la primera carga, las cifras se dibujan en gris.</summary>
+    [Parameter] public bool Loading { get; set; }
+
     [Parameter, EditorRequired]
     public ManualBlockKpis Kpis { get; set; } = ManualBlockKpis.Empty;
 

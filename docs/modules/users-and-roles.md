@@ -18,6 +18,22 @@ auth.Users, auth.AccessRoles, auth.AccessRoleGrants y auth.AuditEntries.
 
 No hay envío de invitación por correo. El PIN de personal no se devuelve en texto. La caché de permisos tiene vigencia de 30 segundos; el sello de seguridad se revisa periódicamente.
 
+## Perfiles de partida
+
+| Perfil | Edita | Solo ve |
+|---|---|---|
+| Administrador | Todo, protegido | — |
+| Gerencia | Todo, con acciones críticas salvo en CMS, Dispositivos, iCal, Notificaciones y Usuarios | — |
+| Recepción | Reservas, Propiedad, Unidades, Insumos, Pagos, Equipaje, Objetos perdidos, Notificaciones, Apariencia | Tarifas, Reportes |
+| Housekeeping | Insumos, Objetos perdidos | Unidades |
+| Bell Desk / Equipaje | Reservas, Equipaje, Objetos perdidos | Dispositivos |
+| Hostess / Restaurante | Reservas, Restaurante | — |
+| Meseros | Restaurante | Reservas |
+| Cocina | Restaurante | — |
+| Coordinador de Eventos | Reservas, Eventos, Restaurante | Reportes |
+
+**Qué hace cumplir el servidor.** **Ver** y **editar**, en todos los módulos: quien solo ve recibe un aviso y no se guarda nada. **Críticas**, en Usuarios y roles, Pagos y Restaurante. Registrar un pago desde una reserva pide editar Reservas, no Pagos.
+
 ## Casos de uso
 
 Los siguientes casos describen el comportamiento y sirven como lista de aceptación en ambos ambientes; no afirman que cada recorrido se haya ejecutado en esta sesión.

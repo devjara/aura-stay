@@ -46,7 +46,7 @@
                                 <div class="border-top pt-2"><span>Inventario disponible</span><strong>@Data.Kpis.NightsAvailable.ToString("N0", Money.Culture)</strong></div>
                             </div>
                         }
-                        else { <div class="property-chart-empty"><i aria-hidden="true" class="ri-hotel-bed-line"></i><strong>Sin inventario disponible</strong><span>No hay noches disponibles para calcular la ocupación en este alcance.</span></div> }
+                        else { <EmptyState Art="EmptyArt.Units" Kind="EmptyKind.NoneInPeriod" Title="Sin inventario disponible" Text="No hay noches disponibles para calcular la ocupación en este alcance." Icon="ti ti-bed" /> }
                     </div>
                     <PropertyMetricSummary Items="OccupancyMetrics" />
                     @if (Data.Units.Count > 0)
@@ -71,7 +71,7 @@
                     <div class="property-chart-visual">
                         @if (Data.Kpis.HasNights)
                         { <PropertyComparisonChart Title="Tarifa media e ingreso por noche disponible" FirstLabel="Tarifa de una noche vendida · ADR" FirstValue="Data.Kpis.Adr" SecondLabel="Ingreso por noche disponible · RevPAR" SecondValue="Data.Kpis.RevPar" Horizontal="true" /> }
-                        else { <div class="property-chart-empty"><i aria-hidden="true" class="ri-price-tag-3-line"></i><strong>Sin noches vendidas</strong><span>La tarifa promedio aparecerá cuando haya noches vendidas en el periodo.</span></div> }
+                        else { <EmptyState Art="EmptyArt.Bookings" Kind="EmptyKind.NoneInPeriod" Title="Sin noches vendidas" Text="La tarifa promedio aparecerá cuando haya noches vendidas en el periodo." Icon="ti ti-tag" /> }
                     </div>
                     <PropertyMetricSummary Items="RateMetrics" />
                     @if (Categories.Count > 0)
@@ -98,7 +98,7 @@
                         {
                             <PropertyApexChart Points="ChannelPoints" Kind="PropertyChartKind.Donut" Title="Reservas por canal" CenterValue="@Data.Kpis.TotalBookings.ToString("N0", Money.Culture)" CenterLabel="Reservas" />
                         }
-                        else { <div class="property-chart-empty"><i aria-hidden="true" class="ri-global-line"></i><strong>Sin reservas en el periodo</strong><span>La distribución por canal aparecerá cuando haya reservas con noches en este alcance.</span></div> }
+                        else { <EmptyState Art="EmptyArt.Bookings" Kind="EmptyKind.NoneInPeriod" Title="Sin reservas en el periodo" Text="La distribución por canal aparecerá cuando haya reservas con noches en este alcance." Icon="ti ti-world" /> }
                     </div>
                     <PropertyMetricSummary Items="DirectMetrics" />
                     <div class="property-chart-breakdown">

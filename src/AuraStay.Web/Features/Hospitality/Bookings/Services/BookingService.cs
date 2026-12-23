@@ -15,6 +15,7 @@ public sealed class BookingService : IBookingStore
     private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ITenantContext _tenant;
     private readonly SessionUser _user;
+    private readonly IEditGuard _guard;
     private readonly ILogger<BookingService> _log;
     private readonly AuraStay.Web.Features.Services.GuestCare.Chat.IChatBroadcaster? _chat;
 
@@ -28,12 +29,13 @@ public sealed class BookingService : IBookingStore
         IDbContextFactory<AppDbContext> dbFactory,
         ITenantContext tenant,
         SessionUser user,
-        ILogger<BookingService> log,
+        IEditGuard guard, ILogger<BookingService> log,
         AuraStay.Web.Features.Services.GuestCare.Chat.IChatBroadcaster? chat = null)
     {
         _dbFactory = dbFactory;
         _tenant = tenant;
         _user = user;
+        _guard = guard;
         _log = log;
         _chat = chat;
     }
@@ -191,6 +193,7 @@ public sealed class BookingService : IBookingStore
         string? reason = null,
         CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Bookings);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var row = await WithDetail(db.Bookings).FirstOrDefaultAsync(b => b.Id == id, ct);
 
@@ -290,6 +293,7 @@ public sealed class BookingService : IBookingStore
         string? reference,
         CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Bookings);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         var row = await WithDetail(db.Bookings).FirstOrDefaultAsync(b => b.Id == id, ct);
 
@@ -350,6 +354,7 @@ public sealed class BookingService : IBookingStore
 
     public async Task<Booking> CreateAsync(Booking draft, CancellationToken ct = default)
     {
+        await _guard.RequireAsync(ModuleAccess.Bookings);
         await using var db = await _dbFactory.CreateDbContextAsync(ct);
         BookingDateRules.RequireNewStay(draft.CheckIn, draft.CheckOut, Today);
         if (_tenant.PropertyId is not { } propertyId)

@@ -1,4 +1,5 @@
 using System.Globalization;
+using AuraStay.Web.Common.Security;
 using System.Text;
 using AuraStay.Web.Common.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -91,6 +92,7 @@ public static class InstallationSetup
         };
 
         db.AccessRoles.Add(adminRole);
+        db.AccessRoles.AddRange(RoleTemplates.All.Select(t => t.ToRole(propertyId, now)));
 
         db.Users.Add(Account(Guid.CreateVersion7(), propertyId, "Administrador", email, UserRole.Admin, active: true, adminRole.Id, now));
 

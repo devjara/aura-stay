@@ -1,3 +1,5 @@
+using AuraStay.Web.Common.Security;
+using AuraStay.Web.Common.Ui.Toasts;
 using AuraStay.Web.Components.Layout;
 using AuraStay.Web.Features.Services.GuestCare.Chat;
 using Microsoft.AspNetCore.Components;
@@ -43,6 +45,22 @@ public sealed class SectionErrorBoundaryTests
     }
 
     /// <summary>
+    /// Un cambio sin permiso no es una avería: sale el aviso con el motivo, sin pantalla de error ni registro.
+    /// </summary>
+    [Fact]
+    public async Task A_denied_change_only_shows_a_toast()
+    {
+        var log = new RecordingLoggerProvider();
+        using var toasts = new ToastService(TimeProvider.System);
+
+        var html = await RenderAsync<SectionErrorBoundary, DeniedPage>(log, "Production", toasts);
+
+        Assert.DoesNotContain("Esta sección tuvo un problema", html);
+        Assert.Equal(EditDeniedException.Text, Assert.Single(toasts.Items).Text);
+        Assert.Empty(log.Errors);
+    }
+
+    /// <summary>
     /// Una página sana se pinta tal cual, sin rastro del aviso.
     /// </summary>
     [Fact]
@@ -73,12 +91,13 @@ public sealed class SectionErrorBoundaryTests
     private static Task<string> RenderAsync<TPage>(RecordingLoggerProvider log, string environment) where TPage : IComponent =>
         RenderAsync<SectionErrorBoundary, TPage>(log, environment);
 
-    private static async Task<string> RenderAsync<TBoundary, TPage>(RecordingLoggerProvider log, string environment)
+    private static async Task<string> RenderAsync<TBoundary, TPage>(RecordingLoggerProvider log, string environment, ToastService? toasts = null)
         where TBoundary : IComponent where TPage : IComponent
     {
         var services = new ServiceCollection()
             .AddLogging(b => b.AddProvider(log))
             .AddSingleton<IHostEnvironment>(new Environment(environment))
+            .AddSingleton(toasts ?? new ToastService(TimeProvider.System))
             .BuildServiceProvider();
 
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
@@ -96,6 +115,12 @@ public sealed class SectionErrorBoundaryTests
     private sealed class FailingPage : ComponentBase
     {
         protected override void OnInitialized() => throw new InvalidOperationException("La base no respondió.");
+    }
+
+    /// <summary>Una página donde se intenta un cambio sin permiso.</summary>
+    private sealed class DeniedPage : ComponentBase
+    {
+        protected override void OnInitialized() => throw new EditDeniedException();
     }
 
     /// <summary>Una página que carga bien.</summary>

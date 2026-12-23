@@ -1,4 +1,8 @@
 using AuraStay.Web.Common.Ui.Actions;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace AuraStay.Tests.Common;
@@ -46,6 +50,43 @@ public class RowActionsTests
     [Fact]
     public void More_than_three_actions_go_to_the_menu() =>
         Assert.Equal(3, RowActions.InlineLimit);
+
+    /// <summary>
+    /// En tableta y teléfono hasta una sola acción va en los tres puntos: el
+    /// menú se pinta siempre y el ancho decide cuál de los dos se ve.
+    /// </summary>
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(3, true)]
+    [InlineData(4, false)]
+    public async Task The_menu_is_always_rendered_and_inline_buttons_only_when_they_fit(int count, bool inline)
+    {
+        var html = await RenderAsync(Enumerable.Range(1, count)
+            .Select(i => new RowAction($"Acción {i}", "ti ti-eye", ActionTone.View, () => Task.CompletedTask)));
+
+        Assert.Contains("ti-dots-vertical", html);
+        Assert.Equal(inline, html.Contains("row-actions-inline"));
+        Assert.Equal(inline, html.Contains("row-actions-more--compact"));
+    }
+
+    /// <summary>Una acción que solo abre un documento es un enlace, también dentro del menú.</summary>
+    [Fact]
+    public async Task An_action_with_href_renders_links()
+    {
+        var html = await RenderAsync(
+            [new RowAction("Ver PDF", "ti ti-file-text", ActionTone.Utility, () => Task.CompletedTask, Href: "/carta.pdf")]);
+
+        Assert.Equal(2, html.Split("href=\"/carta.pdf\"").Length - 1);
+    }
+
+    private static async Task<string> RenderAsync(IEnumerable<RowAction?> actions)
+    {
+        await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        return await renderer.Dispatcher.InvokeAsync(async () =>
+            (await renderer.RenderComponentAsync<RowActions>(ParameterView.FromDictionary(
+                new Dictionary<string, object?> { ["Actions"] = actions }))).ToHtmlString());
+    }
 
     /// <summary>
     /// Todo componente tiene que ver `Microsoft.AspNetCore.Components.Web`
