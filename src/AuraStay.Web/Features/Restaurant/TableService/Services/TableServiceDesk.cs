@@ -2,6 +2,7 @@ using AuraStay.Web.Common.Domain;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Hospitality.Payments.Models;
+using AuraStay.Web.Features.Hospitality.Payments.Services;
 using AuraStay.Web.Features.Restaurant.TableService.Models;
 
 namespace AuraStay.Web.Features.Restaurant.TableService.Services;
@@ -15,6 +16,7 @@ public sealed class TableServiceDesk(
     TableOrderStore orders,
     TableCheckStore checks,
     TipPayoutStore tips,
+    CashShiftStore cash,
     ITenantContext tenant,
     SessionUser session,
     PrincipalAccessor principal,
@@ -30,6 +32,9 @@ public sealed class TableServiceDesk(
 
     /// <summary>La hora de la propiedad.</summary>
     public TimeOnly Now => TimeOnly.FromDateTime(clock.GetLocalNow().DateTime);
+
+    /// <summary>El instante en UTC, para medir cuánto lleva un platillo en cocina.</summary>
+    public DateTime UtcNow => clock.GetUtcNow().UtcDateTime;
 
     /// <summary>Lo que la sesión puede hacer aquí: ver, comandar y cobrar, repartir.</summary>
     public async Task<(bool View, bool Edit, bool Payout)> AccessAsync()
@@ -135,6 +140,17 @@ public sealed class TableServiceDesk(
     {
         await RequireAsync(AccessLevel.View, NoViewMessage);
         return await tips.DayAsync(PropertyId, day, ct);
+    }
+
+    /// <summary>
+    /// El efectivo que hay en la caja abierta de quien reparte, para avisar antes
+    /// de registrar; <c>null</c> si no tiene caja abierta. La pantalla no lo muestra.
+    /// </summary>
+    public async Task<decimal?> CashOnHandAsync(CancellationToken ct = default)
+    {
+        await RequireAsync(AccessLevel.Critical, NoPayoutMessage);
+        if (session.Id is not { } holder) return null;
+        return (await cash.GetSnapshotAsync(PropertyId, holder, ct)).Active?.ExpectedCash;
     }
 
     public async Task<TipPayoutView> PayoutAsync(DateOnly day, TipPayoutMethod method, IReadOnlyCollection<TipShare> shares, Guid command,

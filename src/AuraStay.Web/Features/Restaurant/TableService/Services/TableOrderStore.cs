@@ -38,7 +38,8 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
 
     /// <summary>
     /// Las mesas de un restaurante en un día, sin las canceladas ni las que no
-    /// llegaron, con lo que tienen por mandar y en cocina.
+    /// llegaron, con lo que tienen por mandar, en cocina y servido, sus choques
+    /// de alergia sin servir y la cabaña si la mesa es de un hospedado.
     /// </summary>
     public async Task<IReadOnlyList<TableSummary>> TablesAsync(Guid propertyId, Guid restaurantId, DateOnly day, CancellationToken ct = default)
     {
@@ -49,24 +50,46 @@ public sealed class TableOrderStore(IDbContextFactory<AppDbContext> factory, Tim
                 && r.Status != TableStatus.Cancelled && r.Status != TableStatus.NoShow
                 && db.Restaurants.IgnoreQueryFilters().Any(x => x.Id == r.RestaurantId && x.PropertyId == propertyId))
             .OrderBy(r => r.TimeSlot).ThenBy(r => r.GuestName)
-            .Select(r => new { r.Id, r.GuestName, r.PartySize, r.TimeSlot, r.Status, InHouse = r.BookingId != null })
+            .Select(r => new
+            {
+                r.Id, r.GuestName, r.PartySize, r.TimeSlot, r.Status, InHouse = r.BookingId != null,
+                Unit = db.Bookings.IgnoreQueryFilters().Where(b => b.Id == r.BookingId).Select(b => b.Unit!.Name).FirstOrDefault()
+            })
             .ToListAsync(ct);
 
         var ids = tables.Select(t => t.Id).ToList();
         var lines = await db.TableOrderLines.IgnoreQueryFilters().AsNoTracking()
             .Where(l => l.PropertyId == propertyId && ids.Contains(l.RestaurantReservationId) && l.State != TableLineState.Cancelled)
-            .Select(l => new { l.RestaurantReservationId, l.State, Closed = l.Check != null && l.Check.ClosedAtUtc != null })
+            .Select(l => new { l.RestaurantReservationId, l.Seat, l.DishId, l.State, l.SentAtUtc, Closed = l.Check != null && l.Check.ClosedAtUtc != null })
             .ToListAsync(ct);
+
+        var flags = (await db.ReservationDietFlags.AsNoTracking().Where(f => ids.Contains(f.RestaurantReservationId)).ToListAsync(ct))
+            .GroupBy(f => f.RestaurantReservationId)
+            .ToDictionary(g => g.Key, g => g.GroupBy(f => f.Seat).ToDictionary(s => s.Key, s => (IReadOnlyList<DietFlag>)[.. s.Select(f => f.Flag)]));
+
+        var dishIds = lines.Where(l => l.DishId != null && l.State is TableLineState.Pending or TableLineState.InKitchen).Select(l => l.DishId!.Value).Distinct().ToList();
+        var tags = (await db.DishDietTags.AsNoTracking().Where(t => dishIds.Contains(t.DishId)).ToListAsync(ct))
+            .GroupBy(t => t.DishId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyCollection<DietTag>)[.. g.Select(t => t.Tag)]);
+
+        IReadOnlyDictionary<int, IReadOnlyList<DietFlag>> NoFlags() => new Dictionary<int, IReadOnlyList<DietFlag>>();
 
         return
         [
             .. tables.Select(t =>
             {
                 var own = lines.Where(l => l.RestaurantReservationId == t.Id).ToList();
+                var seats = flags.TryGetValue(t.Id, out var found) ? found : NoFlags();
+                var clashes = own.Count(l => l.State is TableLineState.Pending or TableLineState.InKitchen && l.DishId is { } dish
+                    && DietClash.Find(DietClash.ForSeat(seats, l.Seat), tags.TryGetValue(dish, out var dishTags) ? dishTags : []).Count > 0);
                 return new TableSummary(t.Id, t.GuestName, t.PartySize, t.TimeSlot, t.Status, t.InHouse,
                     own.Count(l => l.State == TableLineState.Pending),
                     own.Count(l => l.State == TableLineState.InKitchen),
-                    own.Count > 0 && own.All(l => l.Closed));
+                    own.Count > 0 && own.All(l => l.Closed),
+                    own.Count(l => l.State == TableLineState.Served),
+                    clashes,
+                    own.Where(l => l.State == TableLineState.InKitchen).Min(l => l.SentAtUtc),
+                    t.Unit);
             })
         ];
     }

@@ -1,17 +1,22 @@
 <div class="service-workspace" aria-busy="@(Busy ? "true" : "false")" data-menu-open="@(_menuOpen ? "true" : "false")">
-        <nav class="service-mobile-navigation" aria-label="Vista del servicio">
-            <button type="button" class="btn @(!_menuOpen ? "btn-primary" : "btn-outline-primary")" aria-pressed="@(!_menuOpen ? "true" : "false")" @onclick="() => _menuOpen = false">Comanda</button>
-            <button type="button" class="btn @(_menuOpen ? "btn-primary" : "btn-outline-primary")" aria-pressed="@(_menuOpen ? "true" : "false")" @onclick="() => _menuOpen = true">@(Seated ? $"Carta · Silla {CurrentSeat}" : "Carta")</button>
-        </nav>
+    <nav class="service-mobile-navigation" aria-label="Vista del servicio">
+        <button type="button" class="btn @(!_menuOpen ? "btn-primary" : "btn-outline-primary")" aria-pressed="@(!_menuOpen ? "true" : "false")" @onclick="() => _menuOpen = false">Comanda</button>
+        <button type="button" class="btn @(_menuOpen ? "btn-primary" : "btn-outline-primary")" aria-pressed="@(_menuOpen ? "true" : "false")" @onclick="() => _menuOpen = true">@(Seated ? $"Carta · Silla {CurrentSeat}" : "Carta")</button>
+    </nav>
     <div class="service-workspace-grid">
         <section class="service-order" aria-labelledby="service-guest-name">
             <header class="service-guest">
-                <img src="@ImageSource" alt="" width="260" height="220" />
                 <div>
-                    <span class="service-eyebrow">Mesa seleccionada</span>
+                    <span class="service-eyebrow">@View.Restaurant · Turno @T.Time(View.Time)</span>
                     <h2 id="service-guest-name">@View.GuestName</h2>
-                    <p>@T.Count(View.PartySize, "persona", "personas") · @(View.BookingId is null ? "Externo" : View.Unit is { } unit ? $"Hospedado · {unit}" : "Hospedado")</p>
-                    <div class="service-guest-meta"><span class="service-badge" data-tone="@(Seated ? "success" : "info")"><i class="ti @(Seated ? "ti-armchair" : "ti-clock")" aria-hidden="true"></i>@StatusLabel</span><span><i class="ti ti-tools-kitchen-2" aria-hidden="true"></i>@View.Restaurant</span><span><i class="ti ti-clock" aria-hidden="true"></i>Turno @T.Time(View.Time)</span></div>
+                    <span class="service-guest-meta">@T.Count(View.PartySize, "persona", "personas") · @Origin</span>
+                </div>
+                <div class="service-guest-actions">
+                    <span class="service-chip" data-tone="@(Seated ? "success" : "info")">@StatusLabel</span>
+                    @if (Seated && CanEdit)
+                    {
+                        <button type="button" class="btn btn-outline-primary" disabled="@Busy" aria-expanded="@(FlagsSeat == 0 ? "true" : "false")" @onclick="() => OnToggleFlags.InvokeAsync(0)">Alergias de la mesa</button>
+                    }
                 </div>
             </header>
             @if (!Seated)
@@ -27,93 +32,122 @@
             }
             else
             {
-                <div class="service-table-flags">
-                    <span>Toda la mesa:</span>
-                    @foreach (var flag in SeatFlags(0)) { <span class="service-badge" data-tone="warning">@DietClash.Label(flag)</span> }
-                    @if (CanEdit)
-                    {
-                        <button type="button" class="btn btn-outline-primary" disabled="@Busy" aria-expanded="@(FlagsSeat == 0 ? "true" : "false")" @onclick="() => OnToggleFlags.InvokeAsync(0)">Alergias de la mesa</button>
-                    }
-                    else if (SeatFlags(0).Count == 0) { <span>Sin alergias registradas</span> }
-                </div>
+                @if (SeatFlags(0).Count > 0 || (CanEdit && FlagsSeat == 0))
+                {
+                    <div class="service-flags-row">
+                        <span>Toda la mesa:</span>
+                        @foreach (var flag in SeatFlags(0)) { <span class="service-chip" data-tone="warning">@DietClash.Label(flag)</span> }
+                        @if (SeatFlags(0).Count == 0) { <span>sin alergias comunes</span> }
+                    </div>
+                }
                 @if (CanEdit && FlagsSeat == 0)
                 {
                     <FlagPicker StandardButtons="true" Selected="@SeatFlags(0)" OnToggle="flag => OnToggleFlag.InvokeAsync((0, flag))" Disabled="Busy" />
                 }
-                @if (OtherClashes.Count > 0)
+                <div class="service-seat-tabs" role="group" aria-label="Sillas de la mesa">
+                    <button type="button" aria-pressed="@(_tab == 0 ? "true" : "false")" disabled="@Busy" @onclick="() => _tab = 0"><strong>Toda la mesa</strong><span>@T.Count(LiveLines.Count, "platillo", "platillos")</span></button>
+                    @for (var seat = 1; seat <= View.PartySize; seat++)
+                    {
+                        var n = seat;
+                        var flags = DietClash.ForSeat(View.Flags, n);
+                        <button type="button" aria-pressed="@(_tab == n ? "true" : "false")" disabled="@Busy" @onclick="() => PickTab(n)" @key="n"><strong>Silla @n</strong><span>@T.Count(LiveLines.Count(l => l.Seat == n), "platillo", "platillos")</span>@if (flags.Count > 0) { <span class="service-chip" data-tone="warning">@string.Join(", ", flags.Select(DietClash.Label))</span> }</button>
+                    }
+                </div>
+                @if (_tab > 0)
                 {
-                    <div class="service-warning" role="status"><i class="ti ti-alert-triangle" aria-hidden="true"></i><div><strong>Revisa también las otras sillas</strong><p>@string.Join("; ", OtherClashes.Select(l => $"Silla {l.Seat}: {l.Name}")) · choca con una alergia.</p></div></div>
+                    <div class="service-flags-row">
+                        <span>Silla @_tab:</span>
+                        @foreach (var flag in SeatFlags(_tab)) { <span class="service-chip" data-tone="warning">@DietClash.Label(flag)</span> }
+                        @if (SeatFlags(_tab).Count == 0) { <span>sin alergias</span> }
+                        @if (CanEdit) { <button type="button" class="service-add-flag" disabled="@Busy" aria-expanded="@(FlagsSeat == _tab ? "true" : "false")" @onclick="() => OnToggleFlags.InvokeAsync(_tab)">+ Alergia<span class="visually-hidden"> a Silla @_tab</span></button> }
+                    </div>
+                    @if (CanEdit && FlagsSeat == _tab)
+                    {
+                        <FlagPicker StandardButtons="true" Selected="@SeatFlags(_tab)" OnToggle="flag => OnToggleFlag.InvokeAsync((_tab, flag))" Disabled="Busy" />
+                    }
+                    @if (OtherClashes.Count > 0)
+                    {
+                        <div class="service-warning" role="status"><i class="ti ti-alert-triangle" aria-hidden="true"></i><div><strong>Revisa también las otras sillas</strong><p>@string.Join("; ", OtherClashes.Select(l => $"Silla {l.Seat}: {l.Name}")) · choca con una alergia.</p></div></div>
+                    }
                 }
-                <div class="service-all-seats" role="group" aria-label="Silla que está pidiendo">
-                @for (var seat = 1; seat <= View.PartySize; seat++)
-                {
-                    var n = seat;
-                <section class="service-active-seat" data-active="@(n == CurrentSeat ? "true" : "false")" data-warning="@(DietClash.ForSeat(View.Flags, n).Count > 0 ? "true" : "false")" aria-labelledby="@($"service-seat-title-{n}")">
-                    <header class="service-seat-heading"><div><h3 id="@($"service-seat-title-{n}")"><button type="button" class="service-seat-choice" aria-pressed="@(n == CurrentSeat ? "true" : "false")" disabled="@Busy" @onclick="() => SeatChanged.InvokeAsync(n)"><i class="ti @(n == CurrentSeat ? "ti-circle-dot" : "ti-circle")" aria-hidden="true"></i>Silla @n</button></h3>@foreach (var flag in DietClash.ForSeat(View.Flags, n)) { <span class="service-badge" data-tone="warning">@DietClash.Label(flag)</span> }</div>
-                        @if (CanEdit) { <button type="button" class="btn btn-outline-primary" disabled="@Busy" aria-expanded="@(FlagsSeat == n ? "true" : "false")" @onclick="() => OnToggleFlags.InvokeAsync(n)"><i class="ti ti-tag me-2" aria-hidden="true"></i>Alergias</button> }
-                    </header>
-                    @if (CanEdit && FlagsSeat == n)
+                <div class="service-groups">
+                    @foreach (var (state, title, empty) in Groups)
                     {
-                        <FlagPicker StandardButtons="true" Selected="@SeatFlags(n)" OnToggle="flag => OnToggleFlag.InvokeAsync((n, flag))" Disabled="Busy" />
-                    }
-                    @if (LinesFor(n).Count == 0)
-                    {
-                        <p class="service-seat-empty">Esta silla aún no pide. Elige un platillo de la carta para empezar.</p>
-                    }
-                    <ul class="service-order-lines" aria-label="@($"Platillos de Silla {n}")">
-                        @foreach (var line in LinesFor(n))
-                        {
-                            var (label, _, _) = T.State(line.State);
-                            <li data-state="@line.State" @key="line.Id">
-                                <div class="service-line-main"><div><strong>@(line.Quantity > 1 ? $"{line.Quantity} × " : "")@line.Name</strong>@if (line.Notes is { } notes) { <span>@notes</span> }</div><strong class="service-price">@T.Money(line.LineTotal)</strong><span class="service-badge" data-state="@line.State">@label</span>                                @if (CanEdit && line.State is TableLineState.Pending or TableLineState.InKitchen)
+                        var lines = Visible.Where(l => l.State == state).ToList();
+                        <section class="service-group" data-state="@state" aria-label="@title">
+                            <h3><span class="service-dot" data-state="@state" aria-hidden="true"></span>@title <span>@lines.Count</span></h3>
+                            @if (lines.Count == 0) { <p class="service-group-empty">@empty</p> }
+                            <ul class="service-order-lines">
+                                @foreach (var line in lines)
                                 {
-                                    <details class="service-line-actions"><summary aria-label="@($"Acciones de {line.Name}")"><i class="ti ti-dots" aria-hidden="true"></i></summary><div>
-                                        @if (line.State == TableLineState.Pending) { <button type="button" class="btn btn-outline-danger" disabled="@Busy" aria-label="@($"Quitar {line.Name}")" @onclick="() => OnRemove.InvokeAsync(line.Id)">Quitar</button> }
-                                        else if (ConfirmLine == line.Id) { <button type="button" class="btn btn-outline-danger" disabled="@Busy" @onclick="() => OnServe.InvokeAsync((line, true))">Ya confirmé, servir</button> }
-                                        else { <button type="button" class="btn btn-outline-primary" disabled="@Busy" @onclick="() => OnServe.InvokeAsync((line, false))">Servido</button> }
-                                    </div></details>
-                                }</div>
-                                @if (line.HasClash)
-                                {
-                                    <div class="service-line-warning"><i class="ti ti-alert-triangle" aria-hidden="true"></i><span>Choca con: @string.Join(", ", line.Clashes.Select(DietClash.Label))@if (line.State is TableLineState.Pending or TableLineState.InKitchen) { <span>Confirma con el comensal antes de servir.</span> }</span></div>
+                                    <li class="service-line" data-clash="@(line.HasClash ? "true" : "false")" @key="line.Id">
+                                        <div class="service-line-main">
+                                            <span class="service-seat-tag">S@(line.Seat)</span>
+                                            <div><strong>@(line.Quantity > 1 ? $"{line.Quantity} × " : "")@line.Name</strong>@if (Note(line) is { } note) { <span>@note</span> }</div>
+                                            <strong class="service-price">@T.Money(line.LineTotal)</strong>
+                                            @if (CanEdit && line.State == TableLineState.Pending)
+                                            {
+                                                <button type="button" class="btn btn-outline-danger btn-sm" disabled="@Busy" @onclick="() => OnRemove.InvokeAsync(line.Id)">Quitar<span class="visually-hidden"> @line.Name</span></button>
+                                            }
+                                            else if (CanEdit && line.State == TableLineState.InKitchen && ConfirmLine == line.Id)
+                                            {
+                                                <button type="button" class="btn btn-outline-danger btn-sm" disabled="@Busy" @onclick="() => OnServe.InvokeAsync((line, true))">Ya confirmé, servir</button>
+                                            }
+                                            else if (CanEdit && line.State == TableLineState.InKitchen)
+                                            {
+                                                <button type="button" class="btn btn-outline-primary btn-sm" disabled="@Busy" @onclick="() => OnServe.InvokeAsync((line, false))">Servido<span class="visually-hidden"> @line.Name</span></button>
+                                            }
+                                        </div>
+                                        @if (line.HasClash)
+                                        {
+                                            <p class="service-line-warning"><i class="ti ti-alert-triangle" aria-hidden="true"></i><span>Choca con: @string.Join(", ", line.Clashes.Select(DietClash.Label)) de Silla @line.Seat.@if (line.State is TableLineState.Pending or TableLineState.InKitchen) { <text> Confirma con el comensal antes de servir.</text> }</span></p>
+                                        }
+                                    </li>
                                 }
-                            </li>
-                        }
-                    </ul>
-                </section>
-                }
+                            </ul>
+                        </section>
+                    }
                 </div>
             }
-    @if (Seated)
-    {
-        <footer class="service-order-footer"><div><span>Total de la mesa</span><strong>@T.Count(View.Lines.Count(l => l.State != TableLineState.Cancelled), "platillo", "platillos") · @T.Money(View.Total)</strong></div><div>
-            @if (CanEdit && View.Lines.Any(l => l.State == TableLineState.Pending)) { <button type="button" class="btn btn-primary" disabled="@Busy" @onclick="OnSendKitchen">Mandar a cocina (@View.Lines.Count(l => l.State == TableLineState.Pending))</button> }
-            @if (CanEdit && View.Lines.Any(l => l.State == TableLineState.InKitchen && !l.HasClash)) { <button type="button" class="btn btn-outline-primary" disabled="@Busy" @onclick="OnServeKitchen">Servir lo de cocina</button> }
-            <a class="btn btn-outline-primary" href="@($"/restaurant/checks/{View.ReservationId}")">Ir a la cuenta</a>
-        </div></footer>
-    }
+            @if (Seated)
+            {
+                <footer class="service-order-footer"><div><span>Total de la mesa · @T.Count(LiveLines.Count, "platillo", "platillos")</span><strong>@T.Money(View.Total)</strong></div><div>
+                    @if (CanEdit && View.Lines.Any(l => l.State == TableLineState.Pending)) { <button type="button" class="btn btn-primary" disabled="@Busy" @onclick="OnSendKitchen">Mandar a cocina (@View.Lines.Count(l => l.State == TableLineState.Pending))</button> }
+                    @if (CanEdit && View.Lines.Any(l => l.State == TableLineState.InKitchen && !l.HasClash)) { <button type="button" class="btn btn-outline-primary" disabled="@Busy" @onclick="OnServeKitchen">Servir lo de cocina</button> }
+                    <a class="btn btn-outline-primary" href="@($"/restaurant/checks/{View.ReservationId}")">Ir a la cuenta</a>
+                </div></footer>
+            }
         </section>
         <section class="service-menu" aria-labelledby="service-menu-title">
-            <header><h2 id="service-menu-title">Carta</h2>@if (Seated) { <label class="service-menu-destination"><span class="visually-hidden">Silla para agregar platillos</span><select class="form-select" value="@CurrentSeat" disabled="@Busy" @onchange="PickSeat">@for (var n = 1; n <= View.PartySize; n++) { <option value="@n">Para Silla @n</option> }</select></label> }</header>
+            <header><h2 id="service-menu-title">Carta</h2>@if (Seated) { <span class="service-chip service-ordering" data-tone="primary">Pidiendo: Silla @CurrentSeat</span> }</header>
             <p class="service-menu-hint" aria-live="polite">@MenuHint</p>
-            @if (Seated && DietClash.ForSeat(View.Flags, CurrentSeat).Count > 0) { <p class="service-menu-diet"><i class="ti ti-alert-triangle" aria-hidden="true"></i>@string.Join(", ", DietClash.ForSeat(View.Flags, CurrentSeat).Select(DietClash.Label))</p> }
+            @if (Seated && CurrentFlags.Count > 0) { <p class="service-menu-diet"><i class="ti ti-alert-triangle" aria-hidden="true"></i>Silla @CurrentSeat: @string.Join(", ", CurrentFlags.Select(DietClash.Label))</p> }
             <label class="service-menu-search"><i class="ti ti-search" aria-hidden="true"></i><span class="visually-hidden">Buscar platillo</span><input type="search" class="form-control" placeholder="Buscar platillo" value="@_search" @oninput="Search" /></label>
-            <span class="service-menu-count" role="status" aria-live="polite">@T.Count(FilteredMenu.Count, "platillo", "platillos")</span>
+            <div class="service-menu-diets" role="group" aria-label="Filtrar la carta">
+                @foreach (var (key, label) in DietFilters)
+                {
+                    <button type="button" class="service-filter" aria-pressed="@(_diet == key ? "true" : "false")" @onclick="() => _diet = key">@label</button>
+                }
+            </div>
+            @if (Seated && CurrentFlags.Count > 0)
+            {
+                <label class="service-hide-clashes"><input type="checkbox" class="form-check-input" checked="@_hideClashes" @onchange="ToggleHide" />Ocultar lo que choca con sus alergias</label>
+            }
+            <span class="service-menu-count" role="status" aria-live="polite">@T.Count(FilteredMenu.Count, "platillo", "platillos")@(HiddenByClash > 0 ? $" · {T.Count(HiddenByClash, "oculto", "ocultos")} por alergia" : "")</span>
             <div class="service-menu-list">
-                @if (FilteredMenu.Count == 0) { <div class="service-menu-empty"><p>@(Menu.Count == 0 ? "Este restaurante no tiene platillos en la carta." : "No encontramos ese platillo.")</p>@if (!string.IsNullOrEmpty(_search)) { <button type="button" class="btn btn-light" @onclick="() => _search = null">Limpiar búsqueda</button> }</div> }
+                @if (FilteredMenu.Count == 0) { <div class="service-menu-empty"><p>@(Menu.Count == 0 ? "Este restaurante no tiene platillos en la carta." : "No encontramos ese platillo.")</p>@if (!string.IsNullOrEmpty(_search) || _diet != "all") { <button type="button" class="btn btn-light" @onclick="ClearMenu">Limpiar búsqueda</button> }</div> }
                 @foreach (var dish in FilteredMenu)
                 {
-                    var clashes = Seated ? DietClash.Find(DietClash.ForSeat(View.Flags, CurrentSeat), dish.Tags) : [];
+                    var clashes = Clashes(dish);
                     <div class="service-menu-item" data-clash="@(clashes.Count > 0 ? "true" : "false")" data-available="@(dish.Available ? "true" : "false")" @key="dish.Id">
-                        <div><strong>@dish.Name</strong><span>@(!dish.Available ? "Agotado hoy" : string.Join(" · ", dish.Tags.Select(t => t.Label())))</span>@if (dish.Available && clashes.Count > 0) { <span class="service-menu-clash"><i class="ti ti-alert-triangle" aria-hidden="true"></i>Choca con su alergia (@string.Join(", ", clashes.Select(DietClash.Label)))</span> }</div>
+                        <div><strong>@dish.Name</strong>@if (!dish.Available) { <span>Agotado hoy</span> } else if (clashes.Count > 0) { <span class="service-menu-clash">Choca con su alergia (@string.Join(", ", clashes.Select(DietClash.Label)))</span> } else { <span>@string.Join(" · ", dish.Tags.Select(t => t.Label()))</span> }</div>
                         <strong class="service-price">@T.Money(dish.Price)</strong>
-                        @if (CanEdit) { <button type="button" class="btn btn-outline-primary" disabled="@(!dish.Available || !Seated || Busy)" aria-label="@($"Agregar {dish.Name} a Silla {CurrentSeat}")" @onclick="() => OnAdd.InvokeAsync(dish)"><i class="ti ti-plus" aria-hidden="true"></i></button> }
+                        @if (CanEdit) { <button type="button" class="btn btn-outline-primary service-add" disabled="@(!dish.Available || !Seated || Busy)" aria-label="@($"Agregar {dish.Name} a Silla {CurrentSeat}")" @onclick="() => OnAdd.InvokeAsync(dish)"><i class="ti ti-plus" aria-hidden="true"></i></button> }
                     </div>
                 }
             </div>
         </section>
     </div>
-
 </div>
 
 @code {
@@ -124,6 +158,7 @@
     [Parameter] public int Seat { get; set; } = 1;
     [Parameter] public int? FlagsSeat { get; set; }
     [Parameter] public Guid? ConfirmLine { get; set; }
+    [Parameter] public DateTime UtcNow { get; set; } = DateTime.UtcNow;
     [Parameter] public EventCallback<int> SeatChanged { get; set; }
     [Parameter] public EventCallback OnSeatTable { get; set; }
     [Parameter] public EventCallback<int> OnToggleFlags { get; set; }
@@ -133,19 +168,77 @@
     [Parameter] public EventCallback<(TableLineView Line, bool Confirmed)> OnServe { get; set; }
     [Parameter] public EventCallback OnSendKitchen { get; set; }
     [Parameter] public EventCallback OnServeKitchen { get; set; }
+
+    private static readonly (TableLineState State, string Title, string Empty)[] Groups =
+    [
+        (TableLineState.Pending, "Por mandar a cocina", "Nada por mandar."),
+        (TableLineState.InKitchen, "En cocina", "Nada esperando en cocina."),
+        (TableLineState.Served, "Servido", "Todavía no se ha servido nada.")
+    ];
+
+    private static readonly (string Key, string Label)[] DietFilters = [("all", "Toda la carta"), ("no-shellfish", "Sin mariscos"), ("gluten-free", "Sin gluten"), ("vegetarian", "Vegetariano")];
+
     private string? _search;
+    private string _diet = "all";
+    private bool _hideClashes = true;
     private bool _menuOpen;
+    private int _tab;
     private Guid? _reservation;
     private bool Seated => View.Status == TableStatus.Seated;
     private int CurrentSeat => Math.Clamp(Seat, 1, Math.Max(1, View.PartySize));
-    private string ImageSource => $"/assets/images/restaurant/table-{(View.PartySize <= 2 ? "round" : View.PartySize <= 4 ? "square" : "long")}.webp";
     private string StatusLabel => Seated ? "Sentada" : View.Status == TableStatus.Confirmed ? "Confirmada" : "Por confirmar";
-    private string MenuHint => !Seated ? "Sienta la mesa para pedir." : !CanEdit ? "Tu perfil puede ver la comanda, pero no pedir." : $"Agregando a Silla {CurrentSeat}. Solo lo disponible hoy.";
-    private IReadOnlyList<DishOption> FilteredMenu => Menu.Where(d => string.IsNullOrWhiteSpace(_search) || System.Globalization.CultureInfo.GetCultureInfo("es-MX").CompareInfo.IndexOf(d.Name, _search.Trim(), System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0).ToList();
-    private IReadOnlyList<TableLineView> OtherClashes => View.Lines.Where(l => l.Seat != CurrentSeat && l.HasClash && l.State is TableLineState.Pending or TableLineState.InKitchen).ToList();
+    private string Origin => View.BookingId is null ? "Externa" : View.Unit is { } unit ? $"Hospedada · {unit}" : "Hospedada";
+    private string MenuHint => !Seated ? "Sienta la mesa para pedir." : !CanEdit ? "Tu perfil puede ver la comanda, pero no pedir." : $"Un toque agrega el platillo a Silla {CurrentSeat}. Solo lo disponible hoy.";
+    private IReadOnlyList<DietFlag> CurrentFlags => DietClash.ForSeat(View.Flags, CurrentSeat);
+    private IReadOnlyList<TableLineView> LiveLines => [.. View.Lines.Where(l => l.State != TableLineState.Cancelled)];
+    private IReadOnlyList<TableLineView> Visible => [.. LiveLines.Where(l => _tab == 0 || l.Seat == _tab)];
+    private IReadOnlyList<TableLineView> OtherClashes => [.. View.Lines.Where(l => l.Seat != _tab && l.HasClash && l.State is TableLineState.Pending or TableLineState.InKitchen)];
+    private IReadOnlyList<DishOption> Searched => [.. Menu.Where(d => MatchesDiet(d) && (string.IsNullOrWhiteSpace(_search) || System.Globalization.CultureInfo.GetCultureInfo("es-MX").CompareInfo.IndexOf(d.Name, _search.Trim(), System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0))];
+    private bool Hiding => Seated && _hideClashes && CurrentFlags.Count > 0;
+    private IReadOnlyList<DishOption> FilteredMenu => Hiding ? [.. Searched.Where(d => Clashes(d).Count == 0)] : Searched;
+    private int HiddenByClash => Hiding ? Searched.Count - FilteredMenu.Count : 0;
     private IReadOnlyList<DietFlag> SeatFlags(int seat) => View.Flags.GetValueOrDefault(seat, []);
-    private IReadOnlyList<TableLineView> LinesFor(int seat) => View.Lines.Where(l => l.Seat == seat && l.State != TableLineState.Cancelled).ToList();
-    protected override void OnParametersSet() { if (_reservation != View.ReservationId) { _reservation = View.ReservationId; _search = null; _menuOpen = false; } }
+    private IReadOnlyList<DietFlag> Clashes(DishOption dish) => Seated ? DietClash.Find(CurrentFlags, dish.Tags) : [];
+
+    private bool MatchesDiet(DishOption dish) => _diet switch
+    {
+        "no-shellfish" => !dish.Tags.Contains(DietTag.Shellfish),
+        "gluten-free" => dish.Tags.Contains(DietTag.GlutenFree),
+        "vegetarian" => dish.Tags.Contains(DietTag.Vegetarian) || dish.Tags.Contains(DietTag.Vegan),
+        _ => true
+    };
+
+    /// <summary>La nota del mesero y, si ya salió a cocina, cuánto lleva esperando.</summary>
+    private string? Note(TableLineView line)
+    {
+        var waiting = line.State == TableLineState.InKitchen && line.SentAtUtc is { } sent
+            ? $"Mandado hace {Math.Max(0, (int)(UtcNow - sent).TotalMinutes)} min"
+            : null;
+        var parts = new[] { line.Notes, waiting }.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_reservation != View.ReservationId)
+        {
+            _reservation = View.ReservationId;
+            _search = null;
+            _diet = "all";
+            _hideClashes = true;
+            _menuOpen = false;
+            _tab = 0;
+        }
+        else if (_tab > View.PartySize) _tab = 0;
+    }
+
+    private Task PickTab(int seat)
+    {
+        _tab = seat;
+        return SeatChanged.InvokeAsync(seat);
+    }
+
     private void Search(ChangeEventArgs e) => _search = e.Value?.ToString();
-    private Task PickSeat(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), out var seat) && seat >= 1 && seat <= View.PartySize ? SeatChanged.InvokeAsync(seat) : Task.CompletedTask;
+    private void ToggleHide(ChangeEventArgs e) => _hideClashes = e.Value is true;
+    private void ClearMenu() { _search = null; _diet = "all"; }
 }

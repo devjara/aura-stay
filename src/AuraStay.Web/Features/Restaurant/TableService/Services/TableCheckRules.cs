@@ -123,8 +123,8 @@ public static class TableCheckRules
     }
 
     /// <summary>
-    /// Revisa un reparto de propinas: alguien recibe, nadie dos veces, montos
-    /// con dos decimales y un total que no pasa de lo que queda.
+    /// Revisa un reparto de propinas: alguien recibe, nadie dos veces, cada quien
+    /// con más de cero y dos decimales y un total que no pasa de lo que queda.
     /// </summary>
     public static decimal Payout(IReadOnlyCollection<TipShare> shares, decimal remaining)
     {
@@ -134,17 +134,43 @@ public static class TableCheckRules
         if (shares.GroupBy(s => s.UserId).Any(g => g.Count() > 1))
             throw new InvalidOperationException("Una persona aparece dos veces en el reparto.");
 
-        if (shares.Any(s => s.Amount < 0 || decimal.Round(s.Amount, 2) != s.Amount))
-            throw new InvalidOperationException("Cada parte es un monto sin negativos, con hasta dos decimales.");
+        if (shares.Any(s => s.Amount <= 0))
+            throw new InvalidOperationException("Cada persona del reparto recibe más de cero. Quita a quien no recibe nada.");
+
+        if (shares.Any(s => decimal.Round(s.Amount, 2) != s.Amount))
+            throw new InvalidOperationException("Cada parte lleva hasta dos decimales.");
 
         var total = shares.Sum(s => s.Amount);
-
-        if (total <= 0)
-            throw new InvalidOperationException("El reparto tiene que entregar algo.");
 
         if (total > remaining)
             throw new InvalidOperationException($"Solo quedan {remaining.ToString("C", CultureInfo.GetCultureInfo("es-MX"))} por repartir.");
 
         return total;
+    }
+
+    /// <summary>
+    /// Lee el monto que el encargado escribió a mano para una persona. En blanco
+    /// vale cero sin error; lo demás devuelve el aviso que va bajo el campo.
+    /// </summary>
+    public static (decimal Amount, string? Error) ManualTip(string? raw, decimal remaining)
+    {
+        var text = raw?.Trim() ?? "";
+
+        if (text.Length == 0)
+            return (0m, null);
+
+        if (!decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var value))
+            return (0m, "Escribe un monto válido.");
+
+        if (value < 0)
+            return (value, "Sin negativos.");
+
+        if (decimal.Round(value, 2) != value)
+            return (value, "Hasta dos decimales.");
+
+        if (value > remaining)
+            return (value, $"Pasa de los {remaining.ToString("C", CultureInfo.GetCultureInfo("es-MX"))} por repartir.");
+
+        return (value, null);
     }
 }

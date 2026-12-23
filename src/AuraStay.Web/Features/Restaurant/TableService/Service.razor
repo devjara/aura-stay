@@ -2,13 +2,14 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AuraStay.Web.Common.Security.ModuleAccess.ViewRestaurant)]
 @inject TableServiceDesk Desk
 @inject NavigationManager Nav
+@using AuraStay.Web.Common.Ui.Kpis
 
 <PageTitle>Servicio · AuraStay</PageTitle>
 <HeadContent><link rel="stylesheet" href="@Assets["table-service.css"]" /></HeadContent>
 
 <div class="service-page">
     <header class="service-heading"><div><span>Restaurante · Servicio</span><h1>Servicio</h1></div>@if (_venues.Count > 0) { <div class="service-venue-turn"><label class="service-venue-select"><span class="visually-hidden">Restaurante</span><select class="form-select" value="@_venue" disabled="@_busy" @onchange="PickVenueAsync">@foreach (var venue in _venues) { <option value="@venue.Id">@venue.Name</option> }</select></label>
-                <div role="group" aria-label="Turno" class="service-turns"><button type="button" class="btn @(_turn is null ? "btn-primary" : "btn-outline-primary")" disabled="@_busy" aria-pressed="@(_turn is null ? "true" : "false")" @onclick="() => PickTurn(null)">Todo el día</button>@foreach (var turn in Turns) { <button type="button" class="btn @(_turn == turn ? "btn-primary" : "btn-outline-primary")" disabled="@_busy" aria-label="@($"Turno de las {T.Time(turn)}")" aria-pressed="@(_turn == turn ? "true" : "false")" @onclick="() => PickTurn(turn)" @key="turn">@T.Time(turn)</button> }</div>
+                <div role="group" aria-label="Turno" class="service-turns"><button type="button" class="service-turn" disabled="@_busy" aria-pressed="@(_turn is null ? "true" : "false")" @onclick="() => PickTurn(null)">Todo el día</button>@foreach (var turn in Turns) { <button type="button" class="service-turn" disabled="@_busy" aria-label="@($"Turno de las {T.Time(turn)}")" aria-pressed="@(_turn == turn ? "true" : "false")" @onclick="() => PickTurn(turn)" @key="turn">@T.Time(turn)</button> }</div>
             </div> }<div class="service-heading-actions">
         @if (_access.Edit && _venues.Count > 0) { <button type="button" class="btn btn-outline-primary" disabled="@_busy" aria-expanded="@(_walkIn ? "true" : "false")" @onclick="() => _walkIn = !_walkIn">Sentar sin reserva</button> }
         <a class="btn btn-outline-primary" href="/restaurant/tips"><i class="ti ti-coins me-2" aria-hidden="true"></i>Propinas</a>
@@ -22,13 +23,44 @@
         {
             <form class="service-walkin" aria-label="Sentar sin reserva" @onsubmit="WalkInAsync" @onsubmit:preventDefault><label>Nombre (opcional)<input class="form-control" maxlength="150" @bind="_walkInName" /></label><label>Personas<input class="form-control" type="number" min="1" max="40" @bind="_walkInParty" /></label><button type="submit" class="btn btn-primary" disabled="@_busy">Sentar</button><button type="button" class="btn btn-light" disabled="@_busy" @onclick="() => _walkIn = false">Cancelar</button></form>
         }
-        <div class="service-mobile-table-select"><label for="service-table-mobile">Reserva del turno</label><select id="service-table-mobile" class="form-select" value="@(_view?.ReservationId.ToString() ?? "")" disabled="@_busy" @onchange="PickTableAsync"><option value="">Elige una mesa</option>@foreach (var table in VisibleTables) { <option value="@table.Id">@table.GuestName · @T.Count(table.PartySize, "persona", "personas") · @TableOrigin(table)</option> }</select></div>
+        <KpiGrid Label="Pulso del turno">
+            @foreach (var figure in ShiftPulse.From(VisibleTables, Desk.UtcNow))
+            {
+                <KpiCard @key="figure.Key" Label="@figure.Label" Icon="@PulseIcon(figure.Key)" Tone="@PulseTone(figure)" Value="@figure.Value.ToString("N0")" Period="@(_turn is { } turn ? $"Turno {T.Time(turn)}" : "Hoy")" Attention="@(figure.Key == "clash" && figure.Value > 0 ? "Revisar" : null)" Caption="@figure.Hint" />
+            }
+        </KpiGrid>
+        <div class="service-mobile-table-select"><label for="service-table-mobile">Mesa del turno</label><select id="service-table-mobile" class="form-select" value="@(_view?.ReservationId.ToString() ?? "")" disabled="@_busy" @onchange="PickTableAsync"><option value="">Elige una mesa</option>@foreach (var table in VisibleTables) { <option value="@table.Id">@table.GuestName · @T.Count(table.PartySize, "persona", "personas") · @TableOrigin(table)</option> }</select></div>
         <div class="service-layout"><div class="service-directory-column"><ServiceTableDirectory @key="@($"{_venue}:{_turn}")" Tables="VisibleTables" Selected="_view?.ReservationId" Busy="_busy" OnSelect="SelectAsync" /></div><div class="service-main">
         @if (_view is { } view)
         {
-            <ServiceWorkspace View="view" Menu="_menu" CanEdit="_access.Edit" Busy="_busy" Seat="_seat" FlagsSeat="_flagsSeat" ConfirmLine="_confirm" SeatChanged="PickSeat" OnSeatTable="() => RunAsync(() => Desk.SeatAsync(view.ReservationId))" OnToggleFlags="ToggleFlags" OnToggleFlag="change => ToggleFlagAsync(change.Seat, change.Flag)" OnAdd="AddAsync" OnRemove="id => RunAsync(() => Desk.RemoveLineAsync(id))" OnServe="request => ServeAsync(request.Line, request.Confirmed)" OnSendKitchen="() => RunAsync(() => Desk.SendToKitchenAsync(view.ReservationId))" OnServeKitchen="() => RunAsync(() => Desk.ServeKitchenAsync(view.ReservationId))" />
+            <ServiceWorkspace View="view" Menu="_menu" CanEdit="_access.Edit" Busy="_busy" Seat="_seat" FlagsSeat="_flagsSeat" ConfirmLine="_confirm" UtcNow="Desk.UtcNow" SeatChanged="PickSeat" OnSeatTable="() => RunAsync(() => Desk.SeatAsync(view.ReservationId))" OnToggleFlags="ToggleFlags" OnToggleFlag="change => ToggleFlagAsync(change.Seat, change.Flag)" OnAdd="AddAsync" OnRemove="id => RunAsync(() => Desk.RemoveLineAsync(id))" OnServe="request => ServeAsync(request.Line, request.Confirmed)" OnSendKitchen="() => RunAsync(() => Desk.SendToKitchenAsync(view.ReservationId))" OnServeKitchen="() => RunAsync(() => Desk.ServeKitchenAsync(view.ReservationId))" />
         }
-        else { <div class="service-empty"><i class="ti ti-armchair" aria-hidden="true"></i><h2>@(VisibleTables.Count == 0 ? "No hay mesas en este turno" : "Elige una mesa para atenderla")</h2><p>@(VisibleTables.Count == 0 ? "Prueba otro turno o recibe una mesa sin reserva." : "Selecciona su reserva arriba para ver sus sillas y la carta.")</p></div> }
+        else
+        {
+            <div class="service-placeholder">
+                @if (VisibleTables.Count == 0)
+                {
+                    <div class="service-empty service-empty-shift">
+                        <span class="service-empty-icon" aria-hidden="true"><i class="ti ti-armchair"></i></span>
+                        <h2>@(_turn is { } turn ? $"No hay mesas en el turno de las {T.Time(turn)}" : "Todavía no hay mesas hoy")</h2>
+                        <p>@(_turn is not null && _tables.Count > 0 ? $"Hoy hay {T.Count(_tables.Count, "mesa", "mesas")} en otros turnos de {VenueName}." : $"Cuando llegue una reserva de {VenueName} o se siente una mesa sin reserva, aparecerá aquí con su comanda.")</p>
+                        <div class="service-empty-actions">
+                            @if (_turn is not null && _tables.Count > 0) { <button type="button" class="btn btn-outline-primary" disabled="@_busy" @onclick="() => PickTurn(null)">Ver todo el día</button> }
+                            @if (_access.Edit && !_walkIn) { <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="() => _walkIn = true">Sentar sin reserva</button> }
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="service-empty service-empty-shift">
+                        <span class="service-empty-icon" aria-hidden="true"><i class="ti ti-hand-click"></i></span>
+                        <h2>Elige una mesa para atenderla</h2>
+                        <p>Selecciona una mesa de la lista para ver sus sillas y su comanda.</p>
+                    </div>
+                }
+                <aside class="service-empty service-placeholder-menu" aria-labelledby="service-placeholder-menu-title"><h2 id="service-placeholder-menu-title">Carta</h2><p>@T.Count(_menu.Count, "platillo", "platillos") en la carta de @VenueName. Elige una mesa para pedir.</p></aside>
+            </div>
+        }
         </div></div>
     }
 </div>
@@ -223,8 +255,24 @@
         }
     }
 
+    private static string PulseIcon(string key) => key switch
+    {
+        "seated" => "ti ti-armchair",
+        "pending" => "ti ti-clipboard-list",
+        "kitchen" => "ti ti-flame",
+        _ => "ti ti-alert-triangle"
+    };
+
+    private static KpiTone PulseTone(PulseFigure figure) => figure.Value == 0 ? KpiTone.Neutral : figure.Key switch
+    {
+        "seated" => KpiTone.Primary,
+        "pending" => KpiTone.Warning,
+        "kitchen" => KpiTone.Info,
+        _ => KpiTone.Danger
+    };
+
     private static string TableOrigin(TableSummary table) =>
-        table.Status == TableStatus.Seated ? table.InHouse ? "Hospedado" : "Externo"
+        table.Status == TableStatus.Seated ? table.InHouse ? "Hospedada" : "Externa"
         : table.Status == TableStatus.Confirmed ? "Confirmada" : "Por confirmar";
 
 }

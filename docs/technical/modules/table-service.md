@@ -46,6 +46,10 @@ Todos están en [`Features/Restaurant/TableService/Services/`](../../../src/Aura
 
 Es `internal` y la comparten la comanda y las cuentas, para que las dos pantallas calculen igual los choques, los totales y las sillas. Los choques no se guardan: corregir las etiquetas de un platillo en la carta corrige los avisos.
 
+#### `TablesAsync()`
+
+Además de lo pendiente y lo que está en cocina, cuenta lo servido, los choques de alergia sin servir y la hora de envío del platillo más antiguo en cocina, y trae el nombre de la cabaña si la mesa es de un hospedado. Los choques se calculan igual que en `ReadAsync`, con `DietClash`, sobre las alergias de las mesas y las etiquetas de los platillos vivos: son dos consultas más por carga, juntando todas las mesas del día. Con eso se arma el pulso del turno sin ir a la base otra vez.
+
 #### `AddLineAsync()`
 
 - Copia el nombre y el precio del platillo: si la carta cambia, la comanda ya pedida no.
@@ -80,6 +84,8 @@ Rehace las cuentas abiertas en una transacción y no toca las cobradas. El folio
 - **El efectivo:** sale por `CashShiftStore.RegisterOutflowAsync()` con el mismo comando. Si la caja no tiene el efectivo, el reparto no se registra.
 - **El mismo comando dos veces:** devuelve el reparto que ya existe.
 - **El nombre de cada persona:** se copia de `Users` al repartir.
+- **Validaciones del 22 de diciembre de 2026:** solo se reparte el día de hoy (hora local); cada persona del reparto tiene que ser usuario **activo de la misma propiedad** (antes bastaba con que existiera en cualquier propiedad); y `TableCheckRules.Payout` rechaza a quien recibe cero, además de duplicados, fracciones de centavo y un total mayor que lo que queda.
+- **`TableServiceDesk.CashOnHandAsync()`:** el efectivo de la caja abierta de quien reparte, o `null` si no tiene. Pide nivel crítico. La pantalla solo lo usa para avisar antes de pulsar y nunca muestra la cifra, porque la caja puede ser a ciegas.
 
 ### `TableCheckRules` y `DietClash`
 
@@ -98,21 +104,29 @@ Todas están en [`Features/Restaurant/TableService/`](../../../src/AuraStay.Web/
 - **`?restaurante=`** elige el restaurante. **`?mesa=`** abre una mesa y su turno.
 - **El turno inicial:** el último que empezó o está por empezar en 30 minutos.
 - **Botones según el permiso:** sin permiso de edición se ve la comanda, pero no hay botones.
-- **Referencia vigente indicada por el usuario:** `exec-cb47b85e-b7cc-4e07-886d-c9f65d1ccaab.png`. Directorio de reservas a la izquierda, todas las sillas en tarjetas en el centro y carta a la derecha. Sustituye la propuesta 2 anterior de silla enfocada y otras sillas plegadas. Se conservan los nombres reales y los rótulos «Silla N»; no se inventan meseros ni mesas físicas.
-- **Contexto:** directorio con búsqueda sin acentos, filtros de estado y paginación de ocho reservas. En anchos menores de 1050 px de contenido se usa el selector compacto de reserva. Cambiar restaurante o seleccionar una mesa limpia silla/selector de alergias/confirmación. Cambiar a un turno que no contiene la mesa elimina la ficha anterior y su parámetro de mesa, para no comandar una reserva fuera del contexto visible.
-- **Operaciones:** los callbacks de `ServiceWorkspace` llegan a los mismos métodos de `TableServiceDesk`. La página mantiene `GuardAsync`, permisos, errores y el segundo toque de `ServeAsync`. No se modificaron stores, modelos, `DietClash` ni reglas de cobro.
-- **Sin reserva:** formulario desplegable con nombre opcional y personas; cancelar no escribe datos. La mesa pendiente se presenta con ilustración, explicación y «Sentar» para quien puede editar; la carta sigue consultable, con pedidos deshabilitados hasta sentarla.
+- **Referencia vigente (22 dic 2026):** la opción A, «Comanda al centro», de la maqueta https://claude.ai/artifact/SBDAyYW7JQG7CqbvqXvbWS, con dos piezas de la B: «Ocultar lo que choca con sus alergias» en la carta y «+ Alergia» en la silla. Sustituye a la referencia `exec-cb47b85e…png` de todas las sillas en tarjetas. Se conservan los nombres reales y los rótulos «Silla N»; no se inventan meseros ni números de mesa.
+- **Pulso del turno:** cuatro `KpiCard` del componente compartido (tarjetas v3) en `KpiGrid`, calculadas con `ShiftPulse.From` a partir de las mesas visibles del turno, sin consulta nueva: mesas sentadas y comensales, platillos por mandar y en cuántas mesas, platillos en cocina y cuánto lleva el más antiguo, y choques de alergia sin servir con el nombre de la primera mesa. Tonos: principal, pendiente, información y problema; en cero, neutras. La de alergia, con choques, lleva el aviso «Revisar» del componente. El periodo dice «Turno HH:mm» o «Hoy». `::deep .kpi-grid` quita su margen porque la página ya separa con `gap`.
+- **Desvíos respecto a la maqueta:** sin el filtro «No llegaron», porque `TablesAsync` deja fuera las mesas que no llegaron y el botón siempre diría cero (el filtro viejo ya tenía ese problema). El encabezado de la mesa no dice «sentada a las…»: la reserva no guarda esa hora. En vez de «Mesa 7» se usa el nombre del huésped, porque no hay mesas físicas.
+- **Contexto:** lista «Mesas del turno» con búsqueda sin acentos por huésped o cabaña, filtros Todas / Sentadas / Por llegar y paginación de ocho mesas. Cada fila dice hora, estado, personas, origen («Externa» u «Hospedada · cabaña») y lo pendiente en fichas: choques de alergia, por mandar, en cocina o «Todo servido». En anchos menores de 1050 px de contenido se usa el selector compacto de reserva. Cambiar restaurante o seleccionar una mesa limpia silla/selector de alergias/confirmación. Cambiar a un turno que no contiene la mesa elimina la ficha anterior y su parámetro de mesa, para no comandar una reserva fuera del contexto visible.
+- **Operaciones:** los callbacks de `ServiceWorkspace` llegan a los mismos métodos de `TableServiceDesk`. La página mantiene `GuardAsync`, permisos, errores y el segundo toque de `ServeAsync`. `TableServiceDesk.UtcNow` da la hora para medir la espera en cocina.
+- **Sin reserva:** formulario desplegable con nombre opcional y personas; cancelar no escribe datos. La mesa pendiente se presenta con explicación y «Sentar» para quien puede editar; la carta sigue consultable, con pedidos deshabilitados hasta sentarla.
+
+### `ServiceTableDirectory.razor`
+
+La lista de mesas del turno. Las fichas salen de `TableSummary`: `Clashes`, `Pending`, `InKitchen` y `AllServed`. Ya no usa las ilustraciones `table-*.webp`. El filtro «Por llegar» junta Por confirmar y Confirmada.
 
 ### `ServiceWorkspace.razor`
 
-Componente presentacional sin servicios inyectados. Recibe la mesa, carta, permiso de edición, estado ocupado, silla seleccionada, selector de alergias y línea en confirmación; emite callbacks para las operaciones existentes.
+Componente presentacional sin servicios inyectados. Recibe la mesa, carta, permiso de edición, estado ocupado, silla que pide, selector de alergias, línea en confirmación y `UtcNow`; emite callbacks para las operaciones existentes.
 
-- Todas las sillas muestran sus líneas activas, cantidades, notas, precios y estados. La selección de cabecera marca a cuál se agrega desde la carta. Las canceladas no aparecen ni suman el total. El conjunto tiene altura acotada y desplazamiento para grupos grandes. Quitar y servir viven en el menú nativo de puntos de cada platillo, conservando la confirmación individual por alergia. No hay botones de notas ficticios: se muestran las notas existentes de cada platillo.
-- La carta busca por nombre sin distinguir mayúsculas ni acentos. Su selector «Para Silla N» cambia la misma selección que los botones de la comanda. Buscar no altera la silla ni el pedido; cambiar de reserva limpia búsqueda y vista móvil. «Agotado hoy» permanece visible y su botón no admite pedidos.
-- Las alergias efectivas combinan las de toda la mesa y las propias de la silla mediante `DietClash.ForSeat`. La carta distingue los platillos que chocan. Un choque en otra silla se avisa también sobre las tarjetas, y los platillos en conflicto se excluyen de «Servir lo de cocina» según la regla existente. El segundo toque de confirmación sigue siendo individual.
-- Por encima de 680 px del contenedor, comanda y carta conviven en dos columnas, más el directorio en escritorio amplio; las tres superficies se alinean en altura. Por debajo se alternan con «Comanda» y «Carta · Silla N». El total y las acciones de la mesa permanecen dentro de la columna de comanda, sin superponerse a las sillas. El menú también se puede consultar en móvil antes de sentar la mesa.
-- Se reutilizan `table-round.webp`, `table-square.webp` y `table-long.webp` del dashboard; son decorativas y no asignan una mesa o sillas físicas. Las cantidades reales se escriben como texto.
-- Acciones con `.btn` y medidas nativas del tema; CSS local para distribución, colores accesibles y foco visible. `FlagPicker.StandardButtons` activa esta presentación solo para Servicio y deja intactos sus consumidores anteriores.
+- **Encabezado:** restaurante y turno, nombre, personas y origen; a la derecha el estado y «Alergias de la mesa». Las alergias de toda la mesa salen en una fila debajo solo si hay alguna o si el selector está abierto.
+- **Pestañas de sillas:** «Toda la mesa» y una por silla, con su número de platillos y sus alergias. Son botones con `aria-pressed` en un grupo, no `role="tab"`: así no hace falta el manejo de flechas de un tablist. Elegir una silla también la vuelve la silla que pide en la carta. «Toda la mesa» no cambia la silla que pide.
+- **Fila de la silla (de la opción B):** con una silla elegida se ven sus alergias y el botón «+ Alergia», que abre el mismo `FlagPicker`. Si otra silla tiene un platillo que choca, se avisa «Revisa también las otras sillas», porque la pestaña lo esconde.
+- **Comanda por estado:** tres grupos, «Por mandar a cocina», «En cocina» y «Servido», cada uno con su vacío explicado. Cada platillo lleva su silla (S1, S2…), nota, precio y su acción a la vista: «Quitar» si no se ha mandado, «Servido» si está en cocina, con el segundo toque «Ya confirmé, servir» cuando choca. Lo que está en cocina dice «Mandado hace N min». El aviso de choque nombra la alergia y la silla.
+- **Carta:** la ficha «Pidiendo: Silla N» reemplaza al selector «Para Silla N». Búsqueda sin acentos, filtros de dieta (Toda la carta, Sin mariscos, Sin gluten, Vegetariano) y, si la silla tiene alergias, la casilla «Ocultar lo que choca con sus alergias» (de la opción B), encendida de entrada. El contador dice cuántos platillos ocultó. Apagarla muestra los que chocan con su aviso. Cambiar de mesa limpia búsqueda, filtro, casilla, pestaña y vista móvil.
+- **Anchos:** por encima de 760 px del contenedor, comanda y carta (21.25 rem) conviven; por debajo se alternan con «Comanda» y «Carta · Silla N». Debajo de 480 px las pestañas van en un renglón con desplazamiento horizontal y la acción del platillo baja de renglón. El pulso usa la rejilla de `KpiGrid`, igual que las demás pantallas.
+- **Estados:** los filtros son rectángulos de esquinas de 8 px y 36 px de alto, no píldoras, con el número en su propia ficha. Los buscadores usan el foco nativo de `form-control`; el contorno de 3 px es solo para botones y enlaces. Un botón de contorno enfocado conserva su contorno; con el ratón encima, al pulsarlo o con `aria-expanded="true"` se rellena de verde con texto blanco. Antes se quedaba verde con el texto oscuro, porque la regla del color llevaba `!important`.
+- Fichas pastel con `color-mix` sobre `--custom-white`, texto en el tono del tema, para que el oscuro funcione sin reglas aparte. `FlagPicker.StandardButtons` se conserva.
 
 ### `Checks.razor` · `/restaurant/checks/{mesa}`
 
@@ -122,20 +136,25 @@ Componente presentacional sin servicios inyectados. Recibe la mesa, carta, permi
 
 ### `Tips.razor` · `/restaurant/tips`
 
-- Rediseño aprobado el 11 de diciembre de 2026: propuesta 3, saldo y origen a la izquierda y reparto al equipo a la derecha, con cuentas e historial debajo. Cabecera, fecha, alertas y conexión con el servicio siguen en esta página; `Tips.razor.css` sustituye su dependencia de `table-service.css`. Servicio y Cuentas no se cambian.
-- Selector operativo vigente: `AppDatePicker` compartido con `Min = Max = Desk.Today`, `Disabled = _busy` y callback de fecha tipado. Solo admite hoy; el callback de la página también descarta fechas distintas. «Ver día del servicio» llama a `OpenAsync`. Mes y año quedan limitados al periodo de hoy y los demás días se atenúan. La restricción pertenece a Propinas, sin limitar los demás calendarios del producto. Repartos registrados conserva su margen exterior inferior de 3rem y el espaciado interior aprobado.
-- Corrección posterior de `.tips-history`: `margin-bottom: 3rem` proporciona el espacio exterior inferior que faltaba respecto a la tarjeta contenedora. Se mantiene también en móvil; no se sustituye por padding interior.
-- **La propuesta de reparto:** sale de `TableCheckRules.Suggest()`. Al abrir, se marca a quien cobró cuentas ese día.
+- Rediseño del 22 de diciembre de 2026: opción A de la maqueta [Propinas · propuesta](https://claude.ai/artifact/GyDd4awzzFFDhEFg8oXeKF), «Reparto en una vista». Sustituye la propuesta 3 del 11 de diciembre (bloque grande de saldo a la izquierda y tres estados vacíos con ilustración).
+- La cabecera conserva el título, la fecha y «Ir a Servicio». El selector de fecha sigue siendo `AppDatePicker`, con `Min = Max = Desk.Today`; el callback de la página también descarta otras fechas. Ya no se abre desde dentro del área de trabajo: se quitó `ChangeDay` junto con el estado vacío de las cuentas.
+- **La propuesta de reparto:** sale de `TableCheckRules.Suggest()`, que reparte en proporción a las cuentas cobradas. Al abrir, se marca a quien cobró cuentas ese día.
 - **El comando:** se genera una vez por reparto. Si se pulsa dos veces, no se reparte dos veces.
 
 ### `TipsWorkspace.razor`
 
-- Componente de presentación sin servicios: recibe el día, equipo, selección, método, importes y permisos; emite eventos para método, persona, monto manual y registro. `Tips` conserva la lógica previa y las llamadas a `TableServiceDesk`.
-- Los métodos calculados muestran importes de consulta; «A mano» usa monto decimal editable, sin saltos obligatorios de 50. Admite propuesta parcial y bloquea el registro con total cero, exceso o solicitud en curso. Fecha, método, selección e importes se deshabilitan mientras se registra.
-- Solo Crítico recibe controles de reparto. La consulta conserva saldo, cuentas y repartos existentes. Día sin propinas y día totalmente repartido tienen mensajes propios; los datos de ejemplo de la maqueta nunca se introducen en la propiedad.
-- CSS aislado con variables del tema, botones `.btn` nativos y foco de 3 px. Hasta 620 px del contenedor se apila el reparto y la tabla se sustituye visualmente por fichas con todos sus datos y totales. Listas extensas de equipo, cuentas e historial tienen altura acotada y desplazamiento.
-- Ajuste de los estados vacíos solicitado después de la entrega: reparto sin saldo con guía y acceso a Servicio, cuentas sin propina con botón que abre el calendario compartido mediante `ChangeDay`, e historial con explicación de la trazabilidad de entregas. Cada bloque usa iconos Tabler y un tono propio. Entrada breve, movimiento decorativo de cuatro segundos y respuesta a cursor/foco; `prefers-reduced-motion` elimina animaciones, transición y desplazamiento decorativo. El estado «Todo repartido» se distingue de un día sin propinas. No se presenta un cargador permanente ni datos ficticios.
-- Nueve casos de `TipsWorkspaceTests` verifican consulta sin controles, importes cero/válidos/excesivos, campos exclusivos del método manual, día vacío y bloqueo durante registro. Con `RestaurantReadOnlyRenderingTests`, `TableCheckRulesTests` y `ServiceWorkspaceTests`: 35/35 aprobadas. Chromium prueba fecha y Servicio con datos reales; selección, métodos, exceso, parcial e historial en memoria, sin ejecutar un reparto SQL. Evidencia y comparación con la referencia en `design-qa.md`.
+- Componente de presentación sin servicios. Recibe el día, el equipo, la selección, el método, los importes y los permisos, y emite eventos para el método, la persona, el monto manual y el registro.
+- **Pulso:** cuatro `KpiCard` del componente compartido (`Common/Ui/Kpis`, tarjetas v3) dentro de `KpiGrid`: Por repartir (principal), Terminal (información), Efectivo (naranja) y Repartido (bien); en cero, neutras. `::deep .kpi-grid` baja su margen para que el espacio con lo de abajo sea el de las demás pantallas. El área de trabajo deja 1.5 rem al final para que la tabla no quede pegada al borde de la tarjeta de la página.
+- **Día sin cuentas con propina ni repartos:** un solo aviso con «Ir a Servicio». No se muestran el reparto, las cuentas ni el historial vacíos.
+- **Repartir al equipo:** encabezado con una línea que explica el método y un control segmentado (Por cuentas, Partes iguales y Manual; las etiquetas cortas viven aquí y `T.Method` sigue para el historial). Cada persona va en un renglón: casilla, avatar, cuentas cobradas y propina que dejaron, barra de su parte contra el saldo por repartir y monto (campo numérico en Manual). En el pie: personas, total propuesto, una ficha «Sin saldo pendiente» / «Quedan $X sin repartir» / «Pasa por $X» (`data-state` even / short / over) y «Registrar reparto · $X».
+- **Validaciones en pantalla:** en Manual, `TableCheckRules.ManualTip` lee cada monto. En blanco vale cero; un texto que no es número, un negativo, más de dos decimales o un monto mayor que el saldo dejan el campo en rojo (`is-invalid`, `aria-invalid` y aviso debajo) y el campo muestra lo que se escribió. Con montos marcados, sin caja abierta (con enlace «Abrir mi caja» a Pagos) o sin efectivo suficiente, un aviso rojo bajo el pie apaga el botón. Quien está elegido sin monto se anuncia: no entra en el reparto. El pie cuenta solo a quien recibe algo.
+- **Confirmación:** «Registrar reparto» abre una franja «¿Registrar el reparto de $X?» con «Volver» y «Sí, registrar»; solo esta última registra. Se cierra sola si cambia el total, si deja de poderse registrar o mientras se registra. `Tips.RegisterAsync` también se niega con montos marcados.
+- **Consulta y día repartido:** un perfil sin permiso de reparto ve la nota «Consulta de propinas»; un día con todo repartido, «Todo repartido». En ambos casos la línea del encabezado da lo repartido frente a lo que dejaron las cuentas.
+- **Repartos registrados:** columna derecha con una tarjeta por reparto (hora, método, personas y salida de caja). Sin repartos, una línea punteada.
+- **Lo que dejó cada cuenta:** tabla a todo el ancho debajo, con totales; los guiones de las celdas vacías van en gris.
+- **Anchos (container queries de `tips`):** la barra de reparto se oculta; a 620 px la tabla cambia por fichas; a 520 px el control segmentado ocupa el ancho y el monto baja bajo el nombre.
+- El foco de 3 px es solo para botones y enlaces; los campos usan el de `form-control`. Los botones de contorno de la cabecera no se quedan verdes con el texto oscuro después del clic.
+- Pruebas en `TipsWorkspaceTests`: consulta sin controles, importes cero, válidos y excesivos, campos solo en Manual, día vacío con un solo aviso, bloqueo durante el registro, y la barra con la ficha del saldo contra lo que queda por repartir.
 
 ### Detalle de mesa del panel
 
@@ -152,9 +171,17 @@ El bloque `@code` de `Checks` se conserva. La revisión de escenarios con cuenta
 
 ### [`tests/Restaurant/ServiceWorkspaceTests.cs`](../../../tests/AuraStay.Tests/Restaurant/ServiceWorkspaceTests.cs)
 
-Siete casos de render e interacción en memoria comprueban permisos de consulta/edición, mesa pendiente sin pedidos habilitados, canceladas excluidas, alergias de sillas plegadas visibles, confirmación individual, platillo agotado, búsqueda sin acentos y limpieza al cambiar de reserva. No llaman a SQL.
+Diez casos de render e interacción en memoria (22 dic 2026): permisos de consulta/edición, mesa pendiente sin pedidos, canceladas excluidas, grupos por estado con la espera en cocina, pestaña de silla con el aviso de las otras sillas y «+ Alergia», confirmación individual, carta que oculta lo que choca hasta apagar la casilla, filtros de dieta, búsqueda sin acentos y limpieza al cambiar de mesa. Las comprobaciones de marcado usan expresiones regulares porque el CSS aislado agrega un atributo `b-…` a cada etiqueta. No llaman a SQL.
 
-El rediseño se verificó junto con `RestaurantReadOnlyRenderingTests`, `TableCheckRulesTests` y `Dashboard.RestaurantViewTests`: **39/39 aprobadas**. Chromium revisó la vista real sin escribir y un host temporal con el escenario ilustrativo de la propuesta para agregar, quitar, enviar y servir, además de teclado, oscuro, consulta y anchos de 320 a 1568 px. Los datos del host son exclusivamente de memoria; no se sembraron pedidos en la propiedad local. Informe y evidencia en `design-qa.md` de la raíz.
+### [`tests/Restaurant/ServiceTableDirectoryTests.cs`](../../../tests/AuraStay.Tests/Restaurant/ServiceTableDirectoryTests.cs)
+
+Filtros Sentadas / Por llegar, búsqueda sin acentos y por cabaña, las fichas de lo pendiente y el bloqueo mientras corre una operación.
+
+### [`tests/Restaurant/ShiftPulseTests.cs`](../../../tests/AuraStay.Tests/Restaurant/ShiftPulseTests.cs)
+
+Las cuatro cifras del pulso, el turno tranquilo dicho con palabras y varias mesas con choque.
+
+La versión anterior del rediseño se verificó junto con `RestaurantReadOnlyRenderingTests`, `TableCheckRulesTests` y `Dashboard.RestaurantViewTests`: **39/39 aprobadas**. Chromium revisó la vista real sin escribir y un host temporal con el escenario ilustrativo de la propuesta para agregar, quitar, enviar y servir, además de teclado, oscuro, consulta y anchos de 320 a 1568 px. Los datos del host son exclusivamente de memoria; no se sembraron pedidos en la propiedad local. Informe y evidencia en `design-qa.md` de la raíz.
 
 ### [`tests/Restaurant/TableServiceSqlTests.cs`](../../../tests/AuraStay.Tests/Restaurant/TableServiceSqlTests.cs)
 
@@ -162,6 +189,7 @@ Prueba los stores contra la base. Cada prueba crea su restaurante y su carta; si
 
 - **Sin caja abierta:** si otra prueba de la colección dejó una caja abierta, esta prueba no puede comprobarlo y termina sin afirmar nada.
 - **El reparto:** usa la fecha local de hoy, porque las cuentas se cierran con el reloj real.
+- **El resumen de mesas:** la prueba del pedido sin reserva lee `TablesAsync` después de mandar a cocina y después de servir, y comprueba lo pendiente, lo servido, el choque y la hora de envío.
 
 ### [`tests/Restaurant/TableCheckRulesTests.cs`](../../../tests/AuraStay.Tests/Restaurant/TableCheckRulesTests.cs)
 

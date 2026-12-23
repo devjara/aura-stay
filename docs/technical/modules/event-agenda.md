@@ -130,33 +130,20 @@ En `protected override void OnParametersSet()`:
 
 ### [`Features/Events/Agenda/AgendaWeekBoard.razor`](../../../src/AuraStay.Web/Features/Events/Agenda/AgendaWeekBoard.razor)
 
-En `<div class="card custom-card mb-3">`:
+Modo agenda semanal: el cuadrante de lunes a domingo. Rediseño del 22 de diciembre de 2026 según el artboard «Semana: indicadores y tarjetas» de la maqueta [Agenda del resort](https://claude.ai/artifact/5EpbguJGa1hobwCoQWUWCa), aprobado ese día. Los indicadores de arriba no cambian: ya eran `KpiCard` v3.
 
-Modo agenda semanal: el cuadrante de lunes a domingo.
+Es la vista con la que se programa, no con la que se corrige: aquí se ve de un golpe qué día está vacío y cuál tiene tres cosas a la misma hora, que es lo que una tabla ordenada por fecha esconde. Desde el rediseño es la vista inicial de la página.
 
-Es la vista con la que se programa, no con la que se corrige: aquí se ve
-de un golpe qué día está vacío y cuál tiene tres cosas a la misma hora,
-que es lo que una tabla ordenada por fecha esconde.
+- **Barra:** Anterior / Hoy / Siguiente, el rango de la semana con «N de M actividades caen en esta semana» y la leyenda Publicada (punto verde) / Borrador (punto punteado). Las actividades llegan ya filtradas; si un día sale vacío puede ser por el filtro, y por eso el contador lo dice.
+- **Días:** columna con nombre y número; hoy lleva borde verde, cabecera teñida y la ficha «Hoy»; los días pasados atenúan el número y sus tarjetas. El «+» de la cabecera programa con la fecha puesta. Un día sin nada dice «Sin actividades».
+- **Tarjetas:** un `<button>` por actividad (se llega con el tabulador y se abre con Enter), con hora, punto de estado, título, lugar y una ficha con las plazas o «Acceso libre». Los borradores llevan el borde punteado. Ordenadas por hora y luego por título.
+- **Sin `title` nativo:** lo que antes iba en el globo del navegador va en `aria-label` (hora, título, lugar, cupo, estado).
+- **Anchos:** siete columnas que no se parten; en pantalla estrecha el cuadrante se recorre en horizontal (mínimo 68 rem), porque una semana apilada es la tabla de la otra pestaña. Debajo de 576 px la barra se apila.
+- CSS aislado en `AgendaWeekBoard.razor.css` con las variables del tema, así que el modo oscuro sale solo.
 
-Las actividades llegan ya filtradas, así que el cuadrante enseña lo mismo
-que la tabla; si un día sale vacío puede ser por el filtro, y por eso el
-pie lo dice en vez de dejar pensar que no hay nada programado.
+En `Agenda.razor`, al entrar: si la semana de hoy no tiene actividades visibles, se abre la semana de la actividad más cercana (la próxima desde hoy o, si no hay, la última). «Hoy» sigue llevando a la semana actual. Los botones Tabla / Agenda semanal llevan `aria-pressed`.
 
-En `<div class="table-responsive">`:
-
-Siete columnas que no se parten: en una pantalla estrecha el cuadrante se
-recorre en horizontal en vez de apilarse, porque una semana apilada en
-vertical es exactamente la tabla que ya está en la otra pestaña.
-
-En `<button type="button"`:
-
-Un botón y no un div: se puede llegar con
-el tabulador y abrir con Enter, que es lo
-que un div con onclick no da.
-
-En `private static string DotClass(ActivityRow row) =>`:
-
-Solo el color: el tamaño va en el propio elemento, porque un punto sin texto dentro de un .badge del tema se queda en 0×0 y no se ve nada. Y el gris es gray-500 y no «secondary», que en esta plantilla es un naranja y haría parecer un aviso lo que solo es un borrador.
+Pruebas en `tests/Events/AgendaWeekBoardTests.cs`: hoy y los días pasados marcados, el día vacío, plazas y «Acceso libre», el borrador, el contador de la semana, el orden por hora y que no haya `title` nativo.
 
 ### [`Features/Events/Agenda/ConfirmModal.razor`](../../../src/AuraStay.Web/Features/Events/Agenda/ConfirmModal.razor)
 

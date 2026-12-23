@@ -106,9 +106,18 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         Assert.All(view.Lines, l => Assert.NotNull(l.SentAtUtc));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.SendToKitchenAsync(Property, table.ReservationId));
 
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeProvider.System.LocalTimeZone));
+        var summary = Assert.Single(await Orders.TablesAsync(Property, _restaurant, today));
+        Assert.Equal((0, 3, 0, 1), (summary.Pending, summary.InKitchen, summary.Served, summary.Clashes));
+        Assert.NotNull(summary.OldestSentUtc);
+
         view = await Orders.ServeKitchenAsync(Property, table.ReservationId);
         Assert.Equal(TableLineState.InKitchen, view.Lines.Single(l => l.Id == clash.Id).State);
         Assert.Equal(2, view.Lines.Count(l => l.State == TableLineState.Served));
+
+        summary = Assert.Single(await Orders.TablesAsync(Property, _restaurant, today));
+        Assert.Equal((0, 1, 2, 1), (summary.Pending, summary.InKitchen, summary.Served, summary.Clashes));
+        Assert.False(summary.AllServed);
 
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Orders.ServeAsync(Property, clash.Id, confirmClash: false));
         Assert.Contains("Mariscos", refused.Message);
@@ -286,6 +295,16 @@ public sealed class TableServiceSqlTests(SqlTestDatabase database) : IAsyncLifet
         TipShare[] tooMuch = [new(SeedIds.Reception, "", 61m)];
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             Tips.PayoutAsync(Property, day, TipPayoutMethod.Manual, tooMuch, Guid.NewGuid(), Manager));
+
+        TipShare[] stranger = [new(Guid.NewGuid(), "", 10m)];
+        var outsider = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Tips.PayoutAsync(Property, day, TipPayoutMethod.Manual, stranger, Guid.NewGuid(), Manager));
+        Assert.Contains("activo en la propiedad", outsider.Message);
+
+        TipShare[] yesterday = [new(SeedIds.Reception, "", 10m)];
+        var late = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Tips.PayoutAsync(Property, day.AddDays(-1), TipPayoutMethod.Manual, yesterday, Guid.NewGuid(), Manager));
+        Assert.Contains("de hoy", late.Message);
 
         var command = Guid.NewGuid();
         TipShare[] shares = [new(SeedIds.Reception, "", 35m), new(SeedIds.Management, "", 25m)];

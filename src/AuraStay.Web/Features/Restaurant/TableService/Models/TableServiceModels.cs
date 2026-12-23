@@ -119,7 +119,10 @@ public sealed record TipDay(DateOnly Day, IReadOnlyList<TipLine> Lines, IReadOnl
 /// <summary>Un restaurante de la propiedad, para elegir dónde se sirve.</summary>
 public sealed record VenueOption(Guid Id, string Name);
 
-/// <summary>Una mesa del día en la lista de Servicio.</summary>
+/// <summary>
+/// Una mesa del día en la lista de Servicio, con lo que alimenta el pulso del
+/// turno: lo servido, el choque de alergia sin servir y lo más antiguo en cocina.
+/// </summary>
 public sealed record TableSummary(
     Guid Id,
     string GuestName,
@@ -129,7 +132,50 @@ public sealed record TableSummary(
     bool InHouse,
     int Pending,
     int InKitchen,
-    bool Settled);
+    bool Settled,
+    int Served = 0,
+    int Clashes = 0,
+    DateTime? OldestSentUtc = null,
+    string? Unit = null)
+{
+    /// <summary>Ya comió todo lo pedido: hay platillos y ninguno espera.</summary>
+    public bool AllServed => Served > 0 && Pending == 0 && InKitchen == 0;
+}
+
+/// <summary>Una cifra del pulso del turno, con su explicación corta.</summary>
+public sealed record PulseFigure(string Key, int Value, string Label, string Hint);
+
+/// <summary>
+/// El pulso del turno: mesas sentadas, lo que falta mandar, lo que está en
+/// cocina y las alertas de alergia. Sale de las mesas ya cargadas.
+/// </summary>
+public static class ShiftPulse
+{
+    public static IReadOnlyList<PulseFigure> From(IReadOnlyList<TableSummary> tables, DateTime utcNow)
+    {
+        var seated = tables.Where(t => t.Status == TableStatus.Seated).ToList();
+        var pending = tables.Where(t => t.Pending > 0).ToList();
+        var kitchen = tables.Sum(t => t.InKitchen);
+        var oldest = tables.Where(t => t.InKitchen > 0 && t.OldestSentUtc is not null).Min(t => t.OldestSentUtc);
+        var clashes = tables.Where(t => t.Clashes > 0).ToList();
+
+        return
+        [
+            new("seated", seated.Count, "Mesas sentadas", $"{TableServiceText.Count(seated.Sum(t => t.PartySize), "comensal", "comensales")} en sala"),
+            new("pending", pending.Sum(t => t.Pending), "Por mandar a cocina", pending.Count == 0 ? "Nada esperando" : $"En {TableServiceText.Count(pending.Count, "mesa", "mesas")}"),
+            new("kitchen", kitchen, "En cocina", oldest is { } sent ? $"El más antiguo hace {Minutes(utcNow - sent)}" : "Cocina libre"),
+            new("clash", clashes.Sum(t => t.Clashes), "Alerta de alergia", clashes.Count switch
+            {
+                0 => "Sin choques por servir",
+                1 => clashes[0].GuestName,
+                _ => $"{clashes[0].GuestName} y {TableServiceText.Count(clashes.Count - 1, "mesa más", "mesas más")}"
+            })
+        ];
+    }
+
+    private static string Minutes(TimeSpan elapsed) =>
+        TableServiceText.Count(Math.Max(0, (int)elapsed.TotalMinutes), "min", "min");
+}
 
 /// <summary>Un platillo de la carta, como lo ofrece Servicio.</summary>
 public sealed record DishOption(Guid Id, string Name, decimal Price, bool Available, IReadOnlyList<Menus.Models.DietTag> Tags);

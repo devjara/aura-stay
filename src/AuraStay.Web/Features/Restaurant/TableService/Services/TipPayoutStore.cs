@@ -81,6 +81,9 @@ public sealed class TipPayoutStore(IDbContextFactory<AppDbContext> factory, Cash
         if (await RepeatedAsync(propertyId, command, ct) is { } repeated)
             return repeated;
 
+        if (day != DateOnly.FromDateTime(clock.GetLocalNow().DateTime))
+            throw new InvalidOperationException("Solo se reparten las propinas de hoy. Actualiza la vista.");
+
         var today = await DayAsync(propertyId, day, ct);
         var total = TableCheckRules.Payout(shares, today.Remaining);
 
@@ -88,11 +91,11 @@ public sealed class TipPayoutStore(IDbContextFactory<AppDbContext> factory, Cash
 
         var ids = shares.Select(s => s.UserId).ToList();
         var names = await db.Users.IgnoreQueryFilters().AsNoTracking()
-            .Where(u => ids.Contains(u.Id))
+            .Where(u => ids.Contains(u.Id) && u.PropertyId == propertyId && u.IsActive)
             .ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
 
         if (names.Count != ids.Count)
-            throw new InvalidOperationException("Alguien del reparto ya no es usuario de la propiedad.");
+            throw new InvalidOperationException("Alguien del reparto ya no está activo en la propiedad. Actualiza la vista.");
 
         var payer = Guid.Parse(registeredBy.Id);
 
