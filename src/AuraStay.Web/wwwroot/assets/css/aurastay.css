@@ -1335,9 +1335,6 @@ html:has(.app-dialog[open]) { overflow: hidden; }
 .property-chart-legend > div { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-block: .75rem; font-size: 13px; }
 .property-chart-legend strong { margin-inline-start: auto; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .property-chart-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
-.property-chart-empty { width: 100%; display: flex; flex-direction: column; align-items: center; gap: .5rem; text-align: center; color: var(--text-muted); font-size: 12px; padding: 1rem; }
-.property-chart-empty > i { font-size: 2rem; color: rgb(var(--primary-rgb)); }
-.property-chart-empty strong { color: var(--default-text-color); font-size: 14px; }
 .property-channel-visual { flex-direction: column; justify-content: center; align-items: stretch; min-height: 260px; }
 .property-channel-booking { background: rgb(var(--info-rgb)); }
 .property-channel-airbnb { background: rgb(var(--warning-rgb)); }
@@ -1546,10 +1543,6 @@ body:has(.property-editor) .aurastay-date-popup .flatpickr-day.flatpickr-disable
 .service-catalog-switch { display: inline-flex; align-items: center; gap: .4rem; margin: 0; padding-inline-start: 0; cursor: pointer; }
 .service-catalog-switch .form-check-input { margin: 0; width: 1.875rem; height: 1rem; border-radius: 1rem; }
 .service-catalog-item-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding-top: .75rem; border-top: 1px solid var(--default-border); }
-.service-category-empty { padding: 2.5rem 1rem; text-align: center; }
-.service-category-empty > span { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: rgb(var(--catalog-accent)); background: rgba(var(--catalog-accent), .08); font-size: 25px; margin-bottom: 1rem; }
-.service-category-empty h3 { font-size: 14px; font-weight: 600; }
-.service-category-empty p { color: var(--text-muted); font-size: 12px; margin-bottom: 1rem; }
 .service-catalog-note { display: flex; align-items: start; gap: .625rem; color: var(--text-muted); padding: 0 .25rem; }
 .service-catalog-note > i { margin-top: .15rem; font-size: 17px; }
 .service-catalog-note p { font-size: 12px; line-height: 1.7; }
@@ -2070,7 +2063,6 @@ body:has(.property-editor) .aurastay-date-popup .flatpickr-day.flatpickr-disable
 .cms-list-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: 1rem; font-size: 12px; color: var(--text-muted); border-top: 1px solid var(--default-border); }
 .cms-list-footer i { color: rgb(var(--primary-rgb)); margin-inline-end: .3rem; }
 .cms-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .8rem; padding: 4rem 1.2rem; }
-.cms-empty-icon { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 16px; background: rgba(var(--primary-rgb), .08); color: rgb(var(--primary-rgb)); font-size: 28px; }
 .cms-empty h2 { font-size: 18px; margin: 0; }
 .cms-empty p { color: var(--text-muted); font-size: 14px; margin: 0; }
 .cms-backdrop { z-index: 1055; }

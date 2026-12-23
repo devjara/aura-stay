@@ -127,11 +127,7 @@
 
                             @if (_shifts.Count == 0)
                             {
-                                <div class="venue-editor-empty">
-                                    <i class="ti ti-clock-off" aria-hidden="true"></i>
-                                    <h3>Todavía no hay turnos</h3>
-                                    <p class="venue-editor-help">Agrega al menos un turno. Un restaurante sin horario no aparece en la reserva de mesa.</p>
-                                </div>
+                                <div class="mb-3"><EmptyState Art="EmptyArt.Venues" Kind="EmptyKind.FirstUse" Title="Aún no hay turnos" Text="Agrega al menos uno. Un restaurante sin horario no aparece en la reserva de mesa." Icon="ti ti-clock" /></div>
                             }
 
                             <div class="venue-editor-shifts">

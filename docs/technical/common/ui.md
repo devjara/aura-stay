@@ -202,6 +202,46 @@ Microsoft.AspNetCore.Components.Web, Razor no reconoce @@onclick como
 directiva y lo escribe como un atributo HTML literal, sin avisar: los
 botones de RowActions se pintaban y no hacían nada.
 
+### [`Common/Ui/Empty/`](../../../src/AuraStay.Web/Common/Ui/Empty/) · vistas sin contenido · 23 de diciembre de 2026
+
+#### `EmptyState`
+
+La única forma de decir «aquí no hay nada» en el panel. La pantalla dice **por
+qué** está vacía (`EmptyKind`) y el componente pone color, icono y botón:
+
+| `EmptyKind` | Cuándo | Botón de serie |
+|---|---|---|
+| `FirstUse` | Nunca se ha creado nada | El que diga la pantalla |
+| `NoMatches` | Hay datos, pero no con esos filtros | Limpiar filtros |
+| `NoneInPeriod` | Esa fecha o periodo no tiene nada | Elegir otro día |
+| `AllDone` | Que esté vacío es buena noticia | Ninguno |
+| `LoadFailed` | La carga falló; se anuncia con `role="alert"` | Reintentar |
+| `Notice` | Falta elegir algo o no hay acceso | Ninguno |
+
+- **Tamaño (`EmptySize`):** `Page` si la lista entera está vacía, `Block` dentro
+  de una tarjeta y `Line` para listas cortas y ventanas. `Line` nunca pinta la
+  ilustración.
+- **Sin `OnAction` ni `Href` no hay botón.** `Policy` lo esconde a quien no
+  tiene ese permiso.
+- **Las tablas no deciden el vacío:** reciben `Empty` y la pantalla lo escribe en
+  `EmptyView`, porque es la que sabe si hay filtros y si existe algo fuera de ellos.
+- **En una tabla con cabecera va debajo de `</table></div>`**, no en una fila: en
+  una celda se centraría en el ancho desplazable y en el teléfono quedaría fuera.
+
+#### `EmptyArt`
+
+Un SVG por módulo en `wwwroot/assets/images/aurastay/empty/`. Se pinta con
+`<use href="…#art">` y no con `<img>`: así hereda las variables `--empty-*` y
+cambia de color en modo oscuro. 
+
+**Cuándo va:** siempre que de verdad no hay nada (`FirstUse`, `NoneInPeriod`,
+`AllDone`) en tamaño `Page` o `Block`; lo vigila `EmptyStateTests`. El icono
+queda para filtros, «elige algo» y sin acceso. El «+» del dibujo solo aparece si
+el botón crea algo (`data-create`, variable `--empty-badge`).
+
+Un dibujo nuevo necesita `id="art"`, sus colores
+en variables y su valor en el enumerado; lo vigila `EmptyStateTests`.
+
 ### [`Common/Ui/LatestLoad.cs`](../../../src/AuraStay.Web/Common/Ui/LatestLoad.cs) · 15 de diciembre de 2026
 
 #### `LatestLoad`

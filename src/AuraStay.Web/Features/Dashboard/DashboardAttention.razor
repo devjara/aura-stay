@@ -9,13 +9,13 @@
         </div>
         @if (NoUnits)
         {
-            <DashboardEmpty Tall="true" Icon="ti-home-plus" Tone="info" Title="Empieza por tus unidades"
+            <DashboardEmpty Tall="true" Kind="EmptyKind.FirstUse" Art="EmptyArt.Units" Icon="ti-home-plus" Title="Empieza por tus unidades"
                             Text="Da de alta tus cabañas o habitaciones para recibir reservas. Aquí verás lo que necesite tu atención."
                             Action="Configurar unidades" Href="/hospitality/units" />
         }
         else
         {
-            <DashboardEmpty Tall="true" Icon="ti-circle-check" Tone="success" Title="Todo en orden"
+            <DashboardEmpty Art="EmptyArt.Bookings" Tall="true" Icon="ti-circle-check" Tone="success" Title="Todo en orden"
                             Text="No hay saldos, avisos ni pendientes que requieran tu atención." />
         }
     </section>

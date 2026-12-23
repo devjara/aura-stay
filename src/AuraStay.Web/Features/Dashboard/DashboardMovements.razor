@@ -38,7 +38,7 @@
 
     @if (FrontDesk.Arrivals.Count == 0 && FrontDesk.Departures.Count == 0)
     {
-        <DashboardEmpty Tall="true" Icon="ti-calendar-off" Tone="info" Title="Hoy no hay llegadas ni salidas"
+        <DashboardEmpty Art="EmptyArt.Bookings" Tall="true" Icon="ti-calendar-off" Tone="info" Title="Hoy no hay llegadas ni salidas"
                         Text="@(FrontDesk.SellableUnits > 0 ? "Cuando alguien llegue o se vaya hoy, aparecerá aquí con su saldo." : "Da de alta tus unidades para empezar a recibir reservas.")"
                         Action="@(FrontDesk.SellableUnits > 0 ? "Nueva reserva" : "Configurar unidades")"
                         Href="@(FrontDesk.SellableUnits > 0 ? "/hospitality/bookings?nueva=1" : "/hospitality/units")" />
@@ -82,20 +82,14 @@
                         @Header
                     </table>
                 </div>
-                <div class="dash-table-empty">
-                    @if (Source.Count == 0)
-                    {
-                        <i class="ti @(_kind == MovementKind.Arrivals ? "ti-login" : "ti-logout")" aria-hidden="true"></i>
-                        <strong>@(_kind == MovementKind.Arrivals ? "Hoy no llega nadie" : "Hoy no sale nadie")</strong>
-                        <span class="fs-12">Las reservas del día aparecerán aquí en cuanto existan.</span>
-                    }
-                    else
-                    {
-                        <i class="ti ti-filter-off" aria-hidden="true"></i>
-                        <strong>Ningún movimiento encaja con los filtros</strong>
-                        <button type="button" class="btn btn-light btn-sm mt-2" @onclick="ClearFilters">Limpiar filtros</button>
-                    }
-                </div>
+                @if (Source.Count == 0)
+                {
+                    <EmptyState Art="EmptyArt.Bookings" Kind="EmptyKind.NoneInPeriod" Icon="@(_kind == MovementKind.Arrivals ? "ti ti-login" : "ti ti-logout")" Title="@(_kind == MovementKind.Arrivals ? "Hoy no llega nadie" : "Hoy no sale nadie")" Text="Las reservas del día aparecerán aquí en cuanto existan." />
+                }
+                else
+                {
+                    <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún movimiento coincide" OnAction="ClearFilters" />
+                }
             }
             else
             {

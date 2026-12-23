@@ -51,7 +51,7 @@
 }
 else
 {
-    <BookingTable Bookings="_bookings"
+    <BookingTable Empty="EmptyView" Bookings="_bookings"
                   OnSelect="OpenDetail"
                   OnTransition="ApplyTransitionAsync" />
 }
@@ -87,12 +87,29 @@ else
 }
 
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (!_hasAny)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Bookings" Title="Aún no hay reservas" Text="Registra la primera o conecta tus canales para recibirlas aquí." Action="Nueva reserva" OnAction="OpenNewBooking" Disabled="_openingNewBooking" Policy="module:bookings:edit" />
+        }
+        else if (_filter.HasAnyFilter)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna reserva coincide" Text="Prueba con otras fechas, otro estado u otra unidad." OnAction="() => OnFilterChangedAsync(new BookingFilter())" />
+        }
+        else
+        {
+            <EmptyState Art="EmptyArt.Bookings" Kind="EmptyKind.NoneInPeriod" Title="Sin reservas este mes" Text="Hay reservas en otras fechas." Action="Ver todas las fechas" OnAction="() => OnFilterChangedAsync(new BookingFilter { Preset = DateRangePreset.Custom })" />
+        }
+    </text>;
+
     /// <summary>
     /// Switch <c>whatsapp_enabled</c> de la propiedad.
     /// </summary>
     private bool WhatsAppEnabled { get; set; } = true;
 
     private BookingFilter _filter = new();
+    private bool _hasAny;
     private IReadOnlyList<Booking> _bookings = [];
     private IReadOnlyList<Booking> _calendarBookings = [];
 
@@ -222,9 +239,11 @@ else
         {
             var bookings = await Store.QueryAsync(filter);
             var kpis = await Store.CalculateKpisAsync(bookings);
+            var hasAny = bookings.Count > 0 || (await Store.QueryAsync(new BookingFilter { Preset = DateRangePreset.Custom })).Count > 0;
             if (!ticket.IsCurrent) return;
 
             _bookings = bookings;
+            _hasAny = hasAny;
             _kpis = kpis;
 
             var (from, to) = filter.ResolveRange(Store.Today);

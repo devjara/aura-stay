@@ -1,21 +1,13 @@
 @if (!Snapshot.HasProperty)
 {
     <div class="dash-card">
-        <div class="dash-empty py-5">
-            <i class="ti ti-building" aria-hidden="true"></i>
-            <strong>No hay una propiedad en esta sesión</strong>
-            <span>Pide al administrador que asigne una propiedad a tu cuenta para consultar el panel.</span>
-        </div>
+        <DashboardEmpty Icon="ti-building" Tone="neutral" Title="No hay una propiedad en esta sesión" Text="Pide al administrador que asigne una propiedad a tu cuenta para consultar el panel." Tall="true" />
     </div>
 }
 else if (Snapshot.IsEmpty)
 {
     <div class="dash-card">
-        <div class="dash-empty py-5">
-            <i class="ti ti-layout-dashboard" aria-hidden="true"></i>
-            <strong>Tu panel aún no tiene módulos disponibles</strong>
-            <span>Consulta con el administrador los módulos habilitados y los permisos de tu perfil.</span>
-        </div>
+        <DashboardEmpty Icon="ti-layout-dashboard" Tone="neutral" Title="Tu panel aún no tiene módulos disponibles" Text="Consulta con el administrador los módulos habilitados y los permisos de tu perfil." Tall="true" />
     </div>
 }
 else

@@ -39,7 +39,7 @@
 
                     @if (area.Rows.Count == 0)
                     {
-                        <DashboardEmpty Tall="true" Icon="@area.EmptyIcon" Tone="@(area.Tone == "neutral" ? "neutral" : "success")" Title="@area.EmptyTitle" Text="@area.EmptyText" Facts="area.Facts" />
+                        <DashboardEmpty Tall="true" Art="ArtOf(area.Id)" Icon="@area.EmptyIcon" Tone="@(area.Tone == "neutral" ? "neutral" : "success")" Title="@area.EmptyTitle" Text="@area.EmptyText" Facts="area.Facts" />
                     }
                     else
                     {
@@ -216,6 +216,19 @@
         "info" => "Pendiente",
         "neutral" => "Sin actividad",
         _ => "Saludable"
+    };
+
+    /// <summary>La ilustración del módulo al que pertenece el área.</summary>
+    private static EmptyArt? ArtOf(string id) => id switch
+    {
+        "dashboard-supplies-title" => EmptyArt.Supplies,
+        "dashboard-luggage-title" => EmptyArt.Luggage,
+        "dashboard-lost-title" => EmptyArt.LostProperty,
+        "dashboard-restaurant-area-title" => EmptyArt.TableBookings,
+        "dashboard-alerts-title" => EmptyArt.Alerts,
+        "dashboard-care-title" => EmptyArt.Services,
+        "dashboard-cash-title" => EmptyArt.Payments,
+        _ => null
     };
 
     private static string Qty(decimal value) => value.ToString("0.##", DashboardText.Spanish);

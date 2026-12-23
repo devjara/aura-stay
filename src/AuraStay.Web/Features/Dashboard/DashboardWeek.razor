@@ -2,7 +2,7 @@
                   Subtitle="¿Cuánto tengo vendido cada noche?" Href="/hospitality/availability" Action="Calendario">
     @if (!HasCapacity)
     {
-        <DashboardEmpty Icon="ti-bed-off" Tone="neutral" Title="No hay capacidad disponible en este periodo"
+        <DashboardEmpty Art="EmptyArt.Units" Icon="ti-bed-off" Tone="info" Title="No hay capacidad disponible en este periodo"
                         Text="Revisa tus unidades y bloqueos en el calendario." Action="Ver unidades" Href="/hospitality/units" />
     }
     else

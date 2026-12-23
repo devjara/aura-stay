@@ -21,11 +21,6 @@
 .cash-boxes-table { font-size: 14px !important; }
 .cash-boxes-table th, .cash-boxes-table td { padding: .9rem 1rem; vertical-align: middle; }
 .cash-boxes-table td:first-child { min-width: 9rem; }
-.cash-boxes-table .cash-boxes-empty { text-align: center; padding: 2rem 1rem; }
-.cash-boxes-empty > i, .cash-boxes-empty > strong, .cash-boxes-empty > span { display: block; }
-.cash-boxes-empty > i { font-size: 28px; color: var(--text-muted); margin-bottom: .6rem; }
-.cash-boxes-empty > strong { font-size: 16px; margin-bottom: .3rem; }
-.cash-boxes-empty > span { color: var(--text-muted); }
 .cash-boxes-today .card-footer { font-size: 14px; line-height: 1.6; padding: 1rem 1.25rem; border-top-color: var(--tariff-card-border); }
 .cash-review-card { border-color: color-mix(in srgb, rgb(var(--danger-rgb)) 25%, var(--default-border)) !important; }
 .cash-review-card h3 { font-size: 18px !important; }

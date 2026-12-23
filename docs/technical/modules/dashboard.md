@@ -481,3 +481,9 @@ Sin base: los indicadores, la forma y el acomodo de las mesas, la elección de v
 ### [`tests/Dashboard/RestaurantBoardServiceSqlTests.cs`](../../../tests/AuraStay.Tests/Dashboard/RestaurantBoardServiceSqlTests.cs)
 
 Cada prueba crea su restaurante en un día a 320 días de hoy y al terminar borra sus reservas de mesa, el restaurante, los acompañantes y las reservas de hotel. La semana se compara con «al menos», porque otro restaurante de la semilla podría tener mesas ese día.
+
+### `DashboardEmpty.razor` · 23 de diciembre de 2026
+
+Es un envoltorio de `EmptyState` que añade lo propio del panel: los indicadores
+en cero (`Facts`) y ocupar todo el alto del área (`Tall`). La situación sale del
+tono del área; `Kind` la fija cuando el tono no basta («Aún no hay unidades»).

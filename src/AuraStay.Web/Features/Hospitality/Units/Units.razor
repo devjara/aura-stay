@@ -65,7 +65,7 @@
 }
 else if (_layout == UnitLayout.Table)
 {
-    <UnitTable Units="_units"
+    <UnitTable Empty="EmptyView" Units="_units"
                OnEdit="OpenEdit"
                OnGallery="OpenGallery"
                OnDuplicate="DuplicateAsync"
@@ -74,7 +74,7 @@ else if (_layout == UnitLayout.Table)
 }
 else
 {
-    <UnitCards Units="_units"
+    <UnitCards Empty="EmptyView" Units="_units"
                OnEdit="OpenEdit"
                OnGallery="OpenGallery" />
 }
@@ -89,7 +89,24 @@ else
            OnCreateAmenity="CreateAmenityAsync" />
 
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (!_hasAny)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Units" Title="Aún no hay unidades" Text="Registra tu primera cabaña o habitación para empezar a recibir reservas." Action="Nueva unidad" OnAction="OpenNew" Policy="module:units:edit" />
+        }
+        else if (_filter.HasAnyFilter)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna unidad coincide" Text="Prueba con otro estado, categoría o capacidad." OnAction="() => OnFilterChangedAsync(new UnitFilter())" />
+        }
+        else
+        {
+            <EmptyState Art="EmptyArt.Units" Kind="EmptyKind.Notice" Icon="ti ti-bed-off" Title="No hay unidades activas" Text="Las que tienes están en mantenimiento o inactivas." Action="Ver todas" ActionIcon="ti ti-eye" OnAction="() => OnFilterChangedAsync(new UnitFilter { Scope = UnitScope.All })" />
+        }
+    </text>;
+
     private UnitFilter _filter = new();
+    private bool _hasAny;
     private UnitLayout _layout = UnitLayout.Table;
 
     private IReadOnlyList<StayUnit> _units = [];
@@ -119,6 +136,8 @@ else
         var all = await Store.AllAsync();
 
         _units = [.. all.Where(_filter.Matches)];
+
+        _hasAny = all.Count > 0;
 
         _kpis = UnitKpis.From(all);
 

@@ -64,7 +64,7 @@ else if (_tab == MenuTab.Venues)
 
     @if (_venueFilter.Layout == VenueLayout.Table)
     {
-        <VenueTable Venues="VisibleVenues" CanEdit="_canEdit"
+        <VenueTable Empty="EmptyView" Venues="VisibleVenues" CanEdit="_canEdit"
                     DishCounts="_dishCounts"
                     OnEdit="OpenEditVenue"
                     OnEditSchedules="OpenVenueSchedules"
@@ -74,7 +74,7 @@ else if (_tab == MenuTab.Venues)
     }
     else
     {
-        <VenueCards Venues="VisibleVenues" CanEdit="_canEdit"
+        <VenueCards Empty="EmptyView" Venues="VisibleVenues" CanEdit="_canEdit"
                     DishCounts="_dishCounts"
                     OnEdit="OpenEditVenue"
                     OnViewMenu="OpenMenuOf" />
@@ -160,7 +160,7 @@ else if (SelectedVenue is { } selected)
 
     <DishFilterBar Filter="_dishFilter" FilterChanged="OnDishFilterChanged" />
 
-    <DishTable Dishes="VisibleDishes" CanEdit="_canEdit"
+    <DishTable Empty="EmptyDishes" Dishes="VisibleDishes" CanEdit="_canEdit"
                VenueName="@selected.Name"
                OnEdit="OpenEditDish"
                OnDuplicate="DuplicateDishAsync"
@@ -169,20 +169,7 @@ else if (SelectedVenue is { } selected)
 }
 else
 {
-    <div class="card custom-card">
-        <div class="card-body text-center py-5">
-            <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
-                <i class="ti ti-tools-kitchen-2-off fs-3 text-muted"></i>
-            </span>
-            <h6 class="fw-semibold mb-1">Todavía no hay restaurantes</h6>
-            <p class="text-muted fs-12 mb-3">
-                La carta se escribe por restaurante, así que primero hace falta uno.
-            </p>
-            <button type="button" class="btn btn-primary btn-sm" disabled="@(!_canEdit)" title="@ReadOnlyHint" @onclick="OpenNewVenue">
-                <i class="ti ti-plus me-1"></i>Nuevo restaurante
-            </button>
-        </div>
-    </div>
+    <div class="card custom-card">@FirstVenue</div>
 }
 
 </div>
@@ -209,6 +196,50 @@ else
 }
 
 @code {
+    /// <summary>El primer restaurante: hace falta antes que la carta.</summary>
+    private RenderFragment FirstVenue => @<text>
+        @if (_canEdit)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Venues" Title="Aún no hay restaurantes" Text="Agrega el primero para publicar su carta y recibir reservas de mesa." Action="Nuevo restaurante" OnAction="OpenNewVenue" />
+        }
+        else
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Venues" Title="Aún no hay restaurantes" Text="Aparecerán aquí cuando alguien con permiso los registre." />
+        }
+    </text>;
+
+    /// <summary>La carta sin platillos, o sin ninguno que pase los filtros.</summary>
+    private RenderFragment EmptyDishes => @<text>
+        @if (_dishFilter.HasAnyFilter && _dishes.Any(d => d.VenueId == _selectedVenueId))
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún platillo coincide" Text="Prueba con otra categoría, dieta o disponibilidad." OnAction="() => OnDishFilterChanged(new DishFilter())" />
+        }
+        else if (_canEdit)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Dishes" Title="Aún no hay platillos" Text="Agrega el primero para armar la carta de este restaurante." Action="Nuevo platillo" OnAction="OpenNewDish" />
+        }
+        else
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Dishes" Title="Aún no hay platillos" Text="La carta de este restaurante todavía está vacía." />
+        }
+    </text>;
+
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (_venues.Count == 0)
+        {
+            @FirstVenue
+        }
+        else if (_venueFilter.HasAnyFilter)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún restaurante coincide" Text="Prueba con otro estado o turno." OnAction="() => OnVenueFilterChanged(new VenueFilter { Layout = _venueFilter.Layout })" />
+        }
+        else
+        {
+            <EmptyState Art="EmptyArt.Venues" Kind="EmptyKind.Notice" Icon="ti ti-tools-kitchen-2-off" Title="No hay restaurantes activos" Text="Los que tienes están desactivados." Action="Ver todos" ActionIcon="ti ti-eye" OnAction="() => OnVenueFilterChanged(new VenueFilter { Layout = _venueFilter.Layout, Scope = VenueScope.All })" />
+        }
+    </text>;
+
     private BrandSnapshot _ticketBrand = BrandSnapshot.None;
     private IReadOnlyList<TabOption<MenuTab>> UnifiedTabs => [
         new(MenuTab.Venues, "Centros de consumo y horarios", "ti ti-tools-kitchen-2", PanelId: "menu-panel", Count: _venues.Count),

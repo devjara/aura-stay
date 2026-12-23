@@ -27,7 +27,6 @@
 .luggage-editor-note p { margin: .375rem 0 0; }
 .luggage-editor-count-heading { justify-content: space-between; flex-wrap: wrap; }
 .luggage-editor-count { padding: .25rem .625rem; border-radius: .5rem; background: rgba(var(--primary-rgb), .1); color: var(--primary-color); font-size: 14px; font-weight: 600; }
-.luggage-editor-empty { padding: 1.5rem 1rem; text-align: center; border: 1px dashed var(--default-border); border-radius: .625rem; line-height: 1.6; }
 .luggage-editor-piece-title { font-size: 14px; }
 .luggage-editor-piece { flex-wrap: wrap; border-radius: .625rem; }
 .luggage-editor-piece > .min-w-0 { min-width: 100px; }

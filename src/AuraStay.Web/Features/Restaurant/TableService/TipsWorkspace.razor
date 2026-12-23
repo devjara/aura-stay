@@ -10,12 +10,7 @@
 
     @if (Day.Lines.Count == 0 && Day.Payouts.Count == 0)
     {
-        <section class="tips-day-empty" aria-labelledby="tips-empty-title">
-            <span class="tips-day-empty-icon" aria-hidden="true"><i class="ti ti-coins"></i></span>
-            <h2 id="tips-empty-title">Todavía no hay propinas este día</h2>
-            <p>Cuando una cuenta se cierre con propina, aquí verás lo que dejó cada mesa y podrás repartirlo al equipo. Cada reparto sale de la caja como salida registrada.</p>
-            <a class="btn btn-primary" href="/restaurant/service">Ir a Servicio</a>
-        </section>
+        <EmptyState Art="EmptyArt.Payments" Kind="EmptyKind.NoneInPeriod" Title="Todavía no hay propinas este día" Text="Cuando una cuenta se cierre con propina, aquí verás lo que dejó cada mesa y podrás repartirlo al equipo. Cada reparto sale de la caja como salida registrada." Size="EmptySize.Page" Icon="ti ti-coins" Action="Ir a Servicio" ActionIcon="ti ti-arrow-right" Href="/restaurant/service" />
     }
     else
     {
@@ -45,7 +40,7 @@
                 {
                     @if (Staff.Count == 0)
                     {
-                        <p class="tips-no-staff">No hay personas disponibles para este reparto.</p>
+                        <div class="tips-no-staff"><EmptyState Kind="EmptyKind.Notice" Size="EmptySize.Line" Icon="ti ti-users" Title="No hay personas disponibles para este reparto" /></div>
                     }
                     <ul class="tips-staff" aria-label="Personas que reciben propinas">
                         @foreach (var (person, index) in Staff.Select((person, index) => (person, index)))
@@ -99,7 +94,7 @@
                 <h2 id="tips-history-title">Repartos registrados</h2>
                 @if (Day.Payouts.Count == 0)
                 {
-                    <p class="tips-hint">Cuando registres un reparto aparece aquí: a quién se pagó, cuánto y a qué hora, con su salida de caja.</p>
+                    <EmptyState Kind="EmptyKind.NoneInPeriod" Size="EmptySize.Line" Icon="ti ti-history" Title="Sin repartos este día" Text="Aquí verás a quién se pagó, cuánto y a qué hora, con su salida de caja." />
                 }
                 else
                 {
@@ -121,7 +116,7 @@
             <header><div><h2 id="tips-ledger-title">Lo que dejó cada cuenta</h2><p>La de terminal entra al banco; la de efectivo está en la caja.</p></div><span>@T.Count(Day.Lines.Count, "cuenta", "cuentas")</span></header>
             @if (Day.Lines.Count == 0)
             {
-                <p class="tips-hint">Ninguna cuenta de este día dejó propina.</p>
+                <div class="tips-ledger-empty"><EmptyState Kind="EmptyKind.NoneInPeriod" Size="EmptySize.Line" Icon="ti ti-receipt" Title="Ninguna cuenta de este día dejó propina" /></div>
             }
             else
             {

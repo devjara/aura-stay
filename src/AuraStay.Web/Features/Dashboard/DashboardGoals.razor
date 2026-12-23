@@ -14,11 +14,7 @@
 
     @if (Team.Goals == 0)
     {
-        <div class="dash-empty">
-            <i class="ti ti-target-off" aria-hidden="true"></i>
-            <strong>Este mes no hay metas asignadas</strong>
-            <span>Asígnalas desde KPI y Reportes para seguir aquí el avance de cada persona.</span>
-        </div>
+        <DashboardEmpty Kind="EmptyKind.FirstUse" Art="EmptyArt.Goals" Icon="ti-target" Title="Este mes no hay metas asignadas" Text="Asígnalas desde KPI y Reportes para seguir aquí el avance de cada persona." />
     }
     else
     {
@@ -69,14 +65,14 @@
                 <div class="dash-table-body" style="--dash-rows: @Rows">
                     @if (_slice.TotalItems == 0)
                     {
-                        <div class="dash-table-empty">
-                            <i class="ti ti-mood-smile" aria-hidden="true"></i>
-                            <strong>@EmptyText</strong>
-                            @if (!string.IsNullOrWhiteSpace(_search))
-                            {
-                                <button type="button" class="btn btn-light btn-sm mt-2" @onclick="() => OnSearchChanged(null)">Limpiar búsqueda</button>
-                            }
-                        </div>
+                        @if (!string.IsNullOrWhiteSpace(_search))
+                        {
+                            <EmptyState Kind="EmptyKind.NoMatches" Title="@EmptyText" Action="Limpiar búsqueda" OnAction="() => OnSearchChanged(null)" />
+                        }
+                        else
+                        {
+                            <EmptyState Art="EmptyArt.Goals" Kind="EmptyKind.AllDone" Title="@EmptyText" />
+                        }
                     }
                     else
                     {

@@ -11,15 +11,8 @@
 .cms-section-caption > span:first-child { color: var(--default-text-color); font-weight: 600; }
 .cms-section-caption i, .cms-section-footer i { color: rgb(var(--primary-rgb)); margin-inline-end: .4rem; }
 .cms-section-footer { border-top: 1px solid var(--default-border); }
-.cms-first-section { display: flex; flex-direction: column; align-items: center; padding: 0 1.5rem 2.5rem; text-align: center; }
-.cms-first-section-art { display: block; width: 220px; max-width: 100%; height: auto; margin-bottom: 1.25rem; }
-.cms-first-section .btn { margin-top: 1.5rem; }
-.cms-first-section .btn i { margin-inline-end: .25rem; }
-.cms-first-section small { margin-top: 1rem; }
 @media (max-width: 575.98px) {
     .cms-section-filters .cms-section-search { flex-basis: 100%; }
-    .cms-first-section { padding: .5rem 1rem 2rem; }
-    .cms-first-section-break { display: none; }
 }
 .cms-create-dialog {
     --create-heading: #142e49;

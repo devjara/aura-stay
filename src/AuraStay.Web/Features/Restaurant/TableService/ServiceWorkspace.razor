@@ -135,7 +135,7 @@
             }
             <span class="service-menu-count" role="status" aria-live="polite">@T.Count(FilteredMenu.Count, "platillo", "platillos")@(HiddenByClash > 0 ? $" · {T.Count(HiddenByClash, "oculto", "ocultos")} por alergia" : "")</span>
             <div class="service-menu-list">
-                @if (FilteredMenu.Count == 0) { <div class="service-menu-empty"><p>@(Menu.Count == 0 ? "Este restaurante no tiene platillos en la carta." : "No encontramos ese platillo.")</p>@if (!string.IsNullOrEmpty(_search) || _diet != "all") { <button type="button" class="btn btn-light" @onclick="ClearMenu">Limpiar búsqueda</button> }</div> }
+                @if (FilteredMenu.Count == 0) { @if (Menu.Count > 0) { <EmptyState Kind="EmptyKind.NoMatches" Size="EmptySize.Line" Title="Ningún platillo coincide" Action="Limpiar búsqueda" OnAction="ClearMenu" /> } else { <EmptyState Kind="EmptyKind.Notice" Size="EmptySize.Line" Icon="ti ti-tools-kitchen-2" Title="Este restaurante no tiene platillos en la carta." /> } }
                 @foreach (var dish in FilteredMenu)
                 {
                     var clashes = Clashes(dish);

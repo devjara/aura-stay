@@ -16,7 +16,7 @@
     </div></header>
     @if (_error is { } error) { <div class="alert alert-danger d-flex align-items-center justify-content-between gap-3" role="alert"><span>@error</span><button type="button" class="btn-close" aria-label="Cerrar el aviso" @onclick="() => _error = null"></button></div> }
     @if (_loading) { <div class="service-empty" role="status">Cargando el servicio…</div> }
-    else if (_venues.Count == 0) { <div class="service-empty"><i class="ti ti-tools-kitchen-2" aria-hidden="true"></i><h2>Aún no hay restaurantes abiertos</h2><p>Da de alta uno para comenzar el servicio.</p><a class="btn btn-primary" href="/restaurant/menus">Restaurantes y menús</a></div> }
+    else if (_venues.Count == 0) { <EmptyState Kind="EmptyKind.FirstUse" Title="Aún no hay restaurantes abiertos" Text="Da de alta uno para comenzar el servicio." Size="EmptySize.Page" Art="EmptyArt.Venues" Action="Restaurantes y menús" ActionIcon="ti ti-arrow-right" Href="/restaurant/menus" /> }
     else
     {
         @if (_walkIn && _access.Edit)
@@ -40,23 +40,14 @@
             <div class="service-placeholder">
                 @if (VisibleTables.Count == 0)
                 {
-                    <div class="service-empty service-empty-shift">
-                        <span class="service-empty-icon" aria-hidden="true"><i class="ti ti-armchair"></i></span>
-                        <h2>@(_turn is { } turn ? $"No hay mesas en el turno de las {T.Time(turn)}" : "Todavía no hay mesas hoy")</h2>
-                        <p>@(_turn is not null && _tables.Count > 0 ? $"Hoy hay {T.Count(_tables.Count, "mesa", "mesas")} en otros turnos de {VenueName}." : $"Cuando llegue una reserva de {VenueName} o se siente una mesa sin reserva, aparecerá aquí con su comanda.")</p>
-                        <div class="service-empty-actions">
-                            @if (_turn is not null && _tables.Count > 0) { <button type="button" class="btn btn-outline-primary" disabled="@_busy" @onclick="() => PickTurn(null)">Ver todo el día</button> }
-                            @if (_access.Edit && !_walkIn) { <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="() => _walkIn = true">Sentar sin reserva</button> }
-                        </div>
-                    </div>
+                    <EmptyState Art="EmptyArt.TableBookings" Kind="EmptyKind.NoneInPeriod" Icon="ti ti-armchair" Title="@(_turn is { } turn ? $"No hay mesas en el turno de las {T.Time(turn)}" : "Todavía no hay mesas hoy")" Text="@(_turn is not null && _tables.Count > 0 ? $"Hoy hay {T.Count(_tables.Count, "mesa", "mesas")} en otros turnos de {VenueName}." : $"Cuando llegue una reserva de {VenueName} o se siente una mesa sin reserva, aparecerá aquí con su comanda.")">
+                        @if (_turn is not null && _tables.Count > 0) { <button type="button" class="btn btn-outline-primary" disabled="@_busy" @onclick="() => PickTurn(null)">Ver todo el día</button> }
+                        @if (_access.Edit && !_walkIn) { <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="() => _walkIn = true">Sentar sin reserva</button> }
+                    </EmptyState>
                 }
                 else
                 {
-                    <div class="service-empty service-empty-shift">
-                        <span class="service-empty-icon" aria-hidden="true"><i class="ti ti-hand-click"></i></span>
-                        <h2>Elige una mesa para atenderla</h2>
-                        <p>Selecciona una mesa de la lista para ver sus sillas y su comanda.</p>
-                    </div>
+                    <EmptyState Kind="EmptyKind.Notice" Title="Elige una mesa para atenderla" Text="Selecciona una de la lista para ver sus sillas y su comanda." Icon="ti ti-hand-click" />
                 }
                 <aside class="service-empty service-placeholder-menu" aria-labelledby="service-placeholder-menu-title"><h2 id="service-placeholder-menu-title">Carta</h2><p>@T.Count(_menu.Count, "platillo", "platillos") en la carta de @VenueName. Elige una mesa para pedir.</p></aside>
             </div>

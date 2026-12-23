@@ -19,7 +19,7 @@
                     <div class="card-body p-2 d-flex flex-column gap-2">
                         @if (items.Count == 0)
                         {
-                            <span class="text-muted fs-11 text-center py-4">Nada por aquí</span>
+                            <EmptyState Kind="EmptyKind.NoneInPeriod" Title="Sin solicitudes" Size="EmptySize.Line" Icon="ti ti-inbox" />
                         }
                         else
                         {

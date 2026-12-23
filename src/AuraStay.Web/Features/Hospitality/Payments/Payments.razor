@@ -79,7 +79,7 @@
 }
 else
 {
-    <PaymentTable Movements="_movements"
+    <PaymentTable Empty="EmptyView" Movements="_movements"
                   OnDetail="OpenDetail"
                   OnRefund="OpenRefundAsync"
                   CanRefund="_canRefund" />
@@ -135,6 +135,22 @@ else if (_boxDay is { } boxDay && _cashRules is { } cashRules)
 }
 
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (_all.Count == 0)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Payments" Title="Aún no hay cobros" Text="Registra el primero o espera el pago en línea de una reserva." Action="Registrar pago" OnAction="OpenRegisterAsync" Policy="module:payments:edit" />
+        }
+        else if (_filter.HasAnyFilter)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún movimiento coincide" Text="Prueba con otro periodo, forma de pago o estado." OnAction="() => OnFilterChangedAsync(new PaymentFilter())" />
+        }
+        else
+        {
+            <EmptyState Art="EmptyArt.Payments" Kind="EmptyKind.NoneInPeriod" Title="Sin movimientos este mes" Text="Hay cobros en otras fechas." Action="Ver todo el historial" OnAction="() => OnFilterChangedAsync(new PaymentFilter { Period = PaymentPeriod.All })" />
+        }
+    </text>;
+
     private BrandSnapshot _ticketBrand = BrandSnapshot.None;
     private IReadOnlyList<TabOption<int>> UnifiedTabs => [
         new(0, "Movimientos de pagos", "ri-exchange-dollar-line", Id: "payment-movements-tab", PanelId: "payment-movements-panel"),

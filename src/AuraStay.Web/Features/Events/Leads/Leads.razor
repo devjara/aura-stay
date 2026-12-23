@@ -67,7 +67,7 @@
 }
 else if (_mode == ViewMode.Table)
 {
-    <LeadTable Rows="_visible"
+    <LeadTable Empty="EmptyView" Rows="_visible"
                TotalRows="_all.Count"
                Today="Store.Today"
                OnOpen="OpenDetail"
@@ -113,6 +113,22 @@ else
               LookupClash="LookupClashAsync" />
 
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (_all.Count == 0)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Events" Title="Aún no hay solicitudes" Text="Las peticiones de bodas, cenas privadas y grupos aparecerán aquí." Action="Nueva solicitud" OnAction="OpenNew" Policy="module:events:edit" />
+        }
+        else if (_filter.HasAny)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna solicitud coincide" Text="Prueba con otro estado, tipo o coordinador." OnAction="() => OnFilterChanged(new LeadFilter())" />
+        }
+        else
+        {
+            <EmptyState Art="EmptyArt.Events" Kind="EmptyKind.AllDone" Title="Sin solicitudes abiertas" Text="Todas están cerradas. Las nuevas aparecerán aquí." Action="Ver todas" ActionIcon="ti ti-eye" OnAction="() => OnFilterChanged(new LeadFilter { Status = StatusFilter.All })" />
+        }
+    </text>;
+
     private enum ViewMode { Table, Board }
 
     private IReadOnlyList<InquiryRow> _all = [];

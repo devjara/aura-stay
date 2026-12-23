@@ -20,11 +20,6 @@
 .cash-shift-summary-content strong { font-size: 16px; font-weight: 500; margin-top: .15rem; }
 .cash-shift-panel h3 { font-size: 16px !important; font-weight: 600; margin-bottom: .75rem; }
 .cash-history .card-header { background: var(--tariff-card-surface); }
-.cash-history-empty { text-align: center; padding: 2rem !important; white-space: normal; }
-.cash-history-empty > i, .cash-history-empty > strong, .cash-history-empty > span { display: block; }
-.cash-history-empty > i { font-size: 28px; color: var(--text-muted); margin-bottom: .5rem; }
-.cash-history-empty > strong { font-size: 16px; margin-bottom: .25rem; }
-.cash-history-empty > span { color: var(--text-muted); }
 .cash-closed { background: var(--tariff-card-surface); }
 .cash-closed h2 { font-size: 18px; }
 @media (max-width: 1199.98px) { .cash-shift-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

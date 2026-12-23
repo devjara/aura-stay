@@ -52,5 +52,4 @@
 .service-catalog-item-actions { margin-top: .1rem; padding-top: .6rem; border-color: var(--default-border); }
 .service-catalog-item-actions > span { font-size: 14px !important; }
 .service-catalog-item-actions > .d-flex { flex-wrap: wrap; }
-.service-category-empty h3 { font-size: 16px; }
 @media (max-width: 575.98px) { .service-category-header, .service-category-toolbar { padding: .85rem; } .service-category-header-actions { gap: .65rem; } .service-catalog-grid { padding: .75rem; } .service-catalog-item { padding: .85rem; } }

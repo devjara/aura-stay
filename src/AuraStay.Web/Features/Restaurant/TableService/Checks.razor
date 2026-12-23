@@ -30,7 +30,7 @@
     }
     else if (_view is not { } view)
     {
-        <div class="ts-card ts-empty">Esa mesa no existe o no es de esta propiedad. <a href="/restaurant/service">Volver a Servicio</a></div>
+        <EmptyState Kind="EmptyKind.Notice" Title="No encontramos esa mesa" Text="No existe o no es de esta propiedad." Icon="ti ti-armchair-off" Action="Volver a Servicio" ActionIcon="ti ti-arrow-left" Href="/restaurant/service" />
     }
     else
     {
@@ -110,9 +110,7 @@
 
         @if (view.Checks.Count == 0)
         {
-            <div class="ts-card ts-empty">
-                @(view.Lines.Any(l => l.State != TableLineState.Cancelled) ? "Elige cómo pagan para armar las cuentas." : "La mesa todavía no pide nada.")
-            </div>
+            <EmptyState Kind="EmptyKind.Notice" Title="@(view.Lines.Any(l => l.State != TableLineState.Cancelled) ? "Elige cómo pagan" : "La mesa todavía no pide nada")" Text="@(view.Lines.Any(l => l.State != TableLineState.Cancelled) ? "Con eso se arman las cuentas de la mesa." : "La cuenta se arma cuando haya algo servido.")" Icon="ti ti-receipt" />
         }
         else
         {

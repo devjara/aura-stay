@@ -47,7 +47,7 @@
 }
 else
 {
-    <ManualBlockTable Blocks="_blocks"
+    <ManualBlockTable Empty="EmptyView" Blocks="_blocks"
                       Units="Store.Units"
                       Today="Store.Today"
                       OnEdit="OpenEdit"
@@ -63,12 +63,29 @@ else
                  OnSubmit="SubmitBlockAsync" />
 
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (_filter.HasAnyFilter && _hasAny)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún bloqueo coincide" Text="Prueba con otro estado, tipo o unidad." OnAction="() => OnFilterChangedAsync(new ManualBlockFilter())" />
+        }
+        else if (_canEdit)
+        {
+            <EmptyState Art="EmptyArt.Units" Kind="EmptyKind.AllDone" Icon="ti ti-lock-open" Title="Todo está a la venta" Text="No hay bloqueos en curso ni programados." Action="Nuevo bloqueo" ActionIcon="ti ti-plus" OnAction="OpenNewBlock" />
+        }
+        else
+        {
+            <EmptyState Art="EmptyArt.Units" Kind="EmptyKind.AllDone" Icon="ti ti-lock-open" Title="Todo está a la venta" Text="No hay bloqueos en curso ni programados." />
+        }
+    </text>;
+
     /// <summary>Se ignora: el servidor firma con el usuario de la sesión.</summary>
     private const string CurrentStaff = "";
 
     private bool _canEdit;
 
     private ManualBlockFilter _filter = new();
+    private bool _hasAny;
     private IReadOnlyList<ManualBlock> _blocks = [];
     private ManualBlockKpis _kpis = ManualBlockKpis.Empty;
     private bool _loading = true;
@@ -103,13 +120,20 @@ else
         _loading = true;
         var filter = _filter;
 
-        await _load.RunAsync(() => Store.QueryAsync(filter), blocks =>
+        await _load.RunAsync(() => LoadAsync(filter), loaded =>
         {
-            _blocks = blocks;
+            (_blocks, _hasAny) = loaded;
             _kpis = Store.CalculateKpis();
             _countCaption = BuildCaption();
             _loading = false;
         });
+    }
+
+    /// <summary>Los bloqueos del filtro y si existe alguno fuera de él.</summary>
+    private async Task<(IReadOnlyList<ManualBlock> Blocks, bool HasAny)> LoadAsync(ManualBlockFilter filter)
+    {
+        var blocks = await Store.QueryAsync(filter);
+        return (blocks, blocks.Count > 0 || (await Store.QueryAsync(new ManualBlockFilter { Scope = BlockListScope.All })).Count > 0);
     }
 
     private string BuildCaption()

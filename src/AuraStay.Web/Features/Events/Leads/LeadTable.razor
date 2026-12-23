@@ -11,13 +11,7 @@
     <div class="card-body p-0">
         @if (Rows.Count == 0)
         {
-            <div class="text-center py-5">
-                <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
-                    <i class="ti ti-inbox fs-3 text-muted"></i>
-                </span>
-                <h6 class="fw-semibold mb-1">@EmptyTitle</h6>
-                <p class="text-muted fs-12 mb-0">@EmptyHint</p>
-            </div>
+            @Empty
         }
         else
         {
@@ -133,6 +127,9 @@
 </div>
 
 @code {
+    /// <summary>Lo que se pinta cuando no hay filas. Lo decide la pantalla, que sabe por qué.</summary>
+    [Parameter] public RenderFragment? Empty { get; set; }
+
     /// <summary>
     /// Filas por página.
     /// </summary>
@@ -193,12 +190,4 @@
         Rows.Count != TotalRows
             ? $"{Rows.Count} de {TotalRows}"
             : TotalRows == 1 ? "1 solicitud" : $"{TotalRows} solicitudes";
-
-    private string EmptyTitle =>
-        TotalRows == 0 ? "No hay solicitudes todavía" : "Ninguna solicitud coincide";
-
-    private string EmptyHint =>
-        TotalRows == 0
-            ? "Las peticiones de bodas, cenas privadas y grupos aparecerán aquí."
-            : "Prueba a cambiar el estado o a quitar algún filtro.";
 }

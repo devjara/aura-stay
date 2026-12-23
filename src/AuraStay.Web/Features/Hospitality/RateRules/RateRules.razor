@@ -48,7 +48,7 @@
 }
 else
 {
-    <RateRuleTable Rules="_rules"
+    <RateRuleTable Empty="EmptyView" Rules="_rules"
                    Units="Store.Units"
                    Today="Store.Today"
                    OnEdit="OpenEdit"
@@ -67,7 +67,24 @@ else
                OnCheckOverlaps="CheckOverlapsAsync" />
 
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (!_hasAny)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Coupons" Title="Aún no hay reglas de tarifa" Text="Crea la primera para cobrar distinto en temporada, fines de semana o puentes." Action="Nueva regla" OnAction="OpenNewRule" Policy="module:pricing:edit" />
+        }
+        else if (_filter.HasAnyFilter)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna regla coincide" Text="Prueba con otro estado, días o unidad." OnAction="() => OnFilterChangedAsync(new RateRuleFilter())" />
+        }
+        else
+        {
+            <EmptyState Art="EmptyArt.Coupons" Kind="EmptyKind.Notice" Icon="ti ti-tag" Title="No hay reglas activas" Text="Hoy se cobra la tarifa base de cada unidad." Action="Ver las inactivas" ActionIcon="ti ti-eye" OnAction="() => OnFilterChangedAsync(new RateRuleFilter { Scope = RuleListScope.Inactive })" />
+        }
+    </text>;
+
     private RateRuleFilter _filter = new();
+    private bool _hasAny;
     private IReadOnlyList<RateRule> _rules = [];
     private RateRuleKpis _kpis = RateRuleKpis.Empty;
     private bool _loading = true;
@@ -89,6 +106,7 @@ else
         await _load.RunAsync(() => Store.QueryAsync(filter), rules =>
         {
             _rules = rules;
+            _hasAny = Store.Rules.Count > 0;
             _kpis = Store.CalculateKpis();
             _loading = false;
         });

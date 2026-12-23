@@ -46,7 +46,7 @@
 }
 else
 {
-    <CouponTable Coupons="_coupons"
+    <CouponTable Empty="EmptyView" Coupons="_coupons"
                  Today="Store.Today"
                  OnEdit="OpenEdit"
                  OnDuplicate="OpenDuplicate"
@@ -62,7 +62,24 @@ else
              OnSubmit="SubmitAsync" />
 
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (!_hasAny)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Coupons" Title="Aún no hay cupones" Text="Crea el primero para tu web, una campaña o una invitación privada." Action="Nuevo cupón" OnAction="OpenNew" Policy="module:pricing:edit" />
+        }
+        else if (_filter.HasAnyFilter)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún cupón coincide" Text="Prueba con otro estado o tipo de descuento." OnAction="() => OnFilterChangedAsync(new CouponFilter())" />
+        }
+        else
+        {
+            <EmptyState Art="EmptyArt.Coupons" Kind="EmptyKind.Notice" Icon="ti ti-ticket-off" Title="Hoy no hay cupones activos" Text="Los que tienes están vencidos, agotados, programados o apagados." Action="Ver todos" ActionIcon="ti ti-eye" OnAction="() => OnFilterChangedAsync(new CouponFilter { Scope = CouponScope.All })" />
+        }
+    </text>;
+
     private CouponFilter _filter = new();
+    private bool _hasAny;
     private IReadOnlyList<PromoCode> _coupons = [];
     private CouponKpis _kpis = CouponKpis.Empty;
     private bool _loading = true;
@@ -86,9 +103,11 @@ else
         {
             var coupons = await Store.QueryAsync(filter);
             var kpis = await Store.CalculateKpisAsync();
+            var hasAny = coupons.Count > 0 || (await Store.QueryAsync(new CouponFilter { Scope = CouponScope.All })).Count > 0;
             if (!ticket.IsCurrent) return;
 
             _coupons = coupons;
+            _hasAny = hasAny;
             _kpis = kpis;
             _loading = false;
         });

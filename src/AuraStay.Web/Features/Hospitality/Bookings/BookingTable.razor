@@ -15,13 +15,7 @@
     <div class="card-body p-0">
         @if (Bookings.Count == 0)
         {
-            <div class="text-center py-5">
-                <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
-                    <i class="ti ti-calendar-off fs-3 text-muted"></i>
-                </span>
-                <h6 class="fw-semibold mb-1">Sin reservaciones</h6>
-                <p class="text-muted fs-12 mb-0">Ninguna reserva coincide con los filtros activos.</p>
-            </div>
+            @Empty
         }
         else
         {
@@ -136,6 +130,9 @@
 </div>
 
 @code {
+    /// <summary>Lo que se pinta cuando no hay filas. Lo decide la pantalla, que sabe por qué.</summary>
+    [Parameter] public RenderFragment? Empty { get; set; }
+
     private IEnumerable<RowAction?> ActionsFor(Booking booking) =>
         BookingLifecycle.AllowedFrom(booking.Status)
             .Select(t => new RowAction(t.Label, t.Icon,

@@ -46,7 +46,7 @@
 }
 else
 {
-    <AddonTable Addons="_addons"
+    <AddonTable Empty="EmptyView" Addons="_addons"
                 OnEdit="OpenEdit"
                 OnDuplicate="OpenDuplicate"
                 OnDelete="DeleteAsync"
@@ -61,6 +61,22 @@ else
             OnSubmit="SubmitAsync" />
 
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (_catalog.Count == 0)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Services" Title="Aún no hay servicios premium" Text="Agrega el primero para ofrecerlo durante la reserva o la estancia." Action="Nuevo servicio" OnAction="OpenNew" Policy="module:pricing:edit" />
+        }
+        else if (_filter.HasAnyFilter)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún servicio coincide" Text="Prueba con otro estado o tipo de cobro." OnAction="() => OnFilterChangedAsync(new AddonFilter())" />
+        }
+        else
+        {
+            <EmptyState Art="EmptyArt.Services" Kind="EmptyKind.Notice" Icon="ti ti-player-pause" Title="No hay servicios activos" Text="Los que tienes están desactivados." Action="Ver todos" ActionIcon="ti ti-eye" OnAction="() => OnFilterChangedAsync(new AddonFilter { Scope = AddonScope.All })" />
+        }
+    </text>;
+
     private AddonFilter _filter = new();
     private IReadOnlyList<Addon> _addons = [];
 

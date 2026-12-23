@@ -157,12 +157,7 @@
                                 <div class="luggage-editor-section-heading luggage-editor-count-heading"><h3 id="luggage-pieces-heading">Piezas del resguardo</h3><span class="luggage-editor-count" role="status">@(_pieces.Count == 1 ? "1 pieza" : $"{_pieces.Count} piezas")</span></div>
                     @if (_pieces.Count == 0)
                     {
-                        <div class="luggage-editor-empty">
-                            <i class="ti ti-nfc fs-2 text-muted d-block mb-1" aria-hidden="true"></i>
-                            <span class="luggage-editor-piece-title text-muted">
-                                Agrega la primera pieza con el lector o escribe el código de su tag.
-                            </span>
-                        </div>
+                        <EmptyState Art="EmptyArt.Luggage" Kind="EmptyKind.FirstUse" Title="Agrega la primera pieza" Text="Usa el lector o escribe el código de su tag." Icon="ti ti-nfc" />
                     }
                     else
                     {

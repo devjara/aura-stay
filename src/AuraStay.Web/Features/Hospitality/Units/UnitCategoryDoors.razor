@@ -7,7 +7,7 @@
     <div class="category-doors-body">
         <p class="text-muted">Elige una puerta para todas las unidades de la categoría, o conserva «Según precio». Este ajuste cambia la ilustración, sin modificar precios ni disponibilidad.</p>
         @if (!CanEdit) { <p class="text-muted">Tu perfil permite consultar. Para cambiar las puertas se requiere editar Unidades.</p> }
-        @if (Categories.Count == 0) { <p role="status">No hay categorías de unidades.</p> }
+        @if (Categories.Count == 0) { <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Line" Title="Aún no hay categorías" Text="Aparecerán aquí cuando des de alta la primera unidad." /> }
         <div class="category-doors-grid">
         @foreach (var category in Categories)
         {

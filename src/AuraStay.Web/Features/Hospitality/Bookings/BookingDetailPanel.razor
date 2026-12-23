@@ -275,7 +275,7 @@
                 <div class="card-body">
                     @if (booking.Payments.Count == 0)
                     {
-                        <p class="text-muted fs-12 mb-3">Sin pagos registrados.</p>
+                        <div class="mb-3"><EmptyState Kind="EmptyKind.Notice" Title="Sin pagos registrados." Size="EmptySize.Line" Icon="ti ti-cash" /></div>
                     }
                     else
                     {

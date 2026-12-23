@@ -1,0 +1,70 @@
+<div class="empty-state empty-state--@Size.ToString().ToLowerInvariant()" data-kind="@Kind.Css()" data-create="@(Creates ? "" : null)" role="@(Kind == EmptyKind.LoadFailed ? "alert" : null)">
+    @if (Size != EmptySize.Line && Art is { } art)
+    {
+        <svg class="empty-state__scene" viewBox="0 0 240 156" aria-hidden="true" focusable="false"><use href="@art.Source()"></use></svg>
+    }
+    else
+    {
+        <span class="empty-state__icon" aria-hidden="true"><i class="@(Icon ?? Kind.Icon())"></i></span>
+    }
+    <div class="empty-state__copy">
+        <strong class="empty-state__title">@Title</strong>
+        @if (!string.IsNullOrWhiteSpace(Text)) { <p class="empty-state__text">@Text</p> }
+    </div>
+    @ChildContent
+    @if (HasAction)
+    {
+        @if (Policy is null) { @ActionView }
+        else { <AuthorizeView Policy="@Policy"><Authorized Context="_">@ActionView</Authorized></AuthorizeView> }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EmptyKind Kind { get; set; }
+    [Parameter] public EmptySize Size { get; set; } = EmptySize.Block;
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Text { get; set; }
+
+    /// <summary>El dibujo del módulo. Solo se usa cuando todavía no se ha creado nada.</summary>
+    [Parameter] public EmptyArt? Art { get; set; }
+
+    /// <summary>Clases completas del icono. Sin valor, el de la situación.</summary>
+    [Parameter] public string? Icon { get; set; }
+
+    /// <summary>Texto del botón. Sin valor, el de la situación.</summary>
+    [Parameter] public string? Action { get; set; }
+
+    [Parameter] public string? ActionIcon { get; set; }
+    [Parameter] public EventCallback OnAction { get; set; }
+
+    /// <summary>Con destino, el botón es un enlace.</summary>
+    [Parameter] public string? Href { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>El permiso que hace falta para ver el botón.</summary>
+    [Parameter] public string? Policy { get; set; }
+
+    /// <summary>Lo que va entre el texto y el botón.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string? ActionLabel => Action ?? Kind.Action();
+
+    private bool HasAction => ActionLabel is not null && (OnAction.HasDelegate || Href is not null);
+
+    /// <summary>El «+» del dibujo solo acompaña a un botón que crea algo.</summary>
+    private bool Creates => HasAction && (ActionIcon ?? Kind.ActionIcon()) == "ti ti-plus";
+
+    private RenderFragment ActionView => @<text>
+        @if (Href is { } href)
+        {
+            <a class="btn empty-state__action" href="@href">@ActionIconView@ActionLabel</a>
+        }
+        else
+        {
+            <button type="button" class="btn empty-state__action" disabled="@Disabled" @onclick="OnAction">@ActionIconView@ActionLabel</button>
+        }
+    </text>;
+
+    private RenderFragment ActionIconView => @<text>@if ((ActionIcon ?? Kind.ActionIcon()) is { Length: > 0 } icon) { <i class="@icon" aria-hidden="true"></i> }</text>;
+}

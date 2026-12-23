@@ -150,9 +150,7 @@
                 <div class="mb-3">
                     @if (_addons.Count == 0)
                     {
-                        <span class="text-muted fs-11 d-block">
-                            La propiedad no tiene servicios premium activos.
-                        </span>
+                        <EmptyState Kind="EmptyKind.Notice" Title="La propiedad no tiene servicios premium activos." Size="EmptySize.Line" Icon="ti ti-bell" />
                     }
                     @foreach (var addon in _addons)
                     {
@@ -236,15 +234,7 @@
         @if (!_quote.IsValid)
         {
             <div class="card custom-card">
-                <div class="card-body text-center py-5">
-                    <span class="avatar avatar-lg bg-light avatar-rounded mb-3">
-                        <i class="ti ti-report-money fs-3 text-muted"></i>
-                    </span>
-                    <h6 class="fw-semibold mb-1">Sin cotización todavía</h6>
-                    <p class="text-muted fs-12 mb-0">
-                        Elige una unidad y un rango de fechas válido para ver el desglose.
-                    </p>
-                </div>
+                <EmptyState Art="EmptyArt.Coupons" Kind="EmptyKind.Notice" Title="Aún no hay cotización" Text="Elige una unidad y un rango de fechas válido para ver el desglose." Icon="ti ti-report-money" />
             </div>
         }
         else

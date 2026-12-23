@@ -10770,3 +10770,18 @@ Los avisos de prueba `DE000000…` se borraron de la base local.
 - **Se quedan a la vista** los botones de cabecera («Nueva reserva»), los de formularios y ventanas, el «Sí / No» de confirmar y los de la comanda en Servicio, que son el trabajo del mesero.
 - **Dashboard oscuro:** los textos tenían colores fijos pensados para fondo claro; en la vista Dirección 526 de 674 no llegaban al contraste mínimo. Ahora son variables con valor oscuro y la banda de ingresos tiene fondo oscuro. El modo claro no cambia.
 - Suite 2144/2144. Los anchos se midieron con una copia estática de cada pantalla; falta tocar los menús en una tableta real.
+
+## 161. Vistas sin contenido homologadas · Claude · 23 de diciembre de 2026
+
+**Rama:** `feature/empty-states`, creada sobre `feature/toast-notifications` (PR #25). Maqueta aprobada por el usuario: https://claude.ai/artifact/9zSPMv12YZE4rQpREGdvPQ
+
+- **Un componente, `EmptyState`,** sustituye los vacíos que cada pantalla tenía a su manera. Dice por qué está vacío y qué hacer: crear el primero, limpiar filtros, ver otras fechas, o nada si es buena noticia.
+- **18 ilustraciones SVG:** las 16 de la maqueta y dos del CMS (medios y secciones), pedidas después, con versión oscura. Salen siempre que de verdad no hay nada: primera vez, día o periodo vacío y todo al día. El icono queda para filtros, «elige algo» y sin acceso.
+- **Ya no se confunden los casos:** antes «no hay nada con estos filtros» salía también en un catálogo nuevo. Unidades, servicios premium, cupones, tarifas, reservas, pagos y restaurantes distinguen además «los que tienes están inactivos» o «hay en otras fechas», con un botón para verlos.
+- **Sexta situación, «Aviso»** (gris), que no estaba en la maqueta: para «elige una mesa», «tu caja está cerrada» o «sin acceso».
+- **Se quedaron como estaban:** el portal del huésped y la carta pública (diseño propio), «Sin actividades» en cada día de la agenda semanal y las notas de una línea dentro de fichas y horarios.
+- **«No se pudo cargar»** existe en el componente, pero ninguna pantalla lo usa todavía: las que fallan muestran el aviso general.
+- **Segundo barrido:** se pasaron también la campana de avisos, el tablero de pedidos, Propinas, las pulseras de la estancia, las puertas por categoría y las salidas del corte de caja. También las fichas de cuarto y de mesa del dashboard y los extras de una reserva nueva; `booking-extras-empty.svg`, `cms-media-empty.svg` y `cms-sections-empty.svg` quedan sin uso.
+- **El «+» de la ilustración** solo sale junto a un botón que crea algo.
+- **Comprobado:** 2160 pruebas. En Chrome, las 18 ilustraciones en claro y oscuro, y sin desbordes a 328 px. Los de «primera vez» no se vieron en su pantalla porque la base local tiene datos.
+- **Siguiente:** skeletons para las cargas.

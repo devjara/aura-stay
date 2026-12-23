@@ -26,8 +26,15 @@
     {
         <tr @key="purchase.Id"><td><span class="fs-11 text-muted d-block">@purchase.At.LocalDateTime.ToString("dd/MM/yyyy · HH:mm")</span><strong class="d-block">@purchase.ItemName</strong><span class="fs-11 text-muted">@purchase.Sku · @SupplyLabels.Quantity(purchase.Quantity) @SupplyLabels.Unit(purchase.Unit)</span></td><td class="supply-purchase-reference fs-12">@purchase.Reference</td><td><span class="d-block mb-1">@(purchase.PreviousCost is { } cost ? Money(cost) : "—") → <strong>@Money(purchase.UnitCost)</strong></span><span class="badge bg-@purchase.VariationColor-transparent">@purchase.VariationLabel</span></td><td><strong class="d-block mb-1">@Money(purchase.Total)</strong><span class="badge bg-@SupplyPurchaseLabels.Color(purchase.Payment)-transparent">@SupplyPurchaseLabels.Payment(purchase.Payment)</span></td></tr>
     }
-    @if (Filtered.Length == 0) { <tr><td colspan="4" class="text-center text-muted py-5"><i class="ri-shopping-bag-line fs-24 d-block mb-2" aria-hidden="true"></i>No hay compras con estos filtros.</td></tr> }
-</tbody></table></div><div class="card-footer"><TablePager TItem="SupplyPurchaseRow" Slice="@Slice" PageChanged="ChangePage" Label="Páginas de compras" /></div></div></div></div>
+</tbody></table></div>
+    @if (Items.Count == 0)
+    {
+        <EmptyState Kind="EmptyKind.FirstUse" Art="EmptyArt.Supplies" Title="Aún no hay compras" Text="Las entradas con costo aparecerán aquí con su variación de precio." />
+    }
+    else if (Filtered.Length == 0)
+    {
+        <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna compra coincide" Text="Prueba con otro periodo o forma de pago." OnAction="Clear" />
+    }<div class="card-footer"><TablePager TItem="SupplyPurchaseRow" Slice="@Slice" PageChanged="ChangePage" Label="Páginas de compras" /></div></div></div></div>
 @code {
     [Parameter] public IReadOnlyList<SupplyPurchaseRow> Items { get; set; } = [];
     private SupplyPurchaseFilter _filter = new();

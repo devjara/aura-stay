@@ -87,7 +87,6 @@
 .venue-editor-section-heading > i { color: var(--text-muted); font-size: 19px; }
 .venue-editor-section-heading h3,
 .venue-editor-schedule-heading h3,
-.venue-editor-empty h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .venue-editor .form-label,
 .venue-editor .form-check-label { font-size: 14px; }
 
@@ -167,9 +166,6 @@
 .venue-editor-everyday { margin-top: .75rem; }
 .venue-editor-time-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
 .venue-editor-validation { margin: 1rem 0 0; font-size: 14px; line-height: 1.55; }
-.venue-editor-empty { padding: 2rem 1rem; margin-bottom: 1.25rem; border: 1px dashed var(--default-border); border-radius: .75rem; text-align: center; }
-.venue-editor-empty > i { display: block; margin-bottom: .75rem; color: var(--text-muted); font-size: 32px; }
-.venue-editor-empty .venue-editor-help { max-width: 420px; margin-inline: auto; }
 .venue-editor-footer-note { margin-right: auto; color: var(--text-muted); font-size: 14px; }
 
 @media (max-width: 991.98px) {

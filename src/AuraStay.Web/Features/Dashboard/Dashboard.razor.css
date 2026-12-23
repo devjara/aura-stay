@@ -663,17 +663,6 @@
 
 .dash ::deep .dash-table tbody tr:last-child td { border-bottom: 0; }
 
-.dash ::deep .dash-table-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: .25rem;
-    padding: 1.5rem;
-    color: var(--dash-muted);
-    font-size: .8125rem;
-    text-align: center;
-}
 
 .dash ::deep .dash-cell-main {
     display: block;
@@ -996,19 +985,6 @@
 
 .dash ::deep .dash-member + .dash-member { border-top: 1px dashed var(--dash-line); }
 
-.dash ::deep .dash-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: .25rem;
-    padding: 1.5rem 1rem;
-    color: var(--dash-muted);
-    font-size: .8125rem;
-}
-
-.dash ::deep .dash-empty .ti { font-size: 1.75rem; opacity: .6; }
-.dash ::deep .dash-empty strong { color: var(--dash-ink); }
 
 .dash ::deep .dash-foot {
     display: flex;
@@ -1277,74 +1253,9 @@
 
 .dash ::deep .dash-biz-tile > small { font-size: .6875rem; color: var(--dash-muted); }
 
-.dash ::deep .dash-empty-state {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: .375rem;
-    padding: 1.25rem 1rem;
-    border-radius: .875rem;
-    border: 1px dashed rgba(var(--tone), .35);
-    background:
-        radial-gradient(circle at 1px 1px, rgba(var(--tone), .14) 1px, transparent 0) 0 0 / 14px 14px,
-        rgba(var(--tone), .03);
-    text-align: center;
-    font-size: .8125rem;
-    color: var(--dash-muted);
-}
-
-.dash ::deep .dash-empty-tall {
-    flex: 1 1 auto;
-    min-height: 16.5rem;
-    margin: 1rem 1.25rem;
-}
-
-.dash ::deep .dash-empty-art {
-    position: relative;
-    width: 3.5rem;
-    height: 3.5rem;
-    margin-bottom: .375rem;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    font-size: 1.625rem;
-    color: rgb(var(--tone-ink));
-    background: var(--dash-surface);
-    box-shadow: 0 0 0 6px rgba(var(--tone), .1), 0 0 0 12px rgba(var(--tone), .05), 0 8px 18px -10px rgba(var(--tone), .8);
-}
-
-.dash ::deep .dash-empty-state > strong {
-    font-size: .9375rem;
-    font-weight: 600;
-    color: var(--bs-heading-color, inherit);
-}
-
-.dash ::deep .dash-empty-state > span:not(.dash-empty-art) { max-width: 18rem; }
-
-.dash ::deep .dash-empty-action {
-    margin-top: .5rem;
-    color: rgb(var(--tone-ink));
-    background: var(--dash-surface);
-    border: 1px solid rgba(var(--tone), .3);
-}
-
-
-.dash ::deep .dash-empty-tall {
-    border: 0;
-    border-radius: 0;
-    margin: 0;
-    padding: 2rem 1.5rem;
-    background: radial-gradient(60% 45% at 50% 38%, rgba(var(--tone), .1) 0%, transparent 100%);
-}
-
-.dash ::deep .dash-empty-tall .dash-empty-art {
-    width: 4rem;
-    height: 4rem;
-    font-size: 1.875rem;
-    margin-bottom: .625rem;
-}
+.dash ::deep .dash-empty-state { display: flex; min-width: 0; }
+.dash ::deep .dash-empty-state > .empty-state { flex: 1 1 auto; }
+.dash ::deep .dash-empty-tall { flex: 1 1 auto; min-height: 16.5rem; }
 
 .dash ::deep .dash-empty-facts {
     display: grid;

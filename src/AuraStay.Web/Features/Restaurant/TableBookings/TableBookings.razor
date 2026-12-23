@@ -83,15 +83,14 @@
 }
 else if (_mode == TableViewMode.Table)
 {
-    <TableBookingTable Bookings="_bookings" CanEdit="_canEdit"
+    <TableBookingTable Empty="EmptyView" Bookings="_bookings" CanEdit="_canEdit"
                        Venues="_venues"
-                       IsFiltered="_filter.HasFilters"
                        OnEdit="StartEdit"
                        OnTransition="TransitionAsync" />
 }
 else
 {
-    <SlotAgenda Groups="_groups" CanEdit="_canEdit"
+    <SlotAgenda Empty="EmptyView" Groups="_groups" CanEdit="_canEdit"
                 OnEdit="StartEdit"
                 OnTransition="TransitionAsync"
                 OnQuickAdd="OnQuickAdd" />
@@ -111,6 +110,26 @@ else
                    OnSubmit="SubmitAsync" />
 
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (_venues.Count == 0)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Venues" Title="Aún no hay restaurantes" Text="Da de alta el primero para poder reservar mesas." Action="Ir a Restaurantes y menús" ActionIcon="ti ti-arrow-right" Href="/restaurant/menus" />
+        }
+        else if (_filter.HasFilters)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna reserva coincide" Text="Prueba a quitar el restaurante, el turno o el estado." OnAction="() => OnFilterChanged(_filter.Cleared())" />
+        }
+        else if (_canEdit)
+        {
+            <EmptyState Kind="EmptyKind.NoneInPeriod" Size="EmptySize.Page" Art="EmptyArt.TableBookings" Title="Sin mesas reservadas este día" Text="Las que se capturen para esta fecha aparecerán aquí." Action="Reservar una mesa" ActionIcon="ti ti-plus" OnAction="() => StartCreate(null, null)" />
+        }
+        else
+        {
+            <EmptyState Kind="EmptyKind.NoneInPeriod" Size="EmptySize.Page" Art="EmptyArt.TableBookings" Title="Sin mesas reservadas este día" Text="Las que se capturen para esta fecha aparecerán aquí." />
+        }
+    </text>;
+
     private TableBookingFilter _filter = new();
     private TableViewMode _mode = TableViewMode.Table;
 

@@ -39,20 +39,19 @@
         else if (_items.Count == 0)
         {
             <div class="cms-media-drop @(_canEdit ? "can-upload" : "") @(_busy ? "is-busy" : "")">
-                <img class="cms-media-empty-art" src="assets/images/aurastay/cms-media-empty.svg" width="280" height="150" alt="" />
-                <h3>Tu biblioteca empieza con una imagen</h3>
-                <p>Agrega fotos de tus habitaciones, espacios y experiencias.<br class="cms-media-desktop-break" /> Después podrás usarlas en cualquier sección de tu sitio.</p>
+                <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Media" Title="Tu biblioteca empieza con una imagen"
+                            Text="@(_canEdit ? "Agrega fotos de tus habitaciones, espacios y experiencias. Después podrás usarlas en cualquier sección de tu sitio." : "Cuando alguien suba imágenes, aparecerán aquí.")">
+                    @if (_canEdit)
+                    {
+                        <div class="cms-media-empty-actions d-flex flex-column align-items-center gap-3">
+                            <label class="btn btn-primary mb-0" for="cms-media-first-upload"><span class="d-inline-flex align-items-center gap-2"><i class="@(_busy ? "spinner-border spinner-border-sm" : "ti ti-upload")" aria-hidden="true"></i><span>@(_busy ? "Subiendo imagen…" : "Subir mi primera imagen")</span></span></label>
+                            <span class="cms-media-drop-hint">o arrastra y suelta un archivo aquí</span>
+                        </div>
+                    }
+                </EmptyState>
                 @if (_canEdit)
                 {
-                    <div class="cms-media-empty-actions d-flex flex-column align-items-center gap-3 mt-4">
-                        <label class="btn btn-primary btn-sm mb-0" for="cms-media-first-upload"><span class="d-inline-flex align-items-center gap-2"><i class="@(_busy ? "spinner-border spinner-border-sm" : "ri-upload-2-line")" aria-hidden="true"></i><span>@(_busy ? "Subiendo imagen…" : "Subir mi primera imagen")</span></span></label>
-                        <span class="cms-media-drop-hint">o arrastra y suelta un archivo aquí</span>
-                    </div>
                     <InputFile id="cms-media-first-upload" class="cms-media-drop-input" aria-label="Subir mi primera imagen" aria-describedby="cms-media-formats" accept="image/png,image/jpeg,image/webp" OnChange="UploadAsync" disabled="@_busy" />
-                }
-                else
-                {
-                    <span class="cms-media-readonly">Cuando alguien suba imágenes, aparecerán aquí.</span>
                 }
             </div>
         }

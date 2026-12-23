@@ -55,7 +55,6 @@
 .dining-inspector { position: sticky; top: 5.5rem; min-width: 0; }
 .dining-inline-detail { display: none; }
 .dining-no-selection { display: grid; place-items: center; min-height: 25rem; padding: 2rem; border: 1px solid var(--default-border); border-radius: 1rem; }
-.dining-empty { display: flex; flex-direction: column; align-items: center; padding: 1.5rem .5rem; border: 1px dashed var(--default-border); border-radius: .75rem; }
 .dining-pagination { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; margin-top: 1rem; }
 .dining-pagination > label { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; color: var(--text-muted); font-size: .6875rem; }
 .dining-pagination select { width: 4rem; min-height: 2.5rem; }

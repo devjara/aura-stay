@@ -30,7 +30,5 @@
 .service-chip[data-tone="danger"] { background: color-mix(in srgb, #ee8a84 28%, var(--custom-white)); }
 .service-directory-count:empty { display: none; }
 .service-directory-hint { margin: 0; padding: .75rem; border: 1px dashed var(--default-border); border-radius: .625rem; color: var(--text-muted); font-size: .8125rem; line-height: 1.5; }
-.service-directory-empty { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; padding: .75rem; border: 1px dashed var(--default-border); border-radius: .625rem; color: var(--text-muted); font-size: .8125rem; }
-.service-directory-empty > p { margin: 0; }
 .service-directory button:disabled { cursor: default; opacity: .6; }
 .service-directory button:focus-visible { outline: 3px solid var(--primary-color) !important; outline-offset: 3px; }

@@ -9,7 +9,7 @@
     </header>
     @if (Doors.Units.Count == 0 || Doors.Days == 0)
     {
-        <DashboardEmpty Icon="ti-door-off" Tone="neutral" Title="Aún no hay unidades" Text="Da de alta tus unidades para ver sus cuartos." Action="Configurar unidades" Href="/hospitality/units" Tall="true" />
+        <DashboardEmpty Kind="EmptyKind.FirstUse" Art="EmptyArt.Units" Icon="ti-door-off" Title="Aún no hay unidades" Text="Da de alta tus unidades para ver sus cuartos." Action="Configurar unidades" Href="/hospitality/units" Tall="true" />
     }
     else
     {
@@ -59,7 +59,7 @@
                 @if (_slice.TotalItems == 0)
                 {
                     <div class="rooms-no-results">
-                        <DashboardEmpty Icon="ti-search" Tone="neutral" Title="No encontramos cuartos" Text="Prueba otro nombre, categoría o estado." />
+                        <DashboardEmpty Kind="EmptyKind.NoMatches" Icon="ti-zoom-cancel" Title="No encontramos cuartos" Text="Prueba otro nombre, categoría o estado." />
                         <button type="button" class="btn btn-light" @onclick="ClearFilters">Limpiar filtros</button>
                     </div>
                 }

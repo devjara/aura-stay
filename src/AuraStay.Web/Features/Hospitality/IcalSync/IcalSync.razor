@@ -104,7 +104,7 @@ else if (_tab == Tab.Import)
 {
     <IcalFilterBar Filter="_filter" FilterChanged="OnFilterChanged" Units="_units" />
 
-    <IcalFeedTable Feeds="_visible"
+    <IcalFeedTable Empty="EmptyView" Feeds="_visible"
                    TotalFeeds="_feeds.Count"
                    NowUtc="_nowUtc"
                    Syncing="_syncingFeed"
@@ -138,6 +138,18 @@ else
 
 </div>
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (_feeds.Count == 0)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Bookings" Title="Aún no hay calendarios conectados" Text="Conecta el de Airbnb, Booking u otro canal para que sus reservas bloqueen tus fechas." Action="Conectar calendario" OnAction="OpenNew" Policy="module:ical:edit" />
+        }
+        else if (true)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún calendario coincide" Text="Prueba con otra unidad, plataforma o estado." OnAction="() => OnFilterChanged(new IcalFilter())" />
+        }
+    </text>;
+
     private IReadOnlyList<TabOption<Tab>> UnifiedTabs => [
         new(Tab.Import, "Calendarios importados", "ti ti-download", PanelId: "ical-panel"),
         new(Tab.Export, "Enlaces de exportación", "ti ti-upload", PanelId: "ical-panel")

@@ -39,7 +39,7 @@
 {
     <div class="alert alert-@(_snapshot.Kpis.ExhaustedItems > 0 ? "danger" : "warning") py-2 fs-12 d-flex align-items-center justify-content-between gap-2 flex-wrap"><span><i class="ri-alert-line me-2" aria-hidden="true"></i>Tienes <strong>@_snapshot.Kpis.LowItems insumos en stock bajo o agotados</strong>. @if (_snapshot.Kpis.ExhaustedItems > 0) { <span>@_snapshot.Kpis.ExhaustedItems sin existencia.</span> }</span><button type="button" class="btn btn-sm btn-warning-light" @onclick="() => _alertRequest++"><i class="ri-filter-3-line me-1" aria-hidden="true"></i>Ver solo alertas</button></div>
 }
-<SupplyCatalog Items="@_snapshot.Items" Busy="@_busy" AlertRequest="@_alertRequest" OnEntry="item => OpenMovement(item, SupplyMovementKind.Entry)" OnExit="item => OpenMovement(item, SupplyMovementKind.Exit)" OnEdit="EditItem" OnToggle="ToggleAsync" />
+<SupplyCatalog Items="@_snapshot.Items" OnCreate="NewItemAsync" Busy="@_busy" AlertRequest="@_alertRequest" OnEntry="item => OpenMovement(item, SupplyMovementKind.Entry)" OnExit="item => OpenMovement(item, SupplyMovementKind.Exit)" OnEdit="EditItem" OnToggle="ToggleAsync" />
 </div><div id="supply-panel-history" role="tabpanel" aria-labelledby="supply-tab-history" hidden="@(_tab != 1)"><SupplyHistory Items="@_snapshot.Movements" /></div><div id="supply-panel-purchases" role="tabpanel" aria-labelledby="supply-tab-purchases" hidden="@(_tab != 2)"><SupplyPurchases Items="@_snapshot.Purchases" /></div>
 
 @if (_draft is not null) { <SupplyEditor @key="_draft" Draft="@_draft" HasMovements="@(_draft.Id is { } id && _snapshot.Movements.Any(x => x.ItemId == id))" Busy="@_busy" Error="@_editorError" OnSave="SaveItemAsync" OnClose="() => _draft = null" /> }

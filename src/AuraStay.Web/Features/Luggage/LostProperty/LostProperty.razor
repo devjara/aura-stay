@@ -55,7 +55,7 @@
     <button type="button" class="btn btn-sm btn-light" title="Limpiar filtros" aria-label="Limpiar filtros" @onclick="ClearFilters"><i aria-hidden="true" class="ri-filter-off-line me-1"></i>Limpiar</button>
 </div></div></div>
 <div class="d-flex justify-content-between mb-2 fs-12 text-muted"><span>@Filtered.Count objeto(s) · @(_gallery ? "Galería de hallazgos" : "Registro de hallazgos")</span><span>Guardado en la base de datos</span></div>
-<PropertyResults Items="Filtered" Total="_items.Count" Gallery="_gallery" OnAction="OpenAction" OnDetail="OpenDetail" OnLabel="OpenLabel" OnPhoto="OpenPhoto" OnClear="ClearFilters" />
+<PropertyResults Empty="EmptyView" Items="Filtered" Total="_items.Count" Gallery="_gallery" OnAction="OpenAction" OnDetail="OpenDetail" OnLabel="OpenLabel" OnPhoto="OpenPhoto" />
 
 @if (_draft is not null) { <PropertyEditor @key="_draft" Draft="_draft" Stays="_stays" Units="_units"OnSave="SaveAsync" OnClose="() => _draft = null" /> }
 @if (_selected is not null && _draft is null && _label is null && _photo is null)
@@ -70,6 +70,18 @@
 }
 
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (!HasFilters)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.LostProperty" Title="Ningún objeto en resguardo" Text="Registra lo que encuentre tu equipo para poder devolverlo." Action="Registrar hallazgo" OnAction="NewDraft" Policy="module:luggage:edit" />
+        }
+        else if (true)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún objeto coincide" Text="Prueba con otro folio, huésped o lugar del hallazgo." OnAction="ClearFilters" />
+        }
+    </text>;
+
     private BrandSnapshot _ticketBrand = BrandSnapshot.None;
     private IReadOnlyList<LostPropertyCard> _items = [];
     private IReadOnlyList<RecentPropertyStay> _stays = [];
@@ -96,6 +108,7 @@
     private IReadOnlyList<KpiDetail> DeadlineDetails => [
         new("Vencen en 7 días", ExpiringCount.ToString("N0"), ExpiringCount > 0 ? KpiTone.Warning : KpiTone.Neutral),
         new("Ya vencidos", ExpiredCount.ToString("N0"), ExpiredCount > 0 ? KpiTone.Danger : KpiTone.Neutral)];
+    private bool HasFilters => !string.IsNullOrWhiteSpace(_search) || _status != "pending" || _category.Length > 0 || _place.Length > 0;
     private void ClearFilters() { _search = ""; _status = "pending"; _category = ""; _place = ""; }
     private void OpenDetail(LostPropertyCard item) { _selected = item; _initialAction = ""; _justSaved = false; _actionError = null; }
     private void OpenAction(LostPropertyCard item) { OpenDetail(item); _initialAction = item.Status == PropertyStatus.Found ? "notify" : "claim"; }

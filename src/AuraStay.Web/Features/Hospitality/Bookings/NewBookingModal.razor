@@ -356,14 +356,8 @@
                                     @if (_addonOptions.Count == 0 && !_loadingPricing && _pricingError is null)
                                     {
                                         <div class="col-12">
-                                            <div class="nb-extras-empty d-flex align-items-center flex-wrap gap-3 p-3 border rounded">
-                                                <img src="assets/images/aurastay/booking-extras-empty.svg" width="88" height="88" alt="" />
-                                                <div class="nb-extras-empty-copy">
-                                                    <h6 class="fw-semibold mb-2">Aún no hay extras disponibles</h6>
-                                                    <p class="text-muted fs-12 mb-3">Cuando configures servicios adicionales, aparecerán aquí para agregarlos a tus reservas.</p>
-                                                    <span class="badge bg-primary-transparent fw-normal"><i class="ti ti-check me-1" aria-hidden="true"></i>Puedes continuar sin añadir extras</span>
-                                                </div>
-                                            </div>
+                                            <EmptyState Kind="EmptyKind.FirstUse" Art="EmptyArt.Services" Title="Aún no hay extras disponibles"
+                                                        Text="Cuando configures servicios adicionales aparecerán aquí. Puedes continuar sin añadir extras." />
                                         </div>
                                     }
                                     @foreach (var option in _addonOptions)

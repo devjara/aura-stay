@@ -9,13 +9,7 @@
     <div class="card-body p-0">
         @if (Rows.Count == 0)
         {
-            <div class="text-center py-5">
-                <span class="avatar avatar-xl bg-light avatar-rounded mb-3">
-                    <i class="ti ti-calendar-off fs-3 text-muted"></i>
-                </span>
-                <h6 class="fw-semibold mb-1">@EmptyTitle</h6>
-                <p class="text-muted fs-12 mb-0">@EmptyHint</p>
-            </div>
+            @Empty
         }
         else
         {
@@ -97,6 +91,9 @@
 </div>
 
 @code {
+    /// <summary>Lo que se pinta cuando no hay filas. Lo decide la pantalla, que sabe por qué.</summary>
+    [Parameter] public RenderFragment? Empty { get; set; }
+
     /// <summary>Filas por página. Caben sin que la tarjeta se desborde.</summary>
     private const int PageSize = 10;
 
@@ -146,12 +143,4 @@
         Filtered
             ? $"{Rows.Count} de {TotalRows}"
             : TotalRows == 1 ? "1 actividad" : $"{TotalRows} actividades";
-
-    private string EmptyTitle =>
-        TotalRows == 0 ? "La agenda está vacía" : "Ninguna actividad coincide";
-
-    private string EmptyHint =>
-        TotalRows == 0
-            ? "Programa la primera actividad para que aparezca en la web del resort."
-            : "Prueba a quitar algún filtro o a cambiar el periodo.";
 }

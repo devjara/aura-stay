@@ -65,7 +65,7 @@
 }
 else if (_mode == ViewMode.Table)
 {
-    <AgendaTable Rows="_visible"
+    <AgendaTable Empty="EmptyView" Rows="_visible"
                  TotalRows="_all.Count"
                  Today="Store.Today"
                  OnEdit="OpenEdit"
@@ -99,6 +99,18 @@ else
               OnConfirm="DeleteAsync" />
 
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (_all.Count == 0)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Events" Title="La agenda está vacía" Text="Programa la primera actividad para que aparezca en la web del resort." Action="Nueva actividad" OnAction="() => OpenNew(Store.Today)" Policy="module:events:edit" />
+        }
+        else if (true)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna actividad coincide" Text="Prueba con otro periodo o lugar." OnAction="() => OnFilterChanged(new AgendaFilter())" />
+        }
+    </text>;
+
     private enum ViewMode { Table, Week }
 
     private IReadOnlyList<ActivityRow> _all = [];

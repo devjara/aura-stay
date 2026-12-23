@@ -46,7 +46,7 @@
                     </div>
                     @if (!Data.Rows.Any())
                     {
-                        <div class="p-3 text-center text-muted fs-12" role="status">No hay unidades en esta categoría. Prueba otra categoría.</div>
+                        <EmptyState Kind="EmptyKind.NoMatches" Title="No hay unidades en esta categoría. Prueba con otra." Size="EmptySize.Line" />
                     }
                     <div class="p-3 border-top text-muted fs-11"><i class="ri-information-line me-1"></i>Las barras representan noches ocupadas. La fecha de salida queda disponible. Si hay más movimientos, el detalle del día los muestra todos.<span class="d-block mt-1">Consulta disponible: @DateWindow.Min.ToString("MMM yyyy", Money.Culture) – @DateWindow.Max.ToString("MMM yyyy", Money.Culture).</span></div>
                 </div>
@@ -112,7 +112,7 @@
                         }
                         @if (!VisibleRows.Any())
                         {
-                            <div class="text-center text-muted py-4 fs-12" role="status"><i class="ri-calendar-check-line fs-24 d-block mb-2"></i>Sin movimientos para los filtros y el día seleccionados.</div>
+                            <EmptyState Art="EmptyArt.Bookings" Kind="EmptyKind.NoneInPeriod" Title="Sin movimientos este día" Text="Prueba con otro día u otros filtros." />
                         }
                     </div>
                 </div>

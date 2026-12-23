@@ -10,7 +10,14 @@
     <div class="card-body p-0">
         @if (Filtered.Count == 0)
         {
-            <div class="text-center py-5"><span class="avatar avatar-xl avatar-rounded bg-primary-transparent mb-3"><i aria-hidden="true" class="ri-notification-off-line fs-28"></i></span><h6>No hay alertas con estos filtros</h6><p class="text-muted fs-12">Cambia la búsqueda o revisa todos los módulos.</p><button type="button" class="btn btn-sm btn-primary-light" @onclick="Clear">Limpiar filtros</button></div>
+            @if (Alerts.Count == 0)
+            {
+                <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Alerts" Title="Aún no hay avisos" Text="Las reservas, los pedidos y las alertas de operación llegarán aquí." />
+            }
+            else
+            {
+                <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún aviso coincide" Text="Cambia la búsqueda o revisa todos los módulos." OnAction="Clear" />
+            }
         }
         @foreach (var alert in Filtered)
         {

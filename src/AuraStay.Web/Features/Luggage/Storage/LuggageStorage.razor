@@ -89,7 +89,7 @@
 }
 else
 {
-    <LuggageTable Tickets="_tickets"
+    <LuggageTable Empty="EmptyView" Tickets="_tickets"
                   Now="_now"
                   RackName="Store.RackName"
                   IsFiltered="_filter.HasAny"
@@ -126,6 +126,18 @@ else
               OnClose="() => _showTagPool = false" />
 
 @code {
+    /// <summary>Por qué la lista está vacía y qué se puede hacer.</summary>
+    private RenderFragment EmptyView => @<text>
+        @if (!_filter.HasAny)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Luggage" Title="No hay equipaje en resguardo" Text="Cuando un huésped deje equipaje, su folio aparecerá aquí." Action="Nuevo resguardo" OnAction="() => _showCreate = true" Policy="module:luggage:edit" />
+        }
+        else if (true)
+        {
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún folio coincide" Text="Prueba a quitar algún filtro o a buscar por el código del tag." OnAction="() => OnFilterChanged(new LuggageFilter())" />
+        }
+    </text>;
+
     private BrandSnapshot _ticketBrand = BrandSnapshot.None;
     private LuggageFilter _filter = new();
 

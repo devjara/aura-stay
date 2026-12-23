@@ -15,12 +15,20 @@
         new(item.Active ? "Desactivar" : "Reactivar", item.Active ? "ri-pause-circle-line" : "ri-play-circle-line", item.Active ? ActionTone.Caution : ActionTone.Positive, () => OnToggle.InvokeAsync(item), Busy, "El historial y sus saldos se conservan.")
     ])" /></td></tr>
 }
-@if (Slice.Items.Count == 0) { <tr><td colspan="7" class="text-center text-muted py-5"><i class="ri-archive-line fs-28 d-block mb-2" aria-hidden="true"></i>No hay insumos con estos filtros.</td></tr> }
-</tbody></table></div><div class="card-footer"><TablePager TItem="SupplyItemCard" Slice="@Slice" PageChanged="ChangePage" Label="Páginas de insumos" /><p class="fs-11 text-muted mt-2 mb-0">La barra se completa al alcanzar el doble del mínimo. Los insumos desactivados conservan su historial.</p></div></div>
+</tbody></table></div>
+    @if (Items.Count == 0)
+    {
+        <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Supplies" Title="Aún no hay insumos" Text="Registra lo que guardas en bodega para vigilar los mínimos." Action="Nuevo insumo" Disabled="Busy" OnAction="OnCreate" />
+    }
+    else if (Slice.Items.Count == 0)
+    {
+        <EmptyState Kind="EmptyKind.NoMatches" Title="Ningún insumo coincide" Text="Prueba con otra categoría, bodega o estado." OnAction="Clear" />
+    }<div class="card-footer"><TablePager TItem="SupplyItemCard" Slice="@Slice" PageChanged="ChangePage" Label="Páginas de insumos" /><p class="fs-11 text-muted mt-2 mb-0">La barra se completa al alcanzar el doble del mínimo. Los insumos desactivados conservan su historial.</p></div></div>
 @code {
     [Parameter] public IReadOnlyList<SupplyItemCard> Items { get; set; } = [];
     [Parameter] public bool Busy { get; set; }
     [Parameter] public int AlertRequest { get; set; }
+    [Parameter] public EventCallback OnCreate { get; set; }
     [Parameter] public EventCallback<SupplyItemCard> OnEntry { get; set; }
     [Parameter] public EventCallback<SupplyItemCard> OnExit { get; set; }
     [Parameter] public EventCallback<SupplyItemCard> OnEdit { get; set; }

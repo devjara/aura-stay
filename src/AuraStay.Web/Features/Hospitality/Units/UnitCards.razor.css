@@ -32,9 +32,5 @@
 .uc-actions { text-align: end; }
 .uc-actions ::deep .row-actions-inline { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
 .uc-actions ::deep .row-actions-inline > .btn { min-width: 0; padding-inline: .5rem !important; }
-.uc-empty { padding: 3rem 1rem; text-align: center; border: 1px solid var(--tariff-card-border); background: var(--tariff-card-surface); border-radius: .85rem; }
-.uc-empty-icon { display: inline-flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; border-radius: .85rem; background: var(--tariff-card-icon); color: var(--text-muted); font-size: 1.5rem; margin-bottom: 1rem; }
-.uc-empty h3 { font-size: 18px; }
-.uc-empty p { font-size: 14px; color: var(--text-muted); margin: 0; }
 @media (max-width: 1199.98px) { .uc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 767.98px) { .uc-grid { grid-template-columns: minmax(0, 1fr); } }

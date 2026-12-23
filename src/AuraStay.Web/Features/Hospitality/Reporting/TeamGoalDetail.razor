@@ -51,7 +51,7 @@
                 }
             </article>
         }
-        @if (Goals.Count == 0) { <p class="text-muted">Sin metas activas en este periodo.</p> }
+        @if (Goals.Count == 0) { <EmptyState Kind="EmptyKind.NoneInPeriod" Title="Sin metas activas en este periodo." Size="EmptySize.Line" Icon="ti ti-target" /> }
         @if (State.Access.IsOwner)
         {
             <div class="bg-light rounded p-3">

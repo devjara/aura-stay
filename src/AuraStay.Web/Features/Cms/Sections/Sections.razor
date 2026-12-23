@@ -68,24 +68,19 @@
         }
         else if (_all.Count == 0)
         {
-            <div class="cms-first-section">
-                <img src="assets/images/aurastay/cms-sections-empty.svg" class="cms-first-section-art" width="220" height="140" alt="" />
-                <h2 class="h6 fw-semibold mb-2">Tu sitio aún no tiene secciones</h2>
-                <p class="text-muted fs-12 mb-0">Dale la bienvenida a tus huéspedes con una portada de Inicio.<br class="cms-first-section-break" /> Después, agrega las demás secciones a tu ritmo.</p>
-                @if (_canEdit)
-                {
-                    <button type="button" class="btn btn-primary btn-sm" @onclick="OpenFirstSection"><i class="ri-add-line" aria-hidden="true"></i>Crear mi primera sección</button>
-                    <small class="text-muted fs-11">Empieza en borrador. Publica cuando esté lista.</small>
-                }
-                else
-                {
-                    <small class="text-muted fs-11">Cuando tu equipo cree la primera sección, aparecerá aquí.</small>
-                }
-            </div>
+            @if (_canEdit)
+            {
+                <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Sections" Title="Tu sitio aún no tiene secciones"
+                            Text="Dale la bienvenida a tus huéspedes con una portada de Inicio. Empieza en borrador y publícala cuando esté lista." Action="Crear mi primera sección" OnAction="OpenFirstSection" />
+            }
+            else
+            {
+                <EmptyState Kind="EmptyKind.FirstUse" Size="EmptySize.Page" Art="EmptyArt.Sections" Title="Tu sitio aún no tiene secciones" Text="Cuando tu equipo cree la primera sección, aparecerá aquí." />
+            }
         }
         else if (Visible.Count == 0)
         {
-            <div class="cms-empty"><span class="cms-empty-icon"><i class="ri-search-eye-line" aria-hidden="true"></i></span><h2>No hay secciones con estos filtros</h2><p>Prueba otra página, idioma o estado.</p><button type="button" class="btn btn-outline-primary" @onclick="ClearFilters">Limpiar filtros</button></div>
+            <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna sección coincide" Text="Prueba con otra página, idioma o estado." OnAction="ClearFilters" />
         }
         else
         {
