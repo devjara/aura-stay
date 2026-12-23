@@ -702,14 +702,18 @@ Secciones del sidebar: `PRINCIPAL`, `HOSPITALITY`, `OPERACIÓN`, `MÓDULOS`. Ojo
 viven en `Features/Hospitality/{Payments,IcalSync,Reporting}`. Es solo un subtítulo visual, porque
 esos tres no cuelgan de ningún agrupador y si no quedaban sueltos bajo la cabecera de Hospitality.
 
-**Logo.** Marca provisional de AuraStay en SVG, en `wwwroot/assets/images/brand-logos/`:
-`desktop-logo.svg` (150×35) y `toggle-logo.svg` (36×41) más sus variantes `-dark`, y `favicon.svg`.
-Un sol con aura sobre una ola, en el teal de marca; la variante oscura usa un teal más claro
-(`#14B8A6` / `#2DD4BF`) para que contraste sobre el fondo oscuro. Se respetaron las dimensiones de
-los PNG originales. `MainHeader.razor`, `NavMenu.razor` y `App.razor` apuntan ahora a `.svg`
-en vez de `.png` — si se sustituye por PNG hay que revertir esas 9 referencias.
-El logotipo usa una pila de fuentes del sistema (`Segoe UI`...), porque un SVG cargado desde un
-`<img>` no puede resolver la webfont Space Grotesk del tema.
+**Logo.** «Techo», elegido por el usuario el 23 de diciembre de 2026: la «A» es también un techo y el
+sol ocupa el lugar de su barra. SVG en `wwwroot/assets/images/brand-logos/`: `desktop-logo.svg`
+(150×35) y `toggle-logo.svg` (36×36), sus variantes `-dark` y `favicon.svg`.
+
+| | Techo | Sol | Letras |
+|---|---|---|---|
+| Fondo claro | `#0F766E` | `#E59A2F` | `#011A42` |
+| Fondo oscuro | `#2CC4B3` | `#F4BD68` | `#FFFFFF` |
+
+Las letras son Space Grotesk 600 **convertidas a trazos**, porque un SVG cargado desde un `<img>` no
+puede usar la webfont del tema. Para cambiar el texto hay que volver a convertirlo. `favicon.svg`
+cambia de color según el modo del navegador. Un negocio con logo propio ve el suyo.
 
 ## Notas sobre el tema Vyzor
 

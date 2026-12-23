@@ -10799,3 +10799,13 @@ Los avisos de prueba `DE000000…` se borraron de la base local.
 - **Comprobado:** 2176 pruebas. En Chrome se capturó la carga de 30 pantallas en escritorio, y 18 a ancho de teléfono con copias estáticas, sin desbordes. En local casi todas cargan en menos de 150 ms, así que el gris apenas se ve; el dashboard tarda cerca de 1 s.
 - **Sin ver en vivo:** Módulos contratados, la ficha de una persona, la cuenta de una mesa, las pulseras, los cargos de una reserva y un teléfono real.
 - **Altura:** donde el contenido es largo (dashboard, Reportes, Notificaciones) la página sigue creciendo al llegar los datos.
+
+## 163. Logotipo nuevo: Techo · Claude · 23 de diciembre de 2026
+
+**Rama:** `feature/new-logo`, creada sobre `feature/skeleton-loading` (PR #27). Al usuario no le gustaba el anterior y eligió B entre tres direcciones: https://claude.ai/artifact/9SLrU38aV8He5GdQPCYEh8
+
+- **La «A» es un techo y el sol va en el lugar de su barra.** Cambian los cinco SVG de `brand-logos`; las rutas son las mismas. Las pantallas de inicio, cierre de sesión y contraseña llevan el símbolo en vez de una luna genérica.
+- **Letras en trazos:** Space Grotesk 600, la del panel. La fuente se descargó con permiso del usuario y no está en el repositorio.
+- **Comprobado en Chrome:** menú abierto y plegado, en claro y oscuro, y Centro de Marca con su versión en blanco y negro, y el inicio de sesión.
+- **Sin comprobar:** el icono en una pestaña con el navegador en oscuro.
+- Los negocios con logo propio siguen viendo el suyo.
