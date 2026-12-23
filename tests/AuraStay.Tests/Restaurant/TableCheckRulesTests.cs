@@ -80,6 +80,44 @@ public sealed class TableCheckRulesTests
     }
 
     /// <summary>
+    /// Nadie entra al reparto con cero: si alguien no recibe, se le quita, para
+    /// que el historial no diga que se le pagó.
+    /// </summary>
+    [Fact]
+    public void A_payout_rejects_a_person_with_nothing_or_a_fraction_of_a_cent()
+    {
+        var ana = Guid.NewGuid();
+        var luis = Guid.NewGuid();
+
+        var zero = Assert.Throws<InvalidOperationException>(() => TableCheckRules.Payout([new(ana, "Ana", 50m), new(luis, "Luis", 0m)], 90m));
+        Assert.Contains("más de cero", zero.Message);
+        Assert.Throws<InvalidOperationException>(() => TableCheckRules.Payout([new(ana, "Ana", -5m), new(luis, "Luis", 40m)], 90m));
+        Assert.Throws<InvalidOperationException>(() => TableCheckRules.Payout([new(ana, "Ana", 10.005m)], 90m));
+    }
+
+    /// <summary>
+    /// El monto a mano: en blanco es cero sin aviso, y lo que no sirve deja su
+    /// aviso bajo el campo en lugar de volverse cero en silencio.
+    /// </summary>
+    [Theory]
+    [InlineData("", 0, null)]
+    [InlineData("  ", 0, null)]
+    [InlineData("60.5", 60.5, null)]
+    [InlineData("90", 90, null)]
+    [InlineData("abc", 0, "Escribe un monto válido.")]
+    [InlineData("-10", -10, "Sin negativos.")]
+    [InlineData("10.555", 10.555, "Hasta dos decimales.")]
+    [InlineData("91", 91, "Pasa de los")]
+    public void A_manual_tip_is_read_or_explained(string raw, double amount, string? error)
+    {
+        var (value, message) = TableCheckRules.ManualTip(raw, 90m);
+
+        Assert.Equal((decimal)amount, value);
+        if (error is null) Assert.Null(message);
+        else Assert.StartsWith(error, message);
+    }
+
+    /// <summary>
     /// El reparto propuesto cuadra al centavo: en partes iguales o según las
     /// cuentas cobradas, y si nadie cobró ninguna, en partes iguales.
     /// </summary>

@@ -10567,3 +10567,105 @@ El usuario revisa las dos maquetas que esperaban desde la 143 y elige:
 - **Agenda del resort** (`/events/agenda`): el tablero **«Semana: indicadores y tarjetas»** de https://claude.ai/artifact/5EpbguJGa1hobwCoQWUWCa. El modal de esa misma maqueta ya no aplica: Codex lo rediseñó en la 144.
 
 Con esto ambas pantallas pasan a poder escribirse. Antes de tocar código queda por decidir dónde van los modales de la 144 a 152, que siguen sin commit en `feature/restaurant-service-redesign`.
+
+## 155. Servicio del restaurante: la opción A, construida · Claude · 22 de diciembre de 2026
+
+**Pedido:** el usuario elige la A con las dos piezas de la B, y que los modales vayan a su propia rama.
+
+**Los modales primero.** Corrió la suite completa (2105 pruebas en verde), los cambios de la 144 a la 154 pasaron a `feature/modal-redesign` con su commit y se abrió el PR #23 a develop. `frontendhandoff.md` sigue fuera, como hasta ahora. Para no chocar en la bitácora, `feature/restaurant-service-redesign` se adelantó hasta esa rama: este trabajo va encima del PR #23.
+
+**Lo que cambió en `/restaurant/service`:**
+
+- **Pulso del turno:** cuatro cifras arriba (sentadas, por mandar, en cocina, alergias), con `ShiftPulse.From` sobre las mesas ya cargadas.
+- **Mesas del turno:** filas sin ilustración que dicen hora, estado, personas, origen con la cabaña y lo pendiente en fichas. Filtros Todas / Sentadas / Por llegar.
+- **Comanda al centro:** pestañas «Toda la mesa» y una por silla; platillos agrupados en por mandar, en cocina y servido, cada uno con su silla y su acción a la vista. Lo de cocina dice cuánto lleva esperando.
+- **De la B:** «+ Alergia» en la fila de la silla elegida y la casilla «Ocultar lo que choca con sus alergias», encendida de entrada, con el número de platillos ocultos.
+- **Carta:** ficha «Pidiendo: Silla N», búsqueda y filtros de dieta.
+- **Backend:** `TablesAsync` ahora cuenta lo servido, los choques sin servir y la hora del platillo más antiguo en cocina, y trae la cabaña. `TableServiceDesk.UtcNow` da la hora.
+
+**Desvíos de la maqueta**, con su porqué en `docs/technical/modules/table-service.md`: no hay filtro «No llegaron» porque esas mesas no llegan a la lista; no se dice «sentada a las…» porque la reserva no guarda esa hora; se usa el nombre del huésped en vez de «Mesa 7».
+
+**Comprobación:**
+
+- Compila. 34/34 entre `ServiceWorkspaceTests` (10), `ServiceTableDirectoryTests` (4), `ShiftPulseTests` (3, nuevo), `TableServiceSqlTests` (con las comprobaciones nuevas del resumen) y `RestaurantReadOnlyRenderingTests`.
+- Los greps de `CLAUDE.md` salen limpios.
+- Primero se intentó una segunda instancia en el puerto 5199 para no detener la del usuario, y se paró enseguida al notar que también corría el envío de correos; no alcanzó a enviar nada. Los servicios en segundo plano (correo, iCal, imágenes, chat) no tienen interruptor, así que dos instancias contra la misma base no son seguras.
+
+### 155.1 Revisión en el navegador
+
+El usuario detuvo su app y Claude la levantó en el 5153 con el código nuevo. Hoy no había mesas en ningún restaurante, y al ver el estado vacío el usuario dijo que no se parecía a la propuesta. Dos cosas sí eran distintas aun sin datos, y se corrigieron:
+
+- **Los turnos** pasan a un control segmentado gris (`.service-turn`), como en la maqueta, en lugar de los botones verdes del tema.
+- **Sin mesa elegida** se conservan las tres columnas: el aviso en el centro y una columna «Carta» que dice cuántos platillos tiene el restaurante.
+
+Con permiso del usuario se sentó en Brasa & Mar una mesa sin reserva, «Prueba de servicio», para 3 personas: silla 2 con alergia a mariscos, un Rib eye (S1), verduras y un aguachile de camarón (S2) mandados a cocina, y una margarita (S3) por mandar. **Esa mesa y su comanda quedaron en la base local**; no se cobró nada.
+
+Con datos, la pantalla coincide con la opción A: pulso con la alerta bordeada, fichas en la lista, pestañas con conteo y alergia, grupos por estado con el aviso del aguachile y el pie con los tres botones. «+ Alergia» y «Ocultar lo que choca» (4 platillos ocultos) funcionaron. El tema oscuro se lee bien.
+
+### 155.2 Ajustes que pidió el usuario
+
+**Pedido:** revisar bien las media queries; los filtros Todas / Sentadas / Por llegar se veían muy ovalados; el foco de «Buscar mesa o huésped» era más marcado que en los demás formularios; y «Sentar sin reserva» dejaba el texto negro después del clic.
+
+- **Filtros** (lista de mesas y dieta de la carta): esquinas de 8 px en lugar de píldora, 36 px de alto, y el número en su propia ficha. El elegido lleva borde y texto verdes, y negritas.
+- **Buscadores:** se quitó el contorno de 3 px que se les había puesto al enfocar. Ahora tienen el foco nativo de `form-control`, como el resto del panel. El contorno se queda solo en botones y enlaces.
+- **Botones de contorno:** al enfocarse, el tema les ponía fondo verde y la regla de Servicio mantenía el texto oscuro con `!important`. Ahora, enfocado sin pasar el ratón, el botón conserva su contorno; con el ratón encima, al pulsarlo o con `aria-expanded="true"`, se rellena de verde con texto blanco. Aplica a la página y al área de trabajo, incluido «Quitar».
+- **Media queries**, revisadas en marcos de 320, 390, 768, 1024 y 1280 px dentro de Chrome (la ventana no se dejaba achicar):
+  - el pulso se queda en cuatro columnas hasta 760 px de contenido, baja a dos y debajo de 520 px a una, compacta;
+  - debajo de 480 px las pestañas de sillas van en un renglón con desplazamiento horizontal en lugar de una por renglón;
+  - el selector compacto dice «Mesa del turno», y el origen es «Externa» / «Hospedada», como en la lista.
+
+### 155.3 Un turno vacío dice las cosas una vez
+
+**Pedido:** con el turno vacío, «No hay mesas en este turno» se repetía en la lista, junto a «Sin mesas para este filtro», y otra vez en el centro.
+
+- **Lista:** sin mesas en el turno no muestra buscador, filtros ni contador, solo la línea «Aquí aparecen las reservas del turno y las mesas que se sienten sin reserva». Si hay mesas pero el filtro no encuentra ninguna, dice «No encontramos una mesa con estos filtros» con «Limpiar filtros», y el contador se esconde.
+- **Centro:** el aviso principal, con icono en ficha verde pastel. Sin turno elegido dice «Todavía no hay mesas hoy»; con turno, «No hay mesas en el turno de las HH:mm» y cuántas mesas hay en otros turnos. Ofrece «Ver todo el día», si hay mesas en otros turnos, y «Sentar sin reserva», si el perfil puede editar.
+- Prueba nueva en `ServiceTableDirectoryTests`: 35/35 entre las suites de Servicio.
+
+- Sin commit.
+
+## 156. Propinas: reparto en una vista (22 de diciembre de 2026)
+
+**Pedido:** hacer la propuesta de la vista de Propinas. Se armó la maqueta [Propinas · propuesta](https://claude.ai/artifact/GyDd4awzzFFDhEFg8oXeKF) con dos caminos (A, reparto en una vista; B, cierre en tres pasos) y el día sin propinas. **El usuario eligió la A.**
+
+- **Por qué la A:** el encargado reparte una vez por turno; con todo en una vista revisa y registra sin pasos de más.
+- **Pulso** de cuatro tarjetas, como Servicio, en lugar del bloque grande de saldo.
+- **Día vacío:** un solo aviso con «Ir a Servicio» en lugar de tres estados vacíos con ilustración y animación.
+- **Reparto:** control segmentado de método con su explicación; cada persona con cuentas, propina que dejaron, barra de su parte y monto; pie con la ficha de saldo (cuadra, queda o se pasa) y «Registrar reparto · $X».
+- **Repartos registrados** a la derecha, en tarjetas con su salida de caja; **la tabla de cuentas** a todo el ancho debajo.
+- Se quitó `ChangeDay`, que solo usaba el estado vacío de las cuentas.
+- **Comprobado:** 297 pruebas de Propinas y Servicio en verde, con una nueva de la barra y la ficha de saldo; greps de CLAUDE.md limpios. En Chrome se vio el día vacío. En la revisión, los iconos del pulso salían diminutos, porque la regla del texto de la tarjeta también alcanzaba a la ficha del icono, y se corrigió. Para ver el reparto con datos se cargaron en la base local, a pedido del usuario, nueve cuentas cerradas hoy con propina ($880 de terminal y $380 de efectivo; los ids empiezan con `DE000000`), en siete reservas falsas con fecha de ayer para que no salgan en Servicio. Se revisaron los tres métodos y los anchos de 360 y 768 px; a 360 px los métodos se partían en dos renglones y se dejaron en uno.
+
+- Sin commit.
+
+### 156.1 Tarjetas homologadas y espacio al final
+
+**Pedido:** la tabla de cuentas quedaba pegada al borde de la tarjeta que envuelve la página, y las tarjetas de arriba debían ser las mismas que en las demás pantallas. Revisar también Servicio.
+
+- Propinas y Servicio usan ya `KpiCard` y `KpiGrid` (tarjetas v3) en lugar de tarjetas propias; se borraron sus estilos `tips-pulse` y `service-pulse`. La alerta de alergia de Servicio usa el aviso «Revisar» del componente.
+- Propinas deja 1.5 rem al final del área de trabajo. Servicio ya tenía su espacio al final.
+- Una prueba de Propinas buscaba «$1,200» pegado; la tarjeta pinta el signo aparte y ahora se comprueba la cifra. 323 pruebas de Propinas, Servicio y tarjetas en verde.
+- Revisado en Chrome con las cuentas de prueba: Propinas completa hasta «Totales» y Servicio con la mesa de prueba.
+
+### 156.2 Validaciones del reparto de propinas
+
+**Pedido:** agregar validaciones a Propinas.
+
+- **Servidor:** solo se reparte el día de hoy; cada persona tiene que ser usuario activo de la misma propiedad (antes se aceptaba un usuario de otra propiedad o dado de baja); nadie entra con cero.
+- **Pantalla:** los montos a mano se validan uno por uno (no es número, negativo, más de dos decimales, pasa del saldo) con el campo en rojo y su aviso, en lugar de volverse cero en silencio. Antes de pulsar se avisa si no hay caja abierta (con enlace a Pagos) o si no alcanza el efectivo; quien está elegido sin monto se anuncia; el pie cuenta solo a quien recibe.
+- **Confirmación** antes de registrar, porque la salida de caja no se deshace.
+- **Pruebas:** reglas (`Payout` con cero o fracción, `ManualTip` en ocho casos), pantalla (monto marcado, caja cerrada o corta, efectivo suficiente, persona sin monto) y SQL (usuario ajeno y día que no es hoy). 348 entre Propinas, Servicio, tarjetas, reglas y contexto por operación, y 52 de Propinas tras el último ajuste.
+- **Comprobado en Chrome** con las cuentas de prueba: el aviso de efectivo insuficiente con la caja real de la sesión, el campo en rojo con 10.555, el aviso de persona sin monto, y la confirmación abierta y cerrada con «Volver». No se registró ningún reparto.
+
+## 157. Agenda del resort: semana con tarjetas (22 de diciembre de 2026)
+
+**Pedido:** la última vista que faltaba, con el artboard aprobado «Semana: indicadores y tarjetas» de la maqueta [Agenda del resort](https://claude.ai/artifact/5EpbguJGa1hobwCoQWUWCa).
+
+- Los indicadores ya eran `KpiCard` v3; no se tocaron.
+- **Cuadrante semanal reescrito** (`AgendaWeekBoard` y su `.razor.css` nuevo): barra con navegación, rango, contador y leyenda Publicada / Borrador; hoy resaltado; días pasados atenuados; «+» de icono por día; tarjetas con hora, punto de estado, lugar y ficha de plazas o «Acceso libre»; borradores con borde punteado; «Sin actividades» en el día vacío. Se quitaron los `title` nativos y van en `aria-label`.
+- **Vista inicial:** la semanal, con Tabla a un clic. Si la semana de hoy está vacía, se abre la de la actividad más cercana. En la base local todas las actividades son anteriores a hoy, así que abre en la del 30 de noviembre.
+- **Pruebas:** dos nuevas en `AgendaWeekBoardTests`; 132 entre Agenda, Eventos y Propinas. Greps de CLAUDE.md limpios. Revisado en Chrome.
+
+- Sin commit.
+
+**Para la próxima:** borrar las cuentas de prueba de Propinas cuando el usuario lo diga, y el commit y PR de Servicio, Propinas y Agenda.

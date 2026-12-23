@@ -1,17 +1,18 @@
 .tips-page { color: var(--default-text-color); }
-.tips-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; }
-.tips-heading h1 { margin: .375rem 0; font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; }
+.tips-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+.tips-heading h1 { margin: .375rem 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -.02em; }
 .tips-kicker, .tips-heading p { color: var(--text-muted); font-size: .8125rem; }
 .tips-heading p { margin: 0; }
 .tips-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
 .tips-date { width: 13rem; }
 .tips-tools .btn-outline-primary { color: color-mix(in srgb, var(--primary-color) 35%, var(--default-text-color)) !important; }
-.tips-tools .btn-outline-primary:hover { color: #fff !important; }
+.tips-tools .btn-outline-primary:focus:not(:hover):not(:active) { background: transparent !important; box-shadow: none; }
+.tips-tools .btn-outline-primary:is(:hover, :active) { color: #fff !important; background: var(--primary-color) !important; }
 .tips-loading { padding: 3rem 1.25rem; text-align: center; border: 1px solid var(--default-border); border-radius: 1rem; background: var(--custom-white); }
 .tips-loading > .ti { color: var(--primary-color); font-size: 2.5rem; }
 .tips-loading h2 { margin: 1rem 0 .5rem; font-size: 1.15rem; }
 .tips-loading p { color: var(--text-muted); }
-.tips-page a:focus-visible, .tips-page input:focus-visible { outline: 3px solid var(--primary-color) !important; outline-offset: 3px; }
+.tips-page a:focus-visible { outline: 3px solid var(--primary-color) !important; outline-offset: 3px; }
 @media (max-width: 575px) {
     .tips-heading h1 { font-size: 1.35rem; }
     .tips-tools { width: 100%; }

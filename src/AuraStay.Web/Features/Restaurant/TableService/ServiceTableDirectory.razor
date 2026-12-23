@@ -1,24 +1,38 @@
 <aside class="service-directory" aria-labelledby="service-directory-title">
-    <header><h2 id="service-directory-title">Reservas del turno <span>@Tables.Count</span></h2></header>
-    <label class="service-directory-search"><i class="ti ti-search" aria-hidden="true"></i><span class="visually-hidden">Buscar reserva</span><input type="search" class="form-control" placeholder="Buscar reserva" value="@_search" @oninput="Search" /></label>
-    <div class="service-directory-filters" role="group" aria-label="Estado de las reservas">
-        @foreach (var (status, label) in Filters)
+    <h2 id="service-directory-title">Mesas del turno <span>· @Tables.Count</span></h2>
+    @if (Tables.Count == 0)
+    {
+        <p class="service-directory-hint">Aquí aparecen las reservas del turno y las mesas que se sienten sin reserva.</p>
+    }
+    else
+    {
+    <label class="service-directory-search"><i class="ti ti-search" aria-hidden="true"></i><span class="visually-hidden">Buscar mesa o huésped</span><input type="search" class="form-control" placeholder="Buscar mesa o huésped" value="@_search" @oninput="Search" /></label>
+    <div class="service-directory-filters" role="group" aria-label="Estado de las mesas">
+        @foreach (var (key, label) in Filters)
         {
-            <button type="button" class="btn btn-light" aria-pressed="@(_status == status ? "true" : "false")" @onclick="() => Filter(status)">@label <span>@Tables.Count(t => status is null || t.Status == status)</span></button>
+            <button type="button" class="service-filter" aria-pressed="@(_filter == key ? "true" : "false")" @onclick="() => Filter(key)">@label <b>@Tables.Count(t => Matches(t, key))</b></button>
         }
     </div>
-    <p class="service-directory-count" role="status">@(Slice.TotalItems > 0 ? $"{Slice.RangeLabel} {(Slice.TotalItems == 1 ? "reserva" : "reservas")}" : "Sin reservas para este filtro")</p>
+    <p class="service-directory-count" role="status">@(Slice.TotalItems > 0 ? $"{Slice.RangeLabel} {(Slice.TotalItems == 1 ? "mesa" : "mesas")}" : "")</p>
     <ul>
         @foreach (var table in Slice.Items)
         {
-            <li @key="table.Id"><button type="button" class="service-reservation-card" aria-pressed="@(Selected == table.Id ? "true" : "false")" disabled="@Busy" @onclick="() => OnSelect.InvokeAsync(table.Id)"><img src="@($"/assets/images/restaurant/table-{(table.PartySize <= 2 ? "round" : table.PartySize <= 4 ? "square" : "long")}.webp")" alt="" width="100" height="100" /><span><strong>@table.GuestName</strong><span>@T.Count(table.PartySize, "persona", "personas") · @(table.InHouse ? "Hospedado" : "Externo")</span><span class="service-directory-status" data-status="@table.Status">@Label(table.Status)</span></span></button></li>
+            <li @key="table.Id"><button type="button" class="service-reservation-card" aria-pressed="@(Selected == table.Id ? "true" : "false")" disabled="@Busy" @onclick="() => OnSelect.InvokeAsync(table.Id)">
+                <span class="service-card-top"><strong>@table.GuestName</strong><span>@T.Time(table.Time)</span></span>
+                <span class="service-card-meta"><span class="service-dot" data-status="@table.Status" aria-hidden="true"></span>@Label(table.Status) · @T.Count(table.PartySize, "persona", "personas") · @Origin(table)</span>
+                @if (Chips(table) is { Count: > 0 } chips)
+                {
+                    <span class="service-card-chips">@foreach (var (tone, text) in chips) { <span class="service-chip" data-tone="@tone">@text</span> }</span>
+                }
+            </button></li>
         }
     </ul>
     @if (Slice.TotalItems == 0)
     {
-        <div class="service-directory-empty"><i class="ti ti-armchair" aria-hidden="true"></i><p>@(Tables.Count == 0 ? "No hay reservas en este turno." : "No encontramos una reserva con estos filtros.")</p>@if (_status is not null || !string.IsNullOrWhiteSpace(_search)) { <button type="button" class="btn btn-light" @onclick="Clear">Limpiar filtros</button> }</div>
+        <div class="service-directory-empty"><p>No encontramos una mesa con estos filtros.</p><button type="button" class="btn btn-light btn-sm" @onclick="Clear">Limpiar filtros</button></div>
     }
-    @if (Slice.HasPages) { <TablePager TItem="TableSummary" Slice="Slice" Label="Páginas de las reservas del servicio" PageChanged="@(page => _page = page)" /> }
+    @if (Slice.HasPages) { <TablePager TItem="TableSummary" Slice="Slice" Label="Páginas de las mesas del servicio" PageChanged="@(page => _page = page)" /> }
+    }
 </aside>
 
 @code {
@@ -27,12 +41,26 @@
     [Parameter] public bool Busy { get; set; }
     [Parameter] public EventCallback<Guid> OnSelect { get; set; }
     private string? _search;
-    private TableStatus? _status;
+    private string _filter = "all";
     private int _page = 1;
-    private static readonly (TableStatus? Status, string Label)[] Filters = [(null, "Todas"), (TableStatus.Pending, "Por confirmar"), (TableStatus.Seated, "Sentadas"), (TableStatus.NoShow, "No llegaron")];
-    private PageSlice<TableSummary> Slice => PageSlice<TableSummary>.Of(Tables.Where(table => (_status is null || table.Status == _status) && (string.IsNullOrWhiteSpace(_search) || System.Globalization.CultureInfo.GetCultureInfo("es-MX").CompareInfo.IndexOf(table.GuestName, _search.Trim(), System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0)).ToList(), _page, 8);
+    private static readonly (string Key, string Label)[] Filters = [("all", "Todas"), ("seated", "Sentadas"), ("arriving", "Por llegar")];
+    private PageSlice<TableSummary> Slice => PageSlice<TableSummary>.Of(Tables.Where(table => Matches(table, _filter) && (string.IsNullOrWhiteSpace(_search) || System.Globalization.CultureInfo.GetCultureInfo("es-MX").CompareInfo.IndexOf($"{table.GuestName} {table.Unit}", _search.Trim(), System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0)).ToList(), _page, 8);
+    private static bool Matches(TableSummary table, string filter) => filter switch { "seated" => table.Status == TableStatus.Seated, "arriving" => table.Status is TableStatus.Pending or TableStatus.Confirmed, _ => true };
     private static string Label(TableStatus status) => status switch { TableStatus.Seated => "Sentada", TableStatus.Confirmed => "Confirmada", TableStatus.NoShow => "No llegó", TableStatus.Cancelled => "Cancelada", _ => "Por confirmar" };
-    private void Filter(TableStatus? status) { _status = status; _page = 1; }
+    private static string Origin(TableSummary table) => !table.InHouse ? "Externa" : table.Unit is { } unit ? $"Hospedada · {unit}" : "Hospedada";
+
+    /// <summary>Lo pendiente de cada mesa, para no tener que abrirla: por mandar, en cocina, alergia o todo servido.</summary>
+    private static IReadOnlyList<(string Tone, string Text)> Chips(TableSummary table)
+    {
+        var chips = new List<(string, string)>();
+        if (table.Clashes > 0) chips.Add(("danger", T.Count(table.Clashes, "choque de alergia", "choques de alergia")));
+        if (table.Pending > 0) chips.Add(("warning", $"{table.Pending} por mandar"));
+        if (table.InKitchen > 0) chips.Add(("info", $"{table.InKitchen} en cocina"));
+        if (table.AllServed) chips.Add(("success", "Todo servido"));
+        return chips;
+    }
+
+    private void Filter(string filter) { _filter = filter; _page = 1; }
     private void Search(ChangeEventArgs e) { _search = e.Value?.ToString(); _page = 1; }
-    private void Clear() { _search = null; _status = null; _page = 1; }
+    private void Clear() { _search = null; _filter = "all"; _page = 1; }
 }

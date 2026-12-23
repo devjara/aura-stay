@@ -1,101 +1,151 @@
+@using AuraStay.Web.Common.Ui.Kpis
+
 <div class="tips-workspace">
-    <section class="tips-distribution" aria-labelledby="tips-share-title">
-        <aside class="tips-balance" aria-labelledby="tips-balance-title">
-            <i class="ti ti-coins" aria-hidden="true"></i><h2 id="tips-balance-title">Por repartir</h2><strong class="tips-balance-amount">@T.Money(Day.Remaining)</strong>
-            <dl><div><dt><i class="ti ti-credit-card" aria-hidden="true"></i>Terminal</dt><dd>@T.Money(Day.Card)</dd></div><div><dt><i class="ti ti-cash" aria-hidden="true"></i>Efectivo</dt><dd>@T.Money(Day.Cash)</dd></div><div><dt><i class="ti ti-circle-check" aria-hidden="true"></i>Repartido</dt><dd>@T.Money(Day.PaidOut)</dd></div></dl>
-        </aside>
-        <div class="tips-team">
-            <h2 id="tips-share-title">Repartir al equipo</h2>
-            @if (!CanPayout)
-            {
-                <div class="tips-empty"><i class="ti ti-lock" aria-hidden="true"></i><strong>Consulta de propinas</strong><p>Repartir las propinas le toca al encargado. Tu perfil puede verlas.</p></div>
-            }
-            else if (Day.Remaining <= 0)
-            {
-                @if (Day.Payouts.Count > 0)
+    <KpiGrid Label="Saldo del día">
+        <KpiCard Label="Por repartir" Icon="ti ti-coins" Tone="@(Day.Remaining > 0 ? KpiTone.Primary : KpiTone.Neutral)" Value="@T.Money(Day.Remaining)" Period="Hoy" Caption="@(Day.Lines.Count > 0 ? T.Count(Day.Lines.Count, "cuenta con propina", "cuentas con propina") : "Sin cuentas con propina")" />
+        <KpiCard Label="Terminal" Icon="ti ti-credit-card" Tone="@(Day.Card > 0 ? KpiTone.Info : KpiTone.Neutral)" Value="@T.Money(Day.Card)" Period="Hoy" Caption="Entra al banco" />
+        <KpiCard Label="Efectivo" Icon="ti ti-cash" Tone="@(Day.Cash > 0 ? KpiTone.Orange : KpiTone.Neutral)" Value="@T.Money(Day.Cash)" Period="Hoy" Caption="Está en la caja" />
+        <KpiCard Label="Repartido" Icon="ti ti-circle-check" Tone="@(Day.PaidOut > 0 ? KpiTone.Success : KpiTone.Neutral)" Value="@T.Money(Day.PaidOut)" Period="Hoy" Caption="@(Day.Payouts.Count > 0 ? T.Count(Day.Payouts.Count, "reparto", "repartos") : "Ningún reparto todavía")" />
+    </KpiGrid>
+
+    @if (Day.Lines.Count == 0 && Day.Payouts.Count == 0)
+    {
+        <section class="tips-day-empty" aria-labelledby="tips-empty-title">
+            <span class="tips-day-empty-icon" aria-hidden="true"><i class="ti ti-coins"></i></span>
+            <h2 id="tips-empty-title">Todavía no hay propinas este día</h2>
+            <p>Cuando una cuenta se cierre con propina, aquí verás lo que dejó cada mesa y podrás repartirlo al equipo. Cada reparto sale de la caja como salida registrada.</p>
+            <a class="btn btn-primary" href="/restaurant/service">Ir a Servicio</a>
+        </section>
+    }
+    else
+    {
+        <div class="tips-main">
+            <section class="tips-team" aria-labelledby="tips-share-title">
+                <header class="tips-team-head">
+                    <div><h2 id="tips-share-title">Repartir al equipo</h2><p>@Hint</p></div>
+                    @if (CanPayout && Day.Remaining > 0)
+                    {
+                        <div class="tips-methods" role="group" aria-label="Cómo se reparte">
+                            @foreach (var method in Methods)
+                            {
+                                <button type="button" class="tips-method" aria-pressed="@(Method == method ? "true" : "false")" disabled="@Busy" @onclick="() => MethodChanged.InvokeAsync(method)" @key="method">@Label(method)</button>
+                            }
+                        </div>
+                    }
+                </header>
+                @if (!CanPayout)
                 {
-                    <div class="tips-empty tips-empty-complete"><i class="ti ti-circle-check" aria-hidden="true"></i><strong>Todo repartido</strong><p>No queda nada por repartir de este día. Puedes consultar las entregas en Repartos registrados.</p></div>
+                    <div class="tips-note"><i class="ti ti-lock" aria-hidden="true"></i><div><strong>Consulta de propinas</strong><p>Repartir las propinas le toca al encargado. Tu perfil puede verlas.</p></div></div>
+                }
+                else if (Day.Remaining <= 0)
+                {
+                    <div class="tips-note" data-tone="done"><i class="ti ti-circle-check" aria-hidden="true"></i><div><strong>Todo repartido</strong><p>No queda nada por repartir de este día. Las entregas están en Repartos registrados.</p></div></div>
                 }
                 else
                 {
-                    <div class="tips-empty-guide tips-empty-team"><div class="tips-empty-art" aria-hidden="true"><i class="ti ti-coins"></i><span><i class="ti ti-users"></i></span></div><div class="tips-empty-copy"><span class="tips-empty-kicker">El siguiente reparto empieza aquí</span><h3>Todavía no hay propinas por repartir</h3><p>Al cerrar una cuenta con propina, tendrás saldo para preparar la entrega al equipo.</p><a class="btn btn-primary" href="/restaurant/service">Ir a Servicio<i class="ti ti-arrow-right ms-2" aria-hidden="true"></i></a><span class="tips-empty-hint">Elige a las personas y revisa sus montos cuando haya saldo.</span></div></div>
-                }
-            }
-            else
-            {
-                <div class="tips-methods" role="group" aria-label="Cómo se reparte">
-                    @foreach (var method in Enum.GetValues<TipPayoutMethod>())
+                    @if (Staff.Count == 0)
                     {
-                        <button type="button" class="btn btn-light" aria-pressed="@(Method == method ? "true" : "false")" disabled="@Busy" @onclick="() => MethodChanged.InvokeAsync(method)" @key="method"><i class="ti @(Method == method ? "ti-circle-dot" : "ti-circle") me-2" aria-hidden="true"></i>@T.Method(method)</button>
+                        <p class="tips-no-staff">No hay personas disponibles para este reparto.</p>
                     }
-                </div>
-                @if (Staff.Count == 0)
+                    <ul class="tips-staff" aria-label="Personas que reciben propinas">
+                        @foreach (var (person, index) in Staff.Select((person, index) => (person, index)))
+                        {
+                            var on = Chosen.Contains(person.Id);
+                            var amount = on ? AmountOf(person.Id) : 0m;
+                            <li @key="person.Id" data-on="@(on ? "true" : "false")">
+                                <input type="checkbox" class="form-check-input" id="@($"tips-who-{person.Id}")" checked="@on" disabled="@Busy" @onchange="() => PersonToggled.InvokeAsync(person.Id)" />
+                                <span class="tips-avatar" data-tone="@(index % 4)" aria-hidden="true">@T.Initials(person.Name)</span>
+                                <label class="tips-person" for="@($"tips-who-{person.Id}")"><strong>@person.Name</strong><span>@(person.Tips > 0 ? $"{person.Role} · dejaron {T.Money(person.Tips)}" : person.Role)</span></label>
+                                <span class="tips-share-bar" aria-hidden="true"><span style="width: @Percent(amount)%"></span></span>
+                                @if (Method == TipPayoutMethod.Manual && on)
+                                {
+                                    var error = AmountErrors.GetValueOrDefault(person.Id);
+                                    <span class="tips-amount-field"><label class="visually-hidden" for="@($"tips-amount-{person.Id}")">Monto para @person.Name</label><input id="@($"tips-amount-{person.Id}")" type="number" min="0" step="0.01" class="form-control tips-amount @(error is null ? null : "is-invalid")" aria-invalid="@(error is null ? "false" : "true")" aria-describedby="@(error is null ? null : $"tips-amount-error-{person.Id}")" disabled="@Busy" value="@AmountOf(person.Id).ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture)" @onchange="e => AmountChanged.InvokeAsync((person.Id, e.Value?.ToString()))" />@if (error is not null) { <span class="tips-amount-error" id="@($"tips-amount-error-{person.Id}")">@error</span> }</span>
+                                }
+                                else
+                                {
+                                    <strong class="tips-person-amount">@T.Money(amount)</strong>
+                                }
+                            </li>
+                        }
+                    </ul>
+                    <div class="tips-proposal" aria-live="polite">
+                        <div><span>@T.Count(Paid, "persona", "personas")</span><span>Total propuesto <strong>@T.Money(ShareTotal)</strong></span><span class="tips-proposal-balance" data-state="@(ShareTotal == Day.Remaining ? "even" : ShareTotal > Day.Remaining ? "over" : "short")">@(ShareTotal == Day.Remaining ? "Sin saldo pendiente" : ShareTotal > Day.Remaining ? $"Pasa por {T.Money(ShareTotal - Day.Remaining)}" : $"Quedan {T.Money(Day.Remaining - ShareTotal)} sin repartir")</span></div>
+                        @if (!_confirming)
+                        {
+                            <button type="button" class="btn btn-primary" disabled="@(Busy || !CanRegister)" @onclick="AskConfirm">@(Busy ? "Registrando…" : $"Registrar reparto · {T.Money(ShareTotal)}")</button>
+                        }
+                    </div>
+                    @if (Blocker is { } blocker)
+                    {
+                        <div class="tips-warning" role="alert"><i class="ti ti-alert-triangle" aria-hidden="true"></i><span>@blocker</span>@if (CashChecked && CashOnHand is null) { <a href="/hospitality/payments">Abrir mi caja</a> }</div>
+                    }
+                    else if (Unpaid > 0)
+                    {
+                        <p class="tips-unpaid" role="status"><i class="ti ti-info-circle" aria-hidden="true"></i>@(Unpaid == 1 ? "Una persona elegida no tiene monto: no entra en el reparto." : $"{Unpaid} personas elegidas no tienen monto: no entran en el reparto.")</p>
+                    }
+                    @if (_confirming)
+                    {
+                        <div class="tips-confirm" role="alertdialog" aria-labelledby="tips-confirm-title" aria-describedby="tips-confirm-text">
+                            <div><strong id="tips-confirm-title">¿Registrar el reparto de @T.Money(ShareTotal)?</strong><p id="tips-confirm-text">Sale de tu caja en efectivo para @T.Count(Paid, "persona", "personas") y queda como salida registrada. No se puede deshacer.</p></div>
+                            <div class="tips-confirm-actions"><button type="button" class="btn btn-light" @onclick="() => _confirming = false">Volver</button><button type="button" class="btn btn-primary" disabled="@(Busy || !CanRegister)" @onclick="ConfirmAsync">Sí, registrar</button></div>
+                        </div>
+                    }
+                }
+                <p class="tips-cash-note"><i class="ti ti-info-circle" aria-hidden="true"></i>Se entrega en efectivo y sale de la caja como salida registrada. El corte la descuenta del efectivo esperado.</p>
+            </section>
+
+            <aside class="tips-history" aria-labelledby="tips-history-title">
+                <h2 id="tips-history-title">Repartos registrados</h2>
+                @if (Day.Payouts.Count == 0)
                 {
-                    <p class="tips-no-staff">No hay personas disponibles para este reparto.</p>
+                    <p class="tips-hint">Cuando registres un reparto aparece aquí: a quién se pagó, cuánto y a qué hora, con su salida de caja.</p>
                 }
-                <ul class="tips-staff" aria-label="Personas que reciben propinas">
-                    @foreach (var (person, index) in Staff.Select((person, index) => (person, index)))
-                    {
-                        var on = Chosen.Contains(person.Id);
-                        <li @key="person.Id"><input type="checkbox" class="form-check-input" id="@($"tips-who-{person.Id}")" checked="@on" disabled="@Busy" @onchange="() => PersonToggled.InvokeAsync(person.Id)" /><span class="tips-avatar" data-tone="@(index % 4)" aria-hidden="true">@T.Initials(person.Name)</span><label class="tips-person" for="@($"tips-who-{person.Id}")"><strong>@person.Name</strong><span>@person.Role</span></label>
-                            @if (Method == TipPayoutMethod.Manual && on)
-                            {
-                                <label class="visually-hidden" for="@($"tips-amount-{person.Id}")">Monto para @person.Name</label><input id="@($"tips-amount-{person.Id}")" type="number" min="0" step="0.01" class="form-control tips-amount" disabled="@Busy" value="@AmountOf(person.Id).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" @onchange="e => AmountChanged.InvokeAsync((person.Id, e.Value?.ToString()))" />
-                            }
-                            else
-                            {
-                                <strong class="tips-person-amount">@T.Money(on ? AmountOf(person.Id) : 0)</strong>
-                            }
-                        </li>
-                    }
-                </ul>
-                <div class="tips-proposal" aria-live="polite"><div><span>@T.Count(Chosen.Count, "persona", "personas")</span><span>Total propuesto <strong>@T.Money(ShareTotal)</strong></span><span class="tips-proposal-balance" data-over="@(ShareTotal > Day.Remaining ? "true" : "false")">@(ShareTotal == Day.Remaining ? "Sin saldo pendiente" : ShareTotal > Day.Remaining ? $"Pasa por {T.Money(ShareTotal - Day.Remaining)}" : $"Quedan {T.Money(Day.Remaining - ShareTotal)} sin repartir")</span></div><button type="button" class="btn btn-primary" disabled="@(Busy || ShareTotal <= 0 || ShareTotal > Day.Remaining)" @onclick="() => Register.InvokeAsync()">@(Busy ? "Registrando…" : "Registrar reparto")</button></div>
-            }
-            <p class="tips-cash-note"><i class="ti ti-info-circle" aria-hidden="true"></i>Se entrega en efectivo y se registra como salida de caja. El corte la descuenta del efectivo esperado.</p>
+                else
+                {
+                    <ol class="tips-history-list">
+                        @foreach (var payout in Day.Payouts)
+                        {
+                            <li @key="payout.Id">
+                                <div class="tips-history-head"><strong><i class="ti ti-circle-check" aria-hidden="true"></i>@T.Time(payout.CreatedAtUtc, Clock)</strong><span>@Label(payout.Method)</span></div>
+                                <ul>@foreach (var share in payout.Shares.Where(s => s.Amount > 0)) { <li><span>@share.Name</span><strong>@T.Money(share.Amount)</strong></li> }</ul>
+                                <div class="tips-history-total"><span>Salida de caja</span><strong>@T.Money(payout.Total)</strong></div>
+                            </li>
+                        }
+                    </ol>
+                }
+            </aside>
         </div>
-    </section>
-    <div class="tips-details">
-        <section class="tips-ledger" aria-labelledby="tips-ledger-title"><header><h2 id="tips-ledger-title">Lo que dejó cada cuenta</h2><p>@T.Count(Day.Lines.Count, "cuenta con propina", "cuentas con propina") · La de terminal entra al banco; la de efectivo está en la caja.</p></header>
+
+        <section class="tips-ledger" aria-labelledby="tips-ledger-title">
+            <header><div><h2 id="tips-ledger-title">Lo que dejó cada cuenta</h2><p>La de terminal entra al banco; la de efectivo está en la caja.</p></div><span>@T.Count(Day.Lines.Count, "cuenta", "cuentas")</span></header>
             @if (Day.Lines.Count == 0)
             {
-                <div class="tips-empty-guide tips-empty-ledger"><div class="tips-empty-art" aria-hidden="true"><i class="ti ti-receipt"></i><span><i class="ti ti-credit-card"></i></span></div><div class="tips-empty-copy"><span class="tips-empty-kicker">Cada cuenta tiene su detalle</span><h3>Ninguna cuenta dejó propina ese día</h3><p>Cuando una cuenta incluya propina, verás el importe, cómo se pagó y quién la cobró.</p><button type="button" class="btn btn-light" @onclick="() => ChangeDay.InvokeAsync()"><i class="ti ti-calendar me-2" aria-hidden="true"></i>Ver día del servicio</button></div></div>
+                <p class="tips-hint">Ninguna cuenta de este día dejó propina.</p>
             }
             else
             {
                 <div class="tips-table-wrap"><table class="table tips-table"><thead><tr><th scope="col">Hora</th><th scope="col">Mesa</th><th scope="col">Cuenta</th><th scope="col">Cobró</th><th scope="col" class="tips-number">Terminal</th><th scope="col" class="tips-number">Efectivo</th></tr></thead><tbody>
                     @foreach (var line in Day.Lines)
                     {
-                        <tr @key="line.CheckId"><td>@T.Time(line.ClosedAtUtc, Clock)</td><td>@line.Table</td><td>@line.Code</td><td>@line.ServedByName</td><td class="tips-number">@(line.Card > 0 ? T.Money(line.Card) : "—")</td><td class="tips-number">@(line.Cash > 0 ? T.Money(line.Cash) : "—")</td></tr>
+                        <tr @key="line.CheckId"><td>@T.Time(line.ClosedAtUtc, Clock)</td><td>@line.Table</td><td>@line.Code</td><td>@line.ServedByName</td><td class="tips-number" data-empty="@(line.Card > 0 ? "false" : "true")">@(line.Card > 0 ? T.Money(line.Card) : "—")</td><td class="tips-number" data-empty="@(line.Cash > 0 ? "false" : "true")">@(line.Cash > 0 ? T.Money(line.Cash) : "—")</td></tr>
                     }
                 </tbody><tfoot><tr><th scope="row" colspan="4">Totales</th><td class="tips-number">@T.Money(Day.Card)</td><td class="tips-number">@T.Money(Day.Cash)</td></tr></tfoot></table></div>
                 <ul class="tips-mobile-ledger" aria-label="Propinas por cuenta">
                     @foreach (var line in Day.Lines)
                     {
-                        <li @key="line.CheckId"><div><strong>@line.Table</strong><span>@T.Time(line.ClosedAtUtc, Clock) · @line.Code</span><span>Cobró @line.ServedByName</span></div><dl><div><dt>Terminal</dt><dd>@T.Money(line.Card)</dd></div><div><dt>Efectivo</dt><dd>@T.Money(line.Cash)</dd></div></dl></li>
+                        <li @key="line.CheckId"><div><strong>@line.Table</strong><span>@T.Time(line.ClosedAtUtc, Clock) · @line.Code · cobró @line.ServedByName</span></div><dl><div><dt>Terminal</dt><dd>@T.Money(line.Card)</dd></div><div><dt>Efectivo</dt><dd>@T.Money(line.Cash)</dd></div></dl></li>
                     }
                     <li class="tips-mobile-total"><strong>Totales</strong><dl><div><dt>Terminal</dt><dd>@T.Money(Day.Card)</dd></div><div><dt>Efectivo</dt><dd>@T.Money(Day.Cash)</dd></div></dl></li>
                 </ul>
             }
         </section>
-        <section class="tips-history" aria-labelledby="tips-history-title"><header><h2 id="tips-history-title">Repartos registrados</h2><p>@T.Count(Day.Payouts.Count, "reparto", "repartos") de este día.</p></header>
-            @if (Day.Payouts.Count == 0)
-            {
-                <div class="tips-empty-guide tips-empty-history"><div class="tips-empty-art" aria-hidden="true"><i class="ti ti-history"></i><span><i class="ti ti-file-check"></i></span></div><div class="tips-empty-copy"><span class="tips-empty-kicker">Las entregas quedan aquí</span><h3>Todavía no hay repartos</h3><p>Después de registrar una entrega, podrás consultar a quién se pagó, cuánto recibió y a qué hora.</p><span class="tips-empty-trace"><i class="ti ti-shield-check" aria-hidden="true"></i>Cada reparto se vincula con su salida de caja.</span></div></div>
-            }
-            else
-            {
-                <ol class="tips-history-list">
-                    @foreach (var payout in Day.Payouts)
-                    {
-                        <li @key="payout.Id"><strong><i class="ti ti-circle-check" aria-hidden="true"></i>@T.Time(payout.CreatedAtUtc, Clock)</strong><p>@T.Method(payout.Method) · <b>@T.Money(payout.Total)</b></p><ul>@foreach (var share in payout.Shares.Where(s => s.Amount > 0)) { <li><span>@share.Name</span><strong>@T.Money(share.Amount)</strong></li> }</ul></li>
-                    }
-                </ol>
-            }
-        </section>
-    </div>
+    }
 </div>
 
 @code {
+    private static readonly TipPayoutMethod[] Methods = [TipPayoutMethod.ByChecks, TipPayoutMethod.Equal, TipPayoutMethod.Manual];
+
     [Parameter, EditorRequired] public TipDay Day { get; set; } = new(default, [], []);
     [Parameter] public IReadOnlyList<StaffOption> Staff { get; set; } = [];
     [Parameter] public IReadOnlySet<Guid> Chosen { get; set; } = new HashSet<Guid>();
@@ -109,5 +159,63 @@
     [Parameter] public EventCallback<Guid> PersonToggled { get; set; }
     [Parameter] public EventCallback<(Guid UserId, string? Raw)> AmountChanged { get; set; }
     [Parameter] public EventCallback Register { get; set; }
-    [Parameter] public EventCallback ChangeDay { get; set; }
+    [Parameter] public IReadOnlyDictionary<Guid, string> AmountErrors { get; set; } = new Dictionary<Guid, string>();
+    [Parameter] public decimal? CashOnHand { get; set; }
+    [Parameter] public bool CashChecked { get; set; }
+
+    private bool _confirming;
+    private decimal _confirmTotal;
+
+    private int Paid => Chosen.Count(id => AmountOf(id) > 0);
+
+    private int Unpaid => Chosen.Count - Paid;
+
+    private bool HasAmountErrors => Method == TipPayoutMethod.Manual && AmountErrors.Count > 0;
+
+    private string? Blocker =>
+        HasAmountErrors ? "Corrige los montos marcados en rojo." :
+        CashChecked && CashOnHand is null ? "No tienes tu caja abierta. Ábrela en Pagos para entregar las propinas." :
+        CashChecked && ShareTotal > CashOnHand ? "No hay tanto efectivo en tu caja para este reparto." :
+        null;
+
+    private bool CanRegister => ShareTotal > 0 && ShareTotal <= Day.Remaining && Blocker is null;
+
+    protected override void OnParametersSet()
+    {
+        if (Busy || ShareTotal != _confirmTotal || !CanRegister)
+            _confirming = false;
+    }
+
+    private void AskConfirm()
+    {
+        if (Busy || !CanRegister) return;
+        _confirmTotal = ShareTotal;
+        _confirming = true;
+    }
+
+    private async Task ConfirmAsync()
+    {
+        if (Busy || !CanRegister) return;
+        _confirming = false;
+        await Register.InvokeAsync();
+    }
+
+    private string Hint => !CanPayout || Day.Remaining <= 0
+        ? $"{T.Money(Day.PaidOut)} repartido de {T.Money(Day.Card + Day.Cash)} que dejaron las cuentas."
+        : Method switch
+        {
+            TipPayoutMethod.ByChecks => "Cada quien recibe según las cuentas que cobró.",
+            TipPayoutMethod.Equal => "El saldo se divide en partes iguales entre las personas elegidas.",
+            _ => "Escribe el monto de cada persona; abajo ves si cuadra con el saldo."
+        };
+
+    private static string Label(TipPayoutMethod method) => method switch
+    {
+        TipPayoutMethod.ByChecks => "Por cuentas",
+        TipPayoutMethod.Equal => "Partes iguales",
+        _ => "Manual"
+    };
+
+    private string Percent(decimal amount) =>
+        (Day.Remaining > 0 ? Math.Clamp(amount / Day.Remaining * 100m, 0m, 100m) : 0m).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 }

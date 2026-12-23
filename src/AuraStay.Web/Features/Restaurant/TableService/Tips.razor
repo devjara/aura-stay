@@ -9,7 +9,7 @@
 <div class="tips-page">
     <header class="tips-heading">
         <div><span class="tips-kicker">Restaurante · Propinas</span><h1>@(_day == Desk.Today ? "Propinas de hoy" : $"Propinas del {_day.ToString("d 'de' MMMM", Mx)}")</h1><p>@_day.ToString("dddd d 'de' MMMM 'de' yyyy", Mx) · las reparte el encargado.</p></div>
-        <div class="tips-tools"><div class="tips-date"><AppDatePicker @ref="_dayPicker" Id="tips-day" Label="Día del servicio: hoy" Value="_day" Min="Desk.Today" Max="Desk.Today" Disabled="_busy" ValueChanged="PickDayAsync" /></div><a class="btn btn-outline-primary" href="/restaurant/service"><i class="ti ti-tools-kitchen-2 me-2" aria-hidden="true"></i>Servicio</a></div>
+        <div class="tips-tools"><div class="tips-date"><AppDatePicker Id="tips-day" Label="Día del servicio: hoy" Value="_day" Min="Desk.Today" Max="Desk.Today" Disabled="_busy" ValueChanged="PickDayAsync" /></div><a class="btn btn-outline-primary" href="/restaurant/service"><i class="ti ti-tools-kitchen-2 me-2" aria-hidden="true"></i>Ir a Servicio</a></div>
     </header>
     @if (_error is { } error)
     {
@@ -21,7 +21,7 @@
     }
     @if (_tips is { } tips)
     {
-        <TipsWorkspace Day="tips" Staff="_staff" Chosen="_chosen" Method="_method" CanPayout="_access.Payout" Busy="_busy" AmountOf="AmountOf" ShareTotal="ShareTotal" Clock="Clock" MethodChanged="PickMethod" PersonToggled="Toggle" AmountChanged="@(change => SetAmount(change.UserId, change.Raw))" Register="RegisterAsync" ChangeDay="OpenDayAsync" />
+        <TipsWorkspace Day="tips" Staff="_staff" Chosen="_chosen" Method="_method" CanPayout="_access.Payout" Busy="_busy" AmountOf="AmountOf" ShareTotal="ShareTotal" AmountErrors="_errors" CashOnHand="_cashOnHand" CashChecked="_cashChecked" Clock="Clock" MethodChanged="PickMethod" PersonToggled="Toggle" AmountChanged="@(change => SetAmount(change.UserId, change.Raw))" Register="RegisterAsync" />
     }
     else
     {
@@ -34,11 +34,13 @@
 
     private (bool View, bool Edit, bool Payout) _access;
     private DateOnly _day;
-    private AppDatePicker? _dayPicker;
     private TipDay? _tips;
     private IReadOnlyList<StaffOption> _staff = [];
     private readonly HashSet<Guid> _chosen = [];
     private readonly Dictionary<Guid, decimal> _manual = [];
+    private readonly Dictionary<Guid, string> _errors = [];
+    private decimal? _cashOnHand;
+    private bool _cashChecked;
     private IReadOnlyList<TipShare> _suggested = [];
     private TipPayoutMethod _method = TipPayoutMethod.ByChecks;
     private Guid _command = Guid.NewGuid();
@@ -68,12 +70,17 @@
         _staff = await Desk.StaffAsync(_tips);
         _chosen.Clear();
         _manual.Clear();
+        _errors.Clear();
+        _cashChecked = false;
+        if (_access.Payout && _tips.Remaining > 0)
+        {
+            _cashOnHand = await Desk.CashOnHandAsync();
+            _cashChecked = true;
+        }
         foreach (var person in _staff.Where(s => s.Checks > 0))
             _chosen.Add(person.Id);
         Suggest();
     }
-
-    private Task OpenDayAsync() => _dayPicker?.OpenAsync() ?? Task.CompletedTask;
 
     private async Task PickDayAsync(DateOnly day)
     {
@@ -94,6 +101,7 @@
     private void PickMethod(TipPayoutMethod method)
     {
         _method = method;
+        _errors.Clear();
         if (method == TipPayoutMethod.Manual)
             foreach (var share in _suggested)
                 _manual[share.UserId] = share.Amount;
@@ -103,6 +111,7 @@
     private void Toggle(Guid id)
     {
         if (!_chosen.Remove(id)) _chosen.Add(id);
+        else _errors.Remove(id);
         Suggest();
     }
 
@@ -116,13 +125,21 @@
         ? _manual.GetValueOrDefault(id)
         : _suggested.FirstOrDefault(s => s.UserId == id)?.Amount ?? 0m;
 
-    private void SetAmount(Guid id, string? raw) =>
-        _manual[id] = decimal.TryParse(raw, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var value)
-            ? Math.Max(0m, decimal.Round(value, 2)) : 0m;
+    private void SetAmount(Guid id, string? raw)
+    {
+        var (amount, error) = TableCheckRules.ManualTip(raw, _tips?.Remaining ?? 0m);
+        _manual[id] = amount;
+        if (error is null) _errors.Remove(id); else _errors[id] = error;
+    }
 
     private async Task RegisterAsync()
     {
         if (_busy) return;
+        if (_method == TipPayoutMethod.Manual && _errors.Count > 0)
+        {
+            _error = "Corrige los montos marcados antes de registrar.";
+            return;
+        }
         _busy = true;
         _error = null;
         _done = null;

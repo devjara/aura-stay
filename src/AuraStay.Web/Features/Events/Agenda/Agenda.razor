@@ -28,11 +28,13 @@
         <div class="btn-group btn-group-sm" role="group" aria-label="Modo de visualización">
             <button type="button"
                     class="btn @(_mode == ViewMode.Table ? "btn-primary" : "btn-light")"
+                    aria-pressed="@(_mode == ViewMode.Table ? "true" : "false")"
                     @onclick="() => _mode = ViewMode.Table">
                 <i class="ti ti-list me-1"></i>Tabla
             </button>
             <button type="button"
                     class="btn @(_mode == ViewMode.Week ? "btn-primary" : "btn-light")"
+                    aria-pressed="@(_mode == ViewMode.Week ? "true" : "false")"
                     @onclick="ShowWeek">
                 <i class="ti ti-layout-columns me-1"></i>Agenda semanal
             </button>
@@ -117,7 +119,7 @@ else
     private AgendaKpis _kpis = AgendaKpis.Empty;
 
     private AgendaFilter _filter = new();
-    private ViewMode _mode = ViewMode.Table;
+    private ViewMode _mode = ViewMode.Week;
     private AgendaWeek _week;
 
     private bool _loading = true;
@@ -139,6 +141,9 @@ else
 
         await ReloadAsync();
 
+        if (!_visible.Any(a => _week.Contains(a.Date)) && Nearest() is { } nearest)
+            _week = AgendaWeek.Of(nearest);
+
         _loading = false;
     }
 
@@ -156,6 +161,13 @@ else
 
     private void ApplyFilter() =>
         _visible = [.. _all.Where(a => _filter.Matches(a, Store.Today))];
+
+    /// <summary>
+    /// La fecha con actividad más cercana: la próxima desde hoy o, si no hay, la última.
+    /// </summary>
+    private DateOnly? Nearest() =>
+        _visible.Where(a => a.Date >= Store.Today).Select(a => (DateOnly?)a.Date).Min()
+        ?? _visible.Select(a => (DateOnly?)a.Date).Max();
 
     private void OnFilterChanged(AgendaFilter filter)
     {
