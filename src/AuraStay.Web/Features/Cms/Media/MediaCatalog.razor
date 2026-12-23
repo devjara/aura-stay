@@ -74,7 +74,7 @@
                                 }
                                 else
                                 {
-                                    <button type="button" class="btn btn-sm btn-link text-danger p-0 mt-1 align-self-start" disabled="@(_busy || item.UsedIn.Count > 0)" title="@(item.UsedIn.Count > 0 ? "Quítala de sus secciones antes de borrarla" : "Borrar imagen")" aria-label="@($"Borrar {item.Media.Name}")" @onclick="() => _confirming = item.Media.Id"><i class="ri-delete-bin-line" aria-hidden="true"></i> Borrar</button>
+                                    <span class="mt-1 align-self-start"><RowActions MenuLabel="@($"Acciones de {item.Media.Name}")" Actions="@([new("Borrar", "ri-delete-bin-line", ActionTone.Danger, () => { _confirming = item.Media.Id; return Task.CompletedTask; }, _busy || item.UsedIn.Count > 0, item.UsedIn.Count > 0 ? "Quítala de sus secciones antes de borrarla" : "Borrar imagen", $"Borrar {item.Media.Name}")])" /></span>
                                 }
                             }
                         </figcaption>

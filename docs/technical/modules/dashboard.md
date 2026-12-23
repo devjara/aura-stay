@@ -229,6 +229,10 @@ Sustituye al título nativo del navegador.
 
 `DashboardKpiRow`, `DashboardToday` y `DashboardControlCard` se retiraron el 9 de diciembre de 2026.
 
+### Modo oscuro (desde el 23 de diciembre de 2026)
+
+Los colores de texto de `Dashboard.razor.css` son variables (`--dash-heading`, `--dash-muted`, `--dash-teal`, `--tone-ink`…) y el bloque `[data-theme-mode="dark"]` del final les da su valor oscuro. Un color de texto nuevo se escribe como variable con los dos valores, nunca como literal. Los textos cumplen un contraste de 4,5:1 (3:1 los grandes) sobre su fondo.
+
 ### Vistas por perfil (desde el 10 de diciembre de 2026)
 
 La propuesta completa, con las cinco fases, está en [`dashboard-views-proposal.md`](dashboard-views-proposal.md). La fase 1 es la vista Reservas con el detalle de la unidad, hecha con lo que ya guarda la base y sin migraciones.

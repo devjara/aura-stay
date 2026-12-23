@@ -10746,17 +10746,27 @@ La sospecha de 158.5 no cuadraba: según la sesión de ayer, la página se abri�
 
 ### 159.2 Móvil: la campana no existía
 
-Por debajo de 576 px el tema ocultaba la campana entera, y con ella el panel: en un teléfono solo se oía el sonido. `HeaderAlerts.razor.css` la vuelve a enseñar y ajusta su menú al ancho. Se revisó a 390 y 320 px, claro y oscuro, con una copia de la página ya pintada dentro de un marco (la app no deja incrustarse, y así debe seguir). Falta verlo en un teléfono de verdad, sobre todo el toque.
+Por debajo de 576 px el tema ocultaba la campana entera, y con ella el panel: en un teléfono solo se oía el sonido. `HeaderAlerts.razor.css` la vuelve a enseñar y ajusta su menú al ancho. Se revisó a 390 y 320 px, claro y oscuro, con una copia de la página ya pintada dentro de un marco (la app no deja incrustarse, y así debe seguir). Después se comprobó en vivo con la extensión Responsive Viewer, que el usuario activa con su icono y deja ver la app real en varios anchos (393, 430, 480 y 526 px): el panel sale solo, «Ver en la campana» abre el menú y ahí se vio que un toast tapaba «Cancelar» y «Guardar» de un modal. Falta el toque en un teléfono de verdad.
 
 ### 159.3 Todos los módulos usan `ToastService`
 
 - Se fueron las franjas y avisos propios de 29 pantallas, `TimedNotice` con sus cuatro pruebas y cuatro clases `*-toast` de `aurastay.css`.
 - **Verde o rojo:** verde si la acción se hizo, aunque apague o cancele; rojo si falló o pide atención. Los avisos ámbar y azules ya no existen.
 - **Siguen en su sitio:** los errores de formulario, los mensajes dentro de una ventana y Login, que no tiene `MainLayout`.
-- **`ToastHost` pasa por encima de los modales** (`z-index` 1090): si no, «PIN copiado» no se leería. En el teléfono puede tapar un botón unos segundos.
+- **`ToastHost` pasa por encima de los modales** (`z-index` 1090): si no, «PIN copiado» no se leería. En el teléfono sube a 6 rem del borde si hay un modal abierto, para no tapar su pie.
 - Un éxito largo dura más, hasta 10 s. Al cerrar el último aviso la pausa se quita sola; antes podía dejar los siguientes en pantalla para siempre.
 - Las pantallas cargan sin errores en el log. En vivo solo se probó el aviso de Guardaequipaje (pausar y reanudar el lector). No se abrieron Módulos contratados (el usuario de la prueba no tiene acceso) ni la ficha de una persona. Suite 2140/2140.
 
 Los avisos de prueba `DE000000…` se borraron de la base local.
 
 **Siguen esperando:** los correos al huésped (cuenta de Resend), los secretos de los dos webhooks de n8n en la máquina local y ver la campana en un teléfono real.
+
+## 160. Acciones en tres puntos en tableta y teléfono, y dashboard en modo oscuro · Claude · 23 de diciembre de 2026
+
+**Rama:** `feature/toast-notifications`. Petición del usuario antes de subir el arreglo del toast sobre los modales.
+
+- **Acciones de fila:** `RowActions` las reúne en los tres puntos por debajo de 1200 px, y hasta 1400 px en pantallas táctiles, aunque sea una sola. En escritorio siguen como botones hasta tres.
+- **Pasaron al componente** las que estaban escritas a mano: Secciones y Medios del CMS, tablero de solicitudes, tarjetas de restaurantes y de unidades, agenda de mesas, Cajas de hoy, día de Disponibilidad y bandeja de avisos.
+- **Se quedan a la vista** los botones de cabecera («Nueva reserva»), los de formularios y ventanas, el «Sí / No» de confirmar y los de la comanda en Servicio, que son el trabajo del mesero.
+- **Dashboard oscuro:** los textos tenían colores fijos pensados para fondo claro; en la vista Dirección 526 de 674 no llegaban al contraste mínimo. Ahora son variables con valor oscuro y la banda de ingresos tiene fondo oscuro. El modo claro no cambia.
+- Suite 2144/2144. Los anchos se midieron con una copia estática de cada pantalla; falta tocar los menús en una tableta real.

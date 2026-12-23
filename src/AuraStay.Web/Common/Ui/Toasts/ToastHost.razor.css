@@ -11,3 +11,4 @@
 @keyframes toast-in { from { opacity: 0; transform: translateY(.5rem); } }
 @media (prefers-reduced-motion: reduce) { .toast-pill { animation: none; } }
 @media (max-width: 575.98px) { .toast-host { bottom: 1rem; } }
+@media (max-width: 575.98px) { :root:has(.modal.show .modal-footer) .toast-host { bottom: 6rem; } }

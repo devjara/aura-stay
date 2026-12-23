@@ -176,6 +176,14 @@ botones y se pulsan de un clic. A partir de cuatro ya no caben en la
 columna y van todas a un menú de tres puntos, con el mismo icono, texto y
 color. Por eso las etiquetas son de una o dos palabras («Duplicar»,
 «Devolver»), y el matiz largo va en `Hint`, que sale como tooltip.
+
+En teléfono y tableta, en vertical y en horizontal, todas van al menú aunque
+sea una sola (desde el 23 de diciembre de 2026). Lo decide `RowActions.razor.css`
+por debajo de 1200 px, y hasta 1400 px si la pantalla es táctil (un iPad Pro
+horizontal mide 1366). Se pintan las dos formas y el CSS esconde una. Una
+tarjeta con acciones usa este componente, no botones sueltos. `Href` es para
+la acción que solo abre un documento en otra pestaña.
+
 El menú usa `strategy: fixed`: dentro de `.table-responsive`, que recorta
 lo que se sale, el menú de la última fila quedaba cortado.
 
@@ -428,7 +436,7 @@ Los «Actividad guardada» y «No se pudo guardar» de toda la app, abajo al cen
   - El mismo texto repetido reemplaza al anterior en vez de apilarse; un texto vacío no se enseña.
   - `Pause()` / `Resume()`: con el ratón o el foco encima, el tiempo se detiene; al salir, cada éxito vuelve a contar su plazo entero. Al irse el último aviso la pausa se quita sola: si se cierra con la ✕, el navegador puede no avisar de que el foco salió, y sin esto los éxitos siguientes no se irían nunca.
   - Los temporizadores salen de `TimeProvider`, así que `Changed` puede llegar fuera del circuito: la lista va con candado y quien escucha repinta con `InvokeAsync`.
-- **`ToastHost.razor`**, montado una vez en `MainLayout`. Región `aria-live="polite"`; cada error lleva `role="alert"` y cada éxito `role="status"`. `z-index` 1090, por encima de los modales: hay acciones que avisan sin cerrar su ventana («PIN copiado», «Mensaje copiado») y por debajo del fondo (1050) no se leerían. En pantallas angostas se separa 1 rem del borde de abajo. Colores pastel con las variables del tema y su versión para modo oscuro; la entrada se anima solo si el sistema no pide reducir el movimiento.
+- **`ToastHost.razor`**, montado una vez en `MainLayout`. Región `aria-live="polite"`; cada error lleva `role="alert"` y cada éxito `role="status"`. `z-index` 1090, por encima de los modales: hay acciones que avisan sin cerrar su ventana («PIN copiado», «Mensaje copiado») y por debajo del fondo (1050) no se leerían. En el teléfono, con un modal abierto, los avisos suben a 6 rem del borde para no tapar los botones del pie: un error se queda hasta cerrarlo y dejaba «Guardar» sin poder pulsarse. En pantallas angostas se separa 1 rem del borde de abajo. Colores pastel con las variables del tema y su versión para modo oscuro; la entrada se anima solo si el sistema no pide reducir el movimiento.
 - **Quién lo usa:** todos los módulos del panel, desde el 23 de diciembre de 2026. Se fueron las franjas `alert` de resultado, los `Banner` de cada página, `TimedNotice` y las clases `.care-toast`, `.supply-toast`, `.staff-goal-toast` y `.brand-toast`.
 - **Qué va en rojo:** lo que no se hizo o pide atención (falló, ya no existe, un conflicto de calendario). Una acción que salió bien va en verde aunque su efecto sea apagar o cancelar: desactivar un cupón, pausar el lector NFC, una entrega parcial.
 - **Qué sigue dentro de su pantalla:** los errores de validación de un formulario, los avisos permanentes de una página, y los mensajes de una ventana que se quedan junto a lo que describen (metas del equipo, pulseras, correo del alojamiento). Login no tiene `MainLayout`, así que conserva los suyos.

@@ -78,18 +78,9 @@
                                             <span class="text-muted fs-11">Sin asignar</span>
                                         }
 
-                                        <span class="btn-list">
-                                            @foreach (var move in MovesFrom(column))
-                                            {
-                                                <button type="button"
-                                                        class="btn btn-sm btn-@MoveColor(column, move)-light text-nowrap"
-                                                        title="Pasar a @StatusText.Label(move)"
-                                                        @key="move"
-                                                        @onclick="() => OnMove.InvokeAsync((row, move))">
-                                                    <i class="@MoveIcon(column, move) me-1"></i>@StatusText.Label(move)
-                                                </button>
-                                            }
-                                        </span>
+                                        <RowActions MenuLabel="@($"Mover {row.Title}")" Actions="@(MovesFrom(column).Select(move => new RowAction(
+                                            StatusText.Label(move), MoveIcon(column, move), MoveTone(column, move),
+                                            () => OnMove.InvokeAsync((row, move)), Hint: $"Pasar a {StatusText.Label(move)}")))" />
                                     </div>
                                 </div>
                             }
@@ -133,8 +124,8 @@
         : from is InquiryStatus.Confirmed or InquiryStatus.Discarded ? "ti ti-arrow-back-up"
         : "ti ti-arrow-right";
 
-    private static string MoveColor(InquiryStatus from, InquiryStatus to) => RowAction.Color(
+    private static ActionTone MoveTone(InquiryStatus from, InquiryStatus to) =>
         to == InquiryStatus.Discarded ? ActionTone.Danger
         : from is InquiryStatus.Confirmed or InquiryStatus.Discarded ? ActionTone.Caution
-        : ActionTone.Positive);
+        : ActionTone.Positive;
 }

@@ -34,7 +34,8 @@ public sealed record RowAction(
     Func<Task> OnClick,
     bool Disabled = false,
     string? Hint = null,
-    string? AriaLabel = null)
+    string? AriaLabel = null,
+    string? Href = null)
 {
     /// <summary>El color de Bootstrap que le toca a cada tono.</summary>
     public static string Color(ActionTone tone) => tone switch

@@ -80,31 +80,13 @@ else
                             }
                         </div>
 
-                        <div class="btn-list">
-                            @if (venue.MenuPdfUrl is { Length: > 0 } pdf)
-                            {
-                                <a class="btn btn-sm btn-light" href="@pdf" target="_blank" rel="noopener">
-                                    <i class="ti ti-file-text me-1"></i>Ver PDF
-                                </a>
-                            }
-                            else
-                            {
-                                <button type="button" class="btn btn-sm btn-light" disabled
-                                        title="Este restaurante todavía no tiene menú en PDF">
-                                    <i class="ti ti-file-alert me-1"></i>Sin PDF
-                                </button>
-                            }
-
-                            <button type="button" class="btn btn-sm btn-light" disabled="@(!CanEdit)" title="@(CanEdit ? null : "Solo lectura: los cambios requieren Restaurante · editar")"
-                                    @onclick="() => OnEdit.InvokeAsync(venue)">
-                                <i class="ti ti-pencil me-1"></i>Editar
-                            </button>
-
-                            <button type="button" class="btn btn-sm btn-primary"
-                                    @onclick="() => OnViewMenu.InvokeAsync(venue)">
-                                <i class="ti ti-book me-1"></i>Ver carta
-                            </button>
-                        </div>
+                        <RowActions MenuLabel="@($"Acciones de {venue.Name}")" Actions="@([
+                            venue.MenuPdfUrl is { Length: > 0 } pdf
+                                ? new("Ver PDF", "ti ti-file-text", ActionTone.Utility, () => Task.CompletedTask, Href: pdf)
+                                : new("Sin PDF", "ti ti-file-alert", ActionTone.Utility, () => Task.CompletedTask, true, "Este restaurante todavía no tiene menú en PDF"),
+                            new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(venue), !CanEdit, CanEdit ? null : "Solo lectura: los cambios requieren Restaurante · editar", $"Editar {venue.Name}"),
+                            new("Ver carta", "ti ti-book", ActionTone.View, () => OnViewMenu.InvokeAsync(venue), AriaLabel: $"Ver la carta de {venue.Name}"),
+                        ])" />
                     </div>
                 </div>
             </div>

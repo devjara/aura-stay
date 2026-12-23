@@ -52,7 +52,10 @@ else
                         </div>
                     </div>
                     <div class="uc-price"><strong>@unit.PriceLabel</strong><span>tarifa base / noche</span></div>
-                    <div class="uc-actions"><button type="button" class="btn btn-primary-light" @onclick="() => OnEdit.InvokeAsync(unit)"><i class="ti ti-pencil me-1" aria-hidden="true"></i>Editar</button><button type="button" class="btn btn-light" @onclick="() => OnGallery.InvokeAsync(unit)"><i class="ti ti-photo me-1" aria-hidden="true"></i>Galería</button></div>
+                    <div class="uc-actions"><RowActions MenuLabel="@($"Acciones de {unit.Name}")" Actions="@([
+                        new("Editar", "ti ti-pencil", ActionTone.View, () => OnEdit.InvokeAsync(unit), AriaLabel: $"Editar {unit.Name}"),
+                        new("Galería", "ti ti-photo", ActionTone.Utility, () => OnGallery.InvokeAsync(unit), AriaLabel: $"Galería de {unit.Name}"),
+                    ])" /></div>
                 </div>
             </article>
         }

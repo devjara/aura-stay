@@ -204,32 +204,12 @@
 
                                             @if (CanEdit)
                                             {
-                                            <div class="btn-list d-flex gap-1">
-                                                @if (row.QuickTarget is { } target)
-                                                {
-                                                    <button type="button" class="btn btn-sm btn-success-light flex-fill"
-                                                            aria-label="@($"{row.QuickLabel} la mesa de {row.GuestName}")"
-                                                            @onclick="() => OnTransition.InvokeAsync((row.Id, target))">
-                                                        <i class="@row.QuickIcon me-1"></i>@row.QuickLabel
-                                                    </button>
-                                                }
-
-                                                @if (row.IsOpen)
-                                                {
-                                                    <button type="button" class="btn btn-sm btn-warning-light text-nowrap"
-                                                            title="Marcar como no-show"
-                                                            aria-label="@($"Marcar como no-show la mesa de {row.GuestName}")"
-                                                            @onclick="() => OnTransition.InvokeAsync((row.Id, TableStatus.NoShow))">
-                                                        <i class="ti ti-user-x me-1"></i>No-show
-                                                    </button>
-                                                }
-
-                                                <button type="button" class="btn btn-sm btn-info-light text-nowrap"
-                                                        title="Editar"
-                                                        aria-label="@($"Editar la mesa de {row.GuestName}")"
-                                                        @onclick="() => OnEdit.InvokeAsync(row)">
-                                                    <i class="ti ti-pencil me-1"></i>Editar
-                                                </button>
+                                            <div class="text-end">
+                                                <RowActions MenuLabel="@($"Acciones de la mesa de {row.GuestName}")" Actions="@([
+                                                    row.QuickTarget is { } target ? new(row.QuickLabel, row.QuickIcon, ActionTone.Positive, () => OnTransition.InvokeAsync((row.Id, target)), AriaLabel: $"{row.QuickLabel} la mesa de {row.GuestName}") : null,
+                                                    row.IsOpen ? new("No-show", "ti ti-user-x", ActionTone.Caution, () => OnTransition.InvokeAsync((row.Id, TableStatus.NoShow)), Hint: "Marcar como no-show", AriaLabel: $"Marcar como no-show la mesa de {row.GuestName}") : null,
+                                                    new("Editar", "ti ti-pencil", ActionTone.Edit, () => OnEdit.InvokeAsync(row), AriaLabel: $"Editar la mesa de {row.GuestName}"),
+                                                ])" />
                                             </div>
                                             }
                                             else { <span class="text-muted fs-11"><i class="ti ti-lock me-1" aria-hidden="true"></i>Solo lectura</span> }

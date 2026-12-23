@@ -111,7 +111,7 @@
         else if (box.IsFlagged && box.ReviewedByName is null)
         {
             <span class="badge bg-danger-transparent me-1">Bandera roja</span>
-            @if (box.Holder.Id != CurrentStaffId) { <button type="button" class="btn btn-danger-light" disabled="@IsBusy" @onclick="() => Select(box)">Revisar</button> }
+            @if (box.Holder.Id != CurrentStaffId) { <RowActions MenuLabel="@($"Acciones de la caja de {box.Holder.Name}")" Actions="@([new("Revisar", "ri-flag-line", ActionTone.Danger, () => { Select(box); return Task.CompletedTask; }, IsBusy)])" /> }
             else { <small class="d-block text-muted">La revisa otra persona</small> }
         }
         else if (box.IsFlagged)

@@ -118,3 +118,5 @@
     .unit-wristbands ::deep .wristband-read > label { display: block; margin: .625rem 0 .25rem !important; }
     .unit-wristbands ::deep .wristband-read > .form-text { margin-top: .5rem; }
 }
+
+[data-theme-mode="dark"] .unit-detail { --unit-accent: rgb(120, 210, 198); --unit-warning: rgb(245, 200, 120); }

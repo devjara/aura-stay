@@ -38,9 +38,10 @@ public sealed class BookingDetailPanelTests
             var table = await renderer.RenderComponentAsync<BookingTable>(ParameterView.FromDictionary(new Dictionary<string, object?> { ["Bookings"] = new[] { booking } }));
             foreach (var html in new[] { detail.ToHtmlString(), table.ToHtmlString() })
             {
-                var button = Regex.Matches(html, "<button\\b[^>]*>.*?</button>", RegexOptions.Singleline)
-                    .Cast<Match>().Single(m => m.Value.Contains(label)).Value;
-                Assert.Equal(blocked, button.Contains("disabled"));
+                var buttons = Regex.Matches(html, "<button\\b[^>]*>.*?</button>", RegexOptions.Singleline)
+                    .Cast<Match>().Where(m => m.Value.Contains(label)).ToArray();
+                Assert.NotEmpty(buttons);
+                Assert.All(buttons, button => Assert.Equal(blocked, button.Value.Contains("disabled")));
             }
             if (blocked) Assert.Contains("sección Pagos", WebUtility.HtmlDecode(detail.ToHtmlString()));
         });
