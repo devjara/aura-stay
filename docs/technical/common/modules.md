@@ -31,6 +31,8 @@ Usuarios, y queda en la bitácora.
 - **Todos empiezan en uso.** Solo una fila `use:<módulo>` apagada en
   `core.PropertyModules` lo quita. El prefijo la separa de las claves del módulo
   contratado: `restaurant` y `events` están sembradas apagadas y no significan esto.
+- **El CMS** (`use:cms`) se apaga desde Propiedad › Sitio web, no desde la matriz.
+  Es aparte del contrato (`cms`): para verlo hacen falta los dos.
 - **Se apagan** Insumos, iCal, Reportes, Eventos, Restaurante, Equipaje, Objetos
   perdidos y Dispositivos (`Optional`). Los demás no, porque otros dependen de ellos.
 - **Dónde se aplica:** `ModuleAccessHandler` (rutas y tarjetas del Inicio), el menú

@@ -56,6 +56,20 @@ public sealed class ContractedModulesTests
         Assert.Contains(ModuleAccess.Luggage, modules);
     }
 
+    /// <summary>Con web propia desaparece el CMS del menú aunque esté contratado, y ninguna otra pantalla.</summary>
+    [Fact]
+    public void An_own_website_removes_only_the_cms_from_the_menu()
+    {
+        Assert.Equal([ModuleAccess.Cms], Modules([]).Except(Modules([ModuleAccess.Cms])));
+
+        static HashSet<string?> Modules(HashSet<string> off)
+        {
+            var menu = new MenuDataService();
+            menu.Restrict(isSuperAdmin: false, WithCms, UserGrants.Everything, off);
+            return menu.GetMenuData().SelectMany(i => (i.Children ?? []).Select(c => c.Module).Append(i.Module)).ToHashSet();
+        }
+    }
+
     /// <summary>Solo cuentan las filas propias de este ajuste: las que sembró la instalación no apagan nada.</summary>
     [Fact]
     public void Only_its_own_rows_turn_a_module_off()

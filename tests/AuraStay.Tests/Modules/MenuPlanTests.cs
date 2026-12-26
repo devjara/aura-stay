@@ -32,7 +32,7 @@ public sealed class MenuPlanTests
         Assert.Equal(["Principal", "Restaurante", "Configuración"], plan.Groups.Select(g => g.Name));
         Assert.Equal(6, plan.Screens.Count);
         Assert.Equal("/configuration/categories", Assert.Single(plan.Groups[^1].Screens).Path);
-        Assert.DoesNotContain(MenuFor(ModuleAccess.Restaurant).GetMenuData(), i => i.MenuTitle is "Hospitality" or "Operación");
+        Assert.DoesNotContain(MenuFor(ModuleAccess.Restaurant).GetMenuData(), i => i.MenuTitle is "Hospedaje" or "Operación");
     }
 
     /// <summary>
@@ -112,7 +112,7 @@ public sealed class MenuPlanTests
             ModuleAccess.Payments, ModuleAccess.Reports, ModuleAccess.Luggage, ModuleAccess.LostProperty, ModuleAccess.Notifications);
 
         Assert.Equal(19, plan.Screens.Count);
-        Assert.Equal(["Hospitality", "Operación", "Módulos", "Configuración"], plan.Tabs.Select(t => t.Name));
+        Assert.Equal(["Hospedaje", "Operación", "Módulos", "Configuración"], plan.Tabs.Select(t => t.Name));
         Assert.All(plan.Tabs, t => Assert.Equal("/index", t.Groups[0].Screens[0].Path));
         Assert.Equal("Operación", plan.TabOf(plan.Find("/operation/payments")).Name);
     }
@@ -125,7 +125,7 @@ public sealed class MenuPlanTests
     {
         var plan = PlanFor([.. ModuleAccess.Keys]);
 
-        Assert.Equal(["Hospitality", "Operación", "Módulos", "Restaurante", "Configuración"], plan.Tabs.Select(t => t.Name));
+        Assert.Equal(["Hospedaje", "Operación", "Módulos", "Restaurante", "Configuración"], plan.Tabs.Select(t => t.Name));
         Assert.All(plan.Tabs, t => Assert.InRange(t.Count, 2, MenuPlan.SingleBandLimit));
     }
 

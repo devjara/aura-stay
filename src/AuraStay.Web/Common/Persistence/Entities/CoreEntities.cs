@@ -13,6 +13,9 @@ public class Property
     /// <summary>Piel pública: <c>aura-cabanas</c>, <c>auralps-beach</c>, …</summary>
     public string ThemeKey { get; set; } = "";
 
+    /// <summary>La dirección de la web propia del negocio, si no la hace AuraStay.</summary>
+    public string? WebsiteUrl { get; set; }
+
     public string DefaultCurrency { get; set; } = "MXN";
     public string DefaultLanguage { get; set; } = "es";
 

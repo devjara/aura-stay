@@ -6,8 +6,8 @@ using E = AuraStay.Web.Common.Persistence.Entities;
 
 namespace AuraStay.Web.Features.Admin.Modules.Services;
 
-/// <summary>Una propiedad y si tiene contratado el sitio web.</summary>
-public sealed record ContractedModuleRow(Guid PropertyId, string Name, string Slug, bool IsActive, bool CmsEnabled);
+/// <summary>Una propiedad, si tiene contratado el sitio web y si eligió usar el suyo.</summary>
+public sealed record ContractedModuleRow(Guid PropertyId, string Name, string Slug, bool IsActive, bool CmsEnabled, bool OwnWebsite);
 
 /// <summary>
 /// Activa o desactiva los módulos contratados de cada propiedad. Solo
@@ -27,12 +27,16 @@ public sealed class ContractedModuleService(
         RequireSuperAdmin();
         await using var db = await factory.CreateDbContextAsync(ct);
 
+        var offKey = ModulesInUse.KeyFor(ModuleAccess.Cms);
+
         return await db.Properties.IgnoreQueryFilters().AsNoTracking()
             .OrderByDescending(p => p.IsActive).ThenBy(p => p.Name)
             .Select(p => new ContractedModuleRow(
                 p.Id, p.Name, p.Slug, p.IsActive,
                 db.PropertyModules.IgnoreQueryFilters()
-                    .Any(m => m.PropertyId == p.Id && m.ModuleKey == LicensedModules.Cms && m.IsEnabled)))
+                    .Any(m => m.PropertyId == p.Id && m.ModuleKey == LicensedModules.Cms && m.IsEnabled),
+                db.PropertyModules.IgnoreQueryFilters()
+                    .Any(m => m.PropertyId == p.Id && m.ModuleKey == offKey && !m.IsEnabled)))
             .ToListAsync(ct);
     }
 

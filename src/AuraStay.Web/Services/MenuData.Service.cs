@@ -27,7 +27,7 @@ public class MenuDataService
             icon: "ti ti-smart-home"
         ) { Hint = "Resumen del día", ShortTitle = "Inicio", IsDaily = true },
 
-        new MainMenuItems(menuTitle: "Hospitality"),
+        new MainMenuItems(menuTitle: "Hospedaje"),
 
         new MainMenuItems(
             type: "sub",

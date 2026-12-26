@@ -17,6 +17,15 @@ public sealed record PropertySettings
     /// <summary>Piel pública: una de las cuatro del SPEC.</summary>
     public required string ThemeKey { get; init; }
 
+    /// <summary>El negocio tiene su propia web y el CMS queda apagado.</summary>
+    public bool OwnWebsite { get; init; }
+
+    /// <summary>La dirección de esa web, si la dieron.</summary>
+    public string? WebsiteUrl { get; init; }
+
+    /// <summary>Si AuraStay activó el sitio web de la propiedad.</summary>
+    public bool WebsiteContracted { get; init; }
+
     /// <summary>Código ISO de 3 letras. La columna es <c>CHAR(3)</c>.</summary>
     public required string Currency { get; init; }
 
