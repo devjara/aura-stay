@@ -450,7 +450,7 @@ public static class DatabaseSeeder
 
         foreach (var payment in gateway)
         {
-            var slug = payment.Id.ToString("N")[..16];
+            var slug = payment.Id.ToString("N");
 
             payment.ProviderEventId = payment.Provider == PaymentProvider.Stripe
                 ? $"evt_{slug}"
@@ -477,7 +477,7 @@ public static class DatabaseSeeder
             for (var i = 2; i < stripe.Count; i += 3)
             {
                 var payment = stripe[i];
-                var slug = payment.Id.ToString("N")[..16];
+                var slug = payment.Id.ToString("N");
 
                 payment.Provider = PaymentProvider.MercadoPago;
                 payment.ProviderEventId = $"mp-evt-{slug}";
@@ -515,7 +515,7 @@ public static class DatabaseSeeder
             {
                 var booking = owing[i];
                 var id = Guid.CreateVersion7();
-                var slug = id.ToString("N")[..16];
+                var slug = id.ToString("N");
 
                 var isFailed = i % 2 == 0;
 
