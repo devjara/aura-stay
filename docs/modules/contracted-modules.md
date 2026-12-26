@@ -22,6 +22,9 @@ Es una decisión comercial, no de la propiedad, así que ni Admin la ve.
 - Lo que el sitio público expone (precios, disponibilidad, imágenes) no depende
   de este interruptor; solo el editor.
 
+Si el negocio eligió «Tengo mi propia web» en Propiedad, el CMS sigue apagado
+aunque esté contratado, y la lista lo dice. Lo enciende el negocio desde ahí.
+
 El cambio rige en menos de un minuto. Quien tenga sesión abierta ve el menú
 actualizado al recargar la página. Cada cambio queda en la bitácora de la
 propiedad: «Activó el sitio web (CMS)» o «Desactivó el sitio web (CMS)».

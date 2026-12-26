@@ -2,6 +2,7 @@ using System.Security.Claims;
 using AuraStay.Tests.Support.Database;
 using AuraStay.Tests.Support.Fixtures;
 using AuraStay.Web.Common.Domain;
+using AuraStay.Web.Common.Modules;
 using AuraStay.Web.Common.Persistence;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Hospitality.Bookings.Models;
@@ -51,6 +52,50 @@ public class PropertyBookingCodeSqlTests(SqlTestDatabase database)
         Assert.Equal(before, (await service.GetAsync())!.BookingCodes);
     }
 
+    /// <summary>
+    /// Con web propia se apaga el CMS y nada más; al volver a la de AuraStay se enciende, y cada cambio queda en la bitácora.
+    /// </summary>
+    [Fact]
+    public async Task An_own_website_turns_off_only_the_cms_and_can_be_undone()
+    {
+        using var rollback = SqlTestDatabase.Rollback();
+        var service = Service();
+        var draft = await DraftAsync(service, (await service.GetAsync())!.BookingCodes);
+
+        var own = await service.SaveAsync(draft with { OwnWebsite = true, WebsiteUrl = " https://www.hotel.example " });
+
+        Assert.True(own.Ok, own.Error);
+        Assert.True(own.Settings!.OwnWebsite);
+        Assert.Equal("https://www.hotel.example", own.Settings.WebsiteUrl);
+        await using var db = database.CreateContext();
+        Assert.Equal([ModuleAccess.Cms], await PropertyModuleCache.LoadOffAsync(db, SeedIds.Property));
+
+        var back = await service.SaveAsync(draft with { OwnWebsite = false });
+
+        Assert.False(back.Settings!.OwnWebsite);
+        Assert.Equal("https://www.hotel.example", back.Settings.WebsiteUrl);
+        Assert.Equal(draft.ThemeKey, back.Settings.ThemeKey);
+        Assert.Empty(await PropertyModuleCache.LoadOffAsync(db, SeedIds.Property));
+        Assert.Equal(2, await db.AuditEntries.CountAsync(a => a.PropertyId == SeedIds.Property && a.Module == ModuleAccess.Cms));
+    }
+
+    /// <summary>La dirección se abre desde la pantalla: solo sirve una web de verdad.</summary>
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("www.hotel.example")]
+    [InlineData("https://hotel")]
+    public async Task An_unusable_website_address_is_not_saved(string url)
+    {
+        var service = Service();
+        var draft = await DraftAsync(service, (await service.GetAsync())!.BookingCodes);
+
+        var result = await service.SaveAsync(draft with { OwnWebsite = true, WebsiteUrl = url });
+
+        Assert.False(result.Ok);
+        Assert.Contains("Sitio web", result.Error);
+        Assert.False((await service.GetAsync())!.OwnWebsite);
+    }
+
     [Theory]
     [InlineData("UPDATE core.Properties SET BookingCodeLetters = 'a-b'", "CK_Properties_BookingCodeLetters")]
     [InlineData("UPDATE core.Properties SET BookingCodeLetters = 'A'", "CK_Properties_BookingCodeLetters")]
@@ -86,7 +131,8 @@ public class PropertyBookingCodeSqlTests(SqlTestDatabase database)
             .GetRequiredService<IServiceScopeFactory>();
 
         return new PropertyService(new SqlContextFactory(database), new Tenant(), NullLogger<PropertyService>.Instance,
-            principal, new AccessGrantCache(scopes, NullLogger<AccessGrantCache>.Instance));
+            principal, new AccessGrantCache(scopes, NullLogger<AccessGrantCache>.Instance),
+            new PropertyModuleCache(scopes, NullLogger<PropertyModuleCache>.Instance));
     }
 
     private sealed class Tenant : ITenantContext

@@ -28,6 +28,18 @@ cada año) o sin él (`CAB-0001`). «Generar» saca las letras del nombre. La vi
 previa enseña el siguiente código. Las reservas existentes conservan el suyo, y
 no se admiten las letras que ya usa el sistema: EQ, OP, SRV, CHK, CNT y TAG.
 
+El bloque «Sitio web» dice quién hace la web del negocio:
+
+- **La hace AuraStay:** se elige la plantilla y el equipo edita en el CMS. Hace
+  falta que SuperAdmin la tenga activa en [Módulos contratados](contracted-modules.md);
+  si no, la pantalla lo avisa.
+- **Tengo mi propia web:** se apaga el CMS y no se piden plantilla ni miniatura.
+  Lo demás sigue igual: Agenda, portal del huésped, carta con QR, reservas y pagos.
+  No borra páginas ni imágenes, y se puede volver atrás.
+
+Las reservas de una web ajena no llegan solas: se registran a mano o por iCal.
+«Identificador en enlaces» se conserva porque lo usa el portal del huésped.
+
 El simulador compara tres noches con el mínimo configurado de estancia larga,
 a una tarifa de ejemplo de 2,000 por noche. Usa el motor real de reservas para
 descuento e impuesto sobre hospedaje neto, y muestra anticipo y saldo restante.
@@ -46,6 +58,7 @@ Los siguientes casos describen el comportamiento y sirven como lista de aceptaci
 | 3 | Cambiar descuento de estancia larga | Se requiere además permiso de edición de Tarifas, por afectar el precio. |
 | 4 | Habilitar contacto WhatsApp | Solo un número utilizable produce el enlace correspondiente. |
 | 5 | Cambiar las letras del código de reserva | La siguiente reserva sale con el código de la vista previa; las anteriores no cambian. |
+| 6 | Elegir «Tengo mi propia web» y luego «La hace AuraStay» | El CMS sale del menú y vuelve al recargar, con su contenido. |
 
 ## Preparación y validación por ambiente
 

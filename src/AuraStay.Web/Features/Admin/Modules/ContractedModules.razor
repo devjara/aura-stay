@@ -66,6 +66,10 @@
                                             @(row.CmsEnabled ? "Contratado" : "Sin contratar")
                                         </label>
                                     </div>
+                                    @if (row.OwnWebsite)
+                                    {
+                                        <span class="fs-11 text-muted">Usa su propia web: el CMS no se ve hasta que elija la de AuraStay en Propiedad.</span>
+                                    }
                                 </td>
                             </tr>
                         }
@@ -101,7 +105,9 @@
         {
             await Store.SetCmsAsync(row.PropertyId, enabled);
             Toasts.Success(enabled
-                ? $"{row.Name} ya tiene el sitio web: su equipo verá el CMS."
+                ? row.OwnWebsite
+                    ? $"{row.Name} ya tiene el sitio web, pero usa el suyo: verá el CMS cuando elija el de AuraStay en Propiedad."
+                    : $"{row.Name} ya tiene el sitio web: su equipo verá el CMS."
                 : $"{row.Name} ya no tiene el sitio web: su equipo deja de ver el CMS. El contenido se conserva.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

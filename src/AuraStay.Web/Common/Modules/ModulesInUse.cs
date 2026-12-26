@@ -3,7 +3,7 @@ using AuraStay.Web.Common.Security;
 namespace AuraStay.Web.Common.Modules;
 
 /// <summary>
-/// Los módulos que cada negocio puede marcar como «No se usa» desde la matriz de permisos. Todos empiezan en uso.
+/// Los módulos que cada negocio puede marcar como «No se usa» desde la matriz de permisos, o desde Propiedad si es el CMS. Todos empiezan en uso.
 /// </summary>
 public static class ModulesInUse
 {
@@ -13,7 +13,8 @@ public static class ModulesInUse
     public static readonly IReadOnlySet<string> Optional = new HashSet<string>(StringComparer.Ordinal)
     {
         ModuleAccess.Supplies, ModuleAccess.Ical, ModuleAccess.Reports, ModuleAccess.Events,
-        ModuleAccess.Restaurant, ModuleAccess.Luggage, ModuleAccess.LostProperty, ModuleAccess.Devices
+        ModuleAccess.Restaurant, ModuleAccess.Luggage, ModuleAccess.LostProperty, ModuleAccess.Devices,
+        ModuleAccess.Cms
     };
 
     /// <summary>La clave de <c>core.PropertyModules</c>, aparte de la del módulo contratado.</summary>

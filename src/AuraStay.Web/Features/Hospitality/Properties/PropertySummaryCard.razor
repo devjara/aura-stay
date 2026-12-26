@@ -47,6 +47,19 @@
             }
         </section>
 
+        @if (Draft.OwnWebsite)
+        {
+            <section class="website-own" aria-label="Tu propia web">
+                <h3><i class="ti ti-world" aria-hidden="true"></i>Tienes tu propia web</h3>
+                @if (WebsiteHref is { } href)
+                {
+                    <a href="@href" target="_blank" rel="noopener noreferrer">@href<i class="ti ti-external-link" aria-hidden="true"></i></a>
+                }
+                <p>El CMS queda apagado. Tus páginas e imágenes no se borran, y todo lo demás sigue igual.</p>
+            </section>
+        }
+        else
+        {
         <section class="property-live-browser" aria-label="Vista de ejemplo de la identidad web">
             <div class="property-live-browser-bar">
                 <span class="property-live-browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -75,6 +88,7 @@
                 <span class="property-live-copy-feedback" role="status">@UrlCopyFeedback</span>
             }
         </section>
+        }
 
         <section class="property-live-operation" aria-label="Ventana de operación y limpieza">
             <div class="property-live-section-heading">
@@ -146,7 +160,7 @@
                 <p>Guarda los ajustes para aplicarlos a nuevas cotizaciones y reservas. Las reservas existentes conservan sus importes; lo ya cobrado no se recalcula.</p>
                 <p>Los horarios de la propiedad se aplican a reservas sin una hora pactada. Las que tienen un horario acordado lo conservan.</p>
                 <p>El anticipo sirve para reservar. Antes del check-in debe estar liquidado el total de la reserva; los consumos posteriores se liquidan antes del check-out.</p>
-                <p>Plantilla e idioma se previsualizan aquí, pero todavía no publican ni traducen una web. El formato de moneda del simulador no cambia el formato de otros módulos.</p>
+                <p>@(Draft.OwnWebsite ? "El idioma se guarda aquí" : "Plantilla e idioma se previsualizan aquí"), pero todavía no @(Draft.OwnWebsite ? "traduce" : "publican ni traducen") una web. El formato de moneda del simulador no cambia el formato de otros módulos.</p>
             </div>
         </details>
     </div>
@@ -173,6 +187,10 @@
     public string? UrlCopyFeedback { get; set; }
 
     private bool _longStay;
+
+    private string? WebsiteHref =>
+        string.IsNullOrWhiteSpace(Draft.WebsiteUrl) || OwnWebsite.Problem(Draft.WebsiteUrl) is not null ? null : Draft.WebsiteUrl.Trim();
+
     private string DisplayName => string.IsNullOrWhiteSpace(Draft.Name) ? "Tu alojamiento" : Draft.Name;
     private string ThemeClass => Draft.ThemeKey switch
     {

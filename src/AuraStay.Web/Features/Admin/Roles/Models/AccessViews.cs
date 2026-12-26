@@ -86,11 +86,11 @@ public static class AccessCatalog
 {
     public static readonly (string Key, string Name)[] Colors = [("primary", "Teal"), ("info", "Azul"), ("success", "Verde"), ("warning", "Ámbar"), ("purple", "Morado"), ("secondary", "Gris")];
     public static readonly AccessModule[] Modules = [
-        new("bookings", "Hospitality", "Reservas y disponibilidad", "Reservas"),
-        new("pricing", "Hospitality", "Reglas de tarifa y cupones", "Tarifas"),
-        new("properties", "Hospitality", "Datos y horarios de la propiedad", "Propiedad"),
-        new("units", "Hospitality", "Unidades", "Unidades"),
-        new("supplies", "Hospitality", "Insumos y almacén", "Insumos"),
+        new("bookings", "Hospedaje", "Reservas y disponibilidad", "Reservas"),
+        new("pricing", "Hospedaje", "Reglas de tarifa y cupones", "Tarifas"),
+        new("properties", "Hospedaje", "Datos y horarios de la propiedad", "Propiedad"),
+        new("units", "Hospedaje", "Unidades", "Unidades"),
+        new("supplies", "Hospedaje", "Insumos y almacén", "Insumos"),
         new("payments", "Operación", "Pagos y reembolsos", "Pagos"),
         new("ical", "Operación", "Sincronización iCal", "iCal"),
         new("reports", "Operación", "Reportes y cortes", "Reportes"),

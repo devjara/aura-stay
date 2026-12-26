@@ -1,0 +1,66 @@
+<div class="card custom-card mt-3">
+    <div class="card-header">
+        <div class="card-title fs-13"><i class="ti ti-world me-1 text-muted" aria-hidden="true"></i>Sitio web</div>
+    </div>
+    <div class="card-body">
+        <div class="website-choices" role="group" aria-label="¿Quién hace tu sitio web?">
+            <button type="button" class="website-choice" aria-pressed="@(Own ? "false" : "true")" @onclick="() => OwnChanged.InvokeAsync(false)">
+                <strong>La hace AuraStay</strong>
+                <span>Eliges plantilla y editas tus páginas en el CMS.</span>
+            </button>
+            <button type="button" class="website-choice" aria-pressed="@(Own ? "true" : "false")" @onclick="() => OwnChanged.InvokeAsync(true)">
+                <strong>Tengo mi propia web</strong>
+                <span>Se apaga el CMS. Todo lo demás sigue igual.</span>
+            </button>
+        </div>
+
+        @if (Own)
+        {
+            <label class="form-label fs-12 mt-3" for="pr-website">Dirección de tu web (opcional)</label>
+            <input type="url" id="pr-website" class="form-control @(UrlProblem is null ? "" : "is-invalid")" maxlength="@OwnWebsite.MaxLength"
+                   placeholder="https://www.tuhotel.com" aria-describedby="pr-website-help" aria-invalid="@(UrlProblem is null ? "false" : "true")"
+                   @bind:get="Url" @bind:set="url => UrlChanged.InvokeAsync(url)" @bind:event="oninput" />
+            <span id="pr-website-help" class="fs-11 text-danger" role="status">@UrlProblem</span>
+            <p class="website-note" data-tone="warning">
+                <strong>Las reservas de tu web no llegan solas.</strong> Regístralas en Reservas, o conecta el calendario de tu web en
+                Sincronización iCal si lo ofrece, para no vender dos veces la misma noche.
+            </p>
+        }
+        else
+        {
+            <label class="form-label fs-12 mt-3" for="pr-theme">Plantilla web</label>
+            <select id="pr-theme" class="form-select" value="@ThemeKey" @onchange="e => ThemeKeyChanged.InvokeAsync(e.Value?.ToString() ?? ThemeKey)">
+                @foreach (var theme in PropertyThemes.All)
+                {
+                    <option value="@theme.Key" @key="theme.Key">@theme.Label</option>
+                }
+            </select>
+            @if (!Contracted)
+            {
+                <p class="website-note">
+                    <strong>Tu sitio web todavía no está activo.</strong> Pídelo a AuraStay: al activarlo aparece el CMS en tu menú.
+                </p>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>El negocio tiene su propia web y el CMS queda apagado.</summary>
+    [Parameter] public bool Own { get; set; }
+
+    [Parameter] public EventCallback<bool> OwnChanged { get; set; }
+
+    /// <summary>Si AuraStay activó el sitio web de la propiedad.</summary>
+    [Parameter] public bool Contracted { get; set; }
+
+    [Parameter] public string? Url { get; set; }
+
+    [Parameter] public EventCallback<string?> UrlChanged { get; set; }
+
+    [Parameter, EditorRequired] public string ThemeKey { get; set; } = "";
+
+    [Parameter] public EventCallback<string> ThemeKeyChanged { get; set; }
+
+    private string? UrlProblem => OwnWebsite.Problem(Url);
+}

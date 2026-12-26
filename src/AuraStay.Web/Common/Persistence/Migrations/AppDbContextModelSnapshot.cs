@@ -2604,6 +2604,10 @@ namespace AuraStay.Web.Common.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("WebsiteUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<bool>("WhatsAppEnabled")
                         .HasColumnType("bit");
 

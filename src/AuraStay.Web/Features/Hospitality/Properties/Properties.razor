@@ -23,7 +23,7 @@
         </div>
         <div class="d-flex align-items-center gap-2">
             <ol class="breadcrumb mb-0">
-                <li class="breadcrumb-item"><a href="javascript:void(0);">Hospitality</a></li>
+                <li class="breadcrumb-item"><a href="javascript:void(0);">Hospedaje</a></li>
                 <li class="breadcrumb-item"><a href="javascript:void(0);">Inventario</a></li>
                 <li class="breadcrumb-item active" aria-current="page">Propiedad</li>
             </ol>
@@ -73,12 +73,12 @@ else
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label fs-12" for="pr-slug">Identificador en URL</label>
+                                <label class="form-label fs-12" for="pr-slug">Identificador en enlaces</label>
                                 <div class="input-group">
                                     <span class="input-group-text">/</span>
                                     <input type="text" id="pr-slug" class="form-control font-monospace"
                                            maxlength="100" placeholder="aura-cabanas"
-                                           aria-label="Identificador en URL"
+                                           aria-label="Identificador en enlaces"
                                            value="@_form.Slug"
                                            @oninput="OnSlugInput"
                                            @onchange="OnSlugChanged" />
@@ -90,7 +90,7 @@ else
                                 </div>
                                 <ValidationMessage For="() => _form.Slug" class="text-danger fs-11" />
                                 <span class="text-muted fs-11">
-                                    Dirección de tu alojamiento, sin espacios.
+                                    Lo usan los enlaces del portal del huésped. Sin espacios.
                                 </span>
                             </div>
 
@@ -98,18 +98,7 @@ else
                                 <BookingCodeFields Value="_form.BookingCodes" ValueChanged="OnCodesChangedAsync" PropertyName="@_form.Name" />
                             </div>
 
-                            <div class="col-md-4">
-                                <label class="form-label fs-12" for="pr-theme">Plantilla web</label>
-                                <select id="pr-theme" class="form-select" value="@_form.ThemeKey"
-                                        @onchange="e => _form.ThemeKey = e.Value?.ToString() ?? _form.ThemeKey">
-                                    @foreach (var theme in PropertyThemes.All)
-                                    {
-                                        <option value="@theme.Key" @key="theme.Key">@theme.Label</option>
-                                    }
-                                </select>
-                            </div>
-
-                            <div class="col-md-4">
+                            <div class="col-md-6">
                                 <label class="form-label fs-12" for="pr-currency">Moneda base</label>
                                 <select id="pr-currency" class="form-select" value="@_form.Currency"
                                         @onchange="e => _form.Currency = e.Value?.ToString() ?? _form.Currency">
@@ -122,7 +111,7 @@ else
                                 </select>
                             </div>
 
-                            <div class="col-md-4">
+                            <div class="col-md-6">
                                 <label class="form-label fs-12" for="pr-language">Idioma principal</label>
                                 <select id="pr-language" class="form-select" value="@_form.Language"
                                         @onchange="e => _form.Language = e.Value?.ToString() ?? _form.Language">
@@ -138,13 +127,15 @@ else
                             <div class="col-12">
                                 <span class="text-muted fs-11">
                                     <i class="ri-question-line me-1" aria-hidden="true"></i>
-                                    Plantilla e idioma se pueden probar en la vista previa.
-                                    <span tabindex="0" class="property-settings-help" title="Se guardan, pero aún no publican ni traducen una web. La moneda se conserva en las reservas; otros módulos mantienen su formato actual." aria-label="Alcance de plantilla, idioma y moneda">¿Qué se aplica?</span>
+                                    El idioma se guarda, pero todavía no traduce nada.
+                                    <span tabindex="0" class="property-settings-help" title="La moneda se conserva en las reservas; otros módulos mantienen su formato actual." aria-label="Alcance de la moneda">¿Qué se aplica?</span>
                                 </span>
                             </div>
                         </div>
                     </div>
                 </div>
+
+                <WebsiteFields @bind-Own="_form.OwnWebsite" @bind-Url="_form.WebsiteUrl" @bind-ThemeKey="_form.ThemeKey" Contracted="_saved!.WebsiteContracted" />
 
                 <div class="card custom-card mt-3">
                     <div class="card-header">
@@ -576,6 +567,7 @@ else
             return;
         }
 
+        var websiteChanged = _saved!.OwnWebsite != result.Settings!.OwnWebsite;
         _saved = result.Settings!;
         _form = PropertyForm.From(_saved);
 
@@ -583,7 +575,9 @@ else
         CodeHint.Set(_saved.BookingCodes);
 
         Toasts.Success(
-            $"Ajustes guardados: {Describe(_saved)}.");
+            websiteChanged && _saved.WebsiteContracted
+                ? $"Ajustes guardados. {(_saved.OwnWebsite ? "El CMS sale" : "El CMS vuelve a salir")} del menú al recargar la página."
+                : $"Ajustes guardados: {Describe(_saved)}.");
     }
 
     /// <summary>
@@ -604,11 +598,15 @@ else
         [MaxLength(150, ErrorMessage = "El nombre no puede pasar de 150 caracteres.")]
         public string Name { get; set; } = "";
 
-        [Required(ErrorMessage = "El identificador en URL es obligatorio.")]
+        [Required(ErrorMessage = "El identificador en enlaces es obligatorio.")]
         [MaxLength(100, ErrorMessage = "El identificador no puede pasar de 100 caracteres.")]
         public string Slug { get; set; } = "";
 
         public string ThemeKey { get; set; } = "";
+
+        public bool OwnWebsite { get; set; }
+
+        public string? WebsiteUrl { get; set; }
 
         public string Currency { get; set; } = "MXN";
 
@@ -637,6 +635,8 @@ else
             Name = s.Name,
             Slug = s.Slug,
             ThemeKey = s.ThemeKey,
+            OwnWebsite = s.OwnWebsite,
+            WebsiteUrl = s.WebsiteUrl,
             Currency = s.Currency,
             Language = s.Language,
             BookingCodes = s.BookingCodes,
@@ -664,7 +664,9 @@ else
             WhatsAppNumber: string.IsNullOrWhiteSpace(WhatsAppNumber) ? null : WhatsAppNumber,
             BookingCodes: BookingCodes,
             LongStayMinNights: LongStayMinNights,
-            LongStayPercent: LongStayPercent);
+            LongStayPercent: LongStayPercent,
+            OwnWebsite: OwnWebsite,
+            WebsiteUrl: WebsiteUrl);
 
         /// <summary>Lo que el resumen de la derecha pinta mientras se teclea.</summary>
         public PropertySettings ToSettings(Guid id) => new()
@@ -673,6 +675,8 @@ else
             Name = Name,
             Slug = Slug,
             ThemeKey = ThemeKey,
+            OwnWebsite = OwnWebsite,
+            WebsiteUrl = WebsiteUrl,
             Currency = Currency,
             Language = Language,
             BookingCodes = BookingCodes,
@@ -691,6 +695,8 @@ else
             Name == s.Name
             && Slug == s.Slug
             && ThemeKey == s.ThemeKey
+            && OwnWebsite == s.OwnWebsite
+            && (WebsiteUrl ?? "") == (s.WebsiteUrl ?? "")
             && Currency == s.Currency
             && Language == s.Language
             && BookingCodes == s.BookingCodes

@@ -213,6 +213,20 @@ Si no se puede leer el siguiente código, se avisa en la vista previa y el resto
 
 El bloque «Código de reserva» de Identidad. El campo usa `@bind:get`/`@bind:set` y no `value` con `@oninput`: al quitar un signo el valor puede quedar igual que antes, y sin el enlace Blazor no repintaría el campo.
 
+### [`Features/Hospitality/Properties/WebsiteFields.razor`](../../../src/AuraStay.Web/Features/Hospitality/Properties/WebsiteFields.razor)
+
+Quién hace la web del negocio. La elección no es una columna: es la fila
+`use:cms` de `core.PropertyModules`, la misma que usan los demás módulos que se
+marcan como «No se usa». Así la respetan el menú, las rutas y las fichas sin
+código propio. `cms` a secas es el contrato y solo lo cambia SuperAdmin.
+
+- **Solo apaga el CMS**, por decisión del negocio del 26 de diciembre de 2026.
+  «Publicar en la web» de Agenda y Apariencia no cambian.
+- **`WebsiteUrl` y `ThemeKey` se conservan** al cambiar de opción.
+- **La dirección** se valida en `OwnWebsite.Problem`: solo http o https, porque la
+  vista previa la abre como enlace.
+- **El menú** se arma al abrir el circuito: el cambio se ve al recargar.
+
 ### [`Features/Hospitality/Properties/PropertySummaryCard.razor`](../../../src/AuraStay.Web/Features/Hospitality/Properties/PropertySummaryCard.razor)
 
 El simulador vivo del 8 de diciembre sustituye el resumen y el ejemplo estático

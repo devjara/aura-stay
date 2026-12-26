@@ -1,4 +1,6 @@
+using AuraStay.Web.Common.Modules;
 using AuraStay.Web.Common.Persistence;
+using AuraStay.Web.Common.Persistence.Entities;
 using AuraStay.Web.Common.Security;
 using AuraStay.Web.Features.Hospitality.Bookings.Models;
 using AuraStay.Web.Features.Hospitality.Properties.Models;
@@ -16,15 +18,17 @@ public sealed class PropertyService
     private readonly ILogger<PropertyService> _log;
     private readonly PrincipalAccessor _principal;
     private readonly AccessGrantCache _grants;
+    private readonly PropertyModuleCache _modules;
 
     public PropertyService(IDbContextFactory<AppDbContext> dbFactory, ITenantContext tenant, ILogger<PropertyService> log,
-        PrincipalAccessor principal, AccessGrantCache grants)
+        PrincipalAccessor principal, AccessGrantCache grants, PropertyModuleCache modules)
     {
         _dbFactory = dbFactory;
         _tenant = tenant;
         _log = log;
         _principal = principal;
         _grants = grants;
+        _modules = modules;
     }
 
     /// <summary>Qué puede tocar la sesión en esta pantalla.</summary>
@@ -62,12 +66,18 @@ public sealed class PropertyService
             return null;
         }
 
+        var contracted = await PropertyModuleCache.LoadAsync(db, propertyId, ct);
+        var off = await PropertyModuleCache.LoadOffAsync(db, propertyId, ct);
+
         return new PropertySettings
         {
             Id = row.Id,
             Name = row.Name,
             Slug = row.Slug,
             ThemeKey = row.ThemeKey,
+            OwnWebsite = off.Contains(ModuleAccess.Cms),
+            WebsiteUrl = row.WebsiteUrl,
+            WebsiteContracted = contracted.Contains(LicensedModules.Cms),
 
             Currency = row.DefaultCurrency.Trim(),
             Language = row.DefaultLanguage.Trim(),
@@ -127,6 +137,8 @@ public sealed class PropertyService
         row.Name = draft.Name;
         row.Slug = draft.Slug;
         row.ThemeKey = draft.ThemeKey;
+        if (draft.OwnWebsite)
+            row.WebsiteUrl = string.IsNullOrWhiteSpace(draft.WebsiteUrl) ? null : draft.WebsiteUrl.Trim();
         row.DefaultCurrency = draft.Currency;
         row.DefaultLanguage = draft.Language;
         row.BookingCodeLetters = draft.BookingCodes.Letters;
@@ -143,6 +155,8 @@ public sealed class PropertyService
             ? null
             : draft.WhatsAppNumber;
 
+        var websiteChanged = await SetOwnWebsiteAsync(db, propertyId, draft.OwnWebsite, ct);
+
         try
         {
             await db.SaveChangesAsync(ct);
@@ -154,6 +168,9 @@ public sealed class PropertyService
             return PropertyResult.Failed(
                 "No se pudieron guardar los ajustes. Puede que otro usuario acabe de cambiarlos.");
         }
+
+        if (websiteChanged)
+            _modules.Invalidate(propertyId);
 
         if (taxChanged)
             _log.LogInformation("Impuesto de la propiedad: {Tax}%.", draft.TaxRatePercent);
@@ -185,6 +202,41 @@ public sealed class PropertyService
     }
 
     /// <summary>
+    /// Apaga o enciende el CMS de la propiedad y lo deja en su bitácora. No borra páginas ni imágenes, ni toca el contrato.
+    /// </summary>
+    private async Task<bool> SetOwnWebsiteAsync(AppDbContext db, Guid propertyId, bool own, CancellationToken ct)
+    {
+        var key = ModulesInUse.KeyFor(ModuleAccess.Cms);
+        var row = await db.PropertyModules.FirstOrDefaultAsync(m => m.PropertyId == propertyId && m.ModuleKey == key, ct);
+
+        if ((row?.IsEnabled ?? true) != own)
+            return false;
+
+        if (row is null)
+        {
+            row = new PropertyModule { PropertyId = propertyId, ModuleKey = key };
+            db.PropertyModules.Add(row);
+        }
+
+        row.IsEnabled = !own;
+
+        var user = _principal.Current;
+        db.AuditEntries.Add(new AuditEntry
+        {
+            Id = Guid.CreateVersion7(),
+            PropertyId = propertyId,
+            ActorUserId = SessionUser.ReadId(user),
+            ActorName = SessionUser.ReadFullName(user) ?? "Usuario",
+            ActorRole = user?.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "",
+            Module = ModuleAccess.Cms,
+            Action = own ? "Indicó que tiene su propia web: CMS apagado" : "Eligió la web de AuraStay: CMS disponible si está contratado",
+            AtUtc = DateTime.UtcNow
+        });
+
+        return true;
+    }
+
+    /// <summary>
     /// Lo que impide guardar, o <c>null</c> si todo está en orden.
     /// </summary>
     private static string? Validate(PropertyDraft draft)
@@ -196,13 +248,16 @@ public sealed class PropertyService
             return "El nombre no puede pasar de 150 caracteres.";
 
         if (string.IsNullOrWhiteSpace(draft.Slug))
-            return "El identificador en URL es obligatorio.";
+            return "El identificador en enlaces es obligatorio.";
 
         if (draft.Slug.Length > 100)
             return "El identificador no puede pasar de 100 caracteres.";
 
         if (!PropertyThemes.IsKnown(draft.ThemeKey))
             return "La plantilla web no es una de las cuatro pieles públicas.";
+
+        if (draft.OwnWebsite && OwnWebsite.Problem(draft.WebsiteUrl) is { } websiteProblem)
+            return $"Sitio web: {websiteProblem}";
 
         if (!PropertyCurrencies.IsKnown(draft.Currency))
             return "La moneda base no es una de las admitidas.";
@@ -253,7 +308,9 @@ public sealed record PropertyDraft(
     string? WhatsAppNumber,
     BookingCodeFormat BookingCodes,
     int LongStayMinNights = 7,
-    decimal LongStayPercent = 8m);
+    decimal LongStayPercent = 8m,
+    bool OwnWebsite = false,
+    string? WebsiteUrl = null);
 
 /// <summary>Resultado de guardar: los ajustes, o por qué no pudo ser.</summary>
 public sealed record PropertyResult(bool Ok, string? Error, PropertySettings? Settings)

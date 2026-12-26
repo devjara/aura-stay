@@ -11140,3 +11140,26 @@ Pedido: que ese bloque del panel se vea como Dinero de hoy, Venta y Eventos, sin
 - **Dinero, Venta, Eventos, Semana y Por cobrar:** su recuadro también queda en color liso.
 
 **Comprobado en el navegador** con datos de `AuraStay`: claro, oscuro y ancho de teléfono.
+
+## 176. Clientes con su propia web, y «Hospitality» pasa a «Hospedaje» · Claude · 26 de diciembre de 2026
+
+Pedido: si el cliente ya tiene su web, apagar lo del sitio sin quitarlo. Maqueta aprobada con un límite: **solo se apaga el CMS**; lo demás queda igual.
+
+- **Propiedad › Sitio web:** «La hace AuraStay» o «Tengo mi propia web», con su dirección opcional. No borra contenido y se puede volver atrás.
+- **Contrato:** SuperAdmin sigue activando el sitio en Módulos contratados. Si el negocio usa su web, la lista lo dice.
+- **Aviso:** las reservas de una web ajena no llegan solas; se registran a mano o por iCal.
+- **Menú:** la sección, las rutas de cada pantalla y la matriz de permisos dicen «Hospedaje». Las direcciones `/hospitality/…` no cambian.
+- **Migración** `PropertyWebsiteUrl`: añade una columna. Ya aplicada en `AuraStay`.
+
+**Comprobado en el navegador** en escritorio y ancho de teléfono, sin guardar. Guardar, apagar el CMS y volver atrás se comprobó con pruebas contra SQL.
+
+**Pendiente si un cliente pide que AuraStay le haga la web conectada al sistema:** falta el sitio público que lea lo publicado en el CMS y reserve contra la disponibilidad real.
+
+**Para continuar**
+
+1. Sitio público conectado: páginas del CMS, disponibilidad, precios y reserva.
+2. Correos de reserva: confirmación, recordatorio (falta decidir la antelación) e historial.
+3. Teléfono de la propiedad, para ofrecer «Llamar a recepción».
+4. Caja con dos PIN en DEV; antes hay que crear cuentas.
+
+**En espera:** etiquetas e impresora, hasta que se compre el equipo.
