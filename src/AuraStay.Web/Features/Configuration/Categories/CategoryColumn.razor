@@ -1,0 +1,180 @@
+@inject AuraStay.Web.Common.Ui.Toasts.ToastService Toasts
+@inject CategoryService Store
+@inject ILogger<CategoryColumn> Log
+
+<section class="cat-panel" data-current="@Pressed(Current)" data-asked="@Pressed(Asked)" aria-labelledby="@Id("title")">
+    <form id="@Id("sub-form")" hidden @onsubmit="AddSubcategory" @onsubmit:preventDefault></form>
+    <div class="cat-intro">
+        <div class="cat-heading">
+            <span>@Info.Section</span>
+            <h2 id="@Id("title")">@Info.Name</h2>
+            <p>@Info.Meaning</p>
+        </div>
+        @if (Tab.CanEdit)
+        {
+            <form class="cat-add" @onsubmit="AddAsync" @onsubmit:preventDefault>
+                <label for="@Id("new")">Nueva categoría</label>
+                <div>
+                    <input id="@Id("new")" class="form-control" maxlength="@CategoryRules.MaxName" autocomplete="off" placeholder="@Info.Example" aria-describedby="@Id("note")" aria-invalid="@Pressed(_addError is not null)" value="@_newName" @oninput="TypeName" />
+                    <button type="submit" class="btn btn-primary">Agregar</button>
+                </div>
+                <span id="@Id("note")" role="status" data-problem="@Pressed(_addError is not null)">@(_addError ?? _added ?? Info.Hint)</span>
+            </form>
+        }
+        else
+        {
+            <p class="cat-notice" role="status">Tu perfil permite consultar estas categorías. Para cambiarlas necesitas el permiso de editar @Info.EditLabel.</p>
+        }
+    </div>
+
+    <div>
+        @if (_loading)
+        {
+            <Skeleton Shape="SkeletonShape.List" Label="@($"Cargando las categorías de {Info.Plural}…")" />
+        }
+        else if (_failure is not null)
+        {
+            <LoadError What="@($"las categorías de {Info.Plural}")" Failure="_failure" OnRetry="LoadAsync" />
+        }
+        else if (_cards.Count == 0)
+        {
+            <EmptyState Kind="EmptyKind.FirstUse" Art="@Art(Info.Catalog)" Title="@($"Aún no hay categorías de {Info.Plural}")"
+                        Text="@(Tab.CanEdit ? "Escribe arriba la primera, con el nombre que tú le das." : null)" />
+        }
+        else
+        {
+            <div class="cat-bar">
+                <span>@Summary()</span>
+                @if (ShowSearch)
+                {
+                    <div class="cat-search"><SearchField Value="@_search" ValueChanged="value => _search = value ?? string.Empty" Placeholder="Buscar" AriaLabel="Buscar categoría o subcategoría" MaxChars="80" /></div>
+                }
+                @if (Tab.CanEdit && _cards.Count > 1)
+                {
+                    <button type="button" class="cat-link" aria-pressed="@Pressed(_sorting)" disabled="@_busy" @onclick="ToggleSortAsync">@(_sorting ? "Listo" : "Ordenar")</button>
+                }
+            </div>
+            @foreach (var card in Visible)
+            {
+                <div class="cat-row @card.Option.Tone.Css()" @key="card.Option.Id">
+                    @if (_draft is { } draft && draft.Id == card.Option.Id)
+                    {
+                        <form class="cat-editor" aria-label="@($"Editar {card.Option.Name}")" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+                            <fieldset disabled="@_busy">
+                                <div class="cat-field cat-field--name">
+                                    <label for="@Id("name")">Nombre</label>
+                                    <input id="@Id("name")" class="form-control" maxlength="@CategoryRules.MaxName" autocomplete="off" value="@draft.Name" @ref="_nameInput" @oninput="e => Change(draft with { Name = e.Value?.ToString() ?? string.Empty })" />
+                                </div>
+                                <div class="cat-field" role="group" aria-labelledby="@Id("tones")">
+                                    <span id="@Id("tones")" class="cat-label">Color</span>
+                                    <div class="cat-tones">
+                                        @foreach (var (tone, name) in CategoryRules.Tones)
+                                        {
+                                            <button type="button" class="cat-tone @tone.Css()" aria-label="@name" aria-pressed="@Pressed(tone == draft.Tone)" @key="tone" @onclick="() => Change(draft with { Tone = tone })"><span class="cat-dot"></span></button>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="cat-field cat-field--wide" role="group" aria-labelledby="@Id("subs")">
+                                    <span id="@Id("subs")" class="cat-label">Subcategorías <span>(opcional)</span></span>
+                                    <div class="cat-subs">
+                                        @for (var i = 0; i < draft.Subcategories.Count; i++)
+                                        {
+                                            var index = i;
+                                            <div class="cat-sub" @key="_subKeys[index]">
+                                                <input class="form-control" maxlength="@CategoryRules.MaxName" aria-label="@($"Subcategoría {index + 1}")" value="@draft.Subcategories[index].Name" @oninput="e => RenameSubcategory(index, e.Value?.ToString())" />
+                                                <button type="button" aria-label="@($"Quitar {draft.Subcategories[index].Name}")" @onclick="() => RemoveSubcategory(index)"><i class="ti ti-x" aria-hidden="true"></i></button>
+                                            </div>
+                                        }
+                                        <div class="cat-sub">
+                                            <input class="form-control" maxlength="@CategoryRules.MaxName" aria-label="Nueva subcategoría" placeholder="Nueva subcategoría" autocomplete="off" form="@Id("sub-form")" @bind="_newSubcategory" @bind:event="oninput" />
+                                            <button type="submit" form="@Id("sub-form")" aria-label="Agregar subcategoría" disabled="@string.IsNullOrWhiteSpace(_newSubcategory)"><i class="ti ti-plus" aria-hidden="true"></i></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </fieldset>
+                    @if (_leave is not null)
+                    {
+                        <div class="cat-leave" role="alert">
+                            <p>Tienes cambios sin guardar. ¿Quieres salir sin guardarlos?</p>
+                            <div class="cat-actions">
+                                <button type="button" class="btn cat-danger" @onclick="ConfirmLeaveAsync">Salir sin guardar</button>
+                                <button type="button" class="btn btn-light" @onclick="() => _leave = null">Seguir editando</button>
+                            </div>
+                        </div>
+                    }
+                            @if (_error is not null) { <p class="cat-error" role="alert">@_error</p> }
+                            @if (_removing && Selected is { } selected)
+                            {
+                            <div class="cat-removal" role="group" aria-label="@($"Quitar {selected.Option.Name}")">
+                                @if (!selected.MustMove)
+                                {
+                                    <p>¿Quitar «@selected.Option.Name»? No tiene @Info.Plural.</p>
+                                }
+                                else if (Targets.Count == 0)
+                                {
+                                    <p>@RemovalText(Info, selected) Crea primero la categoría a la que van a pasar.</p>
+                                }
+                                else
+                                {
+                                    <p>@RemovalText(Info, selected) ¿A qué categoría pasan? El historial conserva el nombre «@selected.Option.Name».</p>
+                                    <label for="@Id("target")">Pasar a la categoría</label>
+                                    <select id="@Id("target")" class="form-select" disabled="@_busy" value="@_target.CategoryId" @onchange="PickTarget">
+                                        @foreach (var option in Targets) { <option value="@option.Id" @key="option.Id">@option.Name</option> }
+                                    </select>
+                                    @if (Targets.FirstOrDefault(t => t.Id == _target.CategoryId) is { Subcategories.Count: > 0 } target)
+                                    {
+                                        <label for="@Id("target-sub")">Subcategoría</label>
+                                        <select id="@Id("target-sub")" class="form-select" disabled="@_busy" value="@(_target.SubcategoryId?.ToString() ?? "")" @onchange="PickTargetSubcategory">
+                                            <option value="">Sin subcategoría</option>
+                                            @foreach (var option in target.Subcategories) { <option value="@option.Id" @key="option.Id">@option.Name</option> }
+                                        </select>
+                                    }
+                                }
+                                <div class="cat-actions">
+                                    @if (!selected.MustMove || Targets.Count > 0)
+                                    {
+                                        <button type="button" class="btn cat-danger" disabled="@_busy" @onclick="RemoveAsync">@(selected.MustMove ? "Pasar y quitar" : "Quitar")</button>
+                                    }
+                                    <button type="button" class="btn btn-light" disabled="@_busy" @onclick="() => _removing = false">Conservar</button>
+                                </div>
+                            </div>
+                            }
+                            else
+                            {
+                                <div class="cat-actions">
+                                    <button type="submit" class="btn btn-primary" disabled="@_busy">@(_busy ? "Guardando…" : "Guardar")</button>
+                                    <button type="button" class="btn btn-light" disabled="@_busy" @onclick="CloseDraft">Cancelar</button>
+                                    <button type="button" class="cat-remove" disabled="@_busy" @onclick="AskRemove">Quitar</button>
+                                </div>
+                            }
+                        </form>
+                    }
+                    else
+                    {
+                        <span class="cat-dot" aria-hidden="true"></span>
+                        <span class="cat-name">
+                            <strong>@card.Option.Name</strong>
+                            <span>@Info.Uses(card.Uses)</span>
+                            @if (card.Option.Subcategories.Count > 0) { <span>@SubcategoryNames(card)</span> }
+                        </span>
+                        @if (_sorting)
+                        {
+                            <span class="cat-order">
+                                <button type="button" aria-label="@($"Subir {card.Option.Name}")" disabled="@(card == _cards[0] || _busy)" @onclick="() => MoveAsync(card, -1)"><i class="ti ti-chevron-up" aria-hidden="true"></i></button>
+                                <button type="button" aria-label="@($"Bajar {card.Option.Name}")" disabled="@(card == _cards[^1] || _busy)" @onclick="() => MoveAsync(card, 1)"><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+                            </span>
+                        }
+                        else if (Tab.CanEdit)
+                        {
+                            <button type="button" class="cat-link" aria-label="@($"Editar {card.Option.Name}")" disabled="@_busy" @onclick="() => OpenAsync(card)">Editar</button>
+                        }
+                    }
+                </div>
+            }
+            @if (Visible.Count == 0)
+            {
+                <EmptyState Kind="EmptyKind.NoMatches" Title="Ninguna categoría coincide" Text="Prueba con otro nombre." Action="Limpiar búsqueda" OnAction="() => _search = string.Empty" />
+            }
+        }
+    </div>
+</section>

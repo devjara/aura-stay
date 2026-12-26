@@ -32,9 +32,10 @@ Un solo lugar para ordenar unidades, platillos, servicios, insumos y objetos per
 
 | Caso | Acción | Resultado esperado |
 |---|---|---|
-| 1 | Crear una categoría con subcategorías | Sale al final de la lista y en los formularios del módulo. |
+| 1 | Escribir un nombre en «Nueva categoría» y pulsar Enter | Sale al final de la lista, con el color siguiente, y en los formularios del módulo. El campo queda listo para otra. |
+| 1b | «Editar» en una categoría | En la misma fila se cambian el nombre, el color y las subcategorías. |
 | 2 | Repetir un nombre en el mismo catálogo | Se rechaza; en otro catálogo sí se admite. |
-| 3 | Cambiar el orden | Filtros, carta y portal lo siguen. |
+| 3 | «Ordenar» y mover con las flechas | Filtros, carta y portal lo siguen. |
 | 4 | Quitar una categoría en uso | Pide a dónde pasan los artículos y los mueve. |
 | 5 | Entrar con un perfil de consulta | Se ven las categorías, sin controles para cambiarlas. |
 

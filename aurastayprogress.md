@@ -11163,3 +11163,19 @@ Pedido: si el cliente ya tiene su web, apagar lo del sitio sin quitarlo. Maqueta
 4. Caja con dos PIN en DEV; antes hay que crear cuentas.
 
 **En espera:** etiquetas e impresora, hasta que se compre el equipo.
+
+## 177. Categorías: alta sencilla · Claude · 26 de diciembre de 2026
+
+Pedido: mejorar la vista de Categorías. Se propusieron tarjetas y una versión ilustrada; el usuario la prefirió **sin ilustraciones, porque es un alta**.
+
+- **Agregar:** un campo arriba; se escribe el nombre, Enter y queda en la lista. El color se pone solo.
+- **Editar y quitar:** en la misma fila, sin panel lateral.
+- **Los cinco módulos a la vez**, en columnas a todo el ancho, porque una lista centrada desaprovechaba la página. Cada una dice qué se crea ahí. En el teléfono se elige una.
+- **Ordenar** con su botón; buscador solo con más de ocho categorías.
+- Reglas, permisos y datos no cambian. Sin migración.
+
+- **Corregido de paso:** Enter en «Nueva subcategoría» guardaba y cerraba la edición; ahora solo la agrega.
+
+**Comprobado en el navegador** con datos de `AuraStay`: agregar, nombre repetido, editar, salir con cambios, quitar, claro, oscuro y ancho de teléfono. La categoría de prueba se quitó. No se probó mover una categoría ni pasar artículos a otra desde la pantalla; eso lo cubren las pruebas.
+
+Los dibujos quedaron guardados en la maqueta, por si se usan en una vista de consulta.
