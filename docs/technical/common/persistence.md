@@ -4,6 +4,17 @@ Notas técnicas del código.
 
 En el código fuente solo queda el `<summary>` de cada tipo y miembro. Los porqués, las advertencias y los detalles de implementación están aquí, ordenados por archivo y por el miembro al que acompañan.
 
+## `DbLocks`: comprobar y guardar por turnos · 26 de diciembre de 2026
+
+Cuando una regla se comprueba y luego se guarda («¿quedan lugares?»), dos personas pueden
+pasar la comprobación a la vez. `DbLocks.BeginAsync(db, recurso)` abre una transacción y
+toma un turno con nombre en SQL Server (`sp_getapplock`): el segundo espera y comprueba
+con lo del primero ya guardado. El turno se suelta al terminar la transacción, también si falla.
+
+- **La comprobación va después de tomar el turno**, nunca antes.
+- **Espera 10 segundos;** pasado ese tiempo sale `BusyMessage`, un motivo nuestro.
+- **Quien no toma el turno no espera:** cada sitio que escribe sobre lo mismo tiene que pedirlo.
+
 ## `SqlConflicts`: por qué se rechazó un guardado · 26 de diciembre de 2026
 
 Un `catch (DbUpdateException)` sin condición culpaba a «otra persona» de cualquier
@@ -11,9 +22,9 @@ error. Ahora se pregunta: `IsDuplicate` (2601, 2627), `IsReferenced` (547) e `Is
 (repetido o interbloqueo, 1205). Miran toda la cadena de causas, porque EF envuelve el
 interbloqueo en `InvalidOperationException` y no en `DbUpdateException`.
 
-- **Reservas de mesa:** la transacción es `Serializable`, así que dos personas en el
-  mismo turno acaban en interbloqueo. Antes una veía un error técnico; ahora, «Otra
-  persona estaba reservando ese mismo turno».
+- **Reservas de mesa:** quien reserva toma el turno del restaurante y el día (ver `DbLocks`).
+  Con `Serializable`, ocho a la vez acababan en interbloqueo y a veces saltaba al leer los
+  lugares, fuera de lo que se capturaba.
 - **No se activó `EnableRetryOnFailure`:** EF no lo admite junto con las transacciones
   que abre el código, y repetir solo un cobro exigiría revisar cada una.
 

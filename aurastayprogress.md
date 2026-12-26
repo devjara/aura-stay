@@ -11055,7 +11055,7 @@ Se revisaron las 273 capturas de error de la aplicación. Los cuatro trabajos en
 - **Errores que no se registraban:** cobros, cortes, altas y cancelaciones de reserva, metas, insumos, Apariencia y Atención al huésped avisaban sin dejar rastro. Ahora quedan en el log.
 - **Nota privada del personal:** si no cargaba, salía vacía y al guardar se borraba la anterior. Ahora se bloquea hasta poder leerla.
 - **Portal del huésped:** un corte de la base cerraba la sesión con «Tu sesión expiró». Ahora conserva la conversación.
-- **Reservas de mesa simultáneas:** daban un error técnico por interbloqueo. La prueba nueva falla con el código anterior.
+- **Reservas de mesa simultáneas:** daban un error técnico por interbloqueo. La prueba nueva falla con el código anterior. El arreglo quedó corto y se completó en el apartado 172.
 - **Cotizador:** callaba si no podía comprobar la disponibilidad. Ahora lo dice.
 - **Culpas falsas:** nombre repetido, pulsera ocupada, cuenta con registros y reglas de tarifa solo se dicen cuando ese es el motivo.
 
@@ -11069,6 +11069,7 @@ Pedido: que la base de desarrollo parta solo del Administrador, sin gerente, sin
 - **Cuentas:** se borraron 22 de `AuraStay`. Quedan el Administrador (`gerencia@aura-cabanas.test`) y Sistema, inactiva.
 - **Rol Gerencia:** borrado de la base y de `RoleTemplates`, así que una instalación nueva tampoco lo crea. Quien lo necesite lo crea en Usuarios y roles. «Gerencia» sigue como área de Metas del personal, que no da permisos.
 - **Datos:** siguen las 177 reservas y los 125 pagos. Perdieron el autor 34 reservas y 81 pagos, y el responsable 3 eventos. Se borraron 3 metas y 1 nota de esas cuentas.
+- **Reservas de mesa, completado:** el CI de la PR #34 volvió a dar un interbloqueo, esta vez al leer los lugares ocupados. Ahora se reserva por turnos (`DbLocks`), sin interbloqueos.
 - **Una sola base:** se eliminó `AuraStay_Local` y su secreto de usuario; la app local y DEV comparten `AuraStay`.
 
 **Para continuar**
