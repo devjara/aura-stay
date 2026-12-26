@@ -23,7 +23,6 @@ No hay envío de invitación por correo. El PIN de personal no se devuelve en te
 | Perfil | Edita | Solo ve |
 |---|---|---|
 | Administrador | Todo, protegido | — |
-| Gerencia | Todo, con acciones críticas salvo en CMS, Dispositivos, iCal, Notificaciones y Usuarios | — |
 | Recepción | Reservas, Propiedad, Unidades, Insumos, Pagos, Equipaje, Objetos perdidos, Notificaciones, Apariencia | Tarifas, Reportes |
 | Housekeeping | Insumos, Objetos perdidos | Unidades |
 | Bell Desk / Equipaje | Reservas, Equipaje, Objetos perdidos | Dispositivos |
@@ -31,6 +30,8 @@ No hay envío de invitación por correo. El PIN de personal no se devuelve en te
 | Meseros | Restaurante | Reservas |
 | Cocina | Restaurante | — |
 | Coordinador de Eventos | Reservas, Eventos, Restaurante | Reportes |
+
+**Gerencia no es un perfil de partida** desde el 26 de diciembre de 2026: solo el Administrador autoriza acciones críticas hasta que cree un rol que las tenga. Las propiedades que ya tenían ese rol lo conservan.
 
 **Qué hace cumplir el servidor.** **Ver** y **editar**, en todos los módulos: quien solo ve recibe un aviso y no se guarda nada. **Críticas**, en Usuarios y roles, Pagos y Restaurante. Registrar un pago desde una reserva pide editar Reservas, no Pagos.
 

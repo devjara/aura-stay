@@ -1,10 +1,10 @@
 # AuraStay — Progreso
 
-**Última actualización:** 26 de diciembre de 2026 · apartado 169, categorías y subcategorías.
-**Base integrada:** `develop` en `f6929ee`, squash del PR #31. Nada a UAT ni a producción.
-**Trabajo local:** rama `feature/categories`, sin commit ni PR. `frontendhandoff.md` sigue modificado y se queda fuera de los commits.
-**Última validación registrada:** 2324 pruebas correctas en local (26 de diciembre), en cuatro partes a la vez.
-**Dónde empezar:** apartado 169, bloque **«Para continuar»**; 166–168 para la entrega anterior; 159–165 para lo ya integrado; apartado 99 para la lista anterior de pendientes técnicos.
+**Última actualización:** 26 de diciembre de 2026 · apartado 172, base solo con el Administrador.
+**Base integrada:** `develop` en `279c208`, squash del PR #33, desplegado en DEV como `0.2.0-dev.152`. Nada a UAT ni a producción.
+**Trabajo local:** rama `feature/admin-only-base`, con PR a `develop`. `frontendhandoff.md` resume lo vigente y esta bitácora lleva el detalle.
+**Última validación registrada:** 2339 pruebas correctas en local (26 de diciembre), en cuatro partes a la vez.
+**Dónde empezar:** apartado 172, bloque **«Para continuar»**; 166–171 para la entrega anterior; 159–165 para lo ya integrado; apartado 99 para la lista anterior de pendientes técnicos.
 
 > **Nota de lectura:** las entregas de abajo, de «Última entrega de frontend»
 > en adelante, son el historial de cabeceras anteriores. Para el estado actual
@@ -11020,7 +11020,7 @@ El usuario pidió empezar por la configuración de categorías y subcategorías 
 
 El servicio `AuraStay-DEV` usa esa misma base. Migrarla antes de desplegar el código lo dejaría sin funcionar, así que la aplica el despliegue al integrar en `develop`. Respaldo previo comprobado: `AuraStay_antes_categorias_20261226.bak`.
 
-**El desarrollo usa ahora su propia base, `AuraStay_Local`.** Al abrir la rama contra `AuraStay` salía «No se pudieron cargar las categorías». `AuraStay_Local` es una copia de `AuraStay` de este día, ya migrada, y la app local apunta a ella con un secreto de usuario (`ConnectionStrings:AuraStay`), que DEV y UAT no leen. Lo que se guarda en local ya no aparece en DEV. Para volver a la base compartida: `dotnet user-secrets remove "ConnectionStrings:AuraStay" --project src/AuraStay.Web`.
+**Sustituido por el apartado 172: `AuraStay_Local` ya no existe.** El desarrollo usó ese día su propia base, `AuraStay_Local`. Al abrir la rama contra `AuraStay` salía «No se pudieron cargar las categorías». `AuraStay_Local` es una copia de `AuraStay` de este día, ya migrada, y la app local apunta a ella con un secreto de usuario (`ConnectionStrings:AuraStay`), que DEV y UAT no leen. Lo que se guarda en local ya no aparece en DEV. Para volver a la base compartida: `dotnet user-secrets remove "ConnectionStrings:AuraStay" --project src/AuraStay.Web`.
 
 **Encontrado y sin corregir (es anterior)**
 
@@ -11060,3 +11060,22 @@ Se revisaron las 273 capturas de error de la aplicación. Los cuatro trabajos en
 - **Culpas falsas:** nombre repetido, pulsera ocupada, cuenta con registros y reglas de tarifa solo se dicen cuando ese es el motivo.
 
 **Sin comprobar en el navegador:** los avisos nuevos están cubiertos por pruebas.
+
+## 172. Base solo con el Administrador · Claude · 26 de diciembre de 2026
+
+Pedido: que la base de desarrollo parta solo del Administrador, sin gerente, sin copia local y sin respaldo nuevo.
+
+- **PR #32 y #33 integrados** en `develop` y desplegados en DEV (`0.2.0-dev.152`). La migración `CatalogCategories` ya está en `AuraStay`.
+- **Cuentas:** se borraron 22 de `AuraStay`. Quedan el Administrador (`gerencia@aura-cabanas.test`) y Sistema, inactiva.
+- **Rol Gerencia:** borrado de la base y de `RoleTemplates`, así que una instalación nueva tampoco lo crea. Quien lo necesite lo crea en Usuarios y roles. «Gerencia» sigue como área de Metas del personal, que no da permisos.
+- **Datos:** siguen las 177 reservas y los 125 pagos. Perdieron el autor 34 reservas y 81 pagos, y el responsable 3 eventos. Se borraron 3 metas y 1 nota de esas cuentas.
+- **Una sola base:** se eliminó `AuraStay_Local` y su secreto de usuario; la app local y DEV comparten `AuraStay`.
+
+**Para continuar**
+
+1. Correos de reserva: confirmación, recordatorio (falta decidir la antelación) e historial.
+2. Portal: PIN correcto rechazado si quedó una estancia vencida sin salida.
+3. Comprobar si dos personas pueden reservar la misma unidad a la vez.
+4. Decidir qué hacer con `AUR-2026-0166` y `AUR-2026-0112`.
+5. Teléfono de la propiedad, para ofrecer «Llamar a recepción».
+6. Con equipo real: etiquetas en Android y iPhone, impresora de 58 y 80 mm, y caja con dos PIN en DEV.

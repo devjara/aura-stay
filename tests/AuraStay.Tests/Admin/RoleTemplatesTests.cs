@@ -42,12 +42,12 @@ public sealed class RoleTemplatesTests
     }
 
     /// <summary>
-    /// Solo Gerencia administra usuarios y autoriza acciones críticas.
+    /// Solo el Administrador administra usuarios y autoriza acciones críticas: ningún perfil de partida lo hace.
     /// </summary>
     [Fact]
-    public void Only_management_handles_users_and_critical_actions()
+    public void No_template_handles_users_or_critical_actions()
     {
-        Assert.All(RoleTemplates.All.Where(t => t.Name != RoleTemplates.Management), t =>
+        Assert.All(RoleTemplates.All, t =>
         {
             Assert.Empty(t.Critical);
             Assert.DoesNotContain(ModuleAccess.Users, t.View.Union(t.Edit));

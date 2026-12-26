@@ -2,26 +2,29 @@
 
 ## Estado vigente · Claude · 26 de diciembre de 2026
 
-Lo único que hay que leer para continuar. Todo lo que sigue a este apartado es **histórico**: muchos «pendientes» que menciona ya están hechos. El detalle está en [aurastayprogress.md](aurastayprogress.md), apartados 169 y 170.
+Lo único que hay que leer para continuar. Todo lo que sigue a este apartado es **histórico**: muchos «pendientes» que menciona ya están hechos. El detalle está en [aurastayprogress.md](aurastayprogress.md), apartados 169 a 172. Si algo no coincide, vale lo que diga su apartado 172.
 
 ### Pendiente de desarrollo
 
 - **Correos de reserva:** confirmación, recordatorio (falta decidir con cuántos días de antelación) e historial de envíos. Contrato en [docs/design/email/README.md](docs/design/email/README.md).
 - **Portal del huésped:** puede rechazar un PIN correcto si en la unidad quedó una estancia vencida sin registrar su salida.
-- **Dos personas reservando la misma unidad a la vez:** falta comprobarlo.
+- **Dos personas reservando la misma unidad a la vez:** falta comprobarlo. En mesas de restaurante ya está resuelto.
+- **Reservas `AUR-2026-0166` y `AUR-2026-0112`:** decidir qué hacer con ellas; la segunda sigue en casa desde noviembre.
+- **Teléfono de la propiedad:** no hay dónde guardarlo, y por eso el portal no ofrece «Llamar a recepción».
 
 ### Pendiente de probar con equipo real
 
 - Escaneo de etiquetas con Android y iPhone.
 - Impresora térmica de 58 y 80 mm.
-- Operaciones de caja con dos PIN en DEV.
+- Operaciones de caja con dos PIN en DEV. Antes hay que crear cuentas: hoy solo existe la del Administrador.
 
 ### Reglas de diseño para una pantalla nueva
 
-- **Sin contenido:** `EmptyState`. **Cargando:** `Skeleton`. **No cargó:** `LoadError` con `Log.ReportLoad`. Nunca hechos a mano; ver [ui.md](docs/technical/common/ui.md).
+- **Sin contenido:** `EmptyState`. **Cargando:** `Skeleton`. **No cargó:** `LoadError` con `Log.ReportLoad`. **Falló una acción:** `Log.ReportAction`. Nunca hechos a mano; ver [ui.md](docs/technical/common/ui.md).
 - **Categorías:** las de `core.Categories`, que administra cada negocio. No se escriben listas fijas; ver [categories.md](docs/technical/modules/categories.md).
 - **Una pantalla visible se acuerda con maqueta** antes de programarla.
-- La base local de desarrollo es `AuraStay_Local`; `AuraStay` es la de DEV.
+- **Una sola base de desarrollo, `AuraStay`**, que comparten la app local y DEV. Una migración nueva se aplica al desplegar `develop`; hasta entonces, su pantalla puede fallar en local.
+- **Cuentas:** solo el Administrador y Sistema (inactiva). Los demás roles existen sin nadie asignado, y Gerencia ya no se crea al instalar.
 
 ## Histórico · Cierre de sesión de frontend · Codex · 16 de diciembre de 2026
 
